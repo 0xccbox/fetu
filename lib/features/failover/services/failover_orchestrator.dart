@@ -262,6 +262,65 @@ class FailoverOrchestrator with ChangeNotifier {
     }
   }
 
+  /// Адаптирует протокол при смене сети (например, Wi-Fi -> Cellular, где UDP глушится).
+  Future<void> handleNetworkChange({
+    ProtocolType? preferredProtocol,
+    bool forceTcp = false,
+  }) async {
+    if (_currentProtocol == null || _currentNode == null) return;
+    if (_isFailoverInProgress) return;
+
+    if (preferredProtocol != null &&
+        preferredProtocol != _currentProtocol &&
+        (_availableProtocols?.contains(preferredProtocol) ?? true)) {
+      await _switchToProtocolDirectly(
+        preferredProtocol,
+        reason: FailoverReason.networkChange,
+        health: ProtocolHealth.healthy,
+      );
+    } else if (forceTcp && _strategy.isUdpProtocol(_currentProtocol!)) {
+      await _performFailover(
+        reason: FailoverReason.networkChange,
+        health: ProtocolHealth.degraded,
+        forceTcp: true,
+      );
+    }
+  }
+
+  Future<void> _switchToProtocolDirectly(
+    ProtocolType target, {
+    required FailoverReason reason,
+    required ProtocolHealth health,
+  }) async {
+    if (_isFailoverInProgress) return;
+    _isFailoverInProgress = true;
+    notifyListeners();
+    try {
+      if (_onSwitchProtocol != null) {
+        await _onSwitchProtocol!(target);
+      }
+      final from = _currentProtocol!;
+      _currentProtocol = target;
+      _healthMonitor.reset();
+      final event = FailoverEvent(
+        timestamp: DateTime.now(),
+        fromProtocol: from,
+        toProtocol: target,
+        reason: reason,
+        health: health,
+        serverNodeId: _currentNode?.id,
+      );
+      if (!_failoverEventsController.isClosed) {
+        _failoverEventsController.add(event);
+      }
+    } catch (_) {
+      // При сбое сохраняем текущий протокол
+    } finally {
+      _isFailoverInProgress = false;
+      notifyListeners();
+    }
+  }
+
   /// Принудительный переход на следующий протокол (по запросу пользователя).
   Future<void> forceFailover() async {
     if (_currentProtocol == null || _currentNode == null) return;

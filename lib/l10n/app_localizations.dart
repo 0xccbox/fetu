@@ -680,6 +680,18 @@ abstract class AppLocalizations {
   /// **'Ручное переключение'**
   String get failoverReasonManual;
 
+  /// No description provided for @failoverReasonNetworkChangeSimple.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть сменилась — адаптировали канал под нового оператора'**
+  String get failoverReasonNetworkChangeSimple;
+
+  /// No description provided for @failoverReasonNetworkChangeAdvanced.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смена сети: переход на {protocol}'**
+  String failoverReasonNetworkChangeAdvanced(String protocol);
+
   /// No description provided for @failoverSwitchedTo.
   ///
   /// In ru, this message translates to:
@@ -2113,6 +2125,126 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Личных исключений пока нет.\nВставьте любую ссылку выше, чтобы направить сайт через VPN или напрямую.'**
   String get routingEmptyExceptions;
+
+  /// No description provided for @networkRoamingTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сети и роуминг'**
+  String get networkRoamingTitle;
+
+  /// No description provided for @networkRoamingSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адаптация Wi-Fi ↔ Сотовая связь'**
+  String get networkRoamingSubtitle;
+
+  /// No description provided for @networkRoamingCurrentTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текущая сеть'**
+  String get networkRoamingCurrentTitle;
+
+  /// No description provided for @networkRoamingSmartTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Умная смена сети'**
+  String get networkRoamingSmartTitle;
+
+  /// No description provided for @networkRoamingSmartDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Бесшовно адаптирует туннель и MTU при переходе с Wi-Fi на сотовую связь'**
+  String get networkRoamingSmartDesc;
+
+  /// No description provided for @networkRoamingCellularStealthTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита сотовой связи'**
+  String get networkRoamingCellularStealthTitle;
+
+  /// No description provided for @networkRoamingCellularStealthDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'На мобильном интернете отдаёт приоритет TCP-стелс для защиты от глушения UDP'**
+  String get networkRoamingCellularStealthDesc;
+
+  /// No description provided for @networkRoamingTrustedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доверенная сеть'**
+  String get networkRoamingTrustedTitle;
+
+  /// No description provided for @networkRoamingTrustedDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пометить эту сеть как доверенную'**
+  String get networkRoamingTrustedDesc;
+
+  /// No description provided for @networkRoamingMakeTrusted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сделать доверенной'**
+  String get networkRoamingMakeTrusted;
+
+  /// No description provided for @networkRoamingIsTrusted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доверенная сеть (активна)'**
+  String get networkRoamingIsTrusted;
+
+  /// No description provided for @networkRoamingMtuLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'MTU: {mtu}'**
+  String networkRoamingMtuLabel(int mtu);
+
+  /// No description provided for @networkRoamingMtuAuto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Авто (1360 сотовая / 1500 Wi-Fi)'**
+  String get networkRoamingMtuAuto;
+
+  /// No description provided for @networkRoamingCaptiveDetected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Внимание: обнаружен портал авторизации Wi-Fi'**
+  String get networkRoamingCaptiveDetected;
+
+  /// No description provided for @networkRoamingHistoryTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'История и память сетей'**
+  String get networkRoamingHistoryTitle;
+
+  /// No description provided for @networkRoamingHistoryEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'История подключений пуста'**
+  String get networkRoamingHistoryEmpty;
+
+  /// No description provided for @networkRoamingClearHistory.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить историю сетей'**
+  String get networkRoamingClearHistory;
+
+  /// No description provided for @networkRoamingHistoryCleared.
+  ///
+  /// In ru, this message translates to:
+  /// **'История сетей очищена'**
+  String get networkRoamingHistoryCleared;
+
+  /// No description provided for @networkRoamingStatusActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адаптивная'**
+  String get networkRoamingStatusActive;
+
+  /// No description provided for @networkRoamingStatusOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключена'**
+  String get networkRoamingStatusOff;
 }
 
 class _AppLocalizationsDelegate

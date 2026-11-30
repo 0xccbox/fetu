@@ -77,6 +77,7 @@ class CascadeRelayResolver {
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
+    int? tunMtu,
   }) {
     final relaysToTry = _relayCandidates.isEmpty
         ? const <ServerNode?>[null]
@@ -92,6 +93,7 @@ class CascadeRelayResolver {
             ruleSets: ruleSets,
             routing: routing,
             relayNode: relay,
+            tunMtu: tunMtu,
           );
           return RelayConnectionPlan(
             exitNode: exitNode,
@@ -127,6 +129,7 @@ class CascadeRelayResolver {
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
+    int? tunMtu,
   }) {
     while (true) {
       final relay = nextBackupRelay();
@@ -138,6 +141,7 @@ class CascadeRelayResolver {
           ruleSets: ruleSets,
           routing: routing,
           relayNode: relay,
+          tunMtu: tunMtu,
         );
         return RelayConnectionPlan(
           exitNode: exitNode,
@@ -161,6 +165,7 @@ class CascadeRelayResolver {
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
+    int? tunMtu,
   }) async {
     setCurrent(plan.relayNode);
     try {
@@ -176,6 +181,7 @@ class CascadeRelayResolver {
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,
+          tunMtu: tunMtu,
         );
         if (next == null) rethrow;
         try {
@@ -197,6 +203,7 @@ class CascadeRelayResolver {
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
+    int? tunMtu,
   }) async {
     final currentRelay = _currentRelayNode;
     if (currentRelay == null) return false;
@@ -216,6 +223,7 @@ class CascadeRelayResolver {
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
+        tunMtu: tunMtu,
       );
       if (plan == null) return false;
       try {

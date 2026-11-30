@@ -53,6 +53,7 @@ class SingBoxConfigGenerator {
     List<LocalRuleSetRef> ruleSets = const <LocalRuleSetRef>[],
     RoutingSnapshot? routing,
     ServerNode? relayNode,
+    int? tunMtu,
   }) {
     final endpoints = <Map<String, dynamic>>[];
     final outbounds = <Map<String, dynamic>>[];
@@ -81,7 +82,7 @@ class SingBoxConfigGenerator {
         splitRules: splitRules,
         ruleSets: ruleSets,
       ),
-      'inbounds': _generateInbounds(),
+      'inbounds': _generateInbounds(tunMtu: tunMtu),
       if (endpoints.isNotEmpty) 'endpoints': endpoints,
       'outbounds': outbounds,
       'route': SingBoxRoutingBuilder.buildRouteConfig(
@@ -106,7 +107,7 @@ class SingBoxConfigGenerator {
   static bool _isEndpointProtocol(ProtocolType protocol) =>
       protocol == ProtocolType.wireguard || protocol == ProtocolType.amneziaWg;
 
-  static List<Map<String, dynamic>> _generateInbounds() {
+  static List<Map<String, dynamic>> _generateInbounds({int? tunMtu}) {
     return [
       {
         'type': 'tun',
@@ -115,6 +116,7 @@ class SingBoxConfigGenerator {
         'auto_route': true,
         'strict_route': true,
         'stack': 'gvisor',
+        if (tunMtu != null && tunMtu > 0) 'mtu': tunMtu,
       },
     ];
   }

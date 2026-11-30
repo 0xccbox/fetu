@@ -9,6 +9,7 @@ import 'package:fetu/features/failover/models/failover_event.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/widgets/failover_notification.dart';
 import 'package:fetu/features/onboarding/screens/mode_selection_screen.dart';
+import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
@@ -50,6 +51,11 @@ class FetuApp extends StatelessWidget {
         ChangeNotifierProvider<ServerListController>.value(
           value: sl<ServerListController>(),
         ),
+        // NetworkRoamingController для адаптации к Wi-Fi и сотовой связи
+        if (sl.isRegistered<NetworkRoamingController>())
+          ChangeNotifierProvider<NetworkRoamingController>.value(
+            value: sl<NetworkRoamingController>(),
+          ),
         // DiagnosticsController для экрана диагностики (ФАЗА 10)
         ChangeNotifierProvider<DiagnosticsController>.value(
           value: sl<DiagnosticsController>(),
