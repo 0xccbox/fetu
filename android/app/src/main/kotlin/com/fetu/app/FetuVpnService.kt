@@ -86,11 +86,25 @@ class FetuVpnService : VpnService() {
     private fun promoteToForeground() {
         val notification = buildNotification("Fetu", "Подключение к защищённому туннелю")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
-            )
+            try {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } catch (e: Throwable) {
+                Log.w(TAG, "startForeground with specialUse failed: ${e.message}, falling back to systemExempted")
+                try {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
+                    )
+                } catch (e2: Throwable) {
+                    Log.w(TAG, "startForeground with systemExempted failed: ${e2.message}, falling back to default")
+                    startForeground(NOTIFICATION_ID, notification)
+                }
+            }
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -98,57 +112,61 @@ class FetuVpnService : VpnService() {
 
     private fun ensureCommandServerLocked() {
         if (commandServer != null) return
-        val server = Libbox.newCommandServer(
-            object : CommandServerHandler {
-                override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus()
-                override fun postServiceClose() {
-                    serviceExecutor.execute {
-                        stopTunnelLocked(updateToDisconnected = true)
-                        stopSelf()
-                    }
-                }
-                override fun serviceReload() {}
-                override fun setSystemProxyEnabled(isEnabled: Boolean) {}
-            },
-            100,
-        )
-        server.start()
-        commandServer = server
-
-        val options = CommandClientOptions().apply {
-            command = Libbox.CommandStatus
-            statusInterval = 1_000_000_000L // 1 секунда в наносекундах
-        }
-        val client = Libbox.newCommandClient(
-            object : CommandClientHandler {
-                override fun clearLogs() {}
-                override fun connected() {}
-                override fun disconnected(message: String?) {}
-                override fun initializeClashMode(modeList: StringIterator?, currentMode: String?) {}
-                override fun updateClashMode(newMode: String?) {}
-                override fun writeConnections(message: Connections?) {}
-                override fun writeGroups(message: OutboundGroupIterator?) {}
-                override fun writeLogs(messageList: StringIterator?) {}
-                override fun writeStatus(message: StatusMessage?) {
-                    if (message == null || !message.trafficAvailable) return
-                    val map = mapOf<String, Any>(
-                        "uploadBytes" to message.uplinkTotal,
-                        "downloadBytes" to message.downlinkTotal,
-                        "uploadSpeed" to message.uplink,
-                        "downloadSpeed" to message.downlink,
-                        "ping" to 0,
-                    )
-                    latestMetrics.set(map)
-                    onMetricsUpdated?.invoke(map)
-                }
-            },
-            options,
-        )
         try {
-            client.connect()
-            commandClient = client
+            val server = Libbox.newCommandServer(
+                object : CommandServerHandler {
+                    override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus()
+                    override fun postServiceClose() {
+                        serviceExecutor.execute {
+                            stopTunnelLocked(updateToDisconnected = true)
+                            stopSelf()
+                        }
+                    }
+                    override fun serviceReload() {}
+                    override fun setSystemProxyEnabled(isEnabled: Boolean) {}
+                },
+                100,
+            )
+            server.start()
+            commandServer = server
+
+            val options = CommandClientOptions().apply {
+                command = Libbox.CommandStatus
+                statusInterval = 1_000_000_000L // 1 секунда в наносекундах
+            }
+            val client = Libbox.newCommandClient(
+                object : CommandClientHandler {
+                    override fun clearLogs() {}
+                    override fun connected() {}
+                    override fun disconnected(message: String?) {}
+                    override fun initializeClashMode(modeList: StringIterator?, currentMode: String?) {}
+                    override fun updateClashMode(newMode: String?) {}
+                    override fun writeConnections(message: Connections?) {}
+                    override fun writeGroups(message: OutboundGroupIterator?) {}
+                    override fun writeLogs(messageList: StringIterator?) {}
+                    override fun writeStatus(message: StatusMessage?) {
+                        if (message == null || !message.trafficAvailable) return
+                        val map = mapOf<String, Any>(
+                            "uploadBytes" to message.uplinkTotal,
+                            "downloadBytes" to message.downlinkTotal,
+                            "uploadSpeed" to message.uplink,
+                            "downloadSpeed" to message.downlink,
+                            "ping" to 0,
+                        )
+                        latestMetrics.set(map)
+                        onMetricsUpdated?.invoke(map)
+                    }
+                },
+                options,
+            )
+            try {
+                client.connect()
+                commandClient = client
+            } catch (e: Exception) {
+                Log.w(TAG, "CommandClient metrics subscription unavailable: ${e.javaClass.simpleName}")
+            }
         } catch (e: Exception) {
-            Log.w(TAG, "CommandClient metrics subscription unavailable: ${e.javaClass.simpleName}")
+            Log.w(TAG, "CommandServer metrics server unavailable: ${e.message}")
         }
     }
 
@@ -172,7 +190,11 @@ class FetuVpnService : VpnService() {
             val service = Libbox.newService(configJson, bridge)
             service.start()
             boxService = service
-            commandServer?.setService(service)
+            try {
+                commandServer?.setService(service)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to attach service to CommandServer: ${e.message}")
+            }
 
             updateStatus("connected")
             updateForegroundNotification("Fetu", "Защищённое соединение активно")

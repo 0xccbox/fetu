@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -153,16 +154,20 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun dispatchToService(action: String, config: String?) {
-        val intent = Intent(this, FetuVpnService::class.java).apply {
-            this.action = action
-            if (config != null) {
-                putExtra(FetuVpnService.EXTRA_CONFIG, config)
+        try {
+            val intent = Intent(this, FetuVpnService::class.java).apply {
+                this.action = action
+                if (config != null) {
+                    putExtra(FetuVpnService.EXTRA_CONFIG, config)
+                }
             }
-        }
-        if (action == FetuVpnService.ACTION_CONNECT && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
+            if (action == FetuVpnService.ACTION_CONNECT && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to dispatch action $action to FetuVpnService: ${e.message}", e)
         }
     }
 
@@ -177,6 +182,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private companion object {
+        const val TAG = "MainActivity"
         const val CHANNEL = "com.fetu.app/method_channel"
         const val REQUEST_VPN_PERMISSION = 4101
     }
