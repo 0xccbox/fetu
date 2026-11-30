@@ -103,6 +103,9 @@
   "failoverReasonHandshakeSimple": "The channel could not be established — trying another",
   "failoverReasonHandshakeAdvanced": "{protocol} handshake failed",
   "failoverReasonManual": "Manual switch",
+  "failoverReasonNetworkChangeSimple": "Network changed — adapted connection to carrier",
+  "failoverReasonNetworkChangeAdvanced": "Network change: switched to {protocol}",
+  "@failoverReasonNetworkChangeAdvanced": { "placeholders": { "protocol": { "type": "String" } } },
   "failoverSwitchedTo": "Switching to {protocol}…",
 
   "connectionErrorNodeMissing": "No server selected for connection",
@@ -356,5 +359,26 @@
   "routingQuickActionBlock": "Block",
   "routingServiceGroupHint": "Detected {service} — all {count} domains and CDNs will be added",
   "routingQuickAdded": "Added: {target}",
-  "routingEmptyExceptions": "No personal exceptions yet.\nPaste any link above to route a site via VPN or direct."
+  "routingEmptyExceptions": "No personal exceptions yet.\nPaste any link above to route a site via VPN or direct.",
+
+  "networkRoamingTitle": "Networks & roaming",
+  "networkRoamingSubtitle": "Wi-Fi ↔ Cellular auto-adaptation",
+  "networkRoamingCurrentTitle": "Current network",
+  "networkRoamingSmartTitle": "Smart network handover",
+  "networkRoamingSmartDesc": "Seamlessly adapts connection and MTU when moving between Wi-Fi and mobile data",
+  "networkRoamingCellularStealthTitle": "Cellular stealth protection",
+  "networkRoamingCellularStealthDesc": "Prioritizes TCP stealth on cellular to bypass carrier UDP throttling",
+  "networkRoamingTrustedTitle": "Trusted network",
+  "networkRoamingTrustedDesc": "Mark this network as trusted",
+  "networkRoamingMakeTrusted": "Mark as trusted",
+  "networkRoamingIsTrusted": "Trusted network (active)",
+  "networkRoamingMtuLabel": "MTU: {mtu}",
+  "networkRoamingMtuAuto": "Auto (1360 cellular / 1500 Wi-Fi)",
+  "networkRoamingCaptiveDetected": "Warning: Wi-Fi captive portal detected",
+  "networkRoamingHistoryTitle": "Network history & memory",
+  "networkRoamingHistoryEmpty": "No network history recorded yet",
+  "networkRoamingClearHistory": "Clear network memory",
+  "networkRoamingHistoryCleared": "Network memory cleared",
+  "networkRoamingStatusActive": "Adaptive",
+  "networkRoamingStatusOff": "Disabled"
 }

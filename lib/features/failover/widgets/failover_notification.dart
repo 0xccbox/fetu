@@ -169,6 +169,8 @@ class _FailoverNotificationState extends State<FailoverNotification>
         return (AppColors.statusError, Icons.error_outline);
       case FailoverReason.manual:
         return (theme.colorScheme.primary, Icons.swap_horiz);
+      case FailoverReason.networkChange:
+        return (AppColors.accentWarm, Icons.wifi_protected_setup_rounded);
     }
   }
 }

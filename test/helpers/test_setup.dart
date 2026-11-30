@@ -11,6 +11,7 @@ import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dar
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
+import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
@@ -133,6 +134,12 @@ Future<void> setupTestDependencies({
   sl.registerLazySingleton<NetworkProfileMemory>(() => networkMemory);
   sl.registerLazySingleton<SmartNodeScorer>(() => scorer);
   sl.registerLazySingleton<ServerListController>(() => serverListController);
+
+  final roamingController = NetworkRoamingController(
+    memory: networkMemory,
+    storage: testStorage,
+  );
+  sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
 
   // 8. Регистрируем контроллер диагностики (ФАЗА 10): зонд без сети.
   sl.registerLazySingleton<DiagnosticsController>(

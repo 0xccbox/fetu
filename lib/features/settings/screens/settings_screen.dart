@@ -6,6 +6,8 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../diagnostics/controllers/diagnostics_controller.dart';
 import '../../diagnostics/widgets/diagnostics_sheet.dart';
+import '../../servers/controllers/network_roaming_controller.dart';
+import '../../servers/widgets/network_roaming_sheet.dart';
 import '../../split_tunnel/controllers/split_tunnel_controller.dart';
 import '../../split_tunnel/widgets/rule_l10n.dart';
 import '../../split_tunnel/widgets/split_tunnel_sheet.dart';
@@ -42,6 +44,10 @@ class SettingsScreen extends StatelessWidget {
     final settings = context.watch<SettingsController>();
     final split = context.watch<SplitTunnelController>();
     final diag = context.watch<DiagnosticsController>();
+    NetworkRoamingController? roaming;
+    try {
+      roaming = context.watch<NetworkRoamingController>();
+    } catch (_) {}
 
     final modeLabel = switch (settings.mode) {
       UiExperienceMode.simple => l10n.modeSimpleTitle,
@@ -49,6 +55,9 @@ class SettingsScreen extends StatelessWidget {
     };
 
     final splitLabel = split.mode.shortLabel(l10n);
+    final roamingLabel = roaming?.isSmartRoamingEnabled ?? true
+        ? l10n.networkRoamingStatusActive
+        : l10n.networkRoamingStatusOff;
 
     final realDelay = diag.realDelayMs;
     final diagLabel =
@@ -100,21 +109,43 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
 
-            // 2. СЕТЬ И ПРАВИЛА (Сплит-туннель)
+            // 2. СЕТЬ И ПРАВИЛА (Сплит-туннель и Роуминг)
             SettingsSection(title: l10n.settingsSectionNetwork),
             SettingsCard(
-              child: SettingsRow(
-                leading: const SettingsIconBadge(
-                  icon: Icons.alt_route_rounded,
-                  color: AppColors.accentWarm,
-                ),
-                title: l10n.splitTitle,
-                subtitle: l10n.settingsSplitSubtitle,
-                trailing: SettingsValuePill(
-                  label: splitLabel,
-                  onTap: () => showSplitTunnelSheet(context),
-                ),
-                onTap: () => showSplitTunnelSheet(context),
+              child: Column(
+                children: [
+                  SettingsRow(
+                    leading: const SettingsIconBadge(
+                      icon: Icons.alt_route_rounded,
+                      color: AppColors.accentWarm,
+                    ),
+                    title: l10n.splitTitle,
+                    subtitle: l10n.settingsSplitSubtitle,
+                    trailing: SettingsValuePill(
+                      label: splitLabel,
+                      onTap: () => showSplitTunnelSheet(context),
+                    ),
+                    onTap: () => showSplitTunnelSheet(context),
+                  ),
+                  Divider(
+                    height: 1,
+                    indent: 56,
+                    color: theme.dividerColor.withOpacity(0.3),
+                  ),
+                  SettingsRow(
+                    leading: const SettingsIconBadge(
+                      icon: Icons.wifi_protected_setup_rounded,
+                      color: AppColors.accentCool,
+                    ),
+                    title: l10n.networkRoamingTitle,
+                    subtitle: l10n.networkRoamingSubtitle,
+                    trailing: SettingsValuePill(
+                      label: roamingLabel,
+                      onTap: () => showNetworkRoamingSheet(context),
+                    ),
+                    onTap: () => showNetworkRoamingSheet(context),
+                  ),
+                ],
               ),
             ),
 

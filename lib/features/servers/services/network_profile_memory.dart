@@ -1,84 +1,44 @@
-/// Память лучших протоколов и каскадов для разных сетевых профилей
-/// (Wi-Fi BSSID / мобильный оператор MCC-MNC).
+/// Память сетевых профилей (Wi-Fi, сотовая связь, операторы).
 ///
-/// Предотвращает повторный перебор заведомо заблокированных в данной сети
-/// протоколов при смене Wi-Fi ↔ LTE.
+/// Сохраняет статистику успешности и блокировок протоколов с затуханием,
+/// предотвращая повторный перебор заведомо заблокированных в данной сети протоколов.
 library;
 
 import 'dart:convert';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart';
-import 'package:network_info_plus/network_info_plus.dart';
-
 import '../../../core/constants/server_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../connection/models/server_node.dart';
+import '../models/network_kind.dart';
+import '../models/network_profile.dart';
+import '../models/network_snapshot.dart';
+import 'network_probe_service.dart';
+
+export '../models/network_kind.dart';
+export '../models/network_profile.dart'
+    show NetworkProfile, NetworkProfilePreference;
+export '../models/network_snapshot.dart';
+export '../models/protocol_network_stats.dart';
 
 /// Инъектируемый провайдер отпечатка текущей сети (для тестов).
 typedef NetworkFingerprintProvider = Future<String> Function();
 
-/// Сохранённый профиль предпочтительного протокола для конкретной сети.
-@immutable
-class NetworkProfilePreference {
-  /// Создаёт запись предпочтения.
-  const NetworkProfilePreference({
-    required this.fingerprint,
-    required this.protocol,
-    this.relayId,
-    required this.updatedAt,
-  });
-
-  /// Хешированный отпечаток сети (`wifi:<sha256>` / `cell:<mcc_mnc>` / `default`).
-  final String fingerprint;
-
-  /// Протокол, стабильно работавший в этой сети.
-  final ProtocolType protocol;
-
-  /// Входной каскадный релей (если использовался).
-  final String? relayId;
-
-  /// Время последнего подтверждения.
-  final DateTime updatedAt;
-
-  /// Восстанавливает запись из JSON.
-  factory NetworkProfilePreference.fromJson(Map<String, dynamic> json) =>
-      NetworkProfilePreference(
-        fingerprint: json['fingerprint'] as String? ?? 'default',
-        protocol: ProtocolType.values.firstWhere(
-          (p) => p.name == json['protocol'],
-          orElse: () => ProtocolType.vlessReality,
-        ),
-        relayId: json['relay_id'] as String?,
-        updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0),
-      );
-
-  /// Сериализует запись в JSON.
-  Map<String, dynamic> toJson() => {
-        'fingerprint': fingerprint,
-        'protocol': protocol.name,
-        if (relayId != null) 'relay_id': relayId,
-        'updated_at': updatedAt.toIso8601String(),
-      };
-}
-
-/// Сервис памяти сетевых профилей.
+/// Сервис памяти сетевых профилей и статистики протоколов.
 class NetworkProfileMemory {
   /// Создаёт сервис памяти сети.
   NetworkProfileMemory({
     KeyValueStorage? storage,
     NetworkFingerprintProvider? fingerprintProvider,
+    NetworkProbeService? probeService,
   })  : _storage = storage,
-        _fingerprintProvider =
-            fingerprintProvider ?? _defaultFingerprintProvider;
+        _probeService = probeService ?? NetworkProbeService(),
+        _fingerprintProvider = fingerprintProvider;
 
   final KeyValueStorage? _storage;
-  final NetworkFingerprintProvider _fingerprintProvider;
+  final NetworkProbeService _probeService;
+  final NetworkFingerprintProvider? _fingerprintProvider;
 
-  final Map<String, NetworkProfilePreference> _cache =
-      <String, NetworkProfilePreference>{};
+  final Map<String, NetworkProfile> _profiles = <String, NetworkProfile>{};
   bool _loaded = false;
 
   /// Загружает сохранённые профили из хранилища.
@@ -96,7 +56,7 @@ class NetworkProfileMemory {
       if (decoded is! Map<String, dynamic>) return;
       for (final entry in decoded.entries) {
         if (entry.value is Map<String, dynamic>) {
-          _cache[entry.key] = NetworkProfilePreference.fromJson(
+          _profiles[entry.key] = NetworkProfile.fromJson(
             entry.value as Map<String, dynamic>,
           );
         }
@@ -106,37 +66,179 @@ class NetworkProfileMemory {
     }
   }
 
-  /// Возвращает обезличенный отпечаток текущей сети (`wifi:<sha256>` / `cell` / `default`).
+  /// Возвращает обезличенный отпечаток текущей сети.
   Future<String> currentFingerprint() async {
-    try {
-      return await _fingerprintProvider();
-    } catch (_) {
-      return 'default';
+    if (_fingerprintProvider != null) {
+      try {
+        return await _fingerprintProvider();
+      } catch (_) {
+        return 'default';
+      }
     }
+    final snapshot = await _probeService.probeCurrentNetwork();
+    return snapshot.fingerprint;
   }
 
-  /// Возвращает запомненный лучший протокол для текущей сети (или для [fingerprint]).
+  /// Возвращает текущий снимок сети.
+  Future<NetworkSnapshot> currentSnapshot({bool checkCaptive = false}) async {
+    return _probeService.probeCurrentNetwork(checkCaptive: checkCaptive);
+  }
+
+  /// Возвращает профиль сети по отпечатку (или текущей сети).
+  Future<NetworkProfile?> getProfile({String? fingerprint}) async {
+    await initialize();
+    final fp = fingerprint ?? await currentFingerprint();
+    return _profiles[fp];
+  }
+
+  /// Возвращает предпочтительный протокол для текущей сети (обратная совместимость).
   Future<NetworkProfilePreference?> getPreferred({String? fingerprint}) async {
     await initialize();
     final fp = fingerprint ?? await currentFingerprint();
-    return _cache[fp];
+    final profile = _profiles[fp];
+    return profile?.toPreference();
   }
 
-  /// Фиксирует успешную работу [protocol] (и опционально [relayId]) в текущей сети.
+  /// Выбирает лучший протокол для текущей сети из списка доступных [candidates].
+  Future<ProtocolType> selectBestProtocol(
+    List<ProtocolType> candidates, {
+    String? fingerprint,
+    DateTime? now,
+  }) async {
+    if (candidates.isEmpty) return ProtocolType.vlessReality;
+    if (candidates.length == 1) return candidates.first;
+
+    await initialize();
+    final fp = fingerprint ?? await currentFingerprint();
+    final profile = _profiles[fp];
+    if (profile == null) {
+      // Если профиль ещё не сохранён, но известно, что сеть сотовая —
+      // ставим в приоритет TCP (Reality), если UDP не подтверждён
+      final snapshot = await currentSnapshot();
+      if (snapshot.kind.isCellular) {
+        final firstTcp = candidates.where((p) => p.isTcp).firstOrNull;
+        if (firstTcp != null) return firstTcp;
+      }
+      return candidates.first;
+    }
+    return profile.selectBestProtocol(candidates, now: now);
+  }
+
+  /// Фиксирует успешную работу [protocol] в сети.
   Future<void> recordSuccess({
     required ProtocolType protocol,
     String? relayId,
+    int? latencyMs,
     String? fingerprint,
+    DateTime? at,
   }) async {
     await initialize();
     final fp = fingerprint ?? await currentFingerprint();
-    _cache[fp] = NetworkProfilePreference(
-      fingerprint: fp,
+    final timestamp = at ?? DateTime.now();
+
+    final existing = _profiles[fp];
+    final kind = _inferKind(fp);
+    final displayName = existing?.displayName ?? _inferDisplayName(fp, kind);
+
+    final profile = (existing ??
+            NetworkProfile(
+              fingerprint: fp,
+              kind: kind,
+              displayName: displayName,
+              updatedAt: timestamp,
+            ))
+        .recordSuccess(
       protocol: protocol,
       relayId: relayId,
-      updatedAt: DateTime.now(),
+      latencyMs: latencyMs,
+      at: timestamp,
     );
+
+    _profiles[fp] = profile;
     await _persist();
+  }
+
+  /// Фиксирует сбой подключения или глушение протокола в сети.
+  Future<void> recordFailure({
+    required ProtocolType protocol,
+    String? fingerprint,
+    DateTime? at,
+  }) async {
+    await initialize();
+    final fp = fingerprint ?? await currentFingerprint();
+    final timestamp = at ?? DateTime.now();
+
+    final existing = _profiles[fp];
+    final kind = _inferKind(fp);
+    final displayName = existing?.displayName ?? _inferDisplayName(fp, kind);
+
+    final profile = (existing ??
+            NetworkProfile(
+              fingerprint: fp,
+              kind: kind,
+              displayName: displayName,
+              updatedAt: timestamp,
+            ))
+        .recordFailure(
+      protocol: protocol,
+      at: timestamp,
+    );
+
+    _profiles[fp] = profile;
+    await _persist();
+  }
+
+  /// Помечает сеть как доверенную (например, домашний Wi-Fi).
+  Future<void> setTrusted(String fingerprint, bool isTrusted) async {
+    await initialize();
+    final existing = _profiles[fingerprint];
+    final kind = _inferKind(fingerprint);
+    final displayName =
+        existing?.displayName ?? _inferDisplayName(fingerprint, kind);
+    final profile = (existing ??
+            NetworkProfile(
+              fingerprint: fingerprint,
+              kind: kind,
+              displayName: displayName,
+              updatedAt: DateTime.now(),
+            ))
+        .copyWith(isTrusted: isTrusted);
+    _profiles[fingerprint] = profile;
+    await _persist();
+  }
+
+  /// Задаёт кастомный MTU для сети.
+  Future<void> setCustomMtu(String fingerprint, int? mtu) async {
+    await initialize();
+    final existing = _profiles[fingerprint];
+    final kind = _inferKind(fingerprint);
+    final displayName =
+        existing?.displayName ?? _inferDisplayName(fingerprint, kind);
+    final profile = (existing ??
+            NetworkProfile(
+              fingerprint: fingerprint,
+              kind: kind,
+              displayName: displayName,
+              updatedAt: DateTime.now(),
+            ))
+        .copyWith(customMtu: mtu);
+    _profiles[fingerprint] = profile;
+    await _persist();
+  }
+
+  /// Возвращает все сохранённые профили.
+  Future<List<NetworkProfile>> getAllProfiles() async {
+    await initialize();
+    return List.unmodifiable(_profiles.values);
+  }
+
+  /// Очищает сохранённую память сетей.
+  Future<void> clear() async {
+    _profiles.clear();
+    final storage = _storage;
+    if (storage != null) {
+      await storage.delete(key: ServerConstants.networkMemoryStorageKey);
+    }
   }
 
   Future<void> _persist() async {
@@ -144,7 +246,7 @@ class NetworkProfileMemory {
     if (storage == null) return;
     try {
       final encoded = jsonEncode({
-        for (final entry in _cache.entries) entry.key: entry.value.toJson(),
+        for (final entry in _profiles.entries) entry.key: entry.value.toJson(),
       });
       await storage.write(
         key: ServerConstants.networkMemoryStorageKey,
@@ -153,24 +255,19 @@ class NetworkProfileMemory {
     } catch (_) {}
   }
 
-  static Future<String> _defaultFingerprintProvider() async {
-    try {
-      final results = await Connectivity().checkConnectivity();
-      if (results.contains(ConnectivityResult.wifi)) {
-        final bssid = await NetworkInfo().getWifiBSSID();
-        if (bssid != null && bssid.isNotEmpty) {
-          final hash = sha256.convert(utf8.encode(bssid)).toString();
-          return 'wifi:${hash.substring(0, 16)}';
-        }
-        return 'wifi:generic';
-      }
-      if (results.contains(ConnectivityResult.mobile)) {
-        return 'cell:mobile';
-      }
-      if (results.contains(ConnectivityResult.ethernet)) {
-        return 'eth:wired';
-      }
-    } catch (_) {}
-    return 'default';
+  static NetworkKind _inferKind(String fingerprint) {
+    if (fingerprint.startsWith('wifi:')) return NetworkKind.wifi;
+    if (fingerprint.startsWith('cell:')) return NetworkKind.cellular;
+    if (fingerprint.startsWith('eth:')) return NetworkKind.ethernet;
+    return NetworkKind.other;
+  }
+
+  static String _inferDisplayName(String fingerprint, NetworkKind kind) {
+    return switch (kind) {
+      NetworkKind.wifi => 'Сеть Wi-Fi',
+      NetworkKind.cellular => 'Мобильный интернет',
+      NetworkKind.ethernet => 'Проводная сеть',
+      _ => 'Подключение к сети',
+    };
   }
 }

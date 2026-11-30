@@ -9,6 +9,7 @@ import '../../connection/models/server_node.dart';
 import 'provider_cabinet.dart';
 import 'subscription_branding.dart';
 import 'subscription_cascade.dart';
+import 'subscription_network_hints.dart';
 import 'subscription_node.dart';
 import 'subscription_split_tunnel.dart';
 
@@ -61,6 +62,7 @@ class Subscription {
     this.update,
     this.splitTunnel,
     this.cascade,
+    this.networkHints,
     this.branding,
     this.cabinet,
   });
@@ -91,6 +93,9 @@ class Subscription {
 
   /// Конфигурация мульти-каскадов (`features.cascade`).
   final SubscriptionCascade? cascade;
+
+  /// Подсказки сетевых параметров под разные сети (`features.network_hints`).
+  final SubscriptionNetworkHints? networkHints;
 
   /// White-label брендинг.
   final SubscriptionBranding? branding;
@@ -143,6 +148,7 @@ class Subscription {
         ]),
         splitTunnel: _splitTunnelFrom(json),
         cascade: _cascadeFrom(json),
+        networkHints: _networkHintsFrom(json),
         branding: json['branding'] is Map<String, dynamic>
             ? SubscriptionBranding.fromJson(
                 json['branding'] as Map<String, dynamic>,
@@ -171,6 +177,19 @@ class Subscription {
     return SubscriptionCascade.fromJson(cascade);
   }
 
+  static SubscriptionNetworkHints? _networkHintsFrom(
+    Map<String, dynamic> json,
+  ) {
+    final features = json['features'];
+    if (features is! Map<String, dynamic>) return null;
+    final hints = features['network_hints'] ?? features['hints'];
+    if (hints is! Map<String, dynamic> && hints is! List) return null;
+    if (hints is List) {
+      return SubscriptionNetworkHints.fromJson({'rules': hints});
+    }
+    return SubscriptionNetworkHints.fromJson(hints as Map<String, dynamic>);
+  }
+
   /// Возвращает список входных каскадных узлов для выходного узла [node].
   List<ServerNode> resolveRelayCandidates(SubscriptionNode node) =>
       cascade?.resolveRelayServerNodes(node.id) ?? const <ServerNode>[];
@@ -187,6 +206,7 @@ class Subscription {
         'features': {
           if (splitTunnel != null) 'split_tunnel': splitTunnel!.toJson(),
           if (cascade != null) 'cascade': cascade!.toJson(),
+          if (networkHints != null) 'network_hints': networkHints!.toJson(),
         },
         if (branding != null) 'branding': branding!.toJson(),
         if (cabinet != null) ...cabinet!.toJson(),

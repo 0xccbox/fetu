@@ -28,11 +28,20 @@ class LatencySampler {
   final LatencyProbe _probe;
   final void Function(int? milliseconds) _onSample;
   final Duration _firstDelay;
-  final Duration _interval;
+  Duration _interval;
 
   Timer? _timer;
   bool _busy = false;
   int _generation = 0;
+
+  /// Текущий интервал замеров.
+  Duration get interval => _interval;
+
+  /// Обновляет интервал фоновых замеров (например, для экономии батареи на сотовой сети).
+  void updateInterval(Duration newInterval) {
+    if (_interval == newInterval) return;
+    _interval = newInterval;
+  }
 
   /// Запущен ли сэмплер.
   bool get isRunning => _timer != null;

@@ -62,4 +62,7 @@ enum FailoverReason {
 
   /// Ручное переключение пользователем
   manual,
+
+  /// Смена сети (Wi-Fi ↔ LTE)
+  networkChange,
 }

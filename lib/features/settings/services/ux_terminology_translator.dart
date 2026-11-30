@@ -75,6 +75,8 @@ abstract final class UxTerminologyTranslator {
           FailoverReason.blocked => l10n.failoverReasonBlockedSimple,
           FailoverReason.handshakeFailed => l10n.failoverReasonHandshakeSimple,
           FailoverReason.manual => l10n.failoverReasonManual,
+          FailoverReason.networkChange =>
+            l10n.failoverReasonNetworkChangeSimple,
         },
       UiExperienceMode.advanced => switch (event.reason) {
           FailoverReason.timeout =>
@@ -86,6 +88,8 @@ abstract final class UxTerminologyTranslator {
           FailoverReason.handshakeFailed =>
             l10n.failoverReasonHandshakeAdvanced(protocol),
           FailoverReason.manual => l10n.failoverReasonManual,
+          FailoverReason.networkChange =>
+            l10n.failoverReasonNetworkChangeAdvanced(protocol),
         },
     };
   }

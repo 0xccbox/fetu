@@ -328,6 +328,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get failoverReasonManual => 'Manual switch';
 
   @override
+  String get failoverReasonNetworkChangeSimple =>
+      'Network changed — adapted connection to carrier';
+
+  @override
+  String failoverReasonNetworkChangeAdvanced(String protocol) {
+    return 'Network change: switched to $protocol';
+  }
+
+  @override
   String failoverSwitchedTo(String protocol) {
     return 'Switching to $protocol…';
   }
@@ -1156,4 +1165,70 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get routingEmptyExceptions =>
       'No personal exceptions yet.\nPaste any link above to route a site via VPN or direct.';
+
+  @override
+  String get networkRoamingTitle => 'Networks & roaming';
+
+  @override
+  String get networkRoamingSubtitle => 'Wi-Fi ↔ Cellular auto-adaptation';
+
+  @override
+  String get networkRoamingCurrentTitle => 'Current network';
+
+  @override
+  String get networkRoamingSmartTitle => 'Smart network handover';
+
+  @override
+  String get networkRoamingSmartDesc =>
+      'Seamlessly adapts connection and MTU when moving between Wi-Fi and mobile data';
+
+  @override
+  String get networkRoamingCellularStealthTitle =>
+      'Cellular stealth protection';
+
+  @override
+  String get networkRoamingCellularStealthDesc =>
+      'Prioritizes TCP stealth on cellular to bypass carrier UDP throttling';
+
+  @override
+  String get networkRoamingTrustedTitle => 'Trusted network';
+
+  @override
+  String get networkRoamingTrustedDesc => 'Mark this network as trusted';
+
+  @override
+  String get networkRoamingMakeTrusted => 'Mark as trusted';
+
+  @override
+  String get networkRoamingIsTrusted => 'Trusted network (active)';
+
+  @override
+  String networkRoamingMtuLabel(int mtu) {
+    return 'MTU: $mtu';
+  }
+
+  @override
+  String get networkRoamingMtuAuto => 'Auto (1360 cellular / 1500 Wi-Fi)';
+
+  @override
+  String get networkRoamingCaptiveDetected =>
+      'Warning: Wi-Fi captive portal detected';
+
+  @override
+  String get networkRoamingHistoryTitle => 'Network history & memory';
+
+  @override
+  String get networkRoamingHistoryEmpty => 'No network history recorded yet';
+
+  @override
+  String get networkRoamingClearHistory => 'Clear network memory';
+
+  @override
+  String get networkRoamingHistoryCleared => 'Network memory cleared';
+
+  @override
+  String get networkRoamingStatusActive => 'Adaptive';
+
+  @override
+  String get networkRoamingStatusOff => 'Disabled';
 }

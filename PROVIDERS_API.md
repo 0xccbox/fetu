@@ -28,7 +28,8 @@
   "nodes": [ /* список выходных узлов */ ],
   "features": {
     "split_tunnel": { /* режимы, .srs rule_sets, инлайн-правила */ },
-    "cascade": { /* мульти-каскадные входные релеи */ }
+    "cascade": { /* мульти-каскадные входные релеи */ },
+    "network_hints": { /* рекомендации MTU и протоколов под разные сети */ }
   },
   "branding": { /* white-label логотипы, ссылки, smart_selection */ },
   "account": { /* тариф, трафик, устройства, биллинг */ },
@@ -224,7 +225,47 @@ sha256sum unblock.srs
 
 ---
 
-## 5. Брендинг, кабинет и умный выбор (`branding`, `account`, `announcements`)
+## 5. Подсказки параметров сети (`features.network_hints`)
+
+Блок позволяет провайдеру передавать рекомендации по оптимальному протоколу и MTU для конкретных условий подключения (например, сотовая связь или мобильный оператор).
+
+```json
+{
+  "features": {
+    "network_hints": {
+      "enabled": true,
+      "rules": [
+        {
+          "network_type": "cellular",
+          "recommended_protocol": "vless_reality",
+          "port": 443,
+          "mtu": 1360
+        },
+        {
+          "network_type": "cellular",
+          "carrier": "turkcell",
+          "recommended_protocol": "naive",
+          "port": 8443,
+          "mtu": 1380
+        },
+        {
+          "network_type": "wifi",
+          "recommended_protocol": "hysteria2",
+          "port": 443,
+          "mtu": 1500
+        }
+      ]
+    }
+  }
+}
+```
+
+- Подсказки применяются автоматически при смене физической сети (хэндовер без разрыва соединения).
+- Если у пользователя в настройках роуминга вручную закреплён протокол или задан кастомный MTU, выбор пользователя **всегда имеет наивысший приоритет**.
+
+---
+
+## 6. Брендинг, кабинет и умный выбор (`branding`, `account`, `announcements`)
 
 ```json
 {
@@ -267,7 +308,7 @@ sha256sum unblock.srs
 
 ---
 
-## 6. Зашифрованные ваучеры (`vpn://subscribe`)
+## 7. Зашифрованные ваучеры (`vpn://subscribe`)
 
 Формат ссылки для передачи подписки без открытого HTTP-endpoint:
 

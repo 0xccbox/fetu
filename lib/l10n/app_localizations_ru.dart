@@ -328,6 +328,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get failoverReasonManual => 'Ручное переключение';
 
   @override
+  String get failoverReasonNetworkChangeSimple =>
+      'Сеть сменилась — адаптировали канал под нового оператора';
+
+  @override
+  String failoverReasonNetworkChangeAdvanced(String protocol) {
+    return 'Смена сети: переход на $protocol';
+  }
+
+  @override
   String failoverSwitchedTo(String protocol) {
     return 'Переключение на $protocol…';
   }
@@ -1154,4 +1163,69 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get routingEmptyExceptions =>
       'Личных исключений пока нет.\nВставьте любую ссылку выше, чтобы направить сайт через VPN или напрямую.';
+
+  @override
+  String get networkRoamingTitle => 'Сети и роуминг';
+
+  @override
+  String get networkRoamingSubtitle => 'Адаптация Wi-Fi ↔ Сотовая связь';
+
+  @override
+  String get networkRoamingCurrentTitle => 'Текущая сеть';
+
+  @override
+  String get networkRoamingSmartTitle => 'Умная смена сети';
+
+  @override
+  String get networkRoamingSmartDesc =>
+      'Бесшовно адаптирует туннель и MTU при переходе с Wi-Fi на сотовую связь';
+
+  @override
+  String get networkRoamingCellularStealthTitle => 'Защита сотовой связи';
+
+  @override
+  String get networkRoamingCellularStealthDesc =>
+      'На мобильном интернете отдаёт приоритет TCP-стелс для защиты от глушения UDP';
+
+  @override
+  String get networkRoamingTrustedTitle => 'Доверенная сеть';
+
+  @override
+  String get networkRoamingTrustedDesc => 'Пометить эту сеть как доверенную';
+
+  @override
+  String get networkRoamingMakeTrusted => 'Сделать доверенной';
+
+  @override
+  String get networkRoamingIsTrusted => 'Доверенная сеть (активна)';
+
+  @override
+  String networkRoamingMtuLabel(int mtu) {
+    return 'MTU: $mtu';
+  }
+
+  @override
+  String get networkRoamingMtuAuto => 'Авто (1360 сотовая / 1500 Wi-Fi)';
+
+  @override
+  String get networkRoamingCaptiveDetected =>
+      'Внимание: обнаружен портал авторизации Wi-Fi';
+
+  @override
+  String get networkRoamingHistoryTitle => 'История и память сетей';
+
+  @override
+  String get networkRoamingHistoryEmpty => 'История подключений пуста';
+
+  @override
+  String get networkRoamingClearHistory => 'Очистить историю сетей';
+
+  @override
+  String get networkRoamingHistoryCleared => 'История сетей очищена';
+
+  @override
+  String get networkRoamingStatusActive => 'Адаптивная';
+
+  @override
+  String get networkRoamingStatusOff => 'Выключена';
 }

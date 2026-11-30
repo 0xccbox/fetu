@@ -46,6 +46,7 @@ class VpnConnectionService {
   List<SplitRule> _currentSplitRules = const <SplitRule>[];
   List<LocalRuleSetRef> _currentRuleSets = const <LocalRuleSetRef>[];
   RoutingSnapshot? _currentRouting;
+  int? _currentTunMtu;
 
   final _stateController = StreamController<ConnectionState>.broadcast();
   final _coreErrorController = StreamController<String>.broadcast();
@@ -95,8 +96,6 @@ class VpnConnectionService {
     );
     if (_channel != null) {
       _subscribeToNativeEvents();
-      // Нативный сервис мог пережить рестарт процесса приложения —
-      // синхронизируем стартовое состояние.
       unawaited(_syncInitialState());
     }
   }
@@ -128,13 +127,19 @@ class VpnConnectionService {
   /// Порт первого доступного TCP-канала текущего узла (для canary-проверки).
   int? get canaryTcpPort {
     for (final node in _protocolCandidates) {
-      if (!node.protocol.isTcp) continue;
-      if (!SingBoxConfigGenerator.canGenerate(node)) continue;
-      final port = node.config['port'] ?? node.config['server_port'];
-      if (port is int && port > 0) return port;
+      if (node.protocol.isTcp && SingBoxConfigGenerator.canGenerate(node)) {
+        final port = node.config['port'] ?? node.config['server_port'];
+        if (port is int && port > 0) return port;
+      }
     }
     return null;
   }
+
+  /// Текущий размер MTU для TUN-интерфейса.
+  int? get currentTunMtu => _currentTunMtu;
+
+  /// Задаёт размер MTU для TUN-интерфейса.
+  void setTunMtu(int? mtu) => _currentTunMtu = mtu;
 
   /// Подписаться на события из нативного слоя.
   void _subscribeToNativeEvents() {
@@ -172,9 +177,7 @@ class VpnConnectionService {
   }
 
   void _handleNativeError(String error) {
-    if (kDebugMode) {
-      debugPrint('[VpnConnectionService] Native error received');
-    }
+    if (kDebugMode) debugPrint('[VpnConnectionService] Native error received');
     _coreErrorController.add(error);
     _setState(ConnectionState.error);
   }
@@ -182,26 +185,18 @@ class VpnConnectionService {
   void _setState(ConnectionState next) {
     if (_currentState == next) return;
     _currentState = next;
-    if (!_stateController.isClosed) {
-      _stateController.add(next);
-    }
+    if (!_stateController.isClosed) _stateController.add(next);
   }
 
-  /// Синхронизирует состояние с нативным слоем при старте.
-  ///
-  /// Отказ канала не фатален (песочница/тест без нативного кода).
   Future<void> _syncInitialState() async {
     final channel = _channel;
     if (channel == null) return;
     try {
-      _setState(
-        ConnectionNativeEvents.mapNativeStatus(await channel.getStatus()),
-      );
+      final status = await channel.getStatus();
+      _setState(ConnectionNativeEvents.mapNativeStatus(status));
     } catch (e) {
       if (kDebugMode) {
-        debugPrint(
-          '[VpnConnectionService] Initial state sync skipped: ${e.runtimeType}',
-        );
+        debugPrint('[VpnConnectionService] Initial state sync skipped');
       }
     }
   }
@@ -229,18 +224,7 @@ class VpnConnectionService {
   void _flushPendingRulesReload() {
     if (!_pendingRulesReload) return;
     _pendingRulesReload = false;
-    unawaited(
-      applySplitRules().then(
-        (_) {},
-        onError: (Object e) {
-          if (kDebugMode) {
-            debugPrint(
-              '[VpnConnectionService] Pending rules reload failed: ${e.runtimeType}',
-            );
-          }
-        },
-      ),
-    );
+    unawaited(applySplitRules().then((_) {}, onError: (_) {}));
   }
 
   /// Проверить доступность VPN на устройстве.
@@ -307,6 +291,7 @@ class VpnConnectionService {
         splitRules: _currentSplitRules,
         ruleSets: _currentRuleSets,
         routing: _currentRouting,
+        tunMtu: _currentTunMtu,
       );
       _currentNode = await _relayResolver.connectWithRelayFallback(
         channel: _channel!,
@@ -314,6 +299,7 @@ class VpnConnectionService {
         splitRules: _currentSplitRules,
         ruleSets: _currentRuleSets,
         routing: _currentRouting,
+        tunMtu: _currentTunMtu,
       );
     } catch (e) {
       _setState(ConnectionState.error);
@@ -330,10 +316,8 @@ class VpnConnectionService {
       await Future.delayed(const Duration(seconds: 2));
       _setState(ConnectionState.connected);
       _connectionStartTime = DateTime.now();
-      _mockTracker.start((metrics) {
-        if (_currentState == ConnectionState.connected) {
-          _currentMetrics = metrics;
-        }
+      _mockTracker.start((m) {
+        if (_currentState == ConnectionState.connected) _currentMetrics = m;
       });
       _flushPendingRulesReload();
     } catch (e) {
@@ -410,6 +394,7 @@ class VpnConnectionService {
       splitRules: _currentSplitRules,
       ruleSets: _currentRuleSets,
       routing: _currentRouting,
+      tunMtu: _currentTunMtu,
     );
     if (switched && _currentState == ConnectionState.error) {
       _setState(ConnectionState.connected);
@@ -462,7 +447,27 @@ class VpnConnectionService {
       ruleSets: _currentRuleSets,
       routing: _currentRouting,
       relayNode: _relayResolver.currentRelayNode,
+      tunMtu: _currentTunMtu,
     );
+  }
+
+  /// Выполняет сетевой хэндовер без разрыва соединения (Zero-Drop Live Reload).
+  Future<void> handoverNetwork({
+    ProtocolType? targetProtocol,
+    int? suggestedMtu,
+    Duration? latencyInterval,
+  }) async {
+    if (latencyInterval != null) {
+      _latencySampler.updateInterval(latencyInterval);
+    }
+    final mtuChanged = suggestedMtu != null && suggestedMtu != _currentTunMtu;
+    if (suggestedMtu != null) _currentTunMtu = suggestedMtu;
+
+    if (targetProtocol != null && targetProtocol != _currentNode?.protocol) {
+      await switchProtocol(targetProtocol);
+    } else if (mtuChanged && _canReloadTunnel) {
+      await applySplitRules();
+    }
   }
 
   /// Применяет новые правила раздельного туннелирования без разрыва (Zero-Drop).

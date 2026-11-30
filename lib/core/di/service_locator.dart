@@ -11,6 +11,8 @@ import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
+import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
@@ -18,6 +20,7 @@ import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dar
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
+import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/services/last_server_memory.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
@@ -75,6 +78,13 @@ Future<void> setupDependencies() async {
   } catch (_) {}
   sl.registerLazySingleton<SettingsController>(() => settingsController);
 
+  // 4.5. Память сетевых профилей (Wi-Fi/Cellular) и статистика протоколов.
+  final networkMemory = NetworkProfileMemory(storage: sl<KeyValueStorage>());
+  try {
+    await networkMemory.initialize();
+  } catch (_) {}
+  sl.registerLazySingleton<NetworkProfileMemory>(() => networkMemory);
+
   // 5. Регистрируем менеджер .srs кэша (правило 32, дисковое хранение), failover и VPN service.
   sl.registerLazySingleton<RuleSetCacheManager>(
     () => RuleSetCacheManager(
@@ -101,10 +111,32 @@ Future<void> setupDependencies() async {
     final failover = sl<FailoverOrchestrator>();
     failover.bindSwitchHandler(service.switchProtocol);
     failover.bindRelaySwitchHandler(service.switchToBackupRelay);
+    failover.failoverEvents.listen((event) {
+      unawaited(
+        sl<NetworkProfileMemory>().recordFailure(protocol: event.fromProtocol),
+      );
+      unawaited(
+        sl<NetworkProfileMemory>().recordSuccess(protocol: event.toProtocol),
+      );
+      if (sl.isRegistered<NetworkChangeWatcher>()) {
+        sl<NetworkChangeWatcher>().updateTunnelState(
+          isConnected: true,
+          currentProtocol: event.toProtocol,
+          availableProtocols: service.availableProtocols,
+        );
+      }
+    });
 
     service.stateStream.listen((state) {
       final node = service.currentNode;
       if (state == ConnectionState.connected && node != null) {
+        if (sl.isRegistered<NetworkChangeWatcher>()) {
+          sl<NetworkChangeWatcher>().updateTunnelState(
+            isConnected: true,
+            currentProtocol: node.protocol,
+            availableProtocols: service.availableProtocols,
+          );
+        }
         unawaited(
           failover.start(
             node,
@@ -130,6 +162,9 @@ Future<void> setupDependencies() async {
           }
         }
       } else if (state == ConnectionState.disconnected) {
+        if (sl.isRegistered<NetworkChangeWatcher>()) {
+          sl<NetworkChangeWatcher>().updateTunnelState(isConnected: false);
+        }
         unawaited(failover.stop());
       }
     });
@@ -180,12 +215,7 @@ Future<void> setupDependencies() async {
   subscriptionController.addListener(syncProviderRouting);
 
   // 7.5. Регистрируем фичу серверов: PingService (кэш 5 мин),
-  //      NetworkProfileMemory, SmartNodeScorer и ServerListController.
-  final networkMemory = NetworkProfileMemory(storage: sl<KeyValueStorage>());
-  try {
-    await networkMemory.initialize();
-  } catch (_) {}
-  sl.registerLazySingleton<NetworkProfileMemory>(() => networkMemory);
+  //      SmartNodeScorer и ServerListController.
   final lastServerMemory = LastServerMemory(storage: sl<KeyValueStorage>());
   await lastServerMemory.initialize();
   sl.registerLazySingleton<PingService>(PingService.new);
@@ -208,6 +238,23 @@ Future<void> setupDependencies() async {
     ),
   );
   sl.registerLazySingleton<ServerListController>(() => serverListController);
+
+  // 7.6. Роуминг сетей и авто-хэндовер Wi-Fi ↔ Сотовая связь
+  final roamingController = NetworkRoamingController(
+    memory: sl<NetworkProfileMemory>(),
+    storage: sl<KeyValueStorage>(),
+  );
+  try {
+    await roamingController.initialize();
+  } catch (_) {}
+  sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
+
+  final networkWatcher = NetworkChangeWatcher(
+    networkMemory: sl<NetworkProfileMemory>(),
+  );
+  networkWatcher.bindHandoverHandler(_handleNetworkHandover);
+  networkWatcher.start();
+  sl.registerLazySingleton<NetworkChangeWatcher>(() => networkWatcher);
 
   // 8. Регистрируем контроллер диагностики (ФАЗА 10): снимок
   //    состояния собирается здесь, в композиционном корне, — фичи
@@ -278,4 +325,40 @@ void _syncProviderRoutingPacks(
     suggestedBypassLocal: splitBlock?.bypassLocalNetwork,
     suggestedSplitDns: splitBlock?.splitDnsEnabled,
   );
+}
+
+Future<void> _handleNetworkHandover(
+  NetworkSnapshot snapshot, {
+  ProtocolType? targetProtocol,
+  int? suggestedMtu,
+}) async {
+  if (sl.isRegistered<NetworkRoamingController>()) {
+    unawaited(sl<NetworkRoamingController>().updateSnapshot(snapshot));
+    if (!sl<NetworkRoamingController>().isSmartRoamingEnabled) return;
+  }
+
+  final hints = sl.isRegistered<SubscriptionController>()
+      ? sl<SubscriptionController>().subscription?.networkHints
+      : null;
+  final matchedHint = hints?.findBestHint(snapshot);
+  final effectiveProtocol = matchedHint?.recommendedProtocol ?? targetProtocol;
+  final effectiveMtu = matchedHint?.mtu ?? suggestedMtu;
+
+  final forceCellular = sl.isRegistered<NetworkRoamingController>() &&
+      sl<NetworkRoamingController>().forceCellularStealth &&
+      snapshot.kind.isCellular;
+
+  if (sl.isRegistered<FailoverOrchestrator>()) {
+    await sl<FailoverOrchestrator>().handleNetworkChange(
+      preferredProtocol: effectiveProtocol,
+      forceTcp: forceCellular,
+    );
+  }
+
+  if (sl.isRegistered<VpnConnectionService>()) {
+    await sl<VpnConnectionService>().handoverNetwork(
+      suggestedMtu: effectiveMtu,
+      latencyInterval: snapshot.suggestedLatencyInterval,
+    );
+  }
 }
