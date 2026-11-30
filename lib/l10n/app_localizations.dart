@@ -1765,6 +1765,354 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Ядро: {mode}'**
   String reportLineCore(String mode);
+
+  /// No description provided for @routingSectionMode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Режим работы'**
+  String get routingSectionMode;
+
+  /// No description provided for @routingModeGlobalTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Весь трафик через VPN'**
+  String get routingModeGlobalTitle;
+
+  /// No description provided for @routingModeGlobalDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Максимальная приватность для всех сайтов и приложений'**
+  String get routingModeGlobalDesc;
+
+  /// No description provided for @routingModeSmartTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Умный доступ'**
+  String get routingModeSmartTitle;
+
+  /// No description provided for @routingModeSmartDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Местные сайты, банки и домашняя сеть работают напрямую, остальное — через VPN'**
+  String get routingModeSmartDesc;
+
+  /// No description provided for @routingModeSelectiveTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Только выбранные'**
+  String get routingModeSelectiveTitle;
+
+  /// No description provided for @routingModeSelectiveDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всё работает напрямую, а через VPN идут только выбранные сервисы'**
+  String get routingModeSelectiveDesc;
+
+  /// No description provided for @routingModeGlobalShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Весь VPN'**
+  String get routingModeGlobalShort;
+
+  /// No description provided for @routingModeSmartShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Умный'**
+  String get routingModeSmartShort;
+
+  /// No description provided for @routingModeSelectiveShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выборочный'**
+  String get routingModeSelectiveShort;
+
+  /// No description provided for @routingSectionPacks.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готовые пакеты'**
+  String get routingSectionPacks;
+
+  /// No description provided for @routingSectionProviderPacks.
+  ///
+  /// In ru, this message translates to:
+  /// **'От вашего провайдера'**
+  String get routingSectionProviderPacks;
+
+  /// No description provided for @routingSectionSmartOptions.
+  ///
+  /// In ru, this message translates to:
+  /// **'Умные настройки'**
+  String get routingSectionSmartOptions;
+
+  /// No description provided for @routingSectionQuickAdd.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить или добавить сайт'**
+  String get routingSectionQuickAdd;
+
+  /// No description provided for @routingSectionExceptions.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мои исключения'**
+  String get routingSectionExceptions;
+
+  /// No description provided for @routingSectionAdvanced.
+  ///
+  /// In ru, this message translates to:
+  /// **'Расширенные правила'**
+  String get routingSectionAdvanced;
+
+  /// No description provided for @routingRegionLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваша страна'**
+  String get routingRegionLabel;
+
+  /// No description provided for @routingRegionGlobal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Весь мир (без региональных исключений)'**
+  String get routingRegionGlobal;
+
+  /// No description provided for @routingRegionRu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Россия'**
+  String get routingRegionRu;
+
+  /// No description provided for @routingRegionTr.
+  ///
+  /// In ru, this message translates to:
+  /// **'Турция'**
+  String get routingRegionTr;
+
+  /// No description provided for @routingRegionIr.
+  ///
+  /// In ru, this message translates to:
+  /// **'Иран'**
+  String get routingRegionIr;
+
+  /// No description provided for @routingRegionCn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Китай'**
+  String get routingRegionCn;
+
+  /// No description provided for @routingRegionKz.
+  ///
+  /// In ru, this message translates to:
+  /// **'Казахстан'**
+  String get routingRegionKz;
+
+  /// No description provided for @routingRegionBy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Беларусь'**
+  String get routingRegionBy;
+
+  /// No description provided for @routingRegionAe.
+  ///
+  /// In ru, this message translates to:
+  /// **'ОАЭ'**
+  String get routingRegionAe;
+
+  /// No description provided for @routingBypassLanTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Домашняя сеть напрямую'**
+  String get routingBypassLanTitle;
+
+  /// No description provided for @routingBypassLanDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Роутер, принтеры, умный дом и локальные устройства работают без перебоев'**
+  String get routingBypassLanDesc;
+
+  /// No description provided for @routingSplitDnsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Умный DNS'**
+  String get routingSplitDnsTitle;
+
+  /// No description provided for @routingSplitDnsDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ускоряет местные сайты и банки, сохраняя защиту остальных запросов'**
+  String get routingSplitDnsDesc;
+
+  /// No description provided for @routingPackRegionTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Местные сервисы и банки ({region})'**
+  String routingPackRegionTitle(String region);
+
+  /// No description provided for @routingPackRegionDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Локальные сайты и банки работают напрямую и на полной скорости'**
+  String get routingPackRegionDesc;
+
+  /// No description provided for @routingPackAdsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блокировка рекламы и трекеров'**
+  String get routingPackAdsTitle;
+
+  /// No description provided for @routingPackAdsDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убирает навязчивые баннеры и слежку'**
+  String get routingPackAdsDesc;
+
+  /// No description provided for @routingPackAiTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'AI-сервисы'**
+  String get routingPackAiTitle;
+
+  /// No description provided for @routingPackAiDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'ChatGPT, Claude, Gemini, Midjourney — через VPN'**
+  String get routingPackAiDesc;
+
+  /// No description provided for @routingPackStreamingTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видео и соцсети'**
+  String get routingPackStreamingTitle;
+
+  /// No description provided for @routingPackStreamingDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'YouTube, Instagram, X, Discord, Netflix — через VPN'**
+  String get routingPackStreamingDesc;
+
+  /// No description provided for @routingPackProviderInlineTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Правила провайдера'**
+  String get routingPackProviderInlineTitle;
+
+  /// No description provided for @routingPackProviderInlineDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готовый список маршрутизации из вашей подписки'**
+  String get routingPackProviderInlineDesc;
+
+  /// No description provided for @routingPackProviderDefaultDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автообновляемый список от провайдера'**
+  String get routingPackProviderDefaultDesc;
+
+  /// No description provided for @routingPackStatusReady.
+  ///
+  /// In ru, this message translates to:
+  /// **'.srs готов'**
+  String get routingPackStatusReady;
+
+  /// No description provided for @routingPackStatusPending.
+  ///
+  /// In ru, this message translates to:
+  /// **'загрузится при подключении'**
+  String get routingPackStatusPending;
+
+  /// No description provided for @routingPackStatusLkg.
+  ///
+  /// In ru, this message translates to:
+  /// **'из кэша (LKG)'**
+  String get routingPackStatusLkg;
+
+  /// No description provided for @routingPackStatusFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'ошибка загрузки'**
+  String get routingPackStatusFailed;
+
+  /// No description provided for @routingPackStatusInline.
+  ///
+  /// In ru, this message translates to:
+  /// **'встроенный'**
+  String get routingPackStatusInline;
+
+  /// No description provided for @routingQuickInputHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставьте ссылку или введите сервис (YouTube, sberbank.ru...)'**
+  String get routingQuickInputHint;
+
+  /// No description provided for @routingCheckResultProxy.
+  ///
+  /// In ru, this message translates to:
+  /// **'{domain} сейчас идёт через VPN'**
+  String routingCheckResultProxy(String domain);
+
+  /// No description provided for @routingCheckResultDirect.
+  ///
+  /// In ru, this message translates to:
+  /// **'{domain} сейчас идёт напрямую'**
+  String routingCheckResultDirect(String domain);
+
+  /// No description provided for @routingCheckResultBlock.
+  ///
+  /// In ru, this message translates to:
+  /// **'{domain} сейчас заблокирован'**
+  String routingCheckResultBlock(String domain);
+
+  /// No description provided for @routingCheckSourceUser.
+  ///
+  /// In ru, this message translates to:
+  /// **'по вашему правилу'**
+  String get routingCheckSourceUser;
+
+  /// No description provided for @routingCheckSourcePack.
+  ///
+  /// In ru, this message translates to:
+  /// **'по пакету «{pack}»'**
+  String routingCheckSourcePack(String pack);
+
+  /// No description provided for @routingCheckSourceMode.
+  ///
+  /// In ru, this message translates to:
+  /// **'по выбранному режиму'**
+  String get routingCheckSourceMode;
+
+  /// No description provided for @routingQuickActionProxy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через VPN'**
+  String get routingQuickActionProxy;
+
+  /// No description provided for @routingQuickActionDirect.
+  ///
+  /// In ru, this message translates to:
+  /// **'Напрямую'**
+  String get routingQuickActionDirect;
+
+  /// No description provided for @routingQuickActionBlock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заблокировать'**
+  String get routingQuickActionBlock;
+
+  /// No description provided for @routingServiceGroupHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Распознан сервис {service} — будут добавлены все {count} доменов и CDN'**
+  String routingServiceGroupHint(String service, int count);
+
+  /// No description provided for @routingQuickAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавлено: {target}'**
+  String routingQuickAdded(String target);
+
+  /// No description provided for @routingEmptyExceptions.
+  ///
+  /// In ru, this message translates to:
+  /// **'Личных исключений пока нет.\nВставьте любую ссылку выше, чтобы направить сайт через VPN или напрямую.'**
+  String get routingEmptyExceptions;
 }
 
 class _AppLocalizationsDelegate

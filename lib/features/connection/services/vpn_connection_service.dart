@@ -6,6 +6,7 @@ import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/platform/vpn_channel_factory.dart';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../diagnostics/services/real_delay_probe.dart';
+import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/connection_metrics.dart';
 import '../models/connection_state.dart';
@@ -18,36 +19,24 @@ import 'mock_traffic_tracker.dart';
 import 'singbox_config_generator.dart';
 
 /// Провайдер текущих правил раздельного туннелирования.
-///
-/// Внедряется через DI, чтобы сервис всегда брал актуальные
-/// правила на момент подключения/перезагрузки.
 typedef SplitRulesProvider = List<SplitRule> Function();
 
 /// Провайдер текущих кэшированных `.srs`-наборов правил.
 typedef RuleSetsProvider = List<LocalRuleSetRef> Function();
 
-/// Режим работы VPN-сервиса.
-enum VpnServiceMode {
-  /// Реальное подключение через Platform Channel и sing-box.
-  real,
+/// Провайдер полного 3-слойного снимка маршрутизации (режим, Split-DNS, пакеты).
+typedef RoutingSnapshotProvider = RoutingSnapshot Function();
 
-  /// Мок-режим для разработки без нативного кода.
-  mock,
-}
+/// Режим работы VPN-сервиса (`real` — Platform Channel + sing-box, `mock` — UI-мок).
+enum VpnServiceMode { real, mock }
 
-/// Сервис управления VPN-подключением.
-///
-/// Поддерживает два режима работы:
-/// - `real`: реальное подключение через Platform Channel
-/// - `mock`: мок-режим для разработки UI
-///
-/// Все операции изменения состояния туннеля (connect/disconnect/reload)
-/// сериализуются через внутреннюю очередь (AGENTS.md, правило 8).
+/// Сервис управления VPN-подключением с очередью сериализации (AGENTS.md, #8).
 class VpnConnectionService {
   final VpnServiceMode mode;
   final VpnMethodChannel? _channel;
   final SplitRulesProvider? _splitRulesProvider;
   final RuleSetsProvider? _ruleSetsProvider;
+  final RoutingSnapshotProvider? _routingSnapshotProvider;
 
   ConnectionState _currentState = ConnectionState.disconnected;
   ConnectionMetrics _currentMetrics = const ConnectionMetrics.empty();
@@ -56,6 +45,7 @@ class VpnConnectionService {
   final CascadeRelayResolver _relayResolver = CascadeRelayResolver();
   List<SplitRule> _currentSplitRules = const <SplitRule>[];
   List<LocalRuleSetRef> _currentRuleSets = const <LocalRuleSetRef>[];
+  RoutingSnapshot? _currentRouting;
 
   final _stateController = StreamController<ConnectionState>.broadcast();
   final _coreErrorController = StreamController<String>.broadcast();
@@ -86,6 +76,7 @@ class VpnConnectionService {
     this.mode = VpnServiceMode.real,
     SplitRulesProvider? splitRulesProvider,
     RuleSetsProvider? ruleSetsProvider,
+    RoutingSnapshotProvider? routingSnapshotProvider,
     @visibleForTesting VpnMethodChannel? channel,
     @visibleForTesting LatencyProbe? latencyProbe,
     @visibleForTesting Duration? latencyFirstDelay,
@@ -93,7 +84,8 @@ class VpnConnectionService {
   })  : _channel = channel ??
             (mode == VpnServiceMode.real ? defaultVpnChannel() : null),
         _splitRulesProvider = splitRulesProvider,
-        _ruleSetsProvider = ruleSetsProvider {
+        _ruleSetsProvider = ruleSetsProvider,
+        _routingSnapshotProvider = routingSnapshotProvider {
     _latencySampler = LatencySampler(
       probe: latencyProbe ?? RealDelayProbe().probe,
       onSample: (ms) => _measuredLatency = ms,
@@ -291,8 +283,7 @@ class VpnConnectionService {
         : <ServerNode>[node];
     _relayResolver.reset(relayCandidates);
     _currentNode = node;
-    _currentSplitRules = _splitRulesProvider?.call() ?? const <SplitRule>[];
-    _currentRuleSets = _ruleSetsProvider?.call() ?? const <LocalRuleSetRef>[];
+    _syncRulesAndRuleSets();
     _setState(ConnectionState.connecting);
     _currentMetrics = const ConnectionMetrics.empty();
 
@@ -315,12 +306,14 @@ class VpnConnectionService {
         exitCandidates: candidates,
         splitRules: _currentSplitRules,
         ruleSets: _currentRuleSets,
+        routing: _currentRouting,
       );
       _currentNode = await _relayResolver.connectWithRelayFallback(
         channel: _channel!,
         plan: plan,
         splitRules: _currentSplitRules,
         ruleSets: _currentRuleSets,
+        routing: _currentRouting,
       );
     } catch (e) {
       _setState(ConnectionState.error);
@@ -416,6 +409,7 @@ class VpnConnectionService {
       exitNode: _currentNode!,
       splitRules: _currentSplitRules,
       ruleSets: _currentRuleSets,
+      routing: _currentRouting,
     );
     if (switched && _currentState == ConnectionState.error) {
       _setState(ConnectionState.connected);
@@ -440,14 +434,7 @@ class VpnConnectionService {
     if (mode != VpnServiceMode.mock) {
       final channel = _channel;
       if (channel == null) return;
-      _syncRulesAndRuleSets();
-      final configJson = SingBoxConfigGenerator.generate(
-        target,
-        splitRules: _currentSplitRules,
-        ruleSets: _currentRuleSets,
-        relayNode: _relayResolver.currentRelayNode,
-      );
-      await channel.reloadConfig(configJson);
+      await channel.reloadConfig(_generateConfig(target));
     }
     _currentNode = target;
     if (_currentState == ConnectionState.error) {
@@ -460,8 +447,22 @@ class VpnConnectionService {
       _currentState == ConnectionState.error;
 
   void _syncRulesAndRuleSets() {
-    _currentSplitRules = _splitRulesProvider?.call() ?? const <SplitRule>[];
+    _currentRouting = _routingSnapshotProvider?.call();
+    _currentSplitRules = _currentRouting == null
+        ? (_splitRulesProvider?.call() ?? const <SplitRule>[])
+        : const <SplitRule>[];
     _currentRuleSets = _ruleSetsProvider?.call() ?? const <LocalRuleSetRef>[];
+  }
+
+  String _generateConfig(ServerNode target) {
+    _syncRulesAndRuleSets();
+    return SingBoxConfigGenerator.generate(
+      target,
+      splitRules: _currentSplitRules,
+      ruleSets: _currentRuleSets,
+      routing: _currentRouting,
+      relayNode: _relayResolver.currentRelayNode,
+    );
   }
 
   /// Применяет новые правила раздельного туннелирования без разрыва (Zero-Drop).
@@ -476,15 +477,7 @@ class VpnConnectionService {
     final node = _currentNode;
     final channel = _channel;
     if (node == null || channel == null) return;
-
-    _syncRulesAndRuleSets();
-    final configJson = SingBoxConfigGenerator.generate(
-      node,
-      splitRules: _currentSplitRules,
-      ruleSets: _currentRuleSets,
-      relayNode: _relayResolver.currentRelayNode,
-    );
-    await channel.reloadConfig(configJson);
+    await channel.reloadConfig(_generateConfig(node));
   }
 
   /// Освободить ресурсы.

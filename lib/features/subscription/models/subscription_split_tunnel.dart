@@ -1,9 +1,13 @@
 /// Split Tunneling-блок подписки (`features.split_tunnel`) и его
-/// трансляция в правила ФАЗЫ 8.
+/// трансляция в правила ФАЗЫ 8 и пакеты маршрутизации [RoutingPack].
 library;
 
 import 'package:meta/meta.dart';
 
+import '../../../core/constants/split_tunnel_constants.dart';
+import '../../../core/constants/subscription_constants.dart';
+import '../../split_tunnel/models/routing_mode.dart';
+import '../../split_tunnel/models/routing_pack.dart';
 import '../../split_tunnel/models/rule_action.dart';
 import '../../split_tunnel/models/rule_type.dart';
 import '../../split_tunnel/models/split_rule.dart';
@@ -55,6 +59,7 @@ class SubscriptionSplitRule {
         name: json['name'] as String?,
       );
 
+  /// Сериализует правило в JSON.
   Map<String, dynamic> toJson() => {
         if (name != null) 'name': name,
         'type': type,
@@ -64,6 +69,9 @@ class SubscriptionSplitRule {
 }
 
 /// Описание внешнего бинарного `.srs`-набора правил провайдера.
+///
+/// Поддерживает резервные зеркала (`backup_urls` / `mirrors`), метаданные
+/// для UI (`name`, `description`, `region`) и лимиты безопасности (`max_size_kb`).
 @immutable
 class SubscriptionRuleSet {
   /// Создаёт описание rule-set'а.
@@ -72,13 +80,24 @@ class SubscriptionRuleSet {
     required this.url,
     required this.action,
     this.sha256,
+    this.backupUrls = const <String>[],
+    this.name,
+    this.description,
+    this.regionCode = SplitTunnelConstants.globalRegionCode,
+    this.enabledByDefault = true,
+    this.optional = true,
+    this.maxSizeKb,
+    this.updateIntervalSec,
   });
 
   /// Стабильный идентификатор (используется как тег и имя кэша).
   final String id;
 
-  /// URL скачивания `.srs`-файла.
+  /// Основной URL скачивания `.srs`-файла.
   final String url;
+
+  /// Резервные зеркала на случай блокировки основного хоста (например GitHub).
+  final List<String> backupUrls;
 
   /// Действие маршрутизации (`proxy` / `direct` / `block`).
   final RuleAction action;
@@ -86,25 +105,97 @@ class SubscriptionRuleSet {
   /// Ожидаемая контрольная сумма sha256 (если задана провайдером).
   final String? sha256;
 
+  /// Человекочитаемое название набора (для карточки-тумблера в UI).
+  final String? name;
+
+  /// Краткое описание набора для пользователя.
+  final String? description;
+
+  /// Код региона (`RU`, `TR`, `IR`, `CN`, `GLOBAL`).
+  final String regionCode;
+
+  /// Включать ли набор по умолчанию при загрузке подписки.
+  final bool enabledByDefault;
+
+  /// Можно ли запустить туннель без этого `.srs` при ошибке сети.
+  final bool optional;
+
+  /// Лимит размера `.srs` в килобайтах (перекрывается hard-лимитом).
+  final int? maxSizeKb;
+
+  /// Рекомендуемый интервал обновления `.srs` в секундах.
+  final int? updateIntervalSec;
+
+  /// Все URL-источники в порядке приоритета (основной + зеркала, без дублей).
+  List<String> get allUrls {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final candidate in [url, ...backupUrls]) {
+      final trimmed = candidate.trim();
+      if (trimmed.isEmpty || !seen.add(trimmed)) continue;
+      result.add(trimmed);
+      if (result.length >= SubscriptionConstants.srsMaxMirrors) break;
+    }
+    return List.unmodifiable(result);
+  }
+
   /// Восстанавливает описание из JSON.
-  factory SubscriptionRuleSet.fromJson(Map<String, dynamic> json) =>
-      SubscriptionRuleSet(
-        id: (json['id'] as String? ?? json['tag'] as String? ?? '').trim(),
-        url: (json['url'] as String? ?? '').trim(),
-        action: RuleAction.fromName(json['action'] as String? ?? 'direct'),
-        sha256: (json['sha256'] as String?)?.trim(),
-      );
+  factory SubscriptionRuleSet.fromJson(Map<String, dynamic> json) {
+    final rawMirrors = json['backup_urls'] ?? json['mirrors'];
+    final backups = <String>[
+      for (final item in (rawMirrors is List ? rawMirrors : const []))
+        if (item is String && item.trim().isNotEmpty) item.trim(),
+    ];
+    final rawRegion = (json['region'] as String? ??
+            json['country_code'] as String? ??
+            SplitTunnelConstants.globalRegionCode)
+        .trim()
+        .toUpperCase();
+    final rawMaxKb = json['max_size_kb'];
+    final rawInterval = json['update_interval_sec'];
+    return SubscriptionRuleSet(
+      id: (json['id'] as String? ?? json['tag'] as String? ?? '').trim(),
+      url: (json['url'] as String? ?? '').trim(),
+      backupUrls: List.unmodifiable(backups),
+      action: RuleAction.fromName(
+        json['action'] as String? ?? json['outbound'] as String? ?? 'direct',
+      ),
+      sha256: (json['sha256'] as String?)?.trim(),
+      name: (json['name'] as String?)?.trim(),
+      description: (json['description'] as String?)?.trim(),
+      regionCode:
+          rawRegion.isEmpty ? SplitTunnelConstants.globalRegionCode : rawRegion,
+      enabledByDefault: json['enabled_by_default'] as bool? ?? true,
+      optional: json['optional'] as bool? ?? true,
+      maxSizeKb: rawMaxKb is int && rawMaxKb > 0 ? rawMaxKb : null,
+      updateIntervalSec:
+          rawInterval is int && rawInterval > 0 ? rawInterval : null,
+    );
+  }
 
   /// Сериализует описание в JSON.
   Map<String, dynamic> toJson() => {
         'id': id,
         'url': url,
         'action': action.name,
+        if (backupUrls.isNotEmpty) 'backup_urls': backupUrls,
         if (sha256 != null && sha256!.isNotEmpty) 'sha256': sha256,
+        if (name != null && name!.isNotEmpty) 'name': name,
+        if (description != null && description!.isNotEmpty)
+          'description': description,
+        if (regionCode != SplitTunnelConstants.globalRegionCode)
+          'region': regionCode,
+        if (!enabledByDefault) 'enabled_by_default': enabledByDefault,
+        if (!optional) 'optional': optional,
+        if (maxSizeKb != null) 'max_size_kb': maxSizeKb,
+        if (updateIntervalSec != null) 'update_interval_sec': updateIntervalSec,
       };
 }
 
 /// Блок `features.split_tunnel` подписки.
+///
+/// Провайдер может передать как простые инлайн-правила, так и `.srs`-пакеты
+/// с зеркалами, рекомендуемый режим маршрутизации и регион по умолчанию.
 @immutable
 class SubscriptionSplitTunnel {
   /// Создаёт блок.
@@ -113,6 +204,10 @@ class SubscriptionSplitTunnel {
     required this.rules,
     this.ruleSets = const <SubscriptionRuleSet>[],
     this.defaultAction = RuleAction.proxy,
+    this.defaultMode,
+    this.regionCode,
+    this.bypassLocalNetwork,
+    this.splitDnsEnabled,
   });
 
   /// Включён ли split tunneling у провайдера.
@@ -124,39 +219,69 @@ class SubscriptionSplitTunnel {
   /// Внешние `.srs`-наборы правил (правило 32).
   final List<SubscriptionRuleSet> ruleSets;
 
-  /// Действие по умолчанию.
+  /// Действие по умолчанию (`proxy` / `direct`).
   final RuleAction defaultAction;
 
-  /// Восстанавливает блок из JSON.
-  factory SubscriptionSplitTunnel.fromJson(Map<String, dynamic> json) =>
-      SubscriptionSplitTunnel(
-        enabled: json['enabled'] as bool? ?? false,
-        defaultAction: RuleAction.fromName(
-          json['default_action'] as String? ?? 'proxy',
-        ),
-        rules: List.unmodifiable([
-          for (final entry in (json['rules'] as List? ?? const []))
-            if (entry is Map<String, dynamic>)
-              SubscriptionSplitRule.fromJson(entry),
-        ]),
-        ruleSets: List.unmodifiable([
-          for (final entry in (json['rule_sets'] as List? ?? const []))
-            if (entry is Map<String, dynamic> &&
-                (entry['id'] ?? entry['tag']) is String &&
-                entry['url'] is String)
-              SubscriptionRuleSet.fromJson(entry),
-        ]),
-      );
+  /// Рекомендуемый провайдером режим маршрутизации (`global`/`smart`/`selective`).
+  final RoutingMode? defaultMode;
 
+  /// Рекомендуемый провайдером код региона (`RU`, `TR`, `IR`, `GLOBAL` и т.д.).
+  final String? regionCode;
+
+  /// Подсказка провайдера по обходу локальной сети (роутер/принтеры).
+  final bool? bypassLocalNetwork;
+
+  /// Подсказка провайдера по включению Split-DNS.
+  final bool? splitDnsEnabled;
+
+  /// Восстанавливает блок из JSON.
+  factory SubscriptionSplitTunnel.fromJson(Map<String, dynamic> json) {
+    final rawMode = json['default_mode'] as String? ?? json['mode'] as String?;
+    final rawRegion =
+        (json['region'] as String? ?? json['country_code'] as String?)
+            ?.trim()
+            .toUpperCase();
+    return SubscriptionSplitTunnel(
+      enabled: json['enabled'] as bool? ?? false,
+      defaultAction: RuleAction.fromName(
+        json['default_action'] as String? ?? 'proxy',
+      ),
+      defaultMode: rawMode != null && rawMode.trim().isNotEmpty
+          ? RoutingMode.fromName(rawMode)
+          : null,
+      regionCode: rawRegion != null && rawRegion.isNotEmpty ? rawRegion : null,
+      bypassLocalNetwork: json['bypass_local_network'] as bool?,
+      splitDnsEnabled: json['split_dns'] as bool?,
+      rules: List.unmodifiable([
+        for (final entry in (json['rules'] as List? ?? const []))
+          if (entry is Map<String, dynamic>)
+            SubscriptionSplitRule.fromJson(entry),
+      ]),
+      ruleSets: List.unmodifiable([
+        for (final entry in (json['rule_sets'] as List? ?? const []))
+          if (entry is Map<String, dynamic> &&
+              (entry['id'] ?? entry['tag']) is String &&
+              entry['url'] is String)
+            SubscriptionRuleSet.fromJson(entry),
+      ]),
+    );
+  }
+
+  /// Сериализует блок в JSON.
   Map<String, dynamic> toJson() => {
         'enabled': enabled,
         'default_action': defaultAction.name,
+        if (defaultMode != null) 'default_mode': defaultMode!.wireName,
+        if (regionCode != null) 'region': regionCode,
+        if (bypassLocalNetwork != null)
+          'bypass_local_network': bypassLocalNetwork,
+        if (splitDnsEnabled != null) 'split_dns': splitDnsEnabled,
         'rules': [for (final rule in rules) rule.toJson()],
         if (ruleSets.isNotEmpty)
           'rule_sets': [for (final set in ruleSets) set.toJson()],
       };
 
-  /// Транслирует правила провайдера в [SplitRule] приложения.
+  /// Транслирует инлайн-правила провайдера в [SplitRule] приложения.
   ///
   /// Id детерминированные (`provider:<type>:<pattern>`), применение
   /// идемпотентно. Неподдерживаемые типы пропускаются. Доменные
@@ -196,4 +321,59 @@ class SubscriptionSplitTunnel {
     }
     return result;
   }
+
+  /// Преобразует `.srs`-наборы и инлайн-правила провайдера в управляемые [RoutingPack].
+  ///
+  /// Каждый `.srs`-набор становится отдельным пакетом с зеркалами; инлайн-правила
+  /// (если есть) объединяются в компактный пакет провайдера `provider:inline_rules`.
+  List<RoutingPack> toRoutingPacks() {
+    final packs = <RoutingPack>[];
+    for (final set in ruleSets) {
+      if (set.id.isEmpty || set.allUrls.isEmpty) continue;
+      packs.add(
+        RoutingPack(
+          id: 'provider:${set.id}',
+          title: set.name ?? set.id,
+          description: set.description,
+          action: set.action,
+          category: _categoryForAction(set.action, set.regionCode),
+          source: RoutingPackSource.provider,
+          regionCode: set.regionCode,
+          ruleSetUrls: set.allUrls,
+          sha256: set.sha256,
+          maxSizeKb: set.maxSizeKb,
+          enabledByDefault: set.enabledByDefault,
+          optional: set.optional,
+        ),
+      );
+    }
+
+    final inlineRules = toSplitRules();
+    if (inlineRules.isNotEmpty) {
+      packs.add(
+        RoutingPack(
+          id: 'provider:inline_rules',
+          action: defaultAction,
+          category: RoutingPackCategory.unblockProxy,
+          source: RoutingPackSource.provider,
+          regionCode: regionCode ?? SplitTunnelConstants.globalRegionCode,
+          inlineRules: List.unmodifiable(inlineRules),
+          enabledByDefault: enabled,
+        ),
+      );
+    }
+    return List.unmodifiable(packs);
+  }
+
+  static RoutingPackCategory _categoryForAction(
+    RuleAction action,
+    String regionCode,
+  ) =>
+      switch (action) {
+        RuleAction.block => RoutingPackCategory.privacyBlock,
+        RuleAction.direct => regionCode == SplitTunnelConstants.globalRegionCode
+            ? RoutingPackCategory.globalService
+            : RoutingPackCategory.regionalDirect,
+        RuleAction.proxy => RoutingPackCategory.unblockProxy,
+      };
 }
