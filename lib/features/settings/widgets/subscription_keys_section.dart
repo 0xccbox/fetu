@@ -89,7 +89,7 @@ class _SubscriptionKeysSectionState extends State<SubscriptionKeysSection> {
     final controller = context.watch<SettingsController>();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

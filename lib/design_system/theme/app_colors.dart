@@ -118,6 +118,12 @@ class AppColors {
   /// Прозрачный фон для кнопок поверх градиентных контейнеров.
   static const Color transparent = Colors.transparent;
 
+  /// Чистый белый цвет (иконки на акцентных кнопках, чекбоксы).
+  static const Color white = Color(0xFFFFFFFF);
+
+  /// Чистый чёрный цвет (тени, глубокие затенения).
+  static const Color black = Color(0xFF000000);
+
   /// Градиент для кнопки подключения (cyan → sky)
   static const Gradient connectButtonGradient = LinearGradient(
     colors: [accentCoolAlt, accentCool],

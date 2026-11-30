@@ -46,7 +46,10 @@ class SettingsRow extends StatelessWidget {
         leading: leading,
         title: Text(
           title,
-          style: AppTypography.labelLarge.copyWith(color: textPrimary),
+          style: AppTypography.labelLarge.copyWith(
+            color: textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         subtitle: subtitle == null
             ? null
@@ -56,11 +59,12 @@ class SettingsRow extends StatelessWidget {
               ),
         trailing: onTap != null && trailing == null
             ? Icon(
-                Icons.chevron_right,
+                Icons.chevron_right_rounded,
                 color: textSecondary,
+                size: 22,
               )
             : trailing,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       ),
     );
   }
