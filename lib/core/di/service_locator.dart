@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
@@ -8,6 +10,7 @@ import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
+import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
@@ -24,10 +27,12 @@ import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/settings/services/subscription_key_store.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/models/routing_pack.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Глобальный экземпляр Service Locator для инъекции зависимостей.
 final GetIt sl = GetIt.instance;
@@ -70,9 +75,12 @@ Future<void> setupDependencies() async {
   } catch (_) {}
   sl.registerLazySingleton<SettingsController>(() => settingsController);
 
-  // 5. Регистрируем менеджер .srs кэша (правило 32), failover и VPN service.
+  // 5. Регистрируем менеджер .srs кэша (правило 32, дисковое хранение), failover и VPN service.
   sl.registerLazySingleton<RuleSetCacheManager>(
-    () => RuleSetCacheManager(storage: sl<KeyValueStorage>()),
+    () => RuleSetCacheManager(
+      storage: sl<KeyValueStorage>(),
+      cacheDirProvider: _resolveRuleSetCacheDir,
+    ),
   );
   sl.registerLazySingleton<ProtocolHealthMonitor>(ProtocolHealthMonitor.new);
   sl.registerLazySingleton<FailoverOrchestrator>(
@@ -81,6 +89,12 @@ Future<void> setupDependencies() async {
 
   sl.registerLazySingleton<VpnConnectionService>(() {
     final service = VpnConnectionService(
+      routingSnapshotProvider: () =>
+          sl<SplitTunnelController>().buildRoutingSnapshot(
+        fallbackRuleSets: sl.isRegistered<SubscriptionController>()
+            ? sl<SubscriptionController>().activeRuleSets
+            : const <LocalRuleSetRef>[],
+      ),
       splitRulesProvider: () => sl<SplitTunnelController>().activeRules,
       ruleSetsProvider: () => sl<SubscriptionController>().activeRuleSets,
     );
@@ -107,6 +121,14 @@ Future<void> setupDependencies() async {
             ),
           );
         }
+        // Bootstrap-through-Tunnel: если .srs заблокирован без VPN,
+        // тихо докачиваем его через активный туннель и делаем Zero-Drop reload.
+        if (sl.isRegistered<SubscriptionController>()) {
+          final sub = sl<SubscriptionController>();
+          if (sub.hasPendingRuleSetRetries) {
+            unawaited(sub.syncRuleSets());
+          }
+        }
       } else if (state == ConnectionState.disconnected) {
         unawaited(failover.stop());
       }
@@ -119,10 +141,11 @@ Future<void> setupDependencies() async {
   );
 
   // 6. Регистрируем контроллер Split Tunneling.
-  //    После каждого изменения правил конфигурация активного туннеля
+  //    После каждого изменения правил/режима конфигурация активного туннеля
   //    перезагружается без разрыва (Zero-Drop Live Reload, правило 8).
   final splitTunnelController = SplitTunnelController(
     storage: sl<KeyValueStorage>(),
+    initialRegionCode: PlatformDispatcher.instance.locale.countryCode,
     onRulesChanged: () => sl<VpnConnectionService>().applySplitRules(),
   );
   try {
@@ -149,6 +172,12 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<SubscriptionController>(
     () => subscriptionController,
   );
+
+  // Связываем пакеты провайдера из подписки с SplitTunnelController.
+  void syncProviderRouting() =>
+      _syncProviderRoutingPacks(subscriptionController, splitTunnelController);
+  syncProviderRouting();
+  subscriptionController.addListener(syncProviderRouting);
 
   // 7.5. Регистрируем фичу серверов: PingService (кэш 5 мин),
   //      NetworkProfileMemory, SmartNodeScorer и ServerListController.
@@ -218,5 +247,35 @@ DiagnosticSnapshot _buildDiagnosticSnapshot() {
     subscriptionExpiresAt: subscription?.expireAt,
     subscriptionNodeCount: subscription?.nodes.length,
     developerMeta: subscription?.cabinet?.developerMeta,
+  );
+}
+
+Future<Directory?> _resolveRuleSetCacheDir() async {
+  try {
+    final base = await getApplicationSupportDirectory();
+    return Directory('${base.path}${Platform.pathSeparator}rulesets');
+  } catch (_) {
+    return null;
+  }
+}
+
+void _syncProviderRoutingPacks(
+  SubscriptionController subscriptionController,
+  SplitTunnelController splitTunnelController,
+) {
+  final splitBlock = subscriptionController.subscription?.splitTunnel;
+  final packs = splitBlock?.toRoutingPacks() ?? const <RoutingPack>[];
+  final refs = <String, LocalRuleSetRef>{
+    for (final ref in subscriptionController.activeRuleSets)
+      'provider:${ref.tag}': ref,
+  };
+  splitTunnelController.syncProviderState(
+    providerPacks: packs,
+    ruleSetRefs: refs,
+    statuses: subscriptionController.ruleSetStatuses,
+    suggestedMode: splitBlock?.defaultMode,
+    suggestedRegion: splitBlock?.regionCode,
+    suggestedBypassLocal: splitBlock?.bypassLocalNetwork,
+    suggestedSplitDns: splitBlock?.splitDnsEnabled,
   );
 }

@@ -956,4 +956,204 @@ class AppLocalizationsEn extends AppLocalizations {
   String reportLineCore(String mode) {
     return 'Core: $mode';
   }
+
+  @override
+  String get routingSectionMode => 'Routing mode';
+
+  @override
+  String get routingModeGlobalTitle => 'All traffic via VPN';
+
+  @override
+  String get routingModeGlobalDesc =>
+      'Maximum privacy for every website and app';
+
+  @override
+  String get routingModeSmartTitle => 'Smart access';
+
+  @override
+  String get routingModeSmartDesc =>
+      'Local sites, banks and home devices go direct; everything else via VPN';
+
+  @override
+  String get routingModeSelectiveTitle => 'Selected only';
+
+  @override
+  String get routingModeSelectiveDesc =>
+      'Everything goes direct; only chosen services go via VPN';
+
+  @override
+  String get routingModeGlobalShort => 'All VPN';
+
+  @override
+  String get routingModeSmartShort => 'Smart';
+
+  @override
+  String get routingModeSelectiveShort => 'Selective';
+
+  @override
+  String get routingSectionPacks => 'Ready-made packs';
+
+  @override
+  String get routingSectionProviderPacks => 'From your provider';
+
+  @override
+  String get routingSectionSmartOptions => 'Smart options';
+
+  @override
+  String get routingSectionQuickAdd => 'Check or add a website';
+
+  @override
+  String get routingSectionExceptions => 'My exceptions';
+
+  @override
+  String get routingSectionAdvanced => 'Advanced rules';
+
+  @override
+  String get routingRegionLabel => 'Your country';
+
+  @override
+  String get routingRegionGlobal => 'Global (no regional bypass)';
+
+  @override
+  String get routingRegionRu => 'Russia';
+
+  @override
+  String get routingRegionTr => 'Turkey';
+
+  @override
+  String get routingRegionIr => 'Iran';
+
+  @override
+  String get routingRegionCn => 'China';
+
+  @override
+  String get routingRegionKz => 'Kazakhstan';
+
+  @override
+  String get routingRegionBy => 'Belarus';
+
+  @override
+  String get routingRegionAe => 'UAE';
+
+  @override
+  String get routingBypassLanTitle => 'Local network direct';
+
+  @override
+  String get routingBypassLanDesc =>
+      'Router, printers, smart home and local devices keep working smoothly';
+
+  @override
+  String get routingSplitDnsTitle => 'Smart DNS';
+
+  @override
+  String get routingSplitDnsDesc =>
+      'Speeds up local sites and banks while keeping protected queries encrypted';
+
+  @override
+  String routingPackRegionTitle(String region) {
+    return 'Local services & banks ($region)';
+  }
+
+  @override
+  String get routingPackRegionDesc =>
+      'Local websites and banking work directly at full speed';
+
+  @override
+  String get routingPackAdsTitle => 'Ads & trackers blocker';
+
+  @override
+  String get routingPackAdsDesc => 'Blocks intrusive ads and tracking domains';
+
+  @override
+  String get routingPackAiTitle => 'AI services';
+
+  @override
+  String get routingPackAiDesc =>
+      'ChatGPT, Claude, Gemini, Midjourney — via VPN';
+
+  @override
+  String get routingPackStreamingTitle => 'Video & social';
+
+  @override
+  String get routingPackStreamingDesc =>
+      'YouTube, Instagram, X, Discord, Netflix — via VPN';
+
+  @override
+  String get routingPackProviderInlineTitle => 'Provider rules';
+
+  @override
+  String get routingPackProviderInlineDesc =>
+      'Curated routing list from your subscription';
+
+  @override
+  String get routingPackProviderDefaultDesc =>
+      'Auto-updated rule pack from your provider';
+
+  @override
+  String get routingPackStatusReady => '.srs ready';
+
+  @override
+  String get routingPackStatusPending => 'syncs on connect';
+
+  @override
+  String get routingPackStatusLkg => 'cached (LKG)';
+
+  @override
+  String get routingPackStatusFailed => 'sync failed';
+
+  @override
+  String get routingPackStatusInline => 'built-in';
+
+  @override
+  String get routingQuickInputHint =>
+      'Paste a link or service name (YouTube, bank.com...)';
+
+  @override
+  String routingCheckResultProxy(String domain) {
+    return '$domain currently goes via VPN';
+  }
+
+  @override
+  String routingCheckResultDirect(String domain) {
+    return '$domain currently goes direct';
+  }
+
+  @override
+  String routingCheckResultBlock(String domain) {
+    return '$domain is currently blocked';
+  }
+
+  @override
+  String get routingCheckSourceUser => 'by your rule';
+
+  @override
+  String routingCheckSourcePack(String pack) {
+    return 'by pack «$pack»';
+  }
+
+  @override
+  String get routingCheckSourceMode => 'by active routing mode';
+
+  @override
+  String get routingQuickActionProxy => 'Via VPN';
+
+  @override
+  String get routingQuickActionDirect => 'Direct';
+
+  @override
+  String get routingQuickActionBlock => 'Block';
+
+  @override
+  String routingServiceGroupHint(String service, int count) {
+    return 'Detected $service — all $count domains and CDNs will be added';
+  }
+
+  @override
+  String routingQuickAdded(String target) {
+    return 'Added: $target';
+  }
+
+  @override
+  String get routingEmptyExceptions =>
+      'No personal exceptions yet.\nPaste any link above to route a site via VPN or direct.';
 }

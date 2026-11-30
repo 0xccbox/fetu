@@ -5,14 +5,12 @@
 library;
 
 import 'dart:convert';
-import 'dart:io' show Platform;
 
-import '../../split_tunnel/models/rule_action.dart';
-import '../../split_tunnel/models/rule_type.dart';
+import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
-import '../../split_tunnel/services/rule_engine.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
+import 'singbox_routing_builder.dart';
 
 /// Исключение генерации конфигурации.
 class ConfigGenerationException implements Exception {
@@ -28,43 +26,6 @@ class ConfigGenerationException implements Exception {
 
 /// Генератор sing-box конфигурации (совместимость с ядром 1.12+).
 class SingBoxConfigGenerator {
-  /// DNS конфигурация 1.12+: удалённый DoH через прокси + нативный локальный bootstrap.
-  ///
-  /// Инвариант (VPN_CORE_FOUNDATION.md):
-  /// - нет `'detour': 'direct'` (ошибка в sing-box 1.12+);
-  /// - `final: remote-dns` направляет все запросы пользователя через туннель;
-  /// - `strategy: ipv4_only` предотвращает утечки IPv6 при IPv4-туннеле.
-  static const _dnsConfig = {
-    'servers': [
-      {
-        'type': 'https',
-        'tag': 'remote-dns',
-        'server': '1.1.1.1',
-        'detour': 'proxy',
-      },
-      {
-        'type': 'local',
-        'tag': 'bootstrap-dns',
-      },
-    ],
-    'final': 'remote-dns',
-    'strategy': 'ipv4_only',
-  };
-
-  /// Системные правила маршрутизации (инвариант, нельзя менять порядок).
-  ///
-  /// 1. Sniff трафика.
-  /// 2. Перехват DNS-трафика в `hijack-dns`.
-  /// 3. Блок multicast-диапазонов через `reject`.
-  static const List<Map<String, dynamic>> _baseRouteRules = [
-    {'action': 'sniff'},
-    {'protocol': 'dns', 'action': 'hijack-dns'},
-    {
-      'ip_cidr': ['224.0.0.0/4', 'ff00::/8'],
-      'action': 'reject',
-    },
-  ];
-
   /// Проверяет, может ли генератор построить валидный конфиг для узла [node].
   static bool canGenerate(ServerNode node) {
     try {
@@ -80,6 +41,8 @@ class SingBoxConfigGenerator {
   /// [node] — целевой узел сервера.
   /// [splitRules] — активные инлайн-правила Split Tunneling.
   /// [ruleSets] — локальные `.srs`-наборы (правило 32).
+  /// [routing] — опциональный 3-слойный снимок маршрутизации (режим, Split-DNS,
+  /// локальная сеть, пакеты).
   /// [relayNode] — опциональный входной каскадный узел (мульти-каскад, `detour`).
   ///
   /// Returns: JSON-строка конфигурации sing-box.
@@ -88,6 +51,7 @@ class SingBoxConfigGenerator {
     ServerNode node, {
     List<SplitRule> splitRules = const <SplitRule>[],
     List<LocalRuleSetRef> ruleSets = const <LocalRuleSetRef>[],
+    RoutingSnapshot? routing,
     ServerNode? relayNode,
   }) {
     final endpoints = <Map<String, dynamic>>[];
@@ -112,11 +76,19 @@ class SingBoxConfigGenerator {
 
     final config = <String, dynamic>{
       'log': const {'level': 'info', 'timestamp': true},
-      'dns': _dnsConfig,
+      'dns': SingBoxRoutingBuilder.buildDnsConfig(
+        routing: routing,
+        splitRules: splitRules,
+        ruleSets: ruleSets,
+      ),
       'inbounds': _generateInbounds(),
       if (endpoints.isNotEmpty) 'endpoints': endpoints,
       'outbounds': outbounds,
-      'route': _buildRouteConfig(splitRules, ruleSets),
+      'route': SingBoxRoutingBuilder.buildRouteConfig(
+        routing: routing,
+        splitRules: splitRules,
+        ruleSets: ruleSets,
+      ),
       // Clash API в памяти позволяет CommandServer снимать реальные метрики трафика.
       'experimental': const {'clash_api': <String, dynamic>{}},
     };
@@ -133,44 +105,6 @@ class SingBoxConfigGenerator {
 
   static bool _isEndpointProtocol(ProtocolType protocol) =>
       protocol == ProtocolType.wireguard || protocol == ProtocolType.amneziaWg;
-
-  static Map<String, dynamic> _buildRouteConfig(
-    List<SplitRule> splitRules,
-    List<LocalRuleSetRef> ruleSets,
-  ) {
-    return {
-      'rules': [
-        ..._baseRouteRules,
-        ...RuleEngine.buildRouteRules(_platformSupportedRules(splitRules)),
-        for (final ref in ruleSets)
-          {
-            'rule_set': ref.tag,
-            if (ref.action == RuleAction.block)
-              'action': 'reject'
-            else
-              'outbound': ref.action.outboundTag,
-          },
-      ],
-      if (ruleSets.isNotEmpty)
-        'rule_set': [
-          for (final ref in ruleSets)
-            {
-              'type': 'local',
-              'tag': ref.tag,
-              'format': 'binary',
-              'path': ref.path,
-            },
-        ],
-      'final': 'proxy',
-      'auto_detect_interface': true,
-      'default_domain_resolver': 'bootstrap-dns',
-    };
-  }
-
-  static List<SplitRule> _platformSupportedRules(List<SplitRule> rules) =>
-      Platform.isAndroid
-          ? rules
-          : rules.where((rule) => rule.type != RuleType.app).toList();
 
   static List<Map<String, dynamic>> _generateInbounds() {
     return [

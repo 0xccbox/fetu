@@ -4,6 +4,7 @@
 library;
 
 import '../../../core/platform/vpn_method_channel.dart';
+import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
@@ -75,6 +76,7 @@ class CascadeRelayResolver {
     required List<ServerNode> exitCandidates,
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
+    RoutingSnapshot? routing,
   }) {
     final relaysToTry = _relayCandidates.isEmpty
         ? const <ServerNode?>[null]
@@ -88,6 +90,7 @@ class CascadeRelayResolver {
             exitNode,
             splitRules: splitRules,
             ruleSets: ruleSets,
+            routing: routing,
             relayNode: relay,
           );
           return RelayConnectionPlan(
@@ -123,6 +126,7 @@ class CascadeRelayResolver {
     required ServerNode exitNode,
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
+    RoutingSnapshot? routing,
   }) {
     while (true) {
       final relay = nextBackupRelay();
@@ -132,6 +136,7 @@ class CascadeRelayResolver {
           exitNode,
           splitRules: splitRules,
           ruleSets: ruleSets,
+          routing: routing,
           relayNode: relay,
         );
         return RelayConnectionPlan(
@@ -155,6 +160,7 @@ class CascadeRelayResolver {
     required RelayConnectionPlan plan,
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
+    RoutingSnapshot? routing,
   }) async {
     setCurrent(plan.relayNode);
     try {
@@ -169,6 +175,7 @@ class CascadeRelayResolver {
           exitNode: plan.exitNode,
           splitRules: splitRules,
           ruleSets: ruleSets,
+          routing: routing,
         );
         if (next == null) rethrow;
         try {
@@ -189,6 +196,7 @@ class CascadeRelayResolver {
     required ServerNode exitNode,
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
+    RoutingSnapshot? routing,
   }) async {
     final currentRelay = _currentRelayNode;
     if (currentRelay == null) return false;
@@ -207,6 +215,7 @@ class CascadeRelayResolver {
         exitNode: exitNode,
         splitRules: splitRules,
         ruleSets: ruleSets,
+        routing: routing,
       );
       if (plan == null) return false;
       try {

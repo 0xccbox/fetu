@@ -7,6 +7,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../diagnostics/controllers/diagnostics_controller.dart';
 import '../../diagnostics/widgets/diagnostics_sheet.dart';
 import '../../split_tunnel/controllers/split_tunnel_controller.dart';
+import '../../split_tunnel/widgets/rule_l10n.dart';
 import '../../split_tunnel/widgets/split_tunnel_sheet.dart';
 import '../controllers/settings_controller.dart';
 import '../models/ui_experience_mode.dart';
@@ -47,9 +48,7 @@ class SettingsScreen extends StatelessWidget {
       UiExperienceMode.advanced => l10n.modeAdvancedTitle,
     };
 
-    final splitRulesCount = split.activeRules.length;
-    final splitLabel =
-        splitRulesCount == 0 ? l10n.telemetryNoValue : '$splitRulesCount';
+    final splitLabel = split.mode.shortLabel(l10n);
 
     final realDelay = diag.realDelayMs;
     final diagLabel =

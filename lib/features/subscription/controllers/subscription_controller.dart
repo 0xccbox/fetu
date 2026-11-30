@@ -6,25 +6,27 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/network/http_connection_pool.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../connection/models/local_rule_set_ref.dart';
 import '../../settings/models/subscription_keys.dart';
+import '../../split_tunnel/models/routing_pack.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
 import '../models/subscription_split_tunnel.dart';
 import '../services/ruleset_cache_manager.dart';
+import '../services/ruleset_sync_service.dart';
 import '../services/subscription_parser.dart';
 import '../services/subscription_updater.dart';
 import '../services/vpn_subscription_url.dart';
+
+export '../services/ruleset_sync_service.dart' show RuleSetFileWriter;
 
 /// Инъектируемый HTTP-загрузчик подписки (для тестов).
 ///
@@ -33,12 +35,6 @@ typedef SubscriptionFetcher = Future<String> Function(String url);
 
 /// Провайдер ключей vpn://-подписки (Base64-пара из настроек).
 typedef SubscriptionKeysLoader = Future<SubscriptionKeys> Function();
-
-/// Инъектируемая запись бинарного `.srs`-набора на диск для sing-box.
-typedef RuleSetFileWriter = Future<String?> Function(
-  String id,
-  Uint8List bytes,
-);
 
 /// Внутренняя ошибка ключей vpn:// (код для UI + debug-текст).
 class _VpnKeysException implements Exception {
@@ -70,8 +66,12 @@ class SubscriptionController extends ChangeNotifier {
   })  : _storage = storage,
         _fetcher = fetcher ?? _defaultFetcher,
         _keysProvider = keysProvider,
-        _ruleSetCacheManager = ruleSetCacheManager,
-        _ruleSetFileWriter = ruleSetFileWriter ?? _defaultRuleSetWriter,
+        _ruleSetSync = ruleSetCacheManager == null
+            ? null
+            : RuleSetSyncService(
+                manager: ruleSetCacheManager,
+                fileWriter: ruleSetFileWriter,
+              ),
         _onRuleSetsUpdated = onRuleSetsUpdated,
         _updater =
             updater ?? (enableAutoUpdate ? SubscriptionUpdater() : null) {
@@ -81,8 +81,7 @@ class SubscriptionController extends ChangeNotifier {
   final KeyValueStorage? _storage;
   final SubscriptionFetcher _fetcher;
   final SubscriptionKeysLoader? _keysProvider;
-  final RuleSetCacheManager? _ruleSetCacheManager;
-  final RuleSetFileWriter _ruleSetFileWriter;
+  final RuleSetSyncService? _ruleSetSync;
   final VoidCallback? _onRuleSetsUpdated;
   final SubscriptionUpdater? _updater;
 
@@ -109,6 +108,9 @@ class SubscriptionController extends ChangeNotifier {
   String? _errorMessage;
   SubscriptionError? _errorCode;
   List<LocalRuleSetRef> _activeRuleSets = const <LocalRuleSetRef>[];
+  Map<String, PackSyncStatus> _ruleSetStatuses =
+      const <String, PackSyncStatus>{};
+  bool _hasPendingRuleSetRetries = false;
 
   /// Текущая подписка (null — не добавлена).
   Subscription? get subscription => _subscription;
@@ -140,6 +142,12 @@ class SubscriptionController extends ChangeNotifier {
 
   /// Активные локальные `.srs`-наборы текущей подписки.
   List<LocalRuleSetRef> get activeRuleSets => _activeRuleSets;
+
+  /// Статусы загрузки `.srs`-наборов провайдера (ключ `provider:<id>`).
+  Map<String, PackSyncStatus> get ruleSetStatuses => _ruleSetStatuses;
+
+  /// Есть ли `.srs`-наборы, которые не удалось скачать (кандидаты на докачку через VPN).
+  bool get hasPendingRuleSetRetries => _hasPendingRuleSetRetries;
 
   /// Загружает сохранённую подписку из хранилища.
   Future<void> initialize() async {
@@ -424,14 +432,16 @@ class SubscriptionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Синхронизирует внешние `.srs`-наборы подписки через [RuleSetCacheManager].
+  /// Синхронизирует внешние `.srs`-наборы подписки через [RuleSetSyncService].
   ///
   /// Правило 32: сбой скачивания не ломает подписку — используется LKG-кэш.
   Future<void> syncRuleSets() async {
-    final manager = _ruleSetCacheManager;
+    final sync = _ruleSetSync;
     final descriptors =
         _subscription?.splitTunnel?.ruleSets ?? const <SubscriptionRuleSet>[];
-    if (manager == null || descriptors.isEmpty) {
+    if (sync == null || descriptors.isEmpty) {
+      _hasPendingRuleSetRetries = false;
+      _ruleSetStatuses = const <String, PackSyncStatus>{};
       if (_activeRuleSets.isNotEmpty) {
         _activeRuleSets = const <LocalRuleSetRef>[];
         notifyListeners();
@@ -440,41 +450,12 @@ class SubscriptionController extends ChangeNotifier {
       return;
     }
 
-    final resolved = <LocalRuleSetRef>[];
-    for (final d in descriptors) {
-      if (d.id.isEmpty || d.url.isEmpty) continue;
-      final res = await manager.fetch(
-        id: d.id,
-        url: d.url,
-        expectedSha256: d.sha256,
-      );
-      final bytes = res.ruleSet?.bytes;
-      if (!res.isAvailable || bytes == null) continue;
-      final path = await _ruleSetFileWriter(d.id, bytes);
-      if (path != null && path.isNotEmpty) {
-        resolved.add(LocalRuleSetRef(tag: d.id, path: path, action: d.action));
-      }
-    }
-    _activeRuleSets = List.unmodifiable(resolved);
+    final outcome = await sync.syncAll(descriptors);
+    _hasPendingRuleSetRetries = outcome.hasPendingRetries;
+    _ruleSetStatuses = outcome.statuses;
+    _activeRuleSets = outcome.ruleSets;
     notifyListeners();
     _onRuleSetsUpdated?.call();
-  }
-
-  static Future<String?> _defaultRuleSetWriter(
-    String id,
-    Uint8List bytes,
-  ) async {
-    try {
-      final dir = await getApplicationSupportDirectory();
-      final safeId = id.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-      final rulesDir = Directory('${dir.path}${Platform.pathSeparator}rulesets')
-        ..createSync(recursive: true);
-      final file = File('${rulesDir.path}${Platform.pathSeparator}$safeId.srs');
-      await file.writeAsBytes(bytes, flush: true);
-      return file.path;
-    } catch (_) {
-      return null;
-    }
   }
 
   static Future<String> _defaultFetcher(String url) async {

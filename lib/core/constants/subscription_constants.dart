@@ -24,13 +24,20 @@ class SubscriptionConstants {
   // `.srs` RULE-SETS (AGENTS.md, правило 32)
   // --------------------------------------------------------------------------
 
-  /// Префикс ключа кэша бинарного набора правил (JSON: etag,
-  /// sha256, размер, данные в base64).
+  /// Префикс ключа метаданных кэша бинарного набора правил (JSON: etag,
+  /// sha256, cached_at, size_bytes; сами байты `.srs` хранятся на диске).
   static const String srsCacheKeyPrefix = 'ruleset.';
 
-  /// Максимальный размер `.srs`-набора в килобайтах (защита от OOM
-  /// на слабых устройствах и в iOS NetworkExtension).
-  static const int srsMaxSizeKb = 1024;
+  /// Максимальный размер `.srs`-набора по умолчанию в килобайтах
+  /// (защита от OOM на слабых устройствах и в iOS NetworkExtension).
+  static const int srsMaxSizeKb = 4096;
+
+  /// Абсолютный верхний предел размера `.srs`-набора в килобайтах,
+  /// даже если провайдер указал больший `max_size_kb` в подписке.
+  static const int srsHardMaxSizeKb = 15360;
+
+  /// Максимальное число зеркал скачивания на один `.srs`-набор.
+  static const int srsMaxMirrors = 6;
 
   /// Таймаут скачивания `.srs`-набора.
   static const Duration srsDownloadTimeout = Duration(seconds: 15);

@@ -11,6 +11,24 @@ class SplitTunnelConstants {
   /// Ключ KeyValueStorage для сериализованного списка правил.
   static const String storageKey = 'split_tunnel.rules.v1';
 
+  /// Ключ KeyValueStorage для конфигурации режимов, страны и пакетов.
+  static const String configStorageKey = 'split_tunnel.config.v2';
+
+  /// Код региона по умолчанию, когда страна не выбрана (глобальный режим).
+  static const String globalRegionCode = 'GLOBAL';
+
+  /// Поддерживаемые коды регионов в каталоге локальных пакетов.
+  static const List<String> supportedRegionCodes = <String>[
+    'RU',
+    'TR',
+    'IR',
+    'CN',
+    'KZ',
+    'BY',
+    'AE',
+    globalRegionCode,
+  ];
+
   /// Максимум инлайн-правил, передаваемых в конфигурацию sing-box.
   ///
   /// Защита от переполнения памяти на слабых устройствах и в
