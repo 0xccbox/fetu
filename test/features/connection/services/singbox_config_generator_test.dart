@@ -110,7 +110,7 @@ void main() {
       final route = config['route'] as Map<String, dynamic>;
       final rules = route['rules'] as List<dynamic>;
 
-      expect(rules, hasLength(6), reason: '3 системных + 3 split');
+      expect(rules, hasLength(5));
       expect(rules[0], {'action': 'sniff'});
       expect(rules[1], {'protocol': 'dns', 'action': 'hijack-dns'});
       expect((rules[2] as Map<String, dynamic>)['action'], 'reject');
@@ -123,10 +123,7 @@ void main() {
         'domain': ['example.com'],
         'action': 'reject',
       });
-      expect(rules[5], {
-        'geoip': ['ru', 'cn'],
-        'outbound': 'direct',
-      });
+      expect(rules, isNot(contains(containsPair('geoip', anything))));
     });
 
     test('выключенные правила не попадают в конфигурацию', () {

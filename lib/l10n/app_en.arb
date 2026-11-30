@@ -23,6 +23,7 @@
   "homeNoServerSelected": "No server selected",
   "homeUnknownLocation": "Location not provided",
   "homeLoadingSubscription": "Loading subscription…",
+  "homeSubscriptionUpdated": "Subscription updated",
   "homeServersAfterImport": "Servers will appear after you add a subscription.",
   "homeRenewHint": "Renew your subscription with your provider or add a new one.",
   "homeRestoreFailed": "Could not read the saved subscription",

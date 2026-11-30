@@ -62,10 +62,30 @@ class RuleEngine {
     if (active.length > SplitTunnelConstants.maxInlineRules) {
       throw const SplitRuleLimitException(SplitTunnelConstants.maxInlineRules);
     }
-    return [for (final rule in active) _ruleToJson(rule)];
+    return [
+      for (final rule in active)
+        if (_ruleToJson(rule) case final json?) json,
+    ];
   }
 
-  static Map<String, dynamic> _ruleToJson(SplitRule rule) {
+  static Map<String, dynamic>? _ruleToJson(SplitRule rule) {
+    if (rule.type == RuleType.geoip) {
+      final values = [
+        for (final v in rule.pattern.split(RegExp(r'[,\s]+')))
+          if (v.isNotEmpty) v.trim().toLowerCase(),
+      ];
+      if (values.contains('private')) {
+        return {
+          'ip_is_private': true,
+          if (rule.action == RuleAction.block)
+            'action': 'reject'
+          else
+            'outbound': rule.action.outboundTag,
+        };
+      }
+      // sing-box 1.12+ запрещает поле "geoip" в route.rules (удалено в 1.12.0).
+      return null;
+    }
     final values = rule.type.isMultiValue
         ? [
             for (final v in rule.pattern.split(RegExp(r'[,\s]+')))

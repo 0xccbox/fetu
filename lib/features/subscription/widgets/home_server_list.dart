@@ -23,6 +23,7 @@ class HomeServerList extends StatelessWidget {
     required this.sessionOnly,
     required this.onSelected,
     required this.onAdd,
+    this.updateStatus,
     this.onRefresh,
     this.onRemove,
     this.smartSelectionWidget,
@@ -71,6 +72,9 @@ class HomeServerList extends StatelessWidget {
   /// Удаление подписки; null, если удалять нечего.
   final VoidCallback? onRemove;
 
+  /// Результат последнего ручного обновления.
+  final String? updateStatus;
+
   /// Опциональная кнопка «Умный выбор сервера» над списком.
   final Widget? smartSelectionWidget;
 
@@ -95,10 +99,22 @@ class HomeServerList extends StatelessWidget {
               children: [
                 _ActionsRow(
                   title: subscription?.name,
-                  onAdd: loading ? null : onAdd,
-                  onRefresh: loading ? null : onRefresh,
-                  onRemove: loading ? null : onRemove,
+                  enabled: !loading,
+                  onAdd: onAdd,
+                  onRefresh: onRefresh,
+                  onRemove: onRemove,
                 ),
+                if (loading || updateStatus != null) ...[
+                  const SizedBox(height: 8),
+                  if (loading) const LinearProgressIndicator(),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      loading ? l10n.homeLoadingSubscription : updateStatus!,
+                      style: AppTypography.bodySmall,
+                    ),
+                  ),
+                ],
                 if (smartSelectionWidget != null) ...[
                   const SizedBox(height: 4),
                   smartSelectionWidget!,
@@ -109,12 +125,6 @@ class HomeServerList extends StatelessWidget {
                     style: AppTypography.bodySmall
                         .copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
-                if (loading) ...[
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(
-                    semanticsLabel: l10n.homeLoadingSubscription,
-                  ),
-                ],
                 const SizedBox(height: 8),
               ],
             ),
@@ -167,12 +177,14 @@ class HomeServerList extends StatelessWidget {
 /// Строка над серверами: название подписки и кнопки обновить/удалить/добавить.
 class _ActionsRow extends StatelessWidget {
   const _ActionsRow({
+    required this.enabled,
     required this.title,
     required this.onAdd,
     required this.onRefresh,
     required this.onRemove,
   });
 
+  final bool enabled;
   final String? title;
   final VoidCallback? onAdd;
   final VoidCallback? onRefresh;
@@ -205,7 +217,7 @@ class _ActionsRow extends StatelessWidget {
           IconButton(
             visualDensity: VisualDensity.compact,
             iconSize: 22,
-            onPressed: onRefresh,
+            onPressed: enabled ? onRefresh : null,
             tooltip: l10n.subTooltipRefreshShort,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -213,14 +225,14 @@ class _ActionsRow extends StatelessWidget {
           IconButton(
             visualDensity: VisualDensity.compact,
             iconSize: 22,
-            onPressed: onRemove,
+            onPressed: enabled ? onRemove : null,
             tooltip: l10n.subTooltipRemoveShort,
             icon: const Icon(Icons.delete_outline_rounded),
           ),
         IconButton(
           visualDensity: VisualDensity.compact,
           iconSize: 22,
-          onPressed: onAdd,
+          onPressed: enabled ? onAdd : null,
           tooltip: l10n.subTooltipAddShort,
           icon: const Icon(Icons.add_rounded),
         ),

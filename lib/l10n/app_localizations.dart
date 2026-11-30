@@ -224,6 +224,12 @@ abstract class AppLocalizations {
   /// **'Загрузка подписки…'**
   String get homeLoadingSubscription;
 
+  /// No description provided for @homeSubscriptionUpdated.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка обновлена'**
+  String get homeSubscriptionUpdated;
+
   /// No description provided for @homeServersAfterImport.
   ///
   /// In ru, this message translates to:

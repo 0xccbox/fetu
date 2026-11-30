@@ -23,6 +23,7 @@
   "homeNoServerSelected": "Сервер не выбран",
   "homeUnknownLocation": "Локация не указана",
   "homeLoadingSubscription": "Загрузка подписки…",
+  "homeSubscriptionUpdated": "Подписка обновлена",
   "homeServersAfterImport": "Серверы появятся после добавления подписки.",
   "homeRenewHint": "Обновите подписку у провайдера или добавьте новую.",
   "homeRestoreFailed": "Не удалось прочитать сохранённую подписку",
