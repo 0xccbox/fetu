@@ -3,8 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/connection_controller.dart';
+import '../models/connection_metrics.dart';
 
-/// Круглая кнопка подключения V4 с различимым состоянием и клавиатурным фокусом.
+/// Круглая кнопка подключения V4: один круг без ореола.
+///
+/// Внутри только иконка действия. Когда туннель поднят, вместо иконки
+/// показывается таймер сессии. Название действия доступно через [Semantics].
 class ConnectionButton extends StatelessWidget {
   /// Создаёт основную кнопку с действием текущего экрана.
   const ConnectionButton({
@@ -14,7 +18,7 @@ class ConnectionButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  /// Текст и доступное название действия.
+  /// Доступное название действия; видимым становится только для «добавить».
   final String label;
 
   /// Иконка действия; состояние подключения уточняется по контроллеру.
@@ -25,114 +29,105 @@ class ConnectionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.select((ConnectionController c) => c.state);
+    final (state, seconds) = context.select(
+      (ConnectionController c) => (c.state, c.metrics.connectionDuration),
+    );
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final isAdd = icon == Icons.add_link_rounded;
+    final isRefresh = icon == Icons.refresh_rounded;
     final isSelect = icon == Icons.dns_outlined;
-    final isConnect = !isAdd && !isSelect && !state.isActive;
-    final accent =
-        state.isActive ? AppColors.statusConnected : AppColors.accentCool;
-    final useSelectSurface =
-        isSelect && !state.isActive && !state.isTransitioning;
-    final gradient = state.isTransitioning
-        ? null
-        : state.isActive
-            ? AppColors.connectedGradient
-            : useSelectSurface
-                ? (isDark
-                    ? AppColors.selectButtonDarkGradient
-                    : AppColors.selectButtonLightGradient)
-                : AppColors.connectButtonGradient;
-    final foreground = state.isTransitioning || useSelectSurface
-        ? theme.colorScheme.onSurface
-        : AppColors.onConnectGradient;
-    final enabled = onPressed != null && !state.isTransitioning;
-    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final diameter = (isAdd ? 176.0 : 184.0) + (scale - 1) * 32;
-    final ringOpacity = state.isTransitioning
-        ? 0.14
-        : (isConnect || state.isActive || isAdd ? 0.18 : 0.10);
+    final active = state.isActive;
+    final busy = state.isTransitioning;
+    // Подпись видна в покое: по иконке одной не понятно, что это «Старт».
+    final showLabel = !active && !busy;
+    final ready = !active && !busy && !isAdd && !isRefresh && !isSelect;
 
-    return SizedBox.square(
-      dimension: diameter,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: accent.withOpacity(ringOpacity * 0.45),
-          border: Border.all(
-            color: accent.withOpacity(ringOpacity),
-            width: 1.5,
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: theme.colorScheme.surface,
-              gradient: gradient,
-              border: Border.all(
-                color: accent.withOpacity(
-                  state.isTransitioning
-                      ? 0.55
-                      : (useSelectSurface ? 0.75 : 0.9),
-                ),
-                width: useSelectSurface ? 1.5 : 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: accent.withOpacity(
-                    state.isTransitioning
-                        ? 0.15
-                        : (useSelectSurface ? 0.20 : 0.34),
-                  ),
-                  blurRadius: 28,
-                  spreadRadius: state.isActive || isConnect || isAdd ? 2 : 0,
-                ),
-              ],
+    final borderColor = active
+        ? AppColors.statusConnected
+        : busy
+            ? AppColors.statusConnecting
+            : (ready || isAdd)
+                ? AppColors.accentCool
+                : AppColors.statusDisconnected;
+    final foreground = active
+        ? AppColors.onConnectGradient
+        : (ready || isAdd)
+            ? AppColors.accentCool
+            : theme.colorScheme.onSurfaceVariant;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final diameter = 168.0 + (scale - 1) * 32;
+    final timerStyle = AppTypography.monoLarge.copyWith(
+      color: foreground,
+      fontWeight: FontWeight.w700,
+    );
+
+    return Semantics(
+      button: true,
+      enabled: onPressed != null && !busy,
+      label: label,
+      excludeSemantics: true,
+      onTap: onPressed == null || busy ? null : onPressed,
+      child: SizedBox.square(
+        dimension: diameter,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: ready || isAdd
+                ? AppColors.accentCool.withOpacity(0.12)
+                : theme.colorScheme.surface,
+            gradient: active ? AppColors.connectedGradient : null,
+            border: Border.all(
+              color: borderColor.withOpacity(active ? 0.9 : 0.7),
+              width: ready || isAdd ? 2 : 1.5,
             ),
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                shape: const CircleBorder(),
-                backgroundColor: AppColors.transparent,
-                disabledBackgroundColor: AppColors.transparent,
-                foregroundColor: foreground,
-                disabledForegroundColor: foreground,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 16,
-                ),
-              ),
-              onPressed: enabled ? onPressed : null,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (state.isTransitioning)
-                    SizedBox.square(
-                      dimension: 32,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 3,
-                        color: foreground,
-                      ),
-                    )
-                  else
-                    Icon(
-                      state.isActive ? Icons.lock_outline_rounded : icon,
-                      size: 38,
+          ),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              shape: const CircleBorder(),
+              backgroundColor: AppColors.transparent,
+              disabledBackgroundColor: AppColors.transparent,
+              foregroundColor: foreground,
+              disabledForegroundColor: foreground,
+              padding: const EdgeInsets.all(12),
+            ),
+            onPressed: busy ? null : onPressed,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (busy)
+                  SizedBox.square(
+                    dimension: 36,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: foreground,
                     ),
+                  )
+                else if (active)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      ConnectionMetrics.formatDuration(
+                        seconds,
+                        alwaysShowHours: true,
+                      ),
+                      style: timerStyle,
+                    ),
+                  )
+                else
+                  Icon(icon, size: 52),
+                if (showLabel) ...[
                   const SizedBox(height: 8),
                   Text(
                     label,
                     textAlign: TextAlign.center,
-                    maxLines: 3,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.labelMedium
-                        .copyWith(fontWeight: FontWeight.w800),
+                        .copyWith(fontWeight: FontWeight.w700),
                   ),
                 ],
-              ),
+              ],
             ),
           ),
         ),

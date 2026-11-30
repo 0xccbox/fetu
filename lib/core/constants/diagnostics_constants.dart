@@ -11,6 +11,12 @@ abstract final class DiagnosticsConstants {
   /// Таймаут зонда Real-Delay.
   static const Duration realDelayTimeout = Duration(seconds: 3);
 
+  /// Пауза перед первым замером задержки после установления туннеля.
+  static const Duration latencyFirstProbeDelay = Duration(seconds: 2);
+
+  /// Период фонового замера задержки при активном туннеле.
+  static const Duration latencySampleInterval = Duration(seconds: 15);
+
   /// Максимальное число строк в отчёте для UI-отображения.
   static const int reportMaxLines = 64;
 }

@@ -1,4 +1,5 @@
 import 'package:fetu/core/network/http_connection_pool.dart';
+import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/design_system/typography/app_typography.dart';
@@ -29,7 +30,13 @@ final GetIt sl = GetIt.instance;
 ///
 /// Использует mock-реализации (TestStorage вместо HiveStorage)
 /// для избежания зависимостей от нативных плагинов.
-Future<void> setupTestDependencies({SubscriptionFetcher? fetcher}) async {
+Future<void> setupTestDependencies({
+  SubscriptionFetcher? fetcher,
+  TcpPingProbe? tcpProbe,
+}) async {
+  // Виджет-тесты мокируют MethodChannel: на Windows-хосте не должен
+  // подниматься настоящий адаптер sing-box.exe.
+  forceMethodChannelForTests = true;
   AppTypography.useSystemFonts = true;
 
   // 1. Используем in-memory storage для тестов
@@ -98,7 +105,8 @@ Future<void> setupTestDependencies({SubscriptionFetcher? fetcher}) async {
 
   // 7.5. Регистрируем фичу серверов без реальных сокетов в тестах.
   final pingService = PingService(
-    tcpProbe: (_, __, ___) async => const Duration(milliseconds: 28),
+    tcpProbe:
+        tcpProbe ?? (_, __, ___) async => const Duration(milliseconds: 28),
     realDelayProbe: (_, __) async => const Duration(milliseconds: 42),
   );
   final networkMemory = NetworkProfileMemory(

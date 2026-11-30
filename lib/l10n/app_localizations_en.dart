@@ -37,6 +37,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeTooltipSubscription => 'Subscription';
 
   @override
+  String get homeTooltipAnnouncement => 'Announcement';
+
+  @override
   String get homeTooltipSplitTunnel => 'Split tunneling';
 
   @override
@@ -98,6 +101,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeProviderTelegram => 'Telegram';
+
+  @override
+  String get homeProviderBot => 'Bot';
 
   @override
   String get homeProviderWebsite => 'Website';
@@ -186,6 +192,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionAppearance => 'Appearance';
 
   @override
+  String get settingsSectionInterfaceAndTheme => 'Appearance & Interface';
+
+  @override
+  String get settingsThemeLabel => 'Theme';
+
+  @override
+  String get settingsModeLabel => 'Interface mode';
+
+  @override
+  String get settingsAboutDetails =>
+      'sing-box network core supporting Hysteria 2, VLESS, and AmneziaWG';
+
+  @override
   String get themeModeLight => 'Light';
 
   @override
@@ -193,6 +212,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeModeSystem => 'System';
+
+  @override
+  String get settingsSectionNetwork => 'Network & Rules';
+
+  @override
+  String get settingsSplitSubtitle =>
+      'Route specific sites and apps through or around VPN';
 
   @override
   String get settingsSectionSubscriptionKeys => 'Subscription keys (vpn://)';
@@ -317,6 +343,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This build does not include the network engine';
 
   @override
+  String get connectionErrorElevationRequired =>
+      'Run Fetu as administrator: it is needed for the network adapter';
+
+  @override
   String get homeDisconnect => 'Disconnect';
 
   @override
@@ -333,6 +363,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smartSelectionSubtitle => 'Automatically pick the best server';
+
+  @override
+  String get smartSelectionUnavailable =>
+      'Could not recommend a server. Try again or choose manually.';
 
   @override
   String get connectionErrorDisconnectFailed => 'Could not disconnect';
@@ -559,6 +593,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subTooltipAdd => 'Add subscription';
 
   @override
+  String get subTooltipRemove => 'Remove subscription';
+
+  @override
+  String get subRemoveTitle => 'Remove subscription?';
+
+  @override
+  String get subRemoveBody =>
+      'The subscription servers will disappear from the list. If the VPN is connected, it will be disconnected.';
+
+  @override
+  String get subRemoveConfirm => 'Remove';
+
+  @override
+  String get subRemoved => 'Subscription removed';
+
+  @override
   String get subSectionServers => 'Servers';
 
   @override
@@ -598,7 +648,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subDialogHint =>
-      'Paste the link from your provider. QR scanning is coming later.';
+      'Copy the link from your provider. It will be filled in automatically.';
 
   @override
   String get subDialogFieldLabel => 'Subscription URL';
@@ -608,6 +658,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subDialogLoad => 'Load';
+
+  @override
+  String get subPasteTooltip => 'Paste from clipboard';
+
+  @override
+  String get subClipboardEmpty => 'No subscription link in the clipboard';
+
+  @override
+  String get subTooltipRefreshShort => 'Refresh';
+
+  @override
+  String get subTooltipRemoveShort => 'Remove';
+
+  @override
+  String get subTooltipAddShort => 'Add';
 
   @override
   String get subUrlEmpty => 'Enter the subscription URL';

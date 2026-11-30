@@ -105,6 +105,23 @@ class Subscription {
   bool get isSmartSelectionEnabled =>
       nodes.isNotEmpty && (branding?.smartSelectionEnabled ?? false);
 
+  /// Возвращает текстовое сообщение или объявление от VPN-сервиса (если указано).
+  String? get providerMessage {
+    final announcement = cabinet?.activeAnnouncements.firstOrNull;
+    final announceText = announcement?.message ?? announcement?.title;
+    if (announceText != null && announceText.trim().isNotEmpty) {
+      return announceText.trim();
+    }
+    if (branding?.message != null && branding!.message!.trim().isNotEmpty) {
+      return branding!.message!.trim();
+    }
+    if (branding?.description != null &&
+        branding!.description!.trim().isNotEmpty) {
+      return branding!.description!.trim();
+    }
+    return null;
+  }
+
   /// Восстанавливает подписку из JSON контракта.
   ///
   /// Повреждённые блоки пропускаются; критичные поля валидируются

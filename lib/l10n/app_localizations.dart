@@ -158,6 +158,12 @@ abstract class AppLocalizations {
   /// **'Подписка'**
   String get homeTooltipSubscription;
 
+  /// No description provided for @homeTooltipAnnouncement.
+  ///
+  /// In ru, this message translates to:
+  /// **'Объявление'**
+  String get homeTooltipAnnouncement;
+
   /// No description provided for @homeTooltipSplitTunnel.
   ///
   /// In ru, this message translates to:
@@ -271,6 +277,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Telegram'**
   String get homeProviderTelegram;
+
+  /// No description provided for @homeProviderBot.
+  ///
+  /// In ru, this message translates to:
+  /// **'Бот'**
+  String get homeProviderBot;
 
   /// No description provided for @homeProviderWebsite.
   ///
@@ -434,6 +446,30 @@ abstract class AppLocalizations {
   /// **'Оформление'**
   String get settingsSectionAppearance;
 
+  /// No description provided for @settingsSectionInterfaceAndTheme.
+  ///
+  /// In ru, this message translates to:
+  /// **'Внешний вид и интерфейс'**
+  String get settingsSectionInterfaceAndTheme;
+
+  /// No description provided for @settingsThemeLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тема оформления'**
+  String get settingsThemeLabel;
+
+  /// No description provided for @settingsModeLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Режим интерфейса'**
+  String get settingsModeLabel;
+
+  /// No description provided for @settingsAboutDetails.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сетевое ядро sing-box с поддержкой Hysteria 2, VLESS и AmneziaWG'**
+  String get settingsAboutDetails;
+
   /// No description provided for @themeModeLight.
   ///
   /// In ru, this message translates to:
@@ -451,6 +487,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Системная'**
   String get themeModeSystem;
+
+  /// No description provided for @settingsSectionNetwork.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть и правила'**
+  String get settingsSectionNetwork;
+
+  /// No description provided for @settingsSplitSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маршрутизация сайтов и приложений в обход или через VPN'**
+  String get settingsSplitSubtitle;
 
   /// No description provided for @settingsSectionSubscriptionKeys.
   ///
@@ -656,6 +704,12 @@ abstract class AppLocalizations {
   /// **'В этой сборке отсутствует сетевое ядро'**
   String get connectionErrorCoreUnavailable;
 
+  /// No description provided for @connectionErrorElevationRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запустите Fetu от имени администратора: нужен для сетевого адаптера'**
+  String get connectionErrorElevationRequired;
+
   /// No description provided for @homeDisconnect.
   ///
   /// In ru, this message translates to:
@@ -691,6 +745,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Автоматически выбрать лучший сервер'**
   String get smartSelectionSubtitle;
+
+  /// No description provided for @smartSelectionUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось подобрать сервер. Попробуйте ещё раз или выберите вручную.'**
+  String get smartSelectionUnavailable;
 
   /// No description provided for @connectionErrorDisconnectFailed.
   ///
@@ -1094,6 +1154,36 @@ abstract class AppLocalizations {
   /// **'Добавить подписку'**
   String get subTooltipAdd;
 
+  /// No description provided for @subTooltipRemove.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить подписку'**
+  String get subTooltipRemove;
+
+  /// No description provided for @subRemoveTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить подписку?'**
+  String get subRemoveTitle;
+
+  /// No description provided for @subRemoveBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Серверы подписки пропадут из списка. Если VPN подключён, он будет отключён.'**
+  String get subRemoveBody;
+
+  /// No description provided for @subRemoveConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get subRemoveConfirm;
+
+  /// No description provided for @subRemoved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка удалена'**
+  String get subRemoved;
+
   /// No description provided for @subSectionServers.
   ///
   /// In ru, this message translates to:
@@ -1157,7 +1247,7 @@ abstract class AppLocalizations {
   /// No description provided for @subDialogHint.
   ///
   /// In ru, this message translates to:
-  /// **'Вставьте ссылку от провайдера. QR-сканирование появится позже.'**
+  /// **'Скопируйте ссылку от провайдера. Она подставится сама.'**
   String get subDialogHint;
 
   /// No description provided for @subDialogFieldLabel.
@@ -1177,6 +1267,36 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Загрузить'**
   String get subDialogLoad;
+
+  /// No description provided for @subPasteTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставить из буфера'**
+  String get subPasteTooltip;
+
+  /// No description provided for @subClipboardEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'В буфере обмена нет ссылки на подписку'**
+  String get subClipboardEmpty;
+
+  /// No description provided for @subTooltipRefreshShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить'**
+  String get subTooltipRefreshShort;
+
+  /// No description provided for @subTooltipRemoveShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get subTooltipRemoveShort;
+
+  /// No description provided for @subTooltipAddShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить'**
+  String get subTooltipAddShort;
 
   /// No description provided for @subUrlEmpty.
   ///

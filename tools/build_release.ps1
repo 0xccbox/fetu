@@ -1,65 +1,32 @@
-# ============================================================================
-# Релизная сборка Fetu (ФАЗА 10, hardening).
-#
-# AGENTS.md, правило 33: релизная сборка компилируется с обфускацией
-# Flutter (--obfuscate --split-debug-info) и, после интеграции libbox
-# (ФАЗА 6), Go-часть собирается через garble.
-#
-# Правило 24: store-сборка — только arm64-v8a (минимальный размер APK).
-#
-# Использование (PowerShell, из корня проекта):
-#   ./tools/build_release.ps1            # сборка + obfuscate
-#   ./tools/build_release.ps1 -Universal # все ABI (для тестов на эмуляторах)
-# ============================================================================
-param(
-    # Собирать universal APK (все ABI) вместо только arm64-v8a.
-    [switch]$Universal
-)
+﻿# По умолчанию: подписанный Android App Bundle для закрытого тестирования.
+# С -Universal: отладочный APK для ARM64-телефона или x64-эмулятора, без ключа релиза.
+param([switch]$Universal)
 
 $ErrorActionPreference = 'Stop'
+Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+try {
+    if ($Universal) {
+        & flutter build apk --debug --target-platform android-arm64,android-x64
+        if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать отладочный APK.' }
+        return
+    }
 
-# Конфигурация обфускации (правило 12: константы, не magic numbers).
-$SymbolsDir = 'build/symbols'
-$TargetPlatforms = if ($Universal) { 'android-arm,android-arm64,android-x64' } else { 'android-arm64' }
+    if (-not (Test-Path -LiteralPath 'android/key.properties' -PathType Leaf)) {
+        throw 'Для релизного AAB нужен android/key.properties. См. раздел «Релизная сборка Android» в README.'
+    }
 
-Write-Host '==> Проверка flutter analyze (0 issues — обязательное условие)...' -ForegroundColor Cyan
-flutter analyze
-if ($LASTEXITCODE -ne 0) {
-    Write-Host '❌ flutter analyze упал — релизная сборка отменена.' -ForegroundColor Red
-    exit 1
+    & flutter analyze
+    if ($LASTEXITCODE -ne 0) { throw 'Не прошла проверка flutter analyze. Сборка отменена.' }
+
+    & flutter test
+    if ($LASTEXITCODE -ne 0) { throw 'Не прошла проверка flutter test. Сборка отменена.' }
+
+    $symbolsDir = 'build/symbols'
+    & flutter build appbundle --release --obfuscate "--split-debug-info=$symbolsDir" --target-platform android-arm64
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать подписанный AAB.' }
+
+    Write-Host 'Собран подписанный AAB: build/app/outputs/bundle/release/app-release.aab'
+    Write-Host "Сохраните $symbolsDir для расшифровки отчётов о сбоях. Не публикуйте его."
+} finally {
+    Pop-Location
 }
-
-Write-Host '==> Запуск тестов (все зелёные — обязательное условие)...' -ForegroundColor Cyan
-flutter test
-if ($LASTEXITCODE -ne 0) {
-    Write-Host '❌ flutter test упал — релизная сборка отменена.' -ForegroundColor Red
-    exit 1
-}
-
-Write-Host '==> Релизная сборка APK с обфускацией...' -ForegroundColor Cyan
-Write-Host "    target-platform: $TargetPlatforms"
-Write-Host "    split-debug-info: $SymbolsDir (хранить для декодирования стектрейсов!)"
-
-flutter build apk --release `
-    --obfuscate `
-    --split-debug-info=$SymbolsDir `
-    --target-platform $TargetPlatforms
-
-if ($LASTEXITCODE -ne 0) {
-    Write-Host '❌ Сборка не удалась.' -ForegroundColor Red
-    exit 1
-}
-
-Write-Host ''
-Write-Host '✅ Релизная сборка готова: build/app/outputs/flutter-apk/' -ForegroundColor Green
-Write-Host ''
-Write-Host 'ВАЖНО (ФАЗА 10, hardening):' -ForegroundColor Yellow
-Write-Host '  1. Символы отладки сохранены в build/symbols — не публиковать,' -ForegroundColor Yellow
-Write-Host '     но хранить для декодирования крашей (symbolize).'
-Write-Host '  2. Конфиг sing-box передаётся в ядро только в памяти' -ForegroundColor Yellow
-Write-Host '     (Platform Channel -> Intent extra, без config.json на диске).'
-Write-Host '  3. После интеграции libbox (ФАЗА 6): собирать Go-часть через garble:'
-Write-Host '       gomobile bind -target=android -garble ...'
-Write-Host '     (garble обфусцирует Go-символы в libbox.aar).'
-Write-Host '  4. Подпись релиза настроить в android/key.properties' -ForegroundColor Yellow
-Write-Host '     (сейчас release подписан debug-ключом — для store нужен свой).'

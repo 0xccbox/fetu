@@ -12,6 +12,7 @@ class HomeHeaderGeometry {
     BuildContext context, {
     required double viewportHeight,
     required bool hasLinks,
+    bool hasMessage = false,
     required bool showsMetrics,
     required bool showsError,
     required bool hasServerSummary,
@@ -27,6 +28,7 @@ class HomeHeaderGeometry {
         compactButtonHeight +
         compactMetaHeight +
         (hasLinks ? 58.0 : 0.0) +
+        (hasMessage ? 12.0 + 18.0 * scale : 0.0) +
         2.0;
     // Заголовок и подсказка могут занимать несколько строк при 200%.
     final extraTextHeight =
@@ -35,7 +37,8 @@ class HomeHeaderGeometry {
         extraTextHeight +
         (showsMetrics ? 92 * scale + 36 : 0) +
         (showsError ? 48 * scale : 0) +
-        (showsServerShortcut ? 58 : 0);
+        (showsServerShortcut ? 58 : 0) +
+        (hasMessage ? 12.0 + 54.0 * scale : 0);
     final targetHero = viewportHeight >= 600
         ? (viewportHeight * 0.84).clamp(440.0, 660.0)
         : (viewportHeight * 0.78).clamp(360.0, 480.0);

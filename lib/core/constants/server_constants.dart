@@ -1,4 +1,4 @@
-/// Константы фичи серверов, скоринга и автоподбора (AGENTS.md, правило 12).
+﻿/// Константы фичи серверов, скоринга и автоподбора (AGENTS.md, правило 12).
 abstract final class ServerConstants {
   /// Время жизни кэша пинга узлов (правило 22: 5 минут).
   static const Duration pingCacheTtl = Duration(minutes: 5);
@@ -27,6 +27,9 @@ abstract final class ServerConstants {
   /// Ключ хранения памяти сетевых профилей (Wi-Fi BSSID / Cellular MCC-MNC).
   static const String networkMemoryStorageKey =
       'fetu.servers.network_memory.v1';
+
+  /// Ключ хранения ID последнего запущенного сервера.
+  static const String lastServerStorageKey = 'fetu.servers.last_node.v1';
 
   /// Порог хорошего пинга (зелёный индикатор).
   static const int goodLatencyThresholdMs = 100;

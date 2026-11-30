@@ -58,7 +58,7 @@ class UriSubscriptionParser {
 
     return Subscription(
       version: 2,
-      name: 'Fetu Subscription',
+      name: '',
       nodes: List.unmodifiable(nodes),
     );
   }

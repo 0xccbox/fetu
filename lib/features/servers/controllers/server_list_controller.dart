@@ -4,10 +4,12 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/constants/server_constants.dart';
 import '../../connection/models/server_node.dart';
 import '../../subscription/models/subscription.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../models/server_info.dart';
+import '../services/last_server_memory.dart';
 import '../services/network_profile_memory.dart';
 import '../services/ping_service.dart';
 import '../services/server_list_service.dart';
@@ -24,34 +26,49 @@ class ServerListController extends ChangeNotifier {
     required SmartNodeScorer scorer,
     ServerListService listService = const ServerListService(),
     NetworkProfileMemory? networkMemory,
+    LastServerMemory? lastServerMemory,
     ActiveSubscriptionProvider? subscriptionProvider,
+    @visibleForTesting ClockProvider? clock,
   })  : _pingService = pingService,
         _scorer = scorer,
         _listService = listService,
         _networkMemory = networkMemory,
-        _subscriptionProvider = subscriptionProvider;
+        _lastServer = lastServerMemory,
+        _subscriptionProvider = subscriptionProvider,
+        _clock = clock ?? DateTime.now;
 
   final PingService _pingService;
   final SmartNodeScorer _scorer;
   final ServerListService _listService;
   final NetworkProfileMemory? _networkMemory;
+  final LastServerMemory? _lastServer;
   final ActiveSubscriptionProvider? _subscriptionProvider;
+  final ClockProvider _clock;
 
-  final Map<String, ServerInfo> _cachedById = <String, ServerInfo>{};
-  List<ServerInfo> _servers = const <ServerInfo>[];
+  final Map<SubscriptionNode, ServerInfo> _cachedByNode = Map.identity();
+  Subscription? _subscription;
+  List<ServerInfo> _baseServers = const <ServerInfo>[];
   String? _countryFilter;
   ProtocolType? _protocolFilter;
   String _searchQuery = '';
   ServerSortOrder _sortOrder = ServerSortOrder.providerDefault;
-  bool _isMeasuring = false;
+  Object? _measurement;
   SmartSelectionResult? _lastSmartResult;
+  bool _disposed = false;
 
-  /// Все серверы текущей подписки с кэшированными замерами.
-  List<ServerInfo> get allServers => _servers;
+  /// Все серверы текущей подписки со свежими замерами.
+  List<ServerInfo> get allServers {
+    if (_subscription?.isExpired ?? false) return const <ServerInfo>[];
+    if (_cachedByNode.isEmpty) return _baseServers;
+    final now = _clock();
+    return List.unmodifiable([
+      for (final server in _baseServers) _freshInfo(server.node, now) ?? server,
+    ]);
+  }
 
   /// Отфильтрованный и отсортированный список серверов.
   List<ServerInfo> get filteredServers => _listService.filterAndSort(
-        _servers,
+        allServers,
         countryFilter: _countryFilter,
         protocolFilter: _protocolFilter,
         query: _searchQuery,
@@ -59,8 +76,11 @@ class ServerListController extends ChangeNotifier {
       );
 
   /// Доступные страны для фильтрации.
-  List<String> get availableCountries =>
-      _listService.availableCountries(_servers);
+  List<String> get availableCountries => _listService.availableCountries(
+        (_subscription?.isExpired ?? false)
+            ? const <ServerInfo>[]
+            : _baseServers,
+      );
 
   /// Текущий фильтр страны.
   String? get countryFilter => _countryFilter;
@@ -74,97 +94,178 @@ class ServerListController extends ChangeNotifier {
   /// Текущая сортировка.
   ServerSortOrder get sortOrder => _sortOrder;
 
-  /// Идёт ли замер задержек или умный подбор.
-  bool get isMeasuring => _isMeasuring;
+  /// Идёт ли замер задержек или умный подбор для текущего снимка подписки.
+  bool get isMeasuring => _measurement != null;
 
-  /// Последний результат умного подбора.
-  SmartSelectionResult? get lastSmartResult => _lastSmartResult;
+  /// Последний результат умного подбора для текущего снимка подписки.
+  ///
+  /// Для актуального замера используйте [latencyForNodeInstance].
+  SmartSelectionResult? get lastSmartResult =>
+      (_subscription?.isExpired ?? false) ? null : _lastSmartResult;
 
-  /// Возвращает кэшированный пинг узла (мс) или null.
-  int? latencyForNode(String nodeId) => _cachedById[nodeId]?.latencyMs;
-
-  /// Синхронизирует список серверов при изменении подписки.
-  void syncWithSubscription([Subscription? subscription]) {
-    final sub = subscription ?? _subscriptionProvider?.call();
-    if (sub == null || sub.isExpired) {
-      if (_servers.isNotEmpty || _lastSmartResult != null) {
-        _servers = const <ServerInfo>[];
-        _lastSmartResult = null;
-        notifyListeners();
-      }
-      return;
+  /// Возвращает свежий пинг (мс) для уникального [nodeId] в подписке.
+  ///
+  /// Если ID повторяется, используйте [latencyForNodeInstance].
+  int? latencyForNode(String nodeId) {
+    SubscriptionNode? node;
+    for (final server in _baseServers) {
+      if (server.id != nodeId) continue;
+      if (node != null) return null;
+      node = server.node;
     }
-
-    _servers = _listService.buildServerList(
-      sub.nodes,
-      cachedById: _cachedById,
-    );
-    notifyListeners();
+    return node == null ? null : latencyForNodeInstance(node);
   }
 
-  /// Измеряет задержку и рассчитывает [NodeHealthScore] для узлов подписки.
+  /// Возвращает свежий пинг (мс) для конкретного объекта [node] текущей подписки.
+  int? latencyForNodeInstance(SubscriptionNode node) =>
+      (_subscription?.isExpired ?? false)
+          ? null
+          : _freshInfo(node, _clock())?.latencyMs;
+
+  /// Синхронизирует список серверов при изменении снимка подписки.
+  ///
+  /// Если подключён DI-провайдер, именно он задаёт актуальную подписку.
+  void syncWithSubscription([Subscription? subscription]) {
+    if (_disposed) return;
+    final provider = _subscriptionProvider;
+    final sub = provider == null ? subscription : provider();
+    if (_replaceSubscription(sub)) notifyListeners();
+  }
+
+  /// Измеряет задержку и рассчитывает рейтинг для узлов текущей подписки.
   ///
   /// При [forceRefresh] = false использует 5-минутный кэш (правило 22).
   Future<void> refreshLatencies({
     Subscription? subscription,
     bool forceRefresh = false,
-  }) async {
-    final sub = subscription ?? _subscriptionProvider?.call();
-    if (sub == null || sub.isExpired || sub.nodes.isEmpty) return;
-    if (_isMeasuring) return;
+  }) =>
+      _measure<void>(subscription, (sub, measurement) async {
+        if (forceRefresh) _pingService.clearCache();
+        final scored = await _scorer.scoreNodes(
+          sub.nodes,
+          cascade: sub.cascade,
+          forceRefresh: forceRefresh,
+          shouldContinue: () => _ownsMeasurement(sub, measurement),
+        );
+        if (_ownsMeasurement(sub, measurement)) _cacheInfos(scored);
+      });
 
-    _isMeasuring = true;
-    notifyListeners();
-    try {
-      if (forceRefresh) {
-        _pingService.clearCache();
-      }
-      final scored = await _scorer.scoreNodes(
-        sub.nodes,
-        cascade: sub.cascade,
-        forceRefresh: forceRefresh,
-      );
-      for (final info in scored) {
-        _cachedById[info.id] = info;
-      }
-      _servers = scored;
-    } finally {
-      _isMeasuring = false;
-      notifyListeners();
+  /// Запускает умный подбор и возвращает узел, если подписка всё ещё актуальна.
+  Future<SubscriptionNode?> selectSmartServer([Subscription? subscription]) =>
+      _measure<SubscriptionNode>(subscription, (sub, measurement) async {
+        final result = await _scorer.selectBestNode(
+          sub.nodes,
+          smartSelectionUrl: sub.branding?.smartSelectionUrl,
+          cascade: sub.cascade,
+          shouldContinue: () => _ownsMeasurement(sub, measurement),
+        );
+        if (!_ownsMeasurement(sub, measurement)) return null;
+        _lastSmartResult = result;
+        if (result == null) {
+          // Без подходящего узла скорер не возвращает новые оценки.
+          _cachedByNode.clear();
+          return null;
+        }
+        _cacheInfos(result.scoredServers);
+        _cachedByNode[result.server.node] = result.server;
+        return result.server.node;
+      });
+
+  bool _replaceSubscription(Subscription? subscription) {
+    final active = (subscription?.isExpired ?? false) ? null : subscription;
+    // Модель сравнивает не все поля; равная подписка может иметь новые узлы.
+    if (identical(_subscription, active)) return false;
+    _subscription = active;
+    _measurement = null;
+    _lastSmartResult = null;
+    _cachedByNode.clear();
+    _baseServers = active == null
+        ? const <ServerInfo>[]
+        : _listService.buildServerList(active.nodes);
+    return true;
+  }
+
+  ServerInfo? _freshInfo(SubscriptionNode node, DateTime now) {
+    final info = _cachedByNode[node];
+    return (info?.isFreshAt(now, ServerConstants.pingCacheTtl) ?? false)
+        ? info
+        : null;
+  }
+
+  void _cacheInfos(Iterable<ServerInfo> infos) {
+    for (final info in infos) {
+      _cachedByNode[info.node] = info;
     }
   }
 
-  /// Запускает умный подбор лучшего узла (`SmartSelectionButton`).
-  Future<SubscriptionNode?> selectSmartServer([
-    Subscription? subscription,
-  ]) async {
-    final sub = subscription ?? _subscriptionProvider?.call();
-    if (sub == null || sub.isExpired || sub.nodes.isEmpty) return null;
-    if (_isMeasuring) return null;
-
-    _isMeasuring = true;
-    notifyListeners();
-    try {
-      final result = await _scorer.selectBestNode(
-        sub.nodes,
-        smartSelectionUrl: sub.branding?.smartSelectionUrl,
-        cascade: sub.cascade,
-      );
-      if (result == null) return null;
-      _lastSmartResult = result;
-      for (final info in result.scoredServers) {
-        _cachedById[info.id] = info;
-      }
-      _cachedById[result.server.id] = result.server;
-      _servers = _listService.buildServerList(
-        sub.nodes,
-        cachedById: _cachedById,
-      );
-      return result.server.node;
-    } finally {
-      _isMeasuring = false;
-      notifyListeners();
+  Future<T?> _measure<T>(
+    Subscription? requested,
+    Future<T?> Function(Subscription, Object) action,
+  ) async {
+    if (_disposed) return null;
+    final provider = _subscriptionProvider;
+    final candidate =
+        provider == null ? requested ?? _subscription : provider();
+    final changed = _replaceSubscription(candidate);
+    final current = _subscription;
+    if (current == null ||
+        current.nodes.isEmpty ||
+        (requested != null && !identical(requested, current)) ||
+        isMeasuring) {
+      if (changed) notifyListeners();
+      return null;
     }
+
+    final measurement = Object();
+    _measurement = measurement;
+    notifyListeners();
+    T? result;
+    try {
+      if (_ownsMeasurement(current, measurement)) {
+        final value = await action(current, measurement);
+        if (_ownsMeasurement(current, measurement)) result = value;
+      }
+    } finally {
+      if (identical(_measurement, measurement)) {
+        // DI может уже читать новую подписку, даже если её listener ещё не вызван.
+        _replaceSubscription(provider == null ? current : provider());
+        _measurement = null;
+        notifyListeners();
+      }
+    }
+    return _isCurrentSubscription(current) ? result : null;
+  }
+
+  bool _ownsMeasurement(Subscription subscription, Object measurement) =>
+      identical(_measurement, measurement) &&
+      _isCurrentSubscription(subscription);
+
+  bool _isCurrentSubscription(Subscription subscription) {
+    final provider = _subscriptionProvider;
+    return identical(_subscription, subscription) &&
+        !subscription.isExpired &&
+        (provider == null || identical(provider(), subscription));
+  }
+
+  /// Сервер по умолчанию: последний запущенный, иначе первый в подписке.
+  ///
+  /// Возвращает null для пустой или истёкшей подписки.
+  SubscriptionNode? defaultNode(Subscription? subscription) {
+    if (subscription == null || subscription.isExpired) return null;
+    final nodes = subscription.nodes;
+    if (nodes.isEmpty) return null;
+    final id = _lastServer?.nodeId;
+    if (id != null) {
+      for (final node in nodes) {
+        if (node.id == id) return node;
+      }
+    }
+    return nodes.first;
+  }
+
+  /// Запоминает [node] как последний запущенный сервер.
+  Future<void> rememberServer(SubscriptionNode node) async {
+    await _lastServer?.save(node.id);
   }
 
   /// Записывает успешное подключение для памяти сетевого профиля.
@@ -175,25 +276,36 @@ class ServerListController extends ChangeNotifier {
     await _networkMemory?.recordSuccess(protocol: protocol, relayId: relayId);
   }
 
+  /// Переключает фильтр страны.
   void setCountryFilter(String? country) {
     _countryFilter = country == _countryFilter ? null : country;
     notifyListeners();
   }
 
+  /// Переключает фильтр протокола.
   void setProtocolFilter(ProtocolType? protocol) {
     _protocolFilter = protocol == _protocolFilter ? null : protocol;
     notifyListeners();
   }
 
+  /// Задаёт запрос для поиска серверов.
   void setSearchQuery(String query) {
     if (_searchQuery == query) return;
     _searchQuery = query;
     notifyListeners();
   }
 
+  /// Задаёт порядок сортировки серверов.
   void setSortOrder(ServerSortOrder order) {
     if (_sortOrder == order) return;
     _sortOrder = order;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _replaceSubscription(null);
+    super.dispose();
   }
 }

@@ -59,22 +59,28 @@ class SmartNodeScorer {
   final SmartSelectApiFetcher _apiFetcher;
 
   /// Рассчитывает [ServerInfo] и [NodeHealthScore] для каждого узла подписки.
+  /// [shouldContinue] позволяет отбросить замер после смены подписки.
   Future<List<ServerInfo>> scoreNodes(
     List<SubscriptionNode> nodes, {
     SubscriptionCascade? cascade,
     bool forceRefresh = false,
+    bool Function()? shouldContinue,
   }) async {
-    if (nodes.isEmpty) return const <ServerInfo>[];
+    bool isCurrent() => shouldContinue?.call() ?? true;
+    if (nodes.isEmpty || !isCurrent()) return const <ServerInfo>[];
 
     final samples = await _pingService.measureAll(
       nodes,
       forceRefresh: forceRefresh,
+      shouldContinue: isCurrent,
     );
+    if (!isCurrent()) return const <ServerInfo>[];
     final preferred = await _networkMemory.getPreferred();
+    if (!isCurrent()) return const <ServerInfo>[];
 
     final scored = <ServerInfo>[];
     for (final node in nodes) {
-      final sample = samples[node.id];
+      final sample = samples[node];
       final latency = sample?.latencyMs;
       final bestProto = node.bestProtocol?.protocolType;
 
@@ -130,36 +136,44 @@ class SmartNodeScorer {
     return List.unmodifiable(scored);
   }
 
-  /// Выбирает лучший узел: сначала пробует API провайдера ([smartSelectionUrl]),
-  /// при отсутствии/сбое — локальный расчёт [NodeHealthScore].
+  /// Выбирает узел по ответу провайдера ([smartSelectionUrl]) или по замерам.
+  /// Возвращает null, если нет подходящего узла или [shouldContinue] отменил выбор.
   Future<SmartSelectionResult?> selectBestNode(
     List<SubscriptionNode> nodes, {
     String? smartSelectionUrl,
     SubscriptionCascade? cascade,
     bool forceRefresh = false,
+    bool Function()? shouldContinue,
   }) async {
-    if (nodes.isEmpty) return null;
-
+    bool isCurrent() => shouldContinue?.call() ?? true;
     final scored = await scoreNodes(
       nodes,
       cascade: cascade,
       forceRefresh: forceRefresh,
+      shouldContinue: isCurrent,
     );
+    if (scored.isEmpty || !isCurrent()) return null;
 
-    if (smartSelectionUrl != null && smartSelectionUrl.trim().isNotEmpty) {
+    final url = smartSelectionUrl?.trim();
+    if (url != null && url.isNotEmpty) {
       try {
-        final apiServerId = await _apiFetcher(smartSelectionUrl.trim());
+        final apiServerId = await _apiFetcher(url);
+        if (!isCurrent()) return null;
         if (apiServerId != null && apiServerId.isNotEmpty) {
-          for (final info in scored) {
-            if (info.id == apiServerId &&
-                !(info.healthScore?.isBlocked ?? false)) {
-              return SmartSelectionResult(
-                server: info,
-                fromProviderApi: true,
-                scoredServers: scored,
-                reason: 'provider_api',
-              );
-            }
+          // Ответ по ID нельзя однозначно сопоставить с дубликатом в подписке.
+          final match =
+              scored.where((info) => info.id == apiServerId).singleOrNull;
+          // Прямой TCP-замер не подтверждает и не опровергает работу каскада.
+          if (match != null &&
+              (_isEligible(match) ||
+                  (match.reachable == false &&
+                      match.healthScore?.recommendedRelayId != null))) {
+            return SmartSelectionResult(
+              server: match,
+              fromProviderApi: true,
+              scoredServers: scored,
+              reason: 'provider_api',
+            );
           }
         }
       } catch (_) {
@@ -167,13 +181,23 @@ class SmartNodeScorer {
       }
     }
 
-    final ranked = [...scored]..sort(_compareServers);
+    if (!isCurrent()) return null;
+    final ranked = scored.where(_isEligible).toList()..sort(_compareServers);
+    if (ranked.isEmpty) return null;
     return SmartSelectionResult(
       server: ranked.first,
       fromProviderApi: false,
       scoredServers: scored,
       reason: 'smart_score',
     );
+  }
+
+  static bool _isEligible(ServerInfo info) {
+    final health = info.healthScore;
+    return info.reachable == true &&
+        health != null &&
+        health.payloadProbePassed &&
+        health.packetLossPercent <= ServerConstants.maxPacketLossPercent;
   }
 
   static int _compareServers(ServerInfo a, ServerInfo b) {

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fetu/core/constants/server_constants.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/models/node_health_score.dart';
@@ -6,6 +9,7 @@ import 'package:fetu/features/servers/services/ping_service.dart';
 import 'package:fetu/features/servers/services/server_list_service.dart';
 import 'package:fetu/features/servers/services/smart_node_scorer.dart';
 import 'package:fetu/features/subscription/models/subscription.dart';
+import 'package:fetu/features/subscription/models/subscription_cascade.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -42,6 +46,96 @@ void main() {
       final refreshed = await service.measureNode(node);
       expect(refreshed.latencyMs, 40);
       expect(tcpCalls, 2);
+    });
+
+    test('старый замер не перезаписывает кэш после нового замера', () async {
+      final firstProbe = Completer<Duration?>();
+      var calls = 0;
+      final service = PingService(
+        tcpProbe: (_, __, ___) => ++calls == 1
+            ? firstProbe.future
+            : Future.value(const Duration(milliseconds: 20)),
+      );
+      final node = SubscriptionNode.fromJson(validNode(id: 'shared'));
+
+      final first = service.measureNode(node);
+      expect(
+        (await service.measureNode(node, forceRefresh: true)).latencyMs,
+        20,
+      );
+      firstProbe.complete(const Duration(milliseconds: 180));
+      expect((await first).latencyMs, 180);
+      expect(service.getCached(node)?.latencyMs, 20);
+    });
+
+    test('замер, начатый до очистки, не наполняет кэш заново', () async {
+      final probe = Completer<Duration?>();
+      final service = PingService(tcpProbe: (_, __, ___) => probe.future);
+      final node = SubscriptionNode.fromJson(validNode(id: 'pending'));
+
+      final pending = service.measureNode(node);
+      service.clearCache();
+      probe.complete(const Duration(milliseconds: 180));
+      await pending;
+
+      expect(service.getCached(node), isNull);
+    });
+
+    test('TCP-зонд пропускает UDP и пробует разные резервные порты', () async {
+      final tried = <int>[];
+      final timeouts = <Duration>[];
+      final service = PingService(
+        tcpProbe: (_, port, timeout) async {
+          tried.add(port);
+          timeouts.add(timeout);
+          return port == 8443 ? const Duration(milliseconds: 50) : null;
+        },
+      );
+      final node = SubscriptionNode.fromJson({
+        ...validNode(),
+        'protocols': const [
+          {'type': 'hysteria2', 'port': 10443, 'priority': 1},
+          {'type': 'vless', 'port': 443, 'priority': 2},
+          {'type': 'naive', 'port': 443, 'priority': 3},
+          {'type': 'mieru', 'port': 8443, 'priority': 4},
+        ],
+      });
+
+      expect((await service.measureNode(node)).latencyMs, 50);
+      expect(tried, [443, 8443]);
+      expect(
+        timeouts.first,
+        lessThanOrEqualTo(ServerConstants.tcpPingTimeout ~/ 2),
+      );
+    });
+
+    test('очистка останавливает и ожидающие в очереди пробы', () async {
+      final probe = Completer<Duration?>();
+      final calls = <String>[];
+      final service = PingService(
+        tcpProbe: (host, _, __) {
+          calls.add(host);
+          return probe.future;
+        },
+      );
+      const concurrent = ServerConstants.maxConcurrentProbes;
+      final nodes = List.generate(
+        concurrent + 1,
+        (i) => SubscriptionNode.fromJson({
+          ...validNode(id: 'node-$i'),
+          'domains': [
+            {'address': 'node-$i.example'},
+          ],
+        }),
+      );
+      final measuring = service.measureAll(nodes);
+      expect(calls, hasLength(concurrent));
+      service.clearCache();
+      probe.complete(const Duration(milliseconds: 50));
+
+      expect(await measuring, isEmpty);
+      expect(calls, hasLength(concurrent));
+      expect(nodes.map(service.getCached), everyElement(isNull));
     });
 
     test('probeRealDelay204 использует переданный HTTP-204 зонд', () async {
@@ -113,6 +207,94 @@ void main() {
       expect(result!.server.id, 'fast');
       expect(result.fromProviderApi, isFalse);
       expect(result.server.healthScore!.networkMemoryBonus, greaterThan(0));
+    });
+
+    test('медленный, но доступный узел остаётся кандидатом даже с нулём баллов',
+        () async {
+      final scorer = SmartNodeScorer(
+        pingService: PingService(
+          tcpProbe: (_, __, ___) async => const Duration(seconds: 1),
+        ),
+      );
+      final node = SubscriptionNode.fromJson(validNode());
+
+      final result = await scorer.selectBestNode([node]);
+      expect(result?.server.node, same(node));
+      expect(result?.server.healthScore?.score, 0);
+    });
+
+    test('прямой отрицательный замер не отменяет выбор каскада провайдером',
+        () async {
+      final scorer = SmartNodeScorer(
+        pingService: PingService(tcpProbe: (_, __, ___) async => null),
+        apiFetcher: (_) async => 'exit',
+      );
+      final node = SubscriptionNode.fromJson(validNode(id: 'exit'));
+      final cascade = SubscriptionCascade.fromJson({
+        'enabled': true,
+        'relays': [
+          {
+            ...validNode(id: 'relay'),
+            'attached_exit_nodes': const ['exit'],
+          },
+        ],
+      });
+
+      expect(await scorer.selectBestNode([node], cascade: cascade), isNull);
+      final result = await scorer.selectBestNode(
+        [node],
+        cascade: cascade,
+        smartSelectionUrl: 'https://api.example/smart',
+      );
+      expect(result?.server.node, same(node));
+      expect(result?.fromProviderApi, isTrue);
+      expect(result?.server.latencyMs, isNull);
+    });
+
+    test('не рекомендует сервер, если нет ни одного подходящего замера',
+        () async {
+      final scorer = SmartNodeScorer(
+        pingService: PingService(tcpProbe: (_, __, ___) async => null),
+        apiFetcher: (_) async => 'offline',
+      );
+      final node = SubscriptionNode.fromJson(validNode(id: 'offline'));
+
+      expect(await scorer.selectBestNode([node]), isNull);
+      expect(
+        await scorer.selectBestNode(
+          [node],
+          smartSelectionUrl: 'https://api.example/smart',
+        ),
+        isNull,
+      );
+    });
+
+    test('не смешивает замеры двух записей с одинаковыми ID и именем',
+        () async {
+      final scorer = SmartNodeScorer(
+        pingService: PingService(
+          tcpProbe: (host, _, __) async =>
+              Duration(milliseconds: host == 'fast.example' ? 20 : 180),
+        ),
+        apiFetcher: (_) async => 'shared',
+      );
+      SubscriptionNode node(String host) => SubscriptionNode.fromJson({
+            ...validNode(id: 'shared'),
+            'domains': [
+              {'address': host, 'type': 'domain', 'status': 'active'},
+            ],
+          });
+      final slow = node('slow.example');
+      final fast = node('fast.example');
+      final result = await scorer.selectBestNode(
+        [slow, fast],
+        smartSelectionUrl: 'https://api.example/smart',
+      );
+
+      expect(result, isNotNull);
+      expect(result!.scoredServers.map((info) => info.latencyMs), [180, 20]);
+      expect(result.server.node, same(fast));
+      expect(result.fromProviderApi, isFalse);
     });
 
     test('использует ответ smart_selection_url провайдера и fallback при сбое',

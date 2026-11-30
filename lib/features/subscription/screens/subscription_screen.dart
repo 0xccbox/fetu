@@ -12,13 +12,12 @@ import '../../split_tunnel/models/split_rule.dart';
 import '../controllers/subscription_controller.dart';
 import '../models/provider_cabinet.dart';
 import '../models/subscription.dart';
-import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
-import '../widgets/add_subscription_dialog.dart';
 import '../widgets/node_list_tile.dart';
 import '../widgets/provider_announcement_banner.dart';
 import '../widgets/provider_card_tile.dart';
 import '../widgets/provider_rules_tile.dart';
+import '../widgets/subscription_actions.dart';
 import '../widgets/subscription_card.dart';
 
 /// Экран подписки и кабинета провайдера.
@@ -29,38 +28,6 @@ import '../widgets/subscription_card.dart';
 class SubscriptionScreen extends StatefulWidget {
   /// Создаёт экран.
   const SubscriptionScreen({super.key});
-
-  /// Открывает форму; [sessionOnly] оставляет подписку только в памяти.
-  static Future<void> openAddDialog(
-    BuildContext context, {
-    bool sessionOnly = false,
-  }) async {
-    final controller = context.read<SubscriptionController>();
-    if (controller.isLoading || (!sessionOnly && controller.restoreFailed)) {
-      return;
-    }
-    final url = await showDialog<String>(
-      context: context,
-      builder: (_) => const AddSubscriptionDialog(),
-    );
-    if (url == null || !context.mounted) return;
-
-    // vpn:// и https:// обрабатываются контроллером: ключи
-    // vpn:// приходят из настроек (secure-storage, ФАЗА 10).
-    if (sessionOnly) {
-      await controller.addForSession(url);
-    } else {
-      await controller.addFromUrl(url);
-    }
-    if (!context.mounted) return;
-    final code = controller.errorCode;
-    if (code != null) {
-      final l10n = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(_errorMessage(l10n, code))));
-    }
-  }
 
   @override
   State<SubscriptionScreen> createState() => _SubscriptionScreenState();
@@ -120,16 +87,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
   }
 
-  void _showErrorIfAny(
-    BuildContext context,
-    SubscriptionController controller,
-  ) {
-    final l10n = AppLocalizations.of(context)!;
-    final code = controller.errorCode;
-    if (code == null) return;
-    _showMessage(context, _errorMessage(l10n, code));
-  }
-
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -186,12 +143,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 IconButton(
                   icon: const Icon(Icons.refresh),
                   tooltip: l10n.subTooltipRefresh,
-                  onPressed: () async {
-                    await controller.refresh();
-                    if (context.mounted) {
-                      _showErrorIfAny(context, controller);
-                    }
-                  },
+                  onPressed: () => refreshSubscriptionFlow(context),
+                ),
+              if (subscription != null)
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: l10n.subTooltipRemove,
+                  onPressed: controller.isLoading
+                      ? null
+                      : () => removeSubscriptionFlow(context),
                 ),
               IconButton(
                 icon: const Icon(Icons.add),
@@ -200,7 +160,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     : l10n.subTooltipAdd,
                 onPressed: controller.isLoading
                     ? null
-                    : () => SubscriptionScreen.openAddDialog(
+                    : () => addSubscriptionFlow(
                           context,
                           sessionOnly: controller.restoreFailed,
                         ),
@@ -229,7 +189,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 restoreFailed: controller.restoreFailed,
                 onSessionImport:
                     controller.restoreFailed && !controller.isLoading
-                        ? () => SubscriptionScreen.openAddDialog(
+                        ? () => addSubscriptionFlow(
                               context,
                               sessionOnly: true,
                             )
@@ -238,7 +198,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ? null
                     : controller.restoreFailed
                         ? controller.initialize
-                        : () => SubscriptionScreen.openAddDialog(context),
+                        : () => addSubscriptionFlow(context),
               ),
             )
           else
@@ -318,25 +278,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     ];
   }
 }
-
-/// Мапит код ошибки подписки в локализованное сообщение.
-String _errorMessage(AppLocalizations l10n, SubscriptionError code) =>
-    switch (code) {
-      SubscriptionError.enterUrl => l10n.subErrorEnterUrl,
-      SubscriptionError.noUpdateUrl => l10n.subErrorNoUpdateUrl,
-      SubscriptionError.network => l10n.subErrorNetwork,
-      SubscriptionError.loadFailed => l10n.subErrorLoadFailed,
-      SubscriptionError.broken => l10n.subErrorBroken,
-      SubscriptionError.saveFailed => l10n.subErrorSaveFailed,
-      SubscriptionError.noKeys => l10n.subErrorNoKeys,
-      SubscriptionError.invalidKey => l10n.subErrorInvalidKey,
-      SubscriptionError.expired => l10n.subErrorExpired,
-      SubscriptionError.outdatedVersion => l10n.subErrorOutdatedVersion,
-      SubscriptionError.noNodes => l10n.subErrorNoNodes,
-      SubscriptionError.noTcpChannel => l10n.subErrorNoTcpChannel,
-      SubscriptionError.signature => l10n.subErrorSignature,
-      SubscriptionError.invalid => l10n.subErrorInvalid,
-    };
 
 /// Шапка брендинга (фон pinned app bar).
 class _BrandingHeader extends StatelessWidget {

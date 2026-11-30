@@ -64,6 +64,13 @@ typedef RealDelay204Probe = Future<Duration?> Function(
 /// Инъектируемый источник текущего времени (для детерминированных тестов кэша).
 typedef ClockProvider = DateTime Function();
 
+typedef _ProbeKey = ({
+  String nodeId,
+  String? host,
+  String ports,
+  bool realDelay
+});
+
 /// Измеритель задержек серверов с кэшем на 5 минут.
 class PingService {
   /// Создаёт сервис измерения пинга.
@@ -82,101 +89,119 @@ class PingService {
   final RealDelay204Probe _realDelayProbe;
   final ClockProvider _clock;
 
-  final Map<String, PingSample> _cache = <String, PingSample>{};
+  final _cache = <_ProbeKey, PingSample>{};
+  final _pendingProbes = <_ProbeKey, Object>{};
+  int _cacheGeneration = 0;
 
-  /// Возвращает кэшированный замер, если он не старше TTL (5 минут).
-  PingSample? getCached(SubscriptionNode node) {
-    final key = _cacheKey(node);
+  /// Возвращает успешный TCP-замер, если он не старше TTL (5 минут).
+  PingSample? getCached(SubscriptionNode node) => _cached(
+        (
+          nodeId: node.id,
+          host: node.primaryAddress,
+          ports: _tcpPorts(node).join(','),
+          realDelay: false,
+        ),
+      );
+
+  PingSample? _cached(_ProbeKey key) {
     final entry = _cache[key];
-    if (entry == null) return null;
-    if (_clock().difference(entry.measuredAt) >= _cacheTtl) {
+    if (entry != null && _clock().difference(entry.measuredAt) >= _cacheTtl) {
+      _cache.remove(key);
       return null;
     }
     return entry;
   }
 
-  /// Очищает весь кэш замеров (например, при ручном «Обновить»).
-  void clearCache() => _cache.clear();
+  /// Очищает кэш и не сохраняет результаты уже начатых замеров.
+  void clearCache() {
+    _cacheGeneration++;
+    _cache.clear();
+    _pendingProbes.clear();
+  }
 
-  /// Измеряет задержку узла [node] (используя 5-минутный кэш при [forceRefresh] = false).
+  /// Измеряет задержку узла, повторно используя только успешные замеры.
   ///
-  /// Если активен VPN-туннель ([isTunnelActive] == true) и [useRealDelayWhenConnected],
-  /// выполняет сквозной HTTP 204 зонд через общий пул; иначе измеряет TCP handshake
-  /// до входного адреса и порта узла.
+  /// Если активен туннель и включён [useRealDelayWhenConnected], выполняет
+  /// HTTP-зонд; иначе использует TCP-порты узла, а не порт UDP-протокола.
+  /// [shouldContinue] останавливает очередь устаревшего замера между пробами.
   Future<PingSample> measureNode(
     SubscriptionNode node, {
     bool forceRefresh = false,
     bool isTunnelActive = false,
     bool useRealDelayWhenConnected = false,
+    bool Function()? shouldContinue,
   }) async {
+    final host = node.primaryAddress;
+    final ports = _tcpPorts(node);
+    final realDelay = isTunnelActive && useRealDelayWhenConnected;
+    final key = (
+      nodeId: node.id,
+      host: host,
+      ports: ports.join(','),
+      realDelay: realDelay,
+    );
+    final generation = _cacheGeneration;
+    bool isCurrent() =>
+        generation == _cacheGeneration && (shouldContinue?.call() ?? true);
+
+    if (!isCurrent()) return _sample(node, null);
     if (!forceRefresh) {
-      final cached = getCached(node);
+      final cached = _cached(key);
       if (cached != null) return cached;
     }
 
-    final host = node.primaryAddress;
-    final protocol = node.bestProtocol;
-    if (host == null ||
-        host.isEmpty ||
-        protocol == null ||
-        protocol.port <= 0) {
-      final unreachable = PingSample(
-        nodeId: node.id,
-        latencyMs: null,
-        packetLossPercent: 100,
-        payloadProbePassed: false,
-        measuredAt: _clock(),
-      );
-      _cache[_cacheKey(node)] = unreachable;
-      return unreachable;
+    final probe = Object();
+    _pendingProbes[key] = probe;
+    try {
+      final elapsed = host == null || host.isEmpty
+          ? null
+          : realDelay
+              ? await probeRealDelay204()
+              : await _probeTcpPorts(host, ports, isCurrent);
+      final sample = _sample(node, elapsed);
+      // Только новейшая действующая проба может изменить кэш этого адреса.
+      if (identical(_pendingProbes[key], probe) && isCurrent()) {
+        if (sample.isReachable) {
+          _cache[key] = sample;
+        } else {
+          // Следующее явное нажатие должно повторить неудавшийся замер.
+          _cache.remove(key);
+        }
+      }
+      return sample;
+    } finally {
+      if (identical(_pendingProbes[key], probe)) _pendingProbes.remove(key);
     }
-
-    Duration? elapsed;
-    if (isTunnelActive && useRealDelayWhenConnected) {
-      elapsed = await _realDelayProbe(
-        Uri.parse(DiagnosticsConstants.realDelayProbeUrl),
-        ServerConstants.realDelayTimeout,
-      );
-    } else {
-      elapsed = await _tcpProbe(
-        host,
-        protocol.port,
-        ServerConstants.tcpPingTimeout,
-      );
-    }
-
-    final sample = PingSample(
-      nodeId: node.id,
-      latencyMs: elapsed?.inMilliseconds,
-      jitterMs: elapsed == null ? 0 : (elapsed.inMilliseconds * 0.1),
-      packetLossPercent: elapsed == null ? 100.0 : 0.0,
-      payloadProbePassed: elapsed != null,
-      measuredAt: _clock(),
-    );
-    _cache[_cacheKey(node)] = sample;
-    return sample;
   }
 
-  /// Параллельно измеряет список узлов [nodes] (до [ServerConstants.maxConcurrentProbes] потоков).
-  Future<Map<String, PingSample>> measureAll(
+  /// Параллельно измеряет список узлов [nodes] с ограничением параллелизма.
+  /// Ключ — исходный объект узла, так как ID может повторяться в подписке.
+  /// При отмене через [shouldContinue] возвращает уже полученные результаты.
+  Future<Map<SubscriptionNode, PingSample>> measureAll(
     List<SubscriptionNode> nodes, {
     bool forceRefresh = false,
+    bool Function()? shouldContinue,
   }) async {
-    final results = <String, PingSample>{};
+    final results = Map<SubscriptionNode, PingSample>.identity();
     if (nodes.isEmpty) return results;
 
+    final generation = _cacheGeneration;
+    bool isCurrent() =>
+        generation == _cacheGeneration && (shouldContinue?.call() ?? true);
     var cursor = 0;
     final workersCount = nodes.length < ServerConstants.maxConcurrentProbes
         ? nodes.length
         : ServerConstants.maxConcurrentProbes;
 
     Future<void> worker() async {
-      while (true) {
-        final index = cursor++;
-        if (index >= nodes.length) return;
-        final node = nodes[index];
-        final sample = await measureNode(node, forceRefresh: forceRefresh);
-        results[node.id] = sample;
+      while (cursor < nodes.length && isCurrent()) {
+        final node = nodes[cursor++];
+        final sample = await measureNode(
+          node,
+          forceRefresh: forceRefresh,
+          shouldContinue: isCurrent,
+        );
+        if (isCurrent()) results[node] = sample;
       }
     }
 
@@ -192,11 +217,39 @@ class PingService {
         ServerConstants.realDelayTimeout,
       );
 
-  static String _cacheKey(SubscriptionNode node) {
-    final host = node.primaryAddress ?? '';
-    final port = node.bestProtocol?.port ?? 0;
-    return '${node.id}|$host|$port';
+  static List<int> _tcpPorts(SubscriptionNode node) {
+    final tcp = node.protocols
+        .where((p) => p.protocolType?.isTcp == true && p.port > 0)
+        .toList()
+      ..sort((a, b) => a.priority.compareTo(b.priority));
+    return {for (final protocol in tcp) protocol.port}.toList();
   }
+
+  Future<Duration?> _probeTcpPorts(
+    String host,
+    List<int> ports,
+    bool Function() isCurrent,
+  ) async {
+    final budget = Stopwatch()..start();
+    for (var i = 0; i < ports.length && isCurrent(); i++) {
+      // Все TCP-порты делят прежний бюджет одного узла.
+      final remaining = ServerConstants.tcpPingTimeout - budget.elapsed;
+      final timeout = remaining ~/ (ports.length - i);
+      if (timeout <= Duration.zero) break;
+      final elapsed = await _tcpProbe(host, ports[i], timeout);
+      if (elapsed != null) return elapsed;
+    }
+    return null;
+  }
+
+  PingSample _sample(SubscriptionNode node, Duration? elapsed) => PingSample(
+        nodeId: node.id,
+        latencyMs: elapsed?.inMilliseconds,
+        jitterMs: elapsed == null ? 0 : (elapsed.inMilliseconds * 0.1),
+        packetLossPercent: elapsed == null ? 100 : 0,
+        payloadProbePassed: elapsed != null,
+        measuredAt: _clock(),
+      );
 
   static Future<Duration?> _defaultTcpProbe(
     String host,

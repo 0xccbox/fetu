@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/subscription_node.dart';
 import 'server_location.dart';
 
-/// Выбор узла на главном экране, без кабинетных действий и протокольных деталей.
+/// Компактная строка сервера: флаг, название, пинг и состояние.
 class ServerSelectionTile extends StatelessWidget {
   /// Создаёт кликабельную карточку или индикатор текущего соединения.
   const ServerSelectionTile({
@@ -47,13 +47,13 @@ class ServerSelectionTile extends StatelessWidget {
     return Semantics(
       selected: highlighted,
       child: Card(
-        margin: const EdgeInsets.only(bottom: 10),
+        margin: const EdgeInsets.only(bottom: 8),
         clipBehavior: Clip.antiAlias,
         color: highlighted
             ? Color.alphaBlend(accent.withOpacity(0.12), scheme.surface)
             : scheme.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
             color: highlighted ? accent : theme.dividerColor,
             width: highlighted ? 1.5 : 1,
@@ -62,59 +62,48 @@ class ServerSelectionTile extends StatelessWidget {
         child: InkWell(
           focusNode: focusNode,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                ServerFlagBadge(
-                  country: node.country,
-                  highlighted: highlighted,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        serverDisplayName(node),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.labelLarge
-                            .copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 3),
-                      ServerLocation(
-                        country: node.country,
-                        city: node.city,
-                        showLeading: false,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (latencyMs != null) ...[
-                  Text(
-                    l10n.telemetryLatencyValue(latencyMs!),
-                    style: AppTypography.monoSmall.copyWith(
-                      color: scheme.onSurfaceVariant,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  CountryFlag(country: node.country, size: 30),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      serverDisplayName(node),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.labelLarge
+                          .copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
+                  if (latencyMs != null) ...[
+                    Text(
+                      l10n.telemetryLatencyValue(latencyMs!),
+                      style: AppTypography.monoSmall.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (highlighted)
+                    Icon(
+                      active
+                          ? Icons.lock_outline_rounded
+                          : Icons.check_circle_rounded,
+                      color: accent,
+                      semanticLabel: label,
+                    )
+                  else if (onTap != null)
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: scheme.onSurfaceVariant,
+                    ),
                 ],
-                if (highlighted)
-                  Icon(
-                    active
-                        ? Icons.lock_outline_rounded
-                        : Icons.check_circle_rounded,
-                    color: active ? AppColors.statusConnected : scheme.primary,
-                    semanticLabel: label,
-                  )
-                else if (onTap != null)
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: scheme.onSurfaceVariant,
-                  ),
-              ],
+              ),
             ),
           ),
         ),

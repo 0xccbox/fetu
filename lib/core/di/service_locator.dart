@@ -16,6 +16,7 @@ import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
+import 'package:fetu/features/servers/services/last_server_memory.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
 import 'package:fetu/features/servers/services/smart_node_scorer.dart';
@@ -156,6 +157,8 @@ Future<void> setupDependencies() async {
     await networkMemory.initialize();
   } catch (_) {}
   sl.registerLazySingleton<NetworkProfileMemory>(() => networkMemory);
+  final lastServerMemory = LastServerMemory(storage: sl<KeyValueStorage>());
+  await lastServerMemory.initialize();
   sl.registerLazySingleton<PingService>(PingService.new);
   sl.registerLazySingleton<SmartNodeScorer>(
     () => SmartNodeScorer(
@@ -167,6 +170,7 @@ Future<void> setupDependencies() async {
     pingService: sl<PingService>(),
     scorer: sl<SmartNodeScorer>(),
     networkMemory: sl<NetworkProfileMemory>(),
+    lastServerMemory: lastServerMemory,
     subscriptionProvider: () => sl<SubscriptionController>().subscription,
   )..syncWithSubscription(subscriptionController.subscription);
   subscriptionController.addListener(
