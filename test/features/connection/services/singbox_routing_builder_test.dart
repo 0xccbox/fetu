@@ -152,6 +152,84 @@ void main() {
       ]);
     });
 
+    test('omits removed inline GeoIP rules from every config source', () {
+      const userGeo = SplitRule(
+        id: 'user-geo',
+        type: RuleType.geoip,
+        pattern: 'ru',
+        action: RuleAction.direct,
+      );
+      const packGeo = SplitRule(
+        id: 'pack-geo',
+        type: RuleType.geoip,
+        pattern: 'de',
+        action: RuleAction.direct,
+      );
+      const extraGeo = SplitRule(
+        id: 'extra-geo',
+        type: RuleType.geoip,
+        pattern: 'us',
+        action: RuleAction.direct,
+      );
+      const cidr = SplitRule(
+        id: 'cidr',
+        type: RuleType.ipCidr,
+        pattern: '192.0.2.0/24',
+        action: RuleAction.block,
+      );
+      const geoSet = LocalRuleSetRef(
+        tag: 'geo-ru',
+        path: '/tmp/geo-ru.srs',
+        action: RuleAction.direct,
+      );
+      const snapshot = RoutingSnapshot(
+        mode: RoutingMode.smart,
+        bypassLocalNetwork: false,
+        splitDnsEnabled: true,
+        userRules: [userGeo, cidr],
+        packRules: [packGeo],
+        ruleSets: [geoSet],
+      );
+
+      for (final config in [
+        decode(
+          SingBoxConfigGenerator.generate(
+            node,
+            routing: snapshot,
+            splitRules: [extraGeo],
+          ),
+        ),
+        decode(
+          SingBoxConfigGenerator.generate(
+            node,
+            splitRules: [extraGeo, cidr],
+            ruleSets: [geoSet],
+          ),
+        ),
+      ]) {
+        final route = config['route'] as Map<String, dynamic>;
+        final rules =
+            (route['rules'] as List<dynamic>).cast<Map<String, dynamic>>();
+        expect(rules.any((rule) => rule.containsKey('geoip')), isFalse);
+        expect(rules.skip(3), [
+          {
+            'ip_cidr': ['192.0.2.0/24'],
+            'action': 'reject',
+          },
+          {'rule_set': 'geo-ru', 'outbound': 'direct'},
+        ]);
+        expect(route['final'], 'proxy');
+        expect(route['rule_set'], [
+          {
+            'type': 'local',
+            'tag': 'geo-ru',
+            'format': 'binary',
+            'path': '/tmp/geo-ru.srs',
+          },
+        ]);
+      }
+    });
+
     test('отключение Split-DNS и LAN bypass возвращает чистый remote-dns', () {
       const routing = RoutingSnapshot(
         mode: RoutingMode.global,

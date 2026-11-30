@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../servers/controllers/server_list_controller.dart';
 import '../../subscription/controllers/subscription_controller.dart';
 import '../../subscription/models/subscription.dart';
+import '../../subscription/models/subscription_error.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../../subscription/screens/subscription_screen.dart';
 import '../../subscription/widgets/home_server_list.dart';
@@ -42,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _serversAnchor = GlobalKey();
   ({Subscription source, SubscriptionNode node, bool smart})? _selection;
   int _selectionRevision = 0;
+  ({Subscription source, SubscriptionError? error})? _refreshResult;
 
   @override
   void dispose() {
@@ -314,7 +316,28 @@ class _HomeScreenState extends State<HomeScreen> {
                         onTap: canChoose ? () => smartSelect(source) : null,
                       )
                     : null;
+            Future<void> refreshSubscription() async {
+              if (subscriptions.isLoading) return;
+              await subscriptions.refresh();
+              if (!mounted) return;
+              final refreshed = subscriptions.subscription;
+              if (refreshed == null) return;
+              setState(() {
+                _refreshResult =
+                    (source: refreshed, error: subscriptions.errorCode);
+              });
+            }
+
+            final refreshResult = _refreshResult;
+            final refreshError = refreshResult?.error;
+            final updateStatus = refreshResult != null &&
+                    identical(refreshResult.source, subscription)
+                ? refreshError == null
+                    ? l10n.homeSubscriptionUpdated
+                    : subscriptionErrorMessage(l10n, refreshError)
+                : null;
             final list = HomeServerList(
+              updateStatus: updateStatus,
               subscription: subscription,
               activeNode: current,
               selectedNode: showCurrent ? null : selected,
@@ -331,7 +354,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onAdd: () => addSubscriptionFlow(context),
               onRefresh: subscriptions.subscriptionUrl == null
                   ? null
-                  : () => refreshSubscriptionFlow(context),
+                  : refreshSubscription,
               onRemove: subscription == null
                   ? null
                   : () => removeSubscriptionFlow(context),

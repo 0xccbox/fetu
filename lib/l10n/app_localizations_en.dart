@@ -71,6 +71,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeLoadingSubscription => 'Loading subscription…';
 
   @override
+  String get homeSubscriptionUpdated => 'Subscription updated';
+
+  @override
   String get homeServersAfterImport =>
       'Servers will appear after you add a subscription.';
 

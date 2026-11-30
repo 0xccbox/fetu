@@ -71,6 +71,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeLoadingSubscription => 'Загрузка подписки…';
 
   @override
+  String get homeSubscriptionUpdated => 'Подписка обновлена';
+
+  @override
   String get homeServersAfterImport =>
       'Серверы появятся после добавления подписки.';
 
