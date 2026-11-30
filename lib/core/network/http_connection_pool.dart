@@ -17,6 +17,9 @@ final class HttpConnectionPool {
   HttpConnectionPool._internal() {
     _client = Dio(
       BaseOptions(
+        headers: const {
+          'User-Agent': 'Fetu/1.0.0 (dart:io)',
+        },
         connectTimeout: const Duration(seconds: 10),
         receiveTimeout: const Duration(seconds: 10),
         sendTimeout: const Duration(seconds: 10),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fetu/l10n/app_localizations.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +12,7 @@ import '../../subscription/models/subscription_node.dart';
 import '../../subscription/screens/subscription_screen.dart';
 import '../../subscription/widgets/home_server_list.dart';
 import '../../subscription/widgets/server_location.dart';
+import '../../subscription/widgets/subscription_actions.dart';
 import '../controllers/connection_controller.dart';
 import '../models/connection_state.dart' as vpn;
 import '../widgets/compact_connect_button.dart';
@@ -38,7 +40,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final _wideScroll = ScrollController();
   final _firstServer = FocusNode();
   final _serversAnchor = GlobalKey();
-  ({Subscription source, SubscriptionNode node})? _selection;
+  ({Subscription source, SubscriptionNode node, bool smart})? _selection;
+  int _selectionRevision = 0;
 
   @override
   void dispose() {
@@ -55,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final scroll = wide ? _wideScroll : _mobileScroll;
     if (!scroll.hasClients || !scroll.position.hasContentDimensions) return;
     final position = scroll.position;
-    final anchor = _serversAnchor.currentContext;
+    final anchor = _firstServer.context ?? _serversAnchor.currentContext;
     if (offset == null && anchor != null) {
       await Scrollable.ensureVisible(
         anchor,
@@ -102,11 +105,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final pending =
         state.isTransitioning || (subscriptions.isLoading && !state.isActive);
     final selection = _selection;
-    final selected = !expired &&
+    final explicit = !expired &&
             selection != null &&
             identical(subscription, selection.source)
         ? selection.node
         : null;
+    // Без ручного выбора «Старт» берёт последний запущенный сервер или первый.
+    final selected = explicit ?? servers.defaultNode(subscription);
     final showCurrent =
         state.isActive || state == vpn.ConnectionState.disconnecting;
     // Отмечаем ровно исходную карточку. Одинаковый ID/адрес у другой
@@ -132,18 +137,21 @@ class _HomeScreenState extends State<HomeScreen> {
     };
     final branding = subscription?.branding;
     final links = ProviderLinksBar.forBranding(branding);
+    final providerMessage = subscription?.providerMessage;
+    final hasProviderContent = links.isNotEmpty || providerMessage != null;
 
-    void select(SubscriptionNode node) {
-      if (subscription == null) return;
-      setState(() {
-        _selection = (source: subscription, node: node);
-      });
-    }
-
-    Future<void> addSubscription() => SubscriptionScreen.openAddDialog(context);
+    bool canSelect(Subscription source) =>
+        identical(subscriptions.subscription, source) &&
+        !source.isExpired &&
+        !subscriptions.isLoading &&
+        !connection.state.isActive &&
+        !connection.state.isTransitioning;
 
     return Scaffold(
-      appBar: HomeAppBar(title: branding?.appName),
+      appBar: HomeAppBar(
+        title: branding?.appName,
+        onAddSubscription: () => addSubscriptionFlow(context),
+      ),
       body: SafeArea(
         top: false,
         child: LayoutBuilder(
@@ -152,12 +160,12 @@ class _HomeScreenState extends State<HomeScreen> {
             final header = HomeHeaderGeometry.of(
               context,
               viewportHeight: constraints.maxHeight,
-              hasLinks: links.isNotEmpty,
+              hasLinks: hasProviderContent,
+              hasMessage: providerMessage != null,
               showsMetrics: showCurrent,
               showsError: hasError,
-              hasServerSummary: nodeName != null,
-              showsServerShortcut:
-                  hasServers && (selected != null || showCurrent),
+              hasServerSummary: hasServers,
+              showsServerShortcut: !hasServers && !showCurrent,
             );
             final hasSessionPanel = hasServers || showCurrent;
             // Не переключаем тип списка при смене состояния VPN и не
@@ -185,11 +193,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
                 if (!hasServers ||
                     subscriptions.subscription?.isExpired == true) {
-                  return addSubscription();
+                  return addSubscriptionFlow(context);
                 }
                 if (selected == null) {
                   return _showServers(wide: wide, offset: offset);
                 }
+                if (subscription == null || !canSelect(subscription)) return;
+                // Запуск подключения закрепляет текущий выбор, даже при ошибке.
+                _selectionRevision++;
+                unawaited(servers.rememberServer(selected));
               }
               await connection.toggle(
                 resolveNode: selected?.toServerNode,
@@ -207,11 +219,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 );
 
+            final providerBar = hasProviderContent
+                ? ProviderLinksBar(links: links, message: providerMessage)
+                : null;
+            final compactProviderBar = hasProviderContent
+                ? ProviderLinksBar(
+                    links: links,
+                    message: providerMessage,
+                    compact: true,
+                  )
+                : null;
             final panel = ConnectionPanel(
               nodeName: nodeName,
-              country:
-                  showCurrent ? currentNode?.countryCode : selected?.country,
-              city: showCurrent ? current?.city : selected?.city,
+              nodeCountry:
+                  (showCurrent ? (current ?? selected) : selected)?.country,
               hasServers: hasServers,
               expired: expired,
               restoreFailed: subscriptions.restoreFailed,
@@ -219,50 +240,80 @@ class _HomeScreenState extends State<HomeScreen> {
               actionLabel: label,
               actionIcon: actionIcon,
               onAction: pending ? null : primaryAction,
-              onShowServers:
-                  pinned && hasServers && (selected != null || showCurrent)
-                      ? () => _showServers(wide: wide, offset: offset)
-                      : null,
               onManageSubscription: manageSubscription,
+              links: providerBar,
             );
             final compact = CompactConnectButton(
               label: label,
               icon: actionIcon,
               onPressed: pending ? null : primaryAction,
             );
-            final providerBar =
-                links.isEmpty ? null : ProviderLinksBar(links: links);
-            final smartSelectedId = servers.lastSmartResult?.server.id;
-            final showSmartButton = !expired &&
-                subscription != null &&
-                subscription.isSmartSelectionEnabled;
-            final smartButton = !showSmartButton
-                ? null
-                : SmartSelectionButton(
-                    isSelected: selected != null &&
-                        smartSelectedId != null &&
-                        selected.id == smartSelectedId,
-                    isLoading: servers.isMeasuring,
-                    onTap: state.isActive || pending
-                        ? null
-                        : () async {
-                            final best =
-                                await servers.selectSmartServer(subscription);
-                            if (!mounted || best == null) return;
-                            select(best);
-                            if (!wide &&
-                                shortViewport &&
-                                _mobileScroll.hasClients) {
-                              unawaited(
-                                _mobileScroll.animateTo(
-                                  0,
-                                  duration: _scrollDuration,
-                                  curve: Curves.easeOutCubic,
-                                ),
-                              );
-                            }
-                          },
+            final source = subscription;
+            final canChoose = source != null && canSelect(source);
+
+            void select(SubscriptionNode node, {bool smart = false}) {
+              if (source == null || !canSelect(source)) return;
+              setState(() {
+                _selectionRevision++;
+                _selection = (source: source, node: node, smart: smart);
+              });
+              if (!wide && shortViewport && _mobileScroll.hasClients) {
+                unawaited(
+                  _mobileScroll.animateTo(
+                    0,
+                    duration: _scrollDuration,
+                    curve: Curves.easeOutCubic,
+                  ),
+                );
+              }
+            }
+
+            Future<void> smartSelect(Subscription source) async {
+              if (servers.isMeasuring || !canSelect(source)) return;
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              final revision = _selectionRevision;
+              SubscriptionNode? best;
+              try {
+                best = await servers.selectSmartServer(source);
+              } catch (error) {
+                if (kDebugMode) {
+                  debugPrint(
+                    '[HomeScreen] Smart selection failed: ${error.runtimeType}',
                   );
+                }
+              }
+              // Сетевой замер не должен переопределять более свежий ручной выбор.
+              if (!context.mounted ||
+                  _selectionRevision != revision ||
+                  !canSelect(source)) {
+                return;
+              }
+              if (best == null) {
+                if (ModalRoute.of(context)?.isCurrent != true) return;
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(content: Text(l10n.smartSelectionUnavailable)),
+                  );
+                return;
+              }
+              select(best, smart: true);
+            }
+
+            final smartButton =
+                !expired && source != null && source.isSmartSelectionEnabled
+                    ? SmartSelectionButton(
+                        isSelected: !showCurrent &&
+                            selection?.smart == true &&
+                            selected != null &&
+                            identical(
+                              selected,
+                              servers.lastSmartResult?.server.node,
+                            ),
+                        isLoading: servers.isMeasuring,
+                        onTap: canChoose ? () => smartSelect(source) : null,
+                      )
+                    : null;
             final list = HomeServerList(
               subscription: subscription,
               activeNode: current,
@@ -275,20 +326,15 @@ class _HomeScreenState extends State<HomeScreen> {
               restoreFailed: subscriptions.restoreFailed,
               sessionOnly: subscriptions.sessionOnly,
               smartSelectionWidget: smartButton,
-              latencyForNode: servers.latencyForNode,
-              onSelected: state.isActive || pending
+              latencyForNode: servers.latencyForNodeInstance,
+              onSelected: canChoose ? select : null,
+              onAdd: () => addSubscriptionFlow(context),
+              onRefresh: subscriptions.subscriptionUrl == null
                   ? null
-                  : (node) {
-                      select(node);
-                      if (!wide && shortViewport && _mobileScroll.hasClients) {
-                        _mobileScroll.animateTo(
-                          0,
-                          duration: _scrollDuration,
-                          curve: Curves.easeOutCubic,
-                        );
-                      }
-                    },
-              onManageSubscription: manageSubscription,
+                  : () => refreshSubscriptionFlow(context),
+              onRemove: subscription == null
+                  ? null
+                  : () => removeSubscriptionFlow(context),
             );
 
             if (wide) {
@@ -335,7 +381,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Column(
                             children: [
                               if (shortViewport) compact else panel,
-                              if (providerBar != null) providerBar,
+                              if (shortViewport && compactProviderBar != null)
+                                compactProviderBar,
                             ],
                           ),
                         ),
@@ -374,12 +421,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     geometry: header,
                     expanded: panel,
                     compact: compact,
-                    links: providerBar,
+                    links: compactProviderBar,
                   )
                 else if (shortViewport)
                   SliverToBoxAdapter(
                     child: Column(
-                      children: [compact, if (providerBar != null) providerBar],
+                      children: [
+                        compact,
+                        if (compactProviderBar != null) compactProviderBar,
+                      ],
                     ),
                   )
                 else

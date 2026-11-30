@@ -55,6 +55,19 @@ class ConnectionController extends ChangeNotifier {
   /// Код ошибки последней операции (для локализации в UI).
   ConnectionError? get errorCode => _errorCode;
 
+  /// Сопоставляет исключение подключения с локализуемым кодом ошибки.
+  static ConnectionError _errorCodeFor(Object error) {
+    if (error is VpnChannelException) {
+      switch (error.code) {
+        case 'VPN_CORE_UNAVAILABLE':
+          return ConnectionError.coreUnavailable;
+        case 'VPN_ELEVATION_REQUIRED':
+          return ConnectionError.elevationRequired;
+      }
+    }
+    return ConnectionError.connectFailed;
+  }
+
   /// Подключиться к явно указанному серверу; [origin] — источник для UI.
   Future<void> connect(
     ServerNode node, {
@@ -79,9 +92,7 @@ class ConnectionController extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       _errorMessage = 'Не удалось подключиться';
-      _errorCode = e is VpnChannelException && e.code == 'VPN_CORE_UNAVAILABLE'
-          ? ConnectionError.coreUnavailable
-          : ConnectionError.connectFailed;
+      _errorCode = _errorCodeFor(e);
       // Правило 16: в логи не попадают адреса/URL — только тип ошибки.
       if (kDebugMode) {
         debugPrint('[ConnectionController] connect failed: ${e.runtimeType}');

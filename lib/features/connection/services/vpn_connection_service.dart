@@ -2,13 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/constants/diagnostics_constants.dart';
+import '../../../core/platform/vpn_channel_factory.dart';
 import '../../../core/platform/vpn_method_channel.dart';
+import '../../diagnostics/services/real_delay_probe.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/connection_metrics.dart';
 import '../models/connection_state.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import 'cascade_relay_resolver.dart';
+import 'connection_native_events.dart';
+import 'latency_sampler.dart';
 import 'mock_traffic_tracker.dart';
 import 'singbox_config_generator.dart';
 
@@ -62,11 +67,15 @@ class VpnConnectionService {
   bool _pendingRulesReload = false;
 
   DateTime? _connectionStartTime;
-  StreamSubscription<NativeVpnStatus>? _statusSubscription;
-  StreamSubscription<NativeVpnMetrics>? _metricsSubscription;
-  StreamSubscription<String>? _errorSubscription;
+  ConnectionNativeEvents? _nativeEvents;
 
   final MockTrafficTracker _mockTracker = MockTrafficTracker();
+
+  /// Фоновый замер задержки (нативные слои ping не отдают).
+  late final LatencySampler _latencySampler;
+
+  /// Последний замер задержки через туннель, мс.
+  int? _measuredLatency;
 
   /// Создает сервис.
   ///
@@ -78,10 +87,20 @@ class VpnConnectionService {
     SplitRulesProvider? splitRulesProvider,
     RuleSetsProvider? ruleSetsProvider,
     @visibleForTesting VpnMethodChannel? channel,
+    @visibleForTesting LatencyProbe? latencyProbe,
+    @visibleForTesting Duration? latencyFirstDelay,
+    @visibleForTesting Duration? latencyInterval,
   })  : _channel = channel ??
-            (mode == VpnServiceMode.real ? VpnMethodChannel.instance : null),
+            (mode == VpnServiceMode.real ? defaultVpnChannel() : null),
         _splitRulesProvider = splitRulesProvider,
         _ruleSetsProvider = ruleSetsProvider {
+    _latencySampler = LatencySampler(
+      probe: latencyProbe ?? RealDelayProbe().probe,
+      onSample: (ms) => _measuredLatency = ms,
+      firstDelay:
+          latencyFirstDelay ?? DiagnosticsConstants.latencyFirstProbeDelay,
+      interval: latencyInterval ?? DiagnosticsConstants.latencySampleInterval,
+    );
     if (_channel != null) {
       _subscribeToNativeEvents();
       // Нативный сервис мог пережить рестарт процесса приложения —
@@ -129,44 +148,43 @@ class VpnConnectionService {
   void _subscribeToNativeEvents() {
     final channel = _channel;
     if (channel == null) return;
+    _nativeEvents = ConnectionNativeEvents(
+      channel: channel,
+      connectionDuration: () => _connectionStartTime == null
+          ? 0
+          : DateTime.now().difference(_connectionStartTime!).inSeconds,
+      measuredLatency: () => _measuredLatency,
+      onState: _handleNativeState,
+      onMetrics: (metrics) => _currentMetrics = metrics,
+      onError: _handleNativeError,
+    );
+  }
 
-    _statusSubscription = channel.statusStream.listen((status) {
-      final nextState = _mapNativeStatus(status);
-      _setState(nextState);
-
-      if (nextState == ConnectionState.connected) {
-        _connectionStartTime = DateTime.now();
-        _flushPendingRulesReload();
-      } else if (nextState == ConnectionState.disconnected) {
+  void _handleNativeState(ConnectionState nextState) {
+    _setState(nextState);
+    if (nextState == ConnectionState.connected) {
+      _connectionStartTime = DateTime.now();
+      _latencySampler.start();
+      _flushPendingRulesReload();
+    } else if (nextState == ConnectionState.disconnected ||
+        nextState == ConnectionState.error) {
+      _latencySampler.stop();
+      _measuredLatency = null;
+      if (nextState == ConnectionState.disconnected) {
         _connectionStartTime = null;
         _currentMetrics = const ConnectionMetrics.empty();
         _relayResolver.clear();
         _pendingRulesReload = false;
       }
-    });
+    }
+  }
 
-    _metricsSubscription = channel.metricsStream.listen((nativeMetrics) {
-      final duration = _connectionStartTime != null
-          ? DateTime.now().difference(_connectionStartTime!).inSeconds
-          : 0;
-
-      _currentMetrics = ConnectionMetrics(
-        downloadSpeed: nativeMetrics.downloadSpeed,
-        uploadSpeed: nativeMetrics.uploadSpeed,
-        totalDownloaded: nativeMetrics.downloadBytes,
-        totalUploaded: nativeMetrics.uploadBytes,
-        connectionDuration: duration,
-        latency: nativeMetrics.ping,
-      );
-    });
-
-    _errorSubscription = channel.errorStream.listen((error) {
-      if (kDebugMode) {
-        debugPrint('[VpnConnectionService] Native error received');
-      }
-      _coreErrorController.add(error);
-      _setState(ConnectionState.error);
-    });
+  void _handleNativeError(String error) {
+    if (kDebugMode) {
+      debugPrint('[VpnConnectionService] Native error received');
+    }
+    _coreErrorController.add(error);
+    _setState(ConnectionState.error);
   }
 
   void _setState(ConnectionState next) {
@@ -177,16 +195,6 @@ class VpnConnectionService {
     }
   }
 
-  /// Преобразует нативный статус в состояние приложения.
-  static ConnectionState _mapNativeStatus(NativeVpnStatus status) =>
-      switch (status) {
-        NativeVpnStatus.disconnected => ConnectionState.disconnected,
-        NativeVpnStatus.connecting => ConnectionState.connecting,
-        NativeVpnStatus.connected => ConnectionState.connected,
-        NativeVpnStatus.disconnecting => ConnectionState.disconnecting,
-        NativeVpnStatus.error => ConnectionState.error,
-      };
-
   /// Синхронизирует состояние с нативным слоем при старте.
   ///
   /// Отказ канала не фатален (песочница/тест без нативного кода).
@@ -194,7 +202,9 @@ class VpnConnectionService {
     final channel = _channel;
     if (channel == null) return;
     try {
-      _setState(_mapNativeStatus(await channel.getStatus()));
+      _setState(
+        ConnectionNativeEvents.mapNativeStatus(await channel.getStatus()),
+      );
     } catch (e) {
       if (kDebugMode) {
         debugPrint(
@@ -479,9 +489,8 @@ class VpnConnectionService {
 
   /// Освободить ресурсы.
   void dispose() {
-    _statusSubscription?.cancel();
-    _metricsSubscription?.cancel();
-    _errorSubscription?.cancel();
+    _latencySampler.stop();
+    _nativeEvents?.dispose();
     _stateController.close();
     _coreErrorController.close();
     _mockTracker.stop();

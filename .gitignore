@@ -17,6 +17,7 @@ android/local.properties
 android/app/debug/
 android/app/profile/
 android/app/release/
+/local-artifacts/android/
 
 # iOS
 ios/Pods/
@@ -155,3 +156,7 @@ SCRATCH*.md
 *.zip
 *.7z
 *.rar
+
+# Ядро sing-box для Windows (скачивается tools/fetch_singbox_windows.ps1)
+windows/core/
+service/dist/

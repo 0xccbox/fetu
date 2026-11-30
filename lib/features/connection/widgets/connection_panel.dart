@@ -6,14 +6,16 @@ import '../../subscription/widgets/server_location.dart';
 import 'connection_button.dart';
 import 'connection_status_widget.dart';
 
-/// Полная панель V4: выбранная локация, большая кнопка и состояние сессии.
+/// Полная панель V4: имя сервера, кнопка и метрики сессии.
+///
+/// Каркас одинаков во всех состояниях: меняется только содержимое, поэтому
+/// блоки не «прыгают» при выборе сервера и подключении.
 class ConnectionPanel extends StatelessWidget {
   /// Создаёт панель из состояния экрана, без доступа к сетевым операциям.
   const ConnectionPanel({
     super.key,
     required this.nodeName,
-    required this.country,
-    required this.city,
+    this.nodeCountry,
     required this.hasServers,
     required this.expired,
     required this.restoreFailed,
@@ -21,18 +23,15 @@ class ConnectionPanel extends StatelessWidget {
     required this.actionLabel,
     required this.actionIcon,
     required this.onAction,
-    this.onShowServers,
     this.onManageSubscription,
+    this.links,
   });
 
-  /// Имя выбранного или активного узла.
+  /// Имя выбранного или активного узла (для скринридеров).
   final String? nodeName;
 
-  /// Код страны узла.
-  final String? country;
-
-  /// Город узла, если указан провайдером.
-  final String? city;
+  /// Код страны узла: над кнопкой показывается только флаг.
+  final String? nodeCountry;
 
   /// Доступен хотя бы один сервер из подписки.
   final bool hasServers;
@@ -55,26 +54,29 @@ class ConnectionPanel extends StatelessWidget {
   /// Добавить подписку, выбрать узел или переключить VPN.
   final VoidCallback? onAction;
 
-  /// Перейти к списку с полноразмерной панели на телефоне.
-  final VoidCallback? onShowServers;
-
   /// Открыть экран подписки при её отсутствии или истечении.
   final VoidCallback? onManageSubscription;
+
+  /// Чипы ссылок провайдера под метриками; null, если ссылок нет.
+  final Widget? links;
+
+  /// Высота строки сервера: резервирует место, пока сервер не выбран.
+  static const _nameSlotHeight = 56.0;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final isIssue = expired || restoreFailed;
-    final badgeAccent =
-        isIssue && !hasServers ? theme.colorScheme.error : AppColors.accentCool;
-    final title = nodeName ??
-        (switch ((hasServers, expired, restoreFailed)) {
-          (true, _, _) => l10n.homeNoServerSelected,
-          (_, true, _) => l10n.subErrorExpired,
-          (_, _, true) => l10n.homeRestoreFailed,
-          _ => l10n.homeStartTitle,
-        });
+    // Сообщение показываем только при проблеме подписки, иначе строка пуста.
+    final notice = nodeName ??
+        (hasServers
+            ? null
+            : expired
+                ? l10n.subErrorExpired
+                : restoreFailed
+                    ? l10n.homeRestoreFailed
+                    : null);
+    final isIssue = nodeName == null && notice != null;
     return Align(
       alignment: alignTop ? Alignment.topCenter : Alignment.center,
       child: ConstrainedBox(
@@ -86,72 +88,40 @@ class ConnectionPanel extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (nodeName != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: theme.dividerColor),
-                  ),
-                  child: ServerLocation(country: country, city: city),
-                )
-              else
-                Container(
-                  width: alignTop ? 40 : 52,
-                  height: alignTop ? 40 : 52,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: badgeAccent.withOpacity(0.12),
-                    border: Border.all(color: badgeAccent.withOpacity(0.35)),
-                  ),
-                  child: Icon(
-                    isIssue && !hasServers
-                        ? Icons.error_outline_rounded
-                        : Icons.shield_outlined,
-                    size: alignTop ? 20 : 26,
-                    color: badgeAccent,
-                  ),
-                ),
-              SizedBox(height: alignTop ? 6 : 10),
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.h2,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: _nameSlotHeight),
+                child: Center(
+                  child: nodeName != null
+                      ? Semantics(
+                          label: nodeName,
+                          child: CountryFlag(country: nodeCountry, size: 44),
+                        )
+                      : notice == null
+                          ? null
+                          : Semantics(
+                              header: true,
+                              child: Text(
+                                notice,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.h2.copyWith(
+                                  color:
+                                      isIssue ? theme.colorScheme.error : null,
+                                ),
+                              ),
+                            ),
                 ),
               ),
-              if (nodeName == null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  hasServers
-                      ? l10n.homeChooseServerHint
-                      : restoreFailed
-                          ? l10n.homeRestoreHint
-                          : expired
-                              ? l10n.homeRenewHint
-                              : l10n.homeStartHint,
-                  textAlign: TextAlign.center,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodySmall
-                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-              ],
-              SizedBox(height: alignTop ? 12 : 18),
+              SizedBox(height: alignTop ? 12 : 20),
               ConnectionButton(
                 label: actionLabel,
                 icon: actionIcon,
                 onPressed: onAction,
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: alignTop ? 12 : 20),
               const ConnectionStatusWidget(),
+              if (links != null) ...[const SizedBox(height: 8), links!],
               if (onManageSubscription != null &&
                   !hasServers &&
                   (expired || restoreFailed)) ...[
@@ -163,26 +133,6 @@ class ConnectionPanel extends StatelessWidget {
                     onPressed: onManageSubscription,
                     icon: const Icon(Icons.card_membership_outlined, size: 18),
                     label: Text(l10n.homeTooltipSubscription),
-                  ),
-                ),
-              ],
-              if (onShowServers != null) ...[
-                const SizedBox(height: 8),
-                Tooltip(
-                  message: l10n.subSectionServers,
-                  excludeFromSemantics: true,
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.onSurfaceVariant,
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                    ),
-                    onPressed: onShowServers,
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                    label: Text(
-                      l10n.subSectionServers,
-                      style: AppTypography.labelSmall,
-                    ),
                   ),
                 ),
               ],

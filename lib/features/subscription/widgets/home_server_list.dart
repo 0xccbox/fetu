@@ -22,7 +22,9 @@ class HomeServerList extends StatelessWidget {
     required this.restoreFailed,
     required this.sessionOnly,
     required this.onSelected,
-    required this.onManageSubscription,
+    required this.onAdd,
+    this.onRefresh,
+    this.onRemove,
     this.smartSelectionWidget,
     this.latencyForNode,
   });
@@ -60,14 +62,20 @@ class HomeServerList extends StatelessWidget {
   /// Выбор сервера; не меняет состояние VPN.
   final ValueChanged<SubscriptionNode>? onSelected;
 
-  /// Переход в кабинет провайдера.
-  final VoidCallback onManageSubscription;
+  /// Добавление подписки.
+  final VoidCallback? onAdd;
+
+  /// Обновление подписки; null, если ссылка обновления неизвестна.
+  final VoidCallback? onRefresh;
+
+  /// Удаление подписки; null, если удалять нечего.
+  final VoidCallback? onRemove;
 
   /// Опциональная кнопка «Умный выбор сервера» над списком.
   final Widget? smartSelectionWidget;
 
   /// Опциональный провайдер кэшированной задержки для узла.
-  final int? Function(String nodeId)? latencyForNode;
+  final int? Function(SubscriptionNode node)? latencyForNode;
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +84,6 @@ class HomeServerList extends StatelessWidget {
     final nodes = expired
         ? const <SubscriptionNode>[]
         : (subscription?.nodes ?? const <SubscriptionNode>[]);
-    final provider = subscription?.name;
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       sliver: SliverMainAxisGroup(
@@ -86,41 +93,14 @@ class HomeServerList extends StatelessWidget {
               key: sectionAnchor,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              l10n.subSectionServers,
-                              style: AppTypography.h2,
-                            ),
-                          ),
-                          if (provider != null && provider.isNotEmpty)
-                            Text(
-                              provider,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodySmall.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (subscription != null || expired || restoreFailed)
-                      IconButton(
-                        onPressed: onManageSubscription,
-                        tooltip: l10n.homeTooltipSubscription,
-                        icon: const Icon(Icons.card_membership_outlined),
-                      ),
-                  ],
+                _ActionsRow(
+                  title: subscription?.name,
+                  onAdd: loading ? null : onAdd,
+                  onRefresh: loading ? null : onRefresh,
+                  onRemove: loading ? null : onRemove,
                 ),
                 if (smartSelectionWidget != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   smartSelectionWidget!,
                 ],
                 if (sessionOnly)
@@ -135,12 +115,6 @@ class HomeServerList extends StatelessWidget {
                     semanticsLabel: l10n.homeLoadingSubscription,
                   ),
                 ],
-                if (selectionRequiresDisconnect && nodes.isNotEmpty)
-                  Text(
-                    l10n.homeDisconnectToChooseServer,
-                    style: AppTypography.bodySmall
-                        .copyWith(color: theme.colorScheme.onSurfaceVariant),
-                  ),
                 const SizedBox(height: 8),
               ],
             ),
@@ -179,30 +153,78 @@ class HomeServerList extends StatelessWidget {
                   focusNode: index == 0 ? firstServerFocus : null,
                   active: identical(activeNode, node),
                   selected: identical(selectedNode, node),
-                  latencyMs: latencyForNode?.call(node.id),
+                  latencyMs: latencyForNode?.call(node),
                   onTap: pick == null ? null : () => pick(node),
                 );
               },
             ),
-          if (nodes.isNotEmpty)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: onManageSubscription,
-                  icon: const Icon(Icons.card_membership_outlined, size: 18),
-                  label: Text(l10n.homeTooltipSubscription),
-                ),
-              ),
-            ),
         ],
       ),
+    );
+  }
+}
+
+/// Строка над серверами: название подписки и кнопки обновить/удалить/добавить.
+class _ActionsRow extends StatelessWidget {
+  const _ActionsRow({
+    required this.title,
+    required this.onAdd,
+    required this.onRefresh,
+    required this.onRemove,
+  });
+
+  final String? title;
+  final VoidCallback? onAdd;
+  final VoidCallback? onRefresh;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final name = title?.trim();
+    final isDefaultOrEmpty = name == null ||
+        name.isEmpty ||
+        name.toLowerCase() == 'fetu subscription';
+    final label = isDefaultOrEmpty ? l10n.subSectionServers : name;
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.h3.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        if (onRefresh != null)
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            iconSize: 22,
+            onPressed: onRefresh,
+            tooltip: l10n.subTooltipRefreshShort,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        if (onRemove != null)
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            iconSize: 22,
+            onPressed: onRemove,
+            tooltip: l10n.subTooltipRemoveShort,
+            icon: const Icon(Icons.delete_outline_rounded),
+          ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          iconSize: 22,
+          onPressed: onAdd,
+          tooltip: l10n.subTooltipAddShort,
+          icon: const Icon(Icons.add_rounded),
+        ),
+      ],
     );
   }
 }

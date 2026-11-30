@@ -3,61 +3,24 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../settings/controllers/settings_controller.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../controllers/connection_controller.dart';
 import '../models/connection_metrics.dart';
-import '../models/connection_state.dart' as vpn;
 
-/// Статус и метрики текущей VPN-сессии; подписка на метрики локальна.
+/// Метрики сессии под кнопкой: всегда на месте, до подключения — прочерки.
 class ConnectionStatusWidget extends StatelessWidget {
-  /// Создаёт панель состояния под основной кнопкой подключения.
+  /// Создаёт панель метрик и сообщение об ошибке подключения.
   const ConnectionStatusWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final (state, error, protocol) = context.select(
-      (ConnectionController c) =>
-          (c.state, c.errorCode, c.currentNode?.protocol),
-    );
-    final mode = context.select((SettingsController c) => c.mode);
+    final error = context.select((ConnectionController c) => c.errorCode);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        StatusBadge(
-          status: switch (state) {
-            vpn.ConnectionState.disconnected => ConnectionStatus.disconnected,
-            vpn.ConnectionState.connecting ||
-            vpn.ConnectionState.disconnecting =>
-              ConnectionStatus.connecting,
-            vpn.ConnectionState.connected => ConnectionStatus.connected,
-            vpn.ConnectionState.error => ConnectionStatus.error,
-          },
-          label: UxTerminologyTranslator.connectionStateLabel(l10n, state),
-        ),
-        if (state.isActive) ...[
-          if (protocol != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                l10n.homeProtectionMode(
-                  UxTerminologyTranslator.protocolLabel(
-                    l10n,
-                    mode,
-                    protocol,
-                  ),
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.caption
-                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
-          const SizedBox(height: 10),
-          const _SessionMetrics(),
-        ],
+        const _SessionMetrics(),
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -83,8 +46,22 @@ class _SessionMetrics extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final metrics = context.select((ConnectionController c) => c.metrics);
+    final (active, metrics) = context.select(
+      (ConnectionController c) => (c.state.isActive, c.metrics),
+    );
+    final none = l10n.telemetryNoValue;
     final ping = metrics.latency;
+    // Без активного туннеля показываем прочерки, а не устаревшие значения.
+    final values = active
+        ? (
+            ping == null ? none : l10n.telemetryLatencyValue(ping),
+            ConnectionMetrics.formatSpeed(metrics.downloadSpeed),
+            ConnectionMetrics.formatSpeed(metrics.uploadSpeed),
+            ConnectionMetrics.formatBytes(
+              metrics.totalDownloaded + metrics.totalUploaded,
+            ),
+          )
+        : (none, none, none, none);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -96,46 +73,17 @@ class _SessionMetrics extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(
-                child: _metric(
-                  context,
-                  l10n.metricPing,
-                  ping == null
-                      ? l10n.telemetryNoValue
-                      : l10n.telemetryLatencyValue(ping),
-                ),
-              ),
-              Expanded(
-                child: _metric(
-                  context,
-                  l10n.metricTime,
-                  ConnectionMetrics.formatDuration(
-                    metrics.connectionDuration,
-                    alwaysShowHours: true,
-                  ),
-                ),
-              ),
+              Expanded(child: _metric(context, l10n.metricPing, values.$1)),
+              Expanded(child: _metric(context, l10n.homeDownload, values.$2)),
             ],
           ),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: _metric(
-                  context,
-                  l10n.homeDownload,
-                  ConnectionMetrics.formatSpeed(metrics.downloadSpeed),
-                ),
+                child: _metric(context, l10n.telemetryUpload, values.$3),
               ),
-              Expanded(
-                child: _metric(
-                  context,
-                  l10n.metricTraffic,
-                  ConnectionMetrics.formatBytes(
-                    metrics.totalDownloaded + metrics.totalUploaded,
-                  ),
-                ),
-              ),
+              Expanded(child: _metric(context, l10n.metricTraffic, values.$4)),
             ],
           ),
         ],

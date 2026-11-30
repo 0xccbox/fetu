@@ -37,6 +37,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeTooltipSubscription => 'Подписка';
 
   @override
+  String get homeTooltipAnnouncement => 'Объявление';
+
+  @override
   String get homeTooltipSplitTunnel => 'Раздельное туннелирование';
 
   @override
@@ -97,6 +100,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeProviderTelegram => 'Telegram';
+
+  @override
+  String get homeProviderBot => 'Бот';
 
   @override
   String get homeProviderWebsite => 'Сайт';
@@ -186,6 +192,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSectionAppearance => 'Оформление';
 
   @override
+  String get settingsSectionInterfaceAndTheme => 'Внешний вид и интерфейс';
+
+  @override
+  String get settingsThemeLabel => 'Тема оформления';
+
+  @override
+  String get settingsModeLabel => 'Режим интерфейса';
+
+  @override
+  String get settingsAboutDetails =>
+      'Сетевое ядро sing-box с поддержкой Hysteria 2, VLESS и AmneziaWG';
+
+  @override
   String get themeModeLight => 'Светлая';
 
   @override
@@ -193,6 +212,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get themeModeSystem => 'Системная';
+
+  @override
+  String get settingsSectionNetwork => 'Сеть и правила';
+
+  @override
+  String get settingsSplitSubtitle =>
+      'Маршрутизация сайтов и приложений в обход или через VPN';
 
   @override
   String get settingsSectionSubscriptionKeys => 'Ключи подписки (vpn://)';
@@ -317,6 +343,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'В этой сборке отсутствует сетевое ядро';
 
   @override
+  String get connectionErrorElevationRequired =>
+      'Запустите Fetu от имени администратора: нужен для сетевого адаптера';
+
+  @override
   String get homeDisconnect => 'Отключить';
 
   @override
@@ -333,6 +363,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get smartSelectionSubtitle => 'Автоматически выбрать лучший сервер';
+
+  @override
+  String get smartSelectionUnavailable =>
+      'Не удалось подобрать сервер. Попробуйте ещё раз или выберите вручную.';
 
   @override
   String get connectionErrorDisconnectFailed => 'Не удалось отключиться';
@@ -557,6 +591,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subTooltipAdd => 'Добавить подписку';
 
   @override
+  String get subTooltipRemove => 'Удалить подписку';
+
+  @override
+  String get subRemoveTitle => 'Удалить подписку?';
+
+  @override
+  String get subRemoveBody =>
+      'Серверы подписки пропадут из списка. Если VPN подключён, он будет отключён.';
+
+  @override
+  String get subRemoveConfirm => 'Удалить';
+
+  @override
+  String get subRemoved => 'Подписка удалена';
+
+  @override
   String get subSectionServers => 'Серверы';
 
   @override
@@ -596,7 +646,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subDialogHint =>
-      'Вставьте ссылку от провайдера. QR-сканирование появится позже.';
+      'Скопируйте ссылку от провайдера. Она подставится сама.';
 
   @override
   String get subDialogFieldLabel => 'URL подписки';
@@ -606,6 +656,21 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subDialogLoad => 'Загрузить';
+
+  @override
+  String get subPasteTooltip => 'Вставить из буфера';
+
+  @override
+  String get subClipboardEmpty => 'В буфере обмена нет ссылки на подписку';
+
+  @override
+  String get subTooltipRefreshShort => 'Обновить';
+
+  @override
+  String get subTooltipRemoveShort => 'Удалить';
+
+  @override
+  String get subTooltipAddShort => 'Добавить';
 
   @override
   String get subUrlEmpty => 'Введите URL подписки';

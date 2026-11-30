@@ -13,6 +13,9 @@ enum ConnectionError {
   /// В сборке отсутствует нативное ядро VPN.
   coreUnavailable,
 
+  /// Для сетевого адаптера нужны права администратора (Windows).
+  elevationRequired,
+
   /// Отключение не удалось.
   disconnectFailed,
 }

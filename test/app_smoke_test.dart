@@ -50,7 +50,9 @@ void main() {
 
     // После выбора открывается главный экран.
     expect(find.text('Fetu'), findsOneWidget);
-    expect(find.text('Отключено'), findsOneWidget);
+    expect(find.text('Добавить подписку'), findsOneWidget);
+    expect(find.text('—'), findsNWidgets(4));
+    expect(GetIt.instance<ConnectionController>().state.name, 'disconnected');
 
     // Режим сохранён в контроллере и хранилище.
     final settings = GetIt.instance<SettingsController>();
@@ -77,7 +79,7 @@ void main() {
     // Нажатие основной кнопки без подписки сразу открывает форму.
     await tester.tap(find.byType(ConnectionButton));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(calls, isEmpty);
 
@@ -88,10 +90,12 @@ void main() {
       find.text('Поддерживаются https:// и vpn:// ссылки'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Отмена'));
+    // Шторка закрывается тапом по затемнению над ней.
+    await tester.tapAt(const Offset(20, 40));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('Отключено'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Добавить подписку'), findsOneWidget);
+    expect(GetIt.instance<ConnectionController>().state.name, 'disconnected');
     expect(tester.takeException(), isNull);
 
     await tester.runAsync(() async {

@@ -39,10 +39,13 @@ class SubscriptionBranding {
   const SubscriptionBranding({
     this.appName,
     this.companyName,
+    this.description,
+    this.message,
     this.logoUrl,
     this.logoDarkUrl,
     this.colors = const <String, String>{},
     this.telegramUrl,
+    this.botUrl,
     this.websiteUrl,
     this.supportUrl,
     this.buyUrl,
@@ -59,6 +62,12 @@ class SubscriptionBranding {
   /// Название компании.
   final String? companyName;
 
+  /// Описание провайдера.
+  final String? description;
+
+  /// Текстовое сообщение / объявление от провайдера.
+  final String? message;
+
   /// Лого (светлое).
   final String? logoUrl;
 
@@ -68,8 +77,11 @@ class SubscriptionBranding {
   /// Брендовые цвета (ключ → hex).
   final Map<String, String> colors;
 
-  /// Ссылка Telegram.
+  /// Ссылка Telegram (канал или аккаунт).
   final String? telegramUrl;
+
+  /// Ссылка на Telegram-бота.
+  final String? botUrl;
 
   /// Сайт.
   final String? websiteUrl;
@@ -114,11 +126,14 @@ class SubscriptionBranding {
     return SubscriptionBranding(
       appName: json['app_name'] as String?,
       companyName: json['company_name'] as String?,
+      description: json['description'] as String?,
+      message: json['message'] as String?,
       logoUrl: logo['url'] as String?,
       logoDarkUrl: logo['dark_url'] as String?,
       colors: _safeColors(rawColors),
       telegramUrl:
           links['telegram'] as String? ?? support['telegram'] as String?,
+      botUrl: links['bot'] as String?,
       websiteUrl: links['website'] as String?,
       supportUrl: links['support'] as String? ?? support['url'] as String?,
       buyUrl: links['buy'] as String?,
@@ -150,6 +165,8 @@ class SubscriptionBranding {
   Map<String, dynamic> toJson() => {
         if (appName != null) 'app_name': appName,
         if (companyName != null) 'company_name': companyName,
+        if (description != null) 'description': description,
+        if (message != null) 'message': message,
         'logo': {
           if (logoUrl != null) 'url': logoUrl,
           if (logoDarkUrl != null) 'dark_url': logoDarkUrl,
@@ -157,6 +174,7 @@ class SubscriptionBranding {
         'colors': colors,
         'links': {
           if (telegramUrl != null) 'telegram': telegramUrl,
+          if (botUrl != null) 'bot': botUrl,
           if (websiteUrl != null) 'website': websiteUrl,
           if (supportUrl != null) 'support': supportUrl,
           if (buyUrl != null) 'buy': buyUrl,
