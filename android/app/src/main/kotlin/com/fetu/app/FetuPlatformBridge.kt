@@ -78,7 +78,11 @@ class FetuPlatformBridge(
         val inet6Addresses = options.inet6Address
         while (inet6Addresses.hasNext()) {
             val prefix = inet6Addresses.next()
-            builder.addAddress(prefix.address(), prefix.prefix())
+            try {
+                builder.addAddress(prefix.address(), prefix.prefix())
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to add IPv6 address ${prefix.address()}: ${e.message}")
+            }
         }
 
         if (options.autoRoute) {
@@ -143,13 +147,21 @@ class FetuPlatformBridge(
         var addedExplicit = false
         while (explicitRoutes.hasNext()) {
             val prefix = explicitRoutes.next()
-            builder.addRoute(prefix.address(), prefix.prefix())
-            addedExplicit = true
+            try {
+                builder.addRoute(prefix.address(), prefix.prefix())
+                addedExplicit = true
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to add route ${prefix.address()}/${prefix.prefix()}: ${e.message}")
+            }
         }
         if (!addedExplicit) {
             while (autoRoutes.hasNext()) {
                 val prefix = autoRoutes.next()
-                builder.addRoute(prefix.address(), prefix.prefix())
+                try {
+                    builder.addRoute(prefix.address(), prefix.prefix())
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to add auto route ${prefix.address()}/${prefix.prefix()}: ${e.message}")
+                }
             }
         }
     }

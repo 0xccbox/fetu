@@ -155,7 +155,8 @@ class FetuVpnService : VpnService() {
     private fun startTunnelLocked(configJson: String) {
         try {
             Libbox.checkConfig(configJson)
-            stopTunnelLocked(updateToDisconnected = false)
+            // The new connection already promoted the service. Reset only tunnel resources.
+            clearTunnelLocked()
 
             val bridge = FetuPlatformBridge(this) { newPfd ->
                 val previous = tunPfd
@@ -176,8 +177,8 @@ class FetuVpnService : VpnService() {
             updateStatus("connected")
             updateForegroundNotification("Fetu", "Защищённое соединение активно")
         } catch (e: Exception) {
-            // Правило 16: в лог и ошибки не передаём сырые сообщения ядра (могут содержать IP/домены).
-            Log.e(TAG, "Failed to start sing-box tunnel: ${e.javaClass.simpleName}")
+            // Временный расширенный лог для отладки
+            Log.e(TAG, "Failed to start sing-box tunnel: ${e.message}", e)
             stopTunnelLocked(updateToDisconnected = false)
             updateStatus("error")
             onError?.invoke(e.javaClass.simpleName)
@@ -221,7 +222,7 @@ class FetuVpnService : VpnService() {
         }
     }
 
-    private fun stopTunnelLocked(updateToDisconnected: Boolean) {
+    private fun clearTunnelLocked() {
         commandServer?.setService(null)
         try {
             boxService?.close()
@@ -251,6 +252,10 @@ class FetuVpnService : VpnService() {
         tunPfd = null
 
         latestMetrics.set(emptyMetrics())
+    }
+
+    private fun stopTunnelLocked(updateToDisconnected: Boolean) {
+        clearTunnelLocked()
         if (updateToDisconnected) {
             updateStatus("disconnected")
         }

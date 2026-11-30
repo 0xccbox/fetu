@@ -1,0 +1,63 @@
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.zip.ZipFile
+
+// Check the actual ARM64 binary before a release is packaged.
+ext.verifyArm64Libbox = { File archive ->
+    final String libraryPath = 'jni/arm64-v8a/libbox.so'
+    final int elfHeaderSize = 64
+    final int programHeaderSize = 56
+    final long pageSize = 16L * 1024
+    def invalid = { String detail ->
+        throw new GradleException("Invalid release libbox: ${detail}. Use a verified 16 KB AAR with FETU_ANDROID_LIBBOX (see README).")
+    }
+
+    try {
+        new ZipFile(archive).withCloseable { zip ->
+            def library = zip.getEntry(libraryPath)
+            if (library == null || library.isDirectory()) {
+                invalid("missing ${libraryPath}")
+            }
+            zip.getInputStream(library).withCloseable { stream ->
+                byte[] bytes = stream.readNBytes(elfHeaderSize)
+                if (bytes.length != elfHeaderSize || bytes[0] != 0x7f || bytes[1] != 0x45 ||
+                        bytes[2] != 0x4c || bytes[3] != 0x46 || bytes[4] != 2 || bytes[5] != 1) {
+                    invalid('expected a little-endian ELF64 library')
+                }
+                def header = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+                if (header.getShort(16) != 3 || header.getShort(18) != 183) {
+                    invalid('expected an ARM64 shared library')
+                }
+                long tableOffset = header.getLong(32)
+                int entrySize = Short.toUnsignedInt(header.getShort(54))
+                int entryCount = Short.toUnsignedInt(header.getShort(56))
+                if (entrySize != programHeaderSize || entryCount == 0 || entryCount == 0xffff ||
+                        tableOffset < elfHeaderSize || tableOffset > library.size - (long) entrySize * entryCount) {
+                    invalid('invalid ELF program header table')
+                }
+                stream.skipNBytes(tableOffset - elfHeaderSize)
+                boolean hasLoadSegment = false
+                for (int i = 0; i < entryCount; i++) {
+                    bytes = stream.readNBytes(programHeaderSize)
+                    if (bytes.length != programHeaderSize) {
+                        invalid('truncated ELF program header table')
+                    }
+                    def segment = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+                    if (segment.getInt(0) != 1) continue // PT_LOAD
+                    hasLoadSegment = true
+                    long fileOffset = segment.getLong(8)
+                    long address = segment.getLong(16)
+                    long alignment = segment.getLong(48)
+                    long mask = alignment - 1
+                    if (alignment < pageSize || Long.bitCount(alignment) != 1 ||
+                            (fileOffset & mask) != (address & mask)) {
+                        invalid('an ELF LOAD segment fails 16 KB alignment')
+                    }
+                }
+                if (!hasLoadSegment) invalid('ELF has no LOAD segments')
+            }
+        }
+    } catch (IOException cause) {
+        throw new GradleException('Could not read the release libbox AAR. Check FETU_ANDROID_LIBBOX (see README).', cause)
+    }
+}

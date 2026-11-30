@@ -1,0 +1,323 @@
+/// Desktop-адаптер VPN для Windows: управляет дочерним `sing-box.exe`.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import '../../constants/windows_core_constants.dart';
+import '../vpn_method_channel.dart';
+import 'clash_api_client.dart';
+import 'windows_core_config.dart';
+import 'windows_core_locator.dart';
+import 'windows_core_process.dart';
+import 'windows_job_guard.dart';
+
+/// Коды ошибок, которые адаптер кладёт в [VpnChannelException.code].
+abstract final class WindowsVpnErrorCodes {
+  /// Не найден `sing-box.exe`.
+  static const String coreUnavailable = 'VPN_CORE_UNAVAILABLE';
+
+  /// Нет прав администратора для Wintun.
+  static const String elevationRequired = 'VPN_ELEVATION_REQUIRED';
+
+  /// Ядро не запустилось или завершилось при старте.
+  static const String startFailed = 'CORE_START_FAILED';
+
+  /// Туннель не запущен.
+  static const String notConnected = 'NOT_CONNECTED';
+
+  /// Туннель уже запущен.
+  static const String alreadyConnected = 'ALREADY_CONNECTED';
+}
+
+/// VPN-канал Windows, совместимый по контракту с [VpnMethodChannel].
+///
+/// Конфигурация передаётся ядру через stdin без файла на диске (правило 33).
+/// Все операции сериализуются (правило 8). У `sing-box.exe` нет «горячей»
+/// перезагрузки по Clash API (`PUT /configs` возвращает 204 и конфиг не
+/// применяет), поэтому [reloadConfig] — быстрая замена процесса внутри
+/// мьютекса без публикации статуса `disconnected`.
+class WindowsVpnChannel implements VpnMethodChannel {
+  final String? Function() _locateCore;
+  final bool Function() _isElevated;
+  final CoreProcessStarter _startProcess;
+  final ClashApiClient Function(int port, String secret) _clashFactory;
+  final Future<int> Function() _pickPort;
+  final WindowsJobGuard? _jobGuard;
+  final Duration _startTimeout;
+
+  final _statusController = StreamController<NativeVpnStatus>.broadcast();
+  final _metricsController = StreamController<NativeVpnMetrics>.broadcast();
+  final _errorController = StreamController<String>.broadcast();
+
+  NativeVpnStatus _status = NativeVpnStatus.disconnected;
+  CoreProcess? _process;
+  ClashApiClient? _clash;
+  Timer? _metricsTimer;
+  NativeVpnMetrics? _lastMetrics;
+  ClashTotals? _lastTotals;
+  DateTime? _lastTotalsAt;
+  bool _expectedExit = false;
+  Future<void> _tail = Future<void>.value();
+
+  /// Создаёт канал; параметры нужны только для тестов.
+  WindowsVpnChannel({
+    String? Function()? locateCore,
+    bool Function()? isElevated,
+    CoreProcessStarter? startProcess,
+    ClashApiClient Function(int port, String secret)? clashFactory,
+    Future<int> Function()? pickPort,
+    WindowsJobGuard? jobGuard,
+    Duration startTimeout = WindowsCoreConstants.startTimeout,
+  })  : _startTimeout = startTimeout,
+        _locateCore = locateCore ?? locateWindowsCore,
+        _isElevated = isElevated ?? isWindowsElevated,
+        _startProcess = startProcess ?? SystemCoreProcess.start,
+        _clashFactory = clashFactory ??
+            ((port, secret) => ClashApiClient(port: port, secret: secret)),
+        _pickPort = pickPort ?? _pickFreeLoopbackPort,
+        _jobGuard = jobGuard ?? (Platform.isWindows ? WindowsJobGuard() : null);
+
+  /// Единственный экземпляр приложения.
+  static final WindowsVpnChannel instance = WindowsVpnChannel();
+
+  @override
+  Stream<NativeVpnStatus> get statusStream => _statusController.stream;
+
+  @override
+  Stream<NativeVpnMetrics> get metricsStream => _metricsController.stream;
+
+  @override
+  Stream<String> get errorStream => _errorController.stream;
+
+  @override
+  Future<bool> isVpnAvailable() async => _locateCore() != null;
+
+  /// Права администратора нельзя получить внутри процесса: возвращает
+  /// текущее состояние, а [connect] объясняет причину отказа кодом.
+  @override
+  Future<bool> requestVpnPermission() async => _isElevated();
+
+  @override
+  Future<void> connect(String configJson) => _serialized(() async {
+        if (_process != null) {
+          throw const VpnChannelException(
+            'VPN already connected',
+            code: WindowsVpnErrorCodes.alreadyConnected,
+          );
+        }
+        _setStatus(NativeVpnStatus.connecting);
+        try {
+          await _startCore(configJson);
+        } on Object {
+          _setStatus(NativeVpnStatus.error);
+          rethrow;
+        }
+        _setStatus(NativeVpnStatus.connected);
+        _startMetrics();
+      });
+
+  @override
+  Future<void> disconnect() => _serialized(() async {
+        if (_process == null) return;
+        _setStatus(NativeVpnStatus.disconnecting);
+        await _stopCore();
+        _setStatus(NativeVpnStatus.disconnected);
+      });
+
+  @override
+  Future<void> reloadConfig(String configJson) => _serialized(() async {
+        if (_process == null) {
+          throw const VpnChannelException(
+            'VPN not connected, nothing to reload',
+            code: WindowsVpnErrorCodes.notConnected,
+          );
+        }
+        _stopMetrics();
+        await _stopCore();
+        try {
+          await _startCore(configJson);
+        } on Object {
+          _setStatus(NativeVpnStatus.error);
+          rethrow;
+        }
+        _startMetrics();
+      });
+
+  @override
+  Future<NativeVpnStatus> getStatus() async => _status;
+
+  @override
+  Future<NativeVpnMetrics?> getMetrics() async => _lastMetrics;
+
+  @override
+  void dispose() {
+    _expectedExit = true;
+    _stopMetrics();
+    _process?.kill();
+    _statusController.close();
+    _metricsController.close();
+    _errorController.close();
+  }
+
+  Future<void> _startCore(String configJson) async {
+    final core = _locateCore();
+    if (core == null) {
+      throw const VpnChannelException(
+        'sing-box.exe not found',
+        code: WindowsVpnErrorCodes.coreUnavailable,
+      );
+    }
+    if (!_isElevated()) {
+      throw const VpnChannelException(
+        'Administrator rights are required for the Wintun adapter',
+        code: WindowsVpnErrorCodes.elevationRequired,
+      );
+    }
+    final port = await _pickPort();
+    final secret = _randomSecret();
+    final String config;
+    try {
+      config = WindowsCoreConfig.adapt(
+        configJson,
+        clashPort: port,
+        secret: secret,
+      );
+    } on FormatException catch (e) {
+      throw VpnChannelException(
+        'Invalid JSON configuration: ${e.message}',
+        code: 'INVALID_CONFIG',
+      );
+    }
+
+    final process =
+        await _startProcess(core, WindowsCoreConstants.coreArguments);
+    _jobGuard?.attach(process.pid);
+    _expectedExit = false;
+    _process = process;
+    _clash = _clashFactory(port, secret);
+    unawaited(process.exitCode.then((_) => _onCoreExited(process)));
+
+    try {
+      await process.writeConfig(config);
+      await _waitReady(process);
+    } on Object {
+      await _stopCore();
+      rethrow;
+    }
+  }
+
+  Future<void> _waitReady(CoreProcess process) async {
+    final clash = _clash!;
+    final deadline = DateTime.now().add(_startTimeout);
+    while (DateTime.now().isBefore(deadline)) {
+      if (!identical(_process, process)) break;
+      if (await clash.isReady()) return;
+      await Future<void>.delayed(WindowsCoreConstants.readyPollInterval);
+    }
+    throw const VpnChannelException(
+      'sing-box did not become ready',
+      code: WindowsVpnErrorCodes.startFailed,
+    );
+  }
+
+  Future<void> _stopCore() async {
+    final process = _process;
+    if (process == null) return;
+    _expectedExit = true;
+    _stopMetrics();
+    process.kill();
+    try {
+      await process.exitCode.timeout(WindowsCoreConstants.stopTimeout);
+    } on TimeoutException {
+      // Процесс не завершился за отведённое время: дальше поделать нечего,
+      // Job Object добьёт его при закрытии приложения.
+    }
+    _process = null;
+    _clash = null;
+  }
+
+  void _onCoreExited(CoreProcess process) {
+    if (_expectedExit || !identical(_process, process)) return;
+    _process = null;
+    _clash = null;
+    _stopMetrics();
+    if (!_errorController.isClosed) _errorController.add('core exited');
+    _setStatus(NativeVpnStatus.error);
+  }
+
+  void _startMetrics() {
+    _stopMetrics();
+    _lastTotals = null;
+    _lastTotalsAt = null;
+    _metricsTimer = Timer.periodic(
+      WindowsCoreConstants.metricsInterval,
+      (_) => unawaited(_pollMetrics()),
+    );
+  }
+
+  void _stopMetrics() {
+    _metricsTimer?.cancel();
+    _metricsTimer = null;
+    _lastMetrics = null;
+  }
+
+  Future<void> _pollMetrics() async {
+    final clash = _clash;
+    if (clash == null) return;
+    final totals = await clash.fetchTotals();
+    if (totals == null || !identical(clash, _clash)) return;
+    final now = DateTime.now();
+    final previous = _lastTotals;
+    final previousAt = _lastTotalsAt;
+    _lastTotals = totals;
+    _lastTotalsAt = now;
+    var downSpeed = 0;
+    var upSpeed = 0;
+    if (previous != null && previousAt != null) {
+      final seconds = max(now.difference(previousAt).inMilliseconds, 1) / 1000;
+      downSpeed =
+          max(0, ((totals.download - previous.download) / seconds).round());
+      upSpeed = max(0, ((totals.upload - previous.upload) / seconds).round());
+    }
+    final metrics = NativeVpnMetrics(
+      uploadBytes: totals.upload,
+      downloadBytes: totals.download,
+      uploadSpeed: upSpeed,
+      downloadSpeed: downSpeed,
+      ping: 0,
+      timestamp: now,
+    );
+    _lastMetrics = metrics;
+    if (!_metricsController.isClosed) _metricsController.add(metrics);
+  }
+
+  void _setStatus(NativeVpnStatus next) {
+    _status = next;
+    if (!_statusController.isClosed) _statusController.add(next);
+  }
+
+  Future<void> _serialized(Future<void> Function() action) {
+    final run = _tail.catchError((Object _) {}).then((_) => action());
+    _tail = run.catchError((Object _) {});
+    return run;
+  }
+
+  static String _randomSecret() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(
+      WindowsCoreConstants.clashSecretBytes,
+      (_) => random.nextInt(256),
+    );
+    return base64UrlEncode(bytes);
+  }
+
+  static Future<int> _pickFreeLoopbackPort() async {
+    final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = socket.port;
+    await socket.close();
+    return port;
+  }
+}

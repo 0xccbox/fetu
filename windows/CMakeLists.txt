@@ -106,3 +106,14 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   CONFIGURATIONS Profile;Release
   COMPONENT Runtime)
+
+# Ядро sing-box.exe: кладётся в core/ рядом с fetu.exe (скачивается
+# tools/fetch_singbox_windows.ps1). Без него приложение сообщает «нет сетевого ядра».
+set(FETU_SINGBOX_DIR "${CMAKE_CURRENT_SOURCE_DIR}/core")
+if(EXISTS "${FETU_SINGBOX_DIR}/sing-box.exe")
+  install(DIRECTORY "${FETU_SINGBOX_DIR}/"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}/core"
+    COMPONENT Runtime)
+else()
+  message(WARNING "windows/core/sing-box.exe не найден: запустите tools/fetch_singbox_windows.ps1")
+endif()

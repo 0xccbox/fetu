@@ -1,0 +1,44 @@
+/// Константы клиента системной службы Fetu (Windows / Linux / macOS).
+abstract final class ServiceConstants {
+  /// Имя файла с портом и токеном службы.
+  static const String connectionFileName = 'service.json';
+
+  /// Переменная окружения: каталог данных службы (тесты, отладка).
+  static const String dirOverrideEnv = 'FETU_SERVICE_DIR';
+
+  /// Каталог данных службы на Windows (в `%ProgramData%`).
+  static const String windowsDirName = 'Fetu';
+
+  /// Каталог данных службы на Linux.
+  static const String linuxDir = '/var/lib/fetu';
+
+  /// Каталог данных службы на macOS.
+  static const String macosDir = '/Library/Application Support/Fetu';
+
+  /// Версия протокола, с которой работает клиент.
+  static const String protocolVersion = '1';
+
+  /// Таймаут одного обычного запроса к службе.
+  static const Duration requestTimeout = Duration(seconds: 5);
+
+  /// Таймаут запуска и замены ядра: служба ждёт готовности до 20 с.
+  static const Duration coreOperationTimeout = Duration(seconds: 35);
+
+  /// Период опроса состояния и метрик службы (правило 23: не чаще раза в секунду).
+  static const Duration pollInterval = Duration(seconds: 1);
+
+  /// Путь проверки доступности службы.
+  static const String pingPath = '/v1/ping';
+
+  /// Путь запроса состояния.
+  static const String statePath = '/v1/state';
+
+  /// Путь запуска ядра.
+  static const String connectPath = '/v1/connect';
+
+  /// Путь замены ядра.
+  static const String reloadPath = '/v1/reload';
+
+  /// Путь остановки ядра.
+  static const String disconnectPath = '/v1/disconnect';
+}

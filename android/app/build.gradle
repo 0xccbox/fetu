@@ -1,6 +1,6 @@
 plugins {
     id "com.android.application"
-    id "kotlin-android"
+    id "org.jetbrains.kotlin.android"
     id "dev.flutter.flutter-gradle-plugin"
 }
 
@@ -22,9 +22,38 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+def releaseSigningFile = rootProject.file('key.properties')
+def releaseSigning = new Properties()
+def releaseStoreFile = null
+def releaseSigningUnreadable = false
+if (releaseSigningFile.isFile()) {
+    try {
+        releaseSigningFile.withInputStream { releaseSigning.load(it) }
+        def releaseStorePath = releaseSigning.getProperty('storeFile')?.trim()
+        releaseStoreFile = releaseStorePath ? rootProject.file(releaseStorePath) : null
+    } catch (IOException | IllegalArgumentException ignored) {
+        releaseSigningUnreadable = true
+    }
+}
+
+// A candidate AAR can be used without replacing the locally installed core.
+// Resolve relative paths from the Flutter project root, not android/app/.
+def libboxOverride = providers.environmentVariable('FETU_ANDROID_LIBBOX').orNull?.trim()
+def libboxFile = file('libs/libbox.aar')
+if (libboxOverride) {
+    libboxFile = new File(libboxOverride)
+    if (!libboxFile.isAbsolute()) {
+        libboxFile = new File(rootProject.projectDir.parentFile, libboxOverride)
+    }
+}
+if (!libboxFile.isFile() || !libboxFile.name.endsWith('.aar')) {
+    throw new GradleException('Android requires a libbox AAR. See README or set FETU_ANDROID_LIBBOX.')
+}
+
 android {
     namespace "com.fetu.app"
-    compileSdk 34
+    compileSdk 36
+    buildToolsVersion '36.0.0'
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -42,16 +71,62 @@ android {
     defaultConfig {
         applicationId "com.fetu.app"
         minSdk 24
-        targetSdk 34
+        targetSdk 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
     }
 
-    buildTypes {
+    signingConfigs {
         release {
-            signingConfig signingConfigs.debug
+            if (releaseStoreFile != null) {
+                storeFile = releaseStoreFile
+                storePassword = releaseSigning.getProperty('storePassword')
+                keyAlias = releaseSigning.getProperty('keyAlias')
+                keyPassword = releaseSigning.getProperty('keyPassword')
+            }
         }
     }
+
+    buildTypes {
+        debug {
+            ndk.abiFilters.addAll(['arm64-v8a', 'x86_64'])
+        }
+        profile {
+            ndk.abiFilters.addAll(['arm64-v8a', 'x86_64'])
+        }
+        release {
+            ndk.abiFilters.add('arm64-v8a')
+            signingConfig = signingConfigs.release
+        }
+    }
+}
+
+apply from: rootProject.file('gradle/verify_libbox.gradle')
+
+// Keep debug builds independent of release credentials, and fail before compiling a release.
+// Check the task graph so direct Gradle builds enforce the same rule as the wrapper script.
+gradle.taskGraph.whenReady { graph ->
+    if (!graph.allTasks.any { it.project == project && it.name == 'preReleaseBuild' }) return
+    if (!releaseSigningFile.isFile()) {
+        throw new GradleException('Android release requires android/key.properties (see README).')
+    }
+    if (releaseSigningUnreadable) {
+        throw new GradleException('Cannot read android/key.properties. Check its syntax and permissions.')
+    }
+    def missing = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].findAll {
+        !releaseSigning.getProperty(it)?.trim()
+    }
+    if (!missing.isEmpty()) {
+        throw new GradleException("Incomplete android/key.properties: ${missing.join(', ')}.")
+    }
+    if (!releaseStoreFile.isFile()) {
+        throw new GradleException('The keystore configured in android/key.properties does not exist.')
+    }
+    if (releaseStoreFile.name.equalsIgnoreCase('debug.keystore') ||
+            releaseSigning.getProperty('keyAlias').trim().equalsIgnoreCase('androiddebugkey')) {
+        throw new GradleException('Android release cannot use a debug signing key.')
+    }
+    verifyArm64Libbox(libboxFile)
 }
 
 flutter {
@@ -59,6 +134,5 @@ flutter {
 }
 
 dependencies {
-    implementation files('libs/libbox.aar')
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
+    implementation files(libboxFile)
 }
