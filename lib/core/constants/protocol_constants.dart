@@ -9,6 +9,9 @@ abstract final class ProtocolConstants {
   /// Таймаут рукопожатия для VLESS Reality (TCP / XHTTP).
   static const Duration vlessRealityHandshakeTimeout = Duration(seconds: 10);
 
+  /// Таймаут рукопожатия для AnyTLS (TCP TLS padding).
+  static const Duration anytlsHandshakeTimeout = Duration(seconds: 10);
+
   /// Таймаут рукопожатия для NaiveProxy (TCP HTTP/2).
   static const Duration naiveProxyHandshakeTimeout = Duration(seconds: 10);
 

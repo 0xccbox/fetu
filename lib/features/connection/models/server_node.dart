@@ -12,18 +12,20 @@ import 'package:meta/meta.dart';
 /// 1. Hysteria2 (UDP, приоритет 1)
 /// 2. AmneziaWG (UDP, приоритет 2)
 /// 3. VLESS Reality (TCP, приоритет 3)
-/// 4. Naive (TCP, приоритет 4)
-/// 5. Mieru (TCP, приоритет 5)
-/// 6. Shadowsocks (TCP, приоритет 6, fallback)
+/// 4. AnyTLS (TCP, приоритет 4)
+/// 5. Naive (TCP, приоритет 5)
+/// 6. Mieru (TCP, приоритет 6)
+/// 7. Shadowsocks (TCP, приоритет 7, fallback)
 enum ProtocolType {
   hysteria2(priority: 1, isUdp: true),
   amneziaWg(priority: 2, isUdp: true),
   vlessReality(priority: 3, isUdp: false),
-  naive(priority: 4, isUdp: false),
-  mieru(priority: 5, isUdp: false),
-  shadowsocks(priority: 6, isUdp: false),
-  wireguard(priority: 7, isUdp: true),
-  vless(priority: 8, isUdp: false);
+  anytls(priority: 4, isUdp: false),
+  naive(priority: 5, isUdp: false),
+  mieru(priority: 6, isUdp: false),
+  shadowsocks(priority: 7, isUdp: false),
+  wireguard(priority: 8, isUdp: true),
+  vless(priority: 9, isUdp: false);
 
   const ProtocolType({required this.priority, required this.isUdp});
 
@@ -66,6 +68,8 @@ enum ProtocolType {
         return 'AmneziaWG';
       case ProtocolType.vlessReality:
         return 'VLESS Reality';
+      case ProtocolType.anytls:
+        return 'AnyTLS';
       case ProtocolType.naive:
         return 'NaiveProxy';
       case ProtocolType.mieru:

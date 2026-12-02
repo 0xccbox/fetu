@@ -214,5 +214,64 @@ void main() {
       expect(serverNode.config, isA<Map<String, dynamic>>());
       expect(ServerNode.fromJson(serverNode.toJson()).id, serverNode.id);
     });
+
+    test(
+        'узел с hysteria2 + anytls в JSON v2 удовлетворяет правилу TCP-fallback',
+        () {
+      final node = SubscriptionNode.fromJson(const {
+        'id': 'fi-anytls',
+        'name': 'Finland AnyTLS',
+        'country': 'FI',
+        'domains': [
+          {'address': 'fi.example.com', 'priority': 1, 'status': 'active'},
+        ],
+        'protocols': [
+          {'type': 'hysteria2', 'port': 443, 'priority': 1, 'password': 'hy'},
+          {
+            'type': 'anytls',
+            'port': 8443,
+            'priority': 2,
+            'password': 'any-secret',
+            'tls_sni': 'cdn.example.com',
+            'fp': 'chrome',
+            'alpn': ['h2', 'http/1.1'],
+          },
+        ],
+      });
+
+      expect(node.hasTcpFallback, isTrue);
+      expect(node.protocols[1].protocolType, ProtocolType.anytls);
+      final anyTlsNode = node.toServerNode(protocol: node.protocols[1]);
+      expect(anyTlsNode.protocol, ProtocolType.anytls);
+      expect(anyTlsNode.config['password'], 'any-secret');
+      expect(anyTlsNode.config['utls_fingerprint'], 'chrome');
+      expect(anyTlsNode.config['alpn'], ['h2', 'http/1.1']);
+    });
+
+    test(
+        'JSON v2 hysteria2 сохраняет mport и числовой hop_interval без падения',
+        () {
+      final node = SubscriptionNode.fromJson(const {
+        'id': 'nl-hop',
+        'name': 'NL Hop',
+        'domains': [
+          {'address': 'nl.example.com', 'priority': 1, 'status': 'active'},
+        ],
+        'protocols': [
+          {
+            'type': 'hysteria2',
+            'port': 443,
+            'priority': 1,
+            'password': 'pw',
+            'mport': '20000-20100',
+            'hop_interval': 30,
+          },
+        ],
+      });
+
+      final serverNode = node.toServerNode();
+      expect(serverNode.config['server_ports'], '20000-20100');
+      expect(serverNode.config['hop_interval'], '30s');
+    });
   });
 }

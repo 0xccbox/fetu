@@ -38,6 +38,7 @@ abstract final class UxTerminologyTranslator {
             ProtocolType.wireguard =>
               l10n.uxTermSmartAccess,
             ProtocolType.vlessReality ||
+            ProtocolType.anytls ||
             ProtocolType.naive ||
             ProtocolType.mieru ||
             ProtocolType.vless =>

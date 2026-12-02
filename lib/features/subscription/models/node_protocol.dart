@@ -68,11 +68,22 @@ class NodeProtocol {
       'plugin_opts',
       'up_mbps',
       'down_mbps',
+      'server_ports',
+      'ports',
+      'mport',
+      'hop_interval',
       'tls_sni',
       'sni',
       'server_name',
       'tls_insecure',
       'insecure',
+      'tls_fragment',
+      'utls_fingerprint',
+      'fp',
+      'alpn',
+      'idle_session_check_interval',
+      'idle_session_timeout',
+      'min_idle_session',
       'path',
       'host',
       'service_name',
@@ -130,11 +141,15 @@ class NodeProtocol {
   /// Есть ли у протокола блок Reality.
   bool get hasReality => reality.isNotEmpty;
 
-  /// Является ли протокол TCP-стелс каналом (Reality/Naive/Mieru).
+  /// Является ли протокол TCP-стелс каналом (Reality/AnyTLS/Naive/Mieru).
   ///
   /// AGENTS.md правило 9: у каждого узла должен быть живой TCP-канал.
   bool get isTcpFallback =>
-      type == 'vless' || type == 'naive' || type == 'mieru';
+      type == 'vless' ||
+      type == 'anytls' ||
+      type == 'any-tls' ||
+      type == 'naive' ||
+      type == 'mieru';
 
   /// Маппинг на [ProtocolType] приложения.
   ///
@@ -146,6 +161,7 @@ class NodeProtocol {
     return switch (type) {
       'hysteria2' => ProtocolType.hysteria2,
       'amneziawg' || 'amnezia-wg' => ProtocolType.amneziaWg,
+      'anytls' || 'any-tls' => ProtocolType.anytls,
       'naive' => ProtocolType.naive,
       'mieru' => ProtocolType.mieru,
       'shadowsocks' => ProtocolType.shadowsocks,

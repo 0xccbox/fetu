@@ -44,6 +44,7 @@ void main() {
     test('простой режим: TCP-стелс → «Максимальная скрытность»', () {
       for (final protocol in [
         ProtocolType.vlessReality,
+        ProtocolType.anytls,
         ProtocolType.naive,
         ProtocolType.mieru,
         ProtocolType.vless,
