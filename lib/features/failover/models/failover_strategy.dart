@@ -12,7 +12,7 @@ class FailoverStrategy {
   });
 
   /// Порядок протоколов для failover (согласно AGENTS.md, правило 9)
-  /// По умолчанию: Hysteria2/AmneziaWG → VLESS Reality → NaiveProxy → Mieru
+  /// По умолчанию: Hysteria2/AmneziaWG → VLESS Reality → AnyTLS → NaiveProxy → Mieru
   final List<ProtocolType> protocolOrder;
 
   /// Таймаут handshake (Hysteria2: 10s, Reality: 15s)
@@ -36,6 +36,7 @@ class FailoverStrategy {
       ProtocolType.hysteria2,
       ProtocolType.amneziaWg,
       ProtocolType.vlessReality,
+      ProtocolType.anytls,
       ProtocolType.naive,
       ProtocolType.mieru,
     ],

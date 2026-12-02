@@ -91,6 +91,7 @@ void main() {
           ProtocolType.hysteria2,
           ProtocolType.amneziaWg,
           ProtocolType.vlessReality,
+          ProtocolType.anytls,
           ProtocolType.naive,
           ProtocolType.mieru,
         ],
@@ -236,21 +237,24 @@ void main() {
       expect(ProtocolType.hysteria2.priority, 1);
       expect(ProtocolType.amneziaWg.priority, 2);
       expect(ProtocolType.vlessReality.priority, 3);
-      expect(ProtocolType.naive.priority, 4);
-      expect(ProtocolType.mieru.priority, 5);
+      expect(ProtocolType.anytls.priority, 4);
+      expect(ProtocolType.naive.priority, 5);
+      expect(ProtocolType.mieru.priority, 6);
     });
 
     test('должен правильно определять UDP/TCP', () {
       expect(ProtocolType.hysteria2.isUdp, isTrue);
       expect(ProtocolType.amneziaWg.isUdp, isTrue);
       expect(ProtocolType.vlessReality.isUdp, isFalse);
+      expect(ProtocolType.anytls.isTcp, isTrue);
       expect(ProtocolType.naive.isTcp, isTrue);
     });
 
     test('должен возвращать следующий протокол', () {
       expect(ProtocolType.hysteria2.nextProtocol, ProtocolType.amneziaWg);
       expect(ProtocolType.amneziaWg.nextProtocol, ProtocolType.vlessReality);
-      expect(ProtocolType.vlessReality.nextProtocol, ProtocolType.naive);
+      expect(ProtocolType.vlessReality.nextProtocol, ProtocolType.anytls);
+      expect(ProtocolType.anytls.nextProtocol, ProtocolType.naive);
       expect(ProtocolType.mieru.nextProtocol, ProtocolType.shadowsocks);
     });
   });

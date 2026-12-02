@@ -1,12 +1,14 @@
 /// Парсер стандартных подписок (Base64 / построчный список URI).
 ///
-/// Поддерживает ссылки `hysteria2://` (`hy2://`), `vless://`, `ss://`,
-/// преобразуя их в модель [Subscription] контракта приложения.
+/// Поддерживает ссылки `hysteria2://` (`hy2://`), `vless://`, `anytls://`,
+/// `naive+https://` (`naive://`), `ss://`, преобразуя их в модель
+/// [Subscription] контракта приложения.
 library;
 
 import 'dart:convert';
 
 import '../../../core/constants/subscription_constants.dart';
+import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/node_domain_entry.dart';
 import '../models/node_protocol.dart';
 import '../models/subscription.dart';
@@ -21,6 +23,9 @@ class UriSubscriptionParser {
     'hysteria2',
     'hy2',
     'vless',
+    'anytls',
+    'naive+https',
+    'naive',
     'ss',
   };
 
@@ -87,6 +92,12 @@ class UriSubscriptionParser {
     if (lower.startsWith('vless://')) {
       return _parseVless(line, index);
     }
+    if (lower.startsWith('anytls://')) {
+      return _parseAnyTls(line, index);
+    }
+    if (lower.startsWith('naive+https://') || lower.startsWith('naive://')) {
+      return _parseNaive(line, index);
+    }
     if (lower.startsWith('ss://')) {
       return _parseShadowsocks(line, index);
     }
@@ -105,42 +116,40 @@ class UriSubscriptionParser {
     if (host.isEmpty) return null;
 
     final sni = params['sni'] ?? params['peer'];
-    final insecure = params['insecure'] == '1' ||
-        params['insecure']?.toLowerCase() == 'true';
+    final insecure = _isTruthyFlag(params['insecure']) ||
+        _isTruthyFlag(params['allowInsecure']);
     final obfsType = params['obfs']?.trim().toLowerCase();
-    final obfsPassword = params['obfs-password'] ?? '';
+    final obfsPassword = (params['obfs-password'] ?? '').trim();
     final upMbps = int.tryParse(params['upmbps'] ?? params['up'] ?? '');
     final downMbps = int.tryParse(params['downmbps'] ?? params['down'] ?? '');
+    final serverPorts = ProtocolValueNormalizer.serverPorts(
+      params['mport'] ?? params['ports'] ?? params['server_ports'],
+    );
+    final hopInterval = ProtocolValueNormalizer.duration(
+      params['hop_interval'] ?? params['hop'],
+    );
+    final alpn = ProtocolValueNormalizer.stringList(params['alpn']);
 
     final name = _extractName(uri, fallback: '$host:$port');
-    return SubscriptionNode(
+    return _buildSingleProtocolNode(
       id: 'hy2-$index',
       name: name,
-      country: _extractCountryCode(name),
-      domains: [
-        NodeDomainEntry(
-          address: host,
-          priority: 1,
-          type: _domainEntryType(host),
-        ),
-      ],
-      protocols: [
-        NodeProtocol(
-          type: 'hysteria2',
-          port: port,
-          priority: 1,
-          credentials: {
-            'password': password,
-            if (sni != null && sni.isNotEmpty) 'tls_sni': sni,
-            if (insecure) 'tls_insecure': true,
-            if (upMbps != null) 'up_mbps': upMbps,
-            if (downMbps != null) 'down_mbps': downMbps,
-          },
-          obfuscation: obfsType == 'salamander'
-              ? {'type': 'salamander', 'password': obfsPassword}
-              : const <String, dynamic>{},
-        ),
-      ],
+      host: host,
+      type: 'hysteria2',
+      port: port,
+      credentials: {
+        'password': password,
+        if (sni != null && sni.isNotEmpty) 'tls_sni': sni,
+        if (insecure) 'tls_insecure': true,
+        if (upMbps != null) 'up_mbps': upMbps,
+        if (downMbps != null) 'down_mbps': downMbps,
+        if (serverPorts.isNotEmpty) 'server_ports': serverPorts,
+        if (hopInterval != null) 'hop_interval': hopInterval,
+        if (alpn.isNotEmpty) 'alpn': alpn,
+      },
+      obfuscation: (obfsType == 'salamander' && obfsPassword.isNotEmpty)
+          ? {'type': 'salamander', 'password': obfsPassword}
+          : const <String, dynamic>{},
     );
   }
 
@@ -159,57 +168,149 @@ class UriSubscriptionParser {
     final sni = params['sni'];
     final pbk = params['pbk'];
     final sid = params['sid'];
-    final fp = params['fp'];
-    final flow = params['flow'];
-    final transport = params['type'];
+    final fp = params['fp']?.trim();
+    final rawFlow = params['flow']?.trim();
+    final flowDisabled = rawFlow != null && rawFlow.toLowerCase() == 'none';
+    final rawTransport = params['type']?.trim().toLowerCase();
+    final transport = (rawTransport == null ||
+            rawTransport.isEmpty ||
+            rawTransport == 'tcp' ||
+            rawTransport == 'raw')
+        ? null
+        : params['type']!.trim();
     final path = params['path'];
     final hostHeader = params['host'];
     final serviceName = params['serviceName'];
-    final insecure = params['insecure'] == '1' ||
-        params['insecure']?.toLowerCase() == 'true' ||
-        params['allowInsecure'] == '1';
+    final alpn = ProtocolValueNormalizer.stringList(params['alpn']);
+    final fragment = _isTruthyFlag(params['fragment']);
+    final insecure = _isTruthyFlag(params['insecure']) ||
+        _isTruthyFlag(params['allowInsecure']);
+    final effectiveFp = (fp != null && fp.isNotEmpty)
+        ? fp
+        : (security == 'reality' ? 'chrome' : null);
 
     final name = _extractName(uri, fallback: '$host:$port');
-    return SubscriptionNode(
+    return _buildSingleProtocolNode(
       id: 'vless-$index',
       name: name,
-      country: _extractCountryCode(name),
-      domains: [
-        NodeDomainEntry(
-          address: host,
-          priority: 1,
-          type: _domainEntryType(host),
-        ),
-      ],
-      protocols: [
-        NodeProtocol(
-          type: 'vless',
-          port: port,
-          priority: 1,
-          credentials: {
-            'uuid': uuid,
-            if (flow != null && flow.isNotEmpty) 'flow': flow,
-            if (transport != null && transport.isNotEmpty)
-              'transport': transport,
-            if (path != null && path.isNotEmpty) 'path': path,
-            if (hostHeader != null && hostHeader.isNotEmpty) 'host': hostHeader,
-            if (serviceName != null && serviceName.isNotEmpty)
-              'service_name': serviceName,
-            if (sni != null && sni.isNotEmpty) 'tls_sni': sni,
-            if (insecure) 'tls_insecure': true,
-          },
-          reality: security == 'reality' && pbk != null && pbk.isNotEmpty
-              ? {
-                  'public_key': pbk,
-                  if (sid != null && sid.isNotEmpty) 'short_id': sid,
-                  if (sni != null && sni.isNotEmpty) 'server_name': sni,
-                }
-              : const <String, dynamic>{},
-          obfuscation: fp != null && fp.isNotEmpty
-              ? const {'randomize_tls_fingerprint': true}
-              : const <String, dynamic>{},
-        ),
-      ],
+      host: host,
+      type: 'vless',
+      port: port,
+      credentials: {
+        'uuid': uuid,
+        if (transport == null && flowDisabled)
+          'flow': ''
+        else if (transport == null && rawFlow != null && rawFlow.isNotEmpty)
+          'flow': rawFlow,
+        if (transport != null) 'transport': transport,
+        if (path != null && path.isNotEmpty) 'path': path,
+        if (hostHeader != null && hostHeader.isNotEmpty) 'host': hostHeader,
+        if (serviceName != null && serviceName.isNotEmpty)
+          'service_name': serviceName,
+        if (sni != null && sni.isNotEmpty) 'tls_sni': sni,
+        if (alpn.isNotEmpty) 'alpn': alpn,
+        if (effectiveFp != null) 'utls_fingerprint': effectiveFp,
+        if (fragment) 'tls_fragment': true,
+        if (insecure) 'tls_insecure': true,
+      },
+      reality: security == 'reality' && pbk != null && pbk.isNotEmpty
+          ? {
+              'public_key': pbk,
+              if (sid != null && sid.isNotEmpty) 'short_id': sid,
+              if (sni != null && sni.isNotEmpty) 'server_name': sni,
+            }
+          : const <String, dynamic>{},
+      obfuscation: (fp != null && fp.isNotEmpty) || fragment
+          ? {
+              if (fp != null && fp.isNotEmpty)
+                'randomize_tls_fingerprint': true,
+              if (fragment) 'sni_fragmentation': const {'enabled': true},
+            }
+          : const <String, dynamic>{},
+    );
+  }
+
+  static SubscriptionNode? _parseAnyTls(String line, int index) {
+    final uri = Uri.tryParse(line);
+    if (uri == null || uri.host.isEmpty) return null;
+
+    final params = uri.queryParameters;
+    final port = uri.hasPort && uri.port > 0 ? uri.port : 443;
+    final password = _safeDecode(uri.userInfo);
+    if (password.isEmpty) return null;
+    final host = _normalizeHost(uri.host);
+    if (host.isEmpty) return null;
+
+    final sni = params['sni'] ?? params['peer'];
+    final insecure = _isTruthyFlag(params['insecure']) ||
+        _isTruthyFlag(params['allowInsecure']);
+    final fp = params['fp']?.trim();
+    final alpn = ProtocolValueNormalizer.stringList(params['alpn']);
+    final checkInterval = ProtocolValueNormalizer.duration(
+      params['idle_session_check_interval'],
+    );
+    final idleTimeout = ProtocolValueNormalizer.duration(
+      params['idle_session_timeout'],
+    );
+    final minIdle = int.tryParse(params['min_idle_session'] ?? '');
+
+    final name = _extractName(uri, fallback: '$host:$port');
+    return _buildSingleProtocolNode(
+      id: 'anytls-$index',
+      name: name,
+      host: host,
+      type: 'anytls',
+      port: port,
+      credentials: {
+        'password': password,
+        if (sni != null && sni.isNotEmpty) 'tls_sni': sni,
+        if (insecure) 'tls_insecure': true,
+        if (fp != null && fp.isNotEmpty) 'utls_fingerprint': fp,
+        if (alpn.isNotEmpty) 'alpn': alpn,
+        if (checkInterval != null) 'idle_session_check_interval': checkInterval,
+        if (idleTimeout != null) 'idle_session_timeout': idleTimeout,
+        if (minIdle != null) 'min_idle_session': minIdle,
+      },
+    );
+  }
+
+  static SubscriptionNode? _parseNaive(String line, int index) {
+    final normalized = line.toLowerCase().startsWith('naive+https://')
+        ? 'https://${line.substring('naive+https://'.length)}'
+        : line;
+    final uri = Uri.tryParse(normalized);
+    if (uri == null || uri.host.isEmpty) return null;
+
+    final params = uri.queryParameters;
+    final port = uri.hasPort && uri.port > 0 ? uri.port : 443;
+    final rawUserInfo = uri.userInfo;
+    final colonIdx = rawUserInfo.indexOf(':');
+    final username = _safeDecode(
+      colonIdx >= 0 ? rawUserInfo.substring(0, colonIdx) : rawUserInfo,
+    );
+    final password =
+        colonIdx >= 0 ? _safeDecode(rawUserInfo.substring(colonIdx + 1)) : '';
+    if (username.isEmpty) return null;
+    final host = _normalizeHost(uri.host);
+    if (host.isEmpty) return null;
+
+    final sni = params['sni'] ?? params['peer'];
+    final insecure = _isTruthyFlag(params['insecure']) ||
+        _isTruthyFlag(params['allowInsecure']);
+
+    final name = _extractName(uri, fallback: '$host:$port');
+    return _buildSingleProtocolNode(
+      id: 'naive-$index',
+      name: name,
+      host: host,
+      type: 'naive',
+      port: port,
+      credentials: {
+        'username': username,
+        'password': password,
+        if (sni != null && sni.isNotEmpty) 'tls_sni': sni,
+        if (insecure) 'tls_insecure': true,
+      },
     );
   }
 
@@ -264,9 +365,32 @@ class UriSubscriptionParser {
     final name = rawFragment.isNotEmpty
         ? _safeDecode(rawFragment).trim()
         : '$host:$port';
-    return SubscriptionNode(
+    return _buildSingleProtocolNode(
       id: 'ss-$index',
       name: name.isEmpty ? '$host:$port' : name,
+      host: host,
+      type: 'shadowsocks',
+      port: port,
+      credentials: {
+        'method': method,
+        'password': password,
+      },
+    );
+  }
+
+  static SubscriptionNode _buildSingleProtocolNode({
+    required String id,
+    required String name,
+    required String host,
+    required String type,
+    required int port,
+    required Map<String, dynamic> credentials,
+    Map<String, dynamic> obfuscation = const <String, dynamic>{},
+    Map<String, dynamic> reality = const <String, dynamic>{},
+  }) {
+    return SubscriptionNode(
+      id: id,
+      name: name,
       country: _extractCountryCode(name),
       domains: [
         NodeDomainEntry(
@@ -277,13 +401,12 @@ class UriSubscriptionParser {
       ],
       protocols: [
         NodeProtocol(
-          type: 'shadowsocks',
+          type: type,
           port: port,
           priority: 1,
-          credentials: {
-            'method': method,
-            'password': password,
-          },
+          credentials: credentials,
+          obfuscation: obfuscation,
+          reality: reality,
         ),
       ],
     );
@@ -343,6 +466,11 @@ class UriSubscriptionParser {
 
   static bool _isRegionalIndicator(int rune) =>
       rune >= 0x1F1E6 && rune <= 0x1F1FF;
+
+  static bool _isTruthyFlag(String? value) {
+    final normalized = value?.trim().toLowerCase();
+    return normalized == '1' || normalized == 'true';
+  }
 
   static NodeDomainType _domainEntryType(String host) {
     final isIpv4 = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host);

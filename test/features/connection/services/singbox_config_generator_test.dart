@@ -334,5 +334,171 @@ void main() {
         'relay',
       );
     });
+
+    test('anytls outbound формируется корректно (TLS, ALPN, uTLS, session)',
+        () {
+      const anytlsNode = ServerNode(
+        id: 'anytls-1',
+        name: 'AnyTLS Node',
+        countryCode: 'FI',
+        address: 'any.example.com',
+        protocol: ProtocolType.anytls,
+        config: {
+          'port': 443,
+          'password': 'secret-password',
+          'tls_sni': 'cdn.example.com',
+          'alpn': ['h2', 'http/1.1'],
+          'utls_fingerprint': 'firefox',
+          'idle_session_check_interval': '30s',
+          'idle_session_timeout': '45s',
+          'min_idle_session': 2,
+        },
+      );
+
+      final config = decode(SingBoxConfigGenerator.generate(anytlsNode));
+      final proxy = (config['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+
+      expect(proxy['type'], 'anytls');
+      expect(proxy['server'], 'any.example.com');
+      expect(proxy['server_port'], 443);
+      expect(proxy['password'], 'secret-password');
+      expect(proxy['idle_session_check_interval'], '30s');
+      expect(proxy['idle_session_timeout'], '45s');
+      expect(proxy['min_idle_session'], 2);
+      expect(proxy['tls'], {
+        'enabled': true,
+        'insecure': false,
+        'server_name': 'cdn.example.com',
+        'alpn': ['h2', 'http/1.1'],
+        'utls': {'enabled': true, 'fingerprint': 'firefox'},
+      });
+
+      const invalidAnyTls = ServerNode(
+        id: 'anytls-bad',
+        name: 'Bad AnyTLS',
+        countryCode: 'FI',
+        address: 'any.example.com',
+        protocol: ProtocolType.anytls,
+        config: {'port': 443, 'password': ''},
+      );
+      expect(
+        () => SingBoxConfigGenerator.generate(invalidAnyTls),
+        throwsA(isA<ConfigGenerationException>()),
+      );
+    });
+
+    test('vlessReality с raw транспортом и без fp подставляет uTLS chrome', () {
+      const realityRawNode = ServerNode(
+        id: 'reality-raw',
+        name: 'Reality Raw',
+        countryCode: 'DE',
+        address: '1.2.3.10',
+        protocol: ProtocolType.vlessReality,
+        config: {
+          'port': 443,
+          'uuid': 'uuid-raw',
+          'transport': 'raw',
+          'reality': {
+            'public_key': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+            'short_id': 'abcd',
+          },
+          'tls_sni': 'www.microsoft.com',
+        },
+      );
+
+      final config = decode(SingBoxConfigGenerator.generate(realityRawNode));
+      final proxy = (config['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      final tls = proxy['tls'] as Map<String, dynamic>;
+
+      expect(proxy.containsKey('transport'), isFalse);
+      expect(proxy['flow'], 'xtls-rprx-vision');
+      expect(tls['utls'], {'enabled': true, 'fingerprint': 'chrome'});
+    });
+
+    test('hysteria2 нормализует server_ports и hop_interval', () {
+      const hy2HopNode = ServerNode(
+        id: 'hy2-hop',
+        name: 'Hy2 Hop',
+        countryCode: 'NL',
+        address: '1.2.3.11',
+        protocol: ProtocolType.hysteria2,
+        config: {
+          'port': 443,
+          'password': 'pw',
+          'server_ports': ['20000-50000', '8443'],
+          'hop_interval': '30s',
+          'tls_sni': 'example.com',
+        },
+      );
+
+      final config = decode(SingBoxConfigGenerator.generate(hy2HopNode));
+      final proxy = (config['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+
+      expect(proxy['server_ports'], ['20000:50000', '8443:8443']);
+      expect(proxy['hop_interval'], '30s');
+    });
+
+    test(
+        'безопасно обрабатывает нестроковые значения, пустой obfs, out-of-range порты и список host',
+        () {
+      const hy2Edge = ServerNode(
+        id: 'hy2-edge',
+        name: 'Hy2 Edge',
+        countryCode: 'NL',
+        address: '1.2.3.12',
+        protocol: ProtocolType.hysteria2,
+        config: {
+          'port': 443,
+          'password': 'pw',
+          'mport': ['20000-70000', '0:100', '500:100', '30000:30100'],
+          'hop_interval': 25,
+          'obfs': {'type': 'salamander', 'password': ''},
+        },
+      );
+
+      final hy2Config = decode(SingBoxConfigGenerator.generate(hy2Edge));
+      final hy2Proxy = (hy2Config['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      expect(hy2Proxy.containsKey('obfs'), isFalse);
+      expect(hy2Proxy['server_ports'], ['30000:30100']);
+      expect(hy2Proxy['hop_interval'], '25s');
+
+      const vlessHosts = ServerNode(
+        id: 'vless-hosts',
+        name: 'VLESS MultiHost',
+        countryCode: 'DE',
+        address: '1.2.3.13',
+        protocol: ProtocolType.vlessReality,
+        config: {
+          'port': 443,
+          'uuid': 'uuid-mh',
+          'transport': 'xhttp',
+          'host': ['a.example.com', 'b.example.com'],
+          'utls_fingerprint': 123,
+          'reality': {
+            'public_key': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          },
+        },
+      );
+      final vlessConfig = decode(SingBoxConfigGenerator.generate(vlessHosts));
+      final vlessProxy = (vlessConfig['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      expect(vlessProxy['transport'], {
+        'type': 'http',
+        'host': ['a.example.com', 'b.example.com'],
+      });
+      expect(
+        (vlessProxy['tls'] as Map<String, dynamic>)['utls'],
+        {'enabled': true, 'fingerprint': 'chrome'},
+      );
+    });
   });
 }

@@ -64,6 +64,13 @@ func TestValidateAcceptsLocalSrs(t *testing.T) {
 	}
 }
 
+func TestValidateAcceptsAnyTlsOutbound(t *testing.T) {
+	input := `{"inbounds":[{"type":"tun","tag":"t","address":["172.31.250.1/30"],"auto_route":true}],"outbounds":[{"type":"anytls","tag":"proxy","server":"example.com","server_port":443,"password":"pw","tls":{"enabled":true,"server_name":"example.com"}},{"type":"direct","tag":"direct"}]}`
+	if _, err := validateConfig([]byte(input)); err != nil {
+		t.Fatalf("anytls outbound must be accepted: %v", err)
+	}
+}
+
 func TestValidateRejectsOversize(t *testing.T) {
 	big := `{"inbounds":[{"type":"tun"}],"x":"` + strings.Repeat("a", maxConfigBytes) + `"}`
 	if _, err := validateConfig([]byte(big)); err == nil {

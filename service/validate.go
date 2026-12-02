@@ -20,7 +20,7 @@ var (
 
 	// Типы исходящих, которые использует клиент. Всё остальное отклоняется.
 	allowedOutbounds = setOf(
-		"direct", "hysteria2", "vless", "shadowsocks", "http", "socks",
+		"direct", "hysteria2", "vless", "anytls", "shadowsocks", "http", "socks",
 		"naive", "trojan", "vmess", "tuic", "selector", "urltest",
 	)
 

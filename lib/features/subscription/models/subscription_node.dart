@@ -3,6 +3,7 @@ library;
 
 import 'package:meta/meta.dart';
 
+import '../../../core/utils/protocol_value_normalizer.dart';
 import '../../connection/models/server_node.dart';
 import 'node_domain_entry.dart';
 import 'node_protocol.dart';
@@ -174,45 +175,114 @@ class SubscriptionNode {
           if (c['plugin'] != null) 'plugin': c['plugin'],
           if (c['plugin_opts'] != null) 'plugin_opts': c['plugin_opts'],
         },
-      'hysteria2' => {
-          'port': protocol.port,
-          'password': c['password'] as String? ?? '',
-          if (c['up_mbps'] != null) 'up_mbps': c['up_mbps'],
-          if (c['down_mbps'] != null) 'down_mbps': c['down_mbps'],
-          if (c['tls_sni'] ?? c['sni'] ?? c['server_name'] case final sni?)
-            'tls_sni': sni,
-          if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
-            'tls_insecure': ins,
-          if (obfs['type'] == 'salamander' || obfs['type'] == 'obfs')
-            'obfs': {
-              'type': 'salamander',
-              'password': obfs['password'] as String? ?? '',
-            },
-        },
-      'vless' => {
-          'port': protocol.port,
-          'uuid': c['uuid'] as String? ?? '',
-          if (c['transport'] == null)
-            'flow': c['flow'] as String? ?? 'xtls-rprx-vision',
-          if (c['transport'] != null) 'transport': c['transport'],
-          if (c['path'] != null) 'path': c['path'],
-          if (c['host'] != null) 'host': c['host'],
-          if (c['service_name'] != null) 'service_name': c['service_name'],
-          if (protocol.reality.isNotEmpty) 'reality': protocol.reality,
-          if (protocol.reality['server_name'] ??
-                  c['tls_sni'] ??
-                  c['sni'] ??
-                  c['server_name']
-              case final sni?)
-            'tls_sni': sni,
-          if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
-            'tls_insecure': ins,
-          if (obfs['sni_fragmentation'] is Map &&
-              (obfs['sni_fragmentation'] as Map)['enabled'] == true)
-            'tls_fragment': true,
-          if (obfs['randomize_tls_fingerprint'] == true)
-            'utls_fingerprint': 'chrome',
-        },
+      'hysteria2' => () {
+          final obfsPassword =
+              ProtocolValueNormalizer.nonEmptyString(obfs['password']);
+          final serverPorts = c['server_ports'] ?? c['ports'] ?? c['mport'];
+          final hopInterval =
+              ProtocolValueNormalizer.duration(c['hop_interval']);
+          final sni = ProtocolValueNormalizer.nonEmptyString(
+            c['tls_sni'] ?? c['sni'] ?? c['server_name'],
+          );
+          return <String, dynamic>{
+            'port': protocol.port,
+            'password':
+                ProtocolValueNormalizer.nonEmptyString(c['password']) ?? '',
+            if (c['up_mbps'] is int) 'up_mbps': c['up_mbps'],
+            if (c['down_mbps'] is int) 'down_mbps': c['down_mbps'],
+            if (serverPorts != null) 'server_ports': serverPorts,
+            if (hopInterval != null) 'hop_interval': hopInterval,
+            if (c['alpn'] case final alpn?) 'alpn': alpn,
+            if (sni != null) 'tls_sni': sni,
+            if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
+              'tls_insecure': ins,
+            if ((obfs['type'] == 'salamander' || obfs['type'] == 'obfs') &&
+                obfsPassword != null)
+              'obfs': {
+                'type': 'salamander',
+                'password': obfsPassword,
+              },
+          };
+        }(),
+      'vless' => () {
+          final rawTransport =
+              ProtocolValueNormalizer.nonEmptyString(c['transport'])
+                  ?.toLowerCase();
+          final isRawTcp = rawTransport == null ||
+              rawTransport == 'tcp' ||
+              rawTransport == 'raw';
+          final explicitFp = ProtocolValueNormalizer.nonEmptyString(
+            c['utls_fingerprint'] ?? c['fp'],
+          );
+          final fingerprint = explicitFp ??
+              ((obfs['randomize_tls_fingerprint'] == true ||
+                      protocol.reality.isNotEmpty)
+                  ? 'chrome'
+                  : null);
+          final rawFlow = ProtocolValueNormalizer.nonEmptyString(c['flow']);
+          final hasExplicitFlow = c.containsKey('flow');
+          final effectiveFlow = hasExplicitFlow
+              ? (rawFlow != null && rawFlow.toLowerCase() != 'none'
+                  ? rawFlow
+                  : '')
+              : (protocol.reality.isNotEmpty ? 'xtls-rprx-vision' : null);
+          final sni = ProtocolValueNormalizer.nonEmptyString(
+            protocol.reality['server_name'] ??
+                c['tls_sni'] ??
+                c['sni'] ??
+                c['server_name'],
+          );
+          return <String, dynamic>{
+            'port': protocol.port,
+            'uuid': ProtocolValueNormalizer.nonEmptyString(c['uuid']) ?? '',
+            if (isRawTcp && effectiveFlow != null) 'flow': effectiveFlow,
+            if (!isRawTcp) 'transport': c['transport'],
+            if (c['path'] != null) 'path': c['path'],
+            if (c['host'] != null) 'host': c['host'],
+            if (c['service_name'] != null) 'service_name': c['service_name'],
+            if (protocol.reality.isNotEmpty) 'reality': protocol.reality,
+            if (sni != null) 'tls_sni': sni,
+            if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
+              'tls_insecure': ins,
+            if (c['alpn'] case final alpn?) 'alpn': alpn,
+            if (c['tls_fragment'] == true ||
+                (obfs['sni_fragmentation'] is Map &&
+                    (obfs['sni_fragmentation'] as Map)['enabled'] == true))
+              'tls_fragment': true,
+            if (fingerprint != null) 'utls_fingerprint': fingerprint,
+          };
+        }(),
+      'anytls' || 'any-tls' => () {
+          final explicitFp = ProtocolValueNormalizer.nonEmptyString(
+            c['utls_fingerprint'] ?? c['fp'],
+          );
+          final fingerprint = explicitFp ??
+              (obfs['randomize_tls_fingerprint'] == true ? 'chrome' : null);
+          final sni = ProtocolValueNormalizer.nonEmptyString(
+            c['tls_sni'] ?? c['sni'] ?? c['server_name'],
+          );
+          final checkInterval = ProtocolValueNormalizer.duration(
+            c['idle_session_check_interval'],
+          );
+          final idleTimeout = ProtocolValueNormalizer.duration(
+            c['idle_session_timeout'],
+          );
+          return <String, dynamic>{
+            'port': protocol.port,
+            'password':
+                ProtocolValueNormalizer.nonEmptyString(c['password']) ?? '',
+            if (sni != null) 'tls_sni': sni,
+            if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
+              'tls_insecure': ins,
+            if (c['alpn'] case final alpn?) 'alpn': alpn,
+            if (fingerprint != null) 'utls_fingerprint': fingerprint,
+            if (checkInterval != null)
+              'idle_session_check_interval': checkInterval,
+            if (idleTimeout != null) 'idle_session_timeout': idleTimeout,
+            if (c['min_idle_session'] case final int minIdle)
+              'min_idle_session': minIdle,
+          };
+        }(),
       'amneziawg' || 'amnezia-wg' || 'wireguard' => {
           'port': protocol.port,
           if (c['private_key'] ?? c['client_private_key'] case final pk?)

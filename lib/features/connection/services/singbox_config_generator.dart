@@ -6,6 +6,7 @@ library;
 
 import 'dart:convert';
 
+import '../../../core/utils/protocol_value_normalizer.dart';
 import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
@@ -132,6 +133,7 @@ class SingBoxConfigGenerator {
       ProtocolType.vless ||
       ProtocolType.vlessReality =>
         _generateVlessOutbound(node, tag),
+      ProtocolType.anytls => _generateAnyTlsOutbound(node, tag),
       ProtocolType.naive => _generateNaiveOutbound(node, tag),
       ProtocolType.mieru => _generateMieruOutbound(node, tag),
       ProtocolType.wireguard ||
@@ -190,25 +192,87 @@ class SingBoxConfigGenerator {
     }
 
     final obfs = config['obfs'];
+    final obfsPassword = obfs is Map
+        ? ProtocolValueNormalizer.nonEmptyString(obfs['password'])
+        : null;
+    final obfsType = obfs is Map
+        ? ProtocolValueNormalizer.nonEmptyString(obfs['type'])
+        : null;
+    final serverPorts = ProtocolValueNormalizer.serverPorts(
+      config['server_ports'] ?? config['ports'] ?? config['mport'],
+    );
+    final hopInterval =
+        ProtocolValueNormalizer.duration(config['hop_interval']);
+    final alpn = ProtocolValueNormalizer.stringList(config['alpn']);
+    final sni = ProtocolValueNormalizer.nonEmptyString(config['tls_sni']);
     return {
       'type': 'hysteria2',
       'tag': tag,
       'server': node.address,
       'server_port': port,
+      if (serverPorts.isNotEmpty) 'server_ports': serverPorts,
+      if (serverPorts.isNotEmpty && hopInterval != null)
+        'hop_interval': hopInterval,
       'password': password,
       if (config['up_mbps'] is int) 'up_mbps': config['up_mbps'] as int,
       if (config['down_mbps'] is int) 'down_mbps': config['down_mbps'] as int,
-      if (obfs is Map<String, dynamic>)
+      if (obfsPassword != null)
         'obfs': {
-          'type': obfs['type'] as String? ?? 'salamander',
-          'password': obfs['password'] as String? ?? '',
+          'type': obfsType ?? 'salamander',
+          'password': obfsPassword,
         },
       'tls': {
         'enabled': true,
-        'insecure': config['tls_insecure'] as bool? ?? false,
-        'alpn': const ['h3'],
-        if (config['tls_sni'] is String)
-          'server_name': config['tls_sni'] as String,
+        'insecure': config['tls_insecure'] == true,
+        'alpn': alpn.isNotEmpty ? alpn : const ['h3'],
+        if (sni != null) 'server_name': sni,
+      },
+    };
+  }
+
+  /// Генерирует AnyTLS outbound (sing-box 1.12+, TCP + TLS padding/mux).
+  static Map<String, dynamic> _generateAnyTlsOutbound(
+    ServerNode node,
+    String tag,
+  ) {
+    final config = node.config;
+    final port = config['port'];
+    final password = config['password'];
+    if (port is! int || port <= 0 || password is! String || password.isEmpty) {
+      throw const ConfigGenerationException(
+        'AnyTLS config missing required fields: port, password',
+        protocol: ProtocolType.anytls,
+      );
+    }
+
+    final sni = ProtocolValueNormalizer.nonEmptyString(config['tls_sni']);
+    final fingerprint =
+        ProtocolValueNormalizer.nonEmptyString(config['utls_fingerprint']);
+    final alpn = ProtocolValueNormalizer.stringList(config['alpn']);
+    final checkInterval = ProtocolValueNormalizer.duration(
+      config['idle_session_check_interval'],
+    );
+    final idleTimeout = ProtocolValueNormalizer.duration(
+      config['idle_session_timeout'],
+    );
+    final minIdle = config['min_idle_session'];
+
+    return {
+      'type': 'anytls',
+      'tag': tag,
+      'server': node.address,
+      'server_port': port,
+      'password': password,
+      if (checkInterval != null) 'idle_session_check_interval': checkInterval,
+      if (idleTimeout != null) 'idle_session_timeout': idleTimeout,
+      if (minIdle is int && minIdle >= 0) 'min_idle_session': minIdle,
+      'tls': {
+        'enabled': true,
+        'insecure': config['tls_insecure'] == true,
+        if (sni != null) 'server_name': sni,
+        if (alpn.isNotEmpty) 'alpn': alpn,
+        if (fingerprint != null)
+          'utls': {'enabled': true, 'fingerprint': fingerprint},
       },
     };
   }
@@ -295,7 +359,22 @@ class SingBoxConfigGenerator {
         protocol: ProtocolType.vlessReality,
       );
     }
-    final fingerprint = config['utls_fingerprint'] as String?;
+    final hasReality =
+        reality is Map<String, dynamic> && realityPubKey is String;
+    final rawFingerprint =
+        ProtocolValueNormalizer.nonEmptyString(config['utls_fingerprint']);
+    final fingerprint = rawFingerprint ?? (hasReality ? 'chrome' : null);
+    final alpn = ProtocolValueNormalizer.stringList(config['alpn']);
+    final sni = ProtocolValueNormalizer.nonEmptyString(config['tls_sni']);
+    final rawFlow = ProtocolValueNormalizer.nonEmptyString(config['flow']);
+    final hasExplicitFlow = config.containsKey('flow');
+    final effectiveFlow = transport != null
+        ? null
+        : (hasExplicitFlow
+            ? (rawFlow != null && rawFlow.toLowerCase() != 'none'
+                ? rawFlow
+                : null)
+            : (hasReality ? 'xtls-rprx-vision' : null));
 
     return {
       'type': 'vless',
@@ -303,24 +382,23 @@ class SingBoxConfigGenerator {
       'server': node.address,
       'server_port': port,
       'uuid': uuid,
-      if (transport == null && config['flow'] is String)
-        'flow': config['flow'] as String
-      else if (transport == null)
-        'flow': 'xtls-rprx-vision',
+      if (effectiveFlow != null) 'flow': effectiveFlow,
       if (transport != null) 'transport': transport,
       'tls': {
         'enabled': true,
-        'insecure': config['tls_insecure'] as bool? ?? false,
-        if (config['tls_sni'] is String)
-          'server_name': config['tls_sni'] as String,
+        'insecure': config['tls_insecure'] == true,
+        if (sni != null) 'server_name': sni,
         if (config['tls_fragment'] == true) 'fragment': true,
-        if (fingerprint != null && fingerprint.isNotEmpty)
+        if (!hasReality && alpn.isNotEmpty) 'alpn': alpn,
+        if (fingerprint != null)
           'utls': {'enabled': true, 'fingerprint': fingerprint},
-        if (reality is Map<String, dynamic> && realityPubKey is String)
+        if (hasReality)
           'reality': {
             'enabled': true,
             'public_key': realityPubKey,
-            'short_id': reality['short_id'] as String? ?? '',
+            'short_id':
+                ProtocolValueNormalizer.nonEmptyString(reality['short_id']) ??
+                    '',
           },
       },
     };
@@ -329,22 +407,26 @@ class SingBoxConfigGenerator {
   static Map<String, dynamic>? _buildVlessTransport(
     Map<String, dynamic> config,
   ) {
-    final raw = (config['transport'] as String?)?.trim().toLowerCase();
-    if (raw == null || raw.isEmpty || raw == 'tcp') return null;
+    final raw = ProtocolValueNormalizer.nonEmptyString(config['transport'])
+        ?.toLowerCase();
+    if (raw == null || raw == 'tcp' || raw == 'raw') return null;
     final mapped = switch (raw) {
       'xhttp' || 'splithttp' => 'http',
       'http' || 'ws' || 'grpc' || 'httpupgrade' => raw,
       _ => raw,
     };
+    final path = ProtocolValueNormalizer.nonEmptyString(config['path']);
+    final hosts = ProtocolValueNormalizer.stringList(config['host']);
+    final serviceName =
+        ProtocolValueNormalizer.nonEmptyString(config['service_name']);
     return {
       'type': mapped,
-      if (config['path'] is String) 'path': config['path'] as String,
-      if (mapped == 'http' && config['host'] is String)
-        'host': [config['host'] as String]
-      else if (mapped == 'httpupgrade' && config['host'] is String)
-        'host': config['host'] as String,
-      if (mapped == 'grpc' && config['service_name'] is String)
-        'service_name': config['service_name'] as String,
+      if (path != null) 'path': path,
+      if (mapped == 'http' && hosts.isNotEmpty)
+        'host': hosts
+      else if (mapped == 'httpupgrade' && hosts.isNotEmpty)
+        'host': hosts.first,
+      if (mapped == 'grpc' && serviceName != null) 'service_name': serviceName,
     };
   }
 
