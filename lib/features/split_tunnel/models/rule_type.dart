@@ -21,7 +21,7 @@ enum RuleType {
   /// IP-адрес или CIDR; допускается список через запятую.
   ipCidr('ip_cidr', isMultiValue: true),
 
-  /// Геолокация IP (`ru`, `cn`); допускается список через запятую.
+  /// Старый формат GeoIP. Ядро применяет только `private`; коды стран читаются для совместимости.
   geoip('geoip', isMultiValue: true),
 
   /// Android-пакет приложения (`com.example.app`); список через запятую.

@@ -23,9 +23,11 @@ class HomeServerList extends StatelessWidget {
     required this.sessionOnly,
     required this.onSelected,
     required this.onAdd,
+    this.providerInfo,
     this.updateStatus,
     this.onRefresh,
     this.onRemove,
+    this.onManage,
     this.smartSelectionWidget,
     this.latencyForNode,
   });
@@ -45,8 +47,11 @@ class HomeServerList extends StatelessWidget {
   /// Фокус первой строки для клавиатурной навигации с панели подключения.
   final FocusNode firstServerFocus;
 
-  /// Якорь начала списка для коротких окон без закреплённой панели.
+  /// Якорь строки действий для перехода к серверам.
   final Key sectionAnchor;
+
+  /// Карточка провайдера, размещаемая над названием подписки.
+  final Widget? providerInfo;
 
   /// Идёт импорт или обновление подписки.
   final bool loading;
@@ -72,6 +77,9 @@ class HomeServerList extends StatelessWidget {
   /// Удаление подписки; null, если удалять нечего.
   final VoidCallback? onRemove;
 
+  /// Открывает управление истёкшей или недоступной подпиской.
+  final VoidCallback? onManage;
+
   /// Результат последнего ручного обновления.
   final String? updateStatus;
 
@@ -85,34 +93,40 @@ class HomeServerList extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final status =
+        updateStatus ?? (loading ? l10n.homeLoadingSubscription : null);
     final nodes = expired
         ? const <SubscriptionNode>[]
         : (subscription?.nodes ?? const <SubscriptionNode>[]);
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      padding: EdgeInsets.fromLTRB(16, providerInfo != null ? 8 : 16, 16, 16),
       sliver: SliverMainAxisGroup(
         slivers: [
           SliverToBoxAdapter(
             child: Column(
-              key: sectionAnchor,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (providerInfo != null) ...[
+                  providerInfo!,
+                  const SizedBox(height: 8),
+                ],
                 _ActionsRow(
+                  key: sectionAnchor,
                   title: subscription?.name,
                   enabled: !loading,
                   onAdd: onAdd,
                   onRefresh: onRefresh,
                   onRemove: onRemove,
                 ),
-                if (loading || updateStatus != null) ...[
+                if (status != null) ...[
                   const SizedBox(height: 8),
-                  if (loading) const LinearProgressIndicator(),
+                  if (loading) ...[
+                    const LinearProgressIndicator(),
+                    const SizedBox(height: 4),
+                  ],
                   Semantics(
                     liveRegion: true,
-                    child: Text(
-                      loading ? l10n.homeLoadingSubscription : updateStatus!,
-                      style: AppTypography.bodySmall,
-                    ),
+                    child: Text(status, style: AppTypography.bodySmall),
                   ),
                 ],
                 if (smartSelectionWidget != null) ...[
@@ -125,6 +139,22 @@ class HomeServerList extends StatelessWidget {
                     style: AppTypography.bodySmall
                         .copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
+                if (onManage != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Tooltip(
+                      message: l10n.homeTooltipSubscription,
+                      excludeFromSemantics: true,
+                      child: OutlinedButton.icon(
+                        onPressed: onManage,
+                        icon: const Icon(
+                          Icons.card_membership_outlined,
+                          size: 18,
+                        ),
+                        label: Text(l10n.homeTooltipSubscription),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 8),
               ],
             ),
@@ -136,10 +166,10 @@ class HomeServerList extends StatelessWidget {
                 child: ListTile(
                   leading: const Icon(Icons.dns_outlined),
                   title: Text(
-                    loading
-                        ? l10n.homeLoadingSubscription
-                        : restoreFailed
-                            ? l10n.homeRestoreFailed
+                    restoreFailed
+                        ? l10n.homeRestoreFailed
+                        : expired
+                            ? l10n.subErrorExpired
                             : l10n.subErrorNoNodes,
                   ),
                   subtitle: Text(
@@ -177,6 +207,7 @@ class HomeServerList extends StatelessWidget {
 /// Строка над серверами: название подписки и кнопки обновить/удалить/добавить.
 class _ActionsRow extends StatelessWidget {
   const _ActionsRow({
+    super.key,
     required this.enabled,
     required this.title,
     required this.onAdd,
@@ -215,7 +246,7 @@ class _ActionsRow extends StatelessWidget {
         ),
         if (onRefresh != null)
           IconButton(
-            visualDensity: VisualDensity.compact,
+            visualDensity: VisualDensity.standard,
             iconSize: 22,
             onPressed: enabled ? onRefresh : null,
             tooltip: l10n.subTooltipRefreshShort,
@@ -223,14 +254,14 @@ class _ActionsRow extends StatelessWidget {
           ),
         if (onRemove != null)
           IconButton(
-            visualDensity: VisualDensity.compact,
+            visualDensity: VisualDensity.standard,
             iconSize: 22,
             onPressed: enabled ? onRemove : null,
             tooltip: l10n.subTooltipRemoveShort,
             icon: const Icon(Icons.delete_outline_rounded),
           ),
         IconButton(
-          visualDensity: VisualDensity.compact,
+          visualDensity: VisualDensity.standard,
           iconSize: 22,
           onPressed: enabled ? onAdd : null,
           tooltip: l10n.subTooltipAddShort,

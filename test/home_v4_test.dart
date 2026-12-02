@@ -8,6 +8,8 @@ import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/connection/widgets/compact_connect_button.dart';
 import 'package:fetu/features/connection/widgets/connection_button.dart';
+import 'package:fetu/features/connection/widgets/connection_panel.dart';
+import 'package:fetu/features/connection/widgets/connection_status_widget.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/features/subscription/widgets/server_location.dart';
@@ -20,75 +22,125 @@ import 'helpers/home_test_harness.dart';
 import 'helpers/subscription_fixtures.dart';
 
 const _url = 'https://provider.example/sub';
+const _message = 'Сервис в бета-тесте. Мы регулярно улучшаем стабильность '
+    'работы VPN и проверяем качество связи. Если возникла проблема, '
+    'напишите нам через кнопку поддержки, чтобы мы могли помочь.';
+
+Finder get _button => find.byType(ConnectionButton);
+Finder get _compact => find.byType(CompactConnectButton);
+Finder get _dashboard => find.byType(ConnectionStatusWidget);
+Finder get _panel => find.byType(ConnectionPanel);
+CountryFlag _panelFlag(WidgetTester tester) => tester.widget<CountryFlag>(
+      find.descendant(of: _panel, matching: find.byType(CountryFlag)).first,
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => setUpHomeDependencies());
 
-  testWidgets('первый запуск без подписки: центрированный экран без заглушки', (
+  testWidgets('без подписки дашборд сверху, за ним круглая кнопка добавления', (
     tester,
   ) async {
     await bootHome(tester, const Size(405, 888));
-    expect(find.byType(ConnectionButton).hitTestable(), findsOneWidget);
+    expect(_button.hitTestable(), findsOneWidget);
     expect(connectionLabel(tester), 'Add subscription');
     expect(find.text('No available servers'), findsNothing);
-    final buttonCenter = tester.getCenter(find.byType(ConnectionButton)).dy;
-    expect(buttonCenter, greaterThan(360));
-    expect(buttonCenter, lessThan(600));
+    final dashboardRect = tester.getRect(_dashboard);
+    final buttonRect = tester.getRect(_button);
+    expect(buttonRect.top, greaterThan(dashboardRect.bottom));
+    expect(buttonRect.bottom, lessThan(800));
+    expect(find.byType(CountryFlag), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('узкий экран: сжатие, ссылки и один сервер под шапкой', (
-    tester,
-  ) async {
-    await bootHome(tester, const Size(390, 800), subscription: _fixture());
-    final large = find.byType(ConnectionButton).hitTestable();
-    final compact = find.byType(CompactConnectButton).hitTestable();
-    final website = find.text('Website').hitTestable();
-    expect(large, findsOneWidget);
-    expect(compact, findsNothing);
-    expect(website, findsOneWidget, reason: 'ссылки видны на главном экране');
+  testWidgets(
+      'порядок блоков (дашборд → кнопка → текст/ссылки → серверы) и сворачивание шапки',
+      (tester) async {
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    await bootHome(
+      tester,
+      const Size(390, 800),
+      subscription: _fixture(many: true),
+    );
+    final dashboardRect = tester.getRect(_dashboard);
+    final buttonRect = tester.getRect(_button);
+    expect(dashboardRect.top, lessThan(80));
+    expect(buttonRect.top, greaterThan(dashboardRect.bottom));
+    expect(_compact.hitTestable(), findsNothing);
 
-    final scrollable = tester.state<ScrollableState>(verticalScrollable);
-    final position = scrollable.position;
-    position.jumpTo(position.maxScrollExtent * .4);
+    final download = tester.getCenter(find.text('Download'));
+    final upload = tester.getCenter(find.text('Upload'));
+    final ping = tester.getCenter(find.text('Ping'));
+    final traffic = tester.getCenter(find.text('Traffic'));
+    expect(download.dx, lessThan(upload.dx));
+    expect(download.dy, closeTo(upload.dy, 1));
+    expect(ping.dy, greaterThan(download.dy));
+    expect(ping.dy, closeTo(traffic.dy, 1));
+    expect(ping.dx, closeTo(download.dx, 1));
+    expect(traffic.dx, closeTo(upload.dx, 1));
+    expect(
+      find.descendant(of: _dashboard, matching: find.byType(CountryFlag)),
+      findsNothing,
+    );
+    expect(_panelFlag(tester).country, 'DE');
+
+    final notice = find.text(_message);
+    final title = find.text('Test VPN');
+    expect(tester.widget<Text>(notice).maxLines, isNull);
+    expect(tester.getTopLeft(notice).dy, greaterThan(buttonRect.bottom));
+    for (final label in ['Website', 'Bot', 'Support']) {
+      final link = find.text(label).hitTestable();
+      expect(link, findsOneWidget);
+      expect(
+        tester.getBottomLeft(link).dy,
+        lessThan(tester.getTopLeft(title).dy),
+      );
+    }
+    final add = find.byTooltip('Add').hitTestable();
+    expect(
+      tester.getBottomLeft(notice).dy,
+      lessThan(tester.getTopLeft(add).dy),
+    );
+
+    final scroll = tester.state<ScrollableState>(verticalScrollable).position;
+    scroll.jumpTo(120);
     await tester.pumpAndSettle();
     final alphas = tester
         .widgetList<Opacity>(
           find.ancestor(
-            of: find.text('Website'),
+            of: _panel,
             matching: find.byType(Opacity),
           ),
         )
         .map((widget) => widget.opacity);
     expect(alphas.any((alpha) => alpha > 0 && alpha < 1), isTrue);
-    expect(large.evaluate().length + compact.evaluate().length, 1);
 
-    position.jumpTo(position.maxScrollExtent);
+    scroll.jumpTo(scroll.maxScrollExtent);
     await tester.pumpAndSettle();
-    expect(large, findsNothing);
-    expect(compact, findsOneWidget);
-    expect(website, findsOneWidget);
-    final server = find.byType(ServerSelectionTile).hitTestable();
-    expect(server, findsOneWidget);
-    expect(
-      tester.getTopLeft(server).dy,
-      greaterThan(tester.getBottomLeft(website).dy),
-    );
+    expect(_button.hitTestable(), findsNothing);
+    expect(_dashboard.hitTestable(), findsNothing);
+    expect(_compact.hitTestable(), findsOneWidget);
+    expect(find.text('Website').hitTestable(), findsNothing);
 
+    final server =
+        find.widgetWithText(ServerSelectionTile, 'Tokyo-8').hitTestable();
     await tester.tap(server);
     await tester.pumpAndSettle();
     expect(tester.widget<ServerSelectionTile>(server).selected, isTrue);
-    expect(connectionLabel(tester), 'Connect');
-    position.jumpTo(0);
+
+    scroll.jumpTo(0);
     await tester.pumpAndSettle();
-    expect(find.byType(CountryFlag).hitTestable(), findsWidgets);
-    expect(website, findsOneWidget);
+    expect(_button.hitTestable(), findsOneWidget);
+    expect(_compact.hitTestable(), findsNothing);
+    expect(_panelFlag(tester).country, 'JP');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('320 dp, RU и текст 200%: карточки и ссылки не переполняются', (
+  testWidgets('320 dp и текст 200%: читаемое объявление, ссылки и серверы', (
     tester,
   ) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2.0;
@@ -99,42 +151,51 @@ void main() {
       locale: const Locale('ru'),
       subscription: _fixture(many: true),
     );
-    expect(tester.takeException(), isNull, reason: 'развёрнутая панель');
-    final scroll320 =
-        tester.state<ScrollableState>(verticalScrollable).position;
-    scroll320.jumpTo(scroll320.maxScrollExtent);
+    expect(tester.takeException(), isNull, reason: 'развёрнутая шапка');
+
+    final details = find.byTooltip('Другие ссылки');
+    await tester.ensureVisible(details);
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull, reason: 'закреплённая панель');
-    expect(find.byType(ServerSelectionTile).hitTestable(), findsWidgets);
-    expect(find.byTooltip('Другие ссылки').hitTestable(), findsOneWidget);
-    await tester.tap(find.byTooltip('Другие ссылки').hitTestable());
+    final notice = find.text(_message);
+    expect(tester.getSize(notice).height, greaterThan(150));
+    expect(tester.widget<Text>(notice).maxLines, isNull);
+    await tester.tap(details.hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('Extra provider link 1'), findsOneWidget);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    final scroll = tester.state<ScrollableState>(verticalScrollable).position;
+    scroll.jumpTo(scroll.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(find.byType(ServerSelectionTile).hitTestable(), findsWidgets);
+    expect(_compact.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'широкое окно: слева список, справа подключение; выбор переживает ресайз',
-      (
+  testWidgets('широкое окно: слева сервис и серверы, справа дашборд и кнопка', (
     tester,
   ) async {
     await bootHome(
       tester,
-      const Size(900, 480),
+      const Size(900, 540),
       subscription: _fixture(many: true),
     );
     final firstTile =
         find.widgetWithText(ServerSelectionTile, 'Berlin-01').hitTestable();
-    final button = find.byType(ConnectionButton).hitTestable();
     expect(
       tester.getCenter(firstTile).dx,
-      lessThan(tester.getCenter(button).dx),
+      lessThan(tester.getCenter(_button).dx),
     );
-    final list = find.descendant(
-      of: find.byType(CustomScrollView),
-      matching: verticalScrollable,
+    expect(
+      tester.getCenter(find.text(_message)).dx,
+      lessThan(tester.getCenter(_dashboard).dx),
     );
-    final position = tester.state<ScrollableState>(list).position;
+    expect(
+      tester.getTopLeft(_button).dy,
+      greaterThan(tester.getBottomLeft(_dashboard).dy),
+    );
+    expect(tester.getSize(_dashboard).height, lessThan(150));
+    final position = tester.state<ScrollableState>(verticalScrollable).position;
     position.jumpTo(position.maxScrollExtent);
     await tester.pumpAndSettle();
     expect(firstTile, findsNothing);
@@ -144,11 +205,46 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(390, 790);
     await tester.pumpAndSettle();
+    final mobileTile = find.widgetWithText(ServerSelectionTile, 'Berlin-01');
+    await tester.scrollUntilVisible(
+      mobileTile,
+      120,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<ServerSelectionTile>(mobileTile).selected, isTrue);
     expect(connectionLabel(tester), 'Connect');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('короткое окно: управление списком и форма над клавиатурой', (
+  testWidgets(
+    'на Windows отображается локальный флаг выбранного сервера',
+    (tester) async {
+      await bootHome(tester, const Size(900, 540), subscription: _fixture());
+      final flag =
+          find.descendant(of: _panel, matching: find.byType(CountryFlag)).first;
+      final loader = find.descendant(
+        of: flag,
+        matching: find.byWidgetPredicate((widget) => widget is FutureBuilder),
+      );
+      await tester.runAsync(() => tester.widget<FutureBuilder>(loader).future!);
+      await tester.pumpAndSettle();
+      final image = find.descendant(of: flag, matching: find.byType(Image));
+      await tester.runAsync(
+        () => precacheImage(
+          tester.widget<Image>(image).image,
+          tester.element(image),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final pixels = find.descendant(of: flag, matching: find.byType(RawImage));
+      expect(tester.widget<RawImage>(pixels).image, isNotNull);
+      expect(tester.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
+  testWidgets('короткое окно: скролл дашборда/кнопки и форма над клавиатурой', (
     tester,
   ) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
@@ -158,21 +254,18 @@ void main() {
       const Size(568, 320),
       subscription: _fixture(many: true),
     );
-    await tester.tap(find.byType(CompactConnectButton).hitTestable());
-    await tester.pumpAndSettle();
-    // В коротком окне строка действий и ссылки занимают экран: докручиваем.
+    expect(tester.getTopLeft(_dashboard).dy, lessThan(80));
     await tester.scrollUntilVisible(
-      find.byType(ServerSelectionTile),
+      find.widgetWithText(ServerSelectionTile, 'Tokyo-8'),
       120,
       scrollable: verticalScrollable,
     );
-    await tester.pumpAndSettle();
     expect(find.byType(ServerSelectionTile).hitTestable(), findsWidgets);
+    expect(_dashboard.hitTestable(), findsNothing);
+
     await GetIt.instance<SubscriptionController>().remove();
-    final scroll = tester.state<ScrollableState>(verticalScrollable);
-    scroll.position.jumpTo(0);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(CompactConnectButton).hitTestable());
+    await tester.tap(_button.hitTestable());
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
@@ -193,56 +286,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ошибка подключения видна в компактной шапке при тексте 200%', (
+  testWidgets('ошибка видна в компактной шапке после прокрутки при тексте 200%',
+      (
     tester,
   ) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final service = RejectedHomeSession();
-    final fixture = _fixture(many: true);
-    final nodes = fixture['nodes'] as List<Map<String, dynamic>>;
-    nodes.insert(1, {
-      ...validNode(id: 'berlin'),
-      'name': 'Tokyo alternate',
-      'country': 'JP',
-    });
     await bootHome(
       tester,
       const Size(390, 560),
       locale: const Locale('ru'),
-      subscription: fixture,
+      subscription: _fixture(many: true),
       service: service,
     );
-    final action = find.byType(ConnectionButton);
-    expect(action, findsOneWidget);
-    expect(
-      tester.getBottomRight(action).dy,
-      lessThan(560),
-      reason: 'Подпись основной кнопки видна без прокрутки',
-    );
-    final second = find.widgetWithText(ServerSelectionTile, 'Tokyo alternate');
-    await tester.scrollUntilVisible(
-      second,
-      120,
-      scrollable: verticalScrollable,
-    );
+    final last = find.widgetWithText(ServerSelectionTile, 'Tokyo-8');
+    await tester.scrollUntilVisible(last, 120, scrollable: verticalScrollable);
     await tester.pumpAndSettle();
-    expect(find.byType(CompactConnectButton).hitTestable(), findsOneWidget);
-    expect(second.hitTestable(), findsOneWidget);
-    await tester.tap(second.hitTestable());
+    final scroll = tester.state<ScrollableState>(verticalScrollable).position;
+    scroll.jumpTo(scroll.maxScrollExtent);
     await tester.pumpAndSettle();
-    expect(tester.widget<ServerSelectionTile>(second).selected, isTrue);
-    expect(
-      tester
-          .widget<ServerSelectionTile>(
-            find.widgetWithText(ServerSelectionTile, 'Berlin-01'),
-          )
-          .selected,
-      isFalse,
-    );
-    await tester.tap(find.byType(CompactConnectButton).hitTestable());
+    expect(_compact.hitTestable(), findsOneWidget);
+    await tester.tap(last.hitTestable());
     await tester.pumpAndSettle();
-    expect(service.attemptedNode?.name, 'Tokyo alternate');
+    expect(tester.widget<ServerSelectionTile>(last).selected, isTrue);
+    await tester.tap(_compact.hitTestable());
+    await tester.pumpAndSettle();
+    expect(service.attemptedNode?.name, 'Tokyo-8');
     expect(
       find.text('В этой сборке отсутствует сетевое ядро').hitTestable(),
       findsOneWidget,
@@ -250,7 +320,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('активная сессия: длинное имя и замена подписки с тем же ID', (
+  testWidgets('круглая кнопка включает и отключает VPN', (tester) async {
+    final session = VpnConnectionService(mode: VpnServiceMode.mock);
+    await bootHome(
+      tester,
+      const Size(390, 800),
+      subscription: _fixture(),
+      service: session,
+    );
+    await tester.tap(_button.hitTestable());
+    await tester.pump();
+    expect(session.currentState, vpn.ConnectionState.connecting);
+    expect(tester.widget<ConnectionButton>(_button).onPressed, isNull);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(session.currentState, vpn.ConnectionState.connected);
+    expect(connectionLabel(tester), 'Disconnect');
+    expect(_panelFlag(tester).country, 'DE');
+    await tester.tap(_button.hitTestable());
+    await tester.pump();
+    expect(session.currentState, vpn.ConnectionState.disconnecting);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(session.currentState, vpn.ConnectionState.disconnected);
+    expect(connectionLabel(tester), 'Connect');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'активная сессия сохраняет флаг, таймер и метрики при замене подписки', (
     tester,
   ) async {
     const title =
@@ -270,19 +368,12 @@ void main() {
         ],
       ),
     );
-    expect(find.text('00:02:04').hitTestable(), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.byType(ServerSelectionTile),
-      120,
-      scrollable: verticalScrollable,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text(title).hitTestable(), findsWidgets);
-    expect(
-      tester.takeException(),
-      isNull,
-      reason: 'метрики и длинное имя должны помещаться',
-    );
+    final timer = find.descendant(of: _button, matching: find.text('00:02:04'));
+    expect(timer.hitTestable(), findsOneWidget);
+    expect(find.text('42 ms'), findsOneWidget);
+    expect(find.text('4.0 KB/s'), findsOneWidget);
+    expect(find.text('2.0 KB/s'), findsOneWidget);
+    expect(find.text('1.5 KB'), findsOneWidget);
     await tester.runAsync(
       () => GetIt.instance<SubscriptionController>().addFromRaw(
         asJson(
@@ -295,32 +386,21 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byType(ServerSelectionTile),
-      120,
-      scrollable: verticalScrollable,
-    );
-    await tester.pumpAndSettle();
     final tile = tester.widget<ServerSelectionTile>(
       find.byType(ServerSelectionTile).hitTestable(),
-    );
-    tester.state<ScrollableState>(verticalScrollable).position.jumpTo(0);
-    await tester.pumpAndSettle();
-    // Над кнопкой остался только флаг; имя активного сервера — в семантике.
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is Semantics && w.properties.label == title,
-      ),
-      findsOneWidget,
     );
     expect(tile.active, isFalse);
     expect(tile.onTap, isNull);
     expect(connectionLabel(tester), 'Disconnect');
+    final action = find.bySemanticsLabel('Disconnect, $title');
+    expect(action, findsOneWidget);
+    expect(tester.getSemantics(action).getSemanticsData().value, '00:02:04');
+    expect(_panelFlag(tester).country, 'DE');
+    expect(timer.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'сохранённая истёкшая подписка: нет серверов, обновление доступно', (
+  testWidgets('истёкшая подписка: нет серверов, обновление доступно', (
     tester,
   ) async {
     await bootHome(tester, const Size(390, 780));
@@ -336,7 +416,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Subscription has expired'), findsOneWidget);
     expect(find.byType(ServerSelectionTile), findsNothing);
-    await tester.tap(find.byTooltip('Subscription').hitTestable());
+    expect(find.byTooltip('Refresh').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Subscription').hitTestable());
     await tester.pumpAndSettle();
     expect(
       find.byTooltip('Refresh subscription').hitTestable(),
@@ -358,7 +439,11 @@ class _TestSession extends VpnConnectionService {
   @override
   ConnectionMetrics get currentMetrics => const ConnectionMetrics(
         connectionDuration: 124,
+        latency: 42,
+        downloadSpeed: 4096,
+        uploadSpeed: 2048,
         totalDownloaded: 1024,
+        totalUploaded: 512,
       );
 }
 
@@ -383,16 +468,16 @@ Map<String, dynamic> _fixture({bool many = false}) => {
       ),
       'branding': {
         'app_name': 'Fetu',
+        'message': _message,
         'links': {
-          'telegram': 'https://t.me/example',
+          'bot': 'https://t.me/example',
           'website': 'https://provider.example/',
           'support': 'https://provider.example/help',
           'custom': [
-            for (var i = 1; i <= 8; i++)
-              {
-                'label': 'Extra provider link $i',
-                'url': 'https://provider.example/link/$i',
-              },
+            {
+              'label': 'Extra provider link 1',
+              'url': 'https://provider.example/link/1',
+            },
           ],
         },
       },

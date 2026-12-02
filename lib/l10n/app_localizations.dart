@@ -224,6 +224,12 @@ abstract class AppLocalizations {
   /// **'Загрузка подписки…'**
   String get homeLoadingSubscription;
 
+  /// No description provided for @homeUpdatingSubscription.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновление подписки…'**
+  String get homeUpdatingSubscription;
+
   /// No description provided for @homeSubscriptionUpdated.
   ///
   /// In ru, this message translates to:
@@ -899,8 +905,14 @@ abstract class AppLocalizations {
   /// No description provided for @ruleTypeGeoip.
   ///
   /// In ru, this message translates to:
-  /// **'Страна (GeoIP)'**
+  /// **'Частные IP (GeoIP)'**
   String get ruleTypeGeoip;
+
+  /// No description provided for @ruleGeoipCountriesUnsupported.
+  ///
+  /// In ru, this message translates to:
+  /// **'Коды стран пропускаются. Используйте набор правил .srs.'**
+  String get ruleGeoipCountriesUnsupported;
 
   /// No description provided for @ruleTypeApp.
   ///
@@ -941,7 +953,7 @@ abstract class AppLocalizations {
   /// No description provided for @ruleTypeGeoipHint.
   ///
   /// In ru, this message translates to:
-  /// **'например: ru, cn'**
+  /// **'private'**
   String get ruleTypeGeoipHint;
 
   /// No description provided for @ruleTypeAppHint.
@@ -1139,7 +1151,7 @@ abstract class AppLocalizations {
   /// No description provided for @splitErrorInvalidGeoip.
   ///
   /// In ru, this message translates to:
-  /// **'Ожидается GeoIP-код, например ru'**
+  /// **'Введите private. Для стран используйте набор правил .srs.'**
   String get splitErrorInvalidGeoip;
 
   /// No description provided for @splitErrorInvalidPackage.

@@ -35,6 +35,13 @@ class SplitRule {
   /// Паттерн (домен, CIDR, regex, GeoIP-код или пакет приложения).
   final String pattern;
 
+  /// Содержит ли устаревшие коды стран, которые ядро пропускает.
+  bool get hasLegacyGeoIpCountries =>
+      type == RuleType.geoip &&
+      pattern.split(RegExp(r'[,\s]+')).any(
+            (code) => code.isNotEmpty && code.toLowerCase() != 'private',
+          );
+
   /// Действие над совпавшим трафиком.
   final RuleAction action;
 

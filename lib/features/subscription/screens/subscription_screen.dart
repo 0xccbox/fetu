@@ -252,6 +252,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       if (providerRules != null)
         ProviderRulesTile(
           rulesCount: providerRules.length,
+          hasLegacyGeoIpCountries:
+              providerRules.any((rule) => rule.hasLegacyGeoIpCountries),
           onApply: () => _applyProviderRules(context, providerRules),
         ),
       _SectionLabel(l10n.subSectionServers, textColor: textSecondary),

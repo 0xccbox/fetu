@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:fetu/features/connection/widgets/connection_button.dart';
 import 'package:fetu/features/connection/widgets/smart_selection_button.dart';
+import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 
 import 'helpers/home_test_harness.dart';
 import 'helpers/subscription_fixtures.dart';
@@ -24,13 +27,9 @@ void main() {
   ) async {
     await setUpHomeDependencies(tcpProbe: _probe);
     await bootHome(tester, const Size(390, 820), subscription: _fixture());
-    await tester.tap(find.byType(ConnectionButton).hitTestable());
-    await tester.pumpAndSettle();
-
     await tester.tap(_smartButton.hitTestable());
     await tester.pumpAndSettle();
 
-    // Панель подключения занимает почти весь экран: список строится лениво.
     await tester.scrollUntilVisible(
       _tile('Tokyo'),
       120,
@@ -45,6 +44,105 @@ void main() {
     );
     expect(connectionLabel(tester), 'Connect');
   });
+
+  for (final succeeds in [true, false]) {
+    testWidgets(
+        'обновление на телефоне сохраняет действия и показывает статус над выбором '
+        '(${succeeds ? 'успех' : 'ошибка'})', (tester) async {
+      const url = 'https://provider.example/sub';
+      // Ответ и завершение принадлежат той же реальной зоне, что и запрос.
+      final (response, completed) = (await tester.runAsync(
+        () async => (Completer<String>(), Completer<void>()),
+      ))!;
+      final fixture = {
+        ..._fixture(),
+        'update': {'url': url},
+      };
+      await setUpHomeDependencies(
+        fetcher: (requestedUrl) {
+          expect(requestedUrl, url);
+          return response.future;
+        },
+      );
+      await bootHome(tester, const Size(390, 820), subscription: fixture);
+      Finder actionNamed(String label) => find.byWidgetPredicate(
+            (widget) => widget is IconButton && widget.tooltip == label,
+          );
+      final refresh = actionNamed('Refresh');
+      final actions = [refresh, actionNamed('Remove'), actionNamed('Add')];
+      final scroll = tester.state<ScrollableState>(verticalScrollable).position;
+      scroll.jumpTo(scroll.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      final positions = [
+        for (final action in actions) tester.getCenter(action),
+      ];
+      final subscriptions = GetIt.instance<SubscriptionController>();
+      final original = subscriptions.subscription;
+      void onChanged() {
+        if (subscriptions.refreshStatus?.inProgress == false &&
+            !completed.isCompleted) {
+          completed.complete();
+        }
+      }
+
+      subscriptions.addListener(onChanged);
+      try {
+        // Настоящая подписка парсится в isolate, вне FakeAsync.
+        await tester.runAsync(() => tester.tap(refresh.hitTestable()));
+        await tester.pump();
+        for (var i = 0; i < actions.length; i++) {
+          final action = actions[i];
+          expect(action.hitTestable(), findsOneWidget);
+          expect(tester.getCenter(action), positions[i]);
+          expect(tester.widget<IconButton>(action).onPressed, isNull);
+        }
+        void expectStatusAboveSmart(String text) {
+          final status = find.text(text);
+          expect(status.hitTestable(), findsOneWidget);
+          expect(
+            tester.getTopLeft(status).dy,
+            greaterThan(tester.getBottomLeft(refresh).dy),
+          );
+          expect(
+            tester.getBottomLeft(status).dy,
+            lessThan(tester.getTopLeft(_smartButton).dy),
+          );
+        }
+
+        expectStatusAboveSmart('Updating subscription…');
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        await tester.runAsync(() async {
+          if (succeeds) {
+            response.complete(asJson({...fixture, 'name': 'Updated VPN'}));
+          } else {
+            response.completeError(
+              DioException(
+                requestOptions: RequestOptions(path: url),
+                type: DioExceptionType.connectionError,
+              ),
+            );
+          }
+          await completed.future;
+        });
+        await tester.pumpAndSettle();
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expectStatusAboveSmart(
+          succeeds
+              ? 'Subscription updated'
+              : 'Network unavailable or the subscription server did not respond',
+        );
+        expect(tester.widget<IconButton>(refresh).onPressed, isNotNull);
+        if (succeeds) {
+          expect(subscriptions.subscription?.name, 'Updated VPN');
+        } else {
+          expect(subscriptions.subscription, same(original));
+        }
+      } finally {
+        subscriptions.removeListener(onChanged);
+      }
+    });
+  }
 
   testWidgets('запоздалый умный выбор не перезаписывает ручной',
       (tester) async {
@@ -165,6 +263,7 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.byType(ConnectionButton).hitTestable(), findsOneWidget);
     // Без рекомендации «Старт» берёт первый сервер, а не подбирает его скорером.
     expect(connectionLabel(tester), 'Connect');
     expect(

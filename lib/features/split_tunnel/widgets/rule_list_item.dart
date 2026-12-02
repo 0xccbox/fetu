@@ -56,8 +56,9 @@ class RuleListItem extends StatelessWidget {
       ),
       subtitle: Text(
         '${rule.type.label(l10n)} · ${rule.action.label(l10n)}'
-        '${rule.builtin ? ' · ${l10n.ruleSourcePreset}' : ''}',
-        maxLines: 1,
+        '${rule.builtin ? ' · ${l10n.ruleSourcePreset}' : ''}'
+        '${rule.hasLegacyGeoIpCountries ? '\n${l10n.ruleGeoipCountriesUnsupported}' : ''}',
+        maxLines: rule.hasLegacyGeoIpCountries ? 3 : 1,
         overflow: TextOverflow.ellipsis,
         style: AppTypography.caption.copyWith(
           color: isDark

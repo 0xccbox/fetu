@@ -171,6 +171,12 @@ void main() {
         pattern: 'us',
         action: RuleAction.direct,
       );
+      const privateGeo = SplitRule(
+        id: 'private-geo',
+        type: RuleType.geoip,
+        pattern: 'PRIVATE, ru',
+        action: RuleAction.block,
+      );
       const cidr = SplitRule(
         id: 'cidr',
         type: RuleType.ipCidr,
@@ -186,7 +192,7 @@ void main() {
         mode: RoutingMode.smart,
         bypassLocalNetwork: false,
         splitDnsEnabled: true,
-        userRules: [userGeo, cidr],
+        userRules: [userGeo, privateGeo, cidr],
         packRules: [packGeo],
         ruleSets: [geoSet],
       );
@@ -202,7 +208,7 @@ void main() {
         decode(
           SingBoxConfigGenerator.generate(
             node,
-            splitRules: [extraGeo, cidr],
+            splitRules: [extraGeo, privateGeo, cidr],
             ruleSets: [geoSet],
           ),
         ),
@@ -212,6 +218,7 @@ void main() {
             (route['rules'] as List<dynamic>).cast<Map<String, dynamic>>();
         expect(rules.any((rule) => rule.containsKey('geoip')), isFalse);
         expect(rules.skip(3), [
+          {'ip_is_private': true, 'action': 'reject'},
           {
             'ip_cidr': ['192.0.2.0/24'],
             'action': 'reject',

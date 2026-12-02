@@ -12,6 +12,7 @@ class ProviderRulesTile extends StatelessWidget {
     super.key,
     required this.rulesCount,
     required this.onApply,
+    this.hasLegacyGeoIpCountries = false,
   });
 
   /// Число применимых правил.
@@ -19,6 +20,9 @@ class ProviderRulesTile extends StatelessWidget {
 
   /// Обработчик применения правил.
   final VoidCallback onApply;
+
+  /// В наборе остались коды стран из прежнего формата GeoIP.
+  final bool hasLegacyGeoIpCountries;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +43,9 @@ class ProviderRulesTile extends StatelessWidget {
           style: AppTypography.labelMedium.copyWith(color: textPrimary),
         ),
         subtitle: Text(
-          l10n.providerRulesSubtitle,
+          hasLegacyGeoIpCountries
+              ? l10n.ruleGeoipCountriesUnsupported
+              : l10n.providerRulesSubtitle,
           style: AppTypography.caption.copyWith(color: textSecondary),
         ),
         trailing: FilledButton.tonal(

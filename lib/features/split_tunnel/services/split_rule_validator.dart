@@ -88,7 +88,8 @@ class SplitRuleValidator {
         SplitTunnelError.invalidDomain => 'Ожидается домен, например vk.com',
         SplitTunnelError.invalidKeyword =>
           'Ключевое слово: буквы, цифры, точки и дефисы',
-        SplitTunnelError.invalidGeoip => 'Ожидается GeoIP-код, например ru',
+        SplitTunnelError.invalidGeoip =>
+          'Допустимо только private. Для стран нужен набор .srs',
         SplitTunnelError.invalidPackage =>
           'Ожидается имя пакета, например com.example.app',
         SplitTunnelError.invalidCidr =>
@@ -103,7 +104,6 @@ class SplitRuleValidator {
   );
 
   static final RegExp _keywordPattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9.-]*$');
-  static final RegExp _geoipPattern = RegExp(r'^[A-Za-z]{2,8}$');
   static final RegExp _packagePattern =
       RegExp(r'^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$');
 
@@ -131,8 +131,7 @@ class SplitRuleValidator {
             ? null
             : SplitTunnelError.invalidKeyword;
       case RuleType.geoip:
-        final codes = _splitValues(value);
-        return codes.isNotEmpty && codes.every(_geoipPattern.hasMatch)
+        return value.toLowerCase() == 'private'
             ? null
             : SplitTunnelError.invalidGeoip;
       case RuleType.app:
