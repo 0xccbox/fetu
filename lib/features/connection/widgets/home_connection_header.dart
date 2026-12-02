@@ -3,81 +3,72 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
-/// Размеры мобильной шапки без системного inset и отдельной строки навигации.
+/// Размеры сворачиваемой шапки главного экрана с учётом масштаба текста.
 class HomeHeaderGeometry {
   HomeHeaderGeometry._({required this.expanded, required this.compact});
 
-  /// Подбирает высоту с учётом короткого окна и масштаба текста.
+  /// Подбирает развёрнутую и компактную высоты для текущего состояния.
   factory HomeHeaderGeometry.of(
     BuildContext context, {
-    required double viewportHeight,
-    required bool hasLinks,
-    bool hasMessage = false,
     required bool showsMetrics,
     required bool showsError,
     required bool hasServerSummary,
-    required bool showsServerShortcut,
   }) {
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-    // Мини-панель резервирует место только под отображаемые строки.
     final compactButtonHeight = math.max(48.0, 26.0 + 22.0 * scale);
     final compactMetaHeight = showsError
-        ? (8.0 + 54.0 * scale)
-        : (showsMetrics ? (6.0 + 20.0 * scale) : 0.0);
-    final compact = 14.0 +
-        compactButtonHeight +
-        compactMetaHeight +
-        (hasLinks ? 58.0 : 0.0) +
-        (hasMessage ? 12.0 + 18.0 * scale : 0.0) +
-        2.0;
-    // Заголовок и подсказка могут занимать несколько строк при 200%.
-    final extraTextHeight =
-        math.max(0.0, scale - 1) * (hasServerSummary ? 200 : 250);
-    final contentHeight = (hasServerSummary ? 410.0 : 440.0) +
-        extraTextHeight +
-        (showsMetrics ? 92 * scale + 36 : 0) +
-        (showsError ? 48 * scale : 0) +
-        (showsServerShortcut ? 58 : 0) +
-        (hasMessage ? 12.0 + 54.0 * scale : 0);
-    final targetHero = viewportHeight >= 600
-        ? (viewportHeight * 0.84).clamp(440.0, 660.0)
-        : (viewportHeight * 0.78).clamp(360.0, 480.0);
-    final expanded = math.max(targetHero, contentHeight);
+        ? (6.0 + 56.0 * scale)
+        : (showsMetrics ? (4.0 + 22.0 * scale) : 0.0);
+    final compact = 16.0 + compactButtonHeight + compactMetaHeight + 2.0;
+
+    final dashboardHeight = 28.0 + 62.0 * scale;
+    final middleSlot = hasServerSummary
+        ? 38.0 + math.max(0.0, scale - 1) * 16.0
+        : (64.0 + 48.0 * scale);
+    final buttonDiameter = 172.0 + (scale - 1).clamp(0.0, 2.0) * 28.0;
+    final errorHeight = showsError ? (12.0 + 60.0 * scale) : 0.0;
+    final expanded = math.max(
+      compact + 1.0,
+      20.0 +
+          math.max(0.0, scale - 1) * 64.0 +
+          dashboardHeight +
+          12.0 +
+          middleSlot +
+          14.0 +
+          buttonDiameter +
+          errorHeight,
+    );
     return HomeHeaderGeometry._(expanded: expanded, compact: compact);
   }
 
-  /// Высота полноразмерной панели.
+  /// Высота развёрнутой панели (дашборд + выбранный узел + круглая кнопка).
   final double expanded;
 
-  /// Высота закреплённой панели с доступными слоями.
+  /// Высота закреплённой компактной кнопки при прокрутке.
   final double compact;
 
-  /// Расстояние прокрутки до первой строки секции серверов.
+  /// Расстояние прокрутки до полного сворачивания шапки.
   double get collapseExtent => expanded - compact;
 }
 
-/// Второй и третий слой V4: сжимающееся действие и закреплённые ссылки.
+/// Сворачиваемая шапка: при скролле переводит большую панель в компактную кнопку.
 class HomeConnectionHeader extends StatelessWidget {
-  /// Создаёт шапку; оба варианта действия используют одну команду.
+  /// Создаёт шапку; оба варианта действия вызывают одну команду подключения.
   const HomeConnectionHeader({
     super.key,
     required this.geometry,
     required this.expanded,
     required this.compact,
-    this.links,
   });
 
-  /// Геометрия всех состояний.
+  /// Геометрия состояний шапки.
   final HomeHeaderGeometry geometry;
 
-  /// Большая панель подключения.
+  /// Полная панель с дашбордом и круглой кнопкой.
   final Widget expanded;
 
-  /// Компактная кнопка и данные текущей сессии.
+  /// Компактная кнопка с таймером, трафиком и ошибкой.
   final Widget compact;
-
-  /// Полоса ссылок, если они есть у активного провайдера.
-  final Widget? links;
 
   @override
   Widget build(BuildContext context) => SliverPersistentHeader(
@@ -86,7 +77,6 @@ class HomeConnectionHeader extends StatelessWidget {
           geometry: geometry,
           expanded: expanded,
           compact: compact,
-          links: links,
         ),
       );
 }
@@ -96,13 +86,11 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.geometry,
     required this.expanded,
     required this.compact,
-    required this.links,
   });
 
   final HomeHeaderGeometry geometry;
   final Widget expanded;
   final Widget compact;
-  final Widget? links;
 
   @override
   double get minExtent => geometry.compact;
@@ -122,8 +110,6 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
         1.0 - const Interval(0.15, 0.52, curve: Curves.easeOut).transform(t);
     final compactOpacity =
         const Interval(0.50, 0.85, curve: Curves.easeInOut).transform(t);
-    final linkOpacity =
-        const Interval(0.20, 0.85, curve: Curves.easeOut).transform(t);
     final showCompact = t >= 0.50;
     final theme = Theme.of(context);
 
@@ -152,26 +138,15 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                 ),
               ),
             ),
-          if (compactOpacity > 0 || (links != null && linkOpacity > 0))
+          if (compactOpacity > 0)
             Positioned(
               left: 0,
               right: 0,
               top: lerpDouble(12, 0, compactOpacity),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _layer(
-                    opacity: compactOpacity,
-                    interactive: showCompact,
-                    child: compact,
-                  ),
-                  if (links != null)
-                    _layer(
-                      opacity: linkOpacity,
-                      interactive: linkOpacity >= 0.5,
-                      child: links!,
-                    ),
-                ],
+              child: _layer(
+                opacity: compactOpacity,
+                interactive: showCompact,
+                child: compact,
               ),
             ),
           if (overlapsContent || t == 1)
@@ -207,6 +182,5 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
       maxExtent != oldDelegate.maxExtent ||
       minExtent != oldDelegate.minExtent ||
       expanded != oldDelegate.expanded ||
-      compact != oldDelegate.compact ||
-      links != oldDelegate.links;
+      compact != oldDelegate.compact;
 }

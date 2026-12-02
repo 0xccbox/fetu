@@ -70,6 +70,27 @@ void main() {
       expect(changeLog, isEmpty, reason: 'колбэк не должен вызываться');
     });
 
+    test('ручные GeoIP-правила допускают только private', () async {
+      for (final pattern in ['ru', 'private, ru']) {
+        await controller.addRule(
+          type: RuleType.geoip,
+          pattern: pattern,
+          action: RuleAction.block,
+        );
+        expect(controller.rules, isEmpty);
+        expect(controller.errorMessage, isNotNull);
+      }
+      expect(changeLog, isEmpty);
+
+      await controller.addRule(
+        type: RuleType.geoip,
+        pattern: 'PRIVATE',
+        action: RuleAction.block,
+      );
+      expect(controller.rules.single.pattern, 'private');
+      expect(controller.errorMessage, isNull);
+    });
+
     test('addRule отклоняет некорректный regex', () async {
       await controller.addRule(
         type: RuleType.domainRegex,

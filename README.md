@@ -205,4 +205,6 @@ keyPassword=...
 
 Двойная лицензия: **GPL v3** для некоммерческого и открытого использования, коммерческая лицензия — для white-label и закрытых форков.
 
+Локальные PNG-флаги для Windows: [Flagpedia](https://flagpedia.net/download/images), public domain ([архив `w80.zip`](https://flagcdn.com/w80.zip)).
+
 Вопросы, предложения и баг-репорты — в [GitHub Issues](https://github.com/0xccbox/fetu/issues).

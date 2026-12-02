@@ -154,6 +154,7 @@ SCRATCH*.md
 *_backup/
 *_backup.*
 *.zip
+!/assets/images/country-flags.zip
 *.7z
 *.rar
 

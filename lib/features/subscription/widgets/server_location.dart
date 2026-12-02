@@ -1,4 +1,6 @@
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/subscription_node.dart';
 
@@ -19,10 +21,15 @@ String? normalizeCountryCode(String? country) {
   return code;
 }
 
-/// Крупный флаг страны; без кода или на Windows — иконка глобуса.
+/// Флаг страны, с локальным изображением на Windows и глобусом без кода.
 class CountryFlag extends StatelessWidget {
   /// Создаёт флаг заданного размера.
-  const CountryFlag({super.key, required this.country, this.size = 32});
+  const CountryFlag({
+    super.key,
+    required this.country,
+    this.size = 32,
+    this.fallbackColor,
+  });
 
   /// Двухбуквенный код страны от провайдера.
   final String? country;
@@ -30,31 +37,61 @@ class CountryFlag extends StatelessWidget {
   /// Размер глифа в логических пикселях.
   final double size;
 
+  /// Цвет иконки глобуса на акцентной поверхности.
+  final Color? fallbackColor;
+
+  static const _flagArchive = 'assets/images/country-flags.zip';
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final code = normalizeCountryCode(country);
-    final isWindows = theme.platform == TargetPlatform.windows;
+    final fallback = Icon(
+      Icons.public_rounded,
+      size: size,
+      color: fallbackColor ?? theme.colorScheme.onSurfaceVariant,
+    );
+    final Widget flag;
+    if (code == null) {
+      flag = fallback;
+    } else if (theme.platform == TargetPlatform.windows) {
+      flag = _buildLocalFlag(context, code, fallback);
+    } else {
+      flag = Text(
+        String.fromCharCodes(code.codeUnits.map((unit) => 0x1F1E6 + unit - 65)),
+        textScaler: TextScaler.noScaling,
+        maxLines: 1,
+        softWrap: false,
+        style: TextStyle(fontSize: size, height: 1),
+      );
+    }
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: size * 1.25,
-        child: Center(
-          child: code == null || isWindows
-              ? Icon(
-                  Icons.public_rounded,
-                  size: size,
-                  color: theme.colorScheme.onSurfaceVariant,
-                )
-              : Text(
-                  String.fromCharCodes(
-                    code.codeUnits.map((unit) => 0x1F1E6 + unit - 65),
-                  ),
-                  maxLines: 1,
-                  softWrap: false,
-                  style: TextStyle(fontSize: size, height: 1),
-                ),
-        ),
+        child: Center(child: flag),
       ),
+    );
+  }
+
+  Widget _buildLocalFlag(BuildContext context, String code, Widget fallback) {
+    // AssetBundle кэширует индекс, а archive распаковывает PNG по запросу.
+    final flags = DefaultAssetBundle.of(context).loadStructuredBinaryData(
+      _flagArchive,
+      (data) => ZipDecoder().decodeBytes(Uint8List.sublistView(data)),
+    );
+    return FutureBuilder<Archive>(
+      future: flags,
+      builder: (context, snapshot) {
+        final bytes =
+            snapshot.data?.findFile('${code.toLowerCase()}.png')?.content;
+        if (bytes is! List<int>) return fallback;
+        return Image.memory(
+          bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+          height: size,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => fallback,
+        );
+      },
     );
   }
 }

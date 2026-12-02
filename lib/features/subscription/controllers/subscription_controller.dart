@@ -92,7 +92,7 @@ class SubscriptionController extends ChangeNotifier {
     if (_isLoading || (_restoreFailed && _sessionOnly == false)) {
       throw StateError('Refresh skipped: busy or restoreFailed');
     }
-    await refresh();
+    await _refresh(showStatus: false);
     if (_errorCode != null) {
       throw StateError('Scheduled refresh failed: $_errorCode');
     }
@@ -107,6 +107,7 @@ class SubscriptionController extends ChangeNotifier {
   int _generation = 0;
   String? _errorMessage;
   SubscriptionError? _errorCode;
+  ({bool inProgress, SubscriptionError? error})? _refreshStatus;
   List<LocalRuleSetRef> _activeRuleSets = const <LocalRuleSetRef>[];
   Map<String, PackSyncStatus> _ruleSetStatuses =
       const <String, PackSyncStatus>{};
@@ -120,6 +121,11 @@ class SubscriptionController extends ChangeNotifier {
 
   /// Идёт ли загрузка/обновление.
   bool get isLoading => _isLoading;
+
+  /// Ход и результат ручного обновления, если оно запускалось.
+  /// Завершённая операция без ошибки означает успешное обновление.
+  ({bool inProgress, SubscriptionError? error})? get refreshStatus =>
+      _refreshStatus;
 
   /// Ошибка последней операции: debug-текст (не для UI).
   String? get errorMessage => _errorMessage;
@@ -154,6 +160,7 @@ class SubscriptionController extends ChangeNotifier {
     final storage = _storage;
     if (storage == null || _isLoading) return;
     _isLoading = true;
+    _refreshStatus = null;
     notifyListeners();
     try {
       final String? raw;
@@ -228,11 +235,17 @@ class SubscriptionController extends ChangeNotifier {
   static bool _isVpnVoucher(String value) =>
       value.trimLeft().toLowerCase().startsWith('vpn://');
 
-  /// Обновляет подписку по сохранённому URL.
-  Future<void> refresh() async {
+  /// Обновляет подписку по сохранённому URL и публикует статус для UI.
+  Future<void> refresh() => _refresh(showStatus: true);
+
+  Future<void> _refresh({required bool showStatus}) async {
+    if (_isLoading || (_restoreFailed && !_sessionOnly)) return;
     final rawUrl = _subscriptionUrl;
     final url = rawUrl == null ? null : VpnSubscriptionUrl.sanitizeUrl(rawUrl);
     if (url == null || url.isEmpty) {
+      _refreshStatus = showStatus
+          ? (inProgress: false, error: SubscriptionError.noUpdateUrl)
+          : null;
       return _setError(
         'URL обновления не задан',
         SubscriptionError.noUpdateUrl,
@@ -243,6 +256,7 @@ class SubscriptionController extends ChangeNotifier {
       url: url,
       rawProvider: () => _fetcher(url),
       persist: !_sessionOnly,
+      showRefreshStatus: showStatus,
     );
   }
 
@@ -257,6 +271,7 @@ class SubscriptionController extends ChangeNotifier {
     _activeRuleSets = const <LocalRuleSetRef>[];
     _errorMessage = null;
     _errorCode = null;
+    _refreshStatus = null;
     _updater?.stop();
     if (removeSaved) await _clearStorage();
     notifyListeners();
@@ -276,12 +291,14 @@ class SubscriptionController extends ChangeNotifier {
     required String? url,
     required Future<String> Function() rawProvider,
     bool persist = true,
+    bool showRefreshStatus = false,
   }) async {
     // Не заменяем непрочитанную запись; явный импорт в память остаётся доступен.
     if (_isLoading || (persist && _restoreFailed)) return;
     _isLoading = true;
     _errorMessage = null;
     _errorCode = null;
+    _refreshStatus = showRefreshStatus ? (inProgress: true, error: null) : null;
     final opGeneration = _generation;
     notifyListeners();
 
@@ -332,6 +349,9 @@ class SubscriptionController extends ChangeNotifier {
       _errorCode = SubscriptionError.loadFailed;
     } finally {
       _isLoading = false;
+      if (showRefreshStatus && opGeneration == _generation) {
+        _refreshStatus = (inProgress: false, error: _errorCode);
+      }
       notifyListeners();
     }
   }

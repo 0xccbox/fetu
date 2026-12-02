@@ -5,24 +5,16 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../subscription/models/subscription_branding.dart';
 
-/// Третий слой V4: ссылки из подписки, с меню для дополнительных ссылок.
+/// Сообщение и ссылки провайдера над действиями подписки.
 class ProviderLinksBar extends StatelessWidget {
-  /// Создаёт полосу проверенных ссылок.
-  const ProviderLinksBar({
-    super.key,
-    required this.links,
-    this.message,
-    this.compact = false,
-  });
+  /// Создаёт карточку с полным сообщением и проверенными ссылками.
+  const ProviderLinksBar({super.key, required this.links, this.message});
 
   /// Доступные ссылки на страницы провайдера.
   final List<ProviderLink> links;
 
   /// Текст от VPN-сервиса; null, если провайдер его не задал.
   final String? message;
-
-  /// Компактный вид для закреплённой шапки: сообщение в одну строку.
-  final bool compact;
 
   /// Извлекает ссылки из брендинга; дубликаты адресов и не-HTTP(S) отсекаются.
   /// Приоритет «Золотой триады»: Сайт/Кабинет → Бот → Поддержка → Кастомные.
@@ -119,113 +111,68 @@ class ProviderLinksBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final showLabels = MediaQuery.textScalerOf(context).scale(12) <= 15;
     final text = message?.trim();
-    final hasMessage = text != null && text.isNotEmpty;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Material(
-            color: theme.colorScheme.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: AppColors.accentCool.withOpacity(0.28)),
+    return Material(
+      color: theme.colorScheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: AppColors.accentCool.withOpacity(0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (text != null && text.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Text(
+                text,
+                style: AppTypography.bodyMedium.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (hasMessage)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      14,
-                      10,
-                      14,
-                      links.isNotEmpty ? 4 : 10,
-                    ),
-                    child: Text(
-                      text,
-                      textAlign: TextAlign.center,
-                      maxLines: compact ? 1 : 6,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodySmall.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                if (links.isNotEmpty)
-                  _buildRow(context, l10n, theme, showLabels),
-              ],
-            ),
-          ),
-        ),
+          if (links.isNotEmpty) _buildLinks(context, l10n, theme),
+        ],
       ),
     );
   }
 
-  Widget _buildRow(
+  Widget _buildLinks(
     BuildContext context,
     AppLocalizations l10n,
     ThemeData theme,
-    bool showLabels,
   ) {
     const visibleCount = 3;
-    return Row(
-      children: [
-        for (final link in links.take(visibleCount))
-          Expanded(
-            child: Tooltip(
-              message: link.label(l10n),
-              excludeFromSemantics: showLabels,
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: theme.colorScheme.onSurface,
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                ),
-                onPressed: () => _open(context, link.uri),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      link.icon,
-                      size: 18,
-                      color: AppColors.accentCool,
-                    ),
-                    if (showLabels) ...[
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          link.label(l10n),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.labelSmall,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final link in links.take(visibleCount))
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: theme.colorScheme.onSurface,
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
+              onPressed: () => _open(context, link.uri),
+              icon: Icon(link.icon, size: 18),
+              label: Text(link.label(l10n), style: AppTypography.labelSmall),
             ),
-          ),
-        if (links.length > visibleCount)
-          PopupMenuButton<ProviderLink>(
-            tooltip: l10n.homeMoreLinks,
-            onSelected: (link) => _open(context, link.uri),
-            itemBuilder: (_) => [
-              for (final link in links.skip(visibleCount))
-                PopupMenuItem(
-                  value: link,
-                  child: Text(
-                    link.label(l10n),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-          ),
-      ],
+          if (links.length > visibleCount)
+            PopupMenuButton<ProviderLink>(
+              tooltip: l10n.homeMoreLinks,
+              padding: const EdgeInsets.all(12),
+              icon: const Icon(Icons.more_horiz, size: 24),
+              onSelected: (link) => _open(context, link.uri),
+              itemBuilder: (_) => [
+                for (final link in links.skip(visibleCount))
+                  PopupMenuItem(value: link, child: Text(link.label(l10n))),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }
@@ -251,7 +198,9 @@ class ProviderLink {
         _LinkKind.bot => l10n.homeProviderBot,
         _LinkKind.website => l10n.homeProviderWebsite,
         _LinkKind.support => l10n.homeProviderSupport,
-        _LinkKind.custom =>
-          _customLabel!.isEmpty ? l10n.homeProviderLink : _customLabel,
+        _LinkKind.custom => switch (_customLabel) {
+            final label? when label.isNotEmpty => label,
+            _ => l10n.homeProviderLink,
+          },
       };
 }

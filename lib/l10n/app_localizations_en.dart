@@ -71,6 +71,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeLoadingSubscription => 'Loading subscription…';
 
   @override
+  String get homeUpdatingSubscription => 'Updating subscription…';
+
+  @override
   String get homeSubscriptionUpdated => 'Subscription updated';
 
   @override
@@ -447,7 +450,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ruleTypeCidr => 'IP / CIDR';
 
   @override
-  String get ruleTypeGeoip => 'Country (GeoIP)';
+  String get ruleTypeGeoip => 'Private IPs (GeoIP)';
+
+  @override
+  String get ruleGeoipCountriesUnsupported =>
+      'Country codes are ignored. Use an .srs rule set.';
 
   @override
   String get ruleTypeApp => 'App (Android)';
@@ -468,7 +475,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ruleTypeCidrHint => 'e.g. 192.168.1.0/24';
 
   @override
-  String get ruleTypeGeoipHint => 'e.g. ru, cn';
+  String get ruleTypeGeoipHint => 'private';
 
   @override
   String get ruleTypeAppHint => 'e.g. com.example.app';
@@ -584,7 +591,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keyword: letters, digits, dots and hyphens';
 
   @override
-  String get splitErrorInvalidGeoip => 'A GeoIP code is expected, e.g. ru';
+  String get splitErrorInvalidGeoip =>
+      'Enter private. For countries, use an .srs rule set.';
 
   @override
   String get splitErrorInvalidPackage =>

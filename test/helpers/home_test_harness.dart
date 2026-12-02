@@ -20,8 +20,11 @@ import 'test_setup.dart';
 const _channel = MethodChannel('com.fetu.app/method_channel');
 
 /// Готовит зависимости для главного экрана без реальных сетевых запросов.
-Future<void> setUpHomeDependencies({TcpPingProbe? tcpProbe}) async {
-  await setupTestDependencies(tcpProbe: tcpProbe);
+Future<void> setUpHomeDependencies({
+  TcpPingProbe? tcpProbe,
+  SubscriptionFetcher? fetcher,
+}) async {
+  await setupTestDependencies(tcpProbe: tcpProbe, fetcher: fetcher);
   await GetIt.instance<SettingsController>().setMode(UiExperienceMode.simple);
 }
 
@@ -101,7 +104,10 @@ String connectionLabel(WidgetTester tester) {
       .label;
 }
 
-/// Вертикальный скролл экрана (горизонтальный скролл чипов ссылок исключён).
-Finder get verticalScrollable => find.byWidgetPredicate(
-      (w) => w is Scrollable && w.axis == Axis.vertical,
+/// Вертикальный скролл содержимого экрана, без формы и сообщений об ошибках.
+Finder get verticalScrollable => find.descendant(
+      of: find.byType(CustomScrollView),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Scrollable && widget.axis == Axis.vertical,
+      ),
     );

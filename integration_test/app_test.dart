@@ -78,10 +78,10 @@ void main() {
     expect(find.text('Настройте подключение'), findsOneWidget);
     await tester.tap(find.byType(ConnectionButton).hitTestable());
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    await tester.tap(find.text('Отмена'));
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.tapAt(const Offset(12, 12));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(TextField), findsNothing);
     await _capture(frame, 'home-empty');
 
     await tester.tap(find.byType(ConnectionButton).hitTestable());
@@ -90,16 +90,25 @@ void main() {
     await tester.tap(find.text('Загрузить'));
     await tester.pumpAndSettle();
     expect(services<SubscriptionController>().nodes, hasLength(5));
-    final list = find.byType(ServerSelectionTile).hitTestable();
-    await tester.tap(find.byType(ConnectionButton).hitTestable());
+    final tiles = find.byType(ServerSelectionTile);
+    final scrollable = find.descendant(
+      of: find.byType(CustomScrollView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.widgetWithText(ServerSelectionTile, 'Paris-01'),
+      120,
+      scrollable: scrollable,
+    );
     await tester.pumpAndSettle();
+    final list = tiles.hitTestable();
     expect(list, findsWidgets);
     await tester.tap(list.first);
     await tester.pumpAndSettle();
     expect(tester.widget<ServerSelectionTile>(list.first).selected, isTrue);
     await _capture(frame, 'server-list');
 
-    final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+    final scroll = tester.state<ScrollableState>(scrollable);
     scroll.position.jumpTo(0);
     await tester.pumpAndSettle();
     await _capture(frame, 'home-selected');
@@ -114,9 +123,12 @@ void main() {
         findsOneWidget,
       );
       expect(connection.state.isActive, isFalse);
-      expect(find.byType(AlertDialog), findsNothing);
-      await tester.tap(find.byTooltip('Серверы').hitTestable());
-      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      await tester.scrollUntilVisible(
+        find.widgetWithText(ServerSelectionTile, 'Paris-01'),
+        120,
+        scrollable: scrollable,
+      );
       expect(find.byType(CompactConnectButton).hitTestable(), findsOneWidget);
     }
     expect(tester.takeException(), isNull);

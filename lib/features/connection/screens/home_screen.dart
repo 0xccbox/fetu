@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import '../../servers/controllers/server_list_controller.dart';
 import '../../subscription/controllers/subscription_controller.dart';
 import '../../subscription/models/subscription.dart';
-import '../../subscription/models/subscription_error.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../../subscription/screens/subscription_screen.dart';
 import '../../subscription/widgets/home_server_list.dart';
@@ -23,7 +22,7 @@ import '../widgets/home_connection_header.dart';
 import '../widgets/provider_links_bar.dart';
 import '../widgets/smart_selection_button.dart';
 
-/// Главный экран: единый скролл V4 на телефоне, две колонки на широком экране.
+/// Главный экран со сворачиваемой панелью подключения и списком серверов.
 class HomeScreen extends StatefulWidget {
   /// Создаёт главный экран приложения.
   const HomeScreen({super.key});
@@ -35,6 +34,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static const _wideBreakpoint = 600.0;
   static const _contentWidth = 1120.0;
+  static const _columnGap = 1.0;
   static const _scrollDuration = Duration(milliseconds: 300);
 
   final _mobileScroll = ScrollController();
@@ -43,7 +43,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final _serversAnchor = GlobalKey();
   ({Subscription source, SubscriptionNode node, bool smart})? _selection;
   int _selectionRevision = 0;
-  ({Subscription source, SubscriptionError? error})? _refreshResult;
 
   @override
   void dispose() {
@@ -52,6 +51,25 @@ class _HomeScreenState extends State<HomeScreen> {
     _firstServer.dispose();
     super.dispose();
   }
+
+  Widget _wideRow({
+    required Widget left,
+    required Widget middle,
+    required Widget right,
+  }) =>
+      Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _contentWidth),
+          child: Row(
+            children: [
+              Expanded(child: left),
+              middle,
+              Expanded(child: right),
+            ],
+          ),
+        ),
+      );
 
   Future<void> _showServers({
     required bool wide,
@@ -90,12 +108,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final subscription = subscriptions.subscription;
     final expired = subscriptions.isExpired;
     final nodes = expired ? const <SubscriptionNode>[] : subscriptions.nodes;
-    final (state, currentNode, hasError, activeIndex) = context.select(
+    final (state, activeName, activeCountry, hasError, activeIndex) =
+        context.select(
       (ConnectionController c) {
+        final node = c.currentNode;
         final origin = c.currentNodeOrigin;
         return (
           c.state,
-          c.currentNode,
+          node == null ? null : (node.name.isEmpty ? node.id : node.name),
+          node?.countryCode,
           c.errorCode != null,
           origin == null
               ? -1
@@ -116,18 +137,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final selected = explicit ?? servers.defaultNode(subscription);
     final showCurrent =
         state.isActive || state == vpn.ConnectionState.disconnecting;
-    // Отмечаем ровно исходную карточку. Одинаковый ID/адрес у другой
-    // подписки не означает, что туннель подключён к ней.
+    // Отмечаем только исходную карточку, даже если ID узлов совпадают.
     final current = showCurrent && activeIndex >= 0 ? nodes[activeIndex] : null;
     final nodeName = showCurrent
-        ? (currentNode == null
-            ? null
-            : currentNode.name.isEmpty
-                ? currentNode.id
-                : currentNode.name)
+        ? activeName
         : selected == null
             ? null
             : serverDisplayName(selected);
+    final nodeCountry = showCurrent ? activeCountry : selected?.country;
     final label = switch (state) {
       vpn.ConnectionState.connecting => l10n.statusConnecting,
       vpn.ConnectionState.disconnecting => l10n.statusDisconnecting,
@@ -137,10 +154,16 @@ class _HomeScreenState extends State<HomeScreen> {
       _ when selected == null => l10n.homeSelectServer,
       _ => l10n.nodeConnect,
     };
+    final actionIcon = showCurrent || selected != null
+        ? Icons.power_settings_new
+        : subscriptions.restoreFailed && !hasServers
+            ? Icons.refresh_rounded
+            : hasServers
+                ? Icons.dns_outlined
+                : Icons.add_link_rounded;
     final branding = subscription?.branding;
     final links = ProviderLinksBar.forBranding(branding);
     final providerMessage = subscription?.providerMessage;
-    final hasProviderContent = links.isNotEmpty || providerMessage != null;
 
     bool canSelect(Subscription source) =>
         identical(subscriptions.subscription, source) &&
@@ -149,39 +172,128 @@ class _HomeScreenState extends State<HomeScreen> {
         !connection.state.isActive &&
         !connection.state.isTransitioning;
 
+    void select(SubscriptionNode node, {bool smart = false}) {
+      if (subscription == null || !canSelect(subscription)) return;
+      setState(() {
+        _selectionRevision++;
+        _selection = (source: subscription, node: node, smart: smart);
+      });
+    }
+
+    Future<void> smartSelect(Subscription source) async {
+      if (servers.isMeasuring || !canSelect(source)) return;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      final revision = _selectionRevision;
+      SubscriptionNode? best;
+      try {
+        best = await servers.selectSmartServer(source);
+      } catch (error) {
+        if (kDebugMode) {
+          debugPrint(
+            '[HomeScreen] Smart selection failed: ${error.runtimeType}',
+          );
+        }
+      }
+      // Сетевой замер не должен переопределять более свежий ручной выбор.
+      if (!context.mounted ||
+          _selectionRevision != revision ||
+          !canSelect(source)) {
+        return;
+      }
+      if (best == null) {
+        if (ModalRoute.of(context)?.isCurrent != true) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(l10n.smartSelectionUnavailable)),
+          );
+        return;
+      }
+      select(best, smart: true);
+    }
+
+    final canChoose = subscription != null && canSelect(subscription);
+    final smartButton =
+        !expired && subscription != null && subscription.isSmartSelectionEnabled
+            ? SmartSelectionButton(
+                isSelected: !showCurrent &&
+                    selection?.smart == true &&
+                    selected != null &&
+                    identical(selected, servers.lastSmartResult?.server.node),
+                isLoading: servers.isMeasuring,
+                onTap: canChoose ? () => smartSelect(subscription) : null,
+              )
+            : null;
+    final updateStatus = switch (subscriptions.refreshStatus) {
+      null => null,
+      (inProgress: true, error: _) => l10n.homeUpdatingSubscription,
+      (inProgress: false, error: null) => l10n.homeSubscriptionUpdated,
+      (inProgress: false, error: final error?) =>
+        subscriptionErrorMessage(l10n, error),
+    };
+    final showList = subscription != null ||
+        expired ||
+        subscriptions.restoreFailed ||
+        showCurrent;
+    final onAdd =
+        subscriptions.restoreFailed ? null : () => addSubscriptionFlow(context);
+    void manageSubscription() => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const SubscriptionScreen(),
+          ),
+        );
+    final list = HomeServerList(
+      providerInfo: links.isEmpty && providerMessage == null
+          ? null
+          : ProviderLinksBar(links: links, message: providerMessage),
+      updateStatus: updateStatus,
+      subscription: subscription,
+      activeNode: current,
+      selectedNode: showCurrent ? null : selected,
+      selectionRequiresDisconnect: state.isActive,
+      firstServerFocus: _firstServer,
+      sectionAnchor: _serversAnchor,
+      loading: subscriptions.isLoading,
+      expired: expired,
+      restoreFailed: subscriptions.restoreFailed,
+      sessionOnly: subscriptions.sessionOnly,
+      smartSelectionWidget: smartButton,
+      latencyForNode: servers.latencyForNodeInstance,
+      onSelected: canChoose ? select : null,
+      onAdd: onAdd,
+      onRefresh: subscriptions.subscriptionUrl == null ||
+              (subscriptions.restoreFailed && !subscriptions.sessionOnly)
+          ? null
+          : subscriptions.refresh,
+      onRemove:
+          subscription == null ? null : () => removeSubscriptionFlow(context),
+      onManage:
+          expired || subscriptions.restoreFailed ? manageSubscription : null,
+    );
+
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: HomeAppBar(
         title: branding?.appName,
-        onAddSubscription: () => addSubscriptionFlow(context),
+        onAddSubscription: subscriptions.isLoading ? null : onAdd,
       ),
       body: SafeArea(
         top: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final wide = constraints.maxWidth > _wideBreakpoint;
+            final insets = MediaQuery.viewPaddingOf(context);
+            final wide =
+                constraints.maxWidth - insets.horizontal > _wideBreakpoint &&
+                    showList;
             final header = HomeHeaderGeometry.of(
               context,
-              viewportHeight: constraints.maxHeight,
-              hasLinks: hasProviderContent,
-              hasMessage: providerMessage != null,
               showsMetrics: showCurrent,
               showsError: hasError,
-              hasServerSummary: hasServers,
-              showsServerShortcut: !hasServers && !showCurrent,
+              hasServerSummary: nodeName != null,
             );
-            final hasSessionPanel = hasServers || showCurrent;
-            // Не переключаем тип списка при смене состояния VPN и не
-            // сбрасываем позицию скролла при показе метрик или ошибки.
             final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-            final shortViewport = constraints.maxHeight < 232 + 125 * textScale;
-            final pinned = !wide && hasSessionPanel && !shortViewport;
-            final actionIcon = showCurrent || selected != null
-                ? Icons.power_settings_new
-                : subscriptions.restoreFailed && !hasServers
-                    ? Icons.refresh_rounded
-                    : (hasServers
-                        ? Icons.dns_outlined
-                        : Icons.add_link_rounded);
+            final shortViewport = constraints.maxHeight < 240 + 130 * textScale;
+            final pinned = !wide && showList && !shortViewport;
             final offset = wide ? 0.0 : (pinned ? header.collapseExtent : null);
 
             Future<void> primaryAction() async {
@@ -215,218 +327,46 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             }
 
-            void manageSubscription() => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SubscriptionScreen(),
-                  ),
-                );
-
-            final providerBar = hasProviderContent
-                ? ProviderLinksBar(links: links, message: providerMessage)
-                : null;
-            final compactProviderBar = hasProviderContent
-                ? ProviderLinksBar(
-                    links: links,
-                    message: providerMessage,
-                    compact: true,
-                  )
-                : null;
             final panel = ConnectionPanel(
               nodeName: nodeName,
-              nodeCountry:
-                  (showCurrent ? (current ?? selected) : selected)?.country,
+              nodeCountry: nodeCountry,
               hasServers: hasServers,
               expired: expired,
               restoreFailed: subscriptions.restoreFailed,
-              alignTop: !wide && header.expanded > constraints.maxHeight,
+              loading: subscriptions.isLoading,
+              alignTop: pinned,
               actionLabel: label,
               actionIcon: actionIcon,
               onAction: pending ? null : primaryAction,
-              onManageSubscription: manageSubscription,
-              links: providerBar,
             );
             final compact = CompactConnectButton(
               label: label,
               icon: actionIcon,
+              nodeName: nodeName,
+              nodeCountry: nodeCountry,
               onPressed: pending ? null : primaryAction,
-            );
-            final source = subscription;
-            final canChoose = source != null && canSelect(source);
-
-            void select(SubscriptionNode node, {bool smart = false}) {
-              if (source == null || !canSelect(source)) return;
-              setState(() {
-                _selectionRevision++;
-                _selection = (source: source, node: node, smart: smart);
-              });
-              if (!wide && shortViewport && _mobileScroll.hasClients) {
-                unawaited(
-                  _mobileScroll.animateTo(
-                    0,
-                    duration: _scrollDuration,
-                    curve: Curves.easeOutCubic,
-                  ),
-                );
-              }
-            }
-
-            Future<void> smartSelect(Subscription source) async {
-              if (servers.isMeasuring || !canSelect(source)) return;
-              ScaffoldMessenger.of(context).hideCurrentSnackBar();
-              final revision = _selectionRevision;
-              SubscriptionNode? best;
-              try {
-                best = await servers.selectSmartServer(source);
-              } catch (error) {
-                if (kDebugMode) {
-                  debugPrint(
-                    '[HomeScreen] Smart selection failed: ${error.runtimeType}',
-                  );
-                }
-              }
-              // Сетевой замер не должен переопределять более свежий ручной выбор.
-              if (!context.mounted ||
-                  _selectionRevision != revision ||
-                  !canSelect(source)) {
-                return;
-              }
-              if (best == null) {
-                if (ModalRoute.of(context)?.isCurrent != true) return;
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(content: Text(l10n.smartSelectionUnavailable)),
-                  );
-                return;
-              }
-              select(best, smart: true);
-            }
-
-            final smartButton =
-                !expired && source != null && source.isSmartSelectionEnabled
-                    ? SmartSelectionButton(
-                        isSelected: !showCurrent &&
-                            selection?.smart == true &&
-                            selected != null &&
-                            identical(
-                              selected,
-                              servers.lastSmartResult?.server.node,
-                            ),
-                        isLoading: servers.isMeasuring,
-                        onTap: canChoose ? () => smartSelect(source) : null,
-                      )
-                    : null;
-            Future<void> refreshSubscription() async {
-              if (subscriptions.isLoading) return;
-              await subscriptions.refresh();
-              if (!mounted) return;
-              final refreshed = subscriptions.subscription;
-              if (refreshed == null) return;
-              setState(() {
-                _refreshResult =
-                    (source: refreshed, error: subscriptions.errorCode);
-              });
-            }
-
-            final refreshResult = _refreshResult;
-            final refreshError = refreshResult?.error;
-            final updateStatus = refreshResult != null &&
-                    identical(refreshResult.source, subscription)
-                ? refreshError == null
-                    ? l10n.homeSubscriptionUpdated
-                    : subscriptionErrorMessage(l10n, refreshError)
-                : null;
-            final list = HomeServerList(
-              updateStatus: updateStatus,
-              subscription: subscription,
-              activeNode: current,
-              selectedNode: showCurrent ? null : selected,
-              selectionRequiresDisconnect: state.isActive,
-              firstServerFocus: _firstServer,
-              sectionAnchor: _serversAnchor,
-              loading: subscriptions.isLoading,
-              expired: expired,
-              restoreFailed: subscriptions.restoreFailed,
-              sessionOnly: subscriptions.sessionOnly,
-              smartSelectionWidget: smartButton,
-              latencyForNode: servers.latencyForNodeInstance,
-              onSelected: canChoose ? select : null,
-              onAdd: () => addSubscriptionFlow(context),
-              onRefresh: subscriptions.subscriptionUrl == null
-                  ? null
-                  : refreshSubscription,
-              onRemove: subscription == null
-                  ? null
-                  : () => removeSubscriptionFlow(context),
             );
 
             if (wide) {
-              if (!hasSessionPanel &&
-                  !expired &&
-                  !subscriptions.restoreFailed) {
-                return Center(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (subscriptions.isLoading)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 440),
-                            child: LinearProgressIndicator(
-                              semanticsLabel: l10n.homeLoadingSubscription,
-                            ),
-                          ),
-                        panel,
-                      ],
-                    ),
-                  ),
-                );
-              }
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _contentWidth),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: CustomScrollView(
-                          key: const PageStorageKey('wide-servers'),
-                          controller: _wideScroll,
-                          slivers: [list],
-                        ),
-                      ),
-                      VerticalDivider(
-                        width: 1,
-                        color: Theme.of(context).dividerColor,
-                      ),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          primary: false,
-                          child: Column(
-                            children: [
-                              if (shortViewport) compact else panel,
-                              if (shortViewport && compactProviderBar != null)
-                                compactProviderBar,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+              return _wideRow(
+                left: CustomScrollView(
+                  key: const PageStorageKey('wide-servers'),
+                  controller: _wideScroll,
+                  slivers: [list],
+                ),
+                middle: const VerticalDivider(width: _columnGap),
+                right: SingleChildScrollView(
+                  primary: false,
+                  child: panel,
                 ),
               );
             }
 
-            if (!hasSessionPanel && !shortViewport) {
+            if (!showList) {
               return CustomScrollView(
                 key: const PageStorageKey('mobile-home'),
                 controller: _mobileScroll,
                 slivers: [
-                  if (subscriptions.isLoading)
-                    SliverToBoxAdapter(
-                      child: LinearProgressIndicator(
-                        semanticsLabel: l10n.homeLoadingSubscription,
-                      ),
-                    ),
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: panel,
@@ -444,30 +384,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     geometry: header,
                     expanded: panel,
                     compact: compact,
-                    links: compactProviderBar,
-                  )
-                else if (shortViewport)
-                  SliverToBoxAdapter(
-                    child: Column(
-                      children: [
-                        compact,
-                        if (compactProviderBar != null) compactProviderBar,
-                      ],
-                    ),
                   )
                 else
                   SliverToBoxAdapter(child: panel),
-                if (hasSessionPanel || expired || subscriptions.restoreFailed)
-                  list,
-                // Даже единственный сервер должен докручиваться до шапки.
+                list,
+                // Даже единственный сервер должен докручиваться до свёрнутой шапки.
                 if (pinned)
                   SliverLayoutBuilder(
-                    builder: (context, constraints) => SliverToBoxAdapter(
+                    builder: (context, sliverConstraints) => SliverToBoxAdapter(
                       child: SizedBox(
-                        height: (constraints.viewportMainAxisExtent +
+                        height: (sliverConstraints.viewportMainAxisExtent +
                                 header.collapseExtent -
-                                constraints.precedingScrollExtent)
-                            .clamp(0.0, constraints.viewportMainAxisExtent),
+                                sliverConstraints.precedingScrollExtent)
+                            .clamp(
+                          0.0,
+                          sliverConstraints.viewportMainAxisExtent,
+                        ),
                       ),
                     ),
                   ),

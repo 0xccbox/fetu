@@ -51,9 +51,9 @@ class RuleEngine {
 
   /// Транслирует активные правила в route.rules для sing-box.
   ///
-  /// Каждое правило становится отдельным JSON-объектом с сохранением
-  /// порядка (в sing-box побеждает первое совпадение). Многозначные
-  /// типы (ip_cidr/geoip/app) разбивают паттерн на список значений.
+  /// Правила сохраняют порядок первого совпадения. Значения CIDR и имена
+  /// пакетов разбиваются на списки. sing-box 1.12 поддерживает прежний
+  /// GeoIP `private` через `ip_is_private`; для стран нужны `.srs`-наборы.
   ///
   /// Throws: [SplitRuleLimitException] если активных правил больше
   /// [SplitTunnelConstants.maxInlineRules].
@@ -69,31 +69,20 @@ class RuleEngine {
   }
 
   static Map<String, dynamic>? _ruleToJson(SplitRule rule) {
-    if (rule.type == RuleType.geoip) {
-      final values = [
-        for (final v in rule.pattern.split(RegExp(r'[,\s]+')))
-          if (v.isNotEmpty) v.trim().toLowerCase(),
-      ];
-      if (values.contains('private')) {
-        return {
-          'ip_is_private': true,
-          if (rule.action == RuleAction.block)
-            'action': 'reject'
-          else
-            'outbound': rule.action.outboundTag,
-        };
-      }
-      // sing-box 1.12+ запрещает поле "geoip" в route.rules (удалено в 1.12.0).
-      return null;
-    }
     final values = rule.type.isMultiValue
         ? [
             for (final v in rule.pattern.split(RegExp(r'[,\s]+')))
               if (v.isNotEmpty) _normalizeMultiValue(rule.type, v),
           ]
         : [_patternValue(rule)];
+    final isLegacyGeoIp = rule.type == RuleType.geoip;
+    // Географические страны поддерживаются только отдельными rule_set.
+    if (isLegacyGeoIp && !values.contains('private')) return null;
     return {
-      rule.type.singBoxKey: values,
+      if (isLegacyGeoIp)
+        'ip_is_private': true
+      else
+        rule.type.singBoxKey: values,
       if (rule.action == RuleAction.block)
         'action': 'reject'
       else

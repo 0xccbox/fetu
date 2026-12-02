@@ -184,14 +184,10 @@ class SingBoxRoutingBuilder {
     };
   }
 
-  static List<SplitRule> _platformSupportedRules(List<SplitRule> rules) => [
-        for (final rule in rules)
-          // sing-box 1.12 removed inline GeoIP. Keep persisted rules intact;
-          // geolocation data for the core must come from a rule_set instead.
-          if (rule.type != RuleType.geoip &&
-              (Platform.isAndroid || rule.type != RuleType.app))
-            rule,
-      ];
+  static List<SplitRule> _platformSupportedRules(List<SplitRule> rules) =>
+      Platform.isAndroid
+          ? rules
+          : rules.where((rule) => rule.type != RuleType.app).toList();
 
   static List<SplitRule> _dedupeExtraRules(
     List<SplitRule> extra,
