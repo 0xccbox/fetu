@@ -1,0 +1,254 @@
+import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
+import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
+import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/connection/widgets/connection_button.dart';
+import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/models/ui_experience_mode.dart';
+import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:fetu/features/subscription/widgets/server_entry.dart';
+import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+
+import 'helpers/home_test_harness.dart';
+import 'helpers/subscription_fixtures.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() => setUpHomeDependencies());
+
+  testWidgets(
+      'тап по другому серверу при активном VPN переключает узел без Disconnect',
+      (tester) async {
+    final session = VpnConnectionService(mode: VpnServiceMode.mock);
+    final states = <vpn.ConnectionState>[];
+    session.stateStream.listen(states.add);
+    await bootHome(
+      tester,
+      const Size(390, 820),
+      subscription: _fixture(),
+      service: session,
+    );
+
+    await tester.tap(find.byType(ConnectionButton).hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(session.currentState, vpn.ConnectionState.connected);
+    expect(session.currentNode?.name, 'Berlin');
+
+    final tokyo = find.widgetWithText(ServerSelectionTile, 'Tokyo');
+    await tester.scrollUntilVisible(
+      tokyo,
+      120,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(tokyo.hitTestable());
+    await tester.pumpAndSettle();
+
+    expect(session.currentState, vpn.ConnectionState.connected);
+    expect(session.currentNode?.name, 'Tokyo');
+    expect(states, isNot(contains(vpn.ConnectionState.disconnecting)));
+    expect(tester.widget<ServerSelectionTile>(tokyo).active, isTrue);
+    expect(tester.takeException(), isNull);
+
+    await tester.runAsync(() => session.disconnect());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('выбор чипа AnyTLS сохраняется и применяется при подключении', (
+    tester,
+  ) async {
+    await GetIt.instance<SettingsController>()
+        .setMode(UiExperienceMode.advanced);
+    final session = _RecordingSession();
+    await bootHome(
+      tester,
+      const Size(390, 820),
+      subscription: _fixture(),
+      service: session,
+    );
+
+    final chip = _protocolChip('Berlin', 'AnyTLS');
+    await tester.scrollUntilVisible(
+      chip,
+      120,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+
+    final preferences = GetIt.instance<NodeProtocolPreferenceController>();
+    expect(preferences.preferenceFor('berlin'), ProtocolType.anytls);
+
+    final scroll = tester.state<ScrollableState>(verticalScrollable).position;
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ConnectionButton).hitTestable());
+    await tester.pumpAndSettle();
+
+    expect(session.attemptedNode?.protocol, ProtocolType.anytls);
+    expect(session.attemptedCandidates.first.protocol, ProtocolType.anytls);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('после обновления подписки чип переключает активный протокол', (
+    tester,
+  ) async {
+    await GetIt.instance<SettingsController>()
+        .setMode(UiExperienceMode.advanced);
+    final session = VpnConnectionService(mode: VpnServiceMode.mock);
+    await bootHome(
+      tester,
+      const Size(390, 820),
+      subscription: _fixture(),
+      service: session,
+    );
+
+    await tester.tap(find.byType(ConnectionButton).hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(session.currentNode?.protocol, ProtocolType.hysteria2);
+
+    // Новый снимок подписки: объекты узлов пересозданы, id прежние.
+    await tester.runAsync(
+      () => GetIt.instance<SubscriptionController>().addFromRaw(
+        asJson(_fixture()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final berlin = find.widgetWithText(ServerSelectionTile, 'Berlin');
+    expect(tester.widget<ServerSelectionTile>(berlin).active, isTrue);
+
+    final chip = _protocolChip('Berlin', 'AnyTLS');
+    await tester.scrollUntilVisible(
+      chip,
+      120,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+
+    expect(session.currentNode?.protocol, ProtocolType.anytls);
+    expect(
+      GetIt.instance<NodeProtocolPreferenceController>()
+          .preferenceFor('berlin'),
+      ProtocolType.anytls,
+    );
+
+    await tester.runAsync(() => session.disconnect());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('чип AnyTLS переключает протокол активного узла на лету', (
+    tester,
+  ) async {
+    await GetIt.instance<SettingsController>()
+        .setMode(UiExperienceMode.advanced);
+    final session = VpnConnectionService(mode: VpnServiceMode.mock);
+    await bootHome(
+      tester,
+      const Size(390, 820),
+      subscription: _fixture(),
+      service: session,
+    );
+
+    await tester.tap(find.byType(ConnectionButton).hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(session.currentNode?.protocol, ProtocolType.hysteria2);
+
+    final chip = _protocolChip('Berlin', 'AnyTLS');
+    await tester.scrollUntilVisible(
+      chip,
+      120,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+
+    expect(session.currentState, vpn.ConnectionState.connected);
+    expect(session.currentNode?.protocol, ProtocolType.anytls);
+    expect(
+      GetIt.instance<NodeProtocolPreferenceController>()
+          .preferenceFor('berlin'),
+      ProtocolType.anytls,
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.runAsync(() => session.disconnect());
+    await tester.pumpAndSettle();
+  });
+}
+
+Finder _protocolChip(String serverName, String protocol) => find.descendant(
+      of: find.ancestor(
+        of: find.widgetWithText(ServerSelectionTile, serverName),
+        matching: find.byType(ServerEntry),
+      ),
+      matching: find.text(protocol),
+    );
+
+Map<String, dynamic> _fixture() => minimalSubscription(
+      nodes: [
+        _node('berlin', 'Berlin', 'DE'),
+        _node('tokyo', 'Tokyo', 'JP'),
+      ],
+    );
+
+Map<String, dynamic> _node(String id, String name, String country) => {
+      'id': id,
+      'name': name,
+      'country': country,
+      'domains': [
+        {
+          'address': '$id.example.com',
+          'priority': 1,
+          'type': 'domain',
+          'status': 'active',
+        },
+      ],
+      'protocols': [
+        {
+          'type': 'hysteria2',
+          'port': 443,
+          'priority': 1,
+          'password': 'hy2-password',
+        },
+        {
+          'type': 'anytls',
+          'port': 8443,
+          'priority': 2,
+          'password': 'anytls-password',
+          'tls_sni': 'cdn.example.com',
+          'fp': 'chrome',
+        },
+      ],
+    };
+
+class _RecordingSession extends VpnConnectionService {
+  _RecordingSession() : super(mode: VpnServiceMode.mock);
+
+  ServerNode? attemptedNode;
+  List<ServerNode> attemptedCandidates = const <ServerNode>[];
+
+  @override
+  Future<void> connect(
+    ServerNode node, {
+    List<ServerNode> fallbackNodes = const <ServerNode>[],
+    List<ServerNode> relayCandidates = const <ServerNode>[],
+  }) async {
+    attemptedNode = node;
+    attemptedCandidates = fallbackNodes;
+  }
+}

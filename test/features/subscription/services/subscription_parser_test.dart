@@ -99,7 +99,7 @@ void main() {
       );
     });
 
-    test('правило 9: отклоняет узел без TCP-канала', () async {
+    test('правило 9: отклоняет подписку только с UDP-узлами', () async {
       await expectLater(
         SubscriptionParser.parse(
           asJson(minimalSubscription(nodes: [udpOnlyNode()])),
@@ -112,6 +112,15 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('правило 9: узел без TCP отбрасывается, остальные остаются', () async {
+      final subscription = await SubscriptionParser.parse(
+        asJson(minimalSubscription(nodes: [udpOnlyNode(), validNode()])),
+      );
+
+      expect(subscription.nodes, hasLength(1));
+      expect(subscription.nodes.single.hasTcpFallback, isTrue);
     });
 
     test('защита памяти: отклоняет слишком много узлов', () async {

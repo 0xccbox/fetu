@@ -284,6 +284,36 @@ abstract class AppLocalizations {
   /// **'Отключите соединение, чтобы выбрать другой сервер.'**
   String get homeDisconnectToChooseServer;
 
+  /// No description provided for @protocolSelectorLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Канал подключения'**
+  String get protocolSelectorLabel;
+
+  /// No description provided for @protocolAuto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Авто'**
+  String get protocolAuto;
+
+  /// No description provided for @protocolAutoHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала быстрый канал, при сбое — резервный'**
+  String get protocolAutoHint;
+
+  /// No description provided for @protocolUdpHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстрый канал: меньше задержка'**
+  String get protocolUdpHint;
+
+  /// No description provided for @protocolTcpHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Надёжный канал: лучше обходит блокировки'**
+  String get protocolTcpHint;
+
   /// No description provided for @homeProviderTelegram.
   ///
   /// In ru, this message translates to:
@@ -745,6 +775,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось подключиться'**
   String get connectionErrorConnectFailed;
+
+  /// No description provided for @connectionErrorSwitchFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось переключить сервер или канал. Туннель остался прежним.'**
+  String get connectionErrorSwitchFailed;
 
   /// No description provided for @connectionErrorCoreUnavailable.
   ///

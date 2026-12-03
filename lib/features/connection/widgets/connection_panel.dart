@@ -4,45 +4,24 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../settings/services/ux_terminology_translator.dart';
-import '../../subscription/widgets/server_location.dart';
 import '../controllers/connection_controller.dart';
 import 'connection_button.dart';
 import 'connection_status_widget.dart';
 
-/// Верхняя панель подключения: дашборд метрик, выбранный узел и круглая кнопка.
+/// Верхняя панель подключения: дашборд метрик и круглая кнопка.
 class ConnectionPanel extends StatelessWidget {
   /// Создаёт развёрнутую панель главного экрана.
   const ConnectionPanel({
     super.key,
     required this.nodeName,
-    this.nodeCountry,
-    required this.hasServers,
-    required this.expired,
-    required this.restoreFailed,
-    this.loading = false,
     this.alignTop = false,
     required this.actionLabel,
     required this.actionIcon,
     required this.onAction,
   });
 
-  /// Имя выбранного или активного узла.
+  /// Имя выбранного или активного узла (для скринридера).
   final String? nodeName;
-
-  /// Код страны выбранного или активного узла.
-  final String? nodeCountry;
-
-  /// Доступен хотя бы один сервер из подписки.
-  final bool hasServers;
-
-  /// Сохранённая подписка истекла.
-  final bool expired;
-
-  /// Чтение сохранённой записи временно не удалось.
-  final bool restoreFailed;
-
-  /// Идёт начальная загрузка подписки.
-  final bool loading;
 
   /// Выравнивать содержимое сверху в ограниченной по высоте шапке.
   final bool alignTop;
@@ -58,10 +37,6 @@ class ConnectionPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final gap = alignTop ? 8.0 : 12.0;
-
     return Align(
       alignment: alignTop ? Alignment.topCenter : Alignment.center,
       child: ConstrainedBox(
@@ -74,66 +49,6 @@ class ConnectionPanel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const ConnectionStatusWidget(),
-              if (nodeName != null) ...[
-                SizedBox(height: gap),
-                Semantics(
-                  label: nodeName,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: theme.dividerColor),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CountryFlag(country: nodeCountry, size: 20),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            nodeName!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.labelMedium.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ] else if (!hasServers && !expired && !restoreFailed) ...[
-                SizedBox(height: gap),
-                if (loading)
-                  LinearProgressIndicator(
-                    semanticsLabel: l10n.homeLoadingSubscription,
-                  )
-                else ...[
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.homeStartTitle,
-                      textAlign: TextAlign.center,
-                      style: AppTypography.h3,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.homeStartHint,
-                    textAlign: TextAlign.center,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ],
               SizedBox(height: alignTop ? 10 : 14),
               ConnectionButton(
                 label: actionLabel,

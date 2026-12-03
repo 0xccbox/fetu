@@ -1,0 +1,267 @@
+/// Live-переключение работающего туннеля (Zero-Drop Live Reload).
+///
+/// Выделено из [VpnConnectionService] (AGENTS.md №1): сервис владеет
+/// состоянием туннеля, а этот класс собирает новый конфиг sing-box,
+/// вызывает `reloadConfig()` и при сбое возвращает прежний узел.
+library;
+
+import '../../../core/platform/vpn_method_channel.dart';
+import '../../split_tunnel/models/routing_snapshot.dart';
+import '../../split_tunnel/models/split_rule.dart';
+import '../models/local_rule_set_ref.dart';
+import '../models/server_node.dart';
+import 'cascade_relay_resolver.dart';
+import 'singbox_config_generator.dart';
+
+/// Результат успешного live-переключения.
+typedef LiveSwitchResult = ({
+  ServerNode node,
+  List<ServerNode> candidates,
+});
+
+/// Ошибка переключения с информацией, удалось ли вернуть прежний конфиг.
+class LiveSwitchFailure implements Exception {
+  /// Создаёт ошибку переключения.
+  const LiveSwitchFailure(this.cause, {required this.rolledBack});
+
+  /// Исходная ошибка генерации или reload.
+  final Object cause;
+
+  /// Удалось ли восстановить прежнюю конфигурацию туннеля.
+  final bool rolledBack;
+
+  @override
+  String toString() => 'LiveSwitchFailure(rolledBack: $rolledBack)';
+}
+
+/// Выполняет смену узла и протокола без `disconnect()`.
+class TunnelLiveSwitcher {
+  /// Создаёт переключатель.
+  const TunnelLiveSwitcher();
+
+  /// Переключает выходной узел через `reloadConfig`.
+  ///
+  /// [target] — новый узел (первый в [candidates]); [candidates] — все
+  /// протоколы узла в порядке предпочтения. При ошибке возвращает прежний
+  /// узел и конфиг, чтобы туннель не остался разорванным.
+  ///
+  /// Throws: [LiveSwitchFailure] если переключение не удалось.
+  Future<LiveSwitchResult> switchNode({
+    required VpnMethodChannel? channel,
+    required bool isMock,
+    required ServerNode target,
+    required List<ServerNode> candidates,
+    required CascadeRelayResolver relayResolver,
+    required List<SplitRule> splitRules,
+    required List<LocalRuleSetRef> ruleSets,
+    required RoutingSnapshot? routing,
+    required int? tunMtu,
+    required ServerNode? previousNode,
+    required List<ServerNode> previousRelays,
+    required ServerNode? previousRelay,
+  }) async {
+    final ordered = List<ServerNode>.unmodifiable(candidates);
+    if (isMock || channel == null) {
+      return (node: target, candidates: ordered);
+    }
+
+    var reloadAttempted = false;
+    try {
+      final plan = relayResolver.buildInitialPlan(
+        exitCandidates: ordered,
+        splitRules: splitRules,
+        ruleSets: ruleSets,
+        routing: routing,
+        tunMtu: tunMtu,
+      );
+      reloadAttempted = true;
+      await channel.reloadConfig(plan.configJson);
+      relayResolver.setCurrent(plan.relayNode);
+      return (node: plan.exitNode, candidates: ordered);
+    } catch (error) {
+      if (!reloadAttempted) {
+        // Конфиг даже не дошёл до ядра — откатывать нечего.
+        relayResolver.reset(previousRelays);
+        relayResolver.setCurrent(previousRelay);
+        throw LiveSwitchFailure(error, rolledBack: true);
+      }
+      final rolledBack = await _rollback(
+        channel: channel,
+        relayResolver: relayResolver,
+        previousNode: previousNode,
+        previousRelays: previousRelays,
+        previousRelay: previousRelay,
+        splitRules: splitRules,
+        ruleSets: ruleSets,
+        routing: routing,
+        tunMtu: tunMtu,
+      );
+      throw LiveSwitchFailure(error, rolledBack: rolledBack);
+    }
+  }
+
+  /// Переключает протокол активного узла; null — автоматический порядок.
+  ///
+  /// Throws: [LiveSwitchFailure] если переключение не удалось.
+  Future<LiveSwitchResult> switchProtocol({
+    required VpnMethodChannel? channel,
+    required bool isMock,
+    required ProtocolType? protocol,
+    required ServerNode current,
+    required List<ServerNode> candidates,
+    required ServerNode? currentRelay,
+    required List<SplitRule> splitRules,
+    required List<LocalRuleSetRef> ruleSets,
+    required RoutingSnapshot? routing,
+    required int? tunMtu,
+  }) async {
+    final target = _resolveTarget(
+      protocol: protocol,
+      candidates: candidates,
+    );
+    if (target == null) {
+      throw LiveSwitchFailure(
+        StateError('protocol_unavailable'),
+        rolledBack: true,
+      );
+    }
+    final reordered = List<ServerNode>.unmodifiable([
+      target,
+      for (final candidate in candidates)
+        if (!(candidate.id == target.id &&
+            candidate.protocol == target.protocol))
+          candidate,
+    ]);
+    if (isMock || channel == null) {
+      return (node: target, candidates: reordered);
+    }
+
+    var reloadAttempted = false;
+    try {
+      final config = _generateConfig(
+        target,
+        relayNode: currentRelay,
+        splitRules: splitRules,
+        ruleSets: ruleSets,
+        routing: routing,
+        tunMtu: tunMtu,
+      );
+      reloadAttempted = true;
+      await channel.reloadConfig(config);
+    } catch (error) {
+      if (!reloadAttempted) {
+        throw LiveSwitchFailure(error, rolledBack: true);
+      }
+      var rolledBack = false;
+      try {
+        await channel.reloadConfig(
+          _generateConfig(
+            current,
+            relayNode: currentRelay,
+            splitRules: splitRules,
+            ruleSets: ruleSets,
+            routing: routing,
+            tunMtu: tunMtu,
+          ),
+        );
+        rolledBack = true;
+      } catch (_) {
+        // Туннель останется в состоянии ошибки — сообщит вызывающий.
+      }
+      throw LiveSwitchFailure(error, rolledBack: rolledBack);
+    }
+    return (node: target, candidates: reordered);
+  }
+
+  /// Пробует переключиться на резервный входной релей.
+  Future<bool> switchBackupRelay({
+    required VpnMethodChannel? channel,
+    required bool isMock,
+    required ServerNode exitNode,
+    required CascadeRelayResolver relayResolver,
+    required List<SplitRule> splitRules,
+    required List<LocalRuleSetRef> ruleSets,
+    required RoutingSnapshot? routing,
+    required int? tunMtu,
+  }) =>
+      relayResolver.switchToBackupRelay(
+        channel: channel,
+        isMock: isMock,
+        exitNode: exitNode,
+        splitRules: splitRules,
+        ruleSets: ruleSets,
+        routing: routing,
+        tunMtu: tunMtu,
+      );
+
+  /// Выбирает протокол по явному запросу или порядку провайдера.
+  static ServerNode? _resolveTarget({
+    required ProtocolType? protocol,
+    required List<ServerNode> candidates,
+  }) {
+    final supported = candidates
+        .where((candidate) => SingBoxConfigGenerator.canGenerate(candidate))
+        .toList();
+    if (supported.isEmpty) return null;
+
+    if (protocol != null) {
+      for (final candidate in supported) {
+        if (candidate.protocol == protocol) return candidate;
+      }
+      return null;
+    }
+
+    // Кандидаты уже упорядочены провайдером или выбором пользователя.
+    return supported.first;
+  }
+
+  /// Восстанавливает прежний конфиг после неудачного reload.
+  static Future<bool> _rollback({
+    required VpnMethodChannel channel,
+    required CascadeRelayResolver relayResolver,
+    required ServerNode? previousNode,
+    required List<ServerNode> previousRelays,
+    required ServerNode? previousRelay,
+    required List<SplitRule> splitRules,
+    required List<LocalRuleSetRef> ruleSets,
+    required RoutingSnapshot? routing,
+    required int? tunMtu,
+  }) async {
+    relayResolver.reset(previousRelays);
+    relayResolver.setCurrent(previousRelay);
+    final node = previousNode;
+    if (node == null) return false;
+    try {
+      await channel.reloadConfig(
+        _generateConfig(
+          node,
+          relayNode: previousRelay,
+          splitRules: splitRules,
+          ruleSets: ruleSets,
+          routing: routing,
+          tunMtu: tunMtu,
+        ),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String _generateConfig(
+    ServerNode node, {
+    required ServerNode? relayNode,
+    required List<SplitRule> splitRules,
+    required List<LocalRuleSetRef> ruleSets,
+    required RoutingSnapshot? routing,
+    required int? tunMtu,
+  }) =>
+      SingBoxConfigGenerator.generate(
+        node,
+        splitRules: splitRules,
+        ruleSets: ruleSets,
+        routing: routing,
+        relayNode: relayNode,
+        tunMtu: tunMtu,
+      );
+}

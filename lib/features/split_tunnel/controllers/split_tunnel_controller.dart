@@ -295,6 +295,7 @@ class SplitTunnelController extends ChangeNotifier {
   /// Собирает 3-слойный [RoutingSnapshot] для `SingBoxConfigGenerator`.
   RoutingSnapshot buildRoutingSnapshot({
     List<LocalRuleSetRef> fallbackRuleSets = const <LocalRuleSetRef>[],
+    List<String> bypassDomains = const <String>[],
   }) =>
       RoutingSnapshotBuilder.build(
         mode: _mode,
@@ -305,6 +306,7 @@ class SplitTunnelController extends ChangeNotifier {
         syncedRuleSets: _syncedRuleSets,
         disabledPackIds: _disabledPackIds,
         fallbackRuleSets: fallbackRuleSets,
+        bypassDomains: bypassDomains,
       );
 
   /// Добавляет пользовательское правило.

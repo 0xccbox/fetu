@@ -50,7 +50,7 @@ void main() {
 
     // После выбора открывается главный экран.
     expect(find.text('Fetu'), findsOneWidget);
-    expect(find.text('Добавить подписку'), findsOneWidget);
+    expect(find.text('Подключить'), findsOneWidget);
     expect(find.text('—'), findsNWidgets(4));
     expect(GetIt.instance<ConnectionController>().state.name, 'disconnected');
 
@@ -94,7 +94,7 @@ void main() {
     await tester.tapAt(const Offset(20, 40));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.text('Добавить подписку'), findsOneWidget);
+    expect(find.text('Подключить'), findsOneWidget);
     expect(GetIt.instance<ConnectionController>().state.name, 'disconnected');
     expect(tester.takeException(), isNull);
 

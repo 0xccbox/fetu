@@ -115,6 +115,7 @@ abstract final class UxTerminologyTranslator {
       switch (error) {
         ConnectionError.nodeMissing => l10n.connectionErrorNodeMissing,
         ConnectionError.connectFailed => l10n.connectionErrorConnectFailed,
+        ConnectionError.switchFailed => l10n.connectionErrorSwitchFailed,
         ConnectionError.coreUnavailable => l10n.connectionErrorCoreUnavailable,
         ConnectionError.elevationRequired =>
           l10n.connectionErrorElevationRequired,

@@ -1,0 +1,137 @@
+import 'package:fetu/features/connection/models/connection_state.dart';
+import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/services/tunnel_live_switcher.dart';
+import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../mocks/mock_vpn_method_channel.dart';
+
+const _firstNode = ServerNode(
+  id: 'node-a',
+  name: 'A',
+  countryCode: 'DE',
+  address: '127.0.0.1',
+  protocol: ProtocolType.hysteria2,
+  config: {'port': 443, 'password': 'hy2-password'},
+);
+
+const _secondNode = ServerNode(
+  id: 'node-b',
+  name: 'B',
+  countryCode: 'NL',
+  address: '127.0.0.2',
+  protocol: ProtocolType.vlessReality,
+  config: {
+    'port': 443,
+    'uuid': '550e8400-e29b-41d4-a716-446655440000',
+    'reality': {'public_key': 'pub', 'short_id': '12'},
+  },
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late _FailingReloadChannel channel;
+  late VpnConnectionService service;
+
+  setUp(() {
+    channel = _FailingReloadChannel();
+    service = VpnConnectionService(
+      mode: VpnServiceMode.real,
+      channel: channel,
+    );
+  });
+
+  tearDown(() {
+    service.dispose();
+    channel.dispose();
+  });
+
+  test('switchNode применяет узел через reloadConfig без disconnect', () async {
+    await service.connect(_firstNode);
+    await pumpEventQueue();
+
+    await service.switchNode(_secondNode, fallbackNodes: const [_secondNode]);
+
+    expect(channel.reloadCalls, 1);
+    expect(channel.disconnectCalls, 0);
+    expect(service.currentState, ConnectionState.connected);
+    expect(service.currentNode?.id, _secondNode.id);
+    expect(service.currentNode?.protocol, ProtocolType.vlessReality);
+  });
+
+  test('при сбое reload возвращает прежний узел и не рвёт туннель', () async {
+    await service.connect(_firstNode);
+    await pumpEventQueue();
+    channel.failNextReload = true;
+
+    await expectLater(
+      service.switchNode(_secondNode),
+      throwsA(isA<LiveSwitchFailure>()),
+    );
+
+    expect(service.currentState, ConnectionState.connected);
+    expect(service.currentNode?.id, _firstNode.id);
+    expect(channel.disconnectCalls, 0);
+  });
+
+  test('switchProtocol применяет канал через reloadConfig', () async {
+    await service.connect(
+      _firstNode,
+      fallbackNodes: const [_firstNode, _secondNode],
+    );
+    await pumpEventQueue();
+
+    await service.switchProtocol(ProtocolType.vlessReality);
+
+    expect(channel.reloadCalls, 1);
+    expect(service.currentState, ConnectionState.connected);
+    expect(service.currentNode?.protocol, ProtocolType.vlessReality);
+  });
+
+  test('при сбое reload протокола возвращает прежний канал', () async {
+    await service.connect(
+      _firstNode,
+      fallbackNodes: const [_firstNode, _secondNode],
+    );
+    await pumpEventQueue();
+    channel.failNextReload = true;
+
+    await expectLater(
+      service.switchProtocol(ProtocolType.vlessReality),
+      throwsA(isA<LiveSwitchFailure>()),
+    );
+
+    expect(service.currentState, ConnectionState.connected);
+    expect(service.currentNode?.protocol, ProtocolType.hysteria2);
+  });
+
+  test('если не удалось вернуть конфиг — состояние error', () async {
+    await service.connect(_firstNode);
+    await pumpEventQueue();
+    channel.failAllReloads = true;
+
+    await expectLater(
+      service.switchNode(_secondNode),
+      throwsA(isA<LiveSwitchFailure>()),
+    );
+
+    expect(service.currentState, ConnectionState.error);
+    expect(service.currentNode?.id, _firstNode.id);
+  });
+}
+
+class _FailingReloadChannel extends MockVpnMethodChannel {
+  bool failNextReload = false;
+  bool failAllReloads = false;
+
+  @override
+  Future<void> reloadConfig(String configJson) {
+    if (failAllReloads || failNextReload) {
+      failNextReload = false;
+      throw PlatformException(code: 'RELOAD_FAILED');
+    }
+    return super.reloadConfig(configJson);
+  }
+}

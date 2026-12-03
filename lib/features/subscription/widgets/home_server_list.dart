@@ -2,9 +2,20 @@ import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import '../../connection/models/server_node.dart' show ProtocolType;
+import '../../settings/models/ui_experience_mode.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
-import 'server_selection_tile.dart';
+import 'server_entry.dart';
+
+/// Провайдер выбранного протокола узла (null — автоматический режим).
+typedef NodeProtocolPreference = ProtocolType? Function(SubscriptionNode node);
+
+/// Сохраняет выбор протокола для узла.
+typedef NodeProtocolChoice = void Function(
+  SubscriptionNode node,
+  ProtocolType? protocol,
+);
 
 /// Секция серверов главного экрана; строит карточки по мере скролла.
 class HomeServerList extends StatelessWidget {
@@ -14,7 +25,6 @@ class HomeServerList extends StatelessWidget {
     required this.subscription,
     required this.activeNode,
     required this.selectedNode,
-    required this.selectionRequiresDisconnect,
     required this.firstServerFocus,
     required this.sectionAnchor,
     required this.loading,
@@ -30,6 +40,11 @@ class HomeServerList extends StatelessWidget {
     this.onManage,
     this.smartSelectionWidget,
     this.latencyForNode,
+    this.subtitleForNode,
+    this.protocolForNode,
+    this.onProtocolSelected,
+    this.busyNodeId,
+    this.mode = UiExperienceMode.simple,
   });
 
   /// Подписка, из которой берутся узлы, или null до импорта.
@@ -40,9 +55,6 @@ class HomeServerList extends StatelessWidget {
 
   /// Узел, выбранный для следующего подключения.
   final SubscriptionNode? selectedNode;
-
-  /// Выбор другого сервера заблокирован до отключения VPN.
-  final bool selectionRequiresDisconnect;
 
   /// Фокус первой строки для клавиатурной навигации с панели подключения.
   final FocusNode firstServerFocus;
@@ -88,6 +100,21 @@ class HomeServerList extends StatelessWidget {
 
   /// Опциональный провайдер кэшированной задержки для узла.
   final int? Function(SubscriptionNode node)? latencyForNode;
+
+  /// Опциональный провайдер подписи под названием узла.
+  final String? Function(SubscriptionNode node)? subtitleForNode;
+
+  /// Опциональный провайдер выбранного протокола узла.
+  final NodeProtocolPreference? protocolForNode;
+
+  /// Сохраняет выбор протокола узла.
+  final NodeProtocolChoice? onProtocolSelected;
+
+  /// Узел, который сейчас переключается (показывает индикатор).
+  final String? busyNodeId;
+
+  /// Режим интерфейса для названий протоколов и подписей.
+  final UiExperienceMode mode;
 
   @override
   Widget build(BuildContext context) {
@@ -179,6 +206,7 @@ class HomeServerList extends StatelessWidget {
                             ? l10n.homeRenewHint
                             : l10n.homeServersAfterImport,
                   ),
+                  onTap: onAdd,
                 ),
               ),
             )
@@ -188,12 +216,21 @@ class HomeServerList extends StatelessWidget {
               itemBuilder: (context, index) {
                 final node = nodes[index];
                 final pick = onSelected;
-                return ServerSelectionTile(
+                final chooseProtocol = onProtocolSelected;
+                return ServerEntry(
                   node: node,
                   focusNode: index == 0 ? firstServerFocus : null,
                   active: identical(activeNode, node),
                   selected: identical(selectedNode, node),
+                  subtitle: subtitleForNode?.call(node),
                   latencyMs: latencyForNode?.call(node),
+                  protocols: node.supportedProtocolTypes,
+                  selectedProtocol: protocolForNode?.call(node),
+                  onProtocolSelected: chooseProtocol == null
+                      ? null
+                      : (protocol) => chooseProtocol(node, protocol),
+                  busy: busyNodeId == node.id,
+                  mode: mode,
                   onTap: pick == null ? null : () => pick(node),
                 );
               },

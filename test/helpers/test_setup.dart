@@ -4,6 +4,7 @@ import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/design_system/typography/app_typography.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
+import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
@@ -44,6 +45,14 @@ Future<void> setupTestDependencies({
   final testStorage = TestStorage();
   await testStorage.init();
   sl.registerLazySingleton<KeyValueStorage>(() => testStorage);
+
+  final nodeProtocolPreferences = NodeProtocolPreferenceController(
+    storage: testStorage,
+  );
+  await nodeProtocolPreferences.initialize();
+  sl.registerLazySingleton<NodeProtocolPreferenceController>(
+    () => nodeProtocolPreferences,
+  );
 
   // 2. Регистрируем HTTP Connection Pool
   sl.registerLazySingleton<HttpConnectionPool>(

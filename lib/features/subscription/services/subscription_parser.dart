@@ -9,6 +9,7 @@ import 'dart:isolate';
 
 import '../../../core/constants/subscription_constants.dart';
 import '../models/subscription.dart';
+import '../models/subscription_node.dart';
 import 'subscription_signature.dart';
 import 'uri_subscription_parser.dart';
 import 'vpn_subscription_url.dart';
@@ -94,15 +95,16 @@ class SubscriptionParser {
     }
 
     final subscription = Subscription.fromJson(decoded);
-    _validate(subscription);
-    return subscription;
+    return _validate(subscription);
   }
 
   /// Валидация бизнес-инвариантов подписки.
   ///
-  /// Правило 9 (AGENTS.md): у КАЖДОГО узла обязан быть TCP-канал
-  /// (Reality/Naive/Mieru) — подписка только с UDP-рельсом отклоняется.
-  static void _validate(Subscription subscription) {
+  /// Правило 9 (AGENTS.md): у КАЖДОГО используемого узла обязан быть TCP-канал
+  /// (Reality/AnyTLS/Naive/Mieru). Узлы без него отбрасываются: один битый
+  /// «огрызок» от панели не должен лишать пользователя всей подписки. Если
+  /// после фильтрации не осталось ни одного узла — подписка отклоняется.
+  static Subscription _validate(Subscription subscription) {
     if (subscription.version < SubscriptionConstants.minFormatVersion) {
       throw SubscriptionParseException(
         'Устаревшая версия подписки '
@@ -133,24 +135,23 @@ class SubscriptionParser {
       );
     }
 
+    final usableNodes = <SubscriptionNode>[];
     for (final node in subscription.nodes) {
-      if (node.protocols.isEmpty) {
-        throw SubscriptionParseException(
-          'Узел «${node.name}» не имеет протоколов',
-        );
-      }
+      if (node.protocols.isEmpty) continue;
       if (node.protocols.length > SubscriptionConstants.maxProtocolsPerNode) {
         throw SubscriptionParseException(
           'Слишком много протоколов у узла «${node.name}»',
         );
       }
-      if (!node.hasTcpFallback) {
-        throw SubscriptionParseException(
-          'Узел «${node.name}» не имеет TCP-канала '
-          '(Reality/Naive/Mieru) — правило 9',
-          SubscriptionParseErrorKind.noTcpChannel,
-        );
-      }
+      if (!node.hasTcpFallback) continue;
+      usableNodes.add(node);
+    }
+    if (usableNodes.isEmpty) {
+      throw const SubscriptionParseException(
+        'Ни один узел не имеет TCP-канала '
+        '(Reality/AnyTLS/Naive/Mieru) — правило 9',
+        SubscriptionParseErrorKind.noTcpChannel,
+      );
     }
 
     final cascade = subscription.cascade;
@@ -191,6 +192,24 @@ class SubscriptionParser {
         }
       }
     }
+
+    if (usableNodes.length == subscription.nodes.length) {
+      return subscription;
+    }
+    return Subscription(
+      version: subscription.version,
+      name: subscription.name,
+      nodes: List.unmodifiable(usableNodes),
+      description: subscription.description,
+      expireAt: subscription.expireAt,
+      createdAt: subscription.createdAt,
+      update: subscription.update,
+      splitTunnel: subscription.splitTunnel,
+      cascade: subscription.cascade,
+      networkHints: subscription.networkHints,
+      branding: subscription.branding,
+      cabinet: subscription.cabinet,
+    );
   }
 
   /// Проверяет подпись и расшифровывает vpn://-подписку, затем парсит.

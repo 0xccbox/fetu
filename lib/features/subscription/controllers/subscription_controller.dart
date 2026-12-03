@@ -1,5 +1,4 @@
 /// Контроллер подписок: загрузка, парсинг, персистентность, обновление.
-///
 /// Кабинетная логика (аккаунт/объявления/карточки) читается из модели
 /// [Subscription]; контроллер только управляет её жизненным циклом.
 library;
@@ -11,7 +10,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/subscription_constants.dart';
-import '../../../core/network/http_connection_pool.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../connection/models/local_rule_set_ref.dart';
 import '../../settings/models/subscription_keys.dart';
@@ -22,7 +20,9 @@ import '../models/subscription_node.dart';
 import '../models/subscription_split_tunnel.dart';
 import '../services/ruleset_cache_manager.dart';
 import '../services/ruleset_sync_service.dart';
+import '../services/subscription_fetcher.dart';
 import '../services/subscription_parser.dart';
+import '../services/subscription_storage_codec.dart';
 import '../services/subscription_updater.dart';
 import '../services/vpn_subscription_url.dart';
 
@@ -36,27 +36,16 @@ typedef SubscriptionFetcher = Future<String> Function(String url);
 /// Провайдер ключей vpn://-подписки (Base64-пара из настроек).
 typedef SubscriptionKeysLoader = Future<SubscriptionKeys> Function();
 
-/// Внутренняя ошибка ключей vpn:// (код для UI + debug-текст).
-class _VpnKeysException implements Exception {
-  const _VpnKeysException(this.code, this.debugMessage);
-
-  final SubscriptionError code;
-  final String debugMessage;
-
-  @override
-  String toString() => debugMessage;
-}
-
 /// Контроллер подписки для UI (ChangeNotifier).
 class SubscriptionController extends ChangeNotifier {
   /// Создаёт контроллер.
   ///
-  /// [storage] — персистентность; [fetcher] — загрузчик по URL
-  /// (по умолчанию Dio из общего пула, AGENTS.md правило 3);
-  /// [keysProvider] — ключи vpn://-подписок из secure-storage.
+  /// [storage] — персистентность; [fetcher] — загрузчик по URL (общий пул,
+  /// AGENTS.md правило 3); [keysProvider] — ключи vpn:// из secure-storage.
   SubscriptionController({
     KeyValueStorage? storage,
     SubscriptionFetcher? fetcher,
+    SubscriptionHttpFetcher? httpFetcher,
     SubscriptionKeysLoader? keysProvider,
     RuleSetCacheManager? ruleSetCacheManager,
     RuleSetFileWriter? ruleSetFileWriter,
@@ -64,7 +53,9 @@ class SubscriptionController extends ChangeNotifier {
     SubscriptionUpdater? updater,
     bool enableAutoUpdate = false,
   })  : _storage = storage,
-        _fetcher = fetcher ?? _defaultFetcher,
+        _customFetcher = fetcher,
+        _httpFetcher =
+            fetcher == null ? (httpFetcher ?? SubscriptionHttpFetcher()) : null,
         _keysProvider = keysProvider,
         _ruleSetSync = ruleSetCacheManager == null
             ? null
@@ -79,7 +70,8 @@ class SubscriptionController extends ChangeNotifier {
   }
 
   final KeyValueStorage? _storage;
-  final SubscriptionFetcher _fetcher;
+  final SubscriptionFetcher? _customFetcher;
+  final SubscriptionHttpFetcher? _httpFetcher;
   final SubscriptionKeysLoader? _keysProvider;
   final RuleSetSyncService? _ruleSetSync;
   final VoidCallback? _onRuleSetsUpdated;
@@ -100,6 +92,7 @@ class SubscriptionController extends ChangeNotifier {
 
   Subscription? _subscription;
   String? _subscriptionUrl;
+  List<String> _fallbackUrls = const <String>[];
   bool _isLoading = false;
   bool _savedSubscriptionExpired = false;
   bool _restoreFailed = false;
@@ -108,6 +101,7 @@ class SubscriptionController extends ChangeNotifier {
   String? _errorMessage;
   SubscriptionError? _errorCode;
   ({bool inProgress, SubscriptionError? error})? _refreshStatus;
+  Timer? _refreshStatusTimer;
   List<LocalRuleSetRef> _activeRuleSets = const <LocalRuleSetRef>[];
   Map<String, PackSyncStatus> _ruleSetStatuses =
       const <String, PackSyncStatus>{};
@@ -118,6 +112,28 @@ class SubscriptionController extends ChangeNotifier {
 
   /// URL активной подписки.
   String? get subscriptionUrl => _subscriptionUrl;
+
+  /// Резервные URL обновления подписки.
+  List<String> get fallbackUrls => List.unmodifiable(_fallbackUrls);
+
+  /// Домены серверов подписки (основной + резервные) для прямого обхода туннеля.
+  List<String> get subscriptionHosts {
+    final seen = <String>{};
+    final hosts = <String>[];
+    for (final raw in [
+      _subscriptionUrl,
+      ..._fallbackUrls,
+      _subscription?.update?.url,
+      ...?_subscription?.update?.fallbackUrls,
+    ]) {
+      if (raw == null || raw.isEmpty) continue;
+      final host = Uri.tryParse(raw)?.host.trim().toLowerCase();
+      if (host != null && host.isNotEmpty && seen.add(host)) {
+        hosts.add(host);
+      }
+    }
+    return List.unmodifiable(hosts);
+  }
 
   /// Идёт ли загрузка/обновление.
   bool get isLoading => _isLoading;
@@ -160,6 +176,7 @@ class SubscriptionController extends ChangeNotifier {
     final storage = _storage;
     if (storage == null || _isLoading) return;
     _isLoading = true;
+    _refreshStatusTimer?.cancel();
     _refreshStatus = null;
     notifyListeners();
     try {
@@ -175,24 +192,23 @@ class SubscriptionController extends ChangeNotifier {
       _restoreFailed = false;
       _errorMessage = null;
       _errorCode = null;
-      if (raw == null || raw.isEmpty) return;
-      final record = jsonDecode(raw);
-      if (record is! Map<String, dynamic>) return;
+      final record = SubscriptionStorageCodec.decodeRecord(raw);
+      if (record == null) return;
 
-      final savedUrl = record['url'] as String?;
-      _subscriptionUrl =
-          savedUrl == null ? null : VpnSubscriptionUrl.sanitizeUrl(savedUrl);
-      final rawSubscription = record['raw'] as String?;
-      if (rawSubscription == null || rawSubscription.isEmpty) return;
-
-      _subscription = await SubscriptionParser.parse(rawSubscription);
+      _subscriptionUrl = record.url;
+      final parsed = await SubscriptionParser.parse(record.raw);
+      _subscription = parsed;
+      _fallbackUrls = SubscriptionStorageCodec.sanitizeUrls(
+        [...record.fallbackUrls, ...?parsed.update?.fallbackUrls],
+        exclude: _subscriptionUrl,
+      );
       _sessionOnly = false;
       _savedSubscriptionExpired = false;
       _updater?.configure(_subscription);
       unawaited(syncRuleSets());
     } on SubscriptionParseException catch (e) {
       _errorMessage = e.message;
-      _errorCode = _mapParseError(e.kind);
+      _errorCode = SubscriptionStorageCodec.mapParseError(e.kind);
       _savedSubscriptionExpired = e.kind == SubscriptionParseErrorKind.expired;
     } catch (e) {
       _errorMessage = 'Сохранённая подписка повреждена';
@@ -219,42 +235,50 @@ class SubscriptionController extends ChangeNotifier {
       return _setError('Введите URL подписки', SubscriptionError.enterUrl);
     }
 
-    final isVoucher = _isVpnVoucher(trimmed);
+    final isVoucher = SubscriptionStorageCodec.isVpnVoucher(trimmed);
     await _load(
       url: isVoucher ? null : trimmed,
-      rawProvider: isVoucher ? () async => trimmed : () => _fetcher(trimmed),
+      rawProvider: isVoucher
+          ? () async => SubscriptionFetchResult(body: trimmed, resolvedUrl: '')
+          : () => _fetchWithFallbacks(trimmed),
       persist: persist,
     );
   }
 
   /// Добавляет подписку из сырого JSON или vpn://-ссылки (вставка/тесты).
   Future<void> addFromRaw(String rawJson) {
-    return _load(url: null, rawProvider: () async => rawJson);
+    return _load(
+      url: null,
+      rawProvider: () async =>
+          SubscriptionFetchResult(body: rawJson, resolvedUrl: ''),
+    );
   }
-
-  static bool _isVpnVoucher(String value) =>
-      value.trimLeft().toLowerCase().startsWith('vpn://');
 
   /// Обновляет подписку по сохранённому URL и публикует статус для UI.
   Future<void> refresh() => _refresh(showStatus: true);
 
   Future<void> _refresh({required bool showStatus}) async {
     if (_isLoading || (_restoreFailed && !_sessionOnly)) return;
-    final rawUrl = _subscriptionUrl;
+    final rawUrl = _subscriptionUrl ?? _subscription?.update?.url;
     final url = rawUrl == null ? null : VpnSubscriptionUrl.sanitizeUrl(rawUrl);
     if (url == null || url.isEmpty) {
       _refreshStatus = showStatus
           ? (inProgress: false, error: SubscriptionError.noUpdateUrl)
           : null;
+      if (showStatus) _scheduleRefreshStatusReset();
       return _setError(
         'URL обновления не задан',
         SubscriptionError.noUpdateUrl,
       );
     }
     _subscriptionUrl = url;
+    final fallbacks = SubscriptionStorageCodec.sanitizeUrls(
+      [..._fallbackUrls, ...?_subscription?.update?.fallbackUrls],
+      exclude: url,
+    );
     await _load(
       url: url,
-      rawProvider: () => _fetcher(url),
+      rawProvider: () => _fetchWithFallbacks(url, fallbackUrls: fallbacks),
       persist: !_sessionOnly,
       showRefreshStatus: showStatus,
     );
@@ -266,11 +290,13 @@ class SubscriptionController extends ChangeNotifier {
     final removeSaved = !_sessionOnly && !_restoreFailed;
     _subscription = null;
     _subscriptionUrl = null;
+    _fallbackUrls = const <String>[];
     _sessionOnly = false;
     _savedSubscriptionExpired = false;
     _activeRuleSets = const <LocalRuleSetRef>[];
     _errorMessage = null;
     _errorCode = null;
+    _refreshStatusTimer?.cancel();
     _refreshStatus = null;
     _updater?.stop();
     if (removeSaved) await _clearStorage();
@@ -279,35 +305,65 @@ class SubscriptionController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _refreshStatusTimer?.cancel();
     _updater?.dispose();
     super.dispose();
   }
 
-  // --------------------------------------------------------------------------
-  // ВНУТРЕННЯЯ ЛОГИКА
-  // --------------------------------------------------------------------------
+  Future<SubscriptionFetchResult> _fetchWithFallbacks(
+    String primaryUrl, {
+    List<String> fallbackUrls = const <String>[],
+  }) async {
+    final custom = _customFetcher;
+    if (custom != null) {
+      final body = await custom(primaryUrl);
+      return SubscriptionFetchResult(body: body, resolvedUrl: primaryUrl);
+    }
+    return _httpFetcher!.fetch(primaryUrl, fallbackUrls: fallbackUrls);
+  }
+
+  void _scheduleRefreshStatusReset() {
+    _refreshStatusTimer?.cancel();
+    _refreshStatusTimer = Timer(SubscriptionConstants.refreshStatusLinger, () {
+      final status = _refreshStatus;
+      if (status?.inProgress != false || status?.error != null) return;
+      _refreshStatus = null;
+      notifyListeners();
+    });
+  }
 
   Future<void> _load({
     required String? url,
-    required Future<String> Function() rawProvider,
+    required Future<SubscriptionFetchResult> Function() rawProvider,
     bool persist = true,
     bool showRefreshStatus = false,
   }) async {
-    // Не заменяем непрочитанную запись; явный импорт в память остаётся доступен.
     if (_isLoading || (persist && _restoreFailed)) return;
     _isLoading = true;
     _errorMessage = null;
     _errorCode = null;
+    _refreshStatusTimer?.cancel();
     _refreshStatus = showRefreshStatus ? (inProgress: true, error: null) : null;
     final opGeneration = _generation;
     notifyListeners();
 
     try {
-      final raw = await rawProvider();
+      final fetched = await rawProvider();
+      final raw = fetched.body;
 
       final Subscription parsed;
-      if (_isVpnVoucher(raw)) {
-        parsed = await _parseVpnSubscription(raw);
+      if (SubscriptionStorageCodec.isVpnVoucher(raw)) {
+        final keysProvider = _keysProvider;
+        if (keysProvider == null) {
+          throw const VpnKeysException(
+            SubscriptionError.noKeys,
+            'Ключи vpn:// не настроены',
+          );
+        }
+        parsed = await SubscriptionStorageCodec.parseVpnVoucher(
+          raw,
+          await keysProvider(),
+        );
       } else {
         parsed = await SubscriptionParser.parse(raw);
       }
@@ -317,12 +373,30 @@ class SubscriptionController extends ChangeNotifier {
       _subscription = parsed;
       _savedSubscriptionExpired = false;
       _sessionOnly = !persist;
-      _subscriptionUrl = parsed.update?.url.isNotEmpty == true
+
+      final updateUrl = parsed.update?.url.isNotEmpty == true
           ? VpnSubscriptionUrl.sanitizeUrl(parsed.update!.url)
-          : url;
+          : null;
+      final resolvedUrl = fetched.resolvedUrl.isNotEmpty
+          ? VpnSubscriptionUrl.sanitizeUrl(fetched.resolvedUrl)
+          : null;
+      _subscriptionUrl =
+          fetched.newDomainUrl ?? updateUrl ?? url ?? resolvedUrl;
+      _fallbackUrls = SubscriptionStorageCodec.sanitizeUrls(
+        [
+          ...fetched.fallbackUrls,
+          ...?parsed.update?.fallbackUrls,
+          if (url != null &&
+              _subscriptionUrl != null &&
+              url != _subscriptionUrl)
+            url,
+        ],
+        exclude: _subscriptionUrl,
+      );
+
       if (persist) {
-        final isRawUriList =
-            !raw.trimLeft().startsWith('{') && !_isVpnVoucher(raw);
+        final isRawUriList = !raw.trimLeft().startsWith('{') &&
+            !SubscriptionStorageCodec.isVpnVoucher(raw);
         await _persist(rawOverride: isRawUriList ? raw : null);
       }
       if (opGeneration != _generation) return;
@@ -330,15 +404,20 @@ class SubscriptionController extends ChangeNotifier {
       unawaited(syncRuleSets());
     } on SubscriptionParseException catch (e) {
       _errorMessage = e.message;
-      _errorCode = _mapParseError(e.kind);
+      _errorCode = SubscriptionStorageCodec.mapParseError(e.kind);
+    } on SubscriptionFetchException catch (e) {
+      if (kDebugMode) {
+        debugPrint('[SubscriptionController] fetch failed: ${e.kind}');
+      }
+      _errorCode = SubscriptionStorageCodec.mapFetchError(e.kind);
+      _errorMessage = SubscriptionStorageCodec.fetchDebugMessage(_errorCode!);
     } on DioException catch (e) {
-      // Правило 16: в пользовательские сообщения не попадают URL/хосты.
       if (kDebugMode) {
         debugPrint('[SubscriptionController] fetch failed: ${e.type}');
       }
       _errorMessage = 'Сеть недоступна или сервер подписки не ответил';
       _errorCode = SubscriptionError.network;
-    } on _VpnKeysException catch (e) {
+    } on VpnKeysException catch (e) {
       _errorMessage = e.debugMessage;
       _errorCode = e.code;
     } catch (e) {
@@ -351,86 +430,22 @@ class SubscriptionController extends ChangeNotifier {
       _isLoading = false;
       if (showRefreshStatus && opGeneration == _generation) {
         _refreshStatus = (inProgress: false, error: _errorCode);
+        _scheduleRefreshStatusReset();
       }
       notifyListeners();
     }
   }
-
-  /// Расшифровывает и парсит vpn://-подписку с ключами из настроек.
-  Future<Subscription> _parseVpnSubscription(String vpnUrl) async {
-    final keysProvider = _keysProvider;
-    if (keysProvider == null) {
-      throw const _VpnKeysException(
-        SubscriptionError.noKeys,
-        'Ключи vpn:// не настроены',
-      );
-    }
-
-    final keys = await keysProvider();
-    final verifyKeyB64 = keys.verifyKeyMaterial;
-    final decryptKeyB64 = keys.decryptKey?.trim();
-    if ((verifyKeyB64 == null || verifyKeyB64.isEmpty) ||
-        (decryptKeyB64 == null || decryptKeyB64.isEmpty)) {
-      throw const _VpnKeysException(
-        SubscriptionError.noKeys,
-        'Ключи vpn:// не настроены',
-      );
-    }
-
-    final verifyKey = _decodeKey(verifyKeyB64);
-    final decryptKey = _decodeKey(decryptKeyB64);
-    if (verifyKey == null ||
-        verifyKey.isEmpty ||
-        (!keys.usesHmac && verifyKey.length != 32) ||
-        decryptKey == null ||
-        decryptKey.length != 32) {
-      throw const _VpnKeysException(
-        SubscriptionError.invalidKey,
-        'Некорректный ключ подписки',
-      );
-    }
-
-    return SubscriptionParser.parseVpnUrl(
-      vpnUrl,
-      ed25519PublicKey: keys.usesHmac ? null : verifyKey,
-      hmacKey: keys.usesHmac ? verifyKey : null,
-      aesKey: decryptKey,
-    );
-  }
-
-  /// Декодирует Base64-ключ; null при некорректном формате.
-  static List<int>? _decodeKey(String base64Value) {
-    try {
-      return VpnSubscriptionUrl.decodeBase64(base64Value);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static SubscriptionError _mapParseError(SubscriptionParseErrorKind kind) =>
-      switch (kind) {
-        SubscriptionParseErrorKind.invalid ||
-        SubscriptionParseErrorKind.url =>
-          SubscriptionError.invalid,
-        SubscriptionParseErrorKind.outdatedVersion =>
-          SubscriptionError.outdatedVersion,
-        SubscriptionParseErrorKind.expired => SubscriptionError.expired,
-        SubscriptionParseErrorKind.noNodes => SubscriptionError.noNodes,
-        SubscriptionParseErrorKind.noTcpChannel =>
-          SubscriptionError.noTcpChannel,
-        SubscriptionParseErrorKind.signature => SubscriptionError.signature,
-        SubscriptionParseErrorKind.key => SubscriptionError.invalidKey,
-      };
 
   Future<void> _persist({String? rawOverride}) async {
     final storage = _storage;
     final subscription = _subscription;
     if (storage == null || subscription == null) return;
     try {
-      final raw = rawOverride ?? jsonEncode(subscription.toJson());
-      await storage.write(
-        key: SubscriptionConstants.storageKey,
-        value: jsonEncode({'url': _subscriptionUrl, 'raw': raw}),
+      await SubscriptionStorageCodec.persistRecord(
+        storage,
+        url: _subscriptionUrl,
+        fallbackUrls: _fallbackUrls,
+        raw: rawOverride ?? jsonEncode(subscription.toJson()),
       );
     } catch (e) {
       _errorMessage = 'Не удалось сохранить подписку: $e';
@@ -470,22 +485,15 @@ class SubscriptionController extends ChangeNotifier {
       return;
     }
 
+    // Подписка могла быть удалена или заменена, пока сети отвечали:
+    // устаревший результат не должен воскресить чужие rule-set'ы.
+    final generation = _generation;
     final outcome = await sync.syncAll(descriptors);
+    if (generation != _generation) return;
     _hasPendingRuleSetRetries = outcome.hasPendingRetries;
     _ruleSetStatuses = outcome.statuses;
     _activeRuleSets = outcome.ruleSets;
     notifyListeners();
     _onRuleSetsUpdated?.call();
-  }
-
-  static Future<String> _defaultFetcher(String url) async {
-    final response = await HttpConnectionPool.instance.client.get<String>(
-      url,
-      options: Options(
-        responseType: ResponseType.plain,
-        receiveTimeout: SubscriptionConstants.httpTimeout,
-      ),
-    );
-    return response.data ?? '';
   }
 }

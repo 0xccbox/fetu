@@ -167,6 +167,29 @@ void main() {
       await custom.stop();
     });
 
+    test('учитывает порядок протоколов сервиса после выбора AnyTLS', () async {
+      final switched = <ProtocolType>[];
+      final custom = FailoverOrchestrator(
+        healthMonitor: healthMonitor,
+        onSwitchProtocol: (target) async => switched.add(target),
+      );
+      addTearDown(custom.dispose);
+
+      await custom.start(
+        testNode,
+        ProtocolType.anytls,
+        availableProtocols: const [
+          ProtocolType.anytls,
+          ProtocolType.hysteria2,
+        ],
+      );
+      await custom.forceFailover();
+
+      expect(switched, [ProtocolType.hysteria2]);
+      expect(custom.currentProtocol, ProtocolType.hysteria2);
+      await custom.stop();
+    });
+
     test('при исчерпании протоколов вызывает onSwitchBackupRelay', () async {
       var relaySwitched = false;
       final events = <FailoverEvent>[];
@@ -227,6 +250,28 @@ void main() {
       // 2-й failover на новом каскаде: должен суметь вернуться к hysteria2.
       await custom.forceFailover();
       expect(switchedProtocols, [ProtocolType.hysteria2]);
+      expect(custom.currentProtocol, ProtocolType.hysteria2);
+      await custom.stop();
+    });
+
+    test(
+        'при пустом availableProtocols не подставляет отсутствующие протоколы (VLESS Reality)',
+        () async {
+      final switched = <ProtocolType>[];
+      final custom = FailoverOrchestrator(
+        healthMonitor: healthMonitor,
+        onSwitchProtocol: (target) async => switched.add(target),
+      );
+      addTearDown(custom.dispose);
+
+      await custom.start(
+        testNode,
+        ProtocolType.hysteria2,
+        availableProtocols: const <ProtocolType>[],
+      );
+      await custom.forceFailover();
+
+      expect(switched, isEmpty);
       expect(custom.currentProtocol, ProtocolType.hysteria2);
       await custom.stop();
     });

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
+import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/screens/home_screen.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/failover/models/failover_event.dart';
@@ -39,6 +40,10 @@ class FetuApp extends StatelessWidget {
         // ConnectionController для управления VPN
         ChangeNotifierProvider<ConnectionController>.value(
           value: sl<ConnectionController>(),
+        ),
+        // Выбор протокола узла (Auto / конкретный канал)
+        ChangeNotifierProvider<NodeProtocolPreferenceController>.value(
+          value: sl<NodeProtocolPreferenceController>(),
         ),
         // SplitTunnelController для правил раздельного туннелирования
         ChangeNotifierProvider<SplitTunnelController>.value(

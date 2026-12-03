@@ -8,9 +8,13 @@ import '../models/subscription_node.dart';
 final _leadingFlags =
     RegExp(r'^(?:[\u{1F1E6}-\u{1F1FF}]{2}\s*)+', unicode: true);
 
+/// Убирает ведущие эмодзи-флаги из названия сервера.
+String stripLeadingFlags(String raw) =>
+    raw.replaceFirst(_leadingFlags, '').trim();
+
 /// Название узла без дублирующего флага, с fallback на идентификатор.
 String serverDisplayName(SubscriptionNode node) {
-  final name = node.name.replaceFirst(_leadingFlags, '').trim();
+  final name = stripLeadingFlags(node.name);
   return name.isEmpty ? node.id : name;
 }
 

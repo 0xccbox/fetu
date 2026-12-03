@@ -256,5 +256,36 @@ void main() {
       expect(dns.containsKey('rules'), isFalse);
       expect(dns['final'], 'remote-dns');
     });
+
+    test('bypassDomains пускает домены подписки напрямую даже в global-режиме',
+        () {
+      const routing = RoutingSnapshot(
+        mode: RoutingMode.global,
+        bypassLocalNetwork: false,
+        splitDnsEnabled: false,
+        bypassDomains: ['hisnlink.lol', 'sub.annnnoonimuuss.xyz'],
+      );
+
+      final config = decode(
+        SingBoxConfigGenerator.generate(node, routing: routing),
+      );
+      final routeRules =
+          ((config['route'] as Map<String, dynamic>)['rules'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+      final dnsRules =
+          ((config['dns'] as Map<String, dynamic>)['rules'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+
+      expect(routeRules[3], {
+        'domain_suffix': ['hisnlink.lol', 'sub.annnnoonimuuss.xyz'],
+        'outbound': 'direct',
+      });
+      expect(dnsRules, [
+        {
+          'domain_suffix': ['hisnlink.lol', 'sub.annnnoonimuuss.xyz'],
+          'server': 'bootstrap-dns',
+        },
+      ]);
+    });
   });
 }

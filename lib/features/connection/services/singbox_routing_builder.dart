@@ -15,6 +15,7 @@ import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/rule_action.dart';
 import '../../split_tunnel/models/rule_type.dart';
 import '../../split_tunnel/models/split_rule.dart';
+import '../../split_tunnel/services/domain_matcher.dart';
 import '../../split_tunnel/services/rule_engine.dart';
 import '../models/local_rule_set_ref.dart';
 
@@ -55,10 +56,18 @@ class SingBoxRoutingBuilder {
     final splitDns = routing?.splitDnsEnabled ?? false;
     final mode = routing?.mode ?? RoutingMode.global;
     final allRuleSets = _mergeRuleSets(routing, ruleSets);
+    final bypassDomains = _normalizedBypassDomains(routing);
 
     if (!splitDns) {
       return {
         'servers': _dnsServers,
+        if (bypassDomains.isNotEmpty)
+          'rules': [
+            {
+              'domain_suffix': bypassDomains,
+              'server': 'bootstrap-dns',
+            },
+          ],
         'final': 'remote-dns',
         'strategy': 'ipv4_only',
       };
@@ -89,6 +98,13 @@ class SingBoxRoutingBuilder {
         ..remove('action');
       dnsRule['server'] = server;
       dnsRules.add(dnsRule);
+    }
+
+    if (bypassDomains.isNotEmpty) {
+      dnsRules.add({
+        'domain_suffix': bypassDomains,
+        'server': 'bootstrap-dns',
+      });
     }
 
     final targetAction = isSelective ? RuleAction.proxy : RuleAction.direct;
@@ -146,10 +162,18 @@ class SingBoxRoutingBuilder {
         ? _dedupeExtraRules(splitRules, userRules, packRules)
         : const <SplitRule>[];
 
+    final bypassDomains = _normalizedBypassDomains(routing);
+
     final rules = <Map<String, dynamic>>[
       ..._baseRouteRules,
       // Слой 1 (высший приоритет): личные правила пользователя.
       ...RuleEngine.buildRouteRules(userRules),
+      // Домены подписки всегда идут напрямую, чтобы обновление не ломалось через туннель.
+      if (bypassDomains.isNotEmpty)
+        {
+          'domain_suffix': bypassDomains,
+          'outbound': 'direct',
+        },
       // Автозащита локальной сети (роутер, принтеры, умный дом, AirPlay/Cast).
       if (bypassLocal) const {'ip_is_private': true, 'outbound': 'direct'},
       // Слой 2: активные пакеты и дополнительные инлайн-правила.
@@ -220,5 +244,19 @@ class SingBoxRoutingBuilder {
       }
     }
     return merged;
+  }
+
+  static List<String> _normalizedBypassDomains(RoutingSnapshot? routing) {
+    final raw = routing?.bypassDomains ?? const <String>[];
+    if (raw.isEmpty) return const <String>[];
+    final seen = <String>{};
+    final result = <String>[];
+    for (final item in raw) {
+      final normalized = DomainMatcher.normalize(item);
+      if (normalized.isNotEmpty && seen.add(normalized)) {
+        result.add(normalized);
+      }
+    }
+    return result;
   }
 }

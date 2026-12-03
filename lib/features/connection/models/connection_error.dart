@@ -10,6 +10,9 @@ enum ConnectionError {
   /// Подключение не удалось.
   connectFailed,
 
+  /// Не удалось переключить активный узел или протокол.
+  switchFailed,
+
   /// В сборке отсутствует нативное ядро VPN.
   coreUnavailable,
 
