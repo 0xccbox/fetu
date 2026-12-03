@@ -3,6 +3,9 @@ abstract final class SettingsConstants {
   /// Ключ хранения выбранного режима интерфейса.
   static const String uiModeStorageKey = 'fetu.settings.ui_experience_mode';
 
+  /// Ключ хранения выбранного языка интерфейса (system/ru/en).
+  static const String uiLanguageStorageKey = 'fetu.settings.ui_language';
+
   /// Значение режима «простой» в хранилище.
   static const String simpleModeValue = 'simple';
 

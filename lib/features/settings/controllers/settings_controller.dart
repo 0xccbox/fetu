@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../models/app_language_mode.dart';
 import '../models/subscription_keys.dart';
 import '../models/ui_experience_mode.dart';
 import '../services/settings_service.dart';
@@ -28,16 +29,21 @@ class SettingsController extends ChangeNotifier {
   final SubscriptionKeyStore? _keyStore;
 
   UiExperienceMode? _mode;
+  AppLanguageMode _language = AppLanguageMode.system;
   String? _errorMessage;
 
-  /// Загружает сохранённый режим при старте приложения.
+  /// Загружает сохранённый режим и язык при старте приложения.
   Future<void> initialize() async {
     _mode = await _service.loadMode();
+    _language = await _service.loadLanguage();
     notifyListeners();
   }
 
   /// Текущий режим (до выбора — [UiExperienceMode.simple]).
   UiExperienceMode get mode => _mode ?? UiExperienceMode.simple;
+
+  /// Текущий язык интерфейса (по умолчанию — системный).
+  AppLanguageMode get language => _language;
 
   /// Выбирал ли пользователь режим (false — показать экран выбора).
   bool get isModeSelected => _mode != null;
@@ -54,6 +60,19 @@ class SettingsController extends ChangeNotifier {
       await _service.saveMode(mode);
     } catch (e) {
       _errorMessage = 'Не удалось сохранить режим: $e';
+      notifyListeners();
+    }
+  }
+
+  /// Выбирает и сохраняет язык интерфейса.
+  Future<void> setLanguage(AppLanguageMode language) async {
+    _errorMessage = null;
+    _language = language;
+    notifyListeners();
+    try {
+      await _service.saveLanguage(language);
+    } catch (e) {
+      _errorMessage = 'Не удалось сохранить язык: $e';
       notifyListeners();
     }
   }

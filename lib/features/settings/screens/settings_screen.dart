@@ -16,6 +16,7 @@ import '../models/ui_experience_mode.dart';
 import '../widgets/about_app_sheet.dart';
 import '../widgets/mode_selection_sheet.dart';
 import '../widgets/settings_card.dart';
+import '../widgets/settings_language_segmented_row.dart';
 import '../widgets/settings_row.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_theme_segmented_row.dart';
@@ -23,7 +24,7 @@ import '../widgets/settings_value_pill.dart';
 import '../widgets/subscription_keys_sheet.dart';
 
 /// Систематизированный экран настроек в архитектуре иерархического минимализма:
-/// - Инлайн сегментный переключатель темы оформления на месте;
+/// - Инлайн сегментные переключатели темы и языка на месте;
 /// - Все детальные экраны (Режим, Сплит-туннель, Диагностика, Ключи, О приложении)
 ///   раскрываются снизу в виде чистых полноразмерных шторок без Navigator.push;
 /// - Семиотика: капсулы-значения (Value Pill) вместо ложных стрелок перехода `›`.
@@ -89,6 +90,12 @@ class SettingsScreen extends StatelessWidget {
               child: Column(
                 children: [
                   const SettingsThemeSegmentedRow(),
+                  Divider(
+                    height: 1,
+                    indent: 56,
+                    color: theme.dividerColor.withOpacity(0.3),
+                  ),
+                  const SettingsLanguageSegmentedRow(),
                   Divider(
                     height: 1,
                     indent: 56,

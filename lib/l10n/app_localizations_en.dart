@@ -204,6 +204,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsThemeLabel => 'Theme';
 
   @override
+  String get settingsLanguageLabel => 'Interface language';
+
+  @override
+  String get languageSystem => 'System';
+
+  @override
+  String get languageRussian => 'Russian';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
   String get settingsModeLabel => 'Interface mode';
 
   @override

@@ -8,6 +8,7 @@ library;
 import 'package:fetu/core/storage/key_value_storage.dart';
 
 import '../../../core/constants/settings_constants.dart';
+import '../models/app_language_mode.dart';
 import '../models/ui_experience_mode.dart';
 
 /// Персистентное состояние настроек интерфейса.
@@ -45,6 +46,32 @@ class SettingsService {
     await storage.write(
       key: SettingsConstants.uiModeStorageKey,
       value: mode.storageName,
+    );
+  }
+
+  /// Загружает выбранный язык; [AppLanguageMode.system] — следовать системе.
+  ///
+  /// Повреждённое значение не ломает запуск: возвращается системный режим.
+  Future<AppLanguageMode> loadLanguage() async {
+    final storage = _storage;
+    if (storage == null) return AppLanguageMode.system;
+
+    try {
+      return AppLanguageMode.fromStorage(
+        await storage.read(key: SettingsConstants.uiLanguageStorageKey),
+      );
+    } catch (_) {
+      return AppLanguageMode.system;
+    }
+  }
+
+  /// Сохраняет выбранный язык интерфейса.
+  Future<void> saveLanguage(AppLanguageMode language) async {
+    final storage = _storage;
+    if (storage == null) return;
+    await storage.write(
+      key: SettingsConstants.uiLanguageStorageKey,
+      value: language.storageName,
     );
   }
 }

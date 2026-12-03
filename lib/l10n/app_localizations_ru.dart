@@ -204,6 +204,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsThemeLabel => 'Тема оформления';
 
   @override
+  String get settingsLanguageLabel => 'Язык интерфейса';
+
+  @override
+  String get languageSystem => 'Система';
+
+  @override
+  String get languageRussian => 'Русский';
+
+  @override
+  String get languageEnglish => 'Английский';
+
+  @override
   String get settingsModeLabel => 'Режим интерфейса';
 
   @override

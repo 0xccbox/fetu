@@ -470,6 +470,30 @@ abstract class AppLocalizations {
   /// **'Тема оформления'**
   String get settingsThemeLabel;
 
+  /// No description provided for @settingsLanguageLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Язык интерфейса'**
+  String get settingsLanguageLabel;
+
+  /// No description provided for @languageSystem.
+  ///
+  /// In ru, this message translates to:
+  /// **'Система'**
+  String get languageSystem;
+
+  /// No description provided for @languageRussian.
+  ///
+  /// In ru, this message translates to:
+  /// **'Русский'**
+  String get languageRussian;
+
+  /// No description provided for @languageEnglish.
+  ///
+  /// In ru, this message translates to:
+  /// **'Английский'**
+  String get languageEnglish;
+
   /// No description provided for @settingsModeLabel.
   ///
   /// In ru, this message translates to:
