@@ -58,7 +58,7 @@ void main() {
         NetworkSnapshot(
           kind: NetworkKind.wifi,
           fingerprint: 'wifi:home_123',
-          label: 'Home Wi-Fi',
+          ssid: 'Home Wi-Fi',
           timestamp: DateTime.now(),
         ),
       );
@@ -88,7 +88,6 @@ void main() {
       final cellSnapshot = NetworkSnapshot(
         kind: NetworkKind.cellular,
         fingerprint: 'cell:test',
-        label: 'Cellular',
         timestamp: DateTime.now(),
       );
 
@@ -110,7 +109,6 @@ void main() {
       final snapshot = NetworkSnapshot(
         kind: NetworkKind.cellular,
         fingerprint: 'cell:286_01',
-        label: 'Mobile',
         carrier: 'Turkcell TR',
         timestamp: DateTime.now(),
       );

@@ -74,7 +74,6 @@ class NetworkProbeService {
         return NetworkSnapshot(
           kind: NetworkKind.ethernet,
           fingerprint: 'eth:wired',
-          label: 'Проводная сеть',
           isMetered: false,
           suggestedMtu: 1500,
           timestamp: timestamp,
@@ -84,7 +83,6 @@ class NetworkProbeService {
       return NetworkSnapshot(
         kind: NetworkKind.other,
         fingerprint: 'net:other',
-        label: 'Другая сеть',
         isMetered: false,
         suggestedMtu: 1420,
         timestamp: timestamp,
@@ -141,8 +139,6 @@ class NetworkProbeService {
         : (subnetHash != null ? 'sub:$subnetHash' : 'generic');
 
     final fingerprint = 'wifi:$idPart';
-    final label =
-        ssid != null && ssid.isNotEmpty ? 'Wi-Fi ($ssid)' : 'Сеть Wi-Fi';
 
     bool isCaptive = false;
     if (checkCaptive) {
@@ -152,7 +148,7 @@ class NetworkProbeService {
     return NetworkSnapshot(
       kind: NetworkKind.wifi,
       fingerprint: fingerprint,
-      label: label,
+      ssid: ssid,
       isMetered: false,
       isCaptivePortal: isCaptive,
       suggestedMtu: 1500,
@@ -175,7 +171,6 @@ class NetworkProbeService {
     return NetworkSnapshot(
       kind: NetworkKind.cellular,
       fingerprint: 'cell:mobile',
-      label: 'Мобильный интернет',
       isMetered: true,
       isCaptivePortal: isCaptive,
       suggestedMtu: cellularMtu,

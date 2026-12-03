@@ -493,12 +493,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ruleSourcePreset => 'набор';
 
   @override
-  String ruleEnabledSemantic(Object pattern) {
+  String ruleEnabledSemantic(String pattern) {
     return 'Правило $pattern активно';
   }
 
   @override
-  String ruleDisabledSemantic(Object pattern) {
+  String ruleDisabledSemantic(String pattern) {
     return 'Правило $pattern выключено';
   }
 
@@ -760,6 +760,17 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get subErrorNetwork =>
       'Сеть недоступна или сервер подписки не ответил';
+
+  @override
+  String get subErrorServerError =>
+      'Сервер подписки временно недоступен — попробуйте позже';
+
+  @override
+  String get subErrorAccessDenied =>
+      'Доступ к подписке отклонён (проверьте лимит устройств или статус ключа)';
+
+  @override
+  String get subErrorNotFound => 'Подписка не найдена или ссылка устарела';
 
   @override
   String get subErrorLoadFailed => 'Не удалось загрузить подписку';
@@ -1239,4 +1250,41 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get networkRoamingStatusOff => 'Выключена';
+
+  @override
+  String get appNameFull => 'Fetu VPN';
+
+  @override
+  String get settingsAboutCoreTitle => 'Сетевое ядро';
+
+  @override
+  String get settingsAboutProtocolsTitle => 'Протоколы';
+
+  @override
+  String get settingsAboutArchitectureTitle => 'Архитектура';
+
+  @override
+  String get networkKindWifi => 'Сеть Wi-Fi';
+
+  @override
+  String networkKindWifiNamed(String ssid) {
+    return 'Wi-Fi ($ssid)';
+  }
+
+  @override
+  String get networkKindCellular => 'Мобильный интернет';
+
+  @override
+  String get networkKindEthernet => 'Проводная сеть';
+
+  @override
+  String get networkKindOther => 'Другая сеть';
+
+  @override
+  String get networkKindNone => 'Нет подключения';
+
+  @override
+  String networkRoamingHistoryBest(String protocol, int count) {
+    return 'Лучший: $protocol · $count замеров';
+  }
 }

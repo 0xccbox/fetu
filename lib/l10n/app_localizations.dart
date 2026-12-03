@@ -990,13 +990,13 @@ abstract class AppLocalizations {
   ///
   /// In ru, this message translates to:
   /// **'Правило {pattern} активно'**
-  String ruleEnabledSemantic(Object pattern);
+  String ruleEnabledSemantic(String pattern);
 
   /// No description provided for @ruleDisabledSemantic.
   ///
   /// In ru, this message translates to:
   /// **'Правило {pattern} выключено'**
-  String ruleDisabledSemantic(Object pattern);
+  String ruleDisabledSemantic(String pattern);
 
   /// No description provided for @splitTooltipDeleteRule.
   ///
@@ -1447,6 +1447,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Сеть недоступна или сервер подписки не ответил'**
   String get subErrorNetwork;
+
+  /// No description provided for @subErrorServerError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер подписки временно недоступен — попробуйте позже'**
+  String get subErrorServerError;
+
+  /// No description provided for @subErrorAccessDenied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступ к подписке отклонён (проверьте лимит устройств или статус ключа)'**
+  String get subErrorAccessDenied;
+
+  /// No description provided for @subErrorNotFound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка не найдена или ссылка устарела'**
+  String get subErrorNotFound;
 
   /// No description provided for @subErrorLoadFailed.
   ///
@@ -2263,6 +2281,72 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Выключена'**
   String get networkRoamingStatusOff;
+
+  /// No description provided for @appNameFull.
+  ///
+  /// In ru, this message translates to:
+  /// **'Fetu VPN'**
+  String get appNameFull;
+
+  /// No description provided for @settingsAboutCoreTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сетевое ядро'**
+  String get settingsAboutCoreTitle;
+
+  /// No description provided for @settingsAboutProtocolsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Протоколы'**
+  String get settingsAboutProtocolsTitle;
+
+  /// No description provided for @settingsAboutArchitectureTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Архитектура'**
+  String get settingsAboutArchitectureTitle;
+
+  /// No description provided for @networkKindWifi.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть Wi-Fi'**
+  String get networkKindWifi;
+
+  /// No description provided for @networkKindWifiNamed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Wi-Fi ({ssid})'**
+  String networkKindWifiNamed(String ssid);
+
+  /// No description provided for @networkKindCellular.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мобильный интернет'**
+  String get networkKindCellular;
+
+  /// No description provided for @networkKindEthernet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проводная сеть'**
+  String get networkKindEthernet;
+
+  /// No description provided for @networkKindOther.
+  ///
+  /// In ru, this message translates to:
+  /// **'Другая сеть'**
+  String get networkKindOther;
+
+  /// No description provided for @networkKindNone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет подключения'**
+  String get networkKindNone;
+
+  /// No description provided for @networkRoamingHistoryBest.
+  ///
+  /// In ru, this message translates to:
+  /// **'Лучший: {protocol} · {count} замеров'**
+  String networkRoamingHistoryBest(String protocol, int count);
 }
 
 class _AppLocalizationsDelegate
