@@ -166,5 +166,72 @@ void main() {
       });
       expect(sub.selectableNodes.map((n) => n.id), ['de-1']);
     });
+
+    test('старая подписка без hide_node_ids: «Автопилот» скрыт по имени', () {
+      final sub = Subscription.fromJson({
+        'version': 2,
+        'name': 'SmartVPN',
+        'nodes': [
+          {...validNode(id: 'eu-1'), 'name': '🇪🇺 Автопилот (Лучший)'},
+          {...validNode(id: 'de-1'), 'name': '🇩🇪 Германия'},
+          {...validNode(id: 'fr-1'), 'name': '🇫🇷 Франция'},
+        ],
+        'branding': const {
+          'features': {'smart_selection': true},
+        },
+      });
+
+      expect(sub.isSmartSelectionEnabled, isTrue);
+      expect(
+        sub.selectableNodes.map((n) => n.id),
+        ['de-1', 'fr-1'],
+      );
+    });
+
+    test('заглушка по служебному id или бейджу', () {
+      final byId = Subscription.fromJson({
+        'version': 2,
+        'name': 'SmartVPN',
+        'nodes': [
+          {...validNode(id: 'auto'), 'name': 'Лучший'},
+          {...validNode(id: 'de-1'), 'name': 'Германия'},
+        ],
+        'branding': const {
+          'features': {'smart_selection': true},
+        },
+      });
+      expect(byId.selectableNodes.map((n) => n.id), ['de-1']);
+
+      final byBadge = Subscription.fromJson({
+        'version': 2,
+        'name': 'SmartVPN',
+        'nodes': [
+          {
+            ...validNode(id: 'eu-1'),
+            'badges': const ['autopilot'],
+          },
+          {...validNode(id: 'de-1'), 'name': 'Германия'},
+        ],
+        'branding': const {
+          'features': {'smart_selection': true},
+        },
+      });
+      expect(byBadge.selectableNodes.map((n) => n.id), ['de-1']);
+    });
+
+    test('обычные серверы с «best» в названии не скрываются', () {
+      final sub = Subscription.fromJson({
+        'version': 2,
+        'name': 'SmartVPN',
+        'nodes': [
+          {...validNode(id: 'de-1'), 'name': 'Best Germany'},
+          {...validNode(id: 'fr-1'), 'name': 'Франция'},
+        ],
+        'branding': const {
+          'features': {'smart_selection': true},
+        },
+      });
+      expect(sub.selectableNodes, hasLength(2));
+    });
   });
 }
