@@ -75,7 +75,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Настройте подключение'), findsOneWidget);
+    expect(find.text('Серверы'), findsOneWidget);
     await tester.tap(find.byType(ConnectionButton).hitTestable());
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);

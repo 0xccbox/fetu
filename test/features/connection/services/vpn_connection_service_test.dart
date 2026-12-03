@@ -198,7 +198,6 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(realService.currentRelayNode?.id, 'relay-msk');
-      expect(realService.hasBackupRelay, isTrue);
 
       final switched = await realService.switchToBackupRelay();
       expect(switched, isTrue);

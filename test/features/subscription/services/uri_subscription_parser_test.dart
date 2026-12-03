@@ -193,5 +193,29 @@ void main() {
       expect(anyTlsProxy['idle_session_check_interval'], '30s');
       expect(anyTlsProxy['idle_session_timeout'], '45s');
     });
+
+    test('объединяет hy2:// и anytls:// одного узла (с суффиксом • TCP)', () {
+      const hy2 =
+          'hy2://hy-pw@node-a.example:8448?sni=tls-a.example&obfs=salamander&obfs-password=sal&mport=40000-49999#%F0%9F%87%B1%F0%9F%87%BB%20%D0%A3%D0%B7%D0%B5%D0%BB%20%D0%90';
+      const anytls =
+          'anytls://any-pw@node-a.example:8448?sni=tls-a.example&fp=chrome#%F0%9F%87%B1%F0%9F%87%BB%20%D0%A3%D0%B7%D0%B5%D0%BB%20%D0%90%20%E2%80%A2%20TCP';
+
+      final sub = UriSubscriptionParser.tryParse('$hy2\n$anytls');
+      expect(sub, isNotNull);
+      expect(sub!.nodes, hasLength(1));
+
+      final node = sub.nodes.single;
+      expect(node.name, '🇱🇻 Узел А');
+      expect(node.country, 'LV');
+      expect(node.hasTcpFallback, isTrue);
+      expect(
+        node.protocols.map((p) => p.type).toList(),
+        ['hysteria2', 'anytls'],
+      );
+      expect(node.toProtocolCandidates().map((n) => n.protocol).toList(), [
+        ProtocolType.hysteria2,
+        ProtocolType.anytls,
+      ]);
+    });
   });
 }

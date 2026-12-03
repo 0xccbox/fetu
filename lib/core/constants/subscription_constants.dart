@@ -42,9 +42,24 @@ class SubscriptionConstants {
   /// Таймаут скачивания `.srs`-набора.
   static const Duration srsDownloadTimeout = Duration(seconds: 15);
 
+  /// Таймаут подключения при загрузке подписки.
+  static const Duration httpConnectTimeout = Duration(seconds: 10);
+
   /// Таймаут загрузки подписки по HTTP.
   static const Duration httpTimeout = Duration(seconds: 20);
 
+  /// Число попыток HTTP-запроса на один URL подписки (первая + ретраи).
+  static const int httpMaxAttempts = 3;
+
+  /// Базовая задержка перед повтором запроса подписки.
+  static const Duration httpRetryBaseDelay = Duration(milliseconds: 400);
+
+  /// Максимальное ожидание по заголовку `Retry-After` при 503/429.
+  static const Duration httpMaxRetryAfter = Duration(seconds: 5);
+
   /// Минимальный интервал фонового автообновления подписки (защита от спама).
   static const int minAutoUpdateIntervalSeconds = 300;
+
+  /// Сколько держать сообщение о завершённом ручном обновлении.
+  static const Duration refreshStatusLinger = Duration(seconds: 4);
 }

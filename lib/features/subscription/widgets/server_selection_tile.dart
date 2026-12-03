@@ -14,8 +14,10 @@ class ServerSelectionTile extends StatelessWidget {
     required this.active,
     required this.selected,
     required this.onTap,
+    this.subtitle,
     this.latencyMs,
     this.focusNode,
+    this.busy = false,
   });
 
   /// Узел из текущей подписки.
@@ -27,14 +29,20 @@ class ServerSelectionTile extends StatelessWidget {
   /// Узел выбран для будущего подключения.
   final bool selected;
 
-  /// Выбирает узел; null при активном или переходном состоянии туннеля.
+  /// Выбирает узел; null при переходном состоянии туннеля.
   final VoidCallback? onTap;
+
+  /// Дополнительная подпись под названием узла (например, протоколы в Advanced).
+  final String? subtitle;
 
   /// Кэшированная задержка узла (мс), если измерена.
   final int? latencyMs;
 
   /// Опциональный фокус для перехода с кнопки «Выбрать сервер».
   final FocusNode? focusNode;
+
+  /// Идёт live-переключение этого узла.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +54,7 @@ class ServerSelectionTile extends StatelessWidget {
     final label = active ? l10n.statusConnected : l10n.homeSelectedServer;
     return Semantics(
       selected: highlighted,
+      button: onTap != null,
       child: Card(
         margin: const EdgeInsets.only(bottom: 8),
         clipBehavior: Clip.antiAlias,
@@ -71,12 +80,30 @@ class ServerSelectionTile extends StatelessWidget {
                   CountryFlag(country: node.country, size: 30),
                   const SizedBox(width: 14),
                   Expanded(
-                    child: Text(
-                      serverDisplayName(node),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.labelLarge
-                          .copyWith(fontWeight: FontWeight.w700),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          serverDisplayName(node),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelLarge
+                              .copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        if (subtitle != null && subtitle!.trim().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -89,10 +116,18 @@ class ServerSelectionTile extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                   ],
-                  if (highlighted)
+                  if (busy)
+                    SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: accent,
+                      ),
+                    )
+                  else if (highlighted)
                     Icon(
                       active
-                          ? Icons.lock_outline_rounded
+                          ? Icons.shield_rounded
                           : Icons.check_circle_rounded,
                       color: accent,
                       semanticLabel: label,

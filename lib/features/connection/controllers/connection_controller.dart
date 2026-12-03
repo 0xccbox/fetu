@@ -7,6 +7,7 @@ import '../models/connection_error.dart';
 import '../models/connection_metrics.dart';
 import '../models/connection_state.dart';
 import '../models/server_node.dart';
+import '../services/tunnel_live_switcher.dart';
 import '../services/vpn_connection_service.dart';
 
 /// Контроллер управления VPN-подключением для UI.
@@ -21,7 +22,10 @@ class ConnectionController extends ChangeNotifier {
   String? _errorMessage;
   ConnectionError? _errorCode;
   bool _starting = false;
+  bool _switching = false;
+  String? _switchingNodeId;
   ({ServerNode node, Object? origin})? _lastConnectedSelection;
+  final _nodeChangeController = StreamController<ServerNode>.broadcast();
 
   /// Создаёт контроллер для сервиса подключения.
   ConnectionController(this._service) {
@@ -44,9 +48,13 @@ class ConnectionController extends ChangeNotifier {
   /// Строка подписки, из которой запущен текущий узел, если известна.
   Object? get currentNodeOrigin {
     final selection = _lastConnectedSelection;
-    return selection != null && identical(currentNode, selection.node)
-        ? selection.origin
-        : null;
+    final node = currentNode;
+    if (selection == null || node == null) return null;
+    // Failover может заменить объект узла, сохранив id и адрес.
+    final sameNode = identical(node, selection.node) ||
+        (node.id == selection.node.id &&
+            node.address == selection.node.address);
+    return sameNode ? selection.origin : null;
   }
 
   /// Сообщение об ошибке (debug-текст, не для UI)
@@ -55,8 +63,18 @@ class ConnectionController extends ChangeNotifier {
   /// Код ошибки последней операции (для локализации в UI).
   ConnectionError? get errorCode => _errorCode;
 
+  /// Идёт ли live-переключение узла или протокола.
+  bool get isSwitching => _switching;
+
+  /// Узел, который сейчас переключается (для индикатора в списке).
+  String? get switchingNodeId => _switchingNodeId;
+
+  /// Успешные live-переключения узла (для перезапуска failover в DI).
+  Stream<ServerNode> get nodeChanges => _nodeChangeController.stream;
+
   /// Сопоставляет исключение подключения с локализуемым кодом ошибки.
   static ConnectionError _errorCodeFor(Object error) {
+    if (error is LiveSwitchFailure) return ConnectionError.switchFailed;
     if (error is VpnChannelException) {
       switch (error.code) {
         case 'VPN_CORE_UNAVAILABLE':
@@ -125,6 +143,95 @@ class ConnectionController extends ChangeNotifier {
     }
   }
 
+  /// Переключает активный туннель на [node] без ручного отключения.
+  ///
+  /// Returns: true, если новое подключение применилось.
+  Future<bool> switchNode(
+    ServerNode node, {
+    List<ServerNode> fallbackNodes = const <ServerNode>[],
+    List<ServerNode> relayCandidates = const <ServerNode>[],
+    Object? origin,
+  }) async {
+    if (!state.isActive || _switching) return false;
+    _switching = true;
+    _switchingNodeId = node.id;
+    _errorMessage = null;
+    _errorCode = null;
+    notifyListeners();
+    try {
+      await _service.switchNode(
+        node,
+        fallbackNodes: fallbackNodes,
+        relayCandidates: relayCandidates,
+      );
+      final active = _service.currentNode;
+      if (active == null ||
+          !_service.currentState.isActive ||
+          active.id != node.id ||
+          active.address != node.address) {
+        return false;
+      }
+      _lastConnectedSelection = (node: active, origin: origin);
+      _emitNodeChange(active);
+      return true;
+    } catch (error) {
+      _errorMessage = 'Не удалось переключить сервер';
+      _errorCode = _errorCodeFor(error);
+      if (kDebugMode) {
+        debugPrint(
+          '[ConnectionController] switch node failed: ${error.runtimeType}',
+        );
+      }
+      return false;
+    } finally {
+      _switching = false;
+      _switchingNodeId = null;
+      notifyListeners();
+    }
+  }
+
+  /// Переключает протокол активного узла; null — автоматический порядок.
+  ///
+  /// Returns: true, если протокол применился.
+  Future<bool> switchProtocol(ProtocolType? protocol) async {
+    final node = _service.currentNode;
+    if (!state.isActive || _switching || node == null) return false;
+    _switching = true;
+    _switchingNodeId = node.id;
+    _errorMessage = null;
+    _errorCode = null;
+    notifyListeners();
+    try {
+      await _service.switchProtocol(protocol);
+      final active = _service.currentNode;
+      if (active == null || !_service.currentState.isActive) return false;
+      _lastConnectedSelection = (
+        node: active,
+        origin: _lastConnectedSelection?.origin,
+      );
+      _emitNodeChange(active);
+      return true;
+    } catch (error) {
+      _errorMessage = 'Не удалось переключить протокол';
+      _errorCode = _errorCodeFor(error);
+      if (kDebugMode) {
+        debugPrint(
+          '[ConnectionController] switch protocol failed: '
+          '${error.runtimeType}',
+        );
+      }
+      return false;
+    } finally {
+      _switching = false;
+      _switchingNodeId = null;
+      notifyListeners();
+    }
+  }
+
+  void _emitNodeChange(ServerNode node) {
+    if (!_nodeChangeController.isClosed) _nodeChangeController.add(node);
+  }
+
   /// Переключает VPN из UI, передавая [origin] при новом подключении.
   Future<void> toggle({
     ServerNode Function()? resolveNode,
@@ -132,7 +239,7 @@ class ConnectionController extends ChangeNotifier {
     List<ServerNode> Function()? resolveRelays,
     Object? origin,
   }) async {
-    if (state.isTransitioning) return;
+    if (state.isTransitioning || _switching) return;
     if (state.isActive) {
       try {
         await disconnect();
@@ -210,6 +317,7 @@ class ConnectionController extends ChangeNotifier {
   void dispose() {
     _stateSubscription?.cancel();
     _metricsPollingTimer?.cancel();
+    _nodeChangeController.close();
     _service.dispose();
     super.dispose();
   }

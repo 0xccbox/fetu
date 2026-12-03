@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:fetu/features/connection/widgets/connection_button.dart';
+import 'package:fetu/features/connection/widgets/connection_panel.dart';
 import 'package:fetu/features/connection/widgets/smart_selection_button.dart';
+import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
 import 'package:flutter/material.dart';
@@ -112,6 +115,14 @@ void main() {
 
         expectStatusAboveSmart('Updating subscription…');
         expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(ConnectionPanel),
+            matching: find.byType(LinearProgressIndicator),
+          ),
+          findsNothing,
+          reason: 'индикатор обновления не дублируется в панели подключения',
+        );
         await tester.runAsync(() async {
           if (succeeds) {
             response.complete(asJson({...fixture, 'name': 'Updated VPN'}));
@@ -275,6 +286,17 @@ void main() {
     await tester.tap(_smartButton);
     await tester.pumpAndSettle();
     expect(tester.widget<ServerSelectionTile>(_tile('Tokyo')).selected, isTrue);
+  });
+
+  testWidgets(
+      'в расширенном режиме карточки серверов показывают город и протоколы',
+      (tester) async {
+    await setUpHomeDependencies(tcpProbe: _probe);
+    await GetIt.instance<SettingsController>()
+        .setMode(UiExperienceMode.advanced);
+    await bootHome(tester, _window, subscription: _fixture());
+
+    expect(find.textContaining('Hysteria 2'), findsWidgets);
   });
 }
 

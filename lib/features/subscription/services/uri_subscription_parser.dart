@@ -9,10 +9,9 @@ import 'dart:convert';
 
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/utils/protocol_value_normalizer.dart';
-import '../models/node_domain_entry.dart';
-import '../models/node_protocol.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
+import 'uri_node_merger.dart';
 import 'vpn_subscription_url.dart';
 
 /// Разбирает стандартные URI-подписки (plain text или Base64).
@@ -48,6 +47,7 @@ class UriSubscriptionParser {
         .where((line) => line.isNotEmpty && !line.startsWith('#'));
 
     final nodes = <SubscriptionNode>[];
+    final indexByGroupKey = <String, int>{};
     var index = 1;
     for (final line in lines) {
       if (nodes.length >= SubscriptionConstants.maxNodesPerSubscription) {
@@ -55,8 +55,15 @@ class UriSubscriptionParser {
       }
       final node = _parseLine(line, index);
       if (node != null) {
-        nodes.add(node);
-        index++;
+        final groupKey = UriNodeMerger.groupKey(node);
+        final existingIdx = indexByGroupKey[groupKey];
+        if (existingIdx != null) {
+          nodes[existingIdx] = UriNodeMerger.merge(nodes[existingIdx], node);
+        } else {
+          indexByGroupKey[groupKey] = nodes.length;
+          nodes.add(node);
+          index++;
+        }
       }
     }
     if (nodes.isEmpty) return null;
@@ -130,13 +137,15 @@ class UriSubscriptionParser {
     );
     final alpn = ProtocolValueNormalizer.stringList(params['alpn']);
 
-    final name = _extractName(uri, fallback: '$host:$port');
-    return _buildSingleProtocolNode(
+    final name =
+        UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
+    return UriNodeMerger.buildSingleProtocolNode(
       id: 'hy2-$index',
       name: name,
       host: host,
       type: 'hysteria2',
       port: port,
+      priority: 1,
       credentials: {
         'password': password,
         if (sni != null && sni.isNotEmpty) 'tls_sni': sni,
@@ -189,13 +198,15 @@ class UriSubscriptionParser {
         ? fp
         : (security == 'reality' ? 'chrome' : null);
 
-    final name = _extractName(uri, fallback: '$host:$port');
-    return _buildSingleProtocolNode(
+    final name =
+        UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
+    return UriNodeMerger.buildSingleProtocolNode(
       id: 'vless-$index',
       name: name,
       host: host,
       type: 'vless',
       port: port,
+      priority: 3,
       credentials: {
         'uuid': uuid,
         if (transport == null && flowDisabled)
@@ -254,13 +265,15 @@ class UriSubscriptionParser {
     );
     final minIdle = int.tryParse(params['min_idle_session'] ?? '');
 
-    final name = _extractName(uri, fallback: '$host:$port');
-    return _buildSingleProtocolNode(
+    final name =
+        UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
+    return UriNodeMerger.buildSingleProtocolNode(
       id: 'anytls-$index',
       name: name,
       host: host,
       type: 'anytls',
       port: port,
+      priority: 2,
       credentials: {
         'password': password,
         if (sni != null && sni.isNotEmpty) 'tls_sni': sni,
@@ -298,13 +311,15 @@ class UriSubscriptionParser {
     final insecure = _isTruthyFlag(params['insecure']) ||
         _isTruthyFlag(params['allowInsecure']);
 
-    final name = _extractName(uri, fallback: '$host:$port');
-    return _buildSingleProtocolNode(
+    final name =
+        UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
+    return UriNodeMerger.buildSingleProtocolNode(
       id: 'naive-$index',
       name: name,
       host: host,
       type: 'naive',
       port: port,
+      priority: 4,
       credentials: {
         'username': username,
         'password': password,
@@ -362,53 +377,20 @@ class UriSubscriptionParser {
       return null;
     }
 
-    final name = rawFragment.isNotEmpty
-        ? _safeDecode(rawFragment).trim()
-        : '$host:$port';
-    return _buildSingleProtocolNode(
+    final name = UriNodeMerger.cleanNodeName(
+      rawFragment.isNotEmpty ? _safeDecode(rawFragment).trim() : '$host:$port',
+    );
+    return UriNodeMerger.buildSingleProtocolNode(
       id: 'ss-$index',
       name: name.isEmpty ? '$host:$port' : name,
       host: host,
       type: 'shadowsocks',
       port: port,
+      priority: 5,
       credentials: {
         'method': method,
         'password': password,
       },
-    );
-  }
-
-  static SubscriptionNode _buildSingleProtocolNode({
-    required String id,
-    required String name,
-    required String host,
-    required String type,
-    required int port,
-    required Map<String, dynamic> credentials,
-    Map<String, dynamic> obfuscation = const <String, dynamic>{},
-    Map<String, dynamic> reality = const <String, dynamic>{},
-  }) {
-    return SubscriptionNode(
-      id: id,
-      name: name,
-      country: _extractCountryCode(name),
-      domains: [
-        NodeDomainEntry(
-          address: host,
-          priority: 1,
-          type: _domainEntryType(host),
-        ),
-      ],
-      protocols: [
-        NodeProtocol(
-          type: type,
-          port: port,
-          priority: 1,
-          credentials: credentials,
-          obfuscation: obfuscation,
-          reality: reality,
-        ),
-      ],
     );
   }
 
@@ -450,31 +432,8 @@ class UriSubscriptionParser {
     }
   }
 
-  static String? _extractCountryCode(String name) {
-    final runes = name.runes.toList();
-    for (var i = 0; i + 1 < runes.length; i++) {
-      final first = runes[i];
-      final second = runes[i + 1];
-      if (_isRegionalIndicator(first) && _isRegionalIndicator(second)) {
-        final a = String.fromCharCode(0x41 + (first - 0x1F1E6));
-        final b = String.fromCharCode(0x41 + (second - 0x1F1E6));
-        return '$a$b';
-      }
-    }
-    return null;
-  }
-
-  static bool _isRegionalIndicator(int rune) =>
-      rune >= 0x1F1E6 && rune <= 0x1F1FF;
-
   static bool _isTruthyFlag(String? value) {
     final normalized = value?.trim().toLowerCase();
     return normalized == '1' || normalized == 'true';
-  }
-
-  static NodeDomainType _domainEntryType(String host) {
-    final isIpv4 = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host);
-    final isIpv6 = host.contains(':');
-    return (isIpv4 || isIpv6) ? NodeDomainType.ip : NodeDomainType.domain;
   }
 }

@@ -19,12 +19,16 @@ class SubscriptionUpdate {
   /// Создаёт блок обновления.
   const SubscriptionUpdate({
     required this.url,
+    this.fallbackUrls = const <String>[],
     this.intervalSeconds = 3600,
     this.signaturePublicKey,
   });
 
   /// URL автообновления.
   final String url;
+
+  /// Резервные URL обновления на случай недоступности основного домена.
+  final List<String> fallbackUrls;
 
   /// Интервал обновления (секунды).
   final int intervalSeconds;
@@ -33,15 +37,22 @@ class SubscriptionUpdate {
   final String? signaturePublicKey;
 
   /// Восстанавливает блок из JSON.
-  factory SubscriptionUpdate.fromJson(Map<String, dynamic> json) =>
-      SubscriptionUpdate(
-        url: json['url'] as String? ?? '',
-        intervalSeconds: (json['interval'] as num?)?.toInt() ?? 3600,
-        signaturePublicKey: json['signature_public_key'] as String?,
-      );
+  factory SubscriptionUpdate.fromJson(Map<String, dynamic> json) {
+    final rawFallbacks = json['fallback_urls'] ?? json['mirrors'];
+    return SubscriptionUpdate(
+      url: (json['url'] as String? ?? '').trim(),
+      fallbackUrls: List.unmodifiable([
+        for (final item in (rawFallbacks is List ? rawFallbacks : const []))
+          if (item is String && item.trim().isNotEmpty) item.trim(),
+      ]),
+      intervalSeconds: (json['interval'] as num?)?.toInt() ?? 3600,
+      signaturePublicKey: json['signature_public_key'] as String?,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'url': url,
+        if (fallbackUrls.isNotEmpty) 'fallback_urls': fallbackUrls,
         'interval': intervalSeconds,
         if (signaturePublicKey != null)
           'signature_public_key': signaturePublicKey,

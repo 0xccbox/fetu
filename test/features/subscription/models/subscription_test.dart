@@ -248,6 +248,29 @@ void main() {
       expect(anyTlsNode.config['alpn'], ['h2', 'http/1.1']);
     });
 
+    test('выбранный протокол ставится первым, остальные остаются резервом', () {
+      final node = SubscriptionNode.fromJson(validNode());
+
+      expect(node.supportedProtocolTypes, [
+        ProtocolType.hysteria2,
+        ProtocolType.vlessReality,
+        ProtocolType.naive,
+      ]);
+
+      final candidates = node.toProtocolCandidates(
+        preferred: ProtocolType.naive,
+      );
+      expect(candidates.first.protocol, ProtocolType.naive);
+      expect(
+        candidates.map((candidate) => candidate.protocol).toList(),
+        [
+          ProtocolType.naive,
+          ProtocolType.hysteria2,
+          ProtocolType.vlessReality,
+        ],
+      );
+    });
+
     test(
         'JSON v2 hysteria2 сохраняет mport и числовой hop_interval без падения',
         () {

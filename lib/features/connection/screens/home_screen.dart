@@ -6,15 +6,20 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../servers/controllers/server_list_controller.dart';
+import '../../settings/controllers/settings_controller.dart';
+import '../../settings/models/ui_experience_mode.dart';
 import '../../subscription/controllers/subscription_controller.dart';
 import '../../subscription/models/subscription.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../../subscription/screens/subscription_screen.dart';
+import '../../subscription/services/node_lookup.dart';
 import '../../subscription/widgets/home_server_list.dart';
 import '../../subscription/widgets/server_location.dart';
 import '../../subscription/widgets/subscription_actions.dart';
 import '../controllers/connection_controller.dart';
+import '../controllers/node_protocol_preference_controller.dart';
 import '../models/connection_state.dart' as vpn;
+import '../models/server_node.dart' show ProtocolType, ServerNode;
 import '../widgets/compact_connect_button.dart';
 import '../widgets/connection_panel.dart';
 import '../widgets/home_app_bar.dart';
@@ -43,6 +48,18 @@ class _HomeScreenState extends State<HomeScreen> {
   final _serversAnchor = GlobalKey();
   ({Subscription source, SubscriptionNode node, bool smart})? _selection;
   int _selectionRevision = 0;
+
+  static String? _advancedNodeSubtitle(SubscriptionNode node) {
+    final city = node.city?.trim() ?? '';
+    final protocols = node.supportedProtocolTypes;
+    // Для мульти-протокольных узлов каналы показаны чипами — не дублируем.
+    final protocol = protocols.length == 1 ? protocols.single.displayName : '';
+    final parts = [
+      if (city.isNotEmpty) city,
+      if (protocol.isNotEmpty) protocol,
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 
   @override
   void dispose() {
@@ -103,30 +120,39 @@ class _HomeScreenState extends State<HomeScreen> {
     final l10n = AppLocalizations.of(context)!;
     final subscriptions = context.watch<SubscriptionController>();
     final servers = context.watch<ServerListController>();
+    final protocolPreferences =
+        context.watch<NodeProtocolPreferenceController>();
     final connection = context.read<ConnectionController>();
     // Смена метрик не перестраивает каркас экрана или список серверов.
     final subscription = subscriptions.subscription;
     final expired = subscriptions.isExpired;
     final nodes = expired ? const <SubscriptionNode>[] : subscriptions.nodes;
-    final (state, activeName, activeCountry, hasError, activeIndex) =
-        context.select(
+    final (
+      state,
+      activeName,
+      activeCountry,
+      hasError,
+      activeIndex,
+      switchingNodeId
+    ) = context.select(
       (ConnectionController c) {
         final node = c.currentNode;
         final origin = c.currentNodeOrigin;
+        final cleanName = node == null ? '' : stripLeadingFlags(node.name);
         return (
           c.state,
-          node == null ? null : (node.name.isEmpty ? node.id : node.name),
+          node == null ? null : (cleanName.isEmpty ? node.id : cleanName),
           node?.countryCode,
           c.errorCode != null,
-          origin == null
-              ? -1
-              : nodes.indexWhere((node) => identical(node, origin)),
+          origin is SubscriptionNode ? NodeLookup.indexOf(nodes, origin) : -1,
+          c.switchingNodeId,
         );
       },
     );
     final hasServers = nodes.isNotEmpty;
-    final pending =
-        state.isTransitioning || (subscriptions.isLoading && !state.isActive);
+    final pending = state.isTransitioning ||
+        switchingNodeId != null ||
+        (subscriptions.isLoading && !state.isActive);
     final selection = _selection;
     final explicit = !expired &&
             selection != null &&
@@ -150,17 +176,11 @@ class _HomeScreenState extends State<HomeScreen> {
       vpn.ConnectionState.disconnecting => l10n.statusDisconnecting,
       vpn.ConnectionState.connected => l10n.homeDisconnect,
       _ when subscriptions.restoreFailed && !hasServers => l10n.homeRetry,
-      _ when !hasServers => l10n.subAddButton,
-      _ when selected == null => l10n.homeSelectServer,
       _ => l10n.nodeConnect,
     };
-    final actionIcon = showCurrent || selected != null
-        ? Icons.power_settings_new
-        : subscriptions.restoreFailed && !hasServers
-            ? Icons.refresh_rounded
-            : hasServers
-                ? Icons.dns_outlined
-                : Icons.add_link_rounded;
+    final actionIcon = subscriptions.restoreFailed && !hasServers
+        ? Icons.refresh_rounded
+        : Icons.power_settings_new;
     final branding = subscription?.branding;
     final links = ProviderLinksBar.forBranding(branding);
     final providerMessage = subscription?.providerMessage;
@@ -169,15 +189,65 @@ class _HomeScreenState extends State<HomeScreen> {
         identical(subscriptions.subscription, source) &&
         !source.isExpired &&
         !subscriptions.isLoading &&
-        !connection.state.isActive &&
-        !connection.state.isTransitioning;
+        !state.isTransitioning &&
+        switchingNodeId == null;
+
+    /// Протокол узла, выбранный пользователем (null — автоматический).
+    ProtocolType? protocolForNode(SubscriptionNode node) {
+      final preferred = protocolPreferences.preferenceFor(node.id);
+      return preferred != null &&
+              node.supportedProtocolTypes.contains(preferred)
+          ? preferred
+          : null;
+    }
+
+    List<ServerNode> candidatesFor(SubscriptionNode node) =>
+        node.toProtocolCandidates(preferred: protocolForNode(node));
+
+    Future<void> switchToNode(SubscriptionNode node) async {
+      final candidates = candidatesFor(node);
+      if (candidates.isEmpty) return;
+      final switched = await connection.switchNode(
+        candidates.first,
+        fallbackNodes: candidates.skip(1).toList(growable: false),
+        relayCandidates: subscription?.resolveRelayCandidates(node) ?? const [],
+        origin: node,
+      );
+      if (switched) await servers.rememberServer(node);
+    }
 
     void select(SubscriptionNode node, {bool smart = false}) {
       if (subscription == null || !canSelect(subscription)) return;
+      final active = state.isActive;
+      if (active && identical(current, node)) return;
       setState(() {
         _selectionRevision++;
         _selection = (source: subscription, node: node, smart: smart);
       });
+      if (active) unawaited(switchToNode(node));
+    }
+
+    Future<void> chooseProtocol(
+      SubscriptionNode node,
+      ProtocolType? protocol,
+    ) async {
+      if (switchingNodeId != null) return;
+      final origin = connection.currentNodeOrigin;
+      final originIndex =
+          origin is SubscriptionNode ? NodeLookup.indexOf(nodes, origin) : -1;
+      final nodeIndex =
+          nodes.indexWhere((candidate) => identical(candidate, node));
+      final active = connection.state.isActive &&
+          originIndex >= 0 &&
+          originIndex == nodeIndex;
+      if (!active) {
+        await protocolPreferences.setPreference(node.id, protocol);
+        return;
+      }
+      final switched = await connection.switchProtocol(protocol);
+      if (switched) {
+        await protocolPreferences.setPreference(node.id, protocol);
+      }
     }
 
     Future<void> smartSelect(Subscription source) async {
@@ -231,10 +301,6 @@ class _HomeScreenState extends State<HomeScreen> {
       (inProgress: false, error: final error?) =>
         subscriptionErrorMessage(l10n, error),
     };
-    final showList = subscription != null ||
-        expired ||
-        subscriptions.restoreFailed ||
-        showCurrent;
     final onAdd =
         subscriptions.restoreFailed ? null : () => addSubscriptionFlow(context);
     void manageSubscription() => Navigator.of(context).push(
@@ -242,6 +308,9 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: (_) => const SubscriptionScreen(),
           ),
         );
+    final isAdvancedMode = context.select(
+      (SettingsController s) => s.mode == UiExperienceMode.advanced,
+    );
     final list = HomeServerList(
       providerInfo: links.isEmpty && providerMessage == null
           ? null
@@ -250,7 +319,6 @@ class _HomeScreenState extends State<HomeScreen> {
       subscription: subscription,
       activeNode: current,
       selectedNode: showCurrent ? null : selected,
-      selectionRequiresDisconnect: state.isActive,
       firstServerFocus: _firstServer,
       sectionAnchor: _serversAnchor,
       loading: subscriptions.isLoading,
@@ -259,6 +327,12 @@ class _HomeScreenState extends State<HomeScreen> {
       sessionOnly: subscriptions.sessionOnly,
       smartSelectionWidget: smartButton,
       latencyForNode: servers.latencyForNodeInstance,
+      subtitleForNode: isAdvancedMode ? _advancedNodeSubtitle : null,
+      mode:
+          isAdvancedMode ? UiExperienceMode.advanced : UiExperienceMode.simple,
+      protocolForNode: protocolForNode,
+      onProtocolSelected: canChoose ? chooseProtocol : null,
+      busyNodeId: switchingNodeId,
       onSelected: canChoose ? select : null,
       onAdd: onAdd,
       onRefresh: subscriptions.subscriptionUrl == null ||
@@ -283,21 +357,20 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (context, constraints) {
             final insets = MediaQuery.viewPaddingOf(context);
             final wide =
-                constraints.maxWidth - insets.horizontal > _wideBreakpoint &&
-                    showList;
+                constraints.maxWidth - insets.horizontal > _wideBreakpoint;
             final header = HomeHeaderGeometry.of(
               context,
               showsMetrics: showCurrent,
               showsError: hasError,
-              hasServerSummary: nodeName != null,
             );
             final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
             final shortViewport = constraints.maxHeight < 240 + 130 * textScale;
-            final pinned = !wide && showList && !shortViewport;
+            final pinned = !wide && !shortViewport;
             final offset = wide ? 0.0 : (pinned ? header.collapseExtent : null);
 
             Future<void> primaryAction() async {
               if (connection.state.isTransitioning ||
+                  switchingNodeId != null ||
                   (subscriptions.isLoading && !connection.state.isActive)) {
                 return;
               }
@@ -317,23 +390,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 _selectionRevision++;
                 unawaited(servers.rememberServer(selected));
               }
+              final node = selected;
+              final candidates =
+                  node == null ? const <ServerNode>[] : candidatesFor(node);
               await connection.toggle(
-                resolveNode: selected?.toServerNode,
-                resolveCandidates: selected?.toProtocolCandidates,
-                resolveRelays: selected != null && subscription != null
-                    ? () => subscription.resolveRelayCandidates(selected)
+                resolveNode: candidates.isNotEmpty
+                    ? () => candidates.first
+                    : node?.toServerNode,
+                resolveCandidates: candidates.isNotEmpty
+                    ? () => candidates
+                    : node?.toProtocolCandidates,
+                resolveRelays: node != null && subscription != null
+                    ? () => subscription.resolveRelayCandidates(node)
                     : null,
-                origin: selected,
+                origin: node,
               );
             }
 
             final panel = ConnectionPanel(
               nodeName: nodeName,
-              nodeCountry: nodeCountry,
-              hasServers: hasServers,
-              expired: expired,
-              restoreFailed: subscriptions.restoreFailed,
-              loading: subscriptions.isLoading,
               alignTop: pinned,
               actionLabel: label,
               actionIcon: actionIcon,
@@ -359,19 +434,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   primary: false,
                   child: panel,
                 ),
-              );
-            }
-
-            if (!showList) {
-              return CustomScrollView(
-                key: const PageStorageKey('mobile-home'),
-                controller: _mobileScroll,
-                slivers: [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: panel,
-                  ),
-                ],
               );
             }
 

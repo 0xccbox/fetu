@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:dio/dio.dart';
 import 'package:fetu/core/constants/subscription_constants.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:fetu/features/subscription/models/subscription_error.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
+import 'package:fetu/features/subscription/services/subscription_fetcher.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/subscription_fixtures.dart';
@@ -285,6 +288,95 @@ void main() {
       expect(controller_.activeRuleSets.single.path, '/tmp/geoip-ru.srs');
       expect(controller_.activeRuleSets.single.action, RuleAction.direct);
       controller_.dispose();
+    });
+
+    test('использует fallback_urls из подписки и заголовков, сохраняет их',
+        () async {
+      final requested = <String>[];
+      var failPrimary = false;
+      final httpFetcher = SubscriptionHttpFetcher(
+        sleep: (_) async {},
+        maxAttemptsPerUrl: 1,
+        httpGet: (url, _) async {
+          requested.add(url);
+          if (failPrimary && url.startsWith('https://primary.example')) {
+            throw DioException(
+              requestOptions: RequestOptions(path: url),
+              type: DioExceptionType.connectionError,
+            );
+          }
+          return Response<String>(
+            requestOptions: RequestOptions(path: url),
+            statusCode: 200,
+            data: asJson({
+              ...minimalSubscription(),
+              'name': failPrimary ? 'From Fallback' : 'From Primary',
+              'update': {
+                'url': 'https://primary.example/sub/tok',
+                'fallback_urls': ['https://backup.example/sub/tok'],
+                'interval': 3600,
+              },
+            }),
+            headers: Headers.fromMap({
+              'fallback-url': ['https://header-backup.example/sub/tok'],
+            }),
+          );
+        },
+      );
+
+      final c1 = SubscriptionController(
+        storage: storage,
+        httpFetcher: httpFetcher,
+      );
+      await c1.addFromUrl('https://primary.example/sub/tok');
+      expect(c1.subscription?.name, 'From Primary');
+      expect(
+        c1.subscriptionHosts,
+        containsAll([
+          'primary.example',
+          'backup.example',
+          'header-backup.example',
+        ]),
+      );
+      c1.dispose();
+
+      failPrimary = true;
+      final c2 = SubscriptionController(
+        storage: storage,
+        httpFetcher: httpFetcher,
+      );
+      await c2.initialize();
+      await c2.refresh();
+
+      expect(c2.errorCode, isNull);
+      expect(c2.subscription?.name, 'From Fallback');
+      expect(requested.last, 'https://header-backup.example/sub/tok');
+      c2.dispose();
+    });
+
+    test(
+        'мапит HTTP-ошибки SubscriptionFetchException в коды SubscriptionError',
+        () async {
+      for (final (status, expected) in const [
+        (403, SubscriptionError.accessDenied),
+        (404, SubscriptionError.notFound),
+        (502, SubscriptionError.serverError),
+      ]) {
+        final c = SubscriptionController(
+          storage: storage,
+          httpFetcher: SubscriptionHttpFetcher(
+            sleep: (_) async {},
+            maxAttemptsPerUrl: 1,
+            httpGet: (url, _) async => Response<String>(
+              requestOptions: RequestOptions(path: url),
+              statusCode: status,
+            ),
+          ),
+        );
+        await c.addFromUrl('https://provider.example/sub');
+        expect(c.errorCode, expected);
+        c.dispose();
+      }
     });
   });
 }

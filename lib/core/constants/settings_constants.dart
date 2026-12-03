@@ -6,6 +6,10 @@ abstract final class SettingsConstants {
   /// Ключ хранения выбранного языка интерфейса (system/ru/en).
   static const String uiLanguageStorageKey = 'fetu.settings.ui_language';
 
+  /// Ключ хранения выбранных пользователем протоколов узлов.
+  static const String nodeProtocolChoiceStorageKey =
+      'fetu.settings.node_protocol_choices';
+
   /// Значение режима «простой» в хранилище.
   static const String simpleModeValue = 'simple';
 

@@ -115,6 +115,19 @@ class SubscriptionNode {
   /// Есть ли у узла живой TCP-канал (AGENTS.md, правило 9).
   bool get hasTcpFallback => protocols.any((p) => p.isTcpFallback);
 
+  /// Уникальные протоколы узла, поддерживаемые клиентом.
+  ///
+  /// Порядок — по приоритету провайдера (failover-цепочка).
+  List<ProtocolType> get supportedProtocolTypes {
+    final seen = <ProtocolType>{};
+    final supported = protocols.where((p) => p.protocolType != null).toList()
+      ..sort((a, b) => a.priority.compareTo(b.priority));
+    return List.unmodifiable([
+      for (final protocol in supported)
+        if (seen.add(protocol.protocolType!)) protocol.protocolType!,
+    ]);
+  }
+
   /// Конвертирует узел в [ServerNode] для подключения.
   ///
   /// [protocol] — протокол узла (по умолчанию приоритетный).
@@ -145,11 +158,22 @@ class SubscriptionNode {
   }
 
   /// Возвращает все поддерживаемые протоколы узла в порядке приоритета failover.
-  List<ServerNode> toProtocolCandidates() {
+  ///
+  /// [preferred] — протокол, выбранный пользователем: он ставится первым,
+  /// остальные сохраняют приоритет провайдера и остаются резервными целями.
+  List<ServerNode> toProtocolCandidates({ProtocolType? preferred}) {
     final address = primaryAddress;
     if (address == null || address.isEmpty) return const <ServerNode>[];
     final supported = protocols.where((p) => p.protocolType != null).toList()
       ..sort((a, b) => a.priority.compareTo(b.priority));
+    if (preferred != null) {
+      final index = supported.indexWhere(
+        (protocol) => protocol.protocolType == preferred,
+      );
+      if (index > 0) {
+        supported.insert(0, supported.removeAt(index));
+      }
+    }
     return [
       for (final p in supported)
         ServerNode(

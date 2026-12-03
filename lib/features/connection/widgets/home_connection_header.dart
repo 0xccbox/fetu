@@ -12,7 +12,6 @@ class HomeHeaderGeometry {
     BuildContext context, {
     required bool showsMetrics,
     required bool showsError,
-    required bool hasServerSummary,
   }) {
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     final compactButtonHeight = math.max(48.0, 26.0 + 22.0 * scale);
@@ -22,21 +21,20 @@ class HomeHeaderGeometry {
     final compact = 16.0 + compactButtonHeight + compactMetaHeight + 2.0;
 
     final dashboardHeight = 28.0 + 62.0 * scale;
-    final middleSlot = hasServerSummary
-        ? 38.0 + math.max(0.0, scale - 1) * 16.0
-        : (64.0 + 48.0 * scale);
     final buttonDiameter = 172.0 + (scale - 1).clamp(0.0, 2.0) * 28.0;
     final errorHeight = showsError ? (12.0 + 60.0 * scale) : 0.0;
+    // Небольшой запас компенсирует округление текстовых метрик: Column панели
+    // не должен упираться в низ шапки (Bottom overflow by N pixels).
+    const slack = 8.0;
     final expanded = math.max(
       compact + 1.0,
       20.0 +
           math.max(0.0, scale - 1) * 64.0 +
           dashboardHeight +
-          12.0 +
-          middleSlot +
           14.0 +
           buttonDiameter +
-          errorHeight,
+          errorHeight +
+          slack,
     );
     return HomeHeaderGeometry._(expanded: expanded, compact: compact);
   }

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show PlatformDispatcher;
 
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
@@ -9,6 +8,7 @@ import 'package:fetu/core/storage/secure_subscription_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
+import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
@@ -33,6 +33,7 @@ import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.d
 import 'package:fetu/features/split_tunnel/models/routing_pack.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
@@ -49,6 +50,17 @@ Future<void> setupDependencies() async {
   final hiveStorage = HiveStorage();
   await hiveStorage.init();
   sl.registerLazySingleton<KeyValueStorage>(() => hiveStorage);
+
+  // 1.5. Выбор протоколов узлов (Auto / конкретный канал) для главного экрана.
+  final nodeProtocolPreferences = NodeProtocolPreferenceController(
+    storage: sl<KeyValueStorage>(),
+  );
+  try {
+    await nodeProtocolPreferences.initialize();
+  } catch (_) {}
+  sl.registerLazySingleton<NodeProtocolPreferenceController>(
+    () => nodeProtocolPreferences,
+  );
 
   // 2. Регистрируем HTTP Connection Pool (синглтон уже создан внутри).
   sl.registerLazySingleton<HttpConnectionPool>(
@@ -104,6 +116,9 @@ Future<void> setupDependencies() async {
         fallbackRuleSets: sl.isRegistered<SubscriptionController>()
             ? sl<SubscriptionController>().activeRuleSets
             : const <LocalRuleSetRef>[],
+        bypassDomains: sl.isRegistered<SubscriptionController>()
+            ? sl<SubscriptionController>().subscriptionHosts
+            : const <String>[],
       ),
       splitRulesProvider: () => sl<SplitTunnelController>().activeRules,
       ruleSetsProvider: () => sl<SubscriptionController>().activeRuleSets,
@@ -171,9 +186,38 @@ Future<void> setupDependencies() async {
     service.coreErrorStream.listen(failover.reportCoreError);
     return service;
   });
-  sl.registerLazySingleton<ConnectionController>(
-    () => ConnectionController(sl<VpnConnectionService>()),
-  );
+  sl.registerLazySingleton<ConnectionController>(() {
+    final controller = ConnectionController(sl<VpnConnectionService>());
+    controller.nodeChanges.listen((node) {
+      final service = sl<VpnConnectionService>();
+      if (sl.isRegistered<FailoverOrchestrator>()) {
+        unawaited(
+          sl<FailoverOrchestrator>().start(
+            node,
+            node.protocol,
+            availableProtocols: service.availableProtocols,
+            canaryTcpPort: service.canaryTcpPort,
+          ),
+        );
+      }
+      if (sl.isRegistered<NetworkChangeWatcher>()) {
+        sl<NetworkChangeWatcher>().updateTunnelState(
+          isConnected: true,
+          currentProtocol: node.protocol,
+          availableProtocols: service.availableProtocols,
+        );
+      }
+      if (sl.isRegistered<ServerListController>()) {
+        unawaited(
+          sl<ServerListController>().recordConnectionSuccess(
+            protocol: node.protocol,
+            relayId: service.currentRelayNode?.id,
+          ),
+        );
+      }
+    });
+    return controller;
+  });
 
   // 6. Регистрируем контроллер Split Tunneling.
   //    После каждого изменения правил/режима конфигурация активного туннеля
@@ -212,7 +256,17 @@ Future<void> setupDependencies() async {
   void syncProviderRouting() =>
       _syncProviderRoutingPacks(subscriptionController, splitTunnelController);
   syncProviderRouting();
-  subscriptionController.addListener(syncProviderRouting);
+  var syncedSubscription = subscriptionController.subscription;
+  subscriptionController.addListener(() {
+    syncProviderRouting();
+    final currentSubscription = subscriptionController.subscription;
+    if (!identical(syncedSubscription, currentSubscription)) {
+      syncedSubscription = currentSubscription;
+      if (currentSubscription != null) {
+        unawaited(sl<VpnConnectionService>().applySplitRules());
+      }
+    }
+  });
 
   // 7.5. Регистрируем фичу серверов: PingService (кэш 5 мин),
   //      SmartNodeScorer и ServerListController.
@@ -347,18 +401,38 @@ Future<void> _handleNetworkHandover(
   final forceCellular = sl.isRegistered<NetworkRoamingController>() &&
       sl<NetworkRoamingController>().forceCellularStealth &&
       snapshot.kind.isCellular;
+  // На сотовой сети UDP-подсказка не должна обходить принудительный TCP.
+  final preferredProtocol = forceCellular && (effectiveProtocol?.isUdp ?? false)
+      ? null
+      : effectiveProtocol;
 
   if (sl.isRegistered<FailoverOrchestrator>()) {
     await sl<FailoverOrchestrator>().handleNetworkChange(
-      preferredProtocol: effectiveProtocol,
+      preferredProtocol: preferredProtocol,
       forceTcp: forceCellular,
     );
   }
 
   if (sl.isRegistered<VpnConnectionService>()) {
-    await sl<VpnConnectionService>().handoverNetwork(
-      suggestedMtu: effectiveMtu,
-      latencyInterval: snapshot.suggestedLatencyInterval,
-    );
+    final service = sl<VpnConnectionService>();
+    service.updateLatencyInterval(snapshot.suggestedLatencyInterval);
+    final mtuChanged =
+        effectiveMtu != null && effectiveMtu != service.currentTunMtu;
+    if (effectiveMtu != null) service.setTunMtu(effectiveMtu);
+
+    if (preferredProtocol != null &&
+        preferredProtocol != service.currentNode?.protocol) {
+      try {
+        await service.switchProtocol(preferredProtocol);
+      } catch (error) {
+        if (kDebugMode) {
+          debugPrint(
+            '[NetworkHandover] protocol switch skipped: ${error.runtimeType}',
+          );
+        }
+      }
+    } else if (mtuChanged) {
+      await service.applySplitRules();
+    }
   }
 }

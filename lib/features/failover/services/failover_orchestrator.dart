@@ -149,9 +149,12 @@ class FailoverOrchestrator with ChangeNotifier {
     required bool forceTcp,
   }) {
     final available = _availableProtocols;
-    final ordered = (available == null || available.isEmpty)
-        ? _strategy.protocolOrder
-        : _strategy.protocolOrder.where(available.contains).toList();
+    if (available != null && available.isEmpty) {
+      return null;
+    }
+    // Порядок сервиса учитывает выбор пользователя и приоритет провайдера
+    // (например, [AnyTLS, Hysteria2]), а не только глобальную стратегию.
+    final ordered = available ?? _strategy.protocolOrder;
 
     final startIndex = ordered.indexOf(fromProtocol);
     for (var i = startIndex + 1; i < ordered.length; i++) {

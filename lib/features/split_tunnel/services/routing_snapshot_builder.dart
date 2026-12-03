@@ -105,6 +105,7 @@ class RoutingSnapshotBuilder {
     required Map<String, LocalRuleSetRef> syncedRuleSets,
     required Set<String> disabledPackIds,
     List<LocalRuleSetRef> fallbackRuleSets = const <LocalRuleSetRef>[],
+    List<String> bypassDomains = const <String>[],
   }) {
     final userActive = rules.where((r) => r.enabled).toList();
     final packInline = <SplitRule>[];
@@ -137,6 +138,10 @@ class RoutingSnapshotBuilder {
       userRules: List.unmodifiable(userActive),
       packRules: List.unmodifiable(packInline),
       ruleSets: List.unmodifiable(activeRefs),
+      bypassDomains: List.unmodifiable([
+        for (final domain in bypassDomains)
+          if (domain.trim().isNotEmpty) domain.trim().toLowerCase(),
+      ]),
     );
   }
 }

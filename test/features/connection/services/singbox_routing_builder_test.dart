@@ -256,5 +256,36 @@ void main() {
       expect(dns.containsKey('rules'), isFalse);
       expect(dns['final'], 'remote-dns');
     });
+
+    test('bypassDomains пускает домены подписки напрямую даже в global-режиме',
+        () {
+      const routing = RoutingSnapshot(
+        mode: RoutingMode.global,
+        bypassLocalNetwork: false,
+        splitDnsEnabled: false,
+        bypassDomains: ['subscriptions.example', 'backup.example'],
+      );
+
+      final config = decode(
+        SingBoxConfigGenerator.generate(node, routing: routing),
+      );
+      final routeRules =
+          ((config['route'] as Map<String, dynamic>)['rules'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+      final dnsRules =
+          ((config['dns'] as Map<String, dynamic>)['rules'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+
+      expect(routeRules[3], {
+        'domain_suffix': ['subscriptions.example', 'backup.example'],
+        'outbound': 'direct',
+      });
+      expect(dnsRules, [
+        {
+          'domain_suffix': ['subscriptions.example', 'backup.example'],
+          'server': 'bootstrap-dns',
+        },
+      ]);
+    });
   });
 }

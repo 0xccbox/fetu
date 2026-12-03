@@ -23,6 +23,7 @@ class RoutingSnapshot {
     this.userRules = const <SplitRule>[],
     this.packRules = const <SplitRule>[],
     this.ruleSets = const <LocalRuleSetRef>[],
+    this.bypassDomains = const <String>[],
   });
 
   /// Выбранный пользователем режим маршрутизации.
@@ -43,6 +44,11 @@ class RoutingSnapshot {
 
   /// Слой 2 (бинарный): локальные `.srs`-наборы включённых пакетов и подписки.
   final List<LocalRuleSetRef> ruleSets;
+
+  /// Служебные домены подписки, которые всегда идут напрямую (`direct`)
+  /// независимо от режима маршрутизации, чтобы обновление подписки не
+  /// ломалось при проблемах с туннелем.
+  final List<String> bypassDomains;
 
   /// Итоговый упорядоченный список активных инлайн-правил (Слой 1 → Слой 2).
   ///

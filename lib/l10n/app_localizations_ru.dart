@@ -105,6 +105,21 @@ class AppLocalizationsRu extends AppLocalizations {
       'Отключите соединение, чтобы выбрать другой сервер.';
 
   @override
+  String get protocolSelectorLabel => 'Канал подключения';
+
+  @override
+  String get protocolAuto => 'Авто';
+
+  @override
+  String get protocolAutoHint => 'Сначала быстрый канал, при сбое — резервный';
+
+  @override
+  String get protocolUdpHint => 'Быстрый канал: меньше задержка';
+
+  @override
+  String get protocolTcpHint => 'Надёжный канал: лучше обходит блокировки';
+
+  @override
   String get homeProviderTelegram => 'Telegram';
 
   @override
@@ -364,6 +379,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get connectionErrorConnectFailed => 'Не удалось подключиться';
+
+  @override
+  String get connectionErrorSwitchFailed =>
+      'Не удалось переключить сервер или канал. Туннель остался прежним.';
 
   @override
   String get connectionErrorCoreUnavailable =>

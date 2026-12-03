@@ -106,6 +106,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Disconnect to choose another server.';
 
   @override
+  String get protocolSelectorLabel => 'Connection channel';
+
+  @override
+  String get protocolAuto => 'Auto';
+
+  @override
+  String get protocolAutoHint => 'Fast channel first, fallback on failure';
+
+  @override
+  String get protocolUdpHint => 'Fast channel: lower latency';
+
+  @override
+  String get protocolTcpHint => 'Reliable channel: better against blocking';
+
+  @override
   String get homeProviderTelegram => 'Telegram';
 
   @override
@@ -364,6 +379,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionErrorConnectFailed => 'Could not connect';
+
+  @override
+  String get connectionErrorSwitchFailed =>
+      'Could not switch the server or channel. The previous tunnel is still active.';
 
   @override
   String get connectionErrorCoreUnavailable =>

@@ -1,0 +1,337 @@
+/// Отказоустойчивый HTTP-загрузчик подписок с повторами, зеркалами и `New-Domain`.
+///
+/// Использует общий пул соединений [HttpConnectionPool] (AGENTS.md, правило 3).
+library;
+
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../../core/constants/subscription_constants.dart';
+import '../../../core/network/http_connection_pool.dart';
+import '../services/vpn_subscription_url.dart';
+
+/// Причина сбоя HTTP-загрузки подписки.
+enum SubscriptionFetchErrorKind {
+  /// Сеть недоступна, таймаут, DNS или TLS.
+  network,
+
+  /// Сервер ответил 5xx / 429 / пустым телом.
+  serverError,
+
+  /// Сервер отклонил доступ (401 / 403).
+  accessDenied,
+
+  /// Подписка не найдена (404 / 410).
+  notFound,
+}
+
+/// Исключение HTTP-загрузки подписки (без утечки URL в `message`, правило 16).
+class SubscriptionFetchException implements Exception {
+  /// Создаёт исключение загрузки.
+  const SubscriptionFetchException(this.kind, {this.statusCode});
+
+  /// Классификация ошибки.
+  final SubscriptionFetchErrorKind kind;
+
+  /// HTTP-код ответа, если сервер ответил.
+  final int? statusCode;
+
+  @override
+  String toString() =>
+      'SubscriptionFetchException($kind${statusCode != null ? ', $statusCode' : ''})';
+}
+
+/// Ответ сервера подписки с метаданными ротации доменов из заголовков.
+class SubscriptionFetchResult {
+  /// Создаёт результат загрузки.
+  const SubscriptionFetchResult({
+    required this.body,
+    required this.resolvedUrl,
+    this.fallbackUrls = const <String>[],
+    this.newDomainUrl,
+  });
+
+  /// Сырое тело подписки (JSON, Base64 или URI-список).
+  final String body;
+
+  /// URL, по которому реально удалось получить ответ.
+  final String resolvedUrl;
+
+  /// Запасной URL из заголовка `Fallback-Url`, если передан и валиден.
+  final List<String> fallbackUrls;
+
+  /// Новый URL при миграции домена из заголовка `New-Domain`.
+  final String? newDomainUrl;
+}
+
+/// Одиночный HTTP-вызов для подмены в тестах.
+typedef SubscriptionHttpGet = Future<Response<String>> Function(
+  String url,
+  Options options,
+);
+
+/// Загрузчик подписок с повторами, поддержкой `Fallback-Url`, `New-Domain`
+/// и `Retry-After`.
+class SubscriptionHttpFetcher {
+  /// Создаёт загрузчик.
+  SubscriptionHttpFetcher({
+    SubscriptionHttpGet? httpGet,
+    Future<void> Function(Duration delay)? sleep,
+    int maxAttemptsPerUrl = SubscriptionConstants.httpMaxAttempts,
+  })  : _httpGet = httpGet ?? _defaultHttpGet,
+        _sleep = sleep ?? Future<void>.delayed,
+        _maxAttemptsPerUrl = maxAttemptsPerUrl;
+
+  final SubscriptionHttpGet _httpGet;
+  final Future<void> Function(Duration delay) _sleep;
+  final int _maxAttemptsPerUrl;
+
+  /// Загружает подписку, перебирая [primaryUrl] и [fallbackUrls] с ретраями.
+  ///
+  /// Throws: [SubscriptionFetchException] при исчерпании всех URL и попыток.
+  Future<SubscriptionFetchResult> fetch(
+    String primaryUrl, {
+    List<String> fallbackUrls = const <String>[],
+  }) async {
+    final candidates = _buildCandidateUrls(primaryUrl, fallbackUrls);
+    if (candidates.isEmpty) {
+      throw const SubscriptionFetchException(
+        SubscriptionFetchErrorKind.network,
+      );
+    }
+
+    SubscriptionFetchException? lastError;
+    for (final url in candidates) {
+      final outcome = await _fetchSingleUrlWithRetries(url);
+      if (outcome.result != null) {
+        return outcome.result!;
+      }
+      final err = outcome.error!;
+      lastError = _moreSpecificError(lastError, err);
+      // 401/403 — явный отказ по ключу/устройству; резервный домен не поможет.
+      if (err.kind == SubscriptionFetchErrorKind.accessDenied) {
+        throw err;
+      }
+    }
+
+    throw lastError ??
+        const SubscriptionFetchException(SubscriptionFetchErrorKind.network);
+  }
+
+  Future<({SubscriptionFetchResult? result, SubscriptionFetchException? error})>
+      _fetchSingleUrlWithRetries(String url) async {
+    SubscriptionFetchException? lastError;
+    for (var attempt = 1; attempt <= _maxAttemptsPerUrl; attempt++) {
+      try {
+        final response = await _httpGet(
+          url,
+          Options(
+            responseType: ResponseType.plain,
+            connectTimeout: SubscriptionConstants.httpConnectTimeout,
+            receiveTimeout: SubscriptionConstants.httpTimeout,
+            sendTimeout: SubscriptionConstants.httpTimeout,
+            validateStatus: (_) => true,
+          ),
+        );
+        final status = response.statusCode ?? 0;
+        if (status >= 200 && status < 300) {
+          final body = response.data ?? '';
+          if (body.trim().isEmpty) {
+            lastError = SubscriptionFetchException(
+              SubscriptionFetchErrorKind.serverError,
+              statusCode: status,
+            );
+            if (attempt < _maxAttemptsPerUrl) {
+              await _sleep(_backoffDelay(attempt));
+              continue;
+            }
+            return (result: null, error: lastError);
+          }
+          return (
+            result: _parseSuccess(url, body, response.headers),
+            error: null,
+          );
+        }
+
+        lastError = _classifyStatus(status);
+        if (_isRetryableStatus(status) && attempt < _maxAttemptsPerUrl) {
+          final retryAfter = _parseRetryAfter(response.headers);
+          await _sleep(retryAfter ?? _backoffDelay(attempt));
+          continue;
+        }
+        return (result: null, error: lastError);
+      } on DioException catch (e) {
+        lastError = _classifyDioError(e);
+        if (_isRetryableDioError(e) && attempt < _maxAttemptsPerUrl) {
+          await _sleep(_backoffDelay(attempt));
+          continue;
+        }
+        return (result: null, error: lastError);
+      }
+    }
+    return (
+      result: null,
+      error: lastError ??
+          const SubscriptionFetchException(SubscriptionFetchErrorKind.network),
+    );
+  }
+
+  SubscriptionFetchResult _parseSuccess(
+    String url,
+    String body,
+    Headers headers,
+  ) {
+    final fallbackHeader = headers.value('fallback-url');
+    final validatedFallback = _sanitizeCandidateUrl(
+      fallbackHeader,
+      allowHttpInDebug: false,
+    );
+    final newDomainHeader = headers.value('new-domain');
+    final newDomainUrl = _applyNewDomain(url, newDomainHeader);
+    return SubscriptionFetchResult(
+      body: body,
+      resolvedUrl: url,
+      fallbackUrls: validatedFallback == null || validatedFallback == url
+          ? const <String>[]
+          : <String>[validatedFallback],
+      newDomainUrl: newDomainUrl,
+    );
+  }
+
+  static List<String> _buildCandidateUrls(
+    String primaryUrl,
+    List<String> fallbackUrls,
+  ) {
+    final seen = <String>{};
+    final result = <String>[];
+    final primary = _sanitizeCandidateUrl(primaryUrl, allowHttpInDebug: true);
+    if (primary != null && seen.add(primary)) {
+      result.add(primary);
+    }
+    for (final raw in fallbackUrls) {
+      final clean = _sanitizeCandidateUrl(raw, allowHttpInDebug: false);
+      if (clean != null && seen.add(clean)) {
+        result.add(clean);
+      }
+    }
+    return result;
+  }
+
+  static String? _sanitizeCandidateUrl(
+    String? raw, {
+    required bool allowHttpInDebug,
+  }) {
+    if (raw == null) return null;
+    final clean = VpnSubscriptionUrl.sanitizeUrl(raw);
+    if (clean.isEmpty) return null;
+    final uri = Uri.tryParse(clean);
+    if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
+    if (uri.userInfo.isNotEmpty) return null;
+    final isAllowedScheme = uri.isScheme('https') ||
+        (allowHttpInDebug && kDebugMode && uri.isScheme('http'));
+    return isAllowedScheme ? clean : null;
+  }
+
+  static String? _applyNewDomain(String currentUrl, String? rawDomain) {
+    final domain = rawDomain?.trim();
+    if (domain == null ||
+        domain.isEmpty ||
+        domain.length > 253 ||
+        domain.contains(RegExp(r'[/:?#@\s]'))) {
+      return null;
+    }
+    final uri = Uri.tryParse(currentUrl);
+    if (uri == null ||
+        uri.host.isEmpty ||
+        uri.host.toLowerCase() == domain.toLowerCase()) {
+      return null;
+    }
+    return uri.replace(host: domain).toString();
+  }
+
+  static Duration? _parseRetryAfter(Headers headers) {
+    final raw = headers.value('retry-after')?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    final seconds = int.tryParse(raw);
+    if (seconds == null || seconds <= 0) return null;
+    final clamped = Duration(seconds: seconds);
+    return clamped > SubscriptionConstants.httpMaxRetryAfter
+        ? SubscriptionConstants.httpMaxRetryAfter
+        : clamped;
+  }
+
+  Duration _backoffDelay(int attempt) => Duration(
+        milliseconds:
+            SubscriptionConstants.httpRetryBaseDelay.inMilliseconds * attempt,
+      );
+
+  static bool _isRetryableStatus(int status) =>
+      status == 429 || status == 502 || status == 503 || status == 504;
+
+  static bool _isRetryableDioError(DioException e) => switch (e.type) {
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.receiveTimeout ||
+        DioExceptionType.connectionError ||
+        DioExceptionType.unknown =>
+          true,
+        DioExceptionType.badResponse =>
+          _isRetryableStatus(e.response?.statusCode ?? 0),
+        _ => false,
+      };
+
+  static SubscriptionFetchException _classifyStatus(int status) {
+    if (status == 401 || status == 403) {
+      return SubscriptionFetchException(
+        SubscriptionFetchErrorKind.accessDenied,
+        statusCode: status,
+      );
+    }
+    if (status == 404 || status == 410) {
+      return SubscriptionFetchException(
+        SubscriptionFetchErrorKind.notFound,
+        statusCode: status,
+      );
+    }
+    if (status >= 500 || status == 429) {
+      return SubscriptionFetchException(
+        SubscriptionFetchErrorKind.serverError,
+        statusCode: status,
+      );
+    }
+    return SubscriptionFetchException(
+      SubscriptionFetchErrorKind.network,
+      statusCode: status,
+    );
+  }
+
+  static SubscriptionFetchException _classifyDioError(DioException e) {
+    final status = e.response?.statusCode;
+    if (status != null && status > 0) {
+      return _classifyStatus(status);
+    }
+    return const SubscriptionFetchException(SubscriptionFetchErrorKind.network);
+  }
+
+  static SubscriptionFetchException _moreSpecificError(
+    SubscriptionFetchException? prev,
+    SubscriptionFetchException next,
+  ) {
+    if (prev == null) return next;
+    int rank(SubscriptionFetchErrorKind k) => switch (k) {
+          SubscriptionFetchErrorKind.accessDenied => 4,
+          SubscriptionFetchErrorKind.notFound => 3,
+          SubscriptionFetchErrorKind.serverError => 2,
+          SubscriptionFetchErrorKind.network => 1,
+        };
+    return rank(next.kind) >= rank(prev.kind) ? next : prev;
+  }
+
+  static Future<Response<String>> _defaultHttpGet(
+    String url,
+    Options options,
+  ) =>
+      HttpConnectionPool.instance.client.get<String>(url, options: options);
+}

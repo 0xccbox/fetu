@@ -20,4 +20,10 @@ abstract final class ProtocolConstants {
 
   /// Порог потерь пакетов (в процентах) для ухода с UDP на TCP-стелс.
   static const double maxUdpPacketLossPercent = 15.0;
+
+  /// Имитация установки туннеля в UI-моке (без сетевого ядра).
+  static const Duration mockConnectDelay = Duration(seconds: 2);
+
+  /// Имитация отключения туннеля в UI-моке.
+  static const Duration mockDisconnectDelay = Duration(seconds: 1);
 }

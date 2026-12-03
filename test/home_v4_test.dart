@@ -30,8 +30,14 @@ Finder get _button => find.byType(ConnectionButton);
 Finder get _compact => find.byType(CompactConnectButton);
 Finder get _dashboard => find.byType(ConnectionStatusWidget);
 Finder get _panel => find.byType(ConnectionPanel);
-CountryFlag _panelFlag(WidgetTester tester) => tester.widget<CountryFlag>(
-      find.descendant(of: _panel, matching: find.byType(CountryFlag)).first,
+CountryFlag _tileFlag(WidgetTester tester, String name) =>
+    tester.widget<CountryFlag>(
+      find
+          .descendant(
+            of: find.widgetWithText(ServerSelectionTile, name),
+            matching: find.byType(CountryFlag),
+          )
+          .first,
     );
 
 void main() {
@@ -39,13 +45,15 @@ void main() {
 
   setUp(() => setUpHomeDependencies());
 
-  testWidgets('без подписки дашборд сверху, за ним круглая кнопка добавления', (
+  testWidgets(
+      'без подписки дашборд сверху, за ним круглая кнопка подключения и список',
+      (
     tester,
   ) async {
     await bootHome(tester, const Size(405, 888));
     expect(_button.hitTestable(), findsOneWidget);
-    expect(connectionLabel(tester), 'Add subscription');
-    expect(find.text('No available servers'), findsNothing);
+    expect(connectionLabel(tester), 'Connect');
+    expect(find.text('No available servers'), findsOneWidget);
     final dashboardRect = tester.getRect(_dashboard);
     final buttonRect = tester.getRect(_button);
     expect(buttonRect.top, greaterThan(dashboardRect.bottom));
@@ -86,7 +94,11 @@ void main() {
       find.descendant(of: _dashboard, matching: find.byType(CountryFlag)),
       findsNothing,
     );
-    expect(_panelFlag(tester).country, 'DE');
+    expect(
+      find.descendant(of: _panel, matching: find.byType(CountryFlag)),
+      findsNothing,
+    );
+    expect(_tileFlag(tester, 'Berlin-01').country, 'DE');
 
     final notice = find.text(_message);
     final title = find.text('Test VPN');
@@ -136,7 +148,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(_button.hitTestable(), findsOneWidget);
     expect(_compact.hitTestable(), findsNothing);
-    expect(_panelFlag(tester).country, 'JP');
+    await tester.scrollUntilVisible(
+      find.widgetWithText(ServerSelectionTile, 'Tokyo-8'),
+      120,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(_tileFlag(tester, 'Tokyo-8').country, 'JP');
     expect(tester.takeException(), isNull);
   });
 
@@ -221,8 +239,12 @@ void main() {
     'на Windows отображается локальный флаг выбранного сервера',
     (tester) async {
       await bootHome(tester, const Size(900, 540), subscription: _fixture());
-      final flag =
-          find.descendant(of: _panel, matching: find.byType(CountryFlag)).first;
+      final flag = find
+          .descendant(
+            of: find.byType(ServerSelectionTile),
+            matching: find.byType(CountryFlag),
+          )
+          .first;
       final loader = find.descendant(
         of: flag,
         matching: find.byWidgetPredicate((widget) => widget is FutureBuilder),
@@ -264,6 +286,12 @@ void main() {
     expect(_dashboard.hitTestable(), findsNothing);
 
     await GetIt.instance<SubscriptionController>().remove();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      _button,
+      -120,
+      scrollable: verticalScrollable,
+    );
     await tester.pumpAndSettle();
     await tester.tap(_button.hitTestable());
     await tester.pumpAndSettle();
@@ -336,7 +364,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.currentState, vpn.ConnectionState.connected);
     expect(connectionLabel(tester), 'Disconnect');
-    expect(_panelFlag(tester).country, 'DE');
+    expect(_tileFlag(tester, 'Berlin-01').country, 'DE');
     await tester.tap(_button.hitTestable());
     await tester.pump();
     expect(session.currentState, vpn.ConnectionState.disconnecting);
@@ -389,14 +417,22 @@ void main() {
     final tile = tester.widget<ServerSelectionTile>(
       find.byType(ServerSelectionTile).hitTestable(),
     );
+    // Тестовая сессия не передаёт origin, поэтому карточка не помечается
+    // активной, но выбор другого сервера при подключении уже разрешён.
     expect(tile.active, isFalse);
-    expect(tile.onTap, isNull);
+    expect(tile.onTap, isNotNull);
     expect(connectionLabel(tester), 'Disconnect');
     final action = find.bySemanticsLabel('Disconnect, $title');
     expect(action, findsOneWidget);
     expect(tester.getSemantics(action).getSemanticsData().value, '00:02:04');
-    expect(_panelFlag(tester).country, 'DE');
     expect(timer.hitTestable(), findsOneWidget);
+    final scroll = tester.state<ScrollableState>(verticalScrollable).position;
+    scroll.jumpTo(scroll.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final compactFlag = tester.widget<CountryFlag>(
+      find.descendant(of: _compact, matching: find.byType(CountryFlag)).first,
+    );
+    expect(compactFlag.country, 'DE');
     expect(tester.takeException(), isNull);
   });
 
