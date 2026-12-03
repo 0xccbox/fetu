@@ -38,6 +38,7 @@
   "protocolAutoHint": "Сначала быстрый канал, при сбое — резервный",
   "protocolUdpHint": "Быстрый канал: меньше задержка",
   "protocolTcpHint": "Надёжный канал: лучше обходит блокировки",
+  "protocolMenuCurrent": "Сейчас работает",
   "homeProviderTelegram": "Telegram",
   "homeProviderBot": "Бот",
   "homeProviderWebsite": "Сайт",

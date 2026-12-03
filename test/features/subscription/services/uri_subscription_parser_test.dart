@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/singbox_config_generator.dart';
+import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/features/subscription/services/uri_subscription_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -216,6 +217,99 @@ void main() {
         ProtocolType.hysteria2,
         ProtocolType.anytls,
       ]);
+    });
+  });
+
+  group('UriSubscriptionParser — стабильная идентичность узлов', () {
+    const hy2 =
+        'hy2://hy-pw@node-a.example:8448?sni=tls-a.example#%F0%9F%87%B1%F0%9F%87%BB%20Sample%20Node';
+    const anytls =
+        'anytls://any-pw@node-a.example:8448?sni=tls-a.example#%F0%9F%87%B1%F0%9F%87%BB%20Sample%20Node%20%E2%80%A2%20TCP';
+    const vless =
+        'vless://11111111-1111-1111-1111-111111111111@1.2.3.4:443?type=raw&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sni=www.microsoft.com#%F0%9F%87%A9%F0%9F%87%AA%20Germany';
+
+    test('перестановка строк не меняет id узлов', () {
+      final first = UriSubscriptionParser.tryParse('$hy2\n$vless')!;
+      final second = UriSubscriptionParser.tryParse('$vless\n$hy2')!;
+
+      final firstIds = first.nodes.map((n) => n.id).toSet();
+      final secondIds = second.nodes.map((n) => n.id).toSet();
+      expect(firstIds, secondIds);
+      // Один сервер (hy2+anytls) склеен, отдельный vless — свой узел.
+      expect(first.nodes, hasLength(2));
+    });
+
+    test('id не содержит адрес сервера открытым текстом', () {
+      final sub = UriSubscriptionParser.tryParse(hy2)!;
+      final id = sub.nodes.single.id;
+      expect(id, isNot(contains('node-a')));
+      expect(id, isNot(contains('example')));
+      expect(id, startsWith('hysteria2-'));
+    });
+
+    test('один и тот же host:port:type под разными именами сливается', () {
+      const a =
+          'hy2://pw1@de.example.com:443?sni=de.example.com#%F0%9F%87%A9%F0%9F%87%AA%20Germany';
+      const b =
+          'hy2://pw2@de.example.com:443?sni=de.example.com#%F0%9F%87%A9%F0%9F%87%AA%20Germany%20Backup';
+
+      final sub = UriSubscriptionParser.tryParse('$a\n$b');
+      expect(sub, isNotNull);
+      expect(sub!.nodes, hasLength(1));
+      expect(sub.nodes.single.protocols, hasLength(1));
+    });
+
+    test('слияние по id и по имени конфлюэнтно при любом порядке строк', () {
+      // hy2 под разными именами (одинаковый id) + anytls с тем же именем,
+      // что и второй hy2 (группировка по host+имени).
+      const x =
+          'hy2://pw1@de.example.com:443?sni=de.example.com#%F0%9F%87%A9%F0%9F%87%AA%20Alpha';
+      const y =
+          'hy2://pw2@de.example.com:443?sni=de.example.com#%F0%9F%87%A9%F0%9F%87%AA%20Beta';
+      const z =
+          'anytls://pw3@de.example.com:8443?sni=de.example.com#%F0%9F%87%A9%F0%9F%87%AA%20Beta';
+
+      String profile(List<SubscriptionNode> nodes) => [
+            for (final node in nodes)
+              '${node.id}:'
+                  '${(node.protocols.map((p) => p.type).toList()..sort()).join(',')}',
+          ].join(';');
+
+      final orders = [
+        [x, y, z],
+        [x, z, y],
+        [y, x, z],
+        [y, z, x],
+        [z, x, y],
+        [z, y, x],
+      ];
+      final profiles = {
+        for (final order in orders)
+          order.join('|'):
+              profile(UriSubscriptionParser.tryParse(order.join('\n'))!.nodes),
+      };
+      expect(
+        profiles.values.toSet().length,
+        1,
+        reason: 'все порядки дают один профиль',
+      );
+      final only = profiles.values.first;
+      // Один узел: hy2 и anytls одного сервера склеены, TCP-канал сохранён.
+      expect(only, contains('hysteria2'));
+      expect(only, contains('anytls'));
+      expect(only.split(';').length, 1);
+    });
+
+    test('изменение порядка строк не ломает id после обновления подписки', () {
+      final before = UriSubscriptionParser.tryParse('$hy2\n$anytls\n$vless')!;
+
+      // Обновление: vless переехал в начало, anytls поменялся местами с hy2.
+      final after = UriSubscriptionParser.tryParse('$vless\n$anytls\n$hy2')!;
+
+      String keyOf(SubscriptionNode n) => '${n.id}:${n.name}';
+      final beforeKeys = before.nodes.map(keyOf).toSet();
+      final afterKeys = after.nodes.map(keyOf).toSet();
+      expect(afterKeys, beforeKeys);
     });
   });
 }

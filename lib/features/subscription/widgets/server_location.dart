@@ -18,6 +18,31 @@ String serverDisplayName(SubscriptionNode node) {
   return name.isEmpty ? node.id : name;
 }
 
+/// Название узла в контексте списка: при коллизии одинаковых названий
+/// добавляет различитель — город, иначе хост, иначе хвост id.
+///
+/// Без коллизии возвращается обычное [serverDisplayName], чтобы список
+/// оставался минималистичным (AGENTS.md, правило 19).
+String serverDisplayNameIn(
+  SubscriptionNode node,
+  Iterable<SubscriptionNode> siblings,
+) {
+  final base = serverDisplayName(node);
+  final collision = siblings.any(
+    (other) => !identical(other, node) && serverDisplayName(other) == base,
+  );
+  if (!collision) return base;
+
+  final city = node.city?.trim() ?? '';
+  if (city.isNotEmpty) return '$base · $city';
+
+  final host = node.primaryAddress ?? '';
+  if (host.isNotEmpty) return '$base · $host';
+
+  final id = node.id;
+  return '$base · ${id.length > 6 ? id.substring(id.length - 6) : id}';
+}
+
 /// Проверяет и нормализует двухбуквенный код страны.
 String? normalizeCountryCode(String? country) {
   final code = country?.trim().toUpperCase();

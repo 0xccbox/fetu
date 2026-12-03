@@ -7,6 +7,8 @@ import 'package:fetu/features/connection/widgets/smart_selection_button.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:fetu/features/subscription/widgets/node_protocol_menu.dart';
+import 'package:fetu/features/subscription/widgets/server_entry.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -288,15 +290,43 @@ void main() {
     expect(tester.widget<ServerSelectionTile>(_tile('Tokyo')).selected, isTrue);
   });
 
-  testWidgets(
-      'в расширенном режиме карточки серверов показывают город и протоколы',
+  testWidgets('в расширенном режиме карточка показывает город и меню канала',
       (tester) async {
     await setUpHomeDependencies(tcpProbe: _probe);
     await GetIt.instance<SettingsController>()
         .setMode(UiExperienceMode.advanced);
     await bootHome(tester, _window, subscription: _fixture());
 
-    expect(find.textContaining('Hysteria 2'), findsWidgets);
+    // Город остаётся в подписи карточки.
+    expect(find.text('Amsterdam'), findsWidgets);
+
+    // Протоколы — в компактном меню канала прямо на карточке.
+    final menu = find.descendant(
+      of: find.byType(ServerEntry),
+      matching: find.byType(NodeProtocolMenu),
+    );
+    await tester.scrollUntilVisible(
+      menu.first,
+      120,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(menu.first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Auto'), findsWidgets);
+    expect(find.text('Hysteria 2'), findsOneWidget);
+  });
+
+  testWidgets('в простом режиме на карточках нет протокольного UI', (
+    tester,
+  ) async {
+    await setUpHomeDependencies(tcpProbe: _probe);
+    await bootHome(tester, _window, subscription: _fixture());
+
+    expect(find.byType(NodeProtocolMenu), findsNothing);
+    // Карточки остались кликабельными, шеврон на месте.
+    expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
   });
 }
 

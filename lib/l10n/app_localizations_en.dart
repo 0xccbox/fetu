@@ -121,6 +121,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get protocolTcpHint => 'Reliable channel: better against blocking';
 
   @override
+  String get protocolMenuCurrent => 'Active now';
+
+  @override
   String get homeProviderTelegram => 'Telegram';
 
   @override
