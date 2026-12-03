@@ -17,6 +17,7 @@ import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
 import 'package:fetu/features/servers/services/smart_node_scorer.dart';
+import 'package:fetu/features/servers/services/smart_select_api_client.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/subscription_keys.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
@@ -35,6 +36,7 @@ final GetIt sl = GetIt.instance;
 Future<void> setupTestDependencies({
   SubscriptionFetcher? fetcher,
   TcpPingProbe? tcpProbe,
+  SmartSelectApiHandler? smartSelectHandler,
 }) async {
   // Виджет-тесты мокируют MethodChannel: на Windows-хосте не должен
   // подниматься настоящий адаптер sing-box.exe.
@@ -123,15 +125,24 @@ Future<void> setupTestDependencies({
     storage: testStorage,
     fingerprintProvider: () async => 'test:default',
   );
+  final roamingController = NetworkRoamingController(
+    memory: networkMemory,
+    storage: testStorage,
+  );
   final scorer = SmartNodeScorer(
     pingService: pingService,
     networkMemory: networkMemory,
-    apiFetcher: (_) async => null,
+    // Умный выбор без бэкенда: по умолчанию провайдер молчит, работает
+    // локальный скоринг; тесты подменяют обработчик.
+    apiClient: SmartSelectApiClient(
+      handler: smartSelectHandler ?? (_) async => null,
+    ),
   );
   final serverListController = ServerListController(
     pingService: pingService,
     scorer: scorer,
     networkMemory: networkMemory,
+    roamingController: roamingController,
     subscriptionProvider: () => sl<SubscriptionController>().subscription,
   )..syncWithSubscription(subscriptionController.subscription);
   subscriptionController.addListener(
@@ -143,11 +154,6 @@ Future<void> setupTestDependencies({
   sl.registerLazySingleton<NetworkProfileMemory>(() => networkMemory);
   sl.registerLazySingleton<SmartNodeScorer>(() => scorer);
   sl.registerLazySingleton<ServerListController>(() => serverListController);
-
-  final roamingController = NetworkRoamingController(
-    memory: networkMemory,
-    storage: testStorage,
-  );
   sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
 
   // 8. Регистрируем контроллер диагностики (ФАЗА 10): зонд без сети.

@@ -6,6 +6,7 @@ import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/connection/widgets/compact_connect_button.dart';
 import 'package:fetu/features/connection/widgets/connection_button.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
+import 'package:fetu/features/servers/services/smart_select_api_client.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
@@ -23,8 +24,13 @@ const _channel = MethodChannel('com.fetu.app/method_channel');
 Future<void> setUpHomeDependencies({
   TcpPingProbe? tcpProbe,
   SubscriptionFetcher? fetcher,
+  SmartSelectApiHandler? smartSelectHandler,
 }) async {
-  await setupTestDependencies(tcpProbe: tcpProbe, fetcher: fetcher);
+  await setupTestDependencies(
+    tcpProbe: tcpProbe,
+    fetcher: fetcher,
+    smartSelectHandler: smartSelectHandler,
+  );
   await GetIt.instance<SettingsController>().setMode(UiExperienceMode.simple);
 }
 

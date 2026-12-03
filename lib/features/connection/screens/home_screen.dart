@@ -24,6 +24,7 @@ import '../widgets/compact_connect_button.dart';
 import '../widgets/connection_panel.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_connection_header.dart';
+import '../widgets/home_wide_row.dart';
 import '../widgets/provider_links_bar.dart';
 import '../widgets/smart_selection_button.dart';
 
@@ -38,28 +39,19 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   static const _wideBreakpoint = 600.0;
-  static const _contentWidth = 1120.0;
-  static const _columnGap = 1.0;
   static const _scrollDuration = Duration(milliseconds: 300);
 
   final _mobileScroll = ScrollController();
   final _wideScroll = ScrollController();
   final _firstServer = FocusNode();
   final _serversAnchor = GlobalKey();
-  ({Subscription source, SubscriptionNode node, bool smart})? _selection;
+  ({
+    Subscription source,
+    SubscriptionNode node,
+    bool smart,
+    ProtocolType? protocol
+  })? _selection;
   int _selectionRevision = 0;
-
-  static String? _advancedNodeSubtitle(SubscriptionNode node) {
-    final city = node.city?.trim() ?? '';
-    final protocols = node.supportedProtocolTypes;
-    // Для мульти-протокольных узлов каналы показаны чипами — не дублируем.
-    final protocol = protocols.length == 1 ? protocols.single.displayName : '';
-    final parts = [
-      if (city.isNotEmpty) city,
-      if (protocol.isNotEmpty) protocol,
-    ];
-    return parts.isEmpty ? null : parts.join(' · ');
-  }
 
   @override
   void dispose() {
@@ -68,25 +60,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _firstServer.dispose();
     super.dispose();
   }
-
-  Widget _wideRow({
-    required Widget left,
-    required Widget middle,
-    required Widget right,
-  }) =>
-      Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _contentWidth),
-          child: Row(
-            children: [
-              Expanded(child: left),
-              middle,
-              Expanded(child: right),
-            ],
-          ),
-        ),
-      );
 
   Future<void> _showServers({
     required bool wide,
@@ -207,12 +180,39 @@ class _HomeScreenState extends State<HomeScreen> {
             ? connection.currentNode?.protocol
             : null;
 
-    List<ServerNode> candidatesFor(SubscriptionNode node) =>
-        node.toProtocolCandidates(preferred: protocolForNode(node));
+    /// Кандидаты подключения узла в порядке применения.
+    ///
+    /// Приоритет предпочтения: ручное закрепление → подсказка умного
+    /// выбора от бэкенда → лучший канал для текущей сети («Авто») →
+    /// порядок провайдера.
+    Future<List<ServerNode>> candidatesFor(SubscriptionNode node) async {
+      final selection = _selection;
+      final smartHint = selection != null &&
+              selection.smart &&
+              identical(selection.node, node)
+          ? selection.protocol
+          : null;
+      final preferred = protocolForNode(node) ??
+          smartHint ??
+          await servers.autoProtocolFor(
+            node,
+            subscription: subscription,
+          );
+      return node.toProtocolCandidates(preferred: preferred);
+    }
 
     Future<void> switchToNode(SubscriptionNode node) async {
-      final candidates = candidatesFor(node);
-      if (candidates.isEmpty) return;
+      // Revision фиксируется до сетевого зонда «Авто»: если пользователь
+      // успел выбрать другой узел, устаревшее переключение отменяется,
+      // чтобы не перетереть свежий выбор.
+      final revision = _selectionRevision;
+      final candidates = await candidatesFor(node);
+      if (!mounted ||
+          _selectionRevision != revision ||
+          !identical(_selection?.node, node)) {
+        return;
+      }
+      if (candidates.isEmpty || !connection.state.isActive) return;
       final switched = await connection.switchNode(
         candidates.first,
         fallbackNodes: candidates.skip(1).toList(growable: false),
@@ -222,13 +222,22 @@ class _HomeScreenState extends State<HomeScreen> {
       if (switched) await servers.rememberServer(node);
     }
 
-    void select(SubscriptionNode node, {bool smart = false}) {
+    void select(
+      SubscriptionNode node, {
+      bool smart = false,
+      ProtocolType? protocol,
+    }) {
       if (subscription == null || !canSelect(subscription)) return;
       final active = state.isActive;
       if (active && identical(current, node)) return;
       setState(() {
         _selectionRevision++;
-        _selection = (source: subscription, node: node, smart: smart);
+        _selection = (
+          source: subscription,
+          node: node,
+          smart: smart,
+          protocol: protocol,
+        );
       });
       if (active) unawaited(switchToNode(node));
     }
@@ -285,7 +294,12 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         return;
       }
-      select(best, smart: true);
+      // Подсказка канала от бэкенда — первым кандидатом подключения.
+      select(
+        best,
+        smart: true,
+        protocol: servers.lastSmartResult?.protocolHint,
+      );
     }
 
     final canChoose = subscription != null && canSelect(subscription);
@@ -297,16 +311,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     selected != null &&
                     identical(selected, servers.lastSmartResult?.server.node),
                 isLoading: servers.isMeasuring,
+                statusText: servers.lastSmartResult?.reasonText,
                 onTap: canChoose ? () => smartSelect(subscription) : null,
               )
             : null;
-    final updateStatus = switch (subscriptions.refreshStatus) {
-      null => null,
-      (inProgress: true, error: _) => l10n.homeUpdatingSubscription,
-      (inProgress: false, error: null) => l10n.homeSubscriptionUpdated,
-      (inProgress: false, error: final error?) =>
-        subscriptionErrorMessage(l10n, error),
-    };
+    final updateStatus = subscriptionUpdateStatusMessage(
+      l10n,
+      subscriptions.refreshStatus,
+    );
     final onAdd =
         subscriptions.restoreFailed ? null : () => addSubscriptionFlow(context);
     void manageSubscription() => Navigator.of(context).push(
@@ -333,7 +345,7 @@ class _HomeScreenState extends State<HomeScreen> {
       sessionOnly: subscriptions.sessionOnly,
       smartSelectionWidget: smartButton,
       latencyForNode: servers.latencyForNodeInstance,
-      subtitleForNode: isAdvancedMode ? _advancedNodeSubtitle : null,
+      subtitleForNode: isAdvancedMode ? advancedNodeSubtitle : null,
       mode:
           isAdvancedMode ? UiExperienceMode.advanced : UiExperienceMode.simple,
       protocolForNode: protocolForNode,
@@ -381,6 +393,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   (subscriptions.isLoading && !connection.state.isActive)) {
                 return;
               }
+              final node = selected;
+              var candidates = const <ServerNode>[];
               if (!connection.state.isActive) {
                 if (subscriptions.restoreFailed && !hasServers) {
                   return subscriptions.initialize();
@@ -389,17 +403,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     subscriptions.subscription?.isExpired == true) {
                   return addSubscriptionFlow(context);
                 }
-                if (selected == null) {
+                if (node == null) {
                   return _showServers(wide: wide, offset: offset);
                 }
                 if (subscription == null || !canSelect(subscription)) return;
                 // Запуск подключения закрепляет текущий выбор, даже при ошибке.
                 _selectionRevision++;
-                unawaited(servers.rememberServer(selected));
+                final revision = _selectionRevision;
+                unawaited(servers.rememberServer(node));
+                // Подбор канала «Авто» — сетевой зонд; если за это время
+                // пользователь выбрал другой узел, подключение отменяется.
+                candidates = await candidatesFor(node);
+                if (!mounted || _selectionRevision != revision) return;
               }
-              final node = selected;
-              final candidates =
-                  node == null ? const <ServerNode>[] : candidatesFor(node);
               await connection.toggle(
                 resolveNode: candidates.isNotEmpty
                     ? () => candidates.first
@@ -430,13 +446,13 @@ class _HomeScreenState extends State<HomeScreen> {
             );
 
             if (wide) {
-              return _wideRow(
+              return HomeWideRow(
                 left: CustomScrollView(
                   key: const PageStorageKey('wide-servers'),
                   controller: _wideScroll,
                   slivers: [list],
                 ),
-                middle: const VerticalDivider(width: _columnGap),
+                middle: const VerticalDivider(width: 1),
                 right: SingleChildScrollView(
                   primary: false,
                   child: panel,

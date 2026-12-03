@@ -121,6 +121,22 @@ class Subscription {
   bool get isSmartSelectionEnabled =>
       nodes.isNotEmpty && (branding?.smartSelectionEnabled ?? false);
 
+  /// Узлы для ручного выбора: без заглушек, скрытых умным выбором.
+  ///
+  /// Провайдер перечисляет их в `features.smart_selection.hide_node_ids`
+  /// (например «Автопилот»); скрываются только при включённом выборе,
+  /// из модели не удаляются (правило 9). Если скрыты все — показываем
+  /// все, чтобы не оставить пользователя без серверов.
+  List<SubscriptionNode> get selectableNodes {
+    final hidden = branding?.smartSelectionHiddenNodeIds;
+    if (hidden == null || hidden.isEmpty) return nodes;
+    if (!isSmartSelectionEnabled) return nodes;
+    final hiddenIds = hidden.toSet();
+    final visible =
+        nodes.where((node) => !hiddenIds.contains(node.id)).toList();
+    return visible.isEmpty ? nodes : List.unmodifiable(visible);
+  }
+
   /// Возвращает текстовое сообщение или объявление от VPN-сервиса (если указано).
   String? get providerMessage {
     final announcement = cabinet?.activeAnnouncements.firstOrNull;

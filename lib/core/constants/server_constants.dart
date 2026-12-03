@@ -1,4 +1,4 @@
-﻿/// Константы фичи серверов, скоринга и автоподбора (AGENTS.md, правило 12).
+/// Константы фичи серверов, скоринга и автоподбора (AGENTS.md, правило 12).
 abstract final class ServerConstants {
   /// Время жизни кэша пинга узлов (правило 22: 5 минут).
   static const Duration pingCacheTtl = Duration(minutes: 5);
@@ -11,6 +11,13 @@ abstract final class ServerConstants {
 
   /// Таймаут API-запроса умного выбора провайдера.
   static const Duration smartSelectApiTimeout = Duration(seconds: 4);
+
+  /// Время жизни кэша рекомендации умного выбора, если провайдер не
+  /// прислал `ttl_sec` (правило 12: не переиспользуем таймаут запроса).
+  static const Duration smartSelectDefaultCacheTtl = Duration(seconds: 90);
+
+  /// Короткий кэш «провайдер промолчал» — защита от серии тапов.
+  static const Duration smartSelectEmptyCacheTtl = Duration(seconds: 20);
 
   /// Максимум параллельных замеров узлов (до 4 потоков по спецификации).
   static const int maxConcurrentProbes = 4;

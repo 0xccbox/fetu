@@ -4,10 +4,12 @@ import 'package:fetu/core/constants/server_constants.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/models/node_health_score.dart';
+import 'package:fetu/features/servers/models/smart_select_api.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
 import 'package:fetu/features/servers/services/server_list_service.dart';
 import 'package:fetu/features/servers/services/smart_node_scorer.dart';
+import 'package:fetu/features/servers/services/smart_select_api_client.dart';
 import 'package:fetu/features/subscription/models/subscription.dart';
 import 'package:fetu/features/subscription/models/subscription_cascade.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
@@ -15,6 +17,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/subscription_fixtures.dart';
 import '../../../helpers/test_storage.dart';
+
+/// Заглушка API-клиента: отвечает фиксированным ответом или бросает
+/// исключение (эмуляция недоступности бэкенда).
+SmartSelectApiClient _apiClient(
+  Future<SmartSelectApiResponse?> Function(SmartSelectApiRequest) handler,
+) =>
+    SmartSelectApiClient(handler: handler);
+
+SmartSelectApiResponse _response(String serverId, {String? protocol}) =>
+    SmartSelectApiResponse(serverId: serverId, protocol: protocol);
 
 void main() {
   group('PingService (кэширование 5 минут)', () {
@@ -184,7 +196,7 @@ void main() {
       final scorer = SmartNodeScorer(
         pingService: pingService,
         networkMemory: memory,
-        apiFetcher: (_) async => null,
+        apiClient: _apiClient((_) async => null),
       );
 
       final slowNode = SubscriptionNode.fromJson({
@@ -227,7 +239,7 @@ void main() {
         () async {
       final scorer = SmartNodeScorer(
         pingService: PingService(tcpProbe: (_, __, ___) async => null),
-        apiFetcher: (_) async => 'exit',
+        apiClient: _apiClient((_) async => _response('exit')),
       );
       final node = SubscriptionNode.fromJson(validNode(id: 'exit'));
       final cascade = SubscriptionCascade.fromJson({
@@ -255,7 +267,7 @@ void main() {
         () async {
       final scorer = SmartNodeScorer(
         pingService: PingService(tcpProbe: (_, __, ___) async => null),
-        apiFetcher: (_) async => 'offline',
+        apiClient: _apiClient((_) async => _response('offline')),
       );
       final node = SubscriptionNode.fromJson(validNode(id: 'offline'));
 
@@ -276,7 +288,7 @@ void main() {
           tcpProbe: (host, _, __) async =>
               Duration(milliseconds: host == 'fast.example' ? 20 : 180),
         ),
-        apiFetcher: (_) async => 'shared',
+        apiClient: _apiClient((_) async => _response('shared')),
       );
       SubscriptionNode node(String host) => SubscriptionNode.fromJson({
             ...validNode(id: 'shared'),
@@ -311,7 +323,13 @@ void main() {
       final apiScorer = SmartNodeScorer(
         pingService: pingService,
         networkMemory: memory,
-        apiFetcher: (_) async => 'de-2',
+        apiClient: _apiClient(
+          (_) async => const SmartSelectApiResponse(
+            serverId: 'de-2',
+            protocol: 'naive',
+            reasonText: 'Свободнее на 40%',
+          ),
+        ),
       );
 
       final nodes = [
@@ -325,11 +343,14 @@ void main() {
       );
       expect(apiResult!.server.id, 'de-2');
       expect(apiResult.fromProviderApi, isTrue);
+      // Подсказка протокола поддерживается узлом → передаётся клиенту.
+      expect(apiResult.protocolHint, ProtocolType.naive);
+      expect(apiResult.reasonText, 'Свободнее на 40%');
 
       final fallbackScorer = SmartNodeScorer(
         pingService: pingService,
         networkMemory: memory,
-        apiFetcher: (_) async => throw StateError('API down'),
+        apiClient: _apiClient((_) async => throw StateError('API down')),
       );
       final fallbackResult = await fallbackScorer.selectBestNode(
         nodes,
@@ -337,6 +358,30 @@ void main() {
       );
       expect(fallbackResult!.fromProviderApi, isFalse);
       expect(fallbackResult.server.id, 'de-1');
+      expect(fallbackResult.protocolHint, isNull);
+      expect(fallbackResult.reasonText, isNull);
+    });
+
+    test('неподдерживаемая узлом подсказка протокола игнорируется', () async {
+      final scorer = SmartNodeScorer(
+        pingService: PingService(
+          tcpProbe: (_, __, ___) async => const Duration(milliseconds: 50),
+        ),
+        apiClient: _apiClient(
+          (_) async => const SmartSelectApiResponse(
+            serverId: 'de-1',
+            protocol: 'amneziaWg',
+          ),
+        ),
+      );
+      final node = SubscriptionNode.fromJson(validNode(id: 'de-1'));
+
+      final result = await scorer.selectBestNode(
+        [node],
+        smartSelectionUrl: 'https://api.example/smart',
+      );
+      expect(result!.fromProviderApi, isTrue);
+      expect(result.protocolHint, isNull);
     });
   });
 

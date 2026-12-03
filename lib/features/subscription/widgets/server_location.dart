@@ -43,6 +43,19 @@ String serverDisplayNameIn(
   return '$base · ${id.length > 6 ? id.substring(id.length - 6) : id}';
 }
 
+/// Подпись advanced-карточки: город; для одноканальных узлов — ещё и
+/// протокол (мульти-канальные показывают его в меню `NodeProtocolMenu`).
+String? advancedNodeSubtitle(SubscriptionNode node) {
+  final city = node.city?.trim() ?? '';
+  final protocols = node.supportedProtocolTypes;
+  final protocol = protocols.length == 1 ? protocols.single.displayName : '';
+  final parts = [
+    if (city.isNotEmpty) city,
+    if (protocol.isNotEmpty) protocol,
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
 /// Проверяет и нормализует двухбуквенный код страны.
 String? normalizeCountryCode(String? country) {
   final code = country?.trim().toUpperCase();

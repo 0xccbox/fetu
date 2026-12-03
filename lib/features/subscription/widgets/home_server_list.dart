@@ -5,15 +5,33 @@ import 'package:flutter/material.dart';
 import '../../connection/models/server_node.dart' show ProtocolType;
 import '../../settings/models/ui_experience_mode.dart';
 import '../models/subscription.dart';
+import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
 import 'server_entry.dart';
 import 'server_location.dart' show serverDisplayNameIn;
+import 'subscription_actions.dart' show subscriptionErrorMessage;
 
 /// Провайдер выбранного протокола узла (null — автоматический режим).
 typedef NodeProtocolPreference = ProtocolType? Function(SubscriptionNode node);
 
 /// Провайдер фактического протокола узла (null — узел не активен).
 typedef NodeActualProtocol = ProtocolType? Function(SubscriptionNode node);
+
+/// Текст статуса обновления подписки для заголовка списка.
+///
+/// null — статуса нет; отображается над списком один раз (не дублируется
+/// в панели подключения).
+String? subscriptionUpdateStatusMessage(
+  AppLocalizations l10n,
+  ({bool inProgress, SubscriptionError? error})? status,
+) =>
+    switch (status) {
+      null => null,
+      (inProgress: true, error: _) => l10n.homeUpdatingSubscription,
+      (inProgress: false, error: null) => l10n.homeSubscriptionUpdated,
+      (inProgress: false, error: final error?) =>
+        subscriptionErrorMessage(l10n, error),
+    };
 
 /// Сохраняет выбор протокола для узла.
 typedef NodeProtocolChoice = void Function(
@@ -132,7 +150,9 @@ class HomeServerList extends StatelessWidget {
         updateStatus ?? (loading ? l10n.homeLoadingSubscription : null);
     final nodes = expired
         ? const <SubscriptionNode>[]
-        : (subscription?.nodes ?? const <SubscriptionNode>[]);
+        // Ручной список без заглушек умного выбора («Автопилот»):
+        // провайдер перечисляет их в features.smart_selection.hide_node_ids.
+        : (subscription?.selectableNodes ?? const <SubscriptionNode>[]);
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(16, providerInfo != null ? 8 : 16, 16, 16),
       sliver: SliverMainAxisGroup(

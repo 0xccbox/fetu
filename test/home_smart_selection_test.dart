@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:fetu/features/connection/widgets/connection_button.dart';
 import 'package:fetu/features/connection/widgets/connection_panel.dart';
 import 'package:fetu/features/connection/widgets/smart_selection_button.dart';
+import 'package:fetu/features/servers/models/smart_select_api.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
@@ -327,6 +328,68 @@ void main() {
     expect(find.byType(NodeProtocolMenu), findsNothing);
     // Карточки остались кликабельными, шеврон на месте.
     expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+  });
+
+  testWidgets('узел-заглушка умного выбора скрыт из ручного списка', (
+    tester,
+  ) async {
+    await setUpHomeDependencies(tcpProbe: _probe);
+    final fixture = {
+      ...minimalSubscription(
+        nodes: [
+          _node('autopilot', 'Autopilot', 'auto.example'),
+          _node('berlin', 'Berlin', 'slow.example'),
+        ],
+      ),
+      'branding': {
+        'app_name': 'Fetu',
+        'features': {
+          'smart_selection': {
+            'enabled': true,
+            'hide_node_ids': ['autopilot'],
+          },
+        },
+      },
+    };
+    await bootHome(tester, _window, subscription: fixture);
+
+    // Заглушка не рендерится, обычный сервер остался.
+    expect(find.text('Autopilot'), findsNothing);
+    expect(find.widgetWithText(ServerSelectionTile, 'Berlin'), findsOneWidget);
+    expect(find.byType(SmartSelectionButton), findsOneWidget);
+  });
+
+  testWidgets('кнопка умного выбора показывает причину от провайдера', (
+    tester,
+  ) async {
+    await setUpHomeDependencies(
+      tcpProbe: _probe,
+      smartSelectHandler: (_) async => const SmartSelectApiResponse(
+        serverId: 'tokyo',
+        reasonText: 'Свободнее на 40%',
+      ),
+    );
+    final fixture = {
+      ...minimalSubscription(
+        nodes: [
+          _node('berlin', 'Berlin', 'slow.example'),
+          _node('tokyo', 'Tokyo', _fastHost),
+        ],
+      ),
+      'branding': {
+        'app_name': 'Fetu',
+        'features': {
+          'smart_selection': true,
+          'smart_selection_url': 'https://api.example/smart',
+        },
+      },
+    };
+    await bootHome(tester, _window, subscription: fixture);
+
+    await tester.tap(_smartButton.hitTestable());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Свободнее на 40%'), findsOneWidget);
   });
 }
 

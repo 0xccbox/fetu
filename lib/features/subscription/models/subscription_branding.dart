@@ -54,6 +54,7 @@ class SubscriptionBranding {
     this.privacyUrl,
     this.smartSelectionEnabled,
     this.smartSelectionUrl,
+    this.smartSelectionHiddenNodeIds = const <String>[],
   });
 
   /// Название приложения провайдера.
@@ -107,6 +108,11 @@ class SubscriptionBranding {
   /// Опциональный endpoint умного выбора от провайдера.
   final String? smartSelectionUrl;
 
+  /// Узлы, скрытые из ручного списка при включённом умном выборе
+  /// (`features.smart_selection.hide_node_ids`) — заглушки вроде
+  /// «Автопилот», дублирующие встроенную кнопку.
+  final List<String> smartSelectionHiddenNodeIds;
+
   /// Восстанавливает брендинг из JSON.
   factory SubscriptionBranding.fromJson(Map<String, dynamic> json) {
     final logo = json['logo'] is Map<String, dynamic>
@@ -122,6 +128,26 @@ class SubscriptionBranding {
     final features = json['features'] is Map<String, dynamic>
         ? json['features'] as Map<String, dynamic>
         : const <String, dynamic>{};
+
+    // Контракт v2.1: объектная форма smart_selection
+    // ({enabled, url, hide_node_ids}); старая форма — bool +
+    // smart_selection_url — сохраняет обратную совместимость.
+    final smart = features['smart_selection'];
+    final legacyUrl = features['smart_selection_url'] as String?;
+    bool? smartEnabled;
+    String? smartUrl;
+    List<String> hiddenIds = const <String>[];
+    if (smart is Map<String, dynamic>) {
+      smartEnabled = smart['enabled'] as bool? ?? true;
+      smartUrl = smart['url'] as String? ?? legacyUrl;
+      hiddenIds = List.unmodifiable([
+        for (final id in (smart['hide_node_ids'] as List? ?? const []))
+          if (id is String && id.trim().isNotEmpty) id.trim(),
+      ]);
+    } else if (smart is bool) {
+      smartEnabled = smart;
+      smartUrl = legacyUrl;
+    }
 
     return SubscriptionBranding(
       appName: json['app_name'] as String?,
@@ -143,8 +169,9 @@ class SubscriptionBranding {
       ]),
       termsUrl: json['terms_url'] as String?,
       privacyUrl: json['privacy_url'] as String?,
-      smartSelectionEnabled: features['smart_selection'] as bool?,
-      smartSelectionUrl: features['smart_selection_url'] as String?,
+      smartSelectionEnabled: smartEnabled,
+      smartSelectionUrl: smartUrl,
+      smartSelectionHiddenNodeIds: hiddenIds,
     );
   }
 
@@ -182,12 +209,26 @@ class SubscriptionBranding {
         },
         if (termsUrl != null) 'terms_url': termsUrl,
         if (privacyUrl != null) 'privacy_url': privacyUrl,
-        if (smartSelectionEnabled != null || smartSelectionUrl != null)
-          'features': {
-            if (smartSelectionEnabled != null)
-              'smart_selection': smartSelectionEnabled,
-            if (smartSelectionUrl != null)
-              'smart_selection_url': smartSelectionUrl,
-          },
+        if (smartSelectionEnabled != null ||
+            smartSelectionUrl != null ||
+            smartSelectionHiddenNodeIds.isNotEmpty)
+          'features': _smartSelectionToJson(),
+      };
+
+  /// Форма `smart_selection` в JSON: объект при `hide_node_ids`,
+  /// иначе прежний bool-вид (обратная совместимость сериализации).
+  Map<String, dynamic> _smartSelectionToJson() => {
+        if (smartSelectionHiddenNodeIds.isNotEmpty)
+          'smart_selection': {
+            'enabled': smartSelectionEnabled ?? true,
+            if (smartSelectionUrl != null) 'url': smartSelectionUrl,
+            'hide_node_ids': smartSelectionHiddenNodeIds,
+          }
+        else ...{
+          if (smartSelectionEnabled != null)
+            'smart_selection': smartSelectionEnabled,
+          if (smartSelectionUrl != null)
+            'smart_selection_url': smartSelectionUrl,
+        },
       };
 }
