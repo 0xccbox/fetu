@@ -64,7 +64,7 @@ class AboutAppSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Fetu VPN',
+                        l10n.appNameFull,
                         style: AppTypography.h3.copyWith(
                           color: textPrimary,
                           fontWeight: FontWeight.w700,
@@ -89,19 +89,19 @@ class AboutAppSheet extends StatelessWidget {
               color: theme.dividerColor.withOpacity(0.3),
             ),
             _InfoRow(
-              title: 'Сетевое ядро',
+              title: l10n.settingsAboutCoreTitle,
               value: 'sing-box 1.12',
               textPrimary: textPrimary,
               textSecondary: textSecondary,
             ),
             _InfoRow(
-              title: 'Протоколы',
+              title: l10n.settingsAboutProtocolsTitle,
               value: 'HY2 · AWG · Reality · Naive',
               textPrimary: textPrimary,
               textSecondary: textSecondary,
             ),
             _InfoRow(
-              title: 'Архитектура',
+              title: l10n.settingsAboutArchitectureTitle,
               value: 'Zero-Drop Live Reload & LKG',
               textPrimary: textPrimary,
               textSecondary: textSecondary,

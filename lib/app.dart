@@ -73,9 +73,10 @@ class FetuApp extends StatelessWidget {
             darkTheme: darkTheme,
             themeMode: themeController.flutterThemeMode,
             // Локализация RU/EN (AGENTS.md, правило 14): язык системы;
-            // неподдерживаемая локаль откатывается к шаблону (ru).
+            // неподдерживаемая локаль откатывается к основному языку (ru).
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            localeResolutionCallback: _resolveLocale,
             builder: (context, child) {
               if (child == null) return const SizedBox.shrink();
               if (!sl.isRegistered<FailoverOrchestrator>()) return child;
@@ -93,6 +94,15 @@ class FetuApp extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Выбирает локаль: язык системы, если он поддержан, иначе — русский.
+Locale _resolveLocale(Locale? locale, Iterable<Locale> supported) {
+  if (locale == null) return const Locale('ru');
+  for (final candidate in supported) {
+    if (candidate.languageCode == locale.languageCode) return candidate;
+  }
+  return const Locale('ru');
 }
 
 class _FailoverOverlay extends StatefulWidget {

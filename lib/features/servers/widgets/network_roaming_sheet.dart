@@ -10,6 +10,7 @@ import '../../../../design_system/typography/app_typography.dart';
 import '../../settings/controllers/settings_controller.dart';
 import '../../settings/models/ui_experience_mode.dart';
 import '../controllers/network_roaming_controller.dart';
+import '../models/network_kind.dart';
 import '../models/network_profile.dart';
 import '../models/network_snapshot.dart';
 
@@ -157,7 +158,7 @@ class _CurrentNetworkCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      snapshot.label,
+                      _networkLabel(l10n, snapshot),
                       style: AppTypography.labelLarge.copyWith(
                         color: textPrimary,
                         fontWeight: FontWeight.w700,
@@ -379,12 +380,15 @@ class _AdvancedProfilesSection extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          p.displayName,
+                          _networkKindLabel(l10n, p.kind),
                           style: AppTypography.labelLarge
                               .copyWith(color: textPrimary),
                         ),
                         Text(
-                          'Лучший: ${p.preferredProtocol?.displayName ?? "—"} · ${p.stats.length} замеров',
+                          l10n.networkRoamingHistoryBest(
+                            p.preferredProtocol?.displayName ?? '—',
+                            p.stats.length,
+                          ),
                           style: AppTypography.caption
                               .copyWith(color: textSecondary),
                         ),
@@ -398,3 +402,24 @@ class _AdvancedProfilesSection extends StatelessWidget {
     );
   }
 }
+
+/// Подпись текущей сети: тип локализуется, SSID подставляется как данные.
+String _networkLabel(AppLocalizations l10n, NetworkSnapshot snapshot) {
+  if (snapshot.kind == NetworkKind.wifi) {
+    final ssid = snapshot.ssid?.trim();
+    if (ssid != null && ssid.isNotEmpty) {
+      return l10n.networkKindWifiNamed(ssid);
+    }
+  }
+  return _networkKindLabel(l10n, snapshot.kind);
+}
+
+/// Подпись сети только по типу (для истории, где SSID обезличен).
+String _networkKindLabel(AppLocalizations l10n, NetworkKind kind) =>
+    switch (kind) {
+      NetworkKind.wifi => l10n.networkKindWifi,
+      NetworkKind.cellular => l10n.networkKindCellular,
+      NetworkKind.ethernet => l10n.networkKindEthernet,
+      NetworkKind.other => l10n.networkKindOther,
+      NetworkKind.none => l10n.networkKindNone,
+    };

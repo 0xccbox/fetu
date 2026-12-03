@@ -238,6 +238,9 @@
   "subErrorEnterUrl": "Enter the subscription URL",
   "subErrorNoUpdateUrl": "Update URL is not set",
   "subErrorNetwork": "Network unavailable or the subscription server did not respond",
+  "subErrorServerError": "Subscription server is temporarily unavailable — try again later",
+  "subErrorAccessDenied": "Subscription access denied (check device limit or key status)",
+  "subErrorNotFound": "Subscription not found or link expired",
   "subErrorLoadFailed": "Could not load the subscription",
   "subErrorBroken": "Saved subscription is corrupted",
   "subErrorSaveFailed": "Could not save the subscription",
@@ -383,5 +386,17 @@
   "networkRoamingClearHistory": "Clear network memory",
   "networkRoamingHistoryCleared": "Network memory cleared",
   "networkRoamingStatusActive": "Adaptive",
-  "networkRoamingStatusOff": "Disabled"
+  "networkRoamingStatusOff": "Disabled",
+
+  "appNameFull": "Fetu VPN",
+  "settingsAboutCoreTitle": "Network core",
+  "settingsAboutProtocolsTitle": "Protocols",
+  "settingsAboutArchitectureTitle": "Architecture",
+  "networkKindWifi": "Wi-Fi network",
+  "networkKindWifiNamed": "Wi-Fi ({ssid})",
+  "networkKindCellular": "Mobile data",
+  "networkKindEthernet": "Wired network",
+  "networkKindOther": "Other network",
+  "networkKindNone": "No connection",
+  "networkRoamingHistoryBest": "Best: {protocol} · {count} samples"
 }

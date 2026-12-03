@@ -12,7 +12,7 @@ class NetworkSnapshot {
   const NetworkSnapshot({
     required this.kind,
     required this.fingerprint,
-    required this.label,
+    this.ssid,
     this.carrier,
     this.isMetered = false,
     this.isCaptivePortal = false,
@@ -26,8 +26,9 @@ class NetworkSnapshot {
   /// Обезличенный отпечаток сети без геолокации (`wifi:<hash>`, `cell:<mcc_mnc>`, `eth:wired`, `none`).
   final String fingerprint;
 
-  /// Человекочитаемая метка для интерфейса.
-  final String label;
+  /// Имя Wi-Fi-сети (SSID) без кавычек. Только для отображения: подпись
+  /// строит UI через `AppLocalizations` по [kind] и [ssid].
+  final String? ssid;
 
   /// Название сотового оператора (если доступно).
   final String? carrier;
@@ -53,7 +54,6 @@ class NetworkSnapshot {
   static NetworkSnapshot disconnected({DateTime? now}) => NetworkSnapshot(
         kind: NetworkKind.none,
         fingerprint: 'none',
-        label: 'Нет подключения',
         timestamp: now ?? DateTime.now(),
       );
 
@@ -61,7 +61,7 @@ class NetworkSnapshot {
   NetworkSnapshot copyWith({
     NetworkKind? kind,
     String? fingerprint,
-    String? label,
+    String? ssid,
     String? carrier,
     bool? isMetered,
     bool? isCaptivePortal,
@@ -71,7 +71,7 @@ class NetworkSnapshot {
       NetworkSnapshot(
         kind: kind ?? this.kind,
         fingerprint: fingerprint ?? this.fingerprint,
-        label: label ?? this.label,
+        ssid: ssid ?? this.ssid,
         carrier: carrier ?? this.carrier,
         isMetered: isMetered ?? this.isMetered,
         isCaptivePortal: isCaptivePortal ?? this.isCaptivePortal,
@@ -84,7 +84,7 @@ class NetworkSnapshot {
       other is NetworkSnapshot &&
       other.kind == kind &&
       other.fingerprint == fingerprint &&
-      other.label == label &&
+      other.ssid == ssid &&
       other.carrier == carrier &&
       other.isMetered == isMetered &&
       other.isCaptivePortal == isCaptivePortal &&
@@ -94,7 +94,7 @@ class NetworkSnapshot {
   int get hashCode => Object.hash(
         kind,
         fingerprint,
-        label,
+        ssid,
         carrier,
         isMetered,
         isCaptivePortal,

@@ -17,7 +17,7 @@ void main() {
     NetworkSnapshot mockProbeResult = NetworkSnapshot(
       kind: NetworkKind.wifi,
       fingerprint: 'wifi:home',
-      label: 'Home Wi-Fi',
+      ssid: 'Home Wi-Fi',
       timestamp: DateTime.now(),
     );
 
@@ -58,7 +58,6 @@ void main() {
       mockProbeResult = NetworkSnapshot(
         kind: NetworkKind.cellular,
         fingerprint: 'cell:lte',
-        label: 'LTE',
         suggestedMtu: 1360,
         timestamp: DateTime.now(),
       );
@@ -96,7 +95,6 @@ void main() {
       mockProbeResult = NetworkSnapshot(
         kind: NetworkKind.cellular,
         fingerprint: 'cell:mobile',
-        label: 'Cellular',
         suggestedMtu: 1360,
         timestamp: DateTime.now(),
       );
@@ -119,7 +117,7 @@ void main() {
         return NetworkSnapshot(
           kind: NetworkKind.wifi,
           fingerprint: 'wifi:net_$callCount',
-          label: 'Wi-Fi $callCount',
+          ssid: 'Wi-Fi $callCount',
           timestamp: DateTime.now(),
         );
       });

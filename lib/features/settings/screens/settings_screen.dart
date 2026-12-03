@@ -60,8 +60,9 @@ class SettingsScreen extends StatelessWidget {
         : l10n.networkRoamingStatusOff;
 
     final realDelay = diag.realDelayMs;
-    final diagLabel =
-        realDelay != null ? '$realDelay мс' : l10n.diagnosticsTitle;
+    final diagLabel = realDelay != null
+        ? l10n.realDelayValue(realDelay)
+        : l10n.diagnosticsTitle;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,

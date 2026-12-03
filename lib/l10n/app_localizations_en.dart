@@ -493,12 +493,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ruleSourcePreset => 'preset';
 
   @override
-  String ruleEnabledSemantic(Object pattern) {
+  String ruleEnabledSemantic(String pattern) {
     return 'Rule $pattern is active';
   }
 
   @override
-  String ruleDisabledSemantic(Object pattern) {
+  String ruleDisabledSemantic(String pattern) {
     return 'Rule $pattern is disabled';
   }
 
@@ -762,6 +762,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get subErrorNetwork =>
       'Network unavailable or the subscription server did not respond';
+
+  @override
+  String get subErrorServerError =>
+      'Subscription server is temporarily unavailable — try again later';
+
+  @override
+  String get subErrorAccessDenied =>
+      'Subscription access denied (check device limit or key status)';
+
+  @override
+  String get subErrorNotFound => 'Subscription not found or link expired';
 
   @override
   String get subErrorLoadFailed => 'Could not load the subscription';
@@ -1242,4 +1253,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get networkRoamingStatusOff => 'Disabled';
+
+  @override
+  String get appNameFull => 'Fetu VPN';
+
+  @override
+  String get settingsAboutCoreTitle => 'Network core';
+
+  @override
+  String get settingsAboutProtocolsTitle => 'Protocols';
+
+  @override
+  String get settingsAboutArchitectureTitle => 'Architecture';
+
+  @override
+  String get networkKindWifi => 'Wi-Fi network';
+
+  @override
+  String networkKindWifiNamed(String ssid) {
+    return 'Wi-Fi ($ssid)';
+  }
+
+  @override
+  String get networkKindCellular => 'Mobile data';
+
+  @override
+  String get networkKindEthernet => 'Wired network';
+
+  @override
+  String get networkKindOther => 'Other network';
+
+  @override
+  String get networkKindNone => 'No connection';
+
+  @override
+  String networkRoamingHistoryBest(String protocol, int count) {
+    return 'Best: $protocol · $count samples';
+  }
 }
