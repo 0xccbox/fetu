@@ -46,27 +46,19 @@ class UriSubscriptionParser {
         .map(VpnSubscriptionUrl.sanitizeUrl)
         .where((line) => line.isNotEmpty && !line.startsWith('#'));
 
-    final nodes = <SubscriptionNode>[];
-    final indexByGroupKey = <String, int>{};
-    var index = 1;
+    final parsed = <SubscriptionNode>[];
     for (final line in lines) {
-      if (nodes.length >= SubscriptionConstants.maxNodesPerSubscription) {
+      if (parsed.length >= SubscriptionConstants.maxNodesPerSubscription) {
         break;
       }
-      final node = _parseLine(line, index);
-      if (node != null) {
-        final groupKey = UriNodeMerger.groupKey(node);
-        final existingIdx = indexByGroupKey[groupKey];
-        if (existingIdx != null) {
-          nodes[existingIdx] = UriNodeMerger.merge(nodes[existingIdx], node);
-        } else {
-          indexByGroupKey[groupKey] = nodes.length;
-          nodes.add(node);
-          index++;
-        }
-      }
+      final node = _parseLine(line);
+      if (node != null) parsed.add(node);
     }
-    if (nodes.isEmpty) return null;
+    if (parsed.isEmpty) return null;
+
+    // Слияние одинаковых серверов (id и host+имя) до сборки списка:
+    // результат не зависит от порядка строк подписки.
+    final nodes = UriNodeMerger.mergeByIdentity(parsed);
 
     return Subscription(
       version: 2,
@@ -91,27 +83,27 @@ class UriSubscriptionParser {
     }
   }
 
-  static SubscriptionNode? _parseLine(String line, int index) {
+  static SubscriptionNode? _parseLine(String line) {
     final lower = line.toLowerCase();
     if (lower.startsWith('hysteria2://') || lower.startsWith('hy2://')) {
-      return _parseHysteria2(line, index);
+      return _parseHysteria2(line);
     }
     if (lower.startsWith('vless://')) {
-      return _parseVless(line, index);
+      return _parseVless(line);
     }
     if (lower.startsWith('anytls://')) {
-      return _parseAnyTls(line, index);
+      return _parseAnyTls(line);
     }
     if (lower.startsWith('naive+https://') || lower.startsWith('naive://')) {
-      return _parseNaive(line, index);
+      return _parseNaive(line);
     }
     if (lower.startsWith('ss://')) {
-      return _parseShadowsocks(line, index);
+      return _parseShadowsocks(line);
     }
     return null;
   }
 
-  static SubscriptionNode? _parseHysteria2(String line, int index) {
+  static SubscriptionNode? _parseHysteria2(String line) {
     final uri = Uri.tryParse(line);
     if (uri == null || uri.host.isEmpty) return null;
 
@@ -140,7 +132,6 @@ class UriSubscriptionParser {
     final name =
         UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
     return UriNodeMerger.buildSingleProtocolNode(
-      id: 'hy2-$index',
       name: name,
       host: host,
       type: 'hysteria2',
@@ -162,7 +153,7 @@ class UriSubscriptionParser {
     );
   }
 
-  static SubscriptionNode? _parseVless(String line, int index) {
+  static SubscriptionNode? _parseVless(String line) {
     final uri = Uri.tryParse(line);
     if (uri == null || uri.host.isEmpty) return null;
 
@@ -201,7 +192,6 @@ class UriSubscriptionParser {
     final name =
         UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
     return UriNodeMerger.buildSingleProtocolNode(
-      id: 'vless-$index',
       name: name,
       host: host,
       type: 'vless',
@@ -241,7 +231,7 @@ class UriSubscriptionParser {
     );
   }
 
-  static SubscriptionNode? _parseAnyTls(String line, int index) {
+  static SubscriptionNode? _parseAnyTls(String line) {
     final uri = Uri.tryParse(line);
     if (uri == null || uri.host.isEmpty) return null;
 
@@ -268,7 +258,6 @@ class UriSubscriptionParser {
     final name =
         UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
     return UriNodeMerger.buildSingleProtocolNode(
-      id: 'anytls-$index',
       name: name,
       host: host,
       type: 'anytls',
@@ -287,7 +276,7 @@ class UriSubscriptionParser {
     );
   }
 
-  static SubscriptionNode? _parseNaive(String line, int index) {
+  static SubscriptionNode? _parseNaive(String line) {
     final normalized = line.toLowerCase().startsWith('naive+https://')
         ? 'https://${line.substring('naive+https://'.length)}'
         : line;
@@ -314,7 +303,6 @@ class UriSubscriptionParser {
     final name =
         UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
     return UriNodeMerger.buildSingleProtocolNode(
-      id: 'naive-$index',
       name: name,
       host: host,
       type: 'naive',
@@ -329,7 +317,7 @@ class UriSubscriptionParser {
     );
   }
 
-  static SubscriptionNode? _parseShadowsocks(String line, int index) {
+  static SubscriptionNode? _parseShadowsocks(String line) {
     final hashIdx = line.indexOf('#');
     final rawFragment = hashIdx >= 0 ? line.substring(hashIdx + 1) : '';
     final withoutFragment = hashIdx >= 0 ? line.substring(0, hashIdx) : line;
@@ -381,7 +369,6 @@ class UriSubscriptionParser {
       rawFragment.isNotEmpty ? _safeDecode(rawFragment).trim() : '$host:$port',
     );
     return UriNodeMerger.buildSingleProtocolNode(
-      id: 'ss-$index',
       name: name.isEmpty ? '$host:$port' : name,
       host: host,
       type: 'shadowsocks',

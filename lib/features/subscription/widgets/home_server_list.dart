@@ -7,9 +7,13 @@ import '../../settings/models/ui_experience_mode.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
 import 'server_entry.dart';
+import 'server_location.dart' show serverDisplayNameIn;
 
 /// Провайдер выбранного протокола узла (null — автоматический режим).
 typedef NodeProtocolPreference = ProtocolType? Function(SubscriptionNode node);
+
+/// Провайдер фактического протокола узла (null — узел не активен).
+typedef NodeActualProtocol = ProtocolType? Function(SubscriptionNode node);
 
 /// Сохраняет выбор протокола для узла.
 typedef NodeProtocolChoice = void Function(
@@ -42,6 +46,7 @@ class HomeServerList extends StatelessWidget {
     this.latencyForNode,
     this.subtitleForNode,
     this.protocolForNode,
+    this.actualProtocolForNode,
     this.onProtocolSelected,
     this.busyNodeId,
     this.mode = UiExperienceMode.simple,
@@ -106,6 +111,9 @@ class HomeServerList extends StatelessWidget {
 
   /// Опциональный провайдер выбранного протокола узла.
   final NodeProtocolPreference? protocolForNode;
+
+  /// Опциональный провайдер фактического протокола активного узла.
+  final NodeActualProtocol? actualProtocolForNode;
 
   /// Сохраняет выбор протокола узла.
   final NodeProtocolChoice? onProtocolSelected;
@@ -222,10 +230,12 @@ class HomeServerList extends StatelessWidget {
                   focusNode: index == 0 ? firstServerFocus : null,
                   active: identical(activeNode, node),
                   selected: identical(selectedNode, node),
+                  displayName: serverDisplayNameIn(node, nodes),
                   subtitle: subtitleForNode?.call(node),
                   latencyMs: latencyForNode?.call(node),
                   protocols: node.supportedProtocolTypes,
                   selectedProtocol: protocolForNode?.call(node),
+                  actualProtocol: actualProtocolForNode?.call(node),
                   onProtocolSelected: chooseProtocol == null
                       ? null
                       : (protocol) => chooseProtocol(node, protocol),

@@ -38,6 +38,7 @@
   "protocolAutoHint": "Fast channel first, fallback on failure",
   "protocolUdpHint": "Fast channel: lower latency",
   "protocolTcpHint": "Reliable channel: better against blocking",
+  "protocolMenuCurrent": "Active now",
   "homeProviderTelegram": "Telegram",
   "homeProviderBot": "Bot",
   "homeProviderWebsite": "Website",

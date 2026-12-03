@@ -120,6 +120,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get protocolTcpHint => 'Надёжный канал: лучше обходит блокировки';
 
   @override
+  String get protocolMenuCurrent => 'Сейчас работает';
+
+  @override
   String get homeProviderTelegram => 'Telegram';
 
   @override

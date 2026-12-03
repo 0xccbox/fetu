@@ -18,6 +18,8 @@ class ServerSelectionTile extends StatelessWidget {
     this.latencyMs,
     this.focusNode,
     this.busy = false,
+    this.displayName,
+    this.trailing,
   });
 
   /// Узел из текущей подписки.
@@ -43,6 +45,14 @@ class ServerSelectionTile extends StatelessWidget {
 
   /// Идёт live-переключение этого узла.
   final bool busy;
+
+  /// Готовое отображаемое имя; null — берётся из узла. Список передаёт
+  /// различённые имена при коллизиях одинаковых названий.
+  final String? displayName;
+
+  /// Хвостовой виджет карточки (например, меню канала в Advanced-режиме);
+  /// заменяет шеврон. null — обычный шеврон.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +95,7 @@ class ServerSelectionTile extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          serverDisplayName(node),
+                          displayName ?? serverDisplayName(node),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.labelLarge
@@ -116,6 +126,10 @@ class ServerSelectionTile extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                   ],
+                  if (trailing != null) ...[
+                    trailing!,
+                    const SizedBox(width: 4),
+                  ],
                   if (busy)
                     SizedBox.square(
                       dimension: 20,
@@ -132,7 +146,7 @@ class ServerSelectionTile extends StatelessWidget {
                       color: accent,
                       semanticLabel: label,
                     )
-                  else if (onTap != null)
+                  else if (onTap != null && trailing == null)
                     Icon(
                       Icons.chevron_right_rounded,
                       color: scheme.onSurfaceVariant,

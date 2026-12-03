@@ -201,6 +201,12 @@ class _HomeScreenState extends State<HomeScreen> {
           : null;
     }
 
+    /// Фактический протокол активного узла; null, если узел не активен.
+    ProtocolType? actualProtocolForNode(SubscriptionNode node) =>
+        showCurrent && identical(current, node)
+            ? connection.currentNode?.protocol
+            : null;
+
     List<ServerNode> candidatesFor(SubscriptionNode node) =>
         node.toProtocolCandidates(preferred: protocolForNode(node));
 
@@ -331,6 +337,7 @@ class _HomeScreenState extends State<HomeScreen> {
       mode:
           isAdvancedMode ? UiExperienceMode.advanced : UiExperienceMode.simple,
       protocolForNode: protocolForNode,
+      actualProtocolForNode: actualProtocolForNode,
       onProtocolSelected: canChoose ? chooseProtocol : null,
       busyNodeId: switchingNodeId,
       onSelected: canChoose ? select : null,

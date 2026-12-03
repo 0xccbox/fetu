@@ -314,6 +314,12 @@ abstract class AppLocalizations {
   /// **'Надёжный канал: лучше обходит блокировки'**
   String get protocolTcpHint;
 
+  /// No description provided for @protocolMenuCurrent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас работает'**
+  String get protocolMenuCurrent;
+
   /// No description provided for @homeProviderTelegram.
   ///
   /// In ru, this message translates to:

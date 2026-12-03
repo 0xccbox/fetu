@@ -6,6 +6,7 @@ import 'package:fetu/features/connection/widgets/connection_button.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:fetu/features/subscription/widgets/node_protocol_menu.dart';
 import 'package:fetu/features/subscription/widgets/server_entry.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
 import 'package:flutter/material.dart';
@@ -60,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('выбор чипа AnyTLS сохраняется и применяется при подключении', (
+  testWidgets('выбор AnyTLS в меню канала сохраняется и применяется', (
     tester,
   ) async {
     await GetIt.instance<SettingsController>()
@@ -73,15 +74,7 @@ void main() {
       service: session,
     );
 
-    final chip = _protocolChip('Berlin', 'AnyTLS');
-    await tester.scrollUntilVisible(
-      chip,
-      120,
-      scrollable: verticalScrollable,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(chip);
-    await tester.pumpAndSettle();
+    await _selectProtocol(tester, 'Berlin', 'AnyTLS');
 
     final preferences = GetIt.instance<NodeProtocolPreferenceController>();
     expect(preferences.preferenceFor('berlin'), ProtocolType.anytls);
@@ -97,7 +90,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('после обновления подписки чип переключает активный протокол', (
+  testWidgets('после обновления подписки меню переключает активный протокол', (
     tester,
   ) async {
     await GetIt.instance<SettingsController>()
@@ -127,15 +120,7 @@ void main() {
     final berlin = find.widgetWithText(ServerSelectionTile, 'Berlin');
     expect(tester.widget<ServerSelectionTile>(berlin).active, isTrue);
 
-    final chip = _protocolChip('Berlin', 'AnyTLS');
-    await tester.scrollUntilVisible(
-      chip,
-      120,
-      scrollable: verticalScrollable,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(chip);
-    await tester.pumpAndSettle();
+    await _selectProtocol(tester, 'Berlin', 'AnyTLS');
 
     expect(session.currentNode?.protocol, ProtocolType.anytls);
     expect(
@@ -148,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('чип AnyTLS переключает протокол активного узла на лету', (
+  testWidgets('меню канала переключает протокол активного узла на лету', (
     tester,
   ) async {
     await GetIt.instance<SettingsController>()
@@ -167,14 +152,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.currentNode?.protocol, ProtocolType.hysteria2);
 
-    final chip = _protocolChip('Berlin', 'AnyTLS');
+    // Язычок активного узла показывает фактический канал.
+    final tongue = find.descendant(
+      of: find.ancestor(
+        of: find.widgetWithText(ServerSelectionTile, 'Berlin'),
+        matching: find.byType(ServerEntry),
+      ),
+      matching: find.byType(NodeProtocolMenu),
+    );
     await tester.scrollUntilVisible(
-      chip,
+      tongue,
       120,
       scrollable: verticalScrollable,
     );
     await tester.pumpAndSettle();
-    await tester.tap(chip);
+    expect(
+      find.descendant(of: tongue, matching: find.text('Hysteria 2')),
+      findsOneWidget,
+    );
+
+    // В меню фактический канал помечен «Active now», галочка — на «Auto».
+    await tester.tap(tongue);
+    await tester.pumpAndSettle();
+    expect(find.text('Active now'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('Active now'),
+        matching: find.byType(PopupMenuItem<ProtocolType?>),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('AnyTLS').last);
     await tester.pumpAndSettle();
 
     expect(session.currentState, vpn.ConnectionState.connected);
@@ -191,13 +199,30 @@ void main() {
   });
 }
 
-Finder _protocolChip(String serverName, String protocol) => find.descendant(
-      of: find.ancestor(
-        of: find.widgetWithText(ServerSelectionTile, serverName),
-        matching: find.byType(ServerEntry),
-      ),
-      matching: find.text(protocol),
-    );
+/// Открывает меню канала на карточке [serverName] и выбирает [protocol].
+Future<void> _selectProtocol(
+  WidgetTester tester,
+  String serverName,
+  String protocol,
+) async {
+  final menu = find.descendant(
+    of: find.ancestor(
+      of: find.widgetWithText(ServerSelectionTile, serverName),
+      matching: find.byType(ServerEntry),
+    ),
+    matching: find.byType(NodeProtocolMenu),
+  );
+  await tester.scrollUntilVisible(
+    menu,
+    120,
+    scrollable: verticalScrollable,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(menu);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(protocol).last);
+  await tester.pumpAndSettle();
+}
 
 Map<String, dynamic> _fixture() => minimalSubscription(
       nodes: [
