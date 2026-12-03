@@ -12,6 +12,7 @@ import 'package:fetu/features/onboarding/screens/mode_selection_screen.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/l10n/app_localizations.dart';
@@ -72,10 +73,11 @@ class FetuApp extends StatelessWidget {
             theme: lightTheme,
             darkTheme: darkTheme,
             themeMode: themeController.flutterThemeMode,
-            // Локализация RU/EN (AGENTS.md, правило 14): язык системы;
-            // неподдерживаемая локаль откатывается к основному языку (ru).
+            // Локализация RU/EN (AGENTS.md, правило 14): язык системы или
+            // ручной выбор в настройках; неизвестная локаль — русский.
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            locale: _localeFor(settingsController.language),
             localeResolutionCallback: _resolveLocale,
             builder: (context, child) {
               if (child == null) return const SizedBox.shrink();
@@ -95,6 +97,13 @@ class FetuApp extends StatelessWidget {
     );
   }
 }
+
+/// Явный выбор языка из настроек; null — следовать системе.
+Locale? _localeFor(AppLanguageMode language) => switch (language) {
+      AppLanguageMode.system => null,
+      AppLanguageMode.ru => const Locale('ru'),
+      AppLanguageMode.en => const Locale('en'),
+    };
 
 /// Выбирает локаль: язык системы, если он поддержан, иначе — русский.
 Locale _resolveLocale(Locale? locale, Iterable<Locale> supported) {
