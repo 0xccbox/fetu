@@ -121,21 +121,64 @@ class Subscription {
   bool get isSmartSelectionEnabled =>
       nodes.isNotEmpty && (branding?.smartSelectionEnabled ?? false);
 
-  /// Узлы для ручного выбора: без заглушек, скрытых умным выбором.
+  /// Узлы для ручного выбора: без заглушек умного выбора.
   ///
-  /// Провайдер перечисляет их в `features.smart_selection.hide_node_ids`
-  /// (например «Автопилот»); скрываются только при включённом выборе,
-  /// из модели не удаляются (правило 9). Если скрыты все — показываем
-  /// все, чтобы не оставить пользователя без серверов.
+  /// Скрываются только при включённом умном выборе; из модели ничего не
+  /// удаляется (правило 9). Заглушка определяется явным
+  /// `features.smart_selection.hide_node_ids` либо автоопределением
+  /// «Автопилота» — подписки, созданные до контракта v2.1, не содержат
+  /// `hide_node_ids`, но дублировать встроенный выбор всё равно нельзя.
+  /// Если скрыты все — показываем все, чтобы не оставить без серверов.
   List<SubscriptionNode> get selectableNodes {
-    final hidden = branding?.smartSelectionHiddenNodeIds;
-    if (hidden == null || hidden.isEmpty) return nodes;
     if (!isSmartSelectionEnabled) return nodes;
-    final hiddenIds = hidden.toSet();
-    final visible =
-        nodes.where((node) => !hiddenIds.contains(node.id)).toList();
+    final hiddenIds =
+        branding?.smartSelectionHiddenNodeIds.toSet() ?? const <String>{};
+    final visible = nodes
+        .where(
+          (node) =>
+              !hiddenIds.contains(node.id) && !isAutopilotPlaceholder(node),
+        )
+        .toList();
     return visible.isEmpty ? nodes : List.unmodifiable(visible);
   }
+
+  /// Является ли узел серверной заглушкой «Автопилот / Лучший сервер».
+  ///
+  /// Признаки: служебный id (`auto`, `autopilot`, `smart`, `best`),
+  /// бейдж-роль или название, явно описывающее автоматический выбор.
+  /// Обычные серверы («Германия», «Best Germany») не затрагиваются.
+  static bool isAutopilotPlaceholder(SubscriptionNode node) {
+    final id = node.id.trim().toLowerCase();
+    if (_autopilotRoleTokens.contains(id)) return true;
+
+    for (final badge in node.badges) {
+      if (_autopilotRoleTokens.contains(badge.trim().toLowerCase())) {
+        return true;
+      }
+    }
+
+    final name = node.name.toLowerCase();
+    return _autopilotNameTokens.any(name.contains);
+  }
+
+  /// Служебные id/бейджи узла-заглушки.
+  static const Set<String> _autopilotRoleTokens = {
+    'auto',
+    'autopilot',
+    'smart',
+    'best',
+    'best_node',
+  };
+
+  /// Названия, которыми провайдеры помечают автопилот.
+  static const List<String> _autopilotNameTokens = [
+    'автопилот',
+    'autopilot',
+    'умный выбор',
+    'smart selection',
+    'лучший сервер',
+    'best server',
+  ];
 
   /// Возвращает текстовое сообщение или объявление от VPN-сервиса (если указано).
   String? get providerMessage {

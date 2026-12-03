@@ -391,6 +391,31 @@ void main() {
 
     expect(find.text('Свободнее на 40%'), findsOneWidget);
   });
+
+  testWidgets('старая подписка без hide_node_ids: «Автопилот» не показан', (
+    tester,
+  ) async {
+    await setUpHomeDependencies(tcpProbe: _probe);
+    final fixture = {
+      ...minimalSubscription(
+        nodes: [
+          {..._node('eu-1', '🇪🇺 Автопилот (Лучший)', 'auto.example')},
+          _node('berlin', 'Berlin', 'slow.example'),
+          _node('tokyo', 'Tokyo', _fastHost),
+        ],
+      ),
+      // Форма до v2.1: только булев флаг, без hide_node_ids.
+      'branding': {
+        'app_name': 'Fetu',
+        'features': {'smart_selection': true},
+      },
+    };
+    await bootHome(tester, _window, subscription: fixture);
+
+    expect(find.textContaining('Автопилот'), findsNothing);
+    expect(find.byType(SmartSelectionButton), findsOneWidget);
+    expect(find.widgetWithText(ServerSelectionTile, 'Berlin'), findsOneWidget);
+  });
 }
 
 Future<Duration?> _probe(String host, int _, Duration __) async =>
