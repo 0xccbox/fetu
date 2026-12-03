@@ -14,6 +14,7 @@ import '../services/network_profile_memory.dart';
 import '../services/ping_service.dart';
 import '../services/server_list_service.dart';
 import '../services/smart_node_scorer.dart';
+import 'network_roaming_controller.dart';
 
 /// Провайдер актуальной подписки (внедряется через DI).
 typedef ActiveSubscriptionProvider = Subscription? Function();
@@ -26,6 +27,7 @@ class ServerListController extends ChangeNotifier {
     required SmartNodeScorer scorer,
     ServerListService listService = const ServerListService(),
     NetworkProfileMemory? networkMemory,
+    NetworkRoamingController? roamingController,
     LastServerMemory? lastServerMemory,
     ActiveSubscriptionProvider? subscriptionProvider,
     @visibleForTesting ClockProvider? clock,
@@ -33,6 +35,7 @@ class ServerListController extends ChangeNotifier {
         _scorer = scorer,
         _listService = listService,
         _networkMemory = networkMemory,
+        _roamingController = roamingController,
         _lastServer = lastServerMemory,
         _subscriptionProvider = subscriptionProvider,
         _clock = clock ?? DateTime.now;
@@ -41,6 +44,7 @@ class ServerListController extends ChangeNotifier {
   final SmartNodeScorer _scorer;
   final ServerListService _listService;
   final NetworkProfileMemory? _networkMemory;
+  final NetworkRoamingController? _roamingController;
   final LastServerMemory? _lastServer;
   final ActiveSubscriptionProvider? _subscriptionProvider;
   final ClockProvider _clock;
@@ -142,10 +146,11 @@ class ServerListController extends ChangeNotifier {
       _measure<void>(subscription, (sub, measurement) async {
         if (forceRefresh) _pingService.clearCache();
         final scored = await _scorer.scoreNodes(
-          sub.nodes,
+          sub.selectableNodes,
           cascade: sub.cascade,
           forceRefresh: forceRefresh,
           shouldContinue: () => _ownsMeasurement(sub, measurement),
+          networkFingerprint: _networkSnapshot?.fingerprint,
         );
         if (_ownsMeasurement(sub, measurement)) _cacheInfos(scored);
       });
@@ -153,11 +158,14 @@ class ServerListController extends ChangeNotifier {
   /// Запускает умный подбор и возвращает узел, если подписка всё ещё актуальна.
   Future<SubscriptionNode?> selectSmartServer([Subscription? subscription]) =>
       _measure<SubscriptionNode>(subscription, (sub, measurement) async {
+        final snapshot = _networkSnapshot;
         final result = await _scorer.selectBestNode(
-          sub.nodes,
+          sub.selectableNodes,
           smartSelectionUrl: sub.branding?.smartSelectionUrl,
           cascade: sub.cascade,
           shouldContinue: () => _ownsMeasurement(sub, measurement),
+          networkFingerprint: snapshot?.fingerprint,
+          networkKind: _networkKindName(snapshot),
         );
         if (!_ownsMeasurement(sub, measurement)) return null;
         _lastSmartResult = result;
@@ -181,7 +189,7 @@ class ServerListController extends ChangeNotifier {
     _cachedByNode.clear();
     _baseServers = active == null
         ? const <ServerInfo>[]
-        : _listService.buildServerList(active.nodes);
+        : _listService.buildServerList(active.selectableNodes);
     return true;
   }
 
@@ -252,7 +260,7 @@ class ServerListController extends ChangeNotifier {
   /// Возвращает null для пустой или истёкшей подписки.
   SubscriptionNode? defaultNode(Subscription? subscription) {
     if (subscription == null || subscription.isExpired) return null;
-    final nodes = subscription.nodes;
+    final nodes = subscription.selectableNodes;
     if (nodes.isEmpty) return null;
     final id = _lastServer?.nodeId;
     if (id != null) {
@@ -261,6 +269,60 @@ class ServerListController extends ChangeNotifier {
       }
     }
     return nodes.first;
+  }
+
+  /// Лучший канал узла для текущей сети при автоматическом режиме.
+  ///
+  /// Порядок: подсказка провайдера (`network_hints` под текущий снимок
+  /// сети, кроме UDP-подсказки на сотовой при включённом стелсе) →
+  /// профиль сети (история успехов/сбоев протоколов; на сотовой без
+  /// истории — TCP-стелс). null — оставить порядок провайдера.
+  ///
+  /// Возвращает null, если у узла меньше двух каналов.
+  Future<ProtocolType?> autoProtocolFor(
+    SubscriptionNode node, {
+    Subscription? subscription,
+  }) async {
+    final supported = node.supportedProtocolTypes;
+    if (supported.length < 2) return null;
+
+    final memory = _networkMemory;
+    if (memory == null) return null;
+
+    final snapshot = _roamingController?.currentSnapshot;
+    final hint = subscription == null || snapshot == null
+        ? null
+        : subscription.networkHints
+            ?.findBestHint(snapshot)
+            ?.recommendedProtocol;
+    if (hint != null && supported.contains(hint)) {
+      final cellular = snapshot!.kind.isCellular;
+      final stealth = _roamingController?.forceCellularStealth ?? true;
+      if (!(cellular && hint.isUdp && stealth)) return hint;
+    }
+
+    // Профиль сети уже хранит статистику протоколов; снимок сети у нас
+    // уже есть, поэтому внутренний зонд NetworkProfileMemory не нужен.
+    final profile = await memory.getProfile(
+      fingerprint: snapshot?.fingerprint,
+    );
+    if (profile == null) {
+      if (snapshot != null && snapshot.kind.isCellular) {
+        return supported.where((protocol) => protocol.isTcp).firstOrNull;
+      }
+      return null;
+    }
+    final best = profile.selectBestProtocol(supported);
+    return supported.contains(best) ? best : null;
+  }
+
+  /// Текущий снимок сети из роуминг-контроллера (null до инициализации).
+  NetworkSnapshot? get _networkSnapshot => _roamingController?.currentSnapshot;
+
+  /// Тип сети для API умного выбора; null — пусть клиент определит сам.
+  static String? _networkKindName(NetworkSnapshot? snapshot) {
+    if (snapshot == null || !snapshot.kind.isConnected) return null;
+    return snapshot.kind.wireName;
   }
 
   /// Запоминает [node] как последний запущенный сервер.

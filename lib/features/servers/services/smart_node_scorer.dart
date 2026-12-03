@@ -4,20 +4,19 @@
 /// См. `docs/reference/УМНЫЙ_ВЫБОР_СЕРВЕРА.md`.
 library;
 
-import 'package:dio/dio.dart';
 import 'package:meta/meta.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/server_constants.dart';
-import '../../../core/network/http_connection_pool.dart';
+import '../../connection/models/server_node.dart' show ProtocolType;
 import '../../subscription/models/subscription_cascade.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../models/node_health_score.dart';
 import '../models/server_info.dart';
+import '../models/smart_select_api.dart';
 import 'network_profile_memory.dart';
 import 'ping_service.dart';
-
-/// Инъектируемый запрос к API умного выбора провайдера (для тестов).
-typedef SmartSelectApiFetcher = Future<String?> Function(String url);
+import 'smart_select_api_client.dart';
 
 /// Результат умного выбора сервера.
 @immutable
@@ -28,6 +27,8 @@ class SmartSelectionResult {
     required this.fromProviderApi,
     this.scoredServers = const <ServerInfo>[],
     this.reason,
+    this.reasonText,
+    this.protocolHint,
   });
 
   /// Выбранный сервер с оценкой качества.
@@ -41,22 +42,31 @@ class SmartSelectionResult {
 
   /// Причина выбора (`lowest_load`, `lowest_ping`, `smart_score`...).
   final String? reason;
+
+  /// Человекочитаемая причина от провайдера («Свободнее на 40%»).
+  final String? reasonText;
+
+  /// Подсказка канала от провайдера (не приказ): применяется первым
+  /// кандидатом подключения, не пишется в персистентный preference.
+  final ProtocolType? protocolHint;
 }
 
 /// Движок многофакторного скоринга узлов.
 class SmartNodeScorer {
   /// Создаёт скорер.
+  ///
+  /// [apiClient] подменяет реальный обмен с бэкендом (тесты).
   SmartNodeScorer({
     required PingService pingService,
     NetworkProfileMemory? networkMemory,
-    @visibleForTesting SmartSelectApiFetcher? apiFetcher,
+    SmartSelectApiClient? apiClient,
   })  : _pingService = pingService,
         _networkMemory = networkMemory ?? NetworkProfileMemory(),
-        _apiFetcher = apiFetcher ?? _defaultApiFetcher;
+        _apiClient = apiClient ?? SmartSelectApiClient();
 
   final PingService _pingService;
   final NetworkProfileMemory _networkMemory;
-  final SmartSelectApiFetcher _apiFetcher;
+  final SmartSelectApiClient _apiClient;
 
   /// Рассчитывает [ServerInfo] и [NodeHealthScore] для каждого узла подписки.
   /// [shouldContinue] позволяет отбросить замер после смены подписки.
@@ -65,6 +75,7 @@ class SmartNodeScorer {
     SubscriptionCascade? cascade,
     bool forceRefresh = false,
     bool Function()? shouldContinue,
+    String? networkFingerprint,
   }) async {
     bool isCurrent() => shouldContinue?.call() ?? true;
     if (nodes.isEmpty || !isCurrent()) return const <ServerInfo>[];
@@ -75,7 +86,10 @@ class SmartNodeScorer {
       shouldContinue: isCurrent,
     );
     if (!isCurrent()) return const <ServerInfo>[];
-    final preferred = await _networkMemory.getPreferred();
+    // Отпечаток сети уже известен вызывающему — не зондируем сеть повторно.
+    final preferred = await _networkMemory.getPreferred(
+      fingerprint: networkFingerprint,
+    );
     if (!isCurrent()) return const <ServerInfo>[];
 
     final scored = <ServerInfo>[];
@@ -144,6 +158,8 @@ class SmartNodeScorer {
     SubscriptionCascade? cascade,
     bool forceRefresh = false,
     bool Function()? shouldContinue,
+    String? networkFingerprint,
+    String? networkKind,
   }) async {
     bool isCurrent() => shouldContinue?.call() ?? true;
     final scored = await scoreNodes(
@@ -151,33 +167,36 @@ class SmartNodeScorer {
       cascade: cascade,
       forceRefresh: forceRefresh,
       shouldContinue: isCurrent,
+      networkFingerprint: networkFingerprint,
     );
     if (scored.isEmpty || !isCurrent()) return null;
 
     final url = smartSelectionUrl?.trim();
     if (url != null && url.isNotEmpty) {
-      try {
-        final apiServerId = await _apiFetcher(url);
-        if (!isCurrent()) return null;
-        if (apiServerId != null && apiServerId.isNotEmpty) {
-          // Ответ по ID нельзя однозначно сопоставить с дубликатом в подписке.
-          final match =
-              scored.where((info) => info.id == apiServerId).singleOrNull;
-          // Прямой TCP-замер не подтверждает и не опровергает работу каскада.
-          if (match != null &&
-              (_isEligible(match) ||
-                  (match.reachable == false &&
-                      match.healthScore?.recommendedRelayId != null))) {
-            return SmartSelectionResult(
-              server: match,
-              fromProviderApi: true,
-              scoredServers: scored,
-              reason: 'provider_api',
-            );
-          }
+      final response = await _selectFromProvider(
+        url: url,
+        scored: scored,
+        networkKind: networkKind,
+      );
+      if (!isCurrent()) return null;
+      if (response != null && response.hasServer) {
+        // Ответ по ID нельзя однозначно сопоставить с дубликатом в подписке.
+        final match =
+            scored.where((info) => info.id == response.serverId).singleOrNull;
+        // Прямой TCP-замер не подтверждает и не опровергает работу каскада.
+        if (match != null &&
+            (_isEligible(match) ||
+                (match.reachable == false &&
+                    match.healthScore?.recommendedRelayId != null))) {
+          return SmartSelectionResult(
+            server: match,
+            fromProviderApi: true,
+            scoredServers: scored,
+            reason: 'provider_api',
+            reasonText: response.reasonText,
+            protocolHint: _protocolHintFor(match, response.protocol),
+          );
         }
-      } catch (_) {
-        // Fallback на локальный SmartNodeScorer.
       }
     }
 
@@ -190,6 +209,40 @@ class SmartNodeScorer {
       scoredServers: scored,
       reason: 'smart_score',
     );
+  }
+
+  /// Запрос рекомендации провайдера; любой сбой — локальный скоринг.
+  Future<SmartSelectApiResponse?> _selectFromProvider({
+    required String url,
+    required List<ServerInfo> scored,
+    String? networkKind,
+  }) async {
+    try {
+      final kind = networkKind ?? await _networkKind();
+      return await _apiClient.select(
+        SmartSelectApiRequest(
+          url: url,
+          candidates: [
+            for (final info in scored)
+              SmartSelectCandidate(
+                id: info.id,
+                host: info.node.primaryAddress ?? '',
+                country: info.country,
+                protocols: [
+                  for (final protocol in info.node.supportedProtocolTypes)
+                    protocol.name,
+                ],
+                rttMs: info.latencyMs,
+              ),
+          ],
+          networkKind: kind,
+          appVersion: AppConstants.appVersion,
+        ),
+      );
+    } catch (_) {
+      // Битый URL, неожиданная ошибка — не роняем умный выбор.
+      return null;
+    }
   }
 
   static bool _isEligible(ServerInfo info) {
@@ -228,18 +281,26 @@ class SmartNodeScorer {
     return ServerConstants.networkMemoryBonus;
   }
 
-  static Future<String?> _defaultApiFetcher(String url) async {
-    final response = await HttpConnectionPool.instance.client.get<dynamic>(
-      url,
-      options: Options(
-        receiveTimeout: ServerConstants.smartSelectApiTimeout,
-        sendTimeout: ServerConstants.smartSelectApiTimeout,
-      ),
-    );
-    final data = response.data;
-    if (data is Map<String, dynamic>) {
-      return data['server_id'] as String?;
-    }
-    return null;
+  /// Обезличенный тип текущей сети по префиксу отпечатка
+  /// (`wifi:`/`cell:`/`eth:`) — для запроса умного выбора.
+  Future<String> _networkKind() async {
+    final fingerprint = await _networkMemory.currentFingerprint();
+    final prefix = fingerprint.split(':').first.toLowerCase();
+    return switch (prefix) {
+      'wifi' => 'wifi',
+      'cell' => 'cellular',
+      'eth' => 'ethernet',
+      _ => 'other',
+    };
+  }
+
+  /// Подсказка протокола ответа, если узел её поддерживает.
+  static ProtocolType? _protocolHintFor(ServerInfo match, String? name) {
+    if (name == null || name.isEmpty) return null;
+    final type = ProtocolType.values
+        .where((protocol) => protocol.name == name)
+        .firstOrNull;
+    if (type == null) return null;
+    return match.node.supportedProtocolTypes.contains(type) ? type : null;
   }
 }

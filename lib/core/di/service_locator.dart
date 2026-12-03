@@ -268,8 +268,20 @@ Future<void> setupDependencies() async {
     }
   });
 
-  // 7.5. Регистрируем фичу серверов: PingService (кэш 5 мин),
-  //      SmartNodeScorer и ServerListController.
+  // 7.5. Роуминг сетей (создаётся до списка серверов: контроллер
+  //      списка читает его снимок сети для подбора канала «Авто»).
+  final roamingController = NetworkRoamingController(
+    memory: sl<NetworkProfileMemory>(),
+    storage: sl<KeyValueStorage>(),
+  );
+  try {
+    await roamingController.initialize();
+  } catch (_) {}
+  sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
+
+  // 7.7. Регистрируем фичу серверов: PingService (кэш 5 мин),
+  //      SmartNodeScorer (API-клиент умного выбора с TTL-кэшем)
+  //      и ServerListController.
   final lastServerMemory = LastServerMemory(storage: sl<KeyValueStorage>());
   await lastServerMemory.initialize();
   sl.registerLazySingleton<PingService>(PingService.new);
@@ -283,6 +295,7 @@ Future<void> setupDependencies() async {
     pingService: sl<PingService>(),
     scorer: sl<SmartNodeScorer>(),
     networkMemory: sl<NetworkProfileMemory>(),
+    roamingController: roamingController,
     lastServerMemory: lastServerMemory,
     subscriptionProvider: () => sl<SubscriptionController>().subscription,
   )..syncWithSubscription(subscriptionController.subscription);
@@ -292,16 +305,6 @@ Future<void> setupDependencies() async {
     ),
   );
   sl.registerLazySingleton<ServerListController>(() => serverListController);
-
-  // 7.6. Роуминг сетей и авто-хэндовер Wi-Fi ↔ Сотовая связь
-  final roamingController = NetworkRoamingController(
-    memory: sl<NetworkProfileMemory>(),
-    storage: sl<KeyValueStorage>(),
-  );
-  try {
-    await roamingController.initialize();
-  } catch (_) {}
-  sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
 
   final networkWatcher = NetworkChangeWatcher(
     networkMemory: sl<NetworkProfileMemory>(),

@@ -2,15 +2,22 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fetu/core/constants/server_constants.dart';
+import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
+import 'package:fetu/features/servers/models/smart_select_api.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
 import 'package:fetu/features/servers/services/smart_node_scorer.dart';
+import 'package:fetu/features/servers/services/smart_select_api_client.dart';
 import 'package:fetu/features/subscription/models/subscription.dart';
 import 'package:fetu/features/subscription/models/subscription_branding.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/features/subscription/services/subscription_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/subscription_fixtures.dart';
+import '../../../helpers/test_storage.dart';
 
 const _firstLatency = Duration(milliseconds: 24);
 const _secondLatency = Duration(milliseconds: 170);
@@ -32,7 +39,7 @@ void main() {
 
   ServerListController createController({
     TcpPingProbe? tcpProbe,
-    SmartSelectApiFetcher? apiFetcher,
+    SmartSelectApiHandler? apiHandler,
     bool useProvider = true,
   }) {
     ping = PingService(
@@ -47,7 +54,9 @@ void main() {
         networkMemory: NetworkProfileMemory(
           fingerprintProvider: () async => 'test:synthetic',
         ),
-        apiFetcher: apiFetcher ?? (_) async => null,
+        apiClient: SmartSelectApiClient(
+          handler: apiHandler ?? (_) async => null,
+        ),
       ),
       subscriptionProvider: useProvider ? () => active : null,
       clock: () => now,
@@ -116,9 +125,9 @@ void main() {
     initial = _subscription('first', smart: true);
     active = initial;
     final apiStarted = Completer<void>();
-    final apiAnswer = Completer<String?>();
+    final apiAnswer = Completer<SmartSelectApiResponse?>();
     final controller = createController(
-      apiFetcher: (_) {
+      apiHandler: (_) {
         apiStarted.complete();
         return apiAnswer.future;
       },
@@ -129,7 +138,9 @@ void main() {
     active = null;
     controller.syncWithSubscription(active);
     final measuringAfterRemoval = controller.isMeasuring;
-    apiAnswer.complete('shared');
+    apiAnswer.complete(
+      const SmartSelectApiResponse(serverId: 'shared'),
+    );
 
     expect(await selection, isNull);
     expect(measuringAfterRemoval, isFalse);
@@ -262,6 +273,159 @@ void main() {
     expect(controller.allServers.single.healthScore, isNull);
     expect(controller.latencyForNode('shared'), isNull);
     expect(controller.isMeasuring, isFalse);
+  });
+
+  group('autoProtocolFor — «Авто» при подключении', () {
+    late TestStorage storage;
+    late NetworkRoamingController roaming;
+    late NetworkProfileMemory memory;
+    late ServerListController controller;
+
+    setUp(() async {
+      storage = TestStorage();
+      await storage.init();
+      memory = NetworkProfileMemory(
+        storage: storage,
+        fingerprintProvider: () async => 'wifi:home',
+      );
+      roaming = NetworkRoamingController(memory: memory, storage: storage);
+      controller = ServerListController(
+        pingService: PingService(
+          tcpProbe: (_, __, ___) async => _firstLatency,
+        ),
+        scorer: SmartNodeScorer(
+          pingService: PingService(
+            tcpProbe: (_, __, ___) async => _firstLatency,
+          ),
+          networkMemory: memory,
+          apiClient: SmartSelectApiClient(handler: (_) async => null),
+        ),
+        networkMemory: memory,
+        roamingController: roaming,
+      );
+      addTearDown(controller.dispose);
+    });
+
+    Subscription multiNode({Map<String, dynamic>? hints}) =>
+        Subscription.fromJson({
+          'version': 2,
+          'name': 'Synthetic',
+          'nodes': [
+            {
+              ...validNode(id: 'multi'),
+              'protocols': const [
+                {'type': 'hysteria2', 'port': 443, 'priority': 1},
+                {'type': 'vless', 'port': 443, 'priority': 2},
+                {'type': 'naive', 'port': 8443, 'priority': 3},
+              ],
+            },
+          ],
+          if (hints != null) 'features': hints,
+        });
+
+    test('подсказка провайдера для текущей сети применяется', () async {
+      await roaming.updateSnapshot(
+        NetworkSnapshot(
+          kind: NetworkKind.wifi,
+          fingerprint: 'wifi:home',
+          timestamp: DateTime.now(),
+        ),
+      );
+      final sub = multiNode(
+        hints: {
+          'network_hints': {
+            'rules': [
+              {'network_type': 'wifi', 'recommended_protocol': 'naive'},
+            ],
+          },
+        },
+      );
+
+      expect(
+        await controller.autoProtocolFor(
+          sub.nodes.single,
+          subscription: sub,
+        ),
+        ProtocolType.naive,
+      );
+    });
+
+    test('UDP-подсказка на сотовой при стелсе уступает TCP-каналу', () async {
+      await roaming.updateSnapshot(
+        NetworkSnapshot(
+          kind: NetworkKind.cellular,
+          fingerprint: 'cell:mts',
+          timestamp: DateTime.now(),
+        ),
+      );
+      final sub = multiNode(
+        hints: {
+          'network_hints': {
+            'rules': [
+              {'network_type': 'cellular', 'recommended_protocol': 'hysteria2'},
+            ],
+          },
+        },
+      );
+
+      // Нет истории сети → первый TCP-канал (стелс по умолчанию включён).
+      expect(
+        await controller.autoProtocolFor(
+          sub.nodes.single,
+          subscription: sub,
+        ),
+        ProtocolType.vless,
+      );
+    });
+
+    test('память сети побеждает при отсутствии подсказки', () async {
+      await roaming.updateSnapshot(
+        NetworkSnapshot(
+          kind: NetworkKind.wifi,
+          fingerprint: 'wifi:home',
+          timestamp: DateTime.now(),
+        ),
+      );
+      await memory.recordSuccess(protocol: ProtocolType.naive);
+      final sub = multiNode();
+
+      expect(
+        await controller.autoProtocolFor(
+          sub.nodes.single,
+          subscription: sub,
+        ),
+        ProtocolType.naive,
+      );
+    });
+
+    test('без истории и подсказки — порядок провайдера (null)', () async {
+      await roaming.updateSnapshot(
+        NetworkSnapshot(
+          kind: NetworkKind.wifi,
+          fingerprint: 'wifi:home',
+          timestamp: DateTime.now(),
+        ),
+      );
+
+      expect(
+        await controller.autoProtocolFor(
+          multiNode().nodes.single,
+          subscription: multiNode(),
+        ),
+        isNull,
+      );
+    });
+
+    test('один канал — порядок не важен (null)', () async {
+      final single = _subscription('first');
+      expect(
+        await controller.autoProtocolFor(
+          single.nodes.single,
+          subscription: single,
+        ),
+        isNull,
+      );
+    });
   });
 }
 

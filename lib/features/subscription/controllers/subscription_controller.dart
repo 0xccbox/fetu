@@ -158,9 +158,9 @@ class SubscriptionController extends ChangeNotifier {
   /// Данные текущей подписки находятся только в памяти.
   bool get sessionOnly => _sessionOnly;
 
-  /// Узлы подписки.
+  /// Узлы подписки для ручного выбора (без скрытых заглушек умного выбора).
   List<SubscriptionNode> get nodes =>
-      _subscription?.nodes ?? const <SubscriptionNode>[];
+      _subscription?.selectableNodes ?? const <SubscriptionNode>[];
 
   /// Активные локальные `.srs`-наборы текущей подписки.
   List<LocalRuleSetRef> get activeRuleSets => _activeRuleSets;

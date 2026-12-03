@@ -285,8 +285,11 @@ sha256sum unblock.srs
       "buy": "https://example.com/billing"
     },
     "features": {
-      "smart_selection": true,
-      "smart_selection_url": "https://api.example.com/v1/best-node"
+      "smart_selection": {
+        "enabled": true,
+        "url": "https://api.example.com/v1/best-node",
+        "hide_node_ids": ["autopilot"]
+      }
     }
   },
   "account": {
@@ -305,6 +308,51 @@ sha256sum unblock.srs
   ]
 }
 ```
+
+### Умный выбор сервера (v2.1)
+
+`branding.features.smart_selection` — объект (или прежний сокращённый вид
+`"smart_selection": true` + `"smart_selection_url"`; при `true` без URL
+работает встроенный локальный скоринг):
+
+| Поле | Тип | Описание |
+|---|---|---|
+| `enabled` | bool | Показывать ли кнопку «Умный выбор» (по умолчанию `true`) |
+| `url` | string | Endpoint рекомендации провайдера |
+| `hide_node_ids` | string[] | Узлы, скрытые из ручного списка при включённом выборе — заглушки вроде «Автопилот», дублирующие встроенную кнопку |
+
+**Обмен с endpoint:** клиент отправляет `POST` с контекстом (при ответе 4xx
+повторяет прежним `GET`-видом):
+
+```json
+{
+  "candidates": [
+    { "id": "de-1", "host": "de1.example.com", "country": "DE",
+      "protocols": ["hysteria2", "vlessReality"], "rtt_ms": 32 }
+  ],
+  "network": { "kind": "cellular" },
+  "app": { "version": "1.0.0-mvp" }
+}
+```
+
+Ответ:
+
+```json
+{
+  "server_id": "de-1",
+  "protocol": "vlessReality",
+  "reason_text": "Свободнее на 40%",
+  "ttl_sec": 120
+}
+```
+
+- `server_id` обязан быть одним из `candidates[].id`;
+- `protocol` — **подсказка, не приказ**: клиент ставит канал первым
+  кандидатом, но вправе отступить при блокировке;
+- `reason_text` показывается на кнопке «Умного выбора»;
+- `ttl_sec` — время кэша рекомендации (внутри TTL HTTP не выполняется);
+- при недоступности endpoint клиент молча уходит в локальный скоринг
+  (Real-Delay, потери, память сети).
 
 ---
 

@@ -11,11 +11,16 @@ class SmartSelectionButton extends StatelessWidget {
     required this.onTap,
     this.isSelected = false,
     this.isLoading = false,
+    this.statusText,
   });
 
   final VoidCallback? onTap;
   final bool isSelected;
   final bool isLoading;
+
+  /// Причина последнего выбора от провайдера («Свободнее на 40%»);
+  /// null — стандартная подпись кнопки.
+  final String? statusText;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +31,10 @@ class SmartSelectionButton extends StatelessWidget {
       button: true,
       enabled: !isLoading && onTap != null,
       selected: isSelected,
-      label: l10n.smartSelectionTitle,
+      // Причина выбора от провайдера должна быть слышна screen reader'у.
+      label: statusText == null
+          ? l10n.smartSelectionTitle
+          : '${l10n.smartSelectionTitle}. $statusText',
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
         decoration: BoxDecoration(
@@ -118,7 +126,7 @@ class SmartSelectionButton extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            l10n.smartSelectionSubtitle,
+                            statusText ?? l10n.smartSelectionSubtitle,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.bodySmall.copyWith(
