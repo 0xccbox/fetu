@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/diagnostics_constants.dart';
-import '../../../core/constants/protocol_constants.dart';
 import '../../../core/platform/vpn_channel_factory.dart';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../diagnostics/services/real_delay_probe.dart';
@@ -16,10 +15,11 @@ import '../models/server_node.dart';
 import 'cascade_relay_resolver.dart';
 import 'connection_native_events.dart';
 import 'latency_sampler.dart';
-import 'mock_traffic_tracker.dart';
-import 'singbox_config_generator.dart';
+import 'mock_tunnel_session.dart';
+import 'tunnel_channel_info.dart';
 import 'tunnel_config_composer.dart';
 import 'tunnel_live_switcher.dart';
+import 'tunnel_notification_bridge.dart';
 import 'tunnel_operation_queue.dart';
 
 /// Провайдер текущих правил раздельного туннелирования.
@@ -41,6 +41,9 @@ class VpnConnectionService {
   final TunnelConfigComposer _config;
   final TunnelOperationQueue _operations = TunnelOperationQueue();
 
+  /// Мост к системному уведомлению: узел и протокол в шторке Android.
+  late final TunnelNotificationBridge _notification;
+
   ConnectionState _currentState = ConnectionState.disconnected;
   ConnectionMetrics _currentMetrics = const ConnectionMetrics.empty();
   ServerNode? _currentNode;
@@ -58,7 +61,7 @@ class VpnConnectionService {
   DateTime? _connectionStartTime;
   ConnectionNativeEvents? _nativeEvents;
 
-  final MockTrafficTracker _mockTracker = MockTrafficTracker();
+  final MockTunnelSession _mock = MockTunnelSession();
 
   /// Фоновый замер задержки (нативные слои ping не отдают).
   late final LatencySampler _latencySampler;
@@ -75,6 +78,7 @@ class VpnConnectionService {
     SplitRulesProvider? splitRulesProvider,
     RuleSetsProvider? ruleSetsProvider,
     RoutingSnapshotProvider? routingSnapshotProvider,
+    NotificationSessionProvider? notificationSession,
     @visibleForTesting VpnMethodChannel? channel,
     @visibleForTesting LatencyProbe? latencyProbe,
     @visibleForTesting Duration? latencyFirstDelay,
@@ -86,6 +90,10 @@ class VpnConnectionService {
           ruleSetsProvider: ruleSetsProvider,
           routingSnapshotProvider: routingSnapshotProvider,
         ) {
+    _notification = TunnelNotificationBridge(
+      channel: _channel,
+      provider: notificationSession,
+    );
     _latencySampler = LatencySampler(
       probe: latencyProbe ?? RealDelayProbe().probe,
       onSample: (ms) => _measuredLatency = ms,
@@ -104,7 +112,6 @@ class VpnConnectionService {
 
   /// Поток ошибок ядра (для детекции DPI/сбоев в failover).
   Stream<String> get coreErrorStream => _coreErrorController.stream;
-
   ConnectionState get currentState => _currentState;
 
   /// Получить текущие метрики.
@@ -117,21 +124,12 @@ class VpnConnectionService {
   ServerNode? get currentRelayNode => _relayResolver.currentRelayNode;
 
   /// Список доступных и поддерживаемых ядром протоколов для текущего узла.
-  List<ProtocolType> get availableProtocols => [
-        for (final node in _protocolCandidates)
-          if (SingBoxConfigGenerator.canGenerate(node)) node.protocol,
-      ];
+  List<ProtocolType> get availableProtocols =>
+      TunnelChannelInfo.available(_protocolCandidates);
 
   /// Порт первого доступного TCP-канала текущего узла (для canary-проверки).
-  int? get canaryTcpPort {
-    for (final node in _protocolCandidates) {
-      if (node.protocol.isTcp && SingBoxConfigGenerator.canGenerate(node)) {
-        final port = node.config['port'] ?? node.config['server_port'];
-        if (port is int && port > 0) return port;
-      }
-    }
-    return null;
-  }
+  int? get canaryTcpPort =>
+      TunnelChannelInfo.canaryTcpPort(_protocolCandidates);
 
   /// Текущий размер MTU для TUN-интерфейса.
   int? get currentTunMtu => _currentTunMtu;
@@ -235,6 +233,8 @@ class VpnConnectionService {
     _config.sync();
     _setState(ConnectionState.connecting);
     _currentMetrics = const ConnectionMetrics.empty();
+    // Данные уведомления — до старта сервиса, чтобы имя узла было верным.
+    unawaited(_notification.push(node));
 
     if (mode == VpnServiceMode.mock) {
       await _connectMock();
@@ -266,6 +266,8 @@ class VpnConnectionService {
         routing: _config.routing,
         tunMtu: _currentTunMtu,
       );
+      // Failover мог заменить узел на резервный — синхронизируем уведомление.
+      unawaited(_notification.push(_currentNode));
     } catch (e) {
       _setState(ConnectionState.error);
       _currentMetrics = const ConnectionMetrics.empty();
@@ -276,15 +278,12 @@ class VpnConnectionService {
   }
 
   Future<void> _connectMock() async {
-    await Future<void>.delayed(ProtocolConstants.mockConnectDelay);
+    await _mock.connect((metrics) {
+      if (_currentState == ConnectionState.connected) _currentMetrics = metrics;
+    });
     _setState(ConnectionState.connected);
     _connectionStartTime = DateTime.now();
-    _mockTracker.start(_updateMockMetrics);
     _flushPendingRulesReload();
-  }
-
-  void _updateMockMetrics(ConnectionMetrics metrics) {
-    if (_currentState == ConnectionState.connected) _currentMetrics = metrics;
   }
 
   /// Отключиться от VPN.
@@ -311,14 +310,13 @@ class VpnConnectionService {
   }
 
   Future<void> _disconnectMock() async {
-    await Future<void>.delayed(ProtocolConstants.mockDisconnectDelay);
+    await _mock.disconnect();
     _setState(ConnectionState.disconnected);
     _currentMetrics = const ConnectionMetrics.empty();
     _currentNode = null;
     _protocolCandidates = const <ServerNode>[];
     _relayResolver.clear();
     _connectionStartTime = null;
-    _mockTracker.stop();
   }
 
   /// Переключает активный туннель на резервный каскадный узел без разрыва сессии.
@@ -445,6 +443,8 @@ class VpnConnectionService {
   void _adoptLiveSwitch(LiveSwitchResult result) {
     _currentNode = result.node;
     _protocolCandidates = result.candidates;
+    // Узел и протокол могли измениться — обновляем подпись уведомления.
+    unawaited(_notification.push(result.node));
     if (_currentState == ConnectionState.error) {
       _setState(ConnectionState.connected);
     }
@@ -495,6 +495,6 @@ class VpnConnectionService {
     _nativeEvents?.dispose();
     _stateController.close();
     _coreErrorController.close();
-    _mockTracker.stop();
+    _mock.dispose();
   }
 }

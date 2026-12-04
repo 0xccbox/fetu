@@ -2,7 +2,6 @@ import 'package:fetu/features/connection/controllers/node_protocol_preference_co
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
-import 'package:fetu/features/connection/widgets/connection_button.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
@@ -22,7 +21,7 @@ void main() {
   setUp(() => setUpHomeDependencies());
 
   testWidgets(
-      'тап по другому серверу при активном VPN переключает узел без Disconnect',
+      'тап по другому серверу при активном VPN переключает узел без Disconnect и даёт отменить',
       (tester) async {
     final session = VpnConnectionService(mode: VpnServiceMode.mock);
     final states = <vpn.ConnectionState>[];
@@ -34,10 +33,8 @@ void main() {
       service: session,
     );
 
-    await tester.tap(find.byType(ConnectionButton).hitTestable());
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await tester.tap(serverRow('Berlin').hitTestable());
+    await settleConnection(tester);
     expect(session.currentState, vpn.ConnectionState.connected);
     expect(session.currentNode?.name, 'Berlin');
 
@@ -55,13 +52,20 @@ void main() {
     expect(session.currentNode?.name, 'Tokyo');
     expect(states, isNot(contains(vpn.ConnectionState.disconnecting)));
     expect(tester.widget<ServerSelectionTile>(tokyo).active, isTrue);
+    expect(find.byType(SnackBar), findsNothing);
     expect(tester.takeException(), isNull);
+
+    // Тап по прежнему серверу возвращает его тоже без разрыва туннеля.
+    await tester.tap(serverRow('Berlin').hitTestable());
+    await tester.pumpAndSettle();
+    expect(session.currentNode?.name, 'Berlin');
+    expect(states, isNot(contains(vpn.ConnectionState.disconnecting)));
 
     await tester.runAsync(() => session.disconnect());
     await tester.pumpAndSettle();
   });
 
-  testWidgets('выбор AnyTLS в меню канала сохраняется и применяется', (
+  testWidgets('выбор AnyTLS в шторке канала сохраняется и применяется', (
     tester,
   ) async {
     await GetIt.instance<SettingsController>()
@@ -82,7 +86,7 @@ void main() {
     final scroll = tester.state<ScrollableState>(verticalScrollable).position;
     scroll.jumpTo(0);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(ConnectionButton).hitTestable());
+    await tester.tap(serverRow('Berlin').hitTestable());
     await tester.pumpAndSettle();
 
     expect(session.attemptedNode?.protocol, ProtocolType.anytls);
@@ -103,10 +107,8 @@ void main() {
       service: session,
     );
 
-    await tester.tap(find.byType(ConnectionButton).hitTestable());
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await tester.tap(serverRow('Berlin').hitTestable());
+    await settleConnection(tester);
     expect(session.currentNode?.protocol, ProtocolType.hysteria2);
 
     // Новый снимок подписки: объекты узлов пересозданы, id прежние.
@@ -146,10 +148,8 @@ void main() {
       service: session,
     );
 
-    await tester.tap(find.byType(ConnectionButton).hitTestable());
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await tester.tap(serverRow('Berlin').hitTestable());
+    await settleConnection(tester);
     expect(session.currentNode?.protocol, ProtocolType.hysteria2);
 
     // Язычок активного узла показывает фактический канал.
@@ -171,17 +171,11 @@ void main() {
       findsOneWidget,
     );
 
-    // В меню фактический канал помечен «Active now», галочка — на «Auto».
+    // В окошке фактический канал помечен «Active now».
     await tester.tap(tongue);
     await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('Active now'), findsOneWidget);
-    expect(
-      find.ancestor(
-        of: find.text('Active now'),
-        matching: find.byType(PopupMenuItem<ProtocolType?>),
-      ),
-      findsOneWidget,
-    );
     await tester.tap(find.text('AnyTLS').last);
     await tester.pumpAndSettle();
 
@@ -199,7 +193,7 @@ void main() {
   });
 }
 
-/// Открывает меню канала на карточке [serverName] и выбирает [protocol].
+/// Открывает окошко канала на строке [serverName] и выбирает [protocol].
 Future<void> _selectProtocol(
   WidgetTester tester,
   String serverName,

@@ -152,6 +152,30 @@ abstract class AppLocalizations {
   /// **'Обновить'**
   String get actionRefresh;
 
+  /// No description provided for @notificationStatusConnected.
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN активен'**
+  String get notificationStatusConnected;
+
+  /// No description provided for @notificationStatusConnecting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключение…'**
+  String get notificationStatusConnecting;
+
+  /// No description provided for @notificationStop.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стоп'**
+  String get notificationStop;
+
+  /// No description provided for @notificationSpeedUnit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мбит/с'**
+  String get notificationSpeedUnit;
+
   /// No description provided for @homeTooltipSubscription.
   ///
   /// In ru, this message translates to:
@@ -806,6 +830,60 @@ abstract class AppLocalizations {
   /// **'Отключить'**
   String get homeDisconnect;
 
+  /// No description provided for @homeStatusOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не защищено'**
+  String get homeStatusOff;
+
+  /// No description provided for @homeStatusOffHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите на сервер, чтобы подключиться'**
+  String get homeStatusOffHint;
+
+  /// No description provided for @homeStatusProtected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защищено'**
+  String get homeStatusProtected;
+
+  /// No description provided for @homeStatusSwitching.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переключаем сервер'**
+  String get homeStatusSwitching;
+
+  /// No description provided for @homeSwitchedTo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переключено на {name}'**
+  String homeSwitchedTo(String name);
+
+  /// No description provided for @homeUndo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменить'**
+  String get homeUndo;
+
+  /// No description provided for @homeServerActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключено · {ms} мс'**
+  String homeServerActive(int ms);
+
+  /// No description provided for @homeServerActiveNoPing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключено'**
+  String get homeServerActiveNoPing;
+
+  /// No description provided for @homeSubscriptionMenu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Действия с подпиской'**
+  String get homeSubscriptionMenu;
+
   /// No description provided for @homeSelectServer.
   ///
   /// In ru, this message translates to:
@@ -827,7 +905,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartSelectionTitle.
   ///
   /// In ru, this message translates to:
-  /// **'УМНЫЙ ВЫБОР СЕРВЕРА'**
+  /// **'Умный выбор сервера'**
   String get smartSelectionTitle;
 
   /// No description provided for @smartSelectionSubtitle.
@@ -2413,6 +2491,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Лучший: {protocol} · {count} замеров'**
   String networkRoamingHistoryBest(String protocol, int count);
+
+  /// No description provided for @homeConnectHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите на сервер — VPN включится. Нажмите на него ещё раз — отключится.'**
+  String get homeConnectHint;
+
+  /// No description provided for @homeConnectHintGotIt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Понятно'**
+  String get homeConnectHintGotIt;
+
+  /// No description provided for @homeStatPing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пинг'**
+  String get homeStatPing;
 }
 
 class _AppLocalizationsDelegate

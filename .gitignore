@@ -17,7 +17,8 @@ android/local.properties
 android/app/debug/
 android/app/profile/
 android/app/release/
-/local-artifacts/android/
+/local-artifacts/
+screenshot_*.png
 
 # iOS
 ios/Pods/

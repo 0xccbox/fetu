@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/design_system/design_system.dart';
@@ -15,6 +15,7 @@ import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -52,6 +53,10 @@ class FetuApp extends StatelessWidget {
         // SubscriptionController для подписки и кабинета провайдера
         ChangeNotifierProvider<SubscriptionController>.value(
           value: sl<SubscriptionController>(),
+        ),
+        // ProvidersController: основной и дополнительные провайдеры на главном экране
+        ChangeNotifierProvider<ProvidersController>.value(
+          value: sl<ProvidersController>(),
         ),
         // ServerListController для измерения пинга (кэш 5 мин) и умного выбора
         ChangeNotifierProvider<ServerListController>.value(

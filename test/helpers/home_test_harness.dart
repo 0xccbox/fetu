@@ -1,15 +1,15 @@
-import 'package:fetu/app.dart';
+﻿import 'package:fetu/app.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
-import 'package:fetu/features/connection/widgets/compact_connect_button.dart';
-import 'package:fetu/features/connection/widgets/connection_button.dart';
+import 'package:fetu/features/connection/widgets/connection_status_panel.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
 import 'package:fetu/features/servers/services/smart_select_api_client.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,13 +25,17 @@ Future<void> setUpHomeDependencies({
   TcpPingProbe? tcpProbe,
   SubscriptionFetcher? fetcher,
   SmartSelectApiHandler? smartSelectHandler,
+  bool showConnectHint = false,
 }) async {
   await setupTestDependencies(
     tcpProbe: tcpProbe,
     fetcher: fetcher,
     smartSelectHandler: smartSelectHandler,
   );
-  await GetIt.instance<SettingsController>().setMode(UiExperienceMode.simple);
+  final settings = GetIt.instance<SettingsController>();
+  await settings.setMode(UiExperienceMode.simple);
+  // Одноразовая подсказка сдвигает список: в тестах раскладки она скрыта.
+  if (!showConnectHint) await settings.markConnectHintSeen();
 }
 
 /// Запускает главный экран с указанным размером, локалью и подпиской.
@@ -99,15 +103,32 @@ class RejectedHomeSession extends VpnConnectionService {
   }
 }
 
-/// Название действия основной кнопки: полной или компактной, смотря что видно.
-String connectionLabel(WidgetTester tester) {
-  final full = find.byType(ConnectionButton);
-  if (full.hitTestable().evaluate().isNotEmpty) {
-    return tester.widget<ConnectionButton>(full).label;
-  }
-  return tester
-      .widget<CompactConnectButton>(find.byType(CompactConnectButton))
-      .label;
+/// Строка сервера по названию.
+Finder serverRow(String name) => find.widgetWithText(ServerSelectionTile, name);
+
+/// Развёрнутая шапка со статусом защиты.
+Finder get statusPanel => find.byType(ConnectionStatusPanel);
+
+/// Компактная закреплённая полоса, видимая после прокрутки.
+Finder get compactBar => find.byType(CompactStatusBar);
+
+/// Нажимает строку сервера, при необходимости прокрутив список до неё.
+Future<void> tapServer(WidgetTester tester, String name) async {
+  final row = serverRow(name);
+  await tester.scrollUntilVisible(
+    row,
+    120,
+    scrollable: verticalScrollable,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(row.hitTestable());
+}
+
+/// Ждёт завершения mock-подключения (таймер 2 с) и анимаций.
+Future<void> settleConnection(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 2));
+  await tester.pumpAndSettle();
 }
 
 /// Вертикальный скролл содержимого экрана, без формы и сообщений об ошибках.

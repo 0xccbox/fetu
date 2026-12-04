@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fetu/core/network/device_identity.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
@@ -13,6 +14,7 @@ import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
+import 'package:fetu/features/connection/services/tunnel_notification_payload.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
@@ -31,8 +33,13 @@ import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/settings/services/subscription_key_store.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/models/routing_pack.dart';
+import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
+import 'package:fetu/features/subscription/services/subscription_fetcher.dart';
+import 'package:fetu/l10n/app_localizations.dart';
+import 'package:fetu/l10n/app_localizations_en.dart';
+import 'package:fetu/l10n/app_localizations_ru.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
@@ -122,6 +129,11 @@ Future<void> setupDependencies() async {
       ),
       splitRulesProvider: () => sl<SplitTunnelController>().activeRules,
       ruleSetsProvider: () => sl<SubscriptionController>().activeRuleSets,
+      notificationSession: (node) => TunnelNotificationPayload.encode(
+        node: node,
+        l10n: _activeLocalizations(),
+        languageTag: _activeLanguageTag(),
+      ),
     );
     final failover = sl<FailoverOrchestrator>();
     failover.bindSwitchHandler(service.switchProtocol);
@@ -235,12 +247,19 @@ Future<void> setupDependencies() async {
   // 7. Регистрируем контроллер подписок (ФАЗА 9) и автообновление.
   //    Загрузчик по умолчанию — общий HTTP-пул (правило 3);
   //    ключи vpn:// приходят из настроек (secure-storage).
+  //    Загрузчик передаёт анонимный ID установки (HWID): панели с лимитом
+  //    устройств без него отдают заглушки «Приложение не поддерживается».
+  final deviceIdentity = DeviceIdentity(storage: sl<KeyValueStorage>());
+  sl.registerLazySingleton<DeviceIdentity>(() => deviceIdentity);
+  SubscriptionHttpFetcher createHttpFetcher() =>
+      SubscriptionHttpFetcher(headersProvider: deviceIdentity.headers);
   final subscriptionController = SubscriptionController(
     storage: SecureSubscriptionStorage(
       secure: secureStorage,
       legacy: hiveStorage,
       compactLegacy: hiveStorage.compact,
     ),
+    httpFetcher: createHttpFetcher(),
     keysProvider: () => sl<SettingsController>().loadKeys(),
     ruleSetCacheManager: sl<RuleSetCacheManager>(),
     onRuleSetsUpdated: () =>
@@ -251,6 +270,26 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<SubscriptionController>(
     () => subscriptionController,
   );
+
+  // 7.1. Дополнительные провайдеры: своя запись, серверы и ссылки у каждого,
+  //      без влияния на раздельное туннелирование основной подписки.
+  final extraStorage = SecureSubscriptionStorage(
+    secure: secureStorage,
+    legacy: hiveStorage,
+    compactLegacy: hiveStorage.compact,
+  );
+  final providersController = ProvidersController(
+    primary: subscriptionController,
+    storage: extraStorage,
+    createExtra: (key) => SubscriptionController(
+      storage: extraStorage,
+      httpFetcher: createHttpFetcher(),
+      keysProvider: () => sl<SettingsController>().loadKeys(),
+      storageKey: key,
+    ),
+  );
+  await providersController.initialize();
+  sl.registerLazySingleton<ProvidersController>(() => providersController);
 
   // Связываем пакеты провайдера из подписки с SplitTunnelController.
   void syncProviderRouting() =>
@@ -352,6 +391,21 @@ DiagnosticSnapshot _buildDiagnosticSnapshot() {
     subscriptionNodeCount: subscription?.nodes.length,
     developerMeta: subscription?.cabinet?.developerMeta,
   );
+}
+
+/// Активные переводы для подписей вне виджетов (системное уведомление).
+AppLocalizations _activeLocalizations() {
+  final code = _activeLanguageTag();
+  return code == 'en' ? AppLocalizationsEn() : AppLocalizationsRu();
+}
+
+/// Язык интерфейса для форматирования чисел в уведомлении.
+///
+/// Ручной выбор языка в настройках приоритетнее языка системы.
+String _activeLanguageTag() {
+  final forced = sl<SettingsController>().language.languageCode;
+  final code = forced ?? PlatformDispatcher.instance.locale.languageCode;
+  return code == 'en' ? 'en' : 'ru';
 }
 
 Future<Directory?> _resolveRuleSetCacheDir() async {

@@ -80,9 +80,14 @@ class SubscriptionHttpFetcher {
     SubscriptionHttpGet? httpGet,
     Future<void> Function(Duration delay)? sleep,
     int maxAttemptsPerUrl = SubscriptionConstants.httpMaxAttempts,
+    Future<Map<String, String>> Function()? headersProvider,
   })  : _httpGet = httpGet ?? _defaultHttpGet,
         _sleep = sleep ?? Future<void>.delayed,
-        _maxAttemptsPerUrl = maxAttemptsPerUrl;
+        _maxAttemptsPerUrl = maxAttemptsPerUrl,
+        _headersProvider = headersProvider;
+
+  /// Дополнительные заголовки запроса (HWID устройства для панелей с лимитом).
+  final Future<Map<String, String>> Function()? _headersProvider;
 
   final SubscriptionHttpGet _httpGet;
   final Future<void> Function(Duration delay) _sleep;
@@ -120,14 +125,27 @@ class SubscriptionHttpFetcher {
         const SubscriptionFetchException(SubscriptionFetchErrorKind.network);
   }
 
+  /// Заголовки устройства; сбой провайдера не должен ломать загрузку.
+  Future<Map<String, String>?> _loadHeaders() async {
+    final provider = _headersProvider;
+    if (provider == null) return null;
+    try {
+      return await provider();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<({SubscriptionFetchResult? result, SubscriptionFetchException? error})>
       _fetchSingleUrlWithRetries(String url) async {
     SubscriptionFetchException? lastError;
+    final extraHeaders = await _loadHeaders();
     for (var attempt = 1; attempt <= _maxAttemptsPerUrl; attempt++) {
       try {
         final response = await _httpGet(
           url,
           Options(
+            headers: extraHeaders,
             responseType: ResponseType.plain,
             connectTimeout: SubscriptionConstants.httpConnectTimeout,
             receiveTimeout: SubscriptionConstants.httpTimeout,

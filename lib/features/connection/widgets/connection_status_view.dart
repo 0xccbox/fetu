@@ -1,0 +1,155 @@
+import 'package:fetu/design_system/design_system.dart';
+import 'package:fetu/l10n/app_localizations.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../settings/services/ux_terminology_translator.dart';
+import '../controllers/connection_controller.dart';
+import '../models/connection_error.dart';
+import '../models/connection_metrics.dart';
+import '../models/connection_state.dart' as vpn;
+
+/// Смысловой тон статуса: определяет цвет индикатора и текста.
+///
+/// Одна суть — один цвет: «защищено» — бренд-акцент, «в процессе» — янтарь,
+/// «выключено» — нейтральный slate, красный — только ошибка.
+enum StatusTone {
+  /// Туннель выключен.
+  off,
+
+  /// Идёт подключение, отключение или переключение сервера.
+  progress,
+
+  /// Туннель работает.
+  on,
+
+  /// Последняя операция завершилась ошибкой.
+  error;
+
+  /// Цвет тона в текущей теме.
+  Color color(ThemeData theme) => switch (this) {
+        StatusTone.on => AppColors.brandFor(theme.brightness),
+        StatusTone.progress => AppColors.statusConnecting,
+        StatusTone.error => theme.colorScheme.error,
+        StatusTone.off => theme.colorScheme.onSurfaceVariant,
+      };
+}
+
+/// Снимок состояния подключения для шапки главного экрана.
+@immutable
+class ConnectionStatusView {
+  /// Создаёт снимок состояния.
+  const ConnectionStatusView({
+    required this.state,
+    required this.error,
+    required this.switching,
+    required this.duration,
+    required this.download,
+    required this.upload,
+    required this.ping,
+  });
+
+  /// Читает снимок и подписывается только на изменения его полей.
+  static ConnectionStatusView watch(BuildContext context) =>
+      context.select((ConnectionController c) {
+        final metrics = c.metrics;
+        final active = c.state.isActive;
+        return ConnectionStatusView(
+          state: c.state,
+          error: c.errorCode,
+          switching: c.switchingNodeId != null,
+          duration: active ? metrics.connectionDuration : 0,
+          download: active ? metrics.downloadSpeed : 0,
+          upload: active ? metrics.uploadSpeed : 0,
+          ping: active ? metrics.latency : null,
+        );
+      });
+
+  /// Состояние туннеля.
+  final vpn.ConnectionState state;
+
+  /// Код последней ошибки.
+  final ConnectionError? error;
+
+  /// Идёт live-переключение сервера.
+  final bool switching;
+
+  /// Длительность сессии, секунды.
+  final int duration;
+
+  /// Скорость загрузки, байт/с.
+  final int download;
+
+  /// Скорость отдачи, байт/с.
+  final int upload;
+
+  /// Задержка, мс.
+  final int? ping;
+
+  /// Туннель работает (включая момент переключения сервера).
+  bool get active => state.isActive;
+
+  /// Можно ли отключить туннель прямо сейчас.
+  bool get canDisconnect => state.isActive && !switching;
+
+  /// Тон индикатора.
+  StatusTone get tone {
+    if (state.isActive) return StatusTone.on;
+    if (state.isTransitioning || switching) return StatusTone.progress;
+    return error != null ? StatusTone.error : StatusTone.off;
+  }
+
+  /// Крупная строка статуса.
+  String title(AppLocalizations l10n) {
+    if (state.isActive) return l10n.homeStatusProtected;
+    if (switching) return l10n.homeStatusSwitching;
+    return switch (state) {
+      vpn.ConnectionState.connecting => l10n.statusConnecting,
+      vpn.ConnectionState.disconnecting => l10n.statusDisconnecting,
+      vpn.ConnectionState.connected => l10n.homeStatusProtected,
+      _ => l10n.homeStatusOff,
+    };
+  }
+
+  /// Пояснение: подсказка, ошибка или живая телеметрия; null — не нужно.
+  String? subtitle(AppLocalizations l10n, {bool withSpeed = true}) {
+    final err = error;
+    if (!state.isTransitioning && !state.isActive) {
+      return err != null
+          ? UxTerminologyTranslator.connectionErrorLabel(l10n, err)
+          : l10n.homeStatusOffHint;
+    }
+    if (!state.isActive) return null;
+    final parts = <String>[
+      ConnectionMetrics.formatDuration(duration, alwaysShowHours: true),
+      if (withSpeed) ...[
+        '↓ ${ConnectionMetrics.formatSpeed(download)}',
+        '↑ ${ConnectionMetrics.formatSpeed(upload)}',
+      ],
+      if (ping != null) l10n.telemetryLatencyValue(ping!),
+    ];
+    return parts.join('  ·  ');
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ConnectionStatusView &&
+      other.state == state &&
+      other.error == error &&
+      other.switching == switching &&
+      other.duration == duration &&
+      other.download == download &&
+      other.upload == upload &&
+      other.ping == ping;
+
+  @override
+  int get hashCode => Object.hash(
+        state,
+        error,
+        switching,
+        duration,
+        download,
+        upload,
+        ping,
+      );
+}

@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -139,7 +139,7 @@ class _ModeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = AppColors.accentWarm;
+    final accent = AppColors.brandFor(Theme.of(context).brightness);
 
     return Semantics(
       button: true,

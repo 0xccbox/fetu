@@ -273,6 +273,28 @@ class VpnMethodChannel {
     }
   }
 
+  /// Обновляет данные узла в системном уведомлении о работе VPN.
+  ///
+  /// [sessionJson] — JSON-снимок сессии, собранный
+  /// `TunnelNotificationPayload`: имя узла, протокол и локализованные подписи.
+  /// Уведомление живёт в foreground-сервисе, поэтому данные передаются
+  /// отдельным вызовом, не разрывая туннель.
+  ///
+  /// Throws: [VpnChannelException] если передача данных не удалась.
+  Future<void> updateNotificationSession(String sessionJson) async {
+    try {
+      await _channel.invokeMethod<void>('updateNotificationSession', {
+        'session': sessionJson,
+      });
+    } on PlatformException catch (e) {
+      throw VpnChannelException(
+        'Failed to update notification session: ${e.message}',
+        code: e.code,
+        details: e.details,
+      );
+    }
+  }
+
   /// Очищает ресурсы (закрывает stream контроллеры).
   void dispose() {
     _statusController.close();

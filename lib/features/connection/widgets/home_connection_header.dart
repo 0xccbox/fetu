@@ -1,57 +1,12 @@
-import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
-/// Размеры сворачиваемой шапки главного экрана с учётом масштаба текста.
-class HomeHeaderGeometry {
-  HomeHeaderGeometry._({required this.expanded, required this.compact});
-
-  /// Подбирает развёрнутую и компактную высоты для текущего состояния.
-  factory HomeHeaderGeometry.of(
-    BuildContext context, {
-    required bool showsMetrics,
-    required bool showsError,
-  }) {
-    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-    final compactButtonHeight = math.max(48.0, 26.0 + 22.0 * scale);
-    final compactMetaHeight = showsError
-        ? (6.0 + 56.0 * scale)
-        : (showsMetrics ? (4.0 + 22.0 * scale) : 0.0);
-    final compact = 16.0 + compactButtonHeight + compactMetaHeight + 2.0;
-
-    final dashboardHeight = 28.0 + 62.0 * scale;
-    final buttonDiameter = 172.0 + (scale - 1).clamp(0.0, 2.0) * 28.0;
-    final errorHeight = showsError ? (12.0 + 60.0 * scale) : 0.0;
-    // Небольшой запас компенсирует округление текстовых метрик: Column панели
-    // не должен упираться в низ шапки (Bottom overflow by N pixels).
-    const slack = 8.0;
-    final expanded = math.max(
-      compact + 1.0,
-      20.0 +
-          math.max(0.0, scale - 1) * 64.0 +
-          dashboardHeight +
-          14.0 +
-          buttonDiameter +
-          errorHeight +
-          slack,
-    );
-    return HomeHeaderGeometry._(expanded: expanded, compact: compact);
-  }
-
-  /// Высота развёрнутой панели (дашборд + выбранный узел + круглая кнопка).
-  final double expanded;
-
-  /// Высота закреплённой компактной кнопки при прокрутке.
-  final double compact;
-
-  /// Расстояние прокрутки до полного сворачивания шапки.
-  double get collapseExtent => expanded - compact;
-}
+import 'connection_status_panel.dart' show HomeHeaderGeometry;
 
 /// Сворачиваемая шапка: при скролле переводит большую панель в компактную кнопку.
 class HomeConnectionHeader extends StatelessWidget {
-  /// Создаёт шапку; оба варианта действия вызывают одну команду подключения.
+  /// Создаёт шапку; оба варианта показывают одно и то же состояние.
   const HomeConnectionHeader({
     super.key,
     required this.geometry,
@@ -62,10 +17,10 @@ class HomeConnectionHeader extends StatelessWidget {
   /// Геометрия состояний шапки.
   final HomeHeaderGeometry geometry;
 
-  /// Полная панель с дашбордом и круглой кнопкой.
+  /// Полная панель статуса и дашборда сессии.
   final Widget expanded;
 
-  /// Компактная кнопка с таймером, трафиком и ошибкой.
+  /// Компактная полоса статуса и таймера.
   final Widget compact;
 
   @override

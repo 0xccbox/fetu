@@ -1,7 +1,11 @@
-/// Константы фичи настроек (AGENTS.md, правило 12: без magic numbers).
+﻿/// Константы фичи настроек (AGENTS.md, правило 12: без magic numbers).
 abstract final class SettingsConstants {
   /// Ключ хранения выбранного режима интерфейса.
   static const String uiModeStorageKey = 'fetu.settings.ui_experience_mode';
+
+  /// Ключ флага «подсказка про тап по серверу уже показана».
+  static const String connectHintSeenStorageKey =
+      'fetu.settings.connect_hint_seen';
 
   /// Ключ хранения выбранного языка интерфейса (system/ru/en).
   static const String uiLanguageStorageKey = 'fetu.settings.ui_language';

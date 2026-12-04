@@ -1,4 +1,4 @@
-{
+﻿{
   "@@locale": "en",
 
   "statusDisconnected": "Disconnected",
@@ -10,6 +10,11 @@
   "actionSave": "Save",
   "actionApply": "Apply",
   "actionRefresh": "Refresh",
+
+  "notificationStatusConnected": "VPN is on",
+  "notificationStatusConnecting": "Connecting…",
+  "notificationStop": "Stop",
+  "notificationSpeedUnit": "Mbps",
 
   "homeTooltipSubscription": "Subscription",
   "homeTooltipAnnouncement": "Announcement",
@@ -126,10 +131,21 @@
   "connectionErrorCoreUnavailable": "This build does not include the network engine",
   "connectionErrorElevationRequired": "Run Fetu as administrator: it is needed for the network adapter",
   "homeDisconnect": "Disconnect",
+  "homeStatusOff": "Not protected",
+  "homeStatusOffHint": "Tap a server to connect",
+  "homeStatusProtected": "Protected",
+  "homeStatusSwitching": "Switching server",
+  "homeSwitchedTo": "Switched to {name}",
+  "@homeSwitchedTo": { "placeholders": { "name": { "type": "String" } } },
+  "homeUndo": "Undo",
+  "homeServerActive": "Connected · {ms} ms",
+  "@homeServerActive": { "placeholders": { "ms": { "type": "int" } } },
+  "homeServerActiveNoPing": "Connected",
+  "homeSubscriptionMenu": "Subscription actions",
   "homeSelectServer": "Select a server",
   "homeChooseServerHint": "Choose a server from the list below",
   "homeSelectedServer": "Selected",
-  "smartSelectionTitle": "SMART SERVER SELECTION",
+  "smartSelectionTitle": "Smart server selection",
   "smartSelectionSubtitle": "Automatically pick the best server",
   "smartSelectionUnavailable": "Could not recommend a server. Try again or choose manually.",
   "connectionErrorDisconnectFailed": "Could not disconnect",
@@ -409,5 +425,8 @@
   "networkKindEthernet": "Wired network",
   "networkKindOther": "Other network",
   "networkKindNone": "No connection",
-  "networkRoamingHistoryBest": "Best: {protocol} · {count} samples"
+  "networkRoamingHistoryBest": "Best: {protocol} · {count} samples",
+  "homeConnectHint": "Tap a server to turn the VPN on. Tap it again to turn it off.",
+  "homeConnectHintGotIt": "Got it",
+  "homeStatPing": "Ping"
 }

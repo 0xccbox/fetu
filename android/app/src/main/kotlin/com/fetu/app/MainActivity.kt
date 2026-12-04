@@ -77,6 +77,19 @@ class MainActivity : FlutterActivity() {
 
                 "getMetrics" -> result.success(FetuVpnService.currentMetricsMap())
 
+                "updateNotificationSession" -> {
+                    val session = (call.arguments as? Map<*, *>)?.get("session") as? String
+                    if (session.isNullOrBlank()) {
+                        result.error("INVALID_ARGUMENT", "Session payload is required", null)
+                    } else {
+                        FetuVpnService.pendingSessionJson = session
+                        if (FetuVpnService.currentStatus != "disconnected") {
+                            dispatchToService(FetuVpnService.ACTION_UPDATE_SESSION, null, session)
+                        }
+                        result.success(null)
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -153,12 +166,15 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    private fun dispatchToService(action: String, config: String?) {
+    private fun dispatchToService(action: String, config: String?, session: String? = null) {
         try {
             val intent = Intent(this, FetuVpnService::class.java).apply {
                 this.action = action
                 if (config != null) {
                     putExtra(FetuVpnService.EXTRA_CONFIG, config)
+                }
+                if (session != null) {
+                    putExtra(FetuVpnService.EXTRA_SESSION, session)
                 }
             }
             if (action == FetuVpnService.ACTION_CONNECT && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

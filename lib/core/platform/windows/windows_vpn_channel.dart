@@ -152,6 +152,10 @@ class WindowsVpnChannel implements VpnMethodChannel {
   @override
   Future<NativeVpnMetrics?> getMetrics() async => _lastMetrics;
 
+  /// У Windows-адаптера нет системного уведомления Android — no-op.
+  @override
+  Future<void> updateNotificationSession(String sessionJson) async {}
+
   @override
   void dispose() {
     _expectedExit = true;

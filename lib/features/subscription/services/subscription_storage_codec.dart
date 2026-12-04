@@ -1,4 +1,4 @@
-/// Кодек хранения подписок и расшифровки `vpn://`-ваучеров.
+﻿/// Кодек хранения подписок и расшифровки `vpn://`-ваучеров.
 ///
 /// Выделен из [SubscriptionController] для соблюдения SRP и лимита строк (AGENTS.md #1).
 library;
@@ -91,9 +91,10 @@ class SubscriptionStorageCodec {
     required String? url,
     required List<String> fallbackUrls,
     required String raw,
+    String key = SubscriptionConstants.storageKey,
   }) =>
       storage.write(
-        key: SubscriptionConstants.storageKey,
+        key: key,
         value: jsonEncode({
           'url': url,
           if (fallbackUrls.isNotEmpty) 'fallback_urls': fallbackUrls,

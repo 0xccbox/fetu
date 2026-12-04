@@ -1,4 +1,4 @@
-/// Сервис чтения/записи настроек приложения.
+﻿/// Сервис чтения/записи настроек приложения.
 ///
 /// Обёртка над [KeyValueStorage]: хранит режим интерфейса
 /// ([UiExperienceMode]) и сообщает, выбирал ли пользователь режим
@@ -72,6 +72,33 @@ class SettingsService {
     await storage.write(
       key: SettingsConstants.uiLanguageStorageKey,
       value: language.storageName,
+    );
+  }
+
+  /// Показывалась ли пользователю подсказка «нажмите на сервер».
+  ///
+  /// Ошибка чтения трактуется как «показывалась», чтобы подсказка
+  /// не появлялась снова при каждом запуске.
+  Future<bool> loadConnectHintSeen() async {
+    final storage = _storage;
+    if (storage == null) return false;
+    try {
+      return await storage.read(
+            key: SettingsConstants.connectHintSeenStorageKey,
+          ) ==
+          'true';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Запоминает, что подсказка показана и больше не нужна.
+  Future<void> saveConnectHintSeen() async {
+    final storage = _storage;
+    if (storage == null) return;
+    await storage.write(
+      key: SettingsConstants.connectHintSeenStorageKey,
+      value: 'true',
     );
   }
 }

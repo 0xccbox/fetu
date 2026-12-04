@@ -24,7 +24,7 @@ class ConnectionController extends ChangeNotifier {
   bool _starting = false;
   bool _switching = false;
   String? _switchingNodeId;
-  ({ServerNode node, Object? origin})? _lastConnectedSelection;
+  ({ServerNode node, Object? origin, bool isSmart})? _lastConnectedSelection;
   final _nodeChangeController = StreamController<ServerNode>.broadcast();
 
   /// Создаёт контроллер для сервиса подключения.
@@ -44,6 +44,17 @@ class ConnectionController extends ChangeNotifier {
 
   /// Текущий входной каскадный узел (если используется мульти-каскад).
   ServerNode? get currentRelayNode => _service.currentRelayNode;
+
+  /// Подключен ли текущий узел через умный выбор сервера.
+  bool get isCurrentNodeSmart {
+    final selection = _lastConnectedSelection;
+    final node = currentNode;
+    if (selection == null || node == null) return false;
+    final sameNode = identical(node, selection.node) ||
+        (node.id == selection.node.id &&
+            node.address == selection.node.address);
+    return sameNode ? selection.isSmart : false;
+  }
 
   /// Строка подписки, из которой запущен текущий узел, если известна.
   Object? get currentNodeOrigin {
@@ -90,6 +101,7 @@ class ConnectionController extends ChangeNotifier {
   Future<void> connect(
     ServerNode node, {
     Object? origin,
+    bool isSmart = false,
     List<ServerNode> fallbackNodes = const <ServerNode>[],
     List<ServerNode> relayCandidates = const <ServerNode>[],
   }) async {
@@ -106,6 +118,7 @@ class ConnectionController extends ChangeNotifier {
       _lastConnectedSelection = (
         node: _service.currentNode ?? node,
         origin: origin,
+        isSmart: isSmart,
       );
       notifyListeners();
     } catch (e) {
@@ -151,6 +164,7 @@ class ConnectionController extends ChangeNotifier {
     List<ServerNode> fallbackNodes = const <ServerNode>[],
     List<ServerNode> relayCandidates = const <ServerNode>[],
     Object? origin,
+    bool isSmart = false,
   }) async {
     if (!state.isActive || _switching) return false;
     _switching = true;
@@ -171,7 +185,11 @@ class ConnectionController extends ChangeNotifier {
           active.address != node.address) {
         return false;
       }
-      _lastConnectedSelection = (node: active, origin: origin);
+      _lastConnectedSelection = (
+        node: active,
+        origin: origin,
+        isSmart: isSmart,
+      );
       _emitNodeChange(active);
       return true;
     } catch (error) {
@@ -208,6 +226,7 @@ class ConnectionController extends ChangeNotifier {
       _lastConnectedSelection = (
         node: active,
         origin: _lastConnectedSelection?.origin,
+        isSmart: _lastConnectedSelection?.isSmart ?? false,
       );
       _emitNodeChange(active);
       return true;
@@ -238,6 +257,7 @@ class ConnectionController extends ChangeNotifier {
     List<ServerNode> Function()? resolveCandidates,
     List<ServerNode> Function()? resolveRelays,
     Object? origin,
+    bool isSmart = false,
   }) async {
     if (state.isTransitioning || _switching) return;
     if (state.isActive) {
@@ -252,6 +272,7 @@ class ConnectionController extends ChangeNotifier {
         resolveCandidates: resolveCandidates,
         resolveRelays: resolveRelays,
         origin: origin,
+        isSmart: isSmart,
       );
     } else {
       _errorMessage = null;
@@ -266,6 +287,7 @@ class ConnectionController extends ChangeNotifier {
     List<ServerNode> Function()? resolveCandidates,
     List<ServerNode> Function()? resolveRelays,
     Object? origin,
+    bool isSmart = false,
   }) async {
     if (state.isActive || state.isTransitioning || _starting) return;
     _starting = true;
@@ -289,6 +311,7 @@ class ConnectionController extends ChangeNotifier {
       await connect(
         node,
         origin: origin,
+        isSmart: isSmart,
         fallbackNodes: candidates,
         relayCandidates: relays,
       );

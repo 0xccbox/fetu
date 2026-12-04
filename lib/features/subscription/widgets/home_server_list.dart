@@ -9,6 +9,7 @@ import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
 import 'server_entry.dart';
 import 'server_location.dart' show serverDisplayNameIn;
+import 'server_selection_tile.dart' show ServerRowPosition;
 import 'subscription_actions.dart' show subscriptionErrorMessage;
 
 /// Провайдер выбранного протокола узла (null — автоматический режим).
@@ -48,6 +49,7 @@ class HomeServerList extends StatelessWidget {
     required this.activeNode,
     required this.selectedNode,
     required this.firstServerFocus,
+    this.attachFocus = true,
     required this.sectionAnchor,
     required this.loading,
     required this.expired,
@@ -55,13 +57,13 @@ class HomeServerList extends StatelessWidget {
     required this.sessionOnly,
     required this.onSelected,
     required this.onAdd,
+    this.onRetry,
     this.providerInfo,
     this.updateStatus,
     this.onRefresh,
     this.onRemove,
     this.onManage,
     this.smartSelectionWidget,
-    this.latencyForNode,
     this.subtitleForNode,
     this.protocolForNode,
     this.actualProtocolForNode,
@@ -81,6 +83,9 @@ class HomeServerList extends StatelessWidget {
 
   /// Фокус первой строки для клавиатурной навигации с панели подключения.
   final FocusNode firstServerFocus;
+
+  /// Привязывать ли [firstServerFocus] к первой строке (один узел на экран).
+  final bool attachFocus;
 
   /// Якорь строки действий для перехода к серверам.
   final Key sectionAnchor;
@@ -106,6 +111,9 @@ class HomeServerList extends StatelessWidget {
   /// Добавление подписки.
   final VoidCallback? onAdd;
 
+  /// Повтор чтения сохранённой подписки, если оно не удалось.
+  final VoidCallback? onRetry;
+
   /// Обновление подписки; null, если ссылка обновления неизвестна.
   final VoidCallback? onRefresh;
 
@@ -120,9 +128,6 @@ class HomeServerList extends StatelessWidget {
 
   /// Опциональная кнопка «Умный выбор сервера» над списком.
   final Widget? smartSelectionWidget;
-
-  /// Опциональный провайдер кэшированной задержки для узла.
-  final int? Function(SubscriptionNode node)? latencyForNode;
 
   /// Опциональный провайдер подписи под названием узла.
   final String? Function(SubscriptionNode node)? subtitleForNode;
@@ -185,8 +190,9 @@ class HomeServerList extends StatelessWidget {
                   ),
                 ],
                 if (smartSelectionWidget != null) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 10),
                   smartSelectionWidget!,
+                  const SizedBox(height: 6),
                 ],
                 if (sessionOnly)
                   Text(
@@ -234,7 +240,7 @@ class HomeServerList extends StatelessWidget {
                             ? l10n.homeRenewHint
                             : l10n.homeServersAfterImport,
                   ),
-                  onTap: onAdd,
+                  onTap: restoreFailed ? onRetry : onAdd,
                 ),
               ),
             )
@@ -246,13 +252,14 @@ class HomeServerList extends StatelessWidget {
                 final pick = onSelected;
                 final chooseProtocol = onProtocolSelected;
                 return ServerEntry(
+                  position: ServerRowPosition.of(index, nodes.length),
                   node: node,
-                  focusNode: index == 0 ? firstServerFocus : null,
+                  focusNode:
+                      attachFocus && index == 0 ? firstServerFocus : null,
                   active: identical(activeNode, node),
                   selected: identical(selectedNode, node),
                   displayName: serverDisplayNameIn(node, nodes),
                   subtitle: subtitleForNode?.call(node),
-                  latencyMs: latencyForNode?.call(node),
                   protocols: node.supportedProtocolTypes,
                   selectedProtocol: protocolForNode?.call(node),
                   actualProtocol: actualProtocolForNode?.call(node),
@@ -311,29 +318,73 @@ class _ActionsRow extends StatelessWidget {
             ),
           ),
         ),
-        if (onRefresh != null)
-          IconButton(
-            visualDensity: VisualDensity.standard,
-            iconSize: 22,
-            onPressed: enabled ? onRefresh : null,
-            tooltip: l10n.subTooltipRefreshShort,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        if (onRemove != null)
-          IconButton(
-            visualDensity: VisualDensity.standard,
-            iconSize: 22,
-            onPressed: enabled ? onRemove : null,
-            tooltip: l10n.subTooltipRemoveShort,
-            icon: const Icon(Icons.delete_outline_rounded),
-          ),
-        IconButton(
-          visualDensity: VisualDensity.standard,
-          iconSize: 22,
-          onPressed: enabled ? onAdd : null,
-          tooltip: l10n.subTooltipAddShort,
-          icon: const Icon(Icons.add_rounded),
+        _ActionsCapsule(
+          enabled: enabled,
+          onRefresh: onRefresh,
+          onAdd: onAdd,
+          onRemove: onRemove,
         ),
+      ],
+    );
+  }
+}
+
+/// Строка действий секции: обновить, добавить и удалить в одну строку.
+class _ActionsCapsule extends StatelessWidget {
+  const _ActionsCapsule({
+    required this.enabled,
+    required this.onRefresh,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final bool enabled;
+  final VoidCallback? onRefresh;
+  final VoidCallback? onAdd;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
+    final actions = [
+      if (onRefresh != null)
+        (
+          icon: Icons.refresh_rounded,
+          tooltip: l10n.subTooltipRefreshShort,
+          onTap: onRefresh!,
+        ),
+      if (onAdd != null)
+        (
+          icon: Icons.add_rounded,
+          tooltip: l10n.subTooltipAddShort,
+          onTap: onAdd!,
+        ),
+      if (onRemove != null)
+        (
+          icon: Icons.delete_outline_rounded,
+          tooltip: l10n.subTooltipRemoveShort,
+          onTap: onRemove!,
+        ),
+    ];
+    if (actions.isEmpty) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final action in actions)
+          IconButton(
+            iconSize: 20,
+            style: IconButton.styleFrom(
+              minimumSize: const Size(36, 36),
+              maximumSize: const Size(36, 36),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            color: scheme.onSurfaceVariant,
+            onPressed: enabled ? action.onTap : null,
+            tooltip: action.tooltip,
+            icon: Icon(action.icon),
+          ),
       ],
     );
   }

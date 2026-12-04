@@ -34,6 +34,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionRefresh => 'Refresh';
 
   @override
+  String get notificationStatusConnected => 'VPN is on';
+
+  @override
+  String get notificationStatusConnecting => 'Connecting…';
+
+  @override
+  String get notificationStop => 'Stop';
+
+  @override
+  String get notificationSpeedUnit => 'Mbps';
+
+  @override
   String get homeTooltipSubscription => 'Subscription';
 
   @override
@@ -399,6 +411,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeDisconnect => 'Disconnect';
 
   @override
+  String get homeStatusOff => 'Not protected';
+
+  @override
+  String get homeStatusOffHint => 'Tap a server to connect';
+
+  @override
+  String get homeStatusProtected => 'Protected';
+
+  @override
+  String get homeStatusSwitching => 'Switching server';
+
+  @override
+  String homeSwitchedTo(String name) {
+    return 'Switched to $name';
+  }
+
+  @override
+  String get homeUndo => 'Undo';
+
+  @override
+  String homeServerActive(int ms) {
+    return 'Connected · $ms ms';
+  }
+
+  @override
+  String get homeServerActiveNoPing => 'Connected';
+
+  @override
+  String get homeSubscriptionMenu => 'Subscription actions';
+
+  @override
   String get homeSelectServer => 'Select a server';
 
   @override
@@ -408,7 +451,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeSelectedServer => 'Selected';
 
   @override
-  String get smartSelectionTitle => 'SMART SERVER SELECTION';
+  String get smartSelectionTitle => 'Smart server selection';
 
   @override
   String get smartSelectionSubtitle => 'Automatically pick the best server';
@@ -1324,4 +1367,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String networkRoamingHistoryBest(String protocol, int count) {
     return 'Best: $protocol · $count samples';
   }
+
+  @override
+  String get homeConnectHint =>
+      'Tap a server to turn the VPN on. Tap it again to turn it off.';
+
+  @override
+  String get homeConnectHintGotIt => 'Got it';
+
+  @override
+  String get homeStatPing => 'Ping';
 }
