@@ -152,7 +152,7 @@ void main() {
     await settleConnection(tester);
     expect(session.currentNode?.protocol, ProtocolType.hysteria2);
 
-    // Язычок активного узла показывает фактический канал.
+    // Язычок активного узла в режиме «Авто» показывает фактический канал.
     final tongue = find.descendant(
       of: find.ancestor(
         of: find.widgetWithText(ServerSelectionTile, 'Berlin'),
@@ -167,7 +167,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: tongue, matching: find.text('Hysteria 2')),
+      find.descendant(of: tongue, matching: find.text('Auto · Hysteria 2')),
       findsOneWidget,
     );
 
@@ -185,6 +185,42 @@ void main() {
       GetIt.instance<NodeProtocolPreferenceController>()
           .preferenceFor('berlin'),
       ProtocolType.anytls,
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.runAsync(() => session.disconnect());
+    await tester.pumpAndSettle();
+  });
+  testWidgets('«Авто» при включённом VPN возвращает лучший канал на лету', (
+    tester,
+  ) async {
+    await GetIt.instance<SettingsController>()
+        .setMode(UiExperienceMode.advanced);
+    final session = VpnConnectionService(mode: VpnServiceMode.mock);
+    await bootHome(
+      tester,
+      const Size(390, 820),
+      subscription: _fixture(),
+      service: session,
+    );
+
+    await tester.tap(serverRow('Berlin').hitTestable());
+    await settleConnection(tester);
+    expect(session.currentNode?.protocol, ProtocolType.hysteria2);
+
+    // Закрепляем AnyTLS на лету.
+    await _selectProtocol(tester, 'Berlin', 'AnyTLS');
+    expect(session.currentNode?.protocol, ProtocolType.anytls);
+
+    // Возвращаем «Авто»: канал пересчитывается и меняется без разрыва.
+    await _selectProtocol(tester, 'Berlin', 'Auto');
+
+    expect(session.currentState, vpn.ConnectionState.connected);
+    expect(session.currentNode?.protocol, ProtocolType.hysteria2);
+    expect(
+      GetIt.instance<NodeProtocolPreferenceController>()
+          .preferenceFor('berlin'),
+      isNull,
     );
     expect(tester.takeException(), isNull);
 

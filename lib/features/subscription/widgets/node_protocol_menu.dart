@@ -1,4 +1,4 @@
-﻿import 'package:fetu/design_system/design_system.dart';
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -58,8 +58,16 @@ class NodeProtocolMenu extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final enabled = onSelected != null;
-    final label =
-        actual?.displayName ?? selected?.displayName ?? l10n.protocolAuto;
+    // Закреплённый протокол показываем фактическим (его мог сменить failover);
+    // «Авто» — вместе с фактическим каналом, чтобы после выбора «Авто» было
+    // видно, что режим сменился.
+    final pinned = selected;
+    final running = actual;
+    final label = pinned != null
+        ? (running ?? pinned).displayName
+        : (running != null
+            ? '${l10n.protocolAuto} · ${running.displayName}'
+            : l10n.protocolAuto);
     final tint = actual != null
         ? AppColors.brandFor(theme.brightness)
         : scheme.onSurfaceVariant;

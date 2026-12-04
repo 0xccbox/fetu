@@ -210,8 +210,13 @@ class ConnectionController extends ChangeNotifier {
 
   /// Переключает протокол активного узла; null — автоматический порядок.
   ///
+  /// [candidates] — актуальный упорядоченный список каналов узла.
+  ///
   /// Returns: true, если протокол применился.
-  Future<bool> switchProtocol(ProtocolType? protocol) async {
+  Future<bool> switchProtocol(
+    ProtocolType? protocol, {
+    List<ServerNode>? candidates,
+  }) async {
     final node = _service.currentNode;
     if (!state.isActive || _switching || node == null) return false;
     _switching = true;
@@ -220,7 +225,7 @@ class ConnectionController extends ChangeNotifier {
     _errorCode = null;
     notifyListeners();
     try {
-      await _service.switchProtocol(protocol);
+      await _service.switchProtocol(protocol, candidates: candidates);
       final active = _service.currentNode;
       if (active == null || !_service.currentState.isActive) return false;
       _lastConnectedSelection = (

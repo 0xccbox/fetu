@@ -5,6 +5,8 @@
 /// вызывает `reloadConfig()` и при сбое возвращает прежний узел.
 library;
 
+import 'dart:convert';
+
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
@@ -38,6 +40,19 @@ class LiveSwitchFailure implements Exception {
 class TunnelLiveSwitcher {
   /// Создаёт переключатель.
   const TunnelLiveSwitcher();
+
+  /// Собирает упорядоченный список каналов: [node] первым, затем резервные
+  /// без повторов (одинаковые узел и протокол).
+  static List<ServerNode> mergeCandidates(
+    ServerNode node,
+    List<ServerNode> fallbackNodes,
+  ) =>
+      List<ServerNode>.unmodifiable([
+        node,
+        for (final fallback in fallbackNodes)
+          if (!(fallback.id == node.id && fallback.protocol == node.protocol))
+            fallback,
+      ]);
 
   /// Переключает выходной узел через `reloadConfig`.
   ///
@@ -114,6 +129,7 @@ class TunnelLiveSwitcher {
     required List<LocalRuleSetRef> ruleSets,
     required RoutingSnapshot? routing,
     required int? tunMtu,
+    bool forceReload = false,
   }) async {
     final target = _resolveTarget(
       protocol: protocol,
@@ -133,6 +149,11 @@ class TunnelLiveSwitcher {
           candidate,
     ]);
     if (isMock || channel == null) {
+      return (node: target, candidates: reordered);
+    }
+    // Тот же канал с тем же конфигом: перезагрузка ядра ничего не изменит,
+    // но оборвёт соединения — обновляем только порядок резервных каналов.
+    if (!forceReload && _isSameTunnel(current, target)) {
       return (node: target, candidates: reordered);
     }
 
@@ -193,6 +214,13 @@ class TunnelLiveSwitcher {
         routing: routing,
         tunMtu: tunMtu,
       );
+
+  /// Совпадают ли узлы по каналу, адресу и параметрам подключения.
+  static bool _isSameTunnel(ServerNode a, ServerNode b) =>
+      a.id == b.id &&
+      a.protocol == b.protocol &&
+      a.address == b.address &&
+      jsonEncode(a.config) == jsonEncode(b.config);
 
   /// Выбирает протокол по явному запросу или порядку провайдера.
   static ServerNode? _resolveTarget({
