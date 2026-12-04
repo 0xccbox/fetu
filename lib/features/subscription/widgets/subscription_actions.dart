@@ -30,7 +30,6 @@ String subscriptionErrorMessage(
       SubscriptionError.expired => l10n.subErrorExpired,
       SubscriptionError.outdatedVersion => l10n.subErrorOutdatedVersion,
       SubscriptionError.noNodes => l10n.subErrorNoNodes,
-      SubscriptionError.noTcpChannel => l10n.subErrorNoTcpChannel,
       SubscriptionError.signature => l10n.subErrorSignature,
       SubscriptionError.invalid => l10n.subErrorInvalid,
     };

@@ -4,7 +4,7 @@ import 'dart:convert';
 ///
 /// См. `docs/reference/ФОРМАТ_API_ПОДПИСОК.md`.
 
-/// Узел с HY2 + VLESS Reality (есть TCP-канал — правило 9 соблюдено).
+/// Узел с HY2 + VLESS Reality (UDP + TCP).
 Map<String, dynamic> validNode({String id = 'nl-1'}) => {
       'id': id,
       'name': '🇳🇱 Netherlands #1',
@@ -65,7 +65,7 @@ Map<String, dynamic> validNode({String id = 'nl-1'}) => {
       'badges': ['streaming', 'gaming'],
     };
 
-/// Узел ТОЛЬКО с UDP (нет TCP-канала) — для негативного теста правила 9.
+/// Узел ТОЛЬКО с UDP: клиент универсален и обязан принимать такие узлы.
 Map<String, dynamic> udpOnlyNode({String id = 'udp-only'}) => {
       'id': id,
       'name': 'UDP only',

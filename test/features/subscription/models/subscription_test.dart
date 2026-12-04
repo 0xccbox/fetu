@@ -32,7 +32,6 @@ void main() {
       expect(node.domains, hasLength(3));
       expect(node.primaryAddress, 'nl1.vpn.com');
       expect(node.protocols, hasLength(3));
-      expect(node.hasTcpFallback, isTrue);
       expect(node.badges, containsAll(['streaming', 'gaming']));
     });
 
@@ -41,7 +40,6 @@ void main() {
 
       expect(vless.type, 'vless');
       expect(vless.hasReality, isTrue);
-      expect(vless.isTcpFallback, isTrue);
       expect(vless.protocolType, ProtocolType.vlessReality);
       expect(
         subscription.nodes.first.protocols.first.protocolType,
@@ -239,7 +237,6 @@ void main() {
         ],
       });
 
-      expect(node.hasTcpFallback, isTrue);
       expect(node.protocols[1].protocolType, ProtocolType.anytls);
       final anyTlsNode = node.toServerNode(protocol: node.protocols[1]);
       expect(anyTlsNode.protocol, ProtocolType.anytls);

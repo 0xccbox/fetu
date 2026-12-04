@@ -21,7 +21,7 @@ var (
 	// Типы исходящих, которые использует клиент. Всё остальное отклоняется.
 	allowedOutbounds = setOf(
 		"direct", "hysteria2", "vless", "anytls", "shadowsocks", "http", "socks",
-		"naive", "trojan", "vmess", "tuic", "selector", "urltest",
+		"naive", "trojan", "vmess", "tuic", "shadowtls", "selector", "urltest",
 	)
 
 	allowedDNSServers = setOf("https", "tls", "quic", "h3", "udp", "tcp", "local")

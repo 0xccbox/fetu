@@ -5,6 +5,7 @@ import 'package:meta/meta.dart';
 
 import '../../../core/utils/protocol_value_normalizer.dart';
 import '../../connection/models/server_node.dart';
+import 'extra_protocol_config.dart';
 import 'node_domain_entry.dart';
 import 'node_protocol.dart';
 
@@ -111,9 +112,6 @@ class SubscriptionNode {
     supported.sort((a, b) => a.priority.compareTo(b.priority));
     return supported.first;
   }
-
-  /// Есть ли у узла живой TCP-канал (AGENTS.md, правило 9).
-  bool get hasTcpFallback => protocols.any((p) => p.isTcpFallback);
 
   /// Уникальные протоколы узла, поддерживаемые клиентом.
   ///
@@ -307,6 +305,11 @@ class SubscriptionNode {
               'min_idle_session': minIdle,
           };
         }(),
+      'vmess' ||
+      'tuic' ||
+      'shadowtls' ||
+      'shadow-tls' =>
+        ExtraProtocolConfig.build(protocol),
       'amneziawg' || 'amnezia-wg' || 'wireguard' => {
           'port': protocol.port,
           if (c['private_key'] ?? c['client_private_key'] case final pk?)

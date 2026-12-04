@@ -876,10 +876,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subErrorNoNodes => 'Нет доступных серверов';
 
   @override
-  String get subErrorNoTcpChannel =>
-      'У одного из узлов нет TCP-канала (правило надёжности)';
-
-  @override
   String get subErrorInvalid => 'Некорректная подписка';
 
   @override

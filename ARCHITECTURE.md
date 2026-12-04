@@ -82,7 +82,7 @@ fetu/
 ### 3.2. Failover протоколов и мульти-каскады (`features/failover`)
 
 - **Приоритет протоколов:** `Hysteria 2` / `AmneziaWG (CPS I1..I5)` → `VLESS Reality` → `NaiveProxy` → `Mieru` → `Shadowsocks`.
-- Каждый узел и каскадный релей в подписке v2 обязан содержать минимум один TCP-канал fallback (валидируется `SubscriptionParser`).
+- Состав протоколов узла определяет провайдер: клиент принимает любой набор (UDP, TCP или смешанный) и не требует обязательного TCP-канала.
 - `ProtocolHealthMonitor` отслеживает деградацию канала (потери пакетов, canary TCP, ошибки ядра). `FailoverOrchestrator` переключает протокол по цепочке, а при исчерпании протоколов текущего релея вызывает `switchToBackupRelay`.
 
 ### 3.3. Раздельное туннелирование v2 (`features/split_tunnel`)

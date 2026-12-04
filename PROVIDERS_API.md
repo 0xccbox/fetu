@@ -43,7 +43,7 @@
 ### Обязательные требования парсера
 - `version`: целое число `>= 2`.
 - `nodes`: непустой массив (до `200` узлов на подписку, до `8` протоколов на узел).
-- **Правило failover:** каждый узел (и каждый активный каскадный релей) должен содержать **минимум один TCP-протокол** (`vless` / `vless_reality`, `naive`, `mieru` или `shadowsocks`) в дополнение к UDP-протоколам (`hysteria2`, `amneziawg`).
+- **Состав протоколов — на усмотрение провайдера:** узел (и каскадный релей) может содержать любой набор поддерживаемых протоколов (`hysteria2`, `amneziawg`, `vless`/`vless_reality`, `anytls`, `naive`, `mieru`, `shadowsocks`, `vmess`, `tuic`, `wireguard`, `shadowtls`) — один или несколько. Если протоколов несколько, пользователь выбирает нужный, а режим «Авто» делает failover по доступным.
 
 ---
 
@@ -210,7 +210,7 @@ sha256sum unblock.srs
           "backup_relay_ids": ["cascade-entry-2"],
           "attached_exit_nodes": ["de-fra-1"],
           "domains": ["entry1.example.com"],
-          "protocols": [ /* >= 1 TCP fallback обязателен */ ]
+          "protocols": [ /* любой набор поддерживаемых протоколов */ ]
         }
       ]
     }

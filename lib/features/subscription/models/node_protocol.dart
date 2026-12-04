@@ -110,6 +110,14 @@ class NodeProtocol {
       'i3',
       'i4',
       'i5',
+      'alter_id',
+      'security',
+      'tls_enabled',
+      'congestion_control',
+      'udp_relay_mode',
+      'zero_rtt_handshake',
+      'shadowtls_password',
+      'shadowtls_version',
     };
     final extracted = <String, dynamic>{
       for (final key in known)
@@ -141,16 +149,6 @@ class NodeProtocol {
   /// Есть ли у протокола блок Reality.
   bool get hasReality => reality.isNotEmpty;
 
-  /// Является ли протокол TCP-стелс каналом (Reality/AnyTLS/Naive/Mieru).
-  ///
-  /// AGENTS.md правило 9: у каждого узла должен быть живой TCP-канал.
-  bool get isTcpFallback =>
-      type == 'vless' ||
-      type == 'anytls' ||
-      type == 'any-tls' ||
-      type == 'naive' ||
-      type == 'mieru';
-
   /// Маппинг на [ProtocolType] приложения.
   ///
   /// `null` — тип пока не поддерживается клиентом.
@@ -166,6 +164,9 @@ class NodeProtocol {
       'mieru' => ProtocolType.mieru,
       'shadowsocks' => ProtocolType.shadowsocks,
       'wireguard' => ProtocolType.wireguard,
+      'tuic' => ProtocolType.tuic,
+      'vmess' => ProtocolType.vmess,
+      'shadowtls' || 'shadow-tls' => ProtocolType.shadowTls,
       _ => null,
     };
   }

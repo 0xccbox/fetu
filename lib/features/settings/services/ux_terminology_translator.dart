@@ -35,15 +35,19 @@ abstract final class UxTerminologyTranslator {
         UiExperienceMode.simple => switch (protocol) {
             ProtocolType.hysteria2 ||
             ProtocolType.amneziaWg ||
-            ProtocolType.wireguard =>
+            ProtocolType.wireguard ||
+            ProtocolType.tuic =>
               l10n.uxTermSmartAccess,
             ProtocolType.vlessReality ||
             ProtocolType.anytls ||
             ProtocolType.naive ||
             ProtocolType.mieru ||
-            ProtocolType.vless =>
+            ProtocolType.vless ||
+            ProtocolType.shadowTls =>
               l10n.uxTermMaxStealth,
-            ProtocolType.shadowsocks => l10n.uxTermClassicProtection,
+            ProtocolType.shadowsocks ||
+            ProtocolType.vmess =>
+              l10n.uxTermClassicProtection,
           },
         UiExperienceMode.advanced => protocol.displayName,
       };
