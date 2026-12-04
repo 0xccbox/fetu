@@ -1,26 +1,37 @@
 /// Типографическая система приложения.
 ///
-/// Базируется на contemporary product sans (Inter, Sora, IBM Plex Sans).
-/// Tight confident headings + mono для технических меток.
+/// Базируется на contemporary product sans (Inter) + mono для технических меток
+/// (JetBrains Mono). Оба шрифта встроены в APK как ассеты (subset Latin+Cyrillic,
+/// пайплайн обновления — `tools/fetch_fonts.ps1`), поэтому первый запуск не
+/// зависит от сети. Tight confident headings + mono для технических меток.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Типографические стили приложения.
 class AppTypography {
   const AppTypography._();
 
-  /// Использует системные шрифты в виджет-тестах без доступа к сети.
+  /// Семейство базового шрифта (Inter), встроенного в ассеты приложения.
+  static const String interFamily = 'Inter';
+
+  /// Семейство моноширинного шрифта (JetBrains Mono), встроенного в ассеты.
+  static const String monoFamily = 'JetBrains Mono';
+
+  /// Системное моноширинное семейство — только для виджет-тестов.
+  static const String _testMonoFamily = 'monospace';
+
+  /// Использует системные шрифты в виджет-тестах: метрики дефолтного шрифта
+  /// стабильны и не требуют загрузки ассетов.
   @visibleForTesting
   static bool useSystemFonts = false;
 
   static TextStyle _inter(TextStyle style) =>
-      useSystemFonts ? style : GoogleFonts.inter(textStyle: style);
+      useSystemFonts ? style : style.copyWith(fontFamily: interFamily);
 
   static TextStyle _mono(TextStyle style) => useSystemFonts
-      ? style.copyWith(fontFamily: 'monospace')
-      : GoogleFonts.jetBrainsMono(textStyle: style);
+      ? style.copyWith(fontFamily: _testMonoFamily)
+      : style.copyWith(fontFamily: monoFamily);
 
   // ============================================================================
   // БАЗОВЫЙ ШРИФТ (INTER)
