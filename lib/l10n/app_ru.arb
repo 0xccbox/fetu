@@ -1,4 +1,4 @@
-{
+﻿{
   "@@locale": "ru",
 
   "statusDisconnected": "Отключено",
@@ -10,6 +10,11 @@
   "actionSave": "Сохранить",
   "actionApply": "Применить",
   "actionRefresh": "Обновить",
+
+  "notificationStatusConnected": "VPN активен",
+  "notificationStatusConnecting": "Подключение…",
+  "notificationStop": "Стоп",
+  "notificationSpeedUnit": "Мбит/с",
 
   "homeTooltipSubscription": "Подписка",
   "homeTooltipAnnouncement": "Объявление",
@@ -133,10 +138,21 @@
   "connectionErrorCoreUnavailable": "В этой сборке отсутствует сетевое ядро",
   "connectionErrorElevationRequired": "Запустите Fetu от имени администратора: нужен для сетевого адаптера",
   "homeDisconnect": "Отключить",
+  "homeStatusOff": "Не защищено",
+  "homeStatusOffHint": "Нажмите на сервер, чтобы подключиться",
+  "homeStatusProtected": "Защищено",
+  "homeStatusSwitching": "Переключаем сервер",
+  "homeSwitchedTo": "Переключено на {name}",
+  "@homeSwitchedTo": { "placeholders": { "name": { "type": "String" } } },
+  "homeUndo": "Отменить",
+  "homeServerActive": "Подключено · {ms} мс",
+  "@homeServerActive": { "placeholders": { "ms": { "type": "int" } } },
+  "homeServerActiveNoPing": "Подключено",
+  "homeSubscriptionMenu": "Действия с подпиской",
   "homeSelectServer": "Выбрать сервер",
   "homeChooseServerHint": "Выберите сервер из списка ниже",
   "homeSelectedServer": "Выбран",
-  "smartSelectionTitle": "УМНЫЙ ВЫБОР СЕРВЕРА",
+  "smartSelectionTitle": "Умный выбор сервера",
   "smartSelectionSubtitle": "Автоматически выбрать лучший сервер",
   "smartSelectionUnavailable": "Не удалось подобрать сервер. Попробуйте ещё раз или выберите вручную.",
   "connectionErrorDisconnectFailed": "Не удалось отключиться",
@@ -461,5 +477,8 @@
   "networkKindOther": "Другая сеть",
   "networkKindNone": "Нет подключения",
   "networkRoamingHistoryBest": "Лучший: {protocol} · {count} замеров",
-  "@networkRoamingHistoryBest": { "placeholders": { "protocol": { "type": "String" }, "count": { "type": "int" } } }
+  "@networkRoamingHistoryBest": { "placeholders": { "protocol": { "type": "String" }, "count": { "type": "int" } } },
+  "homeConnectHint": "Нажмите на сервер — VPN включится. Нажмите на него ещё раз — отключится.",
+  "homeConnectHintGotIt": "Понятно",
+  "homeStatPing": "Пинг"
 }

@@ -195,5 +195,34 @@ void main() {
         ),
       );
     });
+
+    test('передаёт заголовки устройства (HWID) в запросе подписки', () async {
+      Map<String, dynamic>? sentHeaders;
+      final fetcher = SubscriptionHttpFetcher(
+        sleep: (_) async {},
+        headersProvider: () async =>
+            {'x-hwid': 'abc123', 'x-device-os': 'Android'},
+        httpGet: (url, options) async {
+          sentHeaders = options.headers;
+          return _response(url, 200, data: '{"version":2}');
+        },
+      );
+
+      await fetcher.fetch('https://primary.example/sub/tok');
+
+      expect(sentHeaders?['x-hwid'], 'abc123');
+      expect(sentHeaders?['x-device-os'], 'Android');
+    });
+
+    test('сбой поставщика заголовков не ломает загрузку', () async {
+      final fetcher = SubscriptionHttpFetcher(
+        sleep: (_) async {},
+        headersProvider: () async => throw StateError('no storage'),
+        httpGet: (url, _) async => _response(url, 200, data: '{"version":2}'),
+      );
+
+      final result = await fetcher.fetch('https://primary.example/sub/tok');
+      expect(result.body, '{"version":2}');
+    });
   });
 }

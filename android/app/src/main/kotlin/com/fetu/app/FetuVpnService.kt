@@ -1,16 +1,17 @@
 package com.fetu.app
 
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.util.Log
+import com.fetu.app.notification.TunnelDisplayStatus
+import com.fetu.app.notification.TunnelNotificationFactory
+import com.fetu.app.notification.TunnelNotificationSession
 import io.nekohasekai.libbox.BoxService
 import io.nekohasekai.libbox.CommandClient
 import io.nekohasekai.libbox.CommandClientHandler
@@ -39,15 +40,25 @@ class FetuVpnService : VpnService() {
     private var commandClient: CommandClient? = null
     private var tunPfd: ParcelFileDescriptor? = null
 
+    /** Данные узла и подписи для системного уведомления. */
+    private var notificationSession: TunnelNotificationSession =
+        TunnelNotificationSession.default
+
+    /** Время последней перерисовки уведомления (для троттлинга скоростей). */
+    private var lastNotificationAt = 0L
+
     override fun onCreate() {
         super.onCreate()
         ensureLibboxSetup(applicationContext)
-        ensureNotificationChannel()
+        TunnelNotificationFactory.ensureChannel(this)
+        notificationSession =
+            TunnelNotificationSession.fromJson(pendingSessionJson) ?: notificationSession
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         val config = intent?.getStringExtra(EXTRA_CONFIG)
+        applySessionFrom(intent)
 
         when (action) {
             ACTION_DISCONNECT -> {
@@ -55,6 +66,10 @@ class FetuVpnService : VpnService() {
                     stopTunnelLocked(updateToDisconnected = true)
                     stopSelf()
                 }
+            }
+            ACTION_UPDATE_SESSION -> {
+                // Данные пришли от Flutter: перерисовываем существующее уведомление.
+                if (currentStatus != "disconnected") refreshNotification()
             }
             ACTION_RELOAD -> {
                 if (config.isNullOrBlank()) {
@@ -84,7 +99,13 @@ class FetuVpnService : VpnService() {
     }
 
     private fun promoteToForeground() {
-        val notification = buildNotification("Fetu", "Подключение к защищённому туннелю")
+        val notification = TunnelNotificationFactory.build(
+            this,
+            notificationSession,
+            TunnelDisplayStatus.CONNECTING,
+            0L,
+            0L,
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             try {
                 startForeground(
@@ -155,6 +176,7 @@ class FetuVpnService : VpnService() {
                         )
                         latestMetrics.set(map)
                         onMetricsUpdated?.invoke(map)
+                        maybeRefreshNotification()
                     }
                 },
                 options,
@@ -197,7 +219,7 @@ class FetuVpnService : VpnService() {
             }
 
             updateStatus("connected")
-            updateForegroundNotification("Fetu", "Защищённое соединение активно")
+            refreshNotification()
         } catch (e: Exception) {
             // Временный расширенный лог для отладки
             Log.e(TAG, "Failed to start sing-box tunnel: ${e.message}", e)
@@ -311,59 +333,64 @@ class FetuVpnService : VpnService() {
         super.onDestroy()
     }
 
-    private fun ensureNotificationChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Fetu",
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            description = "Tunnel status"
-            setShowBadge(false)
-        }
-        manager.createNotificationChannel(channel)
+    /** Забирает данные узла из интента или из общего «почтового ящика». */
+    private fun applySessionFrom(intent: Intent?) {
+        val raw = intent?.getStringExtra(EXTRA_SESSION) ?: pendingSessionJson
+        if (raw.isNullOrBlank()) return
+        TunnelNotificationSession.fromJson(raw)?.let { notificationSession = it }
+        pendingSessionJson = null
     }
 
-    private fun updateForegroundNotification(title: String, text: String) {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(NOTIFICATION_ID, buildNotification(title, text))
-    }
-
-    private fun buildNotification(title: String, text: String): Notification {
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
-        val contentIntent = launchIntent?.let {
-            PendingIntent.getActivity(this, 0, it, pendingFlags)
-        }
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
+    /** Перерисовывает уведомление под текущее состояние и метрики. */
+    private fun refreshNotification() {
+        val metrics = latestMetrics.get()
+        val download = (metrics["downloadSpeed"] as? Number)?.toLong() ?: 0L
+        val upload = (metrics["uploadSpeed"] as? Number)?.toLong() ?: 0L
+        val status = if (currentStatus == "connected") {
+            TunnelDisplayStatus.CONNECTED
         } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
+            TunnelDisplayStatus.CONNECTING
         }
-        return builder
-            .setContentTitle(title)
-            .setContentText(text)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setOngoing(true)
-            .apply {
-                if (contentIntent != null) setContentIntent(contentIntent)
-            }
-            .build()
+        val notification = TunnelNotificationFactory.build(
+            this,
+            notificationSession,
+            status,
+            download,
+            upload,
+        )
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        lastNotificationAt = SystemClock.elapsedRealtime()
+        try {
+            manager.notify(TunnelNotificationFactory.NOTIFICATION_ID, notification)
+        } catch (e: Exception) {
+            Log.w(TAG, "Notification update skipped: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** Обновляет скорости в шторке не чаще, чем раз в [NOTIFICATION_REFRESH_MS]. */
+    private fun maybeRefreshNotification() {
+        if (currentStatus != "connected") return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastNotificationAt < NOTIFICATION_REFRESH_MS) return
+        refreshNotification()
     }
 
     companion object {
         private const val TAG = "FetuVpnService"
-        private const val CHANNEL_ID = "fetu_tunnel_channel"
-        private const val NOTIFICATION_ID = 1001
+        private const val NOTIFICATION_ID = TunnelNotificationFactory.NOTIFICATION_ID
+        private const val NOTIFICATION_REFRESH_MS = 2_000L
 
         const val ACTION_CONNECT = "com.fetu.app.ACTION_CONNECT"
         const val ACTION_DISCONNECT = "com.fetu.app.ACTION_DISCONNECT"
         const val ACTION_RELOAD = "com.fetu.app.ACTION_RELOAD"
+        const val ACTION_UPDATE_SESSION = "com.fetu.app.ACTION_UPDATE_SESSION"
         const val EXTRA_CONFIG = "config"
+        const val EXTRA_SESSION = "session"
+
+        /** Данные уведомления, присланные до старта сервиса. */
+        @Volatile
+        var pendingSessionJson: String? = null
 
         private val libboxInitialized = AtomicBoolean(false)
         private val statusRef = AtomicReference("disconnected")

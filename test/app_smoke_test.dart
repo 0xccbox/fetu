@@ -1,7 +1,6 @@
-import 'package:fetu/app.dart';
+﻿import 'package:fetu/app.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
-import 'package:fetu/features/connection/widgets/connection_button.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
@@ -49,9 +48,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // После выбора открывается главный экран.
-    expect(find.text('Fetu'), findsOneWidget);
-    expect(find.text('Подключить'), findsOneWidget);
-    expect(find.text('—'), findsNWidgets(4));
+    // В шапке нет названия, до подключения нет «нулевой» телеметрии.
+    expect(find.text('Fetu'), findsNothing);
+    expect(find.text('Не защищено'), findsOneWidget);
+    expect(find.textContaining('B/s'), findsNothing);
     expect(GetIt.instance<ConnectionController>().state.name, 'disconnected');
 
     // Режим сохранён в контроллере и хранилище.
@@ -76,8 +76,8 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-    // Нажатие основной кнопки без подписки сразу открывает форму.
-    await tester.tap(find.byType(ConnectionButton));
+    // Тап по пустому списку без подписки сразу открывает форму.
+    await tester.tap(find.text('Нет доступных серверов'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
@@ -94,7 +94,7 @@ void main() {
     await tester.tapAt(const Offset(20, 40));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.text('Подключить'), findsOneWidget);
+    expect(find.text('Не защищено'), findsOneWidget);
     expect(GetIt.instance<ConnectionController>().state.name, 'disconnected');
     expect(tester.takeException(), isNull);
 

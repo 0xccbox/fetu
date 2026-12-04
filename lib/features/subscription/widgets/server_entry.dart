@@ -1,17 +1,18 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../../connection/models/server_node.dart' show ProtocolType;
 import '../../settings/models/ui_experience_mode.dart';
 import '../models/subscription_node.dart';
 import 'node_protocol_menu.dart';
+import 'server_location.dart' show serverDisplayName;
 import 'server_selection_tile.dart';
 
-/// Карточка сервера с компактным меню выбора канала.
+/// Строка сервера с компактным бейджем выбора канала.
 ///
-/// Меню канала показывается только в расширенном режиме у узлов с двумя
-/// и более протоколами и раскрывается прямо на карточке (без чипов и
-/// отдельного экрана). Простой режим — чистая карточка без протокольного
-/// UI.
+/// Выбор канала показывается только в расширенном режиме у узлов с двумя
+/// и более протоколами — когда есть из чего выбирать — и раскрывается
+/// компактным всплывающим окном рядом с бейджем. Простой режим — чистая
+/// строка без протокольного UI.
 class ServerEntry extends StatelessWidget {
   /// Создаёт карточку узла с опциональным выбором протокола.
   const ServerEntry({
@@ -21,7 +22,6 @@ class ServerEntry extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.subtitle,
-    this.latencyMs,
     this.focusNode,
     this.protocols = const <ProtocolType>[],
     this.selectedProtocol,
@@ -30,6 +30,7 @@ class ServerEntry extends StatelessWidget {
     this.busy = false,
     this.mode = UiExperienceMode.simple,
     this.displayName,
+    this.position = ServerRowPosition.middle,
   });
 
   /// Узел из текущей подписки.
@@ -46,9 +47,6 @@ class ServerEntry extends StatelessWidget {
 
   /// Дополнительная подпись под названием узла.
   final String? subtitle;
-
-  /// Кэшированная задержка узла (мс).
-  final int? latencyMs;
 
   /// Опциональный фокус первой карточки.
   final FocusNode? focusNode;
@@ -75,6 +73,9 @@ class ServerEntry extends StatelessWidget {
   /// Готовое отображаемое имя (различение одноимённых узлов).
   final String? displayName;
 
+  /// Положение строки в группе серверов.
+  final ServerRowPosition position;
+
   @override
   Widget build(BuildContext context) => ServerSelectionTile(
         node: node,
@@ -82,17 +83,18 @@ class ServerEntry extends StatelessWidget {
         selected: selected,
         onTap: onTap,
         subtitle: subtitle,
-        latencyMs: latencyMs,
         focusNode: focusNode,
         busy: busy,
         displayName: displayName,
         trailing: _menuIfVisible,
+        position: position,
       );
 
-  /// Меню канала в расширенном режиме для мульти-протокольных узлов.
+  /// Бейдж выбора канала в расширенном режиме для мульти-протокольных узлов.
   Widget? get _menuIfVisible {
     if (mode != UiExperienceMode.advanced || protocols.length < 2) return null;
     return NodeProtocolMenu(
+      nodeName: displayName ?? serverDisplayName(node),
       protocols: protocols,
       selected: selectedProtocol,
       actual: actualProtocol,

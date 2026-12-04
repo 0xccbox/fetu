@@ -1,0 +1,184 @@
+/// Контроллер провайдеров: основная подписка и дополнительные источники.
+///
+/// Основная подписка ([SubscriptionController]) по-прежнему отвечает за
+/// маршрутизацию, `.srs`-наборы и автообновление. Дополнительные провайдеры
+/// — такие же контроллеры со своим ключом хранилища: у каждого свои серверы,
+/// название и ссылки (сайт, бот, поддержка), но без влияния на правила
+/// раздельного туннелирования.
+library;
+
+import 'package:flutter/foundation.dart';
+
+import '../../../core/constants/subscription_constants.dart';
+import '../../../core/storage/key_value_storage.dart';
+import '../models/subscription_error.dart';
+import '../services/subscription_index_codec.dart';
+import '../services/vpn_subscription_url.dart';
+import 'subscription_controller.dart';
+
+/// Создаёт контроллер дополнительного провайдера с записью под [storageKey].
+typedef ExtraProviderFactory = SubscriptionController Function(
+  String storageKey,
+);
+
+/// Список провайдеров для главного экрана.
+class ProvidersController extends ChangeNotifier {
+  /// Создаёт контроллер поверх основной подписки [primary].
+  ///
+  /// [storage] хранит список ключей дополнительных записей; сами записи
+  /// пишут их контроллеры, созданные [createExtra].
+  ProvidersController({
+    required this.primary,
+    required ExtraProviderFactory createExtra,
+    KeyValueStorage? storage,
+    DateTime Function()? clock,
+  })  : _createExtra = createExtra,
+        _storage = storage,
+        _clock = clock ?? DateTime.now {
+    primary.addListener(notifyListeners);
+  }
+
+  /// Часы для уникальных ключей записей (подменяются в тестах).
+  final DateTime Function() _clock;
+
+  /// Основная подписка.
+  final SubscriptionController primary;
+
+  final ExtraProviderFactory _createExtra;
+  final KeyValueStorage? _storage;
+  final List<SubscriptionController> _extras = <SubscriptionController>[];
+
+  /// Дополнительные провайдеры в порядке добавления.
+  List<SubscriptionController> get extras => List.unmodifiable(_extras);
+
+  /// Все провайдеры: основной первым.
+  List<SubscriptionController> get all =>
+      List.unmodifiable([primary, ..._extras]);
+
+  /// Идёт загрузка у любого из провайдеров.
+  bool get isLoading => all.any((c) => c.isLoading);
+
+  /// Можно ли добавить ещё одного провайдера.
+  bool get canAddExtra =>
+      _extras.length < SubscriptionConstants.maxExtraProviders;
+
+  /// Есть ли у основного слота подписка или сохранённая запись.
+  bool get primaryOccupied =>
+      primary.subscription != null ||
+      primary.isExpired ||
+      primary.restoreFailed;
+
+  /// Читает сохранённые дополнительные записи.
+  Future<void> initialize() async {
+    final storage = _storage;
+    if (storage == null) return;
+    final String? raw;
+    try {
+      raw = await storage.read(key: SubscriptionConstants.extraIndexKey);
+    } catch (_) {
+      return;
+    }
+    var changed = false;
+    for (final key in SubscriptionIndexCodec.decode(raw)) {
+      if (_extras.length >= SubscriptionConstants.maxExtraProviders) break;
+      final controller = _createExtra(key);
+      await controller.initialize();
+      final usable = controller.subscription != null ||
+          controller.isExpired ||
+          controller.restoreFailed;
+      if (!usable) {
+        controller.dispose();
+        changed = true;
+        continue;
+      }
+      controller.addListener(notifyListeners);
+      _extras.add(controller);
+    }
+    if (changed) await _saveIndex();
+    notifyListeners();
+  }
+
+  /// Добавляет подписку: в свободный основной слот или как нового провайдера.
+  ///
+  /// Повторный адрес обновляет существующего провайдера. Возвращает код
+  /// ошибки или null при успехе.
+  Future<SubscriptionError?> addFromUrl(String url) async {
+    final clean = VpnSubscriptionUrl.sanitizeUrl(url);
+    for (final existing in all) {
+      if (clean.isNotEmpty && existing.subscriptionUrl == clean) {
+        await existing.refresh();
+        return existing.errorCode;
+      }
+    }
+    if (!primaryOccupied) {
+      await primary.addFromUrl(url);
+      return primary.errorCode;
+    }
+    if (!canAddExtra) return SubscriptionError.loadFailed;
+    final controller = _createExtra(
+      '${SubscriptionConstants.extraKeyPrefix}'
+      '${_clock().microsecondsSinceEpoch}',
+    );
+    await controller.addFromUrl(url);
+    if (controller.subscription == null) {
+      final error = controller.errorCode ?? SubscriptionError.loadFailed;
+      controller.dispose();
+      return error;
+    }
+    controller.addListener(notifyListeners);
+    _extras.add(controller);
+    await _saveIndex();
+    notifyListeners();
+    return null;
+  }
+
+  /// Удаляет провайдера; основной слот просто освобождается.
+  Future<void> remove(SubscriptionController controller) async {
+    if (identical(controller, primary)) {
+      await primary.remove();
+      return;
+    }
+    if (!_extras.remove(controller)) return;
+    controller.removeListener(notifyListeners);
+    await controller.remove();
+    controller.dispose();
+    await _saveIndex();
+    notifyListeners();
+  }
+
+  /// Провайдер, которому принадлежит [subscription], или null.
+  SubscriptionController? ownerOf(Object? subscription) {
+    if (subscription == null) return null;
+    for (final controller in all) {
+      if (identical(controller.subscription, subscription)) return controller;
+    }
+    return null;
+  }
+
+  Future<void> _saveIndex() async {
+    final storage = _storage;
+    if (storage == null) return;
+    try {
+      await storage.write(
+        key: SubscriptionConstants.extraIndexKey,
+        value: SubscriptionIndexCodec.encode(
+          [for (final c in _extras) c.storageKey],
+        ),
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[ProvidersController] index save failed: ${e.runtimeType}');
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    primary.removeListener(notifyListeners);
+    for (final controller in _extras) {
+      controller.removeListener(notifyListeners);
+      controller.dispose();
+    }
+    super.dispose();
+  }
+}

@@ -91,6 +91,18 @@ class MockVpnMethodChannel implements VpnMethodChannel {
         : NativeVpnStatus.disconnected;
   }
 
+  /// Последний JSON-снимок сессии, переданный в уведомление (для тестов).
+  String? lastNotificationSession;
+
+  /// Сколько раз обновлялись данные уведомления.
+  int notificationSessionCalls = 0;
+
+  @override
+  Future<void> updateNotificationSession(String sessionJson) async {
+    lastNotificationSession = sessionJson;
+    notificationSessionCalls++;
+  }
+
   @override
   Future<NativeVpnMetrics?> getMetrics() async {
     if (!_isConnected) {

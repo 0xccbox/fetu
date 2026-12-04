@@ -2,15 +2,10 @@ import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/utils/server_name.dart';
 import '../models/subscription_node.dart';
 
-/// Ведущие эмодзи-флаги в названии: флаг показывает отдельный виджет.
-final _leadingFlags =
-    RegExp(r'^(?:[\u{1F1E6}-\u{1F1FF}]{2}\s*)+', unicode: true);
-
-/// Убирает ведущие эмодзи-флаги из названия сервера.
-String stripLeadingFlags(String raw) =>
-    raw.replaceFirst(_leadingFlags, '').trim();
+export '../../../core/utils/server_name.dart' show stripLeadingFlags;
 
 /// Название узла без дублирующего флага, с fallback на идентификатор.
 String serverDisplayName(SubscriptionNode node) {
@@ -43,17 +38,13 @@ String serverDisplayNameIn(
   return '$base · ${id.length > 6 ? id.substring(id.length - 6) : id}';
 }
 
-/// Подпись advanced-карточки: город; для одноканальных узлов — ещё и
-/// протокол (мульти-канальные показывают его в меню `NodeProtocolMenu`).
+/// Подпись advanced-строки: протокол одноканального узла.
+///
+/// Город не дублируется (название уже содержит страну), а мульти-канальные
+/// узлы показывают протокол в выборе канала `NodeProtocolMenu`.
 String? advancedNodeSubtitle(SubscriptionNode node) {
-  final city = node.city?.trim() ?? '';
   final protocols = node.supportedProtocolTypes;
-  final protocol = protocols.length == 1 ? protocols.single.displayName : '';
-  final parts = [
-    if (city.isNotEmpty) city,
-    if (protocol.isNotEmpty) protocol,
-  ];
-  return parts.isEmpty ? null : parts.join(' · ');
+  return protocols.length == 1 ? protocols.single.displayName : null;
 }
 
 /// Проверяет и нормализует двухбуквенный код страны.

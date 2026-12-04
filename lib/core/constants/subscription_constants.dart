@@ -11,6 +11,15 @@ class SubscriptionConstants {
   /// Ключ KeyValueStorage для активной подписки (url + raw JSON).
   static const String storageKey = 'subscription.active.v1';
 
+  /// Ключ списка дополнительных провайдеров (JSON-массив ключей записей).
+  static const String extraIndexKey = 'subscription.extra.index.v1';
+
+  /// Префикс ключа записи дополнительного провайдера.
+  static const String extraKeyPrefix = 'subscription.extra.v1.';
+
+  /// Максимум дополнительных провайдеров (защита памяти и сети).
+  static const int maxExtraProviders = 8;
+
   /// Минимальная поддерживаемая версия формата подписки.
   static const int minFormatVersion = 2;
 
@@ -62,4 +71,32 @@ class SubscriptionConstants {
 
   /// Сколько держать сообщение о завершённом ручном обновлении.
   static const Duration refreshStatusLinger = Duration(seconds: 4);
+
+  // --------------------------------------------------------------------------
+  // ИДЕНТИФИКАТОР УСТРОЙСТВА (HWID, Remnawave/Happ-совместимые панели)
+  // --------------------------------------------------------------------------
+
+  /// Ключ KeyValueStorage для случайного ID установки приложения.
+  static const String deviceIdStorageKey = 'fetu.device.install_id.v1';
+
+  /// Длина случайного ID установки в байтах (кодируется в hex).
+  static const int deviceIdBytes = 16;
+
+  /// Заголовок с идентификатором устройства.
+  static const String hwidHeader = 'x-hwid';
+
+  /// Заголовок с названием операционной системы.
+  static const String deviceOsHeader = 'x-device-os';
+
+  /// Заголовок с версией операционной системы.
+  static const String osVersionHeader = 'x-ver-os';
+
+  /// Заголовок с моделью устройства.
+  static const String deviceModelHeader = 'x-device-model';
+
+  /// Максимальная длина значения заголовка с версией ОС.
+  static const int osVersionMaxLength = 64;
+
+  /// Модель устройства, которую видит провайдер в списке своих устройств.
+  static const String deviceModelLabel = 'Fetu';
 }

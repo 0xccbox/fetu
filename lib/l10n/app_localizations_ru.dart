@@ -34,6 +34,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get actionRefresh => 'Обновить';
 
   @override
+  String get notificationStatusConnected => 'VPN активен';
+
+  @override
+  String get notificationStatusConnecting => 'Подключение…';
+
+  @override
+  String get notificationStop => 'Стоп';
+
+  @override
+  String get notificationSpeedUnit => 'Мбит/с';
+
+  @override
   String get homeTooltipSubscription => 'Подписка';
 
   @override
@@ -399,6 +411,37 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeDisconnect => 'Отключить';
 
   @override
+  String get homeStatusOff => 'Не защищено';
+
+  @override
+  String get homeStatusOffHint => 'Нажмите на сервер, чтобы подключиться';
+
+  @override
+  String get homeStatusProtected => 'Защищено';
+
+  @override
+  String get homeStatusSwitching => 'Переключаем сервер';
+
+  @override
+  String homeSwitchedTo(String name) {
+    return 'Переключено на $name';
+  }
+
+  @override
+  String get homeUndo => 'Отменить';
+
+  @override
+  String homeServerActive(int ms) {
+    return 'Подключено · $ms мс';
+  }
+
+  @override
+  String get homeServerActiveNoPing => 'Подключено';
+
+  @override
+  String get homeSubscriptionMenu => 'Действия с подпиской';
+
+  @override
   String get homeSelectServer => 'Выбрать сервер';
 
   @override
@@ -408,7 +451,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeSelectedServer => 'Выбран';
 
   @override
-  String get smartSelectionTitle => 'УМНЫЙ ВЫБОР СЕРВЕРА';
+  String get smartSelectionTitle => 'Умный выбор сервера';
 
   @override
   String get smartSelectionSubtitle => 'Автоматически выбрать лучший сервер';
@@ -1321,4 +1364,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String networkRoamingHistoryBest(String protocol, int count) {
     return 'Лучший: $protocol · $count замеров';
   }
+
+  @override
+  String get homeConnectHint =>
+      'Нажмите на сервер — VPN включится. Нажмите на него ещё раз — отключится.';
+
+  @override
+  String get homeConnectHintGotIt => 'Понятно';
+
+  @override
+  String get homeStatPing => 'Пинг';
 }

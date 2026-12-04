@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../connection/controllers/connection_controller.dart';
+import '../controllers/providers_controller.dart';
 import '../controllers/subscription_controller.dart';
 import '../models/subscription_error.dart';
+import '../models/subscription_node.dart';
+import '../services/node_lookup.dart';
 import 'add_subscription_sheet.dart';
 
 /// Локализованное сообщение об ошибке подписки.
@@ -49,23 +52,32 @@ void _toastError(BuildContext context, SubscriptionController controller) {
 
 /// Добавление подписки: шторка со ссылкой, затем загрузка.
 ///
-/// [sessionOnly] оставляет подписку только в памяти (хранилище недоступно).
+/// Первая подписка занимает основной слот, следующие добавляются как
+/// отдельные провайдеры со своими серверами и ссылками. [sessionOnly]
+/// оставляет подписку только в памяти (хранилище недоступно).
 Future<void> addSubscriptionFlow(
   BuildContext context, {
   bool sessionOnly = false,
 }) async {
-  final controller = context.read<SubscriptionController>();
-  if (controller.isLoading || (!sessionOnly && controller.restoreFailed)) {
+  final providers = context.read<ProvidersController>();
+  final controller = providers.primary;
+  if (providers.isLoading || (!sessionOnly && controller.restoreFailed)) {
     return;
   }
   final url = await showAddSubscriptionSheet(context);
   if (url == null || !context.mounted) return;
   if (sessionOnly) {
     await controller.addForSession(url);
-  } else {
-    await controller.addFromUrl(url);
+    if (context.mounted) _toastError(context, controller);
+    return;
   }
-  if (context.mounted) _toastError(context, controller);
+  final error = await providers.addFromUrl(url);
+  if (context.mounted && error != null) {
+    _toast(
+      context,
+      subscriptionErrorMessage(AppLocalizations.of(context)!, error),
+    );
+  }
 }
 
 /// Обновление текущей подписки по сохранённой ссылке.
@@ -76,8 +88,13 @@ Future<void> refreshSubscriptionFlow(BuildContext context) async {
   if (context.mounted) _toastError(context, controller);
 }
 
-/// Удаление подписки с подтверждением; активный туннель отключается.
-Future<void> removeSubscriptionFlow(BuildContext context) async {
+/// Удаление провайдера с подтверждением; туннель через него отключается.
+///
+/// [target] — удаляемый провайдер; null — основная подписка.
+Future<void> removeSubscriptionFlow(
+  BuildContext context, {
+  SubscriptionController? target,
+}) async {
   final l10n = AppLocalizations.of(context)!;
   final confirmed = await showDialog<bool>(
     context: context,
@@ -97,12 +114,18 @@ Future<void> removeSubscriptionFlow(BuildContext context) async {
     ),
   );
   if (confirmed != true || !context.mounted) return;
-  final subscriptions = context.read<SubscriptionController>();
+  final providers = context.read<ProvidersController>();
   final connection = context.read<ConnectionController>();
-  // Туннель нельзя оставлять привязанным к удалённой подписке.
-  if (connection.state.isActive || connection.state.isTransitioning) {
+  final provider = target ?? providers.primary;
+  // Туннель нельзя оставлять привязанным к удалённой подписке; соединение
+  // через другого провайдера не трогаем.
+  final origin = connection.currentNodeOrigin;
+  final ownsTunnel = origin is SubscriptionNode &&
+      NodeLookup.indexOf(provider.nodes, origin) >= 0;
+  if (connection.state.isTransitioning ||
+      (connection.state.isActive && (ownsTunnel || provider.nodes.isEmpty))) {
     await connection.disconnect();
   }
-  await subscriptions.remove();
+  await providers.remove(provider);
   if (context.mounted) _toast(context, l10n.subRemoved);
 }

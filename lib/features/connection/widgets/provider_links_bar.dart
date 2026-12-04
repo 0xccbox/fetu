@@ -4,17 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../subscription/models/subscription_branding.dart';
+import 'provider_quick_links.dart';
 
-/// Сообщение и ссылки провайдера над действиями подписки.
+/// Сообщение провайдера над списком серверов и ссылки провайдера.
 class ProviderLinksBar extends StatelessWidget {
-  /// Создаёт карточку с полным сообщением и проверенными ссылками.
-  const ProviderLinksBar({super.key, required this.links, this.message});
-
-  /// Доступные ссылки на страницы провайдера.
-  final List<ProviderLink> links;
+  /// Создаёт карточку с сообщением провайдера и его ссылками.
+  const ProviderLinksBar({
+    super.key,
+    this.message,
+    this.links = const [],
+  });
 
   /// Текст от VPN-сервиса; null, если провайдер его не задал.
   final String? message;
+
+  /// Ссылки провайдера (сайт, бот, поддержка).
+  final List<ProviderLink> links;
 
   /// Извлекает ссылки из брендинга; дубликаты адресов и не-HTTP(S) отсекаются.
   /// Приоритет «Золотой триады»: Сайт/Кабинет → Бот → Поддержка → Кастомные.
@@ -95,86 +100,69 @@ class ProviderLinksBar extends StatelessWidget {
         : null;
   }
 
-  Future<void> _open(BuildContext context, Uri uri) async {
-    try {
-      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
-    } on Exception catch (_) {
-      // Не выводим URL или детали исключения плагина в лог.
-    }
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context)!.homeLinkFailed)),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final text = message?.trim();
-    return Material(
-      color: theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: AppColors.accentCool.withOpacity(0.28)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (text != null && text.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              child: Text(
-                text,
-                style: AppTypography.bodyMedium.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          if (links.isNotEmpty) _buildLinks(context, l10n, theme),
-        ],
-      ),
-    );
-  }
+    final hasText = text != null && text.isNotEmpty;
+    final hasLinks = links.isNotEmpty;
+    if (!hasText && !hasLinks) return const SizedBox.shrink();
 
-  Widget _buildLinks(
-    BuildContext context,
-    AppLocalizations l10n,
-    ThemeData theme,
-  ) {
-    const visibleCount = 3;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          for (final link in links.take(visibleCount))
-            TextButton.icon(
-              style: TextButton.styleFrom(
-                foregroundColor: theme.colorScheme.onSurface,
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+    if (!hasText) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: ProviderQuickLinks(
+          links: links,
+          alignment: MainAxisAlignment.start,
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.onSurface.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              text,
+              style: AppTypography.bodySmall.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.45,
               ),
-              onPressed: () => _open(context, link.uri),
-              icon: Icon(link.icon, size: 18),
-              label: Text(link.label(l10n), style: AppTypography.labelSmall),
             ),
-          if (links.length > visibleCount)
-            PopupMenuButton<ProviderLink>(
-              tooltip: l10n.homeMoreLinks,
-              padding: const EdgeInsets.all(12),
-              icon: const Icon(Icons.more_horiz, size: 24),
-              onSelected: (link) => _open(context, link.uri),
-              itemBuilder: (_) => [
-                for (final link in links.skip(visibleCount))
-                  PopupMenuItem(value: link, child: Text(link.label(l10n))),
-              ],
-            ),
-        ],
+            if (hasLinks) ...[
+              const SizedBox(height: 12),
+              ProviderQuickLinks(
+                links: links,
+                alignment: MainAxisAlignment.start,
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Открывает ссылку провайдера во внешнем приложении.
+///
+/// При неудаче показывает локализованное сообщение без адреса в тексте
+/// и без логирования (AGENTS.md правило 16).
+Future<void> openProviderLink(BuildContext context, Uri uri) async {
+  try {
+    if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+  } on Exception catch (_) {
+    // Не выводим URL или детали исключения плагина в лог.
+  }
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(AppLocalizations.of(context)!.homeLinkFailed)),
+  );
 }
 
 enum _LinkKind { telegram, bot, website, support, custom }

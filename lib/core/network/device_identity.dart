@@ -1,0 +1,111 @@
+/// Анонимный идентификатор установки приложения для провайдеров подписок.
+///
+/// Панели с лимитом устройств (HWID, Remnawave/Happ-совместимые) без
+/// идентификатора устройства отдают заглушки вида «Приложение не
+/// поддерживается». Здесь создаётся случайный ID, который не связан ни с
+/// железом, ни с аккаунтом (AGENTS.md, правило 16): при удалении данных
+/// приложения он просто пересоздаётся.
+library;
+
+import 'dart:io';
+import 'dart:math';
+
+import '../constants/subscription_constants.dart';
+import '../storage/key_value_storage.dart';
+
+/// Поставщик анонимного ID установки и HWID-заголовков запроса подписки.
+class DeviceIdentity {
+  /// Создаёт поставщика.
+  ///
+  /// [storage] — хранилище для ID (без него ID живёт до перезапуска).
+  /// [random] и [osName]/[osVersion] подменяются в тестах.
+  DeviceIdentity({
+    KeyValueStorage? storage,
+    Random? random,
+    String? osName,
+    String? osVersion,
+  })  : _storage = storage,
+        _random = random ?? Random.secure(),
+        _osName = osName,
+        _osVersion = osVersion;
+
+  final KeyValueStorage? _storage;
+  final Random _random;
+  final String? _osName;
+  final String? _osVersion;
+  String? _cachedId;
+
+  /// Возвращает сохранённый ID установки или создаёт новый.
+  Future<String> installId() async {
+    final cached = _cachedId;
+    if (cached != null) return cached;
+
+    final storage = _storage;
+    if (storage != null) {
+      try {
+        final stored = await storage.read(
+          key: SubscriptionConstants.deviceIdStorageKey,
+        );
+        if (stored != null && stored.trim().isNotEmpty) {
+          return _cachedId = stored.trim();
+        }
+      } catch (_) {
+        // Хранилище недоступно — используем ID на время сессии.
+      }
+    }
+
+    final created = _generate();
+    _cachedId = created;
+    if (storage != null) {
+      try {
+        await storage.write(
+          key: SubscriptionConstants.deviceIdStorageKey,
+          value: created,
+        );
+      } catch (_) {
+        // Не удалось сохранить — ID будет создан заново при следующем запуске.
+      }
+    }
+    return created;
+  }
+
+  /// HWID-заголовки для запроса подписки.
+  Future<Map<String, String>> headers() async {
+    final version = (_osVersion ?? Platform.operatingSystemVersion).trim();
+    const limit = SubscriptionConstants.osVersionMaxLength;
+    return <String, String>{
+      SubscriptionConstants.hwidHeader: await installId(),
+      SubscriptionConstants.deviceOsHeader: _osLabel(),
+      if (version.isNotEmpty)
+        SubscriptionConstants.osVersionHeader: _headerSafe(
+          version.length > limit ? version.substring(0, limit) : version,
+        ),
+      SubscriptionConstants.deviceModelHeader:
+          SubscriptionConstants.deviceModelLabel,
+    };
+  }
+
+  String _osLabel() {
+    final name = _osName ?? Platform.operatingSystem;
+    return switch (name) {
+      'android' => 'Android',
+      'ios' => 'iOS',
+      'windows' => 'Windows',
+      'macos' => 'macOS',
+      'linux' => 'Linux',
+      _ => name,
+    };
+  }
+
+  /// Оставляет только печатный ASCII: HTTP-заголовки не принимают прочее.
+  static String _headerSafe(String value) =>
+      value.replaceAll(RegExp(r'[^\x20-\x7E]'), '?');
+
+  String _generate() {
+    final bytes = List<int>.generate(
+      SubscriptionConstants.deviceIdBytes,
+      (_) => _random.nextInt(256),
+    );
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+}

@@ -98,6 +98,24 @@ class ConnectionMetrics {
     }
   }
 
+  /// Форматирует длительность компактно: mm:ss до 1 часа, H:mm:ss после.
+  ///
+  /// Не показывает лишние 00: до наступления часа (например, 00:19 вместо 00:00:19),
+  /// а для долгих сессий показывает часы без ограничений (1:05:30, 24:12:00).
+  static String formatDurationCompact(int seconds) {
+    if (seconds <= 0) return '00:00';
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    final secs = seconds % 60;
+
+    final m = minutes.toString().padLeft(2, '0');
+    final s = secs.toString().padLeft(2, '0');
+    if (hours > 0) {
+      return '$hours:$m:$s';
+    }
+    return '$m:$s';
+  }
+
   @override
   String toString() {
     return 'ConnectionMetrics('

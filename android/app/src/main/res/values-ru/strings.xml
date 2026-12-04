@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel_name">Статус VPN</string>
+    <string name="notification_channel_description">Активный туннель, сервер и скорость</string>
+    <string name="notification_stop">Стоп</string>
+</resources>

@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:fetu/features/connection/widgets/connection_button.dart';
-import 'package:fetu/features/connection/widgets/connection_panel.dart';
+import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/connection/widgets/connection_status_panel.dart';
 import 'package:fetu/features/connection/widgets/smart_selection_button.dart';
 import 'package:fetu/features/servers/models/smart_select_api.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
@@ -25,15 +25,34 @@ Finder get _smartButton => find.byType(SmartSelectionButton);
 
 Finder _tile(String name) => find.widgetWithText(ServerSelectionTile, name);
 
+bool _active(WidgetTester tester, String name) =>
+    tester.widget<ServerSelectionTile>(_tile(name)).active;
+
+VpnConnectionService _mock() => VpnConnectionService(mode: VpnServiceMode.mock);
+
+/// Отключает mock-туннель, чтобы тест не оставлял активных таймеров.
+Future<void> _finish(WidgetTester tester, VpnConnectionService session) async {
+  await tester.runAsync(session.disconnect);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('на телефоне умный выбор показывает лучший сервер и его пинг', (
+  testWidgets('на телефоне умный выбор подключает лучший сервер без пинга', (
     tester,
   ) async {
     await setUpHomeDependencies(tcpProbe: _probe);
-    await bootHome(tester, const Size(390, 820), subscription: _fixture());
+    final session = _mock();
+    await bootHome(
+      tester,
+      const Size(390, 820),
+      subscription: _fixture(),
+      service: session,
+    );
     await tester.tap(_smartButton.hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
@@ -43,12 +62,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(tester.widget<ServerSelectionTile>(_tile('Tokyo')).selected, isTrue);
+    // Умный выбор сам подключает лучший сервер: карточка становится активной.
     expect(
-      find.descendant(of: _tile('Tokyo'), matching: find.text('20 ms')),
-      findsOneWidget,
+      tester.widget<SmartSelectionButton>(_smartButton).isSelected,
+      isTrue,
     );
-    expect(connectionLabel(tester), 'Connect');
+    expect(session.currentNode?.name, 'Tokyo');
+    // В строке сервера пинг не показывается — только статус соединения.
+    expect(
+      find.descendant(
+        of: _tile('Tokyo'),
+        matching: find.textContaining('ms'),
+      ),
+      findsNothing,
+    );
+    expect(_active(tester, 'Tokyo'), isFalse);
+    await _finish(tester, session);
   });
 
   for (final succeeds in [true, false]) {
@@ -71,11 +100,16 @@ void main() {
         },
       );
       await bootHome(tester, const Size(390, 820), subscription: fixture);
-      Finder actionNamed(String label) => find.byWidgetPredicate(
-            (widget) => widget is IconButton && widget.tooltip == label,
-          );
-      final refresh = actionNamed('Refresh');
-      final actions = [refresh, actionNamed('Remove'), actionNamed('Add')];
+      final refresh = find.byWidgetPredicate(
+        (widget) => widget is IconButton && widget.tooltip == 'Refresh',
+      );
+      final actions = [
+        refresh,
+        for (final tooltip in ['Add', 'Remove'])
+          find.byWidgetPredicate(
+            (widget) => widget is IconButton && widget.tooltip == tooltip,
+          ),
+      ];
       final scroll = tester.state<ScrollableState>(verticalScrollable).position;
       scroll.jumpTo(scroll.maxScrollExtent);
       await tester.pumpAndSettle();
@@ -101,6 +135,9 @@ void main() {
           final action = actions[i];
           expect(action.hitTestable(), findsOneWidget);
           expect(tester.getCenter(action), positions[i]);
+        }
+        // Пока идёт обновление, все три действия отключены.
+        for (final action in actions) {
           expect(tester.widget<IconButton>(action).onPressed, isNull);
         }
         void expectStatusAboveSmart(String text) {
@@ -120,7 +157,7 @@ void main() {
         expect(find.byType(LinearProgressIndicator), findsOneWidget);
         expect(
           find.descendant(
-            of: find.byType(ConnectionPanel),
+            of: find.byType(ConnectionStatusPanel),
             matching: find.byType(LinearProgressIndicator),
           ),
           findsNothing,
@@ -165,7 +202,8 @@ void main() {
       tcpProbe: (host, port, timeout) =>
           host == _fastHost ? pending.future : _probe(host, port, timeout),
     );
-    await bootHome(tester, _window, subscription: _fixture());
+    final session = _mock();
+    await bootHome(tester, _window, subscription: _fixture(), service: session);
 
     await tester.tap(_smartButton);
     await tester.pump();
@@ -178,20 +216,18 @@ void main() {
     );
 
     pending.complete(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    expect(
-      tester.widget<ServerSelectionTile>(_tile('Berlin')).selected,
-      isTrue,
-    );
-    expect(
-      tester.widget<ServerSelectionTile>(_tile('Tokyo')).selected,
-      isFalse,
-    );
+    // Ручной выбор победил: туннель на Berlin, рекомендация не применилась.
+    expect(session.currentNode?.name, 'Berlin');
+    expect(_active(tester, 'Berlin'), isTrue);
+    expect(_active(tester, 'Tokyo'), isFalse);
     expect(
       tester.widget<SmartSelectionButton>(_smartButton).isSelected,
       isFalse,
     );
+    await _finish(tester, session);
   });
 
   testWidgets('умный выбор не меняет узел после неудачного подключения', (
@@ -205,60 +241,54 @@ void main() {
     );
     await bootHome(tester, _window, subscription: _fixture(), service: session);
 
-    await tester.tap(_tile('Berlin'));
-    await tester.pumpAndSettle();
     await tester.tap(_smartButton);
     await tester.pump();
-    await tester.tap(find.byType(ConnectionButton).hitTestable());
+    await tester.tap(_tile('Berlin'));
     await tester.pump();
     expect(session.attemptedNode?.name, 'Berlin');
 
     pending.complete(const Duration(milliseconds: 20));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<ServerSelectionTile>(_tile('Berlin')).selected,
-      isTrue,
-    );
-    expect(
-      tester.widget<ServerSelectionTile>(_tile('Tokyo')).selected,
-      isFalse,
-    );
+    // Запоздалая рекомендация не запускает подключение к другому узлу.
+    expect(session.attemptedNode?.name, 'Berlin');
+    expect(_active(tester, 'Tokyo'), isFalse);
   });
 
-  testWidgets('совпадающий ID не делает ручной выбор рекомендацией', (
+  testWidgets('совпадающий ID не путает активный сервер с соседним', (
     tester,
   ) async {
     await setUpHomeDependencies(tcpProbe: _probe);
-    await bootHome(tester, _window, subscription: _fixture(sameId: true));
+    final session = _mock();
+    await bootHome(
+      tester,
+      _window,
+      subscription: _fixture(sameId: true),
+      service: session,
+    );
 
     await tester.tap(_smartButton);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
-    expect(tester.widget<ServerSelectionTile>(_tile('Tokyo')).selected, isTrue);
     expect(
       tester.widget<SmartSelectionButton>(_smartButton).isSelected,
       isTrue,
     );
-    expect(tester.widget<ServerSelectionTile>(_tile('Berlin')).latencyMs, 90);
-    expect(tester.widget<ServerSelectionTile>(_tile('Tokyo')).latencyMs, 20);
+    expect(session.currentNode?.name, 'Tokyo');
+    expect(_active(tester, 'Berlin'), isFalse);
 
-    await tester.tap(_tile('Tokyo'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<SmartSelectionButton>(_smartButton).isSelected,
-      isFalse,
-    );
+    // Тап по соседу с тем же id переключает туннель именно на него.
     await tester.tap(_tile('Berlin'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<ServerSelectionTile>(_tile('Berlin')).selected,
-      isTrue,
-    );
+    expect(session.currentNode?.name, 'Berlin');
+    expect(_active(tester, 'Berlin'), isTrue);
+    expect(_active(tester, 'Tokyo'), isFalse);
     expect(
       tester.widget<SmartSelectionButton>(_smartButton).isSelected,
       isFalse,
     );
+    await _finish(tester, session);
   });
-
   testWidgets('после неудачи доступны ручной выбор и новый замер',
       (tester) async {
     var reachable = false;
@@ -266,7 +296,8 @@ void main() {
       tcpProbe: (host, port, timeout) async =>
           reachable ? await _probe(host, port, timeout) : null,
     );
-    await bootHome(tester, _window, subscription: _fixture());
+    final session = _mock();
+    await bootHome(tester, _window, subscription: _fixture(), service: session);
 
     await tester.tap(_smartButton);
     await tester.pumpAndSettle();
@@ -277,29 +308,32 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byType(ConnectionButton).hitTestable(), findsOneWidget);
-    // Без рекомендации «Старт» берёт первый сервер, а не подбирает его скорером.
-    expect(connectionLabel(tester), 'Connect');
-    expect(
-      tester.widget<ServerSelectionTile>(_tile('Tokyo')).selected,
-      isFalse,
-    );
+    // Без рекомендации туннель не запускается, серверы остаются доступны.
+    expect(find.text('Not protected'), findsOneWidget);
+    expect(_active(tester, 'Tokyo'), isFalse);
 
     reachable = true;
     await tester.tap(_smartButton);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
-    expect(tester.widget<ServerSelectionTile>(_tile('Tokyo')).selected, isTrue);
+    expect(
+      tester.widget<SmartSelectionButton>(_smartButton).isSelected,
+      isTrue,
+    );
+    expect(session.currentNode?.name, 'Tokyo');
+    await _finish(tester, session);
   });
 
-  testWidgets('в расширенном режиме карточка показывает город и меню канала',
+  testWidgets('в расширенном режиме строка без города, выбор канала — окошком',
       (tester) async {
     await setUpHomeDependencies(tcpProbe: _probe);
     await GetIt.instance<SettingsController>()
         .setMode(UiExperienceMode.advanced);
     await bootHome(tester, _window, subscription: _fixture());
 
-    // Город остаётся в подписи карточки.
-    expect(find.text('Amsterdam'), findsWidgets);
+    // Город не дублируется в строке: название уже содержит страну.
+    expect(find.textContaining('Amsterdam'), findsNothing);
 
     // Протоколы — в компактном меню канала прямо на карточке.
     final menu = find.descendant(
@@ -315,6 +349,8 @@ void main() {
     await tester.tap(menu.first);
     await tester.pumpAndSettle();
 
+    // Компактное окошко рядом с бейджем, а не полноэкранная шторка.
+    expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('Auto'), findsWidgets);
     expect(find.text('Hysteria 2'), findsOneWidget);
   });
@@ -326,8 +362,11 @@ void main() {
     await bootHome(tester, _window, subscription: _fixture());
 
     expect(find.byType(NodeProtocolMenu), findsNothing);
-    // Карточки остались кликабельными, шеврон на месте.
-    expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+    // Строки остались кликабельными: тап подключает сервер.
+    expect(
+      tester.widget<ServerSelectionTile>(_tile('Berlin')).onTap,
+      isNotNull,
+    );
   });
 
   testWidgets('узел-заглушка умного выбора скрыт из ручного списка', (
@@ -384,12 +423,16 @@ void main() {
         },
       },
     };
-    await bootHome(tester, _window, subscription: fixture);
+    final session = _mock();
+    await bootHome(tester, _window, subscription: fixture, service: session);
 
     await tester.tap(_smartButton.hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
     expect(find.text('Свободнее на 40%'), findsOneWidget);
+    await _finish(tester, session);
   });
 
   testWidgets('старая подписка без hide_node_ids: «Автопилот» не показан', (

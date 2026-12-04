@@ -1,4 +1,4 @@
-/// Цветовая палитра приложения в стиле production slate.
+﻿/// Цветовая палитра приложения в стиле production slate.
 ///
 /// Базируется на глубоком navy/slate с холодными акцентами (sky/cyan)
 /// и тёплым action-цветом (orange). Никаких пастелей или дефолтного purple.
@@ -58,11 +58,24 @@ class AppColors {
   // АКЦЕНТНЫЕ ЦВЕТА (УНИВЕРСАЛЬНЫЕ)
   // ============================================================================
 
-  /// Холодный электрический акцент (sky)
-  static const Color accentCool = Color(0xFF38BDF8);
+  /// Единый бренд-акцент: «активно», «выбрано», главное действие.
+  ///
+  /// Один цвет = одна суть: им же отмечены подключение, выбранный сервер,
+  /// фокус и основные кнопки. Для текста на светлом фоне — [brandOnLight].
+  static const Color brand = Color(0xFF1FCFA3);
 
-  /// Альтернативный холодный акцент (cyan)
-  static const Color accentCoolAlt = Color(0xFF22D3EE);
+  /// Бренд-акцент для текста и иконок на светлой теме (контраст ≥ 4.5:1).
+  static const Color brandOnLight = Color(0xFF0F766E);
+
+  /// Бренд-акцент, согласованный с яркостью темы.
+  static Color brandFor(Brightness brightness) =>
+      brightness == Brightness.dark ? brand : brandOnLight;
+
+  /// Основной акцент интерфейса (историческое имя, равен [brand]).
+  static const Color accentCool = brand;
+
+  /// Светлый оттенок бренд-акцента для градиентов и свечения.
+  static const Color accentCoolAlt = Color(0xFF5EEAD4);
 
   /// Тёплый action-акцент (orange)
   static const Color accentWarm = Color(0xFFF97316);
@@ -80,8 +93,8 @@ class AppColors {
   /// VPN подключается (жёлтый/оранжевый)
   static const Color statusConnecting = Color(0xFFF59E0B);
 
-  /// VPN подключён (зелёный)
-  static const Color statusConnected = Color(0xFF10B981);
+  /// VPN подключён — тот же бренд-акцент, что и «выбрано».
+  static const Color statusConnected = brand;
 
   /// Ошибка (красный)
   static const Color statusError = Color(0xFFEF4444);
@@ -167,16 +180,6 @@ class AppColors {
 
   /// Мягкая тень для карточек и уведомлений (10% чёрного)
   static const Color shadowSoft = Color(0x1A000000);
-
-  /// Градиент карточки «Умный выбор» (тёмная тема)
-  static const Gradient smartSelectionDarkGradient = LinearGradient(
-    colors: [Color(0xFF0F172A), darkSurface],
-  );
-
-  /// Градиент карточки «Умный выбор» (светлая тема)
-  static const Gradient smartSelectionLightGradient = LinearGradient(
-    colors: [lightSurfaceVariant, lightBorder],
-  );
 
   /// Шторка снизу (градиент для shadow)
   static const Gradient bottomSheetGradient = LinearGradient(

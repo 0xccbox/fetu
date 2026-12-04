@@ -59,11 +59,14 @@ class RoutingModeSelector extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: mode == selected
-                        ? AppColors.accentWarm.withOpacity(0.10)
+                        ? AppColors.brandFor(Theme.of(context).brightness)
+                            .withOpacity(0.10)
                         : surface,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: mode == selected ? AppColors.accentWarm : border,
+                      color: mode == selected
+                          ? AppColors.brandFor(Theme.of(context).brightness)
+                          : border,
                       width: mode == selected ? 1.5 : 1,
                     ),
                   ),
@@ -72,7 +75,7 @@ class RoutingModeSelector extends StatelessWidget {
                       Icon(
                         mode._icon,
                         color: mode == selected
-                            ? AppColors.accentWarm
+                            ? AppColors.brandFor(Theme.of(context).brightness)
                             : textSecondary,
                       ),
                       const SizedBox(width: 12),
@@ -105,7 +108,7 @@ class RoutingModeSelector extends StatelessWidget {
                             ? Icons.check_circle_rounded
                             : Icons.radio_button_unchecked_rounded,
                         color: mode == selected
-                            ? AppColors.accentWarm
+                            ? AppColors.brandFor(Theme.of(context).brightness)
                             : textSecondary.withOpacity(0.6),
                       ),
                     ],

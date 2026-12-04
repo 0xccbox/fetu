@@ -1,4 +1,4 @@
-import 'package:fetu/core/network/http_connection_pool.dart';
+﻿import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
@@ -22,6 +22,7 @@ import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/subscription_keys.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:get_it/get_it.dart';
 
@@ -113,6 +114,18 @@ Future<void> setupTestDependencies({
   await subscriptionController.initialize();
   sl.registerLazySingleton<SubscriptionController>(
     () => subscriptionController,
+  );
+  sl.registerLazySingleton<ProvidersController>(
+    () => ProvidersController(
+      primary: subscriptionController,
+      storage: testStorage,
+      createExtra: (key) => SubscriptionController(
+        storage: testStorage,
+        fetcher: fetcher ?? ((_) async => ''),
+        keysProvider: () async => const SubscriptionKeys(),
+        storageKey: key,
+      ),
+    ),
   );
 
   // 7.5. Регистрируем фичу серверов без реальных сокетов в тестах.

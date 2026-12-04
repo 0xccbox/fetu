@@ -1,4 +1,4 @@
-/// Контроллер настроек приложения для UI (ChangeNotifier).
+﻿/// Контроллер настроек приложения для UI (ChangeNotifier).
 ///
 /// Управляет режимом интерфейса ([UiExperienceMode], AGENTS.md
 /// правило 33) и ключами vpn://-подписок. Экран выбора режима при
@@ -31,11 +31,13 @@ class SettingsController extends ChangeNotifier {
   UiExperienceMode? _mode;
   AppLanguageMode _language = AppLanguageMode.system;
   String? _errorMessage;
+  bool _connectHintSeen = false;
 
   /// Загружает сохранённый режим и язык при старте приложения.
   Future<void> initialize() async {
     _mode = await _service.loadMode();
     _language = await _service.loadLanguage();
+    _connectHintSeen = await _service.loadConnectHintSeen();
     notifyListeners();
   }
 
@@ -44,6 +46,9 @@ class SettingsController extends ChangeNotifier {
 
   /// Текущий язык интерфейса (по умолчанию — системный).
   AppLanguageMode get language => _language;
+
+  /// Показана ли подсказка «нажмите на сервер, чтобы подключиться».
+  bool get connectHintSeen => _connectHintSeen;
 
   /// Выбирал ли пользователь режим (false — показать экран выбора).
   bool get isModeSelected => _mode != null;
@@ -74,6 +79,18 @@ class SettingsController extends ChangeNotifier {
     } catch (e) {
       _errorMessage = 'Не удалось сохранить язык: $e';
       notifyListeners();
+    }
+  }
+
+  /// Скрывает подсказку навсегда (закрыта или VPN уже включался).
+  Future<void> markConnectHintSeen() async {
+    if (_connectHintSeen) return;
+    _connectHintSeen = true;
+    notifyListeners();
+    try {
+      await _service.saveConnectHintSeen();
+    } catch (_) {
+      // Не удалось сохранить: подсказка вернётся при следующем запуске.
     }
   }
 

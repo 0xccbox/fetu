@@ -29,8 +29,6 @@ import '../services/vpn_subscription_url.dart';
 export '../services/ruleset_sync_service.dart' show RuleSetFileWriter;
 
 /// Инъектируемый HTTP-загрузчик подписки (для тестов).
-///
-/// Возвращает тело ответа (JSON или vpn://-ссылку).
 typedef SubscriptionFetcher = Future<String> Function(String url);
 
 /// Провайдер ключей vpn://-подписки (Base64-пара из настроек).
@@ -39,9 +37,6 @@ typedef SubscriptionKeysLoader = Future<SubscriptionKeys> Function();
 /// Контроллер подписки для UI (ChangeNotifier).
 class SubscriptionController extends ChangeNotifier {
   /// Создаёт контроллер.
-  ///
-  /// [storage] — персистентность; [fetcher] — загрузчик по URL (общий пул,
-  /// AGENTS.md правило 3); [keysProvider] — ключи vpn:// из secure-storage.
   SubscriptionController({
     KeyValueStorage? storage,
     SubscriptionFetcher? fetcher,
@@ -52,7 +47,9 @@ class SubscriptionController extends ChangeNotifier {
     VoidCallback? onRuleSetsUpdated,
     SubscriptionUpdater? updater,
     bool enableAutoUpdate = false,
+    String storageKey = SubscriptionConstants.storageKey,
   })  : _storage = storage,
+        _storageKey = storageKey,
         _customFetcher = fetcher,
         _httpFetcher =
             fetcher == null ? (httpFetcher ?? SubscriptionHttpFetcher()) : null,
@@ -70,6 +67,7 @@ class SubscriptionController extends ChangeNotifier {
   }
 
   final KeyValueStorage? _storage;
+  final String _storageKey;
   final SubscriptionFetcher? _customFetcher;
   final SubscriptionHttpFetcher? _httpFetcher;
   final SubscriptionKeysLoader? _keysProvider;
@@ -106,6 +104,9 @@ class SubscriptionController extends ChangeNotifier {
   Map<String, PackSyncStatus> _ruleSetStatuses =
       const <String, PackSyncStatus>{};
   bool _hasPendingRuleSetRetries = false;
+
+  /// Ключ записи этой подписки в хранилище.
+  String get storageKey => _storageKey;
 
   /// Текущая подписка (null — не добавлена).
   Subscription? get subscription => _subscription;
@@ -182,7 +183,7 @@ class SubscriptionController extends ChangeNotifier {
     try {
       final String? raw;
       try {
-        raw = await storage.read(key: SubscriptionConstants.storageKey);
+        raw = await storage.read(key: _storageKey);
       } catch (_) {
         _restoreFailed = true;
         _errorMessage = 'Не удалось прочитать подписку';
@@ -443,6 +444,7 @@ class SubscriptionController extends ChangeNotifier {
     try {
       await SubscriptionStorageCodec.persistRecord(
         storage,
+        key: _storageKey,
         url: _subscriptionUrl,
         fallbackUrls: _fallbackUrls,
         raw: rawOverride ?? jsonEncode(subscription.toJson()),
@@ -457,7 +459,7 @@ class SubscriptionController extends ChangeNotifier {
     final storage = _storage;
     if (storage == null) return;
     try {
-      await storage.delete(key: SubscriptionConstants.storageKey);
+      await storage.delete(key: _storageKey);
     } catch (_) {}
   }
 
@@ -467,9 +469,7 @@ class SubscriptionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Синхронизирует внешние `.srs`-наборы подписки через [RuleSetSyncService].
-  ///
-  /// Правило 32: сбой скачивания не ломает подписку — используется LKG-кэш.
+  /// Синхронизирует внешние `.srs`-наборы подписки через [RuleSetSyncService] (правило 32).
   Future<void> syncRuleSets() async {
     final sync = _ruleSetSync;
     final descriptors =

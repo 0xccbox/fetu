@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:fetu/app.dart';
@@ -6,8 +6,7 @@ import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/core/storage/secure_subscription_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
-import 'package:fetu/features/connection/widgets/compact_connect_button.dart';
-import 'package:fetu/features/connection/widgets/connection_button.dart';
+import 'package:fetu/features/connection/widgets/connection_status_panel.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
@@ -76,7 +75,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Серверы'), findsOneWidget);
-    await tester.tap(find.byType(ConnectionButton).hitTestable());
+    await tester.tap(find.text('Нет доступных серверов').hitTestable());
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
     await tester.tapAt(const Offset(12, 12));
@@ -84,7 +83,7 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     await _capture(frame, 'home-empty');
 
-    await tester.tap(find.byType(ConnectionButton).hitTestable());
+    await tester.tap(find.text('Нет доступных серверов').hitTestable());
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), _fixtureUrl);
     await tester.tap(find.text('Загрузить'));
@@ -103,9 +102,6 @@ void main() {
     await tester.pumpAndSettle();
     final list = tiles.hitTestable();
     expect(list, findsWidgets);
-    await tester.tap(list.first);
-    await tester.pumpAndSettle();
-    expect(tester.widget<ServerSelectionTile>(list.first).selected, isTrue);
     await _capture(frame, 'server-list');
 
     final scroll = tester.state<ScrollableState>(scrollable);
@@ -116,7 +112,8 @@ void main() {
     if (Platform.isAndroid &&
         !await VpnMethodChannel.instance.isVpnAvailable()) {
       // Синтетические адреса не передаём сборкам с рабочим ядром.
-      await tester.tap(find.byType(ConnectionButton).hitTestable());
+      // Тап по серверу сам запускает подключение.
+      await tester.tap(list.first);
       await tester.pumpAndSettle();
       expect(
         find.text('В этой сборке отсутствует сетевое ядро'),
@@ -129,7 +126,7 @@ void main() {
         120,
         scrollable: scrollable,
       );
-      expect(find.byType(CompactConnectButton).hitTestable(), findsOneWidget);
+      expect(find.byType(CompactStatusBar).hitTestable(), findsOneWidget);
     }
     expect(tester.takeException(), isNull);
   });

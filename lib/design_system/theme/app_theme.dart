@@ -19,7 +19,7 @@ ThemeData get darkTheme => ThemeData(
       // ========================================================================
       colorScheme: const ColorScheme.dark(
         // Основные цвета
-        primary: AppColors.accentCool, // Sky
+        primary: AppColors.accentCool, // Brand
         onPrimary: AppColors.darkBackground,
         secondary: AppColors.accentWarm, // Orange
         tertiary: AppColors.accentCoolAlt, // Cyan
@@ -145,8 +145,8 @@ ThemeData get lightTheme => ThemeData(
       // ========================================================================
       colorScheme: const ColorScheme.light(
         // Основные цвета
-        primary: AppColors.accentCool,
-        onPrimary: AppColors.darkBackground,
+        primary: AppColors.brandOnLight,
+        onPrimary: AppColors.white,
         secondary: AppColors.accentWarm,
         tertiary: AppColors.accentCoolAlt,
 
@@ -190,8 +190,8 @@ ThemeData get lightTheme => ThemeData(
       // ========================================================================
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.accentCool,
-          foregroundColor: AppColors.darkBackground,
+          backgroundColor: AppColors.brandOnLight,
+          foregroundColor: AppColors.white,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(

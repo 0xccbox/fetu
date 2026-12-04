@@ -1,0 +1,130 @@
+import 'package:fetu/design_system/design_system.dart';
+import 'package:fetu/l10n/app_localizations.dart';
+import 'package:flutter/material.dart';
+
+import 'provider_links_bar.dart';
+
+/// Ссылки провайдера (сайт, бот, поддержка) в виде аккуратных «таблеток».
+///
+/// Показываются в развёрнутой шапке; при прокрутке их заменяет
+/// [ProviderLinkIcons] в компактной полосе, чтобы поддержка всегда
+/// оставалась под рукой, сколько бы серверов ни было в списке.
+class ProviderQuickLinks extends StatelessWidget {
+  /// Создаёт ряд ссылок; пустой список ничего не рисует.
+  const ProviderQuickLinks({
+    super.key,
+    required this.links,
+    this.alignment = MainAxisAlignment.start,
+  });
+
+  /// Максимум видимых ссылок, остальные уходят в меню «Ещё».
+  static const visibleCount = 3;
+
+  /// Ссылки провайдера в порядке приоритета.
+  final List<ProviderLink> links;
+
+  /// Выравнивание ряда ссылок.
+  final MainAxisAlignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    if (links.isEmpty) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
+    final visible = links.take(visibleCount).toList(growable: false);
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: Row(
+            mainAxisAlignment: alignment,
+            children: [
+              for (var i = 0; i < visible.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                _LinkPill(
+                  icon: visible[i].icon,
+                  label: visible[i].label(l10n),
+                  onTap: () => openProviderLink(context, visible[i].uri),
+                ),
+              ],
+              if (links.length > visibleCount)
+                PopupMenuButton<ProviderLink>(
+                  tooltip: l10n.homeMoreLinks,
+                  icon: Icon(
+                    Icons.more_horiz_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  onSelected: (link) => openProviderLink(context, link.uri),
+                  itemBuilder: (_) => [
+                    for (final link in links.skip(visibleCount))
+                      PopupMenuItem(
+                        value: link,
+                        child: Text(link.label(l10n)),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LinkPill extends StatelessWidget {
+  const _LinkPill({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Center(
+          child: Material(
+            color: scheme.onSurface.withOpacity(0.08),
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 16, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      style: AppTypography.labelMedium.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

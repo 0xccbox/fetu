@@ -131,6 +131,10 @@ class ServiceVpnChannel implements VpnMethodChannel {
   @override
   Future<NativeVpnMetrics?> getMetrics() async => _lastMetrics;
 
+  /// У системной службы desktop нет системного уведомления Android — no-op.
+  @override
+  Future<void> updateNotificationSession(String sessionJson) async {}
+
   @override
   void dispose() {
     _stopPolling();
