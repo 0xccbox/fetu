@@ -17,6 +17,7 @@ import '../../subscription/widgets/home_server_list.dart';
 import '../../subscription/widgets/server_location.dart';
 import '../../subscription/widgets/subscription_actions.dart';
 import '../controllers/connection_controller.dart';
+import '../controllers/node_protocol_chooser.dart';
 import '../controllers/node_protocol_preference_controller.dart';
 import '../models/connection_state.dart' as vpn;
 import '../models/server_node.dart' show ProtocolType, ServerNode;
@@ -259,27 +260,26 @@ class _HomeScreenState extends State<HomeScreen> {
       select(node, smart: false);
     }
 
+    /// Выбор канала узла: активному узлу — живое переключение.
     Future<void> chooseProtocol(
       SubscriptionNode node,
       ProtocolType? protocol,
     ) async {
       if (switchingNodeId != null) return;
       final origin = connection.currentNodeOrigin;
-      final originIndex =
-          origin is SubscriptionNode ? NodeLookup.indexOf(nodes, origin) : -1;
-      final nodeIndex =
-          nodes.indexWhere((candidate) => identical(candidate, node));
-      final active = connection.state.isActive &&
-          originIndex >= 0 &&
-          originIndex == nodeIndex;
-      if (!active) {
-        await protocolPreferences.setPreference(node.id, protocol);
-        return;
-      }
-      final switched = await connection.switchProtocol(protocol);
-      if (switched) {
-        await protocolPreferences.setPreference(node.id, protocol);
-      }
+      await NodeProtocolChooser(
+        connection: connection,
+        preferences: protocolPreferences,
+      ).choose(
+        node: node,
+        protocol: protocol,
+        originIndex:
+            origin is SubscriptionNode ? NodeLookup.indexOf(nodes, origin) : -1,
+        nodeIndex: nodes.indexWhere((c) => identical(c, node)),
+        autoProtocol: () =>
+            servers.autoProtocolFor(node, subscription: sourceOf(node)),
+        isStale: () => !mounted || connection.switchingNodeId != null,
+      );
     }
 
     Future<void> smartSelect(Subscription source) async {

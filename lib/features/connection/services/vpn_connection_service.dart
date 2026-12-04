@@ -368,12 +368,7 @@ class VpnConnectionService {
     final previousRelays = _relayResolver.relayCandidates;
     final previousRelay = _relayResolver.currentRelayNode;
 
-    final candidates = List<ServerNode>.unmodifiable([
-      node,
-      for (final fallback in fallbackNodes)
-        if (!(fallback.id == node.id && fallback.protocol == node.protocol))
-          fallback,
-    ]);
+    final candidates = TunnelLiveSwitcher.mergeCandidates(node, fallbackNodes);
     _protocolCandidates = candidates;
     _relayResolver.reset(relayCandidates);
     _config.sync();
@@ -395,24 +390,28 @@ class VpnConnectionService {
       );
       _adoptLiveSwitch(result);
     } on LiveSwitchFailure catch (failure) {
-      _restoreLiveSwitch(
-        previousNode,
-        previousCandidates,
-        rolledBack: failure.rolledBack,
-      );
+      _restoreLiveSwitch(failure, previousNode, previousCandidates);
       rethrow;
     }
   }
 
   /// Переключает протокол активного узла; null — автоматический порядок.
-  Future<void> switchProtocol(ProtocolType? protocol) =>
-      _operations.run(() => _switchProtocolGuarded(protocol));
+  ///
+  /// [candidates] — актуальный упорядоченный список каналов узла (например,
+  /// после пересчёта «Авто»); без него берётся список текущего подключения.
+  Future<void> switchProtocol(
+    ProtocolType? protocol, {
+    List<ServerNode>? candidates,
+  }) =>
+      _operations.run(() => _switchProtocolGuarded(protocol, candidates));
 
-  Future<void> _switchProtocolGuarded(ProtocolType? protocol) async {
+  Future<void> _switchProtocolGuarded(
+    ProtocolType? protocol,
+    List<ServerNode>? candidates,
+  ) async {
     if (!_canReloadTunnel) return;
     final current = _currentNode;
     if (current == null) return;
-    final previousNode = current;
     final previousCandidates = _protocolCandidates;
     _config.sync();
 
@@ -422,20 +421,19 @@ class VpnConnectionService {
         isMock: mode == VpnServiceMode.mock,
         protocol: protocol,
         current: current,
-        candidates: previousCandidates,
+        candidates: (candidates != null && candidates.isNotEmpty)
+            ? candidates
+            : previousCandidates,
         currentRelay: _relayResolver.currentRelayNode,
         splitRules: _config.splitRules,
         ruleSets: _config.ruleSets,
         routing: _config.routing,
         tunMtu: _currentTunMtu,
+        forceReload: _currentState == ConnectionState.error,
       );
       _adoptLiveSwitch(result);
     } on LiveSwitchFailure catch (failure) {
-      _restoreLiveSwitch(
-        previousNode,
-        previousCandidates,
-        rolledBack: failure.rolledBack,
-      );
+      _restoreLiveSwitch(failure, current, previousCandidates);
       rethrow;
     }
   }
@@ -451,13 +449,13 @@ class VpnConnectionService {
   }
 
   void _restoreLiveSwitch(
+    LiveSwitchFailure failure,
     ServerNode? node,
-    List<ServerNode> candidates, {
-    required bool rolledBack,
-  }) {
+    List<ServerNode> candidates,
+  ) {
     _currentNode = node;
     _protocolCandidates = candidates;
-    if (!rolledBack) _setState(ConnectionState.error);
+    if (!failure.rolledBack) _setState(ConnectionState.error);
   }
 
   bool get _canReloadTunnel =>

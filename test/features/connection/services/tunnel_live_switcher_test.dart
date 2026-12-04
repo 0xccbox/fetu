@@ -107,6 +107,59 @@ void main() {
     expect(service.currentNode?.protocol, ProtocolType.hysteria2);
   });
 
+  test('«Авто» возвращает порядок провайдера, а не остаётся на текущем канале',
+      () async {
+    await service.connect(
+      _firstNode,
+      fallbackNodes: const [_firstNode, _secondNode],
+    );
+    await pumpEventQueue();
+    await service.switchProtocol(ProtocolType.vlessReality);
+    expect(service.currentNode?.protocol, ProtocolType.vlessReality);
+    expect(channel.reloadCalls, 1);
+
+    // Авто: актуальный список узла, первым — лучший канал (Hysteria 2).
+    await service.switchProtocol(
+      _firstNode.protocol,
+      candidates: const [_firstNode, _secondNode],
+    );
+
+    expect(channel.reloadCalls, 2);
+    expect(service.currentNode?.protocol, ProtocolType.hysteria2);
+    expect(channel.disconnectCalls, 0);
+  });
+
+  test('переключение работает, даже если канала не было в старом списке',
+      () async {
+    await service.connect(_firstNode);
+    await pumpEventQueue();
+
+    await service.switchProtocol(
+      ProtocolType.vlessReality,
+      candidates: const [_firstNode, _secondNode],
+    );
+
+    expect(channel.reloadCalls, 1);
+    expect(service.currentNode?.protocol, ProtocolType.vlessReality);
+  });
+
+  test('тот же канал с тем же конфигом не перезагружает ядро', () async {
+    await service.connect(
+      _firstNode,
+      fallbackNodes: const [_firstNode, _secondNode],
+    );
+    await pumpEventQueue();
+
+    await service.switchProtocol(
+      ProtocolType.hysteria2,
+      candidates: const [_firstNode, _secondNode],
+    );
+
+    expect(channel.reloadCalls, 0);
+    expect(service.currentState, ConnectionState.connected);
+    expect(service.currentNode?.protocol, ProtocolType.hysteria2);
+  });
+
   test('если не удалось вернуть конфиг — состояние error', () async {
     await service.connect(_firstNode);
     await pumpEventQueue();
