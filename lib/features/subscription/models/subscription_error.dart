@@ -45,9 +45,6 @@ enum SubscriptionError {
   /// Нет доступных серверов.
   noNodes,
 
-  /// У узла нет TCP-канала.
-  noTcpChannel,
-
   /// Подпись невалидна.
   signature,
 

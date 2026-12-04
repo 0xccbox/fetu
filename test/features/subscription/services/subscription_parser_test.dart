@@ -99,28 +99,37 @@ void main() {
       );
     });
 
-    test('правило 9: отклоняет подписку только с UDP-узлами', () async {
-      await expectLater(
-        SubscriptionParser.parse(
-          asJson(minimalSubscription(nodes: [udpOnlyNode()])),
-        ),
-        throwsA(
-          isA<SubscriptionParseException>().having(
-            (e) => e.message,
-            'message',
-            allOf(contains('TCP'), contains('правило 9')),
-          ),
-        ),
+    test('универсальность: принимает подписку только с UDP-узлами', () async {
+      final subscription = await SubscriptionParser.parse(
+        asJson(minimalSubscription(nodes: [udpOnlyNode()])),
       );
+
+      expect(subscription.nodes, hasLength(1));
+      expect(subscription.nodes.single.protocols.single.type, 'hysteria2');
     });
 
-    test('правило 9: узел без TCP отбрасывается, остальные остаются', () async {
+    test('универсальность: UDP-узел и смешанный узел остаются вместе',
+        () async {
       final subscription = await SubscriptionParser.parse(
         asJson(minimalSubscription(nodes: [udpOnlyNode(), validNode()])),
       );
 
+      expect(subscription.nodes, hasLength(2));
+    });
+
+    test('узел без единого протокола отбрасывается', () async {
+      final subscription = await SubscriptionParser.parse(
+        asJson(
+          minimalSubscription(
+            nodes: [
+              {'id': 'empty', 'name': 'Empty', 'protocols': <Object>[]},
+              validNode(),
+            ],
+          ),
+        ),
+      );
+
       expect(subscription.nodes, hasLength(1));
-      expect(subscription.nodes.single.hasTcpFallback, isTrue);
     });
 
     test('защита памяти: отклоняет слишком много узлов', () async {

@@ -11,7 +11,9 @@ import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
+import 'singbox_extra_outbounds.dart';
 import 'singbox_routing_builder.dart';
+import 'singbox_transport_builder.dart';
 
 /// Исключение генерации конфигурации.
 class ConfigGenerationException implements Exception {
@@ -60,7 +62,7 @@ class SingBoxConfigGenerator {
     final outbounds = <Map<String, dynamic>>[];
 
     if (relayNode != null) {
-      outbounds.add(_buildProxyOutbound(relayNode, tag: 'relay'));
+      outbounds.addAll(_buildProxyOutbounds(relayNode, tag: 'relay'));
     }
 
     final detourTag = relayNode != null ? 'relay' : null;
@@ -69,8 +71,8 @@ class SingBoxConfigGenerator {
         _generateWireGuardEndpoint(node, tag: 'proxy', detour: detourTag),
       );
     } else {
-      outbounds.add(
-        _buildProxyOutbound(node, tag: 'proxy', detour: detourTag),
+      outbounds.addAll(
+        _buildProxyOutbounds(node, tag: 'proxy', detour: detourTag),
       );
     }
 
@@ -122,11 +124,15 @@ class SingBoxConfigGenerator {
     ];
   }
 
-  static Map<String, dynamic> _buildProxyOutbound(
+  /// Строит исходящие узла: обычно одно, у ShadowTLS — два (SS поверх ShadowTLS).
+  static List<Map<String, dynamic>> _buildProxyOutbounds(
     ServerNode node, {
     required String tag,
     String? detour,
   }) {
+    if (node.protocol == ProtocolType.shadowTls) {
+      return SingBoxExtraOutbounds.shadowTls(node, tag, detour: detour);
+    }
     final outbound = switch (node.protocol) {
       ProtocolType.shadowsocks => _generateShadowsocksOutbound(node, tag),
       ProtocolType.hysteria2 => _generateHysteria2Outbound(node, tag),
@@ -136,6 +142,9 @@ class SingBoxConfigGenerator {
       ProtocolType.anytls => _generateAnyTlsOutbound(node, tag),
       ProtocolType.naive => _generateNaiveOutbound(node, tag),
       ProtocolType.mieru => _generateMieruOutbound(node, tag),
+      ProtocolType.vmess => SingBoxExtraOutbounds.vmess(node, tag),
+      ProtocolType.tuic => SingBoxExtraOutbounds.tuic(node, tag),
+      ProtocolType.shadowTls => throw StateError('unreachable'),
       ProtocolType.wireguard ||
       ProtocolType.amneziaWg =>
         throw ConfigGenerationException(
@@ -146,7 +155,7 @@ class SingBoxConfigGenerator {
     if (detour != null) {
       outbound['detour'] = detour;
     }
-    return outbound;
+    return [outbound];
   }
 
   static Map<String, dynamic> _generateShadowsocksOutbound(
@@ -348,7 +357,7 @@ class SingBoxConfigGenerator {
       );
     }
 
-    final transport = _buildVlessTransport(config);
+    final transport = SingBoxTransportBuilder.build(config);
     final reality = config['reality'];
     final realityPubKey =
         reality is Map<String, dynamic> ? reality['public_key'] : null;
@@ -401,32 +410,6 @@ class SingBoxConfigGenerator {
                     '',
           },
       },
-    };
-  }
-
-  static Map<String, dynamic>? _buildVlessTransport(
-    Map<String, dynamic> config,
-  ) {
-    final raw = ProtocolValueNormalizer.nonEmptyString(config['transport'])
-        ?.toLowerCase();
-    if (raw == null || raw == 'tcp' || raw == 'raw') return null;
-    final mapped = switch (raw) {
-      'xhttp' || 'splithttp' => 'http',
-      'http' || 'ws' || 'grpc' || 'httpupgrade' => raw,
-      _ => raw,
-    };
-    final path = ProtocolValueNormalizer.nonEmptyString(config['path']);
-    final hosts = ProtocolValueNormalizer.stringList(config['host']);
-    final serviceName =
-        ProtocolValueNormalizer.nonEmptyString(config['service_name']);
-    return {
-      'type': mapped,
-      if (path != null) 'path': path,
-      if (mapped == 'http' && hosts.isNotEmpty)
-        'host': hosts
-      else if (mapped == 'httpupgrade' && hosts.isNotEmpty)
-        'host': hosts.first,
-      if (mapped == 'grpc' && serviceName != null) 'service_name': serviceName,
     };
   }
 

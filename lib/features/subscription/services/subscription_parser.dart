@@ -28,9 +28,6 @@ enum SubscriptionParseErrorKind {
   /// Нет доступных серверов.
   noNodes,
 
-  /// У узла нет TCP-канала (правило 9).
-  noTcpChannel,
-
   /// Подпись подписки невалидна.
   signature,
 
@@ -100,10 +97,10 @@ class SubscriptionParser {
 
   /// Валидация бизнес-инвариантов подписки.
   ///
-  /// Правило 9 (AGENTS.md): у КАЖДОГО используемого узла обязан быть TCP-канал
-  /// (Reality/AnyTLS/Naive/Mieru). Узлы без него отбрасываются: один битый
-  /// «огрызок» от панели не должен лишать пользователя всей подписки. Если
-  /// после фильтрации не осталось ни одного узла — подписка отклоняется.
+  /// Клиент универсален: состав протоколов узла определяет провайдер, поэтому
+  /// наличие конкретного (например, TCP) канала не требуется. Отбрасываются
+  /// только узлы без единого протокола; если пригодных узлов не осталось —
+  /// подписка отклоняется.
   static Subscription _validate(Subscription subscription) {
     if (subscription.version < SubscriptionConstants.minFormatVersion) {
       throw SubscriptionParseException(
@@ -143,14 +140,12 @@ class SubscriptionParser {
           'Слишком много протоколов у узла «${node.name}»',
         );
       }
-      if (!node.hasTcpFallback) continue;
       usableNodes.add(node);
     }
     if (usableNodes.isEmpty) {
       throw const SubscriptionParseException(
-        'Ни один узел не имеет TCP-канала '
-        '(Reality/AnyTLS/Naive/Mieru) — правило 9',
-        SubscriptionParseErrorKind.noTcpChannel,
+        'Нет доступных серверов',
+        SubscriptionParseErrorKind.noNodes,
       );
     }
 
@@ -181,13 +176,6 @@ class SubscriptionParser {
         if (relay.protocols.isEmpty) {
           throw SubscriptionParseException(
             'Каскадный relay «${relay.id}» не имеет протоколов',
-          );
-        }
-        if (!relay.protocols.any((p) => p.isTcpFallback)) {
-          throw SubscriptionParseException(
-            'Каскадный relay «${relay.id}» не имеет TCP-канала '
-            '(Reality/Naive/Mieru) — правило 9',
-            SubscriptionParseErrorKind.noTcpChannel,
           );
         }
       }

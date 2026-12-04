@@ -16,6 +16,8 @@ import 'package:meta/meta.dart';
 /// 5. Naive (TCP, приоритет 5)
 /// 6. Mieru (TCP, приоритет 6)
 /// 7. Shadowsocks (TCP, приоритет 7, fallback)
+/// 8. WireGuard / VLESS (общие), затем TUIC (UDP), VMess и ShadowTLS (TCP) —
+/// совместимость с подписками сторонних сервисов.
 enum ProtocolType {
   hysteria2(priority: 1, isUdp: true),
   amneziaWg(priority: 2, isUdp: true),
@@ -25,7 +27,10 @@ enum ProtocolType {
   mieru(priority: 6, isUdp: false),
   shadowsocks(priority: 7, isUdp: false),
   wireguard(priority: 8, isUdp: true),
-  vless(priority: 9, isUdp: false);
+  vless(priority: 9, isUdp: false),
+  tuic(priority: 10, isUdp: true),
+  vmess(priority: 11, isUdp: false),
+  shadowTls(priority: 12, isUdp: false);
 
   const ProtocolType({required this.priority, required this.isUdp});
 
@@ -80,6 +85,12 @@ enum ProtocolType {
         return 'WireGuard';
       case ProtocolType.vless:
         return 'VLESS';
+      case ProtocolType.tuic:
+        return 'TUIC';
+      case ProtocolType.vmess:
+        return 'VMess';
+      case ProtocolType.shadowTls:
+        return 'ShadowTLS';
     }
   }
 }

@@ -878,10 +878,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subErrorNoNodes => 'No available servers';
 
   @override
-  String get subErrorNoTcpChannel =>
-      'One of the nodes has no TCP channel (reliability rule)';
-
-  @override
   String get subErrorInvalid => 'Invalid subscription';
 
   @override

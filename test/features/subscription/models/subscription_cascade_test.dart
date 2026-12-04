@@ -161,8 +161,7 @@ void main() {
       expect(roundTrip.cascade!.topologyMode, CascadeTopologyMode.single);
     });
 
-    test('отклоняет включённый cascade без TCP fallback на relay (правило 9)',
-        () async {
+    test('принимает cascade с relay только на UDP-протоколе', () async {
       final raw = {
         ...minimalSubscription(),
         'features': {
@@ -182,10 +181,8 @@ void main() {
         },
       };
 
-      expect(
-        () => SubscriptionParser.parse(asJson(raw)),
-        throwsA(isA<SubscriptionParseException>()),
-      );
+      final parsed = await SubscriptionParser.parse(asJson(raw));
+      expect(parsed.cascade!.relays.single.id, 'r-udp');
     });
   });
 }

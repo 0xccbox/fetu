@@ -5,13 +5,13 @@
 /// [Subscription] контракта приложения.
 library;
 
-import 'dart:convert';
-
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
+import 'uri_extra_protocol_parsers.dart';
 import 'uri_node_merger.dart';
+import 'uri_parse_utils.dart';
 import 'vpn_subscription_url.dart';
 
 /// Разбирает стандартные URI-подписки (plain text или Base64).
@@ -26,6 +26,7 @@ class UriSubscriptionParser {
     'naive+https',
     'naive',
     'ss',
+    ...UriExtraProtocolParsers.schemes,
   };
 
   /// Пробует распарсить [raw] как список VPN-ссылок (или Base64 от него).
@@ -38,7 +39,7 @@ class UriSubscriptionParser {
 
     final decodedText = _containsUriScheme(trimmed)
         ? trimmed
-        : (_tryDecodeBase64Text(trimmed) ?? trimmed);
+        : (UriParseUtils.tryDecodeBase64Text(trimmed) ?? trimmed);
     if (!_containsUriScheme(decodedText)) return null;
 
     final lines = decodedText
@@ -72,17 +73,6 @@ class UriSubscriptionParser {
     return _supportedSchemes.any((scheme) => lower.contains('$scheme://'));
   }
 
-  static String? _tryDecodeBase64Text(String value) {
-    final compact = value.replaceAll(RegExp(r'\s+'), '');
-    if (compact.length < 8) return null;
-    try {
-      final bytes = VpnSubscriptionUrl.decodeBase64(compact);
-      return utf8.decode(bytes, allowMalformed: false);
-    } catch (_) {
-      return null;
-    }
-  }
-
   static SubscriptionNode? _parseLine(String line) {
     final lower = line.toLowerCase();
     if (lower.startsWith('hysteria2://') || lower.startsWith('hy2://')) {
@@ -100,7 +90,7 @@ class UriSubscriptionParser {
     if (lower.startsWith('ss://')) {
       return _parseShadowsocks(line);
     }
-    return null;
+    return UriExtraProtocolParsers.parse(line);
   }
 
   static SubscriptionNode? _parseHysteria2(String line) {
@@ -109,14 +99,14 @@ class UriSubscriptionParser {
 
     final params = uri.queryParameters;
     final port = uri.hasPort && uri.port > 0 ? uri.port : 443;
-    final password = _safeDecode(uri.userInfo);
+    final password = UriParseUtils.safeDecode(uri.userInfo);
     if (password.isEmpty) return null;
-    final host = _normalizeHost(uri.host);
+    final host = UriParseUtils.normalizeHost(uri.host);
     if (host.isEmpty) return null;
 
     final sni = params['sni'] ?? params['peer'];
-    final insecure = _isTruthyFlag(params['insecure']) ||
-        _isTruthyFlag(params['allowInsecure']);
+    final insecure = UriParseUtils.isTruthyFlag(params['insecure']) ||
+        UriParseUtils.isTruthyFlag(params['allowInsecure']);
     final obfsType = params['obfs']?.trim().toLowerCase();
     final obfsPassword = (params['obfs-password'] ?? '').trim();
     final upMbps = int.tryParse(params['upmbps'] ?? params['up'] ?? '');
@@ -129,8 +119,9 @@ class UriSubscriptionParser {
     );
     final alpn = ProtocolValueNormalizer.stringList(params['alpn']);
 
-    final name =
-        UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
+    final name = UriNodeMerger.cleanNodeName(
+      UriParseUtils.extractName(uri, fallback: '$host:$port'),
+    );
     return UriNodeMerger.buildSingleProtocolNode(
       name: name,
       host: host,
@@ -159,9 +150,9 @@ class UriSubscriptionParser {
 
     final params = uri.queryParameters;
     final port = uri.hasPort && uri.port > 0 ? uri.port : 443;
-    final uuid = _safeDecode(uri.userInfo);
+    final uuid = UriParseUtils.safeDecode(uri.userInfo);
     if (uuid.isEmpty) return null;
-    final host = _normalizeHost(uri.host);
+    final host = UriParseUtils.normalizeHost(uri.host);
     if (host.isEmpty) return null;
 
     final security = (params['security'] ?? '').trim().toLowerCase();
@@ -182,15 +173,16 @@ class UriSubscriptionParser {
     final hostHeader = params['host'];
     final serviceName = params['serviceName'];
     final alpn = ProtocolValueNormalizer.stringList(params['alpn']);
-    final fragment = _isTruthyFlag(params['fragment']);
-    final insecure = _isTruthyFlag(params['insecure']) ||
-        _isTruthyFlag(params['allowInsecure']);
+    final fragment = UriParseUtils.isTruthyFlag(params['fragment']);
+    final insecure = UriParseUtils.isTruthyFlag(params['insecure']) ||
+        UriParseUtils.isTruthyFlag(params['allowInsecure']);
     final effectiveFp = (fp != null && fp.isNotEmpty)
         ? fp
         : (security == 'reality' ? 'chrome' : null);
 
-    final name =
-        UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
+    final name = UriNodeMerger.cleanNodeName(
+      UriParseUtils.extractName(uri, fallback: '$host:$port'),
+    );
     return UriNodeMerger.buildSingleProtocolNode(
       name: name,
       host: host,
@@ -237,14 +229,14 @@ class UriSubscriptionParser {
 
     final params = uri.queryParameters;
     final port = uri.hasPort && uri.port > 0 ? uri.port : 443;
-    final password = _safeDecode(uri.userInfo);
+    final password = UriParseUtils.safeDecode(uri.userInfo);
     if (password.isEmpty) return null;
-    final host = _normalizeHost(uri.host);
+    final host = UriParseUtils.normalizeHost(uri.host);
     if (host.isEmpty) return null;
 
     final sni = params['sni'] ?? params['peer'];
-    final insecure = _isTruthyFlag(params['insecure']) ||
-        _isTruthyFlag(params['allowInsecure']);
+    final insecure = UriParseUtils.isTruthyFlag(params['insecure']) ||
+        UriParseUtils.isTruthyFlag(params['allowInsecure']);
     final fp = params['fp']?.trim();
     final alpn = ProtocolValueNormalizer.stringList(params['alpn']);
     final checkInterval = ProtocolValueNormalizer.duration(
@@ -255,8 +247,9 @@ class UriSubscriptionParser {
     );
     final minIdle = int.tryParse(params['min_idle_session'] ?? '');
 
-    final name =
-        UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
+    final name = UriNodeMerger.cleanNodeName(
+      UriParseUtils.extractName(uri, fallback: '$host:$port'),
+    );
     return UriNodeMerger.buildSingleProtocolNode(
       name: name,
       host: host,
@@ -287,21 +280,23 @@ class UriSubscriptionParser {
     final port = uri.hasPort && uri.port > 0 ? uri.port : 443;
     final rawUserInfo = uri.userInfo;
     final colonIdx = rawUserInfo.indexOf(':');
-    final username = _safeDecode(
+    final username = UriParseUtils.safeDecode(
       colonIdx >= 0 ? rawUserInfo.substring(0, colonIdx) : rawUserInfo,
     );
-    final password =
-        colonIdx >= 0 ? _safeDecode(rawUserInfo.substring(colonIdx + 1)) : '';
+    final password = colonIdx >= 0
+        ? UriParseUtils.safeDecode(rawUserInfo.substring(colonIdx + 1))
+        : '';
     if (username.isEmpty) return null;
-    final host = _normalizeHost(uri.host);
+    final host = UriParseUtils.normalizeHost(uri.host);
     if (host.isEmpty) return null;
 
     final sni = params['sni'] ?? params['peer'];
-    final insecure = _isTruthyFlag(params['insecure']) ||
-        _isTruthyFlag(params['allowInsecure']);
+    final insecure = UriParseUtils.isTruthyFlag(params['insecure']) ||
+        UriParseUtils.isTruthyFlag(params['allowInsecure']);
 
-    final name =
-        UriNodeMerger.cleanNodeName(_extractName(uri, fallback: '$host:$port'));
+    final name = UriNodeMerger.cleanNodeName(
+      UriParseUtils.extractName(uri, fallback: '$host:$port'),
+    );
     return UriNodeMerger.buildSingleProtocolNode(
       name: name,
       host: host,
@@ -334,25 +329,25 @@ class UriSubscriptionParser {
       final atIdx = mainPart.lastIndexOf('@');
       final userPart = mainPart.substring(0, atIdx);
       final hostPort = mainPart.substring(atIdx + 1);
-      final parsedHostPort = _splitHostPort(hostPort);
+      final parsedHostPort = UriParseUtils.splitHostPort(hostPort);
       if (parsedHostPort == null) return null;
       host = parsedHostPort.$1;
       port = parsedHostPort.$2;
 
       final decodedUser = userPart.contains(':')
-          ? _safeDecode(userPart)
-          : _tryDecodeBase64Text(userPart);
+          ? UriParseUtils.safeDecode(userPart)
+          : UriParseUtils.tryDecodeBase64Text(userPart);
       if (decodedUser == null || !decodedUser.contains(':')) return null;
       final colonIdx = decodedUser.indexOf(':');
       method = decodedUser.substring(0, colonIdx);
       password = decodedUser.substring(colonIdx + 1);
     } else {
-      final decoded = _tryDecodeBase64Text(mainPart);
+      final decoded = UriParseUtils.tryDecodeBase64Text(mainPart);
       if (decoded == null || !decoded.contains('@')) return null;
       final atIdx = decoded.lastIndexOf('@');
       final userPart = decoded.substring(0, atIdx);
       final hostPort = decoded.substring(atIdx + 1);
-      final parsedHostPort = _splitHostPort(hostPort);
+      final parsedHostPort = UriParseUtils.splitHostPort(hostPort);
       if (parsedHostPort == null || !userPart.contains(':')) return null;
       host = parsedHostPort.$1;
       port = parsedHostPort.$2;
@@ -366,8 +361,22 @@ class UriSubscriptionParser {
     }
 
     final name = UriNodeMerger.cleanNodeName(
-      rawFragment.isNotEmpty ? _safeDecode(rawFragment).trim() : '$host:$port',
+      rawFragment.isNotEmpty
+          ? UriParseUtils.safeDecode(rawFragment).trim()
+          : '$host:$port',
     );
+    final rawQuery = queryIdx >= 0 ? body.substring(queryIdx + 1) : '';
+    final shadowTls = UriExtraProtocolParsers.shadowTlsFromShadowsocks(
+      name: name,
+      method: method,
+      password: password,
+      host: host,
+      port: port,
+      rawQuery: rawQuery,
+    );
+    if (shadowTls != null) return shadowTls;
+    // Битый ShadowTLS нельзя подменять обычным Shadowsocks: он не заработает.
+    if (UriExtraProtocolParsers.declaresShadowTls(rawQuery)) return null;
     return UriNodeMerger.buildSingleProtocolNode(
       name: name.isEmpty ? '$host:$port' : name,
       host: host,
@@ -379,48 +388,5 @@ class UriSubscriptionParser {
         'password': password,
       },
     );
-  }
-
-  static (String, int)? _splitHostPort(String value) {
-    final uri = Uri.tryParse('ss://$value');
-    if (uri == null || uri.host.isEmpty || !uri.hasPort || uri.port <= 0) {
-      return null;
-    }
-    final host = _normalizeHost(uri.host);
-    if (host.isEmpty) return null;
-    return (host, uri.port);
-  }
-
-  static String _normalizeHost(String host) {
-    final trimmed = host.trim();
-    if (trimmed.startsWith('[') &&
-        trimmed.endsWith(']') &&
-        trimmed.length > 2) {
-      return trimmed.substring(1, trimmed.length - 1);
-    }
-    return trimmed;
-  }
-
-  static String _safeDecode(String value) {
-    try {
-      return Uri.decodeComponent(value);
-    } catch (_) {
-      return value;
-    }
-  }
-
-  static String _extractName(Uri uri, {required String fallback}) {
-    if (!uri.hasFragment || uri.fragment.isEmpty) return fallback;
-    try {
-      final decoded = Uri.decodeComponent(uri.fragment).trim();
-      return decoded.isEmpty ? fallback : decoded;
-    } catch (_) {
-      return uri.fragment.trim().isEmpty ? fallback : uri.fragment.trim();
-    }
-  }
-
-  static bool _isTruthyFlag(String? value) {
-    final normalized = value?.trim().toLowerCase();
-    return normalized == '1' || normalized == 'true';
   }
 }

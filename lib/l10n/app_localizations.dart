@@ -1658,12 +1658,6 @@ abstract class AppLocalizations {
   /// **'Нет доступных серверов'**
   String get subErrorNoNodes;
 
-  /// No description provided for @subErrorNoTcpChannel.
-  ///
-  /// In ru, this message translates to:
-  /// **'У одного из узлов нет TCP-канала (правило надёжности)'**
-  String get subErrorNoTcpChannel;
-
   /// No description provided for @subErrorInvalid.
   ///
   /// In ru, this message translates to:

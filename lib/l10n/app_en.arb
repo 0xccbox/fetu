@@ -276,7 +276,6 @@
   "subErrorExpired": "Subscription has expired",
   "subErrorOutdatedVersion": "Outdated subscription format version",
   "subErrorNoNodes": "No available servers",
-  "subErrorNoTcpChannel": "One of the nodes has no TCP channel (reliability rule)",
   "subErrorInvalid": "Invalid subscription",
   "subErrorSignature": "Subscription signature is invalid",
 

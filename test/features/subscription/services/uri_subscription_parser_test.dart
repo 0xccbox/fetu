@@ -18,7 +18,6 @@ void main() {
 
       final node = sub.nodes.first;
       expect(node.country, 'DE');
-      expect(node.hasTcpFallback, isTrue);
 
       final serverNode = node.toServerNode();
       expect(serverNode.protocol, ProtocolType.anytls);
@@ -208,7 +207,6 @@ void main() {
       final node = sub.nodes.single;
       expect(node.name, '🇱🇻 Узел А');
       expect(node.country, 'LV');
-      expect(node.hasTcpFallback, isTrue);
       expect(
         node.protocols.map((p) => p.type).toList(),
         ['hysteria2', 'anytls'],

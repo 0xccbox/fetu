@@ -11,7 +11,7 @@ class FailoverStrategy {
     this.degradedThreshold = 0.05,
   });
 
-  /// Порядок протоколов для failover (согласно AGENTS.md, правило 9)
+  /// Порядок протоколов для failover (предпочтительный порядок, AGENTS.md правило 9)
   /// По умолчанию: Hysteria2/AmneziaWG → VLESS Reality → AnyTLS → NaiveProxy → Mieru
   final List<ProtocolType> protocolOrder;
 
@@ -57,8 +57,7 @@ class FailoverStrategy {
 
   /// Является ли протокол UDP
   bool isUdpProtocol(ProtocolType protocol) {
-    return protocol == ProtocolType.hysteria2 ||
-        protocol == ProtocolType.amneziaWg;
+    return protocol.isUdp;
   }
 
   /// Получить первый TCP-протокол для fallback (при мигающем UDP)

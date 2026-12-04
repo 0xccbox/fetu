@@ -1,4 +1,4 @@
-﻿/// Кодек хранения подписок и расшифровки `vpn://`-ваучеров.
+/// Кодек хранения подписок и расшифровки `vpn://`-ваучеров.
 ///
 /// Выделен из [SubscriptionController] для соблюдения SRP и лимита строк (AGENTS.md #1).
 library;
@@ -190,8 +190,6 @@ class SubscriptionStorageCodec {
           SubscriptionError.outdatedVersion,
         SubscriptionParseErrorKind.expired => SubscriptionError.expired,
         SubscriptionParseErrorKind.noNodes => SubscriptionError.noNodes,
-        SubscriptionParseErrorKind.noTcpChannel =>
-          SubscriptionError.noTcpChannel,
         SubscriptionParseErrorKind.signature => SubscriptionError.signature,
         SubscriptionParseErrorKind.key => SubscriptionError.invalidKey,
       };

@@ -298,7 +298,6 @@
   "subErrorExpired": "Подписка истекла",
   "subErrorOutdatedVersion": "Устаревшая версия формата подписки",
   "subErrorNoNodes": "Нет доступных серверов",
-  "subErrorNoTcpChannel": "У одного из узлов нет TCP-канала (правило надёжности)",
   "subErrorInvalid": "Некорректная подписка",
   "subErrorSignature": "Подпись подписки невалидна",
 
