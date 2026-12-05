@@ -6,6 +6,16 @@ abstract final class ServerConstants {
   /// Таймаут TCP-зонда до входного порта узла.
   static const Duration tcpPingTimeout = Duration(seconds: 3);
 
+  /// Таймаут быстрой параллельной проверки TCP-протоколов при «Авто».
+  static const Duration protocolProbeTimeout = Duration(milliseconds: 900);
+
+  /// Минимальный выигрыш RTT (мс), при котором более быстрый TCP-канал
+  /// обходит порядок по умолчанию при равном приоритете истории.
+  static const int protocolLatencyAdvantageMs = 25;
+
+  /// Штрафное окно для узла после провала проверки трафика при подключении.
+  static const Duration nodeFailureCooldown = Duration(minutes: 3);
+
   /// Таймаут Real-Delay HTTP 204 зонда.
   static const Duration realDelayTimeout = Duration(seconds: 4);
 

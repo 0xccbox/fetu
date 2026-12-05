@@ -22,6 +22,8 @@ class SubscriptionNode {
     this.domains = const <NodeDomainEntry>[],
     this.badges = const <String>[],
     this.domainRotation = const <String, dynamic>{},
+    this.loadPercent,
+    this.weight,
   });
 
   /// Идентификатор узла (стабильный, для каскадов и привязок).
@@ -48,27 +50,44 @@ class SubscriptionNode {
   /// Настройки ротации доменов (сырой блок контракта).
   final Map<String, dynamic> domainRotation;
 
+  /// Оценка текущей загрузки сервера (0..100%) от панели/бэкенда, если передана.
+  final double? loadPercent;
+
+  /// Вес узла в балансировке (опционально от провайдера, >0).
+  final double? weight;
+
   /// Восстанавливает узел из JSON.
-  factory SubscriptionNode.fromJson(Map<String, dynamic> json) =>
-      SubscriptionNode(
-        id: (json['id'] as String? ?? '').trim(),
-        name: (json['name'] as String? ?? '').trim(),
-        country: (json['country'] as String?)?.trim(),
-        city: (json['city'] as String?)?.trim(),
-        domains: List.unmodifiable([
-          for (final entry in (json['domains'] as List? ?? const []))
-            if (entry is Map<String, dynamic>) NodeDomainEntry.fromJson(entry),
-        ]),
-        protocols: List.unmodifiable([
-          for (final entry in (json['protocols'] as List? ?? const []))
-            if (entry is Map<String, dynamic>) NodeProtocol.fromJson(entry),
-        ]),
-        badges: List.unmodifiable([
-          for (final badge in (json['badges'] as List? ?? const []))
-            if (badge is String) badge,
-        ]),
-        domainRotation: _safeMap(json['domain_rotation']),
-      );
+  factory SubscriptionNode.fromJson(Map<String, dynamic> json) {
+    final metrics = json['metrics'] is Map
+        ? json['metrics'] as Map
+        : const <dynamic, dynamic>{};
+    final rawLoad = json['load_percent'] ??
+        json['load'] ??
+        metrics['load_percent'] ??
+        metrics['load'];
+    final rawWeight = json['weight'] ?? metrics['weight'];
+    return SubscriptionNode(
+      id: (json['id'] as String? ?? '').trim(),
+      name: (json['name'] as String? ?? '').trim(),
+      country: (json['country'] as String?)?.trim(),
+      city: (json['city'] as String?)?.trim(),
+      domains: List.unmodifiable([
+        for (final entry in (json['domains'] as List? ?? const []))
+          if (entry is Map<String, dynamic>) NodeDomainEntry.fromJson(entry),
+      ]),
+      protocols: List.unmodifiable([
+        for (final entry in (json['protocols'] as List? ?? const []))
+          if (entry is Map<String, dynamic>) NodeProtocol.fromJson(entry),
+      ]),
+      badges: List.unmodifiable([
+        for (final badge in (json['badges'] as List? ?? const []))
+          if (badge is String) badge,
+      ]),
+      domainRotation: _safeMap(json['domain_rotation']),
+      loadPercent: rawLoad is num ? rawLoad.toDouble().clamp(0.0, 100.0) : null,
+      weight: rawWeight is num && rawWeight > 0 ? rawWeight.toDouble() : null,
+    );
+  }
 
   /// Сериализует узел в JSON (для отладки и диагностик).
   Map<String, dynamic> toJson() => {
@@ -80,6 +99,8 @@ class SubscriptionNode {
         'protocols': [for (final p in protocols) p.toJson()],
         if (badges.isNotEmpty) 'badges': badges,
         if (domainRotation.isNotEmpty) 'domain_rotation': domainRotation,
+        if (loadPercent != null) 'load_percent': loadPercent,
+        if (weight != null) 'weight': weight,
       };
 
   /// Лучший (приоритетный) адрес узла.

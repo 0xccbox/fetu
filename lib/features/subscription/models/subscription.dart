@@ -74,6 +74,7 @@ class Subscription {
     this.splitTunnel,
     this.cascade,
     this.networkHints,
+    this.smartSelection,
     this.branding,
     this.cabinet,
   });
@@ -108,6 +109,9 @@ class Subscription {
   /// Подсказки сетевых параметров под разные сети (`features.network_hints`).
   final SubscriptionNetworkHints? networkHints;
 
+  /// Корневые настройки умного выбора (`features.smart_selection`).
+  final SmartSelectionConfig? smartSelection;
+
   /// White-label брендинг.
   final SubscriptionBranding? branding;
 
@@ -117,9 +121,21 @@ class Subscription {
   /// Истекла ли подписка.
   bool get isExpired => expireAt != null && expireAt!.isBefore(DateTime.now());
 
-  /// Включён ли умный выбор сервера для этой подписки (`branding.features.smart_selection`).
+  /// Включён ли умный выбор сервера для этой подписки
+  /// (`features.smart_selection` на корневом уровне или в `branding.features`).
   bool get isSmartSelectionEnabled =>
-      nodes.isNotEmpty && (branding?.smartSelectionEnabled ?? false);
+      nodes.isNotEmpty &&
+      ((smartSelection?.enabled ?? branding?.smartSelectionEnabled) ?? false);
+
+  /// URL микросервиса умного выбора (`features.smart_selection.url` или в `branding`).
+  String? get smartSelectionUrl =>
+      smartSelection?.url ?? branding?.smartSelectionUrl;
+
+  /// Таймаут запроса умного выбора, если задан в подписке.
+  Duration? get smartSelectionTimeout => smartSelection?.timeout;
+
+  /// TTL кэша ответа умного выбора, если задан в подписке.
+  Duration? get smartSelectionCacheTtl => smartSelection?.cacheTtl;
 
   /// Узлы для ручного выбора: без заглушек умного выбора.
   ///
@@ -131,8 +147,10 @@ class Subscription {
   /// Если скрыты все — показываем все, чтобы не оставить без серверов.
   List<SubscriptionNode> get selectableNodes {
     if (!isSmartSelectionEnabled) return nodes;
-    final hiddenIds =
-        branding?.smartSelectionHiddenNodeIds.toSet() ?? const <String>{};
+    final hiddenIds = <String>{
+      ...?smartSelection?.hideNodeIds,
+      ...?branding?.smartSelectionHiddenNodeIds,
+    };
     final visible = nodes
         .where(
           (node) =>
@@ -219,6 +237,7 @@ class Subscription {
         splitTunnel: _splitTunnelFrom(json),
         cascade: _cascadeFrom(json),
         networkHints: _networkHintsFrom(json),
+        smartSelection: _smartSelectionFrom(json),
         branding: json['branding'] is Map<String, dynamic>
             ? SubscriptionBranding.fromJson(
                 json['branding'] as Map<String, dynamic>,
@@ -260,6 +279,12 @@ class Subscription {
     return SubscriptionNetworkHints.fromJson(hints as Map<String, dynamic>);
   }
 
+  static SmartSelectionConfig? _smartSelectionFrom(Map<String, dynamic> json) {
+    final features = json['features'];
+    if (features is! Map<String, dynamic>) return null;
+    return SmartSelectionConfig.tryFromFeatures(features);
+  }
+
   /// Возвращает список входных каскадных узлов для выходного узла [node].
   List<ServerNode> resolveRelayCandidates(SubscriptionNode node) =>
       cascade?.resolveRelayServerNodes(node.id) ?? const <ServerNode>[];
@@ -277,6 +302,7 @@ class Subscription {
           if (splitTunnel != null) 'split_tunnel': splitTunnel!.toJson(),
           if (cascade != null) 'cascade': cascade!.toJson(),
           if (networkHints != null) 'network_hints': networkHints!.toJson(),
+          if (smartSelection != null) ...smartSelection!.toFeaturesJson(),
         },
         if (branding != null) 'branding': branding!.toJson(),
         if (cabinet != null) ...cabinet!.toJson(),

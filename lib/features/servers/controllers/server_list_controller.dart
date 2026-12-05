@@ -157,15 +157,32 @@ class ServerListController extends ChangeNotifier {
 
   /// Запускает умный подбор и возвращает узел, если подписка всё ещё актуальна.
   Future<SubscriptionNode?> selectSmartServer([Subscription? subscription]) =>
+      selectSmartServerWithContext(subscription: subscription);
+
+  /// Запускает умный подбор с контекстом текущей сессии.
+  Future<SubscriptionNode?> selectSmartServerWithContext({
+    Subscription? subscription,
+    bool forceRefresh = false,
+    String? currentServerId,
+    ProtocolType? currentProtocol,
+    String? currentRelayId,
+  }) =>
       _measure<SubscriptionNode>(subscription, (sub, measurement) async {
         final snapshot = _networkSnapshot;
         final result = await _scorer.selectBestNode(
           sub.selectableNodes,
-          smartSelectionUrl: sub.branding?.smartSelectionUrl,
+          smartSelectionUrl: sub.smartSelectionUrl,
           cascade: sub.cascade,
+          forceRefresh: forceRefresh,
           shouldContinue: () => _ownsMeasurement(sub, measurement),
           networkFingerprint: snapshot?.fingerprint,
           networkKind: _networkKindName(snapshot),
+          currentServerId: currentServerId,
+          currentProtocol: currentProtocol,
+          currentRelayId: currentRelayId,
+          smartSelectionTimeout: sub.smartSelectionTimeout,
+          smartSelectionCacheTtl: sub.smartSelectionCacheTtl,
+          bypassApiCache: forceRefresh,
         );
         if (!_ownsMeasurement(sub, measurement)) return null;
         _lastSmartResult = result;
@@ -306,14 +323,66 @@ class ServerListController extends ChangeNotifier {
     final profile = await memory.getProfile(
       fingerprint: snapshot?.fingerprint,
     );
-    if (profile == null) {
-      if (snapshot != null && snapshot.kind.isCellular) {
-        return supported.where((protocol) => protocol.isTcp).firstOrNull;
+    final tcpRtts = await _pingService.measureProtocols(node);
+    if (profile != null) {
+      final best = profile.selectBestProtocol(supported);
+      if (best.isTcp && tcpRtts.isNotEmpty && !tcpRtts.containsKey(best)) {
+        return _pickBestReachableTcp(
+              supported,
+              tcpRtts,
+              requireSignificantlyFaster: false,
+            ) ??
+            (supported.contains(best) ? best : null);
       }
-      return null;
+      return supported.contains(best) ? best : null;
     }
-    final best = profile.selectBestProtocol(supported);
-    return supported.contains(best) ? best : null;
+    if (snapshot != null && snapshot.kind.isCellular) {
+      return _pickBestReachableTcp(
+            supported,
+            tcpRtts,
+            requireSignificantlyFaster: true,
+          ) ??
+          supported.where((protocol) => protocol.isTcp).firstOrNull;
+    }
+    if (!supported.any((protocol) => protocol.isUdp)) {
+      return _pickBestReachableTcp(
+        supported,
+        tcpRtts,
+        requireSignificantlyFaster: true,
+      );
+    }
+    return null;
+  }
+
+  static ProtocolType? _pickBestReachableTcp(
+    List<ProtocolType> supported,
+    Map<ProtocolType, int> rtts, {
+    required bool requireSignificantlyFaster,
+  }) {
+    if (rtts.isEmpty) return null;
+    ProtocolType? firstTcp;
+    ProtocolType? fastestTcp;
+    int? fastestMs;
+    for (final protocol in supported) {
+      if (!protocol.isTcp) continue;
+      firstTcp ??= protocol;
+      final ms = rtts[protocol];
+      if (ms == null) continue;
+      if (fastestMs == null || ms < fastestMs) {
+        fastestMs = ms;
+        fastestTcp = protocol;
+      }
+    }
+    if (fastestTcp == null) return null;
+    if (firstTcp != null && !rtts.containsKey(firstTcp)) return fastestTcp;
+    if (!requireSignificantlyFaster) return fastestTcp;
+    final firstMs = firstTcp != null ? rtts[firstTcp] : null;
+    if (firstMs != null &&
+        fastestMs != null &&
+        firstMs - fastestMs >= ServerConstants.protocolLatencyAdvantageMs) {
+      return fastestTcp;
+    }
+    return null;
   }
 
   /// Текущий снимок сети из роуминг-контроллера (null до инициализации).
@@ -336,6 +405,17 @@ class ServerListController extends ChangeNotifier {
     String? relayId,
   }) async {
     await _networkMemory?.recordSuccess(protocol: protocol, relayId: relayId);
+  }
+
+  /// Фиксирует сбой проверки трафика узла/протокола для обхода при следующем автовыборе.
+  Future<void> recordConnectionFailure({
+    String? nodeId,
+    ProtocolType? protocol,
+  }) async {
+    if (nodeId != null) _scorer.reportNodeFailure(nodeId);
+    if (protocol != null) {
+      await _networkMemory?.recordFailure(protocol: protocol);
+    }
   }
 
   /// Переключает фильтр страны.

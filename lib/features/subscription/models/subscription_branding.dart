@@ -3,6 +3,81 @@ library;
 
 import 'package:meta/meta.dart';
 
+/// Настройки умного выбора сервера из `features.smart_selection`.
+@immutable
+class SmartSelectionConfig {
+  /// Создаёт настройки умного выбора.
+  const SmartSelectionConfig({
+    this.enabled,
+    this.url,
+    this.hideNodeIds = const <String>[],
+    this.timeout,
+    this.cacheTtl,
+  });
+
+  /// Явно включён ли умный выбор (`features.smart_selection.enabled`).
+  final bool? enabled;
+
+  /// Endpoint внешнего микросервиса провайдера (`url`).
+  final String? url;
+
+  /// Идентификаторы заглушек «Автопилот», скрываемых в ручном списке.
+  final List<String> hideNodeIds;
+
+  /// Таймаут запроса к микросервису (если задан провайдером, 1..10 с).
+  final Duration? timeout;
+
+  /// Время жизни локального кэша ответа микросервиса (0 = без кэша).
+  final Duration? cacheTtl;
+
+  /// Извлекает настройки умного выбора из блока `features` подписки/брендинга.
+  static SmartSelectionConfig? tryFromFeatures(Map<String, dynamic> features) {
+    final smart = features['smart_selection'];
+    final legacyUrl = (features['smart_selection_url'] as String?)?.trim();
+    if (smart is Map<String, dynamic>) {
+      final timeoutMs = (smart['timeout_ms'] as num?)?.toInt();
+      final cacheSec = (smart['cache_ttl_sec'] as num?)?.toInt();
+      return SmartSelectionConfig(
+        enabled: smart['enabled'] as bool? ?? true,
+        url: (smart['url'] as String?)?.trim() ?? legacyUrl,
+        hideNodeIds: List.unmodifiable([
+          for (final id in (smart['hide_node_ids'] as List? ?? const []))
+            if (id is String && id.trim().isNotEmpty) id.trim(),
+        ]),
+        timeout: timeoutMs == null
+            ? null
+            : Duration(milliseconds: timeoutMs.clamp(1000, 10000)),
+        cacheTtl: cacheSec == null
+            ? null
+            : Duration(seconds: cacheSec.clamp(0, 3600)),
+      );
+    }
+    if (smart is bool) {
+      return SmartSelectionConfig(enabled: smart, url: legacyUrl);
+    }
+    if (legacyUrl != null && legacyUrl.isNotEmpty) {
+      return SmartSelectionConfig(url: legacyUrl);
+    }
+    return null;
+  }
+
+  /// Сериализует настройки обратно в `features.smart_selection`.
+  Map<String, dynamic> toFeaturesJson() => {
+        if (hideNodeIds.isNotEmpty || timeout != null || cacheTtl != null)
+          'smart_selection': {
+            'enabled': enabled ?? true,
+            if (url != null) 'url': url,
+            if (hideNodeIds.isNotEmpty) 'hide_node_ids': hideNodeIds,
+            if (timeout != null) 'timeout_ms': timeout!.inMilliseconds,
+            if (cacheTtl != null) 'cache_ttl_sec': cacheTtl!.inSeconds,
+          }
+        else ...{
+          if (enabled != null) 'smart_selection': enabled,
+          if (url != null) 'smart_selection_url': url,
+        },
+      };
+}
+
 /// Кастомная ссылка провайдера.
 @immutable
 class BrandLink {
@@ -132,22 +207,10 @@ class SubscriptionBranding {
     // Контракт v2.1: объектная форма smart_selection
     // ({enabled, url, hide_node_ids}); старая форма — bool +
     // smart_selection_url — сохраняет обратную совместимость.
-    final smart = features['smart_selection'];
-    final legacyUrl = features['smart_selection_url'] as String?;
-    bool? smartEnabled;
-    String? smartUrl;
-    List<String> hiddenIds = const <String>[];
-    if (smart is Map<String, dynamic>) {
-      smartEnabled = smart['enabled'] as bool? ?? true;
-      smartUrl = smart['url'] as String? ?? legacyUrl;
-      hiddenIds = List.unmodifiable([
-        for (final id in (smart['hide_node_ids'] as List? ?? const []))
-          if (id is String && id.trim().isNotEmpty) id.trim(),
-      ]);
-    } else if (smart is bool) {
-      smartEnabled = smart;
-      smartUrl = legacyUrl;
-    }
+    final parsedSmart = SmartSelectionConfig.tryFromFeatures(features);
+    final smartEnabled = parsedSmart?.enabled;
+    final smartUrl = parsedSmart?.url;
+    final hiddenIds = parsedSmart?.hideNodeIds ?? const <String>[];
 
     return SubscriptionBranding(
       appName: json['app_name'] as String?,
