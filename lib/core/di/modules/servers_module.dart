@@ -18,22 +18,21 @@ import 'package:fetu/features/subscription/controllers/subscription_controller.d
 Future<void> registerServerServices() async {
   final subscriptionController = sl<SubscriptionController>();
 
-  // 7.5. Роуминг сетей (создаётся до списка серверов: контроллер
-  //      списка читает его снимок сети для подбора канала «Авто»).
+  // 7.5–7.7. Роуминг сетей и память последнего сервера инициализируются параллельно.
   final roamingController = NetworkRoamingController(
     memory: sl<NetworkProfileMemory>(),
     storage: sl<KeyValueStorage>(),
   );
-  try {
-    await roamingController.initialize();
-  } catch (_) {}
-  sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
-
-  // 7.7. Регистрируем фичу серверов: PingService (кэш 5 мин),
-  //      SmartNodeScorer (API-клиент умного выбора с TTL-кэшем)
-  //      и ServerListController.
   final lastServerMemory = LastServerMemory(storage: sl<KeyValueStorage>());
-  await lastServerMemory.initialize();
+  await Future.wait<void>([
+    () async {
+      try {
+        await roamingController.initialize();
+      } catch (_) {}
+    }(),
+    lastServerMemory.initialize(),
+  ]);
+  sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
   sl.registerLazySingleton<PingService>(PingService.new);
   sl.registerLazySingleton<SmartNodeScorer>(
     () => SmartNodeScorer(

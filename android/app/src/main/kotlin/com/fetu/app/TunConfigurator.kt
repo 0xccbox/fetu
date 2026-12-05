@@ -138,7 +138,11 @@ internal object TunConfigurator {
         try {
             builder.establish()
         } catch (e: Exception) {
-            logError("VpnService.Builder.establish() threw (ipv6=$includeIpv6): ${e.message}", e)
+            if (includeIpv6) {
+                logWarn("Dual-stack TUN establish threw: ${e.message}")
+            } else {
+                logError("VpnService.Builder.establish() threw (ipv6=false): ${e.message}", e)
+            }
             null
         }
     }

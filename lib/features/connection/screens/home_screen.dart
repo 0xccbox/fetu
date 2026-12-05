@@ -14,7 +14,6 @@ import '../controllers/connection_controller.dart';
 import '../controllers/home_selection_controller.dart';
 import '../controllers/node_protocol_preference_controller.dart';
 import '../controllers/quick_action_coordinator.dart';
-import '../widgets/connect_hint_sliver.dart';
 import '../widgets/connection_status_panel.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_connection_header.dart';
@@ -92,8 +91,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ? null
         : () => addSubscriptionFlow(context);
 
+    final keyboardInset =
+        hasServers ? 0.0 : MediaQuery.viewInsetsOf(context).bottom;
     final lists = [
-      ConnectHintSliver(connected: isActive, hasServers: hasServers),
       for (var i = 0; i < controllers.length; i++)
         HomeProviderSection(
           index: i,
@@ -101,6 +101,8 @@ class _HomeScreenState extends State<HomeScreen> {
           firstServerFocus: _firstServer,
           sectionAnchor: _sectionKeys[i],
         ),
+      if (keyboardInset > 0)
+        SliverToBoxAdapter(child: SizedBox(height: keyboardInset)),
     ];
 
     return Scaffold(

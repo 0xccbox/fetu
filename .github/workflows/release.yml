@@ -211,6 +211,28 @@ jobs:
           Copy-Item 'tools\uninstall_service_windows.ps1' $svcOut -Force
 
           New-Item -ItemType Directory -Force -Path 'release-assets' | Out-Null
+
+          $setupBase = "Fetu-${{ steps.meta.outputs.tag }}-windows-x64-setup"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) {
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) {
+            $cmd = Get-Command iscc -ErrorAction SilentlyContinue
+            if ($cmd) { $iscc = $cmd.Source }
+          }
+          if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) {
+            throw 'Inno Setup (ISCC.exe) is required to build the Windows installer.'
+          }
+          & $iscc `
+            "/DAppVersion=${{ steps.meta.outputs.version }}" `
+            "/DOutputBase=$setupBase" `
+            "windows\packaging\fetu_setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE." }
+          $setupPath = "release-assets\$setupBase.exe"
+          $setupHash = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$setupHash  $(Split-Path -Leaf $setupPath)" | Out-File -FilePath "$setupPath.sha256" -Encoding ascii
+
           $zipPath = "release-assets\Fetu-${{ steps.meta.outputs.tag }}-windows-x64.zip"
           Compress-Archive -Path "$bundleDir\*" -DestinationPath $zipPath -Force
           $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -245,9 +267,11 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           APK_FILE="Fetu-${TAG}-android-arm64.apk"
-          WIN_FILE="Fetu-${TAG}-windows-x64.zip"
+          WIN_SETUP_FILE="Fetu-${TAG}-windows-x64-setup.exe"
+          WIN_ZIP_FILE="Fetu-${TAG}-windows-x64.zip"
           APK_SHA=$(awk '{print $1}' "release-assets/${APK_FILE}.sha256")
-          WIN_SHA=$(awk '{print $1}' "release-assets/${WIN_FILE}.sha256")
+          WIN_SETUP_SHA=$(awk '{print $1}' "release-assets/${WIN_SETUP_FILE}.sha256")
+          WIN_ZIP_SHA=$(awk '{print $1}' "release-assets/${WIN_ZIP_FILE}.sha256")
           BASE_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}"
 
           cat <<EOF | sed 's/^          //' > release-notes.md
@@ -260,11 +284,12 @@ jobs:
           | Платформа | Файл | Кому подходит |
           |-----------|------|---------------|
           | **Android** (телефоны и планшеты) | [Скачать ${APK_FILE}](${BASE_URL}/${APK_FILE}) | Android 7.0+ (большинство современных устройств, ARM64). Скачайте файл и установите. |
-          | **Windows** (ПК и ноутбуки) | [Скачать ${WIN_FILE}](${BASE_URL}/${WIN_FILE}) | Windows 10 / 11 (64-bit). Распакуйте весь архив в папку и запустите \`fetu.exe\`. |
+          | **Windows** (установщик) | [Скачать ${WIN_SETUP_FILE}](${BASE_URL}/${WIN_SETUP_FILE}) | **Рекомендуется.** Windows 10 / 11 (64-bit). Обычный мастер установки с ярлыками на рабочий стол и в меню Пуск. |
+          | **Windows** (portable ZIP) | [Скачать ${WIN_ZIP_FILE}](${BASE_URL}/${WIN_ZIP_FILE}) | Переносная версия без установки. Распакуйте весь архив в папку и запустите \`fetu.exe\`. |
 
           ### Быстрая установка
           - **Android:** при первой установке разрешите браузеру или проводнику установку приложений. На Xiaomi/Huawei/Samsung для стабильной работы в фоне откройте *Настройки → Фоновая работа*.
-          - **Windows:** обязательно распакуйте архив целиком (не запускайте \`fetu.exe\` из окна архива) — рядом должна лежать папка \`core/\`.
+          - **Windows:** просто запустите \`${WIN_SETUP_FILE}\` и следуйте мастеру установки. Если скачали ZIP-архив, обязательно распакуйте его целиком перед запуском.
 
           <details>
           <summary>Технические детали и контрольные суммы (SHA-256)</summary>
@@ -272,7 +297,8 @@ jobs:
           | Артефакт | Архитектура | SHA-256 |
           |----------|-------------|---------|
           | \`${APK_FILE}\` | \`arm64-v8a\` (obfuscated, 16 KB aligned) | \`${APK_SHA}\` |
-          | \`${WIN_FILE}\` | \`windows-amd64\` (+ \`sing-box.exe\` + \`fetu-service.exe\`) | \`${WIN_SHA}\` |
+          | \`${WIN_SETUP_FILE}\` | \`windows-amd64\` (Inno Setup installer) | \`${WIN_SETUP_SHA}\` |
+          | \`${WIN_ZIP_FILE}\` | \`windows-amd64\` (portable bundle) | \`${WIN_ZIP_SHA}\` |
 
           - **Ядро:** \`sing-box v1.14.7\`
           - **Android signing cert (SHA-256):** \`50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38\`
