@@ -141,6 +141,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeStatusEmptyHint => 'Add a subscription to get started';
 
   @override
+  String get homeStatusSetup => 'Ready to set up';
+
+  @override
   String get homeRenewHint =>
       'Renew your subscription with your provider or add a new one.';
 
@@ -504,6 +507,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartSelectionSubtitle => 'Automatically pick the best server';
 
   @override
+  String get smartSelectionFinding => 'Finding the best server…';
+
+  @override
   String get smartSelectionUnavailable =>
       'Could not recommend a server. Try again or choose manually.';
 
@@ -792,7 +798,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subDialogHint =>
-      'Copy the link from your provider. It will be filled in automatically.';
+      'Copy the link from your provider and tap “Paste from clipboard”.';
 
   @override
   String get subDialogFieldLabel => 'Subscription URL';

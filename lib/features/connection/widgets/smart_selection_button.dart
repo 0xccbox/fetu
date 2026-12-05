@@ -44,7 +44,7 @@ class SmartSelectionButton extends StatelessWidget {
 
     final String subtitle;
     if (isLoading) {
-      subtitle = l10n.homeLoadingSubscription;
+      subtitle = l10n.smartSelectionFinding;
     } else if (statusText != null) {
       subtitle = statusText!;
     } else if (isSelected) {
@@ -59,10 +59,8 @@ class SmartSelectionButton extends StatelessWidget {
       button: true,
       enabled: !isLoading && onTap != null,
       selected: isSelected,
-      // Причина выбора от провайдера должна быть слышна screen reader'у.
-      label: statusText == null
-          ? l10n.smartSelectionTitle
-          : '${l10n.smartSelectionTitle}. $statusText',
+      // Статус и причина выбора от провайдера должны быть видны screen reader'у.
+      label: '${l10n.smartSelectionTitle}. $subtitle',
       excludeSemantics: true,
       onTap: isLoading ? null : onTap,
       child: DecoratedBox(

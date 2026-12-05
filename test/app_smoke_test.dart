@@ -1,4 +1,4 @@
-﻿import 'package:fetu/app.dart';
+import 'package:fetu/app.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
@@ -50,7 +50,7 @@ void main() {
     // После выбора открывается главный экран.
     // В шапке нет названия, до подключения нет «нулевой» телеметрии.
     expect(find.text('Fetu'), findsNothing);
-    expect(find.text('Не защищено'), findsOneWidget);
+    expect(find.text('Готово к настройке'), findsOneWidget);
     expect(find.textContaining('B/s'), findsNothing);
     expect(GetIt.instance<ConnectionController>().state.name, 'disconnected');
 
@@ -77,7 +77,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
     // Тап по пустому списку без подписки сразу открывает форму.
-    await tester.tap(find.text('Нет доступных серверов'));
+    await tester.tap(find.text('Добавьте первую подписку'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
@@ -94,7 +94,7 @@ void main() {
     await tester.tapAt(const Offset(20, 40));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.text('Не защищено'), findsOneWidget);
+    expect(find.text('Готово к настройке'), findsOneWidget);
     expect(GetIt.instance<ConnectionController>().state.name, 'disconnected');
     expect(tester.takeException(), isNull);
 

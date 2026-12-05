@@ -152,7 +152,8 @@ void main() {
     await settleConnection(tester);
     expect(session.currentNode?.protocol, ProtocolType.hysteria2);
 
-    // Язычок активного узла в режиме «Авто» показывает фактический канал.
+    // Язычок активного узла в режиме «Авто» остаётся «Авто» (как у соседей);
+    // фактический канал виден в окошке.
     final tongue = find.descendant(
       of: find.ancestor(
         of: find.widgetWithText(ServerSelectionTile, 'Berlin'),
@@ -167,8 +168,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: tongue, matching: find.text('Auto · Hysteria 2')),
+      find.descendant(of: tongue, matching: find.text('Auto')),
       findsOneWidget,
+    );
+    expect(
+      find.descendant(of: tongue, matching: find.textContaining('Hysteria')),
+      findsNothing,
     );
 
     // В окошке фактический канал помечен «Active now».

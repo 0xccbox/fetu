@@ -7,8 +7,8 @@ import 'node_protocol_popover.dart';
 
 /// Бейдж выбора канала на строке сервера: матовая капсула вместо кнопки.
 ///
-/// Показывает фактический канал активного узла либо закреплённый протокол,
-/// иначе «Авто». Тап открывает компактное окошко [showNodeProtocolPopover] рядом с бейджем. Показывается
+/// Показывает закреплённый протокол (с учётом failover), иначе всегда «Авто»;
+/// активный в «Авто» канал выдаёт цвет бейджа и окошко выбора. Тап открывает компактное окошко [showNodeProtocolPopover] рядом с бейджем. Показывается
 /// только в расширенном режиме UX у узлов с двумя и более каналами.
 ///
 /// Индикатор live-переключения один — на строке сервера; во время
@@ -58,16 +58,12 @@ class NodeProtocolMenu extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final enabled = onSelected != null;
-    // Закреплённый протокол показываем фактическим (его мог сменить failover);
-    // «Авто» — вместе с фактическим каналом, чтобы после выбора «Авто» было
-    // видно, что режим сменился.
+    // Закреплённый протокол показываем фактическим (его мог сменить failover).
+    // В режиме «Авто» бейдж всегда просто «Авто», как у остальных серверов:
+    // фактический канал виден по цвету бейджа и в окошке выбора.
     final pinned = selected;
-    final running = actual;
-    final label = pinned != null
-        ? (running ?? pinned).displayName
-        : (running != null
-            ? '${l10n.protocolAuto} · ${running.displayName}'
-            : l10n.protocolAuto);
+    final label =
+        pinned != null ? (actual ?? pinned).displayName : l10n.protocolAuto;
     final tint = actual != null
         ? AppColors.brandFor(theme.brightness)
         : scheme.onSurfaceVariant;

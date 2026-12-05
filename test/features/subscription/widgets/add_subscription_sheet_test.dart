@@ -56,12 +56,30 @@ void main() {
     expect(returned, 'https://sub.example.com/token123');
   });
 
-  testWidgets('ссылка из буфера подставляется сама и грузится одним нажатием',
+  testWidgets('буфер не читается сам: поле пустое, пока не нажата вставка',
       (tester) async {
+    var reads = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') {
+        reads++;
+        return <String, dynamic>{'text': 'https://sub.example.com/x'};
+      }
+      return null;
+    });
+    await _open(tester, (_) {});
+
+    expect(reads, 0);
+    expect(find.text('https://sub.example.com/x'), findsNothing);
+  });
+
+  testWidgets('вставка из буфера по нажатию и загрузка', (tester) async {
     mockClipboard('https://sub.example.com/from-clipboard');
     String? returned;
     await _open(tester, (url) => returned = url);
 
+    await tester.tap(find.text('Вставить из буфера'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Загрузить'));
     await tester.pumpAndSettle();
 
@@ -82,7 +100,7 @@ void main() {
     mockClipboard('просто текст');
     await _open(tester, (_) {});
 
-    await tester.tap(find.byIcon(Icons.content_paste_rounded));
+    await tester.tap(find.text('Вставить из буфера'));
     await tester.pumpAndSettle();
 
     expect(find.text('В буфере обмена нет ссылки на подписку'), findsOneWidget);
