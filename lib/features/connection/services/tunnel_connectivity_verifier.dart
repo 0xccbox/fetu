@@ -35,6 +35,34 @@ class TunnelConnectivityVerifier {
   final int _attempts;
   final Duration _retryDelay;
 
+  /// Гонка нескольких независимых зондов: true сразу после первого успеха,
+  /// false — только если все зонды завершились неудачей.
+  static Future<bool> raceProbes(
+    Iterable<Future<bool> Function()> probes,
+  ) {
+    final items = probes.toList(growable: false);
+    if (items.isEmpty) return Future<bool>.value(false);
+    final completer = Completer<bool>();
+    var remaining = items.length;
+    for (final run in items) {
+      unawaited(
+        Future<bool>(() => run()).then((ok) {
+          if (ok && !completer.isCompleted) {
+            completer.complete(true);
+          }
+        }).catchError((Object _) {
+          // Считаем конкретный зонд неуспешным, не роняя остальные.
+        }).whenComplete(() {
+          remaining--;
+          if (remaining == 0 && !completer.isCompleted) {
+            completer.complete(false);
+          }
+        }),
+      );
+    }
+    return completer.future;
+  }
+
   /// Выполняет серию попыток.
   ///
   /// Returns: true, если хотя бы один зонд прошёл успешно.

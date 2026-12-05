@@ -18,6 +18,9 @@ abstract final class NotificationConstants {
   /// Сколько ждать загрузки серверов при подключении из плитки/виджета.
   static const Duration quickActionReadyTimeout = Duration(seconds: 12);
 
+  /// Сколько ждать установления туннеля из быстрого действия перед решением о сворачивании.
+  static const Duration quickActionConnectTimeout = Duration(seconds: 25);
+
   /// Ключ флага «предложение исключить из энергосбережения уже показано».
   static const String batteryPromptShownKey =
       'fetu.background.battery_prompt_shown.v1';

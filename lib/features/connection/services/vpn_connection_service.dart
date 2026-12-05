@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/platform/vpn_channel_factory.dart';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../split_tunnel/models/routing_snapshot.dart';
@@ -314,10 +315,8 @@ class VpnConnectionService {
       routing: _config.routing,
       tunMtu: _currentTunMtu,
     );
-    if (switched && _status.current == ConnectionState.error) {
-      _status.set(ConnectionState.connected);
-    }
-    return switched;
+    if (!switched) return false;
+    return _finishRecoveryIfNeeded(verifyTraffic: true);
   }
 
   /// Переключает туннель на другой узел без `disconnect()`.
@@ -365,7 +364,7 @@ class VpnConnectionService {
         previousRelays: previousRelays,
         previousRelay: previousRelay,
       );
-      _adoptLiveSwitch(result);
+      await _adoptLiveSwitch(result);
     } on LiveSwitchFailure catch (failure) {
       _restoreLiveSwitch(failure, previousNode, previousCandidates);
       rethrow;
@@ -408,22 +407,50 @@ class VpnConnectionService {
         tunMtu: _currentTunMtu,
         forceReload: _status.current == ConnectionState.error,
       );
-      _adoptLiveSwitch(result);
+      await _adoptLiveSwitch(result);
     } on LiveSwitchFailure catch (failure) {
       _restoreLiveSwitch(failure, current, previousCandidates);
       rethrow;
     }
   }
 
-  void _adoptLiveSwitch(LiveSwitchResult result) {
+  Future<void> _adoptLiveSwitch(LiveSwitchResult result) async {
     _currentNode = result.node;
     _protocolCandidates = result.candidates;
     // Узел и протокол могли измениться — обновляем подпись уведомления.
     unawaited(_notification.push(result.node));
-    if (_status.current == ConnectionState.error) {
-      _status.set(ConnectionState.connected);
+    final ok = await _finishRecoveryIfNeeded(verifyTraffic: true);
+    if (!ok) {
+      throw StateError(DiagnosticsConstants.trafficVerificationFailedError);
     }
   }
+
+  Future<bool> _finishRecoveryIfNeeded({required bool verifyTraffic}) async {
+    if (_status.current != ConnectionState.error) return true;
+    if (!verifyTraffic || !_status.hasConnectivityVerifier) {
+      _status.set(ConnectionState.connected);
+      return true;
+    }
+    _status.set(ConnectionState.connecting);
+    final ok = await _status.verifyTraffic();
+    if (!ok) {
+      _status.set(ConnectionState.error);
+      return false;
+    }
+    _status.completeVerifiedConnection();
+    return true;
+  }
+
+  /// Останавливает мёртвый нативный TUN, сохраняя честный статус error в UI.
+  Future<void> abortDeadTunnel() => _operations.run(() async {
+        if (_status.current != ConnectionState.error) return;
+        _currentMetrics = const ConnectionMetrics.empty();
+        _relayResolver.clear();
+        final channel = _channel;
+        if (mode != VpnServiceMode.mock && channel != null) {
+          await _status.disconnectPreservingError(channel.disconnect);
+        }
+      });
 
   void _restoreLiveSwitch(
     LiveSwitchFailure failure,

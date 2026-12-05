@@ -59,25 +59,27 @@ class ConnectionMetrics {
 
   /// Форматировать скорость в человекочитаемый вид (KB/s, MB/s)
   static String formatSpeed(int bytesPerSecond) {
-    if (bytesPerSecond < 1024) {
-      return '$bytesPerSecond B/s';
-    } else if (bytesPerSecond < 1024 * 1024) {
-      return '${(bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
+    final safe = bytesPerSecond < 0 ? 0 : bytesPerSecond;
+    if (safe < 1024) {
+      return '$safe B/s';
+    } else if (safe < 1024 * 1024) {
+      return '${(safe / 1024).toStringAsFixed(1)} KB/s';
     } else {
-      return '${(bytesPerSecond / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+      return '${(safe / (1024 * 1024)).toStringAsFixed(1)} MB/s';
     }
   }
 
   /// Форматировать трафик в человекочитаемый вид (KB, MB, GB)
   static String formatBytes(int bytes) {
-    if (bytes < 1024) {
-      return '$bytes B';
-    } else if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    } else if (bytes < 1024 * 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    final safe = bytes < 0 ? 0 : bytes;
+    if (safe < 1024) {
+      return '$safe B';
+    } else if (safe < 1024 * 1024) {
+      return '${(safe / 1024).toStringAsFixed(1)} KB';
+    } else if (safe < 1024 * 1024 * 1024) {
+      return '${(safe / (1024 * 1024)).toStringAsFixed(1)} MB';
     } else {
-      return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+      return '${(safe / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
     }
   }
 

@@ -39,4 +39,8 @@ abstract final class DiagnosticsConstants {
 
   /// Максимальное число строк в отчёте для UI-отображения.
   static const int reportMaxLines = 64;
+
+  /// Код ошибки ядра при провале стартового зонда трафика.
+  static const String trafficVerificationFailedError =
+      'traffic_verification_failed';
 }

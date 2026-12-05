@@ -51,6 +51,7 @@ void main() {
     group('formatSpeed', () {
       test('форматирует байты в секунду', () {
         expect(ConnectionMetrics.formatSpeed(500), '500 B/s');
+        expect(ConnectionMetrics.formatSpeed(-3292), '0 B/s');
       });
 
       test('форматирует килобайты в секунду', () {
@@ -67,6 +68,7 @@ void main() {
     group('formatBytes', () {
       test('форматирует байты', () {
         expect(ConnectionMetrics.formatBytes(500), '500 B');
+        expect(ConnectionMetrics.formatBytes(-10), '0 B');
       });
 
       test('форматирует килобайты', () {

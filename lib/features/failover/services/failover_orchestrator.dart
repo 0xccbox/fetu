@@ -35,6 +35,7 @@ class FailoverOrchestrator with ChangeNotifier {
   ServerNode? _currentNode;
   ProtocolType? _currentProtocol;
   List<ProtocolType>? _availableProtocols;
+  int? _canaryTcpPort;
   final Set<ProtocolType> _failedProtocols = <ProtocolType>{};
   bool _isFailoverInProgress = false;
   bool _canWrapAfterRelaySwitch = false;
@@ -72,6 +73,7 @@ class FailoverOrchestrator with ChangeNotifier {
     ProtocolType protocol, {
     List<ProtocolType>? availableProtocols,
     int? canaryTcpPort,
+    bool startHealthTimer = true,
   }) async {
     await stop();
     if (kDebugMode) {
@@ -83,11 +85,35 @@ class FailoverOrchestrator with ChangeNotifier {
     _currentNode = initialNode;
     _currentProtocol = protocol;
     _availableProtocols = availableProtocols;
+    _canaryTcpPort = canaryTcpPort;
     _failedProtocols.clear();
     _canWrapAfterRelaySwitch = false;
 
     _healthSubscription = _healthMonitor.healthStream.listen(_onHealthChanged);
-    _healthMonitor.startMonitoring(initialNode, canaryTcpPort: canaryTcpPort);
+    if (startHealthTimer) {
+      _healthMonitor.startMonitoring(
+        initialNode,
+        canaryTcpPort: canaryTcpPort,
+      );
+    } else {
+      _healthMonitor.reset();
+    }
+  }
+
+  /// Включает периодические проверки здоровья, если сессия была поднята без таймера.
+  void enablePeriodicMonitoring() {
+    final node = _currentNode;
+    if (node == null || _currentProtocol == null) return;
+    _healthMonitor.startMonitoring(node, canaryTcpPort: _canaryTcpPort);
+  }
+
+  /// Выполняет немедленный failover после провала стартового зонда трафика.
+  Future<bool> recoverFromTrafficFailure() async {
+    if (_currentProtocol == null || _currentNode == null) return false;
+    return _performFailover(
+      reason: FailoverReason.timeout,
+      health: ProtocolHealth.failed,
+    );
   }
 
   /// Передаёт сообщение об ошибке от ядра VPN для детекции DPI/сбоев.
@@ -108,6 +134,7 @@ class FailoverOrchestrator with ChangeNotifier {
     _currentNode = null;
     _currentProtocol = null;
     _availableProtocols = null;
+    _canaryTcpPort = null;
     _failedProtocols.clear();
     _isFailoverInProgress = false;
     _canWrapAfterRelaySwitch = false;
@@ -174,12 +201,12 @@ class FailoverOrchestrator with ChangeNotifier {
     return null;
   }
 
-  Future<void> _performFailover({
+  Future<bool> _performFailover({
     required FailoverReason reason,
     required ProtocolHealth health,
     bool forceTcp = false,
   }) async {
-    if (_isFailoverInProgress) return;
+    if (_isFailoverInProgress) return false;
     _isFailoverInProgress = true;
     notifyListeners();
 
@@ -212,14 +239,14 @@ class FailoverOrchestrator with ChangeNotifier {
             if (!_failoverEventsController.isClosed) {
               _failoverEventsController.add(event);
             }
-            return;
+            return true;
           }
           if (kDebugMode) {
             debugPrint(
               '[FailoverOrchestrator] Нет доступных протоколов для failover',
             );
           }
-          return;
+          return false;
         }
 
         if (kDebugMode) {
@@ -257,7 +284,7 @@ class FailoverOrchestrator with ChangeNotifier {
         if (!_failoverEventsController.isClosed) {
           _failoverEventsController.add(event);
         }
-        return;
+        return true;
       }
     } finally {
       _isFailoverInProgress = false;
