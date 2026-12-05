@@ -4,6 +4,9 @@
 /// См. `docs/reference/УМНЫЙ_ВЫБОР_СЕРВЕРА.md`.
 library;
 
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:meta/meta.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -29,6 +32,7 @@ class SmartSelectionResult {
     this.reason,
     this.reasonText,
     this.protocolHint,
+    this.relayHint,
   });
 
   /// Выбранный сервер с оценкой качества.
@@ -49,6 +53,9 @@ class SmartSelectionResult {
   /// Подсказка канала от провайдера (не приказ): применяется первым
   /// кандидатом подключения, не пишется в персистентный preference.
   final ProtocolType? protocolHint;
+
+  /// Рекомендованный входной релей каскада (`cascade.relays[].id`), если задан API.
+  final String? relayHint;
 }
 
 /// Движок многофакторного скоринга узлов.
@@ -67,6 +74,35 @@ class SmartNodeScorer {
   final PingService _pingService;
   final NetworkProfileMemory _networkMemory;
   final SmartSelectApiClient _apiClient;
+  final Map<String, DateTime> _failedNodes = <String, DateTime>{};
+
+  static const double _nodeFailurePenalty = 35.0;
+
+  /// Помечает узел как недавно сбойный (на окно [ServerConstants.nodeFailureCooldown]),
+  /// чтобы умный выбор временно отдал приоритет другим узлам.
+  void reportNodeFailure(String nodeId, {DateTime? at}) {
+    if (nodeId.isEmpty) return;
+    final now = at ?? DateTime.now();
+    _pruneExpiredFailures(now);
+    _failedNodes[nodeId] = now;
+  }
+
+  void _pruneExpiredFailures(DateTime now) {
+    _failedNodes.removeWhere(
+      (_, failedAt) =>
+          now.difference(failedAt) >= ServerConstants.nodeFailureCooldown,
+    );
+  }
+
+  double _failurePenaltyFor(String nodeId, DateTime now) {
+    final failedAt = _failedNodes[nodeId];
+    if (failedAt == null) return 0;
+    if (now.difference(failedAt) >= ServerConstants.nodeFailureCooldown) {
+      _failedNodes.remove(nodeId);
+      return 0;
+    }
+    return _nodeFailurePenalty;
+  }
 
   /// Рассчитывает [ServerInfo] и [NodeHealthScore] для каждого узла подписки.
   /// [shouldContinue] позволяет отбросить замер после смены подписки.
@@ -92,25 +128,40 @@ class SmartNodeScorer {
     );
     if (!isCurrent()) return const <ServerInfo>[];
 
+    final now = DateTime.now();
+    _pruneExpiredFailures(now);
+
     final scored = <ServerInfo>[];
     for (final node in nodes) {
-      final sample = samples[node];
-      final latency = sample?.latencyMs;
-      final bestProto = node.bestProtocol?.protocolType;
+      final relays = cascade != null && cascade.enabled
+          ? cascade.resolveRelaysForExitNode(node.id)
+          : const <CascadeRelay>[];
+      final relay = relays.isNotEmpty ? relays.first : null;
+      final relayId = relay?.id;
 
-      String? relayId;
-      if (cascade != null && cascade.enabled) {
-        final relays = cascade.resolveRelaysForExitNode(node.id);
-        if (relays.isNotEmpty) {
-          relayId = relays.first.id;
+      var sample = samples[node];
+      if ((sample == null || !sample.isReachable) && relay != null) {
+        // Если выходная нода каскада закрыта напрямую от клиента, меряем
+        // доступность входного релея каскада — именно до него строится соединение.
+        final relaySample = await _pingService.measureNode(
+          relay.toSubscriptionNode(),
+          forceRefresh: forceRefresh,
+          shouldContinue: isCurrent,
+        );
+        if (!isCurrent()) return const <ServerInfo>[];
+        if (relaySample.isReachable) {
+          sample = relaySample;
         }
       }
 
+      final latency = sample?.latencyMs;
+      final bestProto = node.bestProtocol?.protocolType;
       final bonus = _memoryBonus(
-        preferred: preferred,
-        node: node,
-        relayId: relayId,
-      );
+            preferred: preferred,
+            node: node,
+            relayId: relayId,
+          ) -
+          _failurePenaltyFor(node.id, now);
 
       final health = latency == null
           ? NodeHealthScore(
@@ -118,7 +169,7 @@ class SmartNodeScorer {
               realDelayMs: -1,
               jitterMs: 0,
               packetLossPercent: 100,
-              serverLoadPercent: 0,
+              serverLoadPercent: node.loadPercent ?? 0,
               payloadProbePassed: false,
               networkMemoryBonus: 0,
               recommendedProtocol: bestProto,
@@ -128,6 +179,7 @@ class SmartNodeScorer {
               realDelayMs: latency,
               jitterMs: sample?.jitterMs ?? 0,
               packetLossPercent: sample?.packetLossPercent ?? 0,
+              serverLoadPercent: node.loadPercent ?? 0,
               payloadProbePassed: sample?.payloadProbePassed ?? true,
               networkMemoryBonus: bonus,
               recommendedProtocol: bestProto,
@@ -160,9 +212,15 @@ class SmartNodeScorer {
     bool Function()? shouldContinue,
     String? networkFingerprint,
     String? networkKind,
+    String? currentServerId,
+    ProtocolType? currentProtocol,
+    String? currentRelayId,
+    Duration? smartSelectionTimeout,
+    Duration? smartSelectionCacheTtl,
+    bool bypassApiCache = false,
   }) async {
     bool isCurrent() => shouldContinue?.call() ?? true;
-    final scored = await scoreNodes(
+    var scored = await scoreNodes(
       nodes,
       cascade: cascade,
       forceRefresh: forceRefresh,
@@ -176,35 +234,65 @@ class SmartNodeScorer {
       final response = await _selectFromProvider(
         url: url,
         scored: scored,
+        cascade: cascade,
+        networkFingerprint: networkFingerprint,
         networkKind: networkKind,
+        currentServerId: currentServerId,
+        currentProtocol: currentProtocol,
+        currentRelayId: currentRelayId,
+        timeout: smartSelectionTimeout,
+        cacheTtl: smartSelectionCacheTtl,
+        bypassCache: bypassApiCache || forceRefresh,
       );
       if (!isCurrent()) return null;
-      if (response != null && response.hasServer) {
-        // Ответ по ID нельзя однозначно сопоставить с дубликатом в подписке.
-        final match =
-            scored.where((info) => info.id == response.serverId).singleOrNull;
-        // Прямой TCP-замер не подтверждает и не опровергает работу каскада.
-        if (match != null &&
-            (_isEligible(match) ||
-                (match.reachable == false &&
-                    match.healthScore?.recommendedRelayId != null))) {
-          return SmartSelectionResult(
-            server: match,
-            fromProviderApi: true,
-            scoredServers: scored,
-            reason: 'provider_api',
-            reasonText: response.reasonText,
-            protocolHint: _protocolHintFor(match, response.protocol),
-          );
+      if (response != null) {
+        if (response.nodeLoads.isNotEmpty) {
+          scored = _applyProviderLoads(scored, response.nodeLoads);
+        }
+        if (response.hasServer) {
+          // Ответ по ID нельзя однозначно сопоставить с дубликатом в подписке.
+          final match =
+              scored.where((info) => info.id == response.serverId).singleOrNull;
+          // Прямой TCP-замер не опровергает каскад или чисто-UDP узел.
+          if (match != null &&
+              (_isEligible(match) ||
+                  (match.reachable == false &&
+                      (match.healthScore?.recommendedRelayId != null ||
+                          !PingService.hasTcpPorts(match.node))))) {
+            return SmartSelectionResult(
+              server: match,
+              fromProviderApi: true,
+              scoredServers: scored,
+              reason: 'provider_api',
+              reasonText: response.reasonText,
+              protocolHint: _protocolHintFor(match, response.protocol),
+              relayHint: _relayHintFor(match.node, response.relayId, cascade),
+            );
+          }
         }
       }
     }
 
     if (!isCurrent()) return null;
     final ranked = scored.where(_isEligible).toList()..sort(_compareServers);
-    if (ranked.isEmpty) return null;
+    if (ranked.isNotEmpty) {
+      return SmartSelectionResult(
+        server: ranked.first,
+        fromProviderApi: false,
+        scoredServers: scored,
+        reason: 'smart_score',
+      );
+    }
+
+    // Если TCP-узлов нет или все доступные маршруты чисто-UDP (Hysteria2/AWG),
+    // не блокируем подбор пустым TCP-портом.
+    final udpOnly = scored
+        .where((info) => !PingService.hasTcpPorts(info.node))
+        .toList()
+      ..sort(_compareServers);
+    if (udpOnly.isEmpty) return null;
     return SmartSelectionResult(
-      server: ranked.first,
+      server: udpOnly.first,
       fromProviderApi: false,
       scoredServers: scored,
       reason: 'smart_score',
@@ -215,34 +303,119 @@ class SmartNodeScorer {
   Future<SmartSelectApiResponse?> _selectFromProvider({
     required String url,
     required List<ServerInfo> scored,
+    SubscriptionCascade? cascade,
+    String? networkFingerprint,
     String? networkKind,
+    String? currentServerId,
+    ProtocolType? currentProtocol,
+    String? currentRelayId,
+    Duration? timeout,
+    Duration? cacheTtl,
+    bool bypassCache = false,
   }) async {
     try {
       final kind = networkKind ?? await _networkKind();
+      final profile = networkFingerprint == null
+          ? null
+          : await _networkMemory.getProfile(fingerprint: networkFingerprint);
+      final blocked = profile == null
+          ? const <String>[]
+          : [
+              for (final entry in profile.stats.entries)
+                if (entry.value.consecutiveFailures > 0) entry.key.name,
+            ];
+      final protocolRtts = await Future.wait([
+        for (final info in scored) _pingService.measureProtocols(info.node),
+      ]);
+      final relayRtts = <String, int>{};
+      if (cascade != null && cascade.enabled) {
+        final seenRelays = <String, CascadeRelay>{};
+        for (final info in scored) {
+          for (final r in cascade.resolveRelaysForExitNode(info.id)) {
+            seenRelays.putIfAbsent(r.id, () => r);
+          }
+        }
+        await Future.wait([
+          for (final relay in seenRelays.values)
+            _pingService.measureNode(relay.toSubscriptionNode()).then((sample) {
+              if (sample.isReachable && sample.latencyMs != null) {
+                relayRtts[relay.id] = sample.latencyMs!;
+              }
+            }).catchError((Object _) {}),
+        ]);
+      }
       return await _apiClient.select(
         SmartSelectApiRequest(
           url: url,
           candidates: [
-            for (final info in scored)
+            for (var i = 0; i < scored.length; i++)
               SmartSelectCandidate(
-                id: info.id,
-                host: info.node.primaryAddress ?? '',
-                country: info.country,
+                id: scored[i].id,
+                host: scored[i].node.primaryAddress ?? '',
+                country: scored[i].country,
                 protocols: [
-                  for (final protocol in info.node.supportedProtocolTypes)
+                  for (final protocol in scored[i].node.supportedProtocolTypes)
                     protocol.name,
                 ],
-                rttMs: info.latencyMs,
+                rttMs: scored[i].latencyMs,
+                protocolRttsMs: {
+                  for (final entry in protocolRtts[i].entries)
+                    entry.key.name: entry.value,
+                },
+                relayId: scored[i].healthScore?.recommendedRelayId,
+                relayRttMs: scored[i].healthScore?.recommendedRelayId != null
+                    ? relayRtts[scored[i].healthScore!.recommendedRelayId!]
+                    : null,
+                loadPercent: scored[i].node.loadPercent,
+                reachable: scored[i].reachable,
               ),
           ],
           networkKind: kind,
           appVersion: AppConstants.appVersion,
+          currentServerId: currentServerId,
+          currentProtocol: currentProtocol?.name,
+          currentRelayId: currentRelayId,
+          blockedProtocols: blocked,
+          platform: kIsWeb ? 'web' : Platform.operatingSystem,
+          timeout: timeout,
+          cacheTtl: cacheTtl,
+          bypassCache: bypassCache,
         ),
       );
     } catch (_) {
       // Битый URL, неожиданная ошибка — не роняем умный выбор.
       return null;
     }
+  }
+
+  List<ServerInfo> _applyProviderLoads(
+    List<ServerInfo> scored,
+    Map<String, double> nodeLoads,
+  ) {
+    return List.unmodifiable([
+      for (final info in scored)
+        if (nodeLoads.containsKey(info.id) && info.reachable == true)
+          ServerInfo(
+            node: info.node,
+            latencyMs: info.latencyMs,
+            jitterMs: info.jitterMs,
+            packetLossPercent: info.packetLossPercent,
+            reachable: info.reachable,
+            measuredAt: info.measuredAt,
+            healthScore: NodeHealthScore.calculate(
+              realDelayMs: info.latencyMs ?? -1,
+              jitterMs: info.jitterMs,
+              packetLossPercent: info.packetLossPercent,
+              serverLoadPercent: nodeLoads[info.id]!,
+              payloadProbePassed: info.healthScore?.payloadProbePassed ?? true,
+              networkMemoryBonus: info.healthScore?.networkMemoryBonus ?? 0,
+              recommendedProtocol: info.healthScore?.recommendedProtocol,
+              recommendedRelayId: info.healthScore?.recommendedRelayId,
+            ),
+          )
+        else
+          info,
+    ]);
   }
 
   static bool _isEligible(ServerInfo info) {
@@ -254,14 +427,32 @@ class SmartNodeScorer {
   }
 
   static int _compareServers(ServerInfo a, ServerInfo b) {
-    final scoreA = a.healthScore?.score ?? 0;
-    final scoreB = b.healthScore?.score ?? 0;
+    final scoreA = (a.healthScore?.score ?? 0) * (a.node.weight ?? 1.0);
+    final scoreB = (b.healthScore?.score ?? 0) * (b.node.weight ?? 1.0);
     final scoreCmp = scoreB.compareTo(scoreA);
     if (scoreCmp != 0) return scoreCmp;
 
     final latA = a.latencyMs ?? 1 << 30;
     final latB = b.latencyMs ?? 1 << 30;
     return latA.compareTo(latB);
+  }
+
+  static String? _relayHintFor(
+    SubscriptionNode node,
+    String? relayId,
+    SubscriptionCascade? cascade,
+  ) {
+    if (relayId == null ||
+        relayId.isEmpty ||
+        cascade == null ||
+        !cascade.enabled) {
+      return null;
+    }
+    final relays = cascade.resolveRelaysForExitNode(node.id);
+    for (final relay in relays) {
+      if (relay.id == relayId) return relayId;
+    }
+    return null;
   }
 
   static double _memoryBonus({

@@ -216,6 +216,15 @@ class CascadeRelay {
     ];
   }
 
+  /// Конвертирует входной релей в [SubscriptionNode] для измерения доступности.
+  SubscriptionNode toSubscriptionNode() => SubscriptionNode(
+        id: id,
+        name: name.isEmpty ? id : name,
+        country: country,
+        domains: domains,
+        protocols: protocols,
+      );
+
   @override
   bool operator ==(Object other) =>
       other is CascadeRelay && other.id == id && other.priority == priority;

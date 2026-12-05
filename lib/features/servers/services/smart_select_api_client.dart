@@ -49,9 +49,11 @@ class SmartSelectApiClient {
   /// скоринг). Пустой `server_id` считается «нет рекомендации».
   Future<SmartSelectApiResponse?> select(SmartSelectApiRequest request) async {
     final cacheKey = '${request.url}|${request.networkKind}';
-    final cached = _cache[cacheKey];
-    if (cached != null && cached.expiresAt.isAfter(_clock())) {
-      return cached.response;
+    if (!request.bypassCache) {
+      final cached = _cache[cacheKey];
+      if (cached != null && cached.expiresAt.isAfter(_clock())) {
+        return cached.response;
+      }
     }
 
     final response = _handler != null
@@ -61,14 +63,16 @@ class SmartSelectApiClient {
       _cache.remove(cacheKey);
       return null;
     }
-    if (!response.hasServer) {
+    if (!response.hasServer && response.nodeLoads.isEmpty) {
       // Провайдер сознательно промолчал: короткий кэш, чтобы серия тапов
       // не превращалась в серию HTTP-запросов.
       _put(cacheKey, response, ServerConstants.smartSelectEmptyCacheTtl);
       return response;
     }
     // ttl_sec: 0 — провайдер запретил кэширование.
-    final ttl = response.ttl ?? ServerConstants.smartSelectDefaultCacheTtl;
+    final ttl = response.ttl ??
+        request.cacheTtl ??
+        ServerConstants.smartSelectDefaultCacheTtl;
     if (ttl <= Duration.zero) {
       _cache.remove(cacheKey);
       return response;
@@ -104,11 +108,14 @@ class SmartSelectApiClient {
     SmartSelectApiRequest request,
   ) async {
     final client = HttpConnectionPool.instance.client;
+    final options = _options(
+      request.timeout ?? ServerConstants.smartSelectApiTimeout,
+    );
     try {
       final data = await client.post<dynamic>(
         request.url,
         data: request.toJson(),
-        options: _options,
+        options: options,
       );
       return _parse(data);
     } on DioException catch (error) {
@@ -125,7 +132,7 @@ class SmartSelectApiClient {
     try {
       final data = await client.get<dynamic>(
         request.url,
-        options: _options,
+        options: options,
       );
       return _parse(data);
     } on DioException catch (error) {
@@ -147,9 +154,9 @@ class SmartSelectApiClient {
     }
   }
 
-  static Options get _options => Options(
-        receiveTimeout: ServerConstants.smartSelectApiTimeout,
-        sendTimeout: ServerConstants.smartSelectApiTimeout,
+  static Options _options(Duration timeout) => Options(
+        receiveTimeout: timeout,
+        sendTimeout: timeout,
         // Провайдер отвечает маленьким JSON; не-2xx считаем сбоем
         // и уходим в fallback/локальный скоринг.
         validateStatus: (status) =>

@@ -11,6 +11,7 @@ import 'package:meta/meta.dart';
 import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/constants/server_constants.dart';
 import '../../../core/network/http_connection_pool.dart';
+import '../../connection/models/server_node.dart' show ProtocolType;
 import '../../subscription/models/subscription_node.dart';
 
 /// Результат замера одного узла.
@@ -223,6 +224,48 @@ class PingService {
         .toList()
       ..sort((a, b) => a.priority.compareTo(b.priority));
     return {for (final protocol in tcp) protocol.port}.toList();
+  }
+
+  /// Есть ли у узла хотя бы один TCP-порт для handshake-зонда.
+  static bool hasTcpPorts(SubscriptionNode node) =>
+      node.protocols.any((p) => p.protocolType?.isTcp == true && p.port > 0);
+
+  /// Параллельно замеряет TCP-задержку каждого поддерживаемого TCP-протокола [node].
+  ///
+  /// Возвращает карту `ProtocolType -> rttMs` только для доступных портов.
+  Future<Map<ProtocolType, int>> measureProtocols(
+    SubscriptionNode node, {
+    Duration timeout = ServerConstants.protocolProbeTimeout,
+  }) async {
+    final host = node.primaryAddress;
+    if (host == null || host.isEmpty) return const <ProtocolType, int>{};
+    final tcpProtocols = node.protocols
+        .where((p) => p.protocolType?.isTcp == true && p.port > 0)
+        .toList();
+    if (tcpProtocols.isEmpty) return const <ProtocolType, int>{};
+
+    final distinctPorts = {for (final p in tcpProtocols) p.port};
+    final portRtts = <int, int>{};
+    await Future.wait([
+      for (final port in distinctPorts)
+        _tcpProbe(host, port, timeout).then((elapsed) {
+          if (elapsed != null) portRtts[port] = elapsed.inMilliseconds;
+        }).catchError((Object _) {}),
+    ]);
+    if (portRtts.isEmpty) return const <ProtocolType, int>{};
+
+    final result = <ProtocolType, int>{};
+    for (final p in tcpProtocols) {
+      final type = p.protocolType;
+      final rtt = portRtts[p.port];
+      if (type != null && rtt != null) {
+        final prev = result[type];
+        if (prev == null || rtt < prev) {
+          result[type] = rtt;
+        }
+      }
+    }
+    return Map.unmodifiable(result);
   }
 
   Future<Duration?> _probeTcpPorts(
