@@ -23,7 +23,7 @@ String? locateWindowsCore({
     return override;
   }
   final base = appDirectory ?? File(Platform.resolvedExecutable).parent.path;
-  final sep = Platform.pathSeparator;
+  final sep = base.contains(r'\') ? r'\' : Platform.pathSeparator;
   final candidates = [
     '$base$sep${WindowsCoreConstants.coreSubdirectory}$sep'
         '${WindowsCoreConstants.coreExecutableName}',
