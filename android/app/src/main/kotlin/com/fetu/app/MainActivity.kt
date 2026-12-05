@@ -1,16 +1,11 @@
 package com.fetu.app
 
 import android.app.Activity
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.net.VpnService
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.os.SystemClock
-import android.provider.Settings
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -146,15 +141,23 @@ class MainActivity : FlutterActivity() {
 
                 // Фоновая живучесть (Xiaomi/Huawei/Samsung и энергосбережение).
                 "requestIgnoreBatteryOptimizations" -> {
-                    result.success(requestIgnoreBatteryOptimizations())
+                    result.success(BackgroundSettingsHelper.requestIgnoreBatteryOptimizations(this))
                 }
 
                 "isIgnoringBatteryOptimizations" -> {
-                    result.success(isIgnoringBatteryOptimizations())
+                    result.success(BackgroundSettingsHelper.isIgnoringBatteryOptimizations(this))
+                }
+
+                "openAppBatterySettings" -> {
+                    result.success(BackgroundSettingsHelper.openAppBatterySettings(this))
+                }
+
+                "hasVendorAutostartSettings" -> {
+                    result.success(BackgroundSettingsHelper.hasVendorAutostartSettings(this))
                 }
 
                 "openVendorAutostartSettings" -> {
-                    openVendorAutostartSettings()
+                    BackgroundSettingsHelper.openVendorAutostartSettings(this)
                     result.success(null)
                 }
 
@@ -300,6 +303,15 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        if (shell.onRequestPermissionsResult(requestCode, grantResults)) return
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
     /** Возвращает успех доставки интента сервису. */
     private fun dispatchToService(
         action: String,
@@ -334,93 +346,6 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to dispatch action $action to FetuVpnService: ${e.message}", e)
             false
-        }
-    }
-
-    /**
-     * Просит систему исключить приложение из агрессивного энергосбережения —
-     * иначе на Xiaomi/Huawei/Samsung фоновый VPN-сервис убивается «оптимизатором».
-     *
-     * Returns: true, если диалог показан или исключение уже выдано.
-     */
-    private fun requestIgnoreBatteryOptimizations(): Boolean {
-        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        if (powerManager?.isIgnoringBatteryOptimizations(packageName) == true) {
-            return true
-        }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
-        return try {
-            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-            intent.data = Uri.parse("package:$packageName")
-            startActivity(intent)
-            true
-        } catch (e: Exception) {
-            Log.w(TAG, "Battery optimization dialog unavailable: ${e.javaClass.simpleName}")
-            openBatteryOptimizationSettings()
-        }
-    }
-
-    private fun isIgnoringBatteryOptimizations(): Boolean {
-        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            powerManager.isIgnoringBatteryOptimizations(packageName)
-        } else {
-            true
-        }
-    }
-
-    /** Открывает общий список приложений с настройкой оптимизации батареи. */
-    private fun openBatteryOptimizationSettings(): Boolean {
-        return try {
-            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            true
-        } catch (e: Exception) {
-            Log.w(TAG, "Battery settings unavailable: ${e.javaClass.simpleName}")
-            false
-        }
-    }
-
-    /**
-     * Открывает вендорские настройки автозапуска (MIUI/Huawei/One UI),
-     * чтобы пользователь вручную разрешил приложению жить в фоне.
-     */
-    private fun openVendorAutostartSettings() {
-        val candidates = listOf(
-            // Xiaomi MIUI: «Автозапуск».
-            ComponentName(
-                "com.miui.securitycenter",
-                "com.miui.permcenter.autostart.AutoStartManagementActivity",
-            ),
-            // Huawei EMUI: «Protected apps».
-            ComponentName(
-                "com.huawei.systemmanager",
-                "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
-            ),
-            // Samsung One UI: управление энергосбережением приложения.
-            ComponentName(
-                "com.samsung.android.lool",
-                "com.samsung.android.sm.battery.ui.BatteryActivity",
-            ),
-        )
-        for (component in candidates) {
-            val intent = Intent().setComponent(component)
-            try {
-                startActivity(intent)
-                return
-            } catch (_: Exception) {
-                // Вендорская активность не найдена — пробуем следующую.
-            }
-        }
-        // Фолбэк: карточка приложения в системных настройках.
-        try {
-            startActivity(
-                Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:$packageName"),
-                ),
-            )
-        } catch (e: Exception) {
-            Log.w(TAG, "Vendor autostart settings unavailable: ${e.javaClass.simpleName}")
         }
     }
 

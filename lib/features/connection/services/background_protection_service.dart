@@ -66,6 +66,34 @@ class BackgroundProtectionService {
     }
   }
 
+  /// Открывает настройки батареи максимально близко к приложению Fetu.
+  Future<bool> openAppBatterySettings() async {
+    final channel = _channel;
+    if (channel == null) return false;
+    try {
+      return await channel.invokeMethod<bool>('openAppBatterySettings') ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Есть ли на устройстве вендорский экран автозапуска (Xiaomi/Huawei/Samsung и др.).
+  Future<bool> hasVendorAutostartSettings() async {
+    final channel = _channel;
+    if (channel == null) return false;
+    try {
+      return await channel.invokeMethod<bool>('hasVendorAutostartSettings') ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   /// Открывает вендорские настройки автозапуска (MIUI/EMUI/One UI).
   Future<void> openVendorAutostartSettings() async {
     final channel = _channel;

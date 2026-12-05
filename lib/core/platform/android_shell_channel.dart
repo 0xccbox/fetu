@@ -81,9 +81,19 @@ class AndroidShellChannel {
   Future<bool> areNotificationsEnabled() async =>
       (await _invoke<bool>('areNotificationsEnabled')) ?? true;
 
-  /// Открывает системные настройки уведомлений приложения.
+  /// Открывает системные настройки уведомлений приложения (или конкретного канала).
   Future<bool> openNotificationSettings() async =>
       (await _invoke<bool>('openNotificationSettings')) ?? false;
+
+  /// Просит системное разрешение на уведомления в один тап (если доступно)
+  /// или сразу открывает настройки канала уведомлений VPN.
+  Future<bool> requestOrOpenNotificationSettings() async =>
+      (await _invoke<bool>('requestOrOpenNotificationSettings')) ??
+      await openNotificationSettings();
+
+  /// Добавлена ли плитка Fetu в быстрые настройки.
+  Future<bool> isQuickTileAdded() async =>
+      (await _invoke<bool>('isQuickTileAdded')) ?? false;
 
   /// Предлагает добавить плитку Fetu в быстрые настройки.
   Future<QuickTileResult> requestAddQuickTile() async {

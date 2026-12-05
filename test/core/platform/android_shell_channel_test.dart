@@ -90,5 +90,20 @@ void main() {
     final shell = AndroidShellChannel(channel: channel);
     await shell.finishQuickAction();
     expect(await shell.openNotificationSettings(), isFalse);
+    expect(await shell.isQuickTileAdded(), isFalse);
+  });
+
+  test('читает статус плитки в шторке', () async {
+    handler = (call) => call.method == 'isQuickTileAdded' ? true : null;
+    final shell = AndroidShellChannel(channel: channel);
+    expect(await shell.isQuickTileAdded(), isTrue);
+  });
+
+  test('requestOrOpenNotificationSettings вызывает нативный метод', () async {
+    handler = (call) =>
+        call.method == 'requestOrOpenNotificationSettings' ? true : null;
+    final shell = AndroidShellChannel(channel: channel);
+    expect(await shell.requestOrOpenNotificationSettings(), isTrue);
+    expect(calls.single.method, 'requestOrOpenNotificationSettings');
   });
 }
