@@ -54,7 +54,7 @@ String serviceDataDirectory({
   if (override != null && override.isNotEmpty) return override;
   return switch (operatingSystem ?? Platform.operatingSystem) {
     'windows' => '${env['ProgramData'] ?? r'C:\ProgramData'}'
-        '${Platform.pathSeparator}${ServiceConstants.windowsDirName}',
+        '\\${ServiceConstants.windowsDirName}',
     'macos' => ServiceConstants.macosDir,
     _ => ServiceConstants.linuxDir,
   };
