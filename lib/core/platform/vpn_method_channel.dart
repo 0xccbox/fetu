@@ -12,6 +12,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../constants/protocol_constants.dart';
+
 /// Исключение платформенного канала VPN.
 class VpnChannelException implements Exception {
   final String message;
@@ -214,6 +216,11 @@ class VpnMethodChannel {
   /// на лету (AGENTS.md, инвариант №8). Используется при смене
   /// правил раздельного туннелирования и failover протоколов.
   ///
+  /// На Android вызов не возвращается успехом «мгновенно»: нативный слой
+  /// закрывает ответ только после фактического применения конфига (или
+  /// отказа с восстановлением прежнего), поэтому Dart-откат отрабатывает
+  /// по реальному результату reload.
+  ///
   /// [configJson] — JSON-строка с полной конфигурацией sing-box.
   ///
   /// Throws: [VpnChannelException] если перезагрузка не удалась.
@@ -224,11 +231,16 @@ class VpnMethodChannel {
 
       await _channel.invokeMethod<void>('reloadConfig', {
         'config': configJson,
-      });
+      }).timeout(ProtocolConstants.liveReloadTimeout);
     } on FormatException catch (e) {
       throw VpnChannelException(
         'Invalid JSON configuration: ${e.message}',
         code: 'INVALID_CONFIG',
+      );
+    } on TimeoutException {
+      throw const VpnChannelException(
+        'Live reload timed out',
+        code: 'RELOAD_TIMEOUT',
       );
     } on PlatformException catch (e) {
       throw VpnChannelException(

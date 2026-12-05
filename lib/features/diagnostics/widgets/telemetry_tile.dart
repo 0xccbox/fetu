@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../design_system/theme/app_colors.dart';
+import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 
 /// Плитка метрики телеметрии (label → value) для экрана диагностики.
@@ -24,9 +24,7 @@ class TelemetryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textSecondary = context.palette.textSecondary;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
@@ -42,10 +40,7 @@ class TelemetryTile extends StatelessWidget {
           Text(
             value,
             style: AppTypography.bodyMedium.copyWith(
-              color: valueColor ??
-                  (isDark
-                      ? AppColors.darkTextPrimary
-                      : AppColors.lightTextPrimary),
+              color: valueColor ?? (context.palette.textPrimary),
             ),
           ),
         ],

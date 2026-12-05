@@ -6,7 +6,6 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/subscription_constants.dart';
@@ -17,14 +16,15 @@ import '../../split_tunnel/models/routing_pack.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
-import '../models/subscription_split_tunnel.dart';
 import '../services/ruleset_cache_manager.dart';
 import '../services/ruleset_sync_service.dart';
 import '../services/subscription_fetcher.dart';
+import '../services/subscription_load_pipeline.dart';
 import '../services/subscription_parser.dart';
 import '../services/subscription_storage_codec.dart';
 import '../services/subscription_updater.dart';
 import '../services/vpn_subscription_url.dart';
+import 'subscription_routing.dart';
 
 export '../services/ruleset_sync_service.dart' show RuleSetFileWriter;
 
@@ -350,83 +350,29 @@ class SubscriptionController extends ChangeNotifier {
 
     try {
       final fetched = await rawProvider();
-      final raw = fetched.body;
-
-      final Subscription parsed;
-      if (SubscriptionStorageCodec.isVpnVoucher(raw)) {
-        final keysProvider = _keysProvider;
-        if (keysProvider == null) {
-          throw const VpnKeysException(
-            SubscriptionError.noKeys,
-            'Ключи vpn:// не настроены',
-          );
-        }
-        parsed = await SubscriptionStorageCodec.parseVpnVoucher(
-          raw,
-          await keysProvider(),
-        );
-      } else {
-        parsed = await SubscriptionParser.parse(raw);
-      }
-
+      final loaded = await SubscriptionLoadPipeline.parse(
+        fetched,
+        url: url,
+        keysProvider: _keysProvider,
+      );
       if (opGeneration != _generation) return;
 
-      _subscription = parsed;
+      _subscription = loaded.subscription;
       _savedSubscriptionExpired = false;
       _sessionOnly = !persist;
-
-      final updateUrl = parsed.update?.url.isNotEmpty == true
-          ? VpnSubscriptionUrl.sanitizeUrl(parsed.update!.url)
-          : null;
-      final resolvedUrl = fetched.resolvedUrl.isNotEmpty
-          ? VpnSubscriptionUrl.sanitizeUrl(fetched.resolvedUrl)
-          : null;
-      _subscriptionUrl =
-          fetched.newDomainUrl ?? updateUrl ?? url ?? resolvedUrl;
-      _fallbackUrls = SubscriptionStorageCodec.sanitizeUrls(
-        [
-          ...fetched.fallbackUrls,
-          ...?parsed.update?.fallbackUrls,
-          if (url != null &&
-              _subscriptionUrl != null &&
-              url != _subscriptionUrl)
-            url,
-        ],
-        exclude: _subscriptionUrl,
-      );
+      _subscriptionUrl = loaded.subscriptionUrl;
+      _fallbackUrls = loaded.fallbackUrls;
 
       if (persist) {
-        final isRawUriList = !raw.trimLeft().startsWith('{') &&
-            !SubscriptionStorageCodec.isVpnVoucher(raw);
-        await _persist(rawOverride: isRawUriList ? raw : null);
+        await _persist(rawOverride: loaded.isRawUriList ? loaded.raw : null);
       }
       if (opGeneration != _generation) return;
-      _updater?.configure(parsed);
+      _updater?.configure(loaded.subscription);
       unawaited(syncRuleSets());
-    } on SubscriptionParseException catch (e) {
-      _errorMessage = e.message;
-      _errorCode = SubscriptionStorageCodec.mapParseError(e.kind);
-    } on SubscriptionFetchException catch (e) {
-      if (kDebugMode) {
-        debugPrint('[SubscriptionController] fetch failed: ${e.kind}');
-      }
-      _errorCode = SubscriptionStorageCodec.mapFetchError(e.kind);
-      _errorMessage = SubscriptionStorageCodec.fetchDebugMessage(_errorCode!);
-    } on DioException catch (e) {
-      if (kDebugMode) {
-        debugPrint('[SubscriptionController] fetch failed: ${e.type}');
-      }
-      _errorMessage = 'Сеть недоступна или сервер подписки не ответил';
-      _errorCode = SubscriptionError.network;
-    } on VpnKeysException catch (e) {
-      _errorMessage = e.debugMessage;
-      _errorCode = e.code;
     } catch (e) {
-      if (kDebugMode) {
-        debugPrint('[SubscriptionController] load failed: ${e.runtimeType}');
-      }
-      _errorMessage = 'Не удалось загрузить подписку';
-      _errorCode = SubscriptionError.loadFailed;
+      final info = SubscriptionLoadPipeline.describeError(e);
+      _errorMessage = info.message;
+      _errorCode = info.code;
     } finally {
       _isLoading = false;
       if (showRefreshStatus && opGeneration == _generation) {
@@ -472,8 +418,7 @@ class SubscriptionController extends ChangeNotifier {
   /// Синхронизирует внешние `.srs`-наборы подписки через [RuleSetSyncService] (правило 32).
   Future<void> syncRuleSets() async {
     final sync = _ruleSetSync;
-    final descriptors =
-        _subscription?.splitTunnel?.ruleSets ?? const <SubscriptionRuleSet>[];
+    final descriptors = routingRuleSets;
     if (sync == null || descriptors.isEmpty) {
       _hasPendingRuleSetRetries = false;
       _ruleSetStatuses = const <String, PackSyncStatus>{};

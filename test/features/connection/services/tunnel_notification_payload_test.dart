@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/tunnel_notification_payload.dart';
+import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:fetu/l10n/app_localizations_en.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
@@ -74,6 +75,57 @@ void main() {
       expect(payload['speedUnit'], 'Мбит/с');
     });
 
+    test('передаёт страну, режим «Авто» и единицы объёма', () {
+      final payload = encode();
+
+      expect(payload['countryCode'], 'NL');
+      expect(payload['autoLabel'], 'Авто');
+      expect(payload['byteUnits'], 'Б,КБ,МБ,ГБ');
+    });
+
+    test('закреплённый канал убирает метку «Авто»', () {
+      final payload = jsonDecode(
+        TunnelNotificationPayload.encode(
+          node: node(),
+          l10n: AppLocalizationsRu(),
+          languageTag: 'ru',
+          isAuto: false,
+        ),
+      ) as Map<String, dynamic>;
+
+      expect(payload['autoLabel'], '');
+    });
+
+    test('заглушка страны «??» не уходит в уведомление', () {
+      final payload = encode(
+        target: node().copyWith(countryCode: '??'),
+      );
+
+      expect(payload['countryCode'], '');
+    });
+
+    test('простой режим заменяет название протокола человеческим', () {
+      final payload = jsonDecode(
+        TunnelNotificationPayload.encode(
+          node: node(),
+          l10n: AppLocalizationsRu(),
+          languageTag: 'ru',
+          mode: UiExperienceMode.simple,
+        ),
+      ) as Map<String, dynamic>;
+
+      expect(payload['protocolLabel'], AppLocalizationsRu().uxTermSmartAccess);
+    });
+
+    test('передаёт подписи качества канала, задержки и кнопки «Авто»', () {
+      final payload = encode();
+
+      expect(payload['pingUnit'], 'мс');
+      expect(payload['qualityDegraded'], 'Нестабильно');
+      expect(payload['qualityBad'], 'Нет связи');
+      expect(payload['autoButtonLabel'], 'Авто');
+    });
+
     test('локализует подписи на английский', () {
       final payload = encode(
         l10n: AppLocalizationsEn(),
@@ -85,6 +137,8 @@ void main() {
       expect(payload['stopLabel'], 'Stop');
       expect(payload['speedUnit'], 'Mbps');
       expect(payload['languageTag'], 'en');
+      expect(payload['autoLabel'], 'Auto');
+      expect(payload['byteUnits'], 'B,KB,MB,GB');
     });
   });
 }

@@ -7,7 +7,6 @@ library;
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/constants/split_tunnel_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../connection/models/local_rule_set_ref.dart';
 import '../models/route_check_result.dart';
@@ -18,11 +17,11 @@ import '../models/rule_action.dart';
 import '../models/rule_type.dart';
 import '../models/split_rule.dart';
 import '../models/split_tunnel_error.dart';
-import '../services/preset_rule_sets.dart';
 import '../services/regional_pack_catalog.dart';
 import '../services/route_checker.dart';
 import '../services/routing_snapshot_builder.dart';
 import '../services/smart_service_catalog.dart';
+import '../services/split_rule_edits.dart';
 import '../services/split_rule_validator.dart';
 import '../services/split_tunnel_storage.dart';
 
@@ -53,6 +52,7 @@ class SplitTunnelController extends ChangeNotifier {
   Set<String> _disabledPackIds = <String>{};
 
   List<RoutingPack> _providerPacks = const <RoutingPack>[];
+  String? _providerName; // провайдер загруженных списков (заголовок в UI)
   Map<String, LocalRuleSetRef> _syncedRuleSets =
       const <String, LocalRuleSetRef>{};
   Map<String, PackSyncStatus> _packStatuses = const <String, PackSyncStatus>{};
@@ -88,6 +88,9 @@ class SplitTunnelController extends ChangeNotifier {
 
   /// Пакеты, полученные из текущей подписки провайдера.
   List<RoutingPack> get providerPacks => _providerPacks;
+
+  /// Название провайдера, чьи пакеты показаны (null — неизвестно).
+  String? get providerName => _providerName;
 
   /// Все доступные пакеты (провайдера + выбранного региона + глобальные).
   List<RoutingPack> get availablePacks => List.unmodifiable([
@@ -198,6 +201,7 @@ class SplitTunnelController extends ChangeNotifier {
   /// Синхронизирует пакеты провайдера и статусы `.srs` из активной подписки.
   void syncProviderState({
     required List<RoutingPack> providerPacks,
+    String? providerName,
     Map<String, LocalRuleSetRef> ruleSetRefs =
         const <String, LocalRuleSetRef>{},
     Map<String, PackSyncStatus> statuses = const <String, PackSyncStatus>{},
@@ -207,6 +211,7 @@ class SplitTunnelController extends ChangeNotifier {
     bool? suggestedSplitDns,
   }) {
     _providerPacks = List.unmodifiable(providerPacks);
+    _providerName = providerName;
     _syncedRuleSets = Map.unmodifiable(ruleSetRefs);
     _packStatuses = Map.unmodifiable(statuses);
 
@@ -238,59 +243,19 @@ class SplitTunnelController extends ChangeNotifier {
     String rawInput,
     RuleAction action, {
     bool includeServiceCdn = true,
-  }) async {
-    final cleanDomain = SmartServiceCatalog.extractCleanDomain(rawInput);
-    if (cleanDomain == null) {
-      _setError(SplitTunnelError.invalidDomain);
-      return false;
-    }
-
-    final service = includeServiceCdn
-        ? SmartServiceCatalog.findByDomain(cleanDomain)
-        : null;
-    if (service != null) return applyServiceGroup(service, action);
-    return _upsertUserDomainRule(cleanDomain, action);
-  }
+  }) =>
+      _applyEdit(
+        SplitRuleEdits.addQuickSite(
+          _rules,
+          rawInput,
+          action,
+          includeServiceCdn: includeServiceCdn,
+        ),
+      );
 
   /// Добавляет или обновляет всю CDN-группу популярного сервиса.
-  Future<bool> applyServiceGroup(
-    SmartService service,
-    RuleAction action,
-  ) async {
-    final updated = RoutingSnapshotBuilder.upsertServiceGroup(
-      _rules,
-      service,
-      action,
-    );
-    if (updated == null) {
-      _setError(SplitTunnelError.limitReached);
-      return false;
-    }
-    _rules = updated;
-    await _commit();
-    return true;
-  }
-
-  Future<bool> _upsertUserDomainRule(String domain, RuleAction action) async {
-    final hasExisting = _rules.any(
-      (r) =>
-          !r.builtin && r.type == RuleType.domainSuffix && r.pattern == domain,
-    );
-    if (!hasExisting) {
-      final error = SplitRuleValidator.validate(
-        type: RuleType.domainSuffix,
-        pattern: domain,
-        existingRules: _rules,
-      );
-      if (error != null) {
-        _setError(error);
-        return false;
-      }
-    }
-    _rules = RoutingSnapshotBuilder.upsertSingleDomain(_rules, domain, action);
-    await _commit();
-    return true;
-  }
+  Future<bool> applyServiceGroup(SmartService service, RuleAction action) =>
+      _applyEdit(SplitRuleEdits.applyServiceGroup(_rules, service, action));
 
   /// Собирает 3-слойный [RoutingSnapshot] для `SingBoxConfigGenerator`.
   RoutingSnapshot buildRoutingSnapshot({
@@ -315,23 +280,9 @@ class SplitTunnelController extends ChangeNotifier {
     required String pattern,
     required RuleAction action,
   }) async {
-    final error = SplitRuleValidator.validate(
-      type: type,
-      pattern: pattern,
-      existingRules: _rules,
+    await _applyEdit(
+      SplitRuleEdits.add(_rules, type: type, pattern: pattern, action: action),
     );
-    if (error != null) return _setError(error);
-
-    _rules = [
-      ..._rules,
-      SplitRule(
-        id: 'user:${DateTime.now().microsecondsSinceEpoch}',
-        type: type,
-        pattern: SplitRuleValidator.normalizePattern(type, pattern),
-        action: action,
-      ),
-    ];
-    await _commit();
   }
 
   /// Обновляет существующее правило по идентификатору.
@@ -341,111 +292,70 @@ class SplitTunnelController extends ChangeNotifier {
     required String pattern,
     required RuleAction action,
   }) async {
-    if (!_rules.any((rule) => rule.id == id)) {
-      return _setError(SplitTunnelError.ruleNotFound);
-    }
-
-    final error = SplitRuleValidator.validate(
-      type: type,
-      pattern: pattern,
-      existingRules: _rules,
-      ignoreRuleId: id,
+    await _applyEdit(
+      SplitRuleEdits.update(
+        _rules,
+        id,
+        type: type,
+        pattern: pattern,
+        action: action,
+      ),
     );
-    if (error != null) return _setError(error);
-
-    _rules = [
-      for (final rule in _rules)
-        if (rule.id == id)
-          rule.copyWith(
-            type: type,
-            pattern: SplitRuleValidator.normalizePattern(type, pattern),
-            action: action,
-          )
-        else
-          rule,
-    ];
-    await _commit();
   }
 
   /// Удаляет правило по идентификатору.
   Future<void> removeRule(String id) async {
-    _rules = _rules.where((rule) => rule.id != id).toList();
-    await _commit();
+    await _applyEdit(SplitRuleEdits.remove(_rules, id));
   }
 
   /// Включает или выключает правило.
   Future<void> setRuleEnabled(String id, bool enabled) async {
-    _rules = [
-      for (final rule in _rules)
-        rule.id == id ? rule.copyWith(enabled: enabled) : rule,
-    ];
-    await _commit();
+    await _applyEdit(SplitRuleEdits.setEnabled(_rules, id, enabled));
   }
 
   /// Применяет пресет (идемпотентно).
   Future<void> applyPreset(String presetId) async {
-    final preset = PresetRuleSets.byId(presetId);
-    if (preset == null) return _setError(SplitTunnelError.presetUnknown);
-
-    final existingIds = _rules.map((rule) => rule.id).toSet();
-    final additions =
-        preset.rules.where((rule) => !existingIds.contains(rule.id)).toList();
-
-    final activeCount = _rules.where((rule) => rule.enabled).length;
-    if (activeCount + additions.length > SplitTunnelConstants.maxInlineRules) {
-      return _setError(SplitTunnelError.limitReached);
-    }
-
-    _rules = [..._rules, ...additions];
-    await _commit();
+    await _applyEdit(SplitRuleEdits.applyPreset(_rules, presetId));
   }
 
   /// Удаляет все правила пресета.
   Future<void> removePreset(String presetId) async {
-    final preset = PresetRuleSets.byId(presetId);
-    if (preset == null) return;
-    final presetIds = preset.rules.map((rule) => rule.id).toSet();
-    _rules = _rules.where((rule) => !presetIds.contains(rule.id)).toList();
-    await _commit();
+    await _applyEdit(SplitRuleEdits.removePreset(_rules, presetId));
   }
 
   /// Полностью ли применён пресет.
-  bool isPresetApplied(String presetId) {
-    final preset = PresetRuleSets.byId(presetId);
-    if (preset == null) return false;
-    return preset.rules.every(
-      (presetRule) =>
-          _rules.any((rule) => rule.id == presetRule.id && rule.enabled),
-    );
-  }
+  bool isPresetApplied(String presetId) =>
+      SplitRuleEdits.isPresetApplied(_rules, presetId);
 
   /// Применяет инлайн-правила провайдера из подписки (идемпотентно).
   Future<void> applyProviderRules(List<SplitRule> rules) async {
-    if (rules.isEmpty) return _setError(SplitTunnelError.noProviderRules);
-
-    final existingIds = _rules.map((rule) => rule.id).toSet();
-    final additions =
-        rules.where((rule) => !existingIds.contains(rule.id)).toList();
-    if (additions.isEmpty) {
-      _errorMessage = null;
-      _errorCode = null;
-      notifyListeners();
-      return;
-    }
-
-    final activeCount = _rules.where((rule) => rule.enabled).length;
-    if (activeCount + additions.length > SplitTunnelConstants.maxInlineRules) {
-      return _setError(SplitTunnelError.limitReached);
-    }
-
-    _rules = [..._rules, ...additions];
-    await _commit();
+    await _applyEdit(SplitRuleEdits.applyProviderRules(_rules, rules));
   }
 
   /// Удаляет все правила.
   Future<void> clearAll() async {
-    _rules = <SplitRule>[];
+    await _applyEdit(SplitRuleEdits.clear());
+  }
+
+  /// Применяет результат правки: ошибка → код ошибки, изменение → сохранение
+  /// и Zero-Drop reload. Возвращает `false`, только если правка отклонена.
+  Future<bool> _applyEdit(RuleEdit edit) async {
+    final error = edit.error;
+    if (error != null) {
+      _setError(error);
+      return false;
+    }
+    final next = edit.rules;
+    if (next == null) {
+      // Идемпотентная правка: правила не меняются, прошлая ошибка снимается.
+      _errorMessage = null;
+      _errorCode = null;
+      notifyListeners();
+      return true;
+    }
+    _rules = next;
     await _commit();
+    return true;
   }
 
   Future<void> _commit() async {

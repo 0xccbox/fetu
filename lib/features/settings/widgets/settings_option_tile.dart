@@ -1,4 +1,4 @@
-﻿import 'package:fetu/design_system/design_system.dart';
+import 'package:fetu/design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
 /// Элемент выбора опции внутри раскрывающегося блока настроек.
@@ -31,12 +31,9 @@ class SettingsOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final accent = AppColors.brandFor(Theme.of(context).brightness);
-    final textPrimary =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textPrimary = context.palette.textPrimary;
+    final textSecondary = context.palette.textSecondary;
 
     return Semantics(
       selected: selected,
@@ -85,7 +82,7 @@ class SettingsOptionTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: AppMotion.standard,
                   width: 22,
                   height: 22,
                   decoration: BoxDecoration(

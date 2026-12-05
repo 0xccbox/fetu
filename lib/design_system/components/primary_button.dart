@@ -77,7 +77,7 @@ class PrimaryButton extends StatelessWidget {
         ],
       ),
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.transparent,
         child: InkWell(
           onTap: isLoading ? null : onPressed,
           borderRadius: BorderRadius.circular(large ? 16 : 12),
@@ -98,7 +98,7 @@ class PrimaryButton extends StatelessWidget {
       height: 24,
       child: CircularProgressIndicator(
         strokeWidth: 3,
-        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+        valueColor: AlwaysStoppedAnimation<Color>(AppColors.white),
       ),
     );
   }
@@ -111,7 +111,7 @@ class PrimaryButton extends StatelessWidget {
         // Иконка
         Icon(
           isConnected ? Icons.power_off : Icons.power_settings_new,
-          color: Colors.white,
+          color: AppColors.white,
           size: large ? 24 : 20,
         ),
 
@@ -121,7 +121,7 @@ class PrimaryButton extends StatelessWidget {
         Text(
           label,
           style: (large ? AppTypography.h4 : AppTypography.labelLarge).copyWith(
-            color: Colors.white,
+            color: AppColors.white,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -169,7 +169,7 @@ class SecondaryButton extends StatelessWidget {
         ),
       ),
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.transparent,
         child: InkWell(
           onTap: onPressed,
           borderRadius: BorderRadius.circular(12),

@@ -10,14 +10,26 @@ library design_system;
 // ============================================================================
 // COMPONENTS
 // ============================================================================
+export 'components/anchored_popover.dart';
 export 'components/metric_card.dart';
+export 'components/popover_tile.dart';
 export 'components/primary_button.dart';
 export 'components/status_badge.dart';
+
+// ============================================================================
+// LAYOUT / MOTION
+// ============================================================================
+export 'layout/adaptive_body.dart';
+export 'layout/app_breakpoints.dart';
+export 'layout/app_frame.dart';
+export 'layout/app_scroll_behavior.dart';
+export 'motion/app_motion.dart';
 
 // ============================================================================
 // THEME
 // ============================================================================
 export 'theme/app_colors.dart';
+export 'theme/app_palette.dart';
 export 'theme/app_theme.dart';
 export 'theme/theme_controller.dart';
 

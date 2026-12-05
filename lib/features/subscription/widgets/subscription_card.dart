@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../design_system/theme/app_colors.dart';
+import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../models/provider_cabinet.dart';
 
@@ -39,20 +40,17 @@ class SubscriptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textPrimary = context.palette.textPrimary;
+    final textSecondary = context.palette.textSecondary;
     final accent =
         account.isExpired ? AppColors.statusError : AppColors.accentCool;
 
     return Card(
-      color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+      color: context.palette.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+          color: context.palette.border,
         ),
       ),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -86,9 +84,7 @@ class SubscriptionCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: account.traffic.usedFraction,
                   minHeight: 6,
-                  backgroundColor: isDark
-                      ? AppColors.darkSurfaceVariant
-                      : AppColors.lightSurfaceVariant,
+                  backgroundColor: context.palette.surfaceVariant,
                   valueColor: const AlwaysStoppedAnimation<Color>(
                     AppColors.accentCool,
                   ),
@@ -132,9 +128,7 @@ class SubscriptionCard extends StatelessWidget {
     String label, {
     Color? color,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textSecondary = context.palette.textSecondary;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(

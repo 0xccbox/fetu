@@ -135,4 +135,5 @@ flutter {
 
 dependencies {
     implementation files(libboxFile)
+    testImplementation 'junit:junit:4.13.2'
 }

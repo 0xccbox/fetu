@@ -1,0 +1,180 @@
+import 'package:fetu/l10n/app_localizations.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../servers/controllers/server_list_controller.dart';
+import '../../settings/controllers/settings_controller.dart';
+import '../../settings/models/ui_experience_mode.dart';
+import '../../subscription/controllers/providers_controller.dart';
+import '../../subscription/models/subscription.dart';
+import '../../subscription/screens/subscription_screen.dart';
+import '../../subscription/widgets/home_server_list.dart';
+import '../../subscription/widgets/server_location.dart';
+import '../../subscription/widgets/subscription_actions.dart';
+import '../controllers/connection_controller.dart';
+import '../controllers/home_selection_controller.dart';
+import '../controllers/node_protocol_preference_controller.dart';
+import '../models/connection_state.dart' as vpn;
+import 'provider_links_bar.dart';
+import 'smart_selection_button.dart';
+
+/// Секция одного провайдера на главном экране: его серверы, сообщение
+/// провайдера, кнопка умного выбора и действия подписки.
+///
+/// Тонкий оркестратор: все решения принимает [HomeSelectionController].
+/// Перестраивается только при смене состояния туннеля, выбора, списка
+/// серверов или предпочтений канала — метрики скорости его не трогают.
+class HomeProviderSection extends StatelessWidget {
+  /// Создаёт секцию провайдера с номером [index] в `ProvidersController.all`.
+  const HomeProviderSection({
+    super.key,
+    required this.index,
+    required this.selection,
+    required this.firstServerFocus,
+    required this.sectionAnchor,
+  });
+
+  /// Номер провайдера (0 — основной).
+  final int index;
+
+  /// Логика выбора и подключения сервера.
+  final HomeSelectionController selection;
+
+  /// Фокус первой строки основного провайдера.
+  final FocusNode firstServerFocus;
+
+  /// Якорь секции для прокрутки к серверам.
+  final GlobalKey sectionAnchor;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final providers = context.watch<ProvidersController>();
+    final servers = context.watch<ServerListController>();
+    // Подписка нужна, чтобы закреплённый канал сразу отражался в карточке.
+    context.watch<NodeProtocolPreferenceController>();
+    final state = context.select((ConnectionController c) => c.state);
+    // Смена активного узла, умного режима и канала перестраивает секцию.
+    context.select(
+      (ConnectionController c) => (
+        c.switchingNodeId,
+        c.currentNodeOrigin,
+        c.isCurrentNodeSmart,
+        c.currentNode?.protocol,
+      ),
+    );
+    final isAdvancedMode = context.select(
+      (SettingsController s) => s.mode == UiExperienceMode.advanced,
+    );
+
+    return ListenableBuilder(
+      listenable: selection,
+      builder: (context, _) {
+        final all = providers.all;
+        if (index >= all.length) {
+          return const SliverToBoxAdapter(child: SizedBox.shrink());
+        }
+        final c = all[index];
+        final subscription = c.subscription;
+        final expired = c.isExpired;
+        final current = selection.current;
+        final chosen = selection.selection;
+        final isSmartActive = selection.isSmartActive;
+        final showCurrent = selection.showCurrent;
+        final canChoose =
+            subscription != null && selection.canSelect(subscription);
+        final explicit =
+            !expired && chosen != null && identical(subscription, chosen.source)
+                ? chosen.node
+                : null;
+        // Без ручного выбора умный выбор опирается на последний сервер.
+        final selected = explicit ?? servers.defaultNode(subscription);
+        final providerMessage = subscription?.providerMessage;
+        final links = ProviderLinksBar.forBranding(subscription?.branding);
+        final isThisProviderActive =
+            current != null && selection.sourceOf(current) == subscription;
+        final isSmartSelected = (isThisProviderActive && isSmartActive) ||
+            (!showCurrent &&
+                chosen?.smart == true &&
+                selected != null &&
+                identical(selected, servers.lastSmartResult?.server.node) &&
+                identical(subscription, chosen?.source));
+        final smartButton = !expired &&
+                subscription != null &&
+                subscription.isSmartSelectionEnabled
+            ? SmartSelectionButton(
+                isSelected: isSmartSelected,
+                isLoading: servers.isMeasuring,
+                statusText: servers.lastSmartResult?.reasonText,
+                activeServerName: isThisProviderActive && isSmartActive
+                    ? serverDisplayName(current)
+                    : null,
+                onTap:
+                    canChoose ? () => _onSmartTap(context, subscription) : null,
+              )
+            : null;
+        final onAdd = providers.primary.restoreFailed
+            ? null
+            : () => addSubscriptionFlow(context);
+
+        return HomeServerList(
+          providerInfo: (providerMessage != null || links.isNotEmpty)
+              ? ProviderLinksBar(message: providerMessage, links: links)
+              : null,
+          updateStatus: subscriptionUpdateStatusMessage(l10n, c.refreshStatus),
+          subscription: subscription,
+          activeNode: isSmartActive ? null : current,
+          selectedNode:
+              state == vpn.ConnectionState.connecting ? chosen?.node : null,
+          firstServerFocus: firstServerFocus,
+          attachFocus: index == 0,
+          sectionAnchor: sectionAnchor,
+          loading: c.isLoading,
+          expired: expired,
+          restoreFailed: c.restoreFailed,
+          sessionOnly: c.sessionOnly,
+          smartSelectionWidget: smartButton,
+          subtitleForNode: isAdvancedMode ? advancedNodeSubtitle : null,
+          mode: isAdvancedMode
+              ? UiExperienceMode.advanced
+              : UiExperienceMode.simple,
+          protocolForNode: selection.protocolForNode,
+          actualProtocolForNode: selection.actualProtocolForNode,
+          onProtocolSelected: canChoose ? selection.chooseProtocol : null,
+          busyNodeId: context.read<ConnectionController>().switchingNodeId,
+          onSelected: canChoose ? selection.onServerTap : null,
+          onAdd: onAdd,
+          onRetry: c.restoreFailed ? c.initialize : null,
+          onRefresh:
+              c.subscriptionUrl == null || (c.restoreFailed && !c.sessionOnly)
+                  ? null
+                  : c.refresh,
+          onRemove: subscription == null
+              ? null
+              : () => removeSubscriptionFlow(context, target: c),
+          onManage: index == 0 && (expired || c.restoreFailed)
+              ? () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SubscriptionScreen(),
+                    ),
+                  )
+              : null,
+        );
+      },
+    );
+  }
+
+  /// Умный выбор: при отсутствии подходящего сервера показывает подсказку.
+  Future<void> _onSmartTap(BuildContext context, Subscription source) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final unavailableText =
+        AppLocalizations.of(context)!.smartSelectionUnavailable;
+    messenger.hideCurrentSnackBar();
+    final outcome = await selection.onSmartTap(source);
+    if (outcome != SmartSelectOutcome.unavailable || !context.mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(unavailableText)));
+  }
+}

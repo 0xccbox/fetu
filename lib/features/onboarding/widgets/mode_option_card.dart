@@ -2,6 +2,7 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../design_system/theme/app_colors.dart';
+import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../../settings/models/ui_experience_mode.dart';
 
@@ -31,11 +32,8 @@ class ModeOptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textPrimary = context.palette.textPrimary;
+    final textSecondary = context.palette.textSecondary;
     final accent = selected ? AppColors.accentCool : null;
 
     return Semantics(
@@ -43,12 +41,11 @@ class ModeOptionCard extends StatelessWidget {
       selected: selected,
       label: _isSimple ? l10n.modeSimpleTitle : l10n.modeAdvancedTitle,
       child: Card(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        color: context.palette.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: accent ??
-                (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+            color: accent ?? (context.palette.border),
             width: selected ? 2 : 1,
           ),
         ),

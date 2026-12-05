@@ -5,7 +5,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../motion/app_motion.dart';
 import 'app_colors.dart';
+import 'app_component_themes.dart';
 
 /// Основная тема приложения (тёмная).
 ///
@@ -13,6 +15,7 @@ import 'app_colors.dart';
 ThemeData get darkTheme => ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      pageTransitionsTheme: appPageTransitions,
 
       // ========================================================================
       // ЦВЕТОВАЯ СХЕМА
@@ -43,6 +46,14 @@ ThemeData get darkTheme => ThemeData(
       // ========================================================================
       scaffoldBackgroundColor: AppColors.darkBackground,
       dividerColor: AppColors.darkBorder,
+
+      // Единые компоненты: серый → зелёный (см. AppComponentThemes)
+      switchTheme: AppComponentThemes.switchTheme(Brightness.dark),
+      checkboxTheme: AppComponentThemes.checkboxTheme(Brightness.dark),
+      radioTheme: AppComponentThemes.radioTheme(Brightness.dark),
+      dialogTheme: AppComponentThemes.dialogTheme(Brightness.dark),
+      snackBarTheme: AppComponentThemes.snackBarTheme(Brightness.dark),
+      progressIndicatorTheme: AppComponentThemes.progressTheme(Brightness.dark),
 
       // ========================================================================
       // КАРТОЧКИ
@@ -139,6 +150,7 @@ ThemeData get darkTheme => ThemeData(
 ThemeData get lightTheme => ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      pageTransitionsTheme: appPageTransitions,
 
       // ========================================================================
       // ЦВЕТОВАЯ СХЕМА
@@ -169,6 +181,15 @@ ThemeData get lightTheme => ThemeData(
       // ========================================================================
       scaffoldBackgroundColor: AppColors.lightBackground,
       dividerColor: AppColors.lightBorder,
+
+      // Единые компоненты: серый → зелёный (см. AppComponentThemes)
+      switchTheme: AppComponentThemes.switchTheme(Brightness.light),
+      checkboxTheme: AppComponentThemes.checkboxTheme(Brightness.light),
+      radioTheme: AppComponentThemes.radioTheme(Brightness.light),
+      dialogTheme: AppComponentThemes.dialogTheme(Brightness.light),
+      snackBarTheme: AppComponentThemes.snackBarTheme(Brightness.light),
+      progressIndicatorTheme:
+          AppComponentThemes.progressTheme(Brightness.light),
 
       // ========================================================================
       // КАРТОЧКИ

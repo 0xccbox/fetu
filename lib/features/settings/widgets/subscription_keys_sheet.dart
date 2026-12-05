@@ -28,9 +28,7 @@ class SubscriptionKeysSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final textPrimary =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textPrimary = context.palette.textPrimary;
 
     return Padding(
       padding: EdgeInsets.only(

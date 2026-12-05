@@ -3,4 +3,26 @@
     <string name="notification_channel_name">VPN status</string>
     <string name="notification_channel_description">Active tunnel, server and speed</string>
     <string name="notification_stop">Stop</string>
+
+    <!-- Quick settings tile -->
+    <string name="tile_label">Fetu</string>
+    <string name="tile_state_on">VPN is on</string>
+    <string name="tile_state_off">Off</string>
+    <string name="tile_state_connecting">Connecting…</string>
+
+    <!-- Home screen widget -->
+    <string name="widget_description">VPN status and one-tap switch</string>
+    <string name="widget_state_on">VPN is on</string>
+    <string name="widget_state_off">VPN is off</string>
+    <string name="widget_state_connecting">Connecting…</string>
+    <string name="widget_hint_on">Protected</string>
+    <string name="widget_hint_off">Tap to turn on</string>
+    <string name="widget_action_on">Turn VPN on</string>
+    <string name="widget_action_off">Turn VPN off</string>
+
+    <!-- App icon shortcuts -->
+    <string name="shortcut_connect_short">Connect</string>
+    <string name="shortcut_connect_long">Connect VPN</string>
+    <string name="shortcut_disconnect_short">Disconnect</string>
+    <string name="shortcut_disconnect_long">Disconnect VPN</string>
 </resources>

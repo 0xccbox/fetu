@@ -1,19 +1,19 @@
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../design_system/theme/app_colors.dart';
-import '../../../../design_system/typography/app_typography.dart';
+import '../../../../design_system/design_system.dart';
+import '../../settings/widgets/settings_card.dart';
 import '../models/route_check_result.dart';
 import '../models/rule_action.dart';
 import '../services/regional_pack_catalog.dart';
 import '../services/smart_service_catalog.dart';
 import 'rule_l10n.dart';
 
-/// Карточка быстрого добавления сайта/сервиса и 1-тап проверки маршрута.
+/// Карточка «добавить сайт»: одно поле и два понятных действия.
 ///
-/// Пользователь может вставить любую ссылку (`https://m.youtube.com/watch?v=...`)
-/// или начать вводить название сервиса («ютуб», «chatgpt») — карточка сразу
-/// покажет, куда сейчас идёт сайт, и даст кнопки «Через VPN» / «Напрямую».
+/// Пользователь вставляет ссылку или пишет название сервиса («ютуб»,
+/// «chatgpt»). Карточка показывает, куда сайт идёт сейчас, и предлагает
+/// «Через VPN» или «Напрямую». Пока поле пустое, показывается только оно.
 class QuickSiteActionCard extends StatefulWidget {
   /// Создаёт карточку.
   const QuickSiteActionCard({
@@ -21,7 +21,6 @@ class QuickSiteActionCard extends StatefulWidget {
     required this.onCheckRoute,
     required this.onAddSite,
     required this.onPickCatalogApp,
-    required this.showBlockAction,
   });
 
   /// Колбэк проверки маршрута (чистый синхронный запрос к контроллеру).
@@ -34,13 +33,11 @@ class QuickSiteActionCard extends StatefulWidget {
   final Future<bool> Function(SmartService app, RuleAction action)
       onPickCatalogApp;
 
-  /// Показывать ли кнопку «Заблокировать» (Advanced-режим).
-  final bool showBlockAction;
-
   @override
   State<QuickSiteActionCard> createState() => _QuickSiteActionCardState();
 }
 
+/// Состояние поля ввода: текст запроса и очистка после добавления.
 class _QuickSiteActionCardState extends State<QuickSiteActionCard> {
   final TextEditingController _inputController = TextEditingController();
   String _query = '';
@@ -51,148 +48,128 @@ class _QuickSiteActionCardState extends State<QuickSiteActionCard> {
     super.dispose();
   }
 
+  /// Очищает поле и сбрасывает проверку маршрута.
+  void _clear() {
+    _inputController.clear();
+    setState(() => _query = '');
+  }
+
+  /// Добавляет введённый сайт с действием [action]; поле очищается при успехе.
   Future<void> _submitSite(RuleAction action) async {
     final text = _query.trim();
     if (text.isEmpty) return;
     final ok = await widget.onAddSite(text, action);
-    if (ok && mounted) {
-      _inputController.clear();
-      setState(() => _query = '');
-    }
+    if (ok && mounted) _clear();
   }
 
-  Future<void> _submitCatalogApp(SmartService app, RuleAction action) async {
-    final ok = await widget.onPickCatalogApp(app, action);
-    if (ok && mounted) {
-      _inputController.clear();
-      setState(() => _query = '');
-    }
+  /// Добавляет сервис из каталога со всеми его доменами и CDN.
+  Future<void> _submitCatalogApp(SmartService app) async {
+    final ok = await widget.onPickCatalogApp(app, app.suggestedAction);
+    if (ok && mounted) _clear();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
-    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final textPrimary =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final scheme = Theme.of(context).colorScheme;
+    final query = _query.trim();
+    final checkResult = query.isNotEmpty ? widget.onCheckRoute(query) : null;
+    final suggestions = query.isNotEmpty
+        ? SmartServiceCatalog.search(query, limit: 3)
+        : const <SmartService>[];
 
-    final checkResult =
-        _query.trim().isNotEmpty ? widget.onCheckRoute(_query) : null;
-    final suggestions = _query.trim().isNotEmpty
-        ? SmartServiceCatalog.search(_query, limit: 4)
-        : SmartServiceCatalog.all.take(5).toList(growable: false);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _inputController,
-            onChanged: (value) => setState(() => _query = value),
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
-              isDense: true,
-              prefixIcon: const Icon(Icons.search_rounded, size: 20),
-              suffixIcon: _query.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      onPressed: () {
-                        _inputController.clear();
-                        setState(() => _query = '');
-                      },
-                    )
-                  : null,
-              hintText: l10n.routingQuickInputHint,
-              hintStyle: AppTypography.bodySmall.copyWith(color: textSecondary),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: border),
+    return SettingsCard(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _inputController,
+              onChanged: (value) => setState(() => _query = value),
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                fillColor: scheme.onSurface.withOpacity(0.06),
+                prefixIcon: const Icon(Icons.add_link_rounded, size: 20),
+                suffixIcon: query.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: _clear,
+                      )
+                    : null,
+                hintText: l10n.routingQuickInputHint,
+                hintStyle: AppTypography.bodySmall.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
-          ),
-          if (checkResult != null) ...[
-            const SizedBox(height: 10),
-            _RouteCheckBanner(
-              result: checkResult,
-              textPrimary: textPrimary,
-              textSecondary: textSecondary,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: () => _submitSite(RuleAction.proxy),
-                  icon: const Icon(Icons.vpn_lock_rounded, size: 16),
-                  label: Text(l10n.routingQuickActionProxy),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: () => _submitSite(RuleAction.direct),
-                  icon: const Icon(Icons.bolt_rounded, size: 16),
-                  label: Text(l10n.routingQuickActionDirect),
-                ),
-                if (widget.showBlockAction)
-                  OutlinedButton.icon(
-                    onPressed: () => _submitSite(RuleAction.block),
-                    icon: const Icon(Icons.block_rounded, size: 16),
-                    label: Text(l10n.routingQuickActionBlock),
-                  ),
-              ],
-            ),
-          ],
-          if (suggestions.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final service in suggestions)
-                  ActionChip(
-                    avatar: const Icon(Icons.add_rounded, size: 16),
-                    label: Text(
-                      service.name,
-                      style: AppTypography.caption.copyWith(color: textPrimary),
-                    ),
-                    onPressed: () => _submitCatalogApp(
-                      service,
-                      service.suggestedAction,
+            if (checkResult != null) ...[
+              const SizedBox(height: 10),
+              _RouteCheckBanner(result: checkResult),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => _submitSite(RuleAction.proxy),
+                      icon: const Icon(Icons.vpn_lock_rounded, size: 18),
+                      label: Text(l10n.routingQuickActionProxy),
                     ),
                   ),
-              ],
-            ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => _submitSite(RuleAction.direct),
+                      icon: const Icon(Icons.bolt_rounded, size: 18),
+                      label: Text(l10n.routingQuickActionDirect),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (suggestions.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final service in suggestions)
+                    ActionChip(
+                      avatar: const Icon(Icons.add_rounded, size: 16),
+                      label: Text(service.name),
+                      onPressed: () => _submitCatalogApp(service),
+                    ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
+/// Одна строка-вывод: куда сайт идёт сейчас и почему.
 class _RouteCheckBanner extends StatelessWidget {
-  const _RouteCheckBanner({
-    required this.result,
-    required this.textPrimary,
-    required this.textSecondary,
-  });
+  const _RouteCheckBanner({required this.result});
 
   final RouteCheckResult result;
-  final Color textPrimary;
-  final Color textSecondary;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
+    final brand = AppColors.brandFor(Theme.of(context).brightness);
     final statusText = switch (result.action) {
       RuleAction.proxy => l10n.routingCheckResultProxy(result.domain),
       RuleAction.direct => l10n.routingCheckResultDirect(result.domain),
@@ -209,39 +186,54 @@ class _RouteCheckBanner extends StatelessWidget {
       RouteMatchSource.packRule => l10n.routingCheckSourcePack(packLabel),
       RouteMatchSource.defaultMode => l10n.routingCheckSourceMode,
     };
-    final accent = switch (result.action) {
-      RuleAction.proxy => AppColors.accentCool,
-      RuleAction.direct => AppColors.statusConnected,
-      RuleAction.block => AppColors.statusError,
-    };
+    final viaVpn = result.action == RuleAction.proxy;
 
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: accent.withOpacity(0.10),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: accent.withOpacity(0.35)),
+        color: viaVpn
+            ? brand.withOpacity(0.12)
+            : scheme.onSurface.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '$statusText ($sourceText)',
-            style: AppTypography.bodySmall.copyWith(
-              color: textPrimary,
-              fontWeight: FontWeight.w600,
+          Icon(
+            viaVpn ? Icons.vpn_lock_rounded : Icons.bolt_rounded,
+            size: 20,
+            color: viaVpn ? brand : scheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  statusText,
+                  style: AppTypography.bodySmall.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  sourceText,
+                  style: AppTypography.caption.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                if (result.hasServiceGroup)
+                  Text(
+                    l10n.routingServiceGroupHint(
+                      result.recognizedServiceName!,
+                      result.serviceDomains.length,
+                    ),
+                    style: AppTypography.caption.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (result.hasServiceGroup) ...[
-            const SizedBox(height: 4),
-            Text(
-              l10n.routingServiceGroupHint(
-                result.recognizedServiceName!,
-                result.serviceDomains.length,
-              ),
-              style: AppTypography.caption.copyWith(color: textSecondary),
-            ),
-          ],
         ],
       ),
     );

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../design_system/theme/app_colors.dart';
+import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 
 /// Ряд настроек с названием и текущим значением (режимы, переходы).
@@ -32,11 +32,8 @@ class SettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textPrimary = context.palette.textPrimary;
+    final textSecondary = context.palette.textSecondary;
 
     return Semantics(
       button: onTap != null,
@@ -44,8 +41,12 @@ class SettingsRow extends StatelessWidget {
       child: ListTile(
         onTap: onTap,
         leading: leading,
+        // Единая высота всех рядов настроек (с описанием и без).
+        minTileHeight: 68,
         title: Text(
           title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: AppTypography.labelLarge.copyWith(
             color: textPrimary,
             fontWeight: FontWeight.w700,
@@ -55,6 +56,8 @@ class SettingsRow extends StatelessWidget {
             ? null
             : Text(
                 subtitle!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: AppTypography.caption.copyWith(color: textSecondary),
               ),
         trailing: onTap != null && trailing == null

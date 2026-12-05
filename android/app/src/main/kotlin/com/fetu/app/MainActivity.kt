@@ -1,13 +1,21 @@
 package com.fetu.app
 
 import android.app.Activity
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import com.fetu.app.notification.NotificationPermission
 import io.nekohasekai.libbox.Libbox
 
 /** Связывает Flutter Platform Channel с нативным VPN-сервисом libbox. */
@@ -17,6 +25,41 @@ class MainActivity : FlutterActivity() {
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingConnectConfig: String? = null
     private var pendingConnectResult: MethodChannel.Result? = null
+
+    /**
+     * Отложенный ответ `reloadConfig`: закрывается только когда нативный слой
+     * реально применил (или отверг) конфиг — Dart-откат срабатывает по факту.
+     */
+    private var pendingReloadResult: MethodChannel.Result? = null
+
+    /** Канал «оболочки»: быстрые действия, уведомления, плитка (Android-специфика). */
+    private val shell = ShellChannelHandler(this) { live ->
+        dispatchToService(FetuVpnService.ACTION_UPDATE_SESSION, null, null, live)
+    }
+
+    private var resumed = false
+    private var lastMetricsPushAt = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        FetuVpnService.appContext = applicationContext
+        shell.handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        shell.handleIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+    }
+
+    override fun onPause() {
+        resumed = false
+        super.onPause()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -31,8 +74,13 @@ class MainActivity : FlutterActivity() {
             }
         }
         FetuVpnService.onMetricsUpdated = { metrics ->
-            runOnUiThread {
-                channel?.invokeMethod("onMetricsUpdated", metrics)
+            // В фоне метрики нужны Flutter редко: шторку рисует сервис сам.
+            val now = SystemClock.elapsedRealtime()
+            if (resumed || now - lastMetricsPushAt >= BACKGROUND_METRICS_MS) {
+                lastMetricsPushAt = now
+                runOnUiThread {
+                    channel?.invokeMethod("onMetricsUpdated", metrics)
+                }
             }
         }
         FetuVpnService.onError = { error ->
@@ -40,6 +88,11 @@ class MainActivity : FlutterActivity() {
                 channel?.invokeMethod("onError", error)
             }
         }
+        FetuVpnService.onReloadResult = { success, error ->
+            runOnUiThread { resolvePendingReload(success, error) }
+        }
+
+        shell.attach(flutterEngine)
 
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -60,11 +113,8 @@ class MainActivity : FlutterActivity() {
                     val config = (call.arguments as? Map<*, *>)?.get("config") as? String
                     if (config.isNullOrBlank()) {
                         result.error("INVALID_ARGUMENT", "VPN configuration is required", null)
-                    } else if (FetuVpnService.currentStatus != "connected") {
-                        result.error("NOT_RUNNING", "VPN service is not running", null)
                     } else {
-                        dispatchToService(FetuVpnService.ACTION_RELOAD, config)
-                        result.success(null)
+                        handleReload(config, result)
                     }
                 }
 
@@ -90,8 +140,54 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                // Фоновая живучесть (Xiaomi/Huawei/Samsung и энергосбережение).
+                "requestIgnoreBatteryOptimizations" -> {
+                    result.success(requestIgnoreBatteryOptimizations())
+                }
+
+                "isIgnoringBatteryOptimizations" -> {
+                    result.success(isIgnoringBatteryOptimizations())
+                }
+
+                "openVendorAutostartSettings" -> {
+                    openVendorAutostartSettings()
+                    result.success(null)
+                }
+
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    /**
+     * Reload допустим, пока сервис жив (connected/connecting/error), в том
+     * числе после сбоя ядра — сервис восстанавливается через ACTION_RELOAD.
+     */
+    private fun handleReload(config: String, result: MethodChannel.Result) {
+        if (pendingReloadResult != null) {
+            result.error("RELOAD_IN_PROGRESS", "Another reload is already running", null)
+            return
+        }
+        val status = FetuVpnService.currentStatus
+        if (status == "disconnected") {
+            result.error("NOT_RUNNING", "VPN service is not running", null)
+            return
+        }
+        val dispatched = dispatchToService(FetuVpnService.ACTION_RELOAD, config)
+        if (dispatched) {
+            pendingReloadResult = result
+        } else {
+            result.error("DISPATCH_FAILED", "VPN service is unreachable", null)
+        }
+    }
+
+    private fun resolvePendingReload(success: Boolean, error: String?) {
+        val pending = pendingReloadResult ?: return
+        pendingReloadResult = null
+        if (success) {
+            pending.success(null)
+        } else {
+            pending.error("RELOAD_FAILED", error ?: "live reload failed", null)
         }
     }
 
@@ -166,8 +262,19 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    private fun dispatchToService(action: String, config: String?, session: String? = null) {
-        try {
+    /** Возвращает успех доставки интента сервису. */
+    private fun dispatchToService(
+        action: String,
+        config: String?,
+        session: String? = null,
+        live: String? = null,
+    ): Boolean {
+        // Без разрешения на уведомления шторка VPN остаётся пустой (Android 13+).
+        // Просим его после согласия на VPN, когда системный диалог уже закрыт.
+        if (action == FetuVpnService.ACTION_CONNECT) {
+            NotificationPermission.requestIfNeeded(this)
+        }
+        return try {
             val intent = Intent(this, FetuVpnService::class.java).apply {
                 this.action = action
                 if (config != null) {
@@ -176,14 +283,106 @@ class MainActivity : FlutterActivity() {
                 if (session != null) {
                     putExtra(FetuVpnService.EXTRA_SESSION, session)
                 }
+                if (live != null) {
+                    putExtra(FetuVpnService.EXTRA_LIVE, live)
+                }
             }
             if (action == FetuVpnService.ACTION_CONNECT && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(intent)
             } else {
                 startService(intent)
             }
+            true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to dispatch action $action to FetuVpnService: ${e.message}", e)
+            false
+        }
+    }
+
+    /**
+     * Просит систему исключить приложение из агрессивного энергосбережения —
+     * иначе на Xiaomi/Huawei/Samsung фоновый VPN-сервис убивается «оптимизатором».
+     *
+     * Returns: true, если диалог показан или исключение уже выдано.
+     */
+    private fun requestIgnoreBatteryOptimizations(): Boolean {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        if (powerManager?.isIgnoringBatteryOptimizations(packageName) == true) {
+            return true
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
+        return try {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+            intent.data = Uri.parse("package:$packageName")
+            startActivity(intent)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Battery optimization dialog unavailable: ${e.javaClass.simpleName}")
+            openBatteryOptimizationSettings()
+        }
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            powerManager.isIgnoringBatteryOptimizations(packageName)
+        } else {
+            true
+        }
+    }
+
+    /** Открывает общий список приложений с настройкой оптимизации батареи. */
+    private fun openBatteryOptimizationSettings(): Boolean {
+        return try {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Battery settings unavailable: ${e.javaClass.simpleName}")
+            false
+        }
+    }
+
+    /**
+     * Открывает вендорские настройки автозапуска (MIUI/Huawei/One UI),
+     * чтобы пользователь вручную разрешил приложению жить в фоне.
+     */
+    private fun openVendorAutostartSettings() {
+        val candidates = listOf(
+            // Xiaomi MIUI: «Автозапуск».
+            ComponentName(
+                "com.miui.securitycenter",
+                "com.miui.permcenter.autostart.AutoStartManagementActivity",
+            ),
+            // Huawei EMUI: «Protected apps».
+            ComponentName(
+                "com.huawei.systemmanager",
+                "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+            ),
+            // Samsung One UI: управление энергосбережением приложения.
+            ComponentName(
+                "com.samsung.android.lool",
+                "com.samsung.android.sm.battery.ui.BatteryActivity",
+            ),
+        )
+        for (component in candidates) {
+            val intent = Intent().setComponent(component)
+            try {
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+                // Вендорская активность не найдена — пробуем следующую.
+            }
+        }
+        // Фолбэк: карточка приложения в системных настройках.
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName"),
+                ),
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Vendor autostart settings unavailable: ${e.javaClass.simpleName}")
         }
     }
 
@@ -192,7 +391,9 @@ class MainActivity : FlutterActivity() {
             FetuVpnService.onStatusChanged = null
             FetuVpnService.onMetricsUpdated = null
             FetuVpnService.onError = null
+            FetuVpnService.onReloadResult = null
             channel = null
+            shell.detach()
         }
         super.onDestroy()
     }
@@ -200,6 +401,7 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val TAG = "MainActivity"
         const val CHANNEL = "com.fetu.app/method_channel"
+        const val BACKGROUND_METRICS_MS = 5_000L
         const val REQUEST_VPN_PERMISSION = 4101
     }
 }

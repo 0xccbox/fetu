@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../design_system/motion/app_motion.dart';
+import '../../../../design_system/theme/app_colors.dart';
+
 /// Базовый контейнер-карточка для группы настроек.
 class SettingsCard extends StatelessWidget {
   /// Создаёт карточку с единым скруглением и обводкой.
@@ -16,7 +19,7 @@ class SettingsCard extends StatelessWidget {
       child: Material(
         color: theme.colorScheme.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(
             color: theme.dividerColor.withOpacity(0.35),
           ),
@@ -29,35 +32,48 @@ class SettingsCard extends StatelessWidget {
 }
 
 /// Фирменный бейдж-иконка слева от названия пункта настроек.
+///
+/// Единая палитра: серый в покое и зелёный, когда настройка включена —
+/// как значки каналов и серверов на главном экране.
 class SettingsIconBadge extends StatelessWidget {
-  /// Создаёт скруглённую иконку с полупрозрачным акцентным фоном.
+  /// Создаёт скруглённую иконку с нейтральным или активным (зелёным) фоном.
   const SettingsIconBadge({
     super.key,
     required this.icon,
-    required this.color,
+    this.active = false,
     this.size = 20,
   });
 
   /// Отображаемая иконка.
   final IconData icon;
 
-  /// Акцентный цвет иконки и фона.
-  final Color color;
+  /// Включена ли настройка (подсвечивает бейдж зелёным).
+  final bool active;
 
   /// Размер иконки.
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final brand = AppColors.brandFor(theme.brightness);
+    return AnimatedContainer(
+      duration: AppMotion.standard,
       width: 38,
       height: 38,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(10),
+        color: active
+            ? brand.withOpacity(0.14)
+            : scheme.onSurface.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(icon, color: color, size: size),
+      child: Icon(
+        icon,
+        color: active ? brand : scheme.onSurfaceVariant,
+        size: size,
+      ),
     );
   }
 }

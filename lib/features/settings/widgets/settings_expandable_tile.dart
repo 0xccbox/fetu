@@ -51,11 +51,8 @@ class _SettingsExpandableTileState extends State<SettingsExpandableTile>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final textPrimary =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textPrimary = context.palette.textPrimary;
+    final textSecondary = context.palette.textSecondary;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -97,8 +94,8 @@ class _SettingsExpandableTileState extends State<SettingsExpandableTile>
                 const SizedBox(width: 8),
                 AnimatedRotation(
                   turns: _isExpanded ? 0.5 : 0.0,
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeInOutCubic,
+                  duration: AppMotion.medium,
+                  curve: AppMotion.emphasizedCurve,
                   child: Icon(
                     Icons.keyboard_arrow_down_rounded,
                     color: textSecondary,
@@ -110,8 +107,8 @@ class _SettingsExpandableTileState extends State<SettingsExpandableTile>
           ),
         ),
         AnimatedSize(
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeInOutCubic,
+          duration: AppMotion.medium,
+          curve: AppMotion.emphasizedCurve,
           alignment: Alignment.topCenter,
           child: _isExpanded
               ? Column(

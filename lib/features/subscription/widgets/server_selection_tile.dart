@@ -234,7 +234,7 @@ class _FlagTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
+      duration: AppMotion.medium,
       width: 46,
       height: 46,
       decoration: BoxDecoration(

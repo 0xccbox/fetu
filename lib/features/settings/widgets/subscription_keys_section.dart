@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../design_system/theme/app_colors.dart';
+import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../controllers/settings_controller.dart';
 import '../models/subscription_keys.dart';
@@ -83,9 +84,7 @@ class _SubscriptionKeysSectionState extends State<SubscriptionKeysSection> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textSecondary = context.palette.textSecondary;
     final controller = context.watch<SettingsController>();
 
     return Padding(

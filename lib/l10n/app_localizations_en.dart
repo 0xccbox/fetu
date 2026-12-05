@@ -46,6 +46,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationSpeedUnit => 'Mbps';
 
   @override
+  String get notificationByteUnits => 'B,KB,MB,GB';
+
+  @override
+  String get settingsQuickTileManualHint =>
+      'Open quick settings, tap Edit and drag the Fetu tile in';
+
+  @override
+  String get settingsQuickTileAdd => 'Add';
+
+  @override
+  String get notificationQualityDegraded => 'Unstable';
+
+  @override
+  String get settingsNotificationsSubtitle =>
+      'Shade card with speed and a Stop button';
+
+  @override
+  String get settingsQuickTileSubtitle =>
+      'Turn VPN on with one tap from quick settings';
+
+  @override
+  String get settingsNotificationsOn => 'On';
+
+  @override
+  String get settingsQuickTileAdded => 'Tile added';
+
+  @override
+  String get settingsNotificationsEnable => 'Turn on';
+
+  @override
+  String get settingsQuickTileTitle => 'Quick settings tile';
+
+  @override
+  String get settingsNotificationsTitle => 'Notifications';
+
+  @override
+  String get notificationPingUnit => 'ms';
+
+  @override
+  String get notificationQualityBad => 'No connection';
+
+  @override
   String get homeTooltipSubscription => 'Subscription';
 
   @override
@@ -234,7 +276,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsThemeLabel => 'Theme';
 
   @override
-  String get settingsLanguageLabel => 'Interface language';
+  String get settingsLanguageLabel => 'Language';
 
   @override
   String get languageSystem => 'System';
@@ -246,7 +288,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageEnglish => 'English';
 
   @override
-  String get settingsModeLabel => 'Interface mode';
+  String get settingsModeLabel => 'Mode';
 
   @override
   String get settingsAboutDetails =>
@@ -266,10 +308,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSplitSubtitle =>
-      'Route specific sites and apps through or around VPN';
+      'What goes through VPN and what stays direct';
 
   @override
-  String get settingsSectionSubscriptionKeys => 'Subscription keys (vpn://)';
+  String get settingsSectionSubscriptionKeys => 'Subscription keys';
 
   @override
   String get settingsKeysHint =>
@@ -304,8 +346,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDiagnosticsTitle => 'Diagnostics';
 
   @override
-  String get settingsDiagnosticsSubtitle =>
-      'Real-Delay, tunnel telemetry, diagnostic report';
+  String get settingsDiagnosticsSubtitle => 'Latency, stats and report';
 
   @override
   String get settingsSectionAbout => 'About';
@@ -1065,25 +1106,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingSectionMode => 'Routing mode';
 
   @override
-  String get routingModeGlobalTitle => 'All traffic via VPN';
+  String get routingModeGlobalTitle => 'Everything via VPN';
 
   @override
-  String get routingModeGlobalDesc =>
-      'Maximum privacy for every website and app';
+  String get routingModeGlobalDesc => 'Maximum privacy, no exceptions';
 
   @override
   String get routingModeSmartTitle => 'Smart access';
 
   @override
   String get routingModeSmartDesc =>
-      'Local sites, banks and home devices go direct; everything else via VPN';
+      'Local sites and banks go direct, the rest via VPN';
 
   @override
   String get routingModeSelectiveTitle => 'Selected only';
 
   @override
   String get routingModeSelectiveDesc =>
-      'Everything goes direct; only chosen services go via VPN';
+      'Everything direct, only chosen items via VPN';
 
   @override
   String get routingModeGlobalShort => 'All VPN';
@@ -1116,7 +1156,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingRegionLabel => 'Your country';
 
   @override
-  String get routingRegionGlobal => 'Global (no regional bypass)';
+  String get routingRegionGlobal => 'Worldwide';
 
   @override
   String get routingRegionRu => 'Russia';
@@ -1143,8 +1183,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingBypassLanTitle => 'Local network direct';
 
   @override
-  String get routingBypassLanDesc =>
-      'Router, printers, smart home and local devices keep working smoothly';
+  String get routingBypassLanDesc => 'Router, printers and smart home';
 
   @override
   String get routingSplitDnsTitle => 'Smart DNS';
@@ -1159,8 +1198,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get routingPackRegionDesc =>
-      'Local websites and banking work directly at full speed';
+  String get routingPackRegionDesc => 'Work directly at full speed';
 
   @override
   String get routingPackAdsTitle => 'Ads & trackers blocker';
@@ -1172,8 +1210,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingPackAiTitle => 'AI services';
 
   @override
-  String get routingPackAiDesc =>
-      'ChatGPT, Claude, Gemini, Midjourney — via VPN';
+  String get routingPackAiDesc => 'ChatGPT, Claude, Gemini — via VPN';
 
   @override
   String get routingPackStreamingTitle => 'Video & social';
@@ -1187,7 +1224,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routingPackProviderInlineDesc =>
-      'Curated routing list from your subscription';
+      'Routing list from your subscription';
 
   @override
   String get routingPackProviderDefaultDesc =>
@@ -1209,8 +1246,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingPackStatusInline => 'built-in';
 
   @override
-  String get routingQuickInputHint =>
-      'Paste a link or service name (YouTube, bank.com...)';
+  String get routingQuickInputHint => 'Link or site name';
 
   @override
   String routingCheckResultProxy(String domain) {
@@ -1258,14 +1294,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get routingEmptyExceptions =>
-      'No personal exceptions yet.\nPaste any link above to route a site via VPN or direct.';
+  String get routingEmptyExceptions => 'Nothing here yet. Add a site above.';
 
   @override
   String get networkRoamingTitle => 'Networks & roaming';
 
   @override
-  String get networkRoamingSubtitle => 'Wi-Fi ↔ Cellular auto-adaptation';
+  String get networkRoamingSubtitle => 'Switching between Wi-Fi and mobile';
+
+  @override
+  String get settingsBackgroundProtectionTitle => 'Background work';
+
+  @override
+  String get settingsBackgroundProtectionSubtitle =>
+      'Battery-saving exclusion and autostart';
+
+  @override
+  String get settingsBackgroundProtectionValue => 'Open';
 
   @override
   String get networkRoamingCurrentTitle => 'Current network';
@@ -1275,15 +1320,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get networkRoamingSmartDesc =>
-      'Seamlessly adapts connection and MTU when moving between Wi-Fi and mobile data';
+      'Smoothly switches between Wi-Fi and mobile data';
 
   @override
-  String get networkRoamingCellularStealthTitle =>
-      'Cellular stealth protection';
+  String get networkRoamingCellularStealthTitle => 'Mobile network protection';
 
   @override
   String get networkRoamingCellularStealthDesc =>
-      'Prioritizes TCP stealth on cellular to bypass carrier UDP throttling';
+      'Reliable channel when UDP is blocked';
 
   @override
   String get networkRoamingTrustedTitle => 'Trusted network';
@@ -1322,10 +1366,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get networkRoamingHistoryCleared => 'Network memory cleared';
 
   @override
-  String get networkRoamingStatusActive => 'Adaptive';
+  String get networkRoamingStatusActive => 'On';
 
   @override
-  String get networkRoamingStatusOff => 'Disabled';
+  String get networkRoamingStatusOff => 'Off';
 
   @override
   String get appNameFull => 'Fetu VPN';
@@ -1373,4 +1417,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeStatPing => 'Ping';
+
+  @override
+  String get popoverMoreRules => 'Rules and sites';
+
+  @override
+  String get popoverMoreNetworks => 'Current network and history';
+
+  @override
+  String get popoverMoreReport => 'Detailed report';
+
+  @override
+  String get modeSimpleHint => 'Everything is automatic, no technical terms';
+
+  @override
+  String get modeAdvancedHint => 'Protocols, latency and detailed stats';
+
+  @override
+  String get settingsSplitTitle => 'Split tunneling';
+
+  @override
+  String get modeSimpleShort => 'Simple';
+
+  @override
+  String get modeAdvancedShort => 'Advanced';
+
+  @override
+  String get diagnosticsNotMeasured => 'Not measured';
+
+  @override
+  String get routingSectionLists => 'Ready-made lists';
+
+  @override
+  String get routingSectionMySites => 'My sites';
+
+  @override
+  String routingSectionProviderNamed(String name) {
+    return '$name lists';
+  }
+
+  @override
+  String get routingListsHintGlobal =>
+      'All traffic goes through VPN. You can turn on ad blocking here.';
+
+  @override
+  String get routingListsHintSmart =>
+      'Enabled lists go direct or are blocked, everything else uses VPN.';
+
+  @override
+  String get routingListsHintSelective =>
+      'Only enabled lists and your sites go through VPN. Everything else is direct.';
+
+  @override
+  String get routingPackInactive => 'Not used in this mode';
+
+  @override
+  String get routingNoProviderLists =>
+      'This provider does not supply its own lists — built-in Fetu lists are used.';
 }

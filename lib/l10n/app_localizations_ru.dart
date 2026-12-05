@@ -46,6 +46,48 @@ class AppLocalizationsRu extends AppLocalizations {
   String get notificationSpeedUnit => 'Мбит/с';
 
   @override
+  String get notificationByteUnits => 'Б,КБ,МБ,ГБ';
+
+  @override
+  String get settingsQuickTileManualHint =>
+      'Откройте быстрые настройки, нажмите «Изменить» и перетащите плитку Fetu';
+
+  @override
+  String get settingsQuickTileAdd => 'Добавить';
+
+  @override
+  String get notificationQualityDegraded => 'Нестабильно';
+
+  @override
+  String get settingsNotificationsSubtitle =>
+      'Шторка со скоростью и кнопкой «Стоп»';
+
+  @override
+  String get settingsQuickTileSubtitle =>
+      'Включение VPN одним нажатием из быстрых настроек';
+
+  @override
+  String get settingsNotificationsOn => 'Включены';
+
+  @override
+  String get settingsQuickTileAdded => 'Плитка добавлена';
+
+  @override
+  String get settingsNotificationsEnable => 'Включить';
+
+  @override
+  String get settingsQuickTileTitle => 'Плитка в шторке';
+
+  @override
+  String get settingsNotificationsTitle => 'Уведомления';
+
+  @override
+  String get notificationPingUnit => 'мс';
+
+  @override
+  String get notificationQualityBad => 'Нет связи';
+
+  @override
   String get homeTooltipSubscription => 'Подписка';
 
   @override
@@ -231,10 +273,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSectionInterfaceAndTheme => 'Внешний вид и интерфейс';
 
   @override
-  String get settingsThemeLabel => 'Тема оформления';
+  String get settingsThemeLabel => 'Тема';
 
   @override
-  String get settingsLanguageLabel => 'Язык интерфейса';
+  String get settingsLanguageLabel => 'Язык';
 
   @override
   String get languageSystem => 'Система';
@@ -246,7 +288,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get languageEnglish => 'Английский';
 
   @override
-  String get settingsModeLabel => 'Режим интерфейса';
+  String get settingsModeLabel => 'Режим';
 
   @override
   String get settingsAboutDetails =>
@@ -265,11 +307,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSectionNetwork => 'Сеть и правила';
 
   @override
-  String get settingsSplitSubtitle =>
-      'Маршрутизация сайтов и приложений в обход или через VPN';
+  String get settingsSplitSubtitle => 'Что идёт через VPN, а что напрямую';
 
   @override
-  String get settingsSectionSubscriptionKeys => 'Ключи подписки (vpn://)';
+  String get settingsSectionSubscriptionKeys => 'Ключи подписки';
 
   @override
   String get settingsKeysHint =>
@@ -304,8 +345,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsDiagnosticsTitle => 'Диагностика';
 
   @override
-  String get settingsDiagnosticsSubtitle =>
-      'Real-Delay, телеметрия туннеля, диагностический отчёт';
+  String get settingsDiagnosticsSubtitle => 'Задержка, статистика и отчёт';
 
   @override
   String get settingsSectionAbout => 'О приложении';
@@ -1063,25 +1103,25 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routingSectionMode => 'Режим работы';
 
   @override
-  String get routingModeGlobalTitle => 'Весь трафик через VPN';
+  String get routingModeGlobalTitle => 'Всё через VPN';
 
   @override
   String get routingModeGlobalDesc =>
-      'Максимальная приватность для всех сайтов и приложений';
+      'Максимальная приватность, без исключений';
 
   @override
   String get routingModeSmartTitle => 'Умный доступ';
 
   @override
   String get routingModeSmartDesc =>
-      'Местные сайты, банки и домашняя сеть работают напрямую, остальное — через VPN';
+      'Местные сайты и банки — напрямую, остальное через VPN';
 
   @override
   String get routingModeSelectiveTitle => 'Только выбранные';
 
   @override
   String get routingModeSelectiveDesc =>
-      'Всё работает напрямую, а через VPN идут только выбранные сервисы';
+      'Всё напрямую, через VPN — только выбранное';
 
   @override
   String get routingModeGlobalShort => 'Весь VPN';
@@ -1114,7 +1154,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routingRegionLabel => 'Ваша страна';
 
   @override
-  String get routingRegionGlobal => 'Весь мир (без региональных исключений)';
+  String get routingRegionGlobal => 'Весь мир';
 
   @override
   String get routingRegionRu => 'Россия';
@@ -1141,8 +1181,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routingBypassLanTitle => 'Домашняя сеть напрямую';
 
   @override
-  String get routingBypassLanDesc =>
-      'Роутер, принтеры, умный дом и локальные устройства работают без перебоев';
+  String get routingBypassLanDesc => 'Роутер, принтеры и умный дом';
 
   @override
   String get routingSplitDnsTitle => 'Умный DNS';
@@ -1157,8 +1196,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get routingPackRegionDesc =>
-      'Локальные сайты и банки работают напрямую и на полной скорости';
+  String get routingPackRegionDesc => 'Работают напрямую и на полной скорости';
 
   @override
   String get routingPackAdsTitle => 'Блокировка рекламы и трекеров';
@@ -1170,8 +1208,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routingPackAiTitle => 'AI-сервисы';
 
   @override
-  String get routingPackAiDesc =>
-      'ChatGPT, Claude, Gemini, Midjourney — через VPN';
+  String get routingPackAiDesc => 'ChatGPT, Claude, Gemini — через VPN';
 
   @override
   String get routingPackStreamingTitle => 'Видео и соцсети';
@@ -1185,7 +1222,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get routingPackProviderInlineDesc =>
-      'Готовый список маршрутизации из вашей подписки';
+      'Список маршрутизации из вашей подписки';
 
   @override
   String get routingPackProviderDefaultDesc =>
@@ -1207,8 +1244,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routingPackStatusInline => 'встроенный';
 
   @override
-  String get routingQuickInputHint =>
-      'Вставьте ссылку или введите сервис (YouTube, sberbank.ru...)';
+  String get routingQuickInputHint => 'Ссылка или название сайта';
 
   @override
   String routingCheckResultProxy(String domain) {
@@ -1256,14 +1292,23 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get routingEmptyExceptions =>
-      'Личных исключений пока нет.\nВставьте любую ссылку выше, чтобы направить сайт через VPN или напрямую.';
+  String get routingEmptyExceptions => 'Пока пусто. Добавьте сайт выше.';
 
   @override
   String get networkRoamingTitle => 'Сети и роуминг';
 
   @override
-  String get networkRoamingSubtitle => 'Адаптация Wi-Fi ↔ Сотовая связь';
+  String get networkRoamingSubtitle => 'Смена Wi-Fi и мобильной сети';
+
+  @override
+  String get settingsBackgroundProtectionTitle => 'Фоновая работа';
+
+  @override
+  String get settingsBackgroundProtectionSubtitle =>
+      'Защита от энергосбережения и автозапуск';
+
+  @override
+  String get settingsBackgroundProtectionValue => 'Открыть';
 
   @override
   String get networkRoamingCurrentTitle => 'Текущая сеть';
@@ -1273,14 +1318,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get networkRoamingSmartDesc =>
-      'Бесшовно адаптирует туннель и MTU при переходе с Wi-Fi на сотовую связь';
+      'Плавно переключает Wi-Fi и мобильный интернет';
 
   @override
-  String get networkRoamingCellularStealthTitle => 'Защита сотовой связи';
+  String get networkRoamingCellularStealthTitle => 'Защита в мобильной сети';
 
   @override
   String get networkRoamingCellularStealthDesc =>
-      'На мобильном интернете отдаёт приоритет TCP-стелс для защиты от глушения UDP';
+      'Надёжный канал, если UDP блокируют';
 
   @override
   String get networkRoamingTrustedTitle => 'Доверенная сеть';
@@ -1319,10 +1364,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get networkRoamingHistoryCleared => 'История сетей очищена';
 
   @override
-  String get networkRoamingStatusActive => 'Адаптивная';
+  String get networkRoamingStatusActive => 'Вкл';
 
   @override
-  String get networkRoamingStatusOff => 'Выключена';
+  String get networkRoamingStatusOff => 'Выкл';
 
   @override
   String get appNameFull => 'Fetu VPN';
@@ -1370,4 +1415,61 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeStatPing => 'Пинг';
+
+  @override
+  String get popoverMoreRules => 'Правила и сайты';
+
+  @override
+  String get popoverMoreNetworks => 'Текущая сеть и история';
+
+  @override
+  String get popoverMoreReport => 'Подробный отчёт';
+
+  @override
+  String get modeSimpleHint => 'Всё включается само, без сложных терминов';
+
+  @override
+  String get modeAdvancedHint => 'Протоколы, задержка и подробная статистика';
+
+  @override
+  String get settingsSplitTitle => 'Маршрутизация';
+
+  @override
+  String get modeSimpleShort => 'Простой';
+
+  @override
+  String get modeAdvancedShort => 'Расширенный';
+
+  @override
+  String get diagnosticsNotMeasured => 'Не измерено';
+
+  @override
+  String get routingSectionLists => 'Готовые списки';
+
+  @override
+  String get routingSectionMySites => 'Мои сайты';
+
+  @override
+  String routingSectionProviderNamed(String name) {
+    return 'Списки $name';
+  }
+
+  @override
+  String get routingListsHintGlobal =>
+      'Весь трафик идёт через VPN. Здесь можно включить блокировку рекламы.';
+
+  @override
+  String get routingListsHintSmart =>
+      'Включённые списки идут напрямую или блокируются, всё остальное — через VPN.';
+
+  @override
+  String get routingListsHintSelective =>
+      'Через VPN идёт только то, что включено в списках, и ваши сайты. Остальное — напрямую.';
+
+  @override
+  String get routingPackInactive => 'Не действует в этом режиме';
+
+  @override
+  String get routingNoProviderLists =>
+      'Провайдер не передаёт свои списки — работают встроенные списки Fetu.';
 }

@@ -1,6 +1,5 @@
 package com.fetu.app
 
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -9,18 +8,20 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
-import com.fetu.app.notification.TunnelDisplayStatus
+import com.fetu.app.notification.TrafficAccumulator
 import com.fetu.app.notification.TunnelNotificationFactory
-import com.fetu.app.notification.TunnelNotificationSession
-import io.nekohasekai.libbox.BoxService
+import com.fetu.app.notification.TunnelNotificationPresenter
 import io.nekohasekai.libbox.CommandClient
 import io.nekohasekai.libbox.CommandClientHandler
 import io.nekohasekai.libbox.CommandClientOptions
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
-import io.nekohasekai.libbox.Connections
+import io.nekohasekai.libbox.ConnectionEvents
 import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.LogIterator
 import io.nekohasekai.libbox.OutboundGroupIterator
+import io.nekohasekai.libbox.OutboundGroupItemIterator
+import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.SetupOptions
 import io.nekohasekai.libbox.StatusMessage
 import io.nekohasekai.libbox.StringIterator
@@ -30,29 +31,130 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-/** Android VpnService с интегрированным нативным ядром sing-box (libbox). */
+/**
+ * Android VpnService с интегрированным нативным ядром sing-box (libbox 1.14+).
+ *
+ * С libbox 1.14 жизненным циклом ядра управляет CommandServer:
+ * `startOrReloadService` запускает конфиг или перезагружает его без
+ * отдельного BoxService-объекта, `closeService` останавливает ядро.
+ *
+ * Инварианты надёжности:
+ * - неудачный reload НЕ останавливает туннель: сначала пробуем вернуть
+ *   последний рабочий конфиг, и только при полном отказе гасим сервис;
+ * - результат reload сообщается Flutter через [onReloadResult], чтобы
+ *   Dart-откат (Zero-Drop Live Reload) срабатывал по факту, а не мгновенно;
+ * - последний рабочий конфиг сохраняется в зашифрованном [TunnelConfigVault]
+ *   и переживает смерть процесса (START_STICKY), Always-on и reboot;
+ * - после самоостановки ядра сервис остаётся живым со статусом «error»,
+ *   чтобы failover мог переключить канал через reload без UI.
+ */
 class FetuVpnService : VpnService() {
 
     private val serviceExecutor = Executors.newSingleThreadExecutor()
     private var platformBridge: FetuPlatformBridge? = null
-    private var boxService: BoxService? = null
     private var commandServer: CommandServer? = null
     private var commandClient: CommandClient? = null
     private var tunPfd: ParcelFileDescriptor? = null
+    private var configVault: TunnelConfigVault? = null
 
-    /** Данные узла и подписи для системного уведомления. */
-    private var notificationSession: TunnelNotificationSession =
-        TunnelNotificationSession.default
+    /** Момент подъёма туннеля (`elapsedRealtime`) для таймера в уведомлении; 0 — не поднят. */
+    private var connectedAtElapsed = 0L
 
-    /** Время последней перерисовки уведомления (для троттлинга скоростей). */
-    private var lastNotificationAt = 0L
+    /** Объём трафика за сессию: переживает live-reload, когда счётчики ядра обнуляются. */
+    private val traffic = TrafficAccumulator()
+
+    /** Постоянное уведомление: что показывать и когда перерисовывать. */
+    private val notifications = TunnelNotificationPresenter(
+        context = this,
+        metrics = { latestMetrics.get() },
+        connectedAt = { connectedAtElapsed },
+        status = { currentStatus },
+    )
+    /** Последний успешно применённый конфиг (для отката при неудачном reload). */
+    private var lastGoodConfig: String? = null
+
+    /** Обработчик команд ядра: системный прокси не поддерживается, stop — полная остановка. */
+    private val commandServerHandler = object : CommandServerHandler {
+        override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus()
+
+        override fun serviceReload() {
+            // Перегрузка конфига инициируется Flutter через ACTION_RELOAD.
+        }
+
+        override fun serviceStop() {
+            // Ядро остановилось само (фатальная ошибка). Ресурсы гасим, но сервис
+            // оставляем живым в статусе «error» (foreground не снимаем): Dart-failover
+            // сможет поднять канал через ACTION_RELOAD (commandServer == null →
+            // полный перезапуск без stopService).
+            serviceExecutor.execute {
+                notifyReloadOutcome(success = false, error = "core stopped")
+                clearTunnelLocked()
+                updateStatus("error")
+                onError?.invoke("core_stopped")
+                notifications.refresh(force = true)
+            }
+        }
+
+        override fun setSystemProxyEnabled(isEnabled: Boolean) {}
+
+        override fun connectSSHAgent(): Int = -1
+
+        override fun triggerNativeCrash() {}
+
+        override fun writeDebugMessage(message: String) {
+            Log.d(TAG, message)
+        }
+    }
+
+    /** Подписка на метрики ядра через CommandClient (только Status). */
+    private val metricsClientHandler = object : CommandClientHandler {
+        override fun clearLogs() {}
+
+        override fun connected() {}
+
+        override fun disconnected(message: String?) {}
+
+        override fun initializeClashMode(modeList: StringIterator?, currentMode: String?) {}
+
+        override fun setDefaultLogLevel(level: Int) {}
+
+        override fun updateClashMode(newMode: String?) {}
+
+        override fun writeConnectionEvents(message: ConnectionEvents?) {}
+
+        override fun writeGroups(message: OutboundGroupIterator?) {}
+
+        override fun writeLogs(messageList: LogIterator?) {
+            // Правило 16: логи ядра с адресами пользователей не дублируем в logcat.
+        }
+
+        override fun writeOutbounds(message: OutboundGroupItemIterator?) {}
+
+        override fun writeStatus(message: StatusMessage?) {
+            if (message == null || !message.trafficAvailable) return
+            // Счётчики ядра обнуляются при live-reload — копим объём за сессию сами.
+            traffic.update(message.uplinkTotal, message.downlinkTotal)
+            val map = mapOf<String, Any>(
+                "uploadBytes" to traffic.uploadTotal,
+                "downloadBytes" to traffic.downloadTotal,
+                "uploadSpeed" to message.uplink,
+                "downloadSpeed" to message.downlink,
+                "ping" to 0,
+            )
+            latestMetrics.set(map)
+            onMetricsUpdated?.invoke(map)
+            notifications.refreshThrottled()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         ensureLibboxSetup(applicationContext)
         TunnelNotificationFactory.ensureChannel(this)
-        notificationSession =
-            TunnelNotificationSession.fromJson(pendingSessionJson) ?: notificationSession
+        configVault = TunnelConfigVault(applicationContext)
+        appContext = applicationContext
+        notifications.start()
+        notifications.applySession(pendingSessionJson)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -63,23 +165,49 @@ class FetuVpnService : VpnService() {
         when (action) {
             ACTION_DISCONNECT -> {
                 serviceExecutor.execute {
+                    notifyReloadOutcome(success = false, error = "tunnel stopped")
                     stopTunnelLocked(updateToDisconnected = true)
+                    configVault?.clear()
+                    lastGoodConfig = null
                     stopSelf()
                 }
+                return START_NOT_STICKY
             }
+
             ACTION_UPDATE_SESSION -> {
                 // Данные пришли от Flutter: перерисовываем существующее уведомление.
-                if (currentStatus != "disconnected") refreshNotification()
+                notifications.applyLive(intent?.getStringExtra(EXTRA_LIVE))
+                if (currentStatus != "disconnected") notifications.refresh(force = true)
             }
+
             ACTION_RELOAD -> {
                 if (config.isNullOrBlank()) {
                     return START_NOT_STICKY
                 }
                 serviceExecutor.execute {
-                    reloadTunnelLocked(config)
+                    performReloadLocked(config)
                 }
             }
-            ACTION_CONNECT, null -> {
+
+            // Перезапуск после смерти процесса (START_STICKY, intent == null),
+            // запуск системным Always-on (action android.net.VpnService) или
+            // boot-ресивером: поднимаем последний рабочий конфиг из хранилища.
+            ACTION_RESTART, SERVICE_INTERFACE, null -> {
+                val restartConfig = config ?: vault()?.load()?.configJson
+                if (restartConfig.isNullOrBlank()) {
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
+                Log.i(TAG, "Restarting tunnel from persisted config")
+                applySessionFromVault()
+                promoteToForeground()
+                if (currentStatus == "disconnected") updateStatus("connecting")
+                serviceExecutor.execute {
+                    startTunnelLocked(restartConfig)
+                }
+            }
+
+            ACTION_CONNECT -> {
                 if (config.isNullOrBlank()) {
                     Log.w(TAG, "VPN start ignored: config missing")
                     stopSelf(startId)
@@ -91,21 +219,17 @@ class FetuVpnService : VpnService() {
                     startTunnelLocked(config)
                 }
             }
+
             else -> {
                 stopSelf(startId)
             }
         }
-        return START_NOT_STICKY
+        // Пока туннель запущен — просим ОС перезапустить сервис при смерти процесса.
+        return START_STICKY
     }
 
     private fun promoteToForeground() {
-        val notification = TunnelNotificationFactory.build(
-            this,
-            notificationSession,
-            TunnelDisplayStatus.CONNECTING,
-            0L,
-            0L,
-        )
+        val notification = notifications.initialNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             try {
                 startForeground(
@@ -131,155 +255,153 @@ class FetuVpnService : VpnService() {
         }
     }
 
+    /** Создаёт CommandServer с PlatformInterface и подписку на метрики (однократно). */
     private fun ensureCommandServerLocked() {
         if (commandServer != null) return
-        try {
-            val server = Libbox.newCommandServer(
-                object : CommandServerHandler {
-                    override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus()
-                    override fun postServiceClose() {
-                        serviceExecutor.execute {
-                            stopTunnelLocked(updateToDisconnected = true)
-                            stopSelf()
-                        }
-                    }
-                    override fun serviceReload() {}
-                    override fun setSystemProxyEnabled(isEnabled: Boolean) {}
-                },
-                100,
-            )
-            server.start()
-            commandServer = server
 
-            val options = CommandClientOptions().apply {
-                command = Libbox.CommandStatus
-                statusInterval = 1_000_000_000L // 1 секунда в наносекундах
-            }
-            val client = Libbox.newCommandClient(
-                object : CommandClientHandler {
-                    override fun clearLogs() {}
-                    override fun connected() {}
-                    override fun disconnected(message: String?) {}
-                    override fun initializeClashMode(modeList: StringIterator?, currentMode: String?) {}
-                    override fun updateClashMode(newMode: String?) {}
-                    override fun writeConnections(message: Connections?) {}
-                    override fun writeGroups(message: OutboundGroupIterator?) {}
-                    override fun writeLogs(messageList: StringIterator?) {}
-                    override fun writeStatus(message: StatusMessage?) {
-                        if (message == null || !message.trafficAvailable) return
-                        val map = mapOf<String, Any>(
-                            "uploadBytes" to message.uplinkTotal,
-                            "downloadBytes" to message.downlinkTotal,
-                            "uploadSpeed" to message.uplink,
-                            "downloadSpeed" to message.downlink,
-                            "ping" to 0,
-                        )
-                        latestMetrics.set(map)
-                        onMetricsUpdated?.invoke(map)
-                        maybeRefreshNotification()
-                    }
-                },
-                options,
-            )
+        val bridge = FetuPlatformBridge(this) { newPfd ->
+            val previous = tunPfd
+            tunPfd = newPfd
             try {
-                client.connect()
-                commandClient = client
-            } catch (e: Exception) {
-                Log.w(TAG, "CommandClient metrics subscription unavailable: ${e.javaClass.simpleName}")
+                previous?.close()
+            } catch (_: Exception) {
             }
+        }
+        platformBridge = bridge
+
+        val server = CommandServer(commandServerHandler, bridge)
+        server.start()
+        commandServer = server
+
+        val options = CommandClientOptions().apply {
+            addCommand(Libbox.CommandStatus)
+            statusInterval = 1_000_000_000L // 1 секунда в наносекундах
+        }
+        val client = Libbox.newCommandClient(metricsClientHandler, options)
+        try {
+            client.connect()
+            commandClient = client
         } catch (e: Exception) {
-            Log.w(TAG, "CommandServer metrics server unavailable: ${e.message}")
+            Log.w(TAG, "CommandClient metrics subscription unavailable: ${e.javaClass.simpleName}")
         }
     }
 
-    private fun startTunnelLocked(configJson: String) {
-        try {
+    /** Запускает туннель с нуля; возвращает успех. */
+    private fun startTunnelLocked(configJson: String): Boolean {
+        return try {
             Libbox.checkConfig(configJson)
-            // The new connection already promoted the service. Reset only tunnel resources.
+            // Новое подключение уже перевело сервис в foreground: сбрасываем только ресурсы.
             clearTunnelLocked()
 
-            val bridge = FetuPlatformBridge(this) { newPfd ->
-                val previous = tunPfd
-                tunPfd = newPfd
-                try {
-                    previous?.close()
-                } catch (_: Exception) {
-                }
-            }
-            platformBridge = bridge
-
             ensureCommandServerLocked()
-            val service = Libbox.newService(configJson, bridge)
-            service.start()
-            boxService = service
-            try {
-                commandServer?.setService(service)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to attach service to CommandServer: ${e.message}")
-            }
+            commandServer?.startOrReloadService(configJson, OverrideOptions())
+            lastGoodConfig = configJson
+            persistConfigLocked(configJson)
 
             updateStatus("connected")
-            refreshNotification()
+            connectedAtElapsed = SystemClock.elapsedRealtime()
+            notifications.refresh(force = true)
+            true
         } catch (e: Exception) {
-            // Временный расширенный лог для отладки
             Log.e(TAG, "Failed to start sing-box tunnel: ${e.message}", e)
             stopTunnelLocked(updateToDisconnected = false)
             updateStatus("error")
             onError?.invoke(e.javaClass.simpleName)
             stopSelf()
+            false
         }
     }
 
-    private fun reloadTunnelLocked(configJson: String) {
+    /**
+     * Живой reload по запросу Flutter.
+     *
+     * Любая ошибка НЕ останавливает работающий туннель: сначала пробуем
+     * вернуть [lastGoodConfig], и только если и это не удалось — гасим всё.
+     * Результат уходит в Dart через [onReloadResult].
+     */
+    private fun performReloadLocked(configJson: String) {
+        if (commandServer == null || currentStatus != "connected") {
+            // Сервис перезапущен или ядро мертво: reload превращается в полный старт.
+            if (currentStatus == "disconnected") updateStatus("connecting")
+            val started = startTunnelLocked(configJson)
+            notifyReloadOutcome(started, if (started) null else "tunnel start failed")
+            return
+        }
+
+        // 1. Валидация нового конфига: при ошибке старый туннель не тронут —
+        //    рестарт ядра не нужен (Zero-Drop), просто откатываем отказ в Dart.
         try {
             Libbox.checkConfig(configJson)
-            val bridge = platformBridge ?: run {
-                startTunnelLocked(configJson)
-                return
-            }
-
-            // Закрываем старый экземпляр sing-box и прежний TUN fd до открытия нового.
-            val oldService = boxService
-            boxService = null
-            commandServer?.setService(null)
-            try {
-                oldService?.close()
-            } catch (_: Exception) {
-            }
-            try {
-                tunPfd?.close()
-            } catch (_: Exception) {
-            }
-            tunPfd = null
-
-            val newService = Libbox.newService(configJson, bridge)
-            newService.start()
-            boxService = newService
-            commandServer?.setService(newService)
-            updateStatus("connected")
         } catch (e: Exception) {
-            Log.e(TAG, "Live reload failed: ${e.javaClass.simpleName}")
+            Log.w(TAG, "Live reload rejected (invalid config): ${e.message}")
+            notifyReloadOutcome(
+                success = false,
+                error = "${e.javaClass.simpleName}: ${e.message}",
+            )
+            return
+        }
+
+        // 2. Живой reload: ядро само закроет старый инстанс и переоткроет TUN
+        //    через PlatformInterface.openTun (смена tunPfd в коллбэке моста).
+        val error: String?
+        try {
+            commandServer?.startOrReloadService(configJson, OverrideOptions())
+            lastGoodConfig = configJson
+            persistConfigLocked(configJson)
+            updateStatus("connected")
+            notifyReloadOutcome(success = true, error = null)
+            return
+        } catch (e: Exception) {
+            error = "${e.javaClass.simpleName}: ${e.message}"
+            Log.e(TAG, "Live reload failed: $error")
+        }
+
+        // Неудачный reload: туннель обязан остаться рабочим (Zero-Drop).
+        val restored = try {
+            val fallback = lastGoodConfig ?: vault()?.load()?.configJson
+            if (fallback.isNullOrBlank()) {
+                false
+            } else {
+                commandServer?.startOrReloadService(fallback, OverrideOptions())
+                true
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Rollback to last good config failed: ${e.javaClass.simpleName}")
+            false
+        }
+
+        if (restored) {
+            // Старый конфиг снова работает — туннель жив, сообщаем об отказе reload.
+            updateStatus("connected")
+            notifyReloadOutcome(success = false, error = error)
+        } else {
+            // Восстановить не удалось: честный статус ошибки и остановка.
             stopTunnelLocked(updateToDisconnected = false)
             updateStatus("error")
-            onError?.invoke(e.javaClass.simpleName)
+            onError?.invoke("reload_failed")
+            notifyReloadOutcome(success = false, error = error)
             stopSelf()
         }
     }
 
-    private fun clearTunnelLocked() {
-        commandServer?.setService(null)
-        try {
-            boxService?.close()
-        } catch (_: Exception) {
-        }
-        boxService = null
+    /** Сохраняет конфиг в зашифрованное хранилище (правило 17) + сессию уведомления. */
+    private fun persistConfigLocked(configJson: String) {
+        vault()?.save(configJson, notifications.session.toJson())
+    }
 
+    private fun vault(): TunnelConfigVault? = configVault
+
+    private fun clearTunnelLocked() {
         try {
             commandClient?.disconnect()
         } catch (_: Exception) {
         }
         commandClient = null
 
+        try {
+            commandServer?.closeService()
+        } catch (_: Exception) {
+        }
         try {
             commandServer?.close()
         } catch (_: Exception) {
@@ -296,6 +418,9 @@ class FetuVpnService : VpnService() {
         tunPfd = null
 
         latestMetrics.set(emptyMetrics())
+        connectedAtElapsed = 0L
+        traffic.reset()
+        notifications.reset()
     }
 
     private fun stopTunnelLocked(updateToDisconnected: Boolean) {
@@ -312,15 +437,20 @@ class FetuVpnService : VpnService() {
     }
 
     override fun onRevoke() {
-        // Инвариант #4: при отзыве VPN-разрешения останавливаем туннель.
+        // Инвариант #4: при отзыве VPN-разрешения останавливаем туннель и
+        // чистим хранилище — автозапуск не должен воевать за отозванное право.
         serviceExecutor.execute {
+            notifyReloadOutcome(success = false, error = "vpn permission revoked")
             stopTunnelLocked(updateToDisconnected = true)
+            configVault?.clear()
+            lastGoodConfig = null
             stopSelf()
         }
         super.onRevoke()
     }
 
     override fun onDestroy() {
+        notifications.stop()
         try {
             val future = serviceExecutor.submit {
                 stopTunnelLocked(updateToDisconnected = true)
@@ -337,60 +467,56 @@ class FetuVpnService : VpnService() {
     private fun applySessionFrom(intent: Intent?) {
         val raw = intent?.getStringExtra(EXTRA_SESSION) ?: pendingSessionJson
         if (raw.isNullOrBlank()) return
-        TunnelNotificationSession.fromJson(raw)?.let { notificationSession = it }
+        if (notifications.applySession(raw)) publishNodeName()
         pendingSessionJson = null
     }
 
-    /** Перерисовывает уведомление под текущее состояние и метрики. */
-    private fun refreshNotification() {
-        val metrics = latestMetrics.get()
-        val download = (metrics["downloadSpeed"] as? Number)?.toLong() ?: 0L
-        val upload = (metrics["uploadSpeed"] as? Number)?.toLong() ?: 0L
-        val status = if (currentStatus == "connected") {
-            TunnelDisplayStatus.CONNECTED
-        } else {
-            TunnelDisplayStatus.CONNECTING
-        }
-        val notification = TunnelNotificationFactory.build(
-            this,
-            notificationSession,
-            status,
-            download,
-            upload,
-        )
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            ?: return
-        lastNotificationAt = SystemClock.elapsedRealtime()
-        try {
-            manager.notify(TunnelNotificationFactory.NOTIFICATION_ID, notification)
-        } catch (e: Exception) {
-            Log.w(TAG, "Notification update skipped: ${e.javaClass.simpleName}")
-        }
+    /** Восстанавливает данные уведомления из хранилища (перезапуск без UI). */
+    private fun applySessionFromVault() {
+        val record = vault()?.load() ?: return
+        val session = record.sessionJson ?: return
+        if (notifications.applySession(session)) publishNodeName()
     }
 
-    /** Обновляет скорости в шторке не чаще, чем раз в [NOTIFICATION_REFRESH_MS]. */
-    private fun maybeRefreshNotification() {
-        if (currentStatus != "connected") return
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastNotificationAt < NOTIFICATION_REFRESH_MS) return
-        refreshNotification()
+    /** Публикует имя сервера для плитки и виджета и просит их перерисоваться. */
+    private fun publishNodeName() {
+        activeNodeName = notifications.session.nodeName
+        QuickAccess.onStateChanged(applicationContext)
+    }
+
+    /** Сообщает Flutter итог live-reload (успех или отказ с причиной). */
+    private fun notifyReloadOutcome(success: Boolean, error: String?) {
+        onReloadResult?.invoke(success, error)
     }
 
     companion object {
         private const val TAG = "FetuVpnService"
         private const val NOTIFICATION_ID = TunnelNotificationFactory.NOTIFICATION_ID
-        private const val NOTIFICATION_REFRESH_MS = 2_000L
 
         const val ACTION_CONNECT = "com.fetu.app.ACTION_CONNECT"
         const val ACTION_DISCONNECT = "com.fetu.app.ACTION_DISCONNECT"
         const val ACTION_RELOAD = "com.fetu.app.ACTION_RELOAD"
+        const val ACTION_RESTART = "com.fetu.app.ACTION_RESTART"
         const val ACTION_UPDATE_SESSION = "com.fetu.app.ACTION_UPDATE_SESSION"
         const val EXTRA_CONFIG = "config"
         const val EXTRA_SESSION = "session"
+        const val EXTRA_LIVE = "live"
+
+        /** Контекст приложения для плитки и виджета (обновляются при смене статуса). */
+        @Volatile
+        var appContext: Context? = null
+
+        /** Имя сервера для плитки и виджета; пусто, пока туннель не поднят. */
+        @Volatile
+        var activeNodeName: String = ""
 
         /** Данные уведомления, присланные до старта сервиса. */
         @Volatile
         var pendingSessionJson: String? = null
+
+        /** Итог live-reload для Flutter: (успех, причина отказа). */
+        @Volatile
+        var onReloadResult: ((Boolean, String?) -> Unit)? = null
 
         private val libboxInitialized = AtomicBoolean(false)
         private val statusRef = AtomicReference("disconnected")
@@ -412,7 +538,9 @@ class FetuVpnService : VpnService() {
 
         private fun updateStatus(status: String) {
             statusRef.set(status)
+            if (status == "disconnected") activeNodeName = ""
             onStatusChanged?.invoke(status)
+            appContext?.let { QuickAccess.onStateChanged(it) }
         }
 
         private fun emptyMetrics(): Map<String, Any> = mapOf(

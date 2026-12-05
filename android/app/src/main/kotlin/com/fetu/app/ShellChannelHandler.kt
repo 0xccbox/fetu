@@ -1,0 +1,165 @@
+package com.fetu.app
+
+import android.app.Activity
+import android.app.NotificationManager
+import android.app.StatusBarManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.provider.Settings
+import android.util.Log
+import com.fetu.app.notification.TunnelNotificationFactory
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * Канал «оболочки» Android: быстрые действия, живые данные шторки,
+ * состояние уведомлений и добавление плитки.
+ *
+ * Отделён от основного канала туннеля (`MainActivity`), чтобы активность
+ * оставалась тонкой. [dispatchLive] отправляет качество канала в сервис,
+ * [stepBackground] сворачивает приложение после быстрого действия.
+ */
+internal class ShellChannelHandler(
+    private val activity: Activity,
+    private val dispatchLive: (String) -> Unit,
+) {
+    private var channel: MethodChannel? = null
+
+    /** Быстрое действие, ждущее Flutter (`connect` / `auto`). */
+    private var pendingQuickAction: String? = null
+
+    /** Flutter уже забрал отложенное действие и слушает `onQuickAction`. */
+    private var dartReady = false
+
+    /** Приложение разбужено быстрым действием: после выполнения свернуть его обратно. */
+    private var launchedByQuickAction = false
+
+    /** Подключает обработчик к движку Flutter. */
+    fun attach(engine: FlutterEngine) {
+        val shell = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
+        channel = shell
+        shell.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "consumePendingQuickAction" -> {
+                    dartReady = true
+                    val action = pendingQuickAction
+                    pendingQuickAction = null
+                    result.success(action)
+                }
+
+                "finishQuickAction" -> {
+                    if (launchedByQuickAction) {
+                        launchedByQuickAction = false
+                        activity.moveTaskToBack(true)
+                    }
+                    result.success(null)
+                }
+
+                "updateTunnelLive" -> {
+                    val live = (call.arguments as? Map<*, *>)?.get("live") as? String
+                    if (!live.isNullOrBlank() && FetuVpnService.currentStatus != "disconnected") {
+                        dispatchLive(live)
+                    }
+                    result.success(null)
+                }
+
+                "areNotificationsEnabled" -> result.success(areNotificationsEnabled())
+
+                "openNotificationSettings" -> result.success(openNotificationSettings())
+
+                "requestAddQuickTile" -> requestAddQuickTile(result)
+
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /** Отключает обработчик (активность уничтожена). */
+    fun detach() {
+        channel = null
+        dartReady = false
+    }
+
+    /** Запоминает быстрое действие и сообщает его Flutter, если тот уже слушает. */
+    fun handleIntent(intent: Intent?) {
+        if (intent?.action != QuickActions.ACTION_OPEN_QUICK) return
+        val quick = intent.getStringExtra(QuickActions.EXTRA_QUICK) ?: return
+        launchedByQuickAction = true
+        if (dartReady) {
+            channel?.invokeMethod("onQuickAction", quick)
+        } else {
+            pendingQuickAction = quick
+        }
+    }
+
+    /** Выданы ли разрешение на уведомления и не отключён ли канал шторки VPN. */
+    private fun areNotificationsEnabled(): Boolean {
+        val manager = activity.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return true
+        if (!manager.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = manager.getNotificationChannel(TunnelNotificationFactory.CHANNEL_ID)
+            if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
+                return false
+            }
+        }
+        return true
+    }
+
+    /** Открывает системные настройки уведомлений приложения. */
+    private fun openNotificationSettings(): Boolean {
+        return try {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+            activity.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Notification settings unavailable: ${e.javaClass.simpleName}")
+            false
+        }
+    }
+
+    /**
+     * Предлагает добавить плитку в быстрые настройки (Android 13+).
+     *
+     * Результат: `added`, `already`, `denied` или `unsupported` (на старых
+     * версиях плитку пользователь добавляет вручную).
+     */
+    private fun requestAddQuickTile(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            result.success("unsupported")
+            return
+        }
+        val manager = activity.getSystemService(StatusBarManager::class.java)
+        if (manager == null) {
+            result.success("unsupported")
+            return
+        }
+        try {
+            manager.requestAddTileService(
+                ComponentName(activity, FetuTileService::class.java),
+                activity.getString(R.string.tile_label),
+                Icon.createWithResource(activity, R.drawable.ic_stat_vpn),
+                activity.mainExecutor,
+            ) { code ->
+                val answer = when (code) {
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "added"
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "already"
+                    else -> "denied"
+                }
+                result.success(answer)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Tile request unavailable: ${e.javaClass.simpleName}")
+            result.success("unsupported")
+        }
+    }
+
+    private companion object {
+        const val TAG = "ShellChannel"
+        const val CHANNEL = "com.fetu.app/shell"
+    }
+}

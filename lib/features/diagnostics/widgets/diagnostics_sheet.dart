@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../design_system/theme/app_colors.dart';
+import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../../connection/models/connection_metrics.dart';
 import '../../settings/models/ui_experience_mode.dart';
@@ -38,9 +39,7 @@ class DiagnosticsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final textPrimary =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textPrimary = context.palette.textPrimary;
 
     return DraggableScrollableSheet(
       expand: false,
@@ -279,8 +278,7 @@ class _SheetReportSection extends StatelessWidget {
     final controller = context.watch<DiagnosticsController>();
     final report = controller.report;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textSecondary = context.palette.textSecondary;
 
     final reportText =
         report == null ? '' : DiagnosticReportFormatter.format(l10n, report);
@@ -302,16 +300,13 @@ class _SheetReportSection extends StatelessWidget {
                       : AppColors.lightSurfaceVariant,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color:
-                        isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    color: context.palette.border,
                   ),
                 ),
                 child: SelectableText(
                   reportText,
                   style: AppTypography.monoSmall.copyWith(
-                    color: isDark
-                        ? AppColors.darkTextPrimary
-                        : AppColors.lightTextPrimary,
+                    color: context.palette.textPrimary,
                   ),
                 ),
               ),
@@ -373,15 +368,12 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
       child: Text(
         title.toUpperCase(),
         style: AppTypography.overline.copyWith(
-          color: isDark
-              ? AppColors.darkTextSecondary
-              : AppColors.lightTextSecondary,
+          color: context.palette.textSecondary,
         ),
       ),
     );
