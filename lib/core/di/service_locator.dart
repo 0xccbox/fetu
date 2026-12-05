@@ -37,31 +37,11 @@ Future<void> setupDependencies() async {
   await hiveStorage.init();
   sl.registerLazySingleton<KeyValueStorage>(() => hiveStorage);
 
-  // 1.5. Выбор протоколов узлов (Auto / конкретный канал) для главного экрана.
+  // 1.5–6. Параллельная инициализация независимых контроллеров и хранилищ.
   final nodeProtocolPreferences = NodeProtocolPreferenceController(
     storage: sl<KeyValueStorage>(),
   );
-  try {
-    await nodeProtocolPreferences.initialize();
-  } catch (_) {}
-  sl.registerLazySingleton<NodeProtocolPreferenceController>(
-    () => nodeProtocolPreferences,
-  );
-
-  // 2. Регистрируем HTTP Connection Pool (синглтон уже создан внутри).
-  sl.registerLazySingleton<HttpConnectionPool>(
-    () => HttpConnectionPool.instance,
-  );
-
-  // 3. Регистрируем контроллер темы
   final themeController = ThemeController(sl<KeyValueStorage>());
-  try {
-    await themeController.initialize();
-  } catch (_) {}
-  sl.registerLazySingleton<ThemeController>(() => themeController);
-
-  // Одинаковые Android-настройки для подписки и её ключей: плагин
-  // мигрирует уже записанные значения при переходе на EncryptedSharedPreferences.
   final secureStorage = SerializedSecureStorage(
     const FlutterSecureStorage(
       aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -71,19 +51,18 @@ Future<void> setupDependencies() async {
     service: SettingsService(storage: sl<KeyValueStorage>()),
     keyStore: SubscriptionKeyStore(serialized: secureStorage),
   );
-  try {
-    await settingsController.initialize();
-  } catch (_) {}
-  sl.registerLazySingleton<SettingsController>(() => settingsController);
-
-  // 4.5. Память сетевых профилей (Wi-Fi/Cellular) и статистика протоколов.
   final networkMemory = NetworkProfileMemory(storage: sl<KeyValueStorage>());
-  try {
-    await networkMemory.initialize();
-  } catch (_) {}
+
+  sl.registerLazySingleton<NodeProtocolPreferenceController>(
+    () => nodeProtocolPreferences,
+  );
+  sl.registerLazySingleton<HttpConnectionPool>(
+    () => HttpConnectionPool.instance,
+  );
+  sl.registerLazySingleton<ThemeController>(() => themeController);
+  sl.registerLazySingleton<SettingsController>(() => settingsController);
   sl.registerLazySingleton<NetworkProfileMemory>(() => networkMemory);
 
-  // 5. Регистрируем менеджер .srs кэша (правило 32, дисковое хранение), failover и VPN service.
   sl.registerLazySingleton<RuleSetCacheManager>(
     () => RuleSetCacheManager(
       storage: sl<KeyValueStorage>(),
@@ -95,21 +74,22 @@ Future<void> setupDependencies() async {
     () => FailoverOrchestrator(healthMonitor: sl<ProtocolHealthMonitor>()),
   );
 
-  // 5.5. Служба туннеля и контроллер подключения (см. modules/tunnel_module).
   registerTunnelServices();
 
-  // 6. Регистрируем контроллер Split Tunneling.
-  //    После каждого изменения правил/режима конфигурация активного туннеля
-  //    перезагружается без разрыва (Zero-Drop Live Reload, правило 8).
   final splitTunnelController = SplitTunnelController(
     storage: sl<KeyValueStorage>(),
     initialRegionCode: PlatformDispatcher.instance.locale.countryCode,
     onRulesChanged: () => sl<VpnConnectionService>().applySplitRules(),
   );
-  try {
-    await splitTunnelController.initialize();
-  } catch (_) {}
   sl.registerLazySingleton<SplitTunnelController>(() => splitTunnelController);
+
+  await Future.wait<void>([
+    _safeInit(nodeProtocolPreferences.initialize),
+    _safeInit(themeController.initialize),
+    _safeInit(settingsController.initialize),
+    _safeInit(networkMemory.initialize),
+    _safeInit(splitTunnelController.initialize),
+  ]);
 
   // 7. Подписки и дополнительные провайдеры (modules/subscription_module).
   await registerSubscriptionServices(
@@ -123,6 +103,12 @@ Future<void> setupDependencies() async {
 
   // 8. Диагностика (ФАЗА 10).
   registerDiagnosticsServices();
+}
+
+Future<void> _safeInit(Future<void> Function() initialize) async {
+  try {
+    await initialize();
+  } catch (_) {}
 }
 
 Future<Directory?> _resolveRuleSetCacheDir() async {

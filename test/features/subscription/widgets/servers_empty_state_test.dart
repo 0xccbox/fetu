@@ -68,4 +68,31 @@ void main() {
     expect(added, 0);
     handle.dispose();
   });
+
+  testWidgets('встроенная форма заменяет кнопку без второго окна',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(
+          body: SingleChildScrollView(
+            child: ServersEmptyState(
+              icon: Icons.shield_outlined,
+              title: 'Title',
+              subtitle: 'Subtitle',
+              actionLabel: 'OldButton',
+              inlineForm: Text('InlineUrlForm'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('InlineUrlForm'), findsOneWidget);
+    expect(find.text('OldButton'), findsNothing);
+  });
 }

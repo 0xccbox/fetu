@@ -51,7 +51,6 @@ Future<void> registerSubscriptionServices({
     enableAutoUpdate: true,
   );
   primaryRef = subscriptionController;
-  await subscriptionController.initialize();
   sl.registerLazySingleton<SubscriptionController>(
     () => subscriptionController,
   );
@@ -82,7 +81,10 @@ Future<void> registerSubscriptionServices({
       return self;
     },
   );
-  await providersController.initialize();
+  await Future.wait<void>([
+    subscriptionController.initialize(),
+    providersController.initialize(),
+  ]);
   sl.registerLazySingleton<ProvidersController>(() => providersController);
 
   // Связываем списки провайдера с SplitTunnelController: показываются и

@@ -10,16 +10,17 @@ import 'package:flutter/material.dart';
 /// списком серверов: те же радиусы, тот же ритм строк, тот же акцент бренда.
 /// Строки-заглушки декоративны — они скрыты от доступности и не нажимаются.
 class ServersEmptyState extends StatelessWidget {
-  /// Создаёт пустое состояние с одним главным действием.
+  /// Создаёт пустое состояние с кнопкой действия или встроенной формой ввода.
   const ServersEmptyState({
     super.key,
     required this.icon,
     this.hero,
     required this.title,
     required this.subtitle,
-    required this.actionLabel,
-    required this.onAction,
+    this.actionLabel,
+    this.onAction,
     this.actionIcon = Icons.add_link_rounded,
+    this.inlineForm,
   });
 
   /// Крупная иконка в верхней части карточки.
@@ -34,14 +35,17 @@ class ServersEmptyState extends StatelessWidget {
   /// Пояснение под заголовком.
   final String subtitle;
 
-  /// Подпись главной кнопки.
-  final String actionLabel;
+  /// Подпись главной кнопки (если не задана [inlineForm]).
+  final String? actionLabel;
 
   /// Действие кнопки и карточки целиком; null — кнопка неактивна.
   final VoidCallback? onAction;
 
   /// Иконка главной кнопки.
   final IconData actionIcon;
+
+  /// Встроенная форма ввода ссылки вместо кнопки открытия шторки.
+  final Widget? inlineForm;
 
   /// Непрозрачность каждой строки-заглушки: список «растворяется» вниз.
   static const _ghostOpacities = [0.55, 0.35, 0.18];
@@ -77,7 +81,7 @@ class ServersEmptyState extends StatelessWidget {
                   ),
                 ),
                 child: InkWell(
-                  onTap: onAction,
+                  onTap: inlineForm != null ? null : onAction,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
                     child: Column(
@@ -101,18 +105,21 @@ class ServersEmptyState extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: onAction,
-                            icon: Icon(actionIcon, size: 20),
-                            label: Text(actionLabel),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(48),
-                              shape: const StadiumBorder(),
+                        if (inlineForm != null)
+                          inlineForm!
+                        else if (actionLabel != null)
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: onAction,
+                              icon: Icon(actionIcon, size: 20),
+                              label: Text(actionLabel!),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                                shape: const StadiumBorder(),
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),

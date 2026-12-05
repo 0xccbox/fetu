@@ -199,6 +199,10 @@ void main() {
   testWidgets('короткое окно: форма добавления над клавиатурой', (
     tester,
   ) async {
+    await GetIt.instance.reset();
+    await setUpHomeDependencies(
+      fetcher: (_) async => asJson(minimalSubscription()),
+    );
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await bootHome(
@@ -215,19 +219,16 @@ void main() {
 
     await GetIt.instance<SubscriptionController>().remove();
     await tester.pumpAndSettle();
-    final empty = find.text('Add your first subscription');
+    final field = find.byType(TextField);
     await tester.scrollUntilVisible(
-      empty,
-      -120,
+      field,
+      120,
       scrollable: verticalScrollable,
     );
     await tester.pumpAndSettle();
-    await tester.tap(empty.hitTestable());
+    await tester.tap(field.hitTestable());
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byType(TextField),
-      'VPN://subscribe?data=test&sig=test',
-    );
+    await tester.enterText(field, _url);
     final input = tester.state<EditableTextState>(find.byType(EditableText));
     tester.view.viewInsets = const FakeViewPadding(bottom: 220);
     addTearDown(tester.view.resetViewInsets);
@@ -238,6 +239,9 @@ void main() {
     );
     expect(input.widget.focusNode.hasFocus, isTrue);
     await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
     expect(tester.takeException(), isNull);

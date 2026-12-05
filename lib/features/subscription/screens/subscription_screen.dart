@@ -20,6 +20,7 @@ import '../widgets/provider_card_tile.dart';
 import '../widgets/provider_rules_tile.dart';
 import '../widgets/subscription_actions.dart';
 import '../widgets/subscription_card.dart';
+import '../widgets/subscription_url_form.dart';
 
 /// Экран подписки и кабинета провайдера.
 ///
@@ -183,6 +184,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               child: _EmptyState(
                 expired: controller.isExpired,
                 restoreFailed: controller.restoreFailed,
+                loading: controller.isLoading,
                 onSessionImport:
                     controller.restoreFailed && !controller.isLoading
                         ? () => addSubscriptionFlow(
@@ -190,6 +192,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               sessionOnly: true,
                             )
                         : null,
+                onSubmitUrl: !controller.isExpired && !controller.restoreFailed
+                    ? (url) => submitSubscriptionUrlFlow(context, url)
+                    : null,
                 onAction: controller.isLoading
                     ? null
                     : controller.restoreFailed
@@ -334,62 +339,82 @@ class _EmptyState extends StatelessWidget {
     required this.expired,
     required this.restoreFailed,
     required this.onAction,
+    this.loading = false,
     this.onSessionImport,
+    this.onSubmitUrl,
   });
 
   final bool expired;
   final bool restoreFailed;
   final VoidCallback? onAction;
+  final bool loading;
   final VoidCallback? onSessionImport;
+  final Future<String?> Function(String url)? onSubmitUrl;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final inline = !expired && !restoreFailed && onSubmitUrl != null;
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.cloud_off_outlined,
-            size: 64,
-            color: (context.palette.textSecondary).withOpacity(0.5),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.cloud_off_outlined,
+                size: 64,
+                color: (context.palette.textSecondary).withOpacity(0.5),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                restoreFailed
+                    ? l10n.homeRestoreFailed
+                    : expired
+                        ? l10n.subErrorExpired
+                        : l10n.subEmptyTitle,
+                textAlign: TextAlign.center,
+                style: AppTypography.h4.copyWith(
+                  color: context.palette.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                restoreFailed
+                    ? l10n.homeRestoreHint
+                    : expired
+                        ? l10n.homeRenewHint
+                        : (inline ? l10n.subDialogHint : l10n.subEmptyHint),
+                textAlign: TextAlign.center,
+                style: AppTypography.bodySmall.copyWith(
+                  color: context.palette.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 24),
+              if (inline)
+                SubscriptionUrlForm(enabled: !loading, onSubmit: onSubmitUrl!)
+              else
+                FilledButton.icon(
+                  onPressed: onAction,
+                  icon: Icon(restoreFailed ? Icons.refresh : Icons.add_link),
+                  label:
+                      Text(restoreFailed ? l10n.homeRetry : l10n.subAddButton),
+                ),
+              if (onSessionImport != null)
+                TextButton(
+                  onPressed: onSessionImport,
+                  child: Text(l10n.homeUseForSession),
+                ),
+            ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            restoreFailed
-                ? l10n.homeRestoreFailed
-                : expired
-                    ? l10n.subErrorExpired
-                    : l10n.subEmptyTitle,
-            textAlign: TextAlign.center,
-            style: AppTypography.h4.copyWith(
-              color: context.palette.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            restoreFailed
-                ? l10n.homeRestoreHint
-                : expired
-                    ? l10n.homeRenewHint
-                    : l10n.subEmptyHint,
-            textAlign: TextAlign.center,
-            style: AppTypography.bodySmall.copyWith(
-              color: context.palette.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: onAction,
-            icon: Icon(restoreFailed ? Icons.refresh : Icons.add_link),
-            label: Text(restoreFailed ? l10n.homeRetry : l10n.subAddButton),
-          ),
-          if (onSessionImport != null)
-            TextButton(
-              onPressed: onSessionImport,
-              child: Text(l10n.homeUseForSession),
-            ),
-        ],
+        ),
       ),
     );
   }

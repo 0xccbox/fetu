@@ -15,6 +15,7 @@ import '../controllers/connection_controller.dart';
 import '../controllers/home_selection_controller.dart';
 import '../controllers/node_protocol_preference_controller.dart';
 import '../models/connection_state.dart' as vpn;
+import 'connect_hint_sliver.dart';
 import 'provider_links_bar.dart';
 import 'smart_selection_button.dart';
 
@@ -117,6 +118,9 @@ class HomeProviderSection extends StatelessWidget {
         final onAdd = providers.primary.restoreFailed
             ? null
             : () => addSubscriptionFlow(context);
+        final firstWithServers =
+            all.indexWhere((p) => !p.isExpired && p.nodes.isNotEmpty);
+        final showHintHere = firstWithServers == index;
 
         return HomeServerList(
           providerInfo: (providerMessage != null || links.isNotEmpty)
@@ -138,6 +142,18 @@ class HomeProviderSection extends StatelessWidget {
           restoreFailed: c.restoreFailed,
           sessionOnly: c.sessionOnly,
           smartSelectionWidget: smartButton,
+          connectHint: showHintHere
+              ? ConnectHintBanner(
+                  connected: state.isActive,
+                  hasServers: true,
+                )
+              : null,
+          onSubmitUrl: subscription == null &&
+                  !expired &&
+                  !c.restoreFailed &&
+                  onAdd != null
+              ? (url) => submitSubscriptionUrlFlow(context, url)
+              : null,
           subtitleForNode: isAdvancedMode ? advancedNodeSubtitle : null,
           mode: isAdvancedMode
               ? UiExperienceMode.advanced

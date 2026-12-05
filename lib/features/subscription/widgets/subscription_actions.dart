@@ -49,6 +49,29 @@ void _toastError(BuildContext context, SubscriptionController controller) {
   );
 }
 
+/// Добавление подписки по уже введённому [url] (без повторного окна).
+///
+/// Возвращает локализованную ошибку при неудаче или `null`, если загрузилось.
+Future<String?> submitSubscriptionUrlFlow(
+  BuildContext context,
+  String url, {
+  bool sessionOnly = false,
+}) async {
+  final providers = context.read<ProvidersController>();
+  final controller = providers.primary;
+  if (providers.isLoading || (!sessionOnly && controller.restoreFailed)) {
+    return null;
+  }
+  final l10n = AppLocalizations.of(context)!;
+  if (sessionOnly) {
+    await controller.addForSession(url);
+    final code = controller.errorCode;
+    return code == null ? null : subscriptionErrorMessage(l10n, code);
+  }
+  final error = await providers.addFromUrl(url);
+  return error == null ? null : subscriptionErrorMessage(l10n, error);
+}
+
 /// Добавление подписки: шторка со ссылкой, затем загрузка.
 ///
 /// Первая подписка занимает основной слот, следующие добавляются как
@@ -65,18 +88,12 @@ Future<void> addSubscriptionFlow(
   }
   final url = await showAddSubscriptionSheet(context);
   if (url == null || !context.mounted) return;
-  if (sessionOnly) {
-    await controller.addForSession(url);
-    if (context.mounted) _toastError(context, controller);
-    return;
-  }
-  final error = await providers.addFromUrl(url);
-  if (context.mounted && error != null) {
-    _toast(
-      context,
-      subscriptionErrorMessage(AppLocalizations.of(context)!, error),
-    );
-  }
+  final message = await submitSubscriptionUrlFlow(
+    context,
+    url,
+    sessionOnly: sessionOnly,
+  );
+  if (context.mounted && message != null) _toast(context, message);
 }
 
 /// Обновление текущей подписки по сохранённой ссылке.

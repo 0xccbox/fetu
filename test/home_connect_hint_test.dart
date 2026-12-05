@@ -25,6 +25,9 @@ void main() {
     await setUpHomeDependencies(showConnectHint: true);
     await bootHome(tester, const Size(390, 820), subscription: _fixture());
     expect(find.text(_hint), findsOneWidget);
+    final hintTop = tester.getTopLeft(find.text(_hint)).dy;
+    final serverTop = tester.getTopLeft(serverRow('Berlin')).dy;
+    expect(hintTop, lessThan(serverTop));
 
     await tester.tap(find.text('Got it'));
     await tester.pumpAndSettle();

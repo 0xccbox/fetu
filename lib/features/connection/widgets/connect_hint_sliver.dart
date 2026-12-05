@@ -5,13 +5,13 @@ import 'package:provider/provider.dart';
 
 import '../../settings/controllers/settings_controller.dart';
 
-/// Одноразовая подсказка над списком: тап по серверу = включить/выключить VPN.
+/// Одноразовая подсказка над списком серверов: тап по серверу = включить/выключить VPN.
 ///
 /// Показывается, пока пользователь ни разу не подключался и не закрыл её.
 /// Как только туннель впервые заработал, подсказка гаснет навсегда.
-class ConnectHintSliver extends StatelessWidget {
-  /// Создаёт подсказку; [connected] — туннель сейчас работает.
-  const ConnectHintSliver({
+class ConnectHintBanner extends StatelessWidget {
+  /// Создаёт карточку подсказки; [connected] — туннель сейчас работает.
+  const ConnectHintBanner({
     super.key,
     required this.connected,
     required this.hasServers,
@@ -27,7 +27,7 @@ class ConnectHintSliver extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.read<SettingsController>();
     final seen = context.select((SettingsController s) => s.connectHintSeen);
-    if (seen) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    if (seen) return const SizedBox.shrink();
     if (connected) {
       // Первое успешное подключение — урок усвоен.
       WidgetsBinding.instance.addPostFrameCallback(
@@ -35,12 +35,37 @@ class ConnectHintSliver extends StatelessWidget {
       );
     }
     if (connected || !hasServers) {
-      return const SliverToBoxAdapter(child: SizedBox.shrink());
+      return const SizedBox.shrink();
     }
+    return _HintCard(onDismiss: settings.markConnectHintSeen);
+  }
+}
+
+/// Sliver-обёртка над [ConnectHintBanner] с внешними отступами.
+class ConnectHintSliver extends StatelessWidget {
+  /// Создаёт sliver-подсказку; [connected] — туннель сейчас работает.
+  const ConnectHintSliver({
+    super.key,
+    required this.connected,
+    required this.hasServers,
+  });
+
+  /// Туннель работает: подсказка выполнила задачу.
+  final bool connected;
+
+  /// В списке есть серверы, на которые можно нажать.
+  final bool hasServers;
+
+  @override
+  Widget build(BuildContext context) {
+    final banner = ConnectHintBanner(
+      connected: connected,
+      hasServers: hasServers,
+    );
     return SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-        child: _HintCard(onDismiss: settings.markConnectHintSeen),
+        child: banner,
       ),
     );
   }

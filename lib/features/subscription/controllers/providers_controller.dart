@@ -79,10 +79,18 @@ class ProvidersController extends ChangeNotifier {
       return;
     }
     var changed = false;
-    for (final key in SubscriptionIndexCodec.decode(raw)) {
-      if (_extras.length >= SubscriptionConstants.maxExtraProviders) break;
-      final controller = _createExtra(key);
-      await controller.initialize();
+    final keys = SubscriptionIndexCodec.decode(raw)
+        .take(SubscriptionConstants.maxExtraProviders)
+        .toList(growable: false);
+    final initialized = await Future.wait([
+      for (final key in keys)
+        () async {
+          final controller = _createExtra(key);
+          await controller.initialize();
+          return controller;
+        }(),
+    ]);
+    for (final controller in initialized) {
       final usable = controller.subscription != null ||
           controller.isExpired ||
           controller.restoreFailed;

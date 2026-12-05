@@ -12,6 +12,7 @@ import 'server_location.dart' show serverDisplayNameIn;
 import 'server_selection_tile.dart' show ServerRowPosition;
 import 'servers_empty_state.dart';
 import 'subscription_actions.dart' show subscriptionErrorMessage;
+import 'subscription_url_form.dart';
 
 /// Провайдер выбранного протокола узла (null — автоматический режим).
 typedef NodeProtocolPreference = ProtocolType? Function(SubscriptionNode node);
@@ -65,6 +66,8 @@ class HomeServerList extends StatelessWidget {
     this.onRemove,
     this.onManage,
     this.smartSelectionWidget,
+    this.connectHint,
+    this.onSubmitUrl,
     this.subtitleForNode,
     this.protocolForNode,
     this.actualProtocolForNode,
@@ -129,6 +132,12 @@ class HomeServerList extends StatelessWidget {
 
   /// Опциональная кнопка «Умный выбор сервера» над списком.
   final Widget? smartSelectionWidget;
+
+  /// Одноразовая подсказка, размещаемая непосредственно перед списком серверов.
+  final Widget? connectHint;
+
+  /// Прямая отправка ссылки на пустом экране без открытия второй шторки.
+  final Future<String?> Function(String url)? onSubmitUrl;
 
   /// Опциональный провайдер подписи под названием узла.
   final String? Function(SubscriptionNode node)? subtitleForNode;
@@ -224,6 +233,10 @@ class HomeServerList extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: 8),
+                if (connectHint != null && nodes.isNotEmpty) ...[
+                  connectHint!,
+                  const SizedBox(height: 10),
+                ],
               ],
             ),
           ),
@@ -250,9 +263,17 @@ class HomeServerList extends StatelessWidget {
                           icon: Icons.shield_outlined,
                           hero: const FetuLogo(size: 56),
                           title: l10n.homeEmptyTitle,
-                          subtitle: l10n.homeStartHint,
+                          subtitle: onSubmitUrl != null
+                              ? l10n.subDialogHint
+                              : l10n.homeStartHint,
                           actionLabel: l10n.subAddButton,
                           onAction: onAdd,
+                          inlineForm: onSubmitUrl == null
+                              ? null
+                              : SubscriptionUrlForm(
+                                  enabled: !loading,
+                                  onSubmit: onSubmitUrl!,
+                                ),
                         ),
             )
           else

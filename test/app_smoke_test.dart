@@ -76,10 +76,9 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-    // Тап по пустому списку без подписки сразу открывает форму.
-    await tester.tap(find.text('Добавьте первую подписку'));
-    await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsOneWidget);
+    // Без подписки форма ввода открыта сразу на главном экране — без второго окна.
+    expect(find.text('Добавьте первую подписку'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(find.byType(TextField), findsOneWidget);
     expect(calls, isEmpty);
 
@@ -90,7 +89,11 @@ void main() {
       find.text('Поддерживаются https:// и vpn:// ссылки'),
       findsOneWidget,
     );
-    // Шторка закрывается тапом по затемнению над ней.
+
+    // Кнопка «+» в шапке при необходимости открывает шторку, которую можно смахнуть.
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
     await tester.tapAt(const Offset(20, 40));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
