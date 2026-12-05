@@ -14,6 +14,7 @@ class ServersEmptyState extends StatelessWidget {
   const ServersEmptyState({
     super.key,
     required this.icon,
+    this.hero,
     required this.title,
     required this.subtitle,
     required this.actionLabel,
@@ -23,6 +24,9 @@ class ServersEmptyState extends StatelessWidget {
 
   /// Крупная иконка в верхней части карточки.
   final IconData icon;
+
+  /// Произвольный брендовый знак вместо [icon].
+  final Widget? hero;
 
   /// Заголовок карточки.
   final String title;
@@ -78,7 +82,7 @@ class ServersEmptyState extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
                     child: Column(
                       children: [
-                        _HeroIcon(icon: icon, color: brand),
+                        hero ?? _HeroIcon(icon: icon, color: brand),
                         const SizedBox(height: 18),
                         Text(
                           title,

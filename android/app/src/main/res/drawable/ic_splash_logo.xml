@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Скруглённая карточка-плитка логотипа (squircle). -->
+    <path android:pathData="M28,4L80,4C93.25,4 104,14.75 104,28L104,80C104,93.25 93.25,104 80,104L28,104C14.75,104 4,93.25 4,80L4,28C4,14.75 14.75,4 28,4Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="4"
+                android:startY="4"
+                android:endX="104"
+                android:endY="104"
+                android:startColor="#FF121926"
+                android:endColor="#FF0B0E14" />
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF243044"
+        android:strokeWidth="1.5"
+        android:pathData="M28,4L80,4C93.25,4 104,14.75 104,28L104,80C104,93.25 93.25,104 80,104L28,104C14.75,104 4,93.25 4,80L4,28C4,14.75 14.75,4 28,4Z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.94"
+        android:scaleY="0.94">
+        <path
+            android:fillColor="#FFF8FAFC"
+            android:pathData="M34.5,34C34.5,29.0 38.5,25 43.5,25L80.5,25L71.0,36.5L46.0,36.5L46.0,44.5L34.5,49.5Z" />
+        <path
+            android:fillColor="#FFF8FAFC"
+            android:pathData="M34.5,68.4L46.0,63.4L46.0,78.5C46.0,81.0 44.0,83 41.5,83L39.0,83C36.5,83 34.5,81.0 34.5,78.5Z" />
+        <path android:pathData="M27.0,57.1L44.7,49.4C45.6,49.0 46.5,48.8 47.5,48.8L72.0,48.8L64.0,58.8L46.7,58.8L29.9,66.1C27.7,67.0 25.3,65.5 25.3,63.1L25.3,60.0C25.3,58.7 26.0,57.6 27.0,57.1Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="25.3"
+                    android:startY="48.8"
+                    android:endX="72.0"
+                    android:endY="66.1"
+                    android:startColor="#FF5EEAD4"
+                    android:endColor="#FF1FCFA3" />
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

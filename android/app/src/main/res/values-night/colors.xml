@@ -16,4 +16,5 @@
     <color name="fetu_widget_bg">#F21C1E22</color>
     <color name="fetu_widget_off">#FF3A3D44</color>
     <color name="fetu_widget_on_icon">#FF0B0C0E</color>
+    <color name="fetu_splash_bg">#FF0B0E14</color>
 </resources>

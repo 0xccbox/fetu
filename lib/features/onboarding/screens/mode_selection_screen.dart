@@ -2,8 +2,8 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../design_system/components/fetu_logo.dart';
 import '../../../design_system/layout/app_breakpoints.dart';
-import '../../../design_system/theme/app_colors.dart';
 import '../../../design_system/theme/app_palette.dart';
 import '../../../design_system/typography/app_typography.dart';
 import '../../settings/controllers/settings_controller.dart';
@@ -37,11 +37,7 @@ class ModeSelectionScreen extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.shield,
-                    size: 72,
-                    color: AppColors.accentCool.withOpacity(0.8),
-                  ),
+                  const FetuLogo(size: 76),
                   const SizedBox(height: 24),
                   Text(
                     l10n.modeSelectionTitle,

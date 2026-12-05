@@ -11,6 +11,7 @@ library design_system;
 // COMPONENTS
 // ============================================================================
 export 'components/anchored_popover.dart';
+export 'components/fetu_logo.dart';
 export 'components/metric_card.dart';
 export 'components/popover_tile.dart';
 export 'components/primary_button.dart';
