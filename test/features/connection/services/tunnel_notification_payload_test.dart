@@ -140,5 +140,115 @@ void main() {
       expect(payload['autoLabel'], 'Auto');
       expect(payload['byteUnits'], 'B,KB,MB,GB');
     });
+
+    test('не отдаёт protocolOptions, если у узла только один протокол', () {
+      final payload = jsonDecode(
+        TunnelNotificationPayload.encode(
+          node: node(),
+          l10n: AppLocalizationsRu(),
+          languageTag: 'ru',
+          availableProtocols: const [ProtocolType.hysteria2],
+        ),
+      ) as Map<String, dynamic>;
+
+      expect(payload['protocolOptions'], isEmpty);
+    });
+
+    test('собирает чипы протоколов с активным «Авто» и протоколами узла', () {
+      final payload = jsonDecode(
+        TunnelNotificationPayload.encode(
+          node: node(protocol: ProtocolType.anytls),
+          l10n: AppLocalizationsRu(),
+          languageTag: 'ru',
+          isAuto: false,
+          availableProtocols: const [
+            ProtocolType.hysteria2,
+            ProtocolType.vlessReality,
+            ProtocolType.anytls,
+            ProtocolType.naive,
+          ],
+        ),
+      ) as Map<String, dynamic>;
+
+      final options = (payload['protocolOptions'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      expect(options.length, 4);
+      expect(options[0], {'id': 'auto', 'label': 'Авто', 'active': false});
+      expect(options[1], {'id': 'hysteria2', 'label': 'HY2', 'active': false});
+      expect(
+        options[2],
+        {'id': 'vlessReality', 'label': 'Reality', 'active': false},
+      );
+      expect(options[3], {'id': 'anytls', 'label': 'AnyTLS', 'active': true});
+    });
+
+    test('гарантирует присутствие активного протокола при >3 доступных', () {
+      final payload = jsonDecode(
+        TunnelNotificationPayload.encode(
+          node: node(protocol: ProtocolType.naive),
+          l10n: AppLocalizationsRu(),
+          languageTag: 'ru',
+          isAuto: false,
+          availableProtocols: const [
+            ProtocolType.hysteria2,
+            ProtocolType.vlessReality,
+            ProtocolType.anytls,
+            ProtocolType.naive,
+          ],
+        ),
+      ) as Map<String, dynamic>;
+
+      final options = (payload['protocolOptions'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      expect(
+        options.map((e) => e['id']),
+        ['auto', 'hysteria2', 'vlessReality', 'naive'],
+      );
+      expect(options.last['active'], isTrue);
+    });
+
+    test('в простом режиме группирует протоколы по понятным категориям', () {
+      final payload = jsonDecode(
+        TunnelNotificationPayload.encode(
+          node: node(protocol: ProtocolType.anytls),
+          l10n: AppLocalizationsRu(),
+          languageTag: 'ru',
+          mode: UiExperienceMode.simple,
+          availableProtocols: const [
+            ProtocolType.hysteria2,
+            ProtocolType.vlessReality,
+            ProtocolType.anytls,
+          ],
+        ),
+      ) as Map<String, dynamic>;
+
+      final options = (payload['protocolOptions'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      expect(options.length, 3);
+      expect(options[0]['label'], 'Авто');
+      expect(options[1]['label'], AppLocalizationsRu().uxTermSmartAccess);
+      expect(options[2]['label'], AppLocalizationsRu().uxTermMaxStealth);
+    });
+
+    test('порядок чипов не меняется при перестановке кандидатов после switch',
+        () {
+      final payload = jsonDecode(
+        TunnelNotificationPayload.encode(
+          node: node(protocol: ProtocolType.anytls),
+          l10n: AppLocalizationsRu(),
+          languageTag: 'ru',
+          isAuto: false,
+          availableProtocols: const [
+            ProtocolType.anytls,
+            ProtocolType.hysteria2,
+          ],
+        ),
+      ) as Map<String, dynamic>;
+
+      final options = (payload['protocolOptions'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      expect(options.map((e) => e['id']), ['auto', 'hysteria2', 'anytls']);
+      expect(payload['timeLabel'], 'Время');
+    });
   });
 }

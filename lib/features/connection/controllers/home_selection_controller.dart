@@ -233,12 +233,34 @@ class HomeSelectionController extends ChangeNotifier {
 
   /// Возвращает канал активного сервера в режим «Авто» (кнопка в шторке).
   ///
-  /// Returns: 	rue, если режим применён.
+  /// Returns: `true`, если режим применён.
   Future<bool> quickSetAuto() async {
     final node = current ?? _runningNode();
     if (node == null || protocolForNode(node) == null) return false;
     await chooseProtocol(node, null);
     return protocolForNode(node) == null;
+  }
+
+  /// Переключает канал активного сервера по быстрому действию из шторки.
+  ///
+  /// [protocolName] — `'auto'` (или `null`) для автовыбора, либо имя
+  /// значения [ProtocolType]. Returns: `true`, если выбор применён.
+  Future<bool> quickSetProtocol(String? protocolName) async {
+    final node = current ?? _runningNode();
+    if (node == null) return false;
+    final isAuto =
+        protocolName == null || protocolName.isEmpty || protocolName == 'auto';
+    if (isAuto) return protocolForNode(node) == null || await quickSetAuto();
+    final matches =
+        node.supportedProtocolTypes.where((p) => p.name == protocolName);
+    if (matches.isEmpty) return false;
+    final target = matches.first;
+    if (protocolForNode(node) == target &&
+        connection.currentNode?.protocol == target) {
+      return true;
+    }
+    await chooseProtocol(node, target);
+    return protocolForNode(node) == target;
   }
 
   /// Активный узел, найденный по id/имени/стране, когда карточка запуска

@@ -4,13 +4,14 @@
     <color name="fetu_text_primary">#FF0F172A</color>
     <color name="fetu_text_muted">#FF475569</color>
     <color name="fetu_surface">#0F0F172A</color>
+    <color name="fetu_surface_stroke">#1A0F172A</color>
     <color name="fetu_brand">#FF0E9F7E</color>
     <color name="fetu_brand_soft">#1F0E9F7E</color>
     <color name="fetu_connecting">#FFD97706</color>
     <color name="fetu_connecting_soft">#1FD97706</color>
     <color name="fetu_danger">#FFDC2626</color>
-    <color name="fetu_danger_soft">#1ADC2626</color>
-    <color name="fetu_danger_stroke">#55DC2626</color>
+    <color name="fetu_danger_soft">#22DC2626</color>
+    <color name="fetu_danger_stroke">#80DC2626</color>
     <color name="fetu_divider">#260F172A</color>
     <color name="fetu_widget_bg">#F2FFFFFF</color>
     <color name="fetu_widget_off">#FFE2E5EA</color>

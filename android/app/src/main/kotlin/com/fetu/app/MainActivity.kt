@@ -447,6 +447,11 @@ class MainActivity : FlutterActivity() {
             FetuVpnService.onReloadResult = null
             channel = null
             shell.detach()
+            // Переключаем чипы протоколов в уведомлении на Activity-фолбэк,
+            // так как живой движок Flutter больше не привязан.
+            if (FetuVpnService.currentStatus != "disconnected") {
+                dispatchToService(FetuVpnService.ACTION_UPDATE_SESSION, null)
+            }
         }
         super.onDestroy()
     }
