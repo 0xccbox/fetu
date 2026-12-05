@@ -459,6 +459,49 @@ void main() {
     expect(find.byType(SmartSelectionButton), findsOneWidget);
     expect(find.widgetWithText(ServerSelectionTile, 'Berlin'), findsOneWidget);
   });
+
+  testWidgets(
+      'при подключении умный выбор не подсвечивает сервер в списке и '
+      'сбрасывается после отключения', (tester) async {
+    await setUpHomeDependencies(tcpProbe: _probe);
+    final session = _mock();
+    await bootHome(tester, _window, subscription: _fixture(), service: session);
+
+    await tester.tap(_smartButton.hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    // Пока идёт подключение: карточка умного выбора в процессе, строки списка спокойны.
+    final whileConnecting = tester.widget<SmartSelectionButton>(_smartButton);
+    expect(whileConnecting.isConnecting, isTrue);
+    expect(whileConnecting.isSelected, isFalse);
+    expect(
+      tester.widget<ServerSelectionTile>(_tile('Tokyo')).selected,
+      isFalse,
+    );
+    expect(
+      tester.widget<ServerSelectionTile>(_tile('Berlin')).selected,
+      isFalse,
+    );
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    final whileConnected = tester.widget<SmartSelectionButton>(_smartButton);
+    expect(whileConnected.isSelected, isTrue);
+    expect(whileConnected.isConnecting, isFalse);
+
+    await _finish(tester, session);
+
+    // После отключения умный выбор не остаётся «Подключено» при «Не защищено».
+    final afterDisconnect = tester.widget<SmartSelectionButton>(_smartButton);
+    expect(afterDisconnect.isSelected, isFalse);
+    expect(afterDisconnect.isConnecting, isFalse);
+    expect(find.text('Not protected'), findsOneWidget);
+  });
 }
 
 Future<Duration?> _probe(String host, int _, Duration __) async =>

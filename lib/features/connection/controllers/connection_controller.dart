@@ -121,7 +121,9 @@ class ConnectionController extends ChangeNotifier {
         _errorCode ??= _pendingCoreErrorCode ?? ConnectionError.connectFailed;
         _errorMessage ??= 'Не удалось подключиться';
         _pendingCoreErrorCode = null;
+        _lastConnectedSelection = null;
       case ConnectionState.disconnected:
+        _lastConnectedSelection = null;
       case ConnectionState.disconnecting:
         break;
     }
@@ -155,6 +157,12 @@ class ConnectionController extends ChangeNotifier {
   }) async {
     _errorMessage = null;
     _errorCode = null;
+    final previousSelection = _lastConnectedSelection;
+    _lastConnectedSelection = (
+      node: node,
+      origin: origin,
+      isSmart: isSmart,
+    );
     notifyListeners();
 
     try {
@@ -170,6 +178,7 @@ class ConnectionController extends ChangeNotifier {
       );
       notifyListeners();
     } catch (e) {
+      _lastConnectedSelection = previousSelection;
       _errorMessage = 'Не удалось подключиться';
       _errorCode = _errorCodeFor(e);
       // Правило 16: в логи не попадают адреса/URL — только тип ошибки.
