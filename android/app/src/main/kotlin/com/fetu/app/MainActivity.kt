@@ -424,7 +424,22 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun clearPendingResults() {
+        listOf(pendingPermissionResult, pendingConnectResult, pendingReloadResult)
+            .filterNotNull()
+            .forEach { pending ->
+                runCatching {
+                    pending.error("ACTIVITY_DESTROYED", "Activity destroyed before result", null)
+                }
+            }
+        pendingPermissionResult = null
+        pendingConnectResult = null
+        pendingConnectConfig = null
+        pendingReloadResult = null
+    }
+
     override fun onDestroy() {
+        clearPendingResults()
         if (channel != null) {
             FetuVpnService.onStatusChanged = null
             FetuVpnService.onMetricsUpdated = null

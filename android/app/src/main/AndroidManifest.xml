@@ -47,11 +47,19 @@
         <!-- Прозрачная точка входа быстрых действий (плитка, ярлыки, виджет, «Авто»). -->
         <activity
             android:name=".QuickActionActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@android:style/Theme.NoDisplay" />
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="com.fetu.app.quick.TOGGLE" />
+                <action android:name="com.fetu.app.quick.CONNECT" />
+                <action android:name="com.fetu.app.quick.DISCONNECT" />
+                <action android:name="com.fetu.app.quick.AUTO" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <!-- Плитка быстрых настроек: включить/выключить VPN. -->
         <service

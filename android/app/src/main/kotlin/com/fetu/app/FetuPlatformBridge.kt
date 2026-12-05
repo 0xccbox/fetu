@@ -1,13 +1,11 @@
 package com.fetu.app
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.DnsResolver
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.CancellationSignal
@@ -27,7 +25,6 @@ import io.nekohasekai.libbox.NetworkInterfaceIterator
 import io.nekohasekai.libbox.Notification
 import io.nekohasekai.libbox.PlatformInterface
 import io.nekohasekai.libbox.PlatformUser
-import io.nekohasekai.libbox.RoutePrefixIterator
 import io.nekohasekai.libbox.ShellSession
 import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.TunOptions
@@ -67,156 +64,13 @@ class FetuPlatformBridge(
     }
 
     override fun openTun(options: TunOptions): Int {
-        val builder = vpnService.Builder()
-            .setSession("Fetu")
-            .setMtu(options.mtu.takeIf { it > 0 } ?: 1500)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            builder.setMetered(false)
-        }
-
-        var addedInet4 = false
-        var addedInet6 = false
-        try {
-            val inet4Addresses = options.inet4Address
-            while (inet4Addresses.hasNext()) {
-                val prefix = inet4Addresses.next()
-                try {
-                    builder.addAddress(prefix.address(), prefix.prefix())
-                    addedInet4 = true
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to add IPv4 address ${prefix.address()}: ${e.message}")
-                }
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Error iterating inet4Address: ${e.message}")
-        }
-
-        if (!addedInet4) {
-            try {
-                builder.addAddress("172.19.0.1", 30)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to add fallback address: ${e.message}")
-            }
-        }
-
-        try {
-            val inet6Addresses = options.inet6Address
-            while (inet6Addresses.hasNext()) {
-                val prefix = inet6Addresses.next()
-                try {
-                    builder.addAddress(prefix.address(), prefix.prefix())
-                    addedInet6 = true
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to add IPv6 address ${prefix.address()}: ${e.message}")
-                }
-            }
-        } catch (_: Exception) {
-        }
-
-        // Защита от IPv6-утечки: если ядро не задало IPv6-адрес, но включён
-        // auto_route — назначаем приватный ULA-диапазон, чтобы IPv6-трафик
-        // шёл в туннель, а не мимо VPN через физический интерфейс (правило 18).
-        if (options.autoRoute && !addedInet6) {
-            try {
-                builder.addAddress(FALLBACK_INET6_ADDRESS, FALLBACK_INET6_PREFIX)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to add fallback IPv6 address: ${e.message}")
-            }
-        }
-
-        if (options.autoRoute) {
-            var addedDns = false
-            try {
-                val dnsServers = options.dnsServerAddress
-                while (dnsServers.hasNext()) {
-                    val dnsServer = dnsServers.next()
-                    if (dnsServer.isNotBlank()) {
-                        try {
-                            builder.addDnsServer(dnsServer)
-                            addedDns = true
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Failed to add DNS server $dnsServer: ${e.message}")
-                        }
-                    }
-                }
-            } catch (_: Exception) {
-            }
-
-            if (!addedDns) {
-                try {
-                    builder.addDnsServer("172.19.0.2")
-                } catch (_: Exception) {
-                    try {
-                        builder.addDnsServer("1.1.1.1")
-                    } catch (_: Exception) {
-                    }
-                }
-            }
-
-            addRoutes(builder, options)
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                try {
-                    excludeRoutes(builder, options.inet4RouteExcludeAddress)
-                } catch (_: Exception) {
-                }
-                try {
-                    excludeRoutes(builder, options.inet6RouteExcludeAddress)
-                } catch (_: Exception) {
-                }
-            }
-
-            try {
-                val includePackages = options.includePackage
-                while (includePackages.hasNext()) {
-                    val pkg = includePackages.next()
-                    try {
-                        builder.addAllowedApplication(pkg)
-                    } catch (_: PackageManager.NameNotFoundException) {
-                    }
-                }
-            } catch (_: Exception) {
-            }
-
-            try {
-                val excludePackages = options.excludePackage
-                while (excludePackages.hasNext()) {
-                    val pkg = excludePackages.next()
-                    try {
-                        builder.addDisallowedApplication(pkg)
-                    } catch (_: PackageManager.NameNotFoundException) {
-                    }
-                }
-            } catch (_: Exception) {
-            }
-        }
-
-        try {
-            if (options.isHTTPProxyEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val bypassList = mutableListOf<String>()
-                val bypass = options.httpProxyBypassDomain
-                while (bypass.hasNext()) {
-                    bypassList.add(bypass.next())
-                }
-                builder.setHttpProxy(
-                    ProxyInfo.buildDirectProxy(
-                        options.httpProxyServer,
-                        options.httpProxyServerPort,
-                        bypassList,
-                    ),
-                )
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to configure HTTP proxy: ${e.message}")
-        }
-
-        val pfd = try {
-            builder.establish()
-        } catch (e: Exception) {
-            Log.e(TAG, "VpnService.Builder.establish() threw: ${e.message}", e)
-            null
-        } ?: throw IllegalStateException("VpnService.Builder.establish() returned null")
+        val snapshot = TunConfigurator.snapshot(options)
+        val pfd = TunConfigurator.establishTun(
+            vpnService = vpnService,
+            snapshot = snapshot,
+            logWarn = { message -> Log.w(TAG, message) },
+            logError = { message, error -> Log.e(TAG, message, error) },
+        ) ?: throw IllegalStateException("VpnService.Builder.establish() returned null")
         onTunOpened(pfd)
 
         val currentNet = underlyingNetwork ?: findNonVpnNetwork()
@@ -228,101 +82,6 @@ class FetuPlatformBridge(
         }
 
         return pfd.fd
-    }
-
-    private fun addRoutes(builder: VpnService.Builder, options: TunOptions) {
-        var addedExplicit4 = false
-        try {
-            val explicitRoutes = options.inet4RouteAddress
-            while (explicitRoutes.hasNext()) {
-                val prefix = explicitRoutes.next()
-                try {
-                    builder.addRoute(prefix.address(), prefix.prefix())
-                    addedExplicit4 = true
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to add route ${prefix.address()}/${prefix.prefix()}: ${e.message}")
-                }
-            }
-        } catch (_: Exception) {
-        }
-
-        if (!addedExplicit4) {
-            try {
-                val autoRoutes = options.inet4RouteRange
-                while (autoRoutes.hasNext()) {
-                    val prefix = autoRoutes.next()
-                    try {
-                        builder.addRoute(prefix.address(), prefix.prefix())
-                        addedExplicit4 = true
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Failed to add auto route ${prefix.address()}/${prefix.prefix()}: ${e.message}")
-                    }
-                }
-            } catch (_: Exception) {
-            }
-        }
-
-        if (!addedExplicit4) {
-            try {
-                builder.addRoute("0.0.0.0", 0)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to add default IPv4 route: ${e.message}")
-            }
-        }
-
-        var addedExplicit6 = false
-        try {
-            val explicitRoutes6 = options.inet6RouteAddress
-            while (explicitRoutes6.hasNext()) {
-                val prefix = explicitRoutes6.next()
-                try {
-                    builder.addRoute(prefix.address(), prefix.prefix())
-                    addedExplicit6 = true
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to add IPv6 route: ${e.message}")
-                }
-            }
-        } catch (_: Exception) {
-        }
-
-        if (!addedExplicit6) {
-            try {
-                val autoRoutes6 = options.inet6RouteRange
-                while (autoRoutes6.hasNext()) {
-                    val prefix = autoRoutes6.next()
-                    try {
-                        builder.addRoute(prefix.address(), prefix.prefix())
-                        addedExplicit6 = true
-                    } catch (_: Exception) {
-                    }
-                }
-            } catch (_: Exception) {
-            }
-        }
-
-        // Fallback маршрута IPv6: без него IPv6 ходил бы мимо туннеля.
-        if (!addedExplicit6) {
-            try {
-                builder.addRoute("::", 0)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to add default IPv6 route: ${e.message}")
-            }
-        }
-    }
-
-    private fun excludeRoutes(builder: VpnService.Builder, excluded: RoutePrefixIterator) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        while (excluded.hasNext()) {
-            val prefix = excluded.next()
-            try {
-                val ipPrefix = android.net.IpPrefix(
-                    InetAddress.getByName(prefix.address()),
-                    prefix.prefix(),
-                )
-                builder.excludeRoute(ipPrefix)
-            } catch (_: Exception) {
-            }
-        }
     }
 
     override fun findConnectionOwner(
@@ -684,11 +443,5 @@ class FetuPlatformBridge(
 
     private companion object {
         const val TAG = "FetuPlatformBridge"
-
-        /** Приватный ULA-адрес TUN-интерфейса, если ядро не задало IPv6. */
-        const val FALLBACK_INET6_ADDRESS = "fdfe:dcba:9876::1"
-
-        /** Префикс ULA-адреса (хватает point-to-point). */
-        const val FALLBACK_INET6_PREFIX = 126
     }
 }

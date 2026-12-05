@@ -1,0 +1,103 @@
+package com.fetu.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TunConfiguratorTest {
+
+    @Test
+    fun kernelIpv6Disabled_returnsTrue_whenAllSysctlIsOne() {
+        val disabled = TunConfigurator.isKernelIpv6Disabled { path ->
+            if (path.endsWith("/all/disable_ipv6")) "1\n" else "0\n"
+        }
+        assertTrue(disabled)
+    }
+
+    @Test
+    fun kernelIpv6Disabled_returnsTrue_whenDefaultSysctlIsOne() {
+        val disabled = TunConfigurator.isKernelIpv6Disabled { path ->
+            if (path.endsWith("/default/disable_ipv6")) " 1 " else "0"
+        }
+        assertTrue(disabled)
+    }
+
+    @Test
+    fun kernelIpv6Disabled_returnsFalse_whenZeroOrUnreadable() {
+        assertFalse(TunConfigurator.isKernelIpv6Disabled { "0\n" })
+        assertFalse(TunConfigurator.isKernelIpv6Disabled { null })
+        assertFalse(TunConfigurator.isKernelIpv6Disabled { throw SecurityException("denied") })
+    }
+
+    @Test
+    fun shouldIncludeDns_filtersIpv6OnlyInIpv4Mode() {
+        assertTrue(TunConfigurator.shouldIncludeDns("172.19.0.2", includeIpv6 = false))
+        assertFalse(TunConfigurator.shouldIncludeDns("fdfe:dcba:9876::2", includeIpv6 = false))
+        assertTrue(TunConfigurator.shouldIncludeDns("fdfe:dcba:9876::2", includeIpv6 = true))
+        assertFalse(TunConfigurator.shouldIncludeDns("   ", includeIpv6 = true))
+    }
+
+    @Test
+    fun establishWithFallback_usesDualStackOnce_whenItSucceeds() {
+        val attempts = mutableListOf<Boolean>()
+        val result = TunConfigurator.establishWithFallback(
+            initialIncludeIpv6 = true,
+            logWarn = {},
+        ) { includeIpv6 ->
+            attempts.add(includeIpv6)
+            "tun-fd"
+        }
+
+        assertEquals("tun-fd", result)
+        assertEquals(listOf(true), attempts)
+    }
+
+    @Test
+    fun establishWithFallback_retriesIpv4Only_whenDualStackFails() {
+        val attempts = mutableListOf<Boolean>()
+        val warnings = mutableListOf<String>()
+        val result = TunConfigurator.establishWithFallback(
+            initialIncludeIpv6 = true,
+            logWarn = warnings::add,
+        ) { includeIpv6 ->
+            attempts.add(includeIpv6)
+            if (includeIpv6) null else "ipv4-tun-fd"
+        }
+
+        assertEquals("ipv4-tun-fd", result)
+        assertEquals(listOf(true, false), attempts)
+        assertEquals(1, warnings.size)
+    }
+
+    @Test
+    fun establishWithFallback_skipsDualStack_whenIpv6DisabledInKernel() {
+        val attempts = mutableListOf<Boolean>()
+        val result = TunConfigurator.establishWithFallback(
+            initialIncludeIpv6 = false,
+            logWarn = {},
+        ) { includeIpv6 ->
+            attempts.add(includeIpv6)
+            "ipv4-tun-fd"
+        }
+
+        assertEquals("ipv4-tun-fd", result)
+        assertEquals(listOf(false), attempts)
+    }
+
+    @Test
+    fun establishWithFallback_returnsNull_whenBothAttemptsFail() {
+        val attempts = mutableListOf<Boolean>()
+        val result = TunConfigurator.establishWithFallback<String>(
+            initialIncludeIpv6 = true,
+            logWarn = {},
+        ) { includeIpv6 ->
+            attempts.add(includeIpv6)
+            null
+        }
+
+        assertNull(result)
+        assertEquals(listOf(true, false), attempts)
+    }
+}

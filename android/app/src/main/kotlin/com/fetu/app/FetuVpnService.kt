@@ -137,8 +137,8 @@ class FetuVpnService : VpnService() {
             val map = mapOf<String, Any>(
                 "uploadBytes" to traffic.uploadTotal,
                 "downloadBytes" to traffic.downloadTotal,
-                "uploadSpeed" to message.uplink,
-                "downloadSpeed" to message.downlink,
+                "uploadSpeed" to message.uplink.coerceAtLeast(0L),
+                "downloadSpeed" to message.downlink.coerceAtLeast(0L),
                 "ping" to 0,
             )
             latestMetrics.set(map)
