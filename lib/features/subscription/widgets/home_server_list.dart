@@ -248,6 +248,7 @@ class HomeServerList extends StatelessWidget {
                         )
                       : ServersEmptyState(
                           icon: Icons.shield_outlined,
+                          hero: const FetuLogo(size: 56),
                           title: l10n.homeEmptyTitle,
                           subtitle: l10n.homeStartHint,
                           actionLabel: l10n.subAddButton,
