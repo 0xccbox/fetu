@@ -24,13 +24,16 @@ abstract final class TunnelNotificationPayload {
   /// [languageTag] — язык интерфейса (`ru`/`en`) для форматирования чисел,
   /// [isAuto] — канал выбирается автоматически (в шторке будет «Авто»),
   /// [mode] — режим интерфейса: в простом режиме вместо названия протокола
-  /// показывается человеческое описание («Умный доступ», правило 33).
+  /// показывается человеческое описание («Умный доступ», правило 33),
+  /// [availableProtocols] — все доступные протоколы текущего узла для
+  /// быстрого переключения прямо из развёрнутого уведомления.
   static String encode({
     required ServerNode node,
     required AppLocalizations l10n,
     required String languageTag,
     bool isAuto = true,
     UiExperienceMode mode = UiExperienceMode.advanced,
+    List<ProtocolType> availableProtocols = const <ProtocolType>[],
   }) {
     final session = TunnelSessionInfo(
       nodeName: cleanServerName(node.name, fallback: node.address),
@@ -40,6 +43,13 @@ abstract final class TunnelNotificationPayload {
         node.protocol,
       ),
       countryCode: _normalizeCountry(node.countryCode),
+      isAuto: isAuto,
+    );
+    final options = _buildProtocolOptions(
+      activeProtocol: node.protocol,
+      availableProtocols: availableProtocols,
+      l10n: l10n,
+      mode: mode,
       isAuto: isAuto,
     );
     return jsonEncode({
@@ -57,8 +67,99 @@ abstract final class TunnelNotificationPayload {
       'qualityDegraded': l10n.notificationQualityDegraded,
       'qualityBad': l10n.notificationQualityBad,
       'autoButtonLabel': l10n.protocolAuto,
+      'timeLabel': l10n.metricTime,
+      'protocolOptions': options,
     });
   }
+
+  /// Максимум протоколов рядом с «Авто» в строке чипов уведомления.
+  static const int _maxProtocolChips = 3;
+
+  /// Формирует список чипов переключения канала: «Авто» + доступные протоколы.
+  ///
+  /// Порядок протоколов фиксируется по [ProtocolType.priority], чтобы кнопки
+  /// в шторке не менялись местами после переключения. Если вариантов меньше
+  /// двух — возвращает пустой список (переключать нечего).
+  static List<Map<String, Object>> _buildProtocolOptions({
+    required ProtocolType activeProtocol,
+    required List<ProtocolType> availableProtocols,
+    required AppLocalizations l10n,
+    required UiExperienceMode mode,
+    required bool isAuto,
+  }) {
+    final unique = <ProtocolType>[];
+    for (final protocol in availableProtocols) {
+      if (!unique.contains(protocol)) unique.add(protocol);
+    }
+    if (unique.length < 2) return const <Map<String, Object>>[];
+    unique.sort((a, b) => a.priority.compareTo(b.priority));
+
+    final items = <({String id, String label, bool active})>[];
+    if (mode == UiExperienceMode.simple) {
+      final seenLabels = <String>{};
+      final activeLabel =
+          UxTerminologyTranslator.protocolLabel(l10n, mode, activeProtocol);
+      for (final protocol in unique) {
+        final label =
+            UxTerminologyTranslator.protocolLabel(l10n, mode, protocol);
+        if (!seenLabels.add(label)) continue;
+        items.add(
+          (
+            id: protocol.name,
+            label: label,
+            active: !isAuto && label == activeLabel,
+          ),
+        );
+      }
+      if (items.length < 2) return const <Map<String, Object>>[];
+    } else {
+      final selected = _pickVisibleProtocols(unique, activeProtocol);
+      final compact = selected.length >= _maxProtocolChips;
+      for (final protocol in selected) {
+        items.add(
+          (
+            id: protocol.name,
+            label: compact ? _compactLabel(protocol) : protocol.displayName,
+            active: !isAuto && protocol == activeProtocol,
+          ),
+        );
+      }
+    }
+
+    return [
+      {'id': 'auto', 'label': l10n.protocolAuto, 'active': isAuto},
+      for (final item in items.take(_maxProtocolChips))
+        {'id': item.id, 'label': item.label, 'active': item.active},
+    ];
+  }
+
+  /// Выбирает до [_maxProtocolChips] протоколов, гарантируя видимость активного.
+  static List<ProtocolType> _pickVisibleProtocols(
+    List<ProtocolType> protocols,
+    ProtocolType active,
+  ) {
+    if (protocols.length <= _maxProtocolChips) return protocols;
+    final picked = protocols.take(_maxProtocolChips).toList(growable: true);
+    if (!picked.contains(active) && protocols.contains(active)) {
+      picked[_maxProtocolChips - 1] = active;
+    }
+    return picked;
+  }
+
+  static String _compactLabel(ProtocolType protocol) => switch (protocol) {
+        ProtocolType.hysteria2 => 'HY2',
+        ProtocolType.amneziaWg => 'AWG',
+        ProtocolType.vlessReality => 'Reality',
+        ProtocolType.anytls => 'AnyTLS',
+        ProtocolType.naive => 'Naive',
+        ProtocolType.mieru => 'Mieru',
+        ProtocolType.shadowsocks => 'SS',
+        ProtocolType.wireguard => 'WG',
+        ProtocolType.vless => 'VLESS',
+        ProtocolType.tuic => 'TUIC',
+        ProtocolType.vmess => 'VMess',
+        ProtocolType.shadowTls => 'STLS',
+      };
 
   /// Двухбуквенный ISO-код в верхнем регистре; заглушки вроде `??` → пусто.
   static String _normalizeCountry(String raw) {

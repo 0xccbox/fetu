@@ -61,6 +61,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Тихое переключение протокола прямо из шторки без всплытия UI. -->
+        <receiver
+            android:name=".QuickActionReceiver"
+            android:exported="false" />
+
         <!-- Плитка быстрых настроек: включить/выключить VPN. -->
         <service
             android:name=".FetuTileService"

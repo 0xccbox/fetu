@@ -1,12 +1,22 @@
 package com.fetu.app.notification
 
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Вариант переключения протокола в развёрнутом уведомлении. */
+data class TunnelProtocolOption(
+    val id: String,
+    val label: String,
+    val active: Boolean,
+)
+
 /**
  * Снимок сессии для системного уведомления о работе VPN.
  *
  * Приходит из Flutter (`TunnelNotificationPayload`) при подключении и при
- * смене узла: имя выбранного сервера, подпись протокола и локализованные
- * строки. Уведомление рисуется нативно и живёт без запущенного Flutter,
- * поэтому все подписи хранятся здесь.
+ * смене узла: имя выбранного сервера, подпись протокола, доступные варианты
+ * каналов и локализованные строки. Уведомление рисуется нативно и живёт без
+ * запущенного Flutter, поэтому все подписи хранятся здесь.
  */
 data class TunnelNotificationSession(
     val nodeName: String,
@@ -30,6 +40,10 @@ data class TunnelNotificationSession(
     val qualityBad: String = "",
     /** Подпись кнопки возврата в режим «Авто». */
     val autoButtonLabel: String = "",
+    /** Подпись колонки таймера, пока не измерена задержка (`Время` / `Time`). */
+    val timeLabel: String = "",
+    /** Чипы переключения протокола в шторке («Авто» + каналы узла). */
+    val protocolOptions: List<TunnelProtocolOption> = emptyList(),
 ) {
     /** Подпись статуса для текущего состояния туннеля. */
     fun statusLabel(status: TunnelDisplayStatus): String = when (status) {
@@ -39,7 +53,7 @@ data class TunnelNotificationSession(
 
     /** Сериализует снимок обратно в JSON (для зашифрованного хранилища конфига). */
     fun toJson(): String {
-        val json = org.json.JSONObject()
+        val json = JSONObject()
         json.put("nodeName", nodeName)
         json.put("protocolLabel", protocolLabel)
         json.put("statusConnected", statusConnected)
@@ -54,6 +68,20 @@ data class TunnelNotificationSession(
         json.put("qualityDegraded", qualityDegraded)
         json.put("qualityBad", qualityBad)
         json.put("autoButtonLabel", autoButtonLabel)
+        json.put("timeLabel", timeLabel)
+        if (protocolOptions.isNotEmpty()) {
+            val array = JSONArray()
+            for (option in protocolOptions) {
+                array.put(
+                    JSONObject().apply {
+                        put("id", option.id)
+                        put("label", option.label)
+                        put("active", option.active)
+                    },
+                )
+            }
+            json.put("protocolOptions", array)
+        }
         return json.toString()
     }
 
@@ -86,7 +114,7 @@ data class TunnelNotificationSession(
         fun fromJson(raw: String?): TunnelNotificationSession? {
             if (raw.isNullOrBlank()) return null
             return try {
-                val json = org.json.JSONObject(raw)
+                val json = JSONObject(raw)
                 TunnelNotificationSession(
                     nodeName = json.optString("nodeName").ifBlank { FALLBACK_NODE },
                     protocolLabel = json.optString("protocolLabel"),
@@ -104,10 +132,25 @@ data class TunnelNotificationSession(
                     qualityDegraded = json.optString("qualityDegraded"),
                     qualityBad = json.optString("qualityBad"),
                     autoButtonLabel = json.optString("autoButtonLabel"),
+                    timeLabel = json.optString("timeLabel"),
+                    protocolOptions = parseProtocolOptions(json.optJSONArray("protocolOptions")),
                 )
             } catch (_: Exception) {
                 null
             }
+        }
+
+        private fun parseProtocolOptions(array: JSONArray?): List<TunnelProtocolOption> {
+            if (array == null || array.length() == 0) return emptyList()
+            val list = ArrayList<TunnelProtocolOption>(array.length())
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val id = item.optString("id").trim()
+                val label = item.optString("label").trim()
+                if (id.isEmpty() || label.isEmpty()) continue
+                list.add(TunnelProtocolOption(id = id, label = label, active = item.optBoolean("active")))
+            }
+            return list
         }
     }
 }

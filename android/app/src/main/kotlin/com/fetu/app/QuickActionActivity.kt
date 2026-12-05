@@ -5,11 +5,11 @@ import android.os.Bundle
 import android.util.Log
 
 /**
- * Прозрачная точка входа быстрых действий (плитка, ярлыки, виджет, «Авто»).
+ * Прозрачная точка входа быстрых действий (плитка, ярлыки, виджет, протокол при холодном старте).
  *
  * Не рисует интерфейс: обрабатывает действие и сразу закрывается. Остановка
- * VPN выполняется напрямую в сервисе, подключение и «Авто» делегируются
- * приложению (оно собирает конфиг туннеля).
+ * VPN выполняется напрямую в сервисе, подключение и переключение протокола
+ * делегируются приложению (оно собирает конфиг туннеля).
  */
 class QuickActionActivity : Activity() {
 
@@ -43,6 +43,16 @@ class QuickActionActivity : Activity() {
                 if (QuickActions.isTunnelOn()) {
                     QuickActions.openApp(this, QuickActions.QUICK_AUTO)
                 }
+
+            QuickActions.ACTION_PROTOCOL -> {
+                val protocol = intent?.getStringExtra(QuickActions.EXTRA_PROTOCOL)?.trim()
+                if (!protocol.isNullOrEmpty() && QuickActions.isTunnelOn()) {
+                    val quick = QuickActions.QUICK_PROTOCOL_PREFIX + protocol
+                    if (!ShellChannelHandler.dispatchAttachedQuickAction(quick)) {
+                        QuickActions.openApp(this, quick)
+                    }
+                }
+            }
         }
     }
 

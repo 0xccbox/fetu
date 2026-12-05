@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import com.fetu.app.notification.TunnelNotificationFactory
@@ -27,8 +29,9 @@ internal class ShellChannelHandler(
     private val dispatchLive: (String) -> Unit,
 ) {
     private var channel: MethodChannel? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** Быстрое действие, ждущее Flutter (`connect` / `auto`). */
+    /** Быстрое действие, ждущее Flutter (`connect` / `auto` / `protocol:<id>`). */
     private var pendingQuickAction: String? = null
 
     /** Flutter уже забрал отложенное действие и слушает `onQuickAction`. */
@@ -39,6 +42,7 @@ internal class ShellChannelHandler(
 
     /** Подключает обработчик к движку Flutter. */
     fun attach(engine: FlutterEngine) {
+        activeHandler = this
         val shell = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
         channel = shell
         shell.setMethodCallHandler { call, result ->
@@ -79,6 +83,7 @@ internal class ShellChannelHandler(
 
     /** Отключает обработчик (активность уничтожена). */
     fun detach() {
+        if (activeHandler === this) activeHandler = null
         channel = null
         dartReady = false
     }
@@ -158,8 +163,29 @@ internal class ShellChannelHandler(
         }
     }
 
-    private companion object {
-        const val TAG = "ShellChannel"
-        const val CHANNEL = "com.fetu.app/shell"
+    companion object {
+        private const val TAG = "ShellChannel"
+        private const val CHANNEL = "com.fetu.app/shell"
+
+        @Volatile
+        private var activeHandler: ShellChannelHandler? = null
+
+        /** Жив ли движок Flutter в памяти (можно переключать канал без вывода UI). */
+        val isAttached: Boolean
+            get() = activeHandler?.let { it.dartReady && it.channel != null } == true
+
+        /**
+         * Передаёт быстрое действие уже работающему Flutter-движку без открытия Activity.
+         *
+         * Returns: `true`, если действие доставлено в Dart.
+         */
+        fun dispatchAttachedQuickAction(quick: String): Boolean {
+            val handler = activeHandler ?: return false
+            if (!handler.dartReady || handler.channel == null) return false
+            handler.mainHandler.post {
+                handler.channel?.invokeMethod("onQuickAction", quick)
+            }
+            return true
+        }
     }
 }

@@ -1,50 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Свёрнутое уведомление VPN: сервер по центру, ниже «загрузка · время · отдача», справа «Стоп».
-     Высота ≤ 48dp: на Android 12+ система добавляет иконку и шеврон, места мало. -->
+<!-- Свёрнутое уведомление VPN: статус и сервер по центру сверху,
+     снизу «↑ отдача | время | ↓ загрузка» как в развёрнутом дашборде,
+     справа компактная кнопка «Стоп». -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingTop="2dp"
-    android:paddingBottom="2dp">
+    android:orientation="horizontal"
+    android:paddingTop="1dp"
+    android:paddingBottom="1dp">
 
     <LinearLayout
         android:id="@+id/tunnel_collapsed_body"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp"
         android:layout_weight="1"
-        android:layout_marginEnd="6dp"
+        android:gravity="center_horizontal"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tunnel_collapsed_name"
-            android:layout_width="match_parent"
+        <LinearLayout
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center_horizontal"
-            android:maxLines="1"
-            android:textColor="@color/fetu_text_primary"
-            android:textSize="15sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <!-- Живая строка: скорости по краям, время посередине, между ними воздух. -->
+            <ImageView
+                android:id="@+id/tunnel_collapsed_dot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_marginEnd="6dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_status_dot" />
+
+            <TextView
+                android:id="@+id/tunnel_collapsed_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center_horizontal"
+                android:maxLines="1"
+                android:textColor="@color/fetu_text_primary"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- Живая строка: отдача слева | время по центру | загрузка справа. -->
         <LinearLayout
             android:id="@+id/tunnel_collapsed_metrics"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:orientation="horizontal"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp">
+            android:layout_marginTop="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <TextView
-                android:id="@+id/tunnel_collapsed_down"
+                android:id="@+id/tunnel_collapsed_up"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:gravity="start"
+                android:gravity="center"
                 android:maxLines="1"
                 android:textColor="@color/fetu_text_muted"
                 android:textSize="12sp" />
@@ -54,28 +70,30 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:gravity="center_horizontal"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
                 android:maxLines="1"
                 android:textColor="@color/fetu_brand"
                 android:textSize="12sp" />
 
             <TextView
-                android:id="@+id/tunnel_collapsed_up"
+                android:id="@+id/tunnel_collapsed_down"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:gravity="end"
+                android:gravity="center"
                 android:maxLines="1"
                 android:textColor="@color/fetu_text_muted"
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Вместо живой строки: «Подключение…». -->
+        <!-- Вместо живой строки: «Подключение…» или сообщение о failover. -->
         <TextView
             android:id="@+id/tunnel_collapsed_status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:gravity="center_horizontal"
             android:maxLines="1"
@@ -86,14 +104,15 @@
 
     <FrameLayout
         android:id="@+id/tunnel_collapsed_stop"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:background="@drawable/bg_stop_round"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginEnd="4dp"
+        android:background="@drawable/bg_stop_compact"
         android:contentDescription="@string/notification_stop">
 
         <ImageView
-            android:layout_width="14dp"
-            android:layout_height="14dp"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
             android:layout_gravity="center"
             android:contentDescription="@null"
             android:src="@drawable/ic_tunnel_stop"

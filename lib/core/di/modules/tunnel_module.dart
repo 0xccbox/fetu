@@ -42,7 +42,8 @@ void registerTunnelServices() {
   sl.registerLazySingleton<AndroidShellChannel>(AndroidShellChannel.new);
   sl.registerLazySingleton<VpnConnectionService>(() {
     final realDelayProbe = RealDelayProbe();
-    final service = VpnConnectionService(
+    late final VpnConnectionService service;
+    service = VpnConnectionService(
       routingSnapshotProvider: ProviderRouting.snapshotForActiveProvider,
       splitRulesProvider: () => sl<SplitTunnelController>().activeRules,
       ruleSetsProvider: () =>
@@ -59,6 +60,7 @@ void registerTunnelServices() {
                 null,
         // Простой режим: вместо названия протокола — человеческое описание.
         mode: sl<SettingsController>().mode,
+        availableProtocols: service.availableProtocols,
       ),
       // Верификация реального трафика до показа «Подключено»: пробуем
       // несколько независимых endpoints (любой 204 = канал жив), с честным

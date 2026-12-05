@@ -5,18 +5,17 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
-import com.fetu.app.QuickActions
 import com.fetu.app.R
 
 /**
  * Собирает постоянное уведомление foreground-сервиса VPN.
  *
- * Свёрнутый вид: значок страны, сервер, скорости и «Стоп». Развёрнутый:
- * статус с таймером, сервер с каналом («Авто · Hysteria 2»), плитки скорости
- * и объёма, кнопка «Стоп». Сами виды собирает [TunnelNotificationViews].
+ * Использует `DecoratedCustomViewStyle`, чтобы макет строго выравнивался
+ * по левой оси системной шапки, а яркая кнопка «Стоп» рендерится внутри
+ * собственного развёрнутого макета (HyperOS обесцвечивает `addAction`).
  *
- * На экране блокировки показывается обезличенная версия без имени узла
- * (правило 16: минимум данных о подключении).
+ * На экране блокировки показывается обезличенная версия без имени узла,
+ * метрик, протоколов и кнопки остановки (правило 16).
  */
 object TunnelNotificationFactory {
 
@@ -74,7 +73,6 @@ object TunnelNotificationFactory {
             public = public,
             stopIntent = TunnelNotificationActions.stop(context),
             openIntent = openIntent,
-            autoIntent = QuickActions.pending(context, QuickActions.ACTION_AUTO),
         )
 
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -94,6 +92,7 @@ object TunnelNotificationFactory {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentTitle(frame.statusText)
             .setContentText(if (public) "" else session.nodeName)
+            .setStyle(Notification.DecoratedCustomViewStyle())
             .setCustomContentView(TunnelNotificationViews.collapsed(context, frame))
             .setCustomBigContentView(TunnelNotificationViews.expanded(context, frame))
 

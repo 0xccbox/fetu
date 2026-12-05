@@ -8,10 +8,12 @@ import 'package:fetu/features/connection/controllers/home_selection_controller.d
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/controllers/quick_action_coordinator.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
+import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 
@@ -55,6 +57,17 @@ class _AsyncStatusVpnChannel extends MockVpnMethodChannel {
   @override
   Future<NativeVpnStatus> getStatus() async =>
       _running ? NativeVpnStatus.connected : NativeVpnStatus.disconnected;
+
+  @override
+  Future<void> reloadConfig(String configJson) async {
+    if (!_running) {
+      throw PlatformException(
+        code: 'NOT_CONNECTED',
+        message: 'VPN not connected, nothing to reload',
+      );
+    }
+    reloadCalls++;
+  }
 
   @override
   void dispose() {
@@ -151,6 +164,32 @@ void main() {
       // Имитируем пересоздание контроллера без origin (после возврата в Activity).
       expect(h.home.connection.currentNodeOrigin, isNull);
       expect(h.home.current?.id, node.id);
+    });
+
+    test('quickSetProtocol переключает протокол из шторки и возвращает «Авто»',
+        () async {
+      final h = await buildHarness(NativeVpnStatus.connected);
+
+      await h.coordinator.handle(NotificationConstants.quickActionConnect);
+      expect(h.home.connection.state, ConnectionState.connected);
+      final nodeId = h.home.nodes.first.id;
+
+      await h.coordinator.handle(
+        '${NotificationConstants.quickActionProtocolPrefix}${ProtocolType.vlessReality.name}',
+      );
+      expect(
+        h.home.protocolPreferences.preferenceFor(nodeId),
+        ProtocolType.vlessReality,
+      );
+      expect(
+        h.home.connection.currentNode?.protocol,
+        ProtocolType.vlessReality,
+      );
+
+      await h.coordinator.handle(
+        '${NotificationConstants.quickActionProtocolPrefix}auto',
+      );
+      expect(h.home.protocolPreferences.preferenceFor(nodeId), isNull);
     });
   });
 }

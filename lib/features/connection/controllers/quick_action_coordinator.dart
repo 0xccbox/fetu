@@ -45,19 +45,26 @@ class QuickActionCoordinator {
     if (pending != null) await handle(pending);
   }
 
-  /// Выполняет быстрое действие [name] (`connect` / `auto`).
+  /// Выполняет быстрое действие [name] (`connect` / `auto` / `protocol:<id>`).
   Future<void> handle(String name) async {
     var success = false;
     try {
-      switch (name) {
-        case NotificationConstants.quickActionConnect:
-          await _waitUntilReady();
-          if (_disposed) return;
-          success = await _selection.quickConnect();
-        case NotificationConstants.quickActionAuto:
-          await _waitUntilReady();
-          if (_disposed) return;
-          success = await _selection.quickSetAuto();
+      if (name == NotificationConstants.quickActionConnect) {
+        await _waitUntilReady();
+        if (_disposed) return;
+        success = await _selection.quickConnect();
+      } else if (name == NotificationConstants.quickActionAuto) {
+        await _waitUntilReady();
+        if (_disposed) return;
+        success = await _selection.quickSetAuto();
+      } else if (name
+          .startsWith(NotificationConstants.quickActionProtocolPrefix)) {
+        final protocol = name.substring(
+          NotificationConstants.quickActionProtocolPrefix.length,
+        );
+        await _waitUntilReady();
+        if (_disposed) return;
+        success = await _selection.quickSetProtocol(protocol);
       }
     } finally {
       if (success && !_disposed) await _shell.finishQuickAction();

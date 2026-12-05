@@ -33,4 +33,5 @@ abstract final class NotificationConstants {
   /// Имена быстрых действий от нативного слоя.
   static const String quickActionConnect = 'connect';
   static const String quickActionAuto = 'auto';
+  static const String quickActionProtocolPrefix = 'protocol:';
 }
