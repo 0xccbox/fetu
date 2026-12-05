@@ -239,8 +239,49 @@ jobs:
           name: windows-release
           path: release-assets
 
+      - name: Generate release page body
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          APK_FILE="Fetu-${TAG}-android-arm64.apk"
+          WIN_FILE="Fetu-${TAG}-windows-x64.zip"
+          APK_SHA=$(awk '{print $1}' "release-assets/${APK_FILE}.sha256")
+          WIN_SHA=$(awk '{print $1}' "release-assets/${WIN_FILE}.sha256")
+          BASE_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}"
+
+          cat <<EOF | sed 's/^          //' > release-notes.md
+          ## Fetu ${TAG}
+
+          Адаптивный VPN-клиент на базе **sing-box 1.14.7**: подключение по ссылке-подписке в один тап, автоматический failover протоколов, умная маршрутизация и простой/расширенный режимы.
+
+          ### Что скачать?
+
+          | Платформа | Файл | Кому подходит |
+          |-----------|------|---------------|
+          | **Android** (телефоны и планшеты) | [Скачать ${APK_FILE}](${BASE_URL}/${APK_FILE}) | Android 7.0+ (большинство современных устройств, ARM64). Скачайте файл и установите. |
+          | **Windows** (ПК и ноутбуки) | [Скачать ${WIN_FILE}](${BASE_URL}/${WIN_FILE}) | Windows 10 / 11 (64-bit). Распакуйте весь архив в папку и запустите \`fetu.exe\`. |
+
+          ### Быстрая установка
+          - **Android:** при первой установке разрешите браузеру или проводнику установку приложений. На Xiaomi/Huawei/Samsung для стабильной работы в фоне откройте *Настройки → Фоновая работа*.
+          - **Windows:** обязательно распакуйте архив целиком (не запускайте \`fetu.exe\` из окна архива) — рядом должна лежать папка \`core/\`.
+
+          <details>
+          <summary>Технические детали и контрольные суммы (SHA-256)</summary>
+
+          | Артефакт | Архитектура | SHA-256 |
+          |----------|-------------|---------|
+          | \`${APK_FILE}\` | \`arm64-v8a\` (obfuscated, 16 KB aligned) | \`${APK_SHA}\` |
+          | \`${WIN_FILE}\` | \`windows-amd64\` (+ \`sing-box.exe\` + \`fetu-service.exe\`) | \`${WIN_SHA}\` |
+
+          - **Ядро:** \`sing-box v1.14.7\`
+          - **Android signing cert (SHA-256):** \`50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38\`
+
+          </details>
+          EOF
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release-notes.md
           generate_release_notes: true
           files: release-assets/*

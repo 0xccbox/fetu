@@ -2,18 +2,40 @@
 
 # Fetu
 
-**Кроссплатформенный VPN-клиент на Flutter и sing-box 1.12+**
+**Кроссплатформенный VPN-клиент на Flutter и sing-box 1.14+**
 
 Подключение одной кнопкой по ссылке-подписке, автоматический failover протоколов и каскадов, умное раздельное туннелирование на бинарных `.srs`-пакетах и полная кастомизация со стороны VPN-провайдера.
 
+[![Latest Release](https://img.shields.io/github/v/release/0xccbox/fetu?label=Download&color=1FCFA3&style=for-the-badge)](https://github.com/0xccbox/fetu/releases/latest)
 [![Flutter](https://img.shields.io/badge/Flutter-3.24%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.5%2B-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![sing-box](https://img.shields.io/badge/sing--box-1.14.7-F26419)](https://sing-box.sagernet.org/)
 [![License](https://img.shields.io/badge/License-GPLv3%20%2F%20Commercial-green)](#лицензия)
 
-[Возможности](#возможности) · [Архитектура](#архитектура-проекта) · [Для VPN-провайдеров](#для-vpn-провайдеров) · [Сборка и запуск](#установка-и-запуск) · [Спецификация API](PROVIDERS_API.md) · [Гайд разработчика](ARCHITECTURE.md)
+[Скачать](#скачать) · [Возможности](#возможности) · [Архитектура](#архитектура-проекта) · [Для VPN-провайдеров](#для-vpn-провайдеров) · [Сборка и запуск](#установка-и-запуск) · [Спецификация API](PROVIDERS_API.md)
 
 </div>
+
+---
+
+## Скачать
+
+Готовые сборки публикуются на странице **[GitHub Releases](https://github.com/0xccbox/fetu/releases/latest)**.
+
+| Платформа | Что скачать | Кому подходит и как установить |
+|-----------|-------------|--------------------------------|
+| **Android** | `Fetu-v*-android-arm64.apk` | Большинство современных телефонов (Android 7.0+, 64-bit ARM64). Скачайте `.apk` и откройте для установки. |
+| **Windows** | `Fetu-v*-windows-x64.zip` | ПК и ноутбуки на Windows 10/11 (64-bit). Распакуйте весь архив в отдельную папку и запустите `fetu.exe`. |
+
+<details>
+<summary>Для разработчиков и проверки подлинности сборок</summary>
+
+- К каждому файлу в релизе приложен `.sha256` с контрольной суммой.
+- **Android APK**: релизная сборка с обфускацией (`--obfuscate`), `sing-box 1.14.7` (16 KB ELF page alignment), подписана постоянным релизным ключом:
+  - SHA-256 сертификата подписи: `50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38`
+- **Windows ZIP**: содержит `fetu.exe`, ядро `core/sing-box.exe` и службу `service/fetu-service.exe` со скриптами установки.
+
+</details>
 
 ---
 
