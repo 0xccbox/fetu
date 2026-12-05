@@ -8,15 +8,22 @@ void main() {
 
   const channel = MethodChannel('test/shell-access');
   var notificationsEnabled = true;
+  var quickTileAdded = false;
+  final calls = <String>[];
 
   setUp(() {
     notificationsEnabled = true;
+    quickTileAdded = false;
+    calls.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
       return switch (call.method) {
         'areNotificationsEnabled' => notificationsEnabled,
+        'isQuickTileAdded' => quickTileAdded,
         'requestAddQuickTile' => 'added',
         'openNotificationSettings' => true,
+        'requestOrOpenNotificationSettings' => true,
         _ => null,
       };
     });
@@ -65,6 +72,20 @@ void main() {
   test('добавление плитки и открытие настроек доходят до канала', () async {
     final controller = build();
     expect(await controller.addQuickTile(), QuickTileResult.added);
+    expect(controller.quickTileAdded, isTrue);
     expect(await controller.openNotificationSettings(), isTrue);
+  });
+
+  test('openOrRequestNotifications вызывает канал и обновляет состояние',
+      () async {
+    final controller = build();
+    notificationsEnabled = false;
+    await controller.refresh();
+    expect(controller.notificationsEnabled, isFalse);
+
+    notificationsEnabled = true;
+    expect(await controller.openOrRequestNotifications(), isTrue);
+    expect(calls, contains('requestOrOpenNotificationSettings'));
+    expect(controller.notificationsEnabled, isTrue);
   });
 }

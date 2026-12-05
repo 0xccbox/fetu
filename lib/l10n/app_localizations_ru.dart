@@ -73,6 +73,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsQuickTileAdded => 'Плитка добавлена';
 
   @override
+  String get settingsQuickTileDone => 'Добавлена';
+
+  @override
+  String get settingsQuickTileAlreadyAdded => 'Плитка уже в быстрых настройках';
+
+  @override
   String get settingsNotificationsEnable => 'Включить';
 
   @override
@@ -80,6 +86,49 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsNotificationsTitle => 'Уведомления';
+
+  @override
+  String get settingsSectionNotificationsAndQuickAccess =>
+      'Уведомления и быстрый доступ';
+
+  @override
+  String get settingsSectionBackground => 'Фоновая работа';
+
+  @override
+  String get settingsBatteryProtectionTitle => 'Энергосбережение';
+
+  @override
+  String get settingsBatteryProtectionOnSubtitle =>
+      'Работа в фоне без ограничений';
+
+  @override
+  String get settingsBatteryProtectionOffSubtitle =>
+      'Защита от закрытия VPN системой';
+
+  @override
+  String get settingsBatteryProtectionOn => 'Защищено';
+
+  @override
+  String get settingsBatteryProtectionEnable => 'Включить';
+
+  @override
+  String get settingsBatteryProtectionActiveInfo =>
+      'Защита от энергосбережения';
+
+  @override
+  String get settingsBatteryProtectionActiveValue => 'Активна';
+
+  @override
+  String get settingsBatteryProtectionOpenSystem => 'Настройки батареи';
+
+  @override
+  String get settingsAutostartTitle => 'Автозапуск';
+
+  @override
+  String get settingsAutostartSubtitle => 'Запуск в фоне в оболочке устройства';
+
+  @override
+  String get settingsAutostartConfigure => 'Настроить';
 
   @override
   String get notificationPingUnit => 'мс';

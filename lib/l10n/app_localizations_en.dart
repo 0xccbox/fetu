@@ -73,6 +73,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsQuickTileAdded => 'Tile added';
 
   @override
+  String get settingsQuickTileDone => 'Added';
+
+  @override
+  String get settingsQuickTileAlreadyAdded =>
+      'Tile is already in quick settings';
+
+  @override
   String get settingsNotificationsEnable => 'Turn on';
 
   @override
@@ -80,6 +87,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsNotificationsTitle => 'Notifications';
+
+  @override
+  String get settingsSectionNotificationsAndQuickAccess =>
+      'Notifications & Quick Access';
+
+  @override
+  String get settingsSectionBackground => 'Background work';
+
+  @override
+  String get settingsBatteryProtectionTitle => 'Battery saver';
+
+  @override
+  String get settingsBatteryProtectionOnSubtitle =>
+      'Unrestricted background work';
+
+  @override
+  String get settingsBatteryProtectionOffSubtitle =>
+      'Prevent system from closing VPN';
+
+  @override
+  String get settingsBatteryProtectionOn => 'Protected';
+
+  @override
+  String get settingsBatteryProtectionEnable => 'Turn on';
+
+  @override
+  String get settingsBatteryProtectionActiveInfo => 'Battery protection';
+
+  @override
+  String get settingsBatteryProtectionActiveValue => 'Active';
+
+  @override
+  String get settingsBatteryProtectionOpenSystem => 'Battery settings';
+
+  @override
+  String get settingsAutostartTitle => 'Autostart';
+
+  @override
+  String get settingsAutostartSubtitle =>
+      'Background startup in device settings';
+
+  @override
+  String get settingsAutostartConfigure => 'Configure';
 
   @override
   String get notificationPingUnit => 'ms';

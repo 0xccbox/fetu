@@ -5,10 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/constants/app_constants.dart';
-import '../../../../core/di/sl.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../connection/services/background_protection_service.dart';
 import '../../diagnostics/controllers/diagnostics_controller.dart';
 import '../../diagnostics/widgets/diagnostics_popover.dart';
 import '../../servers/controllers/network_roaming_controller.dart';
@@ -20,6 +18,7 @@ import '../../split_tunnel/widgets/split_tunnel_popover.dart';
 import '../controllers/settings_controller.dart';
 import '../models/ui_experience_mode.dart';
 import '../widgets/about_app_sheet.dart';
+import '../widgets/background_protection_rows.dart';
 import '../widgets/language_popover.dart';
 import '../widgets/mode_popover.dart';
 import '../widgets/settings_card.dart';
@@ -124,7 +123,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
 
-              // 2. СЕТЬ И ПРАВИЛА (Сплит-туннель, Роуминг, Фоновая работа)
+              // 2. СЕТЬ И ПРАВИЛА (только маршрутизация и роуминг)
               SettingsSection(title: l10n.settingsSectionNetwork),
               SettingsCard(
                 child: Column(
@@ -146,31 +145,25 @@ class SettingsScreen extends StatelessWidget {
                       active: roamingOn,
                       onOpen: showNetworkRoamingPopover,
                     ),
-                    // Xiaomi/Huawei/Samsung убивают фоновый VPN «оптимизатором»:
-                    // тап открывает исключение из батареи и настройки автозапуска.
-                    if (!kIsWeb && Platform.isAndroid) ...[
-                      divider,
-                      SettingsRow(
-                        leading: const SettingsIconBadge(
-                          icon: Icons.battery_saver_rounded,
-                        ),
-                        title: l10n.settingsBackgroundProtectionTitle,
-                        subtitle: l10n.settingsBackgroundProtectionSubtitle,
-                        trailing: SettingsValuePill(
-                          label: l10n.settingsBackgroundProtectionValue,
-                          icon: Icons.chevron_right_rounded,
-                          onTap: () => sl<BackgroundProtectionService>()
-                              .ensureBackgroundProtection(),
-                        ),
-                        onTap: () => sl<BackgroundProtectionService>()
-                            .ensureBackgroundProtection(),
-                      ),
-                      // Шторка VPN, плитка быстрых настроек.
-                      ShellAccessRows(divider: divider),
-                    ],
                   ],
                 ),
               ),
+
+              if (!kIsWeb && Platform.isAndroid) ...[
+                // 3. УВЕДОМЛЕНИЯ И БЫСТРЫЙ ДОСТУП (шторка VPN и плитка)
+                SettingsSection(
+                  title: l10n.settingsSectionNotificationsAndQuickAccess,
+                ),
+                SettingsCard(
+                  child: ShellAccessRows(divider: divider),
+                ),
+
+                // 4. ФОНОВАЯ РАБОТА (энергосбережение и автозапуск)
+                SettingsSection(title: l10n.settingsSectionBackground),
+                SettingsCard(
+                  child: BackgroundProtectionRows(divider: divider),
+                ),
+              ],
 
               // 3. ДЛЯ ПРОФИ (Диагностика и ваучеры — только в расширенном режиме)
               if (settings.mode == UiExperienceMode.advanced) ...[

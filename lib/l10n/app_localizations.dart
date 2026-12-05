@@ -224,6 +224,18 @@ abstract class AppLocalizations {
   /// **'Плитка добавлена'**
   String get settingsQuickTileAdded;
 
+  /// No description provided for @settingsQuickTileDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавлена'**
+  String get settingsQuickTileDone;
+
+  /// No description provided for @settingsQuickTileAlreadyAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Плитка уже в быстрых настройках'**
+  String get settingsQuickTileAlreadyAdded;
+
   /// No description provided for @settingsNotificationsEnable.
   ///
   /// In ru, this message translates to:
@@ -241,6 +253,84 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Уведомления'**
   String get settingsNotificationsTitle;
+
+  /// No description provided for @settingsSectionNotificationsAndQuickAccess.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомления и быстрый доступ'**
+  String get settingsSectionNotificationsAndQuickAccess;
+
+  /// No description provided for @settingsSectionBackground.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фоновая работа'**
+  String get settingsSectionBackground;
+
+  /// No description provided for @settingsBatteryProtectionTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Энергосбережение'**
+  String get settingsBatteryProtectionTitle;
+
+  /// No description provided for @settingsBatteryProtectionOnSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Работа в фоне без ограничений'**
+  String get settingsBatteryProtectionOnSubtitle;
+
+  /// No description provided for @settingsBatteryProtectionOffSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита от закрытия VPN системой'**
+  String get settingsBatteryProtectionOffSubtitle;
+
+  /// No description provided for @settingsBatteryProtectionOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защищено'**
+  String get settingsBatteryProtectionOn;
+
+  /// No description provided for @settingsBatteryProtectionEnable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить'**
+  String get settingsBatteryProtectionEnable;
+
+  /// No description provided for @settingsBatteryProtectionActiveInfo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита от энергосбережения'**
+  String get settingsBatteryProtectionActiveInfo;
+
+  /// No description provided for @settingsBatteryProtectionActiveValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Активна'**
+  String get settingsBatteryProtectionActiveValue;
+
+  /// No description provided for @settingsBatteryProtectionOpenSystem.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки батареи'**
+  String get settingsBatteryProtectionOpenSystem;
+
+  /// No description provided for @settingsAutostartTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автозапуск'**
+  String get settingsAutostartTitle;
+
+  /// No description provided for @settingsAutostartSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запуск в фоне в оболочке устройства'**
+  String get settingsAutostartSubtitle;
+
+  /// No description provided for @settingsAutostartConfigure.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настроить'**
+  String get settingsAutostartConfigure;
 
   /// No description provided for @notificationPingUnit.
   ///
