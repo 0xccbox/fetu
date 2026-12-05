@@ -35,12 +35,13 @@ void main() {
 
   setUp(() => setUpHomeDependencies());
 
-  testWidgets('без подписки: статус «не защищено» и пустой список, без нулей',
+  testWidgets(
+      'без подписки: нейтральный статус «готово к настройке» и пустой список, без нулей',
       (tester) async {
     await bootHome(tester, const Size(405, 888));
-    expect(find.text('Not protected'), findsOneWidget);
-    expect(find.text('Tap a server to connect'), findsOneWidget);
-    expect(find.text('No available servers'), findsOneWidget);
+    expect(find.text('Ready to set up'), findsOneWidget);
+    expect(find.text('Add a subscription to get started'), findsOneWidget);
+    expect(find.text('Add your first subscription'), findsOneWidget);
     // Мёртвых «0 B/s» до подключения больше нет.
     expect(find.textContaining('B/s'), findsNothing);
     expect(find.byType(CountryFlag), findsNothing);
@@ -80,14 +81,20 @@ void main() {
     for (final label in ['Website', 'Bot', 'Support']) {
       expect(find.text(label).hitTestable(), findsOneWidget);
     }
-    // Сообщение провайдера — ниже шапки, перед списком, без обрезки.
+    // Сообщение провайдера компактно: три строки, длинный текст раскрывается тапом.
     final notice = find.text(_message);
-    expect(tester.widget<Text>(notice).maxLines, isNull);
-    // Ссылки находятся внутри карточки сообщения под текстом.
+    expect(tester.widget<Text>(notice).maxLines, 3);
+    // Ссылки находятся под текстом сообщения.
     expect(
       tester.getTopLeft(find.text('Support')).dy,
       greaterThan(tester.getTopLeft(notice).dy),
     );
+    await tester.tap(notice);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(notice).maxLines, isNull);
+    await tester.tap(notice);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(notice).maxLines, 3);
     expect(_tileFlag(tester, 'Berlin-01').country, 'DE');
 
     final scroll = tester.state<ScrollableState>(verticalScrollable).position;
@@ -208,7 +215,7 @@ void main() {
 
     await GetIt.instance<SubscriptionController>().remove();
     await tester.pumpAndSettle();
-    final empty = find.text('No available servers');
+    final empty = find.text('Add your first subscription');
     await tester.scrollUntilVisible(
       empty,
       -120,

@@ -141,6 +141,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeStatusEmptyHint => 'Добавьте подписку, чтобы начать';
 
   @override
+  String get homeStatusSetup => 'Готово к настройке';
+
+  @override
   String get homeRenewHint =>
       'Обновите подписку у провайдера или добавьте новую.';
 
@@ -503,6 +506,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get smartSelectionSubtitle => 'Автоматически выбрать лучший сервер';
 
   @override
+  String get smartSelectionFinding => 'Подбираем лучший сервер…';
+
+  @override
   String get smartSelectionUnavailable =>
       'Не удалось подобрать сервер. Попробуйте ещё раз или выберите вручную.';
 
@@ -789,7 +795,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subDialogHint =>
-      'Скопируйте ссылку от провайдера. Она подставится сама.';
+      'Скопируйте ссылку от провайдера и нажмите «Вставить из буфера».';
 
   @override
   String get subDialogFieldLabel => 'URL подписки';

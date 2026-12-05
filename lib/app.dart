@@ -1,14 +1,9 @@
-import 'dart:async';
-
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/screens/home_screen.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
-import 'package:fetu/features/failover/models/failover_event.dart';
-import 'package:fetu/features/failover/services/failover_orchestrator.dart';
-import 'package:fetu/features/failover/widgets/failover_notification.dart';
 import 'package:fetu/features/onboarding/screens/mode_selection_screen.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
@@ -92,12 +87,7 @@ class FetuApp extends StatelessWidget {
             localeResolutionCallback: _resolveLocale,
             builder: (context, child) {
               if (child == null) return const SizedBox.shrink();
-              final framed = AppFrame(child: child);
-              if (!sl.isRegistered<FailoverOrchestrator>()) return framed;
-              return _FailoverOverlay(
-                orchestrator: sl<FailoverOrchestrator>(),
-                child: framed,
-              );
+              return AppFrame(child: child);
             },
             // Первый запуск: экран выбора режима (правило 33).
             home: settingsController.isModeSelected
@@ -124,66 +114,4 @@ Locale _resolveLocale(Locale? locale, Iterable<Locale> supported) {
     if (candidate.languageCode == locale.languageCode) return candidate;
   }
   return const Locale('ru');
-}
-
-class _FailoverOverlay extends StatefulWidget {
-  const _FailoverOverlay({
-    required this.orchestrator,
-    required this.child,
-  });
-
-  final FailoverOrchestrator orchestrator;
-  final Widget child;
-
-  @override
-  State<_FailoverOverlay> createState() => _FailoverOverlayState();
-}
-
-class _FailoverOverlayState extends State<_FailoverOverlay> {
-  StreamSubscription<FailoverEvent>? _subscription;
-  FailoverEvent? _latestEvent;
-  Timer? _clearTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _subscription = widget.orchestrator.failoverEvents.listen((event) {
-      if (!mounted) return;
-      _clearTimer?.cancel();
-      setState(() => _latestEvent = event);
-      _clearTimer = Timer(AppMotion.toastLifetime, () {
-        if (mounted) setState(() => _latestEvent = null);
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _clearTimer?.cancel();
-    _subscription?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final event = _latestEvent;
-    return Stack(
-      children: [
-        widget.child,
-        if (event != null)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: FailoverNotification(
-                key: ValueKey(event.timestamp),
-                event: event,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }

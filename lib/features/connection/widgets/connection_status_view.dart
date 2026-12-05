@@ -43,6 +43,7 @@ class ConnectionStatusView {
     required this.state,
     required this.error,
     required this.switching,
+    this.preparing = false,
     required this.duration,
     required this.download,
     required this.upload,
@@ -58,6 +59,7 @@ class ConnectionStatusView {
           state: c.state,
           error: c.errorCode,
           switching: c.switchingNodeId != null,
+          preparing: c.isPreparing,
           duration: active ? metrics.connectionDuration : 0,
           download: active ? metrics.downloadSpeed : 0,
           upload: active ? metrics.uploadSpeed : 0,
@@ -73,6 +75,9 @@ class ConnectionStatusView {
 
   /// Идёт live-переключение сервера.
   final bool switching;
+
+  /// Идёт подбор маршрута/узла до запуска нативного туннеля.
+  final bool preparing;
 
   /// Длительность сессии, секунды.
   final int duration;
@@ -95,7 +100,10 @@ class ConnectionStatusView {
   /// Тон индикатора.
   StatusTone get tone {
     if (state.isActive) return StatusTone.on;
-    if (state.isTransitioning || switching) return StatusTone.progress;
+    if (state.isTransitioning || switching || preparing) {
+      return StatusTone.progress;
+    }
+    if (state == vpn.ConnectionState.error) return StatusTone.error;
     return error != null ? StatusTone.error : StatusTone.off;
   }
 
@@ -103,18 +111,23 @@ class ConnectionStatusView {
   String title(AppLocalizations l10n) {
     if (state.isActive) return l10n.homeStatusProtected;
     if (switching) return l10n.homeStatusSwitching;
+    if (preparing && !state.isTransitioning) return l10n.statusConnecting;
     return switch (state) {
       vpn.ConnectionState.connecting => l10n.statusConnecting,
       vpn.ConnectionState.disconnecting => l10n.statusDisconnecting,
       vpn.ConnectionState.connected => l10n.homeStatusProtected,
-      _ => l10n.homeStatusOff,
+      vpn.ConnectionState.error => l10n.statusError,
+      _ => error != null ? l10n.statusError : l10n.homeStatusOff,
     };
   }
 
   /// Пояснение: подсказка, ошибка или живая телеметрия; null — не нужно.
   String? subtitle(AppLocalizations l10n, {bool withSpeed = true}) {
-    final err = error;
-    if (!state.isTransitioning && !state.isActive) {
+    final err = error ??
+        (state == vpn.ConnectionState.error
+            ? ConnectionError.connectFailed
+            : null);
+    if (!state.isTransitioning && !state.isActive && !preparing) {
       return err != null
           ? UxTerminologyTranslator.connectionErrorLabel(l10n, err)
           : l10n.homeStatusOffHint;
@@ -137,6 +150,7 @@ class ConnectionStatusView {
       other.state == state &&
       other.error == error &&
       other.switching == switching &&
+      other.preparing == preparing &&
       other.duration == duration &&
       other.download == download &&
       other.upload == upload &&
@@ -147,6 +161,7 @@ class ConnectionStatusView {
         state,
         error,
         switching,
+        preparing,
         duration,
         download,
         upload,

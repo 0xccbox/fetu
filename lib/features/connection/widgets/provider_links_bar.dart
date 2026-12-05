@@ -7,7 +7,10 @@ import '../../subscription/models/subscription_branding.dart';
 import 'provider_quick_links.dart';
 
 /// Сообщение провайдера над списком серверов и ссылки провайдера.
-class ProviderLinksBar extends StatelessWidget {
+///
+/// Всё содержимое задаёт провайдер в подписке: нет текста — показываются
+/// только ссылки, нет ссылок — только текст, нет ничего — блок скрыт.
+class ProviderLinksBar extends StatefulWidget {
   /// Создаёт карточку с сообщением провайдера и его ссылками.
   const ProviderLinksBar({
     super.key,
@@ -101,50 +104,106 @@ class ProviderLinksBar extends StatelessWidget {
   }
 
   @override
+  State<ProviderLinksBar> createState() => _ProviderLinksBarState();
+}
+
+class _ProviderLinksBarState extends State<ProviderLinksBar> {
+  /// Строк сообщения в свёрнутом виде; остальное раскрывается тапом.
+  static const _collapsedLines = 3;
+
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final text = message?.trim();
+    final text = widget.message?.trim();
     final hasText = text != null && text.isNotEmpty;
-    final hasLinks = links.isNotEmpty;
+    final hasLinks = widget.links.isNotEmpty;
     if (!hasText && !hasLinks) return const SizedBox.shrink();
 
-    if (!hasText) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: ProviderQuickLinks(
-          links: links,
-          alignment: MainAxisAlignment.start,
-        ),
-      );
-    }
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.onSurface.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              text,
+    // Без плашки и рамки: сообщение и ссылки лежат прямо на фоне экрана,
+    // чтобы не конкурировать со списком серверов.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasText)
+            _ProviderMessage(
+              text: text,
+              expanded: _expanded,
+              maxLines: _collapsedLines,
               style: AppTypography.bodySmall.copyWith(
+                fontSize: 12.5,
                 color: theme.colorScheme.onSurfaceVariant,
-                height: 1.45,
+                height: 1.4,
               ),
+              onToggle: () => setState(() => _expanded = !_expanded),
             ),
-            if (hasLinks) ...[
-              const SizedBox(height: 12),
-              ProviderQuickLinks(
-                links: links,
-                alignment: MainAxisAlignment.start,
-              ),
-            ],
-          ],
-        ),
+          if (hasLinks)
+            ProviderQuickLinks(
+              links: widget.links,
+              alignment: MainAxisAlignment.start,
+            ),
+        ],
       ),
+    );
+  }
+}
+
+/// Сообщение провайдера: свёрнуто до [maxLines] строк, длинное раскрывается тапом.
+///
+/// Скринридер всегда получает полный текст.
+class _ProviderMessage extends StatelessWidget {
+  const _ProviderMessage({
+    required this.text,
+    required this.expanded,
+    required this.maxLines,
+    required this.style,
+    required this.onToggle,
+  });
+
+  final String text;
+  final bool expanded;
+  final int maxLines;
+  final TextStyle style;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          maxLines: maxLines,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final overflows = painter.didExceedMaxLines;
+        painter.dispose();
+        final body = AnimatedSize(
+          duration: AppMotion.medium,
+          alignment: Alignment.topCenter,
+          child: Text(
+            text,
+            maxLines: expanded ? null : maxLines,
+            overflow: expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+            style: style,
+          ),
+        );
+        if (!overflows) return body;
+        return Semantics(
+          label: text,
+          button: true,
+          excludeSemantics: true,
+          onTap: onToggle,
+          child: InkWell(
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(8),
+            child: body,
+          ),
+        );
+      },
     );
   }
 }

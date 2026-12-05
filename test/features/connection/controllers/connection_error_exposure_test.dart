@@ -1,0 +1,94 @@
+import 'package:fetu/features/connection/controllers/connection_controller.dart';
+import 'package:fetu/features/connection/models/connection_error.dart';
+import 'package:fetu/features/connection/models/connection_state.dart';
+import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/connection/widgets/connection_status_view.dart';
+import 'package:fetu/l10n/app_localizations_ru.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../mocks/mock_vpn_method_channel.dart';
+
+void main() {
+  group('Отображение асинхронных ошибок подключения', () {
+    late MockVpnMethodChannel channel;
+    late VpnConnectionService service;
+    late ConnectionController controller;
+
+    const testNode = ServerNode(
+      id: 'node-1',
+      name: 'Test Server',
+      countryCode: 'NL',
+      address: '10.0.0.1',
+      protocol: ProtocolType.vlessReality,
+      config: {
+        'port': 443,
+        'uuid': '00000000-0000-0000-0000-000000000000',
+        'reality': {'public_key': 'test-key', 'short_id': '12'},
+      },
+    );
+
+    setUp(() {
+      channel = MockVpnMethodChannel();
+      service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+      );
+      controller = ConnectionController(service);
+    });
+
+    tearDown(() {
+      controller.dispose();
+      channel.dispose();
+    });
+
+    test('асинхронная ошибка ядра выставляет connectFailed вместо null',
+        () async {
+      await controller.connect(testNode);
+      channel.simulateError('establish failed');
+      await pumpEventQueue();
+
+      expect(controller.state, ConnectionState.error);
+      expect(controller.errorCode, ConnectionError.connectFailed);
+    });
+
+    test('код VPN_ELEVATION_REQUIRED из errorStream переносится в controller',
+        () async {
+      await controller.connect(testNode);
+      channel.simulateError('VPN_ELEVATION_REQUIRED');
+      await pumpEventQueue();
+
+      expect(controller.state, ConnectionState.error);
+      expect(controller.errorCode, ConnectionError.elevationRequired);
+    });
+
+    test('следующий connecting/connected очищает предыдущий errorCode',
+        () async {
+      channel.simulateError('establish failed');
+      await pumpEventQueue();
+      expect(controller.errorCode, ConnectionError.connectFailed);
+
+      await controller.connect(testNode);
+      await pumpEventQueue();
+      expect(controller.state, ConnectionState.connected);
+      expect(controller.errorCode, isNull);
+    });
+
+    test('ConnectionStatusView при state=error показывает статус ошибки', () {
+      final l10n = AppLocalizationsRu();
+      const view = ConnectionStatusView(
+        state: ConnectionState.error,
+        error: null,
+        switching: false,
+        duration: 0,
+        download: 0,
+        upload: 0,
+        ping: null,
+      );
+
+      expect(view.tone, StatusTone.error);
+      expect(view.title(l10n), l10n.statusError);
+      expect(view.subtitle(l10n), l10n.connectionErrorConnectFailed);
+    });
+  });
+}

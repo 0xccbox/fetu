@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'provider_links_bar.dart';
 
-/// Ссылки провайдера (сайт, бот, поддержка) в виде аккуратных «таблеток».
+/// Ссылки провайдера (сайт, бот, поддержка) в виде компактных «таблеток».
+///
+/// Видимая часть мелкая, но зона нажатия остаётся не меньше 48 dp.
 ///
 /// Показываются в развёрнутой шапке; при прокрутке их заменяет
 /// [ProviderLinkIcons] в компактной полосе, чтобы поддержка всегда
@@ -32,55 +34,67 @@ class ProviderQuickLinks extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final scheme = Theme.of(context).colorScheme;
     final visible = links.take(visibleCount).toList(growable: false);
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: constraints.maxWidth),
-          child: Row(
-            mainAxisAlignment: alignment,
-            children: [
-              for (var i = 0; i < visible.length; i++) ...[
-                if (i > 0) const SizedBox(width: 6),
-                _LinkPill(
-                  icon: visible[i].icon,
-                  label: visible[i].label(l10n),
-                  onTap: () => openProviderLink(context, visible[i].uri),
-                ),
-              ],
-              if (links.length > visibleCount)
-                PopupMenuButton<ProviderLink>(
-                  tooltip: l10n.homeMoreLinks,
-                  icon: Icon(
-                    Icons.more_horiz_rounded,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  onSelected: (link) => openProviderLink(context, link.uri),
-                  itemBuilder: (_) => [
-                    for (final link in links.skip(visibleCount))
-                      PopupMenuItem(
-                        value: link,
-                        child: Text(link.label(l10n)),
-                      ),
-                  ],
+    // Две и более ссылки делят строку поровну и тянутся на всю ширину:
+    // так «Сайт / Бот / Поддержка» не жмутся к левому краю, а образуют ровный
+    // ряд независимо от длины слов. Одинокая ссылка остаётся компактной.
+    final stretch = visible.length > 1;
+    return Row(
+      mainAxisAlignment: alignment,
+      children: [
+        for (var i = 0; i < visible.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          if (stretch)
+            Expanded(child: _pill(context, l10n, visible[i], stretch: true))
+          else
+            _pill(context, l10n, visible[i], stretch: false),
+        ],
+        if (links.length > visibleCount)
+          PopupMenuButton<ProviderLink>(
+            tooltip: l10n.homeMoreLinks,
+            icon: Icon(
+              Icons.more_horiz_rounded,
+              color: scheme.onSurfaceVariant,
+            ),
+            onSelected: (link) => openProviderLink(context, link.uri),
+            itemBuilder: (_) => [
+              for (final link in links.skip(visibleCount))
+                PopupMenuItem(
+                  value: link,
+                  child: Text(link.label(l10n)),
                 ),
             ],
           ),
-        ),
-      ),
+      ],
     );
   }
+
+  Widget _pill(
+    BuildContext context,
+    AppLocalizations l10n,
+    ProviderLink link, {
+    required bool stretch,
+  }) =>
+      _LinkPill(
+        icon: link.icon,
+        label: link.label(l10n),
+        stretch: stretch,
+        onTap: () => openProviderLink(context, link.uri),
+      );
 }
 
 class _LinkPill extends StatelessWidget {
   const _LinkPill({
     required this.icon,
     required this.label,
+    required this.stretch,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
+
+  /// Тянуть ли таблетку на всю выделенную ширину (подпись по центру).
+  final bool stretch;
   final VoidCallback onTap;
 
   @override
@@ -95,27 +109,32 @@ class _LinkPill extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 48),
         child: Center(
           child: Material(
-            color: scheme.onSurface.withOpacity(0.08),
+            color: scheme.onSurface.withOpacity(0.06),
             shape: const StadiumBorder(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
+                  horizontal: 11,
+                  vertical: 5,
                 ),
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                  mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 16, color: scheme.onSurfaceVariant),
-                    const SizedBox(width: 6),
-                    Text(
-                      label,
-                      style: AppTypography.labelMedium.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: scheme.onSurface,
+                    Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.labelMedium.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurface,
+                        ),
                       ),
                     ),
                   ],

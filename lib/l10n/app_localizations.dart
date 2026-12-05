@@ -356,6 +356,12 @@ abstract class AppLocalizations {
   /// **'Добавьте подписку, чтобы начать'**
   String get homeStatusEmptyHint;
 
+  /// No description provided for @homeStatusSetup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово к настройке'**
+  String get homeStatusSetup;
+
   /// No description provided for @homeRenewHint.
   ///
   /// In ru, this message translates to:
@@ -1004,6 +1010,12 @@ abstract class AppLocalizations {
   /// **'Автоматически выбрать лучший сервер'**
   String get smartSelectionSubtitle;
 
+  /// No description provided for @smartSelectionFinding.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подбираем лучший сервер…'**
+  String get smartSelectionFinding;
+
   /// No description provided for @smartSelectionUnavailable.
   ///
   /// In ru, this message translates to:
@@ -1511,7 +1523,7 @@ abstract class AppLocalizations {
   /// No description provided for @subDialogHint.
   ///
   /// In ru, this message translates to:
-  /// **'Скопируйте ссылку от провайдера. Она подставится сама.'**
+  /// **'Скопируйте ссылку от провайдера и нажмите «Вставить из буфера».'**
   String get subDialogHint;
 
   /// No description provided for @subDialogFieldLabel.

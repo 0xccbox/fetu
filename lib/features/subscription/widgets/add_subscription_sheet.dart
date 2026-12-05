@@ -1,9 +1,9 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/subscription_url_policy.dart';
 import '../services/vpn_subscription_url.dart';
 
 /// Открывает нижнюю шторку добавления подписки и возвращает URL.
@@ -18,10 +18,11 @@ Future<String?> showAddSubscriptionSheet(BuildContext context) =>
       builder: (_) => const AddSubscriptionSheet(),
     );
 
-/// Содержимое шторки: ссылка из буфера подставляется сама, остаётся «Загрузить».
+/// Содержимое шторки: ссылка вставляется кнопкой «Вставить из буфера», затем «Загрузить».
 ///
-/// Чистая форма: возвращает URL через [Navigator.pop]; загрузка и
-/// парсинг остаются в контроллере.
+/// Буфер обмена сам не читается: на Android 13+ это показывает системное
+/// уведомление поверх шторки. Чистая форма: возвращает URL через
+/// [Navigator.pop]; загрузка и парсинг остаются в контроллере.
 class AddSubscriptionSheet extends StatefulWidget {
   /// Создаёт шторку.
   const AddSubscriptionSheet({super.key});
@@ -35,52 +36,23 @@ class _AddSubscriptionSheetState extends State<AddSubscriptionSheet> {
   String? _urlError;
 
   @override
-  void initState() {
-    super.initState();
-    _fillFromClipboard();
-  }
-
-  @override
   void dispose() {
     _urlController.dispose();
     super.dispose();
   }
 
-  static bool _isAllowed(String url) {
-    // Credentials подписки передаются только по TLS;
-    // http — исключительно для локальной отладки.
-    final uri = Uri.tryParse(url);
-    return uri != null &&
-        uri.hasAuthority &&
-        uri.host.isNotEmpty &&
-        (uri.isScheme('https') ||
-            (kDebugMode && uri.isScheme('http')) ||
-            (uri.isScheme('vpn') &&
-                uri.host.toLowerCase() == VpnSubscriptionUrl.host));
-  }
-
-  /// Подставляет ссылку из буфера; [force] показывает ошибку при неудаче.
-  Future<void> _fillFromClipboard({bool force = false}) async {
-    try {
-      final data = await Clipboard.getData(Clipboard.kTextPlain);
-      final text = data?.text?.trim();
-      if (!mounted) return;
-      final url = text == null ? '' : VpnSubscriptionUrl.sanitizeUrl(text);
-      if (url.isNotEmpty && _isAllowed(url)) {
-        if (force || _urlController.text.isEmpty) {
-          setState(() {
-            _urlController.text = url;
-            _urlError = null;
-          });
-        }
-      } else if (force) {
-        setState(
-          () => _urlError = AppLocalizations.of(context)!.subClipboardEmpty,
-        );
+  /// Вставляет ссылку из буфера по нажатию; при неудаче показывает ошибку.
+  Future<void> _pasteFromClipboard() async {
+    final url = await SubscriptionUrlPolicy.readFromClipboard();
+    if (!mounted) return;
+    setState(() {
+      if (url == null) {
+        _urlError = AppLocalizations.of(context)!.subClipboardEmpty;
+      } else {
+        _urlController.text = url;
+        _urlError = null;
       }
-    } catch (_) {
-      // Буфер обмена недоступен: пользователь может ввести ссылку вручную.
-    }
+    });
   }
 
   void _submit() {
@@ -90,7 +62,7 @@ class _AddSubscriptionSheetState extends State<AddSubscriptionSheet> {
       setState(() => _urlError = l10n.subUrlEmpty);
       return;
     }
-    if (!_isAllowed(url)) {
+    if (!SubscriptionUrlPolicy.isAllowed(url)) {
       setState(() => _urlError = l10n.subUrlScheme);
       return;
     }
@@ -138,18 +110,22 @@ class _AddSubscriptionSheetState extends State<AddSubscriptionSheet> {
               labelText: l10n.subDialogFieldLabel,
               hintText: l10n.subDialogFieldHint,
               errorText: _urlError,
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.content_paste_rounded),
-                tooltip: l10n.subPasteTooltip,
-                onPressed: () => _fillFromClipboard(force: true),
-              ),
             ),
             onChanged: (_) {
               if (_urlError != null) setState(() => _urlError = null);
             },
             onSubmitted: (_) => _submit(),
           ),
-          const SizedBox(height: 16),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: _pasteFromClipboard,
+              icon: const Icon(Icons.content_paste_rounded, size: 18),
+              label: Text(l10n.subPasteTooltip),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            ),
+          ),
+          const SizedBox(height: 8),
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size(48, 52)),
             onPressed: _submit,

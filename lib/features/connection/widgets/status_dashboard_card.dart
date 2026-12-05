@@ -12,10 +12,17 @@ import 'connection_status_view.dart';
 /// («Защищено» / «Отключено»). Внутри — отдача слева, время по центру, загрузка справа.
 class StatusDashboardCard extends StatelessWidget {
   /// Создаёт дашборд по снимку состояния.
-  const StatusDashboardCard({super.key, required this.view});
+  const StatusDashboardCard({
+    super.key,
+    required this.view,
+    this.needsSubscription = false,
+  });
 
   /// Снимок состояния туннеля.
   final ConnectionStatusView view;
+
+  /// Нет ни одного сервера: вместо «нажмите на сервер» зовём добавить подписку.
+  final bool needsSubscription;
 
   @override
   Widget build(BuildContext context) {
@@ -44,11 +51,18 @@ class StatusDashboardCard extends StatelessWidget {
         ? ConnectionMetrics.formatDurationCompact(view.duration)
         : '00:00';
 
+    // Подсказка выключенного состояния; ошибка и переходы остаются как есть.
+    final promptAdd = needsSubscription && tone == StatusTone.off;
+    final hintText = promptAdd
+        ? l10n.homeStatusEmptyHint
+        : (view.subtitle(l10n) ?? l10n.homeStatusOffHint);
+
     final statusText = switch (tone) {
       StatusTone.on => l10n.homeStatusProtected,
       StatusTone.progress => l10n.statusConnecting,
       StatusTone.error => l10n.statusError,
-      StatusTone.off => l10n.homeStatusOff,
+      // Без серверов защищать нечего: нейтральный статус вместо тревожного.
+      StatusTone.off => promptAdd ? l10n.homeStatusSetup : l10n.homeStatusOff,
     };
 
     return Semantics(
@@ -58,7 +72,7 @@ class StatusDashboardCard extends StatelessWidget {
               '${l10n.telemetryUpload}: ${ConnectionMetrics.formatSpeed(view.upload)}, '
               '${l10n.metricTime}: $timeValue, '
               '${l10n.telemetryDownload}: ${ConnectionMetrics.formatSpeed(view.download)}'
-          : '$statusText. ${l10n.homeStatusOffHint}',
+          : '$statusText. $hintText',
       child: Stack(
         alignment: Alignment.topCenter,
         clipBehavior: Clip.none,
@@ -147,7 +161,9 @@ class StatusDashboardCard extends StatelessWidget {
                           Icon(
                             tone == StatusTone.error
                                 ? Icons.error_outline_rounded
-                                : Icons.touch_app_outlined,
+                                : promptAdd
+                                    ? Icons.add_link_rounded
+                                    : Icons.touch_app_outlined,
                             size: 15,
                             color: tone == StatusTone.error
                                 ? scheme.error
@@ -156,7 +172,7 @@ class StatusDashboardCard extends StatelessWidget {
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
-                              view.subtitle(l10n) ?? l10n.homeStatusOffHint,
+                              hintText,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.bodySmall.copyWith(

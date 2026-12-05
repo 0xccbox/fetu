@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../subscription/controllers/providers_controller.dart';
 import '../models/connection_metrics.dart';
 import 'connection_status_view.dart';
 import 'status_dashboard_card.dart';
@@ -125,9 +127,17 @@ class ConnectionStatusPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final view = ConnectionStatusView.watch(context);
+    // Без серверов подсказка «нажмите на сервер» бессмысленна — зовём добавить.
+    final needsSubscription = context.select(
+      (ProvidersController p) =>
+          !p.all.any((c) => !c.isExpired && c.nodes.isNotEmpty),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-      child: StatusDashboardCard(view: view),
+      child: StatusDashboardCard(
+        view: view,
+        needsSubscription: needsSubscription,
+      ),
     );
   }
 }

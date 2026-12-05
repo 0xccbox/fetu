@@ -10,6 +10,7 @@ import '../models/subscription_node.dart';
 import 'server_entry.dart';
 import 'server_location.dart' show serverDisplayNameIn;
 import 'server_selection_tile.dart' show ServerRowPosition;
+import 'servers_empty_state.dart';
 import 'subscription_actions.dart' show subscriptionErrorMessage;
 
 /// Провайдер выбранного протокола узла (null — автоматический режим).
@@ -158,6 +159,7 @@ class HomeServerList extends StatelessWidget {
         // Ручной список без заглушек умного выбора («Автопилот»):
         // провайдер перечисляет их в features.smart_selection.hide_node_ids.
         : (subscription?.selectableNodes ?? const <SubscriptionNode>[]);
+    final bareEmpty = subscription == null && !expired && !restoreFailed;
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(16, providerInfo != null ? 8 : 16, 16, 16),
       sliver: SliverMainAxisGroup(
@@ -170,14 +172,19 @@ class HomeServerList extends StatelessWidget {
                   providerInfo!,
                   const SizedBox(height: 8),
                 ],
-                _ActionsRow(
-                  key: sectionAnchor,
-                  title: subscription?.name,
-                  enabled: !loading,
-                  onAdd: onAdd,
-                  onRefresh: onRefresh,
-                  onRemove: onRemove,
-                ),
+                // Без подписки заголовок «Серверы» и + дублируют кнопку
+                // приглашения, поэтому остаётся только якорь секции.
+                if (bareEmpty)
+                  SizedBox.shrink(key: sectionAnchor)
+                else
+                  _ActionsRow(
+                    key: sectionAnchor,
+                    title: subscription?.name,
+                    enabled: !loading,
+                    onAdd: onAdd,
+                    onRefresh: onRefresh,
+                    onRemove: onRemove,
+                  ),
                 if (status != null) ...[
                   const SizedBox(height: 8),
                   if (loading) ...[
@@ -222,27 +229,30 @@ class HomeServerList extends StatelessWidget {
           ),
           if (nodes.isEmpty)
             SliverToBoxAdapter(
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  leading: const Icon(Icons.dns_outlined),
-                  title: Text(
-                    restoreFailed
-                        ? l10n.homeRestoreFailed
-                        : expired
-                            ? l10n.subErrorExpired
-                            : l10n.subErrorNoNodes,
-                  ),
-                  subtitle: Text(
-                    restoreFailed
-                        ? l10n.homeRestoreHint
-                        : expired
-                            ? l10n.homeRenewHint
-                            : l10n.homeServersAfterImport,
-                  ),
-                  onTap: restoreFailed ? onRetry : onAdd,
-                ),
-              ),
+              child: restoreFailed
+                  ? ServersEmptyState(
+                      icon: Icons.lock_outline_rounded,
+                      title: l10n.homeRestoreFailed,
+                      subtitle: l10n.homeRestoreHint,
+                      actionLabel: l10n.homeRetry,
+                      actionIcon: Icons.refresh_rounded,
+                      onAction: onRetry,
+                    )
+                  : expired
+                      ? ServersEmptyState(
+                          icon: Icons.event_busy_rounded,
+                          title: l10n.subErrorExpired,
+                          subtitle: l10n.homeRenewHint,
+                          actionLabel: l10n.subAddButton,
+                          onAction: onAdd,
+                        )
+                      : ServersEmptyState(
+                          icon: Icons.shield_outlined,
+                          title: l10n.homeEmptyTitle,
+                          subtitle: l10n.homeStartHint,
+                          actionLabel: l10n.subAddButton,
+                          onAction: onAdd,
+                        ),
             )
           else
             SliverList.builder(
