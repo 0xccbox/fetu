@@ -135,6 +135,12 @@ class AppLocalizationsRu extends AppLocalizations {
       'Серверы появятся после добавления подписки.';
 
   @override
+  String get homeEmptyTitle => 'Добавьте первую подписку';
+
+  @override
+  String get homeStatusEmptyHint => 'Добавьте подписку, чтобы начать';
+
+  @override
   String get homeRenewHint =>
       'Обновите подписку у провайдера или добавьте новую.';
 

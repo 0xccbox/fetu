@@ -8,6 +8,16 @@ abstract final class DiagnosticsConstants {
   static const String realDelayProbeUrl =
       'https://www.gstatic.com/generate_204';
 
+  /// URL HTTP-204 зондов верификации трафика после connect.
+  ///
+  /// Несколько независимых endpoints: один хост может быть недоступен с
+  /// конкретного выходного узла (или отфильтрован), и ложный «канала нет»
+  /// не должен гасить рабочий туннель. Успешен любой из ответов.
+  static const List<String> connectivityProbeUrls = [
+    'https://www.gstatic.com/generate_204',
+    'http://cp.cloudflare.com/generate_204',
+  ];
+
   /// Таймаут зонда Real-Delay.
   static const Duration realDelayTimeout = Duration(seconds: 3);
 

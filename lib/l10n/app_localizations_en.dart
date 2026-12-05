@@ -135,6 +135,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Servers will appear after you add a subscription.';
 
   @override
+  String get homeEmptyTitle => 'Add your first subscription';
+
+  @override
+  String get homeStatusEmptyHint => 'Add a subscription to get started';
+
+  @override
   String get homeRenewHint =>
       'Renew your subscription with your provider or add a new one.';
 

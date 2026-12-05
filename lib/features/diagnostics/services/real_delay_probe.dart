@@ -30,10 +30,13 @@ class RealDelayProbe {
 
   /// Выполняет зонд.
   ///
+  /// [url]/[timeout] — опциональное переопределение адреса и лимита
+  /// (используется верификацией трафика после connect).
+  ///
   /// Returns: задержка; null — зонд не удался (таймаут/сеть).
-  Future<Duration?> probe() => _probeImpl(
-        Uri.parse(DiagnosticsConstants.realDelayProbeUrl),
-        DiagnosticsConstants.realDelayTimeout,
+  Future<Duration?> probe([Uri? url, Duration? timeout]) => _probeImpl(
+        url ?? Uri.parse(DiagnosticsConstants.realDelayProbeUrl),
+        timeout ?? DiagnosticsConstants.realDelayTimeout,
       );
 
   /// Транспорт через общий пул (правило 3: никаких HttpClient()).
@@ -46,6 +49,7 @@ class RealDelayProbe {
       await HttpConnectionPool.instance.client.getUri<dynamic>(
         url,
         options: Options(
+          connectTimeout: timeout,
           receiveTimeout: timeout,
           sendTimeout: timeout,
           // Real-Delay-канон: успешным считается ответ 204 No Content.

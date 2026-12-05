@@ -26,6 +26,10 @@ class MainActivity : FlutterActivity() {
     private var pendingConnectConfig: String? = null
     private var pendingConnectResult: MethodChannel.Result? = null
 
+    /** Момент выдачи отложенных ответов (`elapsedRealtime`), для авто-очистки. */
+    private var pendingPermissionAt = 0L
+    private var pendingConnectAt = 0L
+
     /**
      * Отложенный ответ `reloadConfig`: закрывается только когда нативный слой
      * реально применил (или отверг) конфиг — Dart-откат срабатывает по факту.
@@ -201,6 +205,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun handleRequestPermission(result: MethodChannel.Result) {
+        expireStalePendingResults()
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent == null) {
             result.success(true)
@@ -211,6 +216,7 @@ class MainActivity : FlutterActivity() {
             return
         }
         pendingPermissionResult = result
+        pendingPermissionAt = SystemClock.elapsedRealtime()
         @Suppress("DEPRECATION")
         startActivityForResult(prepareIntent, REQUEST_VPN_PERMISSION)
     }
@@ -220,6 +226,7 @@ class MainActivity : FlutterActivity() {
             result.error("VPN_CORE_UNAVAILABLE", "libbox native library is unavailable", null)
             return
         }
+        expireStalePendingResults()
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent == null) {
             dispatchToService(FetuVpnService.ACTION_CONNECT, config)
@@ -232,8 +239,39 @@ class MainActivity : FlutterActivity() {
         }
         pendingConnectConfig = config
         pendingConnectResult = result
+        pendingConnectAt = SystemClock.elapsedRealtime()
         @Suppress("DEPRECATION")
         startActivityForResult(prepareIntent, REQUEST_VPN_PERMISSION)
+    }
+
+    /**
+     * Закрывает устаревшие отложенные ответы ошибкой.
+     *
+     * Если результат системного диалога VPN потерян (активити пересоздано,
+     * диалог смыт системой), отложенные `Result` копились бы вечно и каждый
+     * следующий connect падал бы с PERMISSION_IN_PROGRESS — VPN «не
+     * запускается в любом режиме» до перезапуска приложения. Устаревшие
+     * ответы (старше [PENDING_RESULT_TTL_MS]) получают честную ошибку.
+     */
+    private fun expireStalePendingResults() {
+        val now = SystemClock.elapsedRealtime()
+        if (pendingConnectResult != null && now - pendingConnectAt > PENDING_RESULT_TTL_MS) {
+            pendingConnectResult?.error(
+                "PERMISSION_TIMEOUT",
+                "VPN permission dialog result was lost",
+                null,
+            )
+            pendingConnectResult = null
+            pendingConnectConfig = null
+        }
+        if (pendingPermissionResult != null && now - pendingPermissionAt > PENDING_RESULT_TTL_MS) {
+            pendingPermissionResult?.error(
+                "PERMISSION_TIMEOUT",
+                "VPN permission dialog result was lost",
+                null,
+            )
+            pendingPermissionResult = null
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -403,5 +441,8 @@ class MainActivity : FlutterActivity() {
         const val CHANNEL = "com.fetu.app/method_channel"
         const val BACKGROUND_METRICS_MS = 5_000L
         const val REQUEST_VPN_PERMISSION = 4101
+
+        /** Отложенный ответ диалога VPN живёт не дольше минуты. */
+        const val PENDING_RESULT_TTL_MS = 60_000L
     }
 }
