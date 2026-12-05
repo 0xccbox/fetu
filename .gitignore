@@ -89,6 +89,10 @@ system-prompt.md
 .env
 secrets.json
 keystore.properties
+android/key.properties
+*.jks
+*.keystore
+*.p12
 google-services.json
 GoogleService-Info.plist
 
