@@ -2,7 +2,9 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../design_system/motion/app_motion.dart';
 import '../../../design_system/theme/app_colors.dart';
+import '../../../design_system/theme/app_palette.dart';
 import '../../settings/controllers/settings_controller.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../models/failover_event.dart';
@@ -35,24 +37,24 @@ class _FailoverNotificationState extends State<FailoverNotification>
 
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300),
+      duration: AppMotion.slow,
     );
 
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+      CurvedAnimation(parent: _controller, curve: AppMotion.enterCurve),
     );
 
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, -1),
       end: Offset.zero,
     ).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+      CurvedAnimation(parent: _controller, curve: AppMotion.enterCurve),
     );
 
     _controller.forward();
 
     // Автоматически скрыть через 3 секунды
-    Future.delayed(const Duration(seconds: 3), () {
+    Future.delayed(AppMotion.toastFadeOutDelay, () {
       if (mounted) {
         _controller.reverse();
       }
@@ -70,7 +72,6 @@ class _FailoverNotificationState extends State<FailoverNotification>
     final l10n = AppLocalizations.of(context)!;
     final settings = context.watch<SettingsController>();
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return FadeTransition(
       opacity: _fadeAnimation,
@@ -80,10 +81,10 @@ class _FailoverNotificationState extends State<FailoverNotification>
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+            color: context.palette.surface,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+              color: context.palette.border,
             ),
             boxShadow: const [
               BoxShadow(

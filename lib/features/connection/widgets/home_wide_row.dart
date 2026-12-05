@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// Ряд широкого layout главного экрана (>=600dp): слева список серверов,
-/// справа панель подключения, между ними тонкий разделитель.
+import '../../../design_system/layout/app_breakpoints.dart';
+
+/// Ряд широкого layout главного экрана (от [WindowSizeClass.medium]): слева
+/// список серверов, справа панель подключения, между ними разделитель.
+///
+/// Ширина списка зависит от окна ([AppBreakpoints.wideListWidth]), а не
+/// фиксированные 50%: на узком окне Windows список не сжимается до нечитаемого,
+/// а на широком мониторе панель статуса получает всё свободное место.
 class HomeWideRow extends StatelessWidget {
   /// Создаёт ряд широкого layout.
   const HomeWideRow({
@@ -9,8 +15,7 @@ class HomeWideRow extends StatelessWidget {
     required this.left,
     required this.middle,
     required this.right,
-    this.contentWidth = 1120,
-    this.columnGap = 1.0,
+    this.contentWidth = AppBreakpoints.appMaxWidth,
   });
 
   /// Левая колонка (список серверов).
@@ -25,20 +30,22 @@ class HomeWideRow extends StatelessWidget {
   /// Максимальная ширина содержимого по центру экрана.
   final double contentWidth;
 
-  /// Ширина разделителя между колонками.
-  final double columnGap;
-
   @override
   Widget build(BuildContext context) => Center(
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: contentWidth),
-          child: Row(
-            children: [
-              Expanded(child: left),
-              middle,
-              Expanded(child: right),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                SizedBox(
+                  width: AppBreakpoints.wideListWidth(constraints.maxWidth),
+                  child: left,
+                ),
+                middle,
+                Expanded(child: right),
+              ],
+            ),
           ),
         ),
       );

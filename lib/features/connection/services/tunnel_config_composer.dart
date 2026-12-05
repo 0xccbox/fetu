@@ -34,9 +34,20 @@ class TunnelConfigComposer {
   /// Полный 3-слойный снимок маршрутизации (приоритетнее инлайн-правил).
   RoutingSnapshot? routing;
 
+  /// Узел, для которого идёт сборка правил (только во время [sync]).
+  ServerNode? syncTarget;
+
   /// Обновляет снимок из провайдеров перед генерацией конфига.
-  void sync() {
-    routing = _routingSnapshotProvider?.call();
+  ///
+  /// [target] — узел, к которому переключаются: по нему провайдер правил
+  /// выбирает список провайдера (текущий узел ещё прежний).
+  void sync({ServerNode? target}) {
+    syncTarget = target;
+    try {
+      routing = _routingSnapshotProvider?.call();
+    } finally {
+      syncTarget = null;
+    }
     splitRules = routing == null
         ? (_splitRulesProvider?.call() ?? const <SplitRule>[])
         : const <SplitRule>[];

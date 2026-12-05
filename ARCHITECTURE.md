@@ -172,7 +172,7 @@ dart run tools/architecture_check.dart
 | Скрипт | Назначение |
 |--------|------------|
 | `tools/architecture_check.dart` | Проверка 500-строчного лимита, изоляции фич, отсутствия сервисов в UI, хардкод-цветов и `HttpClient()` |
-| `tools/build_android_libbox.ps1` | Сборка `libbox.aar` (`sing-box 1.12.12`) с проверкой 16 KB page alignment |
+| `tools/build_android_libbox.ps1` | Сборка `libbox.aar` (`sing-box 1.14.7`) с проверкой 16 KB page alignment |
 | `tools/build_release.ps1` | Полная проверка + обфусцированная сборка AAB для Google Play (`-Universal` для отладочного APK) |
 | `tools/fetch_singbox_windows.ps1` | Загрузка `sing-box.exe` для локального запуска на Windows |
 | `tools/build_service.ps1` | Сборка нативной Go-службы Windows (`service/`) |

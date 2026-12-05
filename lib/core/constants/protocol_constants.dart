@@ -26,4 +26,10 @@ abstract final class ProtocolConstants {
 
   /// Имитация отключения туннеля в UI-моке.
   static const Duration mockDisconnectDelay = Duration(seconds: 1);
+
+  /// Таймаут ожидания реального результата live-reload от нативного слоя.
+  ///
+  /// `reloadConfig` закрывается нативом только по факту применения конфига;
+  /// таймаут страхует от зависания, если сервис умер до ответа.
+  static const Duration liveReloadTimeout = Duration(seconds: 20);
 }

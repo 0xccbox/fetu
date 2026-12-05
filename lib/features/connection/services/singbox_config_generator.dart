@@ -110,12 +110,23 @@ class SingBoxConfigGenerator {
   static bool _isEndpointProtocol(ProtocolType protocol) =>
       protocol == ProtocolType.wireguard || protocol == ProtocolType.amneziaWg;
 
+  /// Адреса TUN-интерфейса: IPv4 + IPv6 (ULA).
+  ///
+  /// IPv6-адрес обязателен (инвариант №18 «no leaks»): без него ядро не
+  /// строит IPv6-маршруты, и трафик IPv6 ходит мимо VPN через физический
+  /// интерфейс. Нативный мост добавляет запасной ULA, если конфиг его не
+  /// содержит — здесь он задаётся явно для ядра 1.14+.
+  static const List<String> _tunAddresses = [
+    '172.19.0.1/30',
+    'fdfe:dcba:9876::1/126',
+  ];
+
   static List<Map<String, dynamic>> _generateInbounds({int? tunMtu}) {
     return [
       {
         'type': 'tun',
         'tag': 'tun-in',
-        'address': ['172.19.0.1/30'],
+        'address': _tunAddresses,
         'auto_route': true,
         'strict_route': true,
         'stack': 'gvisor',
@@ -141,10 +152,16 @@ class SingBoxConfigGenerator {
         _generateVlessOutbound(node, tag),
       ProtocolType.anytls => _generateAnyTlsOutbound(node, tag),
       ProtocolType.naive => _generateNaiveOutbound(node, tag),
-      ProtocolType.mieru => _generateMieruOutbound(node, tag),
       ProtocolType.vmess => SingBoxExtraOutbounds.vmess(node, tag),
       ProtocolType.tuic => SingBoxExtraOutbounds.tuic(node, tag),
       ProtocolType.shadowTls => throw StateError('unreachable'),
+      // Mieru отсутствует в ядре sing-box 1.14.7 (проверено по бинарнику
+      // libbox: 0 вхождений «mieru») — генерация запрещена, канал исключается
+      // из failover, узел остаётся в подписке (правило 9: ничего не навязываем).
+      ProtocolType.mieru => throw const ConfigGenerationException(
+          'Mieru is not supported by the sing-box 1.14.7 core',
+          protocol: ProtocolType.mieru,
+        ),
       ProtocolType.wireguard ||
       ProtocolType.amneziaWg =>
         throw ConfigGenerationException(
@@ -286,8 +303,13 @@ class SingBoxConfigGenerator {
     };
   }
 
-  /// В sing-box 1.12+ исходящий HTTPS/HTTP2-прокси (Naive-совместимый)
-  /// описывается через outbound `type: http` с включённым `tls`.
+  /// Генерирует Naive outbound.
+  ///
+  /// Ядро sing-box 1.14.7 собирается без тега `with_naive_outbound` (cronet-go
+  /// не линкуется NDK r26), поэтому настоящий Naive-канал с padding-камуфляжем
+  /// недоступен. Используется совместимый транспорт `type: http` + TLS: он
+  /// работает с сервером Naive (Caddy forwardproxy), но трафик выглядит как
+  /// обычный HTTPS-прокси — это известное и задокументированное ограничение.
   static Map<String, dynamic> _generateNaiveOutbound(
     ServerNode node,
     String tag,
@@ -318,31 +340,10 @@ class SingBoxConfigGenerator {
     };
   }
 
-  /// Генерирует Mieru outbound (поддерживается кастомными сборками/клиентами).
-  static Map<String, dynamic> _generateMieruOutbound(
-    ServerNode node,
-    String tag,
-  ) {
-    final config = node.config;
-    final port = config['port'];
-    final username = config['username'];
-    if (port is! int || username is! String) {
-      throw const ConfigGenerationException(
-        'Mieru config missing required fields: port, username',
-        protocol: ProtocolType.mieru,
-      );
-    }
-
-    return {
-      'type': 'mieru',
-      'tag': tag,
-      'server': node.address,
-      'server_port': port,
-      'username': username,
-      'password': config['password'] as String? ?? '',
-    };
-  }
-
+  /// Генерирует VLESS outbound (Vision / XHTTP + Reality + tls.fragment).
+  ///
+  /// `tls.fragment` подтверждён в ядре sing-box 1.14.7
+  /// (`OutboundTLSOptions.Fragment`, json `fragment`).
   static Map<String, dynamic> _generateVlessOutbound(
     ServerNode node,
     String tag,

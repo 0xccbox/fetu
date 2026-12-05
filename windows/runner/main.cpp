@@ -5,6 +5,47 @@
 #include "flutter_window.h"
 #include "utils.h"
 
+#include <algorithm>
+
+#include <flutter_windows.h>
+
+namespace {
+
+// Initial window size in logical pixels (DPI-independent).
+constexpr unsigned int kInitialWidth = 1100;
+constexpr unsigned int kInitialHeight = 720;
+
+// Share of the monitor work area the initial window may occupy.
+constexpr double kMaxWorkAreaShare = 0.9;
+
+// Fits the initial window into the primary monitor work area (taskbar
+// excluded) and centers it. Both |size| and the returned origin are in
+// logical pixels; Win32Window::Create scales them by the monitor DPI.
+Win32Window::Point FitAndCenter(Win32Window::Size& size) {
+  const POINT zero = {0, 0};
+  HMONITOR monitor = MonitorFromPoint(zero, MONITOR_DEFAULTTOPRIMARY);
+  const double scale = FlutterDesktopGetDpiForMonitor(monitor) / 96.0;
+
+  RECT work = {0, 0, 0, 0};
+  if (!::SystemParametersInfo(SPI_GETWORKAREA, 0, &work, 0) ||
+      work.right <= work.left || work.bottom <= work.top) {
+    return Win32Window::Point(10, 10);
+  }
+  const double work_width = (work.right - work.left) / scale;
+  const double work_height = (work.bottom - work.top) / scale;
+
+  size.width = static_cast<unsigned int>(
+      std::min<double>(kInitialWidth, work_width * kMaxWorkAreaShare));
+  size.height = static_cast<unsigned int>(
+      std::min<double>(kInitialHeight, work_height * kMaxWorkAreaShare));
+
+  const double x = work.left / scale + (work_width - size.width) / 2;
+  const double y = work.top / scale + (work_height - size.height) / 2;
+  return Win32Window::Point(static_cast<unsigned int>(std::max(0.0, x)),
+                            static_cast<unsigned int>(std::max(0.0, y)));
+}
+
+}  // namespace
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   // Attach to console when present (e.g., 'flutter run') or create a
@@ -25,8 +66,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
-  Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
+  Win32Window::Size size(kInitialWidth, kInitialHeight);
+  Win32Window::Point origin = FitAndCenter(size);
   if (!window.Create(L"Fetu", origin, size)) {
     return EXIT_FAILURE;
   }

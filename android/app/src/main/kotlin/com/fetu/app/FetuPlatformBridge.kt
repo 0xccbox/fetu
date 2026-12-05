@@ -14,15 +14,21 @@ import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import android.util.Log
+import io.nekohasekai.libbox.BridgeOptions
+import io.nekohasekai.libbox.BridgeSession
+import io.nekohasekai.libbox.ConnectionOwner
 import io.nekohasekai.libbox.ExchangeContext
 import io.nekohasekai.libbox.InterfaceUpdateListener
 import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.LocalDNSTransport
+import io.nekohasekai.libbox.NeighborUpdateListener
 import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
 import io.nekohasekai.libbox.NetworkInterfaceIterator
 import io.nekohasekai.libbox.Notification
 import io.nekohasekai.libbox.PlatformInterface
+import io.nekohasekai.libbox.PlatformUser
 import io.nekohasekai.libbox.RoutePrefixIterator
+import io.nekohasekai.libbox.ShellSession
 import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
@@ -69,14 +75,15 @@ class FetuPlatformBridge(
             builder.setMetered(false)
         }
 
-        var addedAddress = false
+        var addedInet4 = false
+        var addedInet6 = false
         try {
             val inet4Addresses = options.inet4Address
             while (inet4Addresses.hasNext()) {
                 val prefix = inet4Addresses.next()
                 try {
                     builder.addAddress(prefix.address(), prefix.prefix())
-                    addedAddress = true
+                    addedInet4 = true
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed to add IPv4 address ${prefix.address()}: ${e.message}")
                 }
@@ -85,7 +92,7 @@ class FetuPlatformBridge(
             Log.w(TAG, "Error iterating inet4Address: ${e.message}")
         }
 
-        if (!addedAddress) {
+        if (!addedInet4) {
             try {
                 builder.addAddress("172.19.0.1", 30)
             } catch (e: Exception) {
@@ -99,6 +106,7 @@ class FetuPlatformBridge(
                 val prefix = inet6Addresses.next()
                 try {
                     builder.addAddress(prefix.address(), prefix.prefix())
+                    addedInet6 = true
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed to add IPv6 address ${prefix.address()}: ${e.message}")
                 }
@@ -106,20 +114,36 @@ class FetuPlatformBridge(
         } catch (_: Exception) {
         }
 
+        // Защита от IPv6-утечки: если ядро не задало IPv6-адрес, но включён
+        // auto_route — назначаем приватный ULA-диапазон, чтобы IPv6-трафик
+        // шёл в туннель, а не мимо VPN через физический интерфейс (правило 18).
+        if (options.autoRoute && !addedInet6) {
+            try {
+                builder.addAddress(FALLBACK_INET6_ADDRESS, FALLBACK_INET6_PREFIX)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to add fallback IPv6 address: ${e.message}")
+            }
+        }
+
         if (options.autoRoute) {
-            val dnsServer = try {
-                options.dnsServerAddress?.value
+            var addedDns = false
+            try {
+                val dnsServers = options.dnsServerAddress
+                while (dnsServers.hasNext()) {
+                    val dnsServer = dnsServers.next()
+                    if (dnsServer.isNotBlank()) {
+                        try {
+                            builder.addDnsServer(dnsServer)
+                            addedDns = true
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Failed to add DNS server $dnsServer: ${e.message}")
+                        }
+                    }
+                }
             } catch (_: Exception) {
-                null
             }
 
-            if (!dnsServer.isNullOrBlank()) {
-                try {
-                    builder.addDnsServer(dnsServer)
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to add DNS server $dnsServer: ${e.message}")
-                }
-            } else {
+            if (!addedDns) {
                 try {
                     builder.addDnsServer("172.19.0.2")
                 } catch (_: Exception) {
@@ -268,10 +292,20 @@ class FetuPlatformBridge(
                     val prefix = autoRoutes6.next()
                     try {
                         builder.addRoute(prefix.address(), prefix.prefix())
+                        addedExplicit6 = true
                     } catch (_: Exception) {
                     }
                 }
             } catch (_: Exception) {
+            }
+        }
+
+        // Fallback маршрута IPv6: без него IPv6 ходил бы мимо туннеля.
+        if (!addedExplicit6) {
+            try {
+                builder.addRoute("::", 0)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to add default IPv6 route: ${e.message}")
             }
         }
     }
@@ -291,52 +325,36 @@ class FetuPlatformBridge(
         }
     }
 
-    override fun writeLog(message: String) {
-        // Правило 16: не пишем пользовательские IP/DNS-запросы в production-логи.
-    }
-
-    override fun useProcFS(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
-
     override fun findConnectionOwner(
         ipProtocol: Int,
         sourceAddress: String,
         sourcePort: Int,
         destinationAddress: String,
         destinationPort: Int,
-    ): Int {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            return -1
-        }
-        return try {
-            connectivityManager.getConnectionOwnerUid(
-                ipProtocol,
-                InetSocketAddress(sourceAddress, sourcePort),
-                InetSocketAddress(destinationAddress, destinationPort),
-            )
-        } catch (_: Exception) {
-            -1
-        }
-    }
-
-    override fun packageNameByUid(uid: Int): String {
-        val packages = vpnService.packageManager.getPackagesForUid(uid)
-        return packages?.firstOrNull() ?: ""
-    }
-
-    override fun uidByPackageName(packageName: String): Int {
-        return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                vpnService.packageManager.getPackageUid(
-                    packageName,
-                    PackageManager.PackageInfoFlags.of(0),
+    ): ConnectionOwner {
+        val owner = ConnectionOwner()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val uid = try {
+                connectivityManager.getConnectionOwnerUid(
+                    ipProtocol,
+                    InetSocketAddress(sourceAddress, sourcePort),
+                    InetSocketAddress(destinationAddress, destinationPort),
                 )
-            } else {
-                @Suppress("DEPRECATION")
-                vpnService.packageManager.getPackageUid(packageName, 0)
+            } catch (_: Exception) {
+                -1
             }
-        } catch (_: PackageManager.NameNotFoundException) {
-            -1
+            owner.userId = uid
+        } else {
+            owner.userId = -1
         }
+        if (owner.userId >= 0) {
+            val packages = vpnService.packageManager.getPackagesForUid(owner.userId)
+            owner.userName = packages?.firstOrNull() ?: ""
+            owner.setAndroidPackageNames(
+                ListStringIterator(packages?.toList() ?: emptyList()),
+            )
+        }
+        return owner
     }
 
     override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
@@ -493,11 +511,56 @@ class FetuPlatformBridge(
 
     override fun readWIFIState(): WIFIState? = null
 
-    override fun systemCertificates(): StringIterator = ListStringIterator(emptyList())
-
     override fun clearDNSCache() {}
 
     override fun sendNotification(notification: Notification) {}
+
+    // --- libbox 1.14+: расширенный PlatformInterface (shell/bridge/NAT-функции не нужны). ---
+
+    override fun cancelNotification(identifier: String, typeID: Int) {}
+
+    override fun checkPlatformShell() {
+        error("android shell is not supported")
+    }
+
+    override fun usePlatformShell(): Boolean = false
+
+    override fun usePlatformBridge(): Boolean = false
+
+    override fun createBridge(options: BridgeOptions?): BridgeSession {
+        error("root bridge is not supported")
+    }
+
+    override fun openShellSession(
+        user: PlatformUser?,
+        command: String?,
+        environ: StringIterator?,
+        term: String?,
+        rows: Int,
+        cols: Int,
+    ): ShellSession {
+        error("shell session is not supported")
+    }
+
+    override fun lookupUser(username: String?): PlatformUser {
+        error("user lookup is not supported")
+    }
+
+    override fun lookupSFTPServer(): String {
+        error("SFTP server lookup is not supported")
+    }
+
+    override fun readSystemSSHHostKey(): String {
+        error("SSH host key is not supported")
+    }
+
+    override fun registerMyInterface(name: String?) {}
+
+    override fun startNeighborMonitor(listener: NeighborUpdateListener?) {}
+
+    override fun closeNeighborMonitor(listener: NeighborUpdateListener?) {}
+
+    override fun tailscaleHostname(): String = "${Build.MANUFACTURER} ${Build.MODEL}"
 
     fun shutdown() {
         defaultNetworkCallback?.let { cb ->
@@ -621,5 +684,11 @@ class FetuPlatformBridge(
 
     private companion object {
         const val TAG = "FetuPlatformBridge"
+
+        /** Приватный ULA-адрес TUN-интерфейса, если ядро не задало IPv6. */
+        const val FALLBACK_INET6_ADDRESS = "fdfe:dcba:9876::1"
+
+        /** Префикс ULA-адреса (хватает point-to-point). */
+        const val FALLBACK_INET6_PREFIX = 126
     }
 }

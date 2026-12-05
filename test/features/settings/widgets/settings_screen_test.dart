@@ -1,3 +1,6 @@
+// Тесты экрана настроек: короткие названия и капсулы, мини-окна темы,
+// языка, режима и маршрутизации (выбор применяется в один тап).
+
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
@@ -9,10 +12,9 @@ import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
-import 'package:fetu/features/settings/widgets/settings_language_segmented_row.dart';
-import 'package:fetu/features/settings/widgets/settings_theme_segmented_row.dart';
 import 'package:fetu/features/settings/widgets/settings_value_pill.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -29,32 +31,80 @@ DiagnosticSnapshot _testSnapshot() => const DiagnosticSnapshot(
       totalSplitRules: 2,
     );
 
-Widget _buildWrapper({
-  required Widget child,
-  required SettingsController settingsCtrl,
-  required ThemeController themeCtrl,
-  required SplitTunnelController splitCtrl,
-  required DiagnosticsController diagCtrl,
-}) {
-  return MultiProvider(
-    providers: [
-      ChangeNotifierProvider<SettingsController>.value(value: settingsCtrl),
-      ChangeNotifierProvider<ThemeController>.value(value: themeCtrl),
-      ChangeNotifierProvider<SplitTunnelController>.value(value: splitCtrl),
-      ChangeNotifierProvider<DiagnosticsController>.value(value: diagCtrl),
-    ],
-    child: MaterialApp(
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [Locale('ru')],
-      locale: const Locale('ru'),
-      home: child,
-    ),
-  );
+/// Набор контроллеров и общий вьюпорт для тестов экрана настроек.
+class _Env {
+  _Env._(this.storage, this.theme, this.settings, this.split, this.diag);
+
+  final TestStorage storage;
+  final ThemeController theme;
+  final SettingsController settings;
+  final SplitTunnelController split;
+  final DiagnosticsController diag;
+
+  static Future<_Env> create({
+    UiExperienceMode mode = UiExperienceMode.simple,
+  }) async {
+    final storage = TestStorage();
+    final theme = ThemeController(storage);
+    await theme.initialize();
+    final settings = SettingsController(
+      service: SettingsService(storage: storage),
+    );
+    await settings.initialize();
+    await settings.setMode(mode);
+    return _Env._(
+      storage,
+      theme,
+      settings,
+      SplitTunnelController(storage: storage),
+      DiagnosticsController(
+        probe: RealDelayProbe(),
+        builder: DiagnosticReportBuilder(snapshotProvider: _testSnapshot),
+        isTunnelActive: () => true,
+      ),
+    );
+  }
+
+  Widget app(Widget home) => MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SettingsController>.value(value: settings),
+          ChangeNotifierProvider<ThemeController>.value(value: theme),
+          ChangeNotifierProvider<SplitTunnelController>.value(value: split),
+          ChangeNotifierProvider<DiagnosticsController>.value(value: diag),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [Locale('ru'), Locale('en')],
+          locale: const Locale('ru'),
+          home: home,
+        ),
+      );
+}
+
+/// Высокий вьюпорт: ленивый ListView иначе не строит нижние разделы.
+void _tall(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+}
+
+Future<_Env> _pumpSettings(
+  WidgetTester tester, {
+  UiExperienceMode mode = UiExperienceMode.simple,
+}) async {
+  final env = await _Env.create(mode: mode);
+  _tall(tester);
+  await tester.pumpWidget(env.app(const SettingsScreen()));
+  await tester.pumpAndSettle();
+  return env;
 }
 
 void main() {
@@ -80,170 +130,90 @@ void main() {
     });
   });
 
-  group('SettingsThemeSegmentedRow', () {
-    testWidgets('переключает тему оформления в контроллере', (tester) async {
-      final storage = TestStorage();
-      final themeCtrl = ThemeController(storage);
-      await themeCtrl.initialize();
-
-      final settingsCtrl = SettingsController(
-        service: SettingsService(storage: storage),
-      );
-      await settingsCtrl.initialize();
-
-      final splitCtrl = SplitTunnelController(storage: storage);
-      final diagCtrl = DiagnosticsController(
-        probe: RealDelayProbe(),
-        builder: DiagnosticReportBuilder(snapshotProvider: _testSnapshot),
-        isTunnelActive: () => true,
-      );
-
-      await tester.pumpWidget(
-        _buildWrapper(
-          child: const Scaffold(body: SettingsThemeSegmentedRow()),
-          settingsCtrl: settingsCtrl,
-          themeCtrl: themeCtrl,
-          splitCtrl: splitCtrl,
-          diagCtrl: diagCtrl,
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Тема оформления'), findsOneWidget);
-      expect(find.text('Светлая'), findsOneWidget);
-      expect(find.text('Тёмная'), findsOneWidget);
-      expect(find.text('Системная'), findsOneWidget);
-
-      // Переключаем на Светлую тему
-      await tester.tap(find.text('Светлая'));
-      await tester.pumpAndSettle();
-      expect(themeCtrl.themeMode, AppThemeMode.light);
-
-      // Переключаем на Тёмную тему
-      await tester.tap(find.text('Тёмная'));
-      await tester.pumpAndSettle();
-      expect(themeCtrl.themeMode, AppThemeMode.dark);
-    });
-  });
-
-  group('SettingsLanguageSegmentedRow', () {
-    testWidgets('переключает язык и сохраняет выбор', (tester) async {
-      final storage = TestStorage();
-      final themeCtrl = ThemeController(storage);
-      await themeCtrl.initialize();
-
-      final settingsCtrl = SettingsController(
-        service: SettingsService(storage: storage),
-      );
-      await settingsCtrl.initialize();
-
-      final splitCtrl = SplitTunnelController(storage: storage);
-      final diagCtrl = DiagnosticsController(
-        probe: RealDelayProbe(),
-        builder: DiagnosticReportBuilder(snapshotProvider: _testSnapshot),
-        isTunnelActive: () => true,
-      );
-
-      await tester.pumpWidget(
-        _buildWrapper(
-          child: const Scaffold(body: SettingsLanguageSegmentedRow()),
-          settingsCtrl: settingsCtrl,
-          themeCtrl: themeCtrl,
-          splitCtrl: splitCtrl,
-          diagCtrl: diagCtrl,
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Язык интерфейса'), findsOneWidget);
-      expect(find.text('Система'), findsOneWidget);
-      expect(find.text('Русский'), findsOneWidget);
-      expect(find.text('Английский'), findsOneWidget);
-
-      await tester.tap(find.text('Английский'));
-      await tester.pumpAndSettle();
-      expect(settingsCtrl.language, AppLanguageMode.en);
-      expect(await storage.read(key: 'fetu.settings.ui_language'), 'en');
-
-      await tester.tap(find.text('Русский'));
-      await tester.pumpAndSettle();
-      expect(settingsCtrl.language, AppLanguageMode.ru);
-
-      await tester.tap(find.text('Система'));
-      await tester.pumpAndSettle();
-      expect(settingsCtrl.language, AppLanguageMode.system);
-    });
-  });
-
   group('SettingsScreen', () {
-    testWidgets(
-        'рендерит основные разделы без стрелок › и открывает шторку режима',
+    testWidgets('показывает короткие названия и значения в капсулах',
         (tester) async {
-      final storage = TestStorage();
-      final themeCtrl = ThemeController(storage);
-      await themeCtrl.initialize();
+      await _pumpSettings(tester);
 
-      final settingsCtrl = SettingsController(
-        service: SettingsService(storage: storage),
-      );
-      await settingsCtrl.initialize();
-      await settingsCtrl.setMode(UiExperienceMode.simple);
-
-      final splitCtrl = SplitTunnelController(storage: storage);
-      final diagCtrl = DiagnosticsController(
-        probe: RealDelayProbe(),
-        builder: DiagnosticReportBuilder(snapshotProvider: _testSnapshot),
-        isTunnelActive: () => true,
-      );
-
-      // Высокий вьюпорт: с переключателем языка экран стал длиннее,
-      // и ленивый ListView иначе не строит нижний раздел.
-      tester.view.physicalSize = const Size(800, 1400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
-
-      await tester.pumpWidget(
-        _buildWrapper(
-          child: const SettingsScreen(),
-          settingsCtrl: settingsCtrl,
-          themeCtrl: themeCtrl,
-          splitCtrl: splitCtrl,
-          diagCtrl: diagCtrl,
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Заголовок экрана
       expect(find.text('Настройки'), findsOneWidget);
-
-      // Разделы
       expect(find.text('ВНЕШНИЙ ВИД И ИНТЕРФЕЙС'), findsOneWidget);
       expect(find.text('СЕТЬ И ПРАВИЛА'), findsOneWidget);
       expect(find.text('О ПРИЛОЖЕНИИ'), findsOneWidget);
 
-      // Проверяем наличие капсулы режима «Простой режим»
-      expect(find.text('Простой режим'), findsOneWidget);
+      // Короткие названия рядов и значения-капсулы.
+      for (final label in ['Тема', 'Язык', 'Режим', 'Маршрутизация']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.text('Простой'), findsOneWidget);
+      expect(find.text('Система'), findsOneWidget);
+      expect(find.text('Тёмная'), findsOneWidget);
+      // Все капсулы одного вида (тема, язык, режим, сплит, роуминг, версия).
+      expect(find.byType(SettingsValuePill), findsNWidgets(6));
+    });
 
-      // Переключатель языка в том же блоке, что и тема
-      expect(find.text('Язык интерфейса'), findsOneWidget);
-      expect(find.text('Русский'), findsOneWidget);
+    testWidgets('тема переключается в мини-окне', (tester) async {
+      final env = await _pumpSettings(tester);
+
+      await tester.tap(find.text('Тема'));
+      await tester.pumpAndSettle();
+      // Тёмная — и в капсуле, и в окне.
+      expect(find.text('Светлая'), findsOneWidget);
+      expect(find.text('Тёмная'), findsNWidgets(2));
+
+      await tester.tap(find.text('Светлая'));
+      await tester.pumpAndSettle();
+      expect(env.theme.themeMode, AppThemeMode.light);
+      expect(find.text('Тёмная'), findsNothing);
+
+      await tester.tap(find.text('Тема'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Тёмная'));
+      await tester.pumpAndSettle();
+      expect(env.theme.themeMode, AppThemeMode.dark);
+    });
+
+    testWidgets('язык переключается и сохраняется', (tester) async {
+      final env = await _pumpSettings(tester);
+
+      await tester.tap(find.text('Язык'));
+      await tester.pumpAndSettle();
+      expect(find.text('Система'), findsNWidgets(2));
       expect(find.text('Английский'), findsOneWidget);
 
-      // Тапаем по ряду режима -> открывается шторка
-      await tester.tap(find.text('Режим интерфейса'));
+      await tester.tap(find.text('Английский'));
       await tester.pumpAndSettle();
+      expect(env.settings.language, AppLanguageMode.en);
+      expect(await env.storage.read(key: 'fetu.settings.ui_language'), 'en');
+    });
 
-      // В шторке есть варианты «Простой режим» и «Расширенный режим»
+    testWidgets('режим переключается в мини-окне', (tester) async {
+      final env = await _pumpSettings(tester);
+
+      await tester.tap(find.text('Режим'));
+      await tester.pumpAndSettle();
       expect(find.text('Расширенный режим'), findsOneWidget);
 
-      // Переключаем на «Расширенный режим» в шторке
       await tester.tap(find.text('Расширенный режим'));
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
+      expect(env.settings.mode, UiExperienceMode.advanced);
+    });
 
-      expect(settingsCtrl.mode, UiExperienceMode.advanced);
+    testWidgets('сплит-туннель переключается в мини-окне одним тапом',
+        (tester) async {
+      final env = await _pumpSettings(tester);
+
+      await tester.tap(find.text('Маршрутизация'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Всё через VPN'), findsOneWidget);
+      expect(find.text('Только выбранные'), findsOneWidget);
+      expect(find.text('Правила и сайты'), findsOneWidget);
+
+      await tester.tap(find.text('Всё через VPN'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Правила и сайты'), findsNothing);
+      expect(env.split.mode, RoutingMode.global);
     });
   });
 }

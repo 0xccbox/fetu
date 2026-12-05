@@ -176,6 +176,84 @@ abstract class AppLocalizations {
   /// **'Мбит/с'**
   String get notificationSpeedUnit;
 
+  /// No description provided for @notificationByteUnits.
+  ///
+  /// In ru, this message translates to:
+  /// **'Б,КБ,МБ,ГБ'**
+  String get notificationByteUnits;
+
+  /// No description provided for @settingsQuickTileManualHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Откройте быстрые настройки, нажмите «Изменить» и перетащите плитку Fetu'**
+  String get settingsQuickTileManualHint;
+
+  /// No description provided for @settingsQuickTileAdd.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить'**
+  String get settingsQuickTileAdd;
+
+  /// No description provided for @notificationQualityDegraded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нестабильно'**
+  String get notificationQualityDegraded;
+
+  /// No description provided for @settingsNotificationsSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Шторка со скоростью и кнопкой «Стоп»'**
+  String get settingsNotificationsSubtitle;
+
+  /// No description provided for @settingsQuickTileSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включение VPN одним нажатием из быстрых настроек'**
+  String get settingsQuickTileSubtitle;
+
+  /// No description provided for @settingsNotificationsOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включены'**
+  String get settingsNotificationsOn;
+
+  /// No description provided for @settingsQuickTileAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Плитка добавлена'**
+  String get settingsQuickTileAdded;
+
+  /// No description provided for @settingsNotificationsEnable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить'**
+  String get settingsNotificationsEnable;
+
+  /// No description provided for @settingsQuickTileTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Плитка в шторке'**
+  String get settingsQuickTileTitle;
+
+  /// No description provided for @settingsNotificationsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомления'**
+  String get settingsNotificationsTitle;
+
+  /// No description provided for @notificationPingUnit.
+  ///
+  /// In ru, this message translates to:
+  /// **'мс'**
+  String get notificationPingUnit;
+
+  /// No description provided for @notificationQualityBad.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет связи'**
+  String get notificationQualityBad;
+
   /// No description provided for @homeTooltipSubscription.
   ///
   /// In ru, this message translates to:
@@ -527,13 +605,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsThemeLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Тема оформления'**
+  /// **'Тема'**
   String get settingsThemeLabel;
 
   /// No description provided for @settingsLanguageLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Язык интерфейса'**
+  /// **'Язык'**
   String get settingsLanguageLabel;
 
   /// No description provided for @languageSystem.
@@ -557,7 +635,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsModeLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Режим интерфейса'**
+  /// **'Режим'**
   String get settingsModeLabel;
 
   /// No description provided for @settingsAboutDetails.
@@ -593,13 +671,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSplitSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Маршрутизация сайтов и приложений в обход или через VPN'**
+  /// **'Что идёт через VPN, а что напрямую'**
   String get settingsSplitSubtitle;
 
   /// No description provided for @settingsSectionSubscriptionKeys.
   ///
   /// In ru, this message translates to:
-  /// **'Ключи подписки (vpn://)'**
+  /// **'Ключи подписки'**
   String get settingsSectionSubscriptionKeys;
 
   /// No description provided for @settingsKeysHint.
@@ -665,7 +743,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDiagnosticsSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Real-Delay, телеметрия туннеля, диагностический отчёт'**
+  /// **'Задержка, статистика и отчёт'**
   String get settingsDiagnosticsSubtitle;
 
   /// No description provided for @settingsSectionAbout.
@@ -1961,13 +2039,13 @@ abstract class AppLocalizations {
   /// No description provided for @routingModeGlobalTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Весь трафик через VPN'**
+  /// **'Всё через VPN'**
   String get routingModeGlobalTitle;
 
   /// No description provided for @routingModeGlobalDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Максимальная приватность для всех сайтов и приложений'**
+  /// **'Максимальная приватность, без исключений'**
   String get routingModeGlobalDesc;
 
   /// No description provided for @routingModeSmartTitle.
@@ -1979,7 +2057,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingModeSmartDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Местные сайты, банки и домашняя сеть работают напрямую, остальное — через VPN'**
+  /// **'Местные сайты и банки — напрямую, остальное через VPN'**
   String get routingModeSmartDesc;
 
   /// No description provided for @routingModeSelectiveTitle.
@@ -1991,7 +2069,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingModeSelectiveDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Всё работает напрямую, а через VPN идут только выбранные сервисы'**
+  /// **'Всё напрямую, через VPN — только выбранное'**
   String get routingModeSelectiveDesc;
 
   /// No description provided for @routingModeGlobalShort.
@@ -2057,7 +2135,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingRegionGlobal.
   ///
   /// In ru, this message translates to:
-  /// **'Весь мир (без региональных исключений)'**
+  /// **'Весь мир'**
   String get routingRegionGlobal;
 
   /// No description provided for @routingRegionRu.
@@ -2111,7 +2189,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingBypassLanDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Роутер, принтеры, умный дом и локальные устройства работают без перебоев'**
+  /// **'Роутер, принтеры и умный дом'**
   String get routingBypassLanDesc;
 
   /// No description provided for @routingSplitDnsTitle.
@@ -2135,7 +2213,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingPackRegionDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Локальные сайты и банки работают напрямую и на полной скорости'**
+  /// **'Работают напрямую и на полной скорости'**
   String get routingPackRegionDesc;
 
   /// No description provided for @routingPackAdsTitle.
@@ -2159,7 +2237,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingPackAiDesc.
   ///
   /// In ru, this message translates to:
-  /// **'ChatGPT, Claude, Gemini, Midjourney — через VPN'**
+  /// **'ChatGPT, Claude, Gemini — через VPN'**
   String get routingPackAiDesc;
 
   /// No description provided for @routingPackStreamingTitle.
@@ -2183,7 +2261,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingPackProviderInlineDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Готовый список маршрутизации из вашей подписки'**
+  /// **'Список маршрутизации из вашей подписки'**
   String get routingPackProviderInlineDesc;
 
   /// No description provided for @routingPackProviderDefaultDesc.
@@ -2225,7 +2303,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingQuickInputHint.
   ///
   /// In ru, this message translates to:
-  /// **'Вставьте ссылку или введите сервис (YouTube, sberbank.ru...)'**
+  /// **'Ссылка или название сайта'**
   String get routingQuickInputHint;
 
   /// No description provided for @routingCheckResultProxy.
@@ -2297,7 +2375,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingEmptyExceptions.
   ///
   /// In ru, this message translates to:
-  /// **'Личных исключений пока нет.\nВставьте любую ссылку выше, чтобы направить сайт через VPN или напрямую.'**
+  /// **'Пока пусто. Добавьте сайт выше.'**
   String get routingEmptyExceptions;
 
   /// No description provided for @networkRoamingTitle.
@@ -2309,8 +2387,26 @@ abstract class AppLocalizations {
   /// No description provided for @networkRoamingSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Адаптация Wi-Fi ↔ Сотовая связь'**
+  /// **'Смена Wi-Fi и мобильной сети'**
   String get networkRoamingSubtitle;
+
+  /// No description provided for @settingsBackgroundProtectionTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фоновая работа'**
+  String get settingsBackgroundProtectionTitle;
+
+  /// No description provided for @settingsBackgroundProtectionSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита от энергосбережения и автозапуск'**
+  String get settingsBackgroundProtectionSubtitle;
+
+  /// No description provided for @settingsBackgroundProtectionValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть'**
+  String get settingsBackgroundProtectionValue;
 
   /// No description provided for @networkRoamingCurrentTitle.
   ///
@@ -2327,19 +2423,19 @@ abstract class AppLocalizations {
   /// No description provided for @networkRoamingSmartDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Бесшовно адаптирует туннель и MTU при переходе с Wi-Fi на сотовую связь'**
+  /// **'Плавно переключает Wi-Fi и мобильный интернет'**
   String get networkRoamingSmartDesc;
 
   /// No description provided for @networkRoamingCellularStealthTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Защита сотовой связи'**
+  /// **'Защита в мобильной сети'**
   String get networkRoamingCellularStealthTitle;
 
   /// No description provided for @networkRoamingCellularStealthDesc.
   ///
   /// In ru, this message translates to:
-  /// **'На мобильном интернете отдаёт приоритет TCP-стелс для защиты от глушения UDP'**
+  /// **'Надёжный канал, если UDP блокируют'**
   String get networkRoamingCellularStealthDesc;
 
   /// No description provided for @networkRoamingTrustedTitle.
@@ -2411,13 +2507,13 @@ abstract class AppLocalizations {
   /// No description provided for @networkRoamingStatusActive.
   ///
   /// In ru, this message translates to:
-  /// **'Адаптивная'**
+  /// **'Вкл'**
   String get networkRoamingStatusActive;
 
   /// No description provided for @networkRoamingStatusOff.
   ///
   /// In ru, this message translates to:
-  /// **'Выключена'**
+  /// **'Выкл'**
   String get networkRoamingStatusOff;
 
   /// No description provided for @appNameFull.
@@ -2503,6 +2599,108 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Пинг'**
   String get homeStatPing;
+
+  /// No description provided for @popoverMoreRules.
+  ///
+  /// In ru, this message translates to:
+  /// **'Правила и сайты'**
+  String get popoverMoreRules;
+
+  /// No description provided for @popoverMoreNetworks.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текущая сеть и история'**
+  String get popoverMoreNetworks;
+
+  /// No description provided for @popoverMoreReport.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подробный отчёт'**
+  String get popoverMoreReport;
+
+  /// No description provided for @modeSimpleHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всё включается само, без сложных терминов'**
+  String get modeSimpleHint;
+
+  /// No description provided for @modeAdvancedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Протоколы, задержка и подробная статистика'**
+  String get modeAdvancedHint;
+
+  /// No description provided for @settingsSplitTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маршрутизация'**
+  String get settingsSplitTitle;
+
+  /// No description provided for @modeSimpleShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Простой'**
+  String get modeSimpleShort;
+
+  /// No description provided for @modeAdvancedShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Расширенный'**
+  String get modeAdvancedShort;
+
+  /// No description provided for @diagnosticsNotMeasured.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не измерено'**
+  String get diagnosticsNotMeasured;
+
+  /// No description provided for @routingSectionLists.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готовые списки'**
+  String get routingSectionLists;
+
+  /// No description provided for @routingSectionMySites.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мои сайты'**
+  String get routingSectionMySites;
+
+  /// No description provided for @routingSectionProviderNamed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Списки {name}'**
+  String routingSectionProviderNamed(String name);
+
+  /// No description provided for @routingListsHintGlobal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Весь трафик идёт через VPN. Здесь можно включить блокировку рекламы.'**
+  String get routingListsHintGlobal;
+
+  /// No description provided for @routingListsHintSmart.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включённые списки идут напрямую или блокируются, всё остальное — через VPN.'**
+  String get routingListsHintSmart;
+
+  /// No description provided for @routingListsHintSelective.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через VPN идёт только то, что включено в списках, и ваши сайты. Остальное — напрямую.'**
+  String get routingListsHintSelective;
+
+  /// No description provided for @routingPackInactive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не действует в этом режиме'**
+  String get routingPackInactive;
+
+  /// No description provided for @routingNoProviderLists.
+  ///
+  /// In ru, this message translates to:
+  /// **'Провайдер не передаёт свои списки — работают встроенные списки Fetu.'**
+  String get routingNoProviderLists;
 }
 
 class _AppLocalizationsDelegate

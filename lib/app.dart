@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/design_system/design_system.dart';
@@ -80,6 +80,7 @@ class FetuApp extends StatelessWidget {
           return MaterialApp(
             title: 'Fetu',
             debugShowCheckedModeBanner: false,
+            scrollBehavior: const AppScrollBehavior(),
             theme: lightTheme,
             darkTheme: darkTheme,
             themeMode: themeController.flutterThemeMode,
@@ -91,10 +92,11 @@ class FetuApp extends StatelessWidget {
             localeResolutionCallback: _resolveLocale,
             builder: (context, child) {
               if (child == null) return const SizedBox.shrink();
-              if (!sl.isRegistered<FailoverOrchestrator>()) return child;
+              final framed = AppFrame(child: child);
+              if (!sl.isRegistered<FailoverOrchestrator>()) return framed;
               return _FailoverOverlay(
                 orchestrator: sl<FailoverOrchestrator>(),
-                child: child,
+                child: framed,
               );
             },
             // Первый запуск: экран выбора режима (правило 33).
@@ -149,7 +151,7 @@ class _FailoverOverlayState extends State<_FailoverOverlay> {
       if (!mounted) return;
       _clearTimer?.cancel();
       setState(() => _latestEvent = event);
-      _clearTimer = Timer(const Duration(seconds: 4), () {
+      _clearTimer = Timer(AppMotion.toastLifetime, () {
         if (mounted) setState(() => _latestEvent = null);
       });
     });

@@ -54,7 +54,7 @@ class _StatusOrbState extends State<StatusOrb>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1100),
+    duration: AppMotion.pulse,
   );
 
   @override
@@ -95,7 +95,7 @@ class _StatusOrbState extends State<StatusOrb>
       child: AnimatedBuilder(
         animation: _pulse,
         builder: (context, _) => AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
+          duration: AppMotion.slow,
           width: widget.size,
           height: widget.size,
           decoration: BoxDecoration(

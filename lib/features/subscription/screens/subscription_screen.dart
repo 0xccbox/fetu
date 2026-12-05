@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../../design_system/theme/app_colors.dart';
+import '../../../design_system/layout/adaptive_body.dart';
+import '../../../design_system/theme/app_palette.dart';
 import '../../../design_system/typography/app_typography.dart';
 import '../../connection/controllers/connection_controller.dart';
 import '../../settings/services/ux_terminology_translator.dart';
@@ -102,13 +103,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final controller = context.watch<SubscriptionController>();
     final subscription = controller.subscription;
-    final textPrimary =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textPrimary = context.palette.textPrimary;
+    final textSecondary = context.palette.textSecondary;
 
     final providerName = subscription?.branding?.appName ??
         subscription?.name ??
@@ -123,8 +121,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     };
 
     return Scaffold(
-      backgroundColor:
-          isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      backgroundColor: context.palette.background,
       body: CustomScrollView(
         slivers: [
           // Sticky-шапка брендинга провайдера.
@@ -132,8 +129,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             pinned: true,
             expandedHeight: 96,
             collapsedHeight: 64,
-            backgroundColor:
-                isDark ? AppColors.darkSurface : AppColors.lightSurface,
+            backgroundColor: context.palette.surface,
             title: Text(
               providerName,
               style: AppTypography.h3.copyWith(color: textPrimary),
@@ -202,12 +198,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               ),
             )
           else
-            ..._contentSlivers(
-              context,
-              subscription,
-              announcements,
-              cards,
-              badgesMap,
+            AdaptiveSliverBody(
+              slivers: _contentSlivers(
+                context,
+                subscription,
+                announcements,
+                cards,
+                badgesMap,
+              ),
             ),
         ],
       ),
@@ -223,9 +221,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     Map<String, NodeBadge> badgesMap,
   ) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textSecondary = context.palette.textSecondary;
     final splitTunnel = subscription.splitTunnel;
     final providerRules =
         splitTunnel?.enabled == true ? splitTunnel!.toSplitRules() : null;
@@ -349,7 +345,6 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -357,10 +352,7 @@ class _EmptyState extends StatelessWidget {
           Icon(
             Icons.cloud_off_outlined,
             size: 64,
-            color: (isDark
-                    ? AppColors.darkTextSecondary
-                    : AppColors.lightTextSecondary)
-                .withOpacity(0.5),
+            color: (context.palette.textSecondary).withOpacity(0.5),
           ),
           const SizedBox(height: 16),
           Text(
@@ -371,9 +363,7 @@ class _EmptyState extends StatelessWidget {
                     : l10n.subEmptyTitle,
             textAlign: TextAlign.center,
             style: AppTypography.h4.copyWith(
-              color: isDark
-                  ? AppColors.darkTextPrimary
-                  : AppColors.lightTextPrimary,
+              color: context.palette.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -385,9 +375,7 @@ class _EmptyState extends StatelessWidget {
                     : l10n.subEmptyHint,
             textAlign: TextAlign.center,
             style: AppTypography.bodySmall.copyWith(
-              color: isDark
-                  ? AppColors.darkTextSecondary
-                  : AppColors.lightTextSecondary,
+              color: context.palette.textSecondary,
             ),
           ),
           const SizedBox(height: 24),

@@ -1,25 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Свёрнутое уведомление VPN: имя узла, протокол со скоростями и кнопка «Стоп». -->
+<!-- Свёрнутое уведомление VPN: сервер по центру, ниже «загрузка · время · отдача», справа «Стоп».
+     Высота ≤ 48dp: на Android 12+ система добавляет иконку и шеврон, места мало. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="64dp"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingStart="14dp"
-    android:paddingEnd="8dp"
-    android:paddingTop="6dp"
-    android:paddingBottom="6dp">
-
-    <ImageView
-        android:id="@+id/tunnel_collapsed_dot"
-        android:layout_width="8dp"
-        android:layout_height="8dp"
-        android:layout_marginEnd="10dp"
-        android:contentDescription="@null"
-        android:src="@drawable/dot_connected" />
+    android:paddingTop="2dp"
+    android:paddingBottom="2dp">
 
     <LinearLayout
+        android:id="@+id/tunnel_collapsed_body"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
@@ -32,34 +23,80 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
+            android:gravity="center_horizontal"
             android:maxLines="1"
-            android:textColor="#F8FAFC"
+            android:textColor="@color/fetu_text_primary"
             android:textSize="15sp" />
 
-        <TextView
-            android:id="@+id/tunnel_collapsed_details"
+        <!-- Живая строка: скорости по краям, время посередине, между ними воздух. -->
+        <LinearLayout
+            android:id="@+id/tunnel_collapsed_metrics"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="1dp"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp">
+
+            <TextView
+                android:id="@+id/tunnel_collapsed_down"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="start"
+                android:maxLines="1"
+                android:textColor="@color/fetu_text_muted"
+                android:textSize="12sp" />
+
+            <Chronometer
+                android:id="@+id/tunnel_collapsed_timer"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:maxLines="1"
+                android:textColor="@color/fetu_brand"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tunnel_collapsed_up"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:maxLines="1"
+                android:textColor="@color/fetu_text_muted"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Вместо живой строки: «Подключение…». -->
+        <TextView
+            android:id="@+id/tunnel_collapsed_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:gravity="center_horizontal"
             android:maxLines="1"
-            android:textColor="#94A3B8"
-            android:textSize="11sp" />
+            android:textColor="@color/fetu_text_muted"
+            android:textSize="12sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <FrameLayout
         android:id="@+id/tunnel_collapsed_stop"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:background="@drawable/bg_stop_round"
         android:contentDescription="@string/notification_stop">
 
         <ImageView
-            android:layout_width="16dp"
-            android:layout_height="16dp"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
             android:layout_gravity="center"
             android:contentDescription="@null"
             android:src="@drawable/ic_tunnel_stop"
-            android:tint="#EF4444" />
+            android:tint="@color/fetu_danger" />
     </FrameLayout>
 </LinearLayout>

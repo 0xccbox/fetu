@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../motion/app_motion.dart';
 import '../theme/app_colors.dart';
 import '../typography/app_typography.dart';
 
@@ -58,7 +59,7 @@ class _StatusBadgeState extends State<StatusBadge>
     super.initState();
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      duration: AppMotion.pulseSlow,
     );
 
     // Пульсация только для состояния "подключается"

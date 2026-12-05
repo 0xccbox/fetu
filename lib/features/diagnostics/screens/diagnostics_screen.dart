@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../design_system/layout/adaptive_body.dart';
 import '../../../design_system/theme/app_colors.dart';
+import '../../../design_system/theme/app_palette.dart';
 import '../../../design_system/typography/app_typography.dart';
 import '../../connection/models/connection_metrics.dart';
 import '../../settings/models/ui_experience_mode.dart';
@@ -25,16 +27,12 @@ class DiagnosticsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textPrimary = context.palette.textPrimary;
 
     return Scaffold(
-      backgroundColor:
-          isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
-        backgroundColor:
-            isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        backgroundColor: context.palette.surface,
         elevation: 0,
         centerTitle: true,
         title: Text(
@@ -43,13 +41,15 @@ class DiagnosticsScreen extends StatelessWidget {
         ),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 32),
-          children: const [
-            _RealDelaySection(),
-            _TelemetrySection(),
-            _ReportSection(),
-          ],
+        child: AdaptiveBody(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 32),
+            children: const [
+              _RealDelaySection(),
+              _TelemetrySection(),
+              _ReportSection(),
+            ],
+          ),
         ),
       ),
     );
@@ -251,9 +251,7 @@ class _ReportSection extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final controller = context.watch<DiagnosticsController>();
     final report = controller.report;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textSecondary =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textSecondary = context.palette.textSecondary;
 
     final reportText =
         report == null ? '' : DiagnosticReportFormatter.format(l10n, report);
@@ -270,20 +268,16 @@ class _ReportSection extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color:
-                      isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                  color: context.palette.surface,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color:
-                        isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    color: context.palette.border,
                   ),
                 ),
                 child: SelectableText(
                   reportText,
                   style: AppTypography.monoSmall.copyWith(
-                    color: isDark
-                        ? AppColors.darkTextPrimary
-                        : AppColors.lightTextPrimary,
+                    color: context.palette.textPrimary,
                   ),
                 ),
               ),
@@ -345,15 +339,12 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 4),
       child: Text(
         title.toUpperCase(),
         style: AppTypography.overline.copyWith(
-          color: isDark
-              ? AppColors.darkTextSecondary
-              : AppColors.lightTextSecondary,
+          color: context.palette.textSecondary,
         ),
       ),
     );

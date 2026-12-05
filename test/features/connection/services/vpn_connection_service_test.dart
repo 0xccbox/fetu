@@ -4,6 +4,7 @@ import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../mocks/mock_vpn_method_channel.dart';
@@ -32,6 +33,40 @@ void main() {
 
     tearDown(() {
       service.dispose();
+    });
+
+    test('правила маршрутизации собираются для целевого узла при смене сервера',
+        () async {
+      // Провайдер правил должен видеть узел, к которому идёт переключение,
+      // а не прежний: так применяются списки провайдера нового сервера.
+      late VpnConnectionService routed;
+      final seen = <String?>[];
+      routed = VpnConnectionService(
+        mode: VpnServiceMode.mock,
+        routingSnapshotProvider: () {
+          seen.add(routed.routingNode?.id);
+          return const RoutingSnapshot();
+        },
+      );
+      addTearDown(routed.dispose);
+      const other = ServerNode(
+        id: 'other-node',
+        name: 'Other',
+        countryCode: 'DE',
+        address: '127.0.0.2',
+        protocol: ProtocolType.shadowsocks,
+        config: {
+          'server_port': 8388,
+          'password': 'x',
+          'method': 'chacha20-ietf-poly1305',
+        },
+      );
+
+      await routed.connect(testNode);
+      await routed.switchNode(other);
+
+      expect(seen, containsAllInOrder(['test-node-1', 'other-node']));
+      expect(routed.routingNode?.id, 'other-node');
     });
 
     test('начальное состояние - disconnected', () {

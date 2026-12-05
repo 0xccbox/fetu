@@ -16,6 +16,20 @@ data class TunnelNotificationSession(
     val stopLabel: String,
     val speedUnit: String,
     val languageTag: String,
+    /** ISO-код страны узла (`DE`); пусто, если провайдер его не дал. */
+    val countryCode: String = "",
+    /** Подпись режима «Авто»; пусто, если канал закреплён вручную. */
+    val autoLabel: String = "",
+    /** Единицы объёма через запятую: `Б,КБ,МБ,ГБ`. */
+    val byteUnits: String = FALLBACK_BYTE_UNITS,
+    /** Единица задержки: `мс` / `ms`. */
+    val pingUnit: String = "ms",
+    /** Подпись состояния «Нестабильно». */
+    val qualityDegraded: String = "",
+    /** Подпись состояния «Нет связи». */
+    val qualityBad: String = "",
+    /** Подпись кнопки возврата в режим «Авто». */
+    val autoButtonLabel: String = "",
 ) {
     /** Подпись статуса для текущего состояния туннеля. */
     fun statusLabel(status: TunnelDisplayStatus): String = when (status) {
@@ -23,7 +37,28 @@ data class TunnelNotificationSession(
         TunnelDisplayStatus.CONNECTING -> statusConnecting
     }
 
+    /** Сериализует снимок обратно в JSON (для зашифрованного хранилища конфига). */
+    fun toJson(): String {
+        val json = org.json.JSONObject()
+        json.put("nodeName", nodeName)
+        json.put("protocolLabel", protocolLabel)
+        json.put("statusConnected", statusConnected)
+        json.put("statusConnecting", statusConnecting)
+        json.put("stopLabel", stopLabel)
+        json.put("speedUnit", speedUnit)
+        json.put("languageTag", languageTag)
+        json.put("countryCode", countryCode)
+        json.put("autoLabel", autoLabel)
+        json.put("byteUnits", byteUnits)
+        json.put("pingUnit", pingUnit)
+        json.put("qualityDegraded", qualityDegraded)
+        json.put("qualityBad", qualityBad)
+        json.put("autoButtonLabel", autoButtonLabel)
+        return json.toString()
+    }
+
     companion object {
+        const val FALLBACK_BYTE_UNITS = "B,KB,MB,GB"
         private const val FALLBACK_NODE = "VPN"
         private const val FALLBACK_PROTOCOL = ""
         private const val FALLBACK_CONNECTED = "VPN is on"
@@ -62,6 +97,13 @@ data class TunnelNotificationSession(
                     stopLabel = json.optString("stopLabel").ifBlank { FALLBACK_STOP },
                     speedUnit = json.optString("speedUnit").ifBlank { FALLBACK_UNIT },
                     languageTag = json.optString("languageTag").ifBlank { FALLBACK_LANGUAGE },
+                    countryCode = json.optString("countryCode"),
+                    autoLabel = json.optString("autoLabel"),
+                    byteUnits = json.optString("byteUnits").ifBlank { FALLBACK_BYTE_UNITS },
+                    pingUnit = json.optString("pingUnit").ifBlank { "ms" },
+                    qualityDegraded = json.optString("qualityDegraded"),
+                    qualityBad = json.optString("qualityBad"),
+                    autoButtonLabel = json.optString("autoButtonLabel"),
                 )
             } catch (_: Exception) {
                 null

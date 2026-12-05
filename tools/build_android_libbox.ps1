@@ -1,5 +1,5 @@
 # Builds and verifies a candidate AAR without touching android/app/libs/.
-# SourceRepository must contain the upstream sing-box v1.12.12 commit.
+# SourceRepository must contain the upstream sing-box v1.14.7 commit.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)] [string]$SourceRepository,
@@ -7,12 +7,19 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$version = '1.12.12'
-$commit = '54ed58499d7063136ed52dabf87d179d252425d0'
+# v1.14.7: REALITY-клиент больше не вырезает X25519MLKEM768 из ClientHello,
+# поэтому sing-box снова проходит handshake против xray-core >= v26.9.8
+# (без этого узлы VLESS Reality новых провайдеров падают с
+# "reality verification failed", см. SagerNet/sing-box#4520).
+$version = '1.14.7'
+$commit = '36c518d82febfc36a2ce65ab5557ab14948e9afa'
 $ndkRevision = '26.3.11579264'
-$bindingGenerator = 'github.com/sagernet/gomobile@v0.1.13'
-$generatorChecksum = 'h1:foTOGKJetah9VwaJl1XJx5TswIAVg8NfYmHOhrOc95I='
-$tags = 'with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_conntrack,with_low_memory'
+$bindingGenerator = 'github.com/sagernet/gomobile@v0.1.12'
+$generatorChecksum = 'h1:XwzjZaclFF96deLqwAgK8gU3w0M2A8qxgDmhV+A0wjg='
+# with_conntrack удалён из апстрима (тег больше не существует). with_naive_outbound
+# НЕ включаем: sing-box 'naive' тянет cronet-go/libcronet.a, который NDK r26 линковать
+# не умеет; приложение реализует Naive через http-outbound (type: http + TLS + utls).
+$tags = 'with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_low_memory'
 
 function Invoke-BuildTool([string]$Executable, [string[]]$Arguments) {
     # Legacy PowerShell treats ordinary native stderr as an error when set to Stop.

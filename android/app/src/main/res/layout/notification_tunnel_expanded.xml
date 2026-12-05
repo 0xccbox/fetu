@@ -1,85 +1,188 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Развёрнутое уведомление VPN: статус, узел, протокол, скорости и «Стоп». -->
+<!-- Развёрнутое уведомление VPN: сервер, плитка «скорость · время · скорость», «Стоп». -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:gravity="center_horizontal"
-    android:paddingStart="18dp"
-    android:paddingEnd="18dp"
-    android:paddingTop="12dp"
-    android:paddingBottom="14dp">
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp"
+    android:paddingTop="2dp"
+    android:paddingBottom="8dp">
 
+    <!-- Сервер: название крупно, ниже страна · режим · протокол. -->
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:id="@+id/tunnel_expanded_server"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <ImageView
-            android:id="@+id/tunnel_expanded_dot"
-            android:layout_width="8dp"
-            android:layout_height="8dp"
-            android:layout_marginEnd="6dp"
-            android:contentDescription="@null"
-            android:src="@drawable/dot_connected" />
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
 
         <TextView
-            android:id="@+id/tunnel_expanded_status"
-            android:layout_width="wrap_content"
+            android:id="@+id/tunnel_expanded_name"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
-            android:textColor="#94A3B8"
-            android:textSize="13sp" />
+            android:gravity="center_horizontal"
+            android:maxLines="1"
+            android:textColor="@color/fetu_text_primary"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/tunnel_expanded_details"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:gravity="center_horizontal"
+            android:maxLines="1"
+            android:textColor="@color/fetu_text_muted"
+            android:textSize="12sp" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tunnel_expanded_name"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif-medium"
-        android:gravity="center_horizontal"
-        android:maxLines="1"
-        android:textColor="#F8FAFC"
-        android:textSize="19sp" />
-
-    <TextView
-        android:id="@+id/tunnel_expanded_protocol"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="1dp"
-        android:ellipsize="end"
-        android:gravity="center_horizontal"
-        android:letterSpacing="0.14"
-        android:maxLines="1"
-        android:textColor="#7094A3B8"
-        android:textSize="11sp" />
-
+    <!-- Плитка: загрузка | время | отдача. -->
     <LinearLayout
+        android:id="@+id/tunnel_expanded_metrics"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_metric_card"
         android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp">
 
-        <TextView
-            android:id="@+id/tunnel_expanded_down"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="start"
-            android:maxLines="1"
-            android:textColor="#94A3B8"
-            android:textSize="14sp" />
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
+
+            <TextView
+                android:id="@+id/tunnel_expanded_down"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:textColor="@color/fetu_text_primary"
+                android:textSize="19sp" />
+
+            <TextView
+                android:id="@+id/tunnel_expanded_down_total"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center_horizontal"
+                android:maxLines="1"
+                android:textColor="@color/fetu_text_muted"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="1dp"
+            android:layout_height="30dp"
+            android:background="@color/fetu_divider" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
+
+            <Chronometer
+                android:id="@+id/tunnel_expanded_timer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/fetu_brand"
+                android:textSize="19sp" />
+
+            <TextView
+                android:id="@+id/tunnel_expanded_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center_horizontal"
+                android:maxLines="1"
+                android:textColor="@color/fetu_text_muted"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="1dp"
+            android:layout_height="30dp"
+            android:background="@color/fetu_divider" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
+
+            <TextView
+                android:id="@+id/tunnel_expanded_up"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:textColor="@color/fetu_text_primary"
+                android:textSize="19sp" />
+
+            <TextView
+                android:id="@+id/tunnel_expanded_up_total"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center_horizontal"
+                android:maxLines="1"
+                android:textColor="@color/fetu_text_muted"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Действия: «Авто» (если канал закреплён вручную) и «Стоп». -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/tunnel_expanded_auto"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_auto_pill"
+            android:minWidth="88dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tunnel_expanded_auto_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:textColor="@color/fetu_brand"
+                android:textSize="14sp" />
+        </FrameLayout>
 
         <FrameLayout
             android:id="@+id/tunnel_expanded_stop"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
             android:background="@drawable/bg_stop_pill"
             android:contentDescription="@string/notification_stop">
 
@@ -91,31 +194,21 @@
                 android:gravity="center_vertical">
 
                 <ImageView
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_tunnel_stop"
-                    android:tint="#EF4444" />
+                    android:tint="@color/fetu_danger" />
 
                 <TextView
                     android:id="@+id/tunnel_expanded_stop_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="8dp"
                     android:fontFamily="sans-serif-medium"
-                    android:textColor="#EF4444"
+                    android:textColor="@color/fetu_danger"
                     android:textSize="14sp" />
             </LinearLayout>
         </FrameLayout>
-
-        <TextView
-            android:id="@+id/tunnel_expanded_up"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="end"
-            android:maxLines="1"
-            android:textColor="#94A3B8"
-            android:textSize="14sp" />
     </LinearLayout>
 </LinearLayout>

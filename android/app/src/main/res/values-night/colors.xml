@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Палитра уведомления VPN (тёмная тема). -->
+<resources>
+    <color name="fetu_text_primary">#FFF8FAFC</color>
+    <color name="fetu_text_muted">#FF94A3B8</color>
+    <color name="fetu_surface">#14FFFFFF</color>
+    <color name="fetu_brand">#FF1FCFA3</color>
+    <color name="fetu_brand_soft">#261FCFA3</color>
+    <color name="fetu_connecting">#FFF59E0B</color>
+    <color name="fetu_connecting_soft">#26F59E0B</color>
+    <color name="fetu_danger">#FFF87171</color>
+    <color name="fetu_danger_soft">#1FEF4444</color>
+    <color name="fetu_danger_stroke">#66EF4444</color>
+    <color name="fetu_divider">#26FFFFFF</color>
+    <color name="fetu_widget_bg">#F21C1E22</color>
+    <color name="fetu_widget_off">#FF3A3D44</color>
+    <color name="fetu_widget_on_icon">#FF0B0C0E</color>
+</resources>

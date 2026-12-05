@@ -207,7 +207,7 @@ void main() {
       );
     });
 
-    test('mieru outbound формируется корректно', () {
+    test('mieru не поддерживается ядром 1.14.7 — генерация запрещена', () {
       const mieruNode = ServerNode(
         id: 'mieru-1',
         name: 'Mieru Node',
@@ -217,13 +217,22 @@ void main() {
         config: {'port': 8964, 'username': 'user2', 'password': 'pw2'},
       );
 
-      final config = decode(SingBoxConfigGenerator.generate(mieruNode));
-      final proxy = (config['outbounds'] as List<dynamic>)
+      expect(
+        () => SingBoxConfigGenerator.generate(mieruNode),
+        throwsA(isA<ConfigGenerationException>()),
+        reason: 'в libbox 1.14.7 нет outbound mieru — конфиг будет отвергнут',
+      );
+      expect(SingBoxConfigGenerator.canGenerate(mieruNode), isFalse);
+    });
+
+    test('TUN получает IPv4 и IPv6-адрес (no IPv6 leak)', () {
+      final config = decode(SingBoxConfigGenerator.generate(node));
+      final tun = (config['inbounds'] as List<dynamic>)
           .cast<Map<String, dynamic>>()
           .first;
 
-      expect(proxy['type'], 'mieru');
-      expect(proxy['server_port'], 8964);
+      expect(tun['address'], ['172.19.0.1/30', 'fdfe:dcba:9876::1/126']);
+      expect(tun['auto_route'], isTrue);
     });
 
     test('vlessReality с XHTTP, uTLS и TLS fragment', () {

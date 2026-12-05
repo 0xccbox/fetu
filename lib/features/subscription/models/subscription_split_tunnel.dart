@@ -126,6 +126,26 @@ class SubscriptionRuleSet {
   /// Рекомендуемый интервал обновления `.srs` в секундах.
   final int? updateIntervalSec;
 
+  /// Копия набора с id [prefix]id — чтобы наборы разных провайдеров с
+  /// одинаковыми id не делили кэш, тег sing-box и переключатель в UI.
+  SubscriptionRuleSet withIdPrefix(String prefix) {
+    if (prefix.isEmpty) return this;
+    return SubscriptionRuleSet(
+      id: '$prefix$id',
+      url: url,
+      action: action,
+      sha256: sha256,
+      backupUrls: backupUrls,
+      name: name,
+      description: description,
+      regionCode: regionCode,
+      enabledByDefault: enabledByDefault,
+      optional: optional,
+      maxSizeKb: maxSizeKb,
+      updateIntervalSec: updateIntervalSec,
+    );
+  }
+
   /// Все URL-источники в порядке приоритета (основной + зеркала, без дублей).
   List<String> get allUrls {
     final seen = <String>{};
@@ -326,9 +346,13 @@ class SubscriptionSplitTunnel {
   ///
   /// Каждый `.srs`-набор становится отдельным пакетом с зеркалами; инлайн-правила
   /// (если есть) объединяются в компактный пакет провайдера `provider:inline_rules`.
-  List<RoutingPack> toRoutingPacks() {
+  ///
+  /// [idPrefix] делает id пакетов уникальными между провайдерами: у основного
+  /// провайдера он пустой (совместимо с сохранёнными переключателями).
+  List<RoutingPack> toRoutingPacks({String idPrefix = ''}) {
     final packs = <RoutingPack>[];
-    for (final set in ruleSets) {
+    for (final original in ruleSets) {
+      final set = original.withIdPrefix(idPrefix);
       if (set.id.isEmpty || set.allUrls.isEmpty) continue;
       packs.add(
         RoutingPack(
@@ -352,7 +376,7 @@ class SubscriptionSplitTunnel {
     if (inlineRules.isNotEmpty) {
       packs.add(
         RoutingPack(
-          id: 'provider:inline_rules',
+          id: 'provider:${idPrefix}inline_rules',
           action: defaultAction,
           category: RoutingPackCategory.unblockProxy,
           source: RoutingPackSource.provider,

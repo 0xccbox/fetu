@@ -3,4 +3,26 @@
     <string name="notification_channel_name">Статус VPN</string>
     <string name="notification_channel_description">Активный туннель, сервер и скорость</string>
     <string name="notification_stop">Стоп</string>
+
+    <!-- Плитка быстрых настроек -->
+    <string name="tile_label">Fetu</string>
+    <string name="tile_state_on">VPN активен</string>
+    <string name="tile_state_off">Выключен</string>
+    <string name="tile_state_connecting">Подключение…</string>
+
+    <!-- Виджет рабочего стола -->
+    <string name="widget_description">Статус VPN и включение одним нажатием</string>
+    <string name="widget_state_on">VPN включён</string>
+    <string name="widget_state_off">VPN выключен</string>
+    <string name="widget_state_connecting">Подключение…</string>
+    <string name="widget_hint_on">Вы под защитой</string>
+    <string name="widget_hint_off">Нажмите, чтобы включить</string>
+    <string name="widget_action_on">Включить VPN</string>
+    <string name="widget_action_off">Выключить VPN</string>
+
+    <!-- Ярлыки иконки приложения -->
+    <string name="shortcut_connect_short">Подключить</string>
+    <string name="shortcut_connect_long">Подключить VPN</string>
+    <string name="shortcut_disconnect_short">Отключить</string>
+    <string name="shortcut_disconnect_long">Отключить VPN</string>
 </resources>

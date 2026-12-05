@@ -17,6 +17,16 @@ abstract final class DiagnosticsConstants {
   /// Период фонового замера задержки при активном туннеле.
   static const Duration latencySampleInterval = Duration(seconds: 15);
 
+  /// Таймаут одного зонда верификации трафика после connect.
+  static const Duration connectivityVerificationTimeout = Duration(seconds: 4);
+
+  /// Число попыток верификации трафика (канал поднимается не мгновенно).
+  static const int connectivityVerificationAttempts = 2;
+
+  /// Пауза между попытками верификации трафика.
+  static const Duration connectivityVerificationRetryDelay =
+      Duration(milliseconds: 750);
+
   /// Максимальное число строк в отчёте для UI-отображения.
   static const int reportMaxLines = 64;
 }

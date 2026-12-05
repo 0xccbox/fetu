@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/platform/vpn_channel_factory.dart';
 import '../../../core/platform/vpn_method_channel.dart';
-import '../../diagnostics/services/real_delay_probe.dart';
 import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/connection_metrics.dart';
@@ -18,9 +16,12 @@ import 'latency_sampler.dart';
 import 'mock_tunnel_session.dart';
 import 'tunnel_channel_info.dart';
 import 'tunnel_config_composer.dart';
+import 'tunnel_connectivity_verifier.dart';
 import 'tunnel_live_switcher.dart';
 import 'tunnel_notification_bridge.dart';
 import 'tunnel_operation_queue.dart';
+import 'tunnel_session_memory.dart';
+import 'tunnel_status_coordinator.dart';
 
 /// Провайдер текущих правил раздельного туннелирования.
 typedef SplitRulesProvider = List<SplitRule> Function();
@@ -35,6 +36,9 @@ typedef RoutingSnapshotProvider = RoutingSnapshot Function();
 enum VpnServiceMode { real, mock }
 
 /// Сервис управления VPN-подключением с очередью сериализации (AGENTS.md, #8).
+///
+/// Состояниями владеет [TunnelStatusCoordinator] (верификация трафика,
+/// персистентность сессии, замер задержки); сервис — узлами и операциями.
 class VpnConnectionService {
   final VpnServiceMode mode;
   final VpnMethodChannel? _channel;
@@ -44,7 +48,9 @@ class VpnConnectionService {
   /// Мост к системному уведомлению: узел и протокол в шторке Android.
   late final TunnelNotificationBridge _notification;
 
-  ConnectionState _currentState = ConnectionState.disconnected;
+  /// Координатор состояния: статусы, верификация трафика, сессия.
+  late final TunnelStatusCoordinator _status;
+
   ConnectionMetrics _currentMetrics = const ConnectionMetrics.empty();
   ServerNode? _currentNode;
   List<ServerNode> _protocolCandidates = const <ServerNode>[];
@@ -52,27 +58,16 @@ class VpnConnectionService {
   static const TunnelLiveSwitcher _liveSwitcher = TunnelLiveSwitcher();
   int? _currentTunMtu;
 
-  final _stateController = StreamController<ConnectionState>.broadcast();
-  final _coreErrorController = StreamController<String>.broadcast();
-
-  /// Изменились ли правила, пока туннель устанавливался.
-  bool _pendingRulesReload = false;
-
-  DateTime? _connectionStartTime;
   ConnectionNativeEvents? _nativeEvents;
 
   final MockTunnelSession _mock = MockTunnelSession();
 
-  /// Фоновый замер задержки (нативные слои ping не отдают).
-  late final LatencySampler _latencySampler;
-
-  /// Последний замер задержки через туннель, мс.
-  int? _measuredLatency;
-
   /// Создает сервис.
   ///
   /// [mode] — режим работы (real/mock); [splitRulesProvider] — правила
-  /// Split Tunneling; [channel] — переопределение канала (только для тестов).
+  /// Split Tunneling; [channel] — переопределение канала (только для тестов);
+  /// [connectivityVerifier] — зонд реального трафика после connect;
+  /// [sessionMemory] — восстановление узла после рестарта приложения.
   VpnConnectionService({
     this.mode = VpnServiceMode.real,
     SplitRulesProvider? splitRulesProvider,
@@ -83,6 +78,8 @@ class VpnConnectionService {
     @visibleForTesting LatencyProbe? latencyProbe,
     @visibleForTesting Duration? latencyFirstDelay,
     @visibleForTesting Duration? latencyInterval,
+    TunnelConnectivityVerifier? connectivityVerifier,
+    TunnelSessionMemory? sessionMemory,
   })  : _channel = channel ??
             (mode == VpnServiceMode.real ? defaultVpnChannel() : null),
         _config = TunnelConfigComposer(
@@ -94,31 +91,37 @@ class VpnConnectionService {
       channel: _channel,
       provider: notificationSession,
     );
-    _latencySampler = LatencySampler(
-      probe: latencyProbe ?? RealDelayProbe().probe,
-      onSample: (ms) => _measuredLatency = ms,
-      firstDelay:
-          latencyFirstDelay ?? DiagnosticsConstants.latencyFirstProbeDelay,
-      interval: latencyInterval ?? DiagnosticsConstants.latencySampleInterval,
+    _status = TunnelStatusCoordinator(
+      connectivityVerifier: connectivityVerifier,
+      sessionMemory: sessionMemory,
+      latencyProbe: latencyProbe,
+      latencyFirstDelay: latencyFirstDelay,
+      latencyInterval: latencyInterval,
+      snapshotProvider: _sessionSnapshot,
+      sessionRestorer: _adoptRestoredSession,
+      onRulesFlush: applySplitRules,
     );
     if (_channel != null) {
       _subscribeToNativeEvents();
-      unawaited(_syncInitialState());
+      unawaited(_status.syncInitialState(_channel));
     }
   }
 
   /// Поток изменений состояния подключения.
-  Stream<ConnectionState> get stateStream => _stateController.stream;
+  Stream<ConnectionState> get stateStream => _status.stateStream;
 
   /// Поток ошибок ядра (для детекции DPI/сбоев в failover).
-  Stream<String> get coreErrorStream => _coreErrorController.stream;
-  ConnectionState get currentState => _currentState;
+  Stream<String> get coreErrorStream => _status.coreErrorStream;
+  ConnectionState get currentState => _status.current;
 
   /// Получить текущие метрики.
   ConnectionMetrics get currentMetrics => _currentMetrics;
 
   /// Получить текущий узел подключения.
   ServerNode? get currentNode => _currentNode;
+
+  /// Узел, для которого собираются правила (при живой смене — целевой).
+  ServerNode? get routingNode => _config.syncTarget ?? _currentNode;
 
   /// Текущий входной каскадный узел (если используется мульти-каскад).
   ServerNode? get currentRelayNode => _relayResolver.currentRelayNode;
@@ -142,64 +145,39 @@ class VpnConnectionService {
     if (channel == null) return;
     _nativeEvents = ConnectionNativeEvents(
       channel: channel,
-      connectionDuration: () => _connectionStartTime == null
-          ? 0
-          : DateTime.now().difference(_connectionStartTime!).inSeconds,
-      measuredLatency: () => _measuredLatency,
-      onState: _handleNativeState,
+      connectionDuration: () => _status.connectionDurationSeconds,
+      measuredLatency: () => _status.measuredLatency,
+      onState: _status.handleNativeState,
       onMetrics: (metrics) => _currentMetrics = metrics,
-      onError: _handleNativeError,
+      onError: _status.handleNativeError,
     );
   }
 
-  void _handleNativeState(ConnectionState nextState) {
-    _setState(nextState);
-    if (nextState == ConnectionState.connected) {
-      _connectionStartTime = DateTime.now();
-      _latencySampler.start();
-      _flushPendingRulesReload();
-    } else if (nextState == ConnectionState.disconnected ||
-        nextState == ConnectionState.error) {
-      _latencySampler.stop();
-      _measuredLatency = null;
-      if (nextState == ConnectionState.disconnected) {
-        _connectionStartTime = null;
-        _currentMetrics = const ConnectionMetrics.empty();
-        _relayResolver.clear();
-        _pendingRulesReload = false;
-      }
-    }
+  /// Снимок сессии для сохранения (правило 6: восстановление после рестарта).
+  TunnelSessionRecord? _sessionSnapshot() {
+    final node = _currentNode;
+    if (node == null) return null;
+    return TunnelSessionRecord(
+      node: node,
+      candidates: _protocolCandidates.isEmpty
+          ? <ServerNode>[node]
+          : _protocolCandidates,
+      relay: _relayResolver.currentRelayNode,
+      relayCandidates: _relayResolver.relayCandidates,
+    );
   }
 
-  void _handleNativeError(String error) {
-    if (kDebugMode) debugPrint('[VpnConnectionService] Native error received');
-    _coreErrorController.add(error);
-    _setState(ConnectionState.error);
+  /// Повторно отправляет данные текущего узла в шторку (смена режима «Авто»).
+  void refreshNotification() {
+    if (_status.current.isActive) unawaited(_notification.push(_currentNode));
   }
 
-  void _setState(ConnectionState next) {
-    if (_currentState == next) return;
-    _currentState = next;
-    if (!_stateController.isClosed) _stateController.add(next);
-  }
-
-  Future<void> _syncInitialState() async {
-    final channel = _channel;
-    if (channel == null) return;
-    try {
-      final status = await channel.getStatus();
-      _setState(ConnectionNativeEvents.mapNativeStatus(status));
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('[VpnConnectionService] Initial state sync skipped');
-      }
-    }
-  }
-
-  void _flushPendingRulesReload() {
-    if (!_pendingRulesReload) return;
-    _pendingRulesReload = false;
-    unawaited(applySplitRules().then((_) {}, onError: (_) {}));
+  /// Применяет восстановленную сессию: узел, кандидаты, каскад.
+  void _adoptRestoredSession(TunnelSessionRecord record) {
+    _currentNode = record.node;
+    _protocolCandidates = List.unmodifiable(record.candidates);
+    _relayResolver.reset(record.relayCandidates);
+    _relayResolver.setCurrent(record.relay);
   }
 
   /// Подключиться к VPN с указанным узлом, fallback-протоколами и каскадами.
@@ -221,7 +199,7 @@ class VpnConnectionService {
     required List<ServerNode> fallbackNodes,
     required List<ServerNode> relayCandidates,
   }) async {
-    if (_currentState.isTransitioning || _currentState.isActive) {
+    if (_status.current.isTransitioning || _status.current.isActive) {
       throw StateError('Подключение уже активно или в процессе');
     }
 
@@ -231,7 +209,7 @@ class VpnConnectionService {
     _relayResolver.reset(relayCandidates);
     _currentNode = node;
     _config.sync();
-    _setState(ConnectionState.connecting);
+    _status.set(ConnectionState.connecting);
     _currentMetrics = const ConnectionMetrics.empty();
     // Данные уведомления — до старта сервиса, чтобы имя узла было верным.
     unawaited(_notification.push(node));
@@ -269,7 +247,7 @@ class VpnConnectionService {
       // Failover мог заменить узел на резервный — синхронизируем уведомление.
       unawaited(_notification.push(_currentNode));
     } catch (e) {
-      _setState(ConnectionState.error);
+      _status.set(ConnectionState.error);
       _currentMetrics = const ConnectionMetrics.empty();
       _currentNode = null;
       _relayResolver.clear();
@@ -279,19 +257,19 @@ class VpnConnectionService {
 
   Future<void> _connectMock() async {
     await _mock.connect((metrics) {
-      if (_currentState == ConnectionState.connected) _currentMetrics = metrics;
+      if (_status.current == ConnectionState.connected) {
+        _currentMetrics = metrics;
+      }
     });
-    _setState(ConnectionState.connected);
-    _connectionStartTime = DateTime.now();
-    _flushPendingRulesReload();
+    _status.completeMockConnected();
   }
 
   /// Отключиться от VPN.
   Future<void> disconnect() => _operations.run(_disconnectGuarded);
 
   Future<void> _disconnectGuarded() async {
-    if (_currentState == ConnectionState.disconnected) return;
-    _setState(ConnectionState.disconnecting);
+    if (_status.current == ConnectionState.disconnected) return;
+    _status.set(ConnectionState.disconnecting);
     if (mode == VpnServiceMode.mock) {
       await _disconnectMock();
     } else {
@@ -304,19 +282,18 @@ class VpnConnectionService {
     try {
       await _channel!.disconnect();
     } catch (e) {
-      _setState(ConnectionState.error);
+      _status.set(ConnectionState.error);
       rethrow;
     }
   }
 
   Future<void> _disconnectMock() async {
     await _mock.disconnect();
-    _setState(ConnectionState.disconnected);
+    _status.set(ConnectionState.disconnected);
     _currentMetrics = const ConnectionMetrics.empty();
     _currentNode = null;
     _protocolCandidates = const <ServerNode>[];
     _relayResolver.clear();
-    _connectionStartTime = null;
   }
 
   /// Переключает активный туннель на резервный каскадный узел без разрыва сессии.
@@ -337,8 +314,8 @@ class VpnConnectionService {
       routing: _config.routing,
       tunMtu: _currentTunMtu,
     );
-    if (switched && _currentState == ConnectionState.error) {
-      _setState(ConnectionState.connected);
+    if (switched && _status.current == ConnectionState.error) {
+      _status.set(ConnectionState.connected);
     }
     return switched;
   }
@@ -371,7 +348,7 @@ class VpnConnectionService {
     final candidates = TunnelLiveSwitcher.mergeCandidates(node, fallbackNodes);
     _protocolCandidates = candidates;
     _relayResolver.reset(relayCandidates);
-    _config.sync();
+    _config.sync(target: node);
 
     try {
       final result = await _liveSwitcher.switchNode(
@@ -429,7 +406,7 @@ class VpnConnectionService {
         ruleSets: _config.ruleSets,
         routing: _config.routing,
         tunMtu: _currentTunMtu,
-        forceReload: _currentState == ConnectionState.error,
+        forceReload: _status.current == ConnectionState.error,
       );
       _adoptLiveSwitch(result);
     } on LiveSwitchFailure catch (failure) {
@@ -443,8 +420,8 @@ class VpnConnectionService {
     _protocolCandidates = result.candidates;
     // Узел и протокол могли измениться — обновляем подпись уведомления.
     unawaited(_notification.push(result.node));
-    if (_currentState == ConnectionState.error) {
-      _setState(ConnectionState.connected);
+    if (_status.current == ConnectionState.error) {
+      _status.set(ConnectionState.connected);
     }
   }
 
@@ -455,22 +432,22 @@ class VpnConnectionService {
   ) {
     _currentNode = node;
     _protocolCandidates = candidates;
-    if (!failure.rolledBack) _setState(ConnectionState.error);
+    if (!failure.rolledBack) _status.set(ConnectionState.error);
   }
 
   bool get _canReloadTunnel =>
-      _currentState.isActive || _currentState == ConnectionState.error;
+      _status.current.isActive || _status.current == ConnectionState.error;
 
   /// Обновляет интервал фоновых замеров задержки.
   void updateLatencyInterval(Duration interval) =>
-      _latencySampler.updateInterval(interval);
+      _status.updateLatencyInterval(interval);
 
   /// Применяет новые правила раздельного туннелирования без разрыва (Zero-Drop).
   Future<void> applySplitRules() => _operations.run(_applySplitRulesGuarded);
 
   Future<void> _applySplitRulesGuarded() async {
-    if (_currentState != ConnectionState.connected) {
-      if (_currentState.isTransitioning) _pendingRulesReload = true;
+    if (_status.current != ConnectionState.connected) {
+      if (_status.current.isTransitioning) _status.deferRulesFlush();
       return;
     }
     if (mode == VpnServiceMode.mock) return;
@@ -489,10 +466,8 @@ class VpnConnectionService {
 
   /// Освободить ресурсы.
   void dispose() {
-    _latencySampler.stop();
+    _status.dispose();
     _nativeEvents?.dispose();
-    _stateController.close();
-    _coreErrorController.close();
     _mock.dispose();
   }
 }

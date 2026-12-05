@@ -8,7 +8,7 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.24%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.5%2B-0175C2?logo=dart&logoColor=white)](https://dart.dev)
-[![sing-box](https://img.shields.io/badge/sing--box-1.12.12-F26419)](https://sing-box.sagernet.org/)
+[![sing-box](https://img.shields.io/badge/sing--box-1.14.7-F26419)](https://sing-box.sagernet.org/)
 [![License](https://img.shields.io/badge/License-GPLv3%20%2F%20Commercial-green)](#лицензия)
 
 [Возможности](#возможности) · [Архитектура](#архитектура-проекта) · [Для VPN-провайдеров](#для-vpn-провайдеров) · [Сборка и запуск](#установка-и-запуск) · [Спецификация API](PROVIDERS_API.md) · [Гайд разработчика](ARCHITECTURE.md)
@@ -156,10 +156,10 @@ dart run tools/architecture_check.dart
 
 ### Сборка VPN-ядра Android (`libbox.aar`)
 
-Бинарник `android/app/libs/libbox.aar` не хранится в Git. Скрипт [tools/build_android_libbox.ps1](tools/build_android_libbox.ps1) собирает `sing-box 1.12.12` из фиксированного коммита и проверяет 16 KB page alignment для ARM64 и x64:
+Бинарник `android/app/libs/libbox.aar` не хранится в Git. Скрипт [tools/build_android_libbox.ps1](tools/build_android_libbox.ps1) собирает `sing-box 1.14.7` из фиксированного коммита и проверяет 16 KB page alignment для ARM64 и x64:
 
 ```powershell
-git clone --depth 1 --branch v1.12.12 https://github.com/SagerNet/sing-box.git "$env:TEMP\fetu-sing-box"
+git clone --depth 1 --branch v1.14.7 https://github.com/SagerNet/sing-box.git "$env:TEMP\fetu-sing-box"
 .\tools\build_android_libbox.ps1 -SourceRepository "$env:TEMP\fetu-sing-box"
 ```
 
@@ -190,7 +190,7 @@ keyPassword=...
 
 | Платформа | Ядро | Статус |
 |-----------|------|--------|
-| **Android** | `libbox` (`sing-box 1.12.12`, 16 KB aligned) | Основная платформа |
+| **Android** | `libbox` (`sing-box 1.14.7`, 16 KB aligned) | Основная платформа |
 | **Windows** | Нативная Go-служба (`service/`) + `sing-box.exe` + Clash API | В активной разработке |
 | **iOS / macOS / Linux** | `Libbox` / `sing-box` | Запланировано |
 
