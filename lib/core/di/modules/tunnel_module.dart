@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
@@ -58,10 +59,19 @@ void registerTunnelServices() {
         // Простой режим: вместо названия протокола — человеческое описание.
         mode: sl<SettingsController>().mode,
       ),
-      // Верификация реального трафика до показа «Подключено»
-      // (зонд Rea-Delay уже использует свой таймаут из DiagnosticsConstants).
+      // Верификация реального трафика до показа «Подключено»: пробуем
+      // несколько независимых endpoints (любой 204 = канал жив), с честным
+      // таймаутом на каждую попытку — connectTimeout тоже ограничен.
       connectivityVerifier: TunnelConnectivityVerifier(
-        probe: (timeout) async => await realDelayProbe.probe() != null,
+        probe: (timeout) async {
+          for (final url in DiagnosticsConstants.connectivityProbeUrls) {
+            final uri = Uri.parse(url);
+            if (await realDelayProbe.probe(uri, timeout) != null) {
+              return true;
+            }
+          }
+          return false;
+        },
       ),
       // Восстановление узла после рестарта приложения при живом VPN.
       sessionMemory: TunnelSessionMemory(storage: sl<KeyValueStorage>()),

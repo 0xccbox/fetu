@@ -344,6 +344,18 @@ abstract class AppLocalizations {
   /// **'Серверы появятся после добавления подписки.'**
   String get homeServersAfterImport;
 
+  /// No description provided for @homeEmptyTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавьте первую подписку'**
+  String get homeEmptyTitle;
+
+  /// No description provided for @homeStatusEmptyHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавьте подписку, чтобы начать'**
+  String get homeStatusEmptyHint;
+
   /// No description provided for @homeRenewHint.
   ///
   /// In ru, this message translates to:

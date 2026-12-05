@@ -157,8 +157,17 @@ class VpnMethodChannel {
   /// Returns: true если разрешение получено, false если отклонено.
   Future<bool> requestVpnPermission() async {
     try {
-      final result = await _channel.invokeMethod<bool>('requestVpnPermission');
+      final result = await _channel
+          .invokeMethod<bool>('requestVpnPermission')
+          .timeout(ProtocolConstants.nativeConnectTimeout);
       return result ?? false;
+    } on TimeoutException {
+      // Диалог потерял результат (активити пересоздано): честная ошибка,
+      // а не вечное ожидание, блокирующее очередь операций.
+      throw const VpnChannelException(
+        'VPN permission dialog timed out',
+        code: 'PERMISSION_TIMEOUT',
+      );
     } on PlatformException catch (e) {
       throw VpnChannelException(
         'Failed to request VPN permission',
@@ -172,6 +181,10 @@ class VpnMethodChannel {
   ///
   /// [configJson] — JSON-строка с полной конфигурацией sing-box.
   ///
+  /// Ответ может включать ожидание системного диалога VPN-разрешения;
+  /// таймаут страхует от потерянного результата диалога (иначе операция
+  /// висела бы вечно и блокировала все последующие подключения).
+  ///
   /// Throws: [VpnChannelException] если подключение не удалось.
   Future<void> connect(String configJson) async {
     try {
@@ -180,11 +193,16 @@ class VpnMethodChannel {
 
       await _channel.invokeMethod<void>('connect', {
         'config': configJson,
-      });
+      }).timeout(ProtocolConstants.nativeConnectTimeout);
     } on FormatException catch (e) {
       throw VpnChannelException(
         'Invalid JSON configuration: ${e.message}',
         code: 'INVALID_CONFIG',
+      );
+    } on TimeoutException {
+      throw const VpnChannelException(
+        'VPN connect timed out (permission dialog lost?)',
+        code: 'CONNECT_TIMEOUT',
       );
     } on PlatformException catch (e) {
       throw VpnChannelException(
