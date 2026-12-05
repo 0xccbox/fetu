@@ -25,6 +25,7 @@ import 'package:fetu/features/settings/services/ux_terminology_translator.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 
 import 'di_locale.dart';
+import 'tunnel_startup_recovery.dart';
 
 /// Регистрирует службу туннеля и контроллер подключения.
 ///
@@ -63,15 +64,11 @@ void registerTunnelServices() {
       // несколько независимых endpoints (любой 204 = канал жив), с честным
       // таймаутом на каждую попытку — connectTimeout тоже ограничен.
       connectivityVerifier: TunnelConnectivityVerifier(
-        probe: (timeout) async {
-          for (final url in DiagnosticsConstants.connectivityProbeUrls) {
-            final uri = Uri.parse(url);
-            if (await realDelayProbe.probe(uri, timeout) != null) {
-              return true;
-            }
-          }
-          return false;
-        },
+        probe: (timeout) => TunnelConnectivityVerifier.raceProbes([
+          for (final url in DiagnosticsConstants.connectivityProbeUrls)
+            () async =>
+                await realDelayProbe.probe(Uri.parse(url), timeout) != null,
+        ]),
       ),
       // Восстановление узла после рестарта приложения при живом VPN.
       sessionMemory: TunnelSessionMemory(storage: sl<KeyValueStorage>()),
@@ -118,6 +115,21 @@ void registerTunnelServices() {
       }
     });
 
+    final recovery = TunnelStartupRecovery(
+      service: service,
+      failover: failover,
+      onFailureRecorded: (nodeId, protocol) {
+        if (sl.isRegistered<ServerListController>()) {
+          unawaited(
+            sl<ServerListController>().recordConnectionFailure(
+              nodeId: nodeId,
+              protocol: protocol,
+            ),
+          );
+        }
+      },
+    );
+
     service.stateStream.listen((state) {
       final node = service.currentNode;
       if (state == ConnectionState.connected && node != null) {
@@ -128,14 +140,16 @@ void registerTunnelServices() {
             availableProtocols: service.availableProtocols,
           );
         }
-        unawaited(
-          failover.start(
-            node,
-            node.protocol,
-            availableProtocols: service.availableProtocols,
-            canaryTcpPort: service.canaryTcpPort,
-          ),
-        );
+        if (!failover.isFailoverInProgress) {
+          unawaited(
+            failover.start(
+              node,
+              node.protocol,
+              availableProtocols: service.availableProtocols,
+              canaryTcpPort: service.canaryTcpPort,
+            ),
+          );
+        }
         if (sl.isRegistered<ServerListController>()) {
           unawaited(
             sl<ServerListController>().recordConnectionSuccess(
@@ -165,7 +179,13 @@ void registerTunnelServices() {
     // Списки в UI следуют за провайдером подключённого сервера.
     service.stateStream
         .listen((_) => ProviderRouting.uiSync?.call(service.currentNode));
-    service.coreErrorStream.listen(failover.reportCoreError);
+    service.coreErrorStream.listen((error) {
+      if (error == DiagnosticsConstants.trafficVerificationFailedError) {
+        unawaited(recovery.handleVerificationFailure());
+        return;
+      }
+      failover.reportCoreError(error);
+    });
     return service;
   });
   sl.registerLazySingleton<ConnectionController>(() {

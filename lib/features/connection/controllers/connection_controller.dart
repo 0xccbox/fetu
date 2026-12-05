@@ -19,9 +19,12 @@ class ConnectionController extends ChangeNotifier {
 
   Timer? _metricsPollingTimer;
   StreamSubscription<ConnectionState>? _stateSubscription;
+  StreamSubscription<String>? _coreErrorSubscription;
   String? _errorMessage;
   ConnectionError? _errorCode;
+  ConnectionError? _pendingCoreErrorCode;
   bool _starting = false;
+  bool _preparing = false;
   bool _switching = false;
   String? _switchingNodeId;
   ({ServerNode node, Object? origin, bool isSmart})? _lastConnectedSelection;
@@ -29,7 +32,11 @@ class ConnectionController extends ChangeNotifier {
 
   /// Создаёт контроллер для сервиса подключения.
   ConnectionController(this._service) {
-    _stateSubscription = _service.stateStream.listen((_) => notifyListeners());
+    _stateSubscription = _service.stateStream.listen(_handleServiceState);
+    _coreErrorSubscription = _service.coreErrorStream.listen(_handleCoreError);
+    if (_service.currentState == ConnectionState.error) {
+      _errorCode = ConnectionError.connectFailed;
+    }
     _startPollingMetrics();
   }
 
@@ -74,6 +81,16 @@ class ConnectionController extends ChangeNotifier {
   /// Код ошибки последней операции (для локализации в UI).
   ConnectionError? get errorCode => _errorCode;
 
+  /// Идёт подбор маршрута до вызова нативного `connect()`.
+  bool get isPreparing => _preparing;
+
+  /// Обновляет флаг подготовки маршрута до запуска туннеля (мгновенный отклик UI).
+  void setPreparing(bool value) {
+    if (_preparing == value) return;
+    _preparing = value;
+    notifyListeners();
+  }
+
   /// Идёт ли live-переключение узла или протокола.
   bool get isSwitching => _switching;
 
@@ -83,16 +100,47 @@ class ConnectionController extends ChangeNotifier {
   /// Успешные live-переключения узла (для перезапуска failover в DI).
   Stream<ServerNode> get nodeChanges => _nodeChangeController.stream;
 
+  void _handleCoreError(String message) {
+    final code = _errorCodeForNativeMessage(message);
+    if (code != null) {
+      _pendingCoreErrorCode = code;
+    }
+  }
+
+  void _handleServiceState(ConnectionState nextState) {
+    switch (nextState) {
+      case ConnectionState.connecting:
+      case ConnectionState.connected:
+        _preparing = false;
+        _errorMessage = null;
+        _errorCode = null;
+        _pendingCoreErrorCode = null;
+      case ConnectionState.error:
+        // Асинхронный сбой ядра или верификации приходит через stateStream/errorStream
+        // уже после возврата connect(): без этого UI остаётся в «Не защищено».
+        _errorCode ??= _pendingCoreErrorCode ?? ConnectionError.connectFailed;
+        _errorMessage ??= 'Не удалось подключиться';
+        _pendingCoreErrorCode = null;
+      case ConnectionState.disconnected:
+      case ConnectionState.disconnecting:
+        break;
+    }
+    notifyListeners();
+  }
+
+  static ConnectionError? _errorCodeForNativeMessage(String? message) =>
+      switch (message) {
+        'VPN_CORE_UNAVAILABLE' => ConnectionError.coreUnavailable,
+        'VPN_ELEVATION_REQUIRED' => ConnectionError.elevationRequired,
+        _ => null,
+      };
+
   /// Сопоставляет исключение подключения с локализуемым кодом ошибки.
   static ConnectionError _errorCodeFor(Object error) {
     if (error is LiveSwitchFailure) return ConnectionError.switchFailed;
     if (error is VpnChannelException) {
-      switch (error.code) {
-        case 'VPN_CORE_UNAVAILABLE':
-          return ConnectionError.coreUnavailable;
-        case 'VPN_ELEVATION_REQUIRED':
-          return ConnectionError.elevationRequired;
-      }
+      return _errorCodeForNativeMessage(error.code) ??
+          ConnectionError.connectFailed;
     }
     return ConnectionError.connectFailed;
   }
@@ -344,6 +392,7 @@ class ConnectionController extends ChangeNotifier {
   @override
   void dispose() {
     _stateSubscription?.cancel();
+    _coreErrorSubscription?.cancel();
     _metricsPollingTimer?.cancel();
     _nodeChangeController.close();
     _service.dispose();

@@ -71,6 +71,8 @@ class TunnelStatusCoordinator {
   DateTime? _connectionStart;
   int? _measuredLatency;
   bool _pendingRulesFlush = false;
+  bool _preserveErrorOnDisconnect = false;
+  int _verificationGeneration = 0;
 
   /// Поток изменений состояния подключения.
   Stream<ConnectionState> get stateStream => _stateController.stream;
@@ -93,8 +95,19 @@ class TunnelStatusCoordinator {
   void updateLatencyInterval(Duration interval) =>
       _latencySampler.updateInterval(interval);
 
+  /// Настроен ли зонд реального трафика.
+  bool get hasConnectivityVerifier => _connectivityVerifier != null;
+
   /// Публичное изменение состояния (для операций сервиса).
   void set(ConnectionState next) {
+    if (next == ConnectionState.connecting ||
+        next == ConnectionState.connected) {
+      _preserveErrorOnDisconnect = false;
+    }
+    if (next == ConnectionState.connecting ||
+        next == ConnectionState.disconnected) {
+      _verificationGeneration++;
+    }
     if (_current == next) return;
     _current = next;
     if (!_stateController.isClosed) _stateController.add(next);
@@ -102,6 +115,14 @@ class TunnelStatusCoordinator {
 
   /// Обрабатывает статус нативного слоя.
   void handleNativeState(ConnectionState nextState) {
+    if (_preserveErrorOnDisconnect) {
+      if (nextState == ConnectionState.disconnecting) return;
+      if (nextState == ConnectionState.disconnected) {
+        _preserveErrorOnDisconnect = false;
+        return;
+      }
+      _preserveErrorOnDisconnect = false;
+    }
     if (nextState == ConnectionState.connected) {
       if (_current == ConnectionState.connecting &&
           _connectivityVerifier != null) {
@@ -176,6 +197,44 @@ class TunnelStatusCoordinator {
     _flushPendingRules();
   }
 
+  /// Запускает зонд трафика для текущей попытки без изменения статуса.
+  Future<bool> verifyTraffic() async {
+    final verifier = _connectivityVerifier;
+    if (verifier == null) return true;
+    final gen = _verificationGeneration;
+    final verified = await verifier.verify();
+    if (gen != _verificationGeneration ||
+        _current != ConnectionState.connecting) {
+      return false;
+    }
+    return verified;
+  }
+
+  /// Переводит подтверждённую попытку подключения в «Подключено».
+  void completeVerifiedConnection() {
+    if (_current != ConnectionState.connecting) return;
+    _onTunnelConnected();
+  }
+
+  /// Закрывает мёртвый нативный TUN, сохраняя честный статус ошибки для UI.
+  Future<void> disconnectPreservingError(
+    Future<void> Function() disconnectNative,
+  ) async {
+    _preserveErrorOnDisconnect = true;
+    _verificationGeneration++;
+    _latencySampler.stop();
+    _measuredLatency = null;
+    _connectionStart = null;
+    _pendingRulesFlush = false;
+    unawaited(_sessionMemory?.clear());
+    set(ConnectionState.error);
+    try {
+      await disconnectNative();
+    } catch (_) {
+      // Нативный сервис мог уже остановиться; UI остаётся в error.
+    }
+  }
+
   /// Проверяет, что через туннель реально идёт трафик, до показа «Подключено».
   Future<void> _verifyAndExposeConnected() async {
     final verifier = _connectivityVerifier;
@@ -183,19 +242,27 @@ class TunnelStatusCoordinator {
       _onTunnelConnected();
       return;
     }
+    final gen = _verificationGeneration;
     final verified = await verifier.verify();
     // За время проверки состояние могло измениться (disconnect/failover).
-    if (_current != ConnectionState.connecting) return;
+    if (gen != _verificationGeneration ||
+        _current != ConnectionState.connecting) {
+      return;
+    }
     if (verified) {
       _onTunnelConnected();
       return;
     }
     // Туннель поднят, но интернета через него нет — честная ошибка, а не
     // «Защищено». Ядро живо: failover может сменить канал через reload.
-    if (!_coreErrorController.isClosed) {
-      _coreErrorController.add('traffic_verification_failed');
-    }
+    _latencySampler.stop();
+    _measuredLatency = null;
     set(ConnectionState.error);
+    if (!_coreErrorController.isClosed) {
+      _coreErrorController.add(
+        DiagnosticsConstants.trafficVerificationFailedError,
+      );
+    }
   }
 
   /// Сохраняет активную сессию для восстановления после рестарта приложения.

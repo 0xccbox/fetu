@@ -158,7 +158,9 @@ class ProtocolHealthMonitor {
 
     if (lowerLog.contains('connection refused') ||
         lowerLog.contains('no route to host') ||
-        lowerLog.contains('network unreachable')) {
+        lowerLog.contains('network unreachable') ||
+        lowerLog
+            .contains(DiagnosticsConstants.trafficVerificationFailedError)) {
       return ProtocolHealth.failed;
     }
 
