@@ -53,7 +53,9 @@ class HomeProviderSection extends StatelessWidget {
     final servers = context.watch<ServerListController>();
     // Подписка нужна, чтобы закреплённый канал сразу отражался в карточке.
     context.watch<NodeProtocolPreferenceController>();
-    final state = context.select((ConnectionController c) => c.state);
+    final (state, preparing) = context.select(
+      (ConnectionController c) => (c.state, c.isPreparing),
+    );
     // Смена активного узла, умного режима и канала перестраивает секцию.
     context.select(
       (ConnectionController c) => (
@@ -80,33 +82,32 @@ class HomeProviderSection extends StatelessWidget {
         final current = selection.current;
         final chosen = selection.selection;
         final isSmartActive = selection.isSmartActive;
-        final showCurrent = selection.showCurrent;
         final canChoose =
             subscription != null && selection.canSelect(subscription);
-        final explicit =
-            !expired && chosen != null && identical(subscription, chosen.source)
-                ? chosen.node
-                : null;
-        // Без ручного выбора умный выбор опирается на последний сервер.
-        final selected = explicit ?? servers.defaultNode(subscription);
         final providerMessage = subscription?.providerMessage;
         final links = ProviderLinksBar.forBranding(subscription?.branding);
         final isThisProviderActive =
             current != null && selection.sourceOf(current) == subscription;
-        final isSmartSelected = (isThisProviderActive && isSmartActive) ||
-            (!showCurrent &&
+        final isSmartSource = (isThisProviderActive && isSmartActive) ||
+            ((state == vpn.ConnectionState.connecting || preparing) &&
                 chosen?.smart == true &&
-                selected != null &&
-                identical(selected, servers.lastSmartResult?.server.node) &&
                 identical(subscription, chosen?.source));
+        final isSmartConnected =
+            state == vpn.ConnectionState.connected && isSmartSource;
+        final isSmartConnecting =
+            (state == vpn.ConnectionState.connecting || preparing) &&
+                isSmartSource;
         final smartButton = !expired &&
                 subscription != null &&
                 subscription.isSmartSelectionEnabled
             ? SmartSelectionButton(
-                isSelected: isSmartSelected,
+                isSelected: isSmartConnected,
+                isConnecting: isSmartConnecting,
                 isLoading: servers.isMeasuring,
-                statusText: servers.lastSmartResult?.reasonText,
-                activeServerName: isThisProviderActive && isSmartActive
+                statusText: isSmartConnected
+                    ? servers.lastSmartResult?.reasonText
+                    : null,
+                activeServerName: isSmartConnected && current != null
                     ? serverDisplayName(current)
                     : null,
                 onTap:
@@ -124,8 +125,11 @@ class HomeProviderSection extends StatelessWidget {
           updateStatus: subscriptionUpdateStatusMessage(l10n, c.refreshStatus),
           subscription: subscription,
           activeNode: isSmartActive ? null : current,
-          selectedNode:
-              state == vpn.ConnectionState.connecting ? chosen?.node : null,
+          selectedNode: (state == vpn.ConnectionState.connecting &&
+                  !isSmartActive &&
+                  chosen?.smart != true)
+              ? chosen?.node
+              : null,
           firstServerFocus: firstServerFocus,
           attachFocus: index == 0,
           sectionAnchor: sectionAnchor,
