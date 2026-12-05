@@ -8,18 +8,25 @@ import 'settings_card.dart';
 import 'settings_row.dart';
 import 'settings_value_pill.dart';
 
-/// Строки настроек Android: «Уведомления» и «Плитка в шторке».
+/// Строки настроек Android для секции «Уведомления и быстрый доступ».
 ///
-/// «Уведомления» показывает, включена ли шторка VPN, а при отказе даёт
-/// кнопку открытия системных настроек. «Плитка» предлагает добавить
-/// переключатель VPN в быстрые настройки. Состояние перечитывается при
-/// возврате из системных настроек.
+/// «Уведомления» всегда кликабельны: если разрешение можно запросить в один
+/// тап — показывает системный диалог, иначе открывает сразу настройки канала
+/// шторки VPN. «Плитка в шторке» добавляет переключатель в быстрые настройки
+/// и отображает текущий статус. Состояние перечитывается при возврате в приложение.
 class ShellAccessRows extends StatefulWidget {
-  /// Создаёт строки; [divider] разделяет их между собой и с соседями.
-  const ShellAccessRows({super.key, required this.divider});
+  /// Создаёт строки; [divider] разделяет их между собой.
+  const ShellAccessRows({
+    super.key,
+    required this.divider,
+    @visibleForTesting this.controller,
+  });
 
   /// Разделитель между строками карточки.
   final Widget divider;
+
+  /// Переопределение контроллера (только для тестов).
+  final ShellAccessController? controller;
 
   @override
   State<ShellAccessRows> createState() => _ShellAccessRowsState();
@@ -28,11 +35,14 @@ class ShellAccessRows extends StatefulWidget {
 class _ShellAccessRowsState extends State<ShellAccessRows>
     with WidgetsBindingObserver {
   late final ShellAccessController _controller;
+  late final bool _ownsController;
 
   @override
   void initState() {
     super.initState();
-    _controller = ShellAccessController(shell: sl<AndroidShellChannel>());
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ??
+        ShellAccessController(shell: sl<AndroidShellChannel>());
     WidgetsBinding.instance.addObserver(this);
     _controller.refresh();
   }
@@ -45,7 +55,7 @@ class _ShellAccessRowsState extends State<ShellAccessRows>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _controller.dispose();
+    if (_ownsController) _controller.dispose();
     super.dispose();
   }
 
@@ -53,9 +63,8 @@ class _ShellAccessRowsState extends State<ShellAccessRows>
     final result = await _controller.addQuickTile();
     if (!mounted) return;
     final message = switch (result) {
-      QuickTileResult.added ||
-      QuickTileResult.already =>
-        l10n.settingsQuickTileAdded,
+      QuickTileResult.added => l10n.settingsQuickTileAdded,
+      QuickTileResult.already => l10n.settingsQuickTileAlreadyAdded,
       QuickTileResult.unsupported => l10n.settingsQuickTileManualHint,
       QuickTileResult.denied => null,
     };
@@ -71,12 +80,13 @@ class _ShellAccessRowsState extends State<ShellAccessRows>
       listenable: _controller,
       builder: (context, _) {
         final enabled = _controller.notificationsEnabled;
+        final tileAdded = _controller.quickTileAdded;
         return Column(
           children: [
-            widget.divider,
             SettingsRow(
-              leading: const SettingsIconBadge(
+              leading: SettingsIconBadge(
                 icon: Icons.notifications_active_outlined,
+                active: enabled,
               ),
               title: l10n.settingsNotificationsTitle,
               subtitle: l10n.settingsNotificationsSubtitle,
@@ -84,20 +94,26 @@ class _ShellAccessRowsState extends State<ShellAccessRows>
                 label: enabled
                     ? l10n.settingsNotificationsOn
                     : l10n.settingsNotificationsEnable,
-                icon: enabled ? null : Icons.chevron_right_rounded,
+                icon: Icons.chevron_right_rounded,
                 active: enabled,
-                onTap: enabled ? null : _controller.openNotificationSettings,
+                onTap: _controller.openOrRequestNotifications,
               ),
-              onTap: enabled ? null : _controller.openNotificationSettings,
+              onTap: _controller.openOrRequestNotifications,
             ),
             widget.divider,
             SettingsRow(
-              leading: const SettingsIconBadge(icon: Icons.widgets_outlined),
+              leading: SettingsIconBadge(
+                icon: Icons.widgets_outlined,
+                active: tileAdded,
+              ),
               title: l10n.settingsQuickTileTitle,
               subtitle: l10n.settingsQuickTileSubtitle,
               trailing: SettingsValuePill(
-                label: l10n.settingsQuickTileAdd,
-                icon: Icons.add_rounded,
+                label: tileAdded
+                    ? l10n.settingsQuickTileDone
+                    : l10n.settingsQuickTileAdd,
+                icon: tileAdded ? Icons.check_rounded : Icons.add_rounded,
+                active: tileAdded,
                 onTap: () => _addTile(l10n),
               ),
               onTap: () => _addTile(l10n),

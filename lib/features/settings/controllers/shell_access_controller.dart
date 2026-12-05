@@ -12,24 +12,54 @@ class ShellAccessController extends ChangeNotifier {
 
   final AndroidShellChannel _shell;
   bool _notificationsEnabled = true;
+  bool _quickTileAdded = false;
   bool _disposed = false;
 
   /// Включены ли уведомления (иначе шторка VPN молча не показывается).
   bool get notificationsEnabled => _notificationsEnabled;
 
-  /// Перечитывает состояние уведомлений (например, после возврата из настроек).
+  /// Добавлена ли плитка Fetu в быстрые настройки шторки.
+  bool get quickTileAdded => _quickTileAdded;
+
+  /// Перечитывает состояние уведомлений и плитки (например, после возврата из настроек).
   Future<void> refresh() async {
-    final enabled = await _shell.areNotificationsEnabled();
-    if (_disposed || enabled == _notificationsEnabled) return;
+    final results = await Future.wait<bool>([
+      _shell.areNotificationsEnabled(),
+      _shell.isQuickTileAdded(),
+    ]);
+    final enabled = results[0];
+    final tileAdded = results[1];
+    if (_disposed) return;
+    if (enabled == _notificationsEnabled && tileAdded == _quickTileAdded) {
+      return;
+    }
     _notificationsEnabled = enabled;
+    _quickTileAdded = tileAdded;
     notifyListeners();
   }
 
   /// Открывает системные настройки уведомлений приложения.
   Future<bool> openNotificationSettings() => _shell.openNotificationSettings();
 
-  /// Предлагает добавить плитку в быстрые настройки.
-  Future<QuickTileResult> addQuickTile() => _shell.requestAddQuickTile();
+  /// Запрашивает разрешение на уведомления в 1 тап либо открывает настройки канала.
+  Future<bool> openOrRequestNotifications() async {
+    final result = await _shell.requestOrOpenNotificationSettings();
+    await refresh();
+    return result;
+  }
+
+  /// Предлагает добавить плитку в быстрые настройки и обновляет её статус.
+  Future<QuickTileResult> addQuickTile() async {
+    final result = await _shell.requestAddQuickTile();
+    if (!_disposed &&
+        (result == QuickTileResult.added ||
+            result == QuickTileResult.already) &&
+        !_quickTileAdded) {
+      _quickTileAdded = true;
+      notifyListeners();
+    }
+    return result;
+  }
 
   @override
   void dispose() {

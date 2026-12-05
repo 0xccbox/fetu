@@ -1,22 +1,30 @@
 // Тесты экрана настроек: короткие названия и капсулы, мини-окна темы,
 // языка, режима и маршрутизации (выбор применяется в один тап).
 
+import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
+import 'package:fetu/features/connection/services/background_protection_service.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
+import 'package:fetu/features/settings/controllers/background_protection_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/controllers/shell_access_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
+import 'package:fetu/features/settings/widgets/background_protection_rows.dart';
+import 'package:fetu/features/settings/widgets/settings_card.dart';
 import 'package:fetu/features/settings/widgets/settings_value_pill.dart';
+import 'package:fetu/features/settings/widgets/shell_access_rows.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -214,6 +222,134 @@ void main() {
 
       expect(find.text('Правила и сайты'), findsNothing);
       expect(env.split.mode, RoutingMode.global);
+    });
+  });
+
+  group('ShellAccessRows', () {
+    testWidgets('уведомления нажимаются даже когда уже включены',
+        (tester) async {
+      const channel = MethodChannel('test/shell-rows-widget');
+      final calls = <String>[];
+      var tileAdded = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'areNotificationsEnabled' => true,
+          'isQuickTileAdded' => tileAdded,
+          'requestOrOpenNotificationSettings' => true,
+          'requestAddQuickTile' => 'added',
+          _ => null,
+        };
+      });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+
+      final env = await _Env.create();
+      final controller = ShellAccessController(
+        shell: AndroidShellChannel(channel: channel),
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        env.app(
+          Scaffold(
+            body: SettingsCard(
+              child: ShellAccessRows(
+                divider: const Divider(height: 1),
+                controller: controller,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Включены'), findsOneWidget);
+      await tester.tap(find.text('Уведомления'));
+      await tester.pumpAndSettle();
+      expect(calls, contains('requestOrOpenNotificationSettings'));
+
+      tileAdded = true;
+      await tester.tap(find.text('Плитка в шторке'));
+      await tester.pumpAndSettle();
+      expect(calls, contains('requestAddQuickTile'));
+      expect(find.text('Добавлена'), findsOneWidget);
+    });
+  });
+
+  group('BackgroundProtectionRows', () {
+    testWidgets(
+        'скрывает автозапуск без поддержки и в один тап включает батарею',
+        (tester) async {
+      const channel = MethodChannel('test/bg-rows-widget');
+      final calls = <String>[];
+      var ignored = false;
+      var hasAutostart = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'isIgnoringBatteryOptimizations' => ignored,
+          'hasVendorAutostartSettings' => hasAutostart,
+          'requestIgnoreBatteryOptimizations' => true,
+          'openAppBatterySettings' => true,
+          _ => null,
+        };
+      });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+
+      final env = await _Env.create();
+      final controller = BackgroundProtectionController(
+        service: BackgroundProtectionService(channel: channel),
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        env.app(
+          Scaffold(
+            body: SettingsCard(
+              child: BackgroundProtectionRows(
+                divider: const Divider(height: 1),
+                controller: controller,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Энергосбережение'), findsOneWidget);
+      expect(find.text('Включить'), findsOneWidget);
+      expect(find.text('Автозапуск'), findsNothing);
+
+      ignored = true;
+      await tester.tap(find.text('Энергосбережение'));
+      await tester.pumpAndSettle();
+      expect(calls, contains('requestIgnoreBatteryOptimizations'));
+      expect(find.text('Защищено'), findsOneWidget);
+
+      // Когда защита уже включена, тап открывает мини-окно со статусом и кнопкой.
+      await tester.tap(find.text('Энергосбережение'));
+      await tester.pumpAndSettle();
+      expect(find.text('Настройки батареи'), findsOneWidget);
+      await tester.tap(find.text('Настройки батареи'));
+      await tester.pumpAndSettle();
+      expect(calls, contains('openAppBatterySettings'));
+
+      // Если на устройстве есть вендорский автозапуск — строка появляется.
+      hasAutostart = true;
+      await controller.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('Автозапуск'), findsOneWidget);
+      await tester.tap(find.text('Автозапуск'));
+      await tester.pumpAndSettle();
+      expect(calls, contains('openVendorAutostartSettings'));
     });
   });
 }
