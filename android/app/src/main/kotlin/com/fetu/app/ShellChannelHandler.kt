@@ -6,12 +6,14 @@ import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import com.fetu.app.notification.NotificationPermission
 import com.fetu.app.notification.TunnelNotificationFactory
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -39,6 +41,9 @@ internal class ShellChannelHandler(
 
     /** Приложение разбужено быстрым действием: после выполнения свернуть его обратно. */
     private var launchedByQuickAction = false
+
+    /** Ожидающий ответ на запрос POST_NOTIFICATIONS из экрана настроек. */
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
 
     /** Подключает обработчик к движку Flutter. */
     fun attach(engine: FlutterEngine) {
@@ -74,6 +79,14 @@ internal class ShellChannelHandler(
 
                 "openNotificationSettings" -> result.success(openNotificationSettings())
 
+                "requestOrOpenNotificationSettings" -> requestOrOpenNotificationSettings(result)
+
+                "isQuickTileAdded" -> {
+                    val added = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                        FetuTileService.isTileAdded(activity)
+                    result.success(added)
+                }
+
                 "requestAddQuickTile" -> requestAddQuickTile(result)
 
                 else -> result.notImplemented()
@@ -84,8 +97,22 @@ internal class ShellChannelHandler(
     /** Отключает обработчик (активность уничтожена). */
     fun detach() {
         if (activeHandler === this) activeHandler = null
+        pendingNotificationPermissionResult = null
         channel = null
         dartReady = false
+    }
+
+    /** Обрабатывает результат системного запроса разрешения на уведомления. */
+    fun onRequestPermissionsResult(requestCode: Int, grantResults: IntArray): Boolean {
+        if (requestCode != NotificationPermission.REQUEST_CODE) return false
+        val pending = pendingNotificationPermissionResult ?: return true
+        pendingNotificationPermissionResult = null
+        val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            TunnelNotificationFactory.ensureChannel(activity)
+        }
+        pending.success(granted)
+        return true
     }
 
     /** Запоминает быстрое действие и сообщает его Flutter, если тот уже слушает. */
@@ -114,11 +141,47 @@ internal class ShellChannelHandler(
         return true
     }
 
-    /** Открывает системные настройки уведомлений приложения. */
+    /**
+     * Запрашивает системное разрешение на уведомления в один тап (если ещё можно),
+     * либо сразу открывает конкретный канал шторки VPN в настройках.
+     */
+    private fun requestOrOpenNotificationSettings(result: MethodChannel.Result) {
+        if (NotificationPermission.canShowSystemPrompt(activity)) {
+            if (pendingNotificationPermissionResult != null) {
+                result.success(false)
+                return
+            }
+            pendingNotificationPermissionResult = result
+            if (!NotificationPermission.requestFromSettings(activity)) {
+                pendingNotificationPermissionResult = null
+                result.success(openNotificationSettings())
+            }
+            return
+        }
+        result.success(openNotificationSettings())
+    }
+
+    /**
+     * Открывает настройки уведомлений: если глобальные уведомления выключены —
+     * экран уведомлений приложения, иначе — сразу конкретный канал шторки VPN.
+     */
     private fun openNotificationSettings(): Boolean {
-        return try {
-            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        TunnelNotificationFactory.ensureChannel(activity)
+        val manager = activity.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val appNotificationsOn = manager?.areNotificationsEnabled() ?: true
+        if (appNotificationsOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channelIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, TunnelNotificationFactory.CHANNEL_ID)
+            if (tryStartActivity(channelIntent)) return true
+        }
+        val appIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+        return tryStartActivity(appIntent)
+    }
+
+    private fun tryStartActivity(intent: Intent): Boolean {
+        return try {
             activity.startActivity(intent)
             true
         } catch (e: Exception) {
@@ -151,8 +214,14 @@ internal class ShellChannelHandler(
                 activity.mainExecutor,
             ) { code ->
                 val answer = when (code) {
-                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "added"
-                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "already"
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> {
+                        FetuTileService.markTileAdded(activity, true)
+                        "added"
+                    }
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> {
+                        FetuTileService.markTileAdded(activity, true)
+                        "already"
+                    }
                     else -> "denied"
                 }
                 result.success(answer)

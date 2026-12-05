@@ -1,6 +1,7 @@
 package com.fetu.app
 
 import android.app.PendingIntent
+import android.content.Context
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
@@ -17,8 +18,19 @@ import androidx.annotation.RequiresApi
 @RequiresApi(Build.VERSION_CODES.N)
 class FetuTileService : TileService() {
 
+    override fun onTileAdded() {
+        super.onTileAdded()
+        markTileAdded(this, true)
+    }
+
+    override fun onTileRemoved() {
+        super.onTileRemoved()
+        markTileAdded(this, false)
+    }
+
     override fun onStartListening() {
         super.onStartListening()
+        markTileAdded(this, true)
         refreshTile()
     }
 
@@ -64,5 +76,24 @@ class FetuTileService : TileService() {
             }
         }
         tile.updateTile()
+    }
+
+    companion object {
+        private const val PREFS = "fetu_shell_prefs"
+        private const val KEY_TILE_ADDED = "quick_tile_added"
+
+        /** Была ли плитка добавлена в быстрые настройки. */
+        fun isTileAdded(context: Context): Boolean {
+            return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_TILE_ADDED, false)
+        }
+
+        /** Сохраняет факт добавления или удаления плитки быстрых настроек. */
+        fun markTileAdded(context: Context, added: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_TILE_ADDED, added)
+                .apply()
+        }
     }
 }
