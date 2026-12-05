@@ -275,7 +275,8 @@ class FetuVpnService : VpnService() {
 
         val options = CommandClientOptions().apply {
             addCommand(Libbox.CommandStatus)
-            statusInterval = 1_000_000_000L // 1 секунда в наносекундах
+            // В libbox CommandClientOptions.StatusInterval задаётся в миллисекундах.
+            statusInterval = STATUS_INTERVAL_MS
         }
         val client = Libbox.newCommandClient(metricsClientHandler, options)
         try {
@@ -492,6 +493,7 @@ class FetuVpnService : VpnService() {
     companion object {
         private const val TAG = "FetuVpnService"
         private const val NOTIFICATION_ID = TunnelNotificationFactory.NOTIFICATION_ID
+        private const val STATUS_INTERVAL_MS = 1_000L
 
         const val ACTION_CONNECT = "com.fetu.app.ACTION_CONNECT"
         const val ACTION_DISCONNECT = "com.fetu.app.ACTION_DISCONNECT"

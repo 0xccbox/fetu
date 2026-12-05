@@ -66,11 +66,11 @@ class NativeVpnMetrics {
 
   factory NativeVpnMetrics.fromMap(Map<dynamic, dynamic> map) {
     return NativeVpnMetrics(
-      uploadBytes: map['uploadBytes'] as int? ?? 0,
-      downloadBytes: map['downloadBytes'] as int? ?? 0,
-      uploadSpeed: map['uploadSpeed'] as int? ?? 0,
-      downloadSpeed: map['downloadSpeed'] as int? ?? 0,
-      ping: map['ping'] as int? ?? 0,
+      uploadBytes: (map['uploadBytes'] as num?)?.toInt() ?? 0,
+      downloadBytes: (map['downloadBytes'] as num?)?.toInt() ?? 0,
+      uploadSpeed: (map['uploadSpeed'] as num?)?.toInt() ?? 0,
+      downloadSpeed: (map['downloadSpeed'] as num?)?.toInt() ?? 0,
+      ping: (map['ping'] as num?)?.toInt() ?? 0,
       timestamp: DateTime.now(),
     );
   }
