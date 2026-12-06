@@ -27,11 +27,11 @@ const I18N = {
     f3Title: "Captive Portal Intelligence",
     f3Desc: "Detects Wi-Fi login portals during roaming, auto-pauses cleanly or prompts 1-tap consent when Kill Switch is active, then restores protection.",
     f4Title: "Zero-Drop Failover",
-    f4Desc: "Pauses health probes offline, tests physical networks outside TUN via bypass sockets, and switches Hysteria 2, VLESS Reality & NaiveProxy live.",
+    f4Desc: "Pauses probes offline, tests physical networks outside TUN, and switches AnyTLS, Hysteria 2, VLESS Reality, NaiveProxy, TUIC & Shadowsocks live.",
     f5Title: "Binary .srs Split Tunneling",
     f5Desc: "3-layer routing with LAN auto-bypass, atomic ETag/SHA-256 .srs cache, memory limits, and Last-Known-Good fallback.",
-    f6Title: "Simple & Advanced Modes + TV",
-    f6Desc: "Plain language mode for everyday use, deep telemetry for engineers, encrypted QR sharing to Android TV, and zero user IP/DNS logging."
+    f6Title: "Clean, Intuitive UI + Android TV",
+    f6Desc: "Calm minimal Simple mode for everyday use, deep telemetry for engineers, encrypted QR sharing to Android TV, and zero user IP/DNS logging."
   },
   ru: {
     navDownload: "Скачать",
@@ -61,11 +61,11 @@ const I18N = {
     f3Title: "Умный Captive Portal",
     f3Desc: "Определяет Wi-Fi с авторизацией при смене сети, ставит VPN на паузу (или просит подтверждение при Kill Switch) и возвращает защиту после входа.",
     f4Title: "Zero-Drop Failover",
-    f4Desc: "Ставит проверки на паузу в метро/офлайне, зондирует физический канал в обход TUN и переключает Hysteria 2, VLESS Reality и NaiveProxy без обрыва.",
+    f4Desc: "Ставит проверки на паузу в метро/офлайне, зондирует физический канал в обход TUN и переключает AnyTLS, Hysteria 2, VLESS Reality, NaiveProxy, TUIC и Shadowsocks без обрыва.",
     f5Title: "Раздельное туннелирование .srs",
     f5Desc: "Трёхслойная маршрутизация, автообход домашней сети LAN, атомарный кэш .srs с SHA-256 и фолбэком Last-Known-Good.",
-    f6Title: "Простой и расширенный режимы",
-    f6Desc: "Понятные переключатели на каждый день, полная диагностика для инженеров, шифрованный QR для Android TV и ноль логов IP/DNS."
+    f6Title: "Спокойный, понятный UI и Android TV",
+    f6Desc: "Чистый Простой режим без жаргона, детальная телеметрия для инженеров, шифрованный QR для Android TV и ноль логов IP/DNS."
   }
 };
 
