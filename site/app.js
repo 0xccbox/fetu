@@ -2,8 +2,8 @@ const I18N = {
   en: {
     navDownload: "Download",
     navFeatures: "Features",
-    heroTitle: "Adaptive VPN client built for zero leaks and zero-drop stability.",
-    heroSub: "Open-source client for Android, Android TV & Windows. No hardcoded servers—connect via any subscription link with real blackhole TUN & Windows WFP Kill Switch, 35+ encrypted DNS presets, Captive Portal awareness, and automatic protocol failover.",
+    heroTitle: "Clean, effortless VPN client — automated for users, open for developers.",
+    heroSub: "Connect in one tap with a calm, clutter-free interface while Fetu handles smart server selection, Kill Switch protection, 35+ encrypted DNS presets, and seamless failover under the hood. Service owners get free open tools to host server lists, custom routing, and branding.",
     ctaAndroid: "Download Android APK",
     ctaWindows: "Download Windows (.exe)",
     ctaAllReleases: "All Releases & SHA-256",
@@ -28,16 +28,16 @@ const I18N = {
     f3Desc: "Detects Wi-Fi login portals during roaming, auto-pauses cleanly or prompts 1-tap consent when Kill Switch is active, then restores protection.",
     f4Title: "Zero-Drop Failover",
     f4Desc: "Pauses probes offline, tests physical networks outside TUN, and switches AnyTLS, Hysteria 2, VLESS Reality, NaiveProxy, TUIC & Shadowsocks live.",
-    f5Title: "Binary .srs Split Tunneling",
-    f5Desc: "3-layer routing with LAN auto-bypass, atomic ETag/SHA-256 .srs cache, memory limits, and Last-Known-Good fallback.",
+    f5Title: "Free Platform for Developers",
+    f5Desc: "Host server lists, harmonious smart-selection hints, .srs rule packs, cascades, and white-label branding for free via the open Providers API v2.",
     f6Title: "Clean, Intuitive UI + Android TV",
     f6Desc: "Calm minimal Simple mode for everyday use, deep telemetry for engineers, encrypted QR sharing to Android TV, and zero user IP/DNS logging."
   },
   ru: {
     navDownload: "Скачать",
     navFeatures: "Возможности",
-    heroTitle: "Адаптивный VPN-клиент без утечек и разрывов соединения.",
-    heroSub: "Открытый клиент для Android, Android TV и Windows. Никаких зашитых серверов — подключайтесь по своей подписке с реальным Kill Switch (blackhole TUN и Windows WFP), каталогом из 35+ шифрованных DNS, поддержкой Captive Portal и автоматическим failover протоколов.",
+    heroTitle: "Спокойный и понятный VPN-клиент — автоматизация внутри, минимум действий снаружи.",
+    heroSub: "Подключайтесь в одно касание: чистый интерфейс без сложных настроек, пока Fetu сам подбирает лучший сервер, держит Kill Switch и 35+ шифрованных DNS и плавно переключает каналы. А для разработчиков и сервисов — бесплатная открытая платформа под свои списки серверов и брендинг.",
     ctaAndroid: "Скачать APK для Android",
     ctaWindows: "Скачать для Windows (.exe)",
     ctaAllReleases: "Все релизы и SHA-256",
@@ -62,8 +62,8 @@ const I18N = {
     f3Desc: "Определяет Wi-Fi с авторизацией при смене сети, ставит VPN на паузу (или просит подтверждение при Kill Switch) и возвращает защиту после входа.",
     f4Title: "Zero-Drop Failover",
     f4Desc: "Ставит проверки на паузу в метро/офлайне, зондирует физический канал в обход TUN и переключает AnyTLS, Hysteria 2, VLESS Reality, NaiveProxy, TUIC и Shadowsocks без обрыва.",
-    f5Title: "Раздельное туннелирование .srs",
-    f5Desc: "Трёхслойная маршрутизация, автообход домашней сети LAN, атомарный кэш .srs с SHA-256 и фолбэком Last-Known-Good.",
+    f5Title: "Бесплатно для разработчиков",
+    f5Desc: "Размещайте свои списки серверов, гармоничный автоподбор узлов, пакеты правил .srs, каскады и брендинг без оплаты через открытый Providers API v2.",
     f6Title: "Спокойный, понятный UI и Android TV",
     f6Desc: "Чистый Простой режим без жаргона, детальная телеметрия для инженеров, шифрованный QR для Android TV и ноль логов IP/DNS."
   }
