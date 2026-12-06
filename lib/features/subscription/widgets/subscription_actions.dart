@@ -138,8 +138,10 @@ Future<void> removeSubscriptionFlow(
   final origin = connection.currentNodeOrigin;
   final ownsTunnel = origin is SubscriptionNode &&
       NodeLookup.indexOf(provider.nodes, origin) >= 0;
+  final orphanActive =
+      connection.state.isActive && origin == null && providers.all.length <= 1;
   if (connection.state.isTransitioning ||
-      (connection.state.isActive && (ownsTunnel || provider.nodes.isEmpty))) {
+      (connection.state.isActive && (ownsTunnel || orphanActive))) {
     await connection.disconnect();
   }
   await providers.remove(provider);

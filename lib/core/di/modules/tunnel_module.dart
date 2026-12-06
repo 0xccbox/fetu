@@ -17,6 +17,7 @@ import 'package:fetu/features/connection/services/tunnel_quality_reporter.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
+import 'package:fetu/features/failover/models/failover_event.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
@@ -103,12 +104,18 @@ void registerTunnelServices() {
     failover.bindSwitchHandler(service.switchProtocol);
     failover.bindRelaySwitchHandler(service.switchToBackupRelay);
     failover.failoverEvents.listen((event) {
-      unawaited(
-        sl<NetworkProfileMemory>().recordFailure(protocol: event.fromProtocol),
-      );
-      unawaited(
-        sl<NetworkProfileMemory>().recordSuccess(protocol: event.toProtocol),
-      );
+      // Штрафуем прежний протокол только при реальном сбое/блокировке,
+      // не при смене сети или ручном переключении пользователем.
+      if (event.reason != FailoverReason.networkChange &&
+          event.reason != FailoverReason.manual) {
+        unawaited(
+          sl<NetworkProfileMemory>()
+              .recordFailure(protocol: event.fromProtocol),
+        );
+        unawaited(
+          sl<NetworkProfileMemory>().recordSuccess(protocol: event.toProtocol),
+        );
+      }
       if (sl.isRegistered<NetworkChangeWatcher>()) {
         sl<NetworkChangeWatcher>().updateTunnelState(
           isConnected: true,

@@ -420,6 +420,7 @@ class SubscriptionController extends ChangeNotifier {
       loadSucceeded = true;
       unawaited(syncRuleSets());
     } catch (e) {
+      if (opGeneration != _generation) return;
       final info = SubscriptionLoadPipeline.describeError(e);
       _errorMessage = info.message;
       _errorCode = info.code;

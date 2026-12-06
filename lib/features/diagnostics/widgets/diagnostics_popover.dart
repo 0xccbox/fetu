@@ -11,6 +11,7 @@ import 'diagnostics_sheet.dart';
 /// Показывает последнюю задержку, позволяет измерить её на месте, а строка
 /// «Подробный отчёт» открывает полную шторку с телеметрией.
 Future<void> showDiagnosticsPopover(BuildContext anchor) async {
+  anchor.read<DiagnosticsController>().refresh();
   final l10n = AppLocalizations.of(anchor)!;
   final openDetails = await showAnchoredPopover<bool>(
     anchor,

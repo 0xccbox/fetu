@@ -203,7 +203,8 @@ class CascadeRelayResolver {
     try {
       await channel.connect(plan.configJson);
       return plan.exitNode;
-    } on VpnChannelException {
+    } on VpnChannelException catch (e) {
+      if (_isFatalConnectError(e.code)) rethrow;
       final failedRelay = plan.relayNode;
       if (failedRelay == null || _relayCandidates.length < 2) rethrow;
       markFailed(failedRelay);
@@ -220,12 +221,21 @@ class CascadeRelayResolver {
           await channel.connect(next.configJson);
           setCurrent(next.relayNode);
           return next.exitNode;
-        } on VpnChannelException {
+        } on VpnChannelException catch (err) {
+          if (_isFatalConnectError(err.code)) rethrow;
           if (next.relayNode != null) markFailed(next.relayNode!);
         }
       }
     }
   }
+
+  static bool _isFatalConnectError(String? code) => const {
+        'VPN_PERMISSION_DENIED',
+        'PERMISSION_TIMEOUT',
+        'CONNECT_TIMEOUT',
+        'VPN_CORE_UNAVAILABLE',
+        'VPN_ELEVATION_REQUIRED',
+      }.contains(code);
 
   /// Переключает активный туннель на следующий резервный релей через `reloadConfig`.
   Future<bool> switchToBackupRelay({

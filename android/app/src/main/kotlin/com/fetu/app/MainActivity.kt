@@ -24,12 +24,17 @@ class MainActivity : FlutterActivity() {
     /** Момент выдачи отложенных ответов (`elapsedRealtime`), для авто-очистки. */
     private var pendingPermissionAt = 0L
     private var pendingConnectAt = 0L
+    private var pendingReloadAt = 0L
 
     /**
      * Отложенный ответ `reloadConfig`: закрывается только когда нативный слой
      * реально применил (или отверг) конфиг — Dart-откат срабатывает по факту.
      */
     private var pendingReloadResult: MethodChannel.Result? = null
+    private var statusCallback: ((String) -> Unit)? = null
+    private var metricsCallback: ((Map<String, Any>) -> Unit)? = null
+    private var errorCallback: ((String) -> Unit)? = null
+    private var reloadCallback: ((Boolean, String?) -> Unit)? = null
 
     /** Канал «оболочки»: быстрые действия, уведомления, плитка (Android-специфика). */
     private val shell = ShellChannelHandler(this) { live ->
@@ -67,12 +72,12 @@ class MainActivity : FlutterActivity() {
         val methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         channel = methodChannel
 
-        FetuVpnService.onStatusChanged = { status ->
+        val onStatus: (String) -> Unit = { status ->
             runOnUiThread {
                 channel?.invokeMethod("onStatusChanged", status)
             }
         }
-        FetuVpnService.onMetricsUpdated = { metrics ->
+        val onMetrics: (Map<String, Any>) -> Unit = { metrics ->
             // В фоне метрики нужны Flutter редко: шторку рисует сервис сам.
             val now = SystemClock.elapsedRealtime()
             if (resumed || now - lastMetricsPushAt >= BACKGROUND_METRICS_MS) {
@@ -82,14 +87,22 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
-        FetuVpnService.onError = { error ->
+        val onErr: (String) -> Unit = { error ->
             runOnUiThread {
                 channel?.invokeMethod("onError", error)
             }
         }
-        FetuVpnService.onReloadResult = { success, error ->
+        val onReload: (Boolean, String?) -> Unit = { success, error ->
             runOnUiThread { resolvePendingReload(success, error) }
         }
+        statusCallback = onStatus
+        metricsCallback = onMetrics
+        errorCallback = onErr
+        reloadCallback = onReload
+        FetuVpnService.onStatusChanged = onStatus
+        FetuVpnService.onMetricsUpdated = onMetrics
+        FetuVpnService.onError = onErr
+        FetuVpnService.onReloadResult = onReload
 
         shell.attach(flutterEngine)
 
@@ -118,8 +131,13 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "disconnect" -> {
-                    dispatchToService(FetuVpnService.ACTION_DISCONNECT, null)
-                    result.success(null)
+                    if (FetuVpnService.currentStatus == "disconnected") {
+                        result.success(null)
+                    } else if (dispatchToService(FetuVpnService.ACTION_DISCONNECT, null)) {
+                        result.success(null)
+                    } else {
+                        result.error("DISPATCH_FAILED", "VPN service is unreachable", null)
+                    }
                 }
 
                 "getStatus" -> result.success(FetuVpnService.currentStatus)
@@ -171,6 +189,7 @@ class MainActivity : FlutterActivity() {
      * числе после сбоя ядра — сервис восстанавливается через ACTION_RELOAD.
      */
     private fun handleReload(config: String, result: MethodChannel.Result) {
+        expireStalePendingResults()
         if (pendingReloadResult != null) {
             result.error("RELOAD_IN_PROGRESS", "Another reload is already running", null)
             return
@@ -183,6 +202,7 @@ class MainActivity : FlutterActivity() {
         val dispatched = dispatchToService(FetuVpnService.ACTION_RELOAD, config)
         if (dispatched) {
             pendingReloadResult = result
+            pendingReloadAt = SystemClock.elapsedRealtime()
         } else {
             result.error("DISPATCH_FAILED", "VPN service is unreachable", null)
         }
@@ -275,6 +295,14 @@ class MainActivity : FlutterActivity() {
             )
             pendingPermissionResult = null
         }
+        if (pendingReloadResult != null && now - pendingReloadAt > PENDING_RESULT_TTL_MS) {
+            pendingReloadResult?.error(
+                "RELOAD_TIMEOUT",
+                "VPN live reload timed out",
+                null,
+            )
+            pendingReloadResult = null
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -366,10 +394,22 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         clearPendingResults()
         if (channel != null) {
-            FetuVpnService.onStatusChanged = null
-            FetuVpnService.onMetricsUpdated = null
-            FetuVpnService.onError = null
-            FetuVpnService.onReloadResult = null
+            if (FetuVpnService.onStatusChanged === statusCallback) {
+                FetuVpnService.onStatusChanged = null
+            }
+            if (FetuVpnService.onMetricsUpdated === metricsCallback) {
+                FetuVpnService.onMetricsUpdated = null
+            }
+            if (FetuVpnService.onError === errorCallback) {
+                FetuVpnService.onError = null
+            }
+            if (FetuVpnService.onReloadResult === reloadCallback) {
+                FetuVpnService.onReloadResult = null
+            }
+            statusCallback = null
+            metricsCallback = null
+            errorCallback = null
+            reloadCallback = null
             channel = null
             shell.detach()
             // Переключаем чипы протоколов в уведомлении на Activity-фолбэк,

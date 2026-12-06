@@ -427,6 +427,45 @@ void main() {
       );
     });
   });
+
+  group('allSubscriptionsProvider (дополнительные провайдеры)', () {
+    test(
+        'разрешает selectSmartServer для дополнительного провайдера и отсекает удалённые',
+        () async {
+      final primary = _subscription('primary', smart: true);
+      final extra = _subscription('extra', smart: true);
+      final removed = _subscription('removed', smart: true);
+      final known = <Subscription>[primary, extra];
+
+      final controller = ServerListController(
+        pingService: PingService(
+          tcpProbe: (_, __, ___) async => _firstLatency,
+          realDelayProbe: (_, __) async => _firstLatency,
+        ),
+        scorer: SmartNodeScorer(
+          pingService: PingService(
+            tcpProbe: (_, __, ___) async => _firstLatency,
+            realDelayProbe: (_, __) async => _firstLatency,
+          ),
+          networkMemory: NetworkProfileMemory(
+            fingerprintProvider: () async => 'test',
+          ),
+          apiClient: SmartSelectApiClient(handler: (_) async => null),
+        ),
+        subscriptionProvider: () => primary,
+        allSubscriptionsProvider: () => known,
+      );
+      addTearDown(controller.dispose);
+
+      // Дополнительный провайдер поддерживается, а не отбрасывается из-за primary.
+      expect(
+        await controller.selectSmartServer(extra),
+        same(extra.nodes.single),
+      );
+      // Удалённый/чужой снимок всё ещё отклоняется.
+      expect(await controller.selectSmartServer(removed), isNull);
+    });
+  });
 }
 
 Subscription _subscription(String host, {bool smart = false}) => Subscription(

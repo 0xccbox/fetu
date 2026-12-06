@@ -138,7 +138,9 @@ class TunnelNotificationPresenter(
      * [NotificationRefreshGate]: одинаковый кадр и кадр при выключенном
      * экране пропускаются.
      */
+    @Synchronized
     fun refresh(force: Boolean = false) {
+        if (!force && !gate.screenOn) return
         val now = SystemClock.elapsedRealtime()
         val stats = currentStats(now)
         val displayStatus = if (status() == STATUS_CONNECTED) {
@@ -161,7 +163,7 @@ class TunnelNotificationPresenter(
 
     /** Обновляет скорости в шторке не чаще, чем раз в [REFRESH_INTERVAL_MS]. */
     fun refreshThrottled() {
-        if (status() != STATUS_CONNECTED) return
+        if (!gate.screenOn || status() != STATUS_CONNECTED) return
         if (SystemClock.elapsedRealtime() - lastPostAt < REFRESH_INTERVAL_MS) return
         refresh()
     }

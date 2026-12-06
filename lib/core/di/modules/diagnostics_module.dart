@@ -1,3 +1,4 @@
+import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -34,11 +35,14 @@ void registerDiagnosticsServices() {
 DiagnosticSnapshot buildDiagnosticSnapshot() {
   final connection = sl<ConnectionController>();
   final splitTunnel = sl<SplitTunnelController>();
-  final subscription = sl<SubscriptionController>().subscription;
+  final service = sl<VpnConnectionService>();
+  final subscription =
+      ProviderRouting.resolve(service.routingNode)?.subscription ??
+          sl<SubscriptionController>().subscription;
 
   return DiagnosticSnapshot(
     uiMode: sl<SettingsController>().mode,
-    tunnelMode: sl<VpnConnectionService>().mode.name,
+    tunnelMode: service.mode.name,
     connectionState: connection.state,
     protocol: connection.currentNode?.protocol,
     metrics: connection.state.isActive ? connection.metrics : null,

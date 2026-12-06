@@ -324,8 +324,8 @@ class SmartNodeScorer {
               for (final entry in profile.stats.entries)
                 if (entry.value.consecutiveFailures > 0) entry.key.name,
             ];
-      final protocolRtts = await Future.wait([
-        for (final info in scored) _pingService.measureProtocols(info.node),
+      final protocolRtts = await _pingService.measureProtocolsAll([
+        for (final info in scored) info.node,
       ]);
       final relayRtts = <String, int>{};
       if (cascade != null && cascade.enabled) {
@@ -335,14 +335,15 @@ class SmartNodeScorer {
             seenRelays.putIfAbsent(r.id, () => r);
           }
         }
-        await Future.wait([
-          for (final relay in seenRelays.values)
-            _pingService.measureNode(relay.toSubscriptionNode()).then((sample) {
-              if (sample.isReachable && sample.latencyMs != null) {
-                relayRtts[relay.id] = sample.latencyMs!;
-              }
-            }).catchError((Object _) {}),
-        ]);
+        final relaySamples = await _pingService.measureAll(
+          [for (final relay in seenRelays.values) relay.toSubscriptionNode()],
+        );
+        for (final entry in relaySamples.entries) {
+          final ms = entry.value.latencyMs;
+          if (entry.value.isReachable && ms != null) {
+            relayRtts[entry.key.id] = ms;
+          }
+        }
       }
       return await _apiClient.select(
         SmartSelectApiRequest(

@@ -29,6 +29,7 @@ import io.nekohasekai.libbox.SystemProxyStatus
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -51,6 +52,7 @@ import java.util.concurrent.atomic.AtomicReference
 class FetuVpnService : VpnService() {
 
     private val serviceExecutor = Executors.newSingleThreadExecutor()
+    private val commandSeq = AtomicLong(0L)
     private var platformBridge: FetuPlatformBridge? = null
     private var commandServer: CommandServer? = null
     private var commandClient: CommandClient? = null
@@ -164,7 +166,9 @@ class FetuVpnService : VpnService() {
 
         when (action) {
             ACTION_DISCONNECT -> {
+                val seq = commandSeq.incrementAndGet()
                 serviceExecutor.execute {
+                    if (commandSeq.get() != seq) return@execute
                     notifyReloadOutcome(success = false, error = "tunnel stopped")
                     stopTunnelLocked(updateToDisconnected = true)
                     configVault?.clear()
@@ -182,6 +186,7 @@ class FetuVpnService : VpnService() {
 
             ACTION_RELOAD -> {
                 if (config.isNullOrBlank()) {
+                    notifyReloadOutcome(success = false, error = "empty config")
                     return START_NOT_STICKY
                 }
                 serviceExecutor.execute {
@@ -193,9 +198,14 @@ class FetuVpnService : VpnService() {
             // запуск системным Always-on (action android.net.VpnService) или
             // boot-ресивером: поднимаем последний рабочий конфиг из хранилища.
             ACTION_RESTART, SERVICE_INTERFACE, null -> {
+                val seq = commandSeq.incrementAndGet()
                 val restartConfig = config ?: vault()?.load()?.configJson
                 if (restartConfig.isNullOrBlank()) {
-                    stopSelf(startId)
+                    if (action == ACTION_RESTART) {
+                        stopForegroundSafely(startId)
+                    } else {
+                        stopSelf(startId)
+                    }
                     return START_NOT_STICKY
                 }
                 Log.i(TAG, "Restarting tunnel from persisted config")
@@ -203,19 +213,23 @@ class FetuVpnService : VpnService() {
                 promoteToForeground()
                 if (currentStatus == "disconnected") updateStatus("connecting")
                 serviceExecutor.execute {
+                    if (commandSeq.get() != seq) return@execute
                     startTunnelLocked(restartConfig)
                 }
             }
 
             ACTION_CONNECT -> {
+                val seq = commandSeq.incrementAndGet()
                 if (config.isNullOrBlank()) {
                     Log.w(TAG, "VPN start ignored: config missing")
-                    stopSelf(startId)
+                    updateStatus("error")
+                    stopForegroundSafely(startId)
                     return START_NOT_STICKY
                 }
                 promoteToForeground()
                 updateStatus("connecting")
                 serviceExecutor.execute {
+                    if (commandSeq.get() != seq) return@execute
                     startTunnelLocked(config)
                 }
             }
@@ -226,6 +240,18 @@ class FetuVpnService : VpnService() {
         }
         // Пока туннель запущен — просим ОС перезапустить сервис при смерти процесса.
         return START_STICKY
+    }
+
+    private fun stopForegroundSafely(startId: Int) {
+        // Если сервис поднят через startForegroundService, Android 8+ требует
+        // startForeground() до stopSelf(), иначе падает ForegroundServiceDidNotStartInTimeException.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching { promoteToForeground() }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }
+        }
+        stopSelf(startId)
     }
 
     private fun promoteToForeground() {
@@ -454,7 +480,7 @@ class FetuVpnService : VpnService() {
         notifications.stop()
         try {
             val future = serviceExecutor.submit {
-                stopTunnelLocked(updateToDisconnected = true)
+                stopTunnelLocked(updateToDisconnected = currentStatus != "error")
             }
             future.get(2, java.util.concurrent.TimeUnit.SECONDS)
         } catch (_: Exception) {

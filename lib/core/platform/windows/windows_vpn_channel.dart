@@ -60,6 +60,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
   ClashTotals? _lastTotals;
   DateTime? _lastTotalsAt;
   bool _expectedExit = false;
+  bool _pollingMetrics = false;
   Future<void> _tail = Future<void>.value();
 
   /// Создаёт канал; параметры нужны только для тестов.
@@ -129,7 +130,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
 
   @override
   Future<void> reloadConfig(String configJson) => _serialized(() async {
-        if (_process == null) {
+        if (_process == null && _status != NativeVpnStatus.error) {
           throw const VpnChannelException(
             'VPN not connected, nothing to reload',
             code: WindowsVpnErrorCodes.notConnected,
@@ -269,33 +270,40 @@ class WindowsVpnChannel implements VpnMethodChannel {
   }
 
   Future<void> _pollMetrics() async {
+    if (_pollingMetrics) return;
     final clash = _clash;
     if (clash == null) return;
-    final totals = await clash.fetchTotals();
-    if (totals == null || !identical(clash, _clash)) return;
-    final now = DateTime.now();
-    final previous = _lastTotals;
-    final previousAt = _lastTotalsAt;
-    _lastTotals = totals;
-    _lastTotalsAt = now;
-    var downSpeed = 0;
-    var upSpeed = 0;
-    if (previous != null && previousAt != null) {
-      final seconds = max(now.difference(previousAt).inMilliseconds, 1) / 1000;
-      downSpeed =
-          max(0, ((totals.download - previous.download) / seconds).round());
-      upSpeed = max(0, ((totals.upload - previous.upload) / seconds).round());
+    _pollingMetrics = true;
+    try {
+      final totals = await clash.fetchTotals();
+      if (totals == null || !identical(clash, _clash)) return;
+      final now = DateTime.now();
+      final previous = _lastTotals;
+      final previousAt = _lastTotalsAt;
+      _lastTotals = totals;
+      _lastTotalsAt = now;
+      var downSpeed = 0;
+      var upSpeed = 0;
+      if (previous != null && previousAt != null) {
+        final seconds =
+            max(now.difference(previousAt).inMilliseconds, 1) / 1000;
+        downSpeed =
+            max(0, ((totals.download - previous.download) / seconds).round());
+        upSpeed = max(0, ((totals.upload - previous.upload) / seconds).round());
+      }
+      final metrics = NativeVpnMetrics(
+        uploadBytes: totals.upload,
+        downloadBytes: totals.download,
+        uploadSpeed: upSpeed,
+        downloadSpeed: downSpeed,
+        ping: 0,
+        timestamp: now,
+      );
+      _lastMetrics = metrics;
+      if (!_metricsController.isClosed) _metricsController.add(metrics);
+    } finally {
+      _pollingMetrics = false;
     }
-    final metrics = NativeVpnMetrics(
-      uploadBytes: totals.upload,
-      downloadBytes: totals.download,
-      uploadSpeed: upSpeed,
-      downloadSpeed: downSpeed,
-      ping: 0,
-      timestamp: now,
-    );
-    _lastMetrics = metrics;
-    if (!_metricsController.isClosed) _metricsController.add(metrics);
   }
 
   void _setStatus(NativeVpnStatus next) {

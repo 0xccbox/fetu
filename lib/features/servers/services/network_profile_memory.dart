@@ -40,29 +40,40 @@ class NetworkProfileMemory {
 
   final Map<String, NetworkProfile> _profiles = <String, NetworkProfile>{};
   bool _loaded = false;
+  Future<void>? _initFuture;
 
-  /// Загружает сохранённые профили из хранилища.
-  Future<void> initialize() async {
-    if (_loaded) return;
-    _loaded = true;
+  /// Загружает сохранённые профили из хранилища (защищено от гонок).
+  Future<void> initialize() {
+    if (_loaded) return Future<void>.value();
+    return _initFuture ??= _doInitialize();
+  }
+
+  Future<void> _doInitialize() async {
     final storage = _storage;
-    if (storage == null) return;
+    if (storage == null) {
+      _loaded = true;
+      return;
+    }
     try {
       final raw = await storage.read(
         key: ServerConstants.networkMemoryStorageKey,
       );
-      if (raw == null || raw.isEmpty) return;
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) return;
-      for (final entry in decoded.entries) {
-        if (entry.value is Map<String, dynamic>) {
-          _profiles[entry.key] = NetworkProfile.fromJson(
-            entry.value as Map<String, dynamic>,
-          );
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          for (final entry in decoded.entries) {
+            if (entry.value is Map<String, dynamic>) {
+              _profiles[entry.key] = NetworkProfile.fromJson(
+                entry.value as Map<String, dynamic>,
+              );
+            }
+          }
         }
       }
     } catch (_) {
       // Повреждённый кэш не блокирует работу.
+    } finally {
+      _loaded = true;
     }
   }
 

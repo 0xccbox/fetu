@@ -109,5 +109,21 @@ void main() {
 
       expect(events, contains(ProtocolHealth.failed));
     });
+
+    test('одиночный сбой не переводит сразу в failed (нужно минимум 2 замера)',
+        () async {
+      var probeIndex = 0;
+      final transient = ProtocolHealthMonitor(
+        checkInterval: const Duration(milliseconds: 50),
+        healthProbe: (_) async => ++probeIndex != 1,
+      );
+      final events = <ProtocolHealth>[];
+      transient.healthStream.listen(events.add);
+      transient.startMonitoring(testNode);
+      await Future.delayed(const Duration(milliseconds: 180));
+      transient.dispose();
+
+      expect(events, isNot(contains(ProtocolHealth.failed)));
+    });
   });
 }

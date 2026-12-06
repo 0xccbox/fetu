@@ -16,10 +16,12 @@ class TrafficAccumulator {
     private var lastRawDownload = 0L
 
     /** Суммарно отправлено за сессию, байты. */
-    val uploadTotal: Long get() = uploadBase + lastRawUpload
+    val uploadTotal: Long
+        @Synchronized get() = uploadBase + lastRawUpload
 
     /** Суммарно получено за сессию, байты. */
-    val downloadTotal: Long get() = downloadBase + lastRawDownload
+    val downloadTotal: Long
+        @Synchronized get() = downloadBase + lastRawDownload
 
     /**
      * Учитывает очередной отсчёт ядра ([rawUpload], [rawDownload] — байты с

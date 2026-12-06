@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -28,9 +29,15 @@ Future<void> handleNetworkHandover(
     if (!sl<NetworkRoamingController>().isSmartRoamingEnabled) return;
   }
 
-  final hints = sl.isRegistered<SubscriptionController>()
-      ? sl<SubscriptionController>().subscription?.networkHints
+  final service = sl.isRegistered<VpnConnectionService>()
+      ? sl<VpnConnectionService>()
       : null;
+  final activeSub =
+      ProviderRouting.resolve(service?.routingNode)?.subscription ??
+          (sl.isRegistered<SubscriptionController>()
+              ? sl<SubscriptionController>().subscription
+              : null);
+  final hints = activeSub?.networkHints;
   final matchedHint = hints?.findBestHint(snapshot);
   final effectiveProtocol = matchedHint?.recommendedProtocol ?? targetProtocol;
   final effectiveMtu = matchedHint?.mtu ?? suggestedMtu;
@@ -43,6 +50,16 @@ Future<void> handleNetworkHandover(
       ? null
       : effectiveProtocol;
 
+  // Сначала обновляем MTU и интервал замеров, чтобы возможный switchProtocol
+  // внутри FailoverOrchestrator сразу собрал конфиг с новым MTU (без двойного reload).
+  var mtuChanged = false;
+  if (service != null) {
+    service.updateLatencyInterval(snapshot.suggestedLatencyInterval);
+    mtuChanged = effectiveMtu != null && effectiveMtu != service.currentTunMtu;
+    if (effectiveMtu != null) service.setTunMtu(effectiveMtu);
+  }
+
+  final protocolBefore = service?.currentNode?.protocol;
   if (sl.isRegistered<FailoverOrchestrator>()) {
     await sl<FailoverOrchestrator>().handleNetworkChange(
       preferredProtocol: preferredProtocol,
@@ -50,14 +67,11 @@ Future<void> handleNetworkHandover(
     );
   }
 
-  if (sl.isRegistered<VpnConnectionService>()) {
-    final service = sl<VpnConnectionService>();
-    service.updateLatencyInterval(snapshot.suggestedLatencyInterval);
-    final mtuChanged =
-        effectiveMtu != null && effectiveMtu != service.currentTunMtu;
-    if (effectiveMtu != null) service.setTunMtu(effectiveMtu);
-
-    if (preferredProtocol != null &&
+  if (service != null) {
+    final protocolSwitched = protocolBefore != null &&
+        service.currentNode?.protocol != protocolBefore;
+    if (!protocolSwitched &&
+        preferredProtocol != null &&
         preferredProtocol != service.currentNode?.protocol) {
       try {
         await service.switchProtocol(preferredProtocol);
@@ -68,7 +82,7 @@ Future<void> handleNetworkHandover(
           );
         }
       }
-    } else if (mtuChanged) {
+    } else if (!protocolSwitched && mtuChanged) {
       await service.applySplitRules();
     }
   }

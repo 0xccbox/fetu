@@ -63,7 +63,7 @@ class WindowsJobGuard {
       final close = kernel.lookupFunction<_CloseNative, _CloseDart>(
         'CloseHandle',
       );
-      if (_job == 0 && !_createJob(kernel)) {
+      if (_job == 0 && !_createJob(kernel, close)) {
         _failed = true;
         return false;
       }
@@ -82,7 +82,7 @@ class WindowsJobGuard {
     }
   }
 
-  bool _createJob(ffi.DynamicLibrary kernel) {
+  bool _createJob(ffi.DynamicLibrary kernel, _CloseDart close) {
     final create = kernel.lookupFunction<_CreateJobNative, _CreateJobDart>(
       'CreateJobObjectW',
     );
@@ -101,7 +101,10 @@ class WindowsJobGuard {
         info.cast<ffi.Void>(),
         WindowsCoreConstants.jobExtendedLimitSize,
       );
-      if (ok == 0) return false;
+      if (ok == 0) {
+        close(job);
+        return false;
+      }
       _job = job;
       return true;
     } finally {

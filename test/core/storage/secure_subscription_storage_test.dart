@@ -39,6 +39,22 @@ void main() {
     expect(await storage.read(key: key), isNull);
   });
 
+  test('обычное read() без legacy не запускает лишнюю компактацию', () async {
+    final legacy = TestStorage();
+    final secure = FakeSecureStorage();
+    var compactions = 0;
+    final storage = SecureSubscriptionStorage(
+      legacy: legacy,
+      secure: SerializedSecureStorage(secure),
+      compactLegacy: () async => compactions++,
+    );
+    await secure.write(key: key, value: updated);
+
+    expect(await storage.read(key: key), updated);
+    expect(await storage.read(key: key), updated);
+    expect(compactions, 0);
+  });
+
   test('общая очередь не теряет операции после сбоя записи', () async {
     final secure = FakeSecureStorage();
     final queue = SerializedSecureStorage(secure);

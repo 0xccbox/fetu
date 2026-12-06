@@ -59,7 +59,7 @@ abstract final class WindowsCoreConfig {
   static Map<String, dynamic> _adaptTun(Map<String, dynamic> tun) => {
         ...tun,
         'interface_name': WindowsCoreConstants.tunInterfaceName,
-        'mtu': WindowsCoreConstants.tunMtu,
+        'mtu': tun['mtu'] ?? WindowsCoreConstants.tunMtu,
         'strict_route': WindowsCoreConstants.tunStrictRoute,
         'route_address': WindowsCoreConstants.tunRouteAddresses,
         'address': const [

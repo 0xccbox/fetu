@@ -247,6 +247,14 @@ class VpnConnectionService {
         } else {
           try {
             await _channel!.disconnect();
+          } on VpnChannelException catch (e) {
+            if (e.code == 'NOT_CONNECTED') {
+              _status.set(ConnectionState.disconnected);
+              _resetTunnelState();
+              return;
+            }
+            _status.set(ConnectionState.error);
+            rethrow;
           } catch (e) {
             _status.set(ConnectionState.error);
             rethrow;
@@ -269,6 +277,8 @@ class VpnConnectionService {
   Future<bool> _switchToBackupRelayGuarded() async {
     final node = _currentNode;
     if (!_canReloadTunnel || node == null) return false;
+    final recovering = _status.current == ConnectionState.error;
+    if (recovering) _status.beginRecovery();
     _config.sync();
     final switched = await _liveSwitcher.switchBackupRelay(
       channel: _channel,
@@ -280,9 +290,12 @@ class VpnConnectionService {
       routing: _config.routing,
       tunMtu: _currentTunMtu,
     );
-    if (!switched) return false;
+    if (!switched) {
+      if (recovering) _status.cancelRecovery();
+      return false;
+    }
     _markApplied();
-    return _finishRecoveryIfNeeded(verifyTraffic: true);
+    return _status.finishRecoveryIfNeeded(verifyTraffic: true);
   }
 
   /// Переключает туннель на другой узел без `disconnect()`.
@@ -301,6 +314,8 @@ class VpnConnectionService {
             TunnelLiveSwitcher.mergeCandidates(node, fallbackNodes);
         _protocolCandidates = candidates;
         _relayResolver.reset(relayCandidates);
+        final recovering = _status.current == ConnectionState.error;
+        if (recovering) _status.beginRecovery();
         _config.sync(target: node);
         try {
           final result = await _liveSwitcher.switchNode(
@@ -319,7 +334,12 @@ class VpnConnectionService {
           );
           await _adoptLiveSwitch(result);
         } on LiveSwitchFailure catch (failure) {
-          _restoreLiveSwitch(failure, previousNode, previousCandidates);
+          _restoreLiveSwitch(
+            failure,
+            previousNode,
+            previousCandidates,
+            recovering: recovering,
+          );
           rethrow;
         }
       });
@@ -337,6 +357,8 @@ class VpnConnectionService {
         final current = _currentNode;
         if (current == null) return;
         final previousCandidates = _protocolCandidates;
+        final recovering = _status.current == ConnectionState.error;
+        if (recovering) _status.beginRecovery();
         _config.sync();
         try {
           final result = await _liveSwitcher.switchProtocol(
@@ -352,11 +374,16 @@ class VpnConnectionService {
             ruleSets: _config.ruleSets,
             routing: _config.routing,
             tunMtu: _currentTunMtu,
-            forceReload: _status.current == ConnectionState.error,
+            forceReload: recovering,
           );
           await _adoptLiveSwitch(result);
         } on LiveSwitchFailure catch (failure) {
-          _restoreLiveSwitch(failure, current, previousCandidates);
+          _restoreLiveSwitch(
+            failure,
+            current,
+            previousCandidates,
+            recovering: recovering,
+          );
           rethrow;
         }
       });
@@ -367,26 +394,10 @@ class VpnConnectionService {
     _markApplied();
     // Узел и протокол могли измениться — обновляем подпись уведомления.
     unawaited(_notification.push(result.node));
-    final ok = await _finishRecoveryIfNeeded(verifyTraffic: true);
+    final ok = await _status.finishRecoveryIfNeeded(verifyTraffic: true);
     if (!ok) {
       throw StateError(DiagnosticsConstants.trafficVerificationFailedError);
     }
-  }
-
-  Future<bool> _finishRecoveryIfNeeded({required bool verifyTraffic}) async {
-    if (_status.current != ConnectionState.error) return true;
-    if (!verifyTraffic || !_status.hasConnectivityVerifier) {
-      _status.set(ConnectionState.connected);
-      return true;
-    }
-    _status.set(ConnectionState.connecting);
-    final ok = await _status.verifyTraffic();
-    if (!ok) {
-      _status.set(ConnectionState.error);
-      return false;
-    }
-    _status.completeVerifiedConnection();
-    return true;
   }
 
   /// Останавливает мёртвый нативный TUN, сохраняя честный статус error в UI.
@@ -404,11 +415,12 @@ class VpnConnectionService {
   void _restoreLiveSwitch(
     LiveSwitchFailure failure,
     ServerNode? node,
-    List<ServerNode> candidates,
-  ) {
+    List<ServerNode> candidates, {
+    bool recovering = false,
+  }) {
     _currentNode = node;
     _protocolCandidates = candidates;
-    if (!failure.rolledBack) _status.set(ConnectionState.error);
+    if (recovering || !failure.rolledBack) _status.cancelRecovery();
   }
 
   bool get _canReloadTunnel =>

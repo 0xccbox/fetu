@@ -36,10 +36,13 @@ class ProtocolHealthMonitor {
 
   Timer? _monitorTimer;
   int? _canaryTcpPort;
+  bool _isChecking = false;
+  int _generation = 0;
   final _healthController = StreamController<ProtocolHealth>.broadcast();
 
   final List<bool> _recentProbes = <bool>[];
   static const int _maxWindowProbes = 10;
+  static const int _minProbesBeforeFail = 2;
 
   /// Stream изменения состояния здоровья протокола.
   Stream<ProtocolHealth> get healthStream => _healthController.stream;
@@ -64,13 +67,18 @@ class ProtocolHealthMonitor {
 
   /// Останавливает мониторинг.
   void stopMonitoring() {
+    _generation++;
     _monitorTimer?.cancel();
     _monitorTimer = null;
   }
 
   Future<void> _checkHealth(ServerNode node) async {
+    if (_isChecking) return;
+    _isChecking = true;
+    final gen = _generation;
     try {
       final ok = await _healthProbe(node);
+      if (gen != _generation) return;
       _recentProbes.add(ok);
       if (_recentProbes.length > _maxWindowProbes) {
         _recentProbes.removeAt(0);
@@ -80,7 +88,7 @@ class ProtocolHealthMonitor {
       final failureRate =
           _recentProbes.isEmpty ? 0.0 : failures / _recentProbes.length;
 
-      if (failureRate > 0.5) {
+      if (_recentProbes.length >= _minProbesBeforeFail && failureRate > 0.5) {
         _updateHealth(ProtocolHealth.failed);
       } else if (failureRate > 0.05) {
         _updateHealth(ProtocolHealth.degraded);
@@ -88,7 +96,11 @@ class ProtocolHealthMonitor {
         _updateHealth(ProtocolHealth.healthy);
       }
     } catch (_) {
-      _updateHealth(ProtocolHealth.failed);
+      if (gen == _generation && _recentProbes.length >= _minProbesBeforeFail) {
+        _updateHealth(ProtocolHealth.failed);
+      }
+    } finally {
+      _isChecking = false;
     }
   }
 
@@ -98,6 +110,7 @@ class ProtocolHealthMonitor {
       final response = await HttpConnectionPool.instance.client.get<void>(
         DiagnosticsConstants.realDelayProbeUrl,
         options: Options(
+          connectTimeout: DiagnosticsConstants.realDelayTimeout,
           receiveTimeout: DiagnosticsConstants.realDelayTimeout,
           sendTimeout: DiagnosticsConstants.realDelayTimeout,
           validateStatus: (status) => status == 204 || status == 200,
@@ -125,16 +138,18 @@ class ProtocolHealthMonitor {
 
   static Future<bool> _defaultCanaryTcpProbe(ServerNode node, int port) async {
     if (node.address.isEmpty || port <= 0) return false;
+    Socket? socket;
     try {
-      final socket = await Socket.connect(
+      socket = await Socket.connect(
         node.address,
         port,
         timeout: const Duration(seconds: 3),
       );
-      await socket.close();
       return true;
     } catch (_) {
       return false;
+    } finally {
+      socket?.destroy();
     }
   }
 
@@ -184,6 +199,7 @@ class ProtocolHealthMonitor {
 
   /// Сбрасывает накопленную статистику для нового подключения.
   void reset() {
+    _generation++;
     _recentProbes.clear();
     _currentHealth = ProtocolHealth.unknown;
   }
