@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://0xccbox.github.io/fetu/sitemap.xml

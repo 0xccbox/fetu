@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fetu VPN — Cross-Platform VPN Client for Android, Android TV &amp; Windows (sing-box 1.14)</title>
+  <meta name="description" content="Fetu VPN is an open-source, privacy-first VPN client for Android, Android TV, and Windows built with Flutter and sing-box 1.14+. Features real Kill Switch (TUN &amp; WFP), WebRTC/STUN protection, 35+ encrypted DNS presets, Captive Portal handling, and Zero-Drop protocol failover." />
+  <meta name="keywords" content="Fetu VPN, Fetu, sing-box VPN client, Android VPN APK, Android TV VPN, Windows VPN client, Hysteria 2, VLESS Reality, AmneziaWG, Kill Switch VPN, DoH DoT DoQ DNS, Obtainium, Komi Store" />
+  <meta name="theme-color" content="#0B0E14" />
+  <link rel="canonical" href="https://0xccbox.github.io/fetu/" />
+  <link rel="icon" type="image/svg+xml" href="assets/fetu-logo.svg" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Fetu VPN — Adaptive Client for Android, Android TV &amp; Windows" />
+  <meta property="og:description" content="Zero hardcoded servers. Real blackhole TUN &amp; Windows WFP Kill Switch, 35+ DNS presets with failover, Captive Portal awareness, and binary .srs split tunneling." />
+  <meta property="og:url" content="https://0xccbox.github.io/fetu/" />
+  <meta property="og:image" content="https://raw.githubusercontent.com/0xccbox/fetu/main/assets/brand/fetu-icon.png" />
+
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Fetu VPN — Android, Android TV &amp; Windows (sing-box 1.14+)" />
+  <meta name="twitter:description" content="Real Kill Switch, WebRTC guard, 35+ DNS catalog, Captive Portal auto-pause, and Zero-Drop failover." />
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Fetu VPN",
+      "alternateName": ["Fetu", "Fetu Client"],
+      "applicationCategory": "SecurityApplication",
+      "operatingSystem": "Android, Android TV, Windows 10, Windows 11",
+      "softwareVersion": "1.0.2",
+      "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+      "url": "https://0xccbox.github.io/fetu/",
+      "downloadUrl": "https://github.com/0xccbox/fetu/releases/latest",
+      "codeRepository": "https://github.com/0xccbox/fetu",
+      "description": "Cross-platform VPN client built on Flutter and sing-box 1.14+ with zero hardcoded servers, blackhole TUN & Windows WFP Kill Switch, WebRTC blocking, 35+ encrypted DNS presets, Captive Portal detection, and Zero-Drop failover.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="./">
+        <img src="assets/fetu-logo.svg" width="36" height="36" alt="Fetu VPN logo" />
+        <span>Fetu VPN</span>
+      </a>
+      <nav class="nav-actions" aria-label="Primary Navigation">
+        <a href="#download" data-i18n="navDownload">Download</a>
+        <a href="#features" data-i18n="navFeatures">Features</a>
+        <a href="https://github.com/0xccbox/fetu" target="_blank" rel="noopener">GitHub</a>
+        <button id="langToggle" class="lang-btn" type="button" aria-label="Switch language">RU / EN</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="pill">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="releaseBadge">v1.0.2 · sing-box 1.14.7</span>
+        </div>
+        <h1 data-i18n="heroTitle">Adaptive VPN client built for zero leaks and zero-drop stability.</h1>
+        <p class="hero-sub" data-i18n="heroSub">
+          Open-source client for Android, Android TV &amp; Windows. No hardcoded servers—connect via any subscription link with real blackhole TUN &amp; Windows WFP Kill Switch, 35+ encrypted DNS presets, Captive Portal awareness, and automatic protocol failover.
+        </p>
+        <div class="cta-row">
+          <a id="apkBtn" class="btn btn-primary" href="https://github.com/0xccbox/fetu/releases/download/v1.0.2/Fetu-v1.0.2-android-arm64.apk" data-i18n="ctaAndroid">Download Android APK</a>
+          <a id="winExeBtn" class="btn btn-secondary" href="https://github.com/0xccbox/fetu/releases/download/v1.0.2/Fetu-v1.0.2-windows-x64-setup.exe" data-i18n="ctaWindows">Download Windows (.exe)</a>
+          <a class="btn btn-ghost" href="https://github.com/0xccbox/fetu/releases/latest" target="_blank" rel="noopener" data-i18n="ctaAllReleases">All Releases &amp; SHA-256</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="section">
+      <div class="container">
+        <h2 data-i18n="downloadHeading">Official Downloads</h2>
+        <p class="section-sub" data-i18n="downloadSub">Signed releases and SHA-256 verification files come directly from GitHub Releases.</p>
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-tag">Android 7.0+ · ARM64</div>
+            <h3 data-i18n="dlAndroidTitle">Android &amp; Android TV</h3>
+            <p data-i18n="dlAndroidDesc">Obfuscated arm64-v8a APK with 16 KB page alignment, blackhole TUN Kill Switch, and TV QR sync.</p>
+            <a id="apkCardLink" class="card-link" href="https://github.com/0xccbox/fetu/releases/download/v1.0.2/Fetu-v1.0.2-android-arm64.apk">Fetu-v1.0.2-android-arm64.apk &rarr;</a>
+          </article>
+          <article class="card">
+            <div class="card-tag">Windows 10 / 11 · x64</div>
+            <h3 data-i18n="dlWinSetupTitle">Windows Installer (.exe)</h3>
+            <p data-i18n="dlWinSetupDesc">Recommended Inno Setup installer including fetu.exe, sing-box.exe core, and privileged WFP service scripts.</p>
+            <a id="winExeCardLink" class="card-link" href="https://github.com/0xccbox/fetu/releases/download/v1.0.2/Fetu-v1.0.2-windows-x64-setup.exe">Fetu-v1.0.2-windows-x64-setup.exe &rarr;</a>
+          </article>
+          <article class="card">
+            <div class="card-tag">Windows 10 / 11 · Portable</div>
+            <h3 data-i18n="dlWinZipTitle">Windows Portable (.zip)</h3>
+            <p data-i18n="dlWinZipDesc">No-install archive bundling the UI, sing-box core, and Go system service. Extract all files and run fetu.exe.</p>
+            <a id="winZipCardLink" class="card-link" href="https://github.com/0xccbox/fetu/releases/download/v1.0.2/Fetu-v1.0.2-windows-x64.zip">Fetu-v1.0.2-windows-x64.zip &rarr;</a>
+          </article>
+        </div>
+
+        <div class="stores-box">
+          <div>
+            <h3 data-i18n="storesTitle">Get updates via Komi Store &amp; Obtainium</h3>
+            <p data-i18n="storesDesc">Add the GitHub repository URL in Obtainium or search <code>0xccbox/fetu</code> in Komi Store (GitHub Store) for automatic APK updates.</p>
+          </div>
+          <div class="copy-wrap">
+            <code id="repoUrlCode">https://github.com/0xccbox/fetu</code>
+            <button id="copyRepoBtn" class="btn btn-secondary" type="button" data-i18n="copyBtn">Copy URL</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section section-alt">
+      <div class="container">
+        <h2 data-i18n="featuresHeading">Engineering Highlights</h2>
+        <div class="grid-3">
+          <article class="card">
+            <h3 data-i18n="f1Title">Real Kill Switch &amp; WebRTC Guard</h3>
+            <p data-i18n="f1Desc">Holds traffic in blackhole TUN (0.0.0.0/0, ::/0) on Android and dynamic WFP filters inside Go service on Windows, plus WebRTC/STUN blocking.</p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="f2Title">35+ DNS Presets &amp; Fallback</h3>
+            <p data-i18n="f2Desc">Dual DoH/DoT/DoQ failover (evaluate/respond), encrypted tunnel-resolver, AdGuard DNS KB catalog, NextDNS, and explicit priority over subscription DNS.</p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="f3Title">Captive Portal Intelligence</h3>
+            <p data-i18n="f3Desc">Detects Wi-Fi login portals during roaming, auto-pauses cleanly or prompts 1-tap consent when Kill Switch is active, then restores protection.</p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="f4Title">Zero-Drop Failover</h3>
+            <p data-i18n="f4Desc">Pauses health probes offline, tests physical networks outside TUN via bypass sockets, and switches Hysteria 2, VLESS Reality &amp; NaiveProxy live.</p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="f5Title">Binary .srs Split Tunneling</h3>
+            <p data-i18n="f5Desc">3-layer routing with LAN auto-bypass, atomic ETag/SHA-256 .srs cache, memory limits, and Last-Known-Good fallback.</p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="f6Title">Simple &amp; Advanced Modes + TV</h3>
+            <p data-i18n="f6Desc">Plain language mode for everyday use, deep telemetry for engineers, encrypted QR sharing to Android TV, and zero user IP/DNS logging.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Fetu VPN · GNU GPL v3 / Dual Commercial</span>
+      <div class="footer-links">
+        <a href="https://github.com/0xccbox/fetu" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/0xccbox/fetu/blob/main/README.ru.md" target="_blank" rel="noopener">README (RU)</a>
+        <a href="https://github.com/0xccbox/fetu/blob/main/PROVIDERS_API.md" target="_blank" rel="noopener">Providers API</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

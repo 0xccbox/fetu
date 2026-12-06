@@ -1,233 +1,183 @@
 <div align="center">
 
-# Fetu
+<img src="assets/brand/fetu-icon.png" width="96" height="96" alt="Fetu VPN Logo" />
 
-**Кроссплатформенный VPN-клиент на Flutter и sing-box 1.14+**
+# Fetu VPN
 
-Подключение одной кнопкой по ссылке-подписке, автоматический failover протоколов и каскадов, умное раздельное туннелирование на бинарных `.srs`-пакетах и полная кастомизация со стороны VPN-провайдера.
+**Adaptive cross-platform VPN client for Android, Android TV & Windows powered by Flutter and sing-box 1.14+**
 
-[![Latest Release](https://img.shields.io/github/v/release/0xccbox/fetu?label=Download&color=1FCFA3&style=for-the-badge)](https://github.com/0xccbox/fetu/releases/latest)
-[![Flutter](https://img.shields.io/badge/Flutter-3.24%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![Dart](https://img.shields.io/badge/Dart-3.5%2B-0175C2?logo=dart&logoColor=white)](https://dart.dev)
-[![sing-box](https://img.shields.io/badge/sing--box-1.14.7-F26419)](https://sing-box.sagernet.org/)
-[![License](https://img.shields.io/badge/License-GPLv3%20%2F%20Commercial-green)](#лицензия)
+Zero hardcoded servers · Real Kill Switch (blackhole TUN & Windows WFP) · Encrypted DNS catalog with failover · Smart Captive Portal handling · Zero-Drop live protocol failover · Binary `.srs` split tunneling
 
-[Скачать](#скачать) · [Возможности](#возможности) · [Архитектура](#архитектура-проекта) · [Для VPN-провайдеров](#для-vpn-провайдеров) · [Сборка и запуск](#установка-и-запуск) · [Спецификация API](PROVIDERS_API.md)
+**English** · **[Русский](README.ru.md)**
+
+[![Latest Release](https://img.shields.io/github/v/release/0xccbox/fetu?label=Download&color=10B981&style=for-the-badge)](https://github.com/0xccbox/fetu/releases/latest)
+[![Quality Check](https://img.shields.io/github/actions/workflow/status/0xccbox/fetu/quality_check.yml?branch=main&label=CI&style=for-the-badge)](https://github.com/0xccbox/fetu/actions/workflows/quality_check.yml)
+[![GitHub Downloads](https://img.shields.io/github/downloads/0xccbox/fetu/total?color=0F766E&style=for-the-badge)](https://github.com/0xccbox/fetu/releases)
+
+[![Android](https://img.shields.io/badge/Android-7.0%2B%20(ARM64)-3DDC84?logo=android&logoColor=white)](#download)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?logo=windows&logoColor=white)](#download)
+[![sing-box](https://img.shields.io/badge/sing--box-1.14.7-F26419)](#key-capabilities)
+[![Flutter](https://img.shields.io/badge/Flutter-3.24%2B-02569B?logo=flutter&logoColor=white)](#build--verify)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3%20%2F%20Commercial-blue.svg)](LICENSE)
+
+[Download](#download) · [Website](https://0xccbox.github.io/fetu/) · [Capabilities](#key-capabilities) · [App Store Clients](#install--auto-update-via-github-app-stores) · [Architecture](#architecture) · [Providers API](PROVIDERS_API.md)
 
 </div>
 
 ---
 
-## Скачать
+## Download
 
-Готовые сборки публикуются на странице **[GitHub Releases](https://github.com/0xccbox/fetu/releases/latest)**.
+Official signed releases and SHA-256 checksums are published automatically via GitHub Actions on **[GitHub Releases](https://github.com/0xccbox/fetu/releases/latest)** and on the **[project landing page](https://0xccbox.github.io/fetu/)**.
 
-| Платформа | Что скачать | Кому подходит и как установить |
-|-----------|-------------|--------------------------------|
-| **Android** | `Fetu-v*-android-arm64.apk` | Большинство современных телефонов (Android 7.0+, 64-bit ARM64). Скачайте `.apk` и откройте для установки. |
-| **Windows (установщик)** | `Fetu-v*-windows-x64-setup.exe` | **Рекомендуется.** Windows 10/11 (64-bit). Обычный мастер установки с ярлыками на рабочий стол и в меню Пуск. |
-| **Windows (portable)** | `Fetu-v*-windows-x64.zip` | Переносная версия без установки. Распакуйте весь архив в отдельную папку и запустите `fetu.exe`. |
+| Platform | Release Asset | Target & Installation |
+|----------|---------------|-----------------------|
+| **Android & Android TV** | `Fetu-v*-android-arm64.apk` | Android 7.0+ (`arm64-v8a`), phones, tablets & Android TV (Leanback). Download and open the `.apk` to install. |
+| **Windows (Installer)** | `Fetu-v*-windows-x64-setup.exe` | **Recommended.** Windows 10/11 (64-bit) Inno Setup installer with desktop/Start Menu shortcuts and native service scripts. |
+| **Windows (Portable)** | `Fetu-v*-windows-x64.zip` | Zero-install portable bundle containing `fetu.exe`, `core/sing-box.exe`, and `service/fetu-service.exe`. Extract all files and run `fetu.exe`. |
+
+### Install & Auto-Update via GitHub App Stores
+
+Fetu follows standard GitHub Release asset naming so open-source release managers detect `.apk` builds cleanly:
+
+- **[Komi Store (GitHub Store)](https://github.com/komi-store/komi-store)** — search for `0xccbox/fetu` or `Fetu VPN` to browse releases, verify APK assets, and track updates directly from GitHub.
+- **[Obtainium](https://github.com/ImranR98/Obtainium)** — add `https://github.com/0xccbox/fetu` as an app source (`Fetu-v.*-android-arm64\.apk`) for direct background update checks from GitHub Releases.
 
 <details>
-<summary>Для разработчиков и проверки подлинности сборок</summary>
+<summary>Verify release integrity & Android signing certificate (SHA-256)</summary>
 
-- К каждому файлу в релизе приложен `.sha256` с контрольной суммой.
-- **Android APK**: релизная сборка с обфускацией (`--obfuscate`), `sing-box 1.14.7` (16 KB ELF page alignment), подписана постоянным релизным ключом:
-  - SHA-256 сертификата подписи: `50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38`
-- **Windows EXE / ZIP**: содержит `fetu.exe`, ядро `core/sing-box.exe` и службу `service/fetu-service.exe` со скриптами установки (`windows/packaging/fetu_setup.iss`).
+Every release artifact ships with a matching `.sha256` checksum file.
+
+- **Android APK (`arm64-v8a`)**: built with Dart `--obfuscate --split-debug-info`, `sing-box 1.14.7` (16 KB ELF page alignment), signed consistently with the release certificate:
+  - Signing certificate SHA-256: `50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38`
+- **Windows x64**: bundles `fetu.exe`, `core/sing-box.exe`, and privileged helper `service/fetu-service.exe` (`windows/packaging/fetu_setup.iss`).
 
 </details>
 
 ---
 
-## О проекте
+## About Fetu VPN
 
-**Fetu** — универсальный клиент без зашитых серверов в бинарнике. Пользователь вставляет ссылку-подписку (стандартный Base64/URI, расширенный JSON v2 или зашифрованный `vpn://subscribe?…`) и подключается одной кнопкой. Вся инфраструктурная логика — протоколы, каскадные цепочки, правила маршрутизации, `.srs`-пакеты, брендинг и объявления — управляется на стороне провайдера, а пользователь при этом сохраняет полный контроль над личными исключениями.
+**Fetu** is a universal, zero-hardcoded-server VPN client designed for maximum connection resilience and zero traffic leaks. Paste any subscription link (`vless://`, `hysteria2://`, `ss://`, Base64, Fetu Subscription JSON v2, or encrypted `vpn://subscribe?…` vouchers) and connect in one tap.
 
----
-
-## Возможности
-
-### Для пользователей
-- **Два режима интерфейса** — *Простой* (понятные переключатели без сетевого жаргона) и *Расширенный* (протоколы, граф каскадов, Real-Delay 204, статус `.srs`, `developer_meta`, ручные `regex`/`ip_cidr`-правила).
-- **Умное раздельное туннелирование (v2)** — 3 режима в 1 тап (*Умный доступ*, *Весь трафик через VPN*, *Только выбранные*), автообход домашней сети (`ip_is_private` для роутера/принтеров/умного дома), **Split-DNS**, мульти-региональный каталог (`RU`, `TR`, `IR`, `CN`, `KZ`, `BY`, `AE`, `GLOBAL`), 1-тап проверка маршрута сайта и умное добавление популярных сервисов со всеми их CDN-доменами.
-- **Умная адаптация сетей и роуминг (Wi-Fi ↔ LTE)** — бесшовный хэндовер без зависания, автоматический переход на TCP-стелс на сотовых сетях (защита от глушения UDP), адаптивный MTU (1360 сотовая / 1500 Wi-Fi), детекция captive portal и пометка доверенных сетей в 1 тап.
-- **Умный выбор сервера** — комбинированный скоринг по Real-Delay 204, джиттеру, потерям, памяти сети (Wi-Fi/мобильная) и опциональному endpoint провайдера.
-- **Zero-Drop Live Reload** — смена правил маршрутизации, протокола или резервного релея применяется на лету без разрыва VPN-сессии.
-- **Тёмная и светлая темы** + локализация **RU / EN**.
-
-### Для VPN-провайдеров и инженеров
-- **Эшелонированный failover протоколов:** `Hysteria 2` / `AmneziaWG (CPS I1..I5)` (UDP) → `VLESS Reality (Vision / XHTTP SplitHTTP + TLS Fragment)` (TCP) → `NaiveProxy` (TCP) → `Mieru` (TCP) → `Shadowsocks`.
-- **Мульти-каскады (`auto_mesh` / `isolated` / `single`):** входные релеи, резервные `backup_relay_ids` и привязка `attached_exit_nodes`.
-- **Бинарные `.srs`-пакеты с защитой памяти:** атомарный дисковый кэш (`.tmp` → `rename`, без Base64 в Hive), перебор резервных зеркал (`backup_urls`), проверка `ETag` и `sha256`, жёсткие лимиты размера (защита от OOM на слабых устройствах и iOS NetworkExtension), **Last-Known-Good (LKG)** fallback и **Bootstrap-through-Tunnel** (докачка заблокированных `.srs` сразу после подъёма VPN).
-- **Сетевые подсказки (`features.network_hints`):** рекомендации провайдера по протоколам, портам и безопасному MTU под разные типы сетей и конкретных операторов.
-- **Гибкий контракт подписки v2:** white-label брендинг, кабинет аккаунта (тариф, трафик, устройства, объявления), криптоподпись (`HMAC-SHA256` / `Ed25519`) и шифрование `AES-256-GCM` для `vpn://`-ваучеров.
-
-> Подробная документация контракта с примерами JSON и рекомендациями по сборке `.srs` вынесена в **[PROVIDERS_API.md](PROVIDERS_API.md)**.
+- **Two UX modes**: **Simple** translates networking internals into plain human language; **Advanced** exposes protocol stacks, cascade graphs, Real-Delay 204 telemetry, `.srs` rule-set status, custom routing rules, and diagnostics.
+- **Privacy by design**: zero user IP addresses, DNS queries, or URLs logged in production; zero dangerous permissions (`QUERY_ALL_PACKAGES`, `AccessibilityService`, or root); credentials stored in `EncryptedSharedPreferences` / Keychain.
 
 ---
 
-## Архитектура проекта
+## Key Capabilities
 
-Кодовая база организована по принципу **Feature-First + SRP** с автоматической проверкой инвариантов (`dart run tools/architecture_check.dart`):
+### Zero-Leak Kill Switch & WebRTC Protection
+- **Configurable Kill Switch** in Settings (with clear explanations in Simple and Advanced modes plus an in-app help dialog).
+- **Android**: locks traffic via a dedicated unrestricted blackhole TUN (`0.0.0.0/0` and `::/0`) when verification fails or the tunnel drops unexpectedly while Kill Switch is enabled; restores lock hold state on app restart.
+- **Windows (System Service)**: installs dynamic Windows Filtering Platform (`FWPM_SESSION_FLAG_DYNAMIC`) rules inside Go daemon `fetu-service.exe`, keeping direct traffic blocked even if `sing-box.exe` exits unexpectedly.
+- **Windows Direct (no service)**: honestly reports when kernel/WFP crash-hold is unavailable instead of simulating a fake lock.
+- **Home Unlock Banner**: unlocks or reconnects in one tap from the Home screen when Kill Switch lockdown is active.
+- **WebRTC / STUN Leak Prevention**: blocks STUN discovery packets (`protocol: "stun" -> action: "reject"`), preventing real-IP exposure even in selective routing mode.
+
+### Encrypted Multi-DNS & 35+ Preset Catalog
+- **Dual-Resolver Failover**: primary `remote-dns` paired with `remote-dns-fallback` via `sing-box` 1.14 `evaluate` / `respond` rules, keeping domain lookups encrypted over `tunnel-resolver` (`detour: proxy`) without leaking plaintext DNS to your ISP.
+- **35+ Built-In DNS Presets**: categorized cards inspired by the AdGuard DNS Knowledge Base (Privacy / No Filtering, Ad Blocking, Family Protection, Security / Malware, NextDNS custom profiles, plus custom DoH / DoT / DoQ / DoH3 / IP endpoints).
+- **Explicit Subscription Conflict Policy**: choose between **Always use selected DNS** (`alwaysSelected`) and **Subscription DNS first** (`subscriptionFirst` with your selected preset as automatic fallback); the UI banner always shows which resolver is currently active, and tapping a catalog card automatically prioritizes your choice.
+- **IP-Only `.srs` Guard**: automatically skips pure-IP `.srs` rule sets in `dns.rules` when using `evaluate` / `respond` while keeping them active in `route.rules`.
+
+### Smart Captive Portal Handling
+- **Continuous Roaming Detection**: checks for hotel/airport/cafe Wi-Fi login portals on network transitions via `NetworkChangeWatcher` + native platform checks.
+- **Kill Switch Off**: pauses VPN automatically so the Wi-Fi portal opens cleanly, then resumes protection once signed in.
+- **Kill Switch On**: keeps protection active until you confirm via a one-tap Home banner (`Pause VPN & sign in`), temporarily suspending the Kill Switch lock and restoring both VPN and Kill Switch afterward.
+
+### Resilient Protocol & Cascade Failover
+- **Offline-Aware Health Monitor**: pauses `ProtocolHealthMonitor` when physical connectivity drops (`NetworkKind.none`) so subway/elevator dead zones never burn backup protocols or relays, and clears failure history upon network recovery.
+- **Multi-URL Health Probes**: checks a pool of independent probe endpoints plus optional provider `health_check_urls`, isolated from active captive bypass domains.
+- **Bypass-TUN Physical Canary & Core Telemetry**: native `probeTcpBypass` sockets (`PhysicalNetworkProbe.kt` / `service/probe_windows.go`) probe physical interfaces outside the TUN; sanitized `core_warn:` telemetry from native cores triggers failover after repeated failures within a 15-second window; `verifyActiveConnection()` confirms real traffic flow after every live switch.
+- **Supported Protocols (`sing-box 1.14.7`)**: `Hysteria 2`, `VLESS Reality` (Vision / XHTTP SplitHTTP + TLS Fragment), `NaiveProxy`, `Shadowsocks`, `AmneziaWG`, and multi-cascade graphs (`auto_mesh` / `isolated` / `single` with `backup_relay_ids`). *(Note: upstream `sing-box 1.14` does not natively support `mieru` or extended AmneziaWG CPS `jc/jmin/jmax/s1/s2/i1..i5` outbounds; unsupported variants are cleanly excluded by `canGenerate`.)*
+
+### Split Tunneling v2, `.srs` Memory Safety & Android TV
+- **3-Layer Routing**: user exceptions → local network bypass (`ip_is_private`) → regional/provider `.srs` rule sets → mode final (`global` / `smart` / `selective`).
+- **Atomic `.srs` Disk Cache**: `ETag` + `SHA-256` verification, backup mirrors, strict size caps (protecting iOS/desktop daemon memory), **Last-Known-Good (LKG)** fallback, and bootstrap-through-tunnel downloads.
+- **Android TV & QR Sync**: Leanback TV launcher support, built-in QR scanner (`mobile_scanner` / `qr_flutter`), encrypted local TV transfer (`TvShareProtocol`), and optional family/device key issuance.
+- **Zero-Drop Live Reload**: rule edits, DNS changes, and protocol/relay switches apply via `reloadConfig` without dropping the tunnel.
+
+---
+
+## Platform Status
+
+| Platform | Core & Transport | Status |
+|----------|------------------|--------|
+| **Android & Android TV** | `libbox` (`sing-box 1.14.7`, 16 KB aligned, blackhole TUN Kill Switch) | **Released** (`Fetu-v*-android-arm64.apk`) |
+| **Windows x64** | Go daemon (`fetu-service.exe`) + `sing-box.exe` + WFP Kill Switch | **Released** (`setup.exe` & portable `.zip`) |
+| **Linux / macOS / iOS** | Go service daemon (`service/`), Apple NetworkExtension foundation (`ios/`) | **In Development** |
+
+---
+
+## Architecture
+
+Fetu follows **Feature-First + Strict SRP** (`<= 500` lines per Dart source file, zero cross-feature service imports except `models/`, unified `HttpConnectionPool`, strict UI/controller separation, automated guard in `tools/architecture_check.dart`):
 
 ```text
 lib/
-├── main.dart                      # Точка входа и инициализация DI
-├── app.dart                       # MaterialApp, провайдеры, темы, l10n
-├── design_system/                 # Изолированная UI-система (AppColors, AppTypography, компоненты)
-├── core/
-│   ├── constants/                 # Все таймауты, лимиты, ключи хранилища (без magic numbers)
-│   ├── di/                        # Service Locator (GetIt) — единственная точка связывания фич
-│   ├── network/                   # Единый HttpConnectionPool (Dio Keep-Alive)
-│   ├── platform/                  # Platform Channel (Android libbox, Windows service/sing-box.exe)
-│   └── storage/                   # KeyValueStorage (Hive) + SerializedSecureStorage
-├── l10n/                          # Словари app_ru.arb / app_en.arb и генерация gen-l10n
+├── main.dart, app.dart        # DI bootstrap & MultiProvider root
+├── design_system/             # Theme tokens (AppColors), typography, reusable UI components
+├── core/                      # Constants, GetIt DI modules, Dio Keep-Alive pool, Platform channels, Hive/SecureStorage
+├── l10n/                      # RU / EN ARB catalogs + generated AppLocalizations
 └── features/
-    ├── connection/                # VpnConnectionService, SingBoxConfigGenerator, SingBoxRoutingBuilder, CascadeRelayResolver
-    ├── failover/                  # ProtocolHealthMonitor (canary TCP / потери), FailoverOrchestrator
-    ├── servers/                   # PingService (кэш 5 мин), SmartNodeScorer, NetworkProfileMemory, LastServerMemory
-    ├── split_tunnel/              # Режимы (global/smart/selective), RoutingPack, RegionalPackCatalog, SmartServiceCatalog, RouteChecker
-    ├── subscription/              # Парсер v2 в Isolate, URI/Base64 парсер, HMAC/Ed25519, AES-GCM, RuleSetCacheManager (.srs)
-    ├── settings/                  # UiExperienceMode (simple/advanced), UxTerminologyTranslator, secure-ключи vpn://
-    ├── diagnostics/               # Real-Delay 204 зонд и обезличенный диагностический отчёт
-    └── onboarding/                # Стартовый выбор режима интерфейса
+    ├── connection/            # VpnConnectionService, SingBoxConfigGenerator, SingBoxRoutingBuilder, Cascade/Switch coordinators
+    ├── failover/              # ProtocolHealthMonitor (bypass canary & core_warn), FailoverOrchestrator
+    ├── servers/               # PingService, SmartNodeScorer, NetworkProfileMemory, NetworkProbeService
+    ├── split_tunnel/          # Global/Smart/Selective routing, regional packs, RouteChecker
+    ├── subscription/          # Isolate JSON v2 / URI / Base64 parsers, AES-256-GCM / Ed25519 / HMAC, .srs cache, TV QR sharing
+    ├── settings/              # DnsCatalog (35+ presets), DnsResolutionService, UiExperienceMode, Kill Switch state
+    ├── diagnostics/           # Real-Delay 204 probe & privacy-safe diagnostic report builder
+    └── onboarding/            # Initial UX mode selector
+service/                       # Cross-platform Go privileged service, Windows WFP Kill Switch, SSE events, bypass probes
+android/                       # Kotlin VPN service, libbox bridge, PhysicalNetworkProbe, QuickTile & widget
 ```
 
-### Ключевые инженерные инварианты
-
-| Область | Реализация и гарантия |
-|---------|-----------------------|
-| **Сетевое ядро** | `sing-box 1.12+`, конфиг передаётся в ядро in-memory; операции туннеля сериализуются через очередь (`_serialized`), переключения идут через `reloadConfig` (Zero-Drop). |
-| **DNS без утечек** | `remote-dns` (`https://1.1.1.1`, `detour: proxy`) + `bootstrap-dns` (`type: local` без `detour: direct`); `strategy: ipv4_only`; Split-DNS для `direct`-наборов с сохранением приоритета пользовательских `proxy`-правил. |
-| **Трёхслойная маршрутизация** | `Слой 1 (пользователь)` → `LAN (ip_is_private)` → `Слой 2 (пакеты и .srs)` → `Слой 3 (route.final по режиму)`. Личные исключения не затираются обновлением подписки. |
-| **Защита памяти (`.srs`)** | Максимум `500` инлайн-правил; крупные базы подключаются только как `type: local, format: binary` `.srs`; потолок размера `15 MB` (`4 MB` по умолчанию); при любом сбое используется LKG-кэш. |
-| **Приватность и Store-чистота** | Нет `QUERY_ALL_PACKAGES`, `AccessibilityService`, root-прав; нет хардкод-узлов в APK; подписка и ключи хранятся в `EncryptedSharedPreferences` / Keychain; пользовательские IP/DNS/URL не пишутся в логи. |
-
+Provider documentation: **[PROVIDERS_API.md](PROVIDERS_API.md)**
 
 ---
 
-## Для VPN-провайдеров
+## Build & Verify
 
-Fetu принимает 3 формата подписок без дополнительной настройки со стороны пользователя:
-
-1. **Стандартные URI / Base64** (`vless://`, `hysteria2://`, `ss://`) — работают сразу, включая встроенные региональные и глобальные пакеты маршрутизации.
-2. **Fetu Subscription JSON v2** — полный контроль над протоколами, каскадами, `.srs`-пакетами с зеркалами, брендингом, кабинетом и объявлениями.
-3. **Зашифрованные ваучеры `vpn://subscribe?data=...&sig=...`** — `AES-256-GCM` + подпись `HMAC-SHA256` или `Ed25519`.
-
-Минимальный пример блока `features.split_tunnel` для провайдера:
-
-```json
-{
-  "features": {
-    "split_tunnel": {
-      "enabled": true,
-      "default_mode": "smart",
-      "region": "RU",
-      "bypass_local_network": true,
-      "split_dns": true,
-      "rule_sets": [
-        {
-          "id": "provider-unblock",
-          "name": "Обход блокировок",
-          "description": "Автообновляемый список ресурсов",
-          "url": "https://cdn.example.com/rules/unblock.srs",
-          "backup_urls": [
-            "https://mirror.example.net/rules/unblock.srs"
-          ],
-          "action": "proxy",
-          "sha256": "<optional-sha256-hex>",
-          "max_size_kb": 4096,
-          "enabled_by_default": true,
-          "optional": true
-        }
-      ]
-    }
-  }
-}
-```
-
-Все поля опциональны и обратно совместимы: сервис может включить только нужные возможности, а клиент подхватит их автоматически. Полная схема контракта — в **[PROVIDERS_API.md](PROVIDERS_API.md)**.
-
----
-
-## Установка и запуск
-
-### Требования
+### Prerequisites
 - **Flutter** `3.24+` / **Dart** `3.5+`
-- Для **Android**: JDK 17 (`JAVA_HOME`), Android SDK Platform 36, Build Tools `36.0.0`, минимальная версия Android на устройстве — 7.0 (API 24)
-- Для сборки **Android `libbox.aar`**: Git, Go `1.27.4` x64, Android SDK Platform 34, NDK `26.3.11579264`
-- Для **Windows**: Visual Studio Build Tools (C++) и `sing-box.exe` (скрипт `tools/fetch_singbox_windows.ps1`)
+- **Android**: JDK 17, Android SDK 36 (`build-tools;36.0.0`, NDK `26.3.11579264` for `libbox.aar`)
+- **Windows**: Visual Studio C++ Build Tools, **Go** `1.22+` (`service/go.mod`), `sing-box.exe` via [tools/fetch_singbox_windows.ps1](tools/fetch_singbox_windows.ps1)
 
-### Быстрый старт
+### Commands
 
 ```bash
 git clone https://github.com/0xccbox/fetu.git
 cd fetu
 flutter pub get
-flutter run
-```
 
-### Проверка кода и тесты
-
-```bash
+# Automated quality gates (also enforced on CI and git pre-commit)
+dart format --output=none --set-exit-if-changed lib/ test/ tools/
+dart run tools/architecture_check.dart
+dart run tools/l10n_check.dart
 flutter analyze
 flutter test
-dart run tools/architecture_check.dart
 ```
-
-### Сборка VPN-ядра Android (`libbox.aar`)
-
-Бинарник `android/app/libs/libbox.aar` не хранится в Git. Скрипт [tools/build_android_libbox.ps1](tools/build_android_libbox.ps1) собирает `sing-box 1.14.7` из фиксированного коммита и проверяет 16 KB page alignment для ARM64 и x64:
 
 ```powershell
-git clone --depth 1 --branch v1.14.7 https://github.com/SagerNet/sing-box.git "$env:TEMP\fetu-sing-box"
-.\tools\build_android_libbox.ps1 -SourceRepository "$env:TEMP\fetu-sing-box"
+# Go service unit tests (Windows service & cross-platform core)
+Push-Location service; go test -v ./...; Pop-Location
+
+# Android Kotlin unit tests
+Push-Location android; .\gradlew.bat :app:testDebugUnitTest --no-daemon; Pop-Location
+
+# Local signed Android ARM64 APK / Windows Release build
+.\tools\fetch_singbox_windows.ps1
+.\tools\build_service.ps1 -Os windows -Arch amd64
+flutter build windows --release
+.\tools\build_release.ps1 -Apk
 ```
-
-Артефакт сохраняется в `local-artifacts/android/` и подключается при сборке через переменную окружения `FETU_ANDROID_LIBBOX`:
-
-```powershell
-$env:FETU_ANDROID_LIBBOX = '<путь к libbox-….aar>'
-flutter build apk --debug --target-platform android-arm64,android-x64
-Remove-Item Env:FETU_ANDROID_LIBBOX
-```
-
-### Релизная сборка Android (Google Play)
-
-Для подписанного AAB создайте локальный `android/key.properties` (не добавляйте в Git):
-
-```properties
-storeFile=/path/to/upload-keystore.jks
-storePassword=...
-keyAlias=upload
-keyPassword=...
-```
-
-Запустите [tools/build_release.ps1](tools/build_release.ps1): скрипт прогоняет проверки, проверяет 16 KB выравнивание ARM64 и собирает обфусцированный релизный AAB (`--obfuscate --split-debug-info`). Флаг `-Universal` собирает неподписанный отладочный APK для ARM64 и x64.
 
 ---
 
-## Статус платформ
+## Contributing, Security & License
 
-| Платформа | Ядро | Статус |
-|-----------|------|--------|
-| **Android** | `libbox` (`sing-box 1.14.7`, 16 KB aligned) | Основная платформа |
-| **Windows** | Нативная Go-служба (`service/`) + `sing-box.exe` + Clash API | В активной разработке |
-| **iOS / macOS / Linux** | `Libbox` / `sing-box` | Запланировано |
-
----
-
-## Документация в репозитории
-
-- **[PROVIDERS_API.md](PROVIDERS_API.md)** — спецификация формата подписок v2, протоколов, мульти-каскадов, `.srs`-пакетов и шифрования `vpn://`.
-
----
-
-## Лицензия
-
-Двойная лицензия: **GPL v3** для некоммерческого и открытого использования, коммерческая лицензия — для white-label и закрытых форков.
-
-Локальные PNG-флаги для Windows: [Flagpedia](https://flagpedia.net/download/images), public domain ([архив `w80.zip`](https://flagcdn.com/w80.zip)).
-
-Вопросы, предложения и баг-репорты — в [GitHub Issues](https://github.com/0xccbox/fetu/issues).
+- **Contributing**: see [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+- **Security**: report vulnerabilities privately via [SECURITY.md](SECURITY.md) / GitHub Security Advisories.
+- **License**: dual-licensed under **[GNU GPL v3](LICENSE)** for open-source and non-commercial use; commercial licensing is available for proprietary / white-label distributions.
+- Country flag PNG assets for Windows originate from public-domain [Flagpedia](https://flagpedia.net/download/images).
