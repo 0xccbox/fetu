@@ -133,6 +133,19 @@ void main() {
       expect(text, contains(ru.reportLineNoSubscription));
     });
 
+    test('безымянная подписка форматируется без висящей запятой', () {
+      final ru = AppLocalizationsRu();
+      final text = DiagnosticReportFormatter.format(
+        ru,
+        DiagnosticReportBuilder(
+          snapshotProvider: () => snapshot(providerName: ''),
+        ).build(),
+      );
+
+      expect(text, contains(ru.reportLineSubscriptionNodesOnly(3)));
+      expect(text, isNot(contains(', узлов:')));
+    });
+
     test('EN-формат локализован', () {
       final en = AppLocalizationsEn();
       final text = DiagnosticReportFormatter.format(

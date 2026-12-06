@@ -368,23 +368,32 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSplitSubtitle => 'Что идёт через VPN, а что напрямую';
 
   @override
-  String get settingsSectionSubscriptionKeys => 'Ключи подписки';
+  String get settingsSectionSubscriptionKeys => 'Ключи доступа (vpn://)';
+
+  @override
+  String get settingsKeysRowSubtitle => 'Только если провайдер выдал ключи';
 
   @override
   String get settingsKeysHint =>
-      'Ключи от провайдера в Base64: публичный Ed25519 и ключ AES-256. Если провайдер использует HMAC, добавьте hmac: перед секретом проверки подписи.';
+      'Нужны только для зашифрованных ссылок формата vpn://. Для обычных подписок https:// оставьте поля пустыми.';
 
   @override
   String get settingsKeyVerifyLabel => 'Ключ проверки подписи';
 
   @override
+  String get settingsKeyVerifyHint => 'Ed25519 в Base64 или hmac:...';
+
+  @override
   String get settingsKeyDecryptLabel => 'Ключ расшифровки';
 
   @override
-  String get settingsKeysSave => 'Сохранить ключи';
+  String get settingsKeyDecryptHint => 'AES-256 в Base64';
 
   @override
-  String get settingsKeysClear => 'Очистить ключи';
+  String get settingsKeysSave => 'Сохранить';
+
+  @override
+  String get settingsKeysClear => 'Очистить';
 
   @override
   String get settingsKeysSaved => 'Ключи сохранены';
@@ -403,7 +412,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsDiagnosticsTitle => 'Диагностика';
 
   @override
-  String get settingsDiagnosticsSubtitle => 'Задержка, статистика и отчёт';
+  String get settingsDiagnosticsSubtitle => 'Проверка сети, статус и отчёт';
+
+  @override
+  String get settingsActionOpen => 'Открыть';
+
+  @override
+  String get settingsActionConfigure => 'Настроить';
 
   @override
   String get settingsSectionAbout => 'О приложении';
@@ -989,7 +1004,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get realDelayTitle => 'Real-Delay (HTTP 204)';
 
   @override
-  String get realDelayMeasure => 'Измерить';
+  String get realDelaySectionTitle => 'Проверка соединения';
+
+  @override
+  String get realDelayReady => 'Замер отклика через активный VPN';
+
+  @override
+  String get realDelayProbing => 'Проверяем соединение…';
+
+  @override
+  String get realDelayMeasure => 'Проверить';
+
+  @override
+  String get realDelayRecheck => 'Проверить снова';
 
   @override
   String realDelayValue(int ms) {
@@ -997,13 +1024,13 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get realDelayFailed => 'Зонд недоступен';
+  String get realDelayFailed => 'Сервер не ответил на проверку';
 
   @override
-  String get realDelayNoTunnel => 'Подключитесь, чтобы измерить';
+  String get realDelayNoTunnel => 'Подключитесь к серверу, чтобы проверить';
 
   @override
-  String get telemetrySection => 'Телеметрия туннеля';
+  String get telemetrySection => 'Состояние туннеля';
 
   @override
   String get telemetryState => 'Состояние';
@@ -1045,6 +1072,11 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String telemetrySubscriptionValue(String provider, int nodes) {
     return '$provider · $nodes узл.';
+  }
+
+  @override
+  String telemetrySubscriptionNodesOnly(int nodes) {
+    return '$nodes узл.';
   }
 
   @override
@@ -1145,6 +1177,11 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String reportLineSubscription(String provider, int nodes) {
     return 'Подписка: $provider, узлов: $nodes';
+  }
+
+  @override
+  String reportLineSubscriptionNodesOnly(int nodes) {
+    return 'Подписка: узлов: $nodes';
   }
 
   @override
@@ -1484,9 +1521,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get popoverMoreNetworks => 'Текущая сеть и история';
 
   @override
-  String get popoverMoreReport => 'Подробный отчёт';
-
-  @override
   String get modeSimpleHint => 'Всё включается само, без сложных терминов';
 
   @override
@@ -1500,9 +1534,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get modeAdvancedShort => 'Расширенный';
-
-  @override
-  String get diagnosticsNotMeasured => 'Не измерено';
 
   @override
   String get routingSectionLists => 'Готовые списки';

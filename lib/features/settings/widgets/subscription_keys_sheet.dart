@@ -11,7 +11,7 @@ Future<void> showSubscriptionKeysSheet(BuildContext context) {
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: Theme.of(context).colorScheme.surface,
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -51,10 +51,11 @@ class SubscriptionKeysSheet extends StatelessWidget {
             ),
             Divider(
               height: 1,
-              indent: 20,
-              endIndent: 20,
+              indent: 16,
+              endIndent: 16,
               color: theme.dividerColor.withOpacity(0.3),
             ),
+            const SizedBox(height: 8),
             const SubscriptionKeysSection(),
           ],
         ),

@@ -370,23 +370,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'What goes through VPN and what stays direct';
 
   @override
-  String get settingsSectionSubscriptionKeys => 'Subscription keys';
+  String get settingsSectionSubscriptionKeys => 'Access keys (vpn://)';
+
+  @override
+  String get settingsKeysRowSubtitle => 'Only if issued by your provider';
 
   @override
   String get settingsKeysHint =>
-      'Base64 keys from your provider: the Ed25519 public key and the AES-256 key. If your provider uses HMAC, prefix the verification secret with hmac:.';
+      'Only needed for encrypted vpn:// links if issued by your provider. Leave blank for regular https:// subscriptions.';
 
   @override
   String get settingsKeyVerifyLabel => 'Signature verification key';
 
   @override
+  String get settingsKeyVerifyHint => 'Base64 Ed25519 or hmac:...';
+
+  @override
   String get settingsKeyDecryptLabel => 'Decryption key';
 
   @override
-  String get settingsKeysSave => 'Save keys';
+  String get settingsKeyDecryptHint => 'Base64 AES-256';
 
   @override
-  String get settingsKeysClear => 'Clear keys';
+  String get settingsKeysSave => 'Save';
+
+  @override
+  String get settingsKeysClear => 'Clear';
 
   @override
   String get settingsKeysSaved => 'Keys saved';
@@ -405,7 +414,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDiagnosticsTitle => 'Diagnostics';
 
   @override
-  String get settingsDiagnosticsSubtitle => 'Latency, stats and report';
+  String get settingsDiagnosticsSubtitle => 'Connection check, status & report';
+
+  @override
+  String get settingsActionOpen => 'Open';
+
+  @override
+  String get settingsActionConfigure => 'Configure';
 
   @override
   String get settingsSectionAbout => 'About';
@@ -993,7 +1008,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get realDelayTitle => 'Real-Delay (HTTP 204)';
 
   @override
-  String get realDelayMeasure => 'Measure';
+  String get realDelaySectionTitle => 'Connection check';
+
+  @override
+  String get realDelayReady => 'Measure response time via active VPN';
+
+  @override
+  String get realDelayProbing => 'Checking connection…';
+
+  @override
+  String get realDelayMeasure => 'Check';
+
+  @override
+  String get realDelayRecheck => 'Check again';
 
   @override
   String realDelayValue(int ms) {
@@ -1001,13 +1028,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get realDelayFailed => 'Probe unavailable';
+  String get realDelayFailed => 'Server did not respond';
 
   @override
-  String get realDelayNoTunnel => 'Connect to measure';
+  String get realDelayNoTunnel => 'Connect to a server to check';
 
   @override
-  String get telemetrySection => 'Tunnel telemetry';
+  String get telemetrySection => 'Tunnel status';
 
   @override
   String get telemetryState => 'State';
@@ -1049,6 +1076,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String telemetrySubscriptionValue(String provider, int nodes) {
     return '$provider · $nodes nodes';
+  }
+
+  @override
+  String telemetrySubscriptionNodesOnly(int nodes) {
+    return '$nodes nodes';
   }
 
   @override
@@ -1149,6 +1181,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String reportLineSubscription(String provider, int nodes) {
     return 'Subscription: $provider, nodes: $nodes';
+  }
+
+  @override
+  String reportLineSubscriptionNodesOnly(int nodes) {
+    return 'Subscription: nodes: $nodes';
   }
 
   @override
@@ -1487,9 +1524,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get popoverMoreNetworks => 'Current network and history';
 
   @override
-  String get popoverMoreReport => 'Detailed report';
-
-  @override
   String get modeSimpleHint => 'Everything is automatic, no technical terms';
 
   @override
@@ -1503,9 +1537,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modeAdvancedShort => 'Advanced';
-
-  @override
-  String get diagnosticsNotMeasured => 'Not measured';
 
   @override
   String get routingSectionLists => 'Ready-made lists';

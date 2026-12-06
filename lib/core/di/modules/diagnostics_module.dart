@@ -39,6 +39,9 @@ DiagnosticSnapshot buildDiagnosticSnapshot() {
   final subscription =
       ProviderRouting.resolve(service.routingNode)?.subscription ??
           sl<SubscriptionController>().subscription;
+  final providerName = subscription == null
+      ? null
+      : (subscription.branding?.appName ?? subscription.name).trim();
 
   return DiagnosticSnapshot(
     uiMode: sl<SettingsController>().mode,
@@ -48,7 +51,7 @@ DiagnosticSnapshot buildDiagnosticSnapshot() {
     metrics: connection.state.isActive ? connection.metrics : null,
     activeSplitRules: splitTunnel.activeRules.length,
     totalSplitRules: splitTunnel.rules.length,
-    providerName: subscription?.branding?.appName ?? subscription?.name,
+    providerName: providerName,
     subscriptionExpiresAt: subscription?.expireAt,
     subscriptionNodeCount: subscription?.nodes.length,
     developerMeta: subscription?.cabinet?.developerMeta,

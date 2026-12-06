@@ -24,8 +24,13 @@ ThemeData get darkTheme => ThemeData(
         // Основные цвета
         primary: AppColors.accentCool, // Brand
         onPrimary: AppColors.darkBackground,
-        secondary: AppColors.accentWarm, // Orange
-        tertiary: AppColors.accentCoolAlt, // Cyan
+        primaryContainer: AppColors.brandContainerDark,
+        onPrimaryContainer: AppColors.accentCool,
+        secondary: AppColors.accentCoolAlt,
+        onSecondary: AppColors.darkBackground,
+        secondaryContainer: AppColors.brandContainerDark,
+        onSecondaryContainer: AppColors.accentCool,
+        tertiary: AppColors.accentWarm,
 
         // Фоны
         surface: AppColors.darkSurface, // Карточки
@@ -85,13 +90,21 @@ ThemeData get darkTheme => ThemeData(
         ),
       ),
 
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
+
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.darkTextPrimary,
           side: const BorderSide(color: AppColors.darkBorder),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
@@ -159,8 +172,13 @@ ThemeData get lightTheme => ThemeData(
         // Основные цвета
         primary: AppColors.brandOnLight,
         onPrimary: AppColors.white,
-        secondary: AppColors.accentWarm,
-        tertiary: AppColors.accentCoolAlt,
+        primaryContainer: AppColors.brandContainerLight,
+        onPrimaryContainer: AppColors.brandOnLight,
+        secondary: AppColors.brandOnLight,
+        onSecondary: AppColors.white,
+        secondaryContainer: AppColors.brandContainerLight,
+        onSecondaryContainer: AppColors.brandOnLight,
+        tertiary: AppColors.accentWarm,
 
         // Фоны
         surface: AppColors.lightSurface,
@@ -221,13 +239,21 @@ ThemeData get lightTheme => ThemeData(
         ),
       ),
 
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
+
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.lightTextPrimary,
           side: const BorderSide(color: AppColors.lightBorder),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),

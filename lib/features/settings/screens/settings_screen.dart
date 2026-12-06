@@ -8,7 +8,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../diagnostics/controllers/diagnostics_controller.dart';
-import '../../diagnostics/widgets/diagnostics_popover.dart';
+import '../../diagnostics/widgets/diagnostics_sheet.dart';
 import '../../servers/controllers/network_roaming_controller.dart';
 import '../../servers/widgets/network_roaming_popover.dart';
 import '../../split_tunnel/controllers/split_tunnel_controller.dart';
@@ -67,7 +67,7 @@ class SettingsScreen extends StatelessWidget {
     final realDelay = diag.realDelayMs;
     final diagLabel = realDelay != null
         ? l10n.realDelayValue(realDelay)
-        : l10n.diagnosticsNotMeasured;
+        : l10n.settingsActionOpen;
 
     final divider = Divider(
       height: 1,
@@ -178,28 +178,37 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ],
 
-              // 3. ДЛЯ ПРОФИ (Диагностика и ваучеры — только в расширенном режиме)
+              // 3. ДЛЯ ПРОФИ (Диагностика и ключи доступа — только в расширенном режиме)
               if (settings.mode == UiExperienceMode.advanced) ...[
                 SettingsSection(title: l10n.settingsSectionAdvanced),
                 SettingsCard(
                   child: Column(
                     children: [
-                      SettingsPopoverRow(
-                        icon: Icons.monitor_heart_outlined,
+                      SettingsRow(
+                        leading: SettingsIconBadge(
+                          icon: Icons.monitor_heart_outlined,
+                          active: realDelay != null,
+                        ),
                         title: l10n.settingsDiagnosticsTitle,
                         subtitle: l10n.settingsDiagnosticsSubtitle,
-                        valueLabel: diagLabel,
-                        active: realDelay != null,
-                        onOpen: showDiagnosticsPopover,
+                        trailing: SettingsValuePill(
+                          label: diagLabel,
+                          icon: realDelay == null
+                              ? Icons.chevron_right_rounded
+                              : null,
+                          active: realDelay != null,
+                          onTap: () => showDiagnosticsSheet(context),
+                        ),
+                        onTap: () => showDiagnosticsSheet(context),
                       ),
                       divider,
                       SettingsRow(
                         leading:
                             const SettingsIconBadge(icon: Icons.key_rounded),
                         title: l10n.settingsSectionSubscriptionKeys,
-                        subtitle: l10n.settingsKeyVerifyLabel,
+                        subtitle: l10n.settingsKeysRowSubtitle,
                         trailing: SettingsValuePill(
-                          label: 'Base64', // l10n:ignore: технический термин
+                          label: l10n.settingsActionConfigure,
                           icon: Icons.chevron_right_rounded,
                           onTap: () => showSubscriptionKeysSheet(context),
                         ),

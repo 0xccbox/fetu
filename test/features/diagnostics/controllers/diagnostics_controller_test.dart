@@ -73,15 +73,19 @@ void main() {
       expect(controller.isProbing, isFalse);
     });
 
-    test('неудачный зонд: measured = true, результат null', () async {
+    test(
+        'неудачный зонд: measured = true, результат null и lastProbeFailed = true',
+        () async {
       final controller = DiagnosticsController(
         builder: DiagnosticReportBuilder(snapshotProvider: _snapshot),
         probe: RealDelayProbe(probeImpl: (_, __) async => null),
         isTunnelActive: () => true,
       );
 
+      expect(controller.isTunnelActive, isTrue);
       expect(await controller.measureRealDelay(), isTrue);
       expect(controller.realDelayMs, isNull);
+      expect(controller.lastProbeFailed, isTrue);
     });
   });
 }

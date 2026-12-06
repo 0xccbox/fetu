@@ -785,13 +785,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionSubscriptionKeys.
   ///
   /// In ru, this message translates to:
-  /// **'Ключи подписки'**
+  /// **'Ключи доступа (vpn://)'**
   String get settingsSectionSubscriptionKeys;
+
+  /// No description provided for @settingsKeysRowSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Только если провайдер выдал ключи'**
+  String get settingsKeysRowSubtitle;
 
   /// No description provided for @settingsKeysHint.
   ///
   /// In ru, this message translates to:
-  /// **'Ключи от провайдера в Base64: публичный Ed25519 и ключ AES-256. Если провайдер использует HMAC, добавьте hmac: перед секретом проверки подписи.'**
+  /// **'Нужны только для зашифрованных ссылок формата vpn://. Для обычных подписок https:// оставьте поля пустыми.'**
   String get settingsKeysHint;
 
   /// No description provided for @settingsKeyVerifyLabel.
@@ -800,22 +806,34 @@ abstract class AppLocalizations {
   /// **'Ключ проверки подписи'**
   String get settingsKeyVerifyLabel;
 
+  /// No description provided for @settingsKeyVerifyHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ed25519 в Base64 или hmac:...'**
+  String get settingsKeyVerifyHint;
+
   /// No description provided for @settingsKeyDecryptLabel.
   ///
   /// In ru, this message translates to:
   /// **'Ключ расшифровки'**
   String get settingsKeyDecryptLabel;
 
+  /// No description provided for @settingsKeyDecryptHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'AES-256 в Base64'**
+  String get settingsKeyDecryptHint;
+
   /// No description provided for @settingsKeysSave.
   ///
   /// In ru, this message translates to:
-  /// **'Сохранить ключи'**
+  /// **'Сохранить'**
   String get settingsKeysSave;
 
   /// No description provided for @settingsKeysClear.
   ///
   /// In ru, this message translates to:
-  /// **'Очистить ключи'**
+  /// **'Очистить'**
   String get settingsKeysClear;
 
   /// No description provided for @settingsKeysSaved.
@@ -851,8 +869,20 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDiagnosticsSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Задержка, статистика и отчёт'**
+  /// **'Проверка сети, статус и отчёт'**
   String get settingsDiagnosticsSubtitle;
+
+  /// No description provided for @settingsActionOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть'**
+  String get settingsActionOpen;
+
+  /// No description provided for @settingsActionConfigure.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настроить'**
+  String get settingsActionConfigure;
 
   /// No description provided for @settingsSectionAbout.
   ///
@@ -1874,11 +1904,35 @@ abstract class AppLocalizations {
   /// **'Real-Delay (HTTP 204)'**
   String get realDelayTitle;
 
+  /// No description provided for @realDelaySectionTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверка соединения'**
+  String get realDelaySectionTitle;
+
+  /// No description provided for @realDelayReady.
+  ///
+  /// In ru, this message translates to:
+  /// **'Замер отклика через активный VPN'**
+  String get realDelayReady;
+
+  /// No description provided for @realDelayProbing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверяем соединение…'**
+  String get realDelayProbing;
+
   /// No description provided for @realDelayMeasure.
   ///
   /// In ru, this message translates to:
-  /// **'Измерить'**
+  /// **'Проверить'**
   String get realDelayMeasure;
+
+  /// No description provided for @realDelayRecheck.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить снова'**
+  String get realDelayRecheck;
 
   /// No description provided for @realDelayValue.
   ///
@@ -1889,19 +1943,19 @@ abstract class AppLocalizations {
   /// No description provided for @realDelayFailed.
   ///
   /// In ru, this message translates to:
-  /// **'Зонд недоступен'**
+  /// **'Сервер не ответил на проверку'**
   String get realDelayFailed;
 
   /// No description provided for @realDelayNoTunnel.
   ///
   /// In ru, this message translates to:
-  /// **'Подключитесь, чтобы измерить'**
+  /// **'Подключитесь к серверу, чтобы проверить'**
   String get realDelayNoTunnel;
 
   /// No description provided for @telemetrySection.
   ///
   /// In ru, this message translates to:
-  /// **'Телеметрия туннеля'**
+  /// **'Состояние туннеля'**
   String get telemetrySection;
 
   /// No description provided for @telemetryState.
@@ -1975,6 +2029,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{provider} · {nodes} узл.'**
   String telemetrySubscriptionValue(String provider, int nodes);
+
+  /// No description provided for @telemetrySubscriptionNodesOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'{nodes} узл.'**
+  String telemetrySubscriptionNodesOnly(int nodes);
 
   /// No description provided for @telemetryNoValue.
   ///
@@ -2125,6 +2185,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Подписка: {provider}, узлов: {nodes}'**
   String reportLineSubscription(String provider, int nodes);
+
+  /// No description provided for @reportLineSubscriptionNodesOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка: узлов: {nodes}'**
+  String reportLineSubscriptionNodesOnly(int nodes);
 
   /// No description provided for @reportLineSubscriptionExpires.
   ///
@@ -2726,12 +2792,6 @@ abstract class AppLocalizations {
   /// **'Текущая сеть и история'**
   String get popoverMoreNetworks;
 
-  /// No description provided for @popoverMoreReport.
-  ///
-  /// In ru, this message translates to:
-  /// **'Подробный отчёт'**
-  String get popoverMoreReport;
-
   /// No description provided for @modeSimpleHint.
   ///
   /// In ru, this message translates to:
@@ -2761,12 +2821,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Расширенный'**
   String get modeAdvancedShort;
-
-  /// No description provided for @diagnosticsNotMeasured.
-  ///
-  /// In ru, this message translates to:
-  /// **'Не измерено'**
-  String get diagnosticsNotMeasured;
 
   /// No description provided for @routingSectionLists.
   ///
