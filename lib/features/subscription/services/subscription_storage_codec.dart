@@ -1,4 +1,4 @@
-/// Кодек хранения подписок и расшифровки `vpn://`-ваучеров.
+/// Кодек хранения подписок, санитизации URL и маппинга ошибок.
 ///
 /// Выделен из [SubscriptionController] для соблюдения SRP и лимита строк (AGENTS.md #1).
 library;
@@ -7,27 +7,10 @@ import 'dart:convert';
 
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
-import '../../settings/models/subscription_keys.dart';
-import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import 'subscription_fetcher.dart';
 import 'subscription_parser.dart';
 import 'vpn_subscription_url.dart';
-
-/// Ошибка ключей `vpn://`-подписки (код для UI + debug-текст).
-class VpnKeysException implements Exception {
-  /// Создаёт исключение ключей.
-  const VpnKeysException(this.code, this.debugMessage);
-
-  /// Код ошибки для локализации.
-  final SubscriptionError code;
-
-  /// Debug-сообщение.
-  final String debugMessage;
-
-  @override
-  String toString() => debugMessage;
-}
 
 /// Запись подписки, прочитанная из [KeyValueStorage].
 class StoredSubscriptionRecord {
@@ -59,10 +42,6 @@ class StoredSubscriptionRecord {
 /// Утилиты хранения подписок, санитизации URL и маппинга ошибок.
 class SubscriptionStorageCodec {
   const SubscriptionStorageCodec._();
-
-  /// Является ли строка `vpn://`-ваучером.
-  static bool isVpnVoucher(String value) =>
-      value.trimLeft().toLowerCase().startsWith('vpn://');
 
   /// Читает сохранённую запись подписки из [storage].
   static StoredSubscriptionRecord? decodeRecord(String? rawJson) {
@@ -123,50 +102,6 @@ class SubscriptionStorageCodec {
           'raw': raw,
         }),
       );
-
-  /// Расшифровывает и парсит `vpn://`-подписку с ключами из [keys].
-  static Future<Subscription> parseVpnVoucher(
-    String vpnUrl,
-    SubscriptionKeys keys,
-  ) async {
-    final verifyKeyB64 = keys.verifyKeyMaterial;
-    final decryptKeyB64 = keys.decryptKey?.trim();
-    if ((verifyKeyB64 == null || verifyKeyB64.isEmpty) ||
-        (decryptKeyB64 == null || decryptKeyB64.isEmpty)) {
-      throw const VpnKeysException(
-        SubscriptionError.noKeys,
-        'Ключи vpn:// не настроены',
-      );
-    }
-
-    final verifyKey = _decodeKey(verifyKeyB64);
-    final decryptKey = _decodeKey(decryptKeyB64);
-    if (verifyKey == null ||
-        verifyKey.isEmpty ||
-        (!keys.usesHmac && verifyKey.length != 32) ||
-        decryptKey == null ||
-        decryptKey.length != 32) {
-      throw const VpnKeysException(
-        SubscriptionError.invalidKey,
-        'Некорректный ключ подписки',
-      );
-    }
-
-    return SubscriptionParser.parseVpnUrl(
-      vpnUrl,
-      ed25519PublicKey: keys.usesHmac ? null : verifyKey,
-      hmacKey: keys.usesHmac ? verifyKey : null,
-      aesKey: decryptKey,
-    );
-  }
-
-  static List<int>? _decodeKey(String base64Value) {
-    try {
-      return VpnSubscriptionUrl.decodeBase64(base64Value);
-    } catch (_) {
-      return null;
-    }
-  }
 
   /// Очищает и дедуплицирует список URL, исключая [exclude].
   static List<String> sanitizeUrls(

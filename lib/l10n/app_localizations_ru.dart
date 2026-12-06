@@ -368,44 +368,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSplitSubtitle => 'Что идёт через VPN, а что напрямую';
 
   @override
-  String get settingsSectionSubscriptionKeys => 'Ключи доступа (vpn://)';
-
-  @override
-  String get settingsKeysRowSubtitle => 'Только если провайдер выдал ключи';
-
-  @override
-  String get settingsKeysHint =>
-      'Нужны только для зашифрованных ссылок формата vpn://. Для обычных подписок https:// оставьте поля пустыми.';
-
-  @override
-  String get settingsKeyVerifyLabel => 'Ключ проверки подписи';
-
-  @override
-  String get settingsKeyVerifyHint => 'Ed25519 в Base64 или hmac:...';
-
-  @override
-  String get settingsKeyDecryptLabel => 'Ключ расшифровки';
-
-  @override
-  String get settingsKeyDecryptHint => 'AES-256 в Base64';
-
-  @override
-  String get settingsKeysSave => 'Сохранить';
-
-  @override
-  String get settingsKeysClear => 'Очистить';
-
-  @override
-  String get settingsKeysSaved => 'Ключи сохранены';
-
-  @override
-  String get settingsKeysCleared => 'Ключи удалены';
-
-  @override
-  String get settingsKeysInvalid =>
-      'Проверьте ключи: ожидаются корректные Base64-строки (32 байта)';
-
-  @override
   String get settingsSectionAdvanced => 'Для профи';
 
   @override
@@ -416,9 +378,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsActionOpen => 'Открыть';
-
-  @override
-  String get settingsActionConfigure => 'Настроить';
 
   @override
   String get settingsSectionAbout => 'О приложении';
@@ -973,10 +932,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subErrorSaveFailed => 'Не удалось сохранить подписку';
-
-  @override
-  String get subErrorNoKeys =>
-      'Ключи для vpn://-подписки не заданы — настройте их в «Настройках»';
 
   @override
   String get subErrorInvalidKey =>

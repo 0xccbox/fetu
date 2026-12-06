@@ -10,7 +10,6 @@ library;
 
 import 'package:fetu/l10n/app_localizations.dart';
 
-import '../../../core/constants/settings_constants.dart';
 import '../../../core/constants/split_tunnel_constants.dart';
 import '../../connection/models/connection_error.dart';
 import '../../connection/models/connection_state.dart';
@@ -160,8 +159,4 @@ abstract final class UxTerminologyTranslator {
         SplitTunnelError.invalidCidr => l10n.splitErrorInvalidCidr,
         SplitTunnelError.reloadFailed => l10n.splitErrorReloadFailed,
       };
-
-  /// Длина ключа подписки для сообщений об ошибках ключей.
-  static const int subscriptionKeyLength =
-      SettingsConstants.subscriptionKeyLengthBytes;
 }

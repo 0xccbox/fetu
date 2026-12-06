@@ -30,9 +30,6 @@ enum SubscriptionError {
   /// Не удалось сохранить подписку.
   saveFailed,
 
-  /// Ключи vpn:// не настроены.
-  noKeys,
-
   /// Ключ подписки некорректен.
   invalidKey,
 

@@ -1,12 +1,9 @@
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
-import 'package:fetu/features/settings/models/subscription_keys.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
-import 'package:fetu/features/settings/services/subscription_key_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../helpers/fake_secure_storage.dart';
 import '../../../helpers/test_storage.dart';
 
 void main() {
@@ -98,54 +95,6 @@ void main() {
       await second.initialize();
 
       expect(second.language, AppLanguageMode.ru);
-    });
-
-    test('ключи: валидный Base64 сохраняется, мусор отклоняется', () async {
-      final controller = SettingsController(
-        service: SettingsService(storage: TestStorage()),
-        keyStore: SubscriptionKeyStore(storage: FakeSecureStorage()),
-      );
-
-      final saved = await controller.saveKeys(
-        const SubscriptionKeys(
-          verifyKey: 'dmVyaWZ5LWtleS0zMi1ieXRlcy1hYmNkZWY=',
-          decryptKey: 'ZGVjcnlwdC1rZXktMzItYnl0ZXMtYWJjZGVm',
-        ),
-      );
-      expect(saved, isTrue);
-
-      final invalid = await controller.saveKeys(
-        const SubscriptionKeys(verifyKey: 'не-base64!!!'),
-      );
-      expect(invalid, isFalse);
-      expect(controller.errorMessage, isNotNull);
-    });
-
-    test('ключи: clear очищает хранилище', () async {
-      final controller = SettingsController(
-        service: SettingsService(storage: TestStorage()),
-        keyStore: SubscriptionKeyStore(storage: FakeSecureStorage()),
-      );
-
-      await controller.saveKeys(
-        const SubscriptionKeys(verifyKey: 'dmVyaWZ5a2V5'),
-      );
-      await controller.clearKeys();
-
-      expect((await controller.loadKeys()).isEmpty, isTrue);
-    });
-
-    test('без keyStore: saveKeys проходит, loadKeys — пусто', () async {
-      final controller = SettingsController(
-        service: SettingsService(storage: TestStorage()),
-        keyStore: null,
-      );
-
-      expect((await controller.loadKeys()).isEmpty, isTrue);
-      expect(
-        await controller.saveKeys(const SubscriptionKeys()),
-        isTrue,
-      );
     });
   });
 }

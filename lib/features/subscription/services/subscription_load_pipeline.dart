@@ -7,7 +7,6 @@ library;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../settings/models/subscription_keys.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import 'subscription_fetcher.dart';
@@ -52,34 +51,16 @@ typedef LoadErrorInfo = ({String message, SubscriptionError code});
 
 /// Шаги конвейера загрузки подписки.
 abstract final class SubscriptionLoadPipeline {
-  /// Разбирает [fetched]: vpn://-ваучер расшифровывается ключами из
-  /// [keysProvider], остальное — JSON или список URI. [url] — адрес, по
+  /// Разбирает [fetched]: JSON или список URI. [url] — адрес, по
   /// которому подписку запрашивали.
   ///
-  /// Throws: `VpnKeysException`, `SubscriptionParseException`.
+  /// Throws: `SubscriptionParseException`.
   static Future<ParsedSubscriptionLoad> parse(
     SubscriptionFetchResult fetched, {
     required String? url,
-    Future<SubscriptionKeys> Function()? keysProvider,
   }) async {
     final raw = fetched.body;
-    final isVoucher = SubscriptionStorageCodec.isVpnVoucher(raw);
-
-    final Subscription parsed;
-    if (isVoucher) {
-      if (keysProvider == null) {
-        throw const VpnKeysException(
-          SubscriptionError.noKeys,
-          'Ключи vpn:// не настроены',
-        );
-      }
-      parsed = await SubscriptionStorageCodec.parseVpnVoucher(
-        raw,
-        await keysProvider(),
-      );
-    } else {
-      parsed = await SubscriptionParser.parse(raw);
-    }
+    final parsed = await SubscriptionParser.parse(raw);
 
     final updateUrl = parsed.update?.url.isNotEmpty == true
         ? VpnSubscriptionUrl.sanitizeUrl(parsed.update!.url)
@@ -103,7 +84,7 @@ abstract final class SubscriptionLoadPipeline {
       subscription: parsed,
       subscriptionUrl: subscriptionUrl,
       fallbackUrls: fallbackUrls,
-      isRawUriList: !raw.trimLeft().startsWith('{') && !isVoucher,
+      isRawUriList: !raw.trimLeft().startsWith('{'),
       raw: raw,
       headerIntervalSeconds: fetched.profileUpdateIntervalSeconds,
     );
@@ -134,9 +115,6 @@ abstract final class SubscriptionLoadPipeline {
             'Сеть недоступна или сервер подписки не ответил', // l10n:ignore: debug
         code: SubscriptionError.network,
       );
-    }
-    if (error is VpnKeysException) {
-      return (message: error.debugMessage, code: error.code);
     }
     _log('load failed: ${error.runtimeType}');
     return (

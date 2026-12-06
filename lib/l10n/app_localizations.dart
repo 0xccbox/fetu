@@ -782,78 +782,6 @@ abstract class AppLocalizations {
   /// **'Что идёт через VPN, а что напрямую'**
   String get settingsSplitSubtitle;
 
-  /// No description provided for @settingsSectionSubscriptionKeys.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ключи доступа (vpn://)'**
-  String get settingsSectionSubscriptionKeys;
-
-  /// No description provided for @settingsKeysRowSubtitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Только если провайдер выдал ключи'**
-  String get settingsKeysRowSubtitle;
-
-  /// No description provided for @settingsKeysHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Нужны только для зашифрованных ссылок формата vpn://. Для обычных подписок https:// оставьте поля пустыми.'**
-  String get settingsKeysHint;
-
-  /// No description provided for @settingsKeyVerifyLabel.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ключ проверки подписи'**
-  String get settingsKeyVerifyLabel;
-
-  /// No description provided for @settingsKeyVerifyHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ed25519 в Base64 или hmac:...'**
-  String get settingsKeyVerifyHint;
-
-  /// No description provided for @settingsKeyDecryptLabel.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ключ расшифровки'**
-  String get settingsKeyDecryptLabel;
-
-  /// No description provided for @settingsKeyDecryptHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'AES-256 в Base64'**
-  String get settingsKeyDecryptHint;
-
-  /// No description provided for @settingsKeysSave.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сохранить'**
-  String get settingsKeysSave;
-
-  /// No description provided for @settingsKeysClear.
-  ///
-  /// In ru, this message translates to:
-  /// **'Очистить'**
-  String get settingsKeysClear;
-
-  /// No description provided for @settingsKeysSaved.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ключи сохранены'**
-  String get settingsKeysSaved;
-
-  /// No description provided for @settingsKeysCleared.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ключи удалены'**
-  String get settingsKeysCleared;
-
-  /// No description provided for @settingsKeysInvalid.
-  ///
-  /// In ru, this message translates to:
-  /// **'Проверьте ключи: ожидаются корректные Base64-строки (32 байта)'**
-  String get settingsKeysInvalid;
-
   /// No description provided for @settingsSectionAdvanced.
   ///
   /// In ru, this message translates to:
@@ -877,12 +805,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Открыть'**
   String get settingsActionOpen;
-
-  /// No description provided for @settingsActionConfigure.
-  ///
-  /// In ru, this message translates to:
-  /// **'Настроить'**
-  String get settingsActionConfigure;
 
   /// No description provided for @settingsSectionAbout.
   ///
@@ -1849,12 +1771,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось сохранить подписку'**
   String get subErrorSaveFailed;
-
-  /// No description provided for @subErrorNoKeys.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ключи для vpn://-подписки не заданы — настройте их в «Настройках»'**
-  String get subErrorNoKeys;
 
   /// No description provided for @subErrorInvalidKey.
   ///
