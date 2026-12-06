@@ -1,0 +1,23 @@
+# Fetu VPN
+
+> Cross-platform adaptive VPN client for Android, Android TV, and Windows built with Flutter and sing-box 1.14+.
+
+Fetu VPN connects using user-supplied subscription links (`vless://`, `hysteria2://`, `ss://`, Base64, Fetu Subscription JSON v2, or encrypted `vpn://subscribe` vouchers) with zero hardcoded servers in the application binary.
+
+## Primary Links
+- GitHub Repository: https://github.com/0xccbox/fetu
+- Official Website: https://0xccbox.github.io/fetu/
+- Latest Releases (Android APK, Windows Installer EXE, Windows Portable ZIP): https://github.com/0xccbox/fetu/releases/latest
+- English Documentation: https://github.com/0xccbox/fetu/blob/main/README.md
+- Russian Documentation: https://github.com/0xccbox/fetu/blob/main/README.ru.md
+- Architecture Guide: https://github.com/0xccbox/fetu/blob/main/ARCHITECTURE.md
+- Provider API Specification (JSON v2 / .srs / AES-256-GCM / Ed25519): https://github.com/0xccbox/fetu/blob/main/PROVIDERS_API.md
+- License (GNU GPL v3 / Dual Commercial): https://github.com/0xccbox/fetu/blob/main/LICENSE
+
+## Core Technical Features
+- Real Kill Switch: Android unrestricted blackhole TUN (`0.0.0.0/0`, `::/0`) and Windows system service dynamic WFP filters (`FWPM_SESSION_FLAG_DYNAMIC`) surviving core crashes, plus explicit Direct-mode status when service filters are absent.
+- Leak Protection: WebRTC/STUN blocking (`protocol: stun -> reject`), encrypted DNS lookups via `tunnel-resolver`, zero IPv6/plaintext ISP DNS leaks.
+- DNS Catalog & Failover: 35+ preconfigured encrypted DNS presets (AdGuard DNS Knowledge Base, Cloudflare, Quad9, Mullvad, NextDNS, custom DoH/DoT/DoQ/DoH3/IP) using `sing-box` 1.14 `evaluate`/`respond` fallback and explicit priority modes (`alwaysSelected` vs `subscriptionFirst`).
+- Captive Portal Support: Automatic Wi-Fi portal detection during roaming, automatic pause when Kill Switch is disabled, explicit one-tap consent pause when Kill Switch is enabled, and automatic tunnel restoration.
+- Failover & Roaming: Network-loss-aware health monitor, bypass-TUN physical TCP canary probes, multi-URL health probes, core warning telemetry (`core_warn:`), post-switch traffic verification, and Zero-Drop Live Reload (`reloadConfig`).
+- Split Tunneling & TV Sharing: 3-layer routing with binary `.srs` rule sets (`ETag`/`SHA-256`/LKG cache), Android TV Leanback UI, and encrypted QR code phone-to-TV subscription transfer.

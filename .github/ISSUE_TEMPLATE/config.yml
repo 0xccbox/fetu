@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & Discussions
+    url: https://github.com/0xccbox/fetu/discussions
+    about: Ask questions, share setup tips, or discuss provider integrations.
+  - name: Security Vulnerability
+    url: https://github.com/0xccbox/fetu/security/advisories/new
+    about: Report Kill Switch, DNS, IP/WebRTC leaks, or privilege issues privately.

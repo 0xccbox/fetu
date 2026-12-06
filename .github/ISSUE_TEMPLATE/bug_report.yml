@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report a bug, connection failure, DNS/Kill Switch leak, or UI issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Please do **not** paste private subscription URLs, UUIDs, passwords, or real IP addresses.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - Android TV
+        - Windows (Installer)
+        - Windows (Portable)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App Version / Release Tag
+      placeholder: "e.g. v1.0.2"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Enable Kill Switch / select DNS preset
+        2. Connect over Wi-Fi / LTE
+        3. Observe...
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Sanitized Diagnostic Info (optional)
+      description: Redact any server domains/tokens before pasting.

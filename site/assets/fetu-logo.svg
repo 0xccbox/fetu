@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" fill="none">
+  <defs>
+    <linearGradient id="fetu-bg" x1="4" y1="4" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#121926" />
+      <stop offset="100%" stop-color="#0B0E14" />
+    </linearGradient>
+    <linearGradient id="fetu-route" x1="25.3" y1="48.8" x2="72" y2="66.1" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4" />
+      <stop offset="100%" stop-color="#1FCFA3" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M28,4H80C93.25,4 104,14.75 104,28V80C104,93.25 93.25,104 80,104H28C14.75,104 4,93.25 4,80V28C4,14.75 14.75,4 28,4Z"
+    fill="url(#fetu-bg)"
+    stroke="#243044"
+    stroke-width="1.5"
+  />
+  <g transform="translate(54 54) scale(0.94) translate(-54 -54)">
+    <path
+      d="M34.5,34C34.5,29.0 38.5,25 43.5,25L80.5,25L71.0,36.5L46.0,36.5L46.0,44.5L34.5,49.5Z"
+      fill="#F8FAFC"
+    />
+    <path
+      d="M34.5,68.4L46.0,63.4L46.0,78.5C46.0,81.0 44.0,83 41.5,83L39.0,83C36.5,83 34.5,81.0 34.5,78.5Z"
+      fill="#F8FAFC"
+    />
+    <path
+      d="M27.0,57.1L44.7,49.4C45.6,49.0 46.5,48.8 47.5,48.8L72.0,48.8L64.0,58.8L46.7,58.8L29.9,66.1C27.7,67.0 25.3,65.5 25.3,63.1L25.3,60.0C25.3,58.7 26.0,57.6 27.0,57.1Z"
+      fill="url(#fetu-route)"
+    />
+  </g>
+</svg>
