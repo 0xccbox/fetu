@@ -45,6 +45,10 @@ class SubscriptionConstants {
   /// даже если провайдер указал больший `max_size_kb` в подписке.
   static const int srsHardMaxSizeKb = 15360;
 
+  /// Жёсткий потолок размера одного `.srs`-набора на iOS (КБ) из-за лимита
+  /// памяти NetworkExtension (15–50 МБ на весь процесс PacketTunnel).
+  static const int srsIosMaxSizeKb = 2048;
+
   /// Максимальное число зеркал скачивания на один `.srs`-набор.
   static const int srsMaxMirrors = 6;
 

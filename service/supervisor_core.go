@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,7 +12,10 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
+
+const coreCheckTimeout = 5 * time.Second
 
 // execProcess — запущенный процесс sing-box с безопасным чтением stdout/stderr.
 type execProcess struct {
@@ -24,7 +28,22 @@ func (p *execProcess) Kill() error {
 	if p.cmd.Process == nil {
 		return nil
 	}
-	return p.cmd.Process.Kill()
+	return killProcess(p.cmd)
+}
+
+// checkExec проверяет конфигурацию через `sing-box check -c stdin` до остановки
+// работающего туннеля. Содержимое stderr не пробрасывается наружу (правило 16).
+func checkExec(corePath string, config []byte) error {
+	ctx, cancel := context.WithTimeout(context.Background(), coreCheckTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, corePath, "check", "-c", "stdin")
+	cmd.Dir = filepath.Dir(corePath)
+	cmd.Stdin = bytes.NewReader(config)
+	configureCmd(cmd)
+	if err := cmd.Run(); err != nil {
+		return errInvalidConfig
+	}
+	return nil
 }
 
 func (p *execProcess) Done() <-chan struct{} { return p.done }
@@ -171,6 +190,23 @@ func clashGet(port int, secret, path string) (*http.Response, error) {
 	}
 	request.Header.Set("Authorization", "Bearer "+secret)
 	return clashClient.Do(request)
+}
+
+// clashResetConnections закрывает зависшие после сна сокеты через `DELETE /connections`
+// (sing-box вызывает CloseAllConnections + ResetNetwork).
+func clashResetConnections(port int, secret string) bool {
+	url := fmt.Sprintf("http://%s:%d%s", clashHost, port, trafficRequestPath)
+	request, err := http.NewRequest(http.MethodDelete, url, nil)
+	if err != nil {
+		return false
+	}
+	request.Header.Set("Authorization", "Bearer "+secret)
+	response, err := clashClient.Do(request)
+	if err != nil {
+		return false
+	}
+	_ = response.Body.Close()
+	return response.StatusCode >= 200 && response.StatusCode < 300
 }
 
 func clashReady(port int, secret string) bool {

@@ -9,11 +9,12 @@ import (
 )
 
 type stubKillSwitch struct {
-	armed      bool
-	armCalls   int
+	armed       bool
+	unsupported bool
+	armCalls    int
 	disarmCalls int
-	lastAlias  string
-	lastLAN    bool
+	lastAlias   string
+	lastLAN     bool
 }
 
 func (s *stubKillSwitch) Arm(_ string, tunAlias string, allowLAN bool) error {
@@ -36,6 +37,8 @@ func (s *stubKillSwitch) Disarm() error {
 }
 
 func (s *stubKillSwitch) IsArmed() bool { return s.armed }
+
+func (s *stubKillSwitch) Supported() bool { return !s.unsupported }
 
 type stubProber struct {
 	supported bool

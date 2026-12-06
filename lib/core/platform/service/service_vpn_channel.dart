@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 
@@ -12,6 +13,7 @@ import '../../network/http_connection_pool.dart';
 import '../vpn_method_channel.dart';
 import '../windows/windows_core_config.dart';
 import 'service_endpoint.dart';
+import 'service_event_stream.dart';
 
 /// Коды [VpnChannelException], которые возвращает клиент службы.
 abstract final class ServiceErrorCodes {
@@ -40,17 +42,23 @@ class ServiceVpnChannel implements VpnMethodChannel {
   final _statusController = StreamController<NativeVpnStatus>.broadcast();
   final _metricsController = StreamController<NativeVpnMetrics>.broadcast();
   final _errorController = StreamController<String>.broadcast();
+  final _snapshotTracker = ServiceSnapshotTracker();
 
-  Timer? _poller;
+  late final ServiceEventStream _monitor = ServiceEventStream(
+    dio: _dio,
+    readEndpoint: _readEndpoint,
+    fetchState: () => _tryRequest('GET', ServiceConstants.statePath),
+    shouldSkipSnapshot: () => _activeOperations > 0,
+    onSnapshot: _applySnapshot,
+  );
+
   NativeVpnStatus _status = NativeVpnStatus.disconnected;
-  NativeVpnMetrics? _lastMetrics;
-  int? _lastDown;
-  int? _lastUp;
-  DateTime? _lastAt;
-  bool _polling = false;
   int _activeOperations = 0;
-  int _lastCoreErrorSeq = 0;
   bool _killSwitchEnabled = false;
+  bool _serviceReachable = false;
+  bool _killSwitchSupported = false;
+  bool _suspended = false;
+  String? _lastGoodConfig;
   Future<void> _operationChain = Future<void>.value();
 
   /// Создаёт канал; параметры нужны только для тестов.
@@ -70,16 +78,17 @@ class ServiceVpnChannel implements VpnMethodChannel {
   @override
   Stream<String> get errorStream => _errorController.stream;
 
-  bool _serviceReachable = false;
-
   @override
-  bool get supportsPostCrashKillSwitch => _serviceReachable;
+  bool get supportsPostCrashKillSwitch =>
+      _serviceReachable && _killSwitchSupported;
 
   /// Установлена ли и отвечает ли служба.
   @override
   Future<bool> isVpnAvailable() async {
     final reply = await _tryRequest('GET', ServiceConstants.pingPath);
     _serviceReachable = reply != null && reply['core'] == true;
+    final ksRaw = reply?['killSwitchSupported'];
+    _killSwitchSupported = ksRaw is bool ? ksRaw : Platform.isWindows;
     return _serviceReachable;
   }
 
@@ -97,7 +106,7 @@ class ServiceVpnChannel implements VpnMethodChannel {
     _validateJson(configJson);
     await _exclusive(() async {
       if (killSwitchEnabled != null) _killSwitchEnabled = killSwitchEnabled;
-      _lastCoreErrorSeq = 0;
+      _snapshotTracker.resetAll();
       _setStatus(NativeVpnStatus.connecting);
       try {
         await _post(
@@ -109,15 +118,17 @@ class ServiceVpnChannel implements VpnMethodChannel {
         _setStatus(NativeVpnStatus.error);
         rethrow;
       }
+      _lastGoodConfig = configJson;
       _setStatus(NativeVpnStatus.connected);
-      _startPolling();
+      _startMonitoring();
     });
   }
 
   @override
   Future<void> disconnect() => _exclusive(() async {
         _setStatus(NativeVpnStatus.disconnecting);
-        _stopPolling();
+        _stopMonitoring();
+        _lastGoodConfig = null;
         try {
           await _post(ServiceConstants.disconnectPath, null);
         } on VpnChannelException catch (e) {
@@ -153,8 +164,9 @@ class ServiceVpnChannel implements VpnMethodChannel {
           rethrow;
         }
       }
+      _lastGoodConfig = configJson;
       _setStatus(NativeVpnStatus.connected);
-      _startPolling();
+      _startMonitoring();
     });
   }
 
@@ -162,14 +174,16 @@ class ServiceVpnChannel implements VpnMethodChannel {
   Future<NativeVpnStatus> getStatus() async {
     final reply = await _tryRequest('GET', ServiceConstants.statePath);
     if (reply != null) {
+      final ksRaw = reply['killSwitchSupported'];
+      if (ksRaw is bool) _killSwitchSupported = ksRaw;
       _status = NativeVpnStatus.fromString(reply['status'] as String? ?? '');
-      if (_status == NativeVpnStatus.connected) _startPolling();
+      if (_status == NativeVpnStatus.connected) _startMonitoring();
     }
     return _status;
   }
 
   @override
-  Future<NativeVpnMetrics?> getMetrics() async => _lastMetrics;
+  Future<NativeVpnMetrics?> getMetrics() async => _snapshotTracker.lastMetrics;
 
   /// У системной службы desktop нет системного уведомления Android — no-op.
   @override
@@ -210,7 +224,7 @@ class ServiceVpnChannel implements VpnMethodChannel {
       final active = reply['killSwitchActive'] == true ||
           reply['error'] == 'kill_switch_active';
       if (active) {
-        _stopPolling();
+        _stopMonitoring();
         _setStatus(NativeVpnStatus.error);
       }
       return active;
@@ -258,8 +272,54 @@ class ServiceVpnChannel implements VpnMethodChannel {
   Future<bool> isUnderlyingCaptivePortal() async => false;
 
   @override
+  Future<void> onSystemSuspend() async {
+    _suspended = true;
+    _stopMonitoring(clearMetrics: false);
+  }
+
+  @override
+  Future<void> onSystemResume() => _exclusive(() async {
+        _suspended = false;
+        if (_status != NativeVpnStatus.connected) return;
+        try {
+          final reply = await _request('POST', ServiceConstants.wakePath);
+          _applySnapshot(reply);
+          if (_status == NativeVpnStatus.connected) _startMonitoring();
+          return;
+        } on VpnChannelException {
+          // Старая версия службы без /v1/wake или ядро зависло: проверяем ниже.
+        }
+        final state = await _tryRequest('GET', ServiceConstants.statePath);
+        if (state != null) {
+          final status =
+              NativeVpnStatus.fromString(state['status'] as String? ?? '');
+          if (status == NativeVpnStatus.connected) {
+            _applySnapshot(state);
+            _startMonitoring();
+            return;
+          }
+        }
+        final fallback = _lastGoodConfig;
+        if (fallback == null) {
+          _setStatus(NativeVpnStatus.error);
+          return;
+        }
+        try {
+          await _post(
+            ServiceConstants.connectPath,
+            fallback,
+            killSwitch: _killSwitchEnabled,
+          );
+          _setStatus(NativeVpnStatus.connected);
+          _startMonitoring();
+        } on Object {
+          _setStatus(NativeVpnStatus.error);
+        }
+      });
+
+  @override
   void dispose() {
-    _stopPolling();
+    _stopMonitoring();
     _statusController.close();
     _metricsController.close();
     _errorController.close();
@@ -282,7 +342,11 @@ class ServiceVpnChannel implements VpnMethodChannel {
   /// Android-значения конфликтуют с другими VPN-клиентами на ПК.
   String _forDesktop(String configJson) {
     try {
-      return WindowsCoreConfig.adapt(configJson);
+      return WindowsCoreConfig.adapt(
+        configJson,
+        strictRoute: _killSwitchEnabled ? true : null,
+        tunInterfaceName: Platform.isMacOS ? '' : null,
+      );
     } on FormatException catch (e) {
       throw VpnChannelException(
         'Invalid JSON configuration: ${e.message}',
@@ -389,93 +453,31 @@ class ServiceVpnChannel implements VpnMethodChannel {
         _ => ServiceErrorCodes.startFailed,
       };
 
-  void _startPolling() {
-    if (_poller != null) return;
-    _lastDown = null;
-    _poller = Timer.periodic(
-      ServiceConstants.pollInterval,
-      (_) => unawaited(_poll()),
+  void _startMonitoring() {
+    if (_suspended) return;
+    _snapshotTracker.resetMetrics(clearLast: false);
+    _monitor.start();
+  }
+
+  void _stopMonitoring({bool clearMetrics = true}) {
+    _monitor.stop();
+    _snapshotTracker.resetMetrics(clearLast: clearMetrics);
+  }
+
+  void _applySnapshot(Map<String, dynamic> reply) {
+    _snapshotTracker.processSnapshot(
+      reply,
+      currentStatus: _status,
+      onKillSwitchSupported: (supported) => _killSwitchSupported = supported,
+      onStatus: _setStatus,
+      onError: (msg) {
+        if (!_errorController.isClosed) _errorController.add(msg);
+      },
+      onMetrics: (metrics) {
+        if (!_metricsController.isClosed) _metricsController.add(metrics);
+      },
+      onTerminalState: () => _stopMonitoring(),
     );
-  }
-
-  void _stopPolling() {
-    _poller?.cancel();
-    _poller = null;
-    _lastMetrics = null;
-  }
-
-  Future<void> _poll() async {
-    if (_polling || _activeOperations > 0) return;
-    _polling = true;
-    try {
-      final reply = await _tryRequest('GET', ServiceConstants.statePath);
-      if (reply == null) return;
-      final status =
-          NativeVpnStatus.fromString(reply['status'] as String? ?? '');
-      if (status == NativeVpnStatus.disconnected &&
-          _status != NativeVpnStatus.disconnected) {
-        _stopPolling();
-        _setStatus(NativeVpnStatus.disconnected);
-        return;
-      }
-      final coreSeq = (reply['coreErrorSeq'] as num?)?.toInt() ?? 0;
-      final coreError = reply['coreError'] as String?;
-      if (coreSeq > _lastCoreErrorSeq) {
-        _lastCoreErrorSeq = coreSeq;
-        if (coreError != null &&
-            coreError.isNotEmpty &&
-            !_errorController.isClosed) {
-          _errorController.add(coreError);
-        }
-      }
-      if (status == NativeVpnStatus.error && _status != NativeVpnStatus.error) {
-        _stopPolling();
-        if (!_errorController.isClosed) {
-          final ksActive = reply['killSwitchActive'] == true ||
-              reply['error'] == 'kill_switch_active';
-          _errorController.add(
-            ksActive
-                ? 'kill_switch_active'
-                : (reply['error'] as String? ?? 'core exited'),
-          );
-        }
-        _setStatus(NativeVpnStatus.error);
-        return;
-      }
-      _publishMetrics(reply);
-    } finally {
-      _polling = false;
-    }
-  }
-
-  void _publishMetrics(Map<String, dynamic> reply) {
-    final down = (reply['downloadBytes'] as num?)?.toInt() ?? 0;
-    final up = (reply['uploadBytes'] as num?)?.toInt() ?? 0;
-    final now = DateTime.now();
-    var downSpeed = 0;
-    var upSpeed = 0;
-    final previousDown = _lastDown;
-    final previousUp = _lastUp;
-    final previousAt = _lastAt;
-    if (previousDown != null && previousUp != null && previousAt != null) {
-      final seconds =
-          (now.difference(previousAt).inMilliseconds.clamp(1, 1 << 30)) / 1000;
-      downSpeed = ((down - previousDown) / seconds).round().clamp(0, 1 << 40);
-      upSpeed = ((up - previousUp) / seconds).round().clamp(0, 1 << 40);
-    }
-    _lastDown = down;
-    _lastUp = up;
-    _lastAt = now;
-    final metrics = NativeVpnMetrics(
-      uploadBytes: up,
-      downloadBytes: down,
-      uploadSpeed: upSpeed,
-      downloadSpeed: downSpeed,
-      ping: 0,
-      timestamp: now,
-    );
-    _lastMetrics = metrics;
-    if (!_metricsController.isClosed) _metricsController.add(metrics);
   }
 
   void _setStatus(NativeVpnStatus next) {

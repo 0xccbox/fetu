@@ -34,6 +34,12 @@ typedef CoreProcessStarter = Future<CoreProcess> Function(
   List<String> arguments,
 );
 
+/// Проверяет валидность [config] через `sing-box check -c stdin` без запуска TUN.
+typedef CoreConfigChecker = Future<bool> Function(
+  String executable,
+  String config,
+);
+
 /// Обёртка над [Process] с классификацией критических сбоев без утечки данных.
 ///
 /// Вывод ядра не сохраняется и не логируется: он может содержать
@@ -43,6 +49,25 @@ class SystemCoreProcess implements CoreProcess, CoreProcessLogSource {
   final StreamController<String> _errors = StreamController<String>.broadcast();
 
   SystemCoreProcess._(this._process);
+
+  /// Проверяет конфигурацию на совместимость с ядром через stdin (правило 33).
+  static Future<bool> checkConfig(String executable, String config) async {
+    try {
+      final process = await Process.start(executable, const [
+        'check',
+        '-c',
+        'stdin',
+      ]);
+      unawaited(process.stdout.drain<void>().catchError((Object _) {}));
+      unawaited(process.stderr.drain<void>().catchError((Object _) {}));
+      process.stdin.add(utf8.encode(config));
+      await process.stdin.flush();
+      await process.stdin.close();
+      return await process.exitCode == 0;
+    } on Object {
+      return false;
+    }
+  }
 
   /// Стартует процесс без окна консоли.
   static Future<CoreProcess> start(

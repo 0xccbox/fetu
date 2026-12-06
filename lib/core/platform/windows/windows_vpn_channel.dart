@@ -43,6 +43,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
   final String? Function() _locateCore;
   final bool Function() _isElevated;
   final CoreProcessStarter _startProcess;
+  final CoreConfigChecker? _checkConfig;
   final ClashApiClient Function(int port, String secret) _clashFactory;
   final Future<int> Function() _pickPort;
   final WindowsJobGuard? _jobGuard;
@@ -63,6 +64,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
   bool _expectedExit = false;
   bool _pollingMetrics = false;
   bool _killSwitchEnabled = false;
+  String? _lastGoodConfig;
   Future<void> _tail = Future<void>.value();
 
   /// Создаёт канал; параметры нужны только для тестов.
@@ -70,6 +72,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
     String? Function()? locateCore,
     bool Function()? isElevated,
     CoreProcessStarter? startProcess,
+    CoreConfigChecker? checkConfig,
     ClashApiClient Function(int port, String secret)? clashFactory,
     Future<int> Function()? pickPort,
     WindowsJobGuard? jobGuard,
@@ -78,6 +81,8 @@ class WindowsVpnChannel implements VpnMethodChannel {
         _locateCore = locateCore ?? locateWindowsCore,
         _isElevated = isElevated ?? isWindowsElevated,
         _startProcess = startProcess ?? SystemCoreProcess.start,
+        _checkConfig = checkConfig ??
+            (startProcess == null ? SystemCoreProcess.checkConfig : null),
         _clashFactory = clashFactory ??
             ((port, secret) => ClashApiClient(port: port, secret: secret)),
         _pickPort = pickPort ?? _pickFreeLoopbackPort,
@@ -129,6 +134,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
 
   @override
   Future<void> disconnect() => _serialized(() async {
+        _lastGoodConfig = null;
         if (_process == null) {
           if (_status != NativeVpnStatus.disconnected) {
             _setStatus(NativeVpnStatus.disconnected);
@@ -152,13 +158,39 @@ class WindowsVpnChannel implements VpnMethodChannel {
             code: WindowsVpnErrorCodes.notConnected,
           );
         }
+        final adapted = _adaptConfig(configJson, killSwitch: killSwitchEnabled);
+        final core = _locateCore();
+        if (core != null && _checkConfig != null) {
+          final valid = await _checkConfig(core, adapted);
+          if (!valid) {
+            throw const VpnChannelException(
+              'sing-box rejected configuration',
+              code: 'INVALID_CONFIG',
+            );
+          }
+        }
         if (killSwitchEnabled != null) _killSwitchEnabled = killSwitchEnabled;
+        final previousConfig = _lastGoodConfig;
         _stopMetrics();
         await _stopCore();
         try {
           await _startCore(configJson);
         } on Object {
-          _setStatus(NativeVpnStatus.error);
+          var rolledBack = false;
+          if (previousConfig != null) {
+            try {
+              await _startCore(previousConfig);
+              rolledBack = true;
+            } on Object {
+              // Откат не удался — честно уходим в error.
+            }
+          }
+          if (rolledBack) {
+            _setStatus(NativeVpnStatus.connected);
+            _startMetrics();
+          } else {
+            _setStatus(NativeVpnStatus.error);
+          }
           rethrow;
         }
         _setStatus(NativeVpnStatus.connected);
@@ -202,8 +234,41 @@ class WindowsVpnChannel implements VpnMethodChannel {
   Future<bool> isUnderlyingCaptivePortal() async => false;
 
   @override
+  Future<void> onSystemSuspend() async {
+    _stopMetrics(clearLast: false);
+  }
+
+  @override
+  Future<void> onSystemResume() => _serialized(() async {
+        if (_process == null || _status != NativeVpnStatus.connected) return;
+        final clash = _clash;
+        final alive = clash != null &&
+            await clash.resetConnections() &&
+            await clash.isReady();
+        if (alive) {
+          _startMetrics();
+          return;
+        }
+        final fallback = _lastGoodConfig;
+        if (fallback == null) {
+          _setStatus(NativeVpnStatus.error);
+          return;
+        }
+        _stopMetrics();
+        await _stopCore();
+        try {
+          await _startCore(fallback);
+          _setStatus(NativeVpnStatus.connected);
+          _startMetrics();
+        } on Object {
+          _setStatus(NativeVpnStatus.error);
+        }
+      });
+
+  @override
   void dispose() {
     _expectedExit = true;
+    _lastGoodConfig = null;
     _stopMetrics();
     unawaited(_logSub?.cancel());
     _logSub = null;
@@ -211,6 +276,27 @@ class WindowsVpnChannel implements VpnMethodChannel {
     _statusController.close();
     _metricsController.close();
     _errorController.close();
+  }
+
+  String _adaptConfig(
+    String configJson, {
+    int? clashPort,
+    String? secret,
+    bool? killSwitch,
+  }) {
+    try {
+      return WindowsCoreConfig.adapt(
+        configJson,
+        clashPort: clashPort,
+        secret: secret,
+        strictRoute: (killSwitch ?? _killSwitchEnabled) ? true : null,
+      );
+    } on FormatException catch (e) {
+      throw VpnChannelException(
+        'Invalid JSON configuration: ${e.message}',
+        code: 'INVALID_CONFIG',
+      );
+    }
   }
 
   Future<void> _startCore(String configJson) async {
@@ -229,20 +315,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
     }
     final port = await _pickPort();
     final secret = _randomSecret();
-    final String config;
-    try {
-      config = WindowsCoreConfig.adapt(
-        configJson,
-        clashPort: port,
-        secret: secret,
-        strictRoute: _killSwitchEnabled ? true : null,
-      );
-    } on FormatException catch (e) {
-      throw VpnChannelException(
-        'Invalid JSON configuration: ${e.message}',
-        code: 'INVALID_CONFIG',
-      );
-    }
+    final config = _adaptConfig(configJson, clashPort: port, secret: secret);
 
     final process =
         await _startProcess(core, WindowsCoreConstants.coreArguments);
@@ -265,6 +338,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
     try {
       await process.writeConfig(config);
       await _waitReady(process);
+      _lastGoodConfig = configJson;
     } on Object {
       await _stopCore();
       rethrow;
@@ -326,10 +400,10 @@ class WindowsVpnChannel implements VpnMethodChannel {
     );
   }
 
-  void _stopMetrics() {
+  void _stopMetrics({bool clearLast = true}) {
     _metricsTimer?.cancel();
     _metricsTimer = null;
-    _lastMetrics = null;
+    if (clearLast) _lastMetrics = null;
   }
 
   Future<void> _pollMetrics() async {

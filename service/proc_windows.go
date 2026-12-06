@@ -62,3 +62,7 @@ func afterStart(cmd *exec.Cmd) {
 	defer windows.CloseHandle(process)
 	_ = windows.AssignProcessToJobObject(job, process)
 }
+
+func killProcess(cmd *exec.Cmd) error {
+	return cmd.Process.Kill()
+}

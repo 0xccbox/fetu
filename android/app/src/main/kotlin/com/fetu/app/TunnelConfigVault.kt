@@ -26,21 +26,26 @@ class TunnelConfigVault(context: Context) {
     private val keystoreAlias = VAULT_KEY_ALIAS
 
     /** Последний рабочий конфиг и данные уведомления либо null. */
-    fun load(): TunnelConfigRecord? {
+    fun load(): TunnelConfigRecord? = synchronized(vaultLock) {
         val bytes = try {
-            if (file.isFile) file.readBytes() else return null
+            if (file.isFile) file.readBytes() else return@synchronized null
         } catch (e: Exception) {
             Log.w(TAG, "Vault read failed: ${e.javaClass.simpleName}")
-            return null
+            return@synchronized null
         }
-        return try {
+        if (bytes.size <= IV_LENGTH) {
+            Log.w(TAG, "Vault payload truncated")
+            clearLocked()
+            return@synchronized null
+        }
+        return@synchronized try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             val iv = bytes.copyOfRange(0, IV_LENGTH)
             val encrypted = bytes.copyOfRange(IV_LENGTH, bytes.size)
             cipher.init(Cipher.DECRYPT_MODE, obtainKey(), GCMParameterSpec(TAG_BITS, iv))
             val plain = cipher.doFinal(encrypted)
             val separator = plain.indexOf(SEPARATOR)
-            if (separator < 0) return null
+            if (separator < 0) return@synchronized null
             val config = String(plain, 0, separator, Charsets.UTF_8)
             val session = if (separator + 1 < plain.size) {
                 String(plain, separator + 1, plain.size - separator - 1, Charsets.UTF_8)
@@ -51,13 +56,13 @@ class TunnelConfigVault(context: Context) {
         } catch (e: Exception) {
             // Ключ Keystore мог быть инвалидирован системой — чистим и живём дальше.
             Log.w(TAG, "Vault decrypt failed: ${e.javaClass.simpleName}")
-            clear()
+            clearLocked()
             null
         }
     }
 
     /** Сохраняет [config] и опциональный [session] атомарной записью. */
-    fun save(config: String, session: String?) {
+    fun save(config: String, session: String?) = synchronized(vaultLock) {
         try {
             val configBytes = config.toByteArray(Charsets.UTF_8)
             val sessionBytes = session?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
@@ -82,7 +87,11 @@ class TunnelConfigVault(context: Context) {
     }
 
     /** Удаляет сохранённый конфиг (после явного отключения пользователем). */
-    fun clear() {
+    fun clear() = synchronized(vaultLock) {
+        clearLocked()
+    }
+
+    private fun clearLocked() {
         try {
             file.delete()
         } catch (e: Exception) {
@@ -91,7 +100,7 @@ class TunnelConfigVault(context: Context) {
     }
 
     /** Есть ли сохранённая конфигурация. */
-    fun isPresent(): Boolean = file.isFile
+    fun isPresent(): Boolean = synchronized(vaultLock) { file.isFile }
 
     private fun obtainKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -120,6 +129,7 @@ class TunnelConfigVault(context: Context) {
         private const val TAG_BITS = 128
         private const val KEY_BITS = 256
         private const val SEPARATOR: Byte = 0
+        private val vaultLock = Any()
     }
 }
 

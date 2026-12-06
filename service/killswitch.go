@@ -1,12 +1,16 @@
 package main
 
 import (
+	"errors"
 	"time"
 )
+
+var errKillSwitchUnsupported = errors.New("kill_switch_unsupported")
 
 // killSwitchManager управляет блокировкой исходящего трафика на уровне ОС,
 // когда включён Kill Switch (защита от утечек при падении sing-box).
 type killSwitchManager interface {
+	Supported() bool
 	Arm(corePath string, tunAlias string, allowLAN bool) error
 	RefreshTun(tunAlias string) error
 	Disarm() error

@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "win32_window.h"
+#include "power_monitor.h"
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
@@ -28,6 +29,9 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Monitors WM_POWERBROADCAST sleep/wake events for VPN recovery.
+  std::unique_ptr<PowerMonitor> power_monitor_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

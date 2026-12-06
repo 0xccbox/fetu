@@ -143,3 +143,11 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+
+# Bundle sing-box core next to executable if downloaded via fetch_singbox_desktop.ps1.
+set(FETU_LINUX_CORE_BIN "${CMAKE_CURRENT_SOURCE_DIR}/core/sing-box")
+if(EXISTS "${FETU_LINUX_CORE_BIN}")
+  install(PROGRAMS "${FETU_LINUX_CORE_BIN}"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/core"
+    COMPONENT Runtime)
+endif()

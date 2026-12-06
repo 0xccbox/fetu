@@ -379,11 +379,19 @@ internal object TunConfigurator {
     }
 
     private fun applyPackageFilters(builder: VpnService.Builder, snapshot: TunOptionsSnapshot) {
-        for (pkg in snapshot.includePackages) {
-            try {
-                builder.addAllowedApplication(pkg)
-            } catch (_: PackageManager.NameNotFoundException) {
+        // Android VpnService.Builder запрещает вызывать addAllowedApplication и
+        // addDisallowedApplication одновременно (бросает IllegalStateException).
+        // Само приложение (vpnService.packageName) намеренно остаётся внутри TUN:
+        // это гарантирует честность 204-зонда в Dart и соблюдение Kill Switch
+        // (инвариант #4), а хосты подписок обходят туннель через bypass-правила.
+        if (snapshot.includePackages.isNotEmpty()) {
+            for (pkg in snapshot.includePackages) {
+                try {
+                    builder.addAllowedApplication(pkg)
+                } catch (_: PackageManager.NameNotFoundException) {
+                }
             }
+            return
         }
         for (pkg in snapshot.excludePackages) {
             try {

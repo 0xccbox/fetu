@@ -49,17 +49,28 @@ class FetuPlatformBridge(
     private val connectivityManager =
         vpnService.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val dnsExecutor: ExecutorService = Executors.newCachedThreadPool()
+    private val callbackLock = Any()
+
+    @Volatile
     private var defaultNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
     @Volatile
     private var underlyingNetwork: Network? = null
+
+    @Volatile
+    private var isShutdown = false
 
     override fun localDNSTransport(): LocalDNSTransport = AndroidLocalDnsTransport()
 
     override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
 
     override fun autoDetectInterfaceControl(fd: Int) {
-        if (!vpnService.protect(fd)) {
-            Log.w(TAG, "Failed to protect outbound socket")
+        try {
+            if (!vpnService.protect(fd)) {
+                Log.w(TAG, "Failed to protect outbound socket")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Socket protect failed: ${e.javaClass.simpleName}")
         }
     }
 
@@ -92,34 +103,34 @@ class FetuPlatformBridge(
         destinationPort: Int,
     ): ConnectionOwner {
         val owner = ConnectionOwner()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val uid = try {
-                connectivityManager.getConnectionOwnerUid(
-                    ipProtocol,
-                    InetSocketAddress(sourceAddress, sourcePort),
-                    InetSocketAddress(destinationAddress, destinationPort),
-                )
-            } catch (_: Exception) {
-                -1
-            }
-            owner.userId = uid
-        } else {
-            owner.userId = -1
-        }
-        if (owner.userId >= 0) {
-            val packages = vpnService.packageManager.getPackagesForUid(owner.userId)
-            owner.userName = packages?.firstOrNull() ?: ""
-            owner.setAndroidPackageNames(
-                ListStringIterator(packages?.toList() ?: emptyList()),
+        owner.userId = -1
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return owner
+        return try {
+            val uid = connectivityManager.getConnectionOwnerUid(
+                ipProtocol,
+                InetSocketAddress(sourceAddress, sourcePort),
+                InetSocketAddress(destinationAddress, destinationPort),
             )
+            owner.userId = uid
+            if (uid >= 0) {
+                val packages = vpnService.packageManager.getPackagesForUid(uid)
+                owner.userName = packages?.firstOrNull() ?: ""
+                owner.setAndroidPackageNames(
+                    ListStringIterator(packages?.toList() ?: emptyList()),
+                )
+            }
+            owner
+        } catch (_: Exception) {
+            owner.userId = -1
+            owner
         }
-        return owner
     }
 
     override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
-        closeDefaultInterfaceMonitor(listener)
+        if (isShutdown) return
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
+                if (isShutdown || defaultNetworkCallback !== this) return
                 if (!isPhysicalInternetNetwork(network)) return
                 val preferred = findNonVpnNetwork() ?: network
                 underlyingNetwork = preferred
@@ -130,6 +141,7 @@ class FetuPlatformBridge(
                 network: Network,
                 networkCapabilities: NetworkCapabilities,
             ) {
+                if (isShutdown || defaultNetworkCallback !== this) return
                 if (!hasPhysicalInternetCapabilities(networkCapabilities)) return
                 val preferred = findNonVpnNetwork() ?: network
                 underlyingNetwork = preferred
@@ -141,39 +153,52 @@ class FetuPlatformBridge(
             }
 
             override fun onLost(network: Network) {
+                if (isShutdown || defaultNetworkCallback !== this) return
                 if (underlyingNetwork != null && underlyingNetwork != network) return
                 val fallback = findNonVpnNetwork(excluding = network)
                 underlyingNetwork = fallback
                 if (fallback != null) {
                     notifyInterface(fallback, listener)
                 } else {
-                    listener.updateDefaultInterface("", -1, false, false)
+                    safeUpdateDefaultInterface(listener, "", -1, false, false)
                 }
             }
         }
-        defaultNetworkCallback = callback
+
         // Следим только за физическими сетями (NOT_VPN): registerDefaultNetworkCallback
         // при старте туннеля присылает сам VPN-интерфейс (tun0/tun1) и создаёт петлю.
         val request = NetworkRequest.Builder()
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .build()
-        connectivityManager.registerNetworkCallback(request, callback)
+
+        synchronized(callbackLock) {
+            unregisterCallbackLocked()
+            if (isShutdown) return
+            try {
+                connectivityManager.registerNetworkCallback(request, callback)
+                defaultNetworkCallback = callback
+            } catch (e: Exception) {
+                // TooManyRequestsException / SecurityException не должны прорываться в Go JNI.
+                Log.w(TAG, "Failed to register network callback: ${e.javaClass.simpleName}")
+                defaultNetworkCallback = null
+            }
+        }
 
         val initialNetwork = findNonVpnNetwork()
-        if (initialNetwork != null) {
+        if (initialNetwork != null && !isShutdown) {
             underlyingNetwork = initialNetwork
             notifyInterface(initialNetwork, listener)
         }
     }
 
     private fun findNonVpnNetwork(excluding: Network? = null): Network? {
-        val active = connectivityManager.activeNetwork
+        val active = runCatching { connectivityManager.activeNetwork }.getOrNull()
         if (active != null && active != excluding && isPhysicalInternetNetwork(active)) {
             return active
         }
         @Suppress("DEPRECATION")
-        val all = connectivityManager.allNetworks
+        val all = runCatching { connectivityManager.allNetworks }.getOrNull() ?: return null
         return all.firstOrNull { net ->
             net != excluding &&
                 isPhysicalInternetNetwork(net, requireValidated = true, requireNotMetered = true)
@@ -189,7 +214,8 @@ class FetuPlatformBridge(
         requireValidated: Boolean = false,
         requireNotMetered: Boolean = false,
     ): Boolean {
-        val caps = connectivityManager.getNetworkCapabilities(network) ?: return false
+        val caps = runCatching { connectivityManager.getNetworkCapabilities(network) }.getOrNull()
+            ?: return false
         return hasPhysicalInternetCapabilities(
             hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
             notVpn = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN),
@@ -213,7 +239,9 @@ class FetuPlatformBridge(
         listener: InterfaceUpdateListener,
         capsOverride: NetworkCapabilities? = null,
     ) {
-        val linkProps = connectivityManager.getLinkProperties(network) ?: return
+        if (isShutdown) return
+        val linkProps = runCatching { connectivityManager.getLinkProperties(network) }.getOrNull()
+            ?: return
         val ifName = linkProps.interfaceName ?: return
         val ifIndex = try {
             NetworkInterface.getByName(ifName)?.index ?: -1
@@ -222,7 +250,8 @@ class FetuPlatformBridge(
         }
         if (ifIndex < 0) return
 
-        val caps = capsOverride ?: connectivityManager.getNetworkCapabilities(network)
+        val caps = capsOverride
+            ?: runCatching { connectivityManager.getNetworkCapabilities(network) }.getOrNull()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
             try {
                 vpnService.setUnderlyingNetworks(arrayOf(network))
@@ -235,48 +264,68 @@ class FetuPlatformBridge(
         } else {
             false
         }
-        listener.updateDefaultInterface(ifName, ifIndex, isExpensive, isConstrained)
+        safeUpdateDefaultInterface(listener, ifName, ifIndex, isExpensive, isConstrained)
+    }
+
+    private fun safeUpdateDefaultInterface(
+        listener: InterfaceUpdateListener,
+        ifName: String,
+        ifIndex: Int,
+        isExpensive: Boolean,
+        isConstrained: Boolean,
+    ) {
+        if (isShutdown) return
+        try {
+            listener.updateDefaultInterface(ifName, ifIndex, isExpensive, isConstrained)
+        } catch (e: Exception) {
+            Log.w(TAG, "Interface listener update skipped: ${e.javaClass.simpleName}")
+        }
     }
 
     override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
-        defaultNetworkCallback?.let { cb ->
-            try {
-                connectivityManager.unregisterNetworkCallback(cb)
-            } catch (_: Exception) {
-            }
-            defaultNetworkCallback = null
+        synchronized(callbackLock) {
+            unregisterCallbackLocked()
+        }
+    }
+
+    private fun unregisterCallbackLocked() {
+        val cb = defaultNetworkCallback ?: return
+        defaultNetworkCallback = null
+        try {
+            connectivityManager.unregisterNetworkCallback(cb)
+        } catch (_: Exception) {
         }
     }
 
     override fun getInterfaces(): NetworkInterfaceIterator {
-        val list = mutableListOf<LibboxNetworkInterface>()
-        val interfaces = NetworkInterface.getNetworkInterfaces()
-        while (interfaces != null && interfaces.hasMoreElements()) {
-            val netIf = interfaces.nextElement()
-            if (!netIf.isUp) continue
-            val addresses = mutableListOf<String>()
-            for (ifa in netIf.interfaceAddresses) {
-                val hostAddr = ifa.address?.hostAddress?.substringBefore('%') ?: continue
-                addresses.add("$hostAddr/${ifa.networkPrefixLength}")
-            }
-            if (addresses.isEmpty()) continue
-
-            val mapped = LibboxNetworkInterface().apply {
-                index = netIf.index
-                mtu = netIf.mtu
-                name = netIf.name
-                this.addresses = ListStringIterator(addresses)
-                flags = buildFlags(netIf)
-                type = Libbox.InterfaceTypeOther
-                dnsServer = ListStringIterator(emptyList())
-                metered = false
-            }
-            list.add(mapped)
-        }
+        val list = safeCollectInterfaces { NetworkInterface.getNetworkInterfaces() }
         return object : NetworkInterfaceIterator {
             private var pos = 0
             override fun hasNext(): Boolean = pos < list.size
             override fun next(): LibboxNetworkInterface = list[pos++]
+        }
+    }
+
+    private fun safeCollectInterfaces(
+        provider: () -> java.util.Enumeration<NetworkInterface>?,
+    ): List<LibboxNetworkInterface> = safeMapInterfaces(provider) { netIf ->
+        if (!netIf.isUp) return@safeMapInterfaces null
+        val addresses = mutableListOf<String>()
+        for (ifa in netIf.interfaceAddresses) {
+            val hostAddr = ifa.address?.hostAddress?.substringBefore('%') ?: continue
+            addresses.add("$hostAddr/${ifa.networkPrefixLength}")
+        }
+        if (addresses.isEmpty()) return@safeMapInterfaces null
+
+        LibboxNetworkInterface().apply {
+            index = netIf.index
+            mtu = netIf.mtu
+            name = netIf.name
+            this.addresses = ListStringIterator(addresses)
+            flags = buildFlags(netIf)
+            type = Libbox.InterfaceTypeOther
+            dnsServer = ListStringIterator(emptyList())
+            metered = false
         }
     }
 
@@ -347,12 +396,9 @@ class FetuPlatformBridge(
     override fun tailscaleHostname(): String = "${Build.MANUFACTURER} ${Build.MODEL}"
 
     fun shutdown() {
-        defaultNetworkCallback?.let { cb ->
-            try {
-                connectivityManager.unregisterNetworkCallback(cb)
-            } catch (_: Exception) {
-            }
-            defaultNetworkCallback = null
+        synchronized(callbackLock) {
+            isShutdown = true
+            unregisterCallbackLocked()
         }
         underlyingNetwork = null
         dnsExecutor.shutdownNow()
@@ -468,6 +514,32 @@ class FetuPlatformBridge(
 
     internal companion object {
         const val TAG = "FetuPlatformBridge"
+
+        internal fun <T, R> safeMapInterfaces(
+            provider: () -> java.util.Enumeration<T>?,
+            mapper: (T) -> R?,
+        ): List<R> {
+            val list = mutableListOf<R>()
+            val interfaces = try {
+                provider()
+            } catch (_: Exception) {
+                return emptyList()
+            } ?: return emptyList()
+
+            while (true) {
+                val item = try {
+                    if (!interfaces.hasMoreElements()) break
+                    interfaces.nextElement()
+                } catch (_: Exception) {
+                    break
+                }
+                try {
+                    mapper(item)?.let(list::add)
+                } catch (_: Exception) {
+                }
+            }
+            return list
+        }
 
         internal fun hasPhysicalInternetCapabilities(
             hasInternet: Boolean,

@@ -72,6 +72,22 @@ void main() {
       final tun = (result['inbounds'] as List).single as Map;
       expect(tun['mtu'], 1360);
     });
+
+    test(
+        'убирает interface_name на macOS при пустом tunInterfaceName и задаёт strict_route',
+        () {
+      final base = SingBoxConfigGenerator.generate(node);
+      final result = jsonDecode(
+        WindowsCoreConfig.adapt(
+          base,
+          tunInterfaceName: '',
+          strictRoute: true,
+        ),
+      ) as Map<String, dynamic>;
+      final tun = (result['inbounds'] as List).single as Map;
+      expect(tun.containsKey('interface_name'), isFalse);
+      expect(tun['strict_route'], isTrue);
+    });
   });
 
   group('locateWindowsCore', () {

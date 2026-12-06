@@ -51,8 +51,10 @@ func newAPI(sup *supervisor, token string, port int) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/ping", a.ping)
 	mux.HandleFunc("GET /v1/state", a.state)
+	mux.HandleFunc("GET /v1/events", a.events)
 	mux.HandleFunc("POST /v1/connect", a.connect)
 	mux.HandleFunc("POST /v1/reload", a.reload)
+	mux.HandleFunc("POST /v1/wake", a.wake)
 	mux.HandleFunc("POST /v1/disconnect", a.disconnect)
 	mux.HandleFunc("POST /v1/killswitch", a.killSwitch)
 	mux.HandleFunc("POST /v1/probe", a.probe)
@@ -79,11 +81,23 @@ func (a *api) guard(next http.Handler) http.Handler {
 }
 
 func (a *api) ping(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"version": Version, "core": a.core()})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"version":             Version,
+		"core":                a.core(),
+		"killSwitchSupported": a.sup.killSwitchSupported(),
+	})
 }
 
 func (a *api) state(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, a.sup.snapshot())
+}
+
+func (a *api) events(w http.ResponseWriter, r *http.Request) {
+	serveStateSSE(w, r, a.sup)
+}
+
+func (a *api) wake(w http.ResponseWriter, _ *http.Request) {
+	a.finish(w, a.sup.handleWake())
 }
 
 func (a *api) connect(w http.ResponseWriter, r *http.Request) {
@@ -119,6 +133,10 @@ func (a *api) killSwitch(w http.ResponseWriter, r *http.Request) {
 		err = a.sup.setKillSwitch(req.Enabled)
 	}
 	if err != nil {
+		if errors.Is(err, errKillSwitchUnsupported) {
+			writeError(w, http.StatusNotImplemented, "kill_switch_unsupported")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "kill_switch_failed")
 		return
 	}
@@ -167,6 +185,8 @@ func (a *api) finish(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "already_connected")
 	case errors.Is(err, errNotConnected):
 		writeError(w, http.StatusConflict, "not_connected")
+	case errors.Is(err, errKillSwitchUnsupported):
+		writeError(w, http.StatusNotImplemented, "kill_switch_unsupported")
 	default:
 		writeError(w, http.StatusBadGateway, errCodeStartFailed)
 	}

@@ -48,8 +48,6 @@ import java.util.concurrent.atomic.AtomicReference
  */
 class FetuVpnService : VpnService() {
 
-    private val serviceExecutor = Executors.newSingleThreadExecutor()
-    private val commandSeq = AtomicLong(0L)
     private var platformBridge: FetuPlatformBridge? = null
     private var commandServer: CommandServer? = null
     private var commandClient: CommandClient? = null
@@ -57,6 +55,7 @@ class FetuVpnService : VpnService() {
     private var configVault: TunnelConfigVault? = null
 
     /** Момент подъёма туннеля (`elapsedRealtime`) для таймера в уведомлении; 0 — не поднят. */
+    @Volatile
     private var connectedAtElapsed = 0L
 
     /** Объём трафика за сессию: переживает live-reload, когда счётчики ядра обнуляются. */
@@ -170,6 +169,7 @@ class FetuVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         serviceRunning.set(true)
         ensureLibboxSetup(applicationContext)
         TunnelNotificationFactory.ensureChannel(this)
@@ -246,41 +246,52 @@ class FetuVpnService : VpnService() {
             }
 
             ACTION_UPDATE_SESSION -> {
-                // Данные пришли от Flutter: перерисовываем существующее уведомление.
+                // Данные пришли от Flutter: перерисовываем уведомление на едином потоке состояния.
                 notifications.applyLive(intent?.getStringExtra(EXTRA_LIVE))
-                if (currentStatus != "disconnected") notifications.refresh(force = true)
+                serviceExecutor.execute {
+                    if (currentStatus != "disconnected") notifications.refresh(force = true)
+                }
             }
 
             ACTION_RELOAD -> {
+                val seq = commandSeq.incrementAndGet()
                 if (config.isNullOrBlank()) {
                     notifyReloadOutcome(success = false, error = "empty config")
-                    return START_NOT_STICKY
+                    return if (currentStatus == "disconnected") START_NOT_STICKY else START_STICKY
                 }
                 serviceExecutor.execute {
+                    if (commandSeq.get() != seq) {
+                        notifyReloadOutcome(success = false, error = "superseded")
+                        return@execute
+                    }
                     performReloadLocked(config)
                 }
             }
 
             // Перезапуск после смерти процесса (START_STICKY, intent == null),
             // запуск системным Always-on (action android.net.VpnService) или
-            // boot-ресивером: поднимаем последний рабочий конфиг из хранилища.
+            // boot-ресивером (Android < 15): поднимаем последний рабочий конфиг
+            // из хранилища строго на serviceExecutor (без KeyStore/I/O на main-потоке).
             ACTION_RESTART, SERVICE_INTERFACE, null -> {
                 val seq = commandSeq.incrementAndGet()
-                val restartConfig = config ?: vault()?.load()?.configJson
-                if (restartConfig.isNullOrBlank()) {
-                    if (action == ACTION_RESTART) {
-                        stopForegroundSafely(startId)
-                    } else {
-                        stopSelf(startId)
-                    }
-                    return START_NOT_STICKY
+                if (action == ACTION_RESTART) {
+                    promoteToForeground()
                 }
-                Log.i(TAG, "Restarting tunnel from persisted config")
-                applySessionFromVault()
-                promoteToForeground()
-                if (currentStatus == "disconnected") updateStatus("connecting")
                 serviceExecutor.execute {
                     if (commandSeq.get() != seq) return@execute
+                    val restartConfig = config ?: vault()?.load()?.configJson
+                    if (restartConfig.isNullOrBlank()) {
+                        if (action == ACTION_RESTART) {
+                            stopForegroundSafely(startId)
+                        } else {
+                            stopSelf(startId)
+                        }
+                        return@execute
+                    }
+                    Log.i(TAG, "Restarting tunnel from persisted config")
+                    applySessionFromVault()
+                    promoteToForeground()
+                    if (currentStatus == "disconnected") updateStatus("connecting")
                     startTunnelLocked(restartConfig)
                 }
             }
@@ -289,14 +300,18 @@ class FetuVpnService : VpnService() {
                 val seq = commandSeq.incrementAndGet()
                 if (config.isNullOrBlank()) {
                     Log.w(TAG, "VPN start ignored: config missing")
-                    updateStatus("error")
-                    stopForegroundSafely(startId)
+                    promoteToForeground()
+                    serviceExecutor.execute {
+                        if (commandSeq.get() != seq) return@execute
+                        updateStatus("error")
+                        stopForegroundSafely(startId)
+                    }
                     return START_NOT_STICKY
                 }
                 promoteToForeground()
-                updateStatus("connecting")
                 serviceExecutor.execute {
                     if (commandSeq.get() != seq) return@execute
+                    updateStatus("connecting")
                     startTunnelLocked(config)
                 }
             }
@@ -553,7 +568,9 @@ class FetuVpnService : VpnService() {
     override fun onRevoke() {
         // Инвариант #4: при отзыве VPN-разрешения останавливаем туннель и
         // чистим хранилище — автозапуск не должен воевать за отозванное право.
+        val seq = commandSeq.incrementAndGet()
         serviceExecutor.execute {
+            if (commandSeq.get() != seq) return@execute
             notifyReloadOutcome(success = false, error = "vpn permission revoked")
             stopTunnelLocked(updateToDisconnected = true)
             configVault?.clear()
@@ -564,19 +581,22 @@ class FetuVpnService : VpnService() {
     }
 
     override fun onDestroy() {
-        serviceRunning.set(false)
+        val isCurrent = activeInstance === this
+        if (isCurrent) {
+            serviceRunning.set(false)
+            activeInstance = null
+        }
         notifications.stop()
-        try {
-            val future = serviceExecutor.submit {
-                stopTunnelLocked(
-                    updateToDisconnected = currentStatus != "error" &&
-                        currentStatus != "disconnected",
-                )
+        // Не блокируем main-поток: закрываем ядро и TUN в фоне на общем однопоточном
+        // executor'е, чтобы следующий экземпляр сервиса запускался строго после очистки.
+        serviceExecutor.execute {
+            val shouldMarkDisconnected = activeInstance == null &&
+                currentStatus != "error" &&
+                currentStatus != "disconnected"
+            clearTunnelLocked()
+            if (shouldMarkDisconnected) {
+                updateStatus("disconnected")
             }
-            future.get(2, java.util.concurrent.TimeUnit.SECONDS)
-        } catch (_: Exception) {
-        } finally {
-            serviceExecutor.shutdownNow()
         }
         super.onDestroy()
     }
@@ -650,6 +670,13 @@ class FetuVpnService : VpnService() {
         @Volatile
         var onReloadResult: ((Boolean, String?) -> Unit)? = null
 
+        private val serviceExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "FetuVpnWorker").apply { isDaemon = true }
+        }
+        private val commandSeq = AtomicLong(0L)
+        @Volatile
+        private var activeInstance: FetuVpnService? = null
+
         private val serviceRunning = AtomicBoolean(false)
         private val statusRef = AtomicReference("disconnected")
         private val latestMetrics = AtomicReference(FetuVpnSupport.emptyMetrics())
@@ -665,6 +692,9 @@ class FetuVpnService : VpnService() {
 
         val currentStatus: String
             get() = statusRef.get()
+
+        fun isServiceOrTunnelActive(): Boolean =
+            serviceRunning.get() || statusRef.get() != "disconnected"
 
         fun notifyDisconnectedIfIdle() {
             if (statusRef.get() == "disconnected") {

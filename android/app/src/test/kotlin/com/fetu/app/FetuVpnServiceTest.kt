@@ -69,4 +69,22 @@ class FetuVpnServiceTest {
             ),
         )
     }
+
+    @Test
+    fun safeMapInterfaces_catchesEnumerationAndPerElementExceptions() {
+        val failedEnumeration = FetuPlatformBridge.safeMapInterfaces<String, String>(
+            provider = { throw java.net.SocketException("netlink denied") },
+            mapper = { it },
+        )
+        assertTrue(failedEnumeration.isEmpty())
+
+        val partial = FetuPlatformBridge.safeMapInterfaces<String, String>(
+            provider = { java.util.Collections.enumeration(listOf("eth0", "broken", "wlan0")) },
+            mapper = { item ->
+                if (item == "broken") throw SecurityException("denied")
+                item.uppercase()
+            },
+        )
+        assertEquals(listOf("ETH0", "WLAN0"), partial)
+    }
 }

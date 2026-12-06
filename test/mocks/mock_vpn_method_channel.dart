@@ -167,6 +167,12 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   Future<bool> isUnderlyingCaptivePortal() async => false;
 
   @override
+  Future<void> onSystemSuspend() async {}
+
+  @override
+  Future<void> onSystemResume() async {}
+
+  @override
   Future<NativeVpnMetrics?> getMetrics() async {
     if (!_isConnected) {
       return null;

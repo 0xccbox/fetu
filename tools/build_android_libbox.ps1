@@ -1,4 +1,4 @@
-# Builds and verifies a candidate AAR without touching android/app/libs/.
+﻿# Builds and verifies a candidate AAR without touching android/app/libs/.
 # SourceRepository must contain the upstream sing-box v1.14.7 commit.
 [CmdletBinding()]
 param(
@@ -19,7 +19,8 @@ $generatorChecksum = 'h1:XwzjZaclFF96deLqwAgK8gU3w0M2A8qxgDmhV+A0wjg='
 # with_conntrack удалён из апстрима (тег больше не существует). with_naive_outbound
 # НЕ включаем: sing-box 'naive' тянет cronet-go/libcronet.a, который NDK r26 линковать
 # не умеет; приложение реализует Naive через http-outbound (type: http + TLS + utls).
-$tags = 'with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_low_memory'
+# grpcnotrace и ts_omit_* отсекают неиспользуемую отладку gRPC и модули Tailscale.
+$tags = 'with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_low_memory,grpcnotrace,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird'
 
 function Invoke-BuildTool([string]$Executable, [string[]]$Arguments) {
     # Legacy PowerShell treats ordinary native stderr as an error when set to Stop.
