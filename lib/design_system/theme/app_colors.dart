@@ -60,29 +60,34 @@ class AppColors {
 
   /// Единый бренд-акцент: «активно», «выбрано», главное действие.
   ///
-  /// Глубокий благородный изумрудно-хвойный оттенок (без кислотного/салатового
-  /// блика). Для тёмной темы — матовый шалфейный изумруд ([brand]),
-  /// для светлой — глубокий лесной бархатный зелёный ([brandOnLight], контраст ~8:1).
-  static const Color brand = Color(0xFF43A682);
+  /// Глубокий королевский изумруд (Royal Emerald) — чистый насыщенный тон
+  /// без серой дымки и кислотной яркости. Для тёмной темы — яркий изумруд
+  /// `#10B981` ([brand], контраст > 7:1 на `#0B0E14`), для светлой — глубокий
+  /// бархатный изумруд `#00684A` ([brandOnLight], контраст > 6.7:1 на белом).
+  static const Color brand = Color(0xFF10B981);
 
-  /// Благородный глубокий лесной изумруд для светлой темы (контраст ≥ 4.5:1).
-  static const Color brandOnLight = Color(0xFF165B44);
+  /// Глубокий королевский изумруд для светлой темы (контраст > 6.7:1 на белом).
+  static const Color brandOnLight = Color(0xFF00684A);
 
   /// Бренд-акцент, согласованный с яркостью темы.
   static Color brandFor(Brightness brightness) =>
       brightness == Brightness.dark ? brand : brandOnLight;
 
+  /// Контрастный цвет текста и иконок поверх сплошной заливки [brandFor].
+  static Color onBrandFor(Brightness brightness) =>
+      brightness == Brightness.dark ? darkBackground : white;
+
   /// Основной акцент интерфейса (историческое имя, равен [brand]).
   static const Color accentCool = brand;
 
-  /// Светлый матовый оттенок бренд-акцента для градиентов и свечения.
-  static const Color accentCoolAlt = Color(0xFF6BBF9F);
+  /// Светлый изумрудный оттенок бренд-акцента для градиентов и свечения.
+  static const Color accentCoolAlt = Color(0xFF34D399);
 
   /// Мягкий тональный фон бренд-кнопок на тёмной теме.
-  static const Color brandContainerDark = Color(0xFF11261F);
+  static const Color brandContainerDark = Color(0xFF07261C);
 
   /// Мягкий тональный фон бренд-кнопок на светлой теме.
-  static const Color brandContainerLight = Color(0xFFE5EFEA);
+  static const Color brandContainerLight = Color(0xFFD6F2E7);
 
   /// Тёплый action-акцент (orange)
   static const Color accentWarm = Color(0xFFF97316);
@@ -168,9 +173,9 @@ class AppColors {
     end: Alignment.bottomRight,
   );
 
-  /// Градиент для статуса "подключено" (глубокий лесной изумруд)
+  /// Градиент для статуса "подключено" (глубокий королевский изумруд)
   static const Gradient connectedGradient = LinearGradient(
-    colors: [Color(0xFF2E7D5E), Color(0xFF165B44)],
+    colors: [Color(0xFF047857), Color(0xFF005C41)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

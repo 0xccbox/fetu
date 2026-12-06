@@ -42,6 +42,7 @@ class AndroidShellChannel {
   final MethodChannel? _channel;
   final StreamController<String> _quickActions =
       StreamController<String>.broadcast();
+  bool? _isTelevision;
 
   static MethodChannel? _defaultChannel() {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
@@ -94,6 +95,15 @@ class AndroidShellChannel {
   /// Добавлена ли плитка Fetu в быстрые настройки.
   Future<bool> isQuickTileAdded() async =>
       (await _invoke<bool>('isQuickTileAdded')) ?? false;
+
+  /// Определяет, запущено ли приложение на Android TV (кешируется на сессию).
+  Future<bool> isTelevision() async {
+    final cached = _isTelevision;
+    if (cached != null) return cached;
+    final tv = (await _invoke<bool>('isTelevision')) ?? false;
+    _isTelevision = tv;
+    return tv;
+  }
 
   /// Предлагает добавить плитку Fetu в быстрые настройки.
   Future<QuickTileResult> requestAddQuickTile() async {

@@ -94,7 +94,14 @@ class RuleSetSyncService {
           ? existingPath
           : await _fileWriter(d.id, cached.bytes);
       if (path != null && path.isNotEmpty) {
-        resolved.add(LocalRuleSetRef(tag: d.id, path: path, action: d.action));
+        resolved.add(
+          LocalRuleSetRef(
+            tag: d.id,
+            path: path,
+            action: d.action,
+            isIpOnly: d.isIpOnly,
+          ),
+        );
       }
     }
 

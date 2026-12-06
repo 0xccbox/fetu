@@ -40,7 +40,9 @@ class ConnectionController extends ChangeNotifier {
     _stateSubscription = _service.stateStream.listen(_handleServiceState);
     _coreErrorSubscription = _service.coreErrorStream.listen(_handleCoreError);
     if (_service.currentState == ConnectionState.error) {
-      _errorCode = ConnectionError.connectFailed;
+      _errorCode = _service.isKillSwitchActive
+          ? ConnectionError.killSwitchActive
+          : ConnectionError.connectFailed;
     }
     _startPollingMetrics();
   }
@@ -136,6 +138,10 @@ class ConnectionController extends ChangeNotifier {
     final code = _errorCodeForNativeMessage(message);
     if (code != null) {
       _pendingCoreErrorCode = code;
+      if (state == ConnectionState.error && _errorCode != code) {
+        _errorCode = code;
+        notifyListeners();
+      }
     }
   }
 
@@ -157,6 +163,9 @@ class ConnectionController extends ChangeNotifier {
         _lastConnectedSelection = null;
         _stopPollingMetrics();
       case ConnectionState.disconnected:
+        _errorCode = null;
+        _errorMessage = null;
+        _pendingCoreErrorCode = null;
         _lastConnectedSelection = null;
         _stopPollingMetrics();
       case ConnectionState.disconnecting:
@@ -169,6 +178,9 @@ class ConnectionController extends ChangeNotifier {
       switch (message) {
         'VPN_CORE_UNAVAILABLE' => ConnectionError.coreUnavailable,
         'VPN_ELEVATION_REQUIRED' => ConnectionError.elevationRequired,
+        'KILL_SWITCH_ACTIVE' ||
+        'kill_switch_active' =>
+          ConnectionError.killSwitchActive,
         _ => null,
       };
 

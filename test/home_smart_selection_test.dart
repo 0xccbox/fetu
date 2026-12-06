@@ -17,6 +17,7 @@ import 'package:get_it/get_it.dart';
 
 import 'helpers/home_test_harness.dart';
 import 'helpers/subscription_fixtures.dart';
+import 'mocks/mock_vpn_method_channel.dart';
 
 const _window = Size(900, 520);
 const _fastHost = 'fast.example';
@@ -523,6 +524,111 @@ void main() {
     expect(afterDisconnect.isConnecting, isFalse);
     expect(find.text('Not protected'), findsOneWidget);
   });
+
+  testWidgets(
+      'переключение между серверами сразу показывает процесс на новом узле '
+      'без залипания предыдущего', (tester) async {
+    await setUpHomeDependencies(tcpProbe: _probe);
+    final channel = _HoldReloadChannel();
+    addTearDown(channel.dispose);
+    final session = VpnConnectionService(
+      mode: VpnServiceMode.real,
+      channel: channel,
+    );
+    await bootHome(tester, _window, subscription: _fixture(), service: session);
+
+    // Подключаемся к Berlin.
+    await tester.tap(_tile('Berlin').hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(_active(tester, 'Berlin'), isTrue);
+
+    // Тапаем Tokyo: reloadConfig удерживаем на Completer.
+    await tester.tap(_tile('Tokyo').hitTestable());
+    await tester.pump();
+    await tester.pump();
+
+    final berlinMid = tester.widget<ServerSelectionTile>(_tile('Berlin'));
+    final tokyoMid = tester.widget<ServerSelectionTile>(_tile('Tokyo'));
+    expect(berlinMid.active, isFalse);
+    expect(berlinMid.busy, isFalse);
+    expect(tokyoMid.selected, isTrue);
+    expect(tokyoMid.busy, isFalse);
+
+    channel.completeReload();
+    await tester.pumpAndSettle();
+
+    expect(_active(tester, 'Berlin'), isFalse);
+    expect(_active(tester, 'Tokyo'), isTrue);
+    await _finish(tester, session);
+  });
+
+  testWidgets(
+      'переключение с обычного сервера на умный выбор переводит карточку в '
+      'подключение, а строки списка держит спокойными', (tester) async {
+    await setUpHomeDependencies(tcpProbe: _probe);
+    final channel = _HoldReloadChannel();
+    addTearDown(channel.dispose);
+    final session = VpnConnectionService(
+      mode: VpnServiceMode.real,
+      channel: channel,
+    );
+    await bootHome(tester, _window, subscription: _fixture(), service: session);
+
+    await tester.tap(_tile('Berlin').hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(_active(tester, 'Berlin'), isTrue);
+
+    // Нажимаем «Умный выбор»: он выберет быстрый Tokyo и начнёт reloadConfig.
+    await tester.tap(_smartButton.hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+
+    final smartMid = tester.widget<SmartSelectionButton>(_smartButton);
+    final berlinMid = tester.widget<ServerSelectionTile>(_tile('Berlin'));
+    final tokyoMid = tester.widget<ServerSelectionTile>(_tile('Tokyo'));
+    expect(smartMid.isConnecting, isTrue);
+    expect(smartMid.isSelected, isFalse);
+    expect(berlinMid.active, isFalse);
+    expect(berlinMid.busy, isFalse);
+    expect(tokyoMid.active, isFalse);
+    expect(tokyoMid.busy, isFalse);
+
+    channel.completeReload();
+    await tester.pumpAndSettle();
+
+    final smartAfter = tester.widget<SmartSelectionButton>(_smartButton);
+    expect(smartAfter.isSelected, isTrue);
+    expect(smartAfter.isConnecting, isFalse);
+    await _finish(tester, session);
+  });
+}
+
+class _HoldReloadChannel extends MockVpnMethodChannel {
+  Completer<void>? _pendingReload;
+
+  @override
+  Future<void> reloadConfig(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
+    final gate = Completer<void>();
+    _pendingReload = gate;
+    await gate.future;
+    await super.reloadConfig(configJson, killSwitchEnabled: killSwitchEnabled);
+  }
+
+  void completeReload() {
+    final gate = _pendingReload;
+    _pendingReload = null;
+    if (gate != null && !gate.isCompleted) {
+      gate.complete();
+    }
+  }
 }
 
 Future<Duration?> _probe(String host, int _, Duration __) async =>

@@ -186,13 +186,17 @@ class VpnMethodChannel {
   /// висела бы вечно и блокировала все последующие подключения).
   ///
   /// Throws: [VpnChannelException] если подключение не удалось.
-  Future<void> connect(String configJson) async {
+  Future<void> connect(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
     try {
       // Валидируем JSON перед отправкой
       final _ = jsonDecode(configJson);
 
       await _channel.invokeMethod<void>('connect', {
         'config': configJson,
+        if (killSwitchEnabled != null) 'killSwitch': killSwitchEnabled,
       }).timeout(ProtocolConstants.nativeConnectTimeout);
     } on FormatException catch (e) {
       throw VpnChannelException(
@@ -242,13 +246,17 @@ class VpnMethodChannel {
   /// [configJson] — JSON-строка с полной конфигурацией sing-box.
   ///
   /// Throws: [VpnChannelException] если перезагрузка не удалась.
-  Future<void> reloadConfig(String configJson) async {
+  Future<void> reloadConfig(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
     try {
       // Валидируем JSON перед отправкой
       final _ = jsonDecode(configJson);
 
       await _channel.invokeMethod<void>('reloadConfig', {
         'config': configJson,
+        if (killSwitchEnabled != null) 'killSwitch': killSwitchEnabled,
       }).timeout(ProtocolConstants.liveReloadTimeout);
     } on FormatException catch (e) {
       throw VpnChannelException(
@@ -322,6 +330,90 @@ class VpnMethodChannel {
         code: e.code,
         details: e.details,
       );
+    }
+  }
+
+  /// Поддерживает ли текущий канал аппаратное/ОС удержание Kill Switch
+  /// после аварийной смерти ядра (Windows Direct без службы — `false`).
+  bool get supportsPostCrashKillSwitch => true;
+
+  /// Включает или выключает нативный Kill Switch.
+  ///
+  /// На Android удерживает чёрную дыру TUN `0.0.0.0/0` и `::/0` при сбое ядра;
+  /// на Windows с системной службой включает/снимает WFP-блокировку вне туннеля.
+  Future<bool> setKillSwitch(bool enabled) async {
+    try {
+      final result = await _channel.invokeMethod<bool>('setKillSwitch', {
+        'enabled': enabled,
+      });
+      return result ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Останавливает сбойное ядро и переводит нативный слой в блокировку Kill Switch
+  /// (Android — чистый blackhole TUN `0.0.0.0/0` + `::/0`, Windows Service — WFP).
+  ///
+  /// Returns: `true`, если блокировка реально удержана нативным слоем.
+  Future<bool> enterKillSwitchHold() async {
+    try {
+      final result = await _channel.invokeMethod<bool>('enterKillSwitchHold');
+      return result ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Возвращает код последней ошибки нативного сервиса (например `kill_switch_active`
+  /// после перезапуска приложения).
+  Future<String?> getLastError() async {
+    try {
+      return await _channel.invokeMethod<String>('getLastError');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Выполняет TCP-зонд в обход активного TUN (на физической сети), чтобы
+  /// [ProtocolHealthMonitor] мог отличать падение протокола от потери интернета.
+  ///
+  /// Returns: `true`/`false` если физический bypass-зонд поддерживается платформой,
+  /// `null` если платформа не умеет обходить TUN (тогда результат не считается canary).
+  Future<bool?> probeTcpBypass({
+    required String host,
+    required int port,
+    int timeoutMs = 2000,
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>('probeTcpBypass', {
+        'host': host,
+        'port': port,
+        'timeoutMs': timeoutMs,
+      });
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Проверяет средствами ОС (например, Android `NET_CAPABILITY_CAPTIVE_PORTAL`),
+  /// требует ли текущая базовая физическая сеть авторизации на портале.
+  Future<bool> isUnderlyingCaptivePortal() async {
+    try {
+      return await _channel.invokeMethod<bool>('isUnderlyingCaptivePortal') ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
     }
   }
 

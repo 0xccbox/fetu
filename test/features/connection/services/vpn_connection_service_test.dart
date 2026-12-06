@@ -288,17 +288,23 @@ class _FailFirstConnectChannel extends MockVpnMethodChannel {
   final List<String> reloadedConfigs = <String>[];
 
   @override
-  Future<void> connect(String configJson) async {
+  Future<void> connect(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
     connectConfigs.add(configJson);
     if (connectConfigs.length == failOnAttempt) {
       throw const VpnChannelException('Relay unreachable', code: 'CONNECT_ERR');
     }
-    await super.connect(configJson);
+    await super.connect(configJson, killSwitchEnabled: killSwitchEnabled);
   }
 
   @override
-  Future<void> reloadConfig(String configJson) async {
+  Future<void> reloadConfig(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
     reloadedConfigs.add(configJson);
-    await super.reloadConfig(configJson);
+    await super.reloadConfig(configJson, killSwitchEnabled: killSwitchEnabled);
   }
 }

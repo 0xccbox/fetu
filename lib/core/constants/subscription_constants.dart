@@ -109,4 +109,20 @@ class SubscriptionConstants {
 
   /// Модель устройства, которую видит провайдер в списке своих устройств.
   static const String deviceModelLabel = 'Fetu';
+
+  // --------------------------------------------------------------------------
+  // ПЕРЕДАЧА ПОДПИСКИ НА ТВ ПО QR-КОДУ (локальная сеть)
+  // --------------------------------------------------------------------------
+
+  /// Максимум байт одного кадра при передаче подписки на ТВ.
+  static const int tvShareMaxFrameBytes = 8192;
+
+  /// Таймаут подключения телефона к локальному приёмнику телевизора.
+  static const Duration tvShareConnectTimeout = Duration(seconds: 6);
+
+  /// Таймаут чтения кадра приёмником телевизора.
+  static const Duration tvShareReadTimeout = Duration(seconds: 6);
+
+  /// Таймаут ожидания подтверждения от телевизора.
+  static const Duration tvShareAckTimeout = Duration(seconds: 4);
 }

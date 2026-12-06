@@ -1,10 +1,16 @@
+import 'dart:async';
+
+import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/modules/network_handover.dart';
+import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
+import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/services/last_server_memory.dart';
+import 'package:fetu/features/servers/services/network_probe_service.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
 import 'package:fetu/features/servers/services/smart_node_scorer.dart';
@@ -35,7 +41,9 @@ Future<void> registerServerServices() async {
     lastServerMemory.initialize(),
   ]);
   sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
-  sl.registerLazySingleton<PingService>(PingService.new);
+  sl.registerLazySingleton<PingService>(
+    () => PingService(probeUrlsProvider: resolveActiveHealthCheckUrls),
+  );
   sl.registerLazySingleton<SmartNodeScorer>(
     () => SmartNodeScorer(
       pingService: sl<PingService>(),
@@ -70,9 +78,38 @@ Future<void> registerServerServices() async {
   sl.registerLazySingleton<ServerListController>(() => serverListController);
 
   final networkWatcher = NetworkChangeWatcher(
+    probeService: sl.isRegistered<NetworkProbeService>()
+        ? sl<NetworkProbeService>()
+        : null,
     networkMemory: sl<NetworkProfileMemory>(),
   );
   networkWatcher.bindHandoverHandler(handleNetworkHandover);
+  networkWatcher.bindLifecycleCallbacks(
+    onNetworkLost: () {
+      if (sl.isRegistered<FailoverOrchestrator>()) {
+        sl<FailoverOrchestrator>().onNetworkLost();
+      }
+      unawaited(
+        roamingController.updateSnapshot(NetworkSnapshot.disconnected()),
+      );
+    },
+    onNetworkRestored: () {
+      if (sl.isRegistered<FailoverOrchestrator>()) {
+        sl<FailoverOrchestrator>().onNetworkRestored();
+      }
+    },
+    onCaptiveDetected: (snapshot) {
+      unawaited(roamingController.updateSnapshot(snapshot));
+      if (sl.isRegistered<CaptivePortalCoordinator>()) {
+        unawaited(sl<CaptivePortalCoordinator>().onCaptiveDetected(snapshot));
+      }
+    },
+    onCaptiveCleared: () {
+      if (sl.isRegistered<CaptivePortalCoordinator>()) {
+        unawaited(sl<CaptivePortalCoordinator>().onCaptiveCleared());
+      }
+    },
+  );
   networkWatcher.start();
   sl.registerLazySingleton<NetworkChangeWatcher>(() => networkWatcher);
 }

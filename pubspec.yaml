@@ -51,6 +51,8 @@ dependencies:
 
   # UI & Typography
   ffi: ^2.1.3
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^6.0.11
 
 dev_dependencies:
   flutter_test:

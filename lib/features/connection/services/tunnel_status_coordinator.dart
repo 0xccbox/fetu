@@ -74,6 +74,7 @@ class TunnelStatusCoordinator {
   bool _preserveErrorOnDisconnect = false;
   bool _recoveryVerificationPending = false;
   bool _isSmartSession = false;
+  bool _isKillSwitchHold = false;
   String? _smartReason;
   int _verificationGeneration = 0;
   int _stateGeneration = 0;
@@ -92,6 +93,9 @@ class TunnelStatusCoordinator {
 
   /// Запущена ли активная сессия через «Умный выбор сервера».
   bool get isSmartSession => _isSmartSession;
+
+  /// Удерживается ли сейчас блокировка Kill Switch вместо обычного статуса.
+  bool get isKillSwitchHold => _isKillSwitchHold;
 
   /// Причина выбора сервера в активной умной сессии (если передана провайдером).
   String? get smartReason => _smartReason;
@@ -117,12 +121,12 @@ class TunnelStatusCoordinator {
   /// Публичное изменение состояния (для операций сервиса).
   void set(ConnectionState next) {
     _stateGeneration++;
-    if (next == ConnectionState.connecting ||
-        next == ConnectionState.connected) {
-      _preserveErrorOnDisconnect = false;
-    }
-    if (next == ConnectionState.connecting ||
-        next == ConnectionState.disconnected) {
+    final isConnectingOrConnected =
+        next == ConnectionState.connecting || next == ConnectionState.connected;
+    final isDisconnected = next == ConnectionState.disconnected;
+    if (isConnectingOrConnected) _preserveErrorOnDisconnect = false;
+    if (isConnectingOrConnected || isDisconnected) _isKillSwitchHold = false;
+    if (next == ConnectionState.connecting || isDisconnected) {
       _verificationGeneration++;
     }
     if (next != ConnectionState.connecting) {
@@ -178,11 +182,9 @@ class TunnelStatusCoordinator {
     set(nextState);
     if (nextState == ConnectionState.disconnected ||
         nextState == ConnectionState.error) {
-      _latencySampler.stop();
-      _measuredLatency = null;
-      if (nextState == ConnectionState.disconnected) {
-        _connectionStart = null;
-        _pendingRulesFlush = false;
+      final disconnected = nextState == ConnectionState.disconnected;
+      _clearTelemetry(clearStart: disconnected);
+      if (disconnected) {
         _isSmartSession = false;
         _smartReason = null;
         unawaited(_sessionMemory?.clear());
@@ -191,11 +193,31 @@ class TunnelStatusCoordinator {
   }
 
   /// Обрабатывает ошибку нативного слоя.
+  ///
+  /// Санитизированные предупреждения ядра (`core_warn:...`) передаются в
+  /// failover-монитор без сброса статуса «Подключено», чтобы сработал Zero-Drop
+  /// failover; фатальные коды и `kill_switch_active` переводят статус в `error`.
   void handleNativeError(String error) {
+    if (error.startsWith('core_warn:')) {
+      _emitCoreError(error);
+      return;
+    }
+    if (error == 'kill_switch_active' || error == 'KILL_SWITCH_ACTIVE') {
+      _isKillSwitchHold = true;
+    }
     if (kDebugMode) debugPrint('[TunnelStatus] Native error received');
-    _latencySampler.stop();
-    _measuredLatency = null;
-    if (!_coreErrorController.isClosed) _coreErrorController.add(error);
+    _clearTelemetry();
+    _emitCoreError(error);
+    set(ConnectionState.error);
+  }
+
+  /// Переводит туннель в удержание Kill Switch (`error`) без закрытия блокирующего TUN/WFP.
+  void engageKillSwitch() {
+    _verificationGeneration++;
+    _recoveryVerificationPending = false;
+    _clearTelemetry(clearStart: true);
+    _isKillSwitchHold = true;
+    _emitCoreError('kill_switch_active');
     set(ConnectionState.error);
   }
 
@@ -219,21 +241,41 @@ class TunnelStatusCoordinator {
           _current != ConnectionState.disconnected) {
         return;
       }
-      final shouldRestore = status == NativeVpnStatus.connected ||
-          status == NativeVpnStatus.connecting;
-      final restored = shouldRestore && await _restoreSession();
+      // Восстанавливаем как живой/стартующий туннель, так и удержание Kill Switch
+      // после перезапуска приложения (иначе баннер разблокировки пропадёт).
+      if (status == NativeVpnStatus.error) {
+        await _tryRestoreKillSwitchHold(channel, startGen);
+        return;
+      }
+      if (status == NativeVpnStatus.disconnected) return;
+      final restored = (status == NativeVpnStatus.connected ||
+              status == NativeVpnStatus.connecting) &&
+          await _restoreSession();
       if (_stateGeneration != startGen ||
           _current != ConnectionState.disconnected) {
         return;
       }
       set(ConnectionNativeEvents.mapNativeStatus(status));
       if (restored && status == NativeVpnStatus.connected) {
-        _connectionStart = DateTime.now();
-        _latencySampler.start();
+        _startLatencySession();
       }
     } catch (_) {
       if (kDebugMode) debugPrint('[TunnelStatus] Initial state sync skipped');
     }
+  }
+
+  Future<bool> _tryRestoreKillSwitchHold(
+    VpnMethodChannel channel,
+    int startGen,
+  ) async {
+    final lastError = await channel.getLastError();
+    if (_stateGeneration != startGen ||
+        _current != ConnectionState.disconnected ||
+        lastError != 'kill_switch_active') {
+      return false;
+    }
+    engageKillSwitch();
+    return true;
   }
 
   /// Повторно сверяет состояние с нативным сервисом (например, при возврате из фона).
@@ -253,12 +295,15 @@ class TunnelStatusCoordinator {
           if (_stateGeneration == startGen &&
               restored &&
               mapped == ConnectionState.connected) {
-            _connectionStart ??= DateTime.now();
-            _latencySampler.start();
+            _startLatencySession();
           }
           return restored;
         }
         return false;
+      }
+      if (mapped == ConnectionState.error &&
+          _current == ConnectionState.disconnected) {
+        return _tryRestoreKillSwitchHold(channel, startGen);
       }
       if (mapped == ConnectionState.connected ||
           mapped == ConnectionState.connecting) {
@@ -293,6 +338,30 @@ class TunnelStatusCoordinator {
     _flushPendingRules();
   }
 
+  void _startLatencySession() {
+    _connectionStart ??= DateTime.now();
+    _latencySampler.start();
+  }
+
+  void _clearTelemetry({bool clearStart = false}) {
+    _latencySampler.stop();
+    _measuredLatency = null;
+    if (clearStart) {
+      _connectionStart = null;
+      _pendingRulesFlush = false;
+    }
+  }
+
+  void _emitCoreError(String code) {
+    if (!_coreErrorController.isClosed) _coreErrorController.add(code);
+  }
+
+  void _failTrafficVerification() {
+    _clearTelemetry();
+    set(ConnectionState.error);
+    _emitCoreError(DiagnosticsConstants.trafficVerificationFailedError);
+  }
+
   /// Запускает зонд трафика для текущей попытки без изменения статуса.
   Future<bool> verifyTraffic() async {
     final verifier = _connectivityVerifier;
@@ -311,6 +380,28 @@ class TunnelStatusCoordinator {
     _recoveryVerificationPending = false;
     if (_current != ConnectionState.connecting) return;
     _onTunnelConnected();
+  }
+
+  /// Проверяет прохождение трафика сразу после live-переключения протокола/релея.
+  ///
+  /// В отличие от [finishRecoveryIfNeeded] срабатывает и тогда, когда до
+  /// переключения туннель уже был в состоянии `connected` (живой failover).
+  Future<bool> verifyActiveConnection() async {
+    final verifier = _connectivityVerifier;
+    if (verifier == null) return true;
+    final gen = _verificationGeneration;
+    final ok = await verifier.verify();
+    if (gen != _verificationGeneration) return false;
+    if (_current != ConnectionState.connected &&
+        _current != ConnectionState.connecting) {
+      return false;
+    }
+    if (!ok) {
+      _failTrafficVerification();
+      return false;
+    }
+    if (_current == ConnectionState.connecting) _onTunnelConnected();
+    return true;
   }
 
   /// Завершает восстановление после reload, при необходимости проверяя трафик.
@@ -341,10 +432,7 @@ class TunnelStatusCoordinator {
   ) async {
     _preserveErrorOnDisconnect = true;
     _verificationGeneration++;
-    _latencySampler.stop();
-    _measuredLatency = null;
-    _connectionStart = null;
-    _pendingRulesFlush = false;
+    _clearTelemetry(clearStart: true);
     unawaited(_sessionMemory?.clear());
     set(ConnectionState.error);
     try {
@@ -374,14 +462,7 @@ class TunnelStatusCoordinator {
     }
     // Туннель поднят, но интернета через него нет — честная ошибка, а не
     // «Защищено». Ядро живо: failover может сменить канал через reload.
-    _latencySampler.stop();
-    _measuredLatency = null;
-    set(ConnectionState.error);
-    if (!_coreErrorController.isClosed) {
-      _coreErrorController.add(
-        DiagnosticsConstants.trafficVerificationFailedError,
-      );
-    }
+    _failTrafficVerification();
   }
 
   /// Сохраняет активную сессию для восстановления после рестарта приложения.

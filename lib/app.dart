@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
@@ -98,6 +99,10 @@ class _FetuAppState extends State<FetuApp> {
         ChangeNotifierProvider<DiagnosticsController>.value(
           value: sl<DiagnosticsController>(),
         ),
+        if (sl.isRegistered<CaptivePortalCoordinator>())
+          ChangeNotifierProvider<CaptivePortalCoordinator>.value(
+            value: sl<CaptivePortalCoordinator>(),
+          ),
       ],
       child: Builder(
         builder: (context) {

@@ -18,6 +18,16 @@ abstract final class SettingsConstants {
   static const String nodeProtocolChoiceStorageKey =
       'fetu.settings.node_protocol_choices';
 
+  /// Ключ хранения флага Kill Switch (блокировка трафика при сбое VPN).
+  static const String killSwitchStorageKey = 'fetu.settings.kill_switch';
+
+  /// Ключ хранения пользовательских настроек DNS (каталог и приоритет).
+  static const String dnsSettingsStorageKey = 'fetu.settings.dns_settings';
+
+  /// Ключ авто-паузы VPN при обнаружении Captive Portal (отельный/кафе Wi-Fi).
+  static const String captiveAutoPauseStorageKey =
+      'fetu.settings.captive_auto_pause';
+
   /// Значение режима «простой» в хранилище.
   static const String simpleModeValue = 'simple';
 

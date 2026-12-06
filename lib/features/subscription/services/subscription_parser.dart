@@ -195,6 +195,9 @@ class SubscriptionParser {
       splitTunnel: subscription.splitTunnel,
       cascade: subscription.cascade,
       networkHints: subscription.networkHints,
+      smartSelection: subscription.smartSelection,
+      dns: subscription.dns,
+      healthCheckUrls: subscription.healthCheckUrls,
       branding: subscription.branding,
       cabinet: subscription.cabinet,
     );

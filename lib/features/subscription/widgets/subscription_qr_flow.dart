@@ -1,0 +1,99 @@
+import 'dart:io';
+
+import 'package:fetu/core/di/sl.dart';
+import 'package:fetu/core/platform/android_shell_channel.dart';
+import 'package:fetu/l10n/app_localizations.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../services/subscription_url_policy.dart';
+import '../services/tv_share_protocol.dart';
+import '../services/vpn_subscription_url.dart';
+import 'qr_scanner_screen.dart';
+import 'tv_qr_receive_dialog.dart';
+import 'tv_send_subscription_sheet.dart';
+
+/// Итог нажатия кнопки QR-действия в форме добавления подписки.
+sealed class SubscriptionQrOutcome {
+  const SubscriptionQrOutcome();
+}
+
+/// Отсканирована или получена ссылка подписки — её нужно загрузить.
+final class SubscriptionQrUrl extends SubscriptionQrOutcome {
+  /// Очищенный и проверенный URL подписки.
+  const SubscriptionQrUrl(this.url);
+
+  /// Ссылка подписки.
+  final String url;
+}
+
+/// Подписка успешно отправлена на телевизор (текущему устройству грузить нечего).
+final class SubscriptionQrSentToTv extends SubscriptionQrOutcome {
+  /// Создаёт результат успешной отправки.
+  const SubscriptionQrSentToTv();
+}
+
+/// Пользователь отменил или распознанный код не подошёл ([error] для формы).
+final class SubscriptionQrCancelled extends SubscriptionQrOutcome {
+  /// Создаёт отмену/ошибку.
+  const SubscriptionQrCancelled({this.error});
+
+  /// Локализованный текст ошибки, если QR не является подпиской.
+  final String? error;
+}
+
+/// Определяет, показывать ли режим приёмника ТВ вместо сканера камеры.
+Future<bool> shouldUseTvShareReceiver({
+  Future<bool> Function()? tvDetector,
+}) async {
+  if (tvDetector != null) return tvDetector();
+  if (kIsWeb) return false;
+  if (Platform.isAndroid && sl.isRegistered<AndroidShellChannel>()) {
+    if (await sl<AndroidShellChannel>().isTelevision()) return true;
+  }
+  // На десктопах без мобильного сканера камеры показываем приём по QR.
+  return !(Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+}
+
+/// Выполняет QR-действие: на ТВ ждёт ссылку по QR, на телефоне открывает сканер.
+Future<SubscriptionQrOutcome> runSubscriptionQrAction(
+  BuildContext context, {
+  required bool tvMode,
+}) async {
+  if (tvMode) {
+    final received = await showTvQrReceiveDialog(context);
+    if (received == null) return const SubscriptionQrCancelled();
+    final clean = VpnSubscriptionUrl.sanitizeUrl(received);
+    return SubscriptionUrlPolicy.isAllowed(clean)
+        ? SubscriptionQrUrl(clean)
+        : const SubscriptionQrCancelled();
+  }
+
+  final raw = await showQrScannerScreen(context);
+  if (raw == null || !context.mounted) return const SubscriptionQrCancelled();
+
+  final tvEndpoint = TvShareEndpoint.tryParse(raw);
+  if (tvEndpoint != null) {
+    final sent = await showTvSendSubscriptionSheet(
+      context,
+      endpoint: tvEndpoint,
+    );
+    if (!context.mounted) return const SubscriptionQrCancelled();
+    if (sent) {
+      final l10n = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.subTvSendSuccess)));
+      return const SubscriptionQrSentToTv();
+    }
+    return const SubscriptionQrCancelled();
+  }
+
+  final clean = VpnSubscriptionUrl.sanitizeUrl(raw);
+  if (SubscriptionUrlPolicy.isAllowed(clean)) {
+    return SubscriptionQrUrl(clean);
+  }
+  return SubscriptionQrCancelled(
+    error: AppLocalizations.of(context)!.subQrInvalid,
+  );
+}

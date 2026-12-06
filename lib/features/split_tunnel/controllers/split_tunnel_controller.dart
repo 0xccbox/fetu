@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/storage/key_value_storage.dart';
 import '../../connection/models/local_rule_set_ref.dart';
+import '../../settings/models/dns_settings.dart';
 import '../models/route_check_result.dart';
 import '../models/routing_mode.dart';
 import '../models/routing_pack.dart';
@@ -262,6 +263,10 @@ class SplitTunnelController extends ChangeNotifier {
   RoutingSnapshot buildRoutingSnapshot({
     List<LocalRuleSetRef> fallbackRuleSets = const <LocalRuleSetRef>[],
     List<String> bypassDomains = const <String>[],
+    List<String> captiveBypassDomains = const <String>[],
+    DnsEndpoint? primaryDns,
+    DnsEndpoint? fallbackDns,
+    bool blockStun = true,
   }) =>
       RoutingSnapshotBuilder.build(
         mode: _mode,
@@ -273,6 +278,10 @@ class SplitTunnelController extends ChangeNotifier {
         disabledPackIds: _disabledPackIds,
         fallbackRuleSets: fallbackRuleSets,
         bypassDomains: bypassDomains,
+        captiveBypassDomains: captiveBypassDomains,
+        primaryDns: primaryDns,
+        fallbackDns: fallbackDns,
+        blockStun: blockStun,
       );
 
   /// Добавляет пользовательское правило.

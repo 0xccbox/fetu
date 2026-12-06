@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:fetu/core/di/modules/diagnostics_module.dart';
+import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/modules/servers_module.dart';
 import 'package:fetu/core/di/modules/subscription_module.dart';
 import 'package:fetu/core/di/modules/tunnel_module.dart';
+import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
+import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
@@ -14,10 +17,12 @@ import 'package:fetu/features/connection/controllers/node_protocol_preference_co
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
+import 'package:fetu/features/servers/services/network_probe_service.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -48,8 +53,32 @@ Future<void> setupDependencies() async {
   );
   final settingsController = SettingsController(
     service: SettingsService(storage: sl<KeyValueStorage>()),
+    onKillSwitchApplied: (enabled) => sl.isRegistered<VpnConnectionService>()
+        ? sl<VpnConnectionService>().setKillSwitchEnabled(enabled)
+        : Future<void>.value(),
+    onDnsApplied: (_) => sl.isRegistered<VpnConnectionService>()
+        ? sl<VpnConnectionService>().applySplitRules()
+        : Future<void>.value(),
+    subscriptionDnsProvider: () {
+      final activeNode = sl.isRegistered<VpnConnectionService>()
+          ? sl<VpnConnectionService>().routingNode
+          : null;
+      final providerDns =
+          ProviderRouting.resolve(activeNode)?.subscription?.dns;
+      if (providerDns != null) return providerDns;
+      if (sl.isRegistered<SubscriptionController>()) {
+        return sl<SubscriptionController>().subscription?.dns;
+      }
+      return null;
+    },
   );
-  final networkMemory = NetworkProfileMemory(storage: sl<KeyValueStorage>());
+  final networkProbeService = NetworkProbeService(
+    nativeCaptiveCheck: () => defaultVpnChannel().isUnderlyingCaptivePortal(),
+  );
+  final networkMemory = NetworkProfileMemory(
+    storage: sl<KeyValueStorage>(),
+    probeService: networkProbeService,
+  );
 
   sl.registerLazySingleton<NodeProtocolPreferenceController>(
     () => nodeProtocolPreferences,
@@ -59,6 +88,7 @@ Future<void> setupDependencies() async {
   );
   sl.registerLazySingleton<ThemeController>(() => themeController);
   sl.registerLazySingleton<SettingsController>(() => settingsController);
+  sl.registerLazySingleton<NetworkProbeService>(() => networkProbeService);
   sl.registerLazySingleton<NetworkProfileMemory>(() => networkMemory);
 
   sl.registerLazySingleton<RuleSetCacheManager>(
@@ -67,7 +97,17 @@ Future<void> setupDependencies() async {
       cacheDirProvider: _resolveRuleSetCacheDir,
     ),
   );
-  sl.registerLazySingleton<ProtocolHealthMonitor>(ProtocolHealthMonitor.new);
+  sl.registerLazySingleton<ProtocolHealthMonitor>(
+    () => ProtocolHealthMonitor(
+      probeUrlsProvider: resolveActiveHealthCheckUrls,
+      bypassTcpProbe: (node, port, timeout) =>
+          defaultVpnChannel().probeTcpBypass(
+        host: node.address,
+        port: port,
+        timeoutMs: timeout.inMilliseconds,
+      ),
+    ),
+  );
   sl.registerLazySingleton<FailoverOrchestrator>(
     () => FailoverOrchestrator(healthMonitor: sl<ProtocolHealthMonitor>()),
   );

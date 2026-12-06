@@ -429,5 +429,54 @@ void main() {
       expect(service.currentState, ConnectionState.disconnected);
       service.dispose();
     });
+
+    test('устаревший нативный статус error на старте не даёт ложную ошибку',
+        () async {
+      final lifecycleChannel = _LifecycleVpnChannel()
+        ..overrideStatus = NativeVpnStatus.error
+        ..useOverride = true;
+      addTearDown(lifecycleChannel.dispose);
+
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: lifecycleChannel,
+        sessionMemory: memory,
+      );
+      final controller = ConnectionController(service);
+      await pumpEventQueue();
+
+      expect(controller.state, ConnectionState.disconnected);
+      expect(controller.errorCode, isNull);
+      controller.dispose();
+      service.dispose();
+    });
+
+    test(
+        'syncWithNativeState игнорирует error из disconnected, но ловит при активном туннеле',
+        () async {
+      final lifecycleChannel = _LifecycleVpnChannel()
+        ..overrideStatus = NativeVpnStatus.error
+        ..useOverride = true;
+      addTearDown(lifecycleChannel.dispose);
+
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: lifecycleChannel,
+        sessionMemory: memory,
+      );
+      await pumpEventQueue();
+      expect(await service.syncWithNativeState(), isFalse);
+      expect(service.currentState, ConnectionState.disconnected);
+
+      // При активном туннеле сбой в фоне должен отразиться в состоянии.
+      lifecycleChannel.overrideStatus = NativeVpnStatus.connected;
+      expect(await service.syncWithNativeState(), isTrue);
+      expect(service.currentState, ConnectionState.connected);
+
+      lifecycleChannel.overrideStatus = NativeVpnStatus.error;
+      expect(await service.syncWithNativeState(), isTrue);
+      expect(service.currentState, ConnectionState.error);
+      service.dispose();
+    });
   });
 }

@@ -9,6 +9,7 @@ library;
 import 'package:meta/meta.dart';
 
 import '../../connection/models/local_rule_set_ref.dart';
+import '../../settings/models/dns_settings.dart';
 import 'routing_mode.dart';
 import 'split_rule.dart';
 
@@ -24,6 +25,10 @@ class RoutingSnapshot {
     this.packRules = const <SplitRule>[],
     this.ruleSets = const <LocalRuleSetRef>[],
     this.bypassDomains = const <String>[],
+    this.captiveBypassDomains = const <String>[],
+    this.primaryDns,
+    this.fallbackDns,
+    this.blockStun = true,
   });
 
   /// Выбранный пользователем режим маршрутизации.
@@ -49,6 +54,20 @@ class RoutingSnapshot {
   /// независимо от режима маршрутизации, чтобы обновление подписки не
   /// ломалось при проблемах с туннелем.
   final List<String> bypassDomains;
+
+  /// Домены обнаружения и входа Captive Portal (добавляются при входе в Wi-Fi
+  /// с авторизацией, чтобы страница логина открывалась даже при отключённом splitDns).
+  final List<String> captiveBypassDomains;
+
+  /// Основной удалённый DNS-резолвер (`remote-dns`).
+  final DnsEndpoint? primaryDns;
+
+  /// Резервный удалённый DNS-резолвер (`remote-dns-fallback`).
+  final DnsEndpoint? fallbackDns;
+
+  /// Отсекать WebRTC/STUN-трафик (`protocol: 'stun' -> reject`), чтобы
+  /// исключить утечку реального IP в обход прокси или в режиме selective.
+  final bool blockStun;
 
   /// Итоговый упорядоченный список активных инлайн-правил (Слой 1 → Слой 2).
   ///

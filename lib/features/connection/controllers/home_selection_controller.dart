@@ -64,12 +64,27 @@ class HomeSelectionController extends ChangeNotifier {
   final ConnectionController connection;
 
   HomeSelection? _selection;
+  SubscriptionNode? _switchingTarget;
   String? _selectedProviderKey;
   int _revision = 0;
   bool _disposed = false;
 
   /// Текущий выбор пользователя (null — ничего не выбрано).
   HomeSelection? get selection => _selection;
+
+  /// Узел, на который прямо сейчас идёт ручное переключение активного туннеля.
+  SubscriptionNode? get manualSwitchingNode =>
+      _selection?.smart == true ? null : _switchingTarget;
+
+  /// Идёт переключение активного туннеля на умный выбор.
+  bool get isSwitchingToSmart =>
+      _selection?.smart == true &&
+      (_switchingTarget != null || connection.switchingNodeId != null);
+
+  /// Идёт ручное переключение активного туннеля на выбранный сервер.
+  bool get isSwitchingManually =>
+      _selection?.smart != true &&
+      (_switchingTarget != null || connection.switchingNodeId != null);
 
   /// Все доступные узлы всех не истёкших провайдеров.
   List<SubscriptionNode> get nodes => [
@@ -98,9 +113,7 @@ class HomeSelectionController extends ChangeNotifier {
   bool get isSmartActive {
     if (!showCurrent) return false;
     final selection = _selection;
-    if (selection != null &&
-        !selection.smart &&
-        connection.switchingNodeId != null) {
+    if (selection != null && !selection.smart && isSwitchingManually) {
       return false;
     }
     return connection.isCurrentNodeSmart || selection?.smart == true;
@@ -346,7 +359,7 @@ class HomeSelectionController extends ChangeNotifier {
     if (active && identical(current, node) && _selection?.smart == smart) {
       return;
     }
-    _pin(source, node, smart, protocol);
+    _pin(source, node, smart, protocol, switchingTarget: active ? node : null);
     if (active) {
       unawaited(
         _switchToNode(
@@ -412,10 +425,12 @@ class HomeSelectionController extends ChangeNotifier {
     Subscription source,
     SubscriptionNode node,
     bool smart,
-    ProtocolType? protocol,
-  ) {
+    ProtocolType? protocol, {
+    SubscriptionNode? switchingTarget,
+  }) {
     _revision++;
     _selectedProviderKey = providers.ownerOf(source)?.storageKey;
+    _switchingTarget = switchingTarget;
     _selection = (
       source: source,
       node: node,
@@ -434,30 +449,39 @@ class HomeSelectionController extends ChangeNotifier {
     // Ревизия фиксируется до сетевого зонда «Авто»: если пользователь успел
     // выбрать другой узел, устаревшее переключение отменяется.
     final revision = _revision;
-    final candidates = await candidatesFor(node);
-    if (_disposed ||
-        _revision != revision ||
-        !identical(_selection?.node, node)) {
-      return;
-    }
-    if (candidates.isEmpty || !connection.state.isActive) return;
-    final source = sourceOf(node);
-    final switched = await connection.switchNode(
-      candidates.first,
-      fallbackNodes: candidates.skip(1).toList(growable: false),
-      relayCandidates: source == null
-          ? const []
-          : HomeSmartSelection.relaysFor(source, node, relayHint: relayHint),
-      origin: node,
-      isSmart: smart,
-      smartReason: smartReason,
-    );
-    if (switched) {
-      await servers.rememberServer(node);
-    } else if (!_disposed && _revision == revision) {
-      _selection = null;
-      _selectedProviderKey = null;
-      notifyListeners();
+    try {
+      final candidates = await candidatesFor(node);
+      if (_disposed ||
+          _revision != revision ||
+          !identical(_selection?.node, node)) {
+        return;
+      }
+      if (candidates.isEmpty || !connection.state.isActive) return;
+      final source = sourceOf(node);
+      final switched = await connection.switchNode(
+        candidates.first,
+        fallbackNodes: candidates.skip(1).toList(growable: false),
+        relayCandidates: source == null
+            ? const []
+            : HomeSmartSelection.relaysFor(source, node, relayHint: relayHint),
+        origin: node,
+        isSmart: smart,
+        smartReason: smartReason,
+      );
+      if (switched) {
+        await servers.rememberServer(node);
+      } else if (!_disposed && _revision == revision) {
+        _selection = null;
+        _selectedProviderKey = null;
+        notifyListeners();
+      }
+    } finally {
+      if (!_disposed &&
+          _revision == revision &&
+          identical(_switchingTarget, node)) {
+        _switchingTarget = null;
+        notifyListeners();
+      }
     }
   }
 

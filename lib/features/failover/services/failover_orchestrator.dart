@@ -39,6 +39,7 @@ class FailoverOrchestrator with ChangeNotifier {
   final Set<ProtocolType> _failedProtocols = <ProtocolType>{};
   bool _isFailoverInProgress = false;
   bool _canWrapAfterRelaySwitch = false;
+  bool _networkUnavailable = false;
   int _startGeneration = 0;
 
   final _failoverEventsController = StreamController<FailoverEvent>.broadcast();
@@ -91,6 +92,7 @@ class FailoverOrchestrator with ChangeNotifier {
     _canaryTcpPort = canaryTcpPort;
     _failedProtocols.clear();
     _canWrapAfterRelaySwitch = false;
+    _networkUnavailable = false;
 
     _healthSubscription = _healthMonitor.healthStream.listen(_onHealthChanged);
     if (startHealthTimer) {
@@ -119,8 +121,27 @@ class FailoverOrchestrator with ChangeNotifier {
     );
   }
 
+  /// Ставит мониторинг на паузу при потере физической сети (лифт, метро, авиарежим),
+  /// чтобы фоновые проверки не сожгли все доступные протоколы и каскады.
+  void onNetworkLost() {
+    _networkUnavailable = true;
+    _healthMonitor.pauseMonitoring();
+  }
+
+  /// Возвращает мониторинг в строй при появлении физической сети и сбрасывает
+  /// накопленный чёрный список отказавших протоколов.
+  void onNetworkRestored() {
+    _networkUnavailable = false;
+    if (_currentProtocol == null || _currentNode == null) return;
+    _failedProtocols.clear();
+    _canWrapAfterRelaySwitch = false;
+    _healthMonitor.resumeMonitoring();
+    notifyListeners();
+  }
+
   /// Передаёт сообщение об ошибке от ядра VPN для детекции DPI/сбоев.
   void reportCoreError(String message) {
+    if (_networkUnavailable) return;
     _healthMonitor.reportLogError(message);
   }
 
@@ -146,12 +167,17 @@ class FailoverOrchestrator with ChangeNotifier {
     _failedProtocols.clear();
     _isFailoverInProgress = false;
     _canWrapAfterRelaySwitch = false;
+    _networkUnavailable = false;
 
     notifyListeners();
   }
 
   Future<void> _onHealthChanged(ProtocolHealth health) async {
-    if (_currentProtocol == null || _currentNode == null) return;
+    if (_networkUnavailable ||
+        _currentProtocol == null ||
+        _currentNode == null) {
+      return;
+    }
     if (_isFailoverInProgress) return;
 
     if (kDebugMode) {
@@ -220,6 +246,7 @@ class FailoverOrchestrator with ChangeNotifier {
 
     try {
       final fromProtocol = _currentProtocol!;
+      _failedProtocols.add(fromProtocol);
       while (true) {
         final toProtocol =
             _selectNextProtocol(fromProtocol, forceTcp: forceTcp);

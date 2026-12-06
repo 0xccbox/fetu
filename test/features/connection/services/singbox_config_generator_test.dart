@@ -46,25 +46,30 @@ void main() {
 
       expect(
         rules,
-        hasLength(3),
-        reason: 'без split-правил — sniff, hijack-dns, reject multicast',
+        hasLength(4),
+        reason:
+            'без split-правил — sniff, hijack-dns, reject multicast, reject stun',
       );
       expect(rules[0], {'action': 'sniff'});
       expect(rules[1], {'protocol': 'dns', 'action': 'hijack-dns'});
       expect((rules[2] as Map<String, dynamic>)['action'], 'reject');
+      expect(rules[3], {'protocol': 'stun', 'action': 'reject'});
       expect(route['final'], 'proxy');
       expect(route['auto_detect_interface'], isTrue);
       expect(route['default_domain_resolver'], 'bootstrap-dns');
     });
 
-    test('DNS-инвариант 1.12+: нет detour: direct, final = remote-dns', () {
+    test('DNS-инвариант 1.12+: нет detour: direct, есть резервный remote-dns',
+        () {
       final config = decode(SingBoxConfigGenerator.generate(node));
       final dns = config['dns'] as Map<String, dynamic>;
       final servers =
           (dns['servers'] as List<dynamic>).cast<Map<String, dynamic>>();
+      final dnsRules =
+          (dns['rules'] as List<dynamic>).cast<Map<String, dynamic>>();
 
       expect(dns['strategy'], 'ipv4_only');
-      expect(dns['final'], 'remote-dns');
+      expect(dns['final'], 'remote-dns-fallback');
       expect(
         servers.any((s) => s['detour'] == 'direct'),
         isFalse,
@@ -73,6 +78,16 @@ void main() {
       expect(
         servers.firstWhere((s) => s['tag'] == 'remote-dns')['detour'],
         'proxy',
+      );
+      expect(
+        servers.firstWhere((s) => s['tag'] == 'remote-dns-fallback')['detour'],
+        'proxy',
+      );
+      expect(
+        dnsRules.any(
+          (r) => r['action'] == 'evaluate' && r['server'] == 'remote-dns',
+        ),
+        isTrue,
       );
       expect(
         servers.firstWhere((s) => s['tag'] == 'bootstrap-dns')['type'],
@@ -110,16 +125,17 @@ void main() {
       final route = config['route'] as Map<String, dynamic>;
       final rules = route['rules'] as List<dynamic>;
 
-      expect(rules, hasLength(5));
+      expect(rules, hasLength(6));
       expect(rules[0], {'action': 'sniff'});
       expect(rules[1], {'protocol': 'dns', 'action': 'hijack-dns'});
       expect((rules[2] as Map<String, dynamic>)['action'], 'reject');
+      expect(rules[3], {'protocol': 'stun', 'action': 'reject'});
 
-      expect(rules[3], {
+      expect(rules[4], {
         'domain_suffix': ['vk.com'],
         'outbound': 'direct',
       });
-      expect(rules[4], {
+      expect(rules[5], {
         'domain': ['example.com'],
         'action': 'reject',
       });
@@ -143,7 +159,7 @@ void main() {
       final rules =
           (config['route'] as Map<String, dynamic>)['rules'] as List<dynamic>;
 
-      expect(rules, hasLength(3));
+      expect(rules, hasLength(4));
     });
 
     test('локальные .srs rule_set встраиваются в route.rule_set и route.rules',

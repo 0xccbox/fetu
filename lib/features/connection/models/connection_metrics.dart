@@ -60,9 +60,7 @@ class ConnectionMetrics {
   /// Форматировать скорость в человекочитаемый вид (KB/s, MB/s)
   static String formatSpeed(int bytesPerSecond) {
     final safe = bytesPerSecond < 0 ? 0 : bytesPerSecond;
-    if (safe < 1024) {
-      return '$safe B/s';
-    } else if (safe < 1024 * 1024) {
+    if (safe < 1024 * 1024) {
       return '${(safe / 1024).toStringAsFixed(1)} KB/s';
     } else {
       return '${(safe / (1024 * 1024)).toStringAsFixed(1)} MB/s';
@@ -81,6 +79,24 @@ class ConnectionMetrics {
     } else {
       return '${(safe / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
     }
+  }
+
+  /// Форматировать суммарный трафик сессии: в мегабайтах, гигабайтах и терабайтах.
+  static String formatTrafficMbGb(int bytes) {
+    final safe = bytes < 0 ? 0 : bytes;
+    const bytesPerMb = 1024 * 1024;
+    const bytesPerGb = 1024 * 1024 * 1024;
+    const bytesPerTb = 1024 * bytesPerGb;
+    if (safe < bytesPerGb) {
+      return '${(safe / bytesPerMb).toStringAsFixed(1)} MB';
+    }
+    if (safe >= bytesPerTb) {
+      return '${(safe / bytesPerTb).toStringAsFixed(2)} TB';
+    }
+    final gb = safe / bytesPerGb;
+    return gb >= 100
+        ? '${gb.toStringAsFixed(1)} GB'
+        : '${gb.toStringAsFixed(2)} GB';
   }
 
   /// Форматировать длительность, показывая часы при ненулевом значении

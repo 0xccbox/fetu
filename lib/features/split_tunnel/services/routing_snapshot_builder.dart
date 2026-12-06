@@ -5,6 +5,7 @@ library;
 
 import '../../../core/constants/split_tunnel_constants.dart';
 import '../../connection/models/local_rule_set_ref.dart';
+import '../../settings/models/dns_settings.dart';
 import '../models/routing_mode.dart';
 import '../models/routing_pack.dart';
 import '../models/routing_snapshot.dart';
@@ -106,6 +107,10 @@ class RoutingSnapshotBuilder {
     required Set<String> disabledPackIds,
     List<LocalRuleSetRef> fallbackRuleSets = const <LocalRuleSetRef>[],
     List<String> bypassDomains = const <String>[],
+    List<String> captiveBypassDomains = const <String>[],
+    DnsEndpoint? primaryDns,
+    DnsEndpoint? fallbackDns,
+    bool blockStun = true,
   }) {
     final userActive = rules.where((r) => r.enabled).toList();
     final packInline = <SplitRule>[];
@@ -142,6 +147,13 @@ class RoutingSnapshotBuilder {
         for (final domain in bypassDomains)
           if (domain.trim().isNotEmpty) domain.trim().toLowerCase(),
       ]),
+      captiveBypassDomains: List.unmodifiable([
+        for (final domain in captiveBypassDomains)
+          if (domain.trim().isNotEmpty) domain.trim().toLowerCase(),
+      ]),
+      primaryDns: primaryDns,
+      fallbackDns: fallbackDns,
+      blockStun: blockStun,
     );
   }
 }

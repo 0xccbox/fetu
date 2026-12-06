@@ -49,6 +49,8 @@ class ServiceVpnChannel implements VpnMethodChannel {
   DateTime? _lastAt;
   bool _polling = false;
   int _activeOperations = 0;
+  int _lastCoreErrorSeq = 0;
+  bool _killSwitchEnabled = false;
   Future<void> _operationChain = Future<void>.value();
 
   /// Создаёт канал; параметры нужны только для тестов.
@@ -68,11 +70,17 @@ class ServiceVpnChannel implements VpnMethodChannel {
   @override
   Stream<String> get errorStream => _errorController.stream;
 
+  bool _serviceReachable = false;
+
+  @override
+  bool get supportsPostCrashKillSwitch => _serviceReachable;
+
   /// Установлена ли и отвечает ли служба.
   @override
   Future<bool> isVpnAvailable() async {
     final reply = await _tryRequest('GET', ServiceConstants.pingPath);
-    return reply != null && reply['core'] == true;
+    _serviceReachable = reply != null && reply['core'] == true;
+    return _serviceReachable;
   }
 
   /// Права администратора не нужны: достаточно, чтобы служба была доступна.
@@ -82,12 +90,21 @@ class ServiceVpnChannel implements VpnMethodChannel {
       await _tryRequest('GET', ServiceConstants.pingPath) != null;
 
   @override
-  Future<void> connect(String configJson) async {
+  Future<void> connect(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
     _validateJson(configJson);
     await _exclusive(() async {
+      if (killSwitchEnabled != null) _killSwitchEnabled = killSwitchEnabled;
+      _lastCoreErrorSeq = 0;
       _setStatus(NativeVpnStatus.connecting);
       try {
-        await _post(ServiceConstants.connectPath, configJson);
+        await _post(
+          ServiceConstants.connectPath,
+          configJson,
+          killSwitch: _killSwitchEnabled,
+        );
       } on Object {
         _setStatus(NativeVpnStatus.error);
         rethrow;
@@ -111,11 +128,33 @@ class ServiceVpnChannel implements VpnMethodChannel {
       });
 
   @override
-  Future<void> reloadConfig(String configJson) async {
+  Future<void> reloadConfig(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
     _validateJson(configJson);
     await _exclusive(() async {
-      await _post(ServiceConstants.reloadPath, configJson);
+      if (killSwitchEnabled != null) _killSwitchEnabled = killSwitchEnabled;
+      try {
+        await _post(
+          ServiceConstants.reloadPath,
+          configJson,
+          killSwitch: _killSwitchEnabled,
+        );
+      } on VpnChannelException catch (e) {
+        if (e.code == 'NOT_CONNECTED') {
+          // Ядро упало, но WFP Kill Switch мог удержаться: восстанавливаемся через connect.
+          await _post(
+            ServiceConstants.connectPath,
+            configJson,
+            killSwitch: _killSwitchEnabled,
+          );
+        } else {
+          rethrow;
+        }
+      }
       _setStatus(NativeVpnStatus.connected);
+      _startPolling();
     });
   }
 
@@ -135,6 +174,88 @@ class ServiceVpnChannel implements VpnMethodChannel {
   /// У системной службы desktop нет системного уведомления Android — no-op.
   @override
   Future<void> updateNotificationSession(String sessionJson) async {}
+
+  @override
+  Future<bool> setKillSwitch(bool enabled) async {
+    _killSwitchEnabled = enabled;
+    if (_readEndpoint() == null) return false;
+    try {
+      final reply = await _request(
+        'POST',
+        ServiceConstants.killSwitchPath,
+        body: jsonEncode({'enabled': enabled}),
+      );
+      final statusRaw = reply['status'];
+      if (statusRaw is String) {
+        final next = NativeVpnStatus.fromString(statusRaw);
+        if (next != _status) _setStatus(next);
+      }
+      return true;
+    } on VpnChannelException {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> enterKillSwitchHold() async {
+    _killSwitchEnabled = true;
+    if (_readEndpoint() == null) return false;
+    try {
+      final reply = await _request(
+        'POST',
+        ServiceConstants.killSwitchPath,
+        body: jsonEncode({'enabled': true, 'hold': true}),
+      );
+      _serviceReachable = true;
+      final active = reply['killSwitchActive'] == true ||
+          reply['error'] == 'kill_switch_active';
+      if (active) {
+        _stopPolling();
+        _setStatus(NativeVpnStatus.error);
+      }
+      return active;
+    } on VpnChannelException {
+      return false;
+    }
+  }
+
+  @override
+  Future<String?> getLastError() async {
+    final reply = await _tryRequest('GET', ServiceConstants.statePath);
+    if (reply == null) return null;
+    if (reply['killSwitchActive'] == true ||
+        reply['error'] == 'kill_switch_active') {
+      return 'kill_switch_active';
+    }
+    return reply['error'] as String?;
+  }
+
+  @override
+  Future<bool?> probeTcpBypass({
+    required String host,
+    required int port,
+    int timeoutMs = 2000,
+  }) async {
+    if (_readEndpoint() == null) return null;
+    try {
+      final reply = await _request(
+        'POST',
+        ServiceConstants.probePath,
+        body: jsonEncode({
+          'host': host,
+          'port': port,
+          'timeoutMs': timeoutMs,
+        }),
+      );
+      if (reply['supported'] != true) return null;
+      return reply['ok'] == true;
+    } on VpnChannelException {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> isUnderlyingCaptivePortal() async => false;
 
   @override
   void dispose() {
@@ -181,9 +302,20 @@ class ServiceVpnChannel implements VpnMethodChannel {
     }
   }
 
-  Future<void> _post(String path, String? configJson) async {
-    final body =
-        configJson == null ? null : '{"config":${_forDesktop(configJson)}}';
+  Future<void> _post(
+    String path,
+    String? configJson, {
+    bool? killSwitch,
+  }) async {
+    final String? body;
+    if (configJson == null) {
+      body = null;
+    } else {
+      final adapted = _forDesktop(configJson);
+      body = killSwitch == null
+          ? '{"config":$adapted}'
+          : '{"config":$adapted,"killSwitch":$killSwitch}';
+    }
     final reply = await _request('POST', path, body: body);
     final status = reply['status'];
     if (status is String) {
@@ -286,10 +418,26 @@ class ServiceVpnChannel implements VpnMethodChannel {
         _setStatus(NativeVpnStatus.disconnected);
         return;
       }
+      final coreSeq = (reply['coreErrorSeq'] as num?)?.toInt() ?? 0;
+      final coreError = reply['coreError'] as String?;
+      if (coreSeq > _lastCoreErrorSeq) {
+        _lastCoreErrorSeq = coreSeq;
+        if (coreError != null &&
+            coreError.isNotEmpty &&
+            !_errorController.isClosed) {
+          _errorController.add(coreError);
+        }
+      }
       if (status == NativeVpnStatus.error && _status != NativeVpnStatus.error) {
         _stopPolling();
         if (!_errorController.isClosed) {
-          _errorController.add(reply['error'] as String? ?? 'core exited');
+          final ksActive = reply['killSwitchActive'] == true ||
+              reply['error'] == 'kill_switch_active';
+          _errorController.add(
+            ksActive
+                ? 'kill_switch_active'
+                : (reply['error'] as String? ?? 'core exited'),
+          );
         }
         _setStatus(NativeVpnStatus.error);
         return;

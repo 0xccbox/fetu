@@ -2,7 +2,6 @@ package com.fetu.app
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -22,11 +21,9 @@ import io.nekohasekai.libbox.LogIterator
 import io.nekohasekai.libbox.OutboundGroupIterator
 import io.nekohasekai.libbox.OutboundGroupItemIterator
 import io.nekohasekai.libbox.OverrideOptions
-import io.nekohasekai.libbox.SetupOptions
 import io.nekohasekai.libbox.StatusMessage
 import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.SystemProxyStatus
-import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -75,6 +72,10 @@ class FetuVpnService : VpnService() {
     /** Последний успешно применённый конфиг (для отката при неудачном reload). */
     private var lastGoodConfig: String? = null
 
+    /** Антиспам троттлинга предупреждений из потока логов ядра. */
+    @Volatile
+    private var lastCoreWarnAt = 0L
+
     /** Обработчик команд ядра: системный прокси не поддерживается, stop — полная остановка. */
     private val commandServerHandler = object : CommandServerHandler {
         override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus()
@@ -84,15 +85,21 @@ class FetuVpnService : VpnService() {
         }
 
         override fun serviceStop() {
-            // Ядро остановилось само (фатальная ошибка). Ресурсы гасим, но сервис
-            // оставляем живым в статусе «error» (foreground не снимаем): Dart-failover
-            // сможет поднять канал через ACTION_RELOAD (commandServer == null →
-            // полный перезапуск без stopService).
+            // Ядро остановилось само (фатальная ошибка). При включённом Kill Switch
+            // ставим чистую чёрную дыру TUN, чтобы не протекло ни одного пакета.
+            val seq = commandSeq.get()
             serviceExecutor.execute {
+                if (commandSeq.get() != seq) return@execute
                 notifyReloadOutcome(success = false, error = "core stopped")
-                clearTunnelLocked()
-                updateStatus("error")
-                onError?.invoke("core_stopped")
+                if (isKillSwitchEnabled(applicationContext)) {
+                    enterBlackholeHoldLocked()
+                    updateStatus("error")
+                    onError?.invoke("kill_switch_active")
+                } else {
+                    clearTunnelLocked()
+                    updateStatus("error")
+                    onError?.invoke("core_stopped")
+                }
                 notifications.refresh(force = true)
             }
         }
@@ -104,7 +111,7 @@ class FetuVpnService : VpnService() {
         override fun triggerNativeCrash() {}
 
         override fun writeDebugMessage(message: String) {
-            Log.d(TAG, message)
+            // Правило 16: подробные отладочные строки ядра с IP/доменами в logcat не пишем.
         }
     }
 
@@ -127,7 +134,19 @@ class FetuVpnService : VpnService() {
         override fun writeGroups(message: OutboundGroupIterator?) {}
 
         override fun writeLogs(messageList: LogIterator?) {
-            // Правило 16: логи ядра с адресами пользователей не дублируем в logcat.
+            // Правило 16: логи ядра с адресами пользователей не дублируем в logcat;
+            // наружу уходит только обезличенный код категории сбоя.
+            if (messageList == null) return
+            val now = SystemClock.elapsedRealtime()
+            while (messageList.hasNext()) {
+                val entry = messageList.next() ?: continue
+                val code = classifyCoreLogLine(entry.message) ?: continue
+                if (now - lastCoreWarnAt >= CORE_WARN_THROTTLE_MS) {
+                    lastCoreWarnAt = now
+                    onError?.invoke(code)
+                }
+                break
+            }
         }
 
         override fun writeOutbounds(message: OutboundGroupItemIterator?) {}
@@ -151,6 +170,7 @@ class FetuVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        serviceRunning.set(true)
         ensureLibboxSetup(applicationContext)
         TunnelNotificationFactory.ensureChannel(this)
         configVault = TunnelConfigVault(applicationContext)
@@ -162,9 +182,56 @@ class FetuVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         val config = intent?.getStringExtra(EXTRA_CONFIG)
+        if (intent != null && intent.hasExtra(EXTRA_KILL_SWITCH)) {
+            setKillSwitchEnabled(
+                applicationContext,
+                intent.getBooleanExtra(EXTRA_KILL_SWITCH, false),
+            )
+        }
         applySessionFrom(intent)
 
         when (action) {
+            ACTION_SET_KILL_SWITCH -> {
+                val enabled = intent?.getBooleanExtra(EXTRA_KILL_SWITCH, false) ?: false
+                setKillSwitchEnabled(applicationContext, enabled)
+                if (!enabled) {
+                    val seq = commandSeq.incrementAndGet()
+                    serviceExecutor.execute {
+                        if (commandSeq.get() != seq) return@execute
+                        if (currentStatus == "error" || commandServer == null) {
+                            stopTunnelLocked(updateToDisconnected = true)
+                            configVault?.clear()
+                            lastGoodConfig = null
+                            stopForegroundSafely(startId)
+                        }
+                    }
+                    return START_NOT_STICKY
+                }
+                promoteToForeground()
+                serviceExecutor.execute {
+                    if (commandServer == null && currentStatus == "error" && tunPfd == null) {
+                        enterBlackholeHoldLocked()
+                        onError?.invoke("kill_switch_active")
+                        notifications.refresh(force = true)
+                    }
+                }
+                return START_STICKY
+            }
+
+            ACTION_ENTER_KILL_SWITCH_HOLD -> {
+                val seq = commandSeq.incrementAndGet()
+                setKillSwitchEnabled(applicationContext, true)
+                promoteToForeground()
+                serviceExecutor.execute {
+                    if (commandSeq.get() != seq) return@execute
+                    enterBlackholeHoldLocked()
+                    updateStatus("error")
+                    onError?.invoke("kill_switch_active")
+                    notifications.refresh(force = true)
+                }
+                return START_STICKY
+            }
+
             ACTION_DISCONNECT -> {
                 val seq = commandSeq.incrementAndGet()
                 serviceExecutor.execute {
@@ -255,30 +322,11 @@ class FetuVpnService : VpnService() {
     }
 
     private fun promoteToForeground() {
-        val notification = notifications.initialNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            try {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-                )
-            } catch (e: Throwable) {
-                Log.w(TAG, "startForeground with specialUse failed: ${e.message}, falling back to systemExempted")
-                try {
-                    startForeground(
-                        NOTIFICATION_ID,
-                        notification,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
-                    )
-                } catch (e2: Throwable) {
-                    Log.w(TAG, "startForeground with systemExempted failed: ${e2.message}, falling back to default")
-                    startForeground(NOTIFICATION_ID, notification)
-                }
-            }
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        FetuVpnSupport.promoteToForeground(
+            service = this,
+            notificationId = NOTIFICATION_ID,
+            notification = notifications.initialNotification(),
+        )
     }
 
     /** Создаёт CommandServer с PlatformInterface и подписку на метрики (однократно). */
@@ -301,6 +349,7 @@ class FetuVpnService : VpnService() {
 
         val options = CommandClientOptions().apply {
             addCommand(Libbox.CommandStatus)
+            addCommand(Libbox.CommandLog)
             // В libbox (v1.14+) StatusInterval — Go time.Duration (наносекунды), не миллисекунды.
             statusInterval = STATUS_INTERVAL_NS
         }
@@ -317,8 +366,12 @@ class FetuVpnService : VpnService() {
     private fun startTunnelLocked(configJson: String): Boolean {
         return try {
             Libbox.checkConfig(configJson)
-            // Новое подключение уже перевело сервис в foreground: сбрасываем только ресурсы.
-            clearTunnelLocked()
+            // При переподключении с активным Kill Switch не отпускаем старый tunPfd до открытия нового.
+            if (isKillSwitchEnabled(applicationContext) && tunPfd != null) {
+                clearCoreOnlyLocked()
+            } else {
+                clearTunnelLocked()
+            }
 
             ensureCommandServerLocked()
             commandServer?.startOrReloadService(configJson, OverrideOptions())
@@ -330,11 +383,18 @@ class FetuVpnService : VpnService() {
             notifications.refresh(force = true)
             true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start sing-box tunnel: ${e.message}", e)
-            stopTunnelLocked(updateToDisconnected = false)
-            updateStatus("error")
-            onError?.invoke(e.javaClass.simpleName)
-            stopSelf()
+            Log.e(TAG, "Failed to start sing-box tunnel: ${e.javaClass.simpleName}")
+            if (isKillSwitchEnabled(applicationContext)) {
+                enterBlackholeHoldLocked()
+                updateStatus("error")
+                onError?.invoke("kill_switch_active")
+                notifications.refresh(force = true)
+            } else {
+                stopTunnelLocked(updateToDisconnected = false)
+                updateStatus("error")
+                onError?.invoke(e.javaClass.simpleName)
+                stopSelf()
+            }
             false
         }
     }
@@ -360,11 +420,9 @@ class FetuVpnService : VpnService() {
         try {
             Libbox.checkConfig(configJson)
         } catch (e: Exception) {
-            Log.w(TAG, "Live reload rejected (invalid config): ${e.message}")
-            notifyReloadOutcome(
-                success = false,
-                error = "${e.javaClass.simpleName}: ${e.message}",
-            )
+            val code = e.javaClass.simpleName
+            Log.w(TAG, "Live reload rejected (invalid config): $code")
+            notifyReloadOutcome(success = false, error = code)
             return
         }
 
@@ -379,7 +437,7 @@ class FetuVpnService : VpnService() {
             notifyReloadOutcome(success = true, error = null)
             return
         } catch (e: Exception) {
-            error = "${e.javaClass.simpleName}: ${e.message}"
+            error = e.javaClass.simpleName
             Log.e(TAG, "Live reload failed: $error")
         }
 
@@ -401,6 +459,12 @@ class FetuVpnService : VpnService() {
             // Старый конфиг снова работает — туннель жив, сообщаем об отказе reload.
             updateStatus("connected")
             notifyReloadOutcome(success = false, error = error)
+        } else if (isKillSwitchEnabled(applicationContext)) {
+            enterBlackholeHoldLocked()
+            updateStatus("error")
+            onError?.invoke("kill_switch_active")
+            notifyReloadOutcome(success = false, error = error)
+            notifications.refresh(force = true)
         } else {
             // Восстановить не удалось: честный статус ошибки и остановка.
             stopTunnelLocked(updateToDisconnected = false)
@@ -418,7 +482,8 @@ class FetuVpnService : VpnService() {
 
     private fun vault(): TunnelConfigVault? = configVault
 
-    private fun clearTunnelLocked() {
+    /** Останавливает только ядро, сохраняя текущий `tunPfd` как защиту Kill Switch. */
+    private fun clearCoreOnlyLocked() {
         try {
             commandClient?.disconnect()
         } catch (_: Exception) {
@@ -438,16 +503,38 @@ class FetuVpnService : VpnService() {
         platformBridge?.shutdown()
         platformBridge = null
 
+        latestMetrics.set(emptyMetrics())
+        connectedAtElapsed = 0L
+        traffic.reset()
+        notifications.reset()
+    }
+
+    /**
+     * Гасит ядро и поднимает чистую чёрную дыру TUN `0.0.0.0/0` + `::/0` без
+     * исключений приложений (чтобы selective/bypass старого TUN не текли).
+     */
+    private fun enterBlackholeHoldLocked() {
+        val blackhole = TunConfigurator.establishBlackholeTun(
+            vpnService = this,
+            logWarn = { msg -> Log.w(TAG, msg) },
+            logError = { msg, err -> Log.e(TAG, "$msg: ${err.javaClass.simpleName}") },
+        )
+        val previous = tunPfd
+        tunPfd = blackhole
+        clearCoreOnlyLocked()
+        try {
+            previous?.close()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun clearTunnelLocked() {
+        clearCoreOnlyLocked()
         try {
             tunPfd?.close()
         } catch (_: Exception) {
         }
         tunPfd = null
-
-        latestMetrics.set(emptyMetrics())
-        connectedAtElapsed = 0L
-        traffic.reset()
-        notifications.reset()
     }
 
     private fun stopTunnelLocked(updateToDisconnected: Boolean) {
@@ -477,6 +564,7 @@ class FetuVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        serviceRunning.set(false)
         notifications.stop()
         try {
             val future = serviceExecutor.submit {
@@ -529,9 +617,22 @@ class FetuVpnService : VpnService() {
         const val ACTION_RELOAD = "com.fetu.app.ACTION_RELOAD"
         const val ACTION_RESTART = "com.fetu.app.ACTION_RESTART"
         const val ACTION_UPDATE_SESSION = "com.fetu.app.ACTION_UPDATE_SESSION"
+        const val ACTION_SET_KILL_SWITCH = "com.fetu.app.ACTION_SET_KILL_SWITCH"
+        const val ACTION_ENTER_KILL_SWITCH_HOLD = "com.fetu.app.ACTION_ENTER_KILL_SWITCH_HOLD"
         const val EXTRA_CONFIG = "config"
         const val EXTRA_SESSION = "session"
         const val EXTRA_LIVE = "live"
+        const val EXTRA_KILL_SWITCH = "killSwitch"
+        private const val CORE_WARN_THROTTLE_MS = 2_000L
+
+        fun isKillSwitchEnabled(context: Context): Boolean =
+            FetuVpnSupport.isKillSwitchEnabled(context)
+
+        fun setKillSwitchEnabled(context: Context, enabled: Boolean) =
+            FetuVpnSupport.setKillSwitchEnabled(context, enabled)
+
+        internal fun classifyCoreLogLine(raw: String?): String? =
+            FetuVpnSupport.classifyCoreLogLine(raw)
 
         /** Контекст приложения для плитки и виджета (обновляются при смене статуса). */
         @Volatile
@@ -549,9 +650,9 @@ class FetuVpnService : VpnService() {
         @Volatile
         var onReloadResult: ((Boolean, String?) -> Unit)? = null
 
-        private val libboxInitialized = AtomicBoolean(false)
+        private val serviceRunning = AtomicBoolean(false)
         private val statusRef = AtomicReference("disconnected")
-        private val latestMetrics = AtomicReference(emptyMetrics())
+        private val latestMetrics = AtomicReference(FetuVpnSupport.emptyMetrics())
 
         @Volatile
         var onStatusChanged: ((String) -> Unit)? = null
@@ -573,6 +674,14 @@ class FetuVpnService : VpnService() {
             }
         }
 
+        /** Сбрасывает застрявший статус «error», если сам сервис уже остановлен. */
+        fun clearStaleErrorIfIdle() {
+            if (!serviceRunning.get() && statusRef.compareAndSet("error", "disconnected")) {
+                activeNodeName = ""
+                appContext?.let { QuickAccess.onStateChanged(it) }
+            }
+        }
+
         fun currentMetricsMap(): Map<String, Any> = latestMetrics.get()
 
         private fun updateStatus(status: String) {
@@ -582,31 +691,8 @@ class FetuVpnService : VpnService() {
             appContext?.let { QuickAccess.onStateChanged(it) }
         }
 
-        private fun emptyMetrics(): Map<String, Any> = mapOf(
-            "uploadBytes" to 0L,
-            "downloadBytes" to 0L,
-            "uploadSpeed" to 0L,
-            "downloadSpeed" to 0L,
-            "ping" to 0,
-        )
+        private fun emptyMetrics(): Map<String, Any> = FetuVpnSupport.emptyMetrics()
 
-        fun ensureLibboxSetup(context: Context) {
-            if (!libboxInitialized.compareAndSet(false, true)) return
-            try {
-                val baseDir = File(context.filesDir, "sing-box").apply { mkdirs() }
-                val workDir = File(baseDir, "working").apply { mkdirs() }
-                val tempDir = File(context.cacheDir, "sing-box-tmp").apply { mkdirs() }
-                val options = SetupOptions().apply {
-                    basePath = baseDir.absolutePath
-                    workingPath = workDir.absolutePath
-                    tempPath = tempDir.absolutePath
-                    fixAndroidStack = true
-                }
-                Libbox.setup(options)
-            } catch (e: Throwable) {
-                libboxInitialized.set(false)
-                Log.e(TAG, "Libbox setup failed: ${e.javaClass.simpleName}")
-            }
-        }
+        fun ensureLibboxSetup(context: Context) = FetuVpnSupport.ensureLibboxSetup(context)
     }
 }

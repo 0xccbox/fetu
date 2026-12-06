@@ -88,6 +88,7 @@ class SubscriptionRuleSet {
     this.optional = true,
     this.maxSizeKb,
     this.updateIntervalSec,
+    this.isIpOnly = false,
   });
 
   /// Стабильный идентификатор (используется как тег и имя кэша).
@@ -126,6 +127,9 @@ class SubscriptionRuleSet {
   /// Рекомендуемый интервал обновления `.srs` в секундах.
   final int? updateIntervalSec;
 
+  /// Явный признак набора, содержащего только IP/CIDR (`geoip` и т.п.).
+  final bool isIpOnly;
+
   /// Копия набора с id [prefix]id — чтобы наборы разных провайдеров с
   /// одинаковыми id не делили кэш, тег sing-box и переключатель в UI.
   SubscriptionRuleSet withIdPrefix(String prefix) {
@@ -143,6 +147,7 @@ class SubscriptionRuleSet {
       optional: optional,
       maxSizeKb: maxSizeKb,
       updateIntervalSec: updateIntervalSec,
+      isIpOnly: isIpOnly,
     );
   }
 
@@ -190,6 +195,8 @@ class SubscriptionRuleSet {
       maxSizeKb: rawMaxKb is int && rawMaxKb > 0 ? rawMaxKb : null,
       updateIntervalSec:
           rawInterval is int && rawInterval > 0 ? rawInterval : null,
+      isIpOnly: json['is_ip_only'] as bool? ??
+          (json['type'] as String?)?.trim().toLowerCase() == 'geoip',
     );
   }
 
@@ -209,6 +216,7 @@ class SubscriptionRuleSet {
         if (!optional) 'optional': optional,
         if (maxSizeKb != null) 'max_size_kb': maxSizeKb,
         if (updateIntervalSec != null) 'update_interval_sec': updateIntervalSec,
+        if (isIpOnly) 'is_ip_only': isIpOnly,
       };
 }
 

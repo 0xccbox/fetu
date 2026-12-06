@@ -9,6 +9,7 @@ import 'package:fetu/core/storage/key_value_storage.dart';
 
 import '../../../core/constants/settings_constants.dart';
 import '../models/app_language_mode.dart';
+import '../models/dns_settings.dart';
 import '../models/subscription_auto_update_interval.dart';
 import '../models/ui_experience_mode.dart';
 
@@ -128,6 +129,77 @@ class SettingsService {
     await storage.write(
       key: SettingsConstants.connectHintSeenStorageKey,
       value: 'true',
+    );
+  }
+
+  /// Загружает состояние Kill Switch (по умолчанию `false`).
+  Future<bool> loadKillSwitch() async {
+    final storage = _storage;
+    if (storage == null) return false;
+    try {
+      return await storage.read(key: SettingsConstants.killSwitchStorageKey) ==
+          'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Сохраняет состояние Kill Switch.
+  Future<void> saveKillSwitch(bool enabled) async {
+    final storage = _storage;
+    if (storage == null) return;
+    await storage.write(
+      key: SettingsConstants.killSwitchStorageKey,
+      value: enabled ? 'true' : 'false',
+    );
+  }
+
+  /// Загружает авто-паузу при обнаружении Captive Portal (по умолчанию `true`
+  /// когда Kill Switch не требует ручного подтверждения).
+  Future<bool> loadCaptiveAutoPause() async {
+    final storage = _storage;
+    if (storage == null) return true;
+    try {
+      final raw = await storage.read(
+        key: SettingsConstants.captiveAutoPauseStorageKey,
+      );
+      if (raw == null) return true;
+      return raw != 'false';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Сохраняет настройку авто-паузы при Captive Portal.
+  Future<void> saveCaptiveAutoPause(bool enabled) async {
+    final storage = _storage;
+    if (storage == null) return;
+    await storage.write(
+      key: SettingsConstants.captiveAutoPauseStorageKey,
+      value: enabled ? 'true' : 'false',
+    );
+  }
+
+  /// Загружает пользовательские настройки DNS (каталог, приоритет, резерв).
+  Future<DnsSettings> loadDnsSettings() async {
+    final storage = _storage;
+    if (storage == null) return const DnsSettings();
+    try {
+      return DnsSettings.fromJsonString(
+        await storage.read(key: SettingsConstants.dnsSettingsStorageKey),
+      );
+    } catch (_) {
+      return const DnsSettings();
+    }
+  }
+
+  /// Сохраняет настройки DNS.
+  Future<void> saveDnsSettings(DnsSettings settings) async {
+    final storage = _storage;
+    if (storage == null) return;
+    await storage.write(
+      key: SettingsConstants.dnsSettingsStorageKey,
+      value: settings.toJsonString(),
     );
   }
 }

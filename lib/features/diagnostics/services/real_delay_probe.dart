@@ -6,38 +6,92 @@
 /// end-to-end задержку, а не ICMP-ping.
 library;
 
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:meta/meta.dart';
 
 import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/network/http_connection_pool.dart';
 
-/// Инъекцируемая реализация зонда (для тестов, без реальной сети).
+/// Инъектируемая реализация зонда (для тестов, без реальной сети).
 typedef RealDelayProbeImpl = Future<Duration?> Function(
   Uri url,
   Duration timeout,
 );
 
+/// Поставщик списка независимых check-URL для зондов задержки и здоровья.
+typedef ProbeUrlsProvider = List<Uri> Function();
+
 /// Измеритель Real-Delay.
 class RealDelayProbe {
   /// Создаёт зонд.
   ///
-  /// [probeImpl] — переопределение транспортного слоя (тесты).
-  RealDelayProbe({@visibleForTesting RealDelayProbeImpl? probeImpl})
-      : _probeImpl = probeImpl ?? _probeViaConnectionPool;
+  /// [probeImpl] — переопределение транспортного слоя (тесты);
+  /// [urlsProvider] — актуальный список URL (подписка + резервные по умолчанию).
+  RealDelayProbe({
+    @visibleForTesting RealDelayProbeImpl? probeImpl,
+    ProbeUrlsProvider? urlsProvider,
+  })  : _probeImpl = probeImpl ?? _probeViaConnectionPool,
+        _urlsProvider = urlsProvider ?? defaultUrls;
 
   final RealDelayProbeImpl _probeImpl;
+  final ProbeUrlsProvider _urlsProvider;
+
+  /// Независимые конечные точки проверки по умолчанию.
+  static List<Uri> defaultUrls() => [
+        for (final raw in DiagnosticsConstants.connectivityProbeUrls)
+          Uri.parse(raw),
+      ];
 
   /// Выполняет зонд.
   ///
-  /// [url]/[timeout] — опциональное переопределение адреса и лимита
-  /// (используется верификацией трафика после connect).
-  ///
-  /// Returns: задержка; null — зонд не удался (таймаут/сеть).
-  Future<Duration?> probe([Uri? url, Duration? timeout]) => _probeImpl(
-        url ?? Uri.parse(DiagnosticsConstants.realDelayProbeUrl),
-        timeout ?? DiagnosticsConstants.realDelayTimeout,
+  /// Если [url] передан явно — проверяет только его; если не задан — запускает
+  /// гонку по всем независимым URL из [urlsProvider] и возвращает самую быструю
+  /// успешную задержку.
+  Future<Duration?> probe([Uri? url, Duration? timeout]) {
+    final effectiveTimeout = timeout ?? DiagnosticsConstants.realDelayTimeout;
+    if (url != null) {
+      return _probeImpl(url, effectiveTimeout);
+    }
+    return probeAny(effectiveTimeout);
+  }
+
+  /// Гонка по всем URL из [urlsProvider]: возвращает задержку первого
+  /// успешного ответа или `null`, если не ответил ни один хост.
+  Future<Duration?> probeAny([Duration? timeout]) {
+    final urls = _urlsProvider();
+    final effectiveTimeout = timeout ?? DiagnosticsConstants.realDelayTimeout;
+    if (urls.isEmpty) {
+      return _probeImpl(
+        Uri.parse(DiagnosticsConstants.realDelayProbeUrl),
+        effectiveTimeout,
       );
+    }
+    if (urls.length == 1) {
+      return _probeImpl(urls.first, effectiveTimeout);
+    }
+    final completer = Completer<Duration?>();
+    var remaining = urls.length;
+    for (final candidate in urls) {
+      unawaited(
+        Future<Duration?>(() => _probeImpl(candidate, effectiveTimeout))
+            .then((elapsed) {
+              if (elapsed != null && !completer.isCompleted) {
+                completer.complete(elapsed);
+              }
+            })
+            .catchError((Object _) {})
+            .whenComplete(() {
+              remaining--;
+              if (remaining == 0 && !completer.isCompleted) {
+                completer.complete(null);
+              }
+            }),
+      );
+    }
+    return completer.future;
+  }
 
   /// Транспорт через общий пул (правило 3: никаких HttpClient()).
   static Future<Duration?> _probeViaConnectionPool(

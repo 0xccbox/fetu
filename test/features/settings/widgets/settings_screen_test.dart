@@ -155,6 +155,8 @@ void main() {
         'Язык',
         'Режим',
         'Маршрутизация',
+        'DNS и фильтрация',
+        'Kill Switch (защита от утечек)',
         'Обновление подписок',
       ]) {
         expect(find.text(label), findsOneWidget);
@@ -163,8 +165,8 @@ void main() {
       expect(find.text('Система'), findsOneWidget);
       expect(find.text('Тёмная'), findsOneWidget);
       expect(find.text('От сервиса'), findsOneWidget);
-      // Все капсулы одного вида (тема, язык, режим, сплит, роуминг, автообновление, версия).
-      expect(find.byType(SettingsValuePill), findsNWidgets(7));
+      // Все капсулы одного вида (тема, язык, режим, сплит, DNS, роуминг, автообновление, версия).
+      expect(find.byType(SettingsValuePill), findsNWidgets(8));
     });
 
     testWidgets('тема переключается в мини-окне', (tester) async {

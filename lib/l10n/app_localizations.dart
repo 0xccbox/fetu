@@ -1565,7 +1565,7 @@ abstract class AppLocalizations {
   /// No description provided for @subDialogHint.
   ///
   /// In ru, this message translates to:
-  /// **'Скопируйте ссылку от провайдера и нажмите «Вставить из буфера».'**
+  /// **'Вставьте ссылку от провайдера или отсканируйте QR-код.'**
   String get subDialogHint;
 
   /// No description provided for @subDialogFieldLabel.
@@ -1591,6 +1591,168 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Вставить из буфера'**
   String get subPasteTooltip;
+
+  /// No description provided for @subPasteShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставить'**
+  String get subPasteShort;
+
+  /// No description provided for @subScanQrButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сканировать QR-код'**
+  String get subScanQrButton;
+
+  /// No description provided for @subTvShareButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поделиться с ТВ'**
+  String get subTvShareButton;
+
+  /// No description provided for @subQrScannerTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сканер QR-кода'**
+  String get subQrScannerTitle;
+
+  /// No description provided for @subQrScannerHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Наведите камеру на QR-код подписки или экран телевизора'**
+  String get subQrScannerHint;
+
+  /// No description provided for @subQrInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот QR-код не содержит ссылку на подписку'**
+  String get subQrInvalid;
+
+  /// No description provided for @subQrCameraDenied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет доступа к камере. Разрешите камеру в настройках.'**
+  String get subQrCameraDenied;
+
+  /// No description provided for @subTvReceiveTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поделиться с ТВ'**
+  String get subTvReceiveTitle;
+
+  /// No description provided for @subTvReceiveHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Откройте приложение на телефоне, нажмите «Сканировать QR-код» и наведите камеру на экран.'**
+  String get subTvReceiveHint;
+
+  /// No description provided for @subTvReceiveWaiting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ожидаем подписку с телефона…'**
+  String get subTvReceiveWaiting;
+
+  /// No description provided for @subTvReceiveNoNetwork.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключите телевизор к домашней Wi-Fi или проводной сети'**
+  String get subTvReceiveNoNetwork;
+
+  /// No description provided for @subTvSendTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить на телевизор'**
+  String get subTvSendTitle;
+
+  /// No description provided for @subTvSendHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите подписку для телевизора или вставьте отдельный ключ.'**
+  String get subTvSendHint;
+
+  /// No description provided for @subTvSendOtherUrl.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить другую ссылку'**
+  String get subTvSendOtherUrl;
+
+  /// No description provided for @subTvSendOneDeviceNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Если провайдер выдаёт 1 ключ на 1 устройство, вставьте отдельный ключ для ТВ.'**
+  String get subTvSendOneDeviceNote;
+
+  /// No description provided for @subTvIssueNewTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выдать отдельный ключ для этого устройства'**
+  String get subTvIssueNewTitle;
+
+  /// No description provided for @subTvIssueNewHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Займёт свободное место вашего тарифа. Свои настройки и учёт трафика, ключ работает только на одном устройстве.'**
+  String get subTvIssueNewHint;
+
+  /// No description provided for @subTvDeviceNameLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название устройства'**
+  String get subTvDeviceNameLabel;
+
+  /// No description provided for @subTvDeviceNameHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Например: Телевизор в гостиной'**
+  String get subTvDeviceNameHint;
+
+  /// No description provided for @subTvNoFreeSlot.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все места тарифа заняты. Выберите устройство, которое нужно заменить.'**
+  String get subTvNoFreeSlot;
+
+  /// No description provided for @subTvPickReplace.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите устройство для замены'**
+  String get subTvPickReplace;
+
+  /// No description provided for @subTvIssueNotAllowed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот ключ не может добавлять устройства. Откройте приложение с основным ключом тарифа.'**
+  String get subTvIssueNotAllowed;
+
+  /// No description provided for @subTvIssueUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось получить ключ для нового устройства. Проверьте интернет и повторите.'**
+  String get subTvIssueUnavailable;
+
+  /// No description provided for @subTvSendButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить на ТВ'**
+  String get subTvSendButton;
+
+  /// No description provided for @subTvSendSuccess.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка отправлена на телевизор'**
+  String get subTvSendSuccess;
+
+  /// No description provided for @subTvSendUnreachable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Телевизор не отвечает. Проверьте, что телефон и ТВ в одной сети Wi-Fi.'**
+  String get subTvSendUnreachable;
+
+  /// No description provided for @subTvSendRejected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Телевизор отклонил ссылку. Проверьте корректность URL.'**
+  String get subTvSendRejected;
 
   /// No description provided for @subClipboardEmpty.
   ///
@@ -2995,6 +3157,672 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Обновлено {days} дн назад'**
   String subUpdatedDaysAgoShort(int days);
+
+  /// No description provided for @connectionErrorKillSwitchActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Kill Switch заблокировал выход в сеть для защиты от утечки IP'**
+  String get connectionErrorKillSwitchActive;
+
+  /// No description provided for @killSwitchBannerTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть заблокирована Kill Switch'**
+  String get killSwitchBannerTitle;
+
+  /// No description provided for @killSwitchBannerSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Интернет перекрыт после сбоя туннеля, чтобы реальный IP не утёк наружу. Переподключитесь или отключите защиту.'**
+  String get killSwitchBannerSubtitle;
+
+  /// No description provided for @killSwitchBannerUnlockAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отключиться и открыть сеть'**
+  String get killSwitchBannerUnlockAction;
+
+  /// No description provided for @settingsKillSwitchTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Kill Switch (защита от утечек)'**
+  String get settingsKillSwitchTitle;
+
+  /// No description provided for @settingsKillSwitchSubtitleSimple.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перекроет интернет, если VPN неожиданно упадёт или зависнет'**
+  String get settingsKillSwitchSubtitleSimple;
+
+  /// No description provided for @settingsKillSwitchSubtitleAdvanced.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удерживает блокирующий TUN/WFP даже при падении ядра или сбое проверки трафика'**
+  String get settingsKillSwitchSubtitleAdvanced;
+
+  /// No description provided for @settingsKillSwitchHelpTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Как работает Kill Switch'**
+  String get settingsKillSwitchHelpTitle;
+
+  /// No description provided for @settingsKillSwitchHelpBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Когда Kill Switch включён и VPN неожиданно рвётся или не пропускает трафик, приложение полностью перекрывает выход в обычную сеть, чтобы ваш реальный IP и DNS-запросы не утекли к провайдеру.\n\nЧтобы снова пользоваться обычным интернетом без VPN, просто нажмите «Отключиться» на главном экране или выключите этот тумблер.'**
+  String get settingsKillSwitchHelpBody;
+
+  /// No description provided for @networkRoamingCaptiveAutoPauseTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Авто-пауза для входа в Wi-Fi'**
+  String get networkRoamingCaptiveAutoPauseTitle;
+
+  /// No description provided for @networkRoamingCaptiveAutoPauseDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Временно ставить VPN на паузу на отельных и кафе-порталах и автоматически возвращать после входа'**
+  String get networkRoamingCaptiveAutoPauseDesc;
+
+  /// No description provided for @captiveBannerTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть Wi-Fi требует авторизации'**
+  String get captiveBannerTitle;
+
+  /// No description provided for @captiveBannerNamedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Wi-Fi «{ssid}» требует входа'**
+  String captiveBannerNamedTitle(String ssid);
+
+  /// No description provided for @captiveBannerSubtitleNeedPause.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вход на портал не откроется через VPN. Поставьте защиту на паузу на время авторизации.'**
+  String get captiveBannerSubtitleNeedPause;
+
+  /// No description provided for @captiveBannerSubtitleKillSwitch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Kill Switch активен. Нажмите ниже, чтобы временно поставить защиту на паузу для входа в Wi-Fi.'**
+  String get captiveBannerSubtitleKillSwitch;
+
+  /// No description provided for @captiveBannerActionPause.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пауза VPN и войти'**
+  String get captiveBannerActionPause;
+
+  /// No description provided for @captiveBannerSubtitlePaused.
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN на паузе на время авторизации в Wi-Fi — защита вернётся автоматически после входа.'**
+  String get captiveBannerSubtitlePaused;
+
+  /// No description provided for @captiveBannerActionResume.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернуть VPN'**
+  String get captiveBannerActionResume;
+
+  /// No description provided for @captiveBannerDismiss.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть'**
+  String get captiveBannerDismiss;
+
+  /// No description provided for @settingsDnsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'DNS и фильтрация'**
+  String get settingsDnsTitle;
+
+  /// No description provided for @settingsDnsSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита от слежки, рекламы и выбор DNS с резервом'**
+  String get settingsDnsSubtitle;
+
+  /// No description provided for @dnsSheetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'DNS-серверы и защита'**
+  String get dnsSheetTitle;
+
+  /// No description provided for @dnsSheetSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Зашифрованный DoH-туннель с автоматическим резервным сервером'**
+  String get dnsSheetSubtitle;
+
+  /// No description provided for @dnsActiveCardLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас работает'**
+  String get dnsActiveCardLabel;
+
+  /// No description provided for @dnsFallbackSummary.
+  ///
+  /// In ru, this message translates to:
+  /// **'Резерв: {name}'**
+  String dnsFallbackSummary(String name);
+
+  /// No description provided for @dnsSourceSubscription.
+  ///
+  /// In ru, this message translates to:
+  /// **'Источник: активная подписка'**
+  String get dnsSourceSubscription;
+
+  /// No description provided for @dnsSourceUser.
+  ///
+  /// In ru, this message translates to:
+  /// **'Источник: ваш выбор'**
+  String get dnsSourceUser;
+
+  /// No description provided for @dnsSourceCustom.
+  ///
+  /// In ru, this message translates to:
+  /// **'Источник: ваш адрес'**
+  String get dnsSourceCustom;
+
+  /// No description provided for @dnsSubscriptionPresentOverridden.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка передала свой DNS ({name}), но сейчас принудительно действует ваш выбор.'**
+  String dnsSubscriptionPresentOverridden(String name);
+
+  /// No description provided for @dnsSubscriptionPresentActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Работает DNS от активной подписки ({name}). При желании переключите режим выше на «Мой выбор».'**
+  String dnsSubscriptionPresentActive(String name);
+
+  /// No description provided for @dnsConflictTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приоритет с DNS из подписок'**
+  String get dnsConflictTitle;
+
+  /// No description provided for @dnsConflictAlwaysUser.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всегда мой DNS'**
+  String get dnsConflictAlwaysUser;
+
+  /// No description provided for @dnsConflictAlwaysUserHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перекрывает DNS любой подписки, чтобы провайдер не подменил ваш выбор незаметно'**
+  String get dnsConflictAlwaysUserHint;
+
+  /// No description provided for @dnsConflictSubscriptionFirst.
+  ///
+  /// In ru, this message translates to:
+  /// **'От подписки (если есть)'**
+  String get dnsConflictSubscriptionFirst;
+
+  /// No description provided for @dnsConflictSubscriptionFirstHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Берёт DNS подписки (для SmartDNS или локальных ресурсов сервиса), иначе работает ваш выбор'**
+  String get dnsConflictSubscriptionFirstHint;
+
+  /// No description provided for @dnsCategoryAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все'**
+  String get dnsCategoryAll;
+
+  /// No description provided for @dnsCategoryGeneral.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстрые'**
+  String get dnsCategoryGeneral;
+
+  /// No description provided for @dnsCategoryAdblock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без рекламы'**
+  String get dnsCategoryAdblock;
+
+  /// No description provided for @dnsCategorySecurity.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита'**
+  String get dnsCategorySecurity;
+
+  /// No description provided for @dnsCategoryFamily.
+  ///
+  /// In ru, this message translates to:
+  /// **'Семейные'**
+  String get dnsCategoryFamily;
+
+  /// No description provided for @dnsCategoryRegional.
+  ///
+  /// In ru, this message translates to:
+  /// **'Независимые'**
+  String get dnsCategoryRegional;
+
+  /// No description provided for @dnsCategoryCustom.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свой / NextDNS'**
+  String get dnsCategoryCustom;
+
+  /// No description provided for @dnsBadgeNoLogs.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без логов'**
+  String get dnsBadgeNoLogs;
+
+  /// No description provided for @dnsBadgeAdBlock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без рекламы'**
+  String get dnsBadgeAdBlock;
+
+  /// No description provided for @dnsBadgeSecurity.
+  ///
+  /// In ru, this message translates to:
+  /// **'Антивирус'**
+  String get dnsBadgeSecurity;
+
+  /// No description provided for @dnsBadgeFamilySafe.
+  ///
+  /// In ru, this message translates to:
+  /// **'18+ фильтр'**
+  String get dnsBadgeFamilySafe;
+
+  /// No description provided for @dnsBadgeFast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстрый'**
+  String get dnsBadgeFast;
+
+  /// No description provided for @dnsBadgeDnssec.
+  ///
+  /// In ru, this message translates to:
+  /// **'DNSSEC'**
+  String get dnsBadgeDnssec;
+
+  /// No description provided for @dnsBadgeCensorFree.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без цензуры'**
+  String get dnsBadgeCensorFree;
+
+  /// No description provided for @dnsFallbackSectionTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Резервный DNS (при сбое основного)'**
+  String get dnsFallbackSectionTitle;
+
+  /// No description provided for @dnsFallbackAutoOption.
+  ///
+  /// In ru, this message translates to:
+  /// **'Авто (независимый провайдер)'**
+  String get dnsFallbackAutoOption;
+
+  /// No description provided for @dnsFallbackAutoHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подбирает запасной DoH от другого провайдера — защита от падения или блокировки основного'**
+  String get dnsFallbackAutoHint;
+
+  /// No description provided for @dnsNextDnsIdLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'ID профиля NextDNS'**
+  String get dnsNextDnsIdLabel;
+
+  /// No description provided for @dnsNextDnsIdHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Например: a1b2c3 (из личного кабинета my.nextdns.io)'**
+  String get dnsNextDnsIdHint;
+
+  /// No description provided for @dnsNextDnsInvalidId.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите корректный ID профиля NextDNS (4–24 латинских символа или цифры)'**
+  String get dnsNextDnsInvalidId;
+
+  /// No description provided for @dnsCustomAddressLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес DNS (DoH / DoT / DoQ / IP)'**
+  String get dnsCustomAddressLabel;
+
+  /// No description provided for @dnsCustomAddressHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'https://dns.example.com/dns-query или tls://... или IP'**
+  String get dnsCustomAddressHint;
+
+  /// No description provided for @dnsCustomInvalidAddress.
+  ///
+  /// In ru, this message translates to:
+  /// **'Укажите валидный адрес https://, tls://, quic://, h3:// или IPv4/IPv6'**
+  String get dnsCustomInvalidAddress;
+
+  /// No description provided for @dnsCustomApply.
+  ///
+  /// In ru, this message translates to:
+  /// **'Применить'**
+  String get dnsCustomApply;
+
+  /// No description provided for @dnsProviderFromSubscription.
+  ///
+  /// In ru, this message translates to:
+  /// **'DNS подписки'**
+  String get dnsProviderFromSubscription;
+
+  /// No description provided for @dnsVariantStandard.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стандартный'**
+  String get dnsVariantStandard;
+
+  /// No description provided for @dnsVariantDefault.
+  ///
+  /// In ru, this message translates to:
+  /// **'По умолчанию'**
+  String get dnsVariantDefault;
+
+  /// No description provided for @dnsVariantUnfiltered.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без фильтрации'**
+  String get dnsVariantUnfiltered;
+
+  /// No description provided for @dnsVariantAdblock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без рекламы'**
+  String get dnsVariantAdblock;
+
+  /// No description provided for @dnsVariantSecurity.
+  ///
+  /// In ru, this message translates to:
+  /// **'Безопасный'**
+  String get dnsVariantSecurity;
+
+  /// No description provided for @dnsVariantFamily.
+  ///
+  /// In ru, this message translates to:
+  /// **'Семейный'**
+  String get dnsVariantFamily;
+
+  /// No description provided for @dnsVariantAdult.
+  ///
+  /// In ru, this message translates to:
+  /// **'Взрослый фильтр'**
+  String get dnsVariantAdult;
+
+  /// No description provided for @dnsVariantSecured.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защищённый'**
+  String get dnsVariantSecured;
+
+  /// No description provided for @dnsVariantEcs.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстрый (с ECS)'**
+  String get dnsVariantEcs;
+
+  /// No description provided for @dnsVariantHome.
+  ///
+  /// In ru, this message translates to:
+  /// **'Домашний'**
+  String get dnsVariantHome;
+
+  /// No description provided for @dnsVariantBasic.
+  ///
+  /// In ru, this message translates to:
+  /// **'Базовый'**
+  String get dnsVariantBasic;
+
+  /// No description provided for @dnsVariantSafe.
+  ///
+  /// In ru, this message translates to:
+  /// **'Безопасный'**
+  String get dnsVariantSafe;
+
+  /// No description provided for @dnsVariantProtective.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защитный (EU)'**
+  String get dnsVariantProtective;
+
+  /// No description provided for @dnsVariantProfile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свой профиль'**
+  String get dnsVariantProfile;
+
+  /// No description provided for @dnsVariantCustom.
+  ///
+  /// In ru, this message translates to:
+  /// **'Произвольный'**
+  String get dnsVariantCustom;
+
+  /// No description provided for @dnsDescCloudflareStandard.
+  ///
+  /// In ru, this message translates to:
+  /// **'Один из самых быстрых публичных DNS в мире без какой-либо блокировки доменов.'**
+  String get dnsDescCloudflareStandard;
+
+  /// No description provided for @dnsDescAdguardUnfiltered.
+  ///
+  /// In ru, this message translates to:
+  /// **'Шифрованный DNS от AdGuard без блокировки рекламы и фильтрации контента.'**
+  String get dnsDescAdguardUnfiltered;
+
+  /// No description provided for @dnsDescGoogleDns.
+  ///
+  /// In ru, this message translates to:
+  /// **'Высоконагруженный публичный резолвер Google с проверкой DNSSEC.'**
+  String get dnsDescGoogleDns;
+
+  /// No description provided for @dnsDescQuad9Unsecured.
+  ///
+  /// In ru, this message translates to:
+  /// **'Швейцарский некоммерческий DNS без блокировки доменов и без журналов запросов.'**
+  String get dnsDescQuad9Unsecured;
+
+  /// No description provided for @dnsDescControlDP0.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чистый бесплатный резолвер от Control D (Windscribe) без фильтрации и логов.'**
+  String get dnsDescControlDP0;
+
+  /// No description provided for @dnsDescDns4EuUnfiltered.
+  ///
+  /// In ru, this message translates to:
+  /// **'Официальный европейский суверенный DNS без модификации ответов.'**
+  String get dnsDescDns4EuUnfiltered;
+
+  /// No description provided for @dnsDescAdguardDefault.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блокирует рекламу, аналитику, трекеры и известные фишинговые сайты во всех приложениях.'**
+  String get dnsDescAdguardDefault;
+
+  /// No description provided for @dnsDescControlDP2.
+  ///
+  /// In ru, this message translates to:
+  /// **'Режет рекламу, трекеры слежки и вредоносные домены без регистрации.'**
+  String get dnsDescControlDP2;
+
+  /// No description provided for @dnsDescLibreDnsNoads.
+  ///
+  /// In ru, this message translates to:
+  /// **'Независимый open-source резолвер в Европе, фильтрующий рекламу и трекеры.'**
+  String get dnsDescLibreDnsNoads;
+
+  /// No description provided for @dnsDescDns4EuNoads.
+  ///
+  /// In ru, this message translates to:
+  /// **'Европейский DNS с защитой от вредоносных сайтов и блокировкой рекламы.'**
+  String get dnsDescDns4EuNoads;
+
+  /// No description provided for @dnsDescRethinkDns.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приватный DNS-фильтр с открытым исходным кодом и минимальной задержкой.'**
+  String get dnsDescRethinkDns;
+
+  /// No description provided for @dnsDescQuad9Secured.
+  ///
+  /// In ru, this message translates to:
+  /// **'Рекомендуемый швейцарский DNS: блокирует вредоносные сайты и фишинг с DNSSEC, без логов.'**
+  String get dnsDescQuad9Secured;
+
+  /// No description provided for @dnsDescQuad9Ecs.
+  ///
+  /// In ru, this message translates to:
+  /// **'То же самое, что Quad9 Secured, но с EDNS Client Subnet для более близких CDN-серверов.'**
+  String get dnsDescQuad9Ecs;
+
+  /// No description provided for @dnsDescCloudflareSecurity.
+  ///
+  /// In ru, this message translates to:
+  /// **'1.1.1.2: сверхбыстрый резолвер с автоматической блокировкой вирусов и фишинга.'**
+  String get dnsDescCloudflareSecurity;
+
+  /// No description provided for @dnsDescControlDP1.
+  ///
+  /// In ru, this message translates to:
+  /// **'Бесплатный DNS от Control D, отсекающий только опасные и заражённые домены.'**
+  String get dnsDescControlDP1;
+
+  /// No description provided for @dnsDescOpenDnsHome.
+  ///
+  /// In ru, this message translates to:
+  /// **'Крупнейший проверенный временем DNS от Cisco с защитой от фишинга.'**
+  String get dnsDescOpenDnsHome;
+
+  /// No description provided for @dnsDescCleanBrowsingSecurity.
+  ///
+  /// In ru, this message translates to:
+  /// **'Специализированный DNS для блокировки вредоносных ресурсов, криптомайнеров и фишинга.'**
+  String get dnsDescCleanBrowsingSecurity;
+
+  /// No description provided for @dnsDescDns4EuProtective.
+  ///
+  /// In ru, this message translates to:
+  /// **'Европейский резолвер с киберзащитой на основе сертификационной базы ЕС.'**
+  String get dnsDescDns4EuProtective;
+
+  /// No description provided for @dnsDescYandexSafe.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оперативный DNS для СНГ/РФ с защитой от фишинга и опасных поддельных сайтов.'**
+  String get dnsDescYandexSafe;
+
+  /// No description provided for @dnsDescAdguardFamily.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блокирует рекламу, сайты 18+ и включает безопасный поиск (SafeSearch) для детей.'**
+  String get dnsDescAdguardFamily;
+
+  /// No description provided for @dnsDescCloudflareFamily.
+  ///
+  /// In ru, this message translates to:
+  /// **'1.1.1.3: блокирует вредоносные ресурсы и контент для взрослых на уровне сети.'**
+  String get dnsDescCloudflareFamily;
+
+  /// No description provided for @dnsDescCleanBrowsingFamily.
+  ///
+  /// In ru, this message translates to:
+  /// **'Жёсткий семейный фильтр: закрывает сайты 18+, обходные прокси и включает SafeSearch.'**
+  String get dnsDescCleanBrowsingFamily;
+
+  /// No description provided for @dnsDescCleanBrowsingAdult.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блокирует сайты для взрослых и угрозы безопасности без лишних ограничений.'**
+  String get dnsDescCleanBrowsingAdult;
+
+  /// No description provided for @dnsDescControlDFamily.
+  ///
+  /// In ru, this message translates to:
+  /// **'Комплексный фильтр Control D: антивирус, блокировка рекламы и контента 18+.'**
+  String get dnsDescControlDFamily;
+
+  /// No description provided for @dnsDescOpenDnsFamily.
+  ///
+  /// In ru, this message translates to:
+  /// **'Преднастроенный Cisco FamilyShield с фильтрацией сайтов 18+ и фишинга.'**
+  String get dnsDescOpenDnsFamily;
+
+  /// No description provided for @dnsDescYandexFamily.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фильтрация рекламы для взрослых, угроз и включение безопасного поиска.'**
+  String get dnsDescYandexFamily;
+
+  /// No description provided for @dnsDescDigitaleGesellschaft.
+  ///
+  /// In ru, this message translates to:
+  /// **'Некоммерческая швейцарская ассоциация цифровых прав: строгий No-Logs и без цензуры.'**
+  String get dnsDescDigitaleGesellschaft;
+
+  /// No description provided for @dnsDescAppliedPrivacy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Австрийский независимый DoH-резолвер без фильтрации и сбора метаданных.'**
+  String get dnsDescAppliedPrivacy;
+
+  /// No description provided for @dnsDescUncensoredDns.
+  ///
+  /// In ru, this message translates to:
+  /// **'Старейший датский публичный DNS без цензуры и логирования обращений.'**
+  String get dnsDescUncensoredDns;
+
+  /// No description provided for @dnsDescDnsSb.
+  ///
+  /// In ru, this message translates to:
+  /// **'Независимый privacy-проект: чистый DoH без журналов и вмешательства.'**
+  String get dnsDescDnsSb;
+
+  /// No description provided for @dnsDescLibreDnsStandard.
+  ///
+  /// In ru, this message translates to:
+  /// **'Европейский общественный DNS с акцентом на свободу сети и приватность.'**
+  String get dnsDescLibreDnsStandard;
+
+  /// No description provided for @dnsDescYandexBasic.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстрый региональный DNS без фильтрации с минимальным пингом в РФ и СНГ.'**
+  String get dnsDescYandexBasic;
+
+  /// No description provided for @dnsDescComssOne.
+  ///
+  /// In ru, this message translates to:
+  /// **'Региональный DNS-сервис с фильтрацией рекламы и угроз для стабильной работы сервисов.'**
+  String get dnsDescComssOne;
+
+  /// No description provided for @dnsDescNextDns.
+  ///
+  /// In ru, this message translates to:
+  /// **'Персональный облачный брандмауэр: подключите собственный ID профиля со своими чёрными списками.'**
+  String get dnsDescNextDns;
+
+  /// No description provided for @dnsDescCustom.
+  ///
+  /// In ru, this message translates to:
+  /// **'Укажите любой собственный DoH, DoT, DoQ сервер или прямой IP-адрес резолвера.'**
+  String get dnsDescCustom;
+
+  /// No description provided for @commonClose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть'**
+  String get commonClose;
 }
 
 class _AppLocalizationsDelegate
