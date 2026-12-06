@@ -80,12 +80,16 @@ abstract final class DiagnosticReportFormatter {
     AppLocalizations l10n,
     DiagnosticSnapshot s,
   ) {
-    final provider = s.providerName;
+    final provider = s.providerName?.trim();
     if (provider == null) return l10n.reportLineNoSubscription;
 
+    final nodes = s.subscriptionNodeCount ?? 0;
     final expires = s.subscriptionExpiresAt;
+    final header = provider.isEmpty
+        ? l10n.reportLineSubscriptionNodesOnly(nodes)
+        : l10n.reportLineSubscription(provider, nodes);
     return [
-      l10n.reportLineSubscription(provider, s.subscriptionNodeCount ?? 0),
+      header,
       if (expires != null)
         l10n.reportLineSubscriptionExpires(_formatDateTime(expires)),
     ].join('\n');

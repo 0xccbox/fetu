@@ -77,6 +77,12 @@ class AppColors {
   /// Светлый оттенок бренд-акцента для градиентов и свечения.
   static const Color accentCoolAlt = Color(0xFF5EEAD4);
 
+  /// Мягкий тональный фон бренд-кнопок на тёмной теме.
+  static const Color brandContainerDark = Color(0xFF15322E);
+
+  /// Мягкий тональный фон бренд-кнопок на светлой теме.
+  static const Color brandContainerLight = Color(0xFFE6F4F1);
+
   /// Тёплый action-акцент (orange)
   static const Color accentWarm = Color(0xFFF97316);
 

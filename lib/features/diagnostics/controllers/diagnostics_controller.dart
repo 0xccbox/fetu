@@ -33,6 +33,7 @@ class DiagnosticsController extends ChangeNotifier {
   DiagnosticReport? _report;
   int? _realDelayMs;
   bool _isProbing = false;
+  bool _lastProbeFailed = false;
 
   /// Последний собранный отчёт (null — ещё не собирали).
   DiagnosticReport? get report => _report;
@@ -43,8 +44,17 @@ class DiagnosticsController extends ChangeNotifier {
   /// Выполняется ли зонд прямо сейчас.
   bool get isProbing => _isProbing;
 
+  /// Активен ли VPN-туннель прямо сейчас.
+  bool get isTunnelActive => _isTunnelActive();
+
+  /// Неудачной ли была последняя попытка проверки задержки.
+  bool get lastProbeFailed => _lastProbeFailed;
+
   /// Пересобирает отчёт с текущим состоянием.
   void refresh() {
+    if (!_isTunnelActive()) {
+      _lastProbeFailed = false;
+    }
     _report = _builder.build(realDelayMs: _realDelayMs);
     notifyListeners();
   }
@@ -56,16 +66,19 @@ class DiagnosticsController extends ChangeNotifier {
   Future<bool> measureRealDelay() async {
     if (!_isTunnelActive()) {
       _realDelayMs = null;
+      _lastProbeFailed = false;
       notifyListeners();
       return false;
     }
 
     _isProbing = true;
+    _lastProbeFailed = false;
     notifyListeners();
 
     try {
       final delay = await _probe.probe();
       _realDelayMs = delay?.inMilliseconds;
+      _lastProbeFailed = delay == null;
       return true;
     } finally {
       _isProbing = false;

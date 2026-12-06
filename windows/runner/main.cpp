@@ -11,9 +11,10 @@
 
 namespace {
 
-// Initial window size in logical pixels (DPI-independent).
-constexpr unsigned int kInitialWidth = 1100;
-constexpr unsigned int kInitialHeight = 720;
+// Стартовый размер окна в логических пикселях — портретный мобильный формат,
+// чтобы интерфейс и логика на Windows совпадали с Android/iOS.
+constexpr unsigned int kInitialWidth = 430;
+constexpr unsigned int kInitialHeight = 820;
 
 // Share of the monitor work area the initial window may occupy.
 constexpr double kMaxWorkAreaShare = 0.9;

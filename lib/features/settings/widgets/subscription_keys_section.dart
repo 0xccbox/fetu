@@ -7,6 +7,7 @@ import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../controllers/settings_controller.dart';
 import '../models/subscription_keys.dart';
+import 'settings_card.dart';
 
 /// Секция управления ключами vpn://-подписки.
 ///
@@ -63,6 +64,7 @@ class _SubscriptionKeysSectionState extends State<SubscriptionKeysSection> {
     );
     if (!mounted || !saved) return;
     _showMessage(AppLocalizations.of(context)!.settingsKeysSaved);
+    await Navigator.of(context).maybePop();
   }
 
   Future<void> _clear() async {
@@ -76,71 +78,131 @@ class _SubscriptionKeysSectionState extends State<SubscriptionKeysSection> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final textSecondary = context.palette.textSecondary;
+    final theme = Theme.of(context);
     final controller = context.watch<SettingsController>();
+    final scheme = theme.colorScheme;
+    final errorColor = theme.brightness == Brightness.dark
+        ? AppColors.statusError
+        : AppColors.lightErrorText;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            l10n.settingsKeysHint,
-            style: AppTypography.caption.copyWith(color: textSecondary),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _verifyController,
-            enabled: _initialized,
-            decoration: InputDecoration(
-              labelText: l10n.settingsKeyVerifyLabel,
-              isDense: true,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SettingsCard(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l10n.settingsKeysHint,
+                    style: AppTypography.caption.copyWith(
+                      color: context.palette.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _decryptController,
-            enabled: _initialized,
-            decoration: InputDecoration(
-              labelText: l10n.settingsKeyDecryptLabel,
-              isDense: true,
+        ),
+        const SizedBox(height: 8),
+        SettingsCard(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _verifyController,
+                  enabled: _initialized,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsKeyVerifyLabel,
+                    hintText: l10n.settingsKeyVerifyHint,
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: context.palette.border),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _decryptController,
+                  enabled: _initialized,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsKeyDecryptLabel,
+                    hintText: l10n.settingsKeyDecryptHint,
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: context.palette.border),
+                    ),
+                  ),
+                ),
+                if (controller.errorMessage != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    controller.errorMessage!,
+                    style: AppTypography.caption.copyWith(color: errorColor),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: OutlinedButton.icon(
+                          onPressed: _initialized ? _clear : null,
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                          label: Text(l10n.settingsKeysClear),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: FilledButton.icon(
+                          onPressed: _initialized ? _save : null,
+                          icon: const Icon(Icons.key_rounded, size: 18),
+                          label: Text(l10n.settingsKeysSave),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          if (controller.errorMessage != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              controller.errorMessage!,
-              style: AppTypography.caption.copyWith(
-                color: AppColors.statusError,
-              ),
-            ),
-          ],
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            children: [
-              FilledButton.tonalIcon(
-                onPressed: _initialized ? _save : null,
-                icon: const Icon(Icons.key, size: 18),
-                label: Text(l10n.settingsKeysSave),
-              ),
-              OutlinedButton.icon(
-                onPressed: _initialized ? _clear : null,
-                icon: const Icon(Icons.delete_outline, size: 18),
-                label: Text(l10n.settingsKeysClear),
-              ),
-            ],
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
