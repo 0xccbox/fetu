@@ -42,6 +42,7 @@ class SmartSelectionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final scheme = theme.colorScheme;
     final brand = AppColors.brandFor(theme.brightness);
     final connecting = isConnecting && !isSelected;
@@ -74,16 +75,16 @@ class SmartSelectionButton extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: isSelected
-              ? brand.withOpacity(0.09)
+              ? brand.withOpacity(isDark ? 0.14 : 0.10)
               : connecting
-                  ? brand.withOpacity(0.06)
+                  ? brand.withOpacity(0.07)
                   : scheme.onSurface.withOpacity(0.03),
           borderRadius: shape,
           border: Border.all(
             color: isSelected
-                ? brand.withOpacity(0.55)
+                ? brand.withOpacity(isDark ? 0.70 : 0.78)
                 : connecting
-                    ? brand.withOpacity(0.40)
+                    ? brand.withOpacity(0.50)
                     : scheme.outlineVariant.withOpacity(0.4),
             width: (isSelected || connecting) ? 1.2 : 1.0,
           ),
@@ -161,15 +162,19 @@ class _SparkBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final solid = selected && !loading;
     return Container(
       width: 36,
       height: 36,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected
-            ? brand.withOpacity(0.18)
-            : scheme.onSurface.withOpacity(0.06),
+        color: solid
+            ? brand
+            : selected
+                ? brand.withOpacity(0.18)
+                : scheme.onSurface.withOpacity(0.06),
       ),
       child: loading
           ? Padding(
@@ -181,7 +186,9 @@ class _SparkBadge extends StatelessWidget {
             )
           : Icon(
               Icons.auto_awesome_rounded,
-              color: selected ? brand : scheme.onSurfaceVariant,
+              color: solid
+                  ? AppColors.onBrandFor(theme.brightness)
+                  : scheme.onSurfaceVariant,
               size: 18,
             ),
     );

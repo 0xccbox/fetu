@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 /// Mock реализация VpnMethodChannel для тестирования без нативного кода.
 class MockVpnMethodChannel implements VpnMethodChannel {
   bool _isConnected = false;
+  bool _simulatedError = false;
+  String? _lastError;
   String? _currentConfig;
 
   /// Сколько раз вызывался reloadConfig (для проверок в тестах).
@@ -36,8 +38,17 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   @override
   Future<bool> requestVpnPermission() async => true;
 
+  /// Текущее состояние Kill Switch в моке (для проверок в тестах).
+  bool killSwitchEnabled = false;
+
+  /// Счётчик вызовов `probeTcpBypass` (для проверок в тестах).
+  int probeTcpBypassCalls = 0;
+
   @override
-  Future<void> connect(String configJson) async {
+  Future<void> connect(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
     if (_isConnected) {
       throw PlatformException(
         code: 'ALREADY_CONNECTED',
@@ -45,6 +56,11 @@ class MockVpnMethodChannel implements VpnMethodChannel {
       );
     }
 
+    if (killSwitchEnabled != null) {
+      this.killSwitchEnabled = killSwitchEnabled;
+    }
+    _simulatedError = false;
+    _lastError = null;
     _currentConfig = configJson;
 
     // Симуляция подключения
@@ -66,12 +82,17 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     _statusController.add(NativeVpnStatus.disconnecting);
     await Future.delayed(const Duration(milliseconds: 50));
     _isConnected = false;
+    _simulatedError = false;
+    _lastError = null;
     _currentConfig = null;
     _statusController.add(NativeVpnStatus.disconnected);
   }
 
   @override
-  Future<void> reloadConfig(String configJson) async {
+  Future<void> reloadConfig(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
     if (!_isConnected) {
       throw PlatformException(
         code: 'NOT_CONNECTED',
@@ -79,6 +100,9 @@ class MockVpnMethodChannel implements VpnMethodChannel {
       );
     }
 
+    if (killSwitchEnabled != null) {
+      this.killSwitchEnabled = killSwitchEnabled;
+    }
     // Zero-Drop Live Reload: конфигурация меняется, статус не трогаем.
     _currentConfig = configJson;
     reloadCalls++;
@@ -86,6 +110,7 @@ class MockVpnMethodChannel implements VpnMethodChannel {
 
   @override
   Future<NativeVpnStatus> getStatus() async {
+    if (_simulatedError) return NativeVpnStatus.error;
     return _isConnected
         ? NativeVpnStatus.connected
         : NativeVpnStatus.disconnected;
@@ -102,6 +127,44 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     lastNotificationSession = sessionJson;
     notificationSessionCalls++;
   }
+
+  @override
+  bool get supportsPostCrashKillSwitch => true;
+
+  @override
+  Future<bool> setKillSwitch(bool enabled) async {
+    killSwitchEnabled = enabled;
+    if (!enabled) {
+      _simulatedError = false;
+      _lastError = null;
+    }
+    return true;
+  }
+
+  @override
+  Future<bool> enterKillSwitchHold() async {
+    if (!killSwitchEnabled && !_isConnected) return false;
+    killSwitchEnabled = true;
+    return true;
+  }
+
+  @override
+  Future<String?> getLastError() async =>
+      _lastError ??
+      (killSwitchEnabled && !_isConnected ? 'kill_switch_active' : null);
+
+  @override
+  Future<bool?> probeTcpBypass({
+    required String host,
+    required int port,
+    int timeoutMs = 2000,
+  }) async {
+    probeTcpBypassCalls++;
+    return null;
+  }
+
+  @override
+  Future<bool> isUnderlyingCaptivePortal() async => false;
 
   @override
   Future<NativeVpnMetrics?> getMetrics() async {
@@ -131,6 +194,8 @@ class MockVpnMethodChannel implements VpnMethodChannel {
 
   /// Симулирует ошибку VPN
   void simulateError(String error) {
+    _simulatedError = true;
+    _lastError = error;
     _errorController.add(error);
     _statusController.add(NativeVpnStatus.error);
   }

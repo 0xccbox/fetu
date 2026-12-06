@@ -180,11 +180,17 @@ class _FailingReloadChannel extends MockVpnMethodChannel {
   bool failAllReloads = false;
 
   @override
-  Future<void> reloadConfig(String configJson) {
+  Future<void> reloadConfig(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) {
     if (failAllReloads || failNextReload) {
       failNextReload = false;
       throw PlatformException(code: 'RELOAD_FAILED');
     }
-    return super.reloadConfig(configJson);
+    return super.reloadConfig(
+      configJson,
+      killSwitchEnabled: killSwitchEnabled,
+    );
   }
 }

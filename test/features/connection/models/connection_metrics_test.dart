@@ -49,9 +49,10 @@ void main() {
     });
 
     group('formatSpeed', () {
-      test('форматирует байты в секунду', () {
-        expect(ConnectionMetrics.formatSpeed(500), '500 B/s');
-        expect(ConnectionMetrics.formatSpeed(-3292), '0 B/s');
+      test('форматирует малые значения и ноль в килобайтах в секунду', () {
+        expect(ConnectionMetrics.formatSpeed(0), '0.0 KB/s');
+        expect(ConnectionMetrics.formatSpeed(500), '0.5 KB/s');
+        expect(ConnectionMetrics.formatSpeed(-3292), '0.0 KB/s');
       });
 
       test('форматирует килобайты в секунду', () {
@@ -86,6 +87,34 @@ void main() {
         expect(
           ConnectionMetrics.formatBytes(3 * 1024 * 1024 * 1024),
           '3.00 GB',
+        );
+      });
+    });
+
+    group('formatTrafficMbGb', () {
+      test('считает трафик в мегабайтах до 1 ГБ, затем в гигабайтах', () {
+        expect(ConnectionMetrics.formatTrafficMbGb(-5), '0.0 MB');
+        expect(ConnectionMetrics.formatTrafficMbGb(0), '0.0 MB');
+        expect(ConnectionMetrics.formatTrafficMbGb(512 * 1024), '0.5 MB');
+        expect(
+          ConnectionMetrics.formatTrafficMbGb(15 * 1024 * 1024),
+          '15.0 MB',
+        );
+        expect(
+          ConnectionMetrics.formatTrafficMbGb(1024 * 1024 * 1024),
+          '1.00 GB',
+        );
+        expect(
+          ConnectionMetrics.formatTrafficMbGb(2500 * 1024 * 1024),
+          '2.44 GB',
+        );
+        expect(
+          ConnectionMetrics.formatTrafficMbGb(125 * 1024 * 1024 * 1024),
+          '125.0 GB',
+        );
+        expect(
+          ConnectionMetrics.formatTrafficMbGb(1280 * 1024 * 1024 * 1024),
+          '1.25 TB',
         );
       });
     });

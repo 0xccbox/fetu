@@ -24,13 +24,16 @@ class TunnelStartupRecovery {
     required VpnConnectionService service,
     required FailoverOrchestrator failover,
     StartupFailureRecorder? onFailureRecorded,
+    bool Function()? killSwitchEnabled,
   })  : _service = service,
         _failover = failover,
-        _onFailureRecorded = onFailureRecorded;
+        _onFailureRecorded = onFailureRecorded,
+        _killSwitchEnabled = killSwitchEnabled ?? (() => false);
 
   final VpnConnectionService _service;
   final FailoverOrchestrator _failover;
   final StartupFailureRecorder? _onFailureRecorded;
+  final bool Function() _killSwitchEnabled;
   bool _inProgress = false;
 
   /// Запускает перебор запасных каналов или останавливает мёртвый туннель.
@@ -57,19 +60,26 @@ class TunnelStartupRecovery {
         return;
       }
       if (_service.currentState == ConnectionState.error) {
-        await _failover.stop();
-        await _service.abortDeadTunnel();
+        await _finalizeRecoveryError();
       }
     } catch (e) {
       if (kDebugMode) {
         debugPrint('[TunnelStartupRecovery] failed: ${e.runtimeType}');
       }
       if (_service.currentState == ConnectionState.error) {
-        await _failover.stop();
-        await _service.abortDeadTunnel();
+        await _finalizeRecoveryError();
       }
     } finally {
       _inProgress = false;
+    }
+  }
+
+  Future<void> _finalizeRecoveryError() async {
+    await _failover.stop();
+    if (_killSwitchEnabled()) {
+      await _service.engageKillSwitch();
+    } else {
+      await _service.abortDeadTunnel();
     }
   }
 }

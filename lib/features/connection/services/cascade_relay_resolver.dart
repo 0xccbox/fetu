@@ -167,6 +167,7 @@ class CascadeRelayResolver {
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
     int? tunMtu,
+    bool? killSwitchEnabled,
   }) {
     final candidates = [
       node,
@@ -187,6 +188,7 @@ class CascadeRelayResolver {
       ruleSets: ruleSets,
       routing: routing,
       tunMtu: tunMtu,
+      killSwitchEnabled: killSwitchEnabled,
     );
   }
 
@@ -198,10 +200,14 @@ class CascadeRelayResolver {
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
     int? tunMtu,
+    bool? killSwitchEnabled,
   }) async {
     setCurrent(plan.relayNode);
     try {
-      await channel.connect(plan.configJson);
+      await channel.connect(
+        plan.configJson,
+        killSwitchEnabled: killSwitchEnabled,
+      );
       return plan.exitNode;
     } on VpnChannelException catch (e) {
       if (_isFatalConnectError(e.code)) rethrow;
@@ -218,7 +224,10 @@ class CascadeRelayResolver {
         );
         if (next == null) rethrow;
         try {
-          await channel.connect(next.configJson);
+          await channel.connect(
+            next.configJson,
+            killSwitchEnabled: killSwitchEnabled,
+          );
           setCurrent(next.relayNode);
           return next.exitNode;
         } on VpnChannelException catch (err) {

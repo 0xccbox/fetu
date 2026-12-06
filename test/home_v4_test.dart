@@ -6,6 +6,7 @@ import 'package:fetu/features/connection/models/connection_metrics.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/connection/widgets/status_dashboard_card.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
@@ -355,10 +356,12 @@ void main() {
     expect(find.textContaining('02:04'), findsOneWidget);
     expect(find.textContaining('4.0 KB/s'), findsOneWidget);
     expect(find.textContaining('2.0 KB/s'), findsOneWidget);
-    // Дашборд сессии: подписи над цифрами (отдача, время, загрузка).
-    for (final label in ['Download', 'Upload', 'Time']) {
+    // Дашборд сессии: подписи отдачи/загрузки, таймер без лишней подписи и трафик снизу.
+    for (final label in ['Download', 'Upload']) {
       expect(find.text(label), findsOneWidget);
     }
+    expect(find.text('Time'), findsNothing);
+    expect(find.textContaining('MB'), findsOneWidget);
     await tester.runAsync(
       () => GetIt.instance<SubscriptionController>().addFromRaw(
         asJson(
@@ -466,6 +469,30 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'карточка статуса сохраняет единую высоту при включении и выключении',
+      (tester) async {
+    final session = VpnConnectionService(mode: VpnServiceMode.mock);
+    await bootHome(
+      tester,
+      const Size(390, 780),
+      service: session,
+      subscription: _fixture(),
+    );
+    final offHeight = tester.getSize(find.byType(StatusDashboardCard)).height;
+
+    await tester.tap(find.text('Berlin-01').hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    final onHeight = tester.getSize(find.byType(StatusDashboardCard)).height;
+    expect(onHeight, closeTo(offHeight, 1.0));
+
+    await tester.runAsync(session.disconnect);
+    await tester.pumpAndSettle();
   });
 }
 

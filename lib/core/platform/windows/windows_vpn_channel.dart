@@ -55,12 +55,14 @@ class WindowsVpnChannel implements VpnMethodChannel {
   NativeVpnStatus _status = NativeVpnStatus.disconnected;
   CoreProcess? _process;
   ClashApiClient? _clash;
+  StreamSubscription<String>? _logSub;
   Timer? _metricsTimer;
   NativeVpnMetrics? _lastMetrics;
   ClashTotals? _lastTotals;
   DateTime? _lastTotalsAt;
   bool _expectedExit = false;
   bool _pollingMetrics = false;
+  bool _killSwitchEnabled = false;
   Future<void> _tail = Future<void>.value();
 
   /// Создаёт канал; параметры нужны только для тестов.
@@ -102,13 +104,18 @@ class WindowsVpnChannel implements VpnMethodChannel {
   Future<bool> requestVpnPermission() async => _isElevated();
 
   @override
-  Future<void> connect(String configJson) => _serialized(() async {
+  Future<void> connect(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) =>
+      _serialized(() async {
         if (_process != null) {
           throw const VpnChannelException(
             'VPN already connected',
             code: WindowsVpnErrorCodes.alreadyConnected,
           );
         }
+        if (killSwitchEnabled != null) _killSwitchEnabled = killSwitchEnabled;
         _setStatus(NativeVpnStatus.connecting);
         try {
           await _startCore(configJson);
@@ -122,20 +129,30 @@ class WindowsVpnChannel implements VpnMethodChannel {
 
   @override
   Future<void> disconnect() => _serialized(() async {
-        if (_process == null) return;
+        if (_process == null) {
+          if (_status != NativeVpnStatus.disconnected) {
+            _setStatus(NativeVpnStatus.disconnected);
+          }
+          return;
+        }
         _setStatus(NativeVpnStatus.disconnecting);
         await _stopCore();
         _setStatus(NativeVpnStatus.disconnected);
       });
 
   @override
-  Future<void> reloadConfig(String configJson) => _serialized(() async {
+  Future<void> reloadConfig(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) =>
+      _serialized(() async {
         if (_process == null && _status != NativeVpnStatus.error) {
           throw const VpnChannelException(
             'VPN not connected, nothing to reload',
             code: WindowsVpnErrorCodes.notConnected,
           );
         }
+        if (killSwitchEnabled != null) _killSwitchEnabled = killSwitchEnabled;
         _stopMetrics();
         await _stopCore();
         try {
@@ -144,6 +161,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
           _setStatus(NativeVpnStatus.error);
           rethrow;
         }
+        _setStatus(NativeVpnStatus.connected);
         _startMetrics();
       });
 
@@ -158,9 +176,37 @@ class WindowsVpnChannel implements VpnMethodChannel {
   Future<void> updateNotificationSession(String sessionJson) async {}
 
   @override
+  bool get supportsPostCrashKillSwitch => false;
+
+  @override
+  Future<bool> setKillSwitch(bool enabled) async {
+    _killSwitchEnabled = enabled;
+    return false;
+  }
+
+  @override
+  Future<bool> enterKillSwitchHold() async => false;
+
+  @override
+  Future<String?> getLastError() async => null;
+
+  @override
+  Future<bool?> probeTcpBypass({
+    required String host,
+    required int port,
+    int timeoutMs = 2000,
+  }) async =>
+      null;
+
+  @override
+  Future<bool> isUnderlyingCaptivePortal() async => false;
+
+  @override
   void dispose() {
     _expectedExit = true;
     _stopMetrics();
+    unawaited(_logSub?.cancel());
+    _logSub = null;
     _process?.kill();
     _statusController.close();
     _metricsController.close();
@@ -189,6 +235,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
         configJson,
         clashPort: port,
         secret: secret,
+        strictRoute: _killSwitchEnabled ? true : null,
       );
     } on FormatException catch (e) {
       throw VpnChannelException(
@@ -203,6 +250,16 @@ class WindowsVpnChannel implements VpnMethodChannel {
     _expectedExit = false;
     _process = process;
     _clash = _clashFactory(port, secret);
+    unawaited(_logSub?.cancel());
+    if (process is CoreProcessLogSource) {
+      _logSub = (process as CoreProcessLogSource).sanitizedErrors.listen(
+        (code) {
+          if (!_errorController.isClosed) _errorController.add(code);
+        },
+      );
+    } else {
+      _logSub = null;
+    }
     unawaited(process.exitCode.then((_) => _onCoreExited(process)));
 
     try {
@@ -233,6 +290,8 @@ class WindowsVpnChannel implements VpnMethodChannel {
     if (process == null) return;
     _expectedExit = true;
     _stopMetrics();
+    await _logSub?.cancel();
+    _logSub = null;
     process.kill();
     try {
       await process.exitCode.timeout(WindowsCoreConstants.stopTimeout);
@@ -249,7 +308,11 @@ class WindowsVpnChannel implements VpnMethodChannel {
     _process = null;
     _clash = null;
     _stopMetrics();
-    if (!_errorController.isClosed) _errorController.add('core exited');
+    unawaited(_logSub?.cancel());
+    _logSub = null;
+    if (!_errorController.isClosed) {
+      _errorController.add('core exited');
+    }
     _setStatus(NativeVpnStatus.error);
   }
 

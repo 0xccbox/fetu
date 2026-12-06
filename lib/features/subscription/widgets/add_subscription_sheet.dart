@@ -56,6 +56,9 @@ class AddSubscriptionSheet extends StatelessWidget {
               if (context.mounted) Navigator.of(context).pop<String>(url);
               return null;
             },
+            onSentToTv: () {
+              if (context.mounted) Navigator.of(context).pop();
+            },
           ),
         ],
       ),

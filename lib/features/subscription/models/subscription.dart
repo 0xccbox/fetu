@@ -9,6 +9,7 @@ import '../../connection/models/server_node.dart';
 import 'provider_cabinet.dart';
 import 'subscription_branding.dart';
 import 'subscription_cascade.dart';
+import 'subscription_dns.dart';
 import 'subscription_network_hints.dart';
 import 'subscription_node.dart';
 import 'subscription_split_tunnel.dart';
@@ -81,6 +82,8 @@ class Subscription {
     this.cascade,
     this.networkHints,
     this.smartSelection,
+    this.dns,
+    this.healthCheckUrls = const <Uri>[],
     this.branding,
     this.cabinet,
   });
@@ -117,6 +120,12 @@ class Subscription {
 
   /// Корневые настройки умного выбора (`features.smart_selection`).
   final SmartSelectionConfig? smartSelection;
+
+  /// Рекомендованный провайдером DNS (`features.dns`).
+  final SubscriptionDnsConfig? dns;
+
+  /// Независимые check-URL от провайдера (`features.health_check_urls`).
+  final List<Uri> healthCheckUrls;
 
   /// White-label брендинг.
   final SubscriptionBranding? branding;
@@ -244,6 +253,8 @@ class Subscription {
         cascade: _cascadeFrom(json),
         networkHints: _networkHintsFrom(json),
         smartSelection: _smartSelectionFrom(json),
+        dns: _dnsFrom(json),
+        healthCheckUrls: _healthCheckUrlsFrom(json),
         branding: json['branding'] is Map<String, dynamic>
             ? SubscriptionBranding.fromJson(
                 json['branding'] as Map<String, dynamic>,
@@ -291,6 +302,42 @@ class Subscription {
     return SmartSelectionConfig.tryFromFeatures(features);
   }
 
+  static SubscriptionDnsConfig? _dnsFrom(Map<String, dynamic> json) {
+    final features = json['features'];
+    if (features is Map<String, dynamic>) {
+      final parsed = SubscriptionDnsConfig.fromJson(features['dns']);
+      if (parsed != null) return parsed;
+    }
+    return SubscriptionDnsConfig.fromJson(json['dns']);
+  }
+
+  static List<Uri> _healthCheckUrlsFrom(Map<String, dynamic> json) {
+    final features = json['features'];
+    final raw = (features is Map<String, dynamic>
+            ? (features['health_check_urls'] ?? features['check_urls'])
+            : null) ??
+        json['health_check_urls'] ??
+        json['check_urls'];
+    if (raw is! List) return const <Uri>[];
+    final result = <Uri>[];
+    final seen = <String>{};
+    for (final item in raw) {
+      if (item is! String) continue;
+      final trimmed = item.trim();
+      final uri = Uri.tryParse(trimmed);
+      if (uri == null ||
+          !uri.hasScheme ||
+          (uri.scheme != 'https' && uri.scheme != 'http') ||
+          uri.host.isEmpty) {
+        continue;
+      }
+      if (seen.add(uri.toString())) {
+        result.add(uri);
+      }
+    }
+    return List.unmodifiable(result);
+  }
+
   /// Возвращает список входных каскадных узлов для выходного узла [node].
   List<ServerNode> resolveRelayCandidates(SubscriptionNode node) =>
       cascade?.resolveRelayServerNodes(node.id) ?? const <ServerNode>[];
@@ -309,6 +356,11 @@ class Subscription {
           if (cascade != null) 'cascade': cascade!.toJson(),
           if (networkHints != null) 'network_hints': networkHints!.toJson(),
           if (smartSelection != null) ...smartSelection!.toFeaturesJson(),
+          if (dns != null) 'dns': dns!.toJson(),
+          if (healthCheckUrls.isNotEmpty)
+            'health_check_urls': [
+              for (final u in healthCheckUrls) u.toString(),
+            ],
         },
         if (branding != null) 'branding': branding!.toJson(),
         if (cabinet != null) ...cabinet!.toJson(),

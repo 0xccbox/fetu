@@ -21,6 +21,7 @@ abstract final class WindowsCoreConfig {
     String configJson, {
     int? clashPort,
     String? secret,
+    bool? strictRoute,
   }) {
     final decoded = jsonDecode(configJson);
     if (decoded is! Map<String, dynamic>) {
@@ -38,7 +39,7 @@ abstract final class WindowsCoreConfig {
       config['inbounds'] = [
         for (final inbound in inbounds)
           if (inbound is Map<String, dynamic> && inbound['type'] == 'tun')
-            _adaptTun(inbound)
+            _adaptTun(inbound, strictRoute: strictRoute)
           else
             inbound,
       ];
@@ -56,11 +57,15 @@ abstract final class WindowsCoreConfig {
     return jsonEncode(config);
   }
 
-  static Map<String, dynamic> _adaptTun(Map<String, dynamic> tun) => {
+  static Map<String, dynamic> _adaptTun(
+    Map<String, dynamic> tun, {
+    bool? strictRoute,
+  }) =>
+      {
         ...tun,
         'interface_name': WindowsCoreConstants.tunInterfaceName,
         'mtu': tun['mtu'] ?? WindowsCoreConstants.tunMtu,
-        'strict_route': WindowsCoreConstants.tunStrictRoute,
+        'strict_route': strictRoute ?? WindowsCoreConstants.tunStrictRoute,
         'route_address': WindowsCoreConstants.tunRouteAddresses,
         'address': const [
           WindowsCoreConstants.tunAddressV4,

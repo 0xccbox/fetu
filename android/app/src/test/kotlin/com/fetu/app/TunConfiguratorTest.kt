@@ -100,4 +100,10 @@ class TunConfiguratorTest {
         assertNull(result)
         assertEquals(listOf(true, false), attempts)
     }
+
+    @Test
+    fun shouldIncludeDns_permitsIpv4OnlyBlackholeDnsWhenIpv6Disabled() {
+        assertTrue(TunConfigurator.shouldIncludeDns("172.19.0.2", includeIpv6 = false))
+        assertFalse(TunConfigurator.shouldIncludeDns("fdfe:dcba:9876::2", includeIpv6 = false))
+    }
 }

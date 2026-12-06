@@ -820,7 +820,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subDialogHint =>
-      'Скопируйте ссылку от провайдера и нажмите «Вставить из буфера».';
+      'Вставьте ссылку от провайдера или отсканируйте QR-код.';
 
   @override
   String get subDialogFieldLabel => 'URL подписки';
@@ -833,6 +833,99 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subPasteTooltip => 'Вставить из буфера';
+
+  @override
+  String get subPasteShort => 'Вставить';
+
+  @override
+  String get subScanQrButton => 'Сканировать QR-код';
+
+  @override
+  String get subTvShareButton => 'Поделиться с ТВ';
+
+  @override
+  String get subQrScannerTitle => 'Сканер QR-кода';
+
+  @override
+  String get subQrScannerHint =>
+      'Наведите камеру на QR-код подписки или экран телевизора';
+
+  @override
+  String get subQrInvalid => 'Этот QR-код не содержит ссылку на подписку';
+
+  @override
+  String get subQrCameraDenied =>
+      'Нет доступа к камере. Разрешите камеру в настройках.';
+
+  @override
+  String get subTvReceiveTitle => 'Поделиться с ТВ';
+
+  @override
+  String get subTvReceiveHint =>
+      'Откройте приложение на телефоне, нажмите «Сканировать QR-код» и наведите камеру на экран.';
+
+  @override
+  String get subTvReceiveWaiting => 'Ожидаем подписку с телефона…';
+
+  @override
+  String get subTvReceiveNoNetwork =>
+      'Подключите телевизор к домашней Wi-Fi или проводной сети';
+
+  @override
+  String get subTvSendTitle => 'Отправить на телевизор';
+
+  @override
+  String get subTvSendHint =>
+      'Выберите подписку для телевизора или вставьте отдельный ключ.';
+
+  @override
+  String get subTvSendOtherUrl => 'Отправить другую ссылку';
+
+  @override
+  String get subTvSendOneDeviceNote =>
+      'Если провайдер выдаёт 1 ключ на 1 устройство, вставьте отдельный ключ для ТВ.';
+
+  @override
+  String get subTvIssueNewTitle => 'Выдать отдельный ключ для этого устройства';
+
+  @override
+  String get subTvIssueNewHint =>
+      'Займёт свободное место вашего тарифа. Свои настройки и учёт трафика, ключ работает только на одном устройстве.';
+
+  @override
+  String get subTvDeviceNameLabel => 'Название устройства';
+
+  @override
+  String get subTvDeviceNameHint => 'Например: Телевизор в гостиной';
+
+  @override
+  String get subTvNoFreeSlot =>
+      'Все места тарифа заняты. Выберите устройство, которое нужно заменить.';
+
+  @override
+  String get subTvPickReplace => 'Выберите устройство для замены';
+
+  @override
+  String get subTvIssueNotAllowed =>
+      'Этот ключ не может добавлять устройства. Откройте приложение с основным ключом тарифа.';
+
+  @override
+  String get subTvIssueUnavailable =>
+      'Не удалось получить ключ для нового устройства. Проверьте интернет и повторите.';
+
+  @override
+  String get subTvSendButton => 'Отправить на ТВ';
+
+  @override
+  String get subTvSendSuccess => 'Подписка отправлена на телевизор';
+
+  @override
+  String get subTvSendUnreachable =>
+      'Телевизор не отвечает. Проверьте, что телефон и ТВ в одной сети Wi-Fi.';
+
+  @override
+  String get subTvSendRejected =>
+      'Телевизор отклонил ссылку. Проверьте корректность URL.';
 
   @override
   String get subClipboardEmpty => 'В буфере обмена нет ссылки на подписку';
@@ -1684,4 +1777,399 @@ class AppLocalizationsRu extends AppLocalizations {
   String subUpdatedDaysAgoShort(int days) {
     return 'Обновлено $days дн назад';
   }
+
+  @override
+  String get connectionErrorKillSwitchActive =>
+      'Kill Switch заблокировал выход в сеть для защиты от утечки IP';
+
+  @override
+  String get killSwitchBannerTitle => 'Сеть заблокирована Kill Switch';
+
+  @override
+  String get killSwitchBannerSubtitle =>
+      'Интернет перекрыт после сбоя туннеля, чтобы реальный IP не утёк наружу. Переподключитесь или отключите защиту.';
+
+  @override
+  String get killSwitchBannerUnlockAction => 'Отключиться и открыть сеть';
+
+  @override
+  String get settingsKillSwitchTitle => 'Kill Switch (защита от утечек)';
+
+  @override
+  String get settingsKillSwitchSubtitleSimple =>
+      'Перекроет интернет, если VPN неожиданно упадёт или зависнет';
+
+  @override
+  String get settingsKillSwitchSubtitleAdvanced =>
+      'Удерживает блокирующий TUN/WFP даже при падении ядра или сбое проверки трафика';
+
+  @override
+  String get settingsKillSwitchHelpTitle => 'Как работает Kill Switch';
+
+  @override
+  String get settingsKillSwitchHelpBody =>
+      'Когда Kill Switch включён и VPN неожиданно рвётся или не пропускает трафик, приложение полностью перекрывает выход в обычную сеть, чтобы ваш реальный IP и DNS-запросы не утекли к провайдеру.\n\nЧтобы снова пользоваться обычным интернетом без VPN, просто нажмите «Отключиться» на главном экране или выключите этот тумблер.';
+
+  @override
+  String get networkRoamingCaptiveAutoPauseTitle =>
+      'Авто-пауза для входа в Wi-Fi';
+
+  @override
+  String get networkRoamingCaptiveAutoPauseDesc =>
+      'Временно ставить VPN на паузу на отельных и кафе-порталах и автоматически возвращать после входа';
+
+  @override
+  String get captiveBannerTitle => 'Сеть Wi-Fi требует авторизации';
+
+  @override
+  String captiveBannerNamedTitle(String ssid) {
+    return 'Wi-Fi «$ssid» требует входа';
+  }
+
+  @override
+  String get captiveBannerSubtitleNeedPause =>
+      'Вход на портал не откроется через VPN. Поставьте защиту на паузу на время авторизации.';
+
+  @override
+  String get captiveBannerSubtitleKillSwitch =>
+      'Kill Switch активен. Нажмите ниже, чтобы временно поставить защиту на паузу для входа в Wi-Fi.';
+
+  @override
+  String get captiveBannerActionPause => 'Пауза VPN и войти';
+
+  @override
+  String get captiveBannerSubtitlePaused =>
+      'VPN на паузе на время авторизации в Wi-Fi — защита вернётся автоматически после входа.';
+
+  @override
+  String get captiveBannerActionResume => 'Вернуть VPN';
+
+  @override
+  String get captiveBannerDismiss => 'Скрыть';
+
+  @override
+  String get settingsDnsTitle => 'DNS и фильтрация';
+
+  @override
+  String get settingsDnsSubtitle =>
+      'Защита от слежки, рекламы и выбор DNS с резервом';
+
+  @override
+  String get dnsSheetTitle => 'DNS-серверы и защита';
+
+  @override
+  String get dnsSheetSubtitle =>
+      'Зашифрованный DoH-туннель с автоматическим резервным сервером';
+
+  @override
+  String get dnsActiveCardLabel => 'Сейчас работает';
+
+  @override
+  String dnsFallbackSummary(String name) {
+    return 'Резерв: $name';
+  }
+
+  @override
+  String get dnsSourceSubscription => 'Источник: активная подписка';
+
+  @override
+  String get dnsSourceUser => 'Источник: ваш выбор';
+
+  @override
+  String get dnsSourceCustom => 'Источник: ваш адрес';
+
+  @override
+  String dnsSubscriptionPresentOverridden(String name) {
+    return 'Подписка передала свой DNS ($name), но сейчас принудительно действует ваш выбор.';
+  }
+
+  @override
+  String dnsSubscriptionPresentActive(String name) {
+    return 'Работает DNS от активной подписки ($name). При желании переключите режим выше на «Мой выбор».';
+  }
+
+  @override
+  String get dnsConflictTitle => 'Приоритет с DNS из подписок';
+
+  @override
+  String get dnsConflictAlwaysUser => 'Всегда мой DNS';
+
+  @override
+  String get dnsConflictAlwaysUserHint =>
+      'Перекрывает DNS любой подписки, чтобы провайдер не подменил ваш выбор незаметно';
+
+  @override
+  String get dnsConflictSubscriptionFirst => 'От подписки (если есть)';
+
+  @override
+  String get dnsConflictSubscriptionFirstHint =>
+      'Берёт DNS подписки (для SmartDNS или локальных ресурсов сервиса), иначе работает ваш выбор';
+
+  @override
+  String get dnsCategoryAll => 'Все';
+
+  @override
+  String get dnsCategoryGeneral => 'Быстрые';
+
+  @override
+  String get dnsCategoryAdblock => 'Без рекламы';
+
+  @override
+  String get dnsCategorySecurity => 'Защита';
+
+  @override
+  String get dnsCategoryFamily => 'Семейные';
+
+  @override
+  String get dnsCategoryRegional => 'Независимые';
+
+  @override
+  String get dnsCategoryCustom => 'Свой / NextDNS';
+
+  @override
+  String get dnsBadgeNoLogs => 'Без логов';
+
+  @override
+  String get dnsBadgeAdBlock => 'Без рекламы';
+
+  @override
+  String get dnsBadgeSecurity => 'Антивирус';
+
+  @override
+  String get dnsBadgeFamilySafe => '18+ фильтр';
+
+  @override
+  String get dnsBadgeFast => 'Быстрый';
+
+  @override
+  String get dnsBadgeDnssec => 'DNSSEC';
+
+  @override
+  String get dnsBadgeCensorFree => 'Без цензуры';
+
+  @override
+  String get dnsFallbackSectionTitle => 'Резервный DNS (при сбое основного)';
+
+  @override
+  String get dnsFallbackAutoOption => 'Авто (независимый провайдер)';
+
+  @override
+  String get dnsFallbackAutoHint =>
+      'Подбирает запасной DoH от другого провайдера — защита от падения или блокировки основного';
+
+  @override
+  String get dnsNextDnsIdLabel => 'ID профиля NextDNS';
+
+  @override
+  String get dnsNextDnsIdHint =>
+      'Например: a1b2c3 (из личного кабинета my.nextdns.io)';
+
+  @override
+  String get dnsNextDnsInvalidId =>
+      'Введите корректный ID профиля NextDNS (4–24 латинских символа или цифры)';
+
+  @override
+  String get dnsCustomAddressLabel => 'Адрес DNS (DoH / DoT / DoQ / IP)';
+
+  @override
+  String get dnsCustomAddressHint =>
+      'https://dns.example.com/dns-query или tls://... или IP';
+
+  @override
+  String get dnsCustomInvalidAddress =>
+      'Укажите валидный адрес https://, tls://, quic://, h3:// или IPv4/IPv6';
+
+  @override
+  String get dnsCustomApply => 'Применить';
+
+  @override
+  String get dnsProviderFromSubscription => 'DNS подписки';
+
+  @override
+  String get dnsVariantStandard => 'Стандартный';
+
+  @override
+  String get dnsVariantDefault => 'По умолчанию';
+
+  @override
+  String get dnsVariantUnfiltered => 'Без фильтрации';
+
+  @override
+  String get dnsVariantAdblock => 'Без рекламы';
+
+  @override
+  String get dnsVariantSecurity => 'Безопасный';
+
+  @override
+  String get dnsVariantFamily => 'Семейный';
+
+  @override
+  String get dnsVariantAdult => 'Взрослый фильтр';
+
+  @override
+  String get dnsVariantSecured => 'Защищённый';
+
+  @override
+  String get dnsVariantEcs => 'Быстрый (с ECS)';
+
+  @override
+  String get dnsVariantHome => 'Домашний';
+
+  @override
+  String get dnsVariantBasic => 'Базовый';
+
+  @override
+  String get dnsVariantSafe => 'Безопасный';
+
+  @override
+  String get dnsVariantProtective => 'Защитный (EU)';
+
+  @override
+  String get dnsVariantProfile => 'Свой профиль';
+
+  @override
+  String get dnsVariantCustom => 'Произвольный';
+
+  @override
+  String get dnsDescCloudflareStandard =>
+      'Один из самых быстрых публичных DNS в мире без какой-либо блокировки доменов.';
+
+  @override
+  String get dnsDescAdguardUnfiltered =>
+      'Шифрованный DNS от AdGuard без блокировки рекламы и фильтрации контента.';
+
+  @override
+  String get dnsDescGoogleDns =>
+      'Высоконагруженный публичный резолвер Google с проверкой DNSSEC.';
+
+  @override
+  String get dnsDescQuad9Unsecured =>
+      'Швейцарский некоммерческий DNS без блокировки доменов и без журналов запросов.';
+
+  @override
+  String get dnsDescControlDP0 =>
+      'Чистый бесплатный резолвер от Control D (Windscribe) без фильтрации и логов.';
+
+  @override
+  String get dnsDescDns4EuUnfiltered =>
+      'Официальный европейский суверенный DNS без модификации ответов.';
+
+  @override
+  String get dnsDescAdguardDefault =>
+      'Блокирует рекламу, аналитику, трекеры и известные фишинговые сайты во всех приложениях.';
+
+  @override
+  String get dnsDescControlDP2 =>
+      'Режет рекламу, трекеры слежки и вредоносные домены без регистрации.';
+
+  @override
+  String get dnsDescLibreDnsNoads =>
+      'Независимый open-source резолвер в Европе, фильтрующий рекламу и трекеры.';
+
+  @override
+  String get dnsDescDns4EuNoads =>
+      'Европейский DNS с защитой от вредоносных сайтов и блокировкой рекламы.';
+
+  @override
+  String get dnsDescRethinkDns =>
+      'Приватный DNS-фильтр с открытым исходным кодом и минимальной задержкой.';
+
+  @override
+  String get dnsDescQuad9Secured =>
+      'Рекомендуемый швейцарский DNS: блокирует вредоносные сайты и фишинг с DNSSEC, без логов.';
+
+  @override
+  String get dnsDescQuad9Ecs =>
+      'То же самое, что Quad9 Secured, но с EDNS Client Subnet для более близких CDN-серверов.';
+
+  @override
+  String get dnsDescCloudflareSecurity =>
+      '1.1.1.2: сверхбыстрый резолвер с автоматической блокировкой вирусов и фишинга.';
+
+  @override
+  String get dnsDescControlDP1 =>
+      'Бесплатный DNS от Control D, отсекающий только опасные и заражённые домены.';
+
+  @override
+  String get dnsDescOpenDnsHome =>
+      'Крупнейший проверенный временем DNS от Cisco с защитой от фишинга.';
+
+  @override
+  String get dnsDescCleanBrowsingSecurity =>
+      'Специализированный DNS для блокировки вредоносных ресурсов, криптомайнеров и фишинга.';
+
+  @override
+  String get dnsDescDns4EuProtective =>
+      'Европейский резолвер с киберзащитой на основе сертификационной базы ЕС.';
+
+  @override
+  String get dnsDescYandexSafe =>
+      'Оперативный DNS для СНГ/РФ с защитой от фишинга и опасных поддельных сайтов.';
+
+  @override
+  String get dnsDescAdguardFamily =>
+      'Блокирует рекламу, сайты 18+ и включает безопасный поиск (SafeSearch) для детей.';
+
+  @override
+  String get dnsDescCloudflareFamily =>
+      '1.1.1.3: блокирует вредоносные ресурсы и контент для взрослых на уровне сети.';
+
+  @override
+  String get dnsDescCleanBrowsingFamily =>
+      'Жёсткий семейный фильтр: закрывает сайты 18+, обходные прокси и включает SafeSearch.';
+
+  @override
+  String get dnsDescCleanBrowsingAdult =>
+      'Блокирует сайты для взрослых и угрозы безопасности без лишних ограничений.';
+
+  @override
+  String get dnsDescControlDFamily =>
+      'Комплексный фильтр Control D: антивирус, блокировка рекламы и контента 18+.';
+
+  @override
+  String get dnsDescOpenDnsFamily =>
+      'Преднастроенный Cisco FamilyShield с фильтрацией сайтов 18+ и фишинга.';
+
+  @override
+  String get dnsDescYandexFamily =>
+      'Фильтрация рекламы для взрослых, угроз и включение безопасного поиска.';
+
+  @override
+  String get dnsDescDigitaleGesellschaft =>
+      'Некоммерческая швейцарская ассоциация цифровых прав: строгий No-Logs и без цензуры.';
+
+  @override
+  String get dnsDescAppliedPrivacy =>
+      'Австрийский независимый DoH-резолвер без фильтрации и сбора метаданных.';
+
+  @override
+  String get dnsDescUncensoredDns =>
+      'Старейший датский публичный DNS без цензуры и логирования обращений.';
+
+  @override
+  String get dnsDescDnsSb =>
+      'Независимый privacy-проект: чистый DoH без журналов и вмешательства.';
+
+  @override
+  String get dnsDescLibreDnsStandard =>
+      'Европейский общественный DNS с акцентом на свободу сети и приватность.';
+
+  @override
+  String get dnsDescYandexBasic =>
+      'Быстрый региональный DNS без фильтрации с минимальным пингом в РФ и СНГ.';
+
+  @override
+  String get dnsDescComssOne =>
+      'Региональный DNS-сервис с фильтрацией рекламы и угроз для стабильной работы сервисов.';
+
+  @override
+  String get dnsDescNextDns =>
+      'Персональный облачный брандмауэр: подключите собственный ID профиля со своими чёрными списками.';
+
+  @override
+  String get dnsDescCustom =>
+      'Укажите любой собственный DoH, DoT, DoQ сервер или прямой IP-адрес резолвера.';
+
+  @override
+  String get commonClose => 'Закрыть';
 }

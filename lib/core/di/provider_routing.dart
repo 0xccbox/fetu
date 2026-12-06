@@ -11,6 +11,9 @@ import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/models/dns_settings.dart';
+import 'package:fetu/features/settings/services/dns_resolution_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/models/routing_pack.dart';
 import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
@@ -33,6 +36,9 @@ abstract final class ProviderRouting {
 
   /// Хук синхронизации списков в UI; задаётся при сборке DI.
   static void Function(ServerNode? node)? uiSync;
+
+  /// Домены Captive Portal для временного прямого обхода (если портал обнаружен).
+  static List<String> Function()? captiveBypassDomainsProvider;
 
   /// Все провайдеры: основной первым.
   static List<SubscriptionController> allProviders() {
@@ -132,9 +138,20 @@ abstract final class ProviderRouting {
     final active = resolve(_sl<VpnConnectionService>().routingNode);
     final split = _sl<SplitTunnelController>();
     syncPacks(active, split);
+    final dnsSettings = _sl.isRegistered<SettingsController>()
+        ? _sl<SettingsController>().dnsSettings
+        : const DnsSettings();
+    final resolvedDns = DnsResolutionService.resolve(
+      settings: dnsSettings,
+      subscriptionDns: active?.subscription?.dns,
+    );
     return split.buildRoutingSnapshot(
       fallbackRuleSets: active?.activeRuleSets ?? const <LocalRuleSetRef>[],
       bypassDomains: allSubscriptionHosts(),
+      captiveBypassDomains:
+          captiveBypassDomainsProvider?.call() ?? const <String>[],
+      primaryDns: resolvedDns.primary,
+      fallbackDns: resolvedDns.fallback,
     );
   }
 

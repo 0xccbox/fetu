@@ -21,4 +21,7 @@ enum ConnectionError {
 
   /// Отключение не удалось.
   disconnectFailed,
+
+  /// Сеть заблокирована Kill Switch из-за сбоя или разрыва VPN.
+  killSwitchActive,
 }

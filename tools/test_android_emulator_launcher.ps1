@@ -32,11 +32,15 @@ function Set-Scenario([hashtable[]]$Commands, [string]$AvdSerial = '', [bool]$St
     $script:alreadyStarting = $Starting
     $script:starts = 0
     $script:stopCalls = 0
+    $script:lastNoSnapshot = $false
 }
 
 function Test-AndroidEmulatorRunning { return $script:alreadyStarting }
 
-function Stop-FetuEmulatorProcesses { $script:stopCalls++ }
+function Stop-FetuEmulatorProcesses {
+    $script:stopCalls++
+    $script:alreadyStarting = $false
+}
 
 function Invoke-AndroidCommand($Executable, $Arguments, $TimeoutMs) {
     Assert-Equal $Executable 'fake-adb'
@@ -47,8 +51,10 @@ function Invoke-AndroidCommand($Executable, $Arguments, $TimeoutMs) {
     return $step.Result
 }
 
-function Start-FetuAvd($TimeoutMs) {
+function Start-FetuAvd {
+    param([int]$TimeoutMs, [switch]$NoSnapshot)
     $script:starts++
+    $script:lastNoSnapshot = [bool]$NoSnapshot
     if (-not $script:fakeAvdSerial) { throw 'Неожиданный запуск нового AVD.' }
     return [pscustomobject]@{ Serial = $script:fakeAvdSerial; Name = 'Test_AVD' }
 }
@@ -147,6 +153,60 @@ Assert-Equal (Ensure-FetuEmulator -AdbPath 'fake-adb' -Serial 'emulator-5554' -T
 Assert-Equal $script:starts 0
 Assert-Equal $script:steps.Count 0
 
+# --- Холодный старт (-NoSnapshot) останавливает зависший процесс и запускает заново ---
+Set-Scenario -Starting $true -AvdSerial 'emulator-5562' -Commands @(
+    (New-Step 'devices' @()),
+    (New-Step 'devices' @('emulator-5562 device')),
+    (New-Step '-s emulator-5562 shell getprop sys.boot_completed' @('1')),
+    (New-Step '-s emulator-5562 emu avd name' @('Test_AVD', 'OK'))
+)
+Assert-Equal (Ensure-FetuEmulator -AdbPath 'fake-adb' -TimeoutSeconds 8 -NoSnapshot) 'emulator-5562'
+Assert-Equal $script:stopCalls 1
+Assert-Equal $script:starts 1
+Assert-Equal $script:lastNoSnapshot $true
+Assert-Equal $script:steps.Count 0
+
+# --- Авто-восстановление: при зависании переходит на холодный старт ---
+Set-Scenario -Starting $false -AvdSerial 'emulator-5564' -Commands @(
+    (New-Step 'devices' @('emulator-5558 offline')),
+    (New-Step 'devices' @('emulator-5558 offline')),
+    (New-Step 'devices' @()),
+    (New-Step 'devices' @('emulator-5564 device')),
+    (New-Step '-s emulator-5564 shell getprop sys.boot_completed' @('1')),
+    (New-Step '-s emulator-5564 emu avd name' @('Test_AVD', 'OK'))
+)
+Assert-Equal (Ensure-FetuEmulator -AdbPath 'fake-adb' -TimeoutSeconds 2) 'emulator-5564'
+Assert-Equal $script:stopCalls 1
+Assert-Equal $script:starts 1
+Assert-Equal $script:lastNoSnapshot $true
+
+# --- Очистка .lock и битого default_boot снапшота в папке AVD ---
+$tempAvdRoot = Join-Path ([IO.Path]::GetTempPath()) ("fetu-avd-test-" + [Guid]::NewGuid().ToString('N'))
+$tempAvdDir = Join-Path $tempAvdRoot 'Custom_Folder.avd'
+$oldAvdHome = $env:ANDROID_AVD_HOME
+try {
+    New-Item -ItemType Directory -Force -Path (Join-Path $tempAvdDir 'snapshots\default_boot') | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $tempAvdDir 'hardware-qemu.ini.lock') | Out-Null
+    Set-Content -Path (Join-Path $tempAvdRoot 'My_Test_AVD.ini') -Value "path=$tempAvdDir" -Encoding ASCII
+    Set-Content -Path (Join-Path $tempAvdDir 'hardware-qemu.ini.lock\pid') -Value '12345' -Encoding ASCII
+    Set-Content -Path (Join-Path $tempAvdDir 'multiinstance.lock') -Value '' -Encoding ASCII
+    Set-Content -Path (Join-Path $tempAvdDir 'config.ini') -Value 'hw.ramSize=4096' -Encoding ASCII
+    Set-Content -Path (Join-Path $tempAvdDir 'snapshots\default_boot\snapshot.pb') -Value 'data' -Encoding ASCII
+    $env:ANDROID_AVD_HOME = $tempAvdRoot
+
+    Assert-Equal (Resolve-FetuAvdDirectory -AvdName 'My_Test_AVD') $tempAvdDir
+    Clear-StaleAvdLocks -AvdDirectory $tempAvdDir
+    Assert-Equal (Test-Path (Join-Path $tempAvdDir 'hardware-qemu.ini.lock')) $false
+    Assert-Equal (Test-Path (Join-Path $tempAvdDir 'multiinstance.lock')) $false
+    Assert-Equal (Test-Path (Join-Path $tempAvdDir 'config.ini')) $true
+
+    Clear-AvdDefaultSnapshot -AvdDirectory $tempAvdDir
+    Assert-Equal (Test-Path (Join-Path $tempAvdDir 'snapshots\default_boot')) $false
+} finally {
+    $env:ANDROID_AVD_HOME = $oldAvdHome
+    if (Test-Path $tempAvdRoot) { Remove-Item -LiteralPath $tempAvdRoot -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 # --- Повтор запуска, если эмулятор пропал во время установки/старта ---
 $script:deviceReadyQueue = New-Object 'System.Collections.Generic.Queue[bool]'
 $script:launchExitCodes = New-Object 'System.Collections.Generic.Queue[int]'
@@ -167,7 +227,7 @@ function Invoke-FetuLaunch {
 }
 
 function Ensure-FetuEmulator {
-    param([string]$AdbPath, [string]$Serial = '', [int]$TimeoutSeconds = 180)
+    param([string]$AdbPath, [string]$Serial = '', [int]$TimeoutSeconds = 180, [switch]$NoSnapshot)
     Assert-Equal $AdbPath 'fake-adb'
     $script:ensureCalls++
     return 'emulator-5560'
@@ -210,7 +270,7 @@ Assert-Equal $script:launchSerials.ToArray()[0] 'emulator-5560'
 # Если поднять эмулятор не удалось — возвращаем код ошибки, а не падаем с исключением.
 Set-LaunchScenario @($false) @()
 function Ensure-FetuEmulator {
-    param([string]$AdbPath, [string]$Serial = '', [int]$TimeoutSeconds = 180)
+    param([string]$AdbPath, [string]$Serial = '', [int]$TimeoutSeconds = 180, [switch]$NoSnapshot)
     $script:ensureCalls++
     throw 'Не дождались загрузки emulator-5554'
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -16,9 +18,13 @@ import '../../split_tunnel/models/routing_mode.dart';
 import '../../split_tunnel/widgets/rule_l10n.dart';
 import '../../split_tunnel/widgets/split_tunnel_popover.dart';
 import '../controllers/settings_controller.dart';
+import '../models/dns_settings.dart';
 import '../models/ui_experience_mode.dart';
+import '../services/dns_l10n.dart';
+import '../services/dns_resolution_service.dart';
 import '../widgets/about_app_sheet.dart';
 import '../widgets/background_protection_rows.dart';
+import '../widgets/dns_settings_sheet.dart';
 import '../widgets/language_popover.dart';
 import '../widgets/mode_popover.dart';
 import '../widgets/settings_card.dart';
@@ -58,6 +64,15 @@ class SettingsScreen extends StatelessWidget {
     };
 
     final splitLabel = split.mode.shortLabel(l10n);
+    final resolvedDns = DnsResolutionService.resolve(
+      settings: settings.dnsSettings,
+      subscriptionDns: settings.activeSubscriptionDns,
+    );
+    final dnsLabel = DnsL10n.activeShortLabel(l10n, resolvedDns);
+    final dnsCustomized =
+        settings.dnsSettings.presetId != DnsSettings.defaultPresetId ||
+            resolvedDns.source == DnsEffectiveSource.userCustom ||
+            resolvedDns.source == DnsEffectiveSource.userNextDns;
     final roamingOn = roaming?.isSmartRoamingEnabled ?? true;
     final roamingLabel = roamingOn
         ? l10n.networkRoamingStatusActive
@@ -135,6 +150,52 @@ class SettingsScreen extends StatelessWidget {
                       valueLabel: splitLabel,
                       active: split.mode != RoutingMode.global,
                       onOpen: showSplitTunnelPopover,
+                    ),
+                    divider,
+                    SettingsRow(
+                      leading: const SettingsIconBadge(
+                        icon: Icons.dns_rounded,
+                      ),
+                      title: l10n.settingsDnsTitle,
+                      subtitle: l10n.settingsDnsSubtitle,
+                      trailing: SettingsValuePill(
+                        label: dnsLabel,
+                        icon: Icons.chevron_right_rounded,
+                        active: dnsCustomized,
+                        onTap: () => showDnsSettingsSheet(context),
+                      ),
+                      onTap: () => showDnsSettingsSheet(context),
+                    ),
+                    divider,
+                    SettingsRow(
+                      leading: SettingsIconBadge(
+                        icon: Icons.gpp_good_outlined,
+                        active: settings.killSwitchEnabled,
+                      ),
+                      title: l10n.settingsKillSwitchTitle,
+                      subtitle: settings.mode == UiExperienceMode.advanced
+                          ? l10n.settingsKillSwitchSubtitleAdvanced
+                          : l10n.settingsKillSwitchSubtitleSimple,
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            onPressed: () => _showKillSwitchHelp(context, l10n),
+                            tooltip: l10n.settingsKillSwitchHelpTitle,
+                            icon: Icon(
+                              Icons.help_outline_rounded,
+                              size: 20,
+                              color: context.palette.textSecondary,
+                            ),
+                          ),
+                          AppSwitch(
+                            value: settings.killSwitchEnabled,
+                            onChanged: (v) => settings.setKillSwitch(v),
+                          ),
+                        ],
+                      ),
+                      onTap: () =>
+                          settings.setKillSwitch(!settings.killSwitchEnabled),
                     ),
                     divider,
                     SettingsPopoverRow(
@@ -219,6 +280,24 @@ class SettingsScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  void _showKillSwitchHelp(BuildContext context, AppLocalizations l10n) {
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.settingsKillSwitchHelpTitle),
+          content: Text(l10n.settingsKillSwitchHelpBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(l10n.homeConnectHintGotIt),
+            ),
+          ],
         ),
       ),
     );

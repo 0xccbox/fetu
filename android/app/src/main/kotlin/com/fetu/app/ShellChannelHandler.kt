@@ -3,10 +3,12 @@ package com.fetu.app
 import android.app.Activity
 import android.app.NotificationManager
 import android.app.StatusBarManager
+import android.app.UiModeManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
@@ -89,6 +91,8 @@ internal class ShellChannelHandler(
 
                 "requestAddQuickTile" -> requestAddQuickTile(result)
 
+                "isTelevision" -> result.success(isTelevisionDevice())
+
                 else -> result.notImplemented()
             }
         }
@@ -125,6 +129,15 @@ internal class ShellChannelHandler(
         } else {
             pendingQuickAction = quick
         }
+    }
+
+    /** Определяет, запущено ли приложение на Android TV / Leanback-приставке. */
+    private fun isTelevisionDevice(): Boolean {
+        val uiMode = activity.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        if (uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) {
+            return true
+        }
+        return activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     }
 
     /** Выданы ли разрешение на уведомления и не отключён ли канал шторки VPN. */

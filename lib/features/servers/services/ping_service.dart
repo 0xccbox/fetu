@@ -77,18 +77,26 @@ class PingService {
   /// Создаёт сервис измерения пинга.
   PingService({
     Duration cacheTtl = ServerConstants.pingCacheTtl,
+    List<Uri> Function()? probeUrlsProvider,
     @visibleForTesting TcpPingProbe? tcpProbe,
     @visibleForTesting RealDelay204Probe? realDelayProbe,
     @visibleForTesting ClockProvider? clock,
   })  : _cacheTtl = cacheTtl,
+        _probeUrlsProvider = probeUrlsProvider ?? _defaultProbeUrls,
         _tcpProbe = tcpProbe ?? _defaultTcpProbe,
         _realDelayProbe = realDelayProbe ?? _defaultRealDelay204Probe,
         _clock = clock ?? DateTime.now;
 
   final Duration _cacheTtl;
+  final List<Uri> Function() _probeUrlsProvider;
   final TcpPingProbe _tcpProbe;
   final RealDelay204Probe _realDelayProbe;
   final ClockProvider _clock;
+
+  static List<Uri> _defaultProbeUrls() => [
+        for (final raw in DiagnosticsConstants.connectivityProbeUrls)
+          Uri.parse(raw),
+      ];
 
   final _cache = <_ProbeKey, PingSample>{};
   final _pendingProbes = <_ProbeKey, Object>{};
@@ -212,11 +220,41 @@ class PingService {
     return results;
   }
 
-  /// Выполняет сквозной HTTP 204 зонд через общий [HttpConnectionPool].
-  Future<Duration?> probeRealDelay204() => _realDelayProbe(
+  /// Выполняет сквозной HTTP 204 зонд по независимым check-URL через пул соединений.
+  Future<Duration?> probeRealDelay204() {
+    final urls = _probeUrlsProvider();
+    if (urls.isEmpty) {
+      return _realDelayProbe(
         Uri.parse(DiagnosticsConstants.realDelayProbeUrl),
         ServerConstants.realDelayTimeout,
       );
+    }
+    if (urls.length == 1) {
+      return _realDelayProbe(urls.first, ServerConstants.realDelayTimeout);
+    }
+    final completer = Completer<Duration?>();
+    var remaining = urls.length;
+    for (final url in urls) {
+      unawaited(
+        Future<Duration?>(
+          () => _realDelayProbe(url, ServerConstants.realDelayTimeout),
+        )
+            .then((elapsed) {
+              if (elapsed != null && !completer.isCompleted) {
+                completer.complete(elapsed);
+              }
+            })
+            .catchError((Object _) {})
+            .whenComplete(() {
+              remaining--;
+              if (remaining == 0 && !completer.isCompleted) {
+                completer.complete(null);
+              }
+            }),
+      );
+    }
+    return completer.future;
+  }
 
   static List<int> _tcpPorts(SubscriptionNode node) {
     final tcp = node.protocols

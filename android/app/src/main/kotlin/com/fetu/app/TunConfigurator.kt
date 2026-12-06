@@ -147,6 +147,40 @@ internal object TunConfigurator {
         }
     }
 
+    /**
+     * Поднимает «чёрную дыру» TUN (Kill Switch) на `0.0.0.0/0` и `::/0` без
+     * маршрутизатора и без исключения приложений, чтобы после падения ядра
+     * ни один пакет не ушёл в обычную сеть.
+     */
+    fun establishBlackholeTun(
+        vpnService: VpnService,
+        logWarn: (String) -> Unit,
+        logError: (String, Exception) -> Unit,
+    ): ParcelFileDescriptor? = establishTun(
+        vpnService = vpnService,
+        snapshot = TunOptionsSnapshot(
+            mtu = DEFAULT_MTU,
+            autoRoute = true,
+            inet4Addresses = listOf(TunPrefix(FALLBACK_INET4_ADDRESS, FALLBACK_INET4_PREFIX)),
+            inet6Addresses = listOf(TunPrefix(FALLBACK_INET6_ADDRESS, FALLBACK_INET6_PREFIX)),
+            dnsServers = listOf(FALLBACK_DNS_TUN),
+            inet4RouteAddresses = emptyList(),
+            inet4RouteRanges = emptyList(),
+            inet6RouteAddresses = emptyList(),
+            inet6RouteRanges = emptyList(),
+            inet4RouteExcludes = emptyList(),
+            inet6RouteExcludes = emptyList(),
+            includePackages = emptyList(),
+            excludePackages = emptyList(),
+            isHttpProxyEnabled = false,
+            httpProxyServer = null,
+            httpProxyServerPort = 0,
+            httpProxyBypassDomains = emptyList(),
+        ),
+        logWarn = logWarn,
+        logError = logError,
+    )
+
     private fun configureBuilder(
         vpnService: VpnService,
         snapshot: TunOptionsSnapshot,
@@ -187,7 +221,7 @@ internal object TunConfigurator {
                         ),
                     )
                 } catch (e: Exception) {
-                    logWarn("Failed to configure HTTP proxy: ${e.message}")
+                    logWarn("Failed to configure HTTP proxy: ${e.javaClass.simpleName}")
                 }
             }
         }
@@ -207,14 +241,14 @@ internal object TunConfigurator {
                 builder.addAddress(item.address, item.prefix)
                 addedInet4 = true
             } catch (e: Exception) {
-                logWarn("Failed to add IPv4 address ${item.address}: ${e.message}")
+                logWarn("Failed to add IPv4 address: ${e.javaClass.simpleName}")
             }
         }
         if (!addedInet4) {
             try {
                 builder.addAddress(FALLBACK_INET4_ADDRESS, FALLBACK_INET4_PREFIX)
             } catch (e: Exception) {
-                logWarn("Failed to add fallback IPv4 address: ${e.message}")
+                logWarn("Failed to add fallback IPv4 address: ${e.javaClass.simpleName}")
             }
         }
 
@@ -226,7 +260,7 @@ internal object TunConfigurator {
                 builder.addAddress(item.address, item.prefix)
                 addedInet6 = true
             } catch (e: Exception) {
-                logWarn("Failed to add IPv6 address ${item.address}: ${e.message}")
+                logWarn("Failed to add IPv6 address: ${e.javaClass.simpleName}")
             }
         }
         // Защита от IPv6-утечки: если ядро не задало IPv6-адрес, но включён
@@ -236,7 +270,7 @@ internal object TunConfigurator {
             try {
                 builder.addAddress(FALLBACK_INET6_ADDRESS, FALLBACK_INET6_PREFIX)
             } catch (e: Exception) {
-                logWarn("Failed to add fallback IPv6 address: ${e.message}")
+                logWarn("Failed to add fallback IPv6 address: ${e.javaClass.simpleName}")
             }
         }
     }
@@ -254,7 +288,7 @@ internal object TunConfigurator {
                 builder.addDnsServer(dnsServer)
                 addedDns = true
             } catch (e: Exception) {
-                logWarn("Failed to add DNS server $dnsServer: ${e.message}")
+                logWarn("Failed to add DNS server: ${e.javaClass.simpleName}")
             }
         }
         if (!addedDns) {
@@ -311,7 +345,7 @@ internal object TunConfigurator {
             try {
                 builder.addRoute(fallbackAddress, 0)
             } catch (e: Exception) {
-                logWarn("Failed to add default $familyLabel route: ${e.message}")
+                logWarn("Failed to add default $familyLabel route: ${e.javaClass.simpleName}")
             }
         }
     }
@@ -328,7 +362,7 @@ internal object TunConfigurator {
                 builder.addRoute(route.address, route.prefix)
                 addedAny = true
             } catch (e: Exception) {
-                logWarn("Failed to add $label ${route.address}/${route.prefix}: ${e.message}")
+                logWarn("Failed to add $label: ${e.javaClass.simpleName}")
             }
         }
         return addedAny

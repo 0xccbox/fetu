@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../connection/models/server_node.dart';
 import '../../servers/services/network_probe_service.dart';
@@ -28,6 +29,10 @@ class NetworkChangeWatcher {
     NetworkProbeService? probeService,
     NetworkProfileMemory? networkMemory,
     NetworkHandoverHandler? onHandover,
+    VoidCallback? onNetworkLost,
+    VoidCallback? onNetworkRestored,
+    ValueChanged<NetworkSnapshot>? onCaptiveDetected,
+    VoidCallback? onCaptiveCleared,
     Duration debounceDuration = const Duration(milliseconds: 2500),
     int maxHandoverPerMinute = 3,
   })  : _connectivityStream =
@@ -35,6 +40,10 @@ class NetworkChangeWatcher {
         _probeService = probeService ?? NetworkProbeService(),
         _networkMemory = networkMemory,
         _onHandover = onHandover,
+        _onNetworkLost = onNetworkLost,
+        _onNetworkRestored = onNetworkRestored,
+        _onCaptiveDetected = onCaptiveDetected,
+        _onCaptiveCleared = onCaptiveCleared,
         _debounceDuration = debounceDuration,
         _maxHandoverPerMinute = maxHandoverPerMinute;
 
@@ -42,6 +51,10 @@ class NetworkChangeWatcher {
   final NetworkProbeService _probeService;
   final NetworkProfileMemory? _networkMemory;
   NetworkHandoverHandler? _onHandover;
+  VoidCallback? _onNetworkLost;
+  VoidCallback? _onNetworkRestored;
+  ValueChanged<NetworkSnapshot>? _onCaptiveDetected;
+  VoidCallback? _onCaptiveCleared;
   final Duration _debounceDuration;
   final int _maxHandoverPerMinute;
 
@@ -51,6 +64,8 @@ class NetworkChangeWatcher {
   final List<DateTime> _recentHandoverTimestamps = <DateTime>[];
 
   bool _isTunnelConnected = false;
+  bool _captiveMonitorActive = false;
+  bool _wasNetworkLost = false;
   ProtocolType? _currentProtocol;
   List<ProtocolType> _availableProtocols = const <ProtocolType>[];
   int _generation = 0;
@@ -64,6 +79,29 @@ class NetworkChangeWatcher {
   /// Задаёт обработчик сетевого хэндовера.
   void bindHandoverHandler(NetworkHandoverHandler handler) {
     _onHandover = handler;
+  }
+
+  /// Привязывает колбэки потери/восстановления сети и Captive Portal.
+  void bindLifecycleCallbacks({
+    VoidCallback? onNetworkLost,
+    VoidCallback? onNetworkRestored,
+    ValueChanged<NetworkSnapshot>? onCaptiveDetected,
+    VoidCallback? onCaptiveCleared,
+  }) {
+    _onNetworkLost = onNetworkLost;
+    _onNetworkRestored = onNetworkRestored;
+    _onCaptiveDetected = onCaptiveDetected;
+    _onCaptiveCleared = onCaptiveCleared;
+  }
+
+  /// Включает/отключает фоновое отслеживание выхода с Captive Portal,
+  /// даже когда VPN временно поставлен на паузу.
+  void setCaptiveMonitorActive(bool active) {
+    _captiveMonitorActive = active;
+    if (!active && !_isTunnelConnected) {
+      _debounceTimer?.cancel();
+      _debounceTimer = null;
+    }
   }
 
   /// Запускает отслеживание изменений сети (без блокировки старта).
@@ -107,7 +145,13 @@ class NetworkChangeWatcher {
   }
 
   void _onConnectivityChanged(List<ConnectivityResult> results) {
-    if (!_isTunnelConnected) {
+    final lostNow =
+        results.isEmpty || results.every((r) => r == ConnectivityResult.none);
+    if (_isTunnelConnected && lostNow && !_wasNetworkLost) {
+      _wasNetworkLost = true;
+      _onNetworkLost?.call();
+    }
+    if (!_isTunnelConnected && !_captiveMonitorActive) {
       _debounceTimer?.cancel();
       _debounceTimer = null;
       return;
@@ -118,20 +162,42 @@ class NetworkChangeWatcher {
   }
 
   Future<void> _processNetworkChange() async {
-    if (!_isTunnelConnected) return;
+    if (!_isTunnelConnected && !_captiveMonitorActive) return;
     final gen = _generation;
-    final snapshot = await _probeService.probeCurrentNetwork();
+    final snapshot =
+        await _probeService.probeCurrentNetwork(checkCaptive: true);
     if (gen != _generation) return;
     final previous = _lastSnapshot;
     _lastSnapshot = snapshot;
 
-    if (previous != null && previous.fingerprint == snapshot.fingerprint) {
+    if (snapshot.kind == NetworkKind.none) {
+      if (!_wasNetworkLost) {
+        _wasNetworkLost = true;
+        _onNetworkLost?.call();
+      }
+      return;
+    }
+
+    final recoveredFromLoss =
+        _wasNetworkLost || previous?.kind == NetworkKind.none;
+    if (recoveredFromLoss) {
+      _wasNetworkLost = false;
+      _onNetworkRestored?.call();
+    }
+
+    if (snapshot.isCaptivePortal) {
+      _onCaptiveDetected?.call(snapshot);
+    } else if (previous?.isCaptivePortal == true) {
+      _onCaptiveCleared?.call();
+    }
+
+    if (!recoveredFromLoss &&
+        previous != null &&
+        previous.fingerprint == snapshot.fingerprint) {
       return; // Физическая сеть не изменилась
     }
 
-    if (!_isTunnelConnected || snapshot.kind == NetworkKind.none) {
-      return; // Туннель не активен или нет связи
-    }
+    if (!_isTunnelConnected) return;
 
     if (!_checkFlapGuard()) {
       return; // Превышен лимит переключений в минуту (защита от флаппинга)

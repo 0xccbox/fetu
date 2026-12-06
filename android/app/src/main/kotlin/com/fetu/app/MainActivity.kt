@@ -68,6 +68,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         FetuVpnService.ensureLibboxSetup(applicationContext)
+        FetuVpnService.clearStaleErrorIfIdle()
 
         val methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         channel = methodChannel
@@ -113,7 +114,12 @@ class MainActivity : FlutterActivity() {
                 "requestVpnPermission" -> handleRequestPermission(result)
 
                 "connect" -> {
-                    val config = (call.arguments as? Map<*, *>)?.get("config") as? String
+                    val args = call.arguments as? Map<*, *>
+                    val config = args?.get("config") as? String
+                    val killSwitch = args?.get("killSwitch") as? Boolean
+                    if (killSwitch != null) {
+                        FetuVpnService.setKillSwitchEnabled(this, killSwitch)
+                    }
                     if (config.isNullOrBlank()) {
                         result.error("INVALID_ARGUMENT", "VPN configuration is required", null)
                     } else {
@@ -122,12 +128,80 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "reloadConfig" -> {
-                    val config = (call.arguments as? Map<*, *>)?.get("config") as? String
+                    val args = call.arguments as? Map<*, *>
+                    val config = args?.get("config") as? String
+                    val killSwitch = args?.get("killSwitch") as? Boolean
+                    if (killSwitch != null) {
+                        FetuVpnService.setKillSwitchEnabled(this, killSwitch)
+                    }
                     if (config.isNullOrBlank()) {
                         result.error("INVALID_ARGUMENT", "VPN configuration is required", null)
                     } else {
                         handleReload(config, result)
                     }
+                }
+
+                "setKillSwitch" -> {
+                    val enabled = (call.arguments as? Map<*, *>)?.get("enabled") as? Boolean ?: false
+                    FetuVpnService.setKillSwitchEnabled(this, enabled)
+                    if (FetuVpnService.currentStatus != "disconnected") {
+                        val intent = Intent(this, FetuVpnService::class.java).apply {
+                            action = FetuVpnService.ACTION_SET_KILL_SWITCH
+                            putExtra(FetuVpnService.EXTRA_KILL_SWITCH, enabled)
+                        }
+                        runCatching {
+                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                startForegroundService(intent)
+                            } else {
+                                startService(intent)
+                            }
+                        }
+                    }
+                    result.success(true)
+                }
+
+                "enterKillSwitchHold" -> {
+                    FetuVpnService.setKillSwitchEnabled(this, true)
+                    val dispatched = dispatchToService(
+                        FetuVpnService.ACTION_ENTER_KILL_SWITCH_HOLD,
+                        null,
+                    )
+                    result.success(dispatched)
+                }
+
+                "getLastError" -> {
+                    val err = if (FetuVpnService.currentStatus == "error" &&
+                        FetuVpnService.isKillSwitchEnabled(this)
+                    ) {
+                        "kill_switch_active"
+                    } else {
+                        null
+                    }
+                    result.success(err)
+                }
+
+                "probeTcpBypass" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val host = args?.get("host") as? String
+                    val port = (args?.get("port") as? Number)?.toInt() ?: 0
+                    val timeoutMs = (args?.get("timeoutMs") as? Number)?.toInt() ?: 2000
+                    if (host.isNullOrBlank() || port <= 0) {
+                        result.success(null)
+                    } else {
+                        Thread {
+                            val probeResult = PhysicalNetworkProbe.probeTcp(
+                                applicationContext,
+                                host,
+                                port,
+                                timeoutMs,
+                            )
+                            runOnUiThread { result.success(probeResult) }
+                        }.start()
+                    }
+                }
+
+                "isUnderlyingCaptivePortal" -> {
+                    result.success(PhysicalNetworkProbe.isCaptivePortal(applicationContext))
                 }
 
                 "disconnect" -> {
@@ -366,14 +440,17 @@ class MainActivity : FlutterActivity() {
                     putExtra(FetuVpnService.EXTRA_LIVE, live)
                 }
             }
-            if (action == FetuVpnService.ACTION_CONNECT && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val needsForeground = (action == FetuVpnService.ACTION_CONNECT ||
+                action == FetuVpnService.ACTION_ENTER_KILL_SWITCH_HOLD) &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            if (needsForeground) {
                 startForegroundService(intent)
             } else {
                 startService(intent)
             }
             true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to dispatch action $action to FetuVpnService: ${e.message}", e)
+            Log.e(TAG, "Failed to dispatch action $action to FetuVpnService: ${e.javaClass.simpleName}")
             false
         }
     }
@@ -415,7 +492,9 @@ class MainActivity : FlutterActivity() {
             shell.detach()
             // Переключаем чипы протоколов в уведомлении на Activity-фолбэк,
             // так как живой движок Flutter больше не привязан.
-            if (FetuVpnService.currentStatus != "disconnected") {
+            if (FetuVpnService.currentStatus == "connected" ||
+                FetuVpnService.currentStatus == "connecting"
+            ) {
                 dispatchToService(FetuVpnService.ACTION_UPDATE_SESSION, null)
             }
         }

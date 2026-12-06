@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
@@ -24,7 +25,7 @@ void registerDiagnosticsServices() {
         builder: DiagnosticReportBuilder(
           snapshotProvider: buildDiagnosticSnapshot,
         ),
-        probe: RealDelayProbe(),
+        probe: RealDelayProbe(urlsProvider: resolveActiveHealthCheckUrls),
         isTunnelActive: () => sl<ConnectionController>().state.isActive,
       )..refresh();
       return controller;

@@ -1,15 +1,22 @@
-﻿# Запуск Fetu только на выбранном Android-эмуляторе (Windows PowerShell 5.1+).
+﻿# Запуск Fetu на Android-эмуляторе (Windows PowerShell 5.1+).
 #
-# Порядок действий (это и есть исправление ошибки «device 'emulator-5554' not found»):
-#   1. Сначала собираем debug-APK — во время сборки эмулятор не нужен вообще.
-#   2. Только после сборки поднимаем/находим эмулятор и ждём загрузки Android.
-#   3. Перед запуском проверяем, что устройство живо (get-state + sys.boot_completed).
-#   4. Если устройство пропало или эмулятор завис — переподключаем ADB, при
-#      необходимости перезапускаем процесс эмулятора и повторяем попытку,
-#      а не падаем с «ADB exited with exit code 1».
-#   5. Вывод эмулятора пишем в build\_diag\emulator-*.log: раньше лог терялся,
-#      и причину пропажи устройства нельзя было разобрать постфактум.
-#      Старые логи чистятся автоматически, каталог build\ в Git не попадает.
+# Порядок действий:
+#   1. Поднимаем Android-эмулятор без лишнего консольного окна (`CreateNoWindow`),
+#      при этом сам Qt GUI эмулятора (`qemu-system-*`) открывается видимым.
+#      Перед стартом очищаем зависшие .lock-файлы и .lock-папки AVD.
+#   2. Если эмулятор завис или не догрузился — перезапускаем его принудительно
+#      в режиме Cold Boot (-no-snapshot-load), удаляя битый снапшот default_boot.
+#   3. Перед запуском подтверждаем готовность (get-state + sys.boot_completed).
+#   4. Запускаем `flutter run` одной сборкой с поддержкой hot reload (r/R/q)
+#      и автоповтором, если эмулятор отвалился при установке.
+#   5. Вывод эмулятора пишется в build\_diag\emulator-*.log; старые логи чистятся.
+
+param(
+    [switch]$ColdBoot
+)
+
+# Запрещаем любые интерактивные диалоги подтверждения PowerShell (например, при удалении папок .lock).
+$ConfirmPreference = 'None'
 
 function Invoke-AndroidCommand {
     param([string]$Executable, [string[]]$Arguments, [int]$TimeoutMs)
@@ -85,11 +92,12 @@ function Stop-FetuEmulatorProcesses {
     }
 }
 
+# Проверяет, работает ли реальный QEMU-процесс эмулятора (а не зависшая обёртка `emulator -kill`).
 function Test-AndroidEmulatorRunning {
     $emulatorPath = Get-EmulatorExecutable
     if (-not $emulatorPath) { return $false }
     $sdkDirectory = [IO.Path]::GetDirectoryName($emulatorPath) + [IO.Path]::DirectorySeparatorChar
-    $names = @('emulator', 'qemu-system-x86_64', 'qemu-system-aarch64')
+    $names = @('qemu-system-x86_64', 'qemu-system-aarch64')
     $running = Get-Process -Name $names -ErrorAction SilentlyContinue | Where-Object {
         $_.Path -and $_.Path.StartsWith($sdkDirectory, [StringComparison]::OrdinalIgnoreCase)
     } | Select-Object -First 1
@@ -118,13 +126,65 @@ function Clear-OldEmulatorLogs {
     $obsolete = @($files | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-1) })
     if ($files.Count -gt 5) { $obsolete += @($files | Select-Object -Skip 5) }
     foreach ($file in ($obsolete | Select-Object -Unique)) {
-        Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $file.FullName -Force -Confirm:$false -ErrorAction SilentlyContinue
+    }
+}
+
+# Находит папку AVD по имени (учитывает `path=...` в <name>.ini, например Medium_Phone.avd).
+function Resolve-FetuAvdDirectory {
+    param([string]$AvdName)
+
+    $avdRoot = if ($env:ANDROID_AVD_HOME) {
+        $env:ANDROID_AVD_HOME
+    } elseif ($env:ANDROID_USER_HOME) {
+        Join-Path $env:ANDROID_USER_HOME 'avd'
+    } elseif ($env:USERPROFILE) {
+        Join-Path $env:USERPROFILE '.android\avd'
+    } else {
+        return $null
+    }
+    $iniFile = Join-Path $avdRoot "$AvdName.ini"
+    if (Test-Path -LiteralPath $iniFile) {
+        $pathLine = Get-Content -LiteralPath $iniFile -ErrorAction SilentlyContinue |
+            Where-Object { $_ -match '^\s*path\s*=\s*(.+)$' } | Select-Object -First 1
+        if ($pathLine -match '^\s*path\s*=\s*(.+)$') {
+            $resolved = $Matches[1].Trim()
+            if (Test-Path -LiteralPath $resolved) { return $resolved }
+        }
+    }
+    $direct = Join-Path $avdRoot "$AvdName.avd"
+    if (Test-Path -LiteralPath $direct) { return $direct }
+    return $null
+}
+
+# Удаляет зависшие .lock-файлы и .lock-папки AVD (например, hardware-qemu.ini.lock — это каталог).
+function Clear-StaleAvdLocks {
+    param([string]$AvdDirectory)
+
+    if (-not $AvdDirectory -or -not (Test-Path -LiteralPath $AvdDirectory)) { return }
+    Get-ChildItem -LiteralPath $AvdDirectory -Filter '*.lock' -Force -ErrorAction SilentlyContinue |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue }
+}
+
+# Удаляет битый снапшот default_boot при аварийном холодном старте.
+function Clear-AvdDefaultSnapshot {
+    param([string]$AvdDirectory)
+
+    if (-not $AvdDirectory -or -not (Test-Path -LiteralPath $AvdDirectory)) { return }
+    $snapshotDir = Join-Path $AvdDirectory 'snapshots\default_boot'
+    if (Test-Path -LiteralPath $snapshotDir) {
+        Remove-Item -LiteralPath $snapshotDir -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue
     }
 }
 
 # Запускает первый AVD из списка на свободном порту и сразу проверяет,
 # что процесс не умер на старте. Возвращает serial, имя AVD и путь к логу.
-function Start-FetuAvd([int]$TimeoutMs) {
+function Start-FetuAvd {
+    param(
+        [int]$TimeoutMs,
+        [switch]$NoSnapshot
+    )
+
     $emulator = Get-EmulatorExecutable
     if (-not $emulator) {
         throw 'Не найден emulator.exe. Проверьте Android SDK (команда не видит emulator в PATH).'
@@ -135,7 +195,13 @@ function Start-FetuAvd([int]$TimeoutMs) {
     }
     $name = $avds.Lines | ForEach-Object { $_.Trim() } |
         Where-Object { $_ -match '^[a-zA-Z0-9_.-]+$' } | Select-Object -First 1
-    if (-not $name) { throw 'Не найден Android-эмулятор. Создайте AVD в Android Studio → Device Manager.' }
+    if (-not $name) { throw 'Не найден Android-эмулятор. Создайте AVD в Android Studio -> Device Manager.' }
+
+    $avdDir = Resolve-FetuAvdDirectory -AvdName $name
+    Clear-StaleAvdLocks -AvdDirectory $avdDir
+    if ($NoSnapshot) {
+        Clear-AvdDefaultSnapshot -AvdDirectory $avdDir
+    }
 
     # Фиксируем serial нового экземпляра: adb может увидеть другое устройство раньше него.
     $used = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port
@@ -149,11 +215,30 @@ function Start-FetuAvd([int]$TimeoutMs) {
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $outputLog = Join-Path $diagnostics "emulator-$port-$stamp.out.log"
     $errorLog = Join-Path $diagnostics "emulator-$port-$stamp.err.log"
-    Write-Host "Запускаю эмулятор: $name (emulator-$port)"
-    Write-Host "Лог эмулятора: $outputLog"
-    $process = Start-Process -FilePath $emulator -ArgumentList @('-avd', $name, '-port', $port) `
-        -RedirectStandardOutput $outputLog -RedirectStandardError $errorLog `
-        -WindowStyle Hidden -PassThru -ErrorAction Stop
+
+    $argsList = @('-avd', $name, '-port', $port)
+    if ($NoSnapshot) {
+        $argsList += @('-no-snapshot-load', '-no-boot-anim')
+        Write-Host "Запускаю эмулятор (холодный старт): $name (emulator-$port)" -ForegroundColor Cyan
+    } else {
+        Write-Host "Запускаю эмулятор: $name (emulator-$port)" -ForegroundColor Cyan
+    }
+    Write-Host "Лог эмулятора: $outputLog" -ForegroundColor DarkGray
+
+    # Запускаем через cmd.exe /c с CreateNoWindow=true:
+    # - Start-Process -WindowStyle Normal открывает пустое чёрное окно консоли emulator.exe;
+    # - Start-Process -WindowStyle Hidden ставит SW_HIDE и прячет GUI самого эмулятора;
+    # - CreateNoWindow=true скрывает только консоль emulator.exe, оставляя Qt-окно эмулятора видимым.
+    $escapedArgs = $argsList -join ' '
+    $psi = New-Object Diagnostics.ProcessStartInfo
+    $psi.FileName = 'cmd.exe'
+    $psi.Arguments = "/c `"`"$emulator`" $escapedArgs > `"$outputLog`" 2> `"$errorLog`"`""
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $process = [Diagnostics.Process]::Start($psi)
+    if ($null -eq $process) {
+        throw "Не удалось запустить процесс эмулятора $name."
+    }
     $script:FetuEmulatorLogPath = $outputLog
     try {
         # AVD ещё не виден в ADB, но SDK уже может сообщить об отказе запуска.
@@ -168,7 +253,11 @@ function Start-FetuAvd([int]$TimeoutMs) {
 }
 
 function Wait-FetuEmulator {
-    param([string]$AdbPath, [int]$TimeoutSeconds = 180)
+    param(
+        [string]$AdbPath,
+        [int]$TimeoutSeconds = 180,
+        [switch]$NoSnapshot
+    )
 
     $script:FetuEmulatorStartedByLauncher = $false
     $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -184,7 +273,7 @@ function Wait-FetuEmulator {
     }
     $devices = @(Get-EmulatorDevices $initial)
     if ($devices.Count -eq 0 -and (Test-AndroidEmulatorRunning)) {
-        Write-Host 'Окно эмулятора уже открыто. Жду регистрации в ADB...'
+        Write-Host 'Окно эмулятора уже открыто. Жду регистрации в ADB...' -ForegroundColor DarkGray
         while ($devices.Count -eq 0 -and (& $remaining) -gt 0 -and (Test-AndroidEmulatorRunning)) {
             Start-Sleep -Milliseconds ([Math]::Min(1000, (& $remaining)))
             $initial = & $runAdb @('devices')
@@ -204,13 +293,13 @@ function Wait-FetuEmulator {
     } else {
         $limit = [Math]::Min(5000, (& $remaining))
         if ($limit -le 0) { throw 'Истекло время ожидания списка эмуляторов.' }
-        $avd = Start-FetuAvd $limit
+        $avd = Start-FetuAvd -TimeoutMs $limit -NoSnapshot:$NoSnapshot
         $serial = $avd.Serial
         $expectedAvd = $avd.Name
         $script:FetuEmulatorStartedByLauncher = $true
     }
 
-    Write-Host "Жду загрузки Android на $serial (до $TimeoutSeconds с)..."
+    Write-Host "Жду загрузки Android на $serial (до $TimeoutSeconds с)..." -ForegroundColor DarkGray
     $stage = 'устройство не появилось в ADB'
     $result = $initial
     while ((& $remaining) -gt 0) {
@@ -249,20 +338,27 @@ function Wait-FetuEmulator {
 
 # Находит или поднимает эмулятор и возвращает serial загруженного устройства.
 #
-# Если процесс эмулятора живёт, а ADB не видит нужный serial (потеря transport
-# после перезапуска ADB-сервера), переподключаем устройства и один раз
-# перезапускаем ADB-сервер — это дешевле, чем запускать второй эмулятор.
-# Если загрузка не удалась из-за зависшего процесса — перезапускаем его.
+# Если процесс эмулятора живёт, а ADB не видит нужный serial — переподключает ADB.
+# При зависании сбрасывает процесс и поднимает заново в режиме Cold Boot (-no-snapshot-load).
 function Ensure-FetuEmulator {
-    param([string]$AdbPath, [string]$Serial = '', [int]$TimeoutSeconds = 180)
+    param(
+        [string]$AdbPath,
+        [string]$Serial = '',
+        [int]$TimeoutSeconds = 180,
+        [switch]$NoSnapshot
+    )
 
-    if (Test-AndroidEmulatorRunning) {
+    if ($NoSnapshot -and (Test-AndroidEmulatorRunning)) {
+        Write-Host 'Останавливаю текущий эмулятор для чистого холодного старта...' -ForegroundColor Yellow
+        Stop-FetuEmulatorProcesses
+        Start-Sleep -Seconds 2
+    } elseif (Test-AndroidEmulatorRunning) {
         $probe = Invoke-AndroidCommand $AdbPath @('devices') 5000
         if ($null -ne $probe -and $probe.ExitCode -eq 0) {
             $visible = @(Get-EmulatorDevices $probe | ForEach-Object { $_.Serial })
             $missing = ($visible.Count -eq 0) -or ($Serial -and ($visible -notcontains $Serial))
             if ($missing) {
-                Write-Host 'Эмулятор запущен, но ADB не видит нужное устройство. Переподключаю ADB...'
+                Write-Host 'Эмулятор запущен, но ADB не видит нужное устройство. Переподключаю ADB...' -ForegroundColor Yellow
                 Invoke-AndroidCommand $AdbPath @('reconnect', 'offline') 5000 | Out-Null
                 Start-Sleep -Milliseconds 1000
                 $probe = Invoke-AndroidCommand $AdbPath @('devices') 5000
@@ -271,7 +367,7 @@ function Ensure-FetuEmulator {
                     $visible = @(Get-EmulatorDevices $probe | ForEach-Object { $_.Serial })
                 }
                 if ($visible.Count -eq 0) {
-                    Write-Host 'Перезапускаю ADB-сервер...'
+                    Write-Host 'Перезапускаю ADB-сервер...' -ForegroundColor Yellow
                     Invoke-AndroidCommand $AdbPath @('kill-server') 5000 | Out-Null
                     Start-Sleep -Milliseconds 700
                     Invoke-AndroidCommand $AdbPath @('start-server') 15000 | Out-Null
@@ -282,19 +378,19 @@ function Ensure-FetuEmulator {
     }
 
     try {
-        $serial = Wait-FetuEmulator -AdbPath $AdbPath -TimeoutSeconds $TimeoutSeconds
+        $serial = Wait-FetuEmulator -AdbPath $AdbPath -TimeoutSeconds $TimeoutSeconds -NoSnapshot:$NoSnapshot
     } catch {
         if ($_.Exception.Message -notmatch 'Не дождались|не зарегистрировался') { throw }
-        # Зависший эмулятор сам не оживёт: перезапускаем процесс и ждём заново.
-        Write-Host 'Эмулятор не догрузился. Перезапускаю процесс эмулятора...'
+        # Зависший эмулятор сам не оживёт: перезапускаем в холодном режиме без битого снапшота.
+        Write-Host 'Эмулятор не ответил. Перезапускаю в режиме холодного старта (без снапшота)...' -ForegroundColor Yellow
         Stop-FetuEmulatorProcesses
         Start-Sleep -Seconds 2
-        $serial = Wait-FetuEmulator -AdbPath $AdbPath -TimeoutSeconds $TimeoutSeconds
+        $serial = Wait-FetuEmulator -AdbPath $AdbPath -TimeoutSeconds $TimeoutSeconds -NoSnapshot
     }
     if ($script:FetuEmulatorStartedByLauncher) {
         # Только что загруженный AVD ещё «оседает» после boot_completed.
-        Write-Host 'Эмулятор только что загрузился — даю Android несколько секунд на стабилизацию...'
-        Start-Sleep -Seconds 5
+        Write-Host 'Эмулятор загрузился. Даю системе 4 секунды на стабилизацию...' -ForegroundColor DarkGray
+        Start-Sleep -Seconds 4
     }
     return $serial
 }
@@ -312,32 +408,12 @@ function Test-FetuDeviceReady {
     return (($boot.Lines -join '').Trim() -eq '1')
 }
 
-# Собирает debug-APK до запуска эмулятора: холодная сборка Gradle больше
-# не совпадает по времени с жизнью эмулятора.
-function Build-FetuApk {
-    param([string]$FlutterPath)
-
-    Write-Host 'Шаг 1/2: собираю debug-APK (эмулятор во время сборки не нужен)...'
-    $global:LASTEXITCODE = $null
-    & $FlutterPath build apk --debug | Out-Host
-    $code = $LASTEXITCODE
-    if ($null -eq $code -or $code -ne 0) {
-        throw "Сборка debug-APK завершилась с ошибкой (код $code)."
-    }
-    $apk = Join-Path (Get-Location) 'build\app\outputs\flutter-apk\app-debug.apk'
-    if (-not (Test-Path -LiteralPath $apk)) { throw "Не найден собранный APK: $apk" }
-    Write-Host "APK готов: $apk"
-    return $apk
-}
-
-# Запускаем обычный `flutter run` (а не --use-application-binary), чтобы
-# сохранить hot reload и привычные клавиши r/R/q. После Build-FetuApk сборка
-# Gradle инкрементальная и короткая.
+# Запускает `flutter run` напрямую (без буферизации stdin, чтобы работали r/R/q).
 function Invoke-FetuLaunch {
     param([string]$FlutterPath, [string]$Serial)
 
     $global:LASTEXITCODE = $null
-    & $FlutterPath run -d $Serial -t lib/main.dart | Out-Host
+    & $FlutterPath run -d $Serial -t lib/main.dart
     $code = $LASTEXITCODE
     if ($null -eq $code) { return 1 }
     return $code
@@ -357,23 +433,23 @@ function Invoke-FetuLaunchWithRetry {
     $exitCode = 1
     for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
         if (-not (Test-FetuDeviceReady -AdbPath $AdbPath -Serial $currentSerial)) {
-            Write-Host "Эмулятор $currentSerial не отвечает. Поднимаю заново..."
+            Write-Host "Эмулятор $currentSerial не отвечает. Поднимаю заново..." -ForegroundColor Yellow
             try {
                 $currentSerial = Ensure-FetuEmulator -AdbPath $AdbPath -Serial $currentSerial
             } catch {
-                Write-Host "Не удалось поднять эмулятор: $($_.Exception.Message)"
+                Write-Host "Не удалось поднять эмулятор: $($_.Exception.Message)" -ForegroundColor Red
                 return $exitCode
             }
         }
-        Write-Host "Запускаю Fetu на $currentSerial (попытка $attempt из $Attempts)..."
+        Write-Host "Запускаю Fetu на $currentSerial (попытка $attempt из $Attempts)..." -ForegroundColor Cyan
         $exitCode = Invoke-FetuLaunch -FlutterPath $FlutterPath -Serial $currentSerial
         if ($exitCode -eq 0) { return 0 }
         if (Test-FetuDeviceReady -AdbPath $AdbPath -Serial $currentSerial) {
             # Устройство на месте — значит упал не эмулятор, повтор ничего не даст.
             return $exitCode
         }
-        Write-Host "Устройство $currentSerial пропало во время установки/запуска Fetu."
-        if ($script:FetuEmulatorLogPath) { Write-Host "Лог эмулятора: $($script:FetuEmulatorLogPath)" }
+        Write-Host "Устройство $currentSerial пропало во время установки/запуска Fetu." -ForegroundColor Yellow
+        if ($script:FetuEmulatorLogPath) { Write-Host "Лог эмулятора: $($script:FetuEmulatorLogPath)" -ForegroundColor DarkGray }
     }
     return $exitCode
 }
@@ -385,10 +461,11 @@ if ($MyInvocation.InvocationName -ne '.') {
         $adb = (Get-Command adb.exe -CommandType Application -ErrorAction Stop).Source
         $flutter = (Get-Command flutter.bat -CommandType Application -ErrorAction Stop).Source
 
-        $apk = Build-FetuApk -FlutterPath $flutter
-        $serial = Ensure-FetuEmulator -AdbPath $adb
-        Write-Host "Шаг 2/2: запускаю Fetu на $serial..."
-        Write-Host "APK: $apk"
+        Write-Host '[1/2] Подготовка Android-эмулятора...' -ForegroundColor Cyan
+        $serial = Ensure-FetuEmulator -AdbPath $adb -NoSnapshot:$ColdBoot
+        Write-Host "[OK] Эмулятор готов: $serial" -ForegroundColor Green
+        Write-Host ''
+        Write-Host "[2/2] Сборка и запуск Fetu на $serial (hot reload: r / R / q)..." -ForegroundColor Cyan
         $exitCode = Invoke-FetuLaunchWithRetry -AdbPath $adb -FlutterPath $flutter -Serial $serial
         exit $exitCode
     } catch {

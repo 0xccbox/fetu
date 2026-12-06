@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:fetu/core/constants/diagnostics_constants.dart';
+import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
+import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
@@ -20,6 +22,7 @@ import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/failover/models/failover_event.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
+import 'package:fetu/features/servers/services/network_probe_service.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/ux_terminology_translator.dart';
@@ -43,7 +46,9 @@ void registerTunnelServices() {
   // Быстрые действия, живые данные шторки, плитка (Android).
   sl.registerLazySingleton<AndroidShellChannel>(AndroidShellChannel.new);
   sl.registerLazySingleton<VpnConnectionService>(() {
-    final realDelayProbe = RealDelayProbe();
+    final realDelayProbe = RealDelayProbe(
+      urlsProvider: resolveActiveHealthCheckUrls,
+    );
     late final VpnConnectionService service;
     service = VpnConnectionService(
       routingSnapshotProvider: ProviderRouting.snapshotForActiveProvider,
@@ -52,6 +57,7 @@ void registerTunnelServices() {
           ProviderRouting.resolve(sl<VpnConnectionService>().routingNode)
               ?.activeRuleSets ??
           const <LocalRuleSetRef>[],
+      killSwitchEnabled: () => sl<SettingsController>().killSwitchEnabled,
       notificationSession: (node) => TunnelNotificationPayload.encode(
         node: node,
         l10n: activeLocalizations(),
@@ -64,14 +70,12 @@ void registerTunnelServices() {
         mode: sl<SettingsController>().mode,
         availableProtocols: service.availableProtocols,
       ),
-      // Верификация реального трафика до показа «Подключено»: пробуем
-      // несколько независимых endpoints (любой 204 = канал жив), с честным
-      // таймаутом на каждую попытку — connectTimeout тоже ограничен.
+      // Верификация реального трафика до показа «Подключено»: гонка нескольких
+      // независимых endpoints (подписка + резервные), любой 204/200 = канал жив.
       connectivityVerifier: TunnelConnectivityVerifier(
         probe: (timeout) => TunnelConnectivityVerifier.raceProbes([
-          for (final url in DiagnosticsConstants.connectivityProbeUrls)
-            () async =>
-                await realDelayProbe.probe(Uri.parse(url), timeout) != null,
+          for (final url in resolveActiveHealthCheckUrls())
+            () async => await realDelayProbe.probe(url, timeout) != null,
         ]),
       ),
       // Восстановление узла после рестарта приложения при живом VPN.
@@ -128,6 +132,7 @@ void registerTunnelServices() {
     final recovery = TunnelStartupRecovery(
       service: service,
       failover: failover,
+      killSwitchEnabled: () => sl<SettingsController>().killSwitchEnabled,
       onFailureRecorded: (nodeId, protocol) {
         if (sl.isRegistered<ServerListController>()) {
           unawaited(
@@ -183,7 +188,8 @@ void registerTunnelServices() {
             unawaited(provider.checkAutoUpdateIfDue());
           }
         }
-      } else if (state == ConnectionState.disconnected) {
+      } else if (state == ConnectionState.disconnected ||
+          (state == ConnectionState.error && service.isKillSwitchActive)) {
         if (sl.isRegistered<NetworkChangeWatcher>()) {
           sl<NetworkChangeWatcher>().updateTunnelState(isConnected: false);
         }
@@ -202,20 +208,44 @@ void registerTunnelServices() {
     });
     return service;
   });
+  sl.registerLazySingleton<CaptivePortalCoordinator>(() {
+    final coordinator = CaptivePortalCoordinator(
+      probeService: sl<NetworkProbeService>(),
+      vpnService: sl<VpnConnectionService>(),
+      killSwitchEnabled: () => sl<SettingsController>().killSwitchEnabled,
+      autoPauseEnabled: () => sl<SettingsController>().captiveAutoPauseEnabled,
+      // При паузе для портала ослабляем только нативный Kill Switch, не трогая настройку на диске.
+      setKillSwitchEnabled: (enabled) =>
+          sl<VpnConnectionService>().suspendNativeKillSwitch(enabled),
+      onPortalMonitorStateChanged: (active) {
+        if (sl.isRegistered<NetworkChangeWatcher>()) {
+          sl<NetworkChangeWatcher>().setCaptiveMonitorActive(active);
+        }
+      },
+    );
+    ProviderRouting.captiveBypassDomainsProvider =
+        () => coordinator.bypassDomains;
+    return coordinator;
+  });
   sl.registerLazySingleton<ConnectionController>(() {
     final controller = ConnectionController(sl<VpnConnectionService>());
     controller.nodeChanges.listen((node) {
       final service = sl<VpnConnectionService>();
       ProviderRouting.uiSync?.call(node);
       if (sl.isRegistered<FailoverOrchestrator>()) {
-        unawaited(
-          sl<FailoverOrchestrator>().start(
-            node,
-            node.protocol,
-            availableProtocols: service.availableProtocols,
-            canaryTcpPort: service.canaryTcpPort,
-          ),
-        );
+        final failover = sl<FailoverOrchestrator>();
+        final sameSelection = failover.currentNode?.id == node.id &&
+            failover.currentProtocol == node.protocol;
+        if (!failover.isFailoverInProgress && !sameSelection) {
+          unawaited(
+            failover.start(
+              node,
+              node.protocol,
+              availableProtocols: service.availableProtocols,
+              canaryTcpPort: service.canaryTcpPort,
+            ),
+          );
+        }
       }
       if (sl.isRegistered<NetworkChangeWatcher>()) {
         sl<NetworkChangeWatcher>().updateTunnelState(

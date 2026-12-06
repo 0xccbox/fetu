@@ -38,7 +38,10 @@ class _AsyncStatusVpnChannel extends MockVpnMethodChannel {
   Stream<String> get errorStream => _errorController.stream;
 
   @override
-  Future<void> connect(String configJson) async {
+  Future<void> connect(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
     _statusController.add(NativeVpnStatus.connecting);
     unawaited(
       Future<void>.delayed(const Duration(milliseconds: 40), () {
@@ -59,7 +62,10 @@ class _AsyncStatusVpnChannel extends MockVpnMethodChannel {
       _running ? NativeVpnStatus.connected : NativeVpnStatus.disconnected;
 
   @override
-  Future<void> reloadConfig(String configJson) async {
+  Future<void> reloadConfig(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
     if (!_running) {
       throw PlatformException(
         code: 'NOT_CONNECTED',

@@ -92,11 +92,16 @@ class HomeProviderSection extends StatelessWidget {
             selection.isSmartOwner(c.storageKey, subscription) ||
                 ((state == vpn.ConnectionState.connecting || preparing) &&
                     selection.isSmartConnectingFor(c.storageKey, subscription));
-        final isSmartConnected =
-            state == vpn.ConnectionState.connected && isSmartSource;
-        final isSmartConnecting =
-            (state == vpn.ConnectionState.connecting || preparing) &&
-                isSmartSource;
+        final manualSwitchNode = selection.manualSwitchingNode;
+        final isSmartTransition = isSmartSource &&
+            (state == vpn.ConnectionState.connecting ||
+                preparing ||
+                selection.isSwitchingToSmart ||
+                (isSmartActive && servers.isMeasuring));
+        final isSmartConnected = state == vpn.ConnectionState.connected &&
+            isSmartSource &&
+            !isSmartTransition;
+        final isSmartConnecting = isSmartTransition;
         final smartButton = !expired &&
                 subscription != null &&
                 subscription.isSmartSelectionEnabled
@@ -128,12 +133,14 @@ class HomeProviderSection extends StatelessWidget {
           hasUpdateError: c.refreshStatus?.error != null,
           lastUpdatedAt: c.lastUpdatedAt,
           subscription: subscription,
-          activeNode: isSmartActive ? null : current,
-          selectedNode: (state == vpn.ConnectionState.connecting &&
-                  !isSmartActive &&
-                  chosen?.smart != true)
-              ? chosen?.node
-              : null,
+          activeNode:
+              (isSmartActive || manualSwitchNode != null) ? null : current,
+          selectedNode: manualSwitchNode ??
+              ((state == vpn.ConnectionState.connecting &&
+                      !isSmartActive &&
+                      chosen?.smart != true)
+                  ? chosen?.node
+                  : null),
           firstServerFocus: firstServerFocus,
           attachFocus: index == 0,
           sectionAnchor: sectionAnchor,
@@ -161,7 +168,9 @@ class HomeProviderSection extends StatelessWidget {
           protocolForNode: selection.protocolForNode,
           actualProtocolForNode: selection.actualProtocolForNode,
           onProtocolSelected: canChoose ? selection.chooseProtocol : null,
-          busyNodeId: context.read<ConnectionController>().switchingNodeId,
+          busyNodeId: (isSmartActive || manualSwitchNode != null)
+              ? null
+              : context.read<ConnectionController>().switchingNodeId,
           onSelected: canChoose ? selection.onServerTap : null,
           onAdd: onAdd,
           onRetry: c.restoreFailed ? c.initialize : null,

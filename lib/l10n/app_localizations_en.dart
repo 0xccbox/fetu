@@ -824,7 +824,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subDialogHint =>
-      'Copy the link from your provider and tap “Paste from clipboard”.';
+      'Paste the link from your provider or scan a QR code.';
 
   @override
   String get subDialogFieldLabel => 'Subscription URL';
@@ -837,6 +837,100 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subPasteTooltip => 'Paste from clipboard';
+
+  @override
+  String get subPasteShort => 'Paste';
+
+  @override
+  String get subScanQrButton => 'Scan QR code';
+
+  @override
+  String get subTvShareButton => 'Share to TV';
+
+  @override
+  String get subQrScannerTitle => 'QR code scanner';
+
+  @override
+  String get subQrScannerHint =>
+      'Point the camera at a subscription QR code or your TV screen';
+
+  @override
+  String get subQrInvalid =>
+      'This QR code does not contain a subscription link';
+
+  @override
+  String get subQrCameraDenied =>
+      'Camera access is required. Please enable it in settings.';
+
+  @override
+  String get subTvReceiveTitle => 'Share to TV';
+
+  @override
+  String get subTvReceiveHint =>
+      'Open the app on your phone, tap “Scan QR code” and point the camera at the screen.';
+
+  @override
+  String get subTvReceiveWaiting => 'Waiting for subscription from phone…';
+
+  @override
+  String get subTvReceiveNoNetwork =>
+      'Connect your TV to a home Wi-Fi or wired network';
+
+  @override
+  String get subTvSendTitle => 'Send to TV';
+
+  @override
+  String get subTvSendHint =>
+      'Choose a subscription for your TV or paste a separate key.';
+
+  @override
+  String get subTvSendOtherUrl => 'Send another link';
+
+  @override
+  String get subTvSendOneDeviceNote =>
+      'If your provider limits keys to 1 device, paste a separate key for your TV.';
+
+  @override
+  String get subTvIssueNewTitle => 'Issue a separate key for this device';
+
+  @override
+  String get subTvIssueNewHint =>
+      'Uses a free slot of your plan. It has its own settings and traffic stats, and works on one device only.';
+
+  @override
+  String get subTvDeviceNameLabel => 'Device name';
+
+  @override
+  String get subTvDeviceNameHint => 'For example: Living room TV';
+
+  @override
+  String get subTvNoFreeSlot =>
+      'All plan slots are taken. Choose a device to replace.';
+
+  @override
+  String get subTvPickReplace => 'Choose a device to replace';
+
+  @override
+  String get subTvIssueNotAllowed =>
+      'This key cannot add devices. Open the app with the plan owner key.';
+
+  @override
+  String get subTvIssueUnavailable =>
+      'Could not get a key for the new device. Check your connection and try again.';
+
+  @override
+  String get subTvSendButton => 'Send to TV';
+
+  @override
+  String get subTvSendSuccess => 'Subscription sent to TV';
+
+  @override
+  String get subTvSendUnreachable =>
+      'TV is unreachable. Make sure your phone and TV are on the same Wi-Fi network.';
+
+  @override
+  String get subTvSendRejected =>
+      'The TV rejected the link. Check the URL and try again.';
 
   @override
   String get subClipboardEmpty => 'No subscription link in the clipboard';
@@ -1677,4 +1771,398 @@ class AppLocalizationsEn extends AppLocalizations {
   String subUpdatedDaysAgoShort(int days) {
     return 'Updated ${days}d ago';
   }
+
+  @override
+  String get connectionErrorKillSwitchActive =>
+      'Kill Switch blocked network access to prevent IP leaks';
+
+  @override
+  String get killSwitchBannerTitle => 'Network locked by Kill Switch';
+
+  @override
+  String get killSwitchBannerSubtitle =>
+      'Direct traffic is blocked after a tunnel failure so your real IP never leaks. Reconnect or turn protection off.';
+
+  @override
+  String get killSwitchBannerUnlockAction => 'Disconnect & unlock network';
+
+  @override
+  String get settingsKillSwitchTitle => 'Kill Switch (leak protection)';
+
+  @override
+  String get settingsKillSwitchSubtitleSimple =>
+      'Blocks all internet if VPN drops or stalls unexpectedly';
+
+  @override
+  String get settingsKillSwitchSubtitleAdvanced =>
+      'Keeps blackhole TUN/WFP lock active if the core crashes or traffic verification fails';
+
+  @override
+  String get settingsKillSwitchHelpTitle => 'How Kill Switch works';
+
+  @override
+  String get settingsKillSwitchHelpBody =>
+      'When Kill Switch is turned on and your VPN connection drops unexpectedly or fails to pass traffic, Fetu blocks all direct internet access so neither your real IP nor DNS queries leak to your ISP.\n\nTo return to normal direct internet access without VPN, tap Disconnect on the home screen or switch this toggle off.';
+
+  @override
+  String get networkRoamingCaptiveAutoPauseTitle => 'Auto-pause on Wi-Fi login';
+
+  @override
+  String get networkRoamingCaptiveAutoPauseDesc =>
+      'Temporarily pause VPN on hotel/cafe captive portals and resume automatically once signed in';
+
+  @override
+  String get captiveBannerTitle => 'Wi-Fi login required';
+
+  @override
+  String captiveBannerNamedTitle(String ssid) {
+    return 'Wi-Fi \"$ssid\" requires login';
+  }
+
+  @override
+  String get captiveBannerSubtitleNeedPause =>
+      'Sign-in pages cannot load while VPN is active. Pause protection briefly to complete login.';
+
+  @override
+  String get captiveBannerSubtitleKillSwitch =>
+      'Kill Switch is enabled. Tap below to temporarily pause protection so you can sign in to Wi-Fi.';
+
+  @override
+  String get captiveBannerActionPause => 'Pause VPN & sign in';
+
+  @override
+  String get captiveBannerSubtitlePaused =>
+      'VPN is paused for Wi-Fi login — protection will resume automatically once access opens.';
+
+  @override
+  String get captiveBannerActionResume => 'Resume VPN';
+
+  @override
+  String get captiveBannerDismiss => 'Dismiss';
+
+  @override
+  String get settingsDnsTitle => 'DNS & filtering';
+
+  @override
+  String get settingsDnsSubtitle =>
+      'Ad blocking, malware shield, and backup resolver';
+
+  @override
+  String get dnsSheetTitle => 'DNS Servers & Protection';
+
+  @override
+  String get dnsSheetSubtitle =>
+      'Encrypted DoH routing inside VPN with automatic fallback';
+
+  @override
+  String get dnsActiveCardLabel => 'Currently active';
+
+  @override
+  String dnsFallbackSummary(String name) {
+    return 'Backup: $name';
+  }
+
+  @override
+  String get dnsSourceSubscription => 'Source: active subscription';
+
+  @override
+  String get dnsSourceUser => 'Source: your choice';
+
+  @override
+  String get dnsSourceCustom => 'Source: custom address';
+
+  @override
+  String dnsSubscriptionPresentOverridden(String name) {
+    return 'The subscription specifies its own DNS ($name), currently overridden by your choice.';
+  }
+
+  @override
+  String dnsSubscriptionPresentActive(String name) {
+    return 'Using DNS provided by the active subscription ($name). Switch above to \"Always my DNS\" to override it.';
+  }
+
+  @override
+  String get dnsConflictTitle => 'Priority with subscription DNS';
+
+  @override
+  String get dnsConflictAlwaysUser => 'Always my DNS';
+
+  @override
+  String get dnsConflictAlwaysUserHint =>
+      'Overrides DNS from any subscription so a provider never quietly replaces your setting';
+
+  @override
+  String get dnsConflictSubscriptionFirst => 'From subscription (if set)';
+
+  @override
+  String get dnsConflictSubscriptionFirstHint =>
+      'Uses the provider\'s DNS when supplied (useful for SmartDNS/internal domains); otherwise uses your pick';
+
+  @override
+  String get dnsCategoryAll => 'All';
+
+  @override
+  String get dnsCategoryGeneral => 'Fast';
+
+  @override
+  String get dnsCategoryAdblock => 'Ad-block';
+
+  @override
+  String get dnsCategorySecurity => 'Security';
+
+  @override
+  String get dnsCategoryFamily => 'Family';
+
+  @override
+  String get dnsCategoryRegional => 'Independent';
+
+  @override
+  String get dnsCategoryCustom => 'Custom / NextDNS';
+
+  @override
+  String get dnsBadgeNoLogs => 'No logs';
+
+  @override
+  String get dnsBadgeAdBlock => 'Ad-block';
+
+  @override
+  String get dnsBadgeSecurity => 'Malware guard';
+
+  @override
+  String get dnsBadgeFamilySafe => 'Family safe';
+
+  @override
+  String get dnsBadgeFast => 'Fast';
+
+  @override
+  String get dnsBadgeDnssec => 'DNSSEC';
+
+  @override
+  String get dnsBadgeCensorFree => 'Unfiltered';
+
+  @override
+  String get dnsFallbackSectionTitle => 'Backup DNS (if primary fails)';
+
+  @override
+  String get dnsFallbackAutoOption => 'Auto (independent provider)';
+
+  @override
+  String get dnsFallbackAutoHint =>
+      'Automatically pairs a different DNS provider so a single outage or block won\'t break resolution';
+
+  @override
+  String get dnsNextDnsIdLabel => 'NextDNS Profile ID';
+
+  @override
+  String get dnsNextDnsIdHint =>
+      'For example: a1b2c3 (from my.nextdns.io dashboard)';
+
+  @override
+  String get dnsNextDnsInvalidId =>
+      'Enter a valid NextDNS profile ID (4–24 alphanumeric characters)';
+
+  @override
+  String get dnsCustomAddressLabel => 'DNS Address (DoH / DoT / DoQ / IP)';
+
+  @override
+  String get dnsCustomAddressHint =>
+      'https://dns.example.com/dns-query or tls://... or IP';
+
+  @override
+  String get dnsCustomInvalidAddress =>
+      'Enter a valid https://, tls://, quic://, h3:// URI or IPv4/IPv6 address';
+
+  @override
+  String get dnsCustomApply => 'Apply';
+
+  @override
+  String get dnsProviderFromSubscription => 'Subscription DNS';
+
+  @override
+  String get dnsVariantStandard => 'Standard';
+
+  @override
+  String get dnsVariantDefault => 'Default';
+
+  @override
+  String get dnsVariantUnfiltered => 'Non-filtering';
+
+  @override
+  String get dnsVariantAdblock => 'Ad-blocking';
+
+  @override
+  String get dnsVariantSecurity => 'Security';
+
+  @override
+  String get dnsVariantFamily => 'Family';
+
+  @override
+  String get dnsVariantAdult => 'Adult filter';
+
+  @override
+  String get dnsVariantSecured => 'Secured';
+
+  @override
+  String get dnsVariantEcs => 'Secured + ECS';
+
+  @override
+  String get dnsVariantHome => 'Home';
+
+  @override
+  String get dnsVariantBasic => 'Basic';
+
+  @override
+  String get dnsVariantSafe => 'Safe';
+
+  @override
+  String get dnsVariantProtective => 'Protective (EU)';
+
+  @override
+  String get dnsVariantProfile => 'Custom profile';
+
+  @override
+  String get dnsVariantCustom => 'Custom URL';
+
+  @override
+  String get dnsDescCloudflareStandard =>
+      'One of the fastest global public anycast resolvers with zero filtering.';
+
+  @override
+  String get dnsDescAdguardUnfiltered =>
+      'Encrypted AdGuard DNS resolver without ad-blocking or content filters.';
+
+  @override
+  String get dnsDescGoogleDns =>
+      'High-availability Google Public DNS with full DNSSEC validation.';
+
+  @override
+  String get dnsDescQuad9Unsecured =>
+      'Swiss non-profit resolver with no content blocking and strict zero-logging.';
+
+  @override
+  String get dnsDescControlDP0 =>
+      'Free unfiltered Control D resolver (by Windscribe) with no query logs.';
+
+  @override
+  String get dnsDescDns4EuUnfiltered =>
+      'Sovereign European Union public DNS without response modification.';
+
+  @override
+  String get dnsDescAdguardDefault =>
+      'Blocks ads, telemetry trackers, and known phishing domains across every app.';
+
+  @override
+  String get dnsDescControlDP2 =>
+      'Blocks ads, trackers, and malware domains free of charge without registration.';
+
+  @override
+  String get dnsDescLibreDnsNoads =>
+      'Independent European open-source DNS blocking ads and tracking networks.';
+
+  @override
+  String get dnsDescDns4EuNoads =>
+      'European Union resolver combining malware defense and ad/tracker blocking.';
+
+  @override
+  String get dnsDescRethinkDns =>
+      'Open-source privacy resolver with fast edge routing and tracker protection.';
+
+  @override
+  String get dnsDescQuad9Secured =>
+      'Recommended Swiss resolver: blocks malware & phishing via threat feeds with DNSSEC and zero logs.';
+
+  @override
+  String get dnsDescQuad9Ecs =>
+      'Same threat protection as Quad9 Secured, plus EDNS Client Subnet for closer CDNs.';
+
+  @override
+  String get dnsDescCloudflareSecurity =>
+      '1.1.1.2: ultra-fast resolver automatically blocking malware and phishing sites.';
+
+  @override
+  String get dnsDescControlDP1 =>
+      'Free Control D filter blocking only malicious and compromised domains.';
+
+  @override
+  String get dnsDescOpenDnsHome =>
+      'Long-standing Cisco DNS protecting households against phishing and scams.';
+
+  @override
+  String get dnsDescCleanBrowsingSecurity =>
+      'Security-focused DNS blocking malware distribution, cryptojacking, and phishing.';
+
+  @override
+  String get dnsDescDns4EuProtective =>
+      'European public DNS enriched with EU CERT cyber-threat blocking feeds.';
+
+  @override
+  String get dnsDescYandexSafe =>
+      'Fast regional CIS resolver guarding against fraud, phishing, and infected sites.';
+
+  @override
+  String get dnsDescAdguardFamily =>
+      'Blocks ads, adult content, and enforces SafeSearch automatically for families.';
+
+  @override
+  String get dnsDescCloudflareFamily =>
+      '1.1.1.3: fast network-level blocking for both malware and adult websites.';
+
+  @override
+  String get dnsDescCleanBrowsingFamily =>
+      'Strict child-safe filter blocking adult sites, proxies, and enforcing SafeSearch.';
+
+  @override
+  String get dnsDescCleanBrowsingAdult =>
+      'Blocks explicit adult content and security threats without heavy restrictions.';
+
+  @override
+  String get dnsDescControlDFamily =>
+      'Control D family shield blocking malware, ads/trackers, and adult content.';
+
+  @override
+  String get dnsDescOpenDnsFamily =>
+      'Pre-configured Cisco FamilyShield filtering adult domains and phishing.';
+
+  @override
+  String get dnsDescYandexFamily =>
+      'Blocks adult domains and malicious websites with SafeSearch enforcement.';
+
+  @override
+  String get dnsDescDigitaleGesellschaft =>
+      'Swiss non-profit digital rights association running strict no-log encrypted DNS.';
+
+  @override
+  String get dnsDescAppliedPrivacy =>
+      'Austrian non-profit privacy resolver with zero logging and zero censorship.';
+
+  @override
+  String get dnsDescUncensoredDns =>
+      'Independent Danish anycast resolver operated censorship-free with zero logs.';
+
+  @override
+  String get dnsDescDnsSb =>
+      'Privacy-focused non-profit DoH service with zero logging or filtering.';
+
+  @override
+  String get dnsDescLibreDnsStandard =>
+      'Open-source Greek/EU resolver prioritizing internet freedom and privacy.';
+
+  @override
+  String get dnsDescYandexBasic =>
+      'Fast low-latency regional DNS without filtering.';
+
+  @override
+  String get dnsDescComssOne =>
+      'Regional resolver offering ad/threat protection and broad service compatibility.';
+
+  @override
+  String get dnsDescNextDns =>
+      'Personal cloud DNS firewall: connect your own NextDNS profile ID and custom blocklists.';
+
+  @override
+  String get dnsDescCustom =>
+      'Specify your own DoH (https://), DoT (tls://), DoQ (quic://), or raw IP resolver.';
+
+  @override
+  String get commonClose => 'Close';
 }

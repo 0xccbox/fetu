@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 
+import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/network/http_connection_pool.dart';
 import '../models/network_kind.dart';
 import '../models/network_snapshot.dart';
@@ -36,15 +37,21 @@ class NetworkProbeService {
     NetworkInfo? networkInfo,
     NetworkInterfacesProvider? interfacesProvider,
     CaptivePortalProbe? portalProbe,
+    Future<bool> Function()? nativeCaptiveCheck,
+    List<String> Function()? captiveUrlsProvider,
   })  : _connectivityChecker = connectivityChecker ?? _defaultConnectivity,
         _networkInfo = networkInfo ?? NetworkInfo(),
         _interfacesProvider = interfacesProvider ?? NetworkInterface.list,
-        _portalProbe = portalProbe ?? _defaultPortalProbe;
+        _portalProbe = portalProbe ?? _defaultPortalProbe,
+        _nativeCaptiveCheck = nativeCaptiveCheck,
+        _captiveUrlsProvider = captiveUrlsProvider;
 
   final ConnectivityChecker _connectivityChecker;
   final NetworkInfo _networkInfo;
   final NetworkInterfacesProvider _interfacesProvider;
   final CaptivePortalProbe _portalProbe;
+  final Future<bool> Function()? _nativeCaptiveCheck;
+  final List<String> Function()? _captiveUrlsProvider;
 
   /// Стандартный URL Android/Chrome для быстрой детекции captive portal (HTTP 204).
   static const String captivePortalCheckUrl =
@@ -180,14 +187,28 @@ class NetworkProbeService {
 
   Future<bool> _detectCaptivePortal() async {
     try {
-      final statusCode = await _portalProbe(
-        captivePortalCheckUrl,
-        const Duration(seconds: 2),
-      );
-      // HTTP 204 No Content означает свободный прямой доступ в интернет.
-      // Коды 200, 302, 301 обычно выдаются порталами авторизации Wi-Fi (редирект на страницу входа).
-      if (statusCode != null && statusCode != 204) {
+      final nativeCheck = _nativeCaptiveCheck;
+      if (nativeCheck != null && await nativeCheck()) {
         return true;
+      }
+      final urls = _captiveUrlsProvider?.call() ??
+          DiagnosticsConstants.captivePortalCheckUrls;
+      for (final url in urls) {
+        final statusCode = await _portalProbe(
+          url,
+          const Duration(seconds: 2),
+        );
+        if (statusCode == null) continue;
+        final isSuccess204Url = url.contains('generate_204');
+        // HTTP 204 на /generate_204 и 200 на success.txt/hotspot-detect — свободный доступ;
+        // 3xx редирект, 511 (Network Auth Required) или 200 вместо 204 — Captive Portal.
+        if (statusCode == 204 && isSuccess204Url) return false;
+        if (statusCode == 200 && !isSuccess204Url) return false;
+        if ((statusCode >= 300 && statusCode < 400) ||
+            statusCode == 511 ||
+            (isSuccess204Url && statusCode == 200)) {
+          return true;
+        }
       }
       return false;
     } catch (_) {

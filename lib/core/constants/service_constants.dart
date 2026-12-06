@@ -41,4 +41,10 @@ abstract final class ServiceConstants {
 
   /// Путь остановки ядра.
   static const String disconnectPath = '/v1/disconnect';
+
+  /// Путь управления Kill Switch в системной службе.
+  static const String killSwitchPath = '/v1/killswitch';
+
+  /// Путь зонда TCP в обход TUN на физическом адаптере.
+  static const String probePath = '/v1/probe';
 }

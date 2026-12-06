@@ -235,7 +235,7 @@ class _FlagTile extends StatelessWidget {
         color: scheme.onSurface.withOpacity(0.05),
         borderRadius: BorderRadius.circular(11),
         border: Border.all(
-          color: ringColor?.withOpacity(0.7) ?? AppColors.transparent,
+          color: ringColor?.withOpacity(0.85) ?? AppColors.transparent,
           width: 1.5,
         ),
       ),

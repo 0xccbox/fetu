@@ -48,6 +48,7 @@ class ConnectionStatusView {
     required this.duration,
     required this.download,
     required this.upload,
+    this.totalTraffic = 0,
     required this.ping,
   });
 
@@ -64,6 +65,8 @@ class ConnectionStatusView {
           duration: active ? metrics.connectionDuration : 0,
           download: active ? metrics.downloadSpeed : 0,
           upload: active ? metrics.uploadSpeed : 0,
+          totalTraffic:
+              active ? metrics.totalDownloaded + metrics.totalUploaded : 0,
           ping: active ? metrics.latency : null,
         );
       });
@@ -88,6 +91,9 @@ class ConnectionStatusView {
 
   /// Скорость отдачи, байт/с.
   final int upload;
+
+  /// Суммарный трафик за сессию (отдача + загрузка), байты.
+  final int totalTraffic;
 
   /// Задержка, мс.
   final int? ping;
@@ -155,6 +161,7 @@ class ConnectionStatusView {
       other.duration == duration &&
       other.download == download &&
       other.upload == upload &&
+      other.totalTraffic == totalTraffic &&
       other.ping == ping;
 
   @override
@@ -166,6 +173,7 @@ class ConnectionStatusView {
         duration,
         download,
         upload,
+        totalTraffic,
         ping,
       );
 }

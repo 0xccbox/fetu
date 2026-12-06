@@ -17,6 +17,7 @@ import '../controllers/quick_action_coordinator.dart';
 import '../widgets/connection_status_panel.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_connection_header.dart';
+import '../widgets/home_protection_banner.dart';
 import '../widgets/home_provider_section.dart';
 import '../widgets/home_wide_row.dart';
 
@@ -140,7 +141,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 middle: const VerticalDivider(width: 1),
                 right: const SingleChildScrollView(
                   primary: false,
-                  child: panel,
+                  child: Column(
+                    children: [
+                      panel,
+                      HomeProtectionBanner(),
+                    ],
+                  ),
                 ),
               );
             }
@@ -157,6 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 else
                   const SliverToBoxAdapter(child: panel),
+                const SliverToBoxAdapter(child: HomeProtectionBanner()),
                 ...lists,
                 // Даже единственный сервер должен докручиваться до свёрнутой шапки.
                 if (pinned)
