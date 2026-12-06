@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
@@ -6,9 +8,11 @@ import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dar
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
+import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:flutter/foundation.dart';
 
 /// Регистрирует контроллер диагностики (ФАЗА 10): снимок состояния
 /// собирается здесь, в композиционном корне, — фичи не импортируют
@@ -36,6 +40,9 @@ DiagnosticSnapshot buildDiagnosticSnapshot() {
   final connection = sl<ConnectionController>();
   final splitTunnel = sl<SplitTunnelController>();
   final service = sl<VpnConnectionService>();
+  final roaming = sl.isRegistered<NetworkRoamingController>()
+      ? sl<NetworkRoamingController>()
+      : null;
   final subscription =
       ProviderRouting.resolve(service.routingNode)?.subscription ??
           sl<SubscriptionController>().subscription;
@@ -47,13 +54,27 @@ DiagnosticSnapshot buildDiagnosticSnapshot() {
     uiMode: sl<SettingsController>().mode,
     tunnelMode: service.mode.name,
     connectionState: connection.state,
+    platformLabel: _currentPlatformLabel(),
     protocol: connection.currentNode?.protocol,
+    connectionError: connection.errorCode,
     metrics: connection.state.isActive ? connection.metrics : null,
+    routingMode: splitTunnel.mode,
     activeSplitRules: splitTunnel.activeRules.length,
     totalSplitRules: splitTunnel.rules.length,
+    networkKind: roaming?.currentSnapshot.kind,
+    hasCaptivePortal: roaming?.currentSnapshot.isCaptivePortal ?? false,
     providerName: providerName,
     subscriptionExpiresAt: subscription?.expireAt,
     subscriptionNodeCount: subscription?.nodes.length,
-    developerMeta: subscription?.cabinet?.developerMeta,
   );
+}
+
+String _currentPlatformLabel() {
+  if (kIsWeb) return 'Web';
+  if (Platform.isWindows) return 'Windows';
+  if (Platform.isAndroid) return 'Android';
+  if (Platform.isIOS) return 'iOS';
+  if (Platform.isMacOS) return 'macOS';
+  if (Platform.isLinux) return 'Linux';
+  return Platform.operatingSystem;
 }

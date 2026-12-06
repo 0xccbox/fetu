@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:fetu/features/settings/models/subscription_auto_update_interval.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
@@ -191,8 +193,16 @@ void main() {
         clock: () => now,
       );
       addTearDown(restored.dispose);
+      final refreshed = Completer<void>();
+      restored.addListener(() {
+        if (!refreshed.isCompleted &&
+            !restored.isLoading &&
+            restored.subscription?.nodes.first.name == 'Node-2') {
+          refreshed.complete();
+        }
+      });
       await restored.initialize();
-      await pumpEventQueue();
+      await refreshed.future.timeout(const Duration(seconds: 5));
 
       expect(fetchCount, 2);
       expect(restored.subscription?.nodes.first.name, 'Node-2');

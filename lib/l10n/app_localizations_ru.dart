@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -994,7 +996,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get telemetryProtocol => 'Протокол';
 
   @override
-  String get telemetryTunnelMode => 'Режим ядра';
+  String get telemetryTunnelMode => 'Ядро';
+
+  @override
+  String get telemetryPlatform => 'Платформа';
+
+  @override
+  String get telemetryNetwork => 'Сеть';
+
+  @override
+  String telemetryNetworkCaptive(String network) {
+    return '$network (нужна авторизация)';
+  }
+
+  @override
+  String get telemetryRoutingMode => 'Маршрутизация';
+
+  @override
+  String get telemetryLastError => 'Последняя ошибка';
 
   @override
   String get telemetryLatency => 'Задержка (ping)';
@@ -1014,7 +1033,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get telemetryDuration => 'Время сессии';
 
   @override
-  String get telemetrySplitRules => 'Правила маршрутизации';
+  String get telemetrySplitRules => 'Правила';
 
   @override
   String telemetrySplitRulesValue(int active, int total) {
@@ -1026,45 +1045,32 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String telemetrySubscriptionValue(String provider, int nodes) {
-    return '$provider · $nodes узл.';
+    String _temp0 = intl.Intl.pluralLogic(
+      nodes,
+      locale: localeName,
+      other: '$nodes серв.',
+      many: '$nodes серверов',
+      few: '$nodes сервера',
+      one: '$nodes сервер',
+    );
+    return '$provider · $_temp0';
   }
 
   @override
   String telemetrySubscriptionNodesOnly(int nodes) {
-    return '$nodes узл.';
+    String _temp0 = intl.Intl.pluralLogic(
+      nodes,
+      locale: localeName,
+      other: '$nodes серв.',
+      many: '$nodes серверов',
+      few: '$nodes сервера',
+      one: '$nodes сервер',
+    );
+    return '$_temp0';
   }
 
   @override
   String get telemetryNoValue => '—';
-
-  @override
-  String get devMetaTitle => 'developer_meta';
-
-  @override
-  String devMetaGenerated(int ms) {
-    return 'Генерация конфига: $ms мс';
-  }
-
-  @override
-  String devMetaBackend(String node) {
-    return 'Бэкенд: $node';
-  }
-
-  @override
-  String devMetaAbGroup(String group) {
-    return 'A/B-группа: $group';
-  }
-
-  @override
-  String devMetaRecommendedMode(String mode) {
-    return 'Рекомендованный режим: $mode';
-  }
-
-  @override
-  String get devMetaWebhook => 'Диагностический webhook: задан';
-
-  @override
-  String get devMetaEmpty => 'Провайдер не передал developer_meta';
 
   @override
   String get reportSection => 'Диагностический отчёт';
@@ -1086,10 +1092,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Отчёт не содержит адресов серверов и другой приватной информации';
 
   @override
-  String get tunnelModeReal => 'реальный (sing-box)';
+  String get tunnelModeReal => 'sing-box';
 
   @override
-  String get tunnelModeMock => 'мок (разработка)';
+  String get tunnelModeMock => 'тест (mock)';
 
   @override
   String reportLineGenerated(String date) {
@@ -1099,6 +1105,11 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String reportLineApp(String version, String mode) {
     return 'Приложение: Fetu $version (режим: $mode)';
+  }
+
+  @override
+  String reportLinePlatform(String platform) {
+    return 'Платформа: $platform';
   }
 
   @override
@@ -1112,17 +1123,32 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String reportLineError(String error) {
+    return 'Ошибка: $error';
+  }
+
+  @override
   String reportLineMetrics(String down, String up, String ping) {
     return 'Метрики: ↓ $down / ↑ $up, ping $ping мс';
   }
 
   @override
   String reportLineRealDelay(int value) {
-    return 'Real-Delay 204: $value мс';
+    return 'Задержка (HTTP 204): $value мс';
   }
 
   @override
-  String get reportLineRealDelayMissing => 'Real-Delay 204: не измерялся';
+  String get reportLineRealDelayMissing => 'Задержка (HTTP 204): не измерялась';
+
+  @override
+  String reportLineNetwork(String network) {
+    return 'Сеть: $network';
+  }
+
+  @override
+  String reportLineRoutingMode(String mode, int active, int total) {
+    return 'Маршрутизация: $mode ($active активных правил из $total)';
+  }
 
   @override
   String reportLineRules(int active, int total) {
@@ -1131,12 +1157,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String reportLineSubscription(String provider, int nodes) {
-    return 'Подписка: $provider, узлов: $nodes';
+    return 'Подписка: $provider, серверов: $nodes';
   }
 
   @override
   String reportLineSubscriptionNodesOnly(int nodes) {
-    return 'Подписка: узлов: $nodes';
+    return 'Подписка: серверов: $nodes';
   }
 
   @override
