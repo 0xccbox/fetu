@@ -80,10 +80,10 @@ class NodeProtocolMenu extends StatelessWidget {
           height: 48,
           child: Center(
             child: Container(
-              padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 6, 4),
+              padding: const EdgeInsetsDirectional.fromSTEB(9, 3, 5, 3),
               decoration: BoxDecoration(
                 color: scheme.onSurface.withOpacity(enabled ? 0.07 : 0.04),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -97,7 +97,7 @@ class NodeProtocolMenu extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Icon(Icons.unfold_more_rounded, size: 16, color: tint),
+                  Icon(Icons.unfold_more_rounded, size: 15, color: tint),
                 ],
               ),
             ),

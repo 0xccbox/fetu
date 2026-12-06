@@ -12,6 +12,7 @@ import 'server_location.dart' show serverDisplayNamesIn;
 import 'server_selection_tile.dart' show ServerRowPosition;
 import 'servers_empty_state.dart';
 import 'subscription_actions.dart' show subscriptionErrorMessage;
+import 'subscription_last_updated_text.dart';
 import 'subscription_url_form.dart';
 
 /// Провайдер выбранного протокола узла (null — автоматический режим).
@@ -62,6 +63,8 @@ class HomeServerList extends StatelessWidget {
     this.onRetry,
     this.providerInfo,
     this.updateStatus,
+    this.hasUpdateError = false,
+    this.lastUpdatedAt,
     this.onRefresh,
     this.onRemove,
     this.onManage,
@@ -130,6 +133,12 @@ class HomeServerList extends StatelessWidget {
   /// Результат последнего ручного обновления.
   final String? updateStatus;
 
+  /// Относится ли [updateStatus] к ошибке (показывается отдельным баннером).
+  final bool hasUpdateError;
+
+  /// Момент последнего успешного обновления подписки (для подписи «… назад»).
+  final DateTime? lastUpdatedAt;
+
   /// Опциональная кнопка «Умный выбор сервера» над списком.
   final Widget? smartSelectionWidget;
 
@@ -161,14 +170,16 @@ class HomeServerList extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final bareEmpty = subscription == null && !expired && !restoreFailed;
     final status =
         updateStatus ?? (loading ? l10n.homeLoadingSubscription : null);
+    final inlineStatus = !bareEmpty && !hasUpdateError ? status : null;
+    final bannerStatus = (bareEmpty || hasUpdateError) ? status : null;
     final nodes = expired
         ? const <SubscriptionNode>[]
         // Ручной список без заглушек умного выбора («Автопилот»):
         // провайдер перечисляет их в features.smart_selection.hide_node_ids.
         : (subscription?.selectableNodes ?? const <SubscriptionNode>[]);
-    final bareEmpty = subscription == null && !expired && !restoreFailed;
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(16, providerInfo != null ? 8 : 16, 16, 16),
       sliver: SliverMainAxisGroup(
@@ -189,34 +200,68 @@ class HomeServerList extends StatelessWidget {
                   _ActionsRow(
                     key: sectionAnchor,
                     title: subscription?.name,
+                    lastUpdatedAt: lastUpdatedAt,
+                    inlineStatus: inlineStatus,
+                    highlightInlineStatus: inlineStatus != null && !loading,
                     enabled: !loading,
-                    onAdd: onAdd,
                     onRefresh: onRefresh,
                     onRemove: onRemove,
                   ),
-                if (status != null) ...[
-                  const SizedBox(height: 8),
-                  if (loading) ...[
+                if (bannerStatus != null) ...[
+                  const SizedBox(height: 6),
+                  if (bareEmpty && loading) ...[
                     const LinearProgressIndicator(),
                     const SizedBox(height: 4),
                   ],
                   Semantics(
                     liveRegion: true,
-                    child: Text(status, style: AppTypography.bodySmall),
+                    child: Text(
+                      bannerStatus,
+                      style: AppTypography.bodySmall.copyWith(
+                        color: hasUpdateError ? theme.colorScheme.error : null,
+                      ),
+                    ),
                   ),
                 ],
                 if (smartSelectionWidget != null) ...[
-                  const SizedBox(height: 10),
+                  if (!bareEmpty && loading)
+                    const SizedBox(
+                      height: 8,
+                      child: Center(
+                        child: SizedBox(
+                          height: 2,
+                          child: LinearProgressIndicator(),
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 8),
                   smartSelectionWidget!,
                   const SizedBox(height: 6),
+                ] else ...[
+                  if (!bareEmpty && loading)
+                    const SizedBox(
+                      height: 6,
+                      child: Center(
+                        child: SizedBox(
+                          height: 2,
+                          child: LinearProgressIndicator(),
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 6),
                 ],
-                if (sessionOnly)
+                if (sessionOnly) ...[
+                  const SizedBox(height: 4),
                   Text(
                     l10n.homeSessionOnly,
                     style: AppTypography.bodySmall
                         .copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
-                if (onManage != null)
+                ],
+                if (onManage != null) ...[
+                  const SizedBox(height: 4),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Tooltip(
@@ -232,11 +277,8 @@ class HomeServerList extends StatelessWidget {
                       ),
                     ),
                   ),
-                const SizedBox(height: 8),
-                if (connectHint != null && nodes.isNotEmpty) ...[
-                  connectHint!,
-                  const SizedBox(height: 10),
                 ],
+                if (connectHint != null && nodes.isNotEmpty) connectHint!,
               ],
             ),
           ),
@@ -316,50 +358,85 @@ class HomeServerList extends StatelessWidget {
   }
 }
 
-/// Строка над серверами: название подписки и кнопки обновить/удалить/добавить.
+/// Строка над серверами: название подписки, динамический статус/время обновления и действия.
 class _ActionsRow extends StatelessWidget {
   const _ActionsRow({
     super.key,
     required this.enabled,
     required this.title,
-    required this.onAdd,
+    required this.lastUpdatedAt,
+    required this.inlineStatus,
+    required this.highlightInlineStatus,
     required this.onRefresh,
     required this.onRemove,
   });
 
   final bool enabled;
   final String? title;
-  final VoidCallback? onAdd;
+  final DateTime? lastUpdatedAt;
+  final String? inlineStatus;
+  final bool highlightInlineStatus;
   final VoidCallback? onRefresh;
   final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final brand = AppColors.brandFor(theme.brightness);
     final name = title?.trim();
     final isDefaultOrEmpty = name == null ||
         name.isEmpty ||
         name.toLowerCase() == 'fetu subscription';
     final label = isDefaultOrEmpty ? l10n.subSectionServers : name;
+    final subtitleStyle = AppTypography.caption.copyWith(
+      color: highlightInlineStatus ? brand : theme.colorScheme.onSurfaceVariant,
+      fontWeight: highlightInlineStatus ? FontWeight.w500 : FontWeight.w400,
+    );
     return Row(
       children: [
         Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.h3.copyWith(
-                fontWeight: FontWeight.w700,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.labelMedium.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
+                  ),
+                ),
               ),
-            ),
+              if (inlineStatus != null) ...[
+                const SizedBox(height: 2),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    inlineStatus!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: subtitleStyle,
+                  ),
+                ),
+              ] else if (lastUpdatedAt != null) ...[
+                const SizedBox(height: 2),
+                SubscriptionLastUpdatedText(
+                  updatedAt: lastUpdatedAt!,
+                  style: subtitleStyle,
+                ),
+              ],
+            ],
           ),
         ),
         _ActionsCapsule(
           enabled: enabled,
           onRefresh: onRefresh,
-          onAdd: onAdd,
           onRemove: onRemove,
         ),
       ],
@@ -367,18 +444,16 @@ class _ActionsRow extends StatelessWidget {
   }
 }
 
-/// Строка действий секции: обновить, добавить и удалить в одну строку.
+/// Строка действий секции: обновить и удалить (добавление вынесено в верхнюю панель).
 class _ActionsCapsule extends StatelessWidget {
   const _ActionsCapsule({
     required this.enabled,
     required this.onRefresh,
-    required this.onAdd,
     required this.onRemove,
   });
 
   final bool enabled;
   final VoidCallback? onRefresh;
-  final VoidCallback? onAdd;
   final VoidCallback? onRemove;
 
   @override
@@ -391,12 +466,6 @@ class _ActionsCapsule extends StatelessWidget {
           icon: Icons.refresh_rounded,
           tooltip: l10n.subTooltipRefreshShort,
           onTap: onRefresh!,
-        ),
-      if (onAdd != null)
-        (
-          icon: Icons.add_rounded,
-          tooltip: l10n.subTooltipAddShort,
-          onTap: onAdd!,
         ),
       if (onRemove != null)
         (

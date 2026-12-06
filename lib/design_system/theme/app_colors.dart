@@ -60,12 +60,13 @@ class AppColors {
 
   /// Единый бренд-акцент: «активно», «выбрано», главное действие.
   ///
-  /// Один цвет = одна суть: им же отмечены подключение, выбранный сервер,
-  /// фокус и основные кнопки. Для текста на светлом фоне — [brandOnLight].
-  static const Color brand = Color(0xFF1FCFA3);
+  /// Глубокий благородный изумрудно-хвойный оттенок (без кислотного/салатового
+  /// блика). Для тёмной темы — матовый шалфейный изумруд ([brand]),
+  /// для светлой — глубокий лесной бархатный зелёный ([brandOnLight], контраст ~8:1).
+  static const Color brand = Color(0xFF43A682);
 
-  /// Бренд-акцент для текста и иконок на светлой теме (контраст ≥ 4.5:1).
-  static const Color brandOnLight = Color(0xFF0F766E);
+  /// Благородный глубокий лесной изумруд для светлой темы (контраст ≥ 4.5:1).
+  static const Color brandOnLight = Color(0xFF165B44);
 
   /// Бренд-акцент, согласованный с яркостью темы.
   static Color brandFor(Brightness brightness) =>
@@ -74,14 +75,14 @@ class AppColors {
   /// Основной акцент интерфейса (историческое имя, равен [brand]).
   static const Color accentCool = brand;
 
-  /// Светлый оттенок бренд-акцента для градиентов и свечения.
-  static const Color accentCoolAlt = Color(0xFF5EEAD4);
+  /// Светлый матовый оттенок бренд-акцента для градиентов и свечения.
+  static const Color accentCoolAlt = Color(0xFF6BBF9F);
 
   /// Мягкий тональный фон бренд-кнопок на тёмной теме.
-  static const Color brandContainerDark = Color(0xFF15322E);
+  static const Color brandContainerDark = Color(0xFF11261F);
 
   /// Мягкий тональный фон бренд-кнопок на светлой теме.
-  static const Color brandContainerLight = Color(0xFFE6F4F1);
+  static const Color brandContainerLight = Color(0xFFE5EFEA);
 
   /// Тёплый action-акцент (orange)
   static const Color accentWarm = Color(0xFFF97316);
@@ -96,8 +97,8 @@ class AppColors {
   /// VPN отключён (нейтральный серый)
   static const Color statusDisconnected = Color(0xFF64748B);
 
-  /// VPN подключается (жёлтый/оранжевый)
-  static const Color statusConnecting = Color(0xFFF59E0B);
+  /// VPN подключается (спокойный бренд-зелёный).
+  static const Color statusConnecting = brand;
 
   /// VPN подключён — тот же бренд-акцент, что и «выбрано».
   static const Color statusConnected = brand;
@@ -167,9 +168,9 @@ class AppColors {
     end: Alignment.bottomRight,
   );
 
-  /// Градиент для статуса "подключено" (emerald → green)
+  /// Градиент для статуса "подключено" (глубокий лесной изумруд)
   static const Gradient connectedGradient = LinearGradient(
-    colors: [Color(0xFF10B981), Color(0xFF059669)],
+    colors: [Color(0xFF2E7D5E), Color(0xFF165B44)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

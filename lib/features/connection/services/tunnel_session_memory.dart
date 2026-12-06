@@ -22,6 +22,8 @@ class TunnelSessionRecord {
     required this.candidates,
     this.relay,
     this.relayCandidates = const <ServerNode>[],
+    this.isSmart = false,
+    this.smartReason,
   });
 
   /// Текущий выходной узел.
@@ -36,11 +38,20 @@ class TunnelSessionRecord {
   /// Кандидаты релеев текущей сессии.
   final List<ServerNode> relayCandidates;
 
+  /// Запущена ли сессия через «Умный выбор сервера».
+  final bool isSmart;
+
+  /// Причина выбора сервера от провайдера (если была).
+  final String? smartReason;
+
   Map<String, dynamic> _encode() => {
         'node': node.toJson(),
         'candidates': [for (final c in candidates) c.toJson()],
         if (relay != null) 'relay': relay!.toJson(),
         'relayCandidates': [for (final r in relayCandidates) r.toJson()],
+        if (isSmart) 'isSmart': true,
+        if (smartReason != null && smartReason!.isNotEmpty)
+          'smartReason': smartReason,
       };
 
   static TunnelSessionRecord? _decode(Map<String, dynamic> json) {
@@ -56,11 +67,15 @@ class TunnelSessionRecord {
           (json['relayCandidates'] as List<dynamic>? ?? const [])
               .map((e) => ServerNode.fromJson(e as Map<String, dynamic>))
               .toList();
+      final rawReason = json['smartReason'];
       return TunnelSessionRecord(
         node: node,
         candidates: candidates.isEmpty ? [node] : candidates,
         relay: relay,
         relayCandidates: relayCandidates,
+        isSmart: json['isSmart'] == true,
+        smartReason:
+            rawReason is String && rawReason.isNotEmpty ? rawReason : null,
       );
     } catch (_) {
       // Битая запись — игнорируем, восстановление не критично.

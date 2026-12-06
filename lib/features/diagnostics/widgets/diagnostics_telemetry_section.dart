@@ -148,8 +148,9 @@ class DiagnosticsTelemetrySection extends StatelessWidget {
     Color errorColor,
   ) {
     return switch (state) {
-      vpn.ConnectionState.connected => AppColors.brandFor(theme.brightness),
-      vpn.ConnectionState.connecting => AppColors.statusConnecting,
+      vpn.ConnectionState.connected ||
+      vpn.ConnectionState.connecting =>
+        AppColors.brandFor(theme.brightness),
       vpn.ConnectionState.error => errorColor,
       vpn.ConnectionState.disconnected ||
       vpn.ConnectionState.disconnecting =>

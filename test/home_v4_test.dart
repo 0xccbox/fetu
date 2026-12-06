@@ -499,7 +499,7 @@ Map<String, dynamic> _fixture({bool many = false}) => {
             'city': 'Berlin',
           },
           if (many)
-            for (var i = 1; i <= 8; i++)
+            for (var i = 1; i <= 12; i++)
               {
                 ...validNode(id: 'tokyo-$i'),
                 'name': 'Tokyo-$i',

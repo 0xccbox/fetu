@@ -56,7 +56,7 @@ class _SettingsPopoverRowState extends State<SettingsPopoverRow> {
   @override
   Widget build(BuildContext context) {
     return SettingsRow(
-      leading: SettingsIconBadge(icon: widget.icon, active: widget.active),
+      leading: SettingsIconBadge(icon: widget.icon),
       title: widget.title,
       subtitle: widget.subtitle,
       trailing: SettingsValuePill(

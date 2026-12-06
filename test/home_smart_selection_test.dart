@@ -105,10 +105,9 @@ void main() {
       );
       final actions = [
         refresh,
-        for (final tooltip in ['Add', 'Remove'])
-          find.byWidgetPredicate(
-            (widget) => widget is IconButton && widget.tooltip == tooltip,
-          ),
+        find.byWidgetPredicate(
+          (widget) => widget is IconButton && widget.tooltip == 'Remove',
+        ),
       ];
       final scroll = tester.state<ScrollableState>(verticalScrollable).position;
       scroll.jumpTo(scroll.maxScrollExtent);
@@ -117,6 +116,7 @@ void main() {
       final positions = [
         for (final action in actions) tester.getCenter(action),
       ];
+      final smartTopBefore = tester.getTopLeft(_smartButton).dy;
       final subscriptions = GetIt.instance<SubscriptionController>();
       final original = subscriptions.subscription;
       void onChanged() {
@@ -140,13 +140,17 @@ void main() {
         for (final action in actions) {
           expect(tester.widget<IconButton>(action).onPressed, isNull);
         }
-        void expectStatusAboveSmart(String text) {
+        void expectStatusAboveSmart(String text, {bool isError = false}) {
           final status = find.text(text);
           expect(status.hitTestable(), findsOneWidget);
-          expect(
-            tester.getTopLeft(status).dy,
-            greaterThan(tester.getBottomLeft(refresh).dy),
-          );
+          if (isError) {
+            expect(
+              tester.getTopLeft(status).dy,
+              greaterThan(tester.getBottomLeft(refresh).dy),
+            );
+          } else {
+            expect(tester.getTopLeft(_smartButton).dy, smartTopBefore);
+          }
           expect(
             tester.getBottomLeft(status).dy,
             lessThan(tester.getTopLeft(_smartButton).dy),
@@ -182,6 +186,7 @@ void main() {
           succeeds
               ? 'Subscription updated'
               : 'Network unavailable or the subscription server did not respond',
+          isError: !succeeds,
         );
         expect(tester.widget<IconButton>(refresh).onPressed, isNotNull);
         if (succeeds) {
@@ -432,6 +437,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Свободнее на 40%'), findsOneWidget);
+
+    // При обновлении подписки (например, на возврате из фона) умный выбор
+    // не сбрасывается на обычный сервер и сохраняет подпись причины.
+    await tester.runAsync(() async {
+      await GetIt.instance<SubscriptionController>().addFromRaw(
+        asJson({...fixture, 'name': 'Refreshed VPN'}),
+      );
+    });
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<SmartSelectionButton>(_smartButton).isSelected,
+      isTrue,
+    );
+    expect(find.text('Свободнее на 40%'), findsOneWidget);
+    expect(_active(tester, 'Tokyo'), isFalse);
     await _finish(tester, session);
   });
 

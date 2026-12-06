@@ -91,7 +91,7 @@ class ServerListItem extends StatelessWidget {
       return AppColors.statusConnected;
     }
     if (latency <= ServerConstants.mediumLatencyThresholdMs) {
-      return AppColors.statusConnecting;
+      return AppColors.statusWarning;
     }
     return AppColors.statusError;
   }

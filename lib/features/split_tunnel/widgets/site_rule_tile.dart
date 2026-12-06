@@ -1,6 +1,7 @@
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../design_system/design_system.dart';
 import '../../settings/widgets/settings_card.dart';
 import '../../settings/widgets/settings_row.dart';
 import '../models/rule_action.dart';
@@ -40,8 +41,7 @@ class SiteRuleTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return SettingsRow(
-      leading:
-          SettingsIconBadge(icon: _icon(rule.action), active: rule.enabled),
+      leading: SettingsIconBadge(icon: _icon(rule.action)),
       title: rule.pattern,
       subtitle: rule.action.label(l10n),
       onTap: () => onToggle(!rule.enabled),
@@ -54,7 +54,7 @@ class SiteRuleTile extends StatelessWidget {
                 : l10n.ruleDisabledSemantic(rule.pattern),
             child: ExcludeSemantics(
               child: IgnorePointer(
-                child: Switch(value: rule.enabled, onChanged: (_) {}),
+                child: AppSwitch(value: rule.enabled),
               ),
             ),
           ),
@@ -81,7 +81,7 @@ class SiteRuleList extends StatelessWidget {
   Widget build(BuildContext context) {
     final divider = Divider(
       height: 1,
-      indent: 70,
+      indent: 62,
       color: Theme.of(context).dividerColor.withOpacity(0.3),
     );
     return SettingsCard(

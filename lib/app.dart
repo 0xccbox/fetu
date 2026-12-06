@@ -34,13 +34,17 @@ class _FetuAppState extends State<FetuApp> {
   void initState() {
     super.initState();
     _lifecycleListener = AppLifecycleListener(
-      onResume: _checkDueSubscriptions,
+      onResume: _handleResume,
     );
   }
 
-  void _checkDueSubscriptions() {
-    if (!sl.isRegistered<ProvidersController>()) return;
-    unawaited(sl<ProvidersController>().checkAutoUpdatesIfDue());
+  void _handleResume() {
+    if (sl.isRegistered<ConnectionController>()) {
+      unawaited(sl<ConnectionController>().syncWithNativeState());
+    }
+    if (sl.isRegistered<ProvidersController>()) {
+      unawaited(sl<ProvidersController>().checkAutoUpdatesIfDue());
+    }
   }
 
   @override

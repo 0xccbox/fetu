@@ -307,6 +307,8 @@ class _RecordingSession extends VpnConnectionService {
     ServerNode node, {
     List<ServerNode> fallbackNodes = const <ServerNode>[],
     List<ServerNode> relayCandidates = const <ServerNode>[],
+    bool isSmart = false,
+    String? smartReason,
   }) async {
     attemptedNode = node;
     attemptedCandidates = fallbackNodes;

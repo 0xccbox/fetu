@@ -5,6 +5,7 @@ import '../motion/app_motion.dart';
 import '../theme/app_colors.dart';
 import '../typography/app_typography.dart';
 import 'anchored_popover.dart';
+import 'app_switch.dart';
 
 /// Вид строки мини-окна: определяет правую часть и семантику.
 ///
@@ -146,7 +147,10 @@ class PopoverTile extends StatelessWidget {
     final brand = AppColors.brandFor(Theme.of(context).brightness);
     final enabled = onTap != null || _kind == _TileKind.info;
     final isBusy = _kind == _TileKind.action && active;
-    final highlighted = active && _kind != _TileKind.action;
+    // Переключатели (toggle) уже подсвечивают сам тумблер — не заливаем всю строку зелёным.
+    final rowHighlighted =
+        active && (_kind == _TileKind.option || _kind == _TileKind.info);
+    final badgeHighlighted = rowHighlighted || isBusy;
 
     final tile = Semantics(
       inMutuallyExclusiveGroup: _kind == _TileKind.option,
@@ -160,13 +164,14 @@ class PopoverTile extends StatelessWidget {
           duration: AppMotion.standard,
           curve: AppMotion.standardCurve,
           decoration: BoxDecoration(
-            color:
-                highlighted ? brand.withOpacity(0.13) : AppColors.transparent,
-            borderRadius: BorderRadius.circular(16),
+            color: rowHighlighted
+                ? brand.withOpacity(0.10)
+                : AppColors.transparent,
+            borderRadius: BorderRadius.circular(13),
           ),
           child: Material(
             color: AppColors.transparent,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(13),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap == null
@@ -177,17 +182,17 @@ class PopoverTile extends StatelessWidget {
                     },
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
-                  minHeight: PopoverMetrics.tileHeight - 4,
+                  minHeight: PopoverMetrics.tileHeight - 2,
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
+                    horizontal: 10,
+                    vertical: 6,
                   ),
                   child: Row(
                     children: [
-                      _Badge(icon: icon, active: highlighted || isBusy),
-                      const SizedBox(width: 12),
+                      _Badge(icon: icon, active: badgeHighlighted),
+                      const SizedBox(width: 10),
                       Expanded(child: _Texts(tile: this, brand: brand)),
                       const SizedBox(width: 8),
                       _Trailing(tile: this, brand: brand),
@@ -218,17 +223,17 @@ class _Badge extends StatelessWidget {
     final brand = AppColors.brandFor(theme.brightness);
     return AnimatedContainer(
       duration: AppMotion.standard,
-      width: 36,
-      height: 36,
+      width: 32,
+      height: 32,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: active
-            ? brand.withOpacity(0.18)
+            ? brand.withOpacity(0.16)
             : scheme.onSurface.withOpacity(0.06),
       ),
       child: Icon(
         icon,
-        size: 20,
+        size: 18,
         color: active ? brand : scheme.onSurfaceVariant,
       ),
     );
@@ -255,7 +260,8 @@ class _Texts extends StatelessWidget {
                 tile.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.labelLarge.copyWith(
+                style: AppTypography.labelMedium.copyWith(
+                  fontSize: 14.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -307,17 +313,16 @@ class _Trailing extends StatelessWidget {
           tile.active
               ? Icons.check_circle_rounded
               : Icons.radio_button_unchecked_rounded,
-          size: 22,
+          size: 20,
           color: tile.active ? brand : muted,
         );
       case _TileKind.toggle:
         // Нажатие обрабатывает вся строка, сам переключатель только показывает.
         return ExcludeSemantics(
           child: IgnorePointer(
-            child: Switch(
+            child: AppSwitch(
               value: tile.active,
-              onChanged: tile.onTap == null ? null : (_) {},
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              enabled: tile.onTap != null,
             ),
           ),
         );
@@ -333,13 +338,14 @@ class _Trailing extends StatelessWidget {
               )
             : Icon(
                 Icons.chevron_right_rounded,
-                size: 22,
+                size: 20,
                 color: scheme.onSurfaceVariant,
               );
       case _TileKind.info:
         return Text(
           tile.value ?? '',
-          style: AppTypography.labelLarge.copyWith(
+          style: AppTypography.labelMedium.copyWith(
+            fontSize: 14,
             color: tile.active ? brand : scheme.onSurface,
             fontWeight: FontWeight.w700,
           ),

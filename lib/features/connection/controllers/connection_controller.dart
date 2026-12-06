@@ -27,7 +27,12 @@ class ConnectionController extends ChangeNotifier {
   bool _preparing = false;
   bool _switching = false;
   String? _switchingNodeId;
-  ({ServerNode node, Object? origin, bool isSmart})? _lastConnectedSelection;
+  ({
+    ServerNode node,
+    Object? origin,
+    bool isSmart,
+    String? smartReason
+  })? _lastConnectedSelection;
   final _nodeChangeController = StreamController<ServerNode>.broadcast();
 
   /// Создаёт контроллер для сервиса подключения.
@@ -54,13 +59,40 @@ class ConnectionController extends ChangeNotifier {
 
   /// Подключен ли текущий узел через умный выбор сервера.
   bool get isCurrentNodeSmart {
+    final node = currentNode;
+    if (node == null) return false;
+    final selection = _lastConnectedSelection;
+    if (selection != null) {
+      // Failover может заменить объект узла, сохранив id и адрес.
+      final sameNode = identical(node, selection.node) ||
+          (node.id == selection.node.id &&
+              node.address == selection.node.address);
+      if (sameNode) return selection.isSmart;
+    }
+    return _service.isSmartSession;
+  }
+
+  /// Причина выбора сервера в активном умном режиме (если сохранена).
+  String? get currentSmartReason {
+    if (!isCurrentNodeSmart) return null;
     final selection = _lastConnectedSelection;
     final node = currentNode;
-    if (selection == null || node == null) return false;
-    final sameNode = identical(node, selection.node) ||
-        (node.id == selection.node.id &&
-            node.address == selection.node.address);
-    return sameNode ? selection.isSmart : false;
+    if (selection != null && node != null) {
+      final sameNode = identical(node, selection.node) ||
+          (node.id == selection.node.id &&
+              node.address == selection.node.address);
+      if (sameNode && selection.smartReason != null) {
+        return selection.smartReason;
+      }
+    }
+    return _service.smartReason;
+  }
+
+  /// Пересинхронизирует состояние туннеля с нативным сервисом после фона.
+  Future<void> syncWithNativeState() async {
+    if (await _service.syncWithNativeState()) {
+      notifyListeners();
+    }
   }
 
   /// Строка подписки, из которой запущен текущий узел, если известна.
@@ -155,6 +187,7 @@ class ConnectionController extends ChangeNotifier {
     ServerNode node, {
     Object? origin,
     bool isSmart = false,
+    String? smartReason,
     List<ServerNode> fallbackNodes = const <ServerNode>[],
     List<ServerNode> relayCandidates = const <ServerNode>[],
   }) async {
@@ -165,6 +198,7 @@ class ConnectionController extends ChangeNotifier {
       node: node,
       origin: origin,
       isSmart: isSmart,
+      smartReason: smartReason,
     );
     notifyListeners();
 
@@ -173,11 +207,14 @@ class ConnectionController extends ChangeNotifier {
         node,
         fallbackNodes: fallbackNodes,
         relayCandidates: relayCandidates,
+        isSmart: isSmart,
+        smartReason: smartReason,
       );
       _lastConnectedSelection = (
         node: _service.currentNode ?? node,
         origin: origin,
         isSmart: isSmart,
+        smartReason: smartReason,
       );
       notifyListeners();
     } catch (e) {
@@ -225,6 +262,7 @@ class ConnectionController extends ChangeNotifier {
     List<ServerNode> relayCandidates = const <ServerNode>[],
     Object? origin,
     bool isSmart = false,
+    String? smartReason,
   }) async {
     if (!state.isActive || _switching) return false;
     _switching = true;
@@ -237,6 +275,8 @@ class ConnectionController extends ChangeNotifier {
         node,
         fallbackNodes: fallbackNodes,
         relayCandidates: relayCandidates,
+        isSmart: isSmart,
+        smartReason: smartReason,
       );
       final active = _service.currentNode;
       if (active == null ||
@@ -249,6 +289,7 @@ class ConnectionController extends ChangeNotifier {
         node: active,
         origin: origin,
         isSmart: isSmart,
+        smartReason: smartReason,
       );
       _emitNodeChange(active);
       return true;
@@ -291,7 +332,9 @@ class ConnectionController extends ChangeNotifier {
       _lastConnectedSelection = (
         node: active,
         origin: _lastConnectedSelection?.origin,
-        isSmart: _lastConnectedSelection?.isSmart ?? false,
+        isSmart: _lastConnectedSelection?.isSmart ?? _service.isSmartSession,
+        smartReason:
+            _lastConnectedSelection?.smartReason ?? _service.smartReason,
       );
       _emitNodeChange(active);
       return true;
@@ -323,6 +366,7 @@ class ConnectionController extends ChangeNotifier {
     List<ServerNode> Function()? resolveRelays,
     Object? origin,
     bool isSmart = false,
+    String? smartReason,
   }) async {
     if (state.isTransitioning || _switching) return;
     if (state.isActive) {
@@ -338,6 +382,7 @@ class ConnectionController extends ChangeNotifier {
         resolveRelays: resolveRelays,
         origin: origin,
         isSmart: isSmart,
+        smartReason: smartReason,
       );
     } else {
       _errorMessage = null;
@@ -353,6 +398,7 @@ class ConnectionController extends ChangeNotifier {
     List<ServerNode> Function()? resolveRelays,
     Object? origin,
     bool isSmart = false,
+    String? smartReason,
   }) async {
     if (state.isActive || state.isTransitioning || _starting) return;
     _starting = true;
@@ -377,6 +423,7 @@ class ConnectionController extends ChangeNotifier {
         node,
         origin: origin,
         isSmart: isSmart,
+        smartReason: smartReason,
         fallbackNodes: candidates,
         relayCandidates: relays,
       );

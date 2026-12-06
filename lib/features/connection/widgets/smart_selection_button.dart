@@ -36,7 +36,7 @@ class SmartSelectionButton extends StatelessWidget {
   /// Имя активного выбранного узла («Франция»); null, если узел не выбран.
   final String? activeServerName;
 
-  static const _radius = 18.0;
+  static const _radius = 15.0;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +46,7 @@ class SmartSelectionButton extends StatelessWidget {
     final brand = AppColors.brandFor(theme.brightness);
     final connecting = isConnecting && !isSelected;
     final busy = isLoading || connecting;
-    final accent = connecting ? AppColors.statusConnecting : brand;
+    final accent = brand;
     final shape = BorderRadius.circular(_radius);
 
     final String subtitle;
@@ -76,14 +76,14 @@ class SmartSelectionButton extends StatelessWidget {
           color: isSelected
               ? brand.withOpacity(0.09)
               : connecting
-                  ? AppColors.statusConnecting.withOpacity(0.10)
+                  ? brand.withOpacity(0.06)
                   : scheme.onSurface.withOpacity(0.03),
           borderRadius: shape,
           border: Border.all(
             color: isSelected
                 ? brand.withOpacity(0.55)
                 : connecting
-                    ? AppColors.statusConnecting.withOpacity(0.55)
+                    ? brand.withOpacity(0.40)
                     : scheme.outlineVariant.withOpacity(0.4),
             width: (isSelected || connecting) ? 1.2 : 1.0,
           ),
@@ -95,9 +95,9 @@ class SmartSelectionButton extends StatelessWidget {
           child: InkWell(
             onTap: busy ? null : onTap,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 64),
+              constraints: const BoxConstraints(minHeight: 54),
               child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 16, 12),
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 14, 8),
                 child: Row(
                   children: [
                     _SparkBadge(
@@ -105,7 +105,7 @@ class SmartSelectionButton extends StatelessWidget {
                       selected: isSelected,
                       brand: accent,
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,14 +114,15 @@ class SmartSelectionButton extends StatelessWidget {
                             l10n.smartSelectionTitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTypography.labelLarge.copyWith(
+                            style: AppTypography.labelMedium.copyWith(
+                              fontSize: 15,
                               color: (isSelected || connecting)
                                   ? accent
                                   : scheme.onSurface,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
                             subtitle,
                             maxLines: 2,
@@ -135,14 +136,6 @@ class SmartSelectionButton extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (isSelected) ...[
-                      const SizedBox(width: 8),
-                      Icon(
-                        Icons.check_circle_rounded,
-                        color: brand,
-                        size: 22,
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -170,8 +163,8 @@ class _SparkBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      width: 40,
-      height: 40,
+      width: 36,
+      height: 36,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: selected
@@ -180,7 +173,7 @@ class _SparkBadge extends StatelessWidget {
       ),
       child: loading
           ? Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(9),
               child: CircularProgressIndicator(
                 strokeWidth: 2.2,
                 color: brand,
@@ -189,7 +182,7 @@ class _SparkBadge extends StatelessWidget {
           : Icon(
               Icons.auto_awesome_rounded,
               color: selected ? brand : scheme.onSurfaceVariant,
-              size: 20,
+              size: 18,
             ),
     );
   }

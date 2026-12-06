@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../subscription/controllers/providers_controller.dart';
+import '../../subscription/widgets/subscription_last_updated_text.dart';
 import '../controllers/settings_controller.dart';
 import '../models/subscription_auto_update_interval.dart';
 
@@ -54,15 +54,7 @@ String? _latestUpdateSubtitle(BuildContext context, AppLocalizations l10n) {
     }
   }
   if (latest == null) return null;
-  final local = latest.toLocal();
-  final now = DateTime.now();
-  final sameDay = local.year == now.year &&
-      local.month == now.month &&
-      local.day == now.day;
-  final formatted = sameDay
-      ? DateFormat('HH:mm').format(local)
-      : DateFormat('dd.MM HH:mm').format(local);
-  return l10n.subAutoUpdateLastUpdated(formatted);
+  return formatSubscriptionUpdatedAgo(l10n, latest, compact: true);
 }
 
 /// Варианты интервала автообновления; выбор применяется сразу ко всем подпискам.
@@ -112,7 +104,16 @@ class _AutoUpdateOptions extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < options.length; i++)
+        for (var i = 0; i < options.length; i++) ...[
+          if (i == 2)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Divider(
+                height: 1,
+                thickness: 1,
+                color: Theme.of(context).dividerColor.withOpacity(0.25),
+              ),
+            ),
           PopoverTile.option(
             icon: _icon(options[i]),
             title: _title(l10n, options[i]),
@@ -126,6 +127,7 @@ class _AutoUpdateOptions extends StatelessWidget {
               Navigator.pop(context);
             },
           ),
+        ],
       ],
     );
   }
