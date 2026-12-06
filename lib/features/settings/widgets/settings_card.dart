@@ -19,7 +19,7 @@ class SettingsCard extends StatelessWidget {
       child: Material(
         color: theme.colorScheme.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(
             color: theme.dividerColor.withOpacity(0.35),
           ),
@@ -41,13 +41,13 @@ class SettingsIconBadge extends StatelessWidget {
     super.key,
     required this.icon,
     this.active = false,
-    this.size = 20,
+    this.size = 18,
   });
 
   /// Отображаемая иконка.
   final IconData icon;
 
-  /// Включена ли настройка (подсвечивает бейдж зелёным).
+  /// Включена ли настройка (опциональная подсветка бейджа).
   final bool active;
 
   /// Размер иконки.
@@ -60,14 +60,14 @@ class SettingsIconBadge extends StatelessWidget {
     final brand = AppColors.brandFor(theme.brightness);
     return AnimatedContainer(
       duration: AppMotion.standard,
-      width: 38,
-      height: 38,
+      width: 34,
+      height: 34,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: active
             ? brand.withOpacity(0.14)
             : scheme.onSurface.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Icon(
         icon,

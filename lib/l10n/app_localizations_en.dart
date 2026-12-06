@@ -1617,4 +1617,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String subAutoUpdateLastUpdated(String time) {
     return 'Updated: $time';
   }
+
+  @override
+  String get subUpdatedJustNow => 'Updated just now';
+
+  @override
+  String get subUpdatedOneMinuteAgo => 'Updated 1 minute ago';
+
+  @override
+  String subUpdatedMinutesAgo(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes ago',
+      one: '$minutes minute ago',
+    );
+    return 'Updated $_temp0';
+  }
+
+  @override
+  String get subUpdatedOneHourAgo => 'Updated 1 hour ago';
+
+  @override
+  String subUpdatedHoursAgo(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '$hours hours ago',
+      one: '$hours hour ago',
+    );
+    return 'Updated $_temp0';
+  }
+
+  @override
+  String get subUpdatedYesterday => 'Updated yesterday';
+
+  @override
+  String subUpdatedDaysAgo(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days ago',
+      one: '$days day ago',
+    );
+    return 'Updated $_temp0';
+  }
+
+  @override
+  String subUpdatedMinutesAgoShort(int minutes) {
+    return 'Updated $minutes min ago';
+  }
+
+  @override
+  String subUpdatedHoursAgoShort(int hours) {
+    return 'Updated $hours hr ago';
+  }
+
+  @override
+  String subUpdatedDaysAgoShort(int days) {
+    return 'Updated ${days}d ago';
+  }
 }

@@ -158,7 +158,7 @@ class _StatusBadgeState extends State<StatusBadge>
       case ConnectionStatus.disconnected:
         return AppColors.statusDisconnected;
       case ConnectionStatus.connecting:
-        return AppColors.statusConnecting;
+        return AppColors.brandFor(Theme.of(context).brightness);
       case ConnectionStatus.connected:
         return AppColors.statusConnected;
       case ConnectionStatus.error:

@@ -112,9 +112,8 @@ class _BackgroundProtectionRowsState extends State<BackgroundProtectionRows>
         return Column(
           children: [
             SettingsRow(
-              leading: SettingsIconBadge(
+              leading: const SettingsIconBadge(
                 icon: Icons.battery_saver_rounded,
-                active: batteryIgnored,
               ),
               title: l10n.settingsBatteryProtectionTitle,
               subtitle: batteryIgnored

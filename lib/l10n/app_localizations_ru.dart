@@ -1618,4 +1618,70 @@ class AppLocalizationsRu extends AppLocalizations {
   String subAutoUpdateLastUpdated(String time) {
     return 'Обновлено: $time';
   }
+
+  @override
+  String get subUpdatedJustNow => 'Обновлено только что';
+
+  @override
+  String get subUpdatedOneMinuteAgo => 'Обновлено минуту назад';
+
+  @override
+  String subUpdatedMinutesAgo(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes мин. назад',
+      many: '$minutes минут назад',
+      few: '$minutes минуты назад',
+      one: '$minutes минуту назад',
+    );
+    return 'Обновлено $_temp0';
+  }
+
+  @override
+  String get subUpdatedOneHourAgo => 'Обновлено час назад';
+
+  @override
+  String subUpdatedHoursAgo(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '$hours ч. назад',
+      many: '$hours часов назад',
+      few: '$hours часа назад',
+      one: '$hours час назад',
+    );
+    return 'Обновлено $_temp0';
+  }
+
+  @override
+  String get subUpdatedYesterday => 'Обновлено вчера';
+
+  @override
+  String subUpdatedDaysAgo(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дн. назад',
+      many: '$days дней назад',
+      few: '$days дня назад',
+      one: '$days день назад',
+    );
+    return 'Обновлено $_temp0';
+  }
+
+  @override
+  String subUpdatedMinutesAgoShort(int minutes) {
+    return 'Обновлено $minutes мин назад';
+  }
+
+  @override
+  String subUpdatedHoursAgoShort(int hours) {
+    return 'Обновлено $hours ч назад';
+  }
+
+  @override
+  String subUpdatedDaysAgoShort(int days) {
+    return 'Обновлено $days дн назад';
+  }
 }

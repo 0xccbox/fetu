@@ -9,7 +9,7 @@ import '../typography/app_typography.dart';
 /// Размеры и отступы мини-окна, общие для всех его потребителей.
 abstract final class PopoverMetrics {
   /// Максимальная ширина карточки.
-  static const double width = 300;
+  static const double width = 292;
 
   /// Минимальный отступ карточки от края экрана.
   static const double margin = 12;
@@ -18,13 +18,13 @@ abstract final class PopoverMetrics {
   static const double gap = 6;
 
   /// Радиус скругления карточки.
-  static const double radius = 22;
+  static const double radius = 18;
 
   /// Высота заголовка (используется для оценки места).
-  static const double headerHeight = 52;
+  static const double headerHeight = 44;
 
   /// Высота одной строки-варианта (используется для оценки места).
-  static const double tileHeight = 64;
+  static const double tileHeight = 48;
 
   /// Оценка высоты окна с [tileCount] строками — для выбора направления.
   static double estimateHeight(int tileCount) =>
@@ -55,7 +55,8 @@ Future<T?> showAnchoredPopover<T>(
     _PopoverRoute<T>(
       anchorRect: origin & box.size,
       screen: MediaQuery.sizeOf(anchor),
-      padding: MediaQuery.paddingOf(anchor),
+      // viewPaddingOf не обнуляется внутри SafeArea, поэтому поповер не залезает под статус-бар.
+      padding: MediaQuery.viewPaddingOf(anchor),
       barrierLabelText:
           MaterialLocalizations.of(anchor).modalBarrierDismissLabel,
       title: title,
@@ -293,10 +294,13 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final width = (constraints.maxWidth - PopoverMetrics.margin * 2)
         .clamp(0.0, PopoverMetrics.width);
+    final maxHeight =
+        (constraints.maxHeight - padding.vertical - PopoverMetrics.margin * 2)
+            .clamp(0.0, constraints.maxHeight);
     return BoxConstraints(
       minWidth: width,
       maxWidth: width,
-      maxHeight: constraints.maxHeight - padding.vertical,
+      maxHeight: maxHeight,
     );
   }
 
@@ -306,15 +310,18 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
       PopoverMetrics.margin,
       size.width - childSize.width - PopoverMetrics.margin,
     );
-    final top = openUp
+    final rawTop = openUp
         ? anchor.top - PopoverMetrics.gap - childSize.height
         : anchor.bottom + PopoverMetrics.gap;
+    final minTop = padding.top + PopoverMetrics.margin;
+    final maxTop = (size.height -
+            padding.bottom -
+            PopoverMetrics.margin -
+            childSize.height)
+        .clamp(minTop, size.height);
     return Offset(
       left,
-      top.clamp(
-        padding.top,
-        size.height - padding.bottom - childSize.height,
-      ),
+      rawTop.clamp(minTop, maxTop),
     );
   }
 
@@ -368,19 +375,20 @@ class _PopoverBody extends StatelessWidget {
               child: Material(
                 type: MaterialType.transparency,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                  padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               title,
-                              style: AppTypography.labelLarge.copyWith(
+                              style: AppTypography.labelMedium.copyWith(
+                                fontSize: 15,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),

@@ -2935,6 +2935,66 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Обновлено: {time}'**
   String subAutoUpdateLastUpdated(String time);
+
+  /// No description provided for @subUpdatedJustNow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено только что'**
+  String get subUpdatedJustNow;
+
+  /// No description provided for @subUpdatedOneMinuteAgo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено минуту назад'**
+  String get subUpdatedOneMinuteAgo;
+
+  /// No description provided for @subUpdatedMinutesAgo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено {minutes, plural, one{{minutes} минуту назад} few{{minutes} минуты назад} many{{minutes} минут назад} other{{minutes} мин. назад}}'**
+  String subUpdatedMinutesAgo(int minutes);
+
+  /// No description provided for @subUpdatedOneHourAgo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено час назад'**
+  String get subUpdatedOneHourAgo;
+
+  /// No description provided for @subUpdatedHoursAgo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено {hours, plural, one{{hours} час назад} few{{hours} часа назад} many{{hours} часов назад} other{{hours} ч. назад}}'**
+  String subUpdatedHoursAgo(int hours);
+
+  /// No description provided for @subUpdatedYesterday.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено вчера'**
+  String get subUpdatedYesterday;
+
+  /// No description provided for @subUpdatedDaysAgo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено {days, plural, one{{days} день назад} few{{days} дня назад} many{{days} дней назад} other{{days} дн. назад}}'**
+  String subUpdatedDaysAgo(int days);
+
+  /// No description provided for @subUpdatedMinutesAgoShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено {minutes} мин назад'**
+  String subUpdatedMinutesAgoShort(int minutes);
+
+  /// No description provided for @subUpdatedHoursAgoShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено {hours} ч назад'**
+  String subUpdatedHoursAgoShort(int hours);
+
+  /// No description provided for @subUpdatedDaysAgoShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено {days} дн назад'**
+  String subUpdatedDaysAgoShort(int days);
 }
 
 class _AppLocalizationsDelegate

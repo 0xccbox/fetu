@@ -76,13 +76,13 @@ void main() {
 
     expect(find.text('Заголовок'), findsOneWidget);
     expect(find.text('Подзаголовок'), findsOneWidget);
-    expect(find.byType(Switch), findsOneWidget);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(find.byType(AppSwitch), findsOneWidget);
+    expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isFalse);
 
     // Тап по строке включает переключатель, окно остаётся открытым.
     await tester.tap(find.text('Переключатель'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isTrue);
     expect(find.text('Заголовок'), findsOneWidget);
 
     // Тап по варианту закрывает окно.
@@ -117,5 +117,113 @@ void main() {
       theme.trackColor!.resolve(<WidgetState>{}),
       isNot(AppColors.brand),
     );
+  });
+
+  testWidgets(
+      'включённый toggle не заливает всю строку зелёным, использует AppSwitch',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: Scaffold(
+          body: Column(
+            children: [
+              PopoverTile.toggle(
+                icon: Icons.wifi,
+                title: 'Умная смена сети',
+                value: true,
+                onChanged: (_) {},
+              ),
+              PopoverTile.option(
+                icon: Icons.check,
+                title: 'Выбранный режим',
+                checked: true,
+                onTap: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(AppSwitch), findsOneWidget);
+    final toggleBox = tester.widget<AnimatedContainer>(
+      find
+          .descendant(
+            of: find.widgetWithText(PopoverTile, 'Умная смена сети'),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first,
+    );
+    expect(
+      (toggleBox.decoration! as BoxDecoration).color,
+      AppColors.transparent,
+    );
+
+    final optionBox = tester.widget<AnimatedContainer>(
+      find
+          .descendant(
+            of: find.widgetWithText(PopoverTile, 'Выбранный режим'),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first,
+    );
+    expect(
+      (optionBox.decoration! as BoxDecoration).color,
+      isNot(AppColors.transparent),
+    );
+  });
+
+  testWidgets('высокий поповер не залезает под статус-бар даже внутри SafeArea',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 620);
+    tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 24);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetViewPadding();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: Scaffold(
+          body: SafeArea(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Builder(
+                builder: (anchor) => TextButton(
+                  onPressed: () => showAnchoredPopover<void>(
+                    anchor,
+                    title: 'Длинный список',
+                    estimatedHeight: PopoverMetrics.estimateHeight(9),
+                    builder: (_) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < 9; i++)
+                          PopoverTile.option(
+                            icon: Icons.schedule_rounded,
+                            title: 'Пункт $i',
+                            checked: i == 0,
+                            onTap: () {},
+                          ),
+                      ],
+                    ),
+                  ),
+                  child: const Text('Открыть'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Открыть'));
+    await tester.pumpAndSettle();
+
+    final titleTop = tester.getTopLeft(find.text('Длинный список')).dy;
+    expect(titleTop, greaterThanOrEqualTo(48 + PopoverMetrics.margin));
   });
 }

@@ -70,7 +70,7 @@ class SettingsScreen extends StatelessWidget {
 
     final divider = Divider(
       height: 1,
-      indent: 70,
+      indent: 62,
       color: theme.dividerColor.withOpacity(0.3),
     );
 
@@ -182,9 +182,8 @@ class SettingsScreen extends StatelessWidget {
                 SettingsSection(title: l10n.settingsSectionAdvanced),
                 SettingsCard(
                   child: SettingsRow(
-                    leading: SettingsIconBadge(
+                    leading: const SettingsIconBadge(
                       icon: Icons.monitor_heart_outlined,
-                      active: realDelay != null,
                     ),
                     title: l10n.settingsDiagnosticsTitle,
                     subtitle: l10n.settingsDiagnosticsSubtitle,

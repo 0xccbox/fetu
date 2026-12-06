@@ -20,7 +20,7 @@ enum ServerRowPosition {
   only;
 
   /// Радиус подсветки активной строки.
-  static const double radius = 18;
+  static const double radius = 14;
 
   /// Рисовать ли разделитель под строкой.
   bool get hasDivider =>
@@ -102,7 +102,7 @@ class ServerSelectionTile extends StatelessWidget {
     final fill = active
         ? brand.withOpacity(0.12)
         : connecting
-            ? AppColors.statusConnecting.withOpacity(0.10)
+            ? brand.withOpacity(0.07)
             : AppColors.transparent;
     final status = active
         ? l10n.homeServerActiveNoPing
@@ -126,20 +126,18 @@ class ServerSelectionTile extends StatelessWidget {
               focusNode: focusNode,
               onTap: onTap,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 64),
+                constraints: const BoxConstraints(minHeight: 50),
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 8),
+                  padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 8, 2),
                   child: Row(
                     children: [
                       _FlagTile(
                         country: node.country,
-                        ringColor: active
-                            ? brand
-                            : connecting
-                                ? AppColors.statusConnecting
-                                : null,
+                        loading: busy || connecting,
+                        loadingColor: brand,
+                        ringColor: highlighted || busy ? brand : null,
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -161,7 +159,8 @@ class ServerSelectionTile extends StatelessWidget {
                               ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.labelLarge.copyWith(
+                              style: AppTypography.labelMedium.copyWith(
+                                fontSize: 15,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -173,9 +172,7 @@ class ServerSelectionTile extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.caption.copyWith(
-                                    color: active
-                                        ? brand
-                                        : AppColors.statusConnecting,
+                                    color: brand,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -187,19 +184,6 @@ class ServerSelectionTile extends StatelessWidget {
                         const SizedBox(width: 8),
                         trailing!,
                       ],
-                      // Индикатор только пока идёт подключение или переключение;
-                      // у активной строки справа остаётся выбор канала.
-                      if (busy || connecting) ...[
-                        const SizedBox(width: 10),
-                        SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: busy ? brand : AppColors.statusConnecting,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
                     ],
                   ),
                 ),
@@ -208,7 +192,7 @@ class ServerSelectionTile extends StatelessWidget {
           ),
           if (position.hasDivider && !highlighted)
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: 70, end: 12),
+              padding: const EdgeInsetsDirectional.only(start: 58, end: 10),
               child: Divider(
                 height: 1,
                 thickness: 1,
@@ -223,29 +207,55 @@ class ServerSelectionTile extends StatelessWidget {
   }
 }
 
-/// Плитка с флагом страны; у активного сервера обведена кольцом статуса.
+/// Плитка с флагом страны; у активного сервера обведена кольцом статуса,
+/// при подключении/переключении показывает компактный спиннер поверх флага,
+/// чтобы правая часть строки не прыгала.
 class _FlagTile extends StatelessWidget {
-  const _FlagTile({required this.country, required this.ringColor});
+  const _FlagTile({
+    required this.country,
+    required this.ringColor,
+    this.loading = false,
+    this.loadingColor,
+  });
 
   final String? country;
   final Color? ringColor;
+  final bool loading;
+  final Color? loadingColor;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final flag = CountryFlag(country: country, size: 19);
     return AnimatedContainer(
       duration: AppMotion.medium,
-      width: 46,
-      height: 46,
+      width: 36,
+      height: 36,
       decoration: BoxDecoration(
         color: scheme.onSurface.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(11),
         border: Border.all(
           color: ringColor?.withOpacity(0.7) ?? AppColors.transparent,
           width: 1.5,
         ),
       ),
-      child: Center(child: CountryFlag(country: country, size: 24)),
+      child: Center(
+        child: loading
+            ? Stack(
+                alignment: Alignment.center,
+                children: [
+                  Opacity(opacity: 0.22, child: flag),
+                  SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: loadingColor ?? scheme.primary,
+                    ),
+                  ),
+                ],
+              )
+            : flag,
+      ),
     );
   }
 }

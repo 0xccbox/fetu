@@ -11,6 +11,8 @@ import '../../subscription/services/node_lookup.dart';
 import '../models/connection_state.dart' as vpn;
 import '../models/server_node.dart' show ProtocolType, ServerNode;
 import 'connection_controller.dart';
+import 'home_quick_actions.dart';
+import 'home_smart_selection.dart';
 import 'node_protocol_chooser.dart';
 import 'node_protocol_preference_controller.dart';
 
@@ -62,6 +64,7 @@ class HomeSelectionController extends ChangeNotifier {
   final ConnectionController connection;
 
   HomeSelection? _selection;
+  String? _selectedProviderKey;
   int _revision = 0;
   bool _disposed = false;
 
@@ -92,9 +95,50 @@ class HomeSelectionController extends ChangeNotifier {
   }
 
   /// Активен ли режим «умного выбора».
-  bool get isSmartActive =>
-      showCurrent &&
-      (connection.isCurrentNodeSmart || _selection?.smart == true);
+  bool get isSmartActive {
+    if (!showCurrent) return false;
+    final selection = _selection;
+    if (selection != null &&
+        !selection.smart &&
+        connection.switchingNodeId != null) {
+      return false;
+    }
+    return connection.isCurrentNodeSmart || selection?.smart == true;
+  }
+
+  /// Причина последнего выбора в активном умном режиме.
+  String? get activeSmartReason =>
+      servers.lastSmartResult?.reasonText ?? connection.currentSmartReason;
+
+  /// Принадлежит ли активный умный режим провайдеру [storageKey] / [subscription].
+  bool isSmartOwner(String storageKey, Subscription? subscription) {
+    if (!isSmartActive) return false;
+    final activeNode = current;
+    if (activeNode != null) {
+      return identical(sourceOf(activeNode), subscription);
+    }
+    if (_selectedProviderKey != null) {
+      return _selectedProviderKey == storageKey;
+    }
+    final smartOwners = providers.all
+        .where(
+          (c) =>
+              !c.isExpired &&
+              (c.subscription?.isSmartSelectionEnabled ?? false),
+        )
+        .toList(growable: false);
+    return smartOwners.length == 1 &&
+        smartOwners.single.storageKey == storageKey;
+  }
+
+  /// Идёт ли подключение в умном режиме именно для этого провайдера.
+  bool isSmartConnectingFor(String storageKey, Subscription? subscription) {
+    final chosen = _selection;
+    if (chosen == null || !chosen.smart) return false;
+    return _selectedProviderKey != null
+        ? _selectedProviderKey == storageKey
+        : identical(subscription, chosen.source);
+  }
 
   /// Подписка, которой принадлежит [node].
   Subscription? sourceOf(SubscriptionNode node) {
@@ -194,74 +238,36 @@ class HomeSelectionController extends ChangeNotifier {
   /// Returns: `true`, если туннель перешёл в активное состояние.
   Future<bool> quickConnect({
     Duration settleTimeout = NotificationConstants.quickActionConnectTimeout,
-  }) async {
-    if (connection.state.isActive) return true;
-    if (connection.state.isTransitioning) {
-      return _waitForConnectSettle(settleTimeout);
-    }
-    final node = _selection?.node ?? _defaultNode();
-    if (node == null) return false;
-    await connectTo(node);
-    if (!_disposed && connection.state.isTransitioning) {
-      return _waitForConnectSettle(settleTimeout);
-    }
-    return connection.state.isActive;
-  }
-
-  Future<bool> _waitForConnectSettle(Duration timeout) async {
-    if (!connection.state.isTransitioning) return connection.state.isActive;
-    final settled = Completer<bool>();
-    void onConnectionChanged() {
-      if (_disposed) {
-        if (!settled.isCompleted) settled.complete(false);
-        return;
-      }
-      if (!connection.state.isTransitioning && !settled.isCompleted) {
-        settled.complete(connection.state.isActive);
-      }
-    }
-
-    connection.addListener(onConnectionChanged);
-    try {
-      return await settled.future.timeout(timeout);
-    } on TimeoutException {
-      return connection.state.isActive;
-    } finally {
-      connection.removeListener(onConnectionChanged);
-    }
-  }
+  }) =>
+      HomeQuickActions(connection: connection).quickConnect(
+        resolveNode: () => _selection?.node ?? _defaultNode(),
+        connectTo: connectTo,
+        isDisposed: () => _disposed,
+        settleTimeout: settleTimeout,
+      );
 
   /// Возвращает канал активного сервера в режим «Авто» (кнопка в шторке).
   ///
   /// Returns: `true`, если режим применён.
-  Future<bool> quickSetAuto() async {
-    final node = current ?? _runningNode();
-    if (node == null || protocolForNode(node) == null) return false;
-    await chooseProtocol(node, null);
-    return protocolForNode(node) == null;
-  }
+  Future<bool> quickSetAuto() =>
+      HomeQuickActions(connection: connection).quickSetAuto(
+        node: current ?? _runningNode(),
+        currentPreference: protocolForNode,
+        chooseProtocol: chooseProtocol,
+      );
 
   /// Переключает канал активного сервера по быстрому действию из шторки.
   ///
   /// [protocolName] — `'auto'` (или `null`) для автовыбора, либо имя
   /// значения [ProtocolType]. Returns: `true`, если выбор применён.
-  Future<bool> quickSetProtocol(String? protocolName) async {
-    final node = current ?? _runningNode();
-    if (node == null) return false;
-    final isAuto =
-        protocolName == null || protocolName.isEmpty || protocolName == 'auto';
-    if (isAuto) return protocolForNode(node) == null || await quickSetAuto();
-    final matches =
-        node.supportedProtocolTypes.where((p) => p.name == protocolName);
-    if (matches.isEmpty) return false;
-    final target = matches.first;
-    if (protocolForNode(node) == target &&
-        connection.currentNode?.protocol == target) {
-      return true;
-    }
-    await chooseProtocol(node, target);
-    return protocolForNode(node) == target;
-  }
+  Future<bool> quickSetProtocol(String? protocolName) =>
+      HomeQuickActions(connection: connection).quickSetProtocol(
+        protocolName: protocolName,
+        node: current ?? _runningNode(),
+        currentPreference: protocolForNode,
+        chooseProtocol: chooseProtocol,
+        setAuto: quickSetAuto,
+      );
 
   /// Активный узел, найденный по id/имени/стране, когда карточка запуска
   /// неизвестна (например, после пересоздания Activity при живом туннеле).
@@ -291,63 +297,35 @@ class HomeSelectionController extends ChangeNotifier {
   }
 
   /// Кнопка «Умный выбор»: отключает текущий умный выбор или подбирает сервер.
-  Future<SmartSelectOutcome> smartSelect(Subscription source) async {
-    if (servers.isMeasuring || !canSelect(source)) {
-      return SmartSelectOutcome.ignored;
-    }
+  Future<SmartSelectOutcome> smartSelect(Subscription source) {
     final revision = _revision;
-    if (!connection.state.isActive) {
-      connection.setPreparing(true);
-    }
-    SubscriptionNode? best;
-    try {
-      best = await servers.selectSmartServerWithContext(
-        subscription: source,
-        forceRefresh: connection.state.isActive,
-        currentServerId: connection.currentNode?.id,
-        currentProtocol: connection.currentNode?.protocol,
-        currentRelayId: connection.currentRelayNode?.id,
-      );
-    } catch (error) {
-      if (kDebugMode) {
-        debugPrint(
-          '[HomeSelectionController] Smart selection failed: '
-          '${error.runtimeType}',
-        );
-      }
-    }
-    // Сетевой замер не должен переопределять более свежий ручной выбор.
-    if (_disposed || _revision != revision || !canSelect(source)) {
-      if (!_disposed && _revision == revision) {
-        connection.setPreparing(false);
-      }
-      return SmartSelectOutcome.ignored;
-    }
-    if (best == null) {
-      connection.setPreparing(false);
-      return SmartSelectOutcome.unavailable;
-    }
-    // Подсказки канала и релея от бэкенда — первыми кандидатами подключения.
-    final result = servers.lastSmartResult;
-    final hint = result?.protocolHint;
-    final relayHint = result?.relayHint;
-    if (connection.state.isActive) {
-      connection.setPreparing(false);
-      select(best, smart: true, protocol: hint, relayHint: relayHint);
-    } else {
-      unawaited(
-        connectTo(best, smart: true, protocol: hint, relayHint: relayHint),
-      );
-    }
-    return SmartSelectOutcome.applied;
+    return HomeSmartSelection(servers: servers, connection: connection).select(
+      source: source,
+      isAllowed: () => canSelect(source),
+      isStale: () => _disposed || _revision != revision,
+      onConnectedSwitch: (best, {protocol, relayHint, smartReason}) => select(
+        best,
+        smart: true,
+        protocol: protocol,
+        relayHint: relayHint,
+        smartReason: smartReason,
+      ),
+      onConnectNew: (best, {protocol, relayHint, smartReason}) => connectTo(
+        best,
+        smart: true,
+        protocol: protocol,
+        relayHint: relayHint,
+        smartReason: smartReason,
+      ),
+    );
   }
 
   /// Нажатие на карточку умного выбора провайдера.
   ///
   /// Если умный выбор уже активен для этого провайдера — отключает туннель.
   Future<SmartSelectOutcome> onSmartTap(Subscription source) async {
-    final active = current;
-    if (active != null && sourceOf(active) == source && isSmartActive) {
+    final ownerKey = providers.ownerOf(source)?.storageKey ?? '';
+    if (isSmartOwner(ownerKey, source)) {
       await connection.toggle();
       return SmartSelectOutcome.ignored;
     }
@@ -360,6 +338,7 @@ class HomeSelectionController extends ChangeNotifier {
     bool smart = false,
     ProtocolType? protocol,
     String? relayHint,
+    String? smartReason,
   }) {
     final source = sourceOf(node);
     if (source == null || !canSelect(source)) return;
@@ -369,7 +348,14 @@ class HomeSelectionController extends ChangeNotifier {
     }
     _pin(source, node, smart, protocol);
     if (active) {
-      unawaited(_switchToNode(node, smart: smart, relayHint: relayHint));
+      unawaited(
+        _switchToNode(
+          node,
+          smart: smart,
+          relayHint: relayHint,
+          smartReason: smartReason,
+        ),
+      );
     }
   }
 
@@ -379,6 +365,7 @@ class HomeSelectionController extends ChangeNotifier {
     bool smart = false,
     ProtocolType? protocol,
     String? relayHint,
+    String? smartReason,
   }) async {
     final source = sourceOf(node);
     if (source == null || !canSelect(source)) {
@@ -405,9 +392,14 @@ class HomeSelectionController extends ChangeNotifier {
         resolveCandidates: candidates.isNotEmpty
             ? () => candidates
             : node.toProtocolCandidates,
-        resolveRelays: () => _relaysFor(source, node, relayHint: relayHint),
+        resolveRelays: () => HomeSmartSelection.relaysFor(
+          source,
+          node,
+          relayHint: relayHint,
+        ),
         origin: node,
         isSmart: smart,
+        smartReason: smartReason,
       );
     } finally {
       if (!_disposed && _revision == revision) {
@@ -423,6 +415,7 @@ class HomeSelectionController extends ChangeNotifier {
     ProtocolType? protocol,
   ) {
     _revision++;
+    _selectedProviderKey = providers.ownerOf(source)?.storageKey;
     _selection = (
       source: source,
       node: node,
@@ -436,6 +429,7 @@ class HomeSelectionController extends ChangeNotifier {
     SubscriptionNode node, {
     bool smart = false,
     String? relayHint,
+    String? smartReason,
   }) async {
     // Ревизия фиксируется до сетевого зонда «Авто»: если пользователь успел
     // выбрать другой узел, устаревшее переключение отменяется.
@@ -453,29 +447,18 @@ class HomeSelectionController extends ChangeNotifier {
       fallbackNodes: candidates.skip(1).toList(growable: false),
       relayCandidates: source == null
           ? const []
-          : _relaysFor(source, node, relayHint: relayHint),
+          : HomeSmartSelection.relaysFor(source, node, relayHint: relayHint),
       origin: node,
       isSmart: smart,
+      smartReason: smartReason,
     );
-    if (switched) await servers.rememberServer(node);
-  }
-
-  static List<ServerNode> _relaysFor(
-    Subscription source,
-    SubscriptionNode node, {
-    String? relayHint,
-  }) {
-    final relays = source.resolveRelayCandidates(node);
-    if (relayHint == null || relayHint.isEmpty || relays.length < 2) {
-      return relays;
+    if (switched) {
+      await servers.rememberServer(node);
+    } else if (!_disposed && _revision == revision) {
+      _selection = null;
+      _selectedProviderKey = null;
+      notifyListeners();
     }
-    final index = relays.indexWhere((relay) => relay.id == relayHint);
-    if (index <= 0) return relays;
-    return List.unmodifiable([
-      relays[index],
-      for (var i = 0; i < relays.length; i++)
-        if (i != index) relays[i],
-    ]);
   }
 
   @override

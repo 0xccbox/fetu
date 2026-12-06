@@ -41,15 +41,16 @@ class SettingsRow extends StatelessWidget {
       child: ListTile(
         onTap: onTap,
         leading: leading,
-        // Единая высота всех рядов настроек (с описанием и без).
-        minTileHeight: 68,
+        // Единая компактная высота всех рядов настроек (с описанием и без).
+        minTileHeight: 58,
         title: Text(
           title,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: AppTypography.labelLarge.copyWith(
+          style: AppTypography.labelMedium.copyWith(
+            fontSize: 15,
             color: textPrimary,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
         subtitle: subtitle == null
@@ -58,16 +59,16 @@ class SettingsRow extends StatelessWidget {
                 subtitle!,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.caption.copyWith(color: textSecondary),
+                style: AppTypography.bodySmall.copyWith(color: textSecondary),
               ),
         trailing: onTap != null && trailing == null
             ? Icon(
                 Icons.chevron_right_rounded,
                 color: textSecondary,
-                size: 22,
+                size: 20,
               )
             : trailing,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       ),
     );
   }

@@ -556,5 +556,21 @@
   "subAutoUpdate24hShort": "24 ч",
   "subAutoUpdate24hTitle": "Каждые 24 часа",
   "subAutoUpdateLastUpdated": "Обновлено: {time}",
-  "@subAutoUpdateLastUpdated": { "placeholders": { "time": { "type": "String" } } }
+  "@subAutoUpdateLastUpdated": { "placeholders": { "time": { "type": "String" } } },
+  "subUpdatedJustNow": "Обновлено только что",
+  "subUpdatedOneMinuteAgo": "Обновлено минуту назад",
+  "subUpdatedMinutesAgo": "Обновлено {minutes, plural, one{{minutes} минуту назад} few{{minutes} минуты назад} many{{minutes} минут назад} other{{minutes} мин. назад}}",
+  "@subUpdatedMinutesAgo": { "placeholders": { "minutes": { "type": "int" } } },
+  "subUpdatedOneHourAgo": "Обновлено час назад",
+  "subUpdatedHoursAgo": "Обновлено {hours, plural, one{{hours} час назад} few{{hours} часа назад} many{{hours} часов назад} other{{hours} ч. назад}}",
+  "@subUpdatedHoursAgo": { "placeholders": { "hours": { "type": "int" } } },
+  "subUpdatedYesterday": "Обновлено вчера",
+  "subUpdatedDaysAgo": "Обновлено {days, plural, one{{days} день назад} few{{days} дня назад} many{{days} дней назад} other{{days} дн. назад}}",
+  "@subUpdatedDaysAgo": { "placeholders": { "days": { "type": "int" } } },
+  "subUpdatedMinutesAgoShort": "Обновлено {minutes} мин назад",
+  "@subUpdatedMinutesAgoShort": { "placeholders": { "minutes": { "type": "int" } } },
+  "subUpdatedHoursAgoShort": "Обновлено {hours} ч назад",
+  "@subUpdatedHoursAgoShort": { "placeholders": { "hours": { "type": "int" } } },
+  "subUpdatedDaysAgoShort": "Обновлено {days} дн назад",
+  "@subUpdatedDaysAgoShort": { "placeholders": { "days": { "type": "int" } } }
 }

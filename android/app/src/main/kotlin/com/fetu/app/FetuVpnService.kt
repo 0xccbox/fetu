@@ -173,7 +173,7 @@ class FetuVpnService : VpnService() {
                     stopTunnelLocked(updateToDisconnected = true)
                     configVault?.clear()
                     lastGoodConfig = null
-                    stopSelf()
+                    stopSelf(startId)
                 }
                 return START_NOT_STICKY
             }
@@ -480,7 +480,10 @@ class FetuVpnService : VpnService() {
         notifications.stop()
         try {
             val future = serviceExecutor.submit {
-                stopTunnelLocked(updateToDisconnected = currentStatus != "error")
+                stopTunnelLocked(
+                    updateToDisconnected = currentStatus != "error" &&
+                        currentStatus != "disconnected",
+                )
             }
             future.get(2, java.util.concurrent.TimeUnit.SECONDS)
         } catch (_: Exception) {
@@ -561,6 +564,14 @@ class FetuVpnService : VpnService() {
 
         val currentStatus: String
             get() = statusRef.get()
+
+        fun notifyDisconnectedIfIdle() {
+            if (statusRef.get() == "disconnected") {
+                activeNodeName = ""
+                onStatusChanged?.invoke("disconnected")
+                appContext?.let { QuickAccess.onStateChanged(it) }
+            }
+        }
 
         fun currentMetricsMap(): Map<String, Any> = latestMetrics.get()
 

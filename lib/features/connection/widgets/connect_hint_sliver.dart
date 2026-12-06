@@ -37,7 +37,10 @@ class ConnectHintBanner extends StatelessWidget {
     if (connected || !hasServers) {
       return const SizedBox.shrink();
     }
-    return _HintCard(onDismiss: settings.markConnectHintSeen);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 6),
+      child: _HintCard(onDismiss: settings.markConnectHintSeen),
+    );
   }
 }
 

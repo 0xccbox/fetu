@@ -63,6 +63,7 @@ class HomeProviderSection extends StatelessWidget {
         c.switchingNodeId,
         c.currentNodeOrigin,
         c.isCurrentNodeSmart,
+        c.currentSmartReason,
         c.currentNode?.protocol,
       ),
     );
@@ -87,12 +88,10 @@ class HomeProviderSection extends StatelessWidget {
             subscription != null && selection.canSelect(subscription);
         final providerMessage = subscription?.providerMessage;
         final links = ProviderLinksBar.forBranding(subscription?.branding);
-        final isThisProviderActive =
-            current != null && selection.sourceOf(current) == subscription;
-        final isSmartSource = (isThisProviderActive && isSmartActive) ||
-            ((state == vpn.ConnectionState.connecting || preparing) &&
-                chosen?.smart == true &&
-                identical(subscription, chosen?.source));
+        final isSmartSource =
+            selection.isSmartOwner(c.storageKey, subscription) ||
+                ((state == vpn.ConnectionState.connecting || preparing) &&
+                    selection.isSmartConnectingFor(c.storageKey, subscription));
         final isSmartConnected =
             state == vpn.ConnectionState.connected && isSmartSource;
         final isSmartConnecting =
@@ -105,9 +104,8 @@ class HomeProviderSection extends StatelessWidget {
                 isSelected: isSmartConnected,
                 isConnecting: isSmartConnecting,
                 isLoading: servers.isMeasuring,
-                statusText: isSmartConnected
-                    ? servers.lastSmartResult?.reasonText
-                    : null,
+                statusText:
+                    isSmartConnected ? selection.activeSmartReason : null,
                 activeServerName: isSmartConnected && current != null
                     ? serverDisplayName(current)
                     : null,
@@ -127,6 +125,8 @@ class HomeProviderSection extends StatelessWidget {
               ? ProviderLinksBar(message: providerMessage, links: links)
               : null,
           updateStatus: subscriptionUpdateStatusMessage(l10n, c.refreshStatus),
+          hasUpdateError: c.refreshStatus?.error != null,
+          lastUpdatedAt: c.lastUpdatedAt,
           subscription: subscription,
           activeNode: isSmartActive ? null : current,
           selectedNode: (state == vpn.ConnectionState.connecting &&

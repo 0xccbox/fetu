@@ -35,14 +35,14 @@ class StatusDashboardCard extends StatelessWidget {
 
     final borderColor = switch (tone) {
       StatusTone.on => brand.withOpacity(0.55),
-      StatusTone.progress => AppColors.statusConnecting.withOpacity(0.55),
+      StatusTone.progress => brand.withOpacity(0.40),
       StatusTone.error => scheme.error.withOpacity(0.55),
       StatusTone.off => scheme.outlineVariant.withOpacity(0.35),
     };
 
     final fillColor = switch (tone) {
       StatusTone.on => brand.withOpacity(0.06),
-      StatusTone.progress => AppColors.statusConnecting.withOpacity(0.06),
+      StatusTone.progress => brand.withOpacity(0.04),
       StatusTone.error => scheme.error.withOpacity(0.06),
       StatusTone.off => scheme.onSurface.withOpacity(0.03),
     };

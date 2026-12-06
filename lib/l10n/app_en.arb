@@ -499,5 +499,15 @@
   "subAutoUpdate12hTitle": "Every 12 hours",
   "subAutoUpdate24hShort": "24h",
   "subAutoUpdate24hTitle": "Every 24 hours",
-  "subAutoUpdateLastUpdated": "Updated: {time}"
+  "subAutoUpdateLastUpdated": "Updated: {time}",
+  "subUpdatedJustNow": "Updated just now",
+  "subUpdatedOneMinuteAgo": "Updated 1 minute ago",
+  "subUpdatedMinutesAgo": "Updated {minutes, plural, one{{minutes} minute ago} other{{minutes} minutes ago}}",
+  "subUpdatedOneHourAgo": "Updated 1 hour ago",
+  "subUpdatedHoursAgo": "Updated {hours, plural, one{{hours} hour ago} other{{hours} hours ago}}",
+  "subUpdatedYesterday": "Updated yesterday",
+  "subUpdatedDaysAgo": "Updated {days, plural, one{{days} day ago} other{{days} days ago}}",
+  "subUpdatedMinutesAgoShort": "Updated {minutes} min ago",
+  "subUpdatedHoursAgoShort": "Updated {hours} hr ago",
+  "subUpdatedDaysAgoShort": "Updated {days}d ago"
 }

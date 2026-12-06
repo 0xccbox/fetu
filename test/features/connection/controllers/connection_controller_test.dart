@@ -65,6 +65,8 @@ class _StateChangingSession extends VpnConnectionService {
     ServerNode node, {
     List<ServerNode> fallbackNodes = const <ServerNode>[],
     List<ServerNode> relayCandidates = const <ServerNode>[],
+    bool isSmart = false,
+    String? smartReason,
   }) async {
     _node = node;
   }
@@ -74,6 +76,8 @@ class _StateChangingSession extends VpnConnectionService {
     ServerNode node, {
     List<ServerNode> fallbackNodes = const <ServerNode>[],
     List<ServerNode> relayCandidates = const <ServerNode>[],
+    bool isSmart = false,
+    String? smartReason,
   }) async {
     _node = null;
   }
@@ -96,6 +100,8 @@ class _OriginSession extends VpnConnectionService {
     ServerNode node, {
     List<ServerNode> fallbackNodes = const <ServerNode>[],
     List<ServerNode> relayCandidates = const <ServerNode>[],
+    bool isSmart = false,
+    String? smartReason,
   }) async {
     _node = node;
   }

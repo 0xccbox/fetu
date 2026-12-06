@@ -73,6 +73,8 @@ class TunnelStatusCoordinator {
   bool _pendingRulesFlush = false;
   bool _preserveErrorOnDisconnect = false;
   bool _recoveryVerificationPending = false;
+  bool _isSmartSession = false;
+  String? _smartReason;
   int _verificationGeneration = 0;
   int _stateGeneration = 0;
 
@@ -87,6 +89,18 @@ class TunnelStatusCoordinator {
 
   /// Последний замер задержки через туннель, мс.
   int? get measuredLatency => _measuredLatency;
+
+  /// Запущена ли активная сессия через «Умный выбор сервера».
+  bool get isSmartSession => _isSmartSession;
+
+  /// Причина выбора сервера в активной умной сессии (если передана провайдером).
+  String? get smartReason => _smartReason;
+
+  /// Фиксирует метаданные умного выбора для текущей сессии.
+  void setSmartSession({required bool isSmart, String? reason}) {
+    _isSmartSession = isSmart;
+    _smartReason = isSmart ? reason : null;
+  }
 
   /// Длительность активной сессии в секундах (0 — туннеля нет).
   int get connectionDurationSeconds => _connectionStart == null
@@ -169,6 +183,8 @@ class TunnelStatusCoordinator {
       if (nextState == ConnectionState.disconnected) {
         _connectionStart = null;
         _pendingRulesFlush = false;
+        _isSmartSession = false;
+        _smartReason = null;
         unawaited(_sessionMemory?.clear());
       }
     }
@@ -193,8 +209,8 @@ class TunnelStatusCoordinator {
 
   /// Синхронизирует состояние при старте сервиса.
   ///
-  /// Сначала восстанавливает узел (по живому VPN), потом публикует статус:
-  /// слушатели stateStream увидят уже актуальный currentNode.
+  /// Сначала восстанавливает узел (по живому или стартующему VPN), потом
+  /// публикует статус: слушатели stateStream увидят уже актуальный currentNode.
   Future<void> syncInitialState(VpnMethodChannel channel) async {
     final startGen = _stateGeneration;
     try {
@@ -203,14 +219,15 @@ class TunnelStatusCoordinator {
           _current != ConnectionState.disconnected) {
         return;
       }
-      final restored =
-          status == NativeVpnStatus.connected && await _restoreSession();
+      final shouldRestore = status == NativeVpnStatus.connected ||
+          status == NativeVpnStatus.connecting;
+      final restored = shouldRestore && await _restoreSession();
       if (_stateGeneration != startGen ||
           _current != ConnectionState.disconnected) {
         return;
       }
       set(ConnectionNativeEvents.mapNativeStatus(status));
-      if (restored) {
+      if (restored && status == NativeVpnStatus.connected) {
         _connectionStart = DateTime.now();
         _latencySampler.start();
       }
@@ -218,6 +235,47 @@ class TunnelStatusCoordinator {
       if (kDebugMode) debugPrint('[TunnelStatus] Initial state sync skipped');
     }
   }
+
+  /// Повторно сверяет состояние с нативным сервисом (например, при возврате из фона).
+  ///
+  /// Returns: `true`, если состояние или восстановленная сессия изменились.
+  Future<bool> syncWithNativeState(VpnMethodChannel channel) async {
+    final startGen = _stateGeneration;
+    try {
+      final status = await channel.getStatus();
+      if (_stateGeneration != startGen) return false;
+      final mapped = ConnectionNativeEvents.mapNativeStatus(status);
+      if (mapped == _current) {
+        if ((mapped == ConnectionState.connected ||
+                mapped == ConnectionState.connecting) &&
+            _snapshotProvider() == null) {
+          final restored = await _restoreSession();
+          if (_stateGeneration == startGen &&
+              restored &&
+              mapped == ConnectionState.connected) {
+            _connectionStart ??= DateTime.now();
+            _latencySampler.start();
+          }
+          return restored;
+        }
+        return false;
+      }
+      if (mapped == ConnectionState.connected ||
+          mapped == ConnectionState.connecting) {
+        if (_snapshotProvider() == null) {
+          await _restoreSession();
+          if (_stateGeneration != startGen) return false;
+        }
+      }
+      handleNativeState(mapped);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Сохраняет снимок текущей сессии в персистентное хранилище.
+  Future<void> persistSession() => _persistSession();
 
   /// Освобождает ресурсы.
   void dispose() {
@@ -341,6 +399,8 @@ class TunnelStatusCoordinator {
     if (memory == null) return false;
     final record = await memory.load();
     if (record == null) return false;
+    _isSmartSession = record.isSmart;
+    _smartReason = record.smartReason;
     _sessionRestorer(record);
     return true;
   }

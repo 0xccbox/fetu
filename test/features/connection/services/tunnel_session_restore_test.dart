@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
+import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/tunnel_connectivity_verifier.dart';
@@ -41,6 +45,32 @@ class _FakeStorage implements KeyValueStorage {
   @override
   Future<void> delete({required String key}) async {
     _map.remove(key);
+  }
+}
+
+/// Расширенный mock-канал для симуляции состояний `connecting` и внешнего отключения.
+class _LifecycleVpnChannel extends MockVpnMethodChannel {
+  NativeVpnStatus overrideStatus = NativeVpnStatus.disconnected;
+  bool useOverride = false;
+  final _extraStatus = StreamController<NativeVpnStatus>.broadcast();
+
+  @override
+  Stream<NativeVpnStatus> get statusStream => _extraStatus.stream;
+
+  @override
+  Future<NativeVpnStatus> getStatus() async =>
+      useOverride ? overrideStatus : await super.getStatus();
+
+  void emitStatus(NativeVpnStatus status) {
+    overrideStatus = status;
+    useOverride = true;
+    _extraStatus.add(status);
+  }
+
+  @override
+  void dispose() {
+    unawaited(_extraStatus.close());
+    super.dispose();
   }
 }
 
@@ -95,9 +125,29 @@ void main() {
       expect(record.candidates, hasLength(1));
       expect(record.relay?.id, _relay.id);
       expect(record.relayCandidates, hasLength(1));
+      expect(record.isSmart, isFalse);
+      expect(record.smartReason, isNull);
 
       await memory.clear();
       expect(await memory.load(), isNull);
+    });
+
+    test('save/load сохраняет isSmart и smartReason', () async {
+      final storage = _FakeStorage();
+      final memory = TunnelSessionMemory(storage: storage);
+
+      await memory.save(
+        const TunnelSessionRecord(
+          node: _node,
+          candidates: [_node],
+          isSmart: true,
+          smartReason: 'Свободнее на 40%',
+        ),
+      );
+      final record = await memory.load();
+
+      expect(record?.isSmart, isTrue);
+      expect(record?.smartReason, 'Свободнее на 40%');
     });
 
     test('битая запись не ломает восстановление', () async {
@@ -258,6 +308,125 @@ void main() {
       await pumpEventQueue();
 
       expect(await memory.load(), isNull);
+      service.dispose();
+    });
+
+    test('умный режим и причина переживают рестарт и live switch', () async {
+      const secondNode = ServerNode(
+        id: 'node-b',
+        name: 'B',
+        countryCode: 'FI',
+        address: '127.0.0.2',
+        protocol: ProtocolType.hysteria2,
+        config: {'port': 443, 'password': 'hy2-password'},
+      );
+      final first = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+        sessionMemory: memory,
+      );
+      await first.connect(
+        _node,
+        isSmart: true,
+        smartReason: 'Меньше загрузка',
+      );
+      await pumpEventQueue();
+      await first.switchNode(
+        secondNode,
+        isSmart: true,
+        smartReason: 'Свободнее на 40%',
+      );
+      await pumpEventQueue();
+      first.dispose();
+
+      final second = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+        sessionMemory: memory,
+      );
+      final controller = ConnectionController(second);
+      await pumpEventQueue();
+
+      expect(controller.state, ConnectionState.connected);
+      expect(controller.currentNode?.id, secondNode.id);
+      expect(controller.isCurrentNodeSmart, isTrue);
+      expect(controller.currentSmartReason, 'Свободнее на 40%');
+      controller.dispose();
+    });
+
+    test(
+        'восстанавливает узел и умный режим, если нативный сервис в connecting',
+        () async {
+      await memory.save(
+        const TunnelSessionRecord(
+          node: _node,
+          candidates: [_node],
+          isSmart: true,
+          smartReason: 'Автовыбор',
+        ),
+      );
+      final lifecycleChannel = _LifecycleVpnChannel()
+        ..overrideStatus = NativeVpnStatus.connecting
+        ..useOverride = true;
+      addTearDown(lifecycleChannel.dispose);
+
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: lifecycleChannel,
+        sessionMemory: memory,
+      );
+      await pumpEventQueue();
+
+      expect(service.currentState, ConnectionState.connecting);
+      expect(service.currentNode?.id, _node.id);
+      expect(service.isSmartSession, isTrue);
+
+      lifecycleChannel.emitStatus(NativeVpnStatus.connected);
+      await pumpEventQueue();
+
+      expect(service.currentState, ConnectionState.connected);
+      expect(service.currentNode?.id, _node.id);
+      expect(service.isSmartSession, isTrue);
+      expect(service.smartReason, 'Автовыбор');
+      service.dispose();
+    });
+
+    test('syncWithNativeState подтягивает отключение и восстановление',
+        () async {
+      final lifecycleChannel = _LifecycleVpnChannel();
+      addTearDown(lifecycleChannel.dispose);
+      await memory.save(
+        const TunnelSessionRecord(
+          node: _node,
+          candidates: [_node],
+          isSmart: true,
+        ),
+      );
+
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: lifecycleChannel,
+        sessionMemory: memory,
+      );
+      await pumpEventQueue();
+      expect(service.currentState, ConnectionState.disconnected);
+
+      // Имитируем подключение в фоне (например, из плитки/сервиса),
+      // когда UI не получил событие.
+      lifecycleChannel
+        ..overrideStatus = NativeVpnStatus.connected
+        ..useOverride = true;
+      final syncedConnect = await service.syncWithNativeState();
+      expect(syncedConnect, isTrue);
+      expect(service.currentState, ConnectionState.connected);
+      expect(service.currentNode?.id, _node.id);
+      expect(service.isSmartSession, isTrue);
+
+      // Имитируем внешнее отключение из шторки без события.
+      lifecycleChannel.overrideStatus = NativeVpnStatus.disconnected;
+      final syncedDisconnect = await service.syncWithNativeState();
+      expect(syncedDisconnect, isTrue);
+      expect(service.currentState, ConnectionState.disconnected);
       service.dispose();
     });
   });

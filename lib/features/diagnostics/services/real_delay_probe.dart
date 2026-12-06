@@ -52,6 +52,9 @@ class RealDelayProbe {
           connectTimeout: timeout,
           receiveTimeout: timeout,
           sendTimeout: timeout,
+          // Зонд не должен переиспользовать старые keep-alive сокеты после переподключения VPN.
+          persistentConnection: false,
+          headers: const {'Connection': 'close'},
           // Real-Delay-канон: успешным считается ответ 204 No Content.
           validateStatus: (status) => status == 204 || status == 200,
         ),

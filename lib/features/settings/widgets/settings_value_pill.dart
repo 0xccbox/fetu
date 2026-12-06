@@ -53,19 +53,19 @@ class SettingsValuePill extends StatelessWidget {
                   HapticFeedback.selectionClick();
                   onTap!();
                 },
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           child: AnimatedContainer(
             duration: AppMotion.standard,
-            padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 6, 6),
+            padding: const EdgeInsetsDirectional.fromSTEB(9, 4, 5, 4),
             decoration: BoxDecoration(
               color: active
-                  ? tint.withOpacity(0.12)
+                  ? tint.withOpacity(0.10)
                   : scheme.onSurface.withOpacity(0.07),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: ConstrainedBox(
               // Единая минимальная ширина капсул; длинное значение сокращается «…».
-              constraints: const BoxConstraints(minWidth: 84, maxWidth: 200),
+              constraints: const BoxConstraints(minWidth: 74, maxWidth: 180),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -81,7 +81,7 @@ class SettingsValuePill extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (icon != null) Icon(icon, size: 16, color: tint),
+                  if (icon != null) Icon(icon, size: 15, color: tint),
                 ],
               ),
             ),

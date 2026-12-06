@@ -84,9 +84,8 @@ class _ShellAccessRowsState extends State<ShellAccessRows>
         return Column(
           children: [
             SettingsRow(
-              leading: SettingsIconBadge(
+              leading: const SettingsIconBadge(
                 icon: Icons.notifications_active_outlined,
-                active: enabled,
               ),
               title: l10n.settingsNotificationsTitle,
               subtitle: l10n.settingsNotificationsSubtitle,
@@ -102,9 +101,8 @@ class _ShellAccessRowsState extends State<ShellAccessRows>
             ),
             widget.divider,
             SettingsRow(
-              leading: SettingsIconBadge(
+              leading: const SettingsIconBadge(
                 icon: Icons.widgets_outlined,
-                active: tileAdded,
               ),
               title: l10n.settingsQuickTileTitle,
               subtitle: l10n.settingsQuickTileSubtitle,

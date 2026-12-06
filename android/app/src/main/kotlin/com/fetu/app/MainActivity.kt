@@ -132,6 +132,7 @@ class MainActivity : FlutterActivity() {
 
                 "disconnect" -> {
                     if (FetuVpnService.currentStatus == "disconnected") {
+                        FetuVpnService.notifyDisconnectedIfIdle()
                         result.success(null)
                     } else if (dispatchToService(FetuVpnService.ACTION_DISCONNECT, null)) {
                         result.success(null)

@@ -48,18 +48,26 @@ final class HttpConnectionPool {
         ..autoUncompress = true,
     );
 
-    // Логирование только в debug и без заголовков/URL запроса: в заголовках
-    // и адресах подписки лежат ключи (правило 16 AGENTS.md).
+    // Логирование только в debug и без URL/заголовков/токенов запроса:
+    // в адресах подписки лежат ключи доступа (правило 16 AGENTS.md).
     if (kDebugMode) {
       _client.interceptors.add(
-        LogInterceptor(
-          request: false,
-          requestHeader: false,
-          requestBody: false,
-          responseHeader: false,
-          responseBody: false,
-          error: true,
-          logPrint: (obj) => debugPrint('[HttpConnectionPool] $obj'),
+        InterceptorsWrapper(
+          onResponse: (response, handler) {
+            debugPrint(
+              '[HttpConnectionPool] ${response.requestOptions.method} '
+              '-> ${response.statusCode}',
+            );
+            handler.next(response);
+          },
+          onError: (error, handler) {
+            debugPrint(
+              '[HttpConnectionPool] ${error.requestOptions.method} '
+              'failed: ${error.type.name}'
+              '${error.response?.statusCode != null ? ' (${error.response!.statusCode})' : ''}',
+            );
+            handler.next(error);
+          },
         ),
       );
     }

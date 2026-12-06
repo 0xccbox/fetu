@@ -11,7 +11,7 @@ import '../models/connection_state.dart' as vpn;
 
 /// Смысловой тон статуса: определяет цвет индикатора и текста.
 ///
-/// Одна суть — один цвет: «защищено» — бренд-акцент, «в процессе» — янтарь,
+/// Одна суть — один цвет: «защищено» и «подключается» — бренд-акцент,
 /// «выключено» — нейтральный slate, красный — только ошибка.
 enum StatusTone {
   /// Туннель выключен.
@@ -28,8 +28,9 @@ enum StatusTone {
 
   /// Цвет тона в текущей теме.
   Color color(ThemeData theme) => switch (this) {
-        StatusTone.on => AppColors.brandFor(theme.brightness),
-        StatusTone.progress => AppColors.statusConnecting,
+        StatusTone.on ||
+        StatusTone.progress =>
+          AppColors.brandFor(theme.brightness),
         StatusTone.error => theme.colorScheme.error,
         StatusTone.off => theme.colorScheme.onSurfaceVariant,
       };

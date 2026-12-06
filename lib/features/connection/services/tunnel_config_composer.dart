@@ -10,6 +10,15 @@ import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import 'singbox_config_generator.dart';
 
+/// Провайдер текущих правил раздельного туннелирования.
+typedef SplitRulesProvider = List<SplitRule> Function();
+
+/// Провайдер текущих кэшированных `.srs`-наборов правил.
+typedef RuleSetsProvider = List<LocalRuleSetRef> Function();
+
+/// Провайдер полного 3-слойного снимка маршрутизации (режим, Split-DNS, пакеты).
+typedef RoutingSnapshotProvider = RoutingSnapshot Function();
+
 /// Собирает и кэширует актуальный снимок правил для генератора.
 class TunnelConfigComposer {
   /// Создаёт композер из провайдеров правил и маршрутизации.
