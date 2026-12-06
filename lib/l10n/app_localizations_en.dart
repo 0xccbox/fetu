@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -998,7 +1000,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get telemetryProtocol => 'Protocol';
 
   @override
-  String get telemetryTunnelMode => 'Core mode';
+  String get telemetryTunnelMode => 'Core';
+
+  @override
+  String get telemetryPlatform => 'Platform';
+
+  @override
+  String get telemetryNetwork => 'Network';
+
+  @override
+  String telemetryNetworkCaptive(String network) {
+    return '$network (login required)';
+  }
+
+  @override
+  String get telemetryRoutingMode => 'Routing';
+
+  @override
+  String get telemetryLastError => 'Last error';
 
   @override
   String get telemetryLatency => 'Latency (ping)';
@@ -1018,7 +1037,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get telemetryDuration => 'Session time';
 
   @override
-  String get telemetrySplitRules => 'Routing rules';
+  String get telemetrySplitRules => 'Rules';
 
   @override
   String telemetrySplitRulesValue(int active, int total) {
@@ -1030,45 +1049,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String telemetrySubscriptionValue(String provider, int nodes) {
-    return '$provider · $nodes nodes';
+    String _temp0 = intl.Intl.pluralLogic(
+      nodes,
+      locale: localeName,
+      other: '$nodes servers',
+      one: '$nodes server',
+    );
+    return '$provider · $_temp0';
   }
 
   @override
   String telemetrySubscriptionNodesOnly(int nodes) {
-    return '$nodes nodes';
+    String _temp0 = intl.Intl.pluralLogic(
+      nodes,
+      locale: localeName,
+      other: '$nodes servers',
+      one: '$nodes server',
+    );
+    return '$_temp0';
   }
 
   @override
   String get telemetryNoValue => '—';
-
-  @override
-  String get devMetaTitle => 'developer_meta';
-
-  @override
-  String devMetaGenerated(int ms) {
-    return 'Config generation: $ms ms';
-  }
-
-  @override
-  String devMetaBackend(String node) {
-    return 'Backend: $node';
-  }
-
-  @override
-  String devMetaAbGroup(String group) {
-    return 'A/B group: $group';
-  }
-
-  @override
-  String devMetaRecommendedMode(String mode) {
-    return 'Recommended mode: $mode';
-  }
-
-  @override
-  String get devMetaWebhook => 'Diagnostic webhook: set';
-
-  @override
-  String get devMetaEmpty => 'The provider did not pass developer_meta';
 
   @override
   String get reportSection => 'Diagnostic report';
@@ -1090,10 +1092,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The report contains no server addresses or other private information';
 
   @override
-  String get tunnelModeReal => 'real (sing-box)';
+  String get tunnelModeReal => 'sing-box';
 
   @override
-  String get tunnelModeMock => 'mock (development)';
+  String get tunnelModeMock => 'mock';
 
   @override
   String reportLineGenerated(String date) {
@@ -1103,6 +1105,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String reportLineApp(String version, String mode) {
     return 'App: Fetu $version (mode: $mode)';
+  }
+
+  @override
+  String reportLinePlatform(String platform) {
+    return 'Platform: $platform';
   }
 
   @override
@@ -1116,17 +1123,32 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String reportLineError(String error) {
+    return 'Error: $error';
+  }
+
+  @override
   String reportLineMetrics(String down, String up, String ping) {
     return 'Metrics: ↓ $down / ↑ $up, ping $ping ms';
   }
 
   @override
   String reportLineRealDelay(int value) {
-    return 'Real-Delay 204: $value ms';
+    return 'Delay (HTTP 204): $value ms';
   }
 
   @override
-  String get reportLineRealDelayMissing => 'Real-Delay 204: not measured';
+  String get reportLineRealDelayMissing => 'Delay (HTTP 204): not measured';
+
+  @override
+  String reportLineNetwork(String network) {
+    return 'Network: $network';
+  }
+
+  @override
+  String reportLineRoutingMode(String mode, int active, int total) {
+    return 'Routing: $mode ($active active rules of $total)';
+  }
 
   @override
   String reportLineRules(int active, int total) {
@@ -1135,12 +1157,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String reportLineSubscription(String provider, int nodes) {
-    return 'Subscription: $provider, nodes: $nodes';
+    return 'Subscription: $provider, servers: $nodes';
   }
 
   @override
   String reportLineSubscriptionNodesOnly(int nodes) {
-    return 'Subscription: nodes: $nodes';
+    return 'Subscription: servers: $nodes';
   }
 
   @override

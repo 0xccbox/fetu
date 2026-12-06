@@ -183,13 +183,16 @@ Future<void> setupTestDependencies({
               : null,
           activeSplitRules: sl<SplitTunnelController>().activeRules.length,
           totalSplitRules: sl<SplitTunnelController>().rules.length,
+          routingMode: sl<SplitTunnelController>().mode,
+          connectionError: sl<ConnectionController>().errorCode,
+          networkKind: sl<NetworkRoamingController>().currentSnapshot.kind,
+          hasCaptivePortal:
+              sl<NetworkRoamingController>().currentSnapshot.isCaptivePortal,
           providerName: sl<SubscriptionController>().subscription?.name,
           subscriptionExpiresAt:
               sl<SubscriptionController>().subscription?.expireAt,
           subscriptionNodeCount:
               sl<SubscriptionController>().subscription?.nodes.length,
-          developerMeta:
-              sl<SubscriptionController>().subscription?.cabinet?.developerMeta,
         ),
       ),
       probe: RealDelayProbe(

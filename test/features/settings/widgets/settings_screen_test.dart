@@ -265,11 +265,14 @@ void main() {
       await tester.tap(find.text('Диагностика'));
       await tester.pumpAndSettle();
 
-      // Шторка открылась напрямую: видны проверка соединения, статус туннеля и отчёт.
+      // Шторка открылась напрямую: видны проверка соединения, статус туннеля и отчёт,
+      // но без внутренних developer_meta и слова «реальный».
       expect(find.text('Проверка соединения'), findsOneWidget);
       expect(find.text('СОСТОЯНИЕ ТУННЕЛЯ'), findsOneWidget);
       expect(find.text('ДИАГНОСТИЧЕСКИЙ ОТЧЁТ'), findsOneWidget);
       expect(find.text('Подробный отчёт'), findsNothing);
+      expect(find.text('DEVELOPER_META'), findsNothing);
+      expect(find.text('реальный (sing-box)'), findsNothing);
     });
   });
 

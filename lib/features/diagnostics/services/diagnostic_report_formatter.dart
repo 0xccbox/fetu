@@ -1,21 +1,36 @@
-/// Форматирование диагностического отчёта в текст (для копирования/шаринга).
+/// Форматирование диагностического отчёта в текст для техподдержки.
 ///
-/// Правило 16: в текст НЕ попадают адреса серверов, URL и credentials.
+/// Правило 16: в текст НЕ попадают адреса серверов, внутренние узлы
+/// бэкенда, URL и credentials.
 library;
 
 import 'package:fetu/l10n/app_localizations.dart';
 
 import '../../connection/models/connection_metrics.dart';
 import '../../connection/models/connection_state.dart';
+import '../../servers/models/network_kind.dart';
 import '../../settings/models/ui_experience_mode.dart';
-import '../../subscription/models/provider_cabinet.dart';
+import '../../settings/services/ux_terminology_translator.dart';
+import '../../split_tunnel/widgets/rule_l10n.dart';
 import '../models/diagnostic_report.dart';
 
-/// Форматирует [DiagnosticReport] в многострочный текст.
+/// Форматирует [DiagnosticReport] в многострочный текст для поддержки.
 abstract final class DiagnosticReportFormatter {
-  /// Собирает текст отчёта на языке [l10n].
+  /// Собирает обезличенный текст отчёта на языке [l10n].
   static String format(AppLocalizations l10n, DiagnosticReport report) {
     final snapshot = report.snapshot;
+    final routingLine = snapshot.routingMode == null
+        ? l10n.reportLineRules(
+            snapshot.activeSplitRules,
+            snapshot.totalSplitRules,
+          )
+        : l10n.reportLineRoutingMode(
+            snapshot.routingMode!.shortLabel(l10n),
+            snapshot.activeSplitRules,
+            snapshot.totalSplitRules,
+          );
+    final network = networkLabel(l10n, snapshot);
+
     final lines = <String>[
       l10n.reportLineGenerated(_formatDateTime(report.generatedAt)),
       l10n.reportLineApp(
@@ -25,12 +40,22 @@ abstract final class DiagnosticReportFormatter {
           UiExperienceMode.advanced => l10n.uiModeAdvancedLabel,
         },
       ),
+      if (snapshot.platformLabel != null)
+        l10n.reportLinePlatform(snapshot.platformLabel!),
       _tunnelLine(l10n, snapshot),
+      if (snapshot.connectionError != null)
+        l10n.reportLineError(
+          UxTerminologyTranslator.connectionErrorLabel(
+            l10n,
+            snapshot.connectionError!,
+          ),
+        ),
       if (report.hasMetrics) _metricsLine(l10n, snapshot.metrics!),
       report.realDelayMs != null
           ? l10n.reportLineRealDelay(report.realDelayMs!)
           : l10n.reportLineRealDelayMissing,
-      l10n.reportLineRules(snapshot.activeSplitRules, snapshot.totalSplitRules),
+      if (network != null) l10n.reportLineNetwork(network),
+      routingLine,
       _subscriptionLine(l10n, snapshot),
       l10n.reportLineCore(
         snapshot.tunnelMode == 'real'
@@ -39,12 +64,40 @@ abstract final class DiagnosticReportFormatter {
       ),
     ];
 
-    // developer_meta: только в расширенном режиме, без webhook-URL.
-    if (snapshot.uiMode == UiExperienceMode.advanced) {
-      lines.addAll(_developerMetaLines(l10n, snapshot.developerMeta));
-    }
-
     return lines.join('\n');
+  }
+
+  /// Человекочитаемое описание подписки для UI телеметрии.
+  static String subscriptionLabel(
+    AppLocalizations l10n,
+    DiagnosticSnapshot s,
+  ) {
+    final name = s.providerName?.trim();
+    final count = s.subscriptionNodeCount;
+    if ((name == null || name.isEmpty) && count == null) {
+      return l10n.telemetryNoValue;
+    }
+    if (name == null || name.isEmpty) {
+      return l10n.telemetrySubscriptionNodesOnly(count ?? 0);
+    }
+    return l10n.telemetrySubscriptionValue(name, count ?? 0);
+  }
+
+  /// Обезличенное описание текущей сети (без IP и SSID) или null.
+  static String? networkLabel(
+    AppLocalizations l10n,
+    DiagnosticSnapshot s,
+  ) {
+    final kind = s.networkKind;
+    if (kind == null) return null;
+    final base = switch (kind) {
+      NetworkKind.wifi => l10n.networkKindWifi,
+      NetworkKind.cellular => l10n.networkKindCellular,
+      NetworkKind.ethernet => l10n.networkKindEthernet,
+      NetworkKind.other => l10n.networkKindOther,
+      NetworkKind.none => l10n.networkKindNone,
+    };
+    return s.hasCaptivePortal ? l10n.telemetryNetworkCaptive(base) : base;
   }
 
   static String _tunnelLine(AppLocalizations l10n, DiagnosticSnapshot s) {
@@ -95,26 +148,8 @@ abstract final class DiagnosticReportFormatter {
     ].join('\n');
   }
 
-  static List<String> _developerMetaLines(
-    AppLocalizations l10n,
-    DeveloperMeta? meta,
-  ) {
-    if (meta == null) return [l10n.devMetaEmpty];
-    return [
-      l10n.devMetaTitle,
-      if (meta.configGeneratedMs != null)
-        l10n.devMetaGenerated(meta.configGeneratedMs!),
-      if (meta.backendNode != null) l10n.devMetaBackend(meta.backendNode!),
-      if (meta.abTestGroup != null) l10n.devMetaAbGroup(meta.abTestGroup!),
-      if (meta.recommendedUiMode != null)
-        l10n.devMetaRecommendedMode(meta.recommendedUiMode!),
-      // Webhook — URL: показываем только факт наличия (правило 16).
-      if (meta.diagnosticWebhook != null) l10n.devMetaWebhook,
-    ];
-  }
-
   static String _formatDateTime(DateTime dateTime) {
-    // ISO-формат без локали: в отчёте важна однозначность для разработчиков.
+    // ISO-формат без локали: в отчёте важна однозначность для поддержки.
     return dateTime.toLocal().toIso8601String();
   }
 }

@@ -1889,8 +1889,38 @@ abstract class AppLocalizations {
   /// No description provided for @telemetryTunnelMode.
   ///
   /// In ru, this message translates to:
-  /// **'Режим ядра'**
+  /// **'Ядро'**
   String get telemetryTunnelMode;
+
+  /// No description provided for @telemetryPlatform.
+  ///
+  /// In ru, this message translates to:
+  /// **'Платформа'**
+  String get telemetryPlatform;
+
+  /// No description provided for @telemetryNetwork.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть'**
+  String get telemetryNetwork;
+
+  /// No description provided for @telemetryNetworkCaptive.
+  ///
+  /// In ru, this message translates to:
+  /// **'{network} (нужна авторизация)'**
+  String telemetryNetworkCaptive(String network);
+
+  /// No description provided for @telemetryRoutingMode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маршрутизация'**
+  String get telemetryRoutingMode;
+
+  /// No description provided for @telemetryLastError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Последняя ошибка'**
+  String get telemetryLastError;
 
   /// No description provided for @telemetryLatency.
   ///
@@ -1925,7 +1955,7 @@ abstract class AppLocalizations {
   /// No description provided for @telemetrySplitRules.
   ///
   /// In ru, this message translates to:
-  /// **'Правила маршрутизации'**
+  /// **'Правила'**
   String get telemetrySplitRules;
 
   /// No description provided for @telemetrySplitRulesValue.
@@ -1943,13 +1973,13 @@ abstract class AppLocalizations {
   /// No description provided for @telemetrySubscriptionValue.
   ///
   /// In ru, this message translates to:
-  /// **'{provider} · {nodes} узл.'**
+  /// **'{provider} · {nodes, plural, one{{nodes} сервер} few{{nodes} сервера} many{{nodes} серверов} other{{nodes} серв.}}'**
   String telemetrySubscriptionValue(String provider, int nodes);
 
   /// No description provided for @telemetrySubscriptionNodesOnly.
   ///
   /// In ru, this message translates to:
-  /// **'{nodes} узл.'**
+  /// **'{nodes, plural, one{{nodes} сервер} few{{nodes} сервера} many{{nodes} серверов} other{{nodes} серв.}}'**
   String telemetrySubscriptionNodesOnly(int nodes);
 
   /// No description provided for @telemetryNoValue.
@@ -1957,48 +1987,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'—'**
   String get telemetryNoValue;
-
-  /// No description provided for @devMetaTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'developer_meta'**
-  String get devMetaTitle;
-
-  /// No description provided for @devMetaGenerated.
-  ///
-  /// In ru, this message translates to:
-  /// **'Генерация конфига: {ms} мс'**
-  String devMetaGenerated(int ms);
-
-  /// No description provided for @devMetaBackend.
-  ///
-  /// In ru, this message translates to:
-  /// **'Бэкенд: {node}'**
-  String devMetaBackend(String node);
-
-  /// No description provided for @devMetaAbGroup.
-  ///
-  /// In ru, this message translates to:
-  /// **'A/B-группа: {group}'**
-  String devMetaAbGroup(String group);
-
-  /// No description provided for @devMetaRecommendedMode.
-  ///
-  /// In ru, this message translates to:
-  /// **'Рекомендованный режим: {mode}'**
-  String devMetaRecommendedMode(String mode);
-
-  /// No description provided for @devMetaWebhook.
-  ///
-  /// In ru, this message translates to:
-  /// **'Диагностический webhook: задан'**
-  String get devMetaWebhook;
-
-  /// No description provided for @devMetaEmpty.
-  ///
-  /// In ru, this message translates to:
-  /// **'Провайдер не передал developer_meta'**
-  String get devMetaEmpty;
 
   /// No description provided for @reportSection.
   ///
@@ -2039,13 +2027,13 @@ abstract class AppLocalizations {
   /// No description provided for @tunnelModeReal.
   ///
   /// In ru, this message translates to:
-  /// **'реальный (sing-box)'**
+  /// **'sing-box'**
   String get tunnelModeReal;
 
   /// No description provided for @tunnelModeMock.
   ///
   /// In ru, this message translates to:
-  /// **'мок (разработка)'**
+  /// **'тест (mock)'**
   String get tunnelModeMock;
 
   /// No description provided for @reportLineGenerated.
@@ -2060,6 +2048,12 @@ abstract class AppLocalizations {
   /// **'Приложение: Fetu {version} (режим: {mode})'**
   String reportLineApp(String version, String mode);
 
+  /// No description provided for @reportLinePlatform.
+  ///
+  /// In ru, this message translates to:
+  /// **'Платформа: {platform}'**
+  String reportLinePlatform(String platform);
+
   /// No description provided for @reportLineTunnel.
   ///
   /// In ru, this message translates to:
@@ -2072,6 +2066,12 @@ abstract class AppLocalizations {
   /// **'Туннель: {state}'**
   String reportLineTunnelNoProtocol(String state);
 
+  /// No description provided for @reportLineError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ошибка: {error}'**
+  String reportLineError(String error);
+
   /// No description provided for @reportLineMetrics.
   ///
   /// In ru, this message translates to:
@@ -2081,14 +2081,26 @@ abstract class AppLocalizations {
   /// No description provided for @reportLineRealDelay.
   ///
   /// In ru, this message translates to:
-  /// **'Real-Delay 204: {value} мс'**
+  /// **'Задержка (HTTP 204): {value} мс'**
   String reportLineRealDelay(int value);
 
   /// No description provided for @reportLineRealDelayMissing.
   ///
   /// In ru, this message translates to:
-  /// **'Real-Delay 204: не измерялся'**
+  /// **'Задержка (HTTP 204): не измерялась'**
   String get reportLineRealDelayMissing;
+
+  /// No description provided for @reportLineNetwork.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть: {network}'**
+  String reportLineNetwork(String network);
+
+  /// No description provided for @reportLineRoutingMode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маршрутизация: {mode} ({active} активных правил из {total})'**
+  String reportLineRoutingMode(String mode, int active, int total);
 
   /// No description provided for @reportLineRules.
   ///
@@ -2099,13 +2111,13 @@ abstract class AppLocalizations {
   /// No description provided for @reportLineSubscription.
   ///
   /// In ru, this message translates to:
-  /// **'Подписка: {provider}, узлов: {nodes}'**
+  /// **'Подписка: {provider}, серверов: {nodes}'**
   String reportLineSubscription(String provider, int nodes);
 
   /// No description provided for @reportLineSubscriptionNodesOnly.
   ///
   /// In ru, this message translates to:
-  /// **'Подписка: узлов: {nodes}'**
+  /// **'Подписка: серверов: {nodes}'**
   String reportLineSubscriptionNodesOnly(int nodes);
 
   /// No description provided for @reportLineSubscriptionExpires.
