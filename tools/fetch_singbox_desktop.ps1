@@ -76,14 +76,14 @@ if ($ext -eq 'zip') {
     if ($LASTEXITCODE -ne 0) { throw "Не удалось распаковать $archive." }
 }
 
-$sourceBin = Join-Path $unpack "$name\$binName"
+$sourceBin = Join-Path (Join-Path $unpack $name) $binName
 if (-not (Test-Path $sourceBin)) {
-    throw "В архиве не найден $binName: $sourceBin"
+    throw "В архиве не найден ${binName}: $sourceBin"
 }
 Copy-Item $sourceBin $destBin -Force
 
 if ($Os -eq 'windows') {
-    $dll = Join-Path $unpack "$name\libcronet.dll"
+    $dll = Join-Path (Join-Path $unpack $name) 'libcronet.dll'
     if (Test-Path $dll) { Copy-Item $dll $OutDir -Force }
 }
 
