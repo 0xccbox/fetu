@@ -120,23 +120,30 @@ class FetuPlatformBridge(
         closeDefaultInterfaceMonitor(listener)
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                underlyingNetwork = network
-                notifyInterface(network, listener)
+                if (!isPhysicalInternetNetwork(network)) return
+                val preferred = findNonVpnNetwork() ?: network
+                underlyingNetwork = preferred
+                notifyInterface(preferred, listener)
             }
 
             override fun onCapabilitiesChanged(
                 network: Network,
                 networkCapabilities: NetworkCapabilities,
             ) {
-                underlyingNetwork = network
-                notifyInterface(network, listener, networkCapabilities)
+                if (!hasPhysicalInternetCapabilities(networkCapabilities)) return
+                val preferred = findNonVpnNetwork() ?: network
+                underlyingNetwork = preferred
+                notifyInterface(
+                    preferred,
+                    listener,
+                    if (preferred == network) networkCapabilities else null,
+                )
             }
 
             override fun onLost(network: Network) {
-                if (underlyingNetwork == network) {
-                    underlyingNetwork = findNonVpnNetwork(excluding = network)
-                }
-                val fallback = underlyingNetwork
+                if (underlyingNetwork != null && underlyingNetwork != network) return
+                val fallback = findNonVpnNetwork(excluding = network)
+                underlyingNetwork = fallback
                 if (fallback != null) {
                     notifyInterface(fallback, listener)
                 } else {
@@ -145,15 +152,13 @@ class FetuPlatformBridge(
             }
         }
         defaultNetworkCallback = callback
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            connectivityManager.registerDefaultNetworkCallback(callback)
-        } else {
-            val request = NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-                .build()
-            connectivityManager.registerNetworkCallback(request, callback)
-        }
+        // Следим только за физическими сетями (NOT_VPN): registerDefaultNetworkCallback
+        // при старте туннеля присылает сам VPN-интерфейс (tun0/tun1) и создаёт петлю.
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        connectivityManager.registerNetworkCallback(request, callback)
 
         val initialNetwork = findNonVpnNetwork()
         if (initialNetwork != null) {
@@ -170,6 +175,9 @@ class FetuPlatformBridge(
         @Suppress("DEPRECATION")
         val all = connectivityManager.allNetworks
         return all.firstOrNull { net ->
+            net != excluding &&
+                isPhysicalInternetNetwork(net, requireValidated = true, requireNotMetered = true)
+        } ?: all.firstOrNull { net ->
             net != excluding && isPhysicalInternetNetwork(net, requireValidated = true)
         } ?: all.firstOrNull { net ->
             net != excluding && isPhysicalInternetNetwork(net, requireValidated = false)
@@ -179,13 +187,26 @@ class FetuPlatformBridge(
     private fun isPhysicalInternetNetwork(
         network: Network,
         requireValidated: Boolean = false,
+        requireNotMetered: Boolean = false,
     ): Boolean {
         val caps = connectivityManager.getNetworkCapabilities(network) ?: return false
-        val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-        if (!hasInternet) return false
-        return !requireValidated || caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        return hasPhysicalInternetCapabilities(
+            hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+            notVpn = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN),
+            validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+            notMetered = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+            requireValidated = requireValidated,
+            requireNotMetered = requireNotMetered,
+        )
     }
+
+    private fun hasPhysicalInternetCapabilities(caps: NetworkCapabilities): Boolean =
+        hasPhysicalInternetCapabilities(
+            hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+            notVpn = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN),
+            validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+            notMetered = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+        )
 
     private fun notifyInterface(
         network: Network,
@@ -445,7 +466,21 @@ class FetuPlatformBridge(
         override fun next(): String = items[index++]
     }
 
-    private companion object {
+    internal companion object {
         const val TAG = "FetuPlatformBridge"
+
+        internal fun hasPhysicalInternetCapabilities(
+            hasInternet: Boolean,
+            notVpn: Boolean,
+            validated: Boolean = false,
+            notMetered: Boolean = false,
+            requireValidated: Boolean = false,
+            requireNotMetered: Boolean = false,
+        ): Boolean {
+            if (!hasInternet || !notVpn) return false
+            if (requireValidated && !validated) return false
+            if (requireNotMetered && !notMetered) return false
+            return true
+        }
     }
 }
