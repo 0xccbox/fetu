@@ -28,7 +28,6 @@ import '../widgets/settings_section.dart';
 import '../widgets/settings_value_pill.dart';
 import '../widgets/shell_access_rows.dart';
 import '../widgets/subscription_auto_update_popover.dart';
-import '../widgets/subscription_keys_sheet.dart';
 import '../widgets/theme_popover.dart';
 
 /// Систематизированный экран настроек в архитектуре иерархического минимализма:
@@ -178,43 +177,26 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ],
 
-              // 3. ДЛЯ ПРОФИ (Диагностика и ключи доступа — только в расширенном режиме)
+              // 3. ДЛЯ ПРОФИ (Диагностика — только в расширенном режиме)
               if (settings.mode == UiExperienceMode.advanced) ...[
                 SettingsSection(title: l10n.settingsSectionAdvanced),
                 SettingsCard(
-                  child: Column(
-                    children: [
-                      SettingsRow(
-                        leading: SettingsIconBadge(
-                          icon: Icons.monitor_heart_outlined,
-                          active: realDelay != null,
-                        ),
-                        title: l10n.settingsDiagnosticsTitle,
-                        subtitle: l10n.settingsDiagnosticsSubtitle,
-                        trailing: SettingsValuePill(
-                          label: diagLabel,
-                          icon: realDelay == null
-                              ? Icons.chevron_right_rounded
-                              : null,
-                          active: realDelay != null,
-                          onTap: () => showDiagnosticsSheet(context),
-                        ),
-                        onTap: () => showDiagnosticsSheet(context),
-                      ),
-                      divider,
-                      SettingsRow(
-                        leading:
-                            const SettingsIconBadge(icon: Icons.key_rounded),
-                        title: l10n.settingsSectionSubscriptionKeys,
-                        subtitle: l10n.settingsKeysRowSubtitle,
-                        trailing: SettingsValuePill(
-                          label: l10n.settingsActionConfigure,
-                          icon: Icons.chevron_right_rounded,
-                          onTap: () => showSubscriptionKeysSheet(context),
-                        ),
-                        onTap: () => showSubscriptionKeysSheet(context),
-                      ),
-                    ],
+                  child: SettingsRow(
+                    leading: SettingsIconBadge(
+                      icon: Icons.monitor_heart_outlined,
+                      active: realDelay != null,
+                    ),
+                    title: l10n.settingsDiagnosticsTitle,
+                    subtitle: l10n.settingsDiagnosticsSubtitle,
+                    trailing: SettingsValuePill(
+                      label: diagLabel,
+                      icon: realDelay == null
+                          ? Icons.chevron_right_rounded
+                          : null,
+                      active: realDelay != null,
+                      onTap: () => showDiagnosticsSheet(context),
+                    ),
+                    onTap: () => showDiagnosticsSheet(context),
                   ),
                 ),
               ],

@@ -261,6 +261,7 @@ void main() {
         (tester) async {
       await _pumpSettings(tester, mode: UiExperienceMode.advanced);
 
+      expect(find.text('Ключи доступа (vpn://)'), findsNothing);
       await tester.tap(find.text('Диагностика'));
       await tester.pumpAndSettle();
 
@@ -269,19 +270,6 @@ void main() {
       expect(find.text('СОСТОЯНИЕ ТУННЕЛЯ'), findsOneWidget);
       expect(find.text('ДИАГНОСТИЧЕСКИЙ ОТЧЁТ'), findsOneWidget);
       expect(find.text('Подробный отчёт'), findsNothing);
-    });
-
-    testWidgets('ключи доступа открываются с понятным описанием',
-        (tester) async {
-      await _pumpSettings(tester, mode: UiExperienceMode.advanced);
-
-      await tester.tap(find.text('Ключи доступа (vpn://)'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Ключ проверки подписи'), findsOneWidget);
-      expect(find.text('Ключ расшифровки'), findsOneWidget);
-      expect(find.text('Сохранить'), findsOneWidget);
-      expect(find.text('Очистить'), findsOneWidget);
     });
   });
 

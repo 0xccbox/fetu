@@ -12,7 +12,6 @@ import '../../../core/constants/subscription_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../connection/models/local_rule_set_ref.dart';
 import '../../settings/models/subscription_auto_update_interval.dart';
-import '../../settings/models/subscription_keys.dart';
 import '../../split_tunnel/models/routing_pack.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
@@ -32,9 +31,6 @@ export '../services/ruleset_sync_service.dart' show RuleSetFileWriter;
 /// Инъектируемый HTTP-загрузчик подписки (для тестов).
 typedef SubscriptionFetcher = Future<String> Function(String url);
 
-/// Провайдер ключей vpn://-подписки (Base64-пара из настроек).
-typedef SubscriptionKeysLoader = Future<SubscriptionKeys> Function();
-
 /// Контроллер подписки для UI (ChangeNotifier).
 class SubscriptionController extends ChangeNotifier {
   /// Создаёт контроллер.
@@ -42,7 +38,6 @@ class SubscriptionController extends ChangeNotifier {
     KeyValueStorage? storage,
     SubscriptionFetcher? fetcher,
     SubscriptionHttpFetcher? httpFetcher,
-    SubscriptionKeysLoader? keysProvider,
     RuleSetCacheManager? ruleSetCacheManager,
     RuleSetFileWriter? ruleSetFileWriter,
     VoidCallback? onRuleSetsUpdated,
@@ -57,7 +52,6 @@ class SubscriptionController extends ChangeNotifier {
         _customFetcher = fetcher,
         _httpFetcher =
             fetcher == null ? (httpFetcher ?? SubscriptionHttpFetcher()) : null,
-        _keysProvider = keysProvider,
         _ruleSetSync = ruleSetCacheManager == null
             ? null
             : RuleSetSyncService(
@@ -79,7 +73,6 @@ class SubscriptionController extends ChangeNotifier {
   final String _storageKey;
   final SubscriptionFetcher? _customFetcher;
   final SubscriptionHttpFetcher? _httpFetcher;
-  final SubscriptionKeysLoader? _keysProvider;
   final RuleSetSyncService? _ruleSetSync;
   final VoidCallback? _onRuleSetsUpdated;
   final DateTime Function() _clock;
@@ -269,7 +262,7 @@ class SubscriptionController extends ChangeNotifier {
     }
   }
 
-  /// Добавляет подписку по URL (`https://` JSON или `vpn://` ваучер).
+  /// Добавляет подписку по URL (`https://`).
   Future<void> addFromUrl(String url) => _addFromUrl(url, persist: true);
 
   /// Импортирует подписку на текущий сеанс, не меняя сохранённую запись.
@@ -281,12 +274,9 @@ class SubscriptionController extends ChangeNotifier {
       return _setError('Введите URL подписки', SubscriptionError.enterUrl);
     }
 
-    final isVoucher = SubscriptionStorageCodec.isVpnVoucher(trimmed);
     await _load(
-      url: isVoucher ? null : trimmed,
-      rawProvider: isVoucher
-          ? () async => SubscriptionFetchResult(body: trimmed, resolvedUrl: '')
-          : () => _fetchWithFallbacks(trimmed),
+      url: trimmed,
+      rawProvider: () => _fetchWithFallbacks(trimmed),
       persist: persist,
     );
   }
@@ -401,7 +391,6 @@ class SubscriptionController extends ChangeNotifier {
       final loaded = await SubscriptionLoadPipeline.parse(
         fetched,
         url: url,
-        keysProvider: _keysProvider,
       );
       if (opGeneration != _generation) return;
 

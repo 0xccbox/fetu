@@ -370,44 +370,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'What goes through VPN and what stays direct';
 
   @override
-  String get settingsSectionSubscriptionKeys => 'Access keys (vpn://)';
-
-  @override
-  String get settingsKeysRowSubtitle => 'Only if issued by your provider';
-
-  @override
-  String get settingsKeysHint =>
-      'Only needed for encrypted vpn:// links if issued by your provider. Leave blank for regular https:// subscriptions.';
-
-  @override
-  String get settingsKeyVerifyLabel => 'Signature verification key';
-
-  @override
-  String get settingsKeyVerifyHint => 'Base64 Ed25519 or hmac:...';
-
-  @override
-  String get settingsKeyDecryptLabel => 'Decryption key';
-
-  @override
-  String get settingsKeyDecryptHint => 'Base64 AES-256';
-
-  @override
-  String get settingsKeysSave => 'Save';
-
-  @override
-  String get settingsKeysClear => 'Clear';
-
-  @override
-  String get settingsKeysSaved => 'Keys saved';
-
-  @override
-  String get settingsKeysCleared => 'Keys removed';
-
-  @override
-  String get settingsKeysInvalid =>
-      'Check the keys: valid Base64 strings are expected (32 bytes)';
-
-  @override
   String get settingsSectionAdvanced => 'For pros';
 
   @override
@@ -418,9 +380,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsActionOpen => 'Open';
-
-  @override
-  String get settingsActionConfigure => 'Configure';
 
   @override
   String get settingsSectionAbout => 'About';
@@ -977,10 +936,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subErrorSaveFailed => 'Could not save the subscription';
-
-  @override
-  String get subErrorNoKeys =>
-      'vpn:// subscription keys are not set — configure them in Settings';
 
   @override
   String get subErrorInvalidKey =>

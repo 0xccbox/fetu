@@ -17,7 +17,6 @@ import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
-import 'package:fetu/features/settings/services/subscription_key_store.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
 import 'package:flutter/foundation.dart';
@@ -49,7 +48,6 @@ Future<void> setupDependencies() async {
   );
   final settingsController = SettingsController(
     service: SettingsService(storage: sl<KeyValueStorage>()),
-    keyStore: SubscriptionKeyStore(serialized: secureStorage),
   );
   final networkMemory = NetworkProfileMemory(storage: sl<KeyValueStorage>());
 

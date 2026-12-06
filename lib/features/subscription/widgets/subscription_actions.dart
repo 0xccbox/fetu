@@ -25,7 +25,6 @@ String subscriptionErrorMessage(
       SubscriptionError.loadFailed => l10n.subErrorLoadFailed,
       SubscriptionError.broken => l10n.subErrorBroken,
       SubscriptionError.saveFailed => l10n.subErrorSaveFailed,
-      SubscriptionError.noKeys => l10n.subErrorNoKeys,
       SubscriptionError.invalidKey => l10n.subErrorInvalidKey,
       SubscriptionError.expired => l10n.subErrorExpired,
       SubscriptionError.outdatedVersion => l10n.subErrorOutdatedVersion,

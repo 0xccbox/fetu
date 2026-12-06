@@ -15,7 +15,6 @@ void main() {
       final ruKeys = [
         ru.statusConnected,
         ru.modeSimpleDescription,
-        ru.settingsKeysHint,
         ru.uxTermSmartAccess,
         ru.failoverTitle,
         ru.connectionErrorConnectFailed,
@@ -27,7 +26,6 @@ void main() {
       final enKeys = [
         en.statusConnected,
         en.modeSimpleDescription,
-        en.settingsKeysHint,
         en.uxTermSmartAccess,
         en.failoverTitle,
         en.connectionErrorConnectFailed,

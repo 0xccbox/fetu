@@ -19,7 +19,6 @@ import 'package:fetu/features/servers/services/ping_service.dart';
 import 'package:fetu/features/servers/services/smart_node_scorer.dart';
 import 'package:fetu/features/servers/services/smart_select_api_client.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
-import 'package:fetu/features/settings/models/subscription_keys.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
@@ -68,12 +67,9 @@ Future<void> setupTestDependencies({
   await themeController.initialize();
   sl.registerLazySingleton<ThemeController>(() => themeController);
 
-  // 4. Регистрируем контроллер настроек (ФАЗА 10): режим
-  //    интерфейса в TestStorage; ключи подписки — фейковый
-  //    провайдер без secure-storage (нативный плагин недоступен).
+  // 4. Регистрируем контроллер настроек (ФАЗА 10): режим интерфейса в TestStorage.
   final settingsController = SettingsController(
     service: SettingsService(storage: sl<KeyValueStorage>()),
-    keyStore: null,
   );
   await settingsController.initialize();
   sl.registerLazySingleton<SettingsController>(() => settingsController);
@@ -105,12 +101,10 @@ Future<void> setupTestDependencies({
   await splitTunnelController.initialize();
   sl.registerLazySingleton<SplitTunnelController>(() => splitTunnelController);
 
-  // 7. Регистрируем контроллер подписок (test-хранилище, без сети;
-  //    ключи vpn:// — инъекцируемая заглушка для тестов).
+  // 7. Регистрируем контроллер подписок (test-хранилище, без сети).
   final subscriptionController = SubscriptionController(
     storage: testStorage,
     fetcher: fetcher ?? ((_) async => ''),
-    keysProvider: () async => const SubscriptionKeys(),
   );
   await subscriptionController.initialize();
   sl.registerLazySingleton<SubscriptionController>(
@@ -123,7 +117,6 @@ Future<void> setupTestDependencies({
       createExtra: (key) => SubscriptionController(
         storage: testStorage,
         fetcher: fetcher ?? ((_) async => ''),
-        keysProvider: () async => const SubscriptionKeys(),
         storageKey: key,
       ),
     ),

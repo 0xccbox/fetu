@@ -12,16 +12,13 @@ abstract final class SubscriptionUrlPolicy {
   /// Допустима ли ссылка [url] для загрузки подписки.
   ///
   /// Credentials передаются только по TLS; `http` — лишь для локальной
-  /// отладки, `vpn://` — только с известным хостом.
+  /// отладки.
   static bool isAllowed(String url) {
     final uri = Uri.tryParse(url);
     return uri != null &&
         uri.hasAuthority &&
         uri.host.isNotEmpty &&
-        (uri.isScheme('https') ||
-            (kDebugMode && uri.isScheme('http')) ||
-            (uri.isScheme('vpn') &&
-                uri.host.toLowerCase() == VpnSubscriptionUrl.host));
+        (uri.isScheme('https') || (kDebugMode && uri.isScheme('http')));
   }
 
   /// Ссылка подписки из буфера обмена или null, если там её нет.

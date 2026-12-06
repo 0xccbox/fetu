@@ -26,10 +26,9 @@ Future<void> registerSubscriptionServices({
   required SplitTunnelController splitTunnelController,
 }) async {
   // 7. Регистрируем контроллер подписок (ФАЗА 9) и автообновление.
-  //    Загрузчик по умолчанию — общий HTTP-пул (правило 3);
-  //    ключи vpn:// приходят из настроек (secure-storage).
-  //    Загрузчик передаёт анонимный ID установки (HWID): панели с лимитом
-  //    устройств без него отдают заглушки «Приложение не поддерживается».
+  //    Загрузчик по умолчанию — общий HTTP-пул (правило 3) и передаёт
+  //    анонимный ID установки (HWID): панели с лимитом устройств без него
+  //    отдают заглушки «Приложение не поддерживается».
   final deviceIdentity = DeviceIdentity(storage: sl<KeyValueStorage>());
   sl.registerLazySingleton<DeviceIdentity>(() => deviceIdentity);
   SubscriptionHttpFetcher createHttpFetcher() =>
@@ -45,7 +44,6 @@ Future<void> registerSubscriptionServices({
       compactLegacy: hiveStorage.compact,
     ),
     httpFetcher: createHttpFetcher(),
-    keysProvider: settingsController.loadKeys,
     ruleSetCacheManager: sl<RuleSetCacheManager>(),
     onRuleSetsUpdated: () => ProviderRouting.reloadIfActive(primaryRef),
     enableAutoUpdate: true,
@@ -74,7 +72,6 @@ Future<void> registerSubscriptionServices({
       self = SubscriptionController(
         storage: extraStorage,
         httpFetcher: createHttpFetcher(),
-        keysProvider: settingsController.loadKeys,
         ruleSetCacheManager: sl<RuleSetCacheManager>(),
         onRuleSetsUpdated: () => ProviderRouting.reloadIfActive(self),
         enableAutoUpdate: true,
