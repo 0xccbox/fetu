@@ -8,7 +8,6 @@ import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/secure_subscription_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
-import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
@@ -38,6 +37,7 @@ Future<void> registerSubscriptionServices({
   // Ссылка на основную подписку для её же колбэка `onRuleSetsUpdated`:
   // колбэк создаётся раньше, чем сам контроллер, поэтому читает её лениво.
   SubscriptionController? primaryRef;
+  final settingsController = sl<SettingsController>();
   final subscriptionController = SubscriptionController(
     storage: SecureSubscriptionStorage(
       secure: secureStorage,
@@ -45,10 +45,11 @@ Future<void> registerSubscriptionServices({
       compactLegacy: hiveStorage.compact,
     ),
     httpFetcher: createHttpFetcher(),
-    keysProvider: () => sl<SettingsController>().loadKeys(),
+    keysProvider: settingsController.loadKeys,
     ruleSetCacheManager: sl<RuleSetCacheManager>(),
     onRuleSetsUpdated: () => ProviderRouting.reloadIfActive(primaryRef),
     enableAutoUpdate: true,
+    autoUpdatePreference: settingsController.subscriptionAutoUpdate,
   );
   primaryRef = subscriptionController;
   sl.registerLazySingleton<SubscriptionController>(
@@ -68,14 +69,16 @@ Future<void> registerSubscriptionServices({
     createExtra: (key) {
       // Дополнительный провайдер скачивает свои `.srs`-списки в общий кэш
       // под уникальными id (префикс), его правила действуют при подключении
-      // к его серверам.
+      // к его серверам; автообновление следует общей настройке.
       SubscriptionController? self;
       self = SubscriptionController(
         storage: extraStorage,
         httpFetcher: createHttpFetcher(),
-        keysProvider: () => sl<SettingsController>().loadKeys(),
+        keysProvider: settingsController.loadKeys,
         ruleSetCacheManager: sl<RuleSetCacheManager>(),
         onRuleSetsUpdated: () => ProviderRouting.reloadIfActive(self),
+        enableAutoUpdate: true,
+        autoUpdatePreference: settingsController.subscriptionAutoUpdate,
         storageKey: key,
       );
       return self;
@@ -85,6 +88,14 @@ Future<void> registerSubscriptionServices({
     subscriptionController.initialize(),
     providersController.initialize(),
   ]);
+  providersController.applyAutoUpdatePreference(
+    settingsController.subscriptionAutoUpdate,
+  );
+  settingsController.addListener(() {
+    providersController.applyAutoUpdatePreference(
+      settingsController.subscriptionAutoUpdate,
+    );
+  });
   sl.registerLazySingleton<ProvidersController>(() => providersController);
 
   // Связываем списки провайдера с SplitTunnelController: показываются и
@@ -92,18 +103,23 @@ Future<void> registerSubscriptionServices({
   // последнего активного либо основного).
   // Подписка активного провайдера, правила которой уже применены к туннелю.
   var syncedSubscription = ProviderRouting.resolve(null)?.subscription;
+  var syncedHostsKey = ProviderRouting.allSubscriptionHosts().join('|');
   // Пересчитывает активного провайдера по узлу [node], обновляет его списки
-  // в UI и, если подписка активного провайдера сменилась (обновление списков
-  // или переход на другого провайдера), применяет правила Zero-Drop.
+  // в UI и, если подписка активного провайдера или список обходных доменов
+  // изменились, синхронизирует туннель без лишнего reload.
   void syncProviderRouting(ServerNode? node) {
     final active = ProviderRouting.resolve(node);
     ProviderRouting.lastNode = node;
     ProviderRouting.syncPacks(active, splitTunnelController);
     final currentSubscription = active?.subscription;
-    if (!identical(syncedSubscription, currentSubscription)) {
+    final hostsKey = ProviderRouting.allSubscriptionHosts().join('|');
+    final subChanged = !identical(syncedSubscription, currentSubscription);
+    final hostsChanged = hostsKey != syncedHostsKey;
+    if (subChanged || hostsChanged) {
       syncedSubscription = currentSubscription;
+      syncedHostsKey = hostsKey;
       if (currentSubscription != null) {
-        unawaited(sl<VpnConnectionService>().applySplitRules());
+        ProviderRouting.syncSubscriptionWithTunnel(active);
       }
     }
   }

@@ -9,6 +9,7 @@ import 'package:fetu/core/storage/key_value_storage.dart';
 
 import '../../../core/constants/settings_constants.dart';
 import '../models/app_language_mode.dart';
+import '../models/subscription_auto_update_interval.dart';
 import '../models/ui_experience_mode.dart';
 
 /// Персистентное состояние настроек интерфейса.
@@ -72,6 +73,34 @@ class SettingsService {
     await storage.write(
       key: SettingsConstants.uiLanguageStorageKey,
       value: language.storageName,
+    );
+  }
+
+  /// Загружает интервал автообновления подписок; по умолчанию — от сервиса.
+  Future<SubscriptionAutoUpdateInterval> loadSubscriptionAutoUpdate() async {
+    final storage = _storage;
+    if (storage == null) return SubscriptionAutoUpdateInterval.auto;
+
+    try {
+      return SubscriptionAutoUpdateInterval.fromStorage(
+        await storage.read(
+          key: SettingsConstants.subscriptionAutoUpdateStorageKey,
+        ),
+      );
+    } catch (_) {
+      return SubscriptionAutoUpdateInterval.auto;
+    }
+  }
+
+  /// Сохраняет интервал автообновления подписок.
+  Future<void> saveSubscriptionAutoUpdate(
+    SubscriptionAutoUpdateInterval interval,
+  ) async {
+    final storage = _storage;
+    if (storage == null) return;
+    await storage.write(
+      key: SettingsConstants.subscriptionAutoUpdateStorageKey,
+      value: interval.storageName,
     );
   }
 

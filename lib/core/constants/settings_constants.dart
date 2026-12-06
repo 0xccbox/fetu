@@ -10,6 +10,10 @@ abstract final class SettingsConstants {
   /// Ключ хранения выбранного языка интерфейса (system/ru/en).
   static const String uiLanguageStorageKey = 'fetu.settings.ui_language';
 
+  /// Ключ хранения интервала автообновления подписок.
+  static const String subscriptionAutoUpdateStorageKey =
+      'fetu.settings.subscription_auto_update';
+
   /// Ключ хранения выбранных пользователем протоколов узлов.
   static const String nodeProtocolChoiceStorageKey =
       'fetu.settings.node_protocol_choices';

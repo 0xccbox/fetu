@@ -158,6 +158,38 @@ class CascadeRelayResolver {
   static String signature(ServerNode relay) =>
       '${relay.id}:${relay.address}:${relay.protocol.name}';
 
+  /// Собирает первичный план и подключается с автоматическим фолбэком релеев.
+  Future<ServerNode> connectCandidates({
+    required VpnMethodChannel channel,
+    required ServerNode node,
+    required List<ServerNode> protocolCandidates,
+    required List<SplitRule> splitRules,
+    required List<LocalRuleSetRef> ruleSets,
+    RoutingSnapshot? routing,
+    int? tunMtu,
+  }) {
+    final candidates = [
+      node,
+      for (final c in protocolCandidates)
+        if (c.protocol != node.protocol) c,
+    ];
+    final plan = buildInitialPlan(
+      exitCandidates: candidates,
+      splitRules: splitRules,
+      ruleSets: ruleSets,
+      routing: routing,
+      tunMtu: tunMtu,
+    );
+    return connectWithRelayFallback(
+      channel: channel,
+      plan: plan,
+      splitRules: splitRules,
+      ruleSets: ruleSets,
+      routing: routing,
+      tunMtu: tunMtu,
+    );
+  }
+
   /// Выполняет первичное подключение по [plan], переключаясь на резервные релеи при сбое.
   Future<ServerNode> connectWithRelayFallback({
     required VpnMethodChannel channel,

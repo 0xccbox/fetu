@@ -37,6 +37,35 @@ class TunnelConfigComposer {
   /// Узел, для которого идёт сборка правил (только во время [sync]).
   ServerNode? syncTarget;
 
+  String? _lastAppliedConfigJson;
+
+  /// Совпадает ли [configJson] с последней применённой в ядре конфигурацией.
+  bool isUnchanged(String configJson) => _lastAppliedConfigJson == configJson;
+
+  /// Фиксирует [configJson] как применённый в активном туннеле.
+  void markApplied(String configJson) => _lastAppliedConfigJson = configJson;
+
+  /// Генерирует и запоминает снимок конфигурации для [node] (без броска).
+  void markNodeApplied(
+    ServerNode? node, {
+    ServerNode? relayNode,
+    int? tunMtu,
+  }) {
+    if (node == null) return;
+    try {
+      _lastAppliedConfigJson = generate(
+        node,
+        relayNode: relayNode,
+        tunMtu: tunMtu,
+      );
+    } on Object {
+      // Игнорируем ошибку сборки снимка; следующий reload выполнится штатно.
+    }
+  }
+
+  /// Сбрасывает снимок применённой конфигурации (при отключении/сбое).
+  void resetApplied() => _lastAppliedConfigJson = null;
+
   /// Обновляет снимок из провайдеров перед генерацией конфига.
   ///
   /// [target] — узел, к которому переключаются: по нему провайдер правил

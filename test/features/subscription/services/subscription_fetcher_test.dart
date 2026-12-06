@@ -224,5 +224,53 @@ void main() {
       final result = await fetcher.fetch('https://primary.example/sub/tok');
       expect(result.body, '{"version":2}');
     });
+
+    test('разбирает заголовок Profile-Update-Interval (часы в секунды)',
+        () async {
+      final fetcher = SubscriptionHttpFetcher(
+        sleep: (_) async {},
+        httpGet: (url, _) async => _response(
+          url,
+          200,
+          data: 'ok',
+          headers: {
+            'profile-update-interval': ['3'],
+          },
+        ),
+      );
+
+      final result = await fetcher.fetch('https://primary.example/sub/tok');
+      expect(result.profileUpdateIntervalSeconds, 10800);
+
+      final fractionalFetcher = SubscriptionHttpFetcher(
+        sleep: (_) async {},
+        httpGet: (url, _) async => _response(
+          url,
+          200,
+          data: 'ok',
+          headers: {
+            'profile-update-interval': ['0.5'],
+          },
+        ),
+      );
+      final fractional =
+          await fractionalFetcher.fetch('https://primary.example/sub/tok');
+      expect(fractional.profileUpdateIntervalSeconds, 1800);
+
+      final invalidFetcher = SubscriptionHttpFetcher(
+        sleep: (_) async {},
+        httpGet: (url, _) async => _response(
+          url,
+          200,
+          data: 'ok',
+          headers: {
+            'profile-update-interval': ['-2'],
+          },
+        ),
+      );
+      final invalid =
+          await invalidFetcher.fetch('https://primary.example/sub/tok');
+      expect(invalid.profileUpdateIntervalSeconds, isNull);
+    });
   });
 }

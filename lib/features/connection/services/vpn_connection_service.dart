@@ -187,113 +187,78 @@ class VpnConnectionService {
     List<ServerNode> fallbackNodes = const <ServerNode>[],
     List<ServerNode> relayCandidates = const <ServerNode>[],
   }) =>
-      _operations.run(
-        () => _connectGuarded(
-          node,
-          fallbackNodes: fallbackNodes,
-          relayCandidates: relayCandidates,
-        ),
-      );
-
-  Future<void> _connectGuarded(
-    ServerNode node, {
-    required List<ServerNode> fallbackNodes,
-    required List<ServerNode> relayCandidates,
-  }) async {
-    if (_status.current.isTransitioning || _status.current.isActive) {
-      throw StateError('Подключение уже активно или в процессе');
-    }
-
-    _protocolCandidates = fallbackNodes.isNotEmpty
-        ? List.unmodifiable(fallbackNodes)
-        : <ServerNode>[node];
-    _relayResolver.reset(relayCandidates);
-    _currentNode = node;
-    _config.sync();
-    _status.set(ConnectionState.connecting);
-    _currentMetrics = const ConnectionMetrics.empty();
-    // Данные уведомления — до старта сервиса, чтобы имя узла было верным.
-    unawaited(_notification.push(node));
-
-    if (mode == VpnServiceMode.mock) {
-      await _connectMock();
-    } else {
-      await _connectReal(node);
-    }
-  }
+      _operations.run(() async {
+        if (_status.current.isTransitioning || _status.current.isActive) {
+          throw StateError('Подключение уже активно или в процессе');
+        }
+        _protocolCandidates = fallbackNodes.isNotEmpty
+            ? List.unmodifiable(fallbackNodes)
+            : <ServerNode>[node];
+        _relayResolver.reset(relayCandidates);
+        _currentNode = node;
+        _config.sync();
+        _status.set(ConnectionState.connecting);
+        _currentMetrics = const ConnectionMetrics.empty();
+        // Данные уведомления — до старта сервиса, чтобы имя узла было верным.
+        unawaited(_notification.push(node));
+        if (mode == VpnServiceMode.mock) {
+          await _mock.connect((m) {
+            if (_status.current == ConnectionState.connected) {
+              _currentMetrics = m;
+            }
+          });
+          _status.completeMockConnected();
+        } else {
+          await _connectReal(node);
+        }
+      });
 
   /// Реальное подключение через Platform Channel (с пропуском неподдерживаемых конфигов).
   Future<void> _connectReal(ServerNode node) async {
     try {
-      final candidates = [
-        node,
-        for (final c in _protocolCandidates)
-          if (c.protocol != node.protocol) c,
-      ];
-      final plan = _relayResolver.buildInitialPlan(
-        exitCandidates: candidates,
-        splitRules: _config.splitRules,
-        ruleSets: _config.ruleSets,
-        routing: _config.routing,
-        tunMtu: _currentTunMtu,
-      );
-      _currentNode = await _relayResolver.connectWithRelayFallback(
+      _currentNode = await _relayResolver.connectCandidates(
         channel: _channel!,
-        plan: plan,
+        node: node,
+        protocolCandidates: _protocolCandidates,
         splitRules: _config.splitRules,
         ruleSets: _config.ruleSets,
         routing: _config.routing,
         tunMtu: _currentTunMtu,
       );
+      _markApplied();
       // Failover мог заменить узел на резервный — синхронизируем уведомление.
       unawaited(_notification.push(_currentNode));
     } catch (e) {
+      _resetTunnelState(clearCandidates: false);
       _status.set(ConnectionState.error);
-      _currentMetrics = const ConnectionMetrics.empty();
-      _currentNode = null;
-      _relayResolver.clear();
       rethrow;
     }
-  }
-
-  Future<void> _connectMock() async {
-    await _mock.connect((metrics) {
-      if (_status.current == ConnectionState.connected) {
-        _currentMetrics = metrics;
-      }
-    });
-    _status.completeMockConnected();
   }
 
   /// Отключиться от VPN.
-  Future<void> disconnect() => _operations.run(_disconnectGuarded);
+  Future<void> disconnect() => _operations.run(() async {
+        if (_status.current == ConnectionState.disconnected) return;
+        _status.set(ConnectionState.disconnecting);
+        _config.resetApplied();
+        if (mode == VpnServiceMode.mock) {
+          await _mock.disconnect();
+          _status.set(ConnectionState.disconnected);
+          _resetTunnelState();
+        } else {
+          try {
+            await _channel!.disconnect();
+          } catch (e) {
+            _status.set(ConnectionState.error);
+            rethrow;
+          }
+        }
+      });
 
-  Future<void> _disconnectGuarded() async {
-    if (_status.current == ConnectionState.disconnected) return;
-    _status.set(ConnectionState.disconnecting);
-    if (mode == VpnServiceMode.mock) {
-      await _disconnectMock();
-    } else {
-      await _disconnectReal();
-    }
-  }
-
-  /// Реальное отключение через Platform Channel.
-  Future<void> _disconnectReal() async {
-    try {
-      await _channel!.disconnect();
-    } catch (e) {
-      _status.set(ConnectionState.error);
-      rethrow;
-    }
-  }
-
-  Future<void> _disconnectMock() async {
-    await _mock.disconnect();
-    _status.set(ConnectionState.disconnected);
+  void _resetTunnelState({bool clearCandidates = true}) {
+    _config.resetApplied();
     _currentMetrics = const ConnectionMetrics.empty();
     _currentNode = null;
-    _protocolCandidates = const <ServerNode>[];
+    if (clearCandidates) _protocolCandidates = const <ServerNode>[];
     _relayResolver.clear();
   }
 
@@ -316,6 +281,7 @@ class VpnConnectionService {
       tunMtu: _currentTunMtu,
     );
     if (!switched) return false;
+    _markApplied();
     return _finishRecoveryIfNeeded(verifyTraffic: true);
   }
 
@@ -325,51 +291,38 @@ class VpnConnectionService {
     List<ServerNode> fallbackNodes = const <ServerNode>[],
     List<ServerNode> relayCandidates = const <ServerNode>[],
   }) =>
-      _operations.run(
-        () => _switchNodeGuarded(
-          node,
-          fallbackNodes: fallbackNodes,
-          relayCandidates: relayCandidates,
-        ),
-      );
-
-  Future<void> _switchNodeGuarded(
-    ServerNode node, {
-    required List<ServerNode> fallbackNodes,
-    required List<ServerNode> relayCandidates,
-  }) async {
-    if (!_canReloadTunnel) return;
-    final previousNode = _currentNode;
-    final previousCandidates = _protocolCandidates;
-    final previousRelays = _relayResolver.relayCandidates;
-    final previousRelay = _relayResolver.currentRelayNode;
-
-    final candidates = TunnelLiveSwitcher.mergeCandidates(node, fallbackNodes);
-    _protocolCandidates = candidates;
-    _relayResolver.reset(relayCandidates);
-    _config.sync(target: node);
-
-    try {
-      final result = await _liveSwitcher.switchNode(
-        channel: _channel,
-        isMock: mode == VpnServiceMode.mock,
-        target: node,
-        candidates: candidates,
-        relayResolver: _relayResolver,
-        splitRules: _config.splitRules,
-        ruleSets: _config.ruleSets,
-        routing: _config.routing,
-        tunMtu: _currentTunMtu,
-        previousNode: previousNode,
-        previousRelays: previousRelays,
-        previousRelay: previousRelay,
-      );
-      await _adoptLiveSwitch(result);
-    } on LiveSwitchFailure catch (failure) {
-      _restoreLiveSwitch(failure, previousNode, previousCandidates);
-      rethrow;
-    }
-  }
+      _operations.run(() async {
+        if (!_canReloadTunnel) return;
+        final previousNode = _currentNode;
+        final previousCandidates = _protocolCandidates;
+        final previousRelays = _relayResolver.relayCandidates;
+        final previousRelay = _relayResolver.currentRelayNode;
+        final candidates =
+            TunnelLiveSwitcher.mergeCandidates(node, fallbackNodes);
+        _protocolCandidates = candidates;
+        _relayResolver.reset(relayCandidates);
+        _config.sync(target: node);
+        try {
+          final result = await _liveSwitcher.switchNode(
+            channel: _channel,
+            isMock: mode == VpnServiceMode.mock,
+            target: node,
+            candidates: candidates,
+            relayResolver: _relayResolver,
+            splitRules: _config.splitRules,
+            ruleSets: _config.ruleSets,
+            routing: _config.routing,
+            tunMtu: _currentTunMtu,
+            previousNode: previousNode,
+            previousRelays: previousRelays,
+            previousRelay: previousRelay,
+          );
+          await _adoptLiveSwitch(result);
+        } on LiveSwitchFailure catch (failure) {
+          _restoreLiveSwitch(failure, previousNode, previousCandidates);
+          rethrow;
+        }
+      });
 
   /// Переключает протокол активного узла; null — автоматический порядок.
   ///
@@ -379,44 +332,39 @@ class VpnConnectionService {
     ProtocolType? protocol, {
     List<ServerNode>? candidates,
   }) =>
-      _operations.run(() => _switchProtocolGuarded(protocol, candidates));
-
-  Future<void> _switchProtocolGuarded(
-    ProtocolType? protocol,
-    List<ServerNode>? candidates,
-  ) async {
-    if (!_canReloadTunnel) return;
-    final current = _currentNode;
-    if (current == null) return;
-    final previousCandidates = _protocolCandidates;
-    _config.sync();
-
-    try {
-      final result = await _liveSwitcher.switchProtocol(
-        channel: _channel,
-        isMock: mode == VpnServiceMode.mock,
-        protocol: protocol,
-        current: current,
-        candidates: (candidates != null && candidates.isNotEmpty)
-            ? candidates
-            : previousCandidates,
-        currentRelay: _relayResolver.currentRelayNode,
-        splitRules: _config.splitRules,
-        ruleSets: _config.ruleSets,
-        routing: _config.routing,
-        tunMtu: _currentTunMtu,
-        forceReload: _status.current == ConnectionState.error,
-      );
-      await _adoptLiveSwitch(result);
-    } on LiveSwitchFailure catch (failure) {
-      _restoreLiveSwitch(failure, current, previousCandidates);
-      rethrow;
-    }
-  }
+      _operations.run(() async {
+        if (!_canReloadTunnel) return;
+        final current = _currentNode;
+        if (current == null) return;
+        final previousCandidates = _protocolCandidates;
+        _config.sync();
+        try {
+          final result = await _liveSwitcher.switchProtocol(
+            channel: _channel,
+            isMock: mode == VpnServiceMode.mock,
+            protocol: protocol,
+            current: current,
+            candidates: (candidates != null && candidates.isNotEmpty)
+                ? candidates
+                : previousCandidates,
+            currentRelay: _relayResolver.currentRelayNode,
+            splitRules: _config.splitRules,
+            ruleSets: _config.ruleSets,
+            routing: _config.routing,
+            tunMtu: _currentTunMtu,
+            forceReload: _status.current == ConnectionState.error,
+          );
+          await _adoptLiveSwitch(result);
+        } on LiveSwitchFailure catch (failure) {
+          _restoreLiveSwitch(failure, current, previousCandidates);
+          rethrow;
+        }
+      });
 
   Future<void> _adoptLiveSwitch(LiveSwitchResult result) async {
     _currentNode = result.node;
     _protocolCandidates = result.candidates;
+    _markApplied();
     // Узел и протокол могли измениться — обновляем подпись уведомления.
     unawaited(_notification.push(result.node));
     final ok = await _finishRecoveryIfNeeded(verifyTraffic: true);
@@ -444,6 +392,7 @@ class VpnConnectionService {
   /// Останавливает мёртвый нативный TUN, сохраняя честный статус error в UI.
   Future<void> abortDeadTunnel() => _operations.run(() async {
         if (_status.current != ConnectionState.error) return;
+        _config.resetApplied();
         _currentMetrics = const ConnectionMetrics.empty();
         _relayResolver.clear();
         final channel = _channel;
@@ -469,27 +418,62 @@ class VpnConnectionService {
   void updateLatencyInterval(Duration interval) =>
       _status.updateLatencyInterval(interval);
 
+  void _markApplied() => _config.markNodeApplied(
+        _currentNode,
+        relayNode: _relayResolver.currentRelayNode,
+        tunMtu: _currentTunMtu,
+      );
+
   /// Применяет новые правила раздельного туннелирования без разрыва (Zero-Drop).
   Future<void> applySplitRules() => _operations.run(_applySplitRulesGuarded);
 
-  Future<void> _applySplitRulesGuarded() async {
+  /// Синхронизирует активный туннель с обновлённой подпиской без лишнего reload.
+  Future<void> syncSubscriptionUpdate({
+    ServerNode? updatedNode,
+    List<ServerNode> updatedCandidates = const <ServerNode>[],
+    List<ServerNode> updatedRelays = const <ServerNode>[],
+  }) =>
+      _operations.run(
+        () => updatedNode == null
+            ? _applySplitRulesGuarded()
+            : _runIfConnected(() async {
+                final result = await _liveSwitcher.syncUpdatedNode(
+                  channel: _channel,
+                  isMock: mode == VpnServiceMode.mock,
+                  updatedNode: updatedNode,
+                  updatedCandidates: updatedCandidates,
+                  updatedRelays: updatedRelays,
+                  currentNode: _currentNode,
+                  currentRelay: _relayResolver.currentRelayNode,
+                  config: _config,
+                  tunMtu: _currentTunMtu,
+                );
+                _currentNode = result.node;
+                _protocolCandidates = result.candidates;
+                _relayResolver.reset(updatedRelays);
+                _relayResolver.setCurrent(result.relay);
+                if (result.reloaded) unawaited(_notification.push(result.node));
+              }),
+      );
+
+  Future<void> _runIfConnected(Future<void> Function() action) async {
     if (_status.current != ConnectionState.connected) {
       if (_status.current.isTransitioning) _status.deferRulesFlush();
       return;
     }
-    if (mode == VpnServiceMode.mock) return;
-    final node = _currentNode;
-    final channel = _channel;
-    if (node == null || channel == null) return;
-    _config.sync();
-    await channel.reloadConfig(
-      _config.generate(
-        node,
-        relayNode: _relayResolver.currentRelayNode,
-        tunMtu: _currentTunMtu,
-      ),
-    );
+    await action();
   }
+
+  Future<void> _applySplitRulesGuarded() => _runIfConnected(
+        () => _liveSwitcher.applyRulesIfChanged(
+          channel: _channel,
+          isMock: mode == VpnServiceMode.mock,
+          node: _currentNode,
+          relayNode: _relayResolver.currentRelayNode,
+          config: _config,
+          tunMtu: _currentTunMtu,
+        ),
+      );
 
   /// Освободить ресурсы.
   void dispose() {

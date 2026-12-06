@@ -199,5 +199,38 @@ void main() {
       expect(service.currentState, ConnectionState.connected);
       expect(service.currentNode?.protocol, ProtocolType.vlessReality);
     });
+
+    test(
+        'syncSubscriptionUpdate не вызывает reloadConfig, если узел и правила не изменились',
+        () async {
+      await service.connect(testNode);
+      await pumpEventQueue();
+      expect(channel.reloadCalls, 0);
+
+      // Повторное обновление с идентичными параметрами узла — без reload.
+      await service.syncSubscriptionUpdate(
+        updatedNode: testNode,
+        updatedCandidates: const [testNode],
+      );
+      expect(channel.reloadCalls, 0);
+      expect(channel.disconnectCalls, 0);
+
+      // Если порт узла изменился в подписке — применяется Zero-Drop reload.
+      final rotatedNode = testNode.copyWith(
+        config: const {
+          'server_port': 9443,
+          'password': 'test-password',
+          'method': 'chacha20-ietf-poly1305',
+        },
+      );
+      await service.syncSubscriptionUpdate(
+        updatedNode: rotatedNode,
+        updatedCandidates: [rotatedNode],
+      );
+      expect(channel.reloadCalls, 1);
+      expect(channel.disconnectCalls, 0);
+      expect(service.currentState, ConnectionState.connected);
+      expect(service.currentNode?.config['server_port'], 9443);
+    });
   });
 }

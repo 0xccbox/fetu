@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
@@ -17,9 +19,35 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 /// Корневой виджет приложения Fetu.
-class FetuApp extends StatelessWidget {
+class FetuApp extends StatefulWidget {
   /// Создаёт корневой экземпляр [FetuApp].
   const FetuApp({super.key});
+
+  @override
+  State<FetuApp> createState() => _FetuAppState();
+}
+
+class _FetuAppState extends State<FetuApp> {
+  late final AppLifecycleListener _lifecycleListener;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onResume: _checkDueSubscriptions,
+    );
+  }
+
+  void _checkDueSubscriptions() {
+    if (!sl.isRegistered<ProvidersController>()) return;
+    unawaited(sl<ProvidersController>().checkAutoUpdatesIfDue());
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

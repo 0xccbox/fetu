@@ -51,6 +51,7 @@ class SubscriptionFetchResult {
     required this.resolvedUrl,
     this.fallbackUrls = const <String>[],
     this.newDomainUrl,
+    this.profileUpdateIntervalSeconds,
   });
 
   /// Сырое тело подписки (JSON, Base64 или URI-список).
@@ -64,6 +65,9 @@ class SubscriptionFetchResult {
 
   /// Новый URL при миграции домена из заголовка `New-Domain`.
   final String? newDomainUrl;
+
+  /// Интервал обновления из HTTP-заголовка `Profile-Update-Interval` (в секундах).
+  final int? profileUpdateIntervalSeconds;
 }
 
 /// Одиночный HTTP-вызов для подмены в тестах.
@@ -208,6 +212,9 @@ class SubscriptionHttpFetcher {
     );
     final newDomainHeader = headers.value('new-domain');
     final newDomainUrl = _applyNewDomain(url, newDomainHeader);
+    final profileUpdateSeconds = _parseProfileUpdateInterval(
+      headers.value('profile-update-interval'),
+    );
     return SubscriptionFetchResult(
       body: body,
       resolvedUrl: url,
@@ -215,7 +222,22 @@ class SubscriptionHttpFetcher {
           ? const <String>[]
           : <String>[validatedFallback],
       newDomainUrl: newDomainUrl,
+      profileUpdateIntervalSeconds: profileUpdateSeconds,
     );
+  }
+
+  /// Разбирает стандартный заголовок `Profile-Update-Interval` (часы → секунды).
+  static int? _parseProfileUpdateInterval(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    final hours = num.tryParse(trimmed);
+    if (hours == null || !hours.isFinite || hours <= 0) return null;
+    final clampedHours =
+        hours > SubscriptionConstants.maxHeaderUpdateIntervalHours
+            ? SubscriptionConstants.maxHeaderUpdateIntervalHours
+            : hours;
+    final seconds = (clampedHours * 3600).round();
+    return seconds > 0 ? seconds : null;
   }
 
   static List<String> _buildCandidateUrls(

@@ -5,7 +5,9 @@ import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
+import 'package:fetu/features/servers/models/network_kind.dart';
 import 'package:fetu/features/servers/models/network_snapshot.dart';
+import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:flutter/foundation.dart';
 
@@ -16,6 +18,11 @@ Future<void> handleNetworkHandover(
   ProtocolType? targetProtocol,
   int? suggestedMtu,
 }) async {
+  if (snapshot.kind != NetworkKind.none &&
+      sl.isRegistered<ProvidersController>()) {
+    unawaited(sl<ProvidersController>().checkAutoUpdatesIfDue());
+  }
+
   if (sl.isRegistered<NetworkRoamingController>()) {
     unawaited(sl<NetworkRoamingController>().updateSnapshot(snapshot));
     if (!sl<NetworkRoamingController>().isSmartRoamingEnabled) return;
