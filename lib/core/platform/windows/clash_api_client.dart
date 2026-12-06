@@ -70,4 +70,18 @@ class ClashApiClient {
       return null;
     }
   }
+
+  /// Закрывает зависшие соединения и сбрасывает сетевой стек ядра (после сна ОС).
+  Future<bool> resetConnections() async {
+    try {
+      final response = await _dio.deleteUri<Object?>(
+        _uri('/connections'),
+        options: _options,
+      );
+      final code = response.statusCode ?? 0;
+      return code >= 200 && code < 300;
+    } on DioException {
+      return false;
+    }
+  }
 }

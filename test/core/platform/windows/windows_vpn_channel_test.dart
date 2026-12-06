@@ -32,17 +32,21 @@ class _FakeProcess implements CoreProcess {
 }
 
 class _FakeClash extends ClashApiClient {
-  _FakeClash(int port, this.ready, this.totals)
-      : super(port: port, secret: 'x');
+  _FakeClash(this.ready, this.totals, {this.onReset})
+      : super(port: 19090, secret: 'x');
 
   final bool Function() ready;
   final ClashTotals? Function() totals;
+  final bool Function()? onReset;
 
   @override
   Future<bool> isReady() async => ready();
 
   @override
   Future<ClashTotals?> fetchTotals() async => totals();
+
+  @override
+  Future<bool> resetConnections() async => onReset?.call() ?? true;
 }
 
 void main() {
@@ -70,8 +74,7 @@ void main() {
         started.add(process);
         return process;
       },
-      clashFactory: (port, secret) =>
-          _FakeClash(port, () => ready, () => totals),
+      clashFactory: (port, secret) => _FakeClash(() => ready, () => totals),
       pickPort: () async => 19090,
     );
     statuses = [];
@@ -196,8 +199,7 @@ void main() {
         started.add(process);
         return process;
       },
-      clashFactory: (port, secret) =>
-          _FakeClash(port, () => false, () => totals),
+      clashFactory: (port, secret) => _FakeClash(() => false, () => totals),
       pickPort: () async => 1,
       startTimeout: const Duration(milliseconds: 100),
     );
@@ -220,7 +222,6 @@ void main() {
       isElevated: () => true,
       startProcess: (exe, args) async => _FakeProcess(9),
       clashFactory: (port, secret) => _FakeClash(
-        port,
         () => true,
         () => ClashTotals(download: 1000 * (++step), upload: 100 * step),
       ),
@@ -231,5 +232,146 @@ void main() {
     final metrics = await fast.metricsStream.skip(1).first;
     expect(metrics.downloadBytes, greaterThan(0));
     expect(metrics.downloadSpeed, greaterThan(0));
+  });
+
+  test('предварительная проверка отклоняет битый reload без разрыва туннеля',
+      () async {
+    var rejectCheck = false;
+    final guarded = WindowsVpnChannel(
+      locateCore: () => core,
+      isElevated: () => true,
+      checkConfig: (exe, raw) async => !rejectCheck,
+      startProcess: (exe, args) async {
+        final process = _FakeProcess(started.length + 1);
+        started.add(process);
+        return process;
+      },
+      clashFactory: (port, secret) => _FakeClash(
+        () => true,
+        () => const ClashTotals(download: 0, upload: 0),
+      ),
+      pickPort: () async => 19090,
+    );
+    addTearDown(guarded.dispose);
+
+    await guarded.connect(config);
+    rejectCheck = true;
+
+    await expectLater(
+      () => guarded.reloadConfig(config),
+      throwsA(
+        isA<VpnChannelException>()
+            .having((e) => e.code, 'code', 'INVALID_CONFIG'),
+      ),
+    );
+    expect(started.single.killed, isFalse);
+    expect(await guarded.getStatus(), NativeVpnStatus.connected);
+  });
+
+  test('при сбое запуска нового ядра reload откатывается на прежний конфиг',
+      () async {
+    var failSecondStart = false;
+    final rolled = WindowsVpnChannel(
+      locateCore: () => core,
+      isElevated: () => true,
+      checkConfig: (exe, raw) async => true,
+      startProcess: (exe, args) async {
+        if (failSecondStart) {
+          failSecondStart = false;
+          throw const VpnChannelException(
+            'start failed',
+            code: WindowsVpnErrorCodes.startFailed,
+          );
+        }
+        final process = _FakeProcess(started.length + 1);
+        started.add(process);
+        return process;
+      },
+      clashFactory: (port, secret) => _FakeClash(
+        () => true,
+        () => const ClashTotals(download: 0, upload: 0),
+      ),
+      pickPort: () async => 19090,
+    );
+    addTearDown(rolled.dispose);
+
+    await rolled.connect(config);
+    failSecondStart = true;
+
+    await expectLater(
+      () => rolled.reloadConfig(config),
+      throwsA(isA<VpnChannelException>()),
+    );
+    expect(started, hasLength(2));
+    expect(await rolled.getStatus(), NativeVpnStatus.connected);
+  });
+
+  test(
+      'пробуждение сбрасывает сокеты при живом ядре и перезапускает при зависшем',
+      () async {
+    var resetCalls = 0;
+    var clashHealthy = true;
+    final powerChannel = WindowsVpnChannel(
+      locateCore: () => core,
+      isElevated: () => true,
+      checkConfig: (exe, raw) async => true,
+      startProcess: (exe, args) async {
+        final process = _FakeProcess(started.length + 1);
+        started.add(process);
+        return process;
+      },
+      clashFactory: (port, secret) => _FakeClash(
+        () => clashHealthy,
+        () => const ClashTotals(download: 0, upload: 0),
+        onReset: () {
+          resetCalls++;
+          return clashHealthy;
+        },
+      ),
+      pickPort: () async => 19090,
+    );
+    addTearDown(powerChannel.dispose);
+
+    await powerChannel.connect(config);
+    await powerChannel.onSystemSuspend();
+    await powerChannel.onSystemResume();
+    expect(resetCalls, 1);
+    expect(started, hasLength(1));
+
+    clashHealthy = false;
+    await powerChannel.onSystemSuspend();
+    clashHealthy = true;
+    // Сначала падает reset (переопределим на один сбой).
+    var failOnce = true;
+    final restarting = WindowsVpnChannel(
+      locateCore: () => core,
+      isElevated: () => true,
+      checkConfig: (exe, raw) async => true,
+      startProcess: (exe, args) async {
+        final process = _FakeProcess(started.length + 1);
+        started.add(process);
+        return process;
+      },
+      clashFactory: (port, secret) => _FakeClash(
+        () => true,
+        () => const ClashTotals(download: 0, upload: 0),
+        onReset: () {
+          if (failOnce) {
+            failOnce = false;
+            return false;
+          }
+          return true;
+        },
+      ),
+      pickPort: () async => 19090,
+    );
+    addTearDown(restarting.dispose);
+
+    final countBefore = started.length;
+    await restarting.connect(config);
+    await restarting.onSystemSuspend();
+    await restarting.onSystemResume();
+    expect(started.length - countBefore, 2);
+    expect(await restarting.getStatus(), NativeVpnStatus.connected);
   });
 }

@@ -101,28 +101,31 @@ internal object FetuVpnSupport {
         service: Service,
         notificationId: Int,
         notification: Notification,
-    ) {
+    ): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            try {
+            return runCatching {
                 service.startForeground(
                     notificationId,
                     notification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
                 )
-            } catch (_: Throwable) {
-                try {
-                    service.startForeground(
-                        notificationId,
-                        notification,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
-                    )
-                } catch (_: Throwable) {
-                    service.startForeground(notificationId, notification)
-                }
-            }
-        } else {
-            service.startForeground(notificationId, notification)
+            }.recoverCatching {
+                service.startForeground(
+                    notificationId,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
+                )
+            }.recoverCatching {
+                service.startForeground(notificationId, notification)
+            }.onFailure { err ->
+                Log.w(TAG, "Foreground promotion denied: ${err.javaClass.simpleName}")
+            }.isSuccess
         }
+        return runCatching {
+            service.startForeground(notificationId, notification)
+        }.onFailure { err ->
+            Log.w(TAG, "Foreground promotion failed: ${err.javaClass.simpleName}")
+        }.isSuccess
     }
 
     fun emptyMetrics(): Map<String, Any> = mapOf(

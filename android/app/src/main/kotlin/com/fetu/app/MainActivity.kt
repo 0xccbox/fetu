@@ -205,7 +205,7 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "disconnect" -> {
-                    if (FetuVpnService.currentStatus == "disconnected") {
+                    if (!FetuVpnService.isServiceOrTunnelActive()) {
                         FetuVpnService.notifyDisconnectedIfIdle()
                         result.success(null)
                     } else if (dispatchToService(FetuVpnService.ACTION_DISCONNECT, null)) {
@@ -269,8 +269,7 @@ class MainActivity : FlutterActivity() {
             result.error("RELOAD_IN_PROGRESS", "Another reload is already running", null)
             return
         }
-        val status = FetuVpnService.currentStatus
-        if (status == "disconnected") {
+        if (!FetuVpnService.isServiceOrTunnelActive()) {
             result.error("NOT_RUNNING", "VPN service is not running", null)
             return
         }

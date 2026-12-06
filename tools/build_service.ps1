@@ -1,15 +1,20 @@
 ﻿# Собирает fetu-service и кладёт его вместе с sing-box в service/dist/<os>-<arch>/.
-# Примеры:  tools/build_service.ps1            (Windows amd64)
-#           tools/build_service.ps1 -Os linux -Arch arm64
+# Примеры:  tools/build_service.ps1                       (Windows amd64)
+#           tools/build_service.ps1 -Os linux -Arch amd64
+#           tools/build_service.ps1 -Os darwin -Arch arm64
 param(
+    [ValidateSet('windows', 'linux', 'darwin')]
     [string]$Os = 'windows',
-    [string]$Arch = 'amd64'
+    [ValidateSet('amd64', 'arm64')]
+    [string]$Arch = 'amd64',
+    [switch]$SkipCore
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $root "service\dist\$Os-$Arch"
-New-Item -ItemType Directory -Force (Join-Path $out 'core') | Out-Null
+$outCore = Join-Path $out 'core'
+New-Item -ItemType Directory -Force $outCore | Out-Null
 
 $exeName = if ($Os -eq 'windows') { 'fetu-service.exe' } else { 'fetu-service' }
 Push-Location (Join-Path $root 'service')
@@ -24,13 +29,18 @@ try {
     Pop-Location
 }
 
-if ($Os -eq 'windows' -and $Arch -eq 'amd64') {
-    $core = Join-Path $root 'windows\core'
-    if (-not (Test-Path (Join-Path $core 'sing-box.exe'))) {
-        & (Join-Path $PSScriptRoot 'fetch_singbox_windows.ps1')
+if (-not $SkipCore) {
+    $fetchParams = @{
+        Os   = $Os
+        Arch = $Arch
     }
-    Copy-Item (Join-Path $core '*') (Join-Path $out 'core') -Force
-} else {
-    Write-Host "Положите sing-box для $Os-$Arch в $out\core\ (скачивание только для Windows)."
+    if ($Os -ne 'windows' -or $Arch -ne 'amd64') {
+        $fetchParams['OutDir'] = $outCore
+    }
+    & (Join-Path $PSScriptRoot 'fetch_singbox_desktop.ps1') @fetchParams
+    if ($LASTEXITCODE -ne 0) { throw 'fetch_singbox_desktop.ps1 завершился с ошибкой.' }
+    if ($Os -eq 'windows' -and $Arch -eq 'amd64') {
+        Copy-Item (Join-Path $root 'windows\core\*') $outCore -Force
+    }
 }
 Write-Host "Готово: $out"

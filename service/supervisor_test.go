@@ -39,6 +39,8 @@ func newHarness(t *testing.T) *harness {
 	sup := newSupervisor(t.TempDir() + "/sing-box")
 	sup.corePath = writeFakeCore(t)
 	sup.timeout = 300 * time.Millisecond
+	sup.check = nil
+	sup.resetConns = func(int, string) bool { return true }
 	sup.pickPort = func() (int, error) { return 40000 + len(h.started), nil }
 	sup.ready = func(int, string) bool { return h.ready }
 	sup.start = func(_ string, config []byte) (coreProcess, error) {
@@ -167,5 +169,99 @@ func TestMissingCoreReportsCode(t *testing.T) {
 	h.sup.corePath = h.sup.corePath + ".missing"
 	if err := h.sup.connect([]byte(validConfig)); !errors.Is(err, errNoCore) {
 		t.Fatalf("want errNoCore, got %v", err)
+	}
+}
+
+func TestReloadPrecheckRejectsWithoutStoppingCore(t *testing.T) {
+	h := newHarness(t)
+	if err := h.sup.connect([]byte(validConfig)); err != nil {
+		t.Fatal(err)
+	}
+	h.sup.check = func(string, []byte) error { return errors.New("syntax error") }
+	err := h.sup.reload([]byte(validConfig))
+	if !errors.Is(err, errInvalidConfig) {
+		t.Fatalf("want errInvalidConfig, got %v", err)
+	}
+	if h.started[0].killed || len(h.started) != 1 {
+		t.Fatalf("running core must survive precheck failure: killed=%v starts=%d", h.started[0].killed, len(h.started))
+	}
+	if h.sup.snapshot().Status != statusConnected {
+		t.Fatalf("status = %s, want connected", h.sup.snapshot().Status)
+	}
+}
+
+func TestReloadRollsBackOnStartFailure(t *testing.T) {
+	h := newHarness(t)
+	if err := h.sup.connect([]byte(validConfig)); err != nil {
+		t.Fatal(err)
+	}
+	attempts := 0
+	origStart := h.sup.start
+	h.sup.start = func(corePath string, config []byte) (coreProcess, error) {
+		attempts++
+		if attempts == 1 {
+			return nil, errors.New("new config failed")
+		}
+		return origStart(corePath, config)
+	}
+
+	err := h.sup.reload([]byte(validConfig))
+	if err == nil {
+		t.Fatal("expected reload error on start failure")
+	}
+	if len(h.started) != 2 || h.sup.snapshot().Status != statusConnected {
+		t.Fatalf("expected rollback to restore connected tunnel: starts=%d snap=%+v", len(h.started), h.sup.snapshot())
+	}
+}
+
+func TestWakeResetsOrRestartsCore(t *testing.T) {
+	h := newHarness(t)
+	if err := h.sup.handleWake(); !errors.Is(err, errNotConnected) {
+		t.Fatalf("want errNotConnected, got %v", err)
+	}
+	if err := h.sup.connect([]byte(validConfig)); err != nil {
+		t.Fatal(err)
+	}
+
+	resetCalls := 0
+	h.sup.resetConns = func(int, string) bool {
+		resetCalls++
+		return resetCalls == 1
+	}
+
+	if err := h.sup.handleWake(); err != nil {
+		t.Fatalf("healthy wake: %v", err)
+	}
+	if len(h.started) != 1 {
+		t.Fatalf("healthy wake must reuse process, starts=%d", len(h.started))
+	}
+
+	if err := h.sup.handleWake(); err != nil {
+		t.Fatalf("recovery wake: %v", err)
+	}
+	if len(h.started) != 2 || h.sup.snapshot().Status != statusConnected {
+		t.Fatalf("hung core must restart cleanly on wake: starts=%d snap=%+v", len(h.started), h.sup.snapshot())
+	}
+}
+
+func TestUnsupportedKillSwitchRejectedTruthfully(t *testing.T) {
+	h := newHarness(t)
+	ks := &stubKillSwitch{unsupported: true}
+	h.sup.killSwitch = ks
+
+	if h.sup.snapshot().KillSwitchSupported {
+		t.Fatal("expected KillSwitchSupported=false")
+	}
+	if err := h.sup.setKillSwitch(true); !errors.Is(err, errKillSwitchUnsupported) {
+		t.Fatalf("want errKillSwitchUnsupported, got %v", err)
+	}
+	if err := h.sup.holdKillSwitch(); !errors.Is(err, errKillSwitchUnsupported) {
+		t.Fatalf("want errKillSwitchUnsupported on hold, got %v", err)
+	}
+	if h.sup.snapshot().Status != statusDisconnected {
+		t.Fatalf("status must remain disconnected, got %+v", h.sup.snapshot())
+	}
+	if err := h.sup.setKillSwitch(false); err != nil {
+		t.Fatalf("disabling unsupported KS should be no-op, got %v", err)
 	}
 }

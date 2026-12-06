@@ -13,6 +13,9 @@ abstract final class WindowsCoreConstants {
   /// Аргументы запуска: конфиг читается из stdin (правило 33, без файла на диске).
   static const List<String> coreArguments = ['run', '-c', 'stdin'];
 
+  /// Аргументы предварительной проверки конфига через stdin (без запуска TUN).
+  static const List<String> checkArguments = ['check', '-c', 'stdin'];
+
   /// Имя Wintun-адаптера.
   static const String tunInterfaceName = 'FetuVPN';
 
@@ -89,4 +92,10 @@ abstract final class WindowsCoreConstants {
 
   /// Период опроса счётчиков трафика (правило 23: не чаще раза в секунду).
   static const Duration metricsInterval = Duration(seconds: 1);
+
+  /// Канал событий питания Windows (WM_POWERBROADCAST).
+  static const String desktopPowerChannelName = 'com.fetu.app/desktop_power';
+
+  /// Дебаунс событий пробуждения (Windows шлёт APMRESUMEAUTOMATIC и APMRESUMESUSPEND).
+  static const Duration powerResumeDebounce = Duration(milliseconds: 1500);
 }

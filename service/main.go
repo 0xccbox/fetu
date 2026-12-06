@@ -108,6 +108,8 @@ func runCommand(svc service.Service, prog *program, args []string) int {
 		user := ""
 		if len(args) > 1 {
 			user = args[1]
+		} else if sudoUser := os.Getenv("SUDO_USER"); sudoUser != "" && sudoUser != "root" {
+			user = sudoUser
 		}
 		if err := writeInstallUser(prog.dir, user); err != nil {
 			fmt.Fprintln(os.Stderr, "install user:", err)

@@ -90,7 +90,7 @@ jobs:
           (cd "$GOBIND_DIR" && go build -mod=readonly -trimpath -o /tmp/gobin/gobind ./cmd/gobind)
           export PATH="/tmp/gobin:$PATH"
           LDFLAGS="-X github.com/sagernet/sing-box/constant.Version=1.14.7 -s -w -buildid= -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384,-z,common-page-size=16384"
-          TAGS="with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_low_memory"
+          TAGS="with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_low_memory,grpcnotrace,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird"
           gomobile bind -o "$GITHUB_WORKSPACE/android/app/libs/libbox.aar" \
             -target=android/arm64 \
             -androidapi=24 \

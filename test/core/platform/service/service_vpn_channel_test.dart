@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:fetu/core/platform/service/service_endpoint.dart';
@@ -14,6 +15,8 @@ class _FakeAdapter implements HttpClientAdapter {
   int status = 200;
   Map<String, dynamic> reply = {'status': 'connected'};
   bool unreachable = false;
+  StreamController<Uint8List>? sseController;
+  int Function(RequestOptions options)? statusOverride;
 
   @override
   Future<ResponseBody> fetch(
@@ -29,9 +32,19 @@ class _FakeAdapter implements HttpClientAdapter {
         type: DioExceptionType.connectionError,
       );
     }
+    if (options.uri.path == '/v1/events' && sseController != null) {
+      return ResponseBody(
+        sseController!.stream,
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['text/event-stream'],
+        },
+      );
+    }
+    final code = statusOverride?.call(options) ?? status;
     return ResponseBody.fromString(
       jsonEncode(reply),
-      status,
+      code,
       headers: {
         Headers.contentTypeHeader: ['application/json'],
       },
@@ -259,6 +272,76 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 1400));
       expect(statuses, contains(NativeVpnStatus.disconnected));
       expect(await channel.getStatus(), NativeVpnStatus.disconnected);
+    });
+
+    test('SSE /v1/events мгновенно доставляет метрики и ошибку без 1с поллинга',
+        () async {
+      final sse = StreamController<Uint8List>();
+      adapter.sseController = sse;
+      final errors = <String>[];
+      final metrics = <NativeVpnMetrics>[];
+      channel.errorStream.listen(errors.add);
+      channel.metricsStream.listen(metrics.add);
+
+      await channel.connect(config);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      sse.add(
+        Uint8List.fromList(
+          utf8.encode(
+            'event: state\ndata: {"status":"connected","downloadBytes":2048,"uploadBytes":512}\n\n',
+          ),
+        ),
+      );
+      sse.add(
+        Uint8List.fromList(
+          utf8.encode(
+            'event: state\ndata: {"status":"error","error":"core_exited"}\n\n',
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(metrics.map((m) => m.downloadBytes), contains(2048));
+      expect(errors, ['core_exited']);
+      await sse.close();
+    });
+
+    test('onSystemResume вызывает /v1/wake и откатывается на connect при 404',
+        () async {
+      await channel.connect(config);
+      await channel.onSystemSuspend();
+      await channel.onSystemResume();
+      expect(adapter.requests.any((r) => r.uri.path == '/v1/wake'), isTrue);
+
+      await channel.onSystemSuspend();
+      adapter.statusOverride = (opt) => opt.uri.path == '/v1/wake' ? 404 : 200;
+      adapter.reply = {'status': 'disconnected'};
+      final beforeCount = adapter.requests.length;
+      await channel.onSystemResume();
+      final afterPaths =
+          adapter.requests.skip(beforeCount).map((r) => r.uri.path).toList();
+      expect(afterPaths, contains('/v1/connect'));
+    });
+
+    test(
+        'учитывает killSwitchSupported и включает strict_route при Kill Switch',
+        () async {
+      adapter.reply = {
+        'version': '1',
+        'core': true,
+        'killSwitchSupported': false,
+      };
+      expect(await channel.isVpnAvailable(), isTrue);
+      expect(channel.supportsPostCrashKillSwitch, isFalse);
+
+      adapter.reply = {'status': 'connected'};
+      await channel.connect(config, killSwitchEnabled: true);
+      final connectBody = jsonDecode(
+        adapter.bodies.last!,
+      ) as Map<String, dynamic>;
+      final tun = ((connectBody['config'] as Map)['inbounds'] as List).single
+          as Map<String, dynamic>;
+      expect(tun['strict_route'], isTrue);
     });
   });
 }

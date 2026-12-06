@@ -417,6 +417,12 @@ class VpnMethodChannel {
     }
   }
 
+  /// Уведомляет канал о переходе ОС в сон (настольные ОС).
+  Future<void> onSystemSuspend() async {}
+
+  /// Уведомляет канал о пробуждении ОС (сброс зависших сокетов/перезапуск ядра).
+  Future<void> onSystemResume() async {}
+
   /// Очищает ресурсы (закрывает stream контроллеры).
   void dispose() {
     _statusController.close();

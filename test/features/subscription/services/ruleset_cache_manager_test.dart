@@ -173,5 +173,24 @@ void main() {
       expect(result.status, RuleSetFetchStatus.updated);
       expect(result.ruleSet!.bytes, bytesOf([8]));
     });
+
+    test('iOS лимит жёстко ограничивает размер .srs до 2048 КБ', () {
+      expect(
+        RuleSetCacheManager.clampMaxSizeKb(null, isIosOverride: true),
+        2048,
+      );
+      expect(
+        RuleSetCacheManager.clampMaxSizeKb(12288, isIosOverride: true),
+        2048,
+      );
+      expect(
+        RuleSetCacheManager.clampMaxSizeKb(1024, isIosOverride: true),
+        1024,
+      );
+      expect(
+        RuleSetCacheManager.clampMaxSizeKb(12288, isIosOverride: false),
+        12288,
+      );
+    });
   });
 }

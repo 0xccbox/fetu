@@ -8,6 +8,7 @@ import (
 	"os"
 	"runtime"
 	"sync"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -30,6 +31,8 @@ type wfpKillSwitch struct {
 func newPlatformKillSwitch() killSwitchManager {
 	return &wfpKillSwitch{}
 }
+
+func (k *wfpKillSwitch) Supported() bool { return true }
 
 func (k *wfpKillSwitch) IsArmed() bool {
 	k.mu.Lock()
@@ -94,9 +97,16 @@ func (k *wfpKillSwitch) refreshTunLocked(tunAlias string) error {
 	if !k.armed || k.engine == 0 || tunAlias == "" {
 		return nil
 	}
-	luid, ok := lookupInterfaceLUID(tunAlias)
+	var luid uint64
+	var ok bool
+	for attempt := 0; attempt < 10; attempt++ {
+		if luid, ok = lookupInterfaceLUID(tunAlias); ok {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 	if !ok {
-		return nil
+		return fmt.Errorf("tun interface %q LUID not found", tunAlias)
 	}
 	r0, _, _ := procFwpmTransactionBegin0.Call(uintptr(k.engine), 0)
 	if r0 != 0 {
@@ -221,7 +231,17 @@ func (k *wfpKillSwitch) installFilters(engine windows.Handle, corePath, tunAlias
 		}
 	}
 
-	// 5. Link-Local и (строго при включённом обходе LAN) локальные подсети.
+	// 5. Блокируем незашифрованный DNS (порт 53 UDP/TCP) вне loopback/ядра/TUN,
+	// чтобы при allowLAN == true запросы не утекали на роутер (192.168.1.1:53).
+	for _, layer := range []windows.GUID{guidLayerALEAuthConnectV4, guidLayerALEAuthConnectV6} {
+		for _, proto := range []uint8{17, 6} {
+			if err := addProtocolPortRule(engine, layer, "Fetu Block Non-TUN DNS", fwpActionBlock, proto, 53, 11); err != nil {
+				return fail(err)
+			}
+		}
+	}
+
+	// 6. Link-Local и (строго при включённом обходе LAN) локальные подсети.
 	v4Cidrs := []string{"169.254.0.0/16"}
 	v6Cidrs := []string{"fe80::/10", "ff02::/16"}
 	if allowLAN {
@@ -229,17 +249,17 @@ func (k *wfpKillSwitch) installFilters(engine windows.Handle, corePath, tunAlias
 		v6Cidrs = append(v6Cidrs, "fc00::/7")
 	}
 	for _, cidr := range v4Cidrs {
-		if err := addRemoteV4PrefixPermit(engine, cidr, 11); err != nil {
+		if err := addRemoteV4PrefixPermit(engine, cidr, 10); err != nil {
 			return fail(err)
 		}
 	}
 	for _, cidr := range v6Cidrs {
-		if err := addRemoteV6PrefixPermit(engine, cidr, 11); err != nil {
+		if err := addRemoteV6PrefixPermit(engine, cidr, 10); err != nil {
 			return fail(err)
 		}
 	}
 
-	// 6. Всё остальное исходящее блокируем с минимальным весом 0.
+	// 7. Всё остальное исходящее блокируем с минимальным весом 0.
 	for _, layer := range []windows.GUID{guidLayerALEAuthConnectV4, guidLayerALEAuthConnectV6} {
 		if _, err := addFilter(engine, layer, "Fetu Kill Switch Block All", fwpActionBlock, 0, nil); err != nil {
 			return fail(err)
@@ -327,6 +347,10 @@ func addTunPermitFilter(engine windows.Handle, layer windows.GUID, luid uint64, 
 }
 
 func addProtocolPortPermit(engine windows.Handle, layer windows.GUID, proto uint8, port uint16, weight uint64) error {
+	return addProtocolPortRule(engine, layer, "Fetu Permit DHCP", fwpActionPermit, proto, port, weight)
+}
+
+func addProtocolPortRule(engine windows.Handle, layer windows.GUID, name string, action uint32, proto uint8, port uint16, weight uint64) error {
 	conds := []fwpmFilterCondition0{
 		{
 			fieldKey:  guidCondIPProtocol,
@@ -345,7 +369,7 @@ func addProtocolPortPermit(engine windows.Handle, layer windows.GUID, proto uint
 			},
 		},
 	}
-	_, err := addFilter(engine, layer, "Fetu Permit DHCP", fwpActionPermit, weight, conds)
+	_, err := addFilter(engine, layer, name, action, weight, conds)
 	return err
 }
 

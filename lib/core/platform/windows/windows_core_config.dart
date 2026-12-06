@@ -22,6 +22,7 @@ abstract final class WindowsCoreConfig {
     int? clashPort,
     String? secret,
     bool? strictRoute,
+    String? tunInterfaceName,
   }) {
     final decoded = jsonDecode(configJson);
     if (decoded is! Map<String, dynamic>) {
@@ -39,7 +40,11 @@ abstract final class WindowsCoreConfig {
       config['inbounds'] = [
         for (final inbound in inbounds)
           if (inbound is Map<String, dynamic> && inbound['type'] == 'tun')
-            _adaptTun(inbound, strictRoute: strictRoute)
+            _adaptTun(
+              inbound,
+              strictRoute: strictRoute,
+              tunInterfaceName: tunInterfaceName,
+            )
           else
             inbound,
       ];
@@ -60,18 +65,22 @@ abstract final class WindowsCoreConfig {
   static Map<String, dynamic> _adaptTun(
     Map<String, dynamic> tun, {
     bool? strictRoute,
-  }) =>
-      {
-        ...tun,
-        'interface_name': WindowsCoreConstants.tunInterfaceName,
-        'mtu': tun['mtu'] ?? WindowsCoreConstants.tunMtu,
-        'strict_route': strictRoute ?? WindowsCoreConstants.tunStrictRoute,
-        'route_address': WindowsCoreConstants.tunRouteAddresses,
-        'address': const [
-          WindowsCoreConstants.tunAddressV4,
-          WindowsCoreConstants.tunAddressV6,
-        ],
-      };
+    String? tunInterfaceName,
+  }) {
+    final name = tunInterfaceName ?? WindowsCoreConstants.tunInterfaceName;
+    return {
+      ...tun,
+      if (name.isNotEmpty) 'interface_name': name,
+      if (name.isEmpty) ...const <String, dynamic>{},
+      'mtu': tun['mtu'] ?? WindowsCoreConstants.tunMtu,
+      'strict_route': strictRoute ?? WindowsCoreConstants.tunStrictRoute,
+      'route_address': WindowsCoreConstants.tunRouteAddresses,
+      'address': const [
+        WindowsCoreConstants.tunAddressV4,
+        WindowsCoreConstants.tunAddressV6,
+      ],
+    }..removeWhere((key, _) => key == 'interface_name' && name.isEmpty);
+  }
 
   static Map<String, dynamic>? _asMap(Object? value) =>
       value is Map<String, dynamic> ? value : null;

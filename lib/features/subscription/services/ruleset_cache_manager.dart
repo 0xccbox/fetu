@@ -13,10 +13,10 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/network/http_connection_pool.dart';
@@ -188,7 +188,8 @@ class RuleSetCacheManager {
   /// [id] — стабильный идентификатор набора; [url] — основной источник;
   /// [backupUrls] — резервные зеркала (используются при сбое основного);
   /// [expectedSha256] — ожидаемый sha256 (если задан — несовпавшие данные отбрасываются);
-  /// [maxSizeKb] — лимит размера набора (ограничивается [SubscriptionConstants.srsHardMaxSizeKb]).
+  /// [maxSizeKb] — лимит размера набора (ограничивается [SubscriptionConstants.srsHardMaxSizeKb]
+  /// или [SubscriptionConstants.srsIosMaxSizeKb] на iOS).
   Future<RuleSetFetchResult> fetch({
     required String id,
     required String url,
@@ -197,7 +198,7 @@ class RuleSetCacheManager {
     int? maxSizeKb,
   }) async {
     final cached = await _loadCached(id);
-    final effectiveMaxKb = _clampMaxSizeKb(maxSizeKb);
+    final effectiveMaxKb = clampMaxSizeKb(maxSizeKb);
     final mirrors = _dedupeMirrors(url, backupUrls);
     if (mirrors.isEmpty) {
       return _lkgOrFailure(cached, 'Не указан адрес набора правил');
@@ -280,12 +281,19 @@ class RuleSetCacheManager {
     }
   }
 
-  static int _clampMaxSizeKb(int? requested) {
-    final target = requested ?? SubscriptionConstants.srsMaxSizeKb;
-    if (target <= 0) return SubscriptionConstants.srsMaxSizeKb;
-    return target > SubscriptionConstants.srsHardMaxSizeKb
-        ? SubscriptionConstants.srsHardMaxSizeKb
-        : target;
+  /// Вычисляет верхнюю границу `.srs` в КБ с учётом лимита памяти iOS NetworkExtension.
+  @visibleForTesting
+  static int clampMaxSizeKb(int? requested, {bool? isIosOverride}) {
+    final isIos = isIosOverride ?? Platform.isIOS;
+    final defaultLimit = isIos
+        ? SubscriptionConstants.srsIosMaxSizeKb
+        : SubscriptionConstants.srsMaxSizeKb;
+    final hardLimit = isIos
+        ? SubscriptionConstants.srsIosMaxSizeKb
+        : SubscriptionConstants.srsHardMaxSizeKb;
+    final target = requested ?? defaultLimit;
+    if (target <= 0) return defaultLimit;
+    return target > hardLimit ? hardLimit : target;
   }
 
   static List<String> _dedupeMirrors(String primary, List<String> backups) {

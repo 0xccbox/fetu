@@ -47,4 +47,16 @@ abstract final class ServiceConstants {
 
   /// Путь зонда TCP в обход TUN на физическом адаптере.
   static const String probePath = '/v1/probe';
+
+  /// Путь уведомления о пробуждении ОС (сброс зависших соединений / проверка ядра).
+  static const String wakePath = '/v1/wake';
+
+  /// Путь SSE-потока мгновенных событий состояния и метрик службы.
+  static const String eventsPath = '/v1/events';
+
+  /// Таймаут подключения к SSE-потоку событий службы.
+  static const Duration eventConnectTimeout = Duration(seconds: 5);
+
+  /// Пауза перед переподключением к SSE-потоку при обрыве связи.
+  static const Duration eventReconnectDelay = Duration(seconds: 2);
 }

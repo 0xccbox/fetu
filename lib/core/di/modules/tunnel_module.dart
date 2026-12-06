@@ -6,6 +6,8 @@ import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
+import 'package:fetu/core/platform/desktop_power_channel.dart';
+import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
@@ -206,6 +208,25 @@ void registerTunnelServices() {
       }
       failover.reportCoreError(error);
     });
+    if (!sl.isRegistered<DesktopPowerChannel>()) {
+      final power = DesktopPowerChannel();
+      power.events.listen((event) {
+        if (event == DesktopPowerEvent.suspend) {
+          if (service.currentState == ConnectionState.connected) {
+            failover.onNetworkLost();
+          }
+          unawaited(defaultVpnChannel().onSystemSuspend());
+        } else if (event == DesktopPowerEvent.resume) {
+          unawaited(() async {
+            await defaultVpnChannel().onSystemResume();
+            if (service.currentState == ConnectionState.connected) {
+              failover.onNetworkRestored();
+            }
+          }());
+        }
+      });
+      sl.registerSingleton<DesktopPowerChannel>(power);
+    }
     return service;
   });
   sl.registerLazySingleton<CaptivePortalCoordinator>(() {
