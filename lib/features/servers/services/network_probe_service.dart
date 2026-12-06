@@ -203,6 +203,7 @@ class NetworkProbeService {
       final response = await HttpConnectionPool.instance.client.get<void>(
         url,
         options: Options(
+          connectTimeout: timeout,
           receiveTimeout: timeout,
           sendTimeout: timeout,
           followRedirects: false,

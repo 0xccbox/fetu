@@ -26,6 +26,33 @@ String serverDisplayNameIn(
   final collision = siblings.any(
     (other) => !identical(other, node) && serverDisplayName(other) == base,
   );
+  return _formatDisplayName(node, base, collision: collision);
+}
+
+/// Вычисляет отображаемые имена всех узлов [nodes] за линейное время O(N).
+List<String> serverDisplayNamesIn(List<SubscriptionNode> nodes) {
+  final counts = <String, int>{};
+  final bases = <String>[];
+  for (final node in nodes) {
+    final base = serverDisplayName(node);
+    bases.add(base);
+    counts[base] = (counts[base] ?? 0) + 1;
+  }
+  return [
+    for (var i = 0; i < nodes.length; i++)
+      _formatDisplayName(
+        nodes[i],
+        bases[i],
+        collision: (counts[bases[i]] ?? 0) > 1,
+      ),
+  ];
+}
+
+String _formatDisplayName(
+  SubscriptionNode node,
+  String base, {
+  required bool collision,
+}) {
   if (!collision) return base;
 
   final city = node.city?.trim() ?? '';
@@ -74,6 +101,18 @@ class CountryFlag extends StatelessWidget {
   final Color? fallbackColor;
 
   static const _flagArchive = 'assets/images/country-flags.zip';
+  static final Map<String, Uint8List> _flagBytesCache = <String, Uint8List>{};
+
+  static Uint8List? _bytesFor(Archive archive, String code) {
+    final key = code.toLowerCase();
+    final cached = _flagBytesCache[key];
+    if (cached != null) return cached;
+    final raw = archive.findFile('$key.png')?.content;
+    if (raw is! List<int>) return null;
+    final bytes = raw is Uint8List ? raw : Uint8List.fromList(raw);
+    _flagBytesCache[key] = bytes;
+    return bytes;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +146,16 @@ class CountryFlag extends StatelessWidget {
   }
 
   Widget _buildLocalFlag(BuildContext context, String code, Widget fallback) {
-    // AssetBundle кэширует индекс, а archive распаковывает PNG по запросу.
+    final cachedBytes = _flagBytesCache[code.toLowerCase()];
+    if (cachedBytes != null) {
+      return Image.memory(
+        cachedBytes,
+        height: size,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => fallback,
+      );
+    }
+    // AssetBundle кэширует распакованный архив; _flagBytesCache кэширует PNG.
     final flags = DefaultAssetBundle.of(context).loadStructuredBinaryData(
       _flagArchive,
       (data) => ZipDecoder().decodeBytes(Uint8List.sublistView(data)),
@@ -115,11 +163,12 @@ class CountryFlag extends StatelessWidget {
     return FutureBuilder<Archive>(
       future: flags,
       builder: (context, snapshot) {
-        final bytes =
-            snapshot.data?.findFile('${code.toLowerCase()}.png')?.content;
-        if (bytes is! List<int>) return fallback;
+        final archive = snapshot.data;
+        if (archive == null) return fallback;
+        final bytes = _bytesFor(archive, code);
+        if (bytes == null) return fallback;
         return Image.memory(
-          bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+          bytes,
           height: size,
           fit: BoxFit.contain,
           errorBuilder: (_, __, ___) => fallback,

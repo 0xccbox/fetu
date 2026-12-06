@@ -53,6 +53,7 @@ class NetworkChangeWatcher {
   bool _isTunnelConnected = false;
   ProtocolType? _currentProtocol;
   List<ProtocolType> _availableProtocols = const <ProtocolType>[];
+  int _generation = 0;
 
   /// Последний зафиксированный снимок сети.
   NetworkSnapshot? get lastSnapshot => _lastSnapshot;
@@ -65,14 +66,25 @@ class NetworkChangeWatcher {
     _onHandover = handler;
   }
 
-  /// Запускает отслеживание изменений сети.
+  /// Запускает отслеживание изменений сети (без блокировки старта).
   void start() {
     stop();
     _subscription = _connectivityStream.listen(_onConnectivityChanged);
+    unawaited(_seedSnapshot());
+  }
+
+  Future<void> _seedSnapshot() async {
+    final gen = _generation;
+    try {
+      final snapshot = await _probeService.probeCurrentNetwork();
+      if (gen != _generation || _lastSnapshot != null) return;
+      _lastSnapshot = snapshot;
+    } catch (_) {}
   }
 
   /// Останавливает отслеживание.
   void stop() {
+    _generation++;
     _subscription?.cancel();
     _subscription = null;
     _debounceTimer?.cancel();
@@ -85,19 +97,31 @@ class NetworkChangeWatcher {
     ProtocolType? currentProtocol,
     List<ProtocolType> availableProtocols = const <ProtocolType>[],
   }) {
+    final becameConnected = isConnected && !_isTunnelConnected;
     _isTunnelConnected = isConnected;
     _currentProtocol = currentProtocol;
     _availableProtocols = availableProtocols;
+    if (becameConnected && _lastSnapshot == null) {
+      unawaited(_seedSnapshot());
+    }
   }
 
   void _onConnectivityChanged(List<ConnectivityResult> results) {
+    if (!_isTunnelConnected) {
+      _debounceTimer?.cancel();
+      _debounceTimer = null;
+      return;
+    }
     _debounceTimer?.cancel();
     // Пауза дебаунса: при выходе из дома Wi-Fi кратковременно мигает
     _debounceTimer = Timer(_debounceDuration, _processNetworkChange);
   }
 
   Future<void> _processNetworkChange() async {
+    if (!_isTunnelConnected) return;
+    final gen = _generation;
     final snapshot = await _probeService.probeCurrentNetwork();
+    if (gen != _generation) return;
     final previous = _lastSnapshot;
     _lastSnapshot = snapshot;
 
@@ -120,6 +144,7 @@ class NetworkChangeWatcher {
         _availableProtocols,
         fingerprint: snapshot.fingerprint,
       );
+      if (gen != _generation || !_isTunnelConnected) return;
     } else if (snapshot.kind.isCellular &&
         _currentProtocol != null &&
         _currentProtocol!.isUdp) {

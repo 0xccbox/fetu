@@ -72,7 +72,9 @@ class TunnelStatusCoordinator {
   int? _measuredLatency;
   bool _pendingRulesFlush = false;
   bool _preserveErrorOnDisconnect = false;
+  bool _recoveryVerificationPending = false;
   int _verificationGeneration = 0;
+  int _stateGeneration = 0;
 
   /// Поток изменений состояния подключения.
   Stream<ConnectionState> get stateStream => _stateController.stream;
@@ -100,6 +102,7 @@ class TunnelStatusCoordinator {
 
   /// Публичное изменение состояния (для операций сервиса).
   void set(ConnectionState next) {
+    _stateGeneration++;
     if (next == ConnectionState.connecting ||
         next == ConnectionState.connected) {
       _preserveErrorOnDisconnect = false;
@@ -108,9 +111,29 @@ class TunnelStatusCoordinator {
         next == ConnectionState.disconnected) {
       _verificationGeneration++;
     }
+    if (next != ConnectionState.connecting) {
+      _recoveryVerificationPending = false;
+    }
     if (_current == next) return;
     _current = next;
     if (!_stateController.isClosed) _stateController.add(next);
+  }
+
+  /// Помечает переход из `error` в `connecting` для ручной проверки трафика
+  /// после live-reload, блокируя преждевременное `connected` от натива.
+  void beginRecovery() {
+    _recoveryVerificationPending = true;
+    set(ConnectionState.connecting);
+    _recoveryVerificationPending = true;
+  }
+
+  /// Завершает восстановление после reload: сбрасывает флаг и даёт статус.
+  bool get isRecoveryPending => _recoveryVerificationPending;
+
+  /// Отменяет незавершённое восстановление и возвращает статус `error`.
+  void cancelRecovery() {
+    _recoveryVerificationPending = false;
+    set(ConnectionState.error);
   }
 
   /// Обрабатывает статус нативного слоя.
@@ -124,6 +147,10 @@ class TunnelStatusCoordinator {
       _preserveErrorOnDisconnect = false;
     }
     if (nextState == ConnectionState.connected) {
+      if (_recoveryVerificationPending) {
+        // Восстановление из error само запустит зонд трафика после reloadConfig.
+        return;
+      }
       if (_current == ConnectionState.connecting &&
           _connectivityVerifier != null) {
         // Натив поднял TUN, но трафик ещё не подтверждён: держим «Подключение…»,
@@ -150,6 +177,8 @@ class TunnelStatusCoordinator {
   /// Обрабатывает ошибку нативного слоя.
   void handleNativeError(String error) {
     if (kDebugMode) debugPrint('[TunnelStatus] Native error received');
+    _latencySampler.stop();
+    _measuredLatency = null;
     if (!_coreErrorController.isClosed) _coreErrorController.add(error);
     set(ConnectionState.error);
   }
@@ -167,10 +196,19 @@ class TunnelStatusCoordinator {
   /// Сначала восстанавливает узел (по живому VPN), потом публикует статус:
   /// слушатели stateStream увидят уже актуальный currentNode.
   Future<void> syncInitialState(VpnMethodChannel channel) async {
+    final startGen = _stateGeneration;
     try {
       final status = await channel.getStatus();
+      if (_stateGeneration != startGen ||
+          _current != ConnectionState.disconnected) {
+        return;
+      }
       final restored =
           status == NativeVpnStatus.connected && await _restoreSession();
+      if (_stateGeneration != startGen ||
+          _current != ConnectionState.disconnected) {
+        return;
+      }
       set(ConnectionNativeEvents.mapNativeStatus(status));
       if (restored) {
         _connectionStart = DateTime.now();
@@ -212,8 +250,31 @@ class TunnelStatusCoordinator {
 
   /// Переводит подтверждённую попытку подключения в «Подключено».
   void completeVerifiedConnection() {
+    _recoveryVerificationPending = false;
     if (_current != ConnectionState.connecting) return;
     _onTunnelConnected();
+  }
+
+  /// Завершает восстановление после reload, при необходимости проверяя трафик.
+  Future<bool> finishRecoveryIfNeeded({required bool verifyTraffic}) async {
+    final wasRecovering =
+        _recoveryVerificationPending || _current == ConnectionState.error;
+    if (!wasRecovering) return true;
+    if (!verifyTraffic || !hasConnectivityVerifier) {
+      completeVerifiedConnection();
+      if (_current != ConnectionState.connected) {
+        set(ConnectionState.connected);
+      }
+      return true;
+    }
+    if (_current != ConnectionState.connecting) beginRecovery();
+    final ok = await this.verifyTraffic();
+    if (!ok) {
+      cancelRecovery();
+      return false;
+    }
+    completeVerifiedConnection();
+    return true;
   }
 
   /// Закрывает мёртвый нативный TUN, сохраняя честный статус ошибки для UI.

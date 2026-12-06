@@ -8,7 +8,7 @@ import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
 import 'server_entry.dart';
-import 'server_location.dart' show serverDisplayNameIn;
+import 'server_location.dart' show serverDisplayNamesIn;
 import 'server_selection_tile.dart' show ServerRowPosition;
 import 'servers_empty_state.dart';
 import 'subscription_actions.dart' show subscriptionErrorMessage;
@@ -276,34 +276,40 @@ class HomeServerList extends StatelessWidget {
                                 ),
                         ),
             )
-          else
-            SliverList.builder(
-              itemCount: nodes.length,
-              itemBuilder: (context, index) {
-                final node = nodes[index];
-                final pick = onSelected;
-                final chooseProtocol = onProtocolSelected;
-                return ServerEntry(
-                  position: ServerRowPosition.of(index, nodes.length),
-                  node: node,
-                  focusNode:
-                      attachFocus && index == 0 ? firstServerFocus : null,
-                  active: identical(activeNode, node),
-                  selected: identical(selectedNode, node),
-                  displayName: serverDisplayNameIn(node, nodes),
-                  subtitle: subtitleForNode?.call(node),
-                  protocols: node.supportedProtocolTypes,
-                  selectedProtocol: protocolForNode?.call(node),
-                  actualProtocol: actualProtocolForNode?.call(node),
-                  onProtocolSelected: chooseProtocol == null
-                      ? null
-                      : (protocol) => chooseProtocol(node, protocol),
-                  busy: busyNodeId == node.id,
-                  mode: mode,
-                  onTap: pick == null ? null : () => pick(node),
+          else ...[
+            Builder(
+              builder: (context) {
+                final displayNames = serverDisplayNamesIn(nodes);
+                return SliverList.builder(
+                  itemCount: nodes.length,
+                  itemBuilder: (context, index) {
+                    final node = nodes[index];
+                    final pick = onSelected;
+                    final chooseProtocol = onProtocolSelected;
+                    return ServerEntry(
+                      position: ServerRowPosition.of(index, nodes.length),
+                      node: node,
+                      focusNode:
+                          attachFocus && index == 0 ? firstServerFocus : null,
+                      active: identical(activeNode, node),
+                      selected: identical(selectedNode, node),
+                      displayName: displayNames[index],
+                      subtitle: subtitleForNode?.call(node),
+                      protocols: node.supportedProtocolTypes,
+                      selectedProtocol: protocolForNode?.call(node),
+                      actualProtocol: actualProtocolForNode?.call(node),
+                      onProtocolSelected: chooseProtocol == null
+                          ? null
+                          : (protocol) => chooseProtocol(node, protocol),
+                      busy: busyNodeId == node.id,
+                      mode: mode,
+                      onTap: pick == null ? null : () => pick(node),
+                    );
+                  },
                 );
               },
             ),
+          ],
         ],
       ),
     );

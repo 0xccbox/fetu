@@ -19,6 +19,9 @@ import 'network_roaming_controller.dart';
 /// Провайдер актуальной подписки (внедряется через DI).
 typedef ActiveSubscriptionProvider = Subscription? Function();
 
+/// Провайдер всех активных подписок (основной и дополнительных).
+typedef ActiveSubscriptionsProvider = List<Subscription> Function();
+
 /// Контроллер фичи `servers/`.
 class ServerListController extends ChangeNotifier {
   /// Создаёт контроллер серверов.
@@ -30,6 +33,7 @@ class ServerListController extends ChangeNotifier {
     NetworkRoamingController? roamingController,
     LastServerMemory? lastServerMemory,
     ActiveSubscriptionProvider? subscriptionProvider,
+    ActiveSubscriptionsProvider? allSubscriptionsProvider,
     @visibleForTesting ClockProvider? clock,
   })  : _pingService = pingService,
         _scorer = scorer,
@@ -38,6 +42,7 @@ class ServerListController extends ChangeNotifier {
         _roamingController = roamingController,
         _lastServer = lastServerMemory,
         _subscriptionProvider = subscriptionProvider,
+        _allSubscriptionsProvider = allSubscriptionsProvider,
         _clock = clock ?? DateTime.now;
 
   final PingService _pingService;
@@ -47,6 +52,7 @@ class ServerListController extends ChangeNotifier {
   final NetworkRoamingController? _roamingController;
   final LastServerMemory? _lastServer;
   final ActiveSubscriptionProvider? _subscriptionProvider;
+  final ActiveSubscriptionsProvider? _allSubscriptionsProvider;
   final ClockProvider _clock;
 
   final Map<SubscriptionNode, ServerInfo> _cachedByNode = Map.identity();
@@ -229,8 +235,13 @@ class ServerListController extends ChangeNotifier {
   ) async {
     if (_disposed) return null;
     final provider = _subscriptionProvider;
-    final candidate =
-        provider == null ? requested ?? _subscription : provider();
+    final allProvider = _allSubscriptionsProvider;
+    final isKnownRequested = requested != null &&
+        allProvider != null &&
+        allProvider().any((sub) => identical(sub, requested));
+    final candidate = isKnownRequested
+        ? requested
+        : (provider == null ? requested ?? _subscription : provider());
     final changed = _replaceSubscription(candidate);
     final current = _subscription;
     if (current == null ||
@@ -253,7 +264,12 @@ class ServerListController extends ChangeNotifier {
     } finally {
       if (identical(_measurement, measurement)) {
         // DI может уже читать новую подписку, даже если её listener ещё не вызван.
-        _replaceSubscription(provider == null ? current : provider());
+        final next = isKnownRequested
+            ? (allProvider().any((s) => identical(s, current))
+                ? current
+                : provider?.call())
+            : (provider == null ? current : provider());
+        _replaceSubscription(next);
         _measurement = null;
         notifyListeners();
       }
@@ -266,9 +282,14 @@ class ServerListController extends ChangeNotifier {
       _isCurrentSubscription(subscription);
 
   bool _isCurrentSubscription(Subscription subscription) {
+    if (subscription.isExpired) return false;
+    final allProvider = _allSubscriptionsProvider;
+    if (allProvider != null) {
+      return identical(_subscription, subscription) &&
+          allProvider().any((sub) => identical(sub, subscription));
+    }
     final provider = _subscriptionProvider;
     return identical(_subscription, subscription) &&
-        !subscription.isExpired &&
         (provider == null || identical(provider(), subscription));
   }
 

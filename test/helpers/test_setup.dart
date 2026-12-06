@@ -24,6 +24,7 @@ import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:fetu/features/subscription/models/subscription.dart';
 import 'package:get_it/get_it.dart';
 
 import 'test_storage.dart';
@@ -157,6 +158,12 @@ Future<void> setupTestDependencies({
     networkMemory: networkMemory,
     roamingController: roamingController,
     subscriptionProvider: () => sl<SubscriptionController>().subscription,
+    allSubscriptionsProvider: () => sl.isRegistered<ProvidersController>()
+        ? <Subscription>[
+            for (final c in sl<ProvidersController>().all)
+              if (c.subscription != null && !c.isExpired) c.subscription!,
+          ]
+        : const <Subscription>[],
   )..syncWithSubscription(subscriptionController.subscription);
   subscriptionController.addListener(
     () => serverListController.syncWithSubscription(

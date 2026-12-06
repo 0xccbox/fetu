@@ -247,5 +247,18 @@ void main() {
       expect(errors, ['core_exited']);
       expect(await channel.getStatus(), NativeVpnStatus.error);
     });
+
+    test('внешний disconnect службы останавливает поллер и публикует статус',
+        () async {
+      final statuses = <NativeVpnStatus>[];
+      channel.statusStream.listen(statuses.add);
+      await channel.connect(config);
+      statuses.clear();
+
+      adapter.reply = {'status': 'disconnected'};
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+      expect(statuses, contains(NativeVpnStatus.disconnected));
+      expect(await channel.getStatus(), NativeVpnStatus.disconnected);
+    });
   });
 }

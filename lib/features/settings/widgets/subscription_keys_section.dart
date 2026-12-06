@@ -128,12 +128,12 @@ class _SubscriptionKeysSectionState extends State<SubscriptionKeysSection> {
             spacing: 12,
             children: [
               FilledButton.tonalIcon(
-                onPressed: _save,
+                onPressed: _initialized ? _save : null,
                 icon: const Icon(Icons.key, size: 18),
                 label: Text(l10n.settingsKeysSave),
               ),
               OutlinedButton.icon(
-                onPressed: _clear,
+                onPressed: _initialized ? _clear : null,
                 icon: const Icon(Icons.delete_outline, size: 18),
                 label: Text(l10n.settingsKeysClear),
               ),

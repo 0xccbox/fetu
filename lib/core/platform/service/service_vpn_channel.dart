@@ -48,7 +48,8 @@ class ServiceVpnChannel implements VpnMethodChannel {
   int? _lastUp;
   DateTime? _lastAt;
   bool _polling = false;
-  bool _operating = false;
+  int _activeOperations = 0;
+  Future<void> _operationChain = Future<void>.value();
 
   /// Создаёт канал; параметры нужны только для тестов.
   ServiceVpnChannel({ServiceEndpoint? Function()? readEndpoint, Dio? dio})
@@ -143,16 +144,17 @@ class ServiceVpnChannel implements VpnMethodChannel {
     _errorController.close();
   }
 
-  Future<void> _exclusive(Future<void> Function() action) async {
-    while (_operating) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
-    _operating = true;
-    try {
-      await action();
-    } finally {
-      _operating = false;
-    }
+  Future<void> _exclusive(Future<void> Function() action) {
+    final next = _operationChain.then((_) async {
+      _activeOperations++;
+      try {
+        await action();
+      } finally {
+        _activeOperations--;
+      }
+    });
+    _operationChain = next.catchError((Object _) {});
+    return next;
   }
 
   /// Применяет desktop-настройки TUN (имя, подсеть, маршруты `/1`):
@@ -271,13 +273,19 @@ class ServiceVpnChannel implements VpnMethodChannel {
   }
 
   Future<void> _poll() async {
-    if (_polling || _operating) return;
+    if (_polling || _activeOperations > 0) return;
     _polling = true;
     try {
       final reply = await _tryRequest('GET', ServiceConstants.statePath);
       if (reply == null) return;
       final status =
           NativeVpnStatus.fromString(reply['status'] as String? ?? '');
+      if (status == NativeVpnStatus.disconnected &&
+          _status != NativeVpnStatus.disconnected) {
+        _stopPolling();
+        _setStatus(NativeVpnStatus.disconnected);
+        return;
+      }
       if (status == NativeVpnStatus.error && _status != NativeVpnStatus.error) {
         _stopPolling();
         if (!_errorController.isClosed) {

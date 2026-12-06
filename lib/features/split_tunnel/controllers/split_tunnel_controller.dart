@@ -59,6 +59,7 @@ class SplitTunnelController extends ChangeNotifier {
 
   String? _errorMessage;
   SplitTunnelError? _errorCode;
+  Future<void> _commitQueue = Future<void>.value();
 
   /// Все инлайн-правила в порядке применения (иммутабельный список).
   List<SplitRule> get rules => List.unmodifiable(_rules);
@@ -358,26 +359,36 @@ class SplitTunnelController extends ChangeNotifier {
     return true;
   }
 
-  Future<void> _commit() async {
+  Future<void> _commit() {
     _errorMessage = null;
     _errorCode = null;
     notifyListeners();
 
+    final snapshotRules = List<SplitRule>.unmodifiable(_rules);
+    final snapshotConfig = StoredRoutingConfig(
+      mode: _mode,
+      regionCode: _regionCode,
+      bypassLocalNetwork: _bypassLocalNetwork,
+      splitDnsEnabled: _splitDnsEnabled,
+      hasUserConfig: _hasUserConfig,
+      enabledPackIds: Set<String>.unmodifiable(_enabledPackIds),
+      disabledPackIds: Set<String>.unmodifiable(_disabledPackIds),
+    );
+    final next = _commitQueue.then(
+      (_) => _flushCommit(snapshotRules, snapshotConfig),
+    );
+    _commitQueue = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _flushCommit(
+    List<SplitRule> rules,
+    StoredRoutingConfig config,
+  ) async {
     final store = _store;
     if (store != null) {
       try {
-        await store.save(
-          rules: _rules,
-          config: StoredRoutingConfig(
-            mode: _mode,
-            regionCode: _regionCode,
-            bypassLocalNetwork: _bypassLocalNetwork,
-            splitDnsEnabled: _splitDnsEnabled,
-            hasUserConfig: _hasUserConfig,
-            enabledPackIds: _enabledPackIds,
-            disabledPackIds: _disabledPackIds,
-          ),
-        );
+        await store.save(rules: rules, config: config);
       } catch (e) {
         _setError(SplitTunnelError.saveFailed, 'Не удалось сохранить: $e');
       }

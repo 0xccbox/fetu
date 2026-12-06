@@ -39,6 +39,7 @@ class FailoverOrchestrator with ChangeNotifier {
   final Set<ProtocolType> _failedProtocols = <ProtocolType>{};
   bool _isFailoverInProgress = false;
   bool _canWrapAfterRelaySwitch = false;
+  int _startGeneration = 0;
 
   final _failoverEventsController = StreamController<FailoverEvent>.broadcast();
 
@@ -75,7 +76,9 @@ class FailoverOrchestrator with ChangeNotifier {
     int? canaryTcpPort,
     bool startHealthTimer = true,
   }) async {
-    await stop();
+    final gen = ++_startGeneration;
+    await _stopInternal();
+    if (gen != _startGeneration) return;
     if (kDebugMode) {
       debugPrint(
         '[FailoverOrchestrator] Запуск мониторинга для ${protocol.displayName}',
@@ -123,6 +126,11 @@ class FailoverOrchestrator with ChangeNotifier {
 
   /// Останавливает мониторинг.
   Future<void> stop() async {
+    _startGeneration++;
+    await _stopInternal();
+  }
+
+  Future<void> _stopInternal() async {
     if (_currentProtocol != null && kDebugMode) {
       debugPrint('[FailoverOrchestrator] Остановка мониторинга');
     }

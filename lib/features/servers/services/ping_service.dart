@@ -268,6 +268,33 @@ class PingService {
     return Map.unmodifiable(result);
   }
 
+  /// Замеряет TCP-каналы списка [nodes] с ограничением параллельных сокетов.
+  Future<List<Map<ProtocolType, int>>> measureProtocolsAll(
+    List<SubscriptionNode> nodes, {
+    Duration timeout = ServerConstants.protocolProbeTimeout,
+  }) async {
+    final results = List<Map<ProtocolType, int>>.filled(
+      nodes.length,
+      const <ProtocolType, int>{},
+    );
+    if (nodes.isEmpty) return results;
+    var nextIndex = 0;
+    final workers = nodes.length < ServerConstants.maxConcurrentProbes
+        ? nodes.length
+        : ServerConstants.maxConcurrentProbes;
+    Future<void> worker() async {
+      while (true) {
+        final i = nextIndex++;
+        if (i >= nodes.length) return;
+        results[i] = await measureProtocols(nodes[i], timeout: timeout)
+            .catchError((Object _) => const <ProtocolType, int>{});
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < workers; i++) worker()]);
+    return results;
+  }
+
   Future<Duration?> _probeTcpPorts(
     String host,
     List<int> ports,

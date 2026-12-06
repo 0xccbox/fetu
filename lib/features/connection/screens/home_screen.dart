@@ -41,7 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _mobileScroll = ScrollController();
   final _wideScroll = ScrollController();
   final _firstServer = FocusNode();
-  final _sectionKeys = <GlobalKey>[];
+  final _sectionKeys = <String, GlobalKey>{};
   late final HomeSelectionController _selection;
   QuickActionCoordinator? _quickActions;
 
@@ -81,8 +81,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final controllers = providers.all;
     final hasServers =
         controllers.any((c) => !c.isExpired && c.nodes.isNotEmpty);
-    while (_sectionKeys.length < controllers.length) {
-      _sectionKeys.add(GlobalKey());
+    final activeKeys = {for (final c in controllers) c.storageKey};
+    _sectionKeys.removeWhere((key, _) => !activeKeys.contains(key));
+    for (final c in controllers) {
+      _sectionKeys.putIfAbsent(c.storageKey, GlobalKey.new);
     }
     final (isActive, hasError) = context.select(
       (ConnectionController c) => (c.state.isActive, c.errorCode != null),
@@ -99,7 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
           index: i,
           selection: _selection,
           firstServerFocus: _firstServer,
-          sectionAnchor: _sectionKeys[i],
+          sectionAnchor: _sectionKeys[controllers[i].storageKey]!,
         ),
       if (keyboardInset > 0)
         SliverToBoxAdapter(child: SizedBox(height: keyboardInset)),

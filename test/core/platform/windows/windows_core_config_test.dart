@@ -63,6 +63,15 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test('сохраняет динамический MTU, если передан в конфиге', () {
+      final baseWithMtu = SingBoxConfigGenerator.generate(node, tunMtu: 1360);
+      final result = jsonDecode(
+        WindowsCoreConfig.adapt(baseWithMtu),
+      ) as Map<String, dynamic>;
+      final tun = (result['inbounds'] as List).single as Map;
+      expect(tun['mtu'], 1360);
+    });
   });
 
   group('locateWindowsCore', () {

@@ -6,6 +6,7 @@
 /// - списком сохранённых профилей, их статистикой и кастомными настройками (MTU, доверенные сети).
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -33,6 +34,7 @@ class NetworkRoamingController with ChangeNotifier {
   bool _isSmartRoamingEnabled = true;
   bool _forceCellularStealth = true;
   bool _isLoading = false;
+  bool _disposed = false;
 
   /// Текущий снимок активной сети.
   NetworkSnapshot get currentSnapshot => _currentSnapshot;
@@ -63,18 +65,37 @@ class NetworkRoamingController with ChangeNotifier {
     return _profiles.where((p) => p.fingerprint == currentFp).firstOrNull;
   }
 
-  /// Загружает настройки и снимок сети.
+  /// Загружает настройки и снимок сети без блокировки старта HTTP-зондом.
   Future<void> initialize() async {
     _isLoading = true;
     notifyListeners();
 
     await _loadConfig();
     await _memory.initialize();
-    _currentSnapshot = await _memory.currentSnapshot(checkCaptive: true);
+    _currentSnapshot = await _memory.currentSnapshot(checkCaptive: false);
     _profiles = await _memory.getAllProfiles();
 
     _isLoading = false;
     notifyListeners();
+    unawaited(_refreshCaptiveInBackground());
+  }
+
+  Future<void> _refreshCaptiveInBackground() async {
+    try {
+      final verified = await _memory.currentSnapshot(checkCaptive: true);
+      if (_disposed) return;
+      if (verified.fingerprint == _currentSnapshot.fingerprint &&
+          verified.isCaptivePortal != _currentSnapshot.isCaptivePortal) {
+        _currentSnapshot = verified;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 
   /// Обновляет текущее состояние сети (вызывается при событиях connectivity).

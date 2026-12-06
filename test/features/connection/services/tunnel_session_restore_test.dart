@@ -153,6 +153,57 @@ void main() {
       expect(errors, contains('traffic_verification_failed'));
       service.dispose();
     });
+
+    test(
+        'восстановление из error через switchProtocol не пропускает проверку трафика',
+        () async {
+      var probePasses = false;
+      var probeCalls = 0;
+      const reality = ServerNode(
+        id: 'node-a',
+        name: 'A-Reality',
+        countryCode: 'DE',
+        address: '127.0.0.1',
+        protocol: ProtocolType.vlessReality,
+        config: {
+          'port': 443,
+          'uuid': 'uuid-1',
+          'reality': {'public_key': 'pub', 'short_id': '12'},
+        },
+      );
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+        connectivityVerifier: TunnelConnectivityVerifier(
+          probe: (_) async {
+            probeCalls++;
+            return probePasses;
+          },
+          retryDelay: Duration.zero,
+        ),
+      );
+      addTearDown(service.dispose);
+
+      // Подключение провалило зонд → состояние error.
+      await service.connect(_node, fallbackNodes: const [_node, reality]);
+      await pumpEventQueue();
+      expect(service.currentState, ConnectionState.error);
+      expect(probeCalls, greaterThan(0));
+
+      // Пока трафик через новый канал не пошёл — switchProtocol не должен ставить connected.
+      final callsBefore = probeCalls;
+      await expectLater(
+        service.switchProtocol(ProtocolType.vlessReality),
+        throwsStateError,
+      );
+      expect(probeCalls, greaterThan(callsBefore));
+      expect(service.currentState, ConnectionState.error);
+
+      // Когда трафик пошёл — повторное восстановление переходит в connected.
+      probePasses = true;
+      await service.switchProtocol(ProtocolType.hysteria2);
+      expect(service.currentState, ConnectionState.connected);
+    });
   });
 
   group('VpnConnectionService — восстановление после рестарта приложения', () {

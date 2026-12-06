@@ -17,6 +17,7 @@ import 'telemetry_tile.dart';
 
 /// Открывает полноразмерную нижнюю шторку диагностики сети.
 Future<void> showDiagnosticsSheet(BuildContext context) {
+  context.read<DiagnosticsController>().refresh();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

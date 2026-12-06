@@ -18,14 +18,13 @@ final class SecureSubscriptionStorage implements KeyValueStorage {
   final KeyValueStorage _legacy;
   final KeyValueStorage _secure;
   final Future<void> Function()? _compactLegacy;
+  bool _pendingCompaction = false;
 
   @override
   Future<String?> read({required String key}) async {
     final current = await _secure.read(key: key);
     if (current != null) {
-      // Повторяем компактацию даже после ранее удалённого ключа: очистка
-      // файла могла прерваться между удалением и завершением компактации.
-      await _cleanUpMigratedValue(key, compactOnRead: true);
+      await _cleanUpMigratedValue(key);
       return current;
     }
     final previous = await _legacy.read(key: key);
@@ -49,14 +48,17 @@ final class SecureSubscriptionStorage implements KeyValueStorage {
     if (removed) await _compactLegacy?.call();
   }
 
-  Future<void> _cleanUpMigratedValue(
-    String key, {
-    bool compactOnRead = false,
-  }) async {
+  Future<void> _cleanUpMigratedValue(String key) async {
+    var removed = false;
     try {
-      final removed = await _deleteLegacy(key);
-      if (removed || compactOnRead) await _compactLegacy?.call();
+      removed = await _deleteLegacy(key);
+      if (removed || _pendingCompaction) {
+        _pendingCompaction = true;
+        await _compactLegacy?.call();
+        _pendingCompaction = false;
+      }
     } catch (e) {
+      if (removed) _pendingCompaction = true;
       // Защищённая запись уже есть. Не блокируем чтение из-за сбоя очистки.
       if (kDebugMode) {
         debugPrint(

@@ -115,6 +115,7 @@ class ConnectionController extends ChangeNotifier {
         _errorMessage = null;
         _errorCode = null;
         _pendingCoreErrorCode = null;
+        _startPollingMetrics();
       case ConnectionState.error:
         // Асинхронный сбой ядра или верификации приходит через stateStream/errorStream
         // уже после возврата connect(): без этого UI остаётся в «Не защищено».
@@ -122,8 +123,10 @@ class ConnectionController extends ChangeNotifier {
         _errorMessage ??= 'Не удалось подключиться';
         _pendingCoreErrorCode = null;
         _lastConnectedSelection = null;
+        _stopPollingMetrics();
       case ConnectionState.disconnected:
         _lastConnectedSelection = null;
+        _stopPollingMetrics();
       case ConnectionState.disconnecting:
         break;
     }
@@ -384,18 +387,24 @@ class ConnectionController extends ChangeNotifier {
     }
   }
 
-  /// Запустить polling метрик (вызывается раз в секунду)
+  /// Запустить polling метрик (только пока туннель активен, раз в секунду).
   void _startPollingMetrics() {
-    _metricsPollingTimer?.cancel();
+    if (_metricsPollingTimer != null) return;
     _metricsPollingTimer = Timer.periodic(
       const Duration(seconds: 1),
       (_) {
-        // Уведомляем UI об обновлении метрик
         if (state.isActive) {
           notifyListeners();
+        } else {
+          _stopPollingMetrics();
         }
       },
     );
+  }
+
+  void _stopPollingMetrics() {
+    _metricsPollingTimer?.cancel();
+    _metricsPollingTimer = null;
   }
 
   @override
