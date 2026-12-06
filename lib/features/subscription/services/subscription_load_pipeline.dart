@@ -25,6 +25,7 @@ class ParsedSubscriptionLoad {
     required this.fallbackUrls,
     required this.isRawUriList,
     required this.raw,
+    this.headerIntervalSeconds,
   });
 
   /// Разобранная подписка.
@@ -41,6 +42,9 @@ class ParsedSubscriptionLoad {
 
   /// Исходное тело ответа.
   final String raw;
+
+  /// Интервал обновления из HTTP-заголовка `Profile-Update-Interval` (секунды).
+  final int? headerIntervalSeconds;
 }
 
 /// Описание ошибки загрузки для UI и логов.
@@ -101,6 +105,7 @@ abstract final class SubscriptionLoadPipeline {
       fallbackUrls: fallbackUrls,
       isRawUriList: !raw.trimLeft().startsWith('{') && !isVoucher,
       raw: raw,
+      headerIntervalSeconds: fetched.profileUpdateIntervalSeconds,
     );
   }
 

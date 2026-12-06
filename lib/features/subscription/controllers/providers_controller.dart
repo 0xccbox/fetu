@@ -7,10 +7,13 @@
 /// раздельного туннелирования.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
+import '../../settings/models/subscription_auto_update_interval.dart';
 import '../models/subscription_error.dart';
 import '../services/subscription_index_codec.dart';
 import '../services/vpn_subscription_url.dart';
@@ -47,6 +50,8 @@ class ProvidersController extends ChangeNotifier {
   final ExtraProviderFactory _createExtra;
   final KeyValueStorage? _storage;
   final List<SubscriptionController> _extras = <SubscriptionController>[];
+  SubscriptionAutoUpdateInterval _autoUpdatePreference =
+      SubscriptionAutoUpdateInterval.auto;
 
   /// Дополнительные провайдеры в порядке добавления.
   List<SubscriptionController> get extras => List.unmodifiable(_extras);
@@ -67,6 +72,21 @@ class ProvidersController extends ChangeNotifier {
       primary.subscription != null ||
       primary.isExpired ||
       primary.restoreFailed;
+
+  /// Применяет общую настройку автообновления ко всем подпискам (основной и доп.).
+  void applyAutoUpdatePreference(SubscriptionAutoUpdateInterval preference) {
+    _autoUpdatePreference = preference;
+    for (final controller in all) {
+      controller.setAutoUpdatePreference(preference);
+    }
+  }
+
+  /// Проверяет, не наступил ли срок фонового обновления у любого из провайдеров.
+  Future<void> checkAutoUpdatesIfDue() async {
+    await Future.wait<void>([
+      for (final controller in all) controller.checkAutoUpdateIfDue(),
+    ]);
+  }
 
   /// Читает сохранённые дополнительные записи.
   Future<void> initialize() async {
@@ -99,6 +119,7 @@ class ProvidersController extends ChangeNotifier {
         changed = true;
         continue;
       }
+      controller.setAutoUpdatePreference(_autoUpdatePreference);
       controller.addListener(notifyListeners);
       _extras.add(controller);
     }
@@ -127,6 +148,7 @@ class ProvidersController extends ChangeNotifier {
       '${SubscriptionConstants.extraKeyPrefix}'
       '${_clock().microsecondsSinceEpoch}',
     );
+    controller.setAutoUpdatePreference(_autoUpdatePreference);
     await controller.addFromUrl(url);
     if (controller.subscription == null) {
       final error = controller.errorCode ?? SubscriptionError.loadFailed;

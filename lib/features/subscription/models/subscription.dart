@@ -21,6 +21,7 @@ class SubscriptionUpdate {
     required this.url,
     this.fallbackUrls = const <String>[],
     this.intervalSeconds = 3600,
+    this.hasExplicitInterval = true,
     this.signaturePublicKey,
   });
 
@@ -33,19 +34,24 @@ class SubscriptionUpdate {
   /// Интервал обновления (секунды).
   final int intervalSeconds;
 
+  /// Задал ли провайдер `interval` явно в JSON (иначе можно брать из заголовка).
+  final bool hasExplicitInterval;
+
   /// Публичный ключ Ed25519 (base64) для проверки следующих обновлений.
   final String? signaturePublicKey;
 
   /// Восстанавливает блок из JSON.
   factory SubscriptionUpdate.fromJson(Map<String, dynamic> json) {
     final rawFallbacks = json['fallback_urls'] ?? json['mirrors'];
+    final rawInterval = json['interval'];
     return SubscriptionUpdate(
       url: (json['url'] as String? ?? '').trim(),
       fallbackUrls: List.unmodifiable([
         for (final item in (rawFallbacks is List ? rawFallbacks : const []))
           if (item is String && item.trim().isNotEmpty) item.trim(),
       ]),
-      intervalSeconds: (json['interval'] as num?)?.toInt() ?? 3600,
+      intervalSeconds: (rawInterval as num?)?.toInt() ?? 3600,
+      hasExplicitInterval: rawInterval is num,
       signaturePublicKey: json['signature_public_key'] as String?,
     );
   }
@@ -53,7 +59,7 @@ class SubscriptionUpdate {
   Map<String, dynamic> toJson() => {
         'url': url,
         if (fallbackUrls.isNotEmpty) 'fallback_urls': fallbackUrls,
-        'interval': intervalSeconds,
+        if (hasExplicitInterval) 'interval': intervalSeconds,
         if (signaturePublicKey != null)
           'signature_public_key': signaturePublicKey,
       };

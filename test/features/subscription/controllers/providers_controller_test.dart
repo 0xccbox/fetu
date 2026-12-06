@@ -1,4 +1,5 @@
-﻿import 'package:fetu/features/subscription/controllers/providers_controller.dart';
+﻿import 'package:fetu/features/settings/models/subscription_auto_update_interval.dart';
+import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/models/subscription_error.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +32,7 @@ void main() {
   SubscriptionController build([String? key]) => SubscriptionController(
         storage: storage,
         fetcher: (url) async => responses[url] ?? 'broken',
+        enableAutoUpdate: true,
         storageKey: key ?? 'subscription.active.v1',
       );
 
@@ -134,5 +136,82 @@ void main() {
     await controller.addFromUrl(_urlB);
     expect(controller.primary.subscription?.name, 'Provider B');
     expect(controller.extras, isEmpty);
+  });
+
+  test('общая настройка автообновления применяется ко всем провайдерам сразу',
+      () async {
+    responses[_urlA] = asJson({
+      ..._providerFixture('Provider A', 'a-1'),
+      'update': {'url': _urlA, 'interval': 10800},
+    });
+    responses[_urlB] = asJson({
+      ..._providerFixture('Provider B', 'b-1'),
+      'update': {'url': _urlB, 'interval': 21600},
+    });
+
+    final controller = providers();
+    addTearDown(controller.dispose);
+    await controller.addFromUrl(_urlA);
+    await controller.addFromUrl(_urlB);
+
+    expect(
+      controller.primary.updater?.activeInterval,
+      const Duration(hours: 3),
+    );
+    expect(
+      controller.extras.single.updater?.activeInterval,
+      const Duration(hours: 6),
+    );
+
+    controller.applyAutoUpdatePreference(SubscriptionAutoUpdateInterval.hours1);
+    expect(
+      controller.primary.updater?.activeInterval,
+      const Duration(hours: 1),
+    );
+    expect(
+      controller.extras.single.updater?.activeInterval,
+      const Duration(hours: 1),
+    );
+
+    controller.applyAutoUpdatePreference(SubscriptionAutoUpdateInterval.off);
+    expect(controller.primary.updater?.activeInterval, isNull);
+    expect(controller.extras.single.updater?.activeInterval, isNull);
+  });
+
+  test('checkAutoUpdatesIfDue обновляет просроченных провайдеров', () async {
+    var now = DateTime(2026, 12, 6, 10, 0);
+    var hitsA = 0;
+    var hitsB = 0;
+
+    SubscriptionController buildTimed([String? key]) => SubscriptionController(
+          storage: storage,
+          enableAutoUpdate: true,
+          clock: () => now,
+          storageKey: key ?? 'subscription.active.v1',
+          fetcher: (url) async {
+            if (url == _urlA) hitsA++;
+            if (url == _urlB) hitsB++;
+            return responses[url] ?? 'broken';
+          },
+        );
+
+    final controller = ProvidersController(
+      primary: buildTimed(),
+      storage: storage,
+      createExtra: buildTimed,
+      clock: () => DateTime.fromMicrosecondsSinceEpoch(++tick),
+    );
+    addTearDown(controller.dispose);
+
+    await controller.addFromUrl(_urlA);
+    await controller.addFromUrl(_urlB);
+    controller.applyAutoUpdatePreference(SubscriptionAutoUpdateInterval.hours1);
+    expect(hitsA, 1);
+    expect(hitsB, 1);
+
+    now = now.add(const Duration(hours: 1, minutes: 5));
+    await controller.checkAutoUpdatesIfDue();
+    expect(hitsA, 2);
+    expect(hitsB, 2);
   });
 }

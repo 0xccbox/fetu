@@ -1533,4 +1533,77 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get routingNoProviderLists =>
       'Провайдер не передаёт свои списки — работают встроенные списки Fetu.';
+
+  @override
+  String get settingsSubAutoUpdateTitle => 'Обновление подписок';
+
+  @override
+  String get settingsSubAutoUpdateSubtitle =>
+      'Автопроверка серверов всех подписок';
+
+  @override
+  String get subAutoUpdateAutoShort => 'От сервиса';
+
+  @override
+  String get subAutoUpdateAutoTitle => 'Как у сервиса (Авто)';
+
+  @override
+  String get subAutoUpdateAutoHint =>
+      'По интервалу провайдера (по умолчанию 1 ч)';
+
+  @override
+  String get subAutoUpdateOffShort => 'Выкл';
+
+  @override
+  String get subAutoUpdateOffTitle => 'Выключено';
+
+  @override
+  String get subAutoUpdateOffHint => 'Обновлять только вручную';
+
+  @override
+  String get subAutoUpdate30mShort => '30 мин';
+
+  @override
+  String get subAutoUpdate30mTitle => 'Каждые 30 минут';
+
+  @override
+  String get subAutoUpdate1hShort => '1 ч';
+
+  @override
+  String get subAutoUpdate1hTitle => 'Каждый час';
+
+  @override
+  String get subAutoUpdate90mShort => '1.5 ч';
+
+  @override
+  String get subAutoUpdate90mTitle => 'Каждые 1.5 часа';
+
+  @override
+  String get subAutoUpdate2hShort => '2 ч';
+
+  @override
+  String get subAutoUpdate2hTitle => 'Каждые 2 часа';
+
+  @override
+  String get subAutoUpdate6hShort => '6 ч';
+
+  @override
+  String get subAutoUpdate6hTitle => 'Каждые 6 часов';
+
+  @override
+  String get subAutoUpdate12hShort => '12 ч';
+
+  @override
+  String get subAutoUpdate12hTitle => 'Каждые 12 часов';
+
+  @override
+  String get subAutoUpdate24hShort => '24 ч';
+
+  @override
+  String get subAutoUpdate24hTitle => 'Каждые 24 часа';
+
+  @override
+  String subAutoUpdateLastUpdated(String time) {
+    return 'Обновлено: $time';
+  }
 }

@@ -1536,4 +1536,77 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get routingNoProviderLists =>
       'This provider does not supply its own lists — built-in Fetu lists are used.';
+
+  @override
+  String get settingsSubAutoUpdateTitle => 'Subscription updates';
+
+  @override
+  String get settingsSubAutoUpdateSubtitle =>
+      'Auto-refresh servers for all subscriptions';
+
+  @override
+  String get subAutoUpdateAutoShort => 'Provider';
+
+  @override
+  String get subAutoUpdateAutoTitle => 'Provider default (Auto)';
+
+  @override
+  String get subAutoUpdateAutoHint =>
+      'Uses the provider interval (1 h fallback)';
+
+  @override
+  String get subAutoUpdateOffShort => 'Off';
+
+  @override
+  String get subAutoUpdateOffTitle => 'Off';
+
+  @override
+  String get subAutoUpdateOffHint => 'Manual refresh only';
+
+  @override
+  String get subAutoUpdate30mShort => '30m';
+
+  @override
+  String get subAutoUpdate30mTitle => 'Every 30 minutes';
+
+  @override
+  String get subAutoUpdate1hShort => '1h';
+
+  @override
+  String get subAutoUpdate1hTitle => 'Every hour';
+
+  @override
+  String get subAutoUpdate90mShort => '1.5h';
+
+  @override
+  String get subAutoUpdate90mTitle => 'Every 1.5 hours';
+
+  @override
+  String get subAutoUpdate2hShort => '2h';
+
+  @override
+  String get subAutoUpdate2hTitle => 'Every 2 hours';
+
+  @override
+  String get subAutoUpdate6hShort => '6h';
+
+  @override
+  String get subAutoUpdate6hTitle => 'Every 6 hours';
+
+  @override
+  String get subAutoUpdate12hShort => '12h';
+
+  @override
+  String get subAutoUpdate12hTitle => 'Every 12 hours';
+
+  @override
+  String get subAutoUpdate24hShort => '24h';
+
+  @override
+  String get subAutoUpdate24hTitle => 'Every 24 hours';
+
+  @override
+  String subAutoUpdateLastUpdated(String time) {
+    return 'Updated: $time';
+  }
 }

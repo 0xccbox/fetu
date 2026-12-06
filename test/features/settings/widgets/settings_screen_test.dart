@@ -13,6 +13,7 @@ import 'package:fetu/features/settings/controllers/background_protection_control
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/controllers/shell_access_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
+import 'package:fetu/features/settings/models/subscription_auto_update_interval.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
@@ -149,14 +150,21 @@ void main() {
       expect(find.text('О ПРИЛОЖЕНИИ'), findsOneWidget);
 
       // Короткие названия рядов и значения-капсулы.
-      for (final label in ['Тема', 'Язык', 'Режим', 'Маршрутизация']) {
+      for (final label in [
+        'Тема',
+        'Язык',
+        'Режим',
+        'Маршрутизация',
+        'Обновление подписок',
+      ]) {
         expect(find.text(label), findsOneWidget);
       }
       expect(find.text('Простой'), findsOneWidget);
       expect(find.text('Система'), findsOneWidget);
       expect(find.text('Тёмная'), findsOneWidget);
-      // Все капсулы одного вида (тема, язык, режим, сплит, роуминг, версия).
-      expect(find.byType(SettingsValuePill), findsNWidgets(6));
+      expect(find.text('От сервиса'), findsOneWidget);
+      // Все капсулы одного вида (тема, язык, режим, сплит, роуминг, автообновление, версия).
+      expect(find.byType(SettingsValuePill), findsNWidgets(7));
     });
 
     testWidgets('тема переключается в мини-окне', (tester) async {
@@ -222,6 +230,30 @@ void main() {
 
       expect(find.text('Правила и сайты'), findsNothing);
       expect(env.split.mode, RoutingMode.global);
+    });
+
+    testWidgets('интервал автообновления подписок выбирается и сохраняется',
+        (tester) async {
+      final env = await _pumpSettings(tester);
+
+      await tester.tap(find.text('Обновление подписок'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Как у сервиса (Авто)'), findsOneWidget);
+      expect(find.text('Каждые 6 часов'), findsOneWidget);
+
+      await tester.tap(find.text('Каждые 6 часов'));
+      await tester.pumpAndSettle();
+
+      expect(
+        env.settings.subscriptionAutoUpdate,
+        SubscriptionAutoUpdateInterval.hours6,
+      );
+      expect(
+        await env.storage.read(key: 'fetu.settings.subscription_auto_update'),
+        '6h',
+      );
+      expect(find.text('6 ч'), findsOneWidget);
     });
   });
 

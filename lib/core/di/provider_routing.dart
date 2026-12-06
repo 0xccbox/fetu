@@ -7,6 +7,7 @@ library;
 
 import 'dart:async';
 
+import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -16,6 +17,7 @@ import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_routing.dart';
+import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/features/subscription/services/routing_provider_resolver.dart';
 import 'package:get_it/get_it.dart';
 
@@ -58,6 +60,57 @@ abstract final class ProviderRouting {
     final service = _sl<VpnConnectionService>();
     final active = resolve(service.routingNode);
     if (identical(active, provider)) unawaited(service.applySplitRules());
+  }
+
+  /// Синхронизирует активный туннель с обновлённой подпиской [active].
+  ///
+  /// Если активный узел и маршрутизация не изменились — ядро не перезапускается.
+  /// Если узел удалён из подписки — сессия сохраняется без разрыва.
+  static void syncSubscriptionWithTunnel(SubscriptionController? active) {
+    if (!_sl.isRegistered<VpnConnectionService>()) return;
+    final service = _sl<VpnConnectionService>();
+    final running = service.currentNode;
+    final subscription = active?.subscription;
+    if (service.currentState != ConnectionState.connected ||
+        running == null ||
+        subscription == null) {
+      unawaited(service.applySplitRules());
+      return;
+    }
+
+    final refreshed = _findUniqueNodeById(subscription.nodes, running.id);
+    if (refreshed == null) {
+      unawaited(service.applySplitRules());
+      return;
+    }
+    final candidates = refreshed.toProtocolCandidates(
+      preferred: running.protocol,
+    );
+    if (candidates.isEmpty) {
+      unawaited(service.applySplitRules());
+      return;
+    }
+    final relays = subscription.resolveRelayCandidates(refreshed);
+    unawaited(
+      service.syncSubscriptionUpdate(
+        updatedNode: candidates.first,
+        updatedCandidates: candidates,
+        updatedRelays: relays,
+      ),
+    );
+  }
+
+  static SubscriptionNode? _findUniqueNodeById(
+    List<SubscriptionNode> nodes,
+    String id,
+  ) {
+    SubscriptionNode? match;
+    for (final node in nodes) {
+      if (node.id != id) continue;
+      if (match != null) return null;
+      match = node;
+    }
+    return match;
   }
 
   /// Домены подписок всех провайдеров: прямой обход, чтобы обновление

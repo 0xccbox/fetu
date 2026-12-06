@@ -2815,6 +2815,144 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Провайдер не передаёт свои списки — работают встроенные списки Fetu.'**
   String get routingNoProviderLists;
+
+  /// No description provided for @settingsSubAutoUpdateTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновление подписок'**
+  String get settingsSubAutoUpdateTitle;
+
+  /// No description provided for @settingsSubAutoUpdateSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автопроверка серверов всех подписок'**
+  String get settingsSubAutoUpdateSubtitle;
+
+  /// No description provided for @subAutoUpdateAutoShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'От сервиса'**
+  String get subAutoUpdateAutoShort;
+
+  /// No description provided for @subAutoUpdateAutoTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Как у сервиса (Авто)'**
+  String get subAutoUpdateAutoTitle;
+
+  /// No description provided for @subAutoUpdateAutoHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'По интервалу провайдера (по умолчанию 1 ч)'**
+  String get subAutoUpdateAutoHint;
+
+  /// No description provided for @subAutoUpdateOffShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выкл'**
+  String get subAutoUpdateOffShort;
+
+  /// No description provided for @subAutoUpdateOffTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключено'**
+  String get subAutoUpdateOffTitle;
+
+  /// No description provided for @subAutoUpdateOffHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлять только вручную'**
+  String get subAutoUpdateOffHint;
+
+  /// No description provided for @subAutoUpdate30mShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'30 мин'**
+  String get subAutoUpdate30mShort;
+
+  /// No description provided for @subAutoUpdate30mTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Каждые 30 минут'**
+  String get subAutoUpdate30mTitle;
+
+  /// No description provided for @subAutoUpdate1hShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'1 ч'**
+  String get subAutoUpdate1hShort;
+
+  /// No description provided for @subAutoUpdate1hTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Каждый час'**
+  String get subAutoUpdate1hTitle;
+
+  /// No description provided for @subAutoUpdate90mShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'1.5 ч'**
+  String get subAutoUpdate90mShort;
+
+  /// No description provided for @subAutoUpdate90mTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Каждые 1.5 часа'**
+  String get subAutoUpdate90mTitle;
+
+  /// No description provided for @subAutoUpdate2hShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'2 ч'**
+  String get subAutoUpdate2hShort;
+
+  /// No description provided for @subAutoUpdate2hTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Каждые 2 часа'**
+  String get subAutoUpdate2hTitle;
+
+  /// No description provided for @subAutoUpdate6hShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'6 ч'**
+  String get subAutoUpdate6hShort;
+
+  /// No description provided for @subAutoUpdate6hTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Каждые 6 часов'**
+  String get subAutoUpdate6hTitle;
+
+  /// No description provided for @subAutoUpdate12hShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'12 ч'**
+  String get subAutoUpdate12hShort;
+
+  /// No description provided for @subAutoUpdate12hTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Каждые 12 часов'**
+  String get subAutoUpdate12hTitle;
+
+  /// No description provided for @subAutoUpdate24hShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'24 ч'**
+  String get subAutoUpdate24hShort;
+
+  /// No description provided for @subAutoUpdate24hTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Каждые 24 часа'**
+  String get subAutoUpdate24hTitle;
+
+  /// No description provided for @subAutoUpdateLastUpdated.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено: {time}'**
+  String subAutoUpdateLastUpdated(String time);
 }
 
 class _AppLocalizationsDelegate

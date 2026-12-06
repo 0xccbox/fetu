@@ -27,6 +27,7 @@ import '../widgets/settings_row.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_value_pill.dart';
 import '../widgets/shell_access_rows.dart';
+import '../widgets/subscription_auto_update_popover.dart';
 import '../widgets/subscription_keys_sheet.dart';
 import '../widgets/theme_popover.dart';
 
@@ -144,6 +145,18 @@ class SettingsScreen extends StatelessWidget {
                       valueLabel: roamingLabel,
                       active: roamingOn,
                       onOpen: showNetworkRoamingPopover,
+                    ),
+                    divider,
+                    SettingsPopoverRow(
+                      icon: Icons.sync_rounded,
+                      title: l10n.settingsSubAutoUpdateTitle,
+                      subtitle: l10n.settingsSubAutoUpdateSubtitle,
+                      valueLabel: subscriptionAutoUpdateShortLabel(
+                        l10n,
+                        settings.subscriptionAutoUpdate,
+                      ),
+                      active: settings.subscriptionAutoUpdate.isEnabled,
+                      onOpen: showSubscriptionAutoUpdatePopover,
                     ),
                   ],
                 ),

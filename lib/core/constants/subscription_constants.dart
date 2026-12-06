@@ -69,6 +69,16 @@ class SubscriptionConstants {
   /// Минимальный интервал фонового автообновления подписки (защита от спама).
   static const int minAutoUpdateIntervalSeconds = 300;
 
+  /// Интервал автообновления по умолчанию, если сервис не указал свой (1 час).
+  static const int defaultAutoUpdateIntervalSeconds = 3600;
+
+  /// Максимально допустимый интервал из заголовка `Profile-Update-Interval` (в часах).
+  static const int maxHeaderUpdateIntervalHours = 8760;
+
+  /// Ступени задержки повторного фонового обновления после сбоя (секунды):
+  /// 2 мин → 5 мин → 15 мин → 30 мин.
+  static const List<int> autoUpdateRetryBackoffSeconds = [120, 300, 900, 1800];
+
   /// Сколько держать сообщение о завершённом ручном обновлении.
   static const Duration refreshStatusLinger = Duration(seconds: 4);
 

@@ -23,6 +23,7 @@ import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/ux_terminology_translator.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/subscription/services/subscription_updater.dart';
 
 import 'di_locale.dart';
 import 'tunnel_startup_recovery.dart';
@@ -164,11 +165,15 @@ void registerTunnelServices() {
         unawaited(
           sl<BackgroundProtectionService>().maybePromptAfterFirstConnect(),
         );
-        // Bootstrap-through-Tunnel: если .srs заблокирован без VPN,
-        // тихо докачиваем его через активный туннель и делаем Zero-Drop reload.
+        // Bootstrap-through-Tunnel: если .srs или автообновление провалились без VPN,
+        // тихо докачиваем их после подключения (с учётом backoff в updater).
         for (final provider in ProviderRouting.allProviders()) {
           if (provider.hasPendingRuleSetRetries) {
             unawaited(provider.syncRuleSets());
+          }
+          if (provider.updater?.status ==
+              SubscriptionUpdateStatus.fallbackLkg) {
+            unawaited(provider.checkAutoUpdateIfDue());
           }
         }
       } else if (state == ConnectionState.disconnected) {

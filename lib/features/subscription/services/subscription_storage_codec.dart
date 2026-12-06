@@ -36,6 +36,8 @@ class StoredSubscriptionRecord {
     required this.raw,
     this.url,
     this.fallbackUrls = const <String>[],
+    this.lastUpdatedAt,
+    this.headerIntervalSeconds,
   });
 
   /// Основной URL обновления.
@@ -46,6 +48,12 @@ class StoredSubscriptionRecord {
 
   /// Сырой JSON или URI-список подписки.
   final String raw;
+
+  /// Момент последнего успешного скачивания/сохранения подписки.
+  final DateTime? lastUpdatedAt;
+
+  /// Интервал обновления из HTTP-заголовка (секунды), если задан.
+  final int? headerIntervalSeconds;
 }
 
 /// Утилиты хранения подписок, санитизации URL и маппинга ошибок.
@@ -78,10 +86,18 @@ class SubscriptionStorageCodec {
       exclude: url,
     );
 
+    final rawLastUpdated = record['last_updated_at'] as String?;
+    final lastUpdatedAt =
+        rawLastUpdated == null ? null : DateTime.tryParse(rawLastUpdated);
+    final headerInterval = (record['header_interval_seconds'] as num?)?.toInt();
+
     return StoredSubscriptionRecord(
       url: url,
       fallbackUrls: fallbacks,
       raw: rawSubscription,
+      lastUpdatedAt: lastUpdatedAt,
+      headerIntervalSeconds:
+          headerInterval != null && headerInterval > 0 ? headerInterval : null,
     );
   }
 
@@ -91,6 +107,8 @@ class SubscriptionStorageCodec {
     required String? url,
     required List<String> fallbackUrls,
     required String raw,
+    DateTime? lastUpdatedAt,
+    int? headerIntervalSeconds,
     String key = SubscriptionConstants.storageKey,
   }) =>
       storage.write(
@@ -98,6 +116,10 @@ class SubscriptionStorageCodec {
         value: jsonEncode({
           'url': url,
           if (fallbackUrls.isNotEmpty) 'fallback_urls': fallbackUrls,
+          if (lastUpdatedAt != null)
+            'last_updated_at': lastUpdatedAt.toIso8601String(),
+          if (headerIntervalSeconds != null && headerIntervalSeconds > 0)
+            'header_interval_seconds': headerIntervalSeconds,
           'raw': raw,
         }),
       );

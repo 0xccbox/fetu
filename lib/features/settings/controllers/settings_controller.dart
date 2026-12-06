@@ -8,6 +8,7 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../models/app_language_mode.dart';
+import '../models/subscription_auto_update_interval.dart';
 import '../models/subscription_keys.dart';
 import '../models/ui_experience_mode.dart';
 import '../services/settings_service.dart';
@@ -30,13 +31,16 @@ class SettingsController extends ChangeNotifier {
 
   UiExperienceMode? _mode;
   AppLanguageMode _language = AppLanguageMode.system;
+  SubscriptionAutoUpdateInterval _subscriptionAutoUpdate =
+      SubscriptionAutoUpdateInterval.auto;
   String? _errorMessage;
   bool _connectHintSeen = false;
 
-  /// Загружает сохранённый режим и язык при старте приложения.
+  /// Загружает сохранённый режим, язык и автообновление при старте приложения.
   Future<void> initialize() async {
     _mode = await _service.loadMode();
     _language = await _service.loadLanguage();
+    _subscriptionAutoUpdate = await _service.loadSubscriptionAutoUpdate();
     _connectHintSeen = await _service.loadConnectHintSeen();
     notifyListeners();
   }
@@ -46,6 +50,10 @@ class SettingsController extends ChangeNotifier {
 
   /// Текущий язык интерфейса (по умолчанию — системный).
   AppLanguageMode get language => _language;
+
+  /// Текущий режим автообновления подписок (по умолчанию — как у сервиса).
+  SubscriptionAutoUpdateInterval get subscriptionAutoUpdate =>
+      _subscriptionAutoUpdate;
 
   /// Показана ли подсказка «нажмите на сервер, чтобы подключиться».
   bool get connectHintSeen => _connectHintSeen;
@@ -78,6 +86,21 @@ class SettingsController extends ChangeNotifier {
       await _service.saveLanguage(language);
     } catch (e) {
       _errorMessage = 'Не удалось сохранить язык: $e';
+      notifyListeners();
+    }
+  }
+
+  /// Выбирает и сохраняет интервал автообновления подписок.
+  Future<void> setSubscriptionAutoUpdate(
+    SubscriptionAutoUpdateInterval interval,
+  ) async {
+    _errorMessage = null;
+    _subscriptionAutoUpdate = interval;
+    notifyListeners();
+    try {
+      await _service.saveSubscriptionAutoUpdate(interval);
+    } catch (e) {
+      _errorMessage = 'Не удалось сохранить автообновление: $e';
       notifyListeners();
     }
   }

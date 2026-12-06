@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../connection/models/local_rule_set_ref.dart';
+import '../../settings/models/subscription_auto_update_interval.dart';
 import '../../settings/models/subscription_keys.dart';
 import '../../split_tunnel/models/routing_pack.dart';
 import '../models/subscription.dart';
@@ -47,6 +48,9 @@ class SubscriptionController extends ChangeNotifier {
     VoidCallback? onRuleSetsUpdated,
     SubscriptionUpdater? updater,
     bool enableAutoUpdate = false,
+    SubscriptionAutoUpdateInterval autoUpdatePreference =
+        SubscriptionAutoUpdateInterval.auto,
+    DateTime Function()? clock,
     String storageKey = SubscriptionConstants.storageKey,
   })  : _storage = storage,
         _storageKey = storageKey,
@@ -61,9 +65,14 @@ class SubscriptionController extends ChangeNotifier {
                 fileWriter: ruleSetFileWriter,
               ),
         _onRuleSetsUpdated = onRuleSetsUpdated,
-        _updater =
-            updater ?? (enableAutoUpdate ? SubscriptionUpdater() : null) {
-    _updater?.bindRefreshHandler(_runScheduledRefresh);
+        _autoUpdatePreference = autoUpdatePreference,
+        _clock = clock ?? DateTime.now,
+        _updater = updater ??
+            (enableAutoUpdate ? SubscriptionUpdater(clock: clock) : null) {
+    _updater?.bindRefreshHandler(
+      _runScheduledRefresh,
+      isBusy: () => _isLoading || (_restoreFailed && !_sessionOnly),
+    );
   }
 
   final KeyValueStorage? _storage;
@@ -73,15 +82,15 @@ class SubscriptionController extends ChangeNotifier {
   final SubscriptionKeysLoader? _keysProvider;
   final RuleSetSyncService? _ruleSetSync;
   final VoidCallback? _onRuleSetsUpdated;
+  final DateTime Function() _clock;
   final SubscriptionUpdater? _updater;
+
+  SubscriptionAutoUpdateInterval _autoUpdatePreference;
 
   /// Планировщик фонового автообновления (если подключён).
   SubscriptionUpdater? get updater => _updater;
 
   Future<void> _runScheduledRefresh() async {
-    if (_isLoading || (_restoreFailed && _sessionOnly == false)) {
-      throw StateError('Refresh skipped: busy or restoreFailed');
-    }
     await _refresh(showStatus: false);
     if (_errorCode != null) {
       throw StateError('Scheduled refresh failed: $_errorCode');
@@ -91,6 +100,8 @@ class SubscriptionController extends ChangeNotifier {
   Subscription? _subscription;
   String? _subscriptionUrl;
   List<String> _fallbackUrls = const <String>[];
+  DateTime? _lastUpdatedAt;
+  int? _headerIntervalSeconds;
   bool _isLoading = false;
   bool _savedSubscriptionExpired = false;
   bool _restoreFailed = false;
@@ -116,6 +127,34 @@ class SubscriptionController extends ChangeNotifier {
 
   /// Резервные URL обновления подписки.
   List<String> get fallbackUrls => List.unmodifiable(_fallbackUrls);
+
+  /// Время последнего успешного обновления/загрузки подписки.
+  DateTime? get lastUpdatedAt => _lastUpdatedAt;
+
+  /// Активная настройка автообновления.
+  SubscriptionAutoUpdateInterval get autoUpdatePreference =>
+      _autoUpdatePreference;
+
+  /// Применяет настройку интервала автообновления из общих настроек.
+  void setAutoUpdatePreference(SubscriptionAutoUpdateInterval preference) {
+    if (_autoUpdatePreference == preference) return;
+    _autoUpdatePreference = preference;
+    _configureUpdater();
+  }
+
+  /// Проверяет, не наступил ли срок обновления (при возврате в приложение).
+  Future<bool> checkAutoUpdateIfDue() async =>
+      _updater?.checkDueIfNeeded() ?? Future<bool>.value(false);
+
+  void _configureUpdater() {
+    _updater?.configure(
+      _subscription,
+      subscriptionUrl: _subscriptionUrl,
+      preference: _autoUpdatePreference,
+      headerIntervalSeconds: _headerIntervalSeconds,
+      lastUpdatedAt: _lastUpdatedAt,
+    );
+  }
 
   /// Домены серверов подписки (основной + резервные) для прямого обхода туннеля.
   List<String> get subscriptionHosts {
@@ -180,6 +219,7 @@ class SubscriptionController extends ChangeNotifier {
     _refreshStatusTimer?.cancel();
     _refreshStatus = null;
     notifyListeners();
+    var loadedFromStorage = false;
     try {
       final String? raw;
       try {
@@ -203,9 +243,11 @@ class SubscriptionController extends ChangeNotifier {
         [...record.fallbackUrls, ...?parsed.update?.fallbackUrls],
         exclude: _subscriptionUrl,
       );
+      _lastUpdatedAt = record.lastUpdatedAt;
+      _headerIntervalSeconds = record.headerIntervalSeconds;
       _sessionOnly = false;
       _savedSubscriptionExpired = false;
-      _updater?.configure(_subscription);
+      loadedFromStorage = true;
       unawaited(syncRuleSets());
     } on SubscriptionParseException catch (e) {
       _errorMessage = e.message;
@@ -220,6 +262,9 @@ class SubscriptionController extends ChangeNotifier {
       await _clearStorage();
     } finally {
       _isLoading = false;
+      if (loadedFromStorage) {
+        _configureUpdater();
+      }
       notifyListeners();
     }
   }
@@ -292,6 +337,8 @@ class SubscriptionController extends ChangeNotifier {
     _subscription = null;
     _subscriptionUrl = null;
     _fallbackUrls = const <String>[];
+    _lastUpdatedAt = null;
+    _headerIntervalSeconds = null;
     _sessionOnly = false;
     _savedSubscriptionExpired = false;
     _activeRuleSets = const <LocalRuleSetRef>[];
@@ -348,6 +395,7 @@ class SubscriptionController extends ChangeNotifier {
     final opGeneration = _generation;
     notifyListeners();
 
+    var loadSucceeded = false;
     try {
       final fetched = await rawProvider();
       final loaded = await SubscriptionLoadPipeline.parse(
@@ -362,12 +410,14 @@ class SubscriptionController extends ChangeNotifier {
       _sessionOnly = !persist;
       _subscriptionUrl = loaded.subscriptionUrl;
       _fallbackUrls = loaded.fallbackUrls;
+      _lastUpdatedAt = _clock();
+      _headerIntervalSeconds = loaded.headerIntervalSeconds;
 
       if (persist) {
         await _persist(rawOverride: loaded.isRawUriList ? loaded.raw : null);
       }
       if (opGeneration != _generation) return;
-      _updater?.configure(loaded.subscription);
+      loadSucceeded = true;
       unawaited(syncRuleSets());
     } catch (e) {
       final info = SubscriptionLoadPipeline.describeError(e);
@@ -375,6 +425,9 @@ class SubscriptionController extends ChangeNotifier {
       _errorCode = info.code;
     } finally {
       _isLoading = false;
+      if (loadSucceeded && opGeneration == _generation) {
+        _configureUpdater();
+      }
       if (showRefreshStatus && opGeneration == _generation) {
         _refreshStatus = (inProgress: false, error: _errorCode);
         _scheduleRefreshStatusReset();
@@ -394,6 +447,8 @@ class SubscriptionController extends ChangeNotifier {
         url: _subscriptionUrl,
         fallbackUrls: _fallbackUrls,
         raw: rawOverride ?? jsonEncode(subscription.toJson()),
+        lastUpdatedAt: _lastUpdatedAt,
+        headerIntervalSeconds: _headerIntervalSeconds,
       );
     } catch (e) {
       _errorMessage = 'Не удалось сохранить подписку: $e';
