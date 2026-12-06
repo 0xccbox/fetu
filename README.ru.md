@@ -4,9 +4,9 @@
 
 # Fetu VPN
 
-**Адаптивный кроссплатформенный VPN-клиент для Android, Android TV и Windows на базе Flutter и sing-box 1.14+**
+**Удобный адаптивный `sing-box` 1.14+ VPN-клиент для Android, Android TV и Windows с чистым, спокойным интерфейсом**
 
-Без зашитых серверов в бинарнике · Настоящий Kill Switch (blackhole TUN и Windows WFP) · Шифрованный DNS-каталог с резервированием · Умная работа с Captive Portal · Zero-Drop failover · Бинарное `.srs` раздельное туннелирование
+`AnyTLS`, `Hysteria 2`, `VLESS Reality`, `NaiveProxy`, `TUIC`, `Shadowsocks`, `WireGuard/AmneziaWG`, `ShadowTLS`, `VMess` · Настоящий Kill Switch · Каталог из 35+ DNS · Captive Portal · Zero-Drop failover
 
 **[English](README.md)** · **Русский**
 
@@ -52,7 +52,7 @@
 
 **Fetu VPN** — универсальный клиент без зашитых серверов. Поддерживает ссылки `vless://`, `hysteria2://`, `ss://`, Base64-подписки, расширенный контракт Fetu Subscription JSON v2 и зашифрованные ваучеры `vpn://subscribe?…`.
 
-- **Два режима интерфейса**: *Простой* переводит сетевые детали на понятный язык; *Расширенный* открывает протоколы, граф каскадов, Real-Delay 204, статус `.srs`, собственные правила маршрутизации и диагностику.
+- **Два режима интерфейса**: *Простой* — спокойный минималистичный интерфейс без сетевого жаргона; *Расширенный* открывает протоколы, граф каскадов, Real-Delay 204, статус `.srs`, собственные правила маршрутизации и диагностику.
 - **Приватность и Store-чистота**: без логирования пользовательских IP/DNS/URL, без опасных разрешений (`QUERY_ALL_PACKAGES`, `AccessibilityService`, root); ключи и подписки хранятся в `EncryptedSharedPreferences` / Keychain.
 
 ---
@@ -77,7 +77,7 @@
 ### Устойчивый Failover и роуминг сетей
 - Пауза `ProtocolHealthMonitor` при пропаже физической сети (`NetworkKind.none`) и сброс счётчиков отказов при возврате интернета.
 - Пул независимых check-URL (и `health_check_urls` из подписки), обходной физический TCP canary (`PhysicalNetworkProbe.kt` / `probe_windows.go`), порог 2 санитизированных `core_warn:` за 15 сек и обязательная проверка трафика `verifyActiveConnection()` после живого переключения.
-- Протоколы в `sing-box 1.14.7`: `Hysteria 2`, `VLESS Reality` (Vision / XHTTP SplitHTTP + TLS Fragment), `NaiveProxy`, `Shadowsocks`, `AmneziaWG`, мульти-каскады (`auto_mesh` / `isolated` / `single`). *(Неподдерживаемые в текущем upstream `sing-box 1.14` варианты вроде `mieru` и расширенных CPS-параметров AWG отфильтровываются через `canGenerate` без поломки остальных каналов.)*
+- **Поддерживаемые протоколы (`sing-box 1.14.7`)**: `Hysteria 2`, `VLESS Reality` (Vision / XHTTP SplitHTTP + TLS Fragment), `AnyTLS`, `NaiveProxy`, `TUIC`, `Shadowsocks`, `ShadowTLS`, `VMess`, `WireGuard`, `AmneziaWG` (как WireGuard endpoint), мульти-каскады (`auto_mesh` / `isolated` / `single`). *(Примечание: `mieru` и расширенные CPS-параметры AWG описаны в контракте подписок и цепочке failover, но на текущем upstream-ядре `sing-box 1.14.7` не поддерживаются и аккуратно отфильтровываются через `canGenerate` без поломки остальных каналов.)*
 
 ### Умное разделение трафика (`.srs`) и Android TV
 - 3-слойная маршрутизация, автообход локальной сети (`ip_is_private`), атомарный `.srs`-кэш с `ETag` / `SHA-256` и LKG-фолбэком, **Zero-Drop Live Reload**.

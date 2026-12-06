@@ -4,9 +4,9 @@
 
 # Fetu VPN
 
-**Adaptive cross-platform VPN client for Android, Android TV & Windows powered by Flutter and sing-box 1.14+**
+**Clean, adaptive cross-platform `sing-box` 1.14+ VPN client for Android, Android TV & Windows**
 
-Zero hardcoded servers · Real Kill Switch (blackhole TUN & Windows WFP) · Encrypted DNS catalog with failover · Smart Captive Portal handling · Zero-Drop live protocol failover · Binary `.srs` split tunneling
+Minimal calm UI · `AnyTLS`, `Hysteria 2`, `VLESS Reality`, `NaiveProxy`, `TUIC`, `Shadowsocks`, `WireGuard/AmneziaWG`, `ShadowTLS`, `VMess` · Real Kill Switch · 35+ Encrypted DNS · Captive Portal · Zero-Drop failover
 
 **English** · **[Русский](README.ru.md)**
 
@@ -60,7 +60,7 @@ Every release artifact ships with a matching `.sha256` checksum file.
 
 **Fetu** is a universal, zero-hardcoded-server VPN client designed for maximum connection resilience and zero traffic leaks. Paste any subscription link (`vless://`, `hysteria2://`, `ss://`, Base64, Fetu Subscription JSON v2, or encrypted `vpn://subscribe?…` vouchers) and connect in one tap.
 
-- **Two UX modes**: **Simple** translates networking internals into plain human language; **Advanced** exposes protocol stacks, cascade graphs, Real-Delay 204 telemetry, `.srs` rule-set status, custom routing rules, and diagnostics.
+- **Two UX modes**: **Simple** offers a calm, clutter-free interface that translates networking internals into plain human language; **Advanced** exposes protocol stacks, cascade graphs, Real-Delay 204 telemetry, `.srs` rule-set status, custom routing rules, and diagnostics.
 - **Privacy by design**: zero user IP addresses, DNS queries, or URLs logged in production; zero dangerous permissions (`QUERY_ALL_PACKAGES`, `AccessibilityService`, or root); credentials stored in `EncryptedSharedPreferences` / Keychain.
 
 ---
@@ -90,7 +90,7 @@ Every release artifact ships with a matching `.sha256` checksum file.
 - **Offline-Aware Health Monitor**: pauses `ProtocolHealthMonitor` when physical connectivity drops (`NetworkKind.none`) so subway/elevator dead zones never burn backup protocols or relays, and clears failure history upon network recovery.
 - **Multi-URL Health Probes**: checks a pool of independent probe endpoints plus optional provider `health_check_urls`, isolated from active captive bypass domains.
 - **Bypass-TUN Physical Canary & Core Telemetry**: native `probeTcpBypass` sockets (`PhysicalNetworkProbe.kt` / `service/probe_windows.go`) probe physical interfaces outside the TUN; sanitized `core_warn:` telemetry from native cores triggers failover after repeated failures within a 15-second window; `verifyActiveConnection()` confirms real traffic flow after every live switch.
-- **Supported Protocols (`sing-box 1.14.7`)**: `Hysteria 2`, `VLESS Reality` (Vision / XHTTP SplitHTTP + TLS Fragment), `NaiveProxy`, `Shadowsocks`, `AmneziaWG`, and multi-cascade graphs (`auto_mesh` / `isolated` / `single` with `backup_relay_ids`). *(Note: upstream `sing-box 1.14` does not natively support `mieru` or extended AmneziaWG CPS `jc/jmin/jmax/s1/s2/i1..i5` outbounds; unsupported variants are cleanly excluded by `canGenerate`.)*
+- **Supported Protocols (`sing-box 1.14.7`)**: `Hysteria 2`, `VLESS Reality` (Vision / XHTTP SplitHTTP + TLS Fragment), `AnyTLS`, `NaiveProxy`, `TUIC`, `Shadowsocks`, `ShadowTLS`, `VMess`, `WireGuard`, `AmneziaWG` (WireGuard endpoint compatibility), and multi-cascade graphs (`auto_mesh` / `isolated` / `single` with `backup_relay_ids`). *(Note: `mieru` and extended AmneziaWG CPS `jc/jmin/jmax/s1/s2/i1..i5` outbounds are defined in the failover contract/UI, while `canGenerate` cleanly excludes them on upstream `sing-box 1.14.7` where core support is absent.)*
 
 ### Split Tunneling v2, `.srs` Memory Safety & Android TV
 - **3-Layer Routing**: user exceptions → local network bypass (`ip_is_private`) → regional/provider `.srs` rule sets → mode final (`global` / `smart` / `selective`).
