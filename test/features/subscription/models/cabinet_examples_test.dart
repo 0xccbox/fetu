@@ -17,7 +17,7 @@ void main() {
   Future<({Map<String, dynamic> raw, Subscription sub})> load(
     String name,
   ) async {
-    final text = File('docs/examples/$name').readAsStringSync();
+    final text = File('test/fixtures/cabinet/$name').readAsStringSync();
     final raw = jsonDecode(text) as Map<String, dynamic>;
     // Полный путь парсера подписок (валидация узлов и версии).
     final sub = await SubscriptionParser.parse(text);
@@ -256,8 +256,8 @@ void main() {
 
   group('docs/examples/cabinet.panel-headers.md', () {
     test('заголовки из примера разбираются в дашборд', () {
-      final md =
-          File('docs/examples/cabinet.panel-headers.md').readAsStringSync();
+      final md = File('test/fixtures/cabinet/cabinet.panel-headers.md')
+          .readAsStringSync();
       final block = RegExp(r'```http\n([\s\S]*?)```').firstMatch(md)!.group(1)!;
       final headers = <String, String>{};
       for (final line in LineSplitter.split(block)) {
