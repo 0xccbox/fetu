@@ -35,27 +35,65 @@ class TvShareEndpoint {
   /// Одноразовый 32-байтный ключ AES-256-GCM.
   final Uint8List key;
 
-  /// Кодирует точку подключения в компактный QR-URI.
+  /// Кодирует точку подключения в компактный deep-link URI (`fetu://tv?...`).
   String toUriString() => Uri(
         scheme: TvShareProtocol.scheme,
         host: TvShareProtocol.host,
         queryParameters: {
           'h': host,
           'p': port.toString(),
-          'k': base64UrlEncode(key).replaceAll('=', ''),
+          'k': encodedKey,
         },
       ).toString();
 
-  /// Разбирает QR-строку от телевизора; возвращает `null`, если это не ТВ-QR.
+  /// Кодирует точку подключения в универсальный локальный URL для камеры и браузера.
+  String toWebUriString() => Uri(
+        scheme: 'http',
+        host: host,
+        port: port,
+        path: TvShareProtocol.webPath,
+        queryParameters: {'k': encodedKey},
+      ).toString();
+
+  /// Одноразовый ключ в компактном Base64Url без `=`.
+  String get encodedKey => base64UrlEncode(key).replaceAll('=', '');
+
+  /// Проверяет, совпадает ли [rawKey] с ключом приёмника (constant-time).
+  bool matchesKey(String? rawKey) {
+    if (rawKey == null || rawKey.trim().isEmpty) return false;
+    try {
+      final decoded = VpnSubscriptionUrl.decodeBase64(rawKey.trim());
+      if (decoded.length != key.length) return false;
+      var diff = 0;
+      for (var i = 0; i < key.length; i++) {
+        diff |= decoded[i] ^ key[i];
+      }
+      return diff == 0;
+    } on VpnSubscriptionUrlException {
+      return false;
+    }
+  }
+
+  /// Разбирает QR-строку или deep link (`fetu://tv?...` либо `http://<ip>:<port>/tv?k=...`).
   static TvShareEndpoint? tryParse(String raw) {
     final uri = Uri.tryParse(VpnSubscriptionUrl.sanitizeUrl(raw));
-    if (uri == null ||
-        uri.scheme.toLowerCase() != TvShareProtocol.scheme ||
-        uri.host.toLowerCase() != TvShareProtocol.host) {
+    if (uri == null) return null;
+    final scheme = uri.scheme.toLowerCase();
+    final String host;
+    final int? port;
+    if (scheme == TvShareProtocol.scheme &&
+        uri.host.toLowerCase() == TvShareProtocol.host) {
+      host = uri.queryParameters['h']?.trim() ?? '';
+      port = int.tryParse(uri.queryParameters['p'] ?? '');
+    } else if (scheme == 'http' &&
+        uri.hasPort &&
+        (uri.path == TvShareProtocol.webPath ||
+            uri.path == '${TvShareProtocol.webPath}/')) {
+      host = uri.host.trim();
+      port = uri.port;
+    } else {
       return null;
     }
-    final host = uri.queryParameters['h']?.trim() ?? '';
-    final port = int.tryParse(uri.queryParameters['p'] ?? '');
     final keyRaw = uri.queryParameters['k']?.trim() ?? '';
     final addr = InternetAddress.tryParse(host);
     if (addr == null ||
@@ -83,6 +121,9 @@ abstract final class TvShareProtocol {
 
   /// Хост URI телевизионного QR-кода.
   static const String host = 'tv';
+
+  /// Путь локальной веб-страницы для сканирования обычной камерой телефона.
+  static const String webPath = '/tv';
 
   /// Длина ключа шифрования (AES-256).
   static const int keyLengthBytes = 32;

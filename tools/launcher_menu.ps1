@@ -106,18 +106,19 @@ function Show-Menu {
     Write-Host '    💻 Windows' -ForegroundColor Magenta
     Write-Host '      [4] 🖥️  Запустить на Windows (Desktop)' -ForegroundColor White
     Write-Host '      [5] ✨ Очистить и запустить на Windows' -ForegroundColor White
+    Write-Host '      [6] 📦 Собрать установщик (.exe) и установить / обновить' -ForegroundColor White
     Write-Host ''
     Write-Host '    🛠️  Обслуживание' -ForegroundColor Yellow
-    Write-Host '      [6] 🧹 Очистить кэш (flutter clean + pub get)' -ForegroundColor White
-    Write-Host '      [7] 🔍 Показать устройства и статус эмулятора' -ForegroundColor White
+    Write-Host '      [7] 🧹 Очистить кэш (flutter clean + pub get)' -ForegroundColor White
+    Write-Host '      [8] 🔍 Показать устройства и статус эмулятора' -ForegroundColor White
     Write-Host '      [0] 👋 Выход' -ForegroundColor DarkGray
     Write-Host ''
     Write-Host '  ========================================================' -ForegroundColor Cyan
     Write-Host ''
     if ([Console]::IsInputRedirected) {
-        Write-Host '  👉 Нажмите цифру (0-7): ' -ForegroundColor Cyan -NoNewline
+        Write-Host '  👉 Нажмите цифру (0-8): ' -ForegroundColor Cyan -NoNewline
     } else {
-        Write-Host '  👉 Нажмите клавишу (0-7): ' -ForegroundColor Cyan -NoNewline
+        Write-Host '  👉 Нажмите клавишу (0-8): ' -ForegroundColor Cyan -NoNewline
     }
 }
 
@@ -190,6 +191,23 @@ function Invoke-WindowsLaunch([switch]$Clean) {
     }
 }
 
+function Invoke-WindowsInstallerBuild {
+    if (-not [Console]::IsOutputRedirected) { Clear-Host }
+    $scriptPath = Join-Path $PSScriptRoot 'build_windows_installer.ps1'
+    $global:LASTEXITCODE = 0
+    try {
+        & $scriptPath
+        if ($LASTEXITCODE -ne 0) {
+            Wait-KeyOnError 'Не удалось собрать установщик Fetu для Windows.'
+            return
+        }
+    } catch {
+        Wait-KeyOnError $_.Exception.Message
+        return
+    }
+    Wait-KeyToContinue
+}
+
 function Invoke-CleanPubGet {
     if (-not [Console]::IsOutputRedirected) { Clear-Host }
     Write-Host ''
@@ -233,12 +251,13 @@ while ($true) {
         '3' { Invoke-PhoneLaunch }
         '4' { Invoke-WindowsLaunch }
         '5' { Invoke-WindowsLaunch -Clean }
-        '6' { Invoke-CleanPubGet }
-        '7' { Show-DeviceDiagnostics }
+        '6' { Invoke-WindowsInstallerBuild }
+        '7' { Invoke-CleanPubGet }
+        '8' { Show-DeviceDiagnostics }
         '0' { exit 0 }
         default {
             Write-Host ''
-            Write-Host '  ⚠️  Введите цифру от 0 до 7.' -ForegroundColor Yellow
+            Write-Host '  ⚠️  Введите цифру от 0 до 8.' -ForegroundColor Yellow
             Start-Sleep -Milliseconds 900
         }
     }

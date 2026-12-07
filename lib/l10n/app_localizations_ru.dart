@@ -189,10 +189,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeEmptyTitle => 'Добавьте первую подписку';
 
   @override
-  String get homeStatusEmptyHint => 'Добавьте подписку, чтобы начать';
-
-  @override
-  String get homeStatusSetup => 'Готово к настройке';
+  String get homeStatusEmptyHint => 'Серверы пока не добавлены';
 
   @override
   String get homeRenewHint =>
@@ -832,16 +829,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subDialogLoad => 'Загрузить';
 
   @override
-  String get subPasteTooltip => 'Вставить из буфера';
+  String get subPasteAndLoad => 'Вставить и загрузить';
 
   @override
-  String get subPasteShort => 'Вставить';
+  String get subPasteTooltip => 'Вставить из буфера';
 
   @override
   String get subScanQrButton => 'Сканировать QR-код';
 
   @override
-  String get subTvShareButton => 'Поделиться с ТВ';
+  String get subTvShareButton => 'Принять с телефона по QR';
 
   @override
   String get subQrScannerTitle => 'Сканер QR-кода';
@@ -858,18 +855,18 @@ class AppLocalizationsRu extends AppLocalizations {
       'Нет доступа к камере. Разрешите камеру в настройках.';
 
   @override
-  String get subTvReceiveTitle => 'Поделиться с ТВ';
+  String get subTvReceiveTitle => 'Принять с телефона по QR';
 
   @override
   String get subTvReceiveHint =>
-      'Откройте приложение на телефоне, нажмите «Сканировать QR-код» и наведите камеру на экран.';
+      'Отсканируйте QR-код обычной камерой телефона или через «Сканировать QR-код» в Fetu.';
 
   @override
   String get subTvReceiveWaiting => 'Ожидаем подписку с телефона…';
 
   @override
   String get subTvReceiveNoNetwork =>
-      'Подключите телевизор к домашней Wi-Fi или проводной сети';
+      'Подключите устройство к домашней Wi-Fi или проводной сети';
 
   @override
   String get subTvSendTitle => 'Отправить на телевизор';
@@ -1804,11 +1801,15 @@ class AppLocalizationsRu extends AppLocalizations {
       'Удерживает блокирующий TUN/WFP даже при падении ядра или сбое проверки трафика';
 
   @override
-  String get settingsKillSwitchHelpTitle => 'Как работает Kill Switch';
+  String get settingsKillSwitchToggleTitle => 'Блокировка сети без VPN';
 
   @override
-  String get settingsKillSwitchHelpBody =>
-      'Когда Kill Switch включён и VPN неожиданно рвётся или не пропускает трафик, приложение полностью перекрывает выход в обычную сеть, чтобы ваш реальный IP и DNS-запросы не утекли к провайдеру.\n\nЧтобы снова пользоваться обычным интернетом без VPN, просто нажмите «Отключиться» на главном экране или выключите этот тумблер.';
+  String get settingsKillSwitchToggleHintSimple =>
+      'Перекроет интернет при обрыве или зависании VPN, чтобы реальный IP и DNS не утекли. Для обычной сети без VPN отключите защиту или нажмите «Отключиться».';
+
+  @override
+  String get settingsKillSwitchToggleHintAdvanced =>
+      'Удерживает блокирующий TUN/WFP при падении ядра или сбое 204-зонда, защищая реальный IP и DNS от утечек.';
 
   @override
   String get networkRoamingCaptiveAutoPauseTitle =>

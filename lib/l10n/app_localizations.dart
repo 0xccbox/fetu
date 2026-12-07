@@ -443,14 +443,8 @@ abstract class AppLocalizations {
   /// No description provided for @homeStatusEmptyHint.
   ///
   /// In ru, this message translates to:
-  /// **'Добавьте подписку, чтобы начать'**
+  /// **'Серверы пока не добавлены'**
   String get homeStatusEmptyHint;
-
-  /// No description provided for @homeStatusSetup.
-  ///
-  /// In ru, this message translates to:
-  /// **'Готово к настройке'**
-  String get homeStatusSetup;
 
   /// No description provided for @homeRenewHint.
   ///
@@ -1586,17 +1580,17 @@ abstract class AppLocalizations {
   /// **'Загрузить'**
   String get subDialogLoad;
 
+  /// No description provided for @subPasteAndLoad.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставить и загрузить'**
+  String get subPasteAndLoad;
+
   /// No description provided for @subPasteTooltip.
   ///
   /// In ru, this message translates to:
   /// **'Вставить из буфера'**
   String get subPasteTooltip;
-
-  /// No description provided for @subPasteShort.
-  ///
-  /// In ru, this message translates to:
-  /// **'Вставить'**
-  String get subPasteShort;
 
   /// No description provided for @subScanQrButton.
   ///
@@ -1607,7 +1601,7 @@ abstract class AppLocalizations {
   /// No description provided for @subTvShareButton.
   ///
   /// In ru, this message translates to:
-  /// **'Поделиться с ТВ'**
+  /// **'Принять с телефона по QR'**
   String get subTvShareButton;
 
   /// No description provided for @subQrScannerTitle.
@@ -1637,13 +1631,13 @@ abstract class AppLocalizations {
   /// No description provided for @subTvReceiveTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Поделиться с ТВ'**
+  /// **'Принять с телефона по QR'**
   String get subTvReceiveTitle;
 
   /// No description provided for @subTvReceiveHint.
   ///
   /// In ru, this message translates to:
-  /// **'Откройте приложение на телефоне, нажмите «Сканировать QR-код» и наведите камеру на экран.'**
+  /// **'Отсканируйте QR-код обычной камерой телефона или через «Сканировать QR-код» в Fetu.'**
   String get subTvReceiveHint;
 
   /// No description provided for @subTvReceiveWaiting.
@@ -1655,7 +1649,7 @@ abstract class AppLocalizations {
   /// No description provided for @subTvReceiveNoNetwork.
   ///
   /// In ru, this message translates to:
-  /// **'Подключите телевизор к домашней Wi-Fi или проводной сети'**
+  /// **'Подключите устройство к домашней Wi-Fi или проводной сети'**
   String get subTvReceiveNoNetwork;
 
   /// No description provided for @subTvSendTitle.
@@ -3200,17 +3194,23 @@ abstract class AppLocalizations {
   /// **'Удерживает блокирующий TUN/WFP даже при падении ядра или сбое проверки трафика'**
   String get settingsKillSwitchSubtitleAdvanced;
 
-  /// No description provided for @settingsKillSwitchHelpTitle.
+  /// No description provided for @settingsKillSwitchToggleTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Как работает Kill Switch'**
-  String get settingsKillSwitchHelpTitle;
+  /// **'Блокировка сети без VPN'**
+  String get settingsKillSwitchToggleTitle;
 
-  /// No description provided for @settingsKillSwitchHelpBody.
+  /// No description provided for @settingsKillSwitchToggleHintSimple.
   ///
   /// In ru, this message translates to:
-  /// **'Когда Kill Switch включён и VPN неожиданно рвётся или не пропускает трафик, приложение полностью перекрывает выход в обычную сеть, чтобы ваш реальный IP и DNS-запросы не утекли к провайдеру.\n\nЧтобы снова пользоваться обычным интернетом без VPN, просто нажмите «Отключиться» на главном экране или выключите этот тумблер.'**
-  String get settingsKillSwitchHelpBody;
+  /// **'Перекроет интернет при обрыве или зависании VPN, чтобы реальный IP и DNS не утекли. Для обычной сети без VPN отключите защиту или нажмите «Отключиться».'**
+  String get settingsKillSwitchToggleHintSimple;
+
+  /// No description provided for @settingsKillSwitchToggleHintAdvanced.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удерживает блокирующий TUN/WFP при падении ядра или сбое 204-зонда, защищая реальный IP и DNS от утечек.'**
+  String get settingsKillSwitchToggleHintAdvanced;
 
   /// No description provided for @networkRoamingCaptiveAutoPauseTitle.
   ///

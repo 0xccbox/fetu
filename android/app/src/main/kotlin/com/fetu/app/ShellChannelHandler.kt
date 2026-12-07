@@ -33,13 +33,20 @@ internal class ShellChannelHandler(
     private val dispatchLive: (String) -> Unit,
 ) {
     private var channel: MethodChannel? = null
+    private var deepLinkChannel: MethodChannel? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** Быстрое действие, ждущее Flutter (`connect` / `auto` / `protocol:<id>`). */
     private var pendingQuickAction: String? = null
 
+    /** Входящий deep-link (`fetu://tv?...`), ждущий готовности Flutter. */
+    private var pendingDeepLink: String? = null
+
     /** Flutter уже забрал отложенное действие и слушает `onQuickAction`. */
     private var dartReady = false
+
+    /** Flutter уже забрал отложенный deep-link и слушает `onDeepLink`. */
+    private var deepLinkReady = false
 
     /** Приложение разбужено быстрым действием: после выполнения свернуть его обратно. */
     private var launchedByQuickAction = false
@@ -96,6 +103,21 @@ internal class ShellChannelHandler(
                 else -> result.notImplemented()
             }
         }
+
+        val deepLink = MethodChannel(engine.dartExecutor.binaryMessenger, DEEP_LINK_CHANNEL)
+        deepLinkChannel = deepLink
+        deepLink.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "consumePendingDeepLink" -> {
+                    deepLinkReady = true
+                    val link = pendingDeepLink
+                    pendingDeepLink = null
+                    result.success(link)
+                }
+
+                else -> result.notImplemented()
+            }
+        }
     }
 
     /** Отключает обработчик (активность уничтожена). */
@@ -103,7 +125,9 @@ internal class ShellChannelHandler(
         if (activeHandler === this) activeHandler = null
         pendingNotificationPermissionResult = null
         channel = null
+        deepLinkChannel = null
         dartReady = false
+        deepLinkReady = false
     }
 
     /** Обрабатывает результат системного запроса разрешения на уведомления. */
@@ -119,9 +143,21 @@ internal class ShellChannelHandler(
         return true
     }
 
-    /** Запоминает быстрое действие и сообщает его Flutter, если тот уже слушает. */
+    /** Запоминает быстрое действие или deep-link и сообщает его Flutter, если тот уже слушает. */
     fun handleIntent(intent: Intent?) {
-        if (intent?.action != QuickActions.ACTION_OPEN_QUICK) return
+        if (intent == null) return
+        if (intent.action == Intent.ACTION_VIEW) {
+            val uri = intent.data ?: return
+            if (!uri.scheme.equals("fetu", ignoreCase = true)) return
+            val raw = uri.toString()
+            if (deepLinkReady) {
+                deepLinkChannel?.invokeMethod("onDeepLink", raw)
+            } else {
+                pendingDeepLink = raw
+            }
+            return
+        }
+        if (intent.action != QuickActions.ACTION_OPEN_QUICK) return
         val quick = intent.getStringExtra(QuickActions.EXTRA_QUICK) ?: return
         launchedByQuickAction = true
         if (dartReady) {
@@ -248,6 +284,7 @@ internal class ShellChannelHandler(
     companion object {
         private const val TAG = "ShellChannel"
         private const val CHANNEL = "com.fetu.app/shell"
+        private const val DEEP_LINK_CHANNEL = "com.fetu.app/deep_link"
 
         @Volatile
         private var activeHandler: ShellChannelHandler? = null

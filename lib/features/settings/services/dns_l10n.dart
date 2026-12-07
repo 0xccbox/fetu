@@ -57,7 +57,7 @@ abstract final class DnsL10n {
           ? variantLabel(l10n, preset.variantCode)
           : '${preset.providerBrand} · ${variantLabel(l10n, preset.variantCode)}';
 
-  /// Короткое имя активного DNS для пилюли в настройках.
+  /// Короткое имя активного DNS для информационного баннера.
   static String activeShortLabel(
     AppLocalizations l10n,
     ResolvedDnsConfig resolved,
@@ -69,6 +69,19 @@ abstract final class DnsL10n {
         DnsEffectiveSource.userNextDns => 'NextDNS', // l10n:ignore: бренд
         DnsEffectiveSource.userPreset =>
           '${resolved.activePreset.providerBrand} (${variantLabel(l10n, resolved.activePreset.variantCode)})',
+      };
+
+  /// Компактное имя активного DNS для пилюли в списке настроек.
+  static String pillShortLabel(
+    AppLocalizations l10n,
+    ResolvedDnsConfig resolved,
+  ) =>
+      switch (resolved.source) {
+        DnsEffectiveSource.subscription =>
+          resolved.subscriptionDnsLabel ?? l10n.dnsProviderFromSubscription,
+        DnsEffectiveSource.userCustom => resolved.primary.displayHost,
+        DnsEffectiveSource.userNextDns => 'NextDNS', // l10n:ignore: бренд
+        DnsEffectiveSource.userPreset => resolved.activePreset.providerBrand,
       };
 
   /// Человеческое объяснение конкретного пресета из каталога AdGuard KB.

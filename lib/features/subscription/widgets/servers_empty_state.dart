@@ -51,8 +51,31 @@ class ServersEmptyState extends StatelessWidget {
   /// Запрашивать ли фокус на кнопке действия при показе.
   final bool autofocusAction;
 
-  /// Непрозрачность каждой строки-заглушки: список «растворяется» вниз.
-  static const _ghostOpacities = [0.55, 0.35, 0.18];
+  /// Варианты призрачных строк: верхняя слегка подсвечена как готовый сервер,
+  /// следующие плавно растворяются вниз.
+  static const _ghostSpecs = [
+    _GhostRowSpec(
+      opacity: 0.96,
+      nameWidth: 118,
+      subWidth: 64,
+      trailingWidth: 54,
+      highlighted: true,
+      hasDivider: false,
+    ),
+    _GhostRowSpec(
+      opacity: 0.78,
+      nameWidth: 96,
+      subWidth: 52,
+      trailingWidth: 46,
+    ),
+    _GhostRowSpec(
+      opacity: 0.48,
+      nameWidth: 132,
+      subWidth: 72,
+      trailingWidth: 46,
+      hasDivider: false,
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -85,11 +108,11 @@ class ServersEmptyState extends StatelessWidget {
                   ),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                  padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
                   child: Column(
                     children: [
                       hero ?? _HeroIcon(icon: icon, color: brand),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 14),
                       Text(
                         title,
                         textAlign: TextAlign.center,
@@ -106,7 +129,7 @@ class ServersEmptyState extends StatelessWidget {
                           height: 1.4,
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 16),
                       if (inlineForm != null)
                         inlineForm!
                       else if (actionLabel != null)
@@ -129,13 +152,12 @@ class ServersEmptyState extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           ExcludeSemantics(
             child: IgnorePointer(
               child: Column(
                 children: [
-                  for (final opacity in _ghostOpacities)
-                    Opacity(opacity: opacity, child: const _GhostRow()),
+                  for (final spec in _ghostSpecs) _GhostRow(spec: spec),
                 ],
               ),
             ),
@@ -266,62 +288,162 @@ class _HeroIconState extends State<_HeroIcon>
   }
 }
 
+/// Параметры одной декоративной строки-заглушки сервера.
+class _GhostRowSpec {
+  const _GhostRowSpec({
+    required this.opacity,
+    required this.nameWidth,
+    required this.subWidth,
+    required this.trailingWidth,
+    this.highlighted = false,
+    this.hasDivider = true,
+  });
+
+  final double opacity;
+  final double nameWidth;
+  final double subWidth;
+  final double trailingWidth;
+  final bool highlighted;
+  final bool hasDivider;
+}
+
 /// Декоративная строка-заглушка в форме строки сервера.
 class _GhostRow extends StatelessWidget {
-  const _GhostRow();
+  const _GhostRow({required this.spec});
+
+  final _GhostRowSpec spec;
 
   @override
   Widget build(BuildContext context) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    Widget bar(double width, double height) => Container(
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final onSurface = theme.colorScheme.onSurface;
+    final brand = AppColors.brandFor(theme.brightness);
+    final highlighted = spec.highlighted;
+
+    Widget bar(double width, double height, Color color) => Container(
           width: width,
           height: height,
           decoration: BoxDecoration(
-            color: onSurface.withOpacity(0.09),
+            color: color,
             borderRadius: BorderRadius.circular(height / 2),
           ),
         );
-    return Column(
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 8),
+
+    final rowFill = highlighted
+        ? brand.withOpacity(isDark ? 0.14 : 0.10)
+        : AppColors.transparent;
+    final rowBorder = highlighted
+        ? Border.all(color: brand.withOpacity(isDark ? 0.34 : 0.28))
+        : null;
+    final badgeFill = highlighted
+        ? brand.withOpacity(isDark ? 0.22 : 0.16)
+        : onSurface.withOpacity(isDark ? 0.12 : 0.08);
+    final badgeBorder = highlighted
+        ? brand.withOpacity(isDark ? 0.42 : 0.32)
+        : onSurface.withOpacity(isDark ? 0.18 : 0.14);
+    final iconColor =
+        highlighted ? brand : onSurface.withOpacity(isDark ? 0.56 : 0.46);
+    final nameColor = onSurface.withOpacity(
+      highlighted ? (isDark ? 0.32 : 0.24) : (isDark ? 0.26 : 0.20),
+    );
+    final subColor = highlighted
+        ? brand.withOpacity(isDark ? 0.65 : 0.55)
+        : onSurface.withOpacity(isDark ? 0.16 : 0.13);
+    final pillFill = highlighted
+        ? brand.withOpacity(isDark ? 0.20 : 0.14)
+        : onSurface.withOpacity(isDark ? 0.11 : 0.08);
+    final signalColor =
+        highlighted ? brand : brand.withOpacity(isDark ? 0.62 : 0.52);
+
+    return Opacity(
+      opacity: spec.opacity,
+      child: Column(
+        children: [
+          Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            decoration: BoxDecoration(
+              color: rowFill,
+              borderRadius: BorderRadius.circular(14),
+              border: rowBorder,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Row(
               children: [
                 Container(
-                  width: 46,
-                  height: 46,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
-                    color: onSurface.withOpacity(0.07),
-                    borderRadius: BorderRadius.circular(15),
+                    color: badgeFill,
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: badgeBorder),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.public_rounded,
+                      size: 19,
+                      color: iconColor,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      bar(120, 12),
-                      const SizedBox(height: 8),
-                      bar(70, 8),
+                      bar(spec.nameWidth, 11, nameColor),
+                      const SizedBox(height: 6),
+                      bar(spec.subWidth, 7.5, subColor),
                     ],
                   ),
                 ),
-                bar(48, 22),
+                const SizedBox(width: 8),
+                Container(
+                  width: spec.trailingWidth,
+                  height: 22,
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  decoration: BoxDecoration(
+                    color: pillFill,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.signal_cellular_alt_rounded,
+                        size: 13,
+                        color: signalColor,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: bar(
+                          16,
+                          6,
+                          highlighted
+                              ? brand.withOpacity(isDark ? 0.55 : 0.45)
+                              : onSurface.withOpacity(isDark ? 0.18 : 0.14),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 70, end: 12),
-          child: Divider(
-            height: 1,
-            thickness: 1,
-            color: onSurface.withOpacity(0.06),
-          ),
-        ),
-      ],
+          if (spec.hasDivider)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 58, end: 10),
+              child: Divider(
+                height: 1,
+                thickness: 1,
+                color: onSurface.withOpacity(isDark ? 0.14 : 0.11),
+              ),
+            )
+          else if (highlighted)
+            const SizedBox(height: 4),
+        ],
+      ),
     );
   }
 }

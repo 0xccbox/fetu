@@ -165,8 +165,17 @@ void main() {
       expect(find.text('Система'), findsOneWidget);
       expect(find.text('Тёмная'), findsOneWidget);
       expect(find.text('От сервиса'), findsOneWidget);
-      // Все капсулы одного вида (тема, язык, режим, сплит, DNS, роуминг, автообновление, версия).
-      expect(find.byType(SettingsValuePill), findsNWidgets(8));
+      // Все капсулы одного вида (тема, язык, режим, сплит, DNS, Kill Switch, роуминг, автообновление, версия).
+      expect(find.byType(SettingsValuePill), findsNWidgets(9));
+      expect(find.byIcon(Icons.help_outline_rounded), findsNothing);
+      expect(
+        tester
+            .widget<SettingsValuePill>(
+              find.widgetWithText(SettingsValuePill, 'Cloudflare'),
+            )
+            .active,
+        isTrue,
+      );
     });
 
     testWidgets('тема переключается в мини-окне', (tester) async {

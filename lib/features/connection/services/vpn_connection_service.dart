@@ -425,6 +425,15 @@ class VpnConnectionService {
   Future<void> abortDeadTunnel() =>
       _operations.run(_platformBridge.abortDeadTunnel);
 
+  /// Сбрасывает ошибку прошлого подключения, если туннель не удерживается Kill Switch.
+  void clearError() {
+    if (_status.current != ConnectionState.error || _status.isKillSwitchHold) {
+      return;
+    }
+    _resetTunnelState();
+    _status.set(ConnectionState.disconnected);
+  }
+
   /// Обновляет интервал фоновых замеров задержки.
   void updateLatencyInterval(Duration interval) =>
       _status.updateLatencyInterval(interval);

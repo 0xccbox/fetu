@@ -52,6 +52,7 @@ void main() {
       find.byType(TextField),
       'https://sub.example.com/token123\u0000\u0000\u200B',
     );
+    await tester.pump();
     await tester.tap(find.text('Загрузить'));
     await tester.pumpAndSettle();
 
@@ -75,17 +76,43 @@ void main() {
     expect(find.text('https://sub.example.com/x'), findsNothing);
   });
 
-  testWidgets('вставка из буфера по нажатию и загрузка', (tester) async {
+  testWidgets('вставка из буфера сразу запускает загрузку в одно нажатие',
+      (tester) async {
     mockClipboard('https://sub.example.com/from-clipboard');
     String? returned;
     await _open(tester, (url) => returned = url);
 
-    await tester.tap(find.text('Вставить'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Загрузить'));
+    await tester.tap(find.text('Вставить и загрузить'));
     await tester.pumpAndSettle();
 
     expect(returned, 'https://sub.example.com/from-clipboard');
+  });
+
+  testWidgets(
+      'при вводе текста кнопка меняется на «Загрузить», а очистка возвращает «Вставить и загрузить»',
+      (tester) async {
+    mockClipboard(null);
+    await _open(tester, (_) {});
+
+    expect(find.text('Вставить и загрузить'), findsOneWidget);
+    expect(find.text('Загрузить'), findsNothing);
+    expect(find.byTooltip('Очистить'), findsNothing);
+
+    await tester.enterText(
+      find.byType(TextField),
+      'https://sub.example.com/manual',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Вставить и загрузить'), findsNothing);
+    expect(find.text('Загрузить'), findsOneWidget);
+    expect(find.byTooltip('Очистить'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Очистить'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Вставить и загрузить'), findsOneWidget);
+    expect(find.text('Загрузить'), findsNothing);
   });
 
   testWidgets('шторка прижата к низу экрана', (tester) async {
@@ -102,10 +129,39 @@ void main() {
     mockClipboard('просто текст');
     await _open(tester, (_) {});
 
-    await tester.tap(find.text('Вставить'));
+    await tester.tap(find.text('Вставить и загрузить'));
     await tester.pumpAndSettle();
 
     expect(find.text('В буфере обмена нет ссылки на подписку'), findsOneWidget);
+  });
+
+  testWidgets(
+      'если загрузка вставленной ссылки упала, URL остаётся для повтора или очистки',
+      (tester) async {
+    mockClipboard('https://sub.example.com/failing');
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SubscriptionUrlForm(
+              onSubmit: (_) async => 'Сервер недоступен',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Вставить и загрузить'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('https://sub.example.com/failing'), findsOneWidget);
+    expect(find.text('Сервер недоступен'), findsOneWidget);
+    expect(find.text('Загрузить'), findsOneWidget);
+    expect(find.byTooltip('Очистить'), findsOneWidget);
   });
 
   testWidgets('телефон показывает «Сканировать QR-код» и грузит полученный URL',
@@ -138,7 +194,7 @@ void main() {
     );
 
     expect(find.text('Сканировать QR-код'), findsOneWidget);
-    expect(find.text('Поделиться с ТВ'), findsNothing);
+    expect(find.text('Принять с телефона по QR'), findsNothing);
 
     await tester.tap(find.text('Сканировать QR-код'));
     await tester.pumpAndSettle();
@@ -146,7 +202,8 @@ void main() {
     expect(submitted, 'https://sub.example.com/from-qr');
   });
 
-  testWidgets('ТВ показывает «Поделиться с ТВ» и принимает подписку по QR',
+  testWidgets(
+      'ТВ/ПК показывает «Принять с телефона по QR» и принимает подписку по QR',
       (tester) async {
     String? submitted;
     await tester.pumpWidget(
@@ -175,10 +232,10 @@ void main() {
       ),
     );
 
-    expect(find.text('Поделиться с ТВ'), findsOneWidget);
+    expect(find.text('Принять с телефона по QR'), findsOneWidget);
     expect(find.text('Сканировать QR-код'), findsNothing);
 
-    await tester.tap(find.text('Поделиться с ТВ'));
+    await tester.tap(find.text('Принять с телефона по QR'));
     await tester.pumpAndSettle();
 
     expect(submitted, 'https://sub.example.com/for-tv');

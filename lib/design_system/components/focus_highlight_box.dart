@@ -1,13 +1,101 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
 
+/// Отслеживает, была ли последняя навигация выполнена с клавиатуры/пульта.
+///
+/// На desktop (Windows/macOS/Linux) `FocusManager.highlightMode` остаётся
+/// `traditional` даже при движении мыши. Чтобы рамка фокуса вела себя как
+/// `:focus-visible` (появлялась при Tab/стрелках/D-pad и скрывалась при клике
+/// мышью), учитываем реальные навигационные клавиши и указатель.
+abstract final class _FocusVisibleCoordinator {
+  static final ValueNotifier<bool> active = ValueNotifier<bool>(false);
+  static int _refs = 0;
+
+  static bool _isAlwaysNavigationKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.tab ||
+      key == LogicalKeyboardKey.select ||
+      key == LogicalKeyboardKey.gameButtonA;
+
+  static bool _isDirectionalNavigationKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.arrowUp ||
+      key == LogicalKeyboardKey.arrowDown ||
+      key == LogicalKeyboardKey.arrowLeft ||
+      key == LogicalKeyboardKey.arrowRight ||
+      key == LogicalKeyboardKey.home ||
+      key == LogicalKeyboardKey.end ||
+      key == LogicalKeyboardKey.pageUp ||
+      key == LogicalKeyboardKey.pageDown;
+
+  static void attach() {
+    if (_refs == 0) {
+      HardwareKeyboard.instance.addHandler(_onKeyEvent);
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointerEvent);
+    }
+    _refs++;
+  }
+
+  static void detach() {
+    if (_refs <= 0) return;
+    _refs--;
+    if (_refs == 0) {
+      HardwareKeyboard.instance.removeHandler(_onKeyEvent);
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointerEvent);
+      active.value = false;
+    }
+  }
+
+  static bool _isEditableFocus(FocusNode? node) {
+    final ctx = node?.context;
+    if (ctx == null) return false;
+    if (ctx.widget is EditableText) return true;
+    return ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  static void _onPointerEvent(PointerEvent event) {
+    if (event is PointerDownEvent && active.value) {
+      active.value = false;
+    }
+  }
+
+  static bool _onKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    final key = event.logicalKey;
+    if (_isAlwaysNavigationKey(key)) {
+      active.value = true;
+      return false;
+    }
+    if (_isDirectionalNavigationKey(key)) {
+      final previous = FocusManager.instance.primaryFocus;
+      if (!_isEditableFocus(previous)) {
+        active.value = true;
+      } else {
+        // Если DpadSingleLineFieldScope вывел фокус из поля ввода наружу.
+        scheduleMicrotask(() {
+          if (_refs == 0) return;
+          final current = FocusManager.instance.primaryFocus;
+          if (current != null &&
+              current != previous &&
+              !_isEditableFocus(current)) {
+            active.value = true;
+          }
+        });
+      }
+    }
+    return false;
+  }
+}
+
 /// Отрисовывает заметную рамку фокуса поверх дочернего элемента для Android TV
 /// (D-pad) и клавиатурной навигации, не сдвигая размеры вёрстки.
 ///
-/// При обычном сенсорном управлении (`FocusHighlightMode.touch`) рамка скрыта,
-/// если не задан [alwaysShowWhenFocused].
+/// При обычном сенсорном управлении (`FocusHighlightMode.touch`) или работе
+/// мышью на desktop рамка скрыта, если не задан [alwaysShowWhenFocused] или
+/// глобальная стратегия `FocusHighlightStrategy.alwaysTraditional` (Android TV).
 class FocusHighlightBox extends StatefulWidget {
   /// Создаёт обёртку подсветки фокуса вокруг [child].
   const FocusHighlightBox({
@@ -16,6 +104,7 @@ class FocusHighlightBox extends StatefulWidget {
     this.borderRadius = const BorderRadius.all(Radius.circular(14)),
     this.borderWidth = 2.0,
     this.alwaysShowWhenFocused = false,
+    this.observedFocusNode,
   });
 
   /// Дочерний интерактивный виджет.
@@ -27,8 +116,12 @@ class FocusHighlightBox extends StatefulWidget {
   /// Толщина рамки фокуса.
   final double borderWidth;
 
-  /// Показывать ли рамку при любом фокусе, даже в touch-режиме.
+  /// Показывать ли рамку при любом фокусе, даже в touch/mouse-режиме.
   final bool alwaysShowWhenFocused;
+
+  /// Опциональный узел фокуса для составных строк: если задан, рамка
+  /// реагирует только на `hasPrimaryFocus` этого узла, а не вложенных кнопок.
+  final FocusNode? observedFocusNode;
 
   @override
   State<FocusHighlightBox> createState() => _FocusHighlightBoxState();
@@ -42,28 +135,52 @@ class _FocusHighlightBoxState extends State<FocusHighlightBox> {
   );
   bool _hasFocus = false;
   late FocusHighlightMode _mode;
+  late bool _keyboardNavActive;
+
+  bool _readCurrentFocus() =>
+      widget.observedFocusNode?.hasPrimaryFocus ?? _focusObserverNode.hasFocus;
 
   @override
   void initState() {
     super.initState();
+    _FocusVisibleCoordinator.attach();
     _mode = FocusManager.instance.highlightMode;
+    _keyboardNavActive = _FocusVisibleCoordinator.active.value;
+    _hasFocus = widget.observedFocusNode?.hasPrimaryFocus ?? false;
     FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final current = _focusObserverNode.hasFocus;
-      if (_hasFocus != current) {
-        setState(() {
-          _hasFocus = current;
-          if (_hasFocus) {
-            _mode = FocusManager.instance.highlightMode;
-          }
-        });
-      }
-    });
+    _FocusVisibleCoordinator.active.addListener(_onKeyboardNavChanged);
+    widget.observedFocusNode?.addListener(_onObservedFocusChanged);
+    if (widget.observedFocusNode == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final current = _readCurrentFocus();
+        if (_hasFocus != current) {
+          setState(() {
+            _hasFocus = current;
+            if (_hasFocus) {
+              _mode = FocusManager.instance.highlightMode;
+            }
+          });
+        }
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant FocusHighlightBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.observedFocusNode != widget.observedFocusNode) {
+      oldWidget.observedFocusNode?.removeListener(_onObservedFocusChanged);
+      widget.observedFocusNode?.addListener(_onObservedFocusChanged);
+      _hasFocus = _readCurrentFocus();
+    }
   }
 
   @override
   void dispose() {
+    widget.observedFocusNode?.removeListener(_onObservedFocusChanged);
+    _FocusVisibleCoordinator.active.removeListener(_onKeyboardNavChanged);
+    _FocusVisibleCoordinator.detach();
     FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
     _focusObserverNode.dispose();
     super.dispose();
@@ -74,11 +191,26 @@ class _FocusHighlightBoxState extends State<FocusHighlightBox> {
     setState(() => _mode = mode);
   }
 
+  void _onKeyboardNavChanged() {
+    final next = _FocusVisibleCoordinator.active.value;
+    if (!mounted || _keyboardNavActive == next) return;
+    setState(() => _keyboardNavActive = next);
+  }
+
+  void _onObservedFocusChanged() {
+    final next = widget.observedFocusNode?.hasPrimaryFocus ?? false;
+    if (!mounted || _hasFocus == next) return;
+    setState(() => _hasFocus = next);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final show = _hasFocus &&
-        (widget.alwaysShowWhenFocused ||
-            _mode == FocusHighlightMode.traditional);
+    final isAlwaysTraditional = FocusManager.instance.highlightStrategy ==
+        FocusHighlightStrategy.alwaysTraditional;
+    final visibleByInput = widget.alwaysShowWhenFocused ||
+        isAlwaysTraditional ||
+        (_mode == FocusHighlightMode.traditional && _keyboardNavActive);
+    final show = _hasFocus && visibleByInput;
     final Decoration decoration;
     if (show) {
       final brand = AppColors.brandFor(Theme.of(context).brightness);
@@ -94,6 +226,16 @@ class _FocusHighlightBoxState extends State<FocusHighlightBox> {
       decoration = const BoxDecoration();
     }
 
+    final painted = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: decoration,
+      child: widget.child,
+    );
+
+    if (widget.observedFocusNode != null) {
+      return painted;
+    }
+
     return Focus.withExternalFocusNode(
       focusNode: _focusObserverNode,
       onFocusChange: (focused) {
@@ -105,11 +247,7 @@ class _FocusHighlightBoxState extends State<FocusHighlightBox> {
           });
         }
       },
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: decoration,
-        child: widget.child,
-      ),
+      child: painted,
     );
   }
 }

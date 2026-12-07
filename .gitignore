@@ -163,6 +163,7 @@ SCRATCH*.md
 *.7z
 *.rar
 
-# Ядро sing-box для Windows (скачивается tools/fetch_singbox_windows.ps1)
+# Ядро sing-box и артефакты локальной сборки/установщика для Windows
 windows/core/
 service/dist/
+release-assets/

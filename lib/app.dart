@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
+import 'package:fetu/core/platform/deep_link_channel.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
@@ -16,6 +17,7 @@ import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:fetu/features/subscription/widgets/tv_deep_link_coordinator.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -37,6 +39,7 @@ class FetuApp extends StatefulWidget {
 class _FetuAppState extends State<FetuApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycleListener;
+  TvDeepLinkCoordinator? _deepLinkCoordinator;
   late bool _isTelevision = widget.initialIsTelevision;
 
   @override
@@ -45,6 +48,13 @@ class _FetuAppState extends State<FetuApp> {
     _lifecycleListener = AppLifecycleListener(
       onResume: _handleResume,
     );
+    if (sl.isRegistered<DeepLinkChannel>()) {
+      _deepLinkCoordinator = TvDeepLinkCoordinator(
+        channel: sl<DeepLinkChannel>(),
+        navigatorKey: _navigatorKey,
+      );
+      unawaited(_deepLinkCoordinator!.start());
+    }
     if (_isTelevision) {
       FocusManager.instance.highlightStrategy =
           FocusHighlightStrategy.alwaysTraditional;
@@ -78,6 +88,7 @@ class _FetuAppState extends State<FetuApp> {
 
   @override
   void dispose() {
+    unawaited(_deepLinkCoordinator?.dispose());
     _lifecycleListener.dispose();
     super.dispose();
   }

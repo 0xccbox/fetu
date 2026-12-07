@@ -39,10 +39,13 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
   String? _qrPayload;
   String? _error;
   bool _starting = true;
+  bool _started = false;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
     unawaited(_startReceiver());
   }
 
@@ -53,8 +56,10 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
   }
 
   Future<void> _startReceiver() async {
+    final preferRu = Localizations.localeOf(context).languageCode == 'ru';
     try {
-      final receiver = await (widget.starter ?? TvShareReceiver.start)();
+      final receiver = await (widget.starter ??
+          () => TvShareReceiver.start(preferRu: preferRu))();
       if (!mounted) {
         await receiver.close();
         return;

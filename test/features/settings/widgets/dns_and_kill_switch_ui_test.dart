@@ -19,6 +19,7 @@ import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/settings/widgets/dns_settings_sheet.dart';
+import 'package:fetu/features/settings/widgets/settings_value_pill.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/models/subscription_dns.dart';
 import 'package:fetu/l10n/app_localizations.dart';
@@ -187,7 +188,8 @@ void main() {
   });
 
   group('SettingsScreen Kill Switch & HomeProtectionBanner', () {
-    testWidgets('переключает Kill Switch и открывает справку простым языком',
+    testWidgets(
+        'Kill Switch открывается в мини-окне без отдельной кнопки «?» и DNS-капсула зелёная',
         (tester) async {
       final storage = TestStorage();
       final theme = ThemeController(storage);
@@ -222,15 +224,31 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.byIcon(Icons.help_outline_rounded), findsNothing);
+      final dnsPill = tester.widget<SettingsValuePill>(
+        find.widgetWithText(SettingsValuePill, 'Cloudflare'),
+      );
+      expect(dnsPill.active, isTrue);
+
+      final ksOffPill = tester.widget<SettingsValuePill>(
+        find.widgetWithText(SettingsValuePill, 'Выкл'),
+      );
+      expect(ksOffPill.active, isFalse);
+
       await tester.tap(find.text('Kill Switch (защита от утечек)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Блокировка сети без VPN'), findsOneWidget);
+      expect(find.textContaining('реальный IP'), findsOneWidget);
+
+      await tester.tap(find.text('Блокировка сети без VPN'));
       await tester.pumpAndSettle();
       expect(settings.killSwitchEnabled, isTrue);
       expect(lastApplied, isTrue);
-
-      await tester.tap(find.byIcon(Icons.help_outline_rounded));
-      await tester.pumpAndSettle();
-      expect(find.text('Как работает Kill Switch'), findsOneWidget);
-      expect(find.textContaining('реальный IP'), findsOneWidget);
+      expect(find.widgetWithText(SettingsValuePill, 'Выкл'), findsNothing);
+      final ksOnPill = tester.widget<SettingsValuePill>(
+        find.widgetWithText(SettingsValuePill, 'Вкл').first,
+      );
+      expect(ksOnPill.active, isTrue);
     });
 
     testWidgets('HomeProtectionBanner показывает Kill Switch и Captive Portal',

@@ -13,7 +13,7 @@ import 'node_protocol_popover.dart';
 ///
 /// Индикатор live-переключения один — на строке сервера; во время
 /// переключения бейдж отключается через `onSelected == null`.
-class NodeProtocolMenu extends StatelessWidget {
+class NodeProtocolMenu extends StatefulWidget {
   /// Создаёт бейдж выбора канала для узла.
   const NodeProtocolMenu({
     super.key,
@@ -39,16 +39,49 @@ class NodeProtocolMenu extends StatelessWidget {
   /// Сохраняет выбор; null — выбор временно недоступен (переключение).
   final ValueChanged<ProtocolType?>? onSelected;
 
+  @override
+  State<NodeProtocolMenu> createState() => _NodeProtocolMenuState();
+}
+
+class _NodeProtocolMenuState extends State<NodeProtocolMenu> {
+  final FocusNode _focusNode = FocusNode(debugLabel: 'NodeProtocolMenu');
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  void didUpdateWidget(covariant NodeProtocolMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onSelected == null && _pressed) {
+      _pressed = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _setHovered(bool value) {
+    if (_hovered == value) return;
+    setState(() => _hovered = value);
+  }
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
   Future<void> _open(BuildContext context) async {
     final choice = await showNodeProtocolPopover(
       context,
-      nodeName: nodeName,
-      protocols: protocols,
-      selected: selected,
-      actual: actual,
+      nodeName: widget.nodeName,
+      protocols: widget.protocols,
+      selected: widget.selected,
+      actual: widget.actual,
     );
-    if (choice != null && choice.protocol != selected) {
-      onSelected?.call(choice.protocol);
+    if (choice != null && choice.protocol != widget.selected) {
+      widget.onSelected?.call(choice.protocol);
     }
   }
 
@@ -57,16 +90,24 @@ class NodeProtocolMenu extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final enabled = onSelected != null;
+    final enabled = widget.onSelected != null;
     // Закреплённый протокол показываем фактическим (его мог сменить failover).
     // В режиме «Авто» бейдж всегда просто «Авто», как у остальных серверов:
     // фактический канал виден по цвету бейджа и в окошке выбора.
-    final pinned = selected;
-    final label =
-        pinned != null ? (actual ?? pinned).displayName : l10n.protocolAuto;
-    final tint = actual != null
+    final pinned = widget.selected;
+    final label = pinned != null
+        ? (widget.actual ?? pinned).displayName
+        : l10n.protocolAuto;
+    final tint = widget.actual != null
         ? AppColors.brandFor(theme.brightness)
         : scheme.onSurfaceVariant;
+    final pillAlpha = !enabled
+        ? 0.04
+        : _pressed
+            ? 0.15
+            : _hovered
+                ? 0.12
+                : 0.07;
     const pillRadius = BorderRadius.all(Radius.circular(10));
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -78,27 +119,34 @@ class NodeProtocolMenu extends StatelessWidget {
           label: '${l10n.protocolSelectorLabel}: $label',
           excludeSemantics: true,
           onTap: enabled ? () => _open(context) : null,
-          child: FocusHighlightBox(
-            borderRadius: pillRadius,
-            child: Material(
-              color: AppColors.transparent,
+          child: Material(
+            color: AppColors.transparent,
+            child: InkWell(
+              focusNode: _focusNode,
+              focusColor: AppColors.transparent,
+              hoverColor: AppColors.transparent,
+              highlightColor: AppColors.transparent,
+              splashColor: AppColors.transparent,
+              splashFactory: NoSplash.splashFactory,
+              onTap: enabled ? () => _open(context) : null,
+              onHover: _setHovered,
+              onHighlightChanged: enabled ? _setPressed : null,
               borderRadius: pillRadius,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                focusColor: AppColors.transparent,
-                onTap: enabled ? () => _open(context) : null,
-                borderRadius: pillRadius,
-                child: SizedBox(
-                  height: 48,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: maxPillWidth),
-                      child: Container(
+              child: SizedBox(
+                height: 48,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxPillWidth),
+                    child: FocusHighlightBox(
+                      borderRadius: pillRadius,
+                      observedFocusNode: _focusNode,
+                      child: AnimatedContainer(
+                        duration: AppMotion.fast,
+                        curve: AppMotion.standardCurve,
                         padding:
                             const EdgeInsetsDirectional.fromSTEB(9, 3, 5, 3),
                         decoration: BoxDecoration(
-                          color: scheme.onSurface
-                              .withOpacity(enabled ? 0.07 : 0.04),
+                          color: scheme.onSurface.withOpacity(pillAlpha),
                           borderRadius: pillRadius,
                         ),
                         child: Row(

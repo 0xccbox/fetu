@@ -1,4 +1,5 @@
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
+import 'package:fetu/features/connection/models/connection_error.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -6,6 +7,7 @@ import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/subscription_fixtures.dart';
+import '../../../mocks/mock_vpn_method_channel.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -45,6 +47,36 @@ void main() {
 
     expect(switched, isFalse);
     expect(events, isEmpty);
+  });
+
+  test(
+      'clearError сбрасывает обычную ошибку в disconnected, но сохраняет Kill Switch',
+      () async {
+    final channel = MockVpnMethodChannel();
+    final service = VpnConnectionService(channel: channel);
+    final controller = ConnectionController(service);
+    addTearDown(() {
+      controller.dispose();
+      channel.dispose();
+    });
+
+    channel.simulateError('CONNECT_FAILED');
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.state, ConnectionState.error);
+    expect(controller.errorCode, ConnectionError.connectFailed);
+
+    controller.clearError();
+    expect(controller.state, ConnectionState.disconnected);
+    expect(controller.errorCode, isNull);
+
+    channel.simulateError('kill_switch_active');
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.state, ConnectionState.error);
+    expect(controller.errorCode, ConnectionError.killSwitchActive);
+
+    controller.clearError();
+    expect(controller.state, ConnectionState.error);
+    expect(controller.errorCode, ConnectionError.killSwitchActive);
   });
 }
 

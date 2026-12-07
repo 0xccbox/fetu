@@ -121,14 +121,15 @@ class TunnelStatusCoordinator {
   /// Публичное изменение состояния (для операций сервиса).
   void set(ConnectionState next) {
     _stateGeneration++;
-    final isConnectingOrConnected =
+    final active =
         next == ConnectionState.connecting || next == ConnectionState.connected;
-    final isDisconnected = next == ConnectionState.disconnected;
-    if (isConnectingOrConnected) _preserveErrorOnDisconnect = false;
-    if (isConnectingOrConnected || isDisconnected) _isKillSwitchHold = false;
-    if (next == ConnectionState.connecting || isDisconnected) {
-      _verificationGeneration++;
+    final off = next == ConnectionState.disconnected;
+    if (active || off) {
+      _preserveErrorOnDisconnect = false;
+      _isKillSwitchHold = false;
     }
+    if (next == ConnectionState.connecting || off) _verificationGeneration++;
+    if (off) _clearTelemetry(clearStart: true);
     if (next != ConnectionState.connecting) {
       _recoveryVerificationPending = false;
     }

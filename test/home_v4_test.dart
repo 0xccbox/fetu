@@ -37,15 +37,43 @@ void main() {
   setUp(() => setUpHomeDependencies());
 
   testWidgets(
-      'без подписки: нейтральный статус «готово к настройке» и пустой список, без нулей',
+      'без подписки: пассивный статус «Отключено» и пустой список, без нулей',
       (tester) async {
     await bootHome(tester, const Size(405, 888));
-    expect(find.text('Ready to set up'), findsOneWidget);
-    expect(find.text('Add a subscription to get started'), findsOneWidget);
+    expect(find.text('Disconnected'), findsOneWidget);
+    expect(find.text('No servers added yet'), findsOneWidget);
     expect(find.text('Add your first subscription'), findsOneWidget);
     // Мёртвых «0 B/s» до подключения больше нет.
     expect(find.textContaining('B/s'), findsNothing);
     expect(find.byType(CountryFlag), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'удаление подписки сбрасывает ошибку подключения и возвращает пассивный статус',
+      (tester) async {
+    await bootHome(
+      tester,
+      const Size(418, 572),
+      locale: const Locale('ru'),
+      subscription: _fixture(),
+      service: RejectedHomeSession(),
+    );
+    await tester.tap(serverRow('Berlin-01').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('Ошибка'), findsOneWidget);
+    expect(find.text('В этой сборке отсутствует сетевое ядро'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Удалить').hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Удалить').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ошибка'), findsNothing);
+    expect(find.text('Отключено'), findsOneWidget);
+    expect(find.text('Серверы пока не добавлены'), findsOneWidget);
+    expect(find.text('Добавьте первую подписку'), findsOneWidget);
+    expect(find.text('Вставить и загрузить'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
