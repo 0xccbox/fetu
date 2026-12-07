@@ -110,4 +110,4 @@ flutter test
 ```
 
 - **[PROVIDERS_API.md](PROVIDERS_API.md)** — JSON v2 subscription schema, `.srs` rule packs, and crypto vouchers
-- **[CONTRIBUTING.md](CONTRIBUTING.md)** · **[SECURITY.md](SECURITY.md)** · **[LICENSE](LICENSE)** (`GPL v3` / Commercial)
+- **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** · **[SECURITY.md](SECURITY.md)** · **[LICENSE](LICENSE)** (`GPL v3` / Commercial)
