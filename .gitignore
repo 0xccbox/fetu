@@ -167,3 +167,6 @@ SCRATCH*.md
 windows/core/
 service/dist/
 release-assets/
+
+# Internal developer docs (not published)
+/ARCHITECTURE.md

@@ -109,6 +109,5 @@ flutter analyze
 flutter test
 ```
 
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** — modular architecture, SRP invariants, and developer guide
 - **[PROVIDERS_API.md](PROVIDERS_API.md)** — JSON v2 subscription schema, `.srs` rule packs, and crypto vouchers
-- **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** · **[SECURITY.md](SECURITY.md)** · **[LICENSE](LICENSE)** (`GPL v3` / Commercial) · **[llms.txt](llms.txt)**
+- **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** · **[SECURITY.md](SECURITY.md)** · **[LICENSE](LICENSE)** (`GPL v3` / Commercial)
