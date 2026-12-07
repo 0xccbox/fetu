@@ -40,6 +40,7 @@ class FailoverOrchestrator with ChangeNotifier {
   bool _isFailoverInProgress = false;
   bool _canWrapAfterRelaySwitch = false;
   bool _networkUnavailable = false;
+  bool _strictSameExitOnly = false;
   bool _disposed = false;
   int _startGeneration = 0;
 
@@ -55,6 +56,14 @@ class FailoverOrchestrator with ChangeNotifier {
 
   /// Текущий узел подключения.
   ServerNode? get currentNode => _currentNode;
+
+  /// Ограничен ли failover только текущим выходным узлом (строгая изоляция).
+  bool get strictSameExitOnly => _strictSameExitOnly;
+
+  /// Включает или выключает ограничение failover одним выходным узлом.
+  void setStrictSameExitOnly(bool enabled) {
+    _strictSameExitOnly = enabled;
+  }
 
   /// Текущий протокол.
   ProtocolType? get currentProtocol => _currentProtocol;
@@ -267,7 +276,9 @@ class FailoverOrchestrator with ChangeNotifier {
 
         if (toProtocol == null || toProtocol == fromProtocol) {
           final relayHandler = _onSwitchBackupRelay;
-          if (relayHandler != null && await relayHandler()) {
+          if (!_strictSameExitOnly &&
+              relayHandler != null &&
+              await relayHandler()) {
             if (_disposed || _currentNode == null || _currentProtocol == null) {
               return false;
             }

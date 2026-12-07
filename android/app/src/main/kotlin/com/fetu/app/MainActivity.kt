@@ -135,13 +135,10 @@ class MainActivity : FlutterActivity() {
                     val args = call.arguments as? Map<*, *>
                     val config = args?.get("config") as? String
                     val killSwitch = args?.get("killSwitch") as? Boolean
-                    if (killSwitch != null) {
-                        FetuVpnService.setKillSwitchEnabled(this, killSwitch)
-                    }
                     if (config.isNullOrBlank()) {
                         result.error("INVALID_ARGUMENT", "VPN configuration is required", null)
                     } else {
-                        handleReload(config, result)
+                        handleReload(config, killSwitch, result)
                     }
                 }
 
@@ -280,7 +277,11 @@ class MainActivity : FlutterActivity() {
      * Reload допустим, пока сервис жив (connected/connecting/error), в том
      * числе после сбоя ядра — сервис восстанавливается через ACTION_RELOAD.
      */
-    private fun handleReload(config: String, result: MethodChannel.Result) {
+    private fun handleReload(
+        config: String,
+        killSwitch: Boolean?,
+        result: MethodChannel.Result,
+    ) {
         expireStalePendingResults()
         if (pendingReloadResult != null) {
             result.error("RELOAD_IN_PROGRESS", "Another reload is already running", null)
@@ -290,7 +291,11 @@ class MainActivity : FlutterActivity() {
             result.error("NOT_RUNNING", "VPN service is not running", null)
             return
         }
-        val dispatched = dispatchToService(FetuVpnService.ACTION_RELOAD, config)
+        val dispatched = dispatchToService(
+            action = FetuVpnService.ACTION_RELOAD,
+            config = config,
+            killSwitch = killSwitch,
+        )
         if (dispatched) {
             pendingReloadResult = result
             pendingReloadAt = SystemClock.elapsedRealtime()
@@ -444,6 +449,7 @@ class MainActivity : FlutterActivity() {
         config: String?,
         session: String? = null,
         live: String? = null,
+        killSwitch: Boolean? = null,
     ): Boolean {
         // Без разрешения на уведомления шторка VPN остаётся пустой (Android 13+).
         // Просим его после согласия на VPN, когда системный диалог уже закрыт,
@@ -464,6 +470,9 @@ class MainActivity : FlutterActivity() {
                 }
                 if (live != null) {
                     putExtra(FetuVpnService.EXTRA_LIVE, live)
+                }
+                if (killSwitch != null) {
+                    putExtra(FetuVpnService.EXTRA_KILL_SWITCH, killSwitch)
                 }
             }
             val needsForeground = (action == FetuVpnService.ACTION_CONNECT ||

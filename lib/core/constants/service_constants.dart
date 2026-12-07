@@ -54,6 +54,9 @@ abstract final class ServiceConstants {
   /// Путь уведомления о пробуждении ОС (сброс зависших соединений / проверка ядра).
   static const String wakePath = '/v1/wake';
 
+  /// Путь принудительного сброса активных соединений в ядре без разрыва туннеля.
+  static const String resetConnectionsPath = '/v1/connections/reset';
+
   /// Путь SSE-потока мгновенных событий состояния и метрик службы.
   static const String eventsPath = '/v1/events';
 

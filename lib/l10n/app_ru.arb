@@ -850,5 +850,72 @@
   "appsPickerActionDirect": "Напрямую",
   "appsPickerActionBlock": "Блок",
   "appsPickerActionDefault": "Сброс",
-  "appsPickerGooglePlayNote": "Показаны приложения с выходом в сеть (совместимо с Google Play)."
+  "appsPickerGooglePlayNote": "Показаны приложения с выходом в сеть (совместимо с Google Play).",
+  "strictIsolationTooltip": "Строгая изоляция",
+  "settingsStrictIsolationTitle": "Строгая изоляция",
+  "settingsStrictIsolationSubtitleSimple": "Защита от утечек IP, DNS, WebRTC и смены сервера",
+  "settingsStrictIsolationSubtitleAdvanced": "Global + remote-dns, блок LAN/STUN-портов, авто-Kill Switch и IP Pinning",
+  "strictIsolationStatusActive": "Активна",
+  "strictIsolationStatusOff": "Выкл.",
+  "strictIsolationToggleTitle": "Режим строгой изоляции",
+  "strictIsolationToggleHintSimple": "Отключает исключения, включает Kill Switch и следит, чтобы адрес не менялся",
+  "strictIsolationToggleHintAdvanced": "Global без direct-исключений, 100% remote-dns, блок STUN/UDP (3478, 5349, 19302–19305), IPv4-only",
+  "strictIsolationBlockLanTitle": "Блокировать локальную сеть",
+  "strictIsolationBlockLanHint": "Закрывает mDNS, SSDP и локальный DNS роутера",
+  "strictIsolationPinIpTitle": "Удерживать выходной IP",
+  "strictIsolationPinIpHint": "Блокирует сеть при неожиданной смене адреса или страны",
+  "strictIsolationExitLabel": "Выход туннеля",
+  "strictIsolationExitChecking": "Проверяем…",
+  "strictIsolationExitUnavailable": "Не проверен",
+  "strictIsolationExitConnectHint": "Подключите VPN",
+  "strictIsolationEnvLabel": "Окружение",
+  "strictIsolationEnvMatches": "Совпадает ({offset})",
+  "@strictIsolationEnvMatches": {
+    "placeholders": {
+      "offset": {
+        "type": "String"
+      }
+    }
+  },
+  "strictIsolationEnvTzMismatch": "Часовой пояс {offset} отличается",
+  "@strictIsolationEnvTzMismatch": {
+    "placeholders": {
+      "offset": {
+        "type": "String"
+      }
+    }
+  },
+  "strictIsolationEnvLangMismatch": "Язык отличается",
+  "strictIsolationEnvDatacenter": "IP дата-центра",
+  "strictIsolationEnvResidential": "Чистый / ISP IP",
+  "strictIsolationVerifyNow": "Проверить выход сейчас",
+  "strictIsolationNoKillSwitchTitle": "Системный Kill Switch",
+  "strictIsolationNoKillSwitchValue": "Нужна системная служба",
+  "settingsKillSwitchForcedTitle": "Удерживается строгой изоляцией",
+  "settingsKillSwitchForcedValue": "Активен",
+  "strictIsolationMismatchTitle": "Выходной адрес изменился",
+  "strictIsolationDismissBanner": "Закрыть уведомление",
+  "strictIsolationMismatchSubtitle": "Было: {prev}, стало: {next}. Строгая изоляция удерживает трафик до подтверждения.",
+  "@strictIsolationMismatchSubtitle": {
+    "placeholders": {
+      "prev": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "strictIsolationMismatchDisconnectedSubtitle": "Было: {prev}, стало: {next}. Туннель остановлен из-за смены выхода — подтвердите новый адрес.",
+  "@strictIsolationMismatchDisconnectedSubtitle": {
+    "placeholders": {
+      "prev": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "strictIsolationConfirmNewExit": "Подтвердить новый адрес"
 }

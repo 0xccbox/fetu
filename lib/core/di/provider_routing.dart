@@ -7,16 +7,19 @@ library;
 
 import 'dart:async';
 
+import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/dns_settings.dart';
+import 'package:fetu/features/settings/models/strict_isolation_settings.dart';
 import 'package:fetu/features/settings/services/dns_resolution_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/models/routing_pack.dart';
 import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
+import 'package:fetu/features/split_tunnel/services/isolation_policy_resolver.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_routing.dart';
@@ -81,12 +84,16 @@ abstract final class ProviderRouting {
         running == null ||
         subscription == null) {
       unawaited(service.applySplitRules());
+      if (_sl.isRegistered<StrictIsolationCoordinator>()) {
+        _sl<StrictIsolationCoordinator>().onSubscriptionUpdated();
+      }
       return;
     }
 
     final refreshed = _findUniqueNodeById(subscription.nodes, running.id);
     if (refreshed == null) {
       unawaited(service.applySplitRules());
+      _notifyStrictCoordinator();
       return;
     }
     final candidates = refreshed.toProtocolCandidates(
@@ -94,16 +101,25 @@ abstract final class ProviderRouting {
     );
     if (candidates.isEmpty) {
       unawaited(service.applySplitRules());
+      _notifyStrictCoordinator();
       return;
     }
     final relays = subscription.resolveRelayCandidates(refreshed);
     unawaited(
-      service.syncSubscriptionUpdate(
-        updatedNode: candidates.first,
-        updatedCandidates: candidates,
-        updatedRelays: relays,
-      ),
+      service
+          .syncSubscriptionUpdate(
+            updatedNode: candidates.first,
+            updatedCandidates: candidates,
+            updatedRelays: relays,
+          )
+          .whenComplete(_notifyStrictCoordinator),
     );
+  }
+
+  static void _notifyStrictCoordinator() {
+    if (_sl.isRegistered<StrictIsolationCoordinator>()) {
+      _sl<StrictIsolationCoordinator>().onSubscriptionUpdated();
+    }
   }
 
   static SubscriptionNode? _findUniqueNodeById(
@@ -143,11 +159,13 @@ abstract final class ProviderRouting {
         : null;
     final dnsSettings = settings?.dnsSettings ?? const DnsSettings();
     final ipv6Enabled = settings?.ipv6Enabled ?? false;
+    final strictSettings =
+        settings?.strictIsolationSettings ?? const StrictIsolationSettings();
     final resolvedDns = DnsResolutionService.resolve(
       settings: dnsSettings,
       subscriptionDns: active?.subscription?.dns,
     );
-    return split.buildRoutingSnapshot(
+    final baseSnapshot = split.buildRoutingSnapshot(
       fallbackRuleSets: active?.activeRuleSets ?? const <LocalRuleSetRef>[],
       bypassDomains: allSubscriptionHosts(),
       captiveBypassDomains:
@@ -156,6 +174,7 @@ abstract final class ProviderRouting {
       fallbackDns: resolvedDns.fallback,
       ipv6Enabled: ipv6Enabled,
     );
+    return IsolationPolicyResolver.apply(baseSnapshot, strictSettings);
   }
 
   /// Загружает в [splitTunnelController] списки, `.srs` и подсказки провайдера

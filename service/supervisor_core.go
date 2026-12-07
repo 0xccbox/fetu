@@ -295,3 +295,116 @@ func fetchTotals(port int, secret string) (download, upload int64, ok bool) {
 	}
 	return body.DownloadTotal, body.UploadTotal, true
 }
+
+// resetConnections принудительно закрывает активные сокеты в работающем ядре
+// без перезапуска процесса и без снятия WFP-фильтров.
+func (s *supervisor) resetConnections() bool {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	s.stateMu.Lock()
+	proc := s.current
+	port := s.port
+	secret := s.secret
+	s.stateMu.Unlock()
+	if proc == nil || s.resetConns == nil {
+		return false
+	}
+	return s.resetConns(port, secret)
+}
+
+func (s *supervisor) waitReady(process coreProcess, port int, secret string) bool {
+	deadline := time.Now().Add(s.timeout)
+	for time.Now().Before(deadline) {
+		select {
+		case <-process.Done():
+			return false
+		default:
+		}
+		if s.ready(port, secret) {
+			return true
+		}
+		time.Sleep(readyPollInterval)
+	}
+	return false
+}
+
+// watch переводит службу в error, если ядро умерло без нашего ведома.
+func (s *supervisor) watch(process coreProcess) {
+	<-process.Done()
+	notify := false
+	s.stateMu.Lock()
+	if s.current == process {
+		s.current = nil
+		code := errCodeCoreExited
+		if s.killSwitchEnabled && s.killSwitch != nil && s.killSwitch.IsArmed() {
+			// Kill Switch намеренно остаётся взведённым, блокируя утечку трафика.
+			code = errCodeKillSwitch
+		}
+		s.status, s.errCode = statusError, code
+		s.appendCoreLogLocked("warn: core exited unexpectedly")
+		notify = true
+	}
+	s.stateMu.Unlock()
+	if notify {
+		s.events.notify()
+	}
+}
+
+func (s *supervisor) stopCore() {
+	s.stateMu.Lock()
+	process := s.current
+	s.current = nil
+	s.stateMu.Unlock()
+	if process == nil {
+		return
+	}
+	_ = process.Kill()
+	select {
+	case <-process.Done():
+	case <-time.After(coreStopTimeout):
+	}
+}
+
+// snapshot — состояние для клиента.
+type snapshot struct {
+	Status              string `json:"status"`
+	Error               string `json:"error,omitempty"`
+	DownloadBytes       int64  `json:"downloadBytes"`
+	UploadBytes         int64  `json:"uploadBytes"`
+	DurationSeconds     int64  `json:"durationSeconds,omitempty"`
+	KillSwitchEnabled   bool   `json:"killSwitchEnabled"`
+	KillSwitchActive    bool   `json:"killSwitchActive"`
+	KillSwitchSupported bool   `json:"killSwitchSupported"`
+	CoreError           string `json:"coreError,omitempty"`
+	CoreErrorSeq        int64  `json:"coreErrorSeq,omitempty"`
+}
+
+func (s *supervisor) snapshot() snapshot {
+	s.stateMu.Lock()
+	ksArmed := s.killSwitch != nil && s.killSwitch.IsArmed()
+	var durationSec int64
+	if s.status == statusConnected && !s.connectedAt.IsZero() {
+		if sec := int64(time.Since(s.connectedAt).Seconds()); sec > 0 {
+			durationSec = sec
+		}
+	}
+	result := snapshot{
+		Status:              s.status,
+		Error:               s.errCode,
+		DurationSeconds:     durationSec,
+		KillSwitchEnabled:   s.killSwitchEnabled,
+		KillSwitchActive:    ksArmed,
+		KillSwitchSupported: s.killSwitchSupported(),
+		CoreError:           s.coreError,
+		CoreErrorSeq:        s.coreErrorSeq,
+	}
+	running := s.current != nil
+	port, secret := s.port, s.secret
+	s.stateMu.Unlock()
+	if running {
+		if download, upload, ok := fetchTotals(port, secret); ok {
+			result.DownloadBytes, result.UploadBytes = download, upload
+		}
+	}
+	return result
+}

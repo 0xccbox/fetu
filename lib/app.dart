@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
+import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/deep_link_channel.dart';
@@ -88,8 +89,15 @@ class _FetuAppState extends State<FetuApp> {
   }
 
   void _handleResume() {
+    unawaited(_handleResumeAsync());
+  }
+
+  Future<void> _handleResumeAsync() async {
     if (sl.isRegistered<ConnectionController>()) {
-      unawaited(sl<ConnectionController>().syncWithNativeState());
+      await sl<ConnectionController>().syncWithNativeState();
+    }
+    if (sl.isRegistered<StrictIsolationCoordinator>()) {
+      sl<StrictIsolationCoordinator>().onAppResumed();
     }
     if (sl.isRegistered<ProvidersController>()) {
       unawaited(sl<ProvidersController>().checkAutoUpdatesIfDue());
@@ -151,6 +159,10 @@ class _FetuAppState extends State<FetuApp> {
         if (sl.isRegistered<CaptivePortalCoordinator>())
           ChangeNotifierProvider<CaptivePortalCoordinator>.value(
             value: sl<CaptivePortalCoordinator>(),
+          ),
+        if (sl.isRegistered<StrictIsolationCoordinator>())
+          ChangeNotifierProvider<StrictIsolationCoordinator>.value(
+            value: sl<StrictIsolationCoordinator>(),
           ),
         if (sl.isRegistered<AppUpdateController>())
           ChangeNotifierProvider<AppUpdateController>.value(

@@ -343,5 +343,30 @@ void main() {
           as Map<String, dynamic>;
       expect(tun['strict_route'], isTrue);
     });
+
+    test(
+        'холодный старт getStatus синхронизирует supportsPostCrashKillSwitch и killSwitch после рестарта',
+        () async {
+      // Без предварительного вызова isVpnAvailable() getStatus() и reloadConfig()
+      // обязаны подхватить Kill Switch от запущенной службы и не сбрасывать WFP.
+      adapter.reply = {
+        'status': 'connected',
+        'killSwitchSupported': true,
+        'killSwitchEnabled': true,
+        'killSwitchActive': true,
+      };
+      expect(await channel.getStatus(), NativeVpnStatus.connected);
+      expect(channel.supportsPostCrashKillSwitch, isTrue);
+
+      await channel.reloadConfig(config);
+      final reloadBody =
+          jsonDecode(adapter.bodies.last!) as Map<String, dynamic>;
+      final tun = ((reloadBody['config'] as Map)['inbounds'] as List).single
+          as Map<String, dynamic>;
+      expect(tun['strict_route'], isTrue);
+
+      // Сбой при connect/reload сбрасывает reachability при VPN_CORE_UNAVAILABLE, но не на 200.
+      expect(channel.supportsPostCrashKillSwitch, isTrue);
+    });
   });
 }

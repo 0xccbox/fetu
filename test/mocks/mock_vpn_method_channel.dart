@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 /// Mock реализация VpnMethodChannel для тестирования без нативного кода.
 class MockVpnMethodChannel implements VpnMethodChannel {
   bool _isConnected = false;
+  bool _inKillSwitchHold = false;
   bool _simulatedError = false;
   String? _lastError;
   String? _currentConfig;
@@ -44,6 +45,9 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   /// Счётчик вызовов `probeTcpBypass` (для проверок в тестах).
   int probeTcpBypassCalls = 0;
 
+  /// Счётчик вызовов `resetConnections` (для проверок в тестах).
+  int resetConnectionsCalls = 0;
+
   @override
   Future<void> connect(
     String configJson, {
@@ -59,6 +63,7 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     if (killSwitchEnabled != null) {
       this.killSwitchEnabled = killSwitchEnabled;
     }
+    _inKillSwitchHold = false;
     _simulatedError = false;
     _lastError = null;
     _currentConfig = configJson;
@@ -72,7 +77,7 @@ class MockVpnMethodChannel implements VpnMethodChannel {
 
   @override
   Future<void> disconnect() async {
-    if (!_isConnected) {
+    if (!_isConnected && !_simulatedError && !_inKillSwitchHold) {
       return;
     }
 
@@ -82,6 +87,7 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     _statusController.add(NativeVpnStatus.disconnecting);
     await Future.delayed(const Duration(milliseconds: 50));
     _isConnected = false;
+    _inKillSwitchHold = false;
     _simulatedError = false;
     _lastError = null;
     _currentConfig = null;
@@ -144,6 +150,10 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   @override
   Future<bool> enterKillSwitchHold() async {
     if (!killSwitchEnabled && !_isConnected) return false;
+    _isConnected = false;
+    _inKillSwitchHold = true;
+    _simulatedError = true;
+    _lastError = 'kill_switch_active';
     killSwitchEnabled = true;
     return true;
   }
@@ -174,6 +184,12 @@ class MockVpnMethodChannel implements VpnMethodChannel {
 
   @override
   Future<void> onSystemResume() async {}
+
+  @override
+  Future<bool> resetConnections() async {
+    resetConnectionsCalls++;
+    return _isConnected;
+  }
 
   @override
   Future<NativeVpnMetrics?> getMetrics() async {

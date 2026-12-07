@@ -1,10 +1,12 @@
-﻿import 'package:fetu/core/network/http_connection_pool.dart';
+import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
+import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/design_system/typography/app_typography.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
+import 'package:fetu/features/connection/services/exit_ip_probe.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
@@ -70,6 +72,13 @@ Future<void> setupTestDependencies({
   // 4. Регистрируем контроллер настроек (ФАЗА 10): режим интерфейса в TestStorage.
   final settingsController = SettingsController(
     service: SettingsService(storage: sl<KeyValueStorage>()),
+    onKillSwitchApplied: (enabled) => sl.isRegistered<VpnConnectionService>()
+        ? sl<VpnConnectionService>().setKillSwitchEnabled(enabled)
+        : Future<void>.value(),
+    onStrictIsolationApplied: (settings) =>
+        sl.isRegistered<StrictIsolationCoordinator>()
+            ? sl<StrictIsolationCoordinator>().applySettings(settings)
+            : Future<void>.value(),
   );
   await settingsController.initialize();
   sl.registerLazySingleton<SettingsController>(() => settingsController);
@@ -87,10 +96,22 @@ Future<void> setupTestDependencies({
     () => VpnConnectionService(
       splitRulesProvider: () => sl<SplitTunnelController>().activeRules,
       ruleSetsProvider: () => sl<SubscriptionController>().activeRuleSets,
+      killSwitchEnabled: () =>
+          sl<SettingsController>().effectiveKillSwitchEnabled,
     ),
   );
   sl.registerLazySingleton<ConnectionController>(
     () => ConnectionController(sl<VpnConnectionService>()),
+  );
+  sl.registerLazySingleton<StrictIsolationCoordinator>(
+    () => StrictIsolationCoordinator(
+      settings: settingsController,
+      vpnService: sl<VpnConnectionService>(),
+      connection: sl<ConnectionController>(),
+      failover: sl<FailoverOrchestrator>(),
+      exitProbe: ExitIpProbe(traceFetcher: (_, __) async => null),
+    )..start(),
+    dispose: (c) => c.dispose(),
   );
 
   // 6. Регистрируем контроллер Split Tunneling (test-хранилище).

@@ -783,5 +783,72 @@
   "appsPickerActionDirect": "Direct",
   "appsPickerActionBlock": "Block",
   "appsPickerActionDefault": "Reset",
-  "appsPickerGooglePlayNote": "Shows installed apps with network access (Google Play compliant)."
+  "appsPickerGooglePlayNote": "Shows installed apps with network access (Google Play compliant).",
+  "strictIsolationTooltip": "Strict Isolation",
+  "settingsStrictIsolationTitle": "Strict Isolation",
+  "settingsStrictIsolationSubtitleSimple": "Blocks IP, DNS, WebRTC leaks and silent IP changes",
+  "settingsStrictIsolationSubtitleAdvanced": "Global + remote-dns, LAN/STUN port block, auto Kill Switch & IP Pinning",
+  "strictIsolationStatusActive": "Active",
+  "strictIsolationStatusOff": "Off",
+  "strictIsolationToggleTitle": "Strict Isolation mode",
+  "strictIsolationToggleHintSimple": "Disables bypass rules, enforces Kill Switch, and pins your exit IP",
+  "strictIsolationToggleHintAdvanced": "Global without direct bypass, 100% remote-dns, UDP STUN/TURN 3478/5349/19302-19305 reject, IPv4-only",
+  "strictIsolationBlockLanTitle": "Block local network",
+  "strictIsolationBlockLanHint": "Blocks mDNS, SSDP, and router local DNS",
+  "strictIsolationPinIpTitle": "Pin exit IP & country",
+  "strictIsolationPinIpHint": "Freezes traffic on unexpected IP or country changes",
+  "strictIsolationExitLabel": "Tunnel exit",
+  "strictIsolationExitChecking": "Checking…",
+  "strictIsolationExitUnavailable": "Not verified",
+  "strictIsolationExitConnectHint": "Connect VPN",
+  "strictIsolationEnvLabel": "Environment",
+  "strictIsolationEnvMatches": "Matches ({offset})",
+  "@strictIsolationEnvMatches": {
+    "placeholders": {
+      "offset": {
+        "type": "String"
+      }
+    }
+  },
+  "strictIsolationEnvTzMismatch": "Timezone {offset} differs",
+  "@strictIsolationEnvTzMismatch": {
+    "placeholders": {
+      "offset": {
+        "type": "String"
+      }
+    }
+  },
+  "strictIsolationEnvLangMismatch": "Language differs",
+  "strictIsolationEnvDatacenter": "Datacenter IP",
+  "strictIsolationEnvResidential": "Residential / ISP IP",
+  "strictIsolationVerifyNow": "Verify exit now",
+  "strictIsolationNoKillSwitchTitle": "System Kill Switch",
+  "strictIsolationNoKillSwitchValue": "Needs system service",
+  "settingsKillSwitchForcedTitle": "Enforced by Strict Isolation",
+  "settingsKillSwitchForcedValue": "Active",
+  "strictIsolationMismatchTitle": "Exit IP or country changed",
+  "strictIsolationDismissBanner": "Dismiss notice",
+  "strictIsolationMismatchSubtitle": "Changed from {prev} to {next}. Strict Isolation is holding traffic until confirmed.",
+  "@strictIsolationMismatchSubtitle": {
+    "placeholders": {
+      "prev": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "strictIsolationMismatchDisconnectedSubtitle": "Changed from {prev} to {next}. Tunnel stopped on unexpected exit change — confirm before reconnecting.",
+  "@strictIsolationMismatchDisconnectedSubtitle": {
+    "placeholders": {
+      "prev": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "strictIsolationConfirmNewExit": "Confirm new exit"
 }

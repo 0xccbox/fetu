@@ -165,8 +165,8 @@ void main() {
       expect(find.text('Система'), findsOneWidget);
       expect(find.text('Тёмная'), findsOneWidget);
       expect(find.text('От сервиса'), findsOneWidget);
-      // Все капсулы одного вида (тема, язык, режим, сплит, DNS, Kill Switch, автоподключение, роуминг, автообновление, версия).
-      expect(find.byType(SettingsValuePill), findsNWidgets(10));
+      // Все капсулы одного вида (тема, язык, режим, сплит, DNS, Kill Switch, строгая изоляция, автоподключение, роуминг, автообновление, версия).
+      expect(find.byType(SettingsValuePill), findsNWidgets(11));
       expect(find.byIcon(Icons.help_outline_rounded), findsNothing);
       expect(
         tester

@@ -360,7 +360,7 @@ class _Trailing extends StatelessWidget {
               );
       case _TileKind.info:
         return ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 112),
+          constraints: const BoxConstraints(maxWidth: 152),
           child: Text(
             tile.value ?? '',
             maxLines: 2,

@@ -255,6 +255,7 @@ class CascadeRelayResolver {
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
     int? tunMtu,
+    bool? killSwitchEnabled,
   }) async {
     final currentRelay = _currentRelayNode;
     if (currentRelay == null) return false;
@@ -278,7 +279,10 @@ class CascadeRelayResolver {
       );
       if (plan == null) return false;
       try {
-        await channel.reloadConfig(plan.configJson);
+        await channel.reloadConfig(
+          plan.configJson,
+          killSwitchEnabled: killSwitchEnabled,
+        );
         setCurrent(plan.relayNode);
         return true;
       } on VpnChannelException {

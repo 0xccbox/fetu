@@ -18,7 +18,7 @@ import 'tunnel_status_coordinator.dart';
 /// Выделен из `VpnConnectionService` (AGENTS.md №1, SRP).
 class TunnelRulesSync {
   /// Создаёт координатор синхронизации правил и подписки.
-  const TunnelRulesSync({
+  TunnelRulesSync({
     required TunnelLiveSwitcher liveSwitcher,
     required TunnelConfigComposer config,
     required TunnelStatusCoordinator status,
@@ -30,6 +30,7 @@ class TunnelRulesSync {
     required int? Function() tunMtu,
     required void Function(ServerNode node, List<ServerNode> candidates)
         adoptNode,
+    Future<void> Function(bool enabled)? setNativeKillSwitch,
   })  : _liveSwitcher = liveSwitcher,
         _config = config,
         _status = status,
@@ -39,7 +40,8 @@ class TunnelRulesSync {
         _isMock = isMock,
         _currentNode = currentNode,
         _tunMtu = tunMtu,
-        _adoptNode = adoptNode;
+        _adoptNode = adoptNode,
+        _setNativeKillSwitch = setNativeKillSwitch;
 
   final TunnelLiveSwitcher _liveSwitcher;
   final TunnelConfigComposer _config;
@@ -51,21 +53,79 @@ class TunnelRulesSync {
   final ServerNode? Function() _currentNode;
   final int? Function() _tunMtu;
   final void Function(ServerNode node, List<ServerNode> candidates) _adoptNode;
+  final Future<void> Function(bool enabled)? _setNativeKillSwitch;
+  bool _pendingStrictReset = false;
 
-  /// Применяет изменившиеся правила маршрутизации, если туннель подключён.
-  Future<void> applyIfChanged() async {
-    if (_status.current != ConnectionState.connected) {
-      if (_status.current.isTransitioning) _status.deferRulesFlush();
+  /// Применяет режим «Строгая изоляция»: атомарно перезагружает маршрутизацию,
+  /// сбрасывает старые соединения и синхронизирует нативный Kill Switch.
+  Future<void> applyStrictIsolation({
+    required bool effectiveKillSwitch,
+    required bool enabled,
+  }) async {
+    if (_status.current == ConnectionState.disconnected) {
+      _pendingStrictReset = false;
+      if (!effectiveKillSwitch) {
+        await _setNativeKillSwitch?.call(false);
+      }
       return;
     }
-    await _liveSwitcher.applyRulesIfChanged(
+    if (_status.current == ConnectionState.error) {
+      _pendingStrictReset = false;
+      // Снятие изоляции в hold-режиме обязано разблокировать сеть; в обычной
+      // не-hold ошибке запрещаем взводить WFP/Blackhole до повторного connect().
+      if (_status.isKillSwitchHold || !effectiveKillSwitch) {
+        await _setNativeKillSwitch?.call(effectiveKillSwitch);
+      }
+      return;
+    }
+    if (_status.current.isTransitioning) {
+      _pendingStrictReset = enabled;
+      _status.deferRulesFlush();
+      return;
+    }
+    _pendingStrictReset = false;
+    final reloaded = await _liveSwitcher.applyRulesIfChanged(
       channel: _channel,
       isMock: _isMock,
       node: _currentNode(),
       relayNode: _relayResolver.currentRelayNode,
       config: _config,
       tunMtu: _tunMtu(),
+      killSwitchEnabled: effectiveKillSwitch,
+      resetConnectionsOnUnchanged: enabled,
     );
+    // При неизменном конфиге reloadConfig не вызывался — обновляем нативный Kill Switch отдельно.
+    if (!reloaded) {
+      await _setNativeKillSwitch?.call(effectiveKillSwitch);
+    }
+  }
+
+  /// Применяет изменившиеся правила маршрутизации, если туннель подключён.
+  Future<void> applyIfChanged({
+    bool? killSwitchEnabled,
+    bool forceReload = false,
+    bool resetConnectionsOnUnchanged = false,
+  }) async {
+    if (_status.current != ConnectionState.connected) {
+      if (_status.current.isTransitioning) _status.deferRulesFlush();
+      return;
+    }
+    final resetSockets = resetConnectionsOnUnchanged || _pendingStrictReset;
+    _pendingStrictReset = false;
+    final reloaded = await _liveSwitcher.applyRulesIfChanged(
+      channel: _channel,
+      isMock: _isMock,
+      node: _currentNode(),
+      relayNode: _relayResolver.currentRelayNode,
+      config: _config,
+      tunMtu: _tunMtu(),
+      killSwitchEnabled: killSwitchEnabled,
+      forceReload: forceReload,
+      resetConnectionsOnUnchanged: resetSockets,
+    );
+    if (!reloaded && killSwitchEnabled != null) {
+      await _setNativeKillSwitch?.call(killSwitchEnabled);
+    }
   }
 
   /// Синхронизирует активный туннель с обновлённым узлом подписки.
@@ -73,9 +133,10 @@ class TunnelRulesSync {
     ServerNode? updatedNode,
     List<ServerNode> updatedCandidates = const <ServerNode>[],
     List<ServerNode> updatedRelays = const <ServerNode>[],
+    bool? killSwitchEnabled,
   }) async {
     if (updatedNode == null) {
-      await applyIfChanged();
+      await applyIfChanged(killSwitchEnabled: killSwitchEnabled);
       return;
     }
     if (_status.current != ConnectionState.connected) {
@@ -92,6 +153,7 @@ class TunnelRulesSync {
       currentRelay: _relayResolver.currentRelayNode,
       config: _config,
       tunMtu: _tunMtu(),
+      killSwitchEnabled: killSwitchEnabled,
     );
     _relayResolver.reset(updatedRelays);
     _relayResolver.setCurrent(result.relay);

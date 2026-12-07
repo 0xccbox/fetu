@@ -24,6 +24,7 @@ class SubscriptionNode {
     this.domainRotation = const <String, dynamic>{},
     this.loadPercent,
     this.weight,
+    this.ipType,
   });
 
   /// Идентификатор узла (стабильный, для каскадов и привязок).
@@ -56,6 +57,9 @@ class SubscriptionNode {
   /// Вес узла в балансировке (опционально от провайдера, >0).
   final double? weight;
 
+  /// Опциональный тип выходного IP от провайдера (`residential`, `isp`, `datacenter`).
+  final String? ipType;
+
   /// Восстанавливает узел из JSON.
   factory SubscriptionNode.fromJson(Map<String, dynamic> json) {
     final metrics = json['metrics'] is Map
@@ -86,6 +90,9 @@ class SubscriptionNode {
       domainRotation: _safeMap(json['domain_rotation']),
       loadPercent: rawLoad is num ? rawLoad.toDouble().clamp(0.0, 100.0) : null,
       weight: rawWeight is num && rawWeight > 0 ? rawWeight.toDouble() : null,
+      ipType: ProtocolValueNormalizer.nonEmptyString(
+        json['ip_type'] ?? json['network_type'] ?? metrics['ip_type'],
+      ),
     );
   }
 
@@ -101,6 +108,7 @@ class SubscriptionNode {
         if (domainRotation.isNotEmpty) 'domain_rotation': domainRotation,
         if (loadPercent != null) 'load_percent': loadPercent,
         if (weight != null) 'weight': weight,
+        if (ipType != null) 'ip_type': ipType,
       };
 
   /// Лучший (приоритетный) адрес узла.

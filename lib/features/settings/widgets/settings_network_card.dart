@@ -27,6 +27,7 @@ import 'settings_card.dart';
 import 'settings_popover_row.dart';
 import 'settings_row.dart';
 import 'settings_value_pill.dart';
+import 'strict_isolation_popover.dart';
 import 'subscription_auto_update_popover.dart';
 
 /// Карточка сетевых параметров в настройках: правила, приложения, LAN, DNS,
@@ -48,8 +49,8 @@ class SettingsNetworkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final settingsCtrl = context.watch<SettingsController>();
-    final splitCtrl = context.watch<SplitTunnelController>();
+    final settingsCtrl = context.read<SettingsController>();
+    final splitCtrl = context.read<SplitTunnelController>();
 
     final splitView = context.select<SplitTunnelController,
         ({RoutingMode mode, bool bypassLan, int appRuleCount})>(
@@ -66,6 +67,9 @@ class SettingsNetworkCard extends StatelessWidget {
           DnsSettings dns,
           SubscriptionDnsConfig? subDns,
           bool killSwitch,
+          bool effectiveKillSwitch,
+          bool strictIsolation,
+          bool blockLan,
           bool ipv6,
           bool autoLaunch,
           bool autoUntrusted,
@@ -76,6 +80,9 @@ class SettingsNetworkCard extends StatelessWidget {
         dns: s.dnsSettings,
         subDns: s.activeSubscriptionDns,
         killSwitch: s.killSwitchEnabled,
+        effectiveKillSwitch: s.effectiveKillSwitchEnabled,
+        strictIsolation: s.strictIsolationEnabled,
+        blockLan: s.strictIsolationSettings.blockLan,
         ipv6: s.ipv6Enabled,
         autoLaunch: s.autoConnectOnLaunch,
         autoUntrusted: s.autoConnectUntrustedWifi,
@@ -101,6 +108,12 @@ class SettingsNetworkCard extends StatelessWidget {
     final autoConnectActive = netView.autoLaunch || netView.autoUntrusted;
     final showApps = showAndroidAppsRow ?? (!kIsWeb && Platform.isAndroid);
 
+    final effectiveMode =
+        netView.strictIsolation ? RoutingMode.global : splitView.mode;
+    final effectiveBypassLan =
+        splitView.bypassLan && !(netView.strictIsolation && netView.blockLan);
+    final effectiveIpv6 = netView.ipv6 && !netView.strictIsolation;
+
     return SettingsCard(
       child: Column(
         children: [
@@ -108,8 +121,9 @@ class SettingsNetworkCard extends StatelessWidget {
             icon: Icons.alt_route_rounded,
             title: l10n.settingsSplitTitle,
             subtitle: l10n.settingsSplitSubtitle,
-            valueLabel: splitView.mode.shortLabel(l10n),
-            active: splitView.mode != RoutingMode.global,
+            valueLabel: effectiveMode.shortLabel(l10n),
+            active:
+                netView.strictIsolation || effectiveMode != RoutingMode.global,
             onOpen: showSplitTunnelPopover,
           ),
           divider,
@@ -135,11 +149,24 @@ class SettingsNetworkCard extends StatelessWidget {
             subtitle: netView.mode == UiExperienceMode.advanced
                 ? l10n.settingsKillSwitchSubtitleAdvanced
                 : l10n.settingsKillSwitchSubtitleSimple,
-            valueLabel: netView.killSwitch
+            valueLabel: netView.effectiveKillSwitch
                 ? l10n.networkRoamingStatusActive
                 : l10n.networkRoamingStatusOff,
-            active: netView.killSwitch,
+            active: netView.effectiveKillSwitch,
             onOpen: showKillSwitchPopover,
+          ),
+          divider,
+          SettingsPopoverRow(
+            icon: Icons.verified_user_outlined,
+            title: l10n.settingsStrictIsolationTitle,
+            subtitle: netView.mode == UiExperienceMode.advanced
+                ? l10n.settingsStrictIsolationSubtitleAdvanced
+                : l10n.settingsStrictIsolationSubtitleSimple,
+            valueLabel: netView.strictIsolation
+                ? l10n.strictIsolationStatusActive
+                : l10n.strictIsolationStatusOff,
+            active: netView.strictIsolation,
+            onOpen: showStrictIsolationPopover,
           ),
           divider,
           SettingsPopoverRow(
@@ -154,14 +181,14 @@ class SettingsNetworkCard extends StatelessWidget {
           SettingsRow(
             leading: SettingsIconBadge(
               icon: Icons.router_outlined,
-              active: splitView.bypassLan,
+              active: effectiveBypassLan,
             ),
             title: l10n.settingsLanBypassTitle,
             subtitle: l10n.settingsLanBypassSubtitle,
-            toggled: splitView.bypassLan,
+            toggled: effectiveBypassLan,
             trailing: ExcludeFocus(
               child: ExcludeSemantics(
-                child: AppSwitch(value: splitView.bypassLan),
+                child: AppSwitch(value: effectiveBypassLan),
               ),
             ),
             onTap: () => splitCtrl.setBypassLocalNetwork(!splitView.bypassLan),
@@ -170,16 +197,16 @@ class SettingsNetworkCard extends StatelessWidget {
           SettingsRow(
             leading: SettingsIconBadge(
               icon: Icons.hub_outlined,
-              active: netView.ipv6,
+              active: effectiveIpv6,
             ),
             title: l10n.settingsIpv6Title,
             subtitle: netView.mode == UiExperienceMode.advanced
                 ? l10n.settingsIpv6SubtitleAdvanced
                 : l10n.settingsIpv6SubtitleSimple,
-            toggled: netView.ipv6,
+            toggled: effectiveIpv6,
             trailing: ExcludeFocus(
               child: ExcludeSemantics(
-                child: AppSwitch(value: netView.ipv6),
+                child: AppSwitch(value: effectiveIpv6),
               ),
             ),
             onTap: () => settingsCtrl.setIpv6Enabled(!netView.ipv6),

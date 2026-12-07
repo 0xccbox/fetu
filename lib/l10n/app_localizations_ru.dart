@@ -2429,4 +2429,117 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get appsPickerGooglePlayNote =>
       'Показаны приложения с выходом в сеть (совместимо с Google Play).';
+
+  @override
+  String get strictIsolationTooltip => 'Строгая изоляция';
+
+  @override
+  String get settingsStrictIsolationTitle => 'Строгая изоляция';
+
+  @override
+  String get settingsStrictIsolationSubtitleSimple =>
+      'Защита от утечек IP, DNS, WebRTC и смены сервера';
+
+  @override
+  String get settingsStrictIsolationSubtitleAdvanced =>
+      'Global + remote-dns, блок LAN/STUN-портов, авто-Kill Switch и IP Pinning';
+
+  @override
+  String get strictIsolationStatusActive => 'Активна';
+
+  @override
+  String get strictIsolationStatusOff => 'Выкл.';
+
+  @override
+  String get strictIsolationToggleTitle => 'Режим строгой изоляции';
+
+  @override
+  String get strictIsolationToggleHintSimple =>
+      'Отключает исключения, включает Kill Switch и следит, чтобы адрес не менялся';
+
+  @override
+  String get strictIsolationToggleHintAdvanced =>
+      'Global без direct-исключений, 100% remote-dns, блок STUN/UDP (3478, 5349, 19302–19305), IPv4-only';
+
+  @override
+  String get strictIsolationBlockLanTitle => 'Блокировать локальную сеть';
+
+  @override
+  String get strictIsolationBlockLanHint =>
+      'Закрывает mDNS, SSDP и локальный DNS роутера';
+
+  @override
+  String get strictIsolationPinIpTitle => 'Удерживать выходной IP';
+
+  @override
+  String get strictIsolationPinIpHint =>
+      'Блокирует сеть при неожиданной смене адреса или страны';
+
+  @override
+  String get strictIsolationExitLabel => 'Выход туннеля';
+
+  @override
+  String get strictIsolationExitChecking => 'Проверяем…';
+
+  @override
+  String get strictIsolationExitUnavailable => 'Не проверен';
+
+  @override
+  String get strictIsolationExitConnectHint => 'Подключите VPN';
+
+  @override
+  String get strictIsolationEnvLabel => 'Окружение';
+
+  @override
+  String strictIsolationEnvMatches(String offset) {
+    return 'Совпадает ($offset)';
+  }
+
+  @override
+  String strictIsolationEnvTzMismatch(String offset) {
+    return 'Часовой пояс $offset отличается';
+  }
+
+  @override
+  String get strictIsolationEnvLangMismatch => 'Язык отличается';
+
+  @override
+  String get strictIsolationEnvDatacenter => 'IP дата-центра';
+
+  @override
+  String get strictIsolationEnvResidential => 'Чистый / ISP IP';
+
+  @override
+  String get strictIsolationVerifyNow => 'Проверить выход сейчас';
+
+  @override
+  String get strictIsolationNoKillSwitchTitle => 'Системный Kill Switch';
+
+  @override
+  String get strictIsolationNoKillSwitchValue => 'Нужна системная служба';
+
+  @override
+  String get settingsKillSwitchForcedTitle => 'Удерживается строгой изоляцией';
+
+  @override
+  String get settingsKillSwitchForcedValue => 'Активен';
+
+  @override
+  String get strictIsolationMismatchTitle => 'Выходной адрес изменился';
+
+  @override
+  String get strictIsolationDismissBanner => 'Закрыть уведомление';
+
+  @override
+  String strictIsolationMismatchSubtitle(String prev, String next) {
+    return 'Было: $prev, стало: $next. Строгая изоляция удерживает трафик до подтверждения.';
+  }
+
+  @override
+  String strictIsolationMismatchDisconnectedSubtitle(String prev, String next) {
+    return 'Было: $prev, стало: $next. Туннель остановлен из-за смены выхода — подтвердите новый адрес.';
+  }
+
+  @override
+  String get strictIsolationConfirmNewExit => 'Подтвердить новый адрес';
 }

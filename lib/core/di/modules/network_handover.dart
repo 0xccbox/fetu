@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
@@ -97,5 +98,10 @@ Future<void> handleNetworkHandover(
     } else if (!protocolSwitched && mtuChanged) {
       await service.applySplitRules();
     }
+  }
+  if (snapshot.kind != NetworkKind.none &&
+      sl.isRegistered<StrictIsolationCoordinator>() &&
+      sl<StrictIsolationCoordinator>().isEnabled) {
+    unawaited(sl<StrictIsolationCoordinator>().verifyExitIp());
   }
 }

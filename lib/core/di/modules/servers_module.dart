@@ -4,6 +4,7 @@ import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/modules/network_handover.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
+import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
@@ -123,6 +124,10 @@ Future<void> registerServerServices() async {
     onNetworkRestored: () {
       if (sl.isRegistered<FailoverOrchestrator>()) {
         sl<FailoverOrchestrator>().onNetworkRestored();
+      }
+      if (sl.isRegistered<StrictIsolationCoordinator>() &&
+          sl<StrictIsolationCoordinator>().isEnabled) {
+        unawaited(sl<StrictIsolationCoordinator>().verifyExitIp());
       }
     },
     onCaptiveDetected: (snapshot) {

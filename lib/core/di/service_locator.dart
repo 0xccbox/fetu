@@ -6,6 +6,7 @@ import 'package:fetu/core/di/modules/desktop_tray_coordinator.dart';
 import 'package:fetu/core/di/modules/diagnostics_module.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/modules/servers_module.dart';
+import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/modules/subscription_module.dart';
 import 'package:fetu/core/di/modules/tunnel_module.dart';
 import 'package:fetu/core/di/provider_routing.dart';
@@ -77,6 +78,10 @@ Future<void> setupDependencies() async {
     onIpv6Applied: (_) => sl.isRegistered<VpnConnectionService>()
         ? sl<VpnConnectionService>().applySplitRules()
         : Future<void>.value(),
+    onStrictIsolationApplied: (settings) =>
+        sl.isRegistered<StrictIsolationCoordinator>()
+            ? sl<StrictIsolationCoordinator>().applySettings(settings)
+            : Future<void>.value(),
     onAutoConnectUntrustedWifiChanged: (enabled) {
       if (sl.isRegistered<NetworkChangeWatcher>()) {
         sl<NetworkChangeWatcher>().setWatchWhenDisconnected(enabled);
@@ -183,6 +188,29 @@ Future<void> setupDependencies() async {
 
   // 7.5. Роуминг сетей, список серверов и наблюдатель сети.
   await registerServerServices();
+
+  // 7.7. Координатор режима «Строгая изоляция» (Lockdown, IP Pinning, готовность).
+  if (!sl.isRegistered<StrictIsolationCoordinator>()) {
+    final strictCoordinator = StrictIsolationCoordinator(
+      settings: sl<SettingsController>(),
+      vpnService: sl<VpnConnectionService>(),
+      connection: sl<ConnectionController>(),
+      failover: sl<FailoverOrchestrator>(),
+      subscriptionNodeResolver: (node) {
+        if (node == null) return null;
+        final sub = ProviderRouting.resolve(node)?.subscription;
+        if (sub == null) return null;
+        for (final item in sub.nodes) {
+          if (item.id == node.id) return item;
+        }
+        return null;
+      },
+    )..start();
+    sl.registerSingleton<StrictIsolationCoordinator>(
+      strictCoordinator,
+      dispose: (c) => c.dispose(),
+    );
+  }
 
   // 7.8. Координатор автоподключения и ручная проверка обновлений.
   sl.registerLazySingleton<AutoConnectCoordinator>(

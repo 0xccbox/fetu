@@ -39,12 +39,8 @@ class VpnConnectionService {
   final TunnelConfigComposer _config;
   final TunnelOperationQueue _operations = TunnelOperationQueue();
 
-  /// Мост к системному уведомлению: узел и протокол в шторке Android.
   late final TunnelNotificationBridge _notification;
-
-  /// Координатор состояния: статусы, верификация трафика, сессия.
   late final TunnelStatusCoordinator _status;
-
   ServerNode? _currentNode;
   List<ServerNode> _protocolCandidates = const <ServerNode>[];
   final CascadeRelayResolver _relayResolver = CascadeRelayResolver();
@@ -54,10 +50,8 @@ class VpnConnectionService {
   final bool Function() _killSwitchEnabled;
   int? _currentTunMtu;
   Future<void> _initialSyncFuture = Future<void>.value();
-
   ConnectionNativeEvents? _nativeEvents;
   late final TunnelPlatformBridge _platformBridge;
-
   final MockTunnelSession _mock = MockTunnelSession();
 
   /// Создает сервис.
@@ -112,6 +106,8 @@ class VpnConnectionService {
       currentNode: () => _currentNode,
       tunMtu: () => _currentTunMtu,
       adoptNode: _adoptNodeAndCandidates,
+      setNativeKillSwitch: (enabled) =>
+          _platformBridge.setKillSwitchEnabled(enabled),
     );
     _switchCoordinator = TunnelSwitchCoordinator(
       liveSwitcher: _liveSwitcher,
@@ -138,24 +134,9 @@ class VpnConnectionService {
       },
       resetTunnelState: _resetTunnelState,
     );
-    if (_channel != null) {
-      _nativeEvents = ConnectionNativeEvents(
-        channel: _channel,
-        connectionDuration: () => _status.connectionDurationSeconds,
-        measuredLatency: () => _status.measuredLatency,
-        onNativeDuration: _status.syncNativeDuration,
-        onState: (next) {
-          _status.handleNativeState(next);
-          if (next == ConnectionState.disconnected &&
-              _status.current == ConnectionState.disconnected) {
-            _resetTunnelState();
-          }
-        },
-        onMetrics: _status.setMetrics,
-        onError: _status.handleNativeError,
-      );
-      _initialSyncFuture = _status.syncInitialState(_channel);
-    }
+    _nativeEvents = _platformBridge.attachNativeEvents(
+      onInitialSync: (run) => _initialSyncFuture = run(),
+    );
   }
 
   /// Гарантирует завершение первичной синхронизации с нативным/системным ядром.
@@ -179,6 +160,9 @@ class VpnConnectionService {
 
   /// Активна ли сейчас блокировка Kill Switch на состоянии `error`.
   bool get isKillSwitchActive => _status.isKillSwitchHold;
+
+  /// Поддерживается ли системный post-crash Kill Switch на текущей платформе/канале.
+  bool get isKillSwitchSupported => _platformBridge.isKillSwitchSupported;
 
   /// Получить текущие метрики (длительность всегда синхронизируется с живой сессией).
   ConnectionMetrics get currentMetrics => _status.currentMetrics;
@@ -439,10 +423,23 @@ class VpnConnectionService {
   void updateLatencyInterval(Duration interval) =>
       _status.updateLatencyInterval(interval);
 
-  /// Применяет новые правила раздельного туннелирования без разрыва (Zero-Drop).
-  Future<void> applySplitRules() => _operations.run(_rulesSync.applyIfChanged);
+  /// Применяет режим «Строгая изоляция» через Zero-Drop reload и сброс сокетов.
+  Future<void> applyStrictIsolation({required bool enabled}) => _operations.run(
+        () => _rulesSync.applyStrictIsolation(
+          effectiveKillSwitch: _killSwitchEnabled(),
+          enabled: enabled,
+        ),
+      );
 
-  /// Синхронизирует активный туннель с обновлённой подпиской без лишнего reload.
+  /// Применяет новые правила раздельного туннелирования без разрыва (Zero-Drop).
+  Future<void> applySplitRules({bool forceReload = false}) => _operations.run(
+        () => _rulesSync.applyIfChanged(
+          killSwitchEnabled: _killSwitchEnabled(),
+          forceReload: forceReload,
+        ),
+      );
+
+  /// Синхронизирует активный туннель с обновлённой подпиской.
   Future<void> syncSubscriptionUpdate({
     ServerNode? updatedNode,
     List<ServerNode> updatedCandidates = const <ServerNode>[],
@@ -453,6 +450,7 @@ class VpnConnectionService {
           updatedNode: updatedNode,
           updatedCandidates: updatedCandidates,
           updatedRelays: updatedRelays,
+          killSwitchEnabled: _killSwitchEnabled(),
         ),
       );
 

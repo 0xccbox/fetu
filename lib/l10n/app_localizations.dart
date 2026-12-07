@@ -4279,6 +4279,204 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Показаны приложения с выходом в сеть (совместимо с Google Play).'**
   String get appsPickerGooglePlayNote;
+
+  /// No description provided for @strictIsolationTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Строгая изоляция'**
+  String get strictIsolationTooltip;
+
+  /// No description provided for @settingsStrictIsolationTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Строгая изоляция'**
+  String get settingsStrictIsolationTitle;
+
+  /// No description provided for @settingsStrictIsolationSubtitleSimple.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита от утечек IP, DNS, WebRTC и смены сервера'**
+  String get settingsStrictIsolationSubtitleSimple;
+
+  /// No description provided for @settingsStrictIsolationSubtitleAdvanced.
+  ///
+  /// In ru, this message translates to:
+  /// **'Global + remote-dns, блок LAN/STUN-портов, авто-Kill Switch и IP Pinning'**
+  String get settingsStrictIsolationSubtitleAdvanced;
+
+  /// No description provided for @strictIsolationStatusActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Активна'**
+  String get strictIsolationStatusActive;
+
+  /// No description provided for @strictIsolationStatusOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выкл.'**
+  String get strictIsolationStatusOff;
+
+  /// No description provided for @strictIsolationToggleTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Режим строгой изоляции'**
+  String get strictIsolationToggleTitle;
+
+  /// No description provided for @strictIsolationToggleHintSimple.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отключает исключения, включает Kill Switch и следит, чтобы адрес не менялся'**
+  String get strictIsolationToggleHintSimple;
+
+  /// No description provided for @strictIsolationToggleHintAdvanced.
+  ///
+  /// In ru, this message translates to:
+  /// **'Global без direct-исключений, 100% remote-dns, блок STUN/UDP (3478, 5349, 19302–19305), IPv4-only'**
+  String get strictIsolationToggleHintAdvanced;
+
+  /// No description provided for @strictIsolationBlockLanTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блокировать локальную сеть'**
+  String get strictIsolationBlockLanTitle;
+
+  /// No description provided for @strictIsolationBlockLanHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрывает mDNS, SSDP и локальный DNS роутера'**
+  String get strictIsolationBlockLanHint;
+
+  /// No description provided for @strictIsolationPinIpTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удерживать выходной IP'**
+  String get strictIsolationPinIpTitle;
+
+  /// No description provided for @strictIsolationPinIpHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блокирует сеть при неожиданной смене адреса или страны'**
+  String get strictIsolationPinIpHint;
+
+  /// No description provided for @strictIsolationExitLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выход туннеля'**
+  String get strictIsolationExitLabel;
+
+  /// No description provided for @strictIsolationExitChecking.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверяем…'**
+  String get strictIsolationExitChecking;
+
+  /// No description provided for @strictIsolationExitUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не проверен'**
+  String get strictIsolationExitUnavailable;
+
+  /// No description provided for @strictIsolationExitConnectHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключите VPN'**
+  String get strictIsolationExitConnectHint;
+
+  /// No description provided for @strictIsolationEnvLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Окружение'**
+  String get strictIsolationEnvLabel;
+
+  /// No description provided for @strictIsolationEnvMatches.
+  ///
+  /// In ru, this message translates to:
+  /// **'Совпадает ({offset})'**
+  String strictIsolationEnvMatches(String offset);
+
+  /// No description provided for @strictIsolationEnvTzMismatch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Часовой пояс {offset} отличается'**
+  String strictIsolationEnvTzMismatch(String offset);
+
+  /// No description provided for @strictIsolationEnvLangMismatch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Язык отличается'**
+  String get strictIsolationEnvLangMismatch;
+
+  /// No description provided for @strictIsolationEnvDatacenter.
+  ///
+  /// In ru, this message translates to:
+  /// **'IP дата-центра'**
+  String get strictIsolationEnvDatacenter;
+
+  /// No description provided for @strictIsolationEnvResidential.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чистый / ISP IP'**
+  String get strictIsolationEnvResidential;
+
+  /// No description provided for @strictIsolationVerifyNow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить выход сейчас'**
+  String get strictIsolationVerifyNow;
+
+  /// No description provided for @strictIsolationNoKillSwitchTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Системный Kill Switch'**
+  String get strictIsolationNoKillSwitchTitle;
+
+  /// No description provided for @strictIsolationNoKillSwitchValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нужна системная служба'**
+  String get strictIsolationNoKillSwitchValue;
+
+  /// No description provided for @settingsKillSwitchForcedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удерживается строгой изоляцией'**
+  String get settingsKillSwitchForcedTitle;
+
+  /// No description provided for @settingsKillSwitchForcedValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Активен'**
+  String get settingsKillSwitchForcedValue;
+
+  /// No description provided for @strictIsolationMismatchTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выходной адрес изменился'**
+  String get strictIsolationMismatchTitle;
+
+  /// No description provided for @strictIsolationDismissBanner.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть уведомление'**
+  String get strictIsolationDismissBanner;
+
+  /// No description provided for @strictIsolationMismatchSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Было: {prev}, стало: {next}. Строгая изоляция удерживает трафик до подтверждения.'**
+  String strictIsolationMismatchSubtitle(String prev, String next);
+
+  /// No description provided for @strictIsolationMismatchDisconnectedSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Было: {prev}, стало: {next}. Туннель остановлен из-за смены выхода — подтвердите новый адрес.'**
+  String strictIsolationMismatchDisconnectedSubtitle(String prev, String next);
+
+  /// No description provided for @strictIsolationConfirmNewExit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подтвердить новый адрес'**
+  String get strictIsolationConfirmNewExit;
 }
 
 class _AppLocalizationsDelegate

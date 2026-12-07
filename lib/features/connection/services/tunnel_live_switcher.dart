@@ -75,6 +75,7 @@ class TunnelLiveSwitcher {
     required ServerNode? previousNode,
     required List<ServerNode> previousRelays,
     required ServerNode? previousRelay,
+    bool? killSwitchEnabled,
   }) async {
     final ordered = List<ServerNode>.unmodifiable(candidates);
     if (isMock || channel == null) {
@@ -91,7 +92,10 @@ class TunnelLiveSwitcher {
         tunMtu: tunMtu,
       );
       reloadAttempted = true;
-      await channel.reloadConfig(plan.configJson);
+      await channel.reloadConfig(
+        plan.configJson,
+        killSwitchEnabled: killSwitchEnabled,
+      );
       relayResolver.setCurrent(plan.relayNode);
       return (node: plan.exitNode, candidates: ordered);
     } catch (error) {
@@ -111,6 +115,7 @@ class TunnelLiveSwitcher {
         ruleSets: ruleSets,
         routing: routing,
         tunMtu: tunMtu,
+        killSwitchEnabled: killSwitchEnabled,
       );
       throw LiveSwitchFailure(error, rolledBack: rolledBack);
     }
@@ -131,6 +136,7 @@ class TunnelLiveSwitcher {
     required RoutingSnapshot? routing,
     required int? tunMtu,
     bool forceReload = false,
+    bool? killSwitchEnabled,
   }) async {
     final target = _resolveTarget(
       protocol: protocol,
@@ -169,7 +175,10 @@ class TunnelLiveSwitcher {
         tunMtu: tunMtu,
       );
       reloadAttempted = true;
-      await channel.reloadConfig(config);
+      await channel.reloadConfig(
+        config,
+        killSwitchEnabled: killSwitchEnabled,
+      );
     } catch (error) {
       if (!reloadAttempted) {
         throw LiveSwitchFailure(error, rolledBack: true);
@@ -185,6 +194,7 @@ class TunnelLiveSwitcher {
             routing: routing,
             tunMtu: tunMtu,
           ),
+          killSwitchEnabled: killSwitchEnabled,
         );
         rolledBack = true;
       } catch (_) {
@@ -205,6 +215,7 @@ class TunnelLiveSwitcher {
     required List<LocalRuleSetRef> ruleSets,
     required RoutingSnapshot? routing,
     required int? tunMtu,
+    bool? killSwitchEnabled,
   }) =>
       relayResolver.switchToBackupRelay(
         channel: channel,
@@ -214,6 +225,7 @@ class TunnelLiveSwitcher {
         ruleSets: ruleSets,
         routing: routing,
         tunMtu: tunMtu,
+        killSwitchEnabled: killSwitchEnabled,
       );
 
   /// Совпадают ли узлы по каналу, адресу и параметрам подключения.
@@ -255,6 +267,7 @@ class TunnelLiveSwitcher {
     required List<LocalRuleSetRef> ruleSets,
     required RoutingSnapshot? routing,
     required int? tunMtu,
+    bool? killSwitchEnabled,
   }) async {
     relayResolver.reset(previousRelays);
     relayResolver.setCurrent(previousRelay);
@@ -270,6 +283,7 @@ class TunnelLiveSwitcher {
           routing: routing,
           tunMtu: tunMtu,
         ),
+        killSwitchEnabled: killSwitchEnabled,
       );
       return true;
     } catch (_) {
@@ -298,6 +312,7 @@ class TunnelLiveSwitcher {
     required ServerNode? currentRelay,
     required TunnelConfigComposer config,
     required int? tunMtu,
+    bool? killSwitchEnabled,
   }) async {
     final candidates = mergeCandidates(updatedNode, updatedCandidates);
     final target = currentNode == null
@@ -332,7 +347,10 @@ class TunnelLiveSwitcher {
       );
     }
 
-    await channel.reloadConfig(configJson);
+    await channel.reloadConfig(
+      configJson,
+      killSwitchEnabled: killSwitchEnabled,
+    );
     config.markApplied(configJson);
     return (
       node: target,
@@ -342,25 +360,48 @@ class TunnelLiveSwitcher {
     );
   }
 
-  /// Перезагружает конфиг правил только при фактическом изменении JSON.
-  Future<void> applyRulesIfChanged({
+  /// Перезагружает конфиг правил при изменении JSON либо по явному запросу.
+  ///
+  /// Возвращает `true`, если выполнялся живой `reloadConfig` (который уже
+  /// атомарно передал `killSwitchEnabled` в нативный слой).
+  Future<bool> applyRulesIfChanged({
     required VpnMethodChannel? channel,
     required bool isMock,
     required ServerNode? node,
     required ServerNode? relayNode,
     required TunnelConfigComposer config,
     required int? tunMtu,
+    bool? killSwitchEnabled,
+    bool forceReload = false,
+    bool resetConnectionsOnUnchanged = false,
   }) async {
-    if (isMock || node == null || channel == null) return;
+    if (isMock || node == null || channel == null) return false;
     config.sync();
     final configJson = config.generate(
       node,
       relayNode: relayNode,
       tunMtu: tunMtu,
     );
-    if (config.isUnchanged(configJson)) return;
-    await channel.reloadConfig(configJson);
+    if (config.isUnchanged(configJson) && !forceReload) {
+      if (resetConnectionsOnUnchanged) {
+        final resetOk = await channel.resetConnections();
+        if (!resetOk) {
+          await channel.reloadConfig(
+            configJson,
+            killSwitchEnabled: killSwitchEnabled,
+          );
+          config.markApplied(configJson);
+          return true;
+        }
+      }
+      return false;
+    }
+    await channel.reloadConfig(
+      configJson,
+      killSwitchEnabled: killSwitchEnabled,
+    );
     config.markApplied(configJson);
+    return true;
   }
 
   static ServerNode? _matchRelay(

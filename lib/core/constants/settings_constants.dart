@@ -39,6 +39,10 @@ abstract final class SettingsConstants {
   /// Ключ туннелирования IPv6-трафика через VPN (`prefer_ipv4` vs `ipv4_only`).
   static const String ipv6EnabledStorageKey = 'fetu.settings.ipv6_enabled';
 
+  /// Ключ хранения настроек режима «Строгая изоляция» (Lockdown).
+  static const String strictIsolationStorageKey =
+      'fetu.settings.strict_isolation';
+
   /// Значение режима «простой» в хранилище.
   static const String simpleModeValue = 'simple';
 
