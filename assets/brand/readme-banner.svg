@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B0E14" />
+      <stop offset="100%" stop-color="#0E1A1F" />
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1060 120) rotate(90) scale(420 520)">
+      <stop offset="0%" stop-color="#1FCFA3" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#1FCFA3" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="route" x1="25.3" y1="48.8" x2="72" y2="66.1" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4" />
+      <stop offset="100%" stop-color="#1FCFA3" />
+    </linearGradient>
+    <linearGradient id="icon-bg" x1="4" y1="4" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#121926" />
+      <stop offset="100%" stop-color="#0B0E14" />
+    </linearGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#CBD5E1" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="400" fill="url(#bg)" />
+  <rect width="1280" height="400" fill="url(#glow)" />
+
+  <!-- decorative route lines -->
+  <g stroke="#1FCFA3" stroke-opacity="0.16" stroke-width="2" stroke-linecap="round">
+    <path d="M760 330 C 880 330, 900 210, 1020 210 S 1160 90, 1240 90" />
+    <path d="M800 370 C 920 370, 940 250, 1060 250 S 1200 130, 1280 130" />
+  </g>
+  <g fill="#5EEAD4">
+    <circle cx="1020" cy="210" r="6" fill-opacity="0.55" />
+    <circle cx="1240" cy="90" r="6" fill-opacity="0.35" />
+    <circle cx="1060" cy="250" r="4" fill-opacity="0.35" />
+  </g>
+
+  <!-- logo -->
+  <g transform="translate(88 78) scale(1.6)">
+    <path d="M28,4H80C93.25,4 104,14.75 104,28V80C104,93.25 93.25,104 80,104H28C14.75,104 4,93.25 4,80V28C4,14.75 14.75,4 28,4Z" fill="url(#icon-bg)" stroke="#243044" stroke-width="1.5" />
+    <g transform="translate(54 54) scale(0.94) translate(-54 -54)">
+      <path d="M34.5,34C34.5,29.0 38.5,25 43.5,25L80.5,25L71.0,36.5L46.0,36.5L46.0,44.5L34.5,49.5Z" fill="#F8FAFC" />
+      <path d="M34.5,68.4L46.0,63.4L46.0,78.5C46.0,81.0 44.0,83 41.5,83L39.0,83C36.5,83 34.5,81.0 34.5,78.5Z" fill="#F8FAFC" />
+      <path d="M27.0,57.1L44.7,49.4C45.6,49.0 46.5,48.8 47.5,48.8L72.0,48.8L64.0,58.8L46.7,58.8L29.9,66.1C27.7,67.0 25.3,65.5 25.3,63.1L25.3,60.0C25.3,58.7 26.0,57.6 27.0,57.1Z" fill="url(#route)" />
+    </g>
+  </g>
+
+  <!-- title -->
+  <g font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">
+    <text x="300" y="176" font-size="104" font-weight="700" fill="url(#word)" letter-spacing="-2">Fetu</text>
+    <text x="304" y="232" font-size="34" font-weight="500" fill="#5EEAD4">Calm VPN. One tap.</text>
+    <text x="304" y="276" font-size="22" fill="#94A3B8">Android · Android TV · Windows  —  open source, built on sing-box</text>
+
+    <!-- chips -->
+    <g font-size="17" font-weight="600" fill="#CBD5E1">
+      <rect x="304" y="306" width="150" height="40" rx="20" fill="#121926" stroke="#243044" />
+      <text x="379" y="332" text-anchor="middle">Hysteria 2</text>
+      <rect x="466" y="306" width="170" height="40" rx="20" fill="#121926" stroke="#243044" />
+      <text x="551" y="332" text-anchor="middle">VLESS Reality</text>
+      <rect x="648" y="306" width="120" height="40" rx="20" fill="#121926" stroke="#243044" />
+      <text x="708" y="332" text-anchor="middle">AnyTLS</text>
+      <rect x="780" y="306" width="150" height="40" rx="20" fill="#121926" stroke="#243044" />
+      <text x="855" y="332" text-anchor="middle">Kill Switch</text>
+    </g>
+  </g>
+</svg>
