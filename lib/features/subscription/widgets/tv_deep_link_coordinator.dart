@@ -1,4 +1,5 @@
-/// Координатор открытия формы отправки подписки по `fetu://tv?...` deep-link.
+/// Координатор системных ссылок `fetu://`: передача подписки на ТВ (`fetu://tv?...`)
+/// и добавление подписки с сайта (`fetu://import?url=...`).
 library;
 
 import 'dart:async';
@@ -7,7 +8,10 @@ import 'package:fetu/core/platform/deep_link_channel.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import '../services/subscription_import_link.dart';
 import '../services/tv_share_protocol.dart';
+import 'subscription_actions.dart';
+import 'subscription_import_dialog.dart';
 import 'tv_send_subscription_sheet.dart';
 
 /// Подписывается на системные deep-link ссылки `fetu://tv?...` и открывает
@@ -36,11 +40,15 @@ class TvDeepLinkCoordinator {
     }
   }
 
-  /// Разбирает [rawUri] и открывает шторку отправки на принимающее устройство.
+  /// Разбирает [rawUri]: шторка отправки на ТВ либо подтверждение добавления подписки.
   Future<void> handleUri(String rawUri) async {
     if (_disposed || _openingSheet) return;
     final endpoint = TvShareEndpoint.tryParse(rawUri);
-    if (endpoint == null) return;
+    if (endpoint == null) {
+      final importUrl = SubscriptionImportLink.tryParse(rawUri);
+      if (importUrl != null) await _handleImport(importUrl);
+      return;
+    }
 
     _openingSheet = true;
     try {
@@ -58,6 +66,30 @@ class TvDeepLinkCoordinator {
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(l10n.subTvSendSuccess)));
       }
+    } finally {
+      _openingSheet = false;
+    }
+  }
+
+  /// Спрашивает подтверждение и добавляет подписку с сайта (одним нажатием).
+  Future<void> _handleImport(String url) async {
+    _openingSheet = true;
+    try {
+      final navContext = await _waitForNavigatorContext();
+      if (_disposed || navContext == null || !navContext.mounted) return;
+      final confirmed =
+          await showSubscriptionImportDialog(navContext, url: url);
+      if (!confirmed || _disposed || !navContext.mounted) return;
+      final error = await submitSubscriptionUrlFlow(navContext, url);
+      if (_disposed || !navContext.mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(navContext);
+      final l10n = AppLocalizations.of(navContext);
+      if (messenger == null || l10n == null) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(error ?? l10n.subImportLinkAdded)),
+        );
     } finally {
       _openingSheet = false;
     }

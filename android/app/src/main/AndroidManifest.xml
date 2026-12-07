@@ -53,6 +53,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="fetu" android:host="tv" />
             </intent-filter>
+            <!-- Добавление подписки с сайта/бота одним нажатием: `fetu://import?url=<ссылка>`.
+                 Приложение показывает адрес и спрашивает подтверждение. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fetu" android:host="import" />
+            </intent-filter>
             <!-- Обрабатываем deep links через `com.fetu.app/deep_link`, не меняя стек маршрутов. -->
             <meta-data
                 android:name="flutter_deeplinking_enabled"

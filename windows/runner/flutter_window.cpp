@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "single_instance.h"
@@ -15,10 +16,12 @@ constexpr UINT kPerformQuitMsg = WM_APP + 102;
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project,
                              UINT restore_message,
-                             bool start_minimized)
+                             bool start_minimized,
+                             std::string initial_deep_link)
     : project_(project),
       restore_message_(restore_message),
-      start_minimized_(start_minimized) {}
+      start_minimized_(start_minimized),
+      initial_deep_link_(std::move(initial_deep_link)) {}
 
 FlutterWindow::~FlutterWindow() {}
 
@@ -84,6 +87,11 @@ bool FlutterWindow::OnCreate() {
   };
   desktop_shell_ =
       std::make_unique<DesktopShell>(messenger, std::move(shell_callbacks));
+  deep_link_ = std::make_unique<DeepLinkBridge>(messenger);
+  if (!initial_deep_link_.empty()) {
+    deep_link_->Deliver(initial_deep_link_);
+    initial_deep_link_.clear();
+  }
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
@@ -117,6 +125,7 @@ void FlutterWindow::OnDestroy() {
     desktop_shell_->Dispose();
     desktop_shell_.reset();
   }
+  deep_link_.reset();
   if (tray_icon_) {
     tray_icon_->Destroy();
     tray_icon_.reset();
@@ -136,6 +145,17 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // A second launch (browser click on etu://…) hands its link to this window.
+  if (message == WM_COPYDATA) {
+    const std::string link = deep_link::LinkFromCopyData(
+        reinterpret_cast<const COPYDATASTRUCT*>(lparam));
+    if (!link.empty() && deep_link_) {
+      deep_link_->Deliver(link);
+      RestoreAndFocusWindow();
+      return TRUE;
+    }
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

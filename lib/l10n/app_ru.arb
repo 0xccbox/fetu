@@ -302,6 +302,17 @@
   "subTvIssueUnavailable": "Не удалось получить ключ для нового устройства. Проверьте интернет и повторите.",
   "subTvSendButton": "Отправить на ТВ",
   "subTvSendSuccess": "Подписка отправлена на телевизор",
+  "subImportLinkTitle": "Добавить подписку?",
+  "subImportLinkBody": "Ссылка пришла с сайта {host}. Добавить эту подписку в Fetu?",
+  "@subImportLinkBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "subImportLinkConfirm": "Добавить",
+  "subImportLinkAdded": "Подписка добавлена",
   "subTvSendUnreachable": "Телевизор не отвечает. Проверьте, что телефон и ТВ в одной сети Wi-Fi.",
   "subTvSendRejected": "Телевизор отклонил ссылку. Проверьте корректность URL.",
   "subClipboardEmpty": "В буфере обмена нет ссылки на подписку",

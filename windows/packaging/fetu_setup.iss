@@ -50,6 +50,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+; Ссылки fetu://… (кнопка "Открыть в Fetu" на сайте) открывают установленное приложение.
+[Registry]
+Root: HKA; Subkey: "Software\Classes\fetu"; ValueType: string; ValueName: ""; ValueData: "URL:Fetu"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\fetu"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\fetu\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\fetu.exe"" ""%1"""
+
 [Icons]
 Name: "{group}\Fetu"; Filename: "{app}\fetu.exe"
 Name: "{group}\{cm:UninstallProgram,Fetu}"; Filename: "{uninstallexe}"

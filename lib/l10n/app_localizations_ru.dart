@@ -917,6 +917,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subTvSendSuccess => 'Подписка отправлена на телевизор';
 
   @override
+  String get subImportLinkTitle => 'Добавить подписку?';
+
+  @override
+  String subImportLinkBody(String host) {
+    return 'Ссылка пришла с сайта $host. Добавить эту подписку в Fetu?';
+  }
+
+  @override
+  String get subImportLinkConfirm => 'Добавить';
+
+  @override
+  String get subImportLinkAdded => 'Подписка добавлена';
+
+  @override
   String get subTvSendUnreachable =>
       'Телевизор не отвечает. Проверьте, что телефон и ТВ в одной сети Wi-Fi.';
 

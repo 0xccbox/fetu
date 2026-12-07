@@ -3,6 +3,8 @@
 
 #include <windows.h>
 
+#include <string>
+
 // Ensures only one GUI instance of Fetu runs per user session so shared
 // Hive storage cannot be opened concurrently by two processes.
 class SingleInstanceGuard {
@@ -18,8 +20,10 @@ class SingleInstanceGuard {
   bool TryAcquire();
 
   // Finds the primary window (including hidden-to-tray) and posts the restore
-  // message to bring it to the foreground.
-  void ActivateExistingWindow() const;
+  // message to bring it to the foreground. A non-empty |link| (etu://…) is
+  // handed to that window first, so a click on Open in Fetu in the browser
+  // reaches the instance that is already running.
+  void ActivateExistingWindow(const std::string& link = std::string()) const;
 
   // Marks |hwnd| as the primary Fetu window for reliable discovery.
   static void TagMainWindow(HWND hwnd);

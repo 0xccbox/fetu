@@ -1736,6 +1736,30 @@ abstract class AppLocalizations {
   /// **'Подписка отправлена на телевизор'**
   String get subTvSendSuccess;
 
+  /// No description provided for @subImportLinkTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить подписку?'**
+  String get subImportLinkTitle;
+
+  /// No description provided for @subImportLinkBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка пришла с сайта {host}. Добавить эту подписку в Fetu?'**
+  String subImportLinkBody(String host);
+
+  /// No description provided for @subImportLinkConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить'**
+  String get subImportLinkConfirm;
+
+  /// No description provided for @subImportLinkAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка добавлена'**
+  String get subImportLinkAdded;
+
   /// No description provided for @subTvSendUnreachable.
   ///
   /// In ru, this message translates to:

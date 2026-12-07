@@ -922,6 +922,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subTvSendSuccess => 'Subscription sent to TV';
 
   @override
+  String get subImportLinkTitle => 'Add subscription?';
+
+  @override
+  String subImportLinkBody(String host) {
+    return 'This link came from $host. Add this subscription to Fetu?';
+  }
+
+  @override
+  String get subImportLinkConfirm => 'Add';
+
+  @override
+  String get subImportLinkAdded => 'Subscription added';
+
+  @override
   String get subTvSendUnreachable =>
       'TV is unreachable. Make sure your phone and TV are on the same Wi-Fi network.';
 
