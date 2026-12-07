@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Сетевая политика приложения (аудит C-2).
+
+  Release: доверяем только системным CA, cleartext запрещён. Пользовательские CA
+  не принимаются, поэтому установленный на устройство «корневой» сертификат не даёт
+  прозрачно расшифровать HTTPS приложения.
+
+  Debug: <debug-overrides> действует ТОЛЬКО когда приложение debuggable (отладочная
+  сборка) и позволяет отлаживать трафик через прокси с пользовательским CA.
+  В release-сборке этот блок игнорируется системой.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

@@ -6,9 +6,8 @@ import '../../settings/widgets/settings_card.dart';
 import '../models/routing_mode.dart';
 import 'rule_l10n.dart';
 
-/// 1-тап выбор режима маршрутизации (Умный / Всё через VPN / Выборочный).
-///
-/// Те же строки, что в мини-окне настроек: единый вид и поведение.
+/// 1-тап выбор режима маршрутизации: всё через VPN, всё кроме местного,
+/// только выбранное. Порядок — от самого строгого к самому свободному.
 class RoutingModeSelector extends StatelessWidget {
   /// Создаёт селектор режима.
   const RoutingModeSelector({
@@ -24,8 +23,8 @@ class RoutingModeSelector extends StatelessWidget {
   final ValueChanged<RoutingMode> onSelected;
 
   static const List<RoutingMode> _order = <RoutingMode>[
-    RoutingMode.smart,
     RoutingMode.global,
+    RoutingMode.smart,
     RoutingMode.selective,
   ];
 

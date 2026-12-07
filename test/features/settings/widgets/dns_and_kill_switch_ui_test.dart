@@ -224,6 +224,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Группы настроек свёрнуты: раскрываем «Сеть» (DNS) и «Защиту».
+      await tester.tap(find.text('Сеть и подключение'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Защита и приватность'));
+      await tester.pumpAndSettle();
+
       expect(find.byIcon(Icons.help_outline_rounded), findsNothing);
       final dnsPill = tester.widget<SettingsValuePill>(
         find.widgetWithText(SettingsValuePill, 'Cloudflare'),
@@ -235,7 +241,7 @@ void main() {
       );
       expect(ksOffPill.active, isFalse);
 
-      await tester.tap(find.text('Kill Switch (защита от утечек)'));
+      await tester.tap(find.text('Kill Switch'));
       await tester.pumpAndSettle();
       expect(find.text('Блокировка сети без VPN'), findsOneWidget);
       expect(find.textContaining('реальный IP'), findsOneWidget);

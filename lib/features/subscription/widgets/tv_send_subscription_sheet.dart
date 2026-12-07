@@ -223,6 +223,19 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
             style: AppTypography.bodySmall
                 .copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.subTvTargetAddress(widget.endpoint.displayAddress),
+            style: AppTypography.labelMedium,
+          ),
+          if (!widget.endpoint.isPrivateNetwork) ...[
+            const SizedBox(height: 4),
+            Text(
+              l10n.subTvTargetPublicWarning,
+              style: AppTypography.bodySmall
+                  .copyWith(color: theme.colorScheme.error),
+            ),
+          ],
           const SizedBox(height: 12),
           for (var i = 0; i < _options.length; i++)
             RadioListTile<int>(

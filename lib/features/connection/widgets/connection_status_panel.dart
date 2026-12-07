@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -10,35 +8,7 @@ import '../models/connection_metrics.dart';
 import 'connection_status_view.dart';
 import 'status_dashboard_card.dart';
 
-/// Размеры закреплённой шапки главного экрана с учётом масштаба текста.
-class HomeHeaderGeometry {
-  HomeHeaderGeometry._({required this.expanded, required this.compact});
-
-  /// Подбирает высоты развёрнутой и компактной шапки.
-  factory HomeHeaderGeometry.of(
-    BuildContext context, {
-    required bool showsError,
-  }) {
-    final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
-      1.0,
-      2.2,
-    );
-    final compact = math.max(48.0, 20.0 + (showsError ? 48.0 : 28.0) * scale);
-    // Единая высота в любом состоянии (Off/Connecting/On), чтобы список не прыгал.
-    final cardHeight = 10.0 + (82.0 + 26.0 * scale) + 6.0;
-    final expanded = math.max(compact + 1.0, cardHeight);
-    return HomeHeaderGeometry._(expanded: expanded, compact: compact);
-  }
-
-  /// Высота развёрнутой шапки (единый дашборд).
-  final double expanded;
-
-  /// Высота закреплённой компактной полосы.
-  final double compact;
-
-  /// Расстояние прокрутки до полного сворачивания.
-  double get collapseExtent => expanded - compact;
-}
+export 'home_header_geometry.dart';
 
 /// Живой индикатор состояния: точка со свечением или янтарным «дыханием».
 class StatusOrb extends StatefulWidget {
@@ -145,7 +115,8 @@ class ConnectionStatusPanel extends StatelessWidget {
   }
 }
 
-/// Компактная полоса при прокрутке: статус и таймер.
+/// Компактная полоса при прокрутке: по центру одна тонкая капсула
+/// «значок · статус · время» в стиле бейджа развёрнутого дашборда.
 class CompactStatusBar extends StatelessWidget {
   /// Создаёт компактную полосу.
   const CompactStatusBar({super.key});
@@ -154,70 +125,112 @@ class CompactStatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final view = ConnectionStatusView.watch(context);
     final tone = view.tone;
+    // Активная сессия: та же карточка, что и в развёрнутом виде, но свёрнутая.
+    if (view.active) return CollapsingStatusCard(view: view, t: 1);
     final failed = tone == StatusTone.error;
+    final color = tone.color(theme);
+    final isDark = theme.brightness == Brightness.dark;
+    final brand = AppColors.brandFor(theme.brightness);
+
+    final icon = switch (tone) {
+      StatusTone.on => Icons.verified_user_rounded,
+      StatusTone.progress => Icons.sync_rounded,
+      StatusTone.error => Icons.gpp_maybe_rounded,
+      StatusTone.off => Icons.shield_outlined,
+    };
+    final fill = switch (tone) {
+      StatusTone.on => brand.withOpacity(isDark ? 0.14 : 0.10),
+      StatusTone.progress => brand.withOpacity(0.08),
+      StatusTone.error => scheme.error.withOpacity(0.08),
+      StatusTone.off => scheme.onSurface.withOpacity(0.04),
+    };
+    final border = switch (tone) {
+      StatusTone.on => brand.withOpacity(isDark ? 0.65 : 0.72),
+      StatusTone.progress => brand.withOpacity(0.45),
+      StatusTone.error => scheme.error.withOpacity(0.55),
+      StatusTone.off => scheme.outlineVariant.withOpacity(0.45),
+    };
+
     final title = Text(
       view.title(l10n),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: AppTypography.labelMedium.copyWith(
         fontWeight: FontWeight.w700,
-        color: failed ? theme.colorScheme.error : null,
+        color: failed ? scheme.error : scheme.onSurface,
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        children: [
-          StatusOrb(tone: tone, size: 10),
-          const SizedBox(width: 12),
-          Expanded(
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: AnimatedContainer(
+          duration: AppMotion.medium,
+          constraints: const BoxConstraints(minHeight: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: border, width: view.active ? 1.2 : 1.0),
+          ),
+          child: Semantics(
+            liveRegion: true,
+            container: true,
             child: failed
-                ? Semantics(
-                    liveRegion: true,
-                    container: true,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        title,
-                        Text(
-                          view.subtitle(l10n, withSpeed: false) ?? '',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodySmall.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : Row(
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Flexible(
-                        child: Semantics(
-                          liveRegion: true,
-                          child: title,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 15, color: color),
+                          const SizedBox(width: 7),
+                          Flexible(child: title),
+                        ],
+                      ),
+                      Text(
+                        view.subtitle(l10n, withSpeed: false) ?? '',
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySmall.copyWith(
+                          color: scheme.error,
                         ),
                       ),
+                    ],
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 15, color: color),
+                      const SizedBox(width: 7),
+                      Flexible(child: title),
                       if (view.active) ...[
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
+                        Container(
+                          width: 1,
+                          height: 12,
+                          color: scheme.onSurface.withOpacity(0.18),
+                        ),
+                        const SizedBox(width: 10),
                         Text(
                           ConnectionMetrics.formatDurationCompact(
                             view.duration,
                           ),
                           style: AppTypography.tabularNums.copyWith(
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: view.tone.color(theme),
+                            fontWeight: FontWeight.w700,
+                            color: color,
                           ),
                         ),
                       ],
                     ],
                   ),
           ),
-        ],
+        ),
       ),
     );
   }

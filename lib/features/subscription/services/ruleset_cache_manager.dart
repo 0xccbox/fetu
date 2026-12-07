@@ -19,8 +19,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/subscription_constants.dart';
+import '../../../core/network/bounded_body_reader.dart';
 import '../../../core/network/http_connection_pool.dart';
 import '../../../core/storage/key_value_storage.dart';
+import 'subscription_url_policy.dart';
 
 /// Итоговый статус загрузки rule-set'а.
 enum RuleSetFetchStatus {
@@ -208,6 +210,12 @@ class RuleSetCacheManager {
     for (var i = 0; i < mirrors.length; i++) {
       // If-None-Match отправляем только на первичное зеркало (ETag у зеркал разный).
       final etag = i == 0 ? cached?.etag : null;
+      // Набор правил управляет маршрутизацией: принимаем только по TLS
+      // (аудит H-2) — иначе MITM подменяет правила и выводит трафик в direct.
+      if (!SubscriptionUrlPolicy.isSecureHttps(mirrors[i])) {
+        lastError = 'Разрешён только https';
+        continue;
+      }
       final download = await _fetcher(mirrors[i], etag);
 
       if (download == null) {
@@ -439,10 +447,11 @@ class RuleSetCacheManager {
     String? etag,
   ) async {
     try {
-      final response = await HttpConnectionPool.instance.client.get<List<int>>(
+      final response =
+          await HttpConnectionPool.instance.client.get<ResponseBody>(
         url,
         options: Options(
-          responseType: ResponseType.bytes,
+          responseType: ResponseType.stream,
           receiveTimeout: SubscriptionConstants.srsDownloadTimeout,
           validateStatus: (status) => status == 200 || status == 304,
           headers: {
@@ -450,14 +459,22 @@ class RuleSetCacheManager {
           },
         ),
       );
+      final body = response.data;
+      // Тело читается потоком с обрывом по жёсткому лимиту (аудит H-6).
+      final bytes = body == null || response.statusCode == 304
+          ? null
+          : await readBoundedBody(
+              body,
+              SubscriptionConstants.srsHardMaxSizeKb * 1024,
+            );
       return RuleSetDownload(
         statusCode: response.statusCode ?? 0,
         etag: response.headers.value('etag'),
-        bytes: response.data == null || response.data!.isEmpty
-            ? null
-            : Uint8List.fromList(response.data!),
+        bytes: bytes == null || bytes.isEmpty ? null : bytes,
       );
     } on DioException {
+      return null;
+    } on ResponseTooLargeException {
       return null;
     }
   }

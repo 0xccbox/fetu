@@ -55,6 +55,9 @@ class SubscriptionConstants {
   /// Таймаут скачивания `.srs`-набора.
   static const Duration srsDownloadTimeout = Duration(seconds: 15);
 
+  /// Максимальный размер ответа сервера подписки в байтах (защита от OOM).
+  static const int subscriptionMaxBodyBytes = 8 * 1024 * 1024;
+
   /// Таймаут подключения при загрузке подписки.
   static const Duration httpConnectTimeout = Duration(seconds: 10);
 

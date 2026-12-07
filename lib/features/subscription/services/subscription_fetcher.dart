@@ -4,12 +4,15 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/subscription_constants.dart';
+import '../../../core/network/bounded_body_reader.dart';
 import '../../../core/network/http_connection_pool.dart';
+import '../services/panel_headers_mapper.dart';
 import '../services/vpn_subscription_url.dart';
 
 /// Причина сбоя HTTP-загрузки подписки.
@@ -52,6 +55,7 @@ class SubscriptionFetchResult {
     this.fallbackUrls = const <String>[],
     this.newDomainUrl,
     this.profileUpdateIntervalSeconds,
+    this.panelHeaders = const <String, String>{},
   });
 
   /// Сырое тело подписки (JSON, Base64 или URI-список).
@@ -68,6 +72,9 @@ class SubscriptionFetchResult {
 
   /// Интервал обновления из HTTP-заголовка `Profile-Update-Interval` (в секундах).
   final int? profileUpdateIntervalSeconds;
+
+  /// Заголовки панели (трафик, срок, кабинет, объявление) для дашборда.
+  final Map<String, String> panelHeaders;
 }
 
 /// Одиночный HTTP-вызов для подмены в тестах.
@@ -223,7 +230,20 @@ class SubscriptionHttpFetcher {
           : <String>[validatedFallback],
       newDomainUrl: newDomainUrl,
       profileUpdateIntervalSeconds: profileUpdateSeconds,
+      panelHeaders: _panelHeaders(headers),
     );
+  }
+
+  /// Берёт только известные заголовки панели и ограничивает их длину.
+  static Map<String, String> _panelHeaders(Headers headers) {
+    final result = <String, String>{};
+    for (final name in PanelHeadersMapper.knownHeaders) {
+      final value = headers.value(name);
+      if (value != null && value.isNotEmpty && value.length <= 4096) {
+        result[name] = value;
+      }
+    }
+    return Map.unmodifiable(result);
   }
 
   /// Разбирает стандартный заголовок `Profile-Update-Interval` (часы → секунды).
@@ -369,9 +389,35 @@ class SubscriptionHttpFetcher {
     return rank(next.kind) >= rank(prev.kind) ? next : prev;
   }
 
+  /// Загрузка по умолчанию: потоковое чтение с лимитом размера тела.
   static Future<Response<String>> _defaultHttpGet(
     String url,
     Options options,
-  ) =>
-      HttpConnectionPool.instance.client.get<String>(url, options: options);
+  ) async {
+    final response = await HttpConnectionPool.instance.client.get<ResponseBody>(
+      url,
+      options: options.copyWith(responseType: ResponseType.stream),
+    );
+    final body = response.data;
+    try {
+      final bytes = body == null
+          ? Uint8List(0)
+          : await readBoundedBody(
+              body,
+              SubscriptionConstants.subscriptionMaxBodyBytes,
+            );
+      return Response<String>(
+        requestOptions: response.requestOptions,
+        statusCode: response.statusCode,
+        headers: response.headers,
+        data: utf8.decode(bytes, allowMalformed: true),
+      );
+    } on ResponseTooLargeException {
+      // Слишком большой ответ — сетевая ошибка без повторов.
+      throw DioException(
+        requestOptions: response.requestOptions,
+        type: DioExceptionType.cancel,
+      );
+    }
+  }
 }

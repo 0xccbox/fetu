@@ -7,27 +7,29 @@ import '../../../design_system/components/focus_highlight_box.dart';
 import '../../../design_system/layout/adaptive_body.dart';
 import '../../../design_system/theme/app_palette.dart';
 import '../../../design_system/typography/app_typography.dart';
-import '../../connection/controllers/connection_controller.dart';
-import '../../settings/services/ux_terminology_translator.dart';
-import '../../split_tunnel/controllers/split_tunnel_controller.dart';
-import '../../split_tunnel/models/split_rule.dart';
 import '../controllers/subscription_controller.dart';
+import '../models/cabinet_content.dart';
+import '../models/cabinet_shortcut.dart';
 import '../models/provider_cabinet.dart';
 import '../models/subscription.dart';
-import '../models/subscription_node.dart';
-import '../widgets/node_list_tile.dart';
-import '../widgets/provider_announcement_banner.dart';
+import '../services/cabinet_api_client.dart';
+import '../services/cabinet_dashboard_resolver.dart';
+import '../services/cabinet_dashboard_tidy.dart';
+import '../widgets/dashboard/cabinet_devices_sheet.dart';
+import '../widgets/dashboard/cabinet_link_flow.dart';
+import '../widgets/dashboard/dashboard_message_card.dart';
+import '../widgets/dashboard/dashboard_summary_card.dart';
+import '../widgets/home_server_list_header.dart';
 import '../widgets/provider_card_tile.dart';
-import '../widgets/provider_rules_tile.dart';
 import '../widgets/subscription_actions.dart';
-import '../widgets/subscription_card.dart';
 import '../widgets/subscription_empty_state.dart';
 
 /// Экран подписки и кабинета провайдера.
 ///
-/// Тонкий оркестратор: брендинг в закреплённой шапке, объявления,
-/// аккаунт, карточки провайдера, split-правила и узлы; вся логика —
-/// в контроллерах.
+/// Тонкий оркестратор: брендинг в закреплённой шапке и дашборд профиля —
+/// сообщения, плашка аккаунта и ярлыки провайдера. Правила провайдера здесь
+/// не показываются: они применяются автоматически. Список серверов
+/// здесь не дублируется (он на главном экране). Вся логика — в контроллерах.
 class SubscriptionScreen extends StatefulWidget {
   /// Создаёт экран для указанного [controller] или основного из дерева.
   const SubscriptionScreen({super.key, this.controller});
@@ -42,55 +44,51 @@ class SubscriptionScreen extends StatefulWidget {
 class _SubscriptionScreenState extends State<SubscriptionScreen> {
   final Set<String> _dismissedAnnouncements = <String>{};
 
-  Future<void> _connectNode(
+  /// Нажатие на кнопку дашборда: ссылка (с проверкой) или Cabinet API.
+  Future<void> _onAction(
     BuildContext context,
-    SubscriptionNode node,
-    Subscription subscription,
+    SubscriptionController controller,
+    CabinetAction action,
   ) async {
-    final l10n = AppLocalizations.of(context)!;
-    final connection = context.read<ConnectionController>();
-    try {
-      await connection.connect(
-        node.toServerNode(),
-        origin: node,
-        fallbackNodes: node.toProtocolCandidates(),
-        relayCandidates: subscription.resolveRelayCandidates(node),
+    if (action.type == CabinetActionType.openUrl) {
+      await openCabinetLink(
+        context,
+        action.url,
+        trustedHosts: controller.trustedLinkHosts,
       );
-      if (context.mounted) {
-        _showMessage(context, l10n.subConnectingTo(node.name));
-      }
-    } on StateError catch (e) {
-      // Ошибки конвертации узла не содержат адресов/URL.
-      if (context.mounted) _showMessage(context, e.message);
-    } catch (_) {
-      if (context.mounted) {
-        final error = connection.errorCode;
-        _showMessage(
-          context,
-          error == null
-              ? l10n.subConnectFailed(node.name)
-              : UxTerminologyTranslator.connectionErrorLabel(l10n, error),
-        );
-      }
+      return;
     }
-  }
-
-  Future<void> _applyProviderRules(
-    BuildContext context,
-    List<SplitRule> rules,
-  ) async {
-    final l10n = AppLocalizations.of(context)!;
-    final split = context.read<SplitTunnelController>();
-    await split.applyProviderRules(rules);
-    if (context.mounted) {
-      final code = split.errorCode;
+    final api = controller.subscription?.cabinet?.dashboard?.api;
+    final client = CabinetApiClient.create(
+      config: api,
+      subscriptionUrl: controller.subscriptionUrl,
+      fallbackUrls: controller.fallbackUrls,
+    );
+    if (client == null || api == null) {
       _showMessage(
         context,
-        code == null
-            ? l10n.subProviderRulesApplied(rules.length)
-            : UxTerminologyTranslator.splitTunnelErrorLabel(l10n, code),
+        AppLocalizations.of(context)!.cabinetErrUnavailable,
       );
+      return;
     }
+    await showCabinetDevicesSheet(context, client: client, config: api);
+  }
+
+  /// Нажатие на кнопку плашки: ссылка (с проверкой) или управление устройствами.
+  Future<void> _onShortcut(
+    BuildContext context,
+    SubscriptionController controller,
+    CabinetShortcut shortcut,
+  ) async {
+    final action = shortcut.action;
+    if (action != null) return _onAction(context, controller, action);
+    final url = shortcut.url;
+    if (url == null) return;
+    await openCabinetLink(
+      context,
+      url,
+      trustedHosts: controller.trustedLinkHosts,
+    );
   }
 
   void _showMessage(BuildContext context, String message) {
@@ -121,19 +119,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     final l10n = AppLocalizations.of(context)!;
     final subscription = controller.subscription;
     final textPrimary = context.palette.textPrimary;
-    final textSecondary = context.palette.textSecondary;
 
     final providerName = subscription?.branding?.appName ??
         subscription?.name ??
         l10n.subDefaultTitle;
-    final announcements =
-        subscription?.cabinet?.activeAnnouncements ?? const <Announcement>[];
     final cards = subscription?.cabinet?.customCards ?? const <ProviderCard>[];
-    final badgesMap = {
-      for (final badge
-          in subscription?.cabinet?.nodeBadges ?? const <NodeBadge>[])
-        badge.id: badge,
-    };
 
     return RouteEscapeScope(
       child: Scaffold(
@@ -142,49 +132,33 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           policy: ReadingOrderTraversalPolicy(),
           child: CustomScrollView(
             slivers: [
-              // Sticky-шапка брендинга провайдера.
+              // Sticky-шапка: название проекта и те же кнопки, что на главном.
               SliverAppBar(
                 pinned: true,
-                expandedHeight: 96,
-                collapsedHeight: 64,
                 backgroundColor: context.palette.surface,
                 title: Text(
                   providerName,
                   style: AppTypography.h3.copyWith(color: textPrimary),
                 ),
                 actions: [
-                  if (controller.subscriptionUrl != null)
-                    IconButton(
-                      icon: const Icon(Icons.refresh),
-                      tooltip: l10n.subTooltipRefresh,
-                      onPressed: () => refreshSubscriptionFlow(
-                        context,
-                        target: controller,
-                      ),
-                    ),
-                  if (subscription != null)
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: l10n.subTooltipRemove,
-                      onPressed: controller.isLoading
-                          ? null
-                          : () => removeSubscriptionFlow(
-                                context,
-                                target: controller,
-                              ),
-                    ),
-                  IconButton(
-                    icon: const Icon(Icons.add),
-                    tooltip: controller.restoreFailed
-                        ? l10n.homeUseForSession
-                        : l10n.subTooltipAdd,
-                    onPressed: controller.isLoading
+                  SubscriptionActionsCapsule(
+                    enabled: !controller.isLoading,
+                    onRefresh: controller.subscriptionUrl == null ||
+                            (controller.restoreFailed &&
+                                !controller.sessionOnly)
                         ? null
-                        : () => addSubscriptionFlow(
+                        : () => refreshSubscriptionFlow(
                               context,
-                              sessionOnly: controller.restoreFailed,
+                              target: controller,
+                            ),
+                    onRemove: subscription == null
+                        ? null
+                        : () => removeSubscriptionFlow(
+                              context,
+                              target: controller,
                             ),
                   ),
+                  const SizedBox(width: 8),
                 ],
                 bottom: controller.isLoading
                     ? const PreferredSize(
@@ -192,14 +166,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         child: LinearProgressIndicator(minHeight: 4),
                       )
                     : null,
-                flexibleSpace: FlexibleSpaceBar(
-                  background: _BrandingHeader(
-                    companyName: subscription?.branding?.companyName,
-                    websiteUrl: subscription?.branding?.websiteUrl ??
-                        subscription?.branding?.telegramUrl,
-                    textColor: textSecondary,
-                  ),
-                ),
               ),
               if (subscription == null)
                 SliverFillRemaining(
@@ -230,10 +196,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 AdaptiveSliverBody(
                   slivers: _contentSlivers(
                     context,
+                    controller,
                     subscription,
-                    announcements,
                     cards,
-                    badgesMap,
+                    providerName,
                   ),
                 ),
             ],
@@ -243,120 +209,58 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     );
   }
 
-  /// Сборка контента кабинета (лениво, через SliverChildBuilderDelegate).
+  /// Сборка дашборда профиля: сообщения, плашка аккаунта, карточки, ярлыки.
   List<Widget> _contentSlivers(
     BuildContext context,
+    SubscriptionController controller,
     Subscription subscription,
-    List<Announcement> announcements,
     List<ProviderCard> cards,
-    Map<String, NodeBadge> badgesMap,
+    String fallbackTitle,
   ) {
-    final l10n = AppLocalizations.of(context)!;
-    final textSecondary = context.palette.textSecondary;
-    final splitTunnel = subscription.splitTunnel;
-    final providerRules =
-        splitTunnel?.enabled == true ? splitTunnel!.toSplitRules() : null;
-    final nodes = subscription.nodes;
+    // Повторы (кнопка «Кабинет» в сообщении, ярлык с той же ссылкой) убраны.
+    final resolved = CabinetDashboardResolver.resolve(subscription);
+    final dashboard = CabinetDashboardTidy.forProfile(resolved);
+    final shortcuts = CabinetDashboardTidy.shortcuts(resolved);
+    final trustedHosts = controller.trustedLinkHosts;
 
-    final headerItems = <Widget>[
-      for (final announcement in announcements)
-        if (!_dismissedAnnouncements.contains(announcement.id))
-          ProviderAnnouncementBanner(
-            announcement: announcement,
+    final items = <Widget>[
+      for (final message in dashboard.messagesFor('profile'))
+        if (!_dismissedAnnouncements.contains(message.id))
+          DashboardMessageCard(
+            message: message,
             onDismiss: () => setState(() {
-              _dismissedAnnouncements.add(announcement.id);
+              _dismissedAnnouncements.add(message.id);
             }),
+            onAction: (url) => openCabinetLink(
+              context,
+              url,
+              trustedHosts: trustedHosts,
+            ),
           ),
-      if (subscription.cabinet?.account != null)
-        SubscriptionCard(account: subscription.cabinet!.account!)
-      else
-        SubscriptionSummaryCard(subscription: subscription),
-      for (final card in cards)
+      DashboardSummaryCard(
+        dashboard: dashboard,
+        fallbackTitle: fallbackTitle,
+        shortcuts: shortcuts,
+        onShortcut: (shortcut) => _onShortcut(context, controller, shortcut),
+        onCopy: (value) => _copyValue(context, value),
+      ),
+      for (final card in CabinetDashboardTidy.usefulCards(cards))
         ProviderCardTile(
           card: card,
           onCopy: card.copyValue == null
               ? null
               : () => _copyValue(context, card.copyValue!),
         ),
-      if (providerRules != null)
-        ProviderRulesTile(
-          rulesCount: providerRules.length,
-          hasLegacyGeoIpCountries:
-              providerRules.any((rule) => rule.hasLegacyGeoIpCountries),
-          onApply: () => _applyProviderRules(context, providerRules),
-        ),
-      _SectionLabel(l10n.subSectionServers, textColor: textSecondary),
     ];
 
     return [
       SliverList(
         delegate: SliverChildBuilderDelegate(
-          (context, index) => headerItems[index],
-          childCount: headerItems.length,
-        ),
-      ),
-      SliverList(
-        delegate: SliverChildBuilderDelegate(
-          (context, index) => NodeListTile(
-            node: nodes[index],
-            badges: badgesMap,
-            onConnect: () => _connectNode(context, nodes[index], subscription),
-          ),
-          childCount: nodes.length,
+          (context, index) => items[index],
+          childCount: items.length,
         ),
       ),
       const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
     ];
-  }
-}
-
-/// Шапка брендинга (фон pinned app bar).
-class _BrandingHeader extends StatelessWidget {
-  const _BrandingHeader({
-    required this.companyName,
-    required this.websiteUrl,
-    required this.textColor,
-  });
-
-  final String? companyName;
-  final String? websiteUrl;
-  final Color textColor;
-
-  @override
-  Widget build(BuildContext context) {
-    if (companyName == null && websiteUrl == null) {
-      return const SizedBox.shrink();
-    }
-    return Align(
-      alignment: Alignment.bottomLeft,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(72, 0, 16, 26),
-        child: Text(
-          [companyName, websiteUrl].whereType<String>().join(' · '),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.caption.copyWith(color: textColor),
-        ),
-      ),
-    );
-  }
-}
-
-/// Метка секции.
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.title, {required this.textColor});
-
-  final String title;
-  final Color textColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
-      child: Text(
-        title.toUpperCase(),
-        style: AppTypography.overline.copyWith(color: textColor),
-      ),
-    );
   }
 }

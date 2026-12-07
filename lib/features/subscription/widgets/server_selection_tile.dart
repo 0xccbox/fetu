@@ -248,10 +248,6 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                                             country: widget.node.country,
                                             loading: widget.busy || connecting,
                                             loadingColor: brand,
-                                            ringColor:
-                                                highlighted || widget.busy
-                                                    ? brand
-                                                    : null,
                                           ),
                                           const SizedBox(width: 12),
                                           Expanded(
@@ -321,7 +317,7 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                               if (widget.trailing != null)
                                 Padding(
                                   padding: const EdgeInsetsDirectional.only(
-                                    end: 8,
+                                    end: 6,
                                   ),
                                   child: ConstrainedBox(
                                     constraints:
@@ -356,19 +352,17 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
   }
 }
 
-/// Плитка с флагом страны; у активного сервера обведена кольцом статуса,
+/// Плитка с флагом страны без цветной обводки;
 /// при подключении/переключении показывает компактный спиннер поверх флага,
 /// чтобы правая часть строки не прыгала.
 class _FlagTile extends StatelessWidget {
   const _FlagTile({
     required this.country,
-    required this.ringColor,
     this.loading = false,
     this.loadingColor,
   });
 
   final String? country;
-  final Color? ringColor;
   final bool loading;
   final Color? loadingColor;
 
@@ -383,10 +377,6 @@ class _FlagTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.onSurface.withOpacity(0.05),
         borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: ringColor?.withOpacity(0.85) ?? AppColors.transparent,
-          width: 1.5,
-        ),
       ),
       child: Center(
         child: loading

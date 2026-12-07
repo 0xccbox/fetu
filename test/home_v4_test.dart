@@ -493,7 +493,7 @@ void main() {
     await tester.tap(find.text('Subscription').hitTestable());
     await tester.pumpAndSettle();
     expect(
-      find.byTooltip('Refresh subscription').hitTestable(),
+      find.byTooltip('Refresh').hitTestable(),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);

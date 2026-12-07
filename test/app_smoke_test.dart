@@ -88,7 +88,7 @@ void main() {
     await tester.tap(find.text('Загрузить'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Поддерживаются https:// и vpn:// ссылки'),
+      find.text('Поддерживаются https:// ссылки'),
       findsOneWidget,
     );
 

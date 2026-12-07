@@ -140,14 +140,10 @@ class SubscriptionStorageCodec {
   /// Мапит ошибку парсинга в [SubscriptionError].
   static SubscriptionError mapParseError(SubscriptionParseErrorKind kind) =>
       switch (kind) {
-        SubscriptionParseErrorKind.invalid ||
-        SubscriptionParseErrorKind.url =>
-          SubscriptionError.invalid,
+        SubscriptionParseErrorKind.invalid => SubscriptionError.invalid,
         SubscriptionParseErrorKind.outdatedVersion =>
           SubscriptionError.outdatedVersion,
         SubscriptionParseErrorKind.expired => SubscriptionError.expired,
         SubscriptionParseErrorKind.noNodes => SubscriptionError.noNodes,
-        SubscriptionParseErrorKind.signature => SubscriptionError.signature,
-        SubscriptionParseErrorKind.key => SubscriptionError.invalidKey,
       };
 }

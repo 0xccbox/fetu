@@ -114,34 +114,46 @@ internal object TunConfigurator {
     fun <T> establishWithFallback(
         initialIncludeIpv6: Boolean,
         logWarn: (String) -> Unit,
+        onIpv4OnlyFallback: () -> Unit = {},
         attempt: (includeIpv6: Boolean) -> T?,
     ): T? {
         if (initialIncludeIpv6) {
             val dualStack = attempt(true)
             if (dualStack != null) return dualStack
             logWarn("Dual-stack TUN establish failed, retrying IPv4-only")
+            // IPv6 не попадает в TUN: вызывающий обязан знать о частичной защите.
+            onIpv4OnlyFallback()
         }
         return attempt(false)
     }
 
-    /** Собирает и устанавливает [VpnService.Builder] по [snapshot]. */
+    /**
+     * Собирает и устанавливает [VpnService.Builder] по [snapshot].
+     *
+     * [onIpv4OnlyFallback] вызывается, если dual-stack не поднялся и TUN построен
+     * только для IPv4 (IPv6 остаётся вне туннеля — частичная защита).
+     */
     fun establishTun(
         vpnService: VpnService,
         snapshot: TunOptionsSnapshot,
         logWarn: (String) -> Unit,
         logError: (String, Exception) -> Unit,
+        onIpv4OnlyFallback: () -> Unit = {},
     ): ParcelFileDescriptor? = establishWithFallback(
         initialIncludeIpv6 = !isKernelIpv6Disabled(),
         logWarn = logWarn,
+        onIpv4OnlyFallback = onIpv4OnlyFallback,
     ) { includeIpv6 ->
         val builder = configureBuilder(vpnService, snapshot, includeIpv6, logWarn)
         try {
             builder.establish()
         } catch (e: Exception) {
+            // e.message может содержать системные детали (адреса/маршруты) — в лог
+            // идёт только класс исключения (правило 16).
             if (includeIpv6) {
-                logWarn("Dual-stack TUN establish threw: ${e.message}")
+                logWarn("Dual-stack TUN establish threw: ${e.javaClass.simpleName}")
             } else {
-                logError("VpnService.Builder.establish() threw (ipv6=false): ${e.message}", e)
+                logError("VpnService.Builder.establish() threw (ipv6=false)", e)
             }
             null
         }
@@ -151,11 +163,15 @@ internal object TunConfigurator {
      * Поднимает «чёрную дыру» TUN (Kill Switch) на `0.0.0.0/0` и `::/0` без
      * маршрутизатора и без исключения приложений, чтобы после падения ядра
      * ни один пакет не ушёл в обычную сеть.
+     *
+     * [onIpv4OnlyFallback] сигнализирует о деградации до IPv4-only: IPv6 в этом
+     * случае НЕ заблокирован (частичный Kill Switch).
      */
     fun establishBlackholeTun(
         vpnService: VpnService,
         logWarn: (String) -> Unit,
         logError: (String, Exception) -> Unit,
+        onIpv4OnlyFallback: () -> Unit = {},
     ): ParcelFileDescriptor? = establishTun(
         vpnService = vpnService,
         snapshot = TunOptionsSnapshot(
@@ -179,6 +195,7 @@ internal object TunConfigurator {
         ),
         logWarn = logWarn,
         logError = logError,
+        onIpv4OnlyFallback = onIpv4OnlyFallback,
     )
 
     private fun configureBuilder(
@@ -193,6 +210,19 @@ internal object TunConfigurator {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
+        }
+
+        // Блокирующий TUN: `establish()` не возвращается, пока интерфейс не готов,
+        // а `setUnderlyingNetworks` не переключает маршрут раньше времени. Без этого
+        // на холодном старте и при handover Wi-Fi↔LTE пакеты успевают уйти в
+        // физическую сеть мимо туннеля (правило 18, Kill Switch).
+        // Builder одноразовый — `establishWithFallback` создаёт новый на каждую попытку.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+            try {
+                builder.setBlocking(true)
+            } catch (e: Exception) {
+                logWarn("Failed to enable blocking mode: ${e.javaClass.simpleName}")
+            }
         }
 
         addAddresses(builder, snapshot, includeIpv6, logWarn)

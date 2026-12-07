@@ -21,6 +21,26 @@ abstract final class SubscriptionUrlPolicy {
         (uri.isScheme('https') || (kDebugMode && uri.isScheme('http')));
   }
 
+  /// Только https с непустым хостом и без userinfo (без исключений для debug).
+  ///
+  /// Для внешних ресурсов, влияющих на маршрутизацию (.srs, зонды).
+  static bool isSecureHttps(String url) {
+    final uri = Uri.tryParse(url);
+    return uri != null &&
+        uri.isScheme('https') &&
+        uri.hasAuthority &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty;
+  }
+
+  /// Похож ли [host] на подделку чужого домена (аудит M-6): содержит символы
+  /// вне ASCII (гомографы вроде кириллической «а») либо punycode-метку `xn--`.
+  static bool isLookalikeHost(String host) {
+    final lower = host.toLowerCase();
+    return lower.runes.any((r) => r > 0x7F) ||
+        lower.split('.').any((label) => label.startsWith('xn--'));
+  }
+
   /// Ссылка подписки из буфера обмена или null, если там её нет.
   static Future<String?> readFromClipboard() async {
     try {

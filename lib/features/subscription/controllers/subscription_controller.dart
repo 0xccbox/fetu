@@ -16,6 +16,7 @@ import '../../split_tunnel/models/routing_pack.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
+import '../services/cabinet_api_client.dart';
 import '../services/ruleset_cache_manager.dart';
 import '../services/ruleset_sync_service.dart';
 import '../services/subscription_fetcher.dart';
@@ -168,6 +169,13 @@ class SubscriptionController extends ChangeNotifier {
     return List.unmodifiable(hosts);
   }
 
+  /// Домены, чьим ссылкам кабинета доверяют без вопросов: только адреса,
+  /// по которым пользователь сам получил подписку (основной и резервные).
+  List<String> get trustedLinkHosts => CabinetApiClient.trustedHostsOf([
+        if (_subscriptionUrl != null) _subscriptionUrl!,
+        ..._fallbackUrls,
+      ]);
+
   /// Идёт ли загрузка/обновление.
   bool get isLoading => _isLoading;
 
@@ -281,7 +289,7 @@ class SubscriptionController extends ChangeNotifier {
     );
   }
 
-  /// Добавляет подписку из сырого JSON или vpn://-ссылки (вставка/тесты).
+  /// Добавляет подписку из сырого JSON или списка ссылок (вставка/тесты).
   Future<void> addFromRaw(String rawJson) {
     return _load(
       url: null,

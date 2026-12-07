@@ -19,6 +19,10 @@ internal object FetuVpnSupport {
     private const val TAG = "FetuVpnService"
     private const val PREFS_NAME = "fetu_vpn_prefs"
     private const val KEY_KILL_SWITCH = "kill_switch_enabled"
+    private const val PLAINTEXT_CONFIG_FILE = "configuration.json"
+
+    /** Максимум символов конфига в Binder-extra (≈200 КБ в Parcel, запас до лимита 1 МБ). */
+    const val BINDER_CONFIG_LIMIT_CHARS = 100_000
 
     private val libboxInitialized = AtomicBoolean(false)
 
@@ -37,13 +41,22 @@ internal object FetuVpnSupport {
 
     fun setKillSwitchEnabled(context: Context, enabled: Boolean) {
         killSwitchCache = enabled
+        // commit(), а не apply(): значение нужно прочитать после смерти процесса
+        // (START_STICKY / Always-on / reboot), асинхронная запись могла не успеть.
         runCatching {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putBoolean(KEY_KILL_SWITCH, enabled)
-                .apply()
+                .commit()
         }
     }
+
+    /**
+     * Нужно ли передавать конфиг сервису через зашифрованное хранилище, а не через
+     * Binder-extra: транзакция Binder ограничена ~1 МБ на процесс, строка в Parcel
+     * занимает 2 байта на символ.
+     */
+    fun shouldStageConfig(config: String): Boolean = config.length > BINDER_CONFIG_LIMIT_CHARS
 
     /** Правило 16: переводит строку лога ядра в обезличенный код без IP/доменов. */
     fun classifyCoreLogLine(raw: String?): String? {
@@ -130,6 +143,19 @@ internal object FetuVpnSupport {
         clean = clean.replace(whitespaceRegex, " ").trim()
         if (clean.isEmpty()) return null
         return if (clean.length > 220) "${clean.take(219)}…" else clean
+    }
+
+    /**
+     * Удаляет открытый `configuration.json`, который libbox пишет в `basePath`.
+     *
+     * Конфиг содержит креденшелы узлов и дублирует зашифрованный vault, поэтому
+     * после передачи в ядро (оно держит его в памяти) файл с диска убирается
+     * (правило 17). Вызывается только после успешного старта/перезагрузки ядра.
+     */
+    fun purgePlaintextConfig(context: Context) {
+        runCatching {
+            File(File(context.filesDir, "sing-box"), PLAINTEXT_CONFIG_FILE).delete()
+        }
     }
 
     fun ensureLibboxSetup(context: Context) {

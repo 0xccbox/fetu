@@ -187,11 +187,12 @@ void main() {
     await tester.tap(find.byTooltip('Строгая изоляция'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Режим строгой изоляции'), findsOneWidget);
-    expect(find.text('Блокировать локальную сеть'), findsOneWidget);
-    expect(find.text('Удерживать выходной IP'), findsOneWidget);
+    expect(find.text('Изоляция выключена'), findsOneWidget);
+    expect(find.text('Только через VPN'), findsOneWidget);
+    expect(find.text('Закрыть домашнюю сеть'), findsOneWidget);
+    expect(find.text('Следить за адресом'), findsOneWidget);
 
-    await tester.tap(find.text('Режим строгой изоляции'));
+    await tester.tap(find.text('Только через VPN'));
     await tester.pumpAndSettle();
     expect(env.settings.strictIsolationEnabled, isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -223,6 +224,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Защита и приватность'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Строгая изоляция'), findsOneWidget);
     expect(
@@ -232,7 +235,7 @@ void main() {
 
     await tester.tap(find.text('Строгая изоляция'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Режим строгой изоляции'));
+    await tester.tap(find.text('Только через VPN'));
     await tester.pumpAndSettle();
 
     expect(
@@ -240,11 +243,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.widgetWithText(SettingsValuePill, 'Выкл'), findsNothing);
-    expect(find.widgetWithText(SettingsValuePill, 'Вкл'), findsNWidgets(2));
+    expect(find.widgetWithText(SettingsValuePill, 'Вкл'), findsOneWidget);
 
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Kill Switch (защита от утечек)'));
+    await tester.tap(find.text('Kill Switch'));
     await tester.pumpAndSettle();
     expect(find.text('Удерживается строгой изоляцией'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -292,7 +295,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Kill Switch (защита от утечек)'));
+    await tester.tap(find.text('Защита и приватность'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kill Switch'));
     await tester.pumpAndSettle();
     expect(find.text('Нужна системная служба'), findsOneWidget);
 

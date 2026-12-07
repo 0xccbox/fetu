@@ -68,6 +68,19 @@ class RuleEngine {
     ];
   }
 
+  /// Как [buildRouteRules], но при превышении лимита обрезает хвост вместо
+  /// исключения: избыточные правила провайдера не должны ломать подключение
+  /// (аудит M-9). Порядок первого совпадения сохраняется.
+  static List<Map<String, dynamic>> buildRouteRulesCapped(
+    List<SplitRule> rules,
+  ) {
+    final active = rules.where((r) => r.enabled).toList();
+    final capped = active.length > SplitTunnelConstants.maxInlineRules
+        ? active.sublist(0, SplitTunnelConstants.maxInlineRules)
+        : active;
+    return buildRouteRules(capped);
+  }
+
   static Map<String, dynamic>? _ruleToJson(SplitRule rule) {
     final values = rule.type.isMultiValue
         ? [

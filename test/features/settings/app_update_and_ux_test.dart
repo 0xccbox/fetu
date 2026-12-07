@@ -25,11 +25,12 @@ import 'package:fetu/features/settings/services/app_update_checker.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/settings/widgets/about_app_sheet.dart';
 import 'package:fetu/features/settings/widgets/auto_connect_popover.dart';
-import 'package:fetu/features/settings/widgets/settings_network_card.dart';
+import 'package:fetu/features/settings/widgets/settings_protection_group.dart';
 import 'package:fetu/features/split_tunnel/controllers/app_picker_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
-import 'package:fetu/features/split_tunnel/widgets/app_picker_sheet.dart';
+import 'package:fetu/features/split_tunnel/widgets/app_rules_section.dart';
+import 'package:fetu/features/split_tunnel/widgets/routing_screen.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/screens/subscription_screen.dart';
@@ -217,7 +218,7 @@ void main() {
     });
   });
 
-  group('Live Subscription Cabinet & Android AppPickerSheet', () {
+  group('Live Subscription Cabinet & Android AppRulesSection', () {
     testWidgets('live HomeServerList opens SubscriptionScreen via cabinet icon',
         (tester) async {
       final storage = TestStorage();
@@ -285,8 +286,9 @@ void main() {
 
       expect(find.byType(SubscriptionScreen), findsOneWidget);
       expect(find.text('Pro Unlimited'), findsOneWidget);
-      expect(find.text(l10n.subManageDevicesAction), findsOneWidget);
-      expect(find.text(l10n.subRenewAction), findsOneWidget);
+      // «Устройства»: подпись плитки и кнопка управления.
+      expect(find.text(l10n.subManageDevicesAction), findsWidgets);
+      // «Продлить» не вынесено на плашку профиля: там кабинет, поддержка и\n      // устройства; оплата остаётся в веб-кабинете.\n      expect(find.text(l10n.subRenewAction), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       focus.dispose();
@@ -368,7 +370,7 @@ void main() {
       settings.dispose();
     });
 
-    testWidgets('AppPickerSheet lists apps and stores per-app SplitRule',
+    testWidgets('AppRulesSection lists apps and stores per-app SplitRule',
         (tester) async {
       final storage = TestStorage();
       final split = SplitTunnelController(storage: storage);
@@ -396,7 +398,9 @@ void main() {
 
       await tester.pumpWidget(
         _ruHost(
-          AppPickerSheet(pickerController: picker),
+          CustomScrollView(
+            slivers: [AppRulesSection(pickerController: picker)],
+          ),
           providers: [
             ChangeNotifierProvider<SplitTunnelController>.value(value: split),
           ],
@@ -409,7 +413,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n =
-          AppLocalizations.of(tester.element(find.byType(AppPickerSheet)))!;
+          AppLocalizations.of(tester.element(find.byType(AppRulesSection)))!;
       await tester.tap(find.text(l10n.appsPickerActionProxy));
       await tester.pumpAndSettle();
 
@@ -459,31 +463,58 @@ void main() {
       );
     });
 
-    testWidgets(
-        'SettingsNetworkCard toggles LAN bypass, IPv6, and Android Apps row',
+    testWidgets('группа «Защита и приватность»: IPv6 переключается тапом',
         (tester) async {
       final storage = TestStorage();
       final settings = SettingsController(
         service: SettingsService(storage: storage),
       );
       await settings.initialize();
-      final split = SplitTunnelController(storage: storage);
-      await split.initialize();
-      addTearDown(() {
-        settings.dispose();
-        split.dispose();
-      });
+      addTearDown(settings.dispose);
 
       await tester.pumpWidget(
         _ruHost(
           const SingleChildScrollView(
-            child: SettingsNetworkCard(
-              divider: Divider(height: 1),
-              showAndroidAppsRow: true,
-            ),
+            child: SettingsProtectionGroup(divider: Divider(height: 1)),
           ),
           providers: [
             ChangeNotifierProvider<SettingsController>.value(value: settings),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SettingsProtectionGroup)),
+      )!;
+      // Группа свёрнута: пока заголовок не нажат, строк внутри нет.
+      expect(find.text(l10n.settingsIpv6Title), findsNothing);
+      await tester.tap(find.text(l10n.settingsGroupProtection));
+      await tester.pumpAndSettle();
+
+      final initialIpv6 = settings.ipv6Enabled;
+      await tester.tap(find.text(l10n.settingsIpv6Title));
+      await tester.pumpAndSettle();
+      expect(settings.ipv6Enabled, !initialIpv6);
+    });
+
+    testWidgets('экран маршрутизации: вкладка приложений и обход домашней сети',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final storage = TestStorage();
+      final split = SplitTunnelController(storage: storage);
+      await split.initialize();
+      addTearDown(split.dispose);
+
+      await tester.pumpWidget(
+        _ruHost(
+          const RoutingScreen(showAppsOverride: true),
+          providers: [
             ChangeNotifierProvider<SplitTunnelController>.value(value: split),
           ],
         ),
@@ -491,19 +522,16 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = AppLocalizations.of(
-        tester.element(find.byType(SettingsNetworkCard)),
+        tester.element(find.byType(RoutingScreen)),
       )!;
-      expect(find.text(l10n.settingsAppsSplitTitle), findsOneWidget);
+      expect(find.text(l10n.routingTabApps), findsOneWidget);
+      expect(find.text(l10n.routingTabSites), findsOneWidget);
+      expect(find.text(l10n.routingTabLists), findsOneWidget);
 
       final initialLan = split.bypassLocalNetwork;
-      await tester.tap(find.text(l10n.settingsLanBypassTitle));
+      await tester.tap(find.text(l10n.routingBypassLanTitle));
       await tester.pumpAndSettle();
       expect(split.bypassLocalNetwork, !initialLan);
-
-      final initialIpv6 = settings.ipv6Enabled;
-      await tester.tap(find.text(l10n.settingsIpv6Title));
-      await tester.pumpAndSettle();
-      expect(settings.ipv6Enabled, !initialIpv6);
     });
 
     test('AppPickerController ignores stale slower load after setIncludeSystem',

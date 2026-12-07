@@ -19,19 +19,24 @@ import '../widgets/desktop_integration_rows.dart';
 import '../widgets/language_popover.dart';
 import '../widgets/mode_popover.dart';
 import '../widgets/settings_card.dart';
-import '../widgets/settings_network_card.dart';
+import '../widgets/settings_connection_group.dart';
+import '../widgets/settings_group.dart';
 import '../widgets/settings_popover_row.dart';
+import '../widgets/settings_protection_group.dart';
+import '../widgets/settings_routing_tile.dart';
 import '../widgets/settings_row.dart';
-import '../widgets/settings_section.dart';
 import '../widgets/settings_value_pill.dart';
 import '../widgets/shell_access_rows.dart';
 import '../widgets/theme_popover.dart';
 
-/// Систематизированный экран настроек в архитектуре иерархического минимализма:
-/// - Быстрые настройки раскрываются компактным мини-окном рядом с капсулой;
-/// - Тумблеры сети (LAN, IPv6) переключаются в один тап;
-/// - Подробности (DNS, приложения, диагностика, О приложении) —
-///   полноразмерные шторки.
+/// Экран настроек: список свёрнутых групп.
+///
+/// Группы по смыслу, как в большинстве VPN-приложений: внешний вид, сеть и
+/// подключение, защита и приватность, маршрутизация, система, для профи,
+/// о приложении. Каждая группа раскрывается независимо и при открытии экрана
+/// всегда свёрнута. Быстрые значения (тема, язык, режим, маршрутизация)
+/// выбираются мини-окном рядом с капсулой; подробности (DNS, приложения,
+/// диагностика, «О приложении») открываются шторками.
 class SettingsScreen extends StatelessWidget {
   /// Создаёт экран настроек.
   const SettingsScreen({super.key});
@@ -55,10 +60,14 @@ class SettingsScreen extends StatelessWidget {
       UiExperienceMode.simple => l10n.modeSimpleShort,
       UiExperienceMode.advanced => l10n.modeAdvancedShort,
     };
+    final themeLabel = themeModeLabel(l10n, themeMode);
+    final languageLabel = languageModeLabel(l10n, settingsView.language);
     final diagLabel = realDelay != null
         ? l10n.realDelayValue(realDelay)
         : l10n.settingsActionOpen;
     final version = AppVersionResolver.version;
+    final isAndroid = !kIsWeb && Platform.isAndroid;
+    final isDesktop = !isAndroid && DesktopShellChannel.isDesktopPlatform;
 
     final divider = Divider(
       height: 1,
@@ -89,100 +98,117 @@ class SettingsScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.only(top: 8, bottom: 32),
                 children: [
-                  // 1. ВНЕШНИЙ ВИД И ИНТЕРФЕЙС
-                  SettingsSection(title: l10n.settingsSectionInterfaceAndTheme),
-                  SettingsCard(
-                    child: Column(
-                      children: [
-                        SettingsPopoverRow(
-                          icon: Icons.palette_outlined,
-                          title: l10n.settingsThemeLabel,
-                          valueLabel: themeModeLabel(l10n, themeMode),
-                          autofocus: true,
-                          onOpen: showThemePopover,
-                        ),
-                        divider,
-                        SettingsPopoverRow(
-                          icon: Icons.language_rounded,
-                          title: l10n.settingsLanguageLabel,
-                          valueLabel:
-                              languageModeLabel(l10n, settingsView.language),
-                          onOpen: showLanguagePopover,
-                        ),
-                        divider,
-                        SettingsPopoverRow(
-                          icon: Icons.tune_rounded,
-                          title: l10n.settingsModeLabel,
-                          valueLabel: modeLabel,
-                          onOpen: showModePopover,
+                  // 1. Внешний вид: тема, язык, режим интерфейса.
+                  SettingsGroup(
+                    icon: Icons.palette_outlined,
+                    title: l10n.settingsGroupAppearance,
+                    summary: '$themeLabel · $languageLabel · $modeLabel',
+                    autofocus: true,
+                    divider: divider,
+                    rows: [
+                      SettingsPopoverRow(
+                        icon: Icons.palette_outlined,
+                        title: l10n.settingsThemeLabel,
+                        valueLabel: themeLabel,
+                        onOpen: showThemePopover,
+                      ),
+                      SettingsPopoverRow(
+                        icon: Icons.language_rounded,
+                        title: l10n.settingsLanguageLabel,
+                        valueLabel: languageLabel,
+                        onOpen: showLanguagePopover,
+                      ),
+                      SettingsPopoverRow(
+                        icon: Icons.tune_rounded,
+                        title: l10n.settingsModeLabel,
+                        valueLabel: modeLabel,
+                        onOpen: showModePopover,
+                      ),
+                    ],
+                  ),
+
+                  // 2–4. Сеть, защита и отдельный экран маршрутизации.
+                  SettingsConnectionGroup(divider: divider),
+                  SettingsProtectionGroup(divider: divider),
+                  const SettingsRoutingTile(),
+
+                  // 5. Система: Android — уведомления и фон; ПК — автозапуск.
+                  if (isAndroid)
+                    SettingsGroup(
+                      icon: Icons.phone_android_rounded,
+                      title: l10n.settingsGroupSystem,
+                      summary: l10n.settingsGroupSystemHint,
+                      divider: divider,
+                      rows: [
+                        ShellAccessRows(divider: divider),
+                        BackgroundProtectionRows(divider: divider),
+                      ],
+                    )
+                  else if (isDesktop)
+                    SettingsGroup(
+                      icon: Icons.desktop_windows_outlined,
+                      title: l10n.settingsGroupSystem,
+                      summary: l10n.settingsGroupSystemDesktopHint,
+                      divider: divider,
+                      rows: const [DesktopIntegrationRows()],
+                    ),
+
+                  // 6. Для профи: диагностика (только расширенный режим).
+                  if (settingsView.mode == UiExperienceMode.advanced)
+                    SettingsGroup(
+                      icon: Icons.science_outlined,
+                      title: l10n.settingsSectionAdvanced,
+                      summary: l10n.settingsDiagnosticsSubtitle,
+                      divider: divider,
+                      rows: [
+                        SettingsRow(
+                          leading: const SettingsIconBadge(
+                            icon: Icons.monitor_heart_outlined,
+                          ),
+                          title: l10n.settingsDiagnosticsTitle,
+                          subtitle: l10n.settingsDiagnosticsSubtitle,
+                          trailing: ExcludeFocus(
+                            child: ExcludeSemantics(
+                              child: SettingsValuePill(
+                                label: diagLabel,
+                                icon: realDelay == null
+                                    ? Icons.chevron_right_rounded
+                                    : null,
+                                active: realDelay != null,
+                              ),
+                            ),
+                          ),
+                          onTap: () => showDiagnosticsSheet(context),
                         ),
                       ],
                     ),
-                  ),
 
-                  // 2. СЕТЬ И ПРАВИЛА
-                  SettingsSection(title: l10n.settingsSectionNetwork),
-                  SettingsNetworkCard(divider: divider),
-
-                  if (!kIsWeb && Platform.isAndroid) ...[
-                    SettingsSection(
-                      title: l10n.settingsSectionNotificationsAndQuickAccess,
-                    ),
-                    SettingsCard(child: ShellAccessRows(divider: divider)),
-                    SettingsSection(title: l10n.settingsSectionBackground),
-                    SettingsCard(
-                      child: BackgroundProtectionRows(divider: divider),
-                    ),
-                  ] else if (DesktopShellChannel.isDesktopPlatform) ...[
-                    SettingsSection(title: l10n.settingsSectionDesktop),
-                    const SettingsCard(child: DesktopIntegrationRows()),
-                  ],
-
-                  if (settingsView.mode == UiExperienceMode.advanced) ...[
-                    SettingsSection(title: l10n.settingsSectionAdvanced),
-                    SettingsCard(
-                      child: SettingsRow(
+                  // 7. О приложении.
+                  SettingsGroup(
+                    icon: Icons.info_outline_rounded,
+                    title: l10n.settingsSectionAbout,
+                    summary: 'Fetu · v$version', // l10n:ignore: бренд и версия
+                    divider: divider,
+                    rows: [
+                      SettingsRow(
                         leading: const SettingsIconBadge(
-                          icon: Icons.monitor_heart_outlined,
+                          icon: Icons.info_outline_rounded,
                         ),
-                        title: l10n.settingsDiagnosticsTitle,
-                        subtitle: l10n.settingsDiagnosticsSubtitle,
+                        title: 'Fetu', // l10n:ignore: название бренда
+                        subtitle: l10n.settingsVersion(
+                          AppVersionResolver.fullVersion,
+                        ),
                         trailing: ExcludeFocus(
                           child: ExcludeSemantics(
                             child: SettingsValuePill(
-                              label: diagLabel,
-                              icon: realDelay == null
-                                  ? Icons.chevron_right_rounded
-                                  : null,
-                              active: realDelay != null,
+                              label: 'v$version',
+                              icon: Icons.chevron_right_rounded,
                             ),
                           ),
                         ),
-                        onTap: () => showDiagnosticsSheet(context),
+                        onTap: () => showAboutAppSheet(context),
                       ),
-                    ),
-                  ],
-
-                  // 4. О ПРИЛОЖЕНИИ
-                  SettingsSection(title: l10n.settingsSectionAbout),
-                  SettingsCard(
-                    child: SettingsRow(
-                      leading: const SettingsIconBadge(
-                        icon: Icons.info_outline_rounded,
-                      ),
-                      title: 'Fetu', // l10n:ignore: название бренда
-                      subtitle:
-                          l10n.settingsVersion(AppVersionResolver.fullVersion),
-                      trailing: ExcludeFocus(
-                        child: ExcludeSemantics(
-                          child: SettingsValuePill(
-                            label: 'v$version',
-                            icon: Icons.chevron_right_rounded,
-                          ),
-                        ),
-                      ),
-                      onTap: () => showAboutAppSheet(context),
-                    ),
+                    ],
                   ),
                 ],
               ),

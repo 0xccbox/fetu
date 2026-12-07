@@ -10,9 +10,7 @@ import 'dart:isolate';
 import '../../../core/constants/subscription_constants.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
-import 'subscription_signature.dart';
 import 'uri_subscription_parser.dart';
-import 'vpn_subscription_url.dart';
 
 /// Классификация ошибки парсинга (для маппинга в UI-код).
 enum SubscriptionParseErrorKind {
@@ -27,15 +25,6 @@ enum SubscriptionParseErrorKind {
 
   /// Нет доступных серверов.
   noNodes,
-
-  /// Подпись подписки невалидна.
-  signature,
-
-  /// Проблема с ключами (не заданы/некорректны).
-  key,
-
-  /// Некорректный vpn:// URL.
-  url,
 }
 
 /// Исключение парсинга/валидации подписки.
@@ -201,83 +190,5 @@ class SubscriptionParser {
       branding: subscription.branding,
       cabinet: subscription.cabinet,
     );
-  }
-
-  /// Проверяет подпись и расшифровывает vpn://-подписку, затем парсит.
-  ///
-  /// [ed25519PublicKey] — 32 байта публичного ключа (приоритетно);
-  /// [hmacKey] — симметричный HMAC-ключ; [aesKey] — 32 байта shared secret.
-  ///
-  /// Семантика подписей (по контракту ФОРМАТ_API_ПОДПИСОК.md):
-  /// - Ed25519 подписывает **сырой ciphertext** (`data` без Base64);
-  /// - HMAC-SHA256 подписывает base64-строку `data`.
-  ///
-  /// Throws: [SubscriptionParseException] при провале подписи,
-  /// расшифровки или валидации.
-  static Future<Subscription> parseVpnUrl(
-    String vpnUrl, {
-    List<int>? ed25519PublicKey,
-    List<int>? hmacKey,
-    List<int>? aesKey,
-  }) async {
-    final payload = VpnSubscriptionUrl.parse(vpnUrl);
-    if (payload == null) {
-      throw const SubscriptionParseException(
-        'Некорректный vpn:// URL подписки',
-        SubscriptionParseErrorKind.url,
-      );
-    }
-
-    try {
-      // Подпись проверяется ДО расшифровки (fail fast, защита от подмены).
-      final signature = VpnSubscriptionUrl.decodeBase64(payload.sig);
-      var signatureValid = false;
-
-      if (ed25519PublicKey != null) {
-        signatureValid = await SubscriptionSignatureVerifier.verifyEd25519(
-          message: VpnSubscriptionUrl.decodeBase64(payload.data),
-          signature: signature,
-          publicKey: ed25519PublicKey,
-        );
-      } else if (hmacKey != null) {
-        signatureValid = SubscriptionSignatureVerifier.verifyHmac(
-          message: utf8.encode(payload.data),
-          signature: signature,
-          key: hmacKey,
-        );
-      } else {
-        throw const SubscriptionParseException(
-          'Не задан ключ проверки подписи',
-          SubscriptionParseErrorKind.key,
-        );
-      }
-      if (!signatureValid) {
-        throw const SubscriptionParseException(
-          'Подпись подписки невалидна',
-          SubscriptionParseErrorKind.signature,
-        );
-      }
-
-      if (aesKey == null) {
-        throw const SubscriptionParseException(
-          'Не задан ключ расшифровки',
-          SubscriptionParseErrorKind.key,
-        );
-      }
-
-      final rawJson = await VpnSubscriptionUrl.decryptData(
-        dataBase64: payload.data,
-        key: aesKey,
-      );
-      return parse(rawJson);
-    } on SubscriptionParseException {
-      rethrow;
-    } on VpnSubscriptionUrlException catch (e) {
-      // Ошибки Base64/расшифровки связаны с ключами, а не с данными.
-      throw SubscriptionParseException(
-        e.message,
-        SubscriptionParseErrorKind.key,
-      );
-    }
   }
 }

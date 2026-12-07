@@ -1,13 +1,15 @@
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../design_system/theme/app_colors.dart';
-import '../../../../design_system/theme/app_palette.dart';
-import '../../../../design_system/typography/app_typography.dart';
+import '../../../design_system/theme/app_colors.dart';
+import '../../../design_system/theme/app_palette.dart';
+import '../../../design_system/typography/app_typography.dart';
 import '../models/provider_cabinet.dart';
 
-/// Карточка провайдера (`provider_custom_cards`): заголовок, подзаголовок
-/// и опциональное копирование значения (реферальный код).
+/// Действенная карточка провайдера (`provider_custom_cards`): заголовок,
+/// подзаголовок и копирование значения (реферальный код).
+///
+/// В стиле остальных плашек профиля: одна рамка, без тени и без вложений.
 class ProviderCardTile extends StatelessWidget {
   /// Создаёт карточку.
   const ProviderCardTile({
@@ -25,34 +27,61 @@ class ProviderCardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final textPrimary = context.palette.textPrimary;
-    final textSecondary = context.palette.textSecondary;
+    final palette = context.palette;
+    final scheme = Theme.of(context).colorScheme;
 
-    return Card(
-      color: context.palette.surface,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: ListTile(
-        leading: const Icon(
-          Icons.card_giftcard_outlined,
-          color: AppColors.accentWarm,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Material(
+        color: scheme.onSurface.withOpacity(0.03),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: scheme.outlineVariant.withOpacity(0.5)),
         ),
-        title: Text(
-          card.title,
-          style: AppTypography.labelMedium.copyWith(color: textPrimary),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onCopy,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.card_giftcard_outlined,
+                    color: AppColors.accentWarm,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          card.title,
+                          style: AppTypography.labelMedium
+                              .copyWith(color: palette.textPrimary),
+                        ),
+                        if (card.subtitle != null)
+                          Text(
+                            card.subtitle!,
+                            style: AppTypography.caption
+                                .copyWith(color: palette.textSecondary),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (onCopy != null)
+                    IconButton(
+                      icon: const Icon(Icons.copy_rounded, size: 20),
+                      tooltip: l10n.subTooltipCopy,
+                      onPressed: onCopy,
+                    ),
+                ],
+              ),
+            ),
+          ),
         ),
-        subtitle: card.subtitle == null
-            ? null
-            : Text(
-                card.subtitle!,
-                style: AppTypography.caption.copyWith(color: textSecondary),
-              ),
-        trailing: onCopy == null
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.copy),
-                tooltip: l10n.subTooltipCopy,
-                onPressed: onCopy,
-              ),
       ),
     );
   }

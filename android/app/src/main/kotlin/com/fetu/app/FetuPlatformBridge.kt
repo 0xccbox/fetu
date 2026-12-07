@@ -80,7 +80,8 @@ class FetuPlatformBridge(
             vpnService = vpnService,
             snapshot = snapshot,
             logWarn = { message -> Log.w(TAG, message) },
-            logError = { message, error -> Log.e(TAG, message, error) },
+            // Не передаём Throwable в Log.e: стектрейс печатает e.message с системными деталями.
+            logError = { message, error -> Log.e(TAG, "$message: ${error.javaClass.simpleName}") },
         ) ?: throw IllegalStateException("VpnService.Builder.establish() returned null")
         onTunOpened(pfd)
 
@@ -165,6 +166,12 @@ class FetuPlatformBridge(
             }
         }
 
+        // L-8 (известное ограничение, не баг приложения): на Android 11+ SELinux запрещает
+        // обычным приложениям netlink_route_socket bind, поэтому в logcat каждые ~3-6 с
+        // появляется `avc: denied { bind } ... netlink_route_socket` от com.fetu.app.
+        // Ядро sing-box пытается слушать netlink сам; мы подменяем это мониторингом
+        // через ConnectivityManager (NetworkCallback ниже), так что функционал не страдает,
+        // а шум AVC на нашей стороне не устраним.
         // Следим только за физическими сетями (NOT_VPN): registerDefaultNetworkCallback
         // при старте туннеля присылает сам VPN-интерфейс (tun0/tun1) и создаёт петлю.
         val request = NetworkRequest.Builder()

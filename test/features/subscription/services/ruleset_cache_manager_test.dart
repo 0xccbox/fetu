@@ -47,7 +47,7 @@ void main() {
             bytes: bytesOf([10, 20]),
             etag: 'e1',
           );
-      await manager().fetch(id: 'test', url: 'u');
+      await manager().fetch(id: 'test', url: 'https://u');
 
       var seenEtag = 'not-set';
       fetcherImpl = (url, etag) async {
@@ -55,7 +55,7 @@ void main() {
         return const RuleSetDownload(statusCode: 304);
       };
 
-      final result = await manager().fetch(id: 'test', url: 'u');
+      final result = await manager().fetch(id: 'test', url: 'https://u');
 
       expect(seenEtag, 'e1', reason: 'условный запрос по If-None-Match');
       expect(result.status, RuleSetFetchStatus.notModified);
@@ -69,17 +69,17 @@ void main() {
             etag: 'e1',
           );
       final warm = manager();
-      await warm.fetch(id: 'test', url: 'u');
+      await warm.fetch(id: 'test', url: 'https://u');
 
       fetcherImpl = (_, __) async => null;
-      final lkg = await warm.fetch(id: 'test', url: 'u');
+      final lkg = await warm.fetch(id: 'test', url: 'https://u');
 
       expect(lkg.status, RuleSetFetchStatus.lkgFallback);
       expect(lkg.isAvailable, isTrue);
       expect(lkg.error, isNotNull);
       expect(lkg.ruleSet!.bytes, bytesOf([7]));
 
-      final cold = await manager().fetch(id: 'other', url: 'u');
+      final cold = await manager().fetch(id: 'other', url: 'https://u');
       expect(cold.status, RuleSetFetchStatus.failed);
       expect(cold.isAvailable, isFalse);
     });
@@ -91,7 +91,7 @@ void main() {
             etag: 'good',
           );
       final warm = manager();
-      final first = await warm.fetch(id: 'test', url: 'u');
+      final first = await warm.fetch(id: 'test', url: 'https://u');
       final goodSha = first.ruleSet!.sha256;
 
       fetcherImpl = (url, etag) async => RuleSetDownload(
@@ -101,7 +101,7 @@ void main() {
           );
       final result = await warm.fetch(
         id: 'test',
-        url: 'u',
+        url: 'https://u',
         expectedSha256: goodSha,
       );
 
@@ -120,7 +120,7 @@ void main() {
             etag: 'big',
           );
 
-      final result = await manager().fetch(id: 'test', url: 'u');
+      final result = await manager().fetch(id: 'test', url: 'https://u');
 
       expect(result.status, RuleSetFetchStatus.failed);
       expect(result.error, contains('лимит'));
@@ -133,10 +133,10 @@ void main() {
             bytes: bytesOf([3, 3, 3]),
             etag: 'e9',
           );
-      await manager().fetch(id: 'persist', url: 'u');
+      await manager().fetch(id: 'persist', url: 'https://u');
 
       fetcherImpl = (_, __) async => null;
-      final restored = await manager().fetch(id: 'persist', url: 'u');
+      final restored = await manager().fetch(id: 'persist', url: 'https://u');
 
       expect(restored.status, RuleSetFetchStatus.lkgFallback);
       expect(restored.ruleSet!.bytes, bytesOf([3, 3, 3]));
@@ -149,7 +149,7 @@ void main() {
             etag: 'e',
           );
       final warm = manager();
-      await warm.fetch(id: 'test', url: 'u');
+      await warm.fetch(id: 'test', url: 'https://u');
 
       expect((await warm.cachedSet('test'))?.bytes, bytesOf([5]));
 
@@ -168,7 +168,7 @@ void main() {
             etag: 'fresh',
           );
 
-      final result = await manager().fetch(id: 'broken', url: 'u');
+      final result = await manager().fetch(id: 'broken', url: 'https://u');
 
       expect(result.status, RuleSetFetchStatus.updated);
       expect(result.ruleSet!.bytes, bytesOf([8]));

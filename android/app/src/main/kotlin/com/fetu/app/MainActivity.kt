@@ -463,7 +463,15 @@ class MainActivity : FlutterActivity() {
             val intent = Intent(this, FetuVpnService::class.java).apply {
                 this.action = action
                 if (config != null) {
-                    putExtra(FetuVpnService.EXTRA_CONFIG, config)
+                    // L-2: большой конфиг не кладём в Binder-extra (TransactionTooLargeException),
+                    // а передаём через зашифрованное staging-хранилище.
+                    if (FetuVpnSupport.shouldStageConfig(config) &&
+                        TunnelConfigVault.staging(applicationContext).save(config, null)
+                    ) {
+                        putExtra(FetuVpnService.EXTRA_CONFIG_STAGED, true)
+                    } else {
+                        putExtra(FetuVpnService.EXTRA_CONFIG, config)
+                    }
                 }
                 if (session != null) {
                     putExtra(FetuVpnService.EXTRA_SESSION, session)

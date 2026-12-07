@@ -114,7 +114,7 @@ class SingBoxRoutingBuilder {
             r.enabled && r.type.isDomainBased && r.action == RuleAction.block,
       );
       for (final rawRule
-          in RuleEngine.buildRouteRules(blockDomainRules.toList())) {
+          in RuleEngine.buildRouteRulesCapped(blockDomainRules.toList())) {
         final matcher = Map<String, dynamic>.from(rawRule)
           ..remove('outbound')
           ..remove('action');
@@ -135,7 +135,7 @@ class SingBoxRoutingBuilder {
         )
         .toList();
     for (final rule in userDomainRules) {
-      final rawList = RuleEngine.buildRouteRules([rule]);
+      final rawList = RuleEngine.buildRouteRulesCapped([rule]);
       if (rawList.isEmpty) continue;
       final matcher = Map<String, dynamic>.from(rawList.first)
         ..remove('outbound')
@@ -171,7 +171,7 @@ class SingBoxRoutingBuilder {
           (r) => r.enabled && r.type.isDomainBased && r.action == targetAction,
         )
         .toList();
-    for (final rawRule in RuleEngine.buildRouteRules(packDomainRules)) {
+    for (final rawRule in RuleEngine.buildRouteRulesCapped(packDomainRules)) {
       final matcher = Map<String, dynamic>.from(rawRule)
         ..remove('outbound')
         ..remove('action');
@@ -362,7 +362,7 @@ class SingBoxRoutingBuilder {
           'action': 'reject',
         },
       // Слой 1 (высший приоритет): личные правила пользователя.
-      ...RuleEngine.buildRouteRules(userRules),
+      ...RuleEngine.buildRouteRulesCapped(userRules),
       // Домены подписки всегда идут напрямую, чтобы обновление не ломалось через туннель.
       if (bypassDomains.isNotEmpty)
         {
@@ -375,7 +375,7 @@ class SingBoxRoutingBuilder {
       else if (strictIsolation)
         const {'ip_is_private': true, 'action': 'reject'},
       // Слой 2: активные пакеты и дополнительные инлайн-правила.
-      ...RuleEngine.buildRouteRules([...packRules, ...effectiveExtra]),
+      ...RuleEngine.buildRouteRulesCapped([...packRules, ...effectiveExtra]),
       // Слой 2 (бинарный): локальные `.srs`-наборы.
       for (final ref in allRuleSets)
         {

@@ -209,7 +209,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsQuickTileSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Включение VPN одним нажатием из быстрых настроек'**
+  /// **'Включать VPN из быстрых настроек'**
   String get settingsQuickTileSubtitle;
 
   /// No description provided for @settingsNotificationsOn.
@@ -323,7 +323,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAutostartSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Запуск в фоне в оболочке устройства'**
+  /// **'Разрешить запуск в фоне'**
   String get settingsAutostartSubtitle;
 
   /// No description provided for @settingsAutostartConfigure.
@@ -740,12 +740,6 @@ abstract class AppLocalizations {
   /// **'Режим'**
   String get settingsModeLabel;
 
-  /// No description provided for @settingsAboutDetails.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сетевое ядро sing-box с поддержкой Hysteria 2, VLESS и AmneziaWG'**
-  String get settingsAboutDetails;
-
   /// No description provided for @themeModeLight.
   ///
   /// In ru, this message translates to:
@@ -805,6 +799,60 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'О приложении'**
   String get settingsSectionAbout;
+
+  /// No description provided for @settingsGroupAppearance.
+  ///
+  /// In ru, this message translates to:
+  /// **'Внешний вид'**
+  String get settingsGroupAppearance;
+
+  /// No description provided for @settingsGroupConnection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть и подключение'**
+  String get settingsGroupConnection;
+
+  /// No description provided for @settingsGroupConnectionHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автоподключение, DNS, подписки'**
+  String get settingsGroupConnectionHint;
+
+  /// No description provided for @settingsGroupProtection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита и приватность'**
+  String get settingsGroupProtection;
+
+  /// No description provided for @settingsGroupProtectionHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Kill Switch, изоляция, IPv6'**
+  String get settingsGroupProtectionHint;
+
+  /// No description provided for @settingsGroupRouting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маршруты'**
+  String get settingsGroupRouting;
+
+  /// No description provided for @settingsGroupSystem.
+  ///
+  /// In ru, this message translates to:
+  /// **'Система'**
+  String get settingsGroupSystem;
+
+  /// No description provided for @settingsGroupSystemHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомления, плитка, энергосбережение'**
+  String get settingsGroupSystemHint;
+
+  /// No description provided for @settingsGroupSystemDesktopHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автозапуск при входе'**
+  String get settingsGroupSystemDesktopHint;
 
   /// No description provided for @settingsVersion.
   ///
@@ -1664,6 +1712,24 @@ abstract class AppLocalizations {
   /// **'Выберите подписку для телевизора или вставьте отдельный ключ.'**
   String get subTvSendHint;
 
+  /// No description provided for @subTvTargetAddress.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес ТВ: {address}'**
+  String subTvTargetAddress(String address);
+
+  /// No description provided for @subTvTargetPublicWarning.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот адрес не из вашей домашней сети. Отправляйте, только если уверены, что это ваш ТВ.'**
+  String get subTvTargetPublicWarning;
+
+  /// No description provided for @subImportLinkLookalikeWarning.
+  ///
+  /// In ru, this message translates to:
+  /// **'Внимание: в адресе необычные символы, он может подделывать другой сайт. Добавляйте, только если доверяете источнику.'**
+  String get subImportLinkLookalikeWarning;
+
   /// No description provided for @subTvSendOtherUrl.
   ///
   /// In ru, this message translates to:
@@ -1805,7 +1871,7 @@ abstract class AppLocalizations {
   /// No description provided for @subUrlScheme.
   ///
   /// In ru, this message translates to:
-  /// **'Поддерживаются https:// и vpn:// ссылки'**
+  /// **'Поддерживаются https:// ссылки'**
   String get subUrlScheme;
 
   /// No description provided for @accountPlanNotSpecified.
@@ -2321,8 +2387,62 @@ abstract class AppLocalizations {
   /// No description provided for @routingSectionMode.
   ///
   /// In ru, this message translates to:
-  /// **'Режим работы'**
+  /// **'Что идёт через VPN?'**
   String get routingSectionMode;
+
+  /// No description provided for @routingTabApps.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложения'**
+  String get routingTabApps;
+
+  /// No description provided for @routingTabSites.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сайты'**
+  String get routingTabSites;
+
+  /// No description provided for @routingTabLists.
+  ///
+  /// In ru, this message translates to:
+  /// **'Списки'**
+  String get routingTabLists;
+
+  /// No description provided for @routingAppsHintExcept.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите приложения, которые пойдут напрямую или будут заблокированы. Остальные — по режиму.'**
+  String get routingAppsHintExcept;
+
+  /// No description provided for @routingAppsHintOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите приложения, которые пойдут через VPN. Остальные — напрямую.'**
+  String get routingAppsHintOnly;
+
+  /// No description provided for @routingSitesHintExcept.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверьте сайт и решите, как он пойдёт: напрямую, через VPN или заблокирован.'**
+  String get routingSitesHintExcept;
+
+  /// No description provided for @routingSitesHintOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавьте сайты, которые должны идти через VPN. Остальные — напрямую.'**
+  String get routingSitesHintOnly;
+
+  /// No description provided for @routingSummaryExceptions.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исключений: {count}'**
+  String routingSummaryExceptions(int count);
+
+  /// No description provided for @routingStrictNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Строгая изоляция включена: весь трафик идёт через VPN независимо от режима.'**
+  String get routingStrictNote;
 
   /// No description provided for @routingModeGlobalTitle.
   ///
@@ -2333,49 +2453,49 @@ abstract class AppLocalizations {
   /// No description provided for @routingModeGlobalDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Максимальная приватность, без исключений'**
+  /// **'Весь интернет под защитой'**
   String get routingModeGlobalDesc;
 
   /// No description provided for @routingModeSmartTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Умный доступ'**
+  /// **'Всё, кроме местного'**
   String get routingModeSmartTitle;
 
   /// No description provided for @routingModeSmartDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Местные сайты и банки — напрямую, остальное через VPN'**
+  /// **'Банки и местные сайты — напрямую'**
   String get routingModeSmartDesc;
 
   /// No description provided for @routingModeSelectiveTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Только выбранные'**
+  /// **'Только выбранное'**
   String get routingModeSelectiveTitle;
 
   /// No description provided for @routingModeSelectiveDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Всё напрямую, через VPN — только выбранное'**
+  /// **'Через VPN — только то, что отметите вы'**
   String get routingModeSelectiveDesc;
 
   /// No description provided for @routingModeGlobalShort.
   ///
   /// In ru, this message translates to:
-  /// **'Весь VPN'**
+  /// **'Всё'**
   String get routingModeGlobalShort;
 
   /// No description provided for @routingModeSmartShort.
   ///
   /// In ru, this message translates to:
-  /// **'Умный'**
+  /// **'Кроме местного'**
   String get routingModeSmartShort;
 
   /// No description provided for @routingModeSelectiveShort.
   ///
   /// In ru, this message translates to:
-  /// **'Выборочный'**
+  /// **'Выбранное'**
   String get routingModeSelectiveShort;
 
   /// No description provided for @routingSectionPacks.
@@ -2807,7 +2927,7 @@ abstract class AppLocalizations {
   /// No description provided for @appNameFull.
   ///
   /// In ru, this message translates to:
-  /// **'Fetu VPN'**
+  /// **'Fetu'**
   String get appNameFull;
 
   /// No description provided for @settingsAboutCoreTitle.
@@ -2822,11 +2942,23 @@ abstract class AppLocalizations {
   /// **'Протоколы'**
   String get settingsAboutProtocolsTitle;
 
-  /// No description provided for @settingsAboutArchitectureTitle.
+  /// No description provided for @aboutTermsTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Архитектура'**
-  String get settingsAboutArchitectureTitle;
+  /// **'Условия использования'**
+  String get aboutTermsTitle;
+
+  /// No description provided for @aboutPrivacyTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Политика конфиденциальности'**
+  String get aboutPrivacyTitle;
+
+  /// No description provided for @aboutLicensesTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Лицензии открытого кода'**
+  String get aboutLicensesTitle;
 
   /// No description provided for @networkKindWifi.
   ///
@@ -2987,7 +3119,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSubAutoUpdateSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Автопроверка серверов всех подписок'**
+  /// **'Список серверов обновляется сам'**
   String get settingsSubAutoUpdateSubtitle;
 
   /// No description provided for @subAutoUpdateAutoShort.
@@ -3191,7 +3323,7 @@ abstract class AppLocalizations {
   /// No description provided for @killSwitchBannerSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Интернет перекрыт после сбоя туннеля, чтобы реальный IP не утёк наружу. Переподключитесь или отключите защиту.'**
+  /// **'Интернет отключён после сбоя VPN, чтобы не утёк реальный IP. Переподключитесь или отключите защиту.'**
   String get killSwitchBannerSubtitle;
 
   /// No description provided for @killSwitchBannerUnlockAction.
@@ -3203,19 +3335,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Kill Switch (защита от утечек)'**
+  /// **'Kill Switch'**
   String get settingsKillSwitchTitle;
 
   /// No description provided for @settingsKillSwitchSubtitleSimple.
   ///
   /// In ru, this message translates to:
-  /// **'Перекроет интернет, если VPN неожиданно упадёт или зависнет'**
+  /// **'Отключит интернет, если VPN упадёт'**
   String get settingsKillSwitchSubtitleSimple;
 
   /// No description provided for @settingsKillSwitchSubtitleAdvanced.
   ///
   /// In ru, this message translates to:
-  /// **'Удерживает блокирующий TUN/WFP даже при падении ядра или сбое проверки трафика'**
+  /// **'Блокирует весь трафик при сбое VPN'**
   String get settingsKillSwitchSubtitleAdvanced;
 
   /// No description provided for @settingsKillSwitchToggleTitle.
@@ -3227,13 +3359,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchToggleHintSimple.
   ///
   /// In ru, this message translates to:
-  /// **'Перекроет интернет при обрыве или зависании VPN, чтобы реальный IP и DNS не утекли. Для обычной сети без VPN отключите защиту или нажмите «Отключиться».'**
+  /// **'Если VPN оборвётся, интернет отключится — реальный IP и DNS не утекут. Без VPN отключите защиту.'**
   String get settingsKillSwitchToggleHintSimple;
 
   /// No description provided for @settingsKillSwitchToggleHintAdvanced.
   ///
   /// In ru, this message translates to:
-  /// **'Удерживает блокирующий TUN/WFP при падении ядра или сбое 204-зонда, защищая реальный IP и DNS от утечек.'**
+  /// **'При сбое VPN весь трафик блокируется, реальный IP и DNS не утекают.'**
   String get settingsKillSwitchToggleHintAdvanced;
 
   /// No description provided for @networkRoamingCaptiveAutoPauseTitle.
@@ -3245,7 +3377,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkRoamingCaptiveAutoPauseDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Временно ставить VPN на паузу на отельных и кафе-порталах и автоматически возвращать после входа'**
+  /// **'VPN встанет на паузу на портале входа в Wi-Fi и вернётся сам'**
   String get networkRoamingCaptiveAutoPauseDesc;
 
   /// No description provided for @captiveBannerTitle.
@@ -3305,7 +3437,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDnsSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Защита от слежки, рекламы и выбор DNS с резервом'**
+  /// **'Защита от слежки и рекламы'**
   String get settingsDnsSubtitle;
 
   /// No description provided for @dnsSheetTitle.
@@ -3869,13 +4001,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDesktopAutostartTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Запуск при входе в систему'**
+  /// **'Автозапуск'**
   String get settingsDesktopAutostartTitle;
 
   /// No description provided for @settingsDesktopAutostartSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Запускать Fetu после входа; крестик сворачивает окно в трей'**
+  /// **'Старт при входе; закрытие — в трей'**
   String get settingsDesktopAutostartSubtitle;
 
   /// No description provided for @settingsDesktopAutostartFailed.
@@ -4067,31 +4199,31 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLanBypassTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Обход локальной сети (LAN)'**
+  /// **'Локальная сеть'**
   String get settingsLanBypassTitle;
 
   /// No description provided for @settingsLanBypassSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Прямой доступ к роутеру, принтерам и локальным устройствам'**
+  /// **'Роутер и принтер — напрямую, без VPN'**
   String get settingsLanBypassSubtitle;
 
   /// No description provided for @settingsIpv6Title.
   ///
   /// In ru, this message translates to:
-  /// **'Поддержка IPv6'**
+  /// **'IPv6'**
   String get settingsIpv6Title;
 
   /// No description provided for @settingsIpv6SubtitleSimple.
   ///
   /// In ru, this message translates to:
-  /// **'Включайте только при наличии IPv6 у провайдера; по умолчанию заблокирован'**
+  /// **'Включайте, если IPv6 есть у провайдера'**
   String get settingsIpv6SubtitleSimple;
 
   /// No description provided for @settingsIpv6SubtitleAdvanced.
   ///
   /// In ru, this message translates to:
-  /// **'Разрешить IPv6 DNS (`prefer_ipv4`); выкл — только `ipv4_only`'**
+  /// **'Выкл — только IPv4, без утечек IPv6'**
   String get settingsIpv6SubtitleAdvanced;
 
   /// No description provided for @settingsAutoConnectTitle.
@@ -4103,7 +4235,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAutoConnectSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Автозапуск VPN при входе или в чужом Wi-Fi'**
+  /// **'Включать VPN автоматически'**
   String get settingsAutoConnectSubtitle;
 
   /// No description provided for @settingsAutoConnectOff.
@@ -4139,7 +4271,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAutoConnectLaunchHint.
   ///
   /// In ru, this message translates to:
-  /// **'Сразу подключаться к последнему или лучшему серверу'**
+  /// **'Сразу подключаться к последнему серверу'**
   String get settingsAutoConnectLaunchHint;
 
   /// No description provided for @settingsAutoConnectUntrustedTitle.
@@ -4151,7 +4283,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAutoConnectUntrustedHint.
   ///
   /// In ru, this message translates to:
-  /// **'Включать VPN при входе в Wi-Fi, не отмеченный как доверенный'**
+  /// **'VPN включится в любом незнакомом Wi-Fi'**
   String get settingsAutoConnectUntrustedHint;
 
   /// No description provided for @networkRoamingTrustedHint.
@@ -4193,7 +4325,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAppsSplitSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Какие приложения идут через VPN, а какие напрямую'**
+  /// **'Какие приложения идут через VPN'**
   String get settingsAppsSplitSubtitle;
 
   /// No description provided for @settingsAppsSplitCount.
@@ -4247,13 +4379,13 @@ abstract class AppLocalizations {
   /// No description provided for @appsPickerStateDefault.
   ///
   /// In ru, this message translates to:
-  /// **'По общим правилам'**
+  /// **'По режиму'**
   String get appsPickerStateDefault;
 
   /// No description provided for @appsPickerActionProxy.
   ///
   /// In ru, this message translates to:
-  /// **'VPN'**
+  /// **'Через VPN'**
   String get appsPickerActionProxy;
 
   /// No description provided for @appsPickerActionDirect.
@@ -4295,13 +4427,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsStrictIsolationSubtitleSimple.
   ///
   /// In ru, this message translates to:
-  /// **'Защита от утечек IP, DNS, WebRTC и смены сервера'**
+  /// **'Максимум защиты: ничего мимо VPN'**
   String get settingsStrictIsolationSubtitleSimple;
 
   /// No description provided for @settingsStrictIsolationSubtitleAdvanced.
   ///
   /// In ru, this message translates to:
-  /// **'Global + remote-dns, блок LAN/STUN-портов, авто-Kill Switch и IP Pinning'**
+  /// **'Весь трафик через VPN, без исключений'**
   String get settingsStrictIsolationSubtitleAdvanced;
 
   /// No description provided for @strictIsolationStatusActive.
@@ -4319,109 +4451,133 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationToggleTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Режим строгой изоляции'**
+  /// **'Только через VPN'**
   String get strictIsolationToggleTitle;
 
-  /// No description provided for @strictIsolationToggleHintSimple.
+  /// No description provided for @strictIsolationToggleHint.
   ///
   /// In ru, this message translates to:
-  /// **'Отключает исключения, включает Kill Switch и следит, чтобы адрес не менялся'**
-  String get strictIsolationToggleHintSimple;
-
-  /// No description provided for @strictIsolationToggleHintAdvanced.
-  ///
-  /// In ru, this message translates to:
-  /// **'Global без direct-исключений, 100% remote-dns, блок STUN/UDP (3478, 5349, 19302–19305), IPv4-only'**
-  String get strictIsolationToggleHintAdvanced;
+  /// **'Весь интернет идёт через VPN, без исключений'**
+  String get strictIsolationToggleHint;
 
   /// No description provided for @strictIsolationBlockLanTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Блокировать локальную сеть'**
+  /// **'Закрыть домашнюю сеть'**
   String get strictIsolationBlockLanTitle;
 
   /// No description provided for @strictIsolationBlockLanHint.
   ///
   /// In ru, this message translates to:
-  /// **'Закрывает mDNS, SSDP и локальный DNS роутера'**
+  /// **'Приложения не увидят роутер и устройства в Wi-Fi'**
   String get strictIsolationBlockLanHint;
 
   /// No description provided for @strictIsolationPinIpTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Удерживать выходной IP'**
+  /// **'Следить за адресом'**
   String get strictIsolationPinIpTitle;
 
   /// No description provided for @strictIsolationPinIpHint.
   ///
   /// In ru, this message translates to:
-  /// **'Блокирует сеть при неожиданной смене адреса или страны'**
+  /// **'Если адрес VPN неожиданно сменится, интернет остановится'**
   String get strictIsolationPinIpHint;
 
-  /// No description provided for @strictIsolationExitLabel.
+  /// No description provided for @strictIsolationStatusOffTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Выход туннеля'**
-  String get strictIsolationExitLabel;
+  /// **'Изоляция выключена'**
+  String get strictIsolationStatusOffTitle;
 
-  /// No description provided for @strictIsolationExitChecking.
+  /// No description provided for @strictIsolationStatusOffHint.
   ///
   /// In ru, this message translates to:
-  /// **'Проверяем…'**
-  String get strictIsolationExitChecking;
+  /// **'Включите, чтобы защита заработала'**
+  String get strictIsolationStatusOffHint;
 
-  /// No description provided for @strictIsolationExitUnavailable.
+  /// No description provided for @strictIsolationStatusWaitingTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Не проверен'**
-  String get strictIsolationExitUnavailable;
+  /// **'Ждём подключения'**
+  String get strictIsolationStatusWaitingTitle;
 
-  /// No description provided for @strictIsolationExitConnectHint.
+  /// No description provided for @strictIsolationStatusWaitingHint.
   ///
   /// In ru, this message translates to:
-  /// **'Подключите VPN'**
-  String get strictIsolationExitConnectHint;
+  /// **'Подключитесь к VPN — защита включится сама'**
+  String get strictIsolationStatusWaitingHint;
 
-  /// No description provided for @strictIsolationEnvLabel.
+  /// No description provided for @strictIsolationStatusCheckingTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Окружение'**
-  String get strictIsolationEnvLabel;
+  /// **'Проверяем защиту…'**
+  String get strictIsolationStatusCheckingTitle;
 
-  /// No description provided for @strictIsolationEnvMatches.
+  /// No description provided for @strictIsolationStatusCheckingHint.
   ///
   /// In ru, this message translates to:
-  /// **'Совпадает ({offset})'**
-  String strictIsolationEnvMatches(String offset);
+  /// **'Это займёт пару секунд'**
+  String get strictIsolationStatusCheckingHint;
 
-  /// No description provided for @strictIsolationEnvTzMismatch.
+  /// No description provided for @strictIsolationStatusOkTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Часовой пояс {offset} отличается'**
-  String strictIsolationEnvTzMismatch(String offset);
+  /// **'Всё работает'**
+  String get strictIsolationStatusOkTitle;
 
-  /// No description provided for @strictIsolationEnvLangMismatch.
+  /// No description provided for @strictIsolationStatusOkHint.
   ///
   /// In ru, this message translates to:
-  /// **'Язык отличается'**
-  String get strictIsolationEnvLangMismatch;
+  /// **'Ваш адрес скрыт · {exit}'**
+  String strictIsolationStatusOkHint(String exit);
 
-  /// No description provided for @strictIsolationEnvDatacenter.
+  /// No description provided for @strictIsolationStatusWarnTitle.
   ///
   /// In ru, this message translates to:
-  /// **'IP дата-центра'**
-  String get strictIsolationEnvDatacenter;
+  /// **'Работает, но есть нюанс'**
+  String get strictIsolationStatusWarnTitle;
 
-  /// No description provided for @strictIsolationEnvResidential.
+  /// No description provided for @strictIsolationStatusWarnDeviceHint.
   ///
   /// In ru, this message translates to:
-  /// **'Чистый / ISP IP'**
-  String get strictIsolationEnvResidential;
+  /// **'Время или язык телефона не совпадают со страной VPN'**
+  String get strictIsolationStatusWarnDeviceHint;
+
+  /// No description provided for @strictIsolationStatusWarnDatacenterHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес VPN принадлежит дата-центру, а не дому'**
+  String get strictIsolationStatusWarnDatacenterHint;
+
+  /// No description provided for @strictIsolationStatusUnverifiedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось проверить'**
+  String get strictIsolationStatusUnverifiedTitle;
+
+  /// No description provided for @strictIsolationStatusUnverifiedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите, чтобы проверить ещё раз'**
+  String get strictIsolationStatusUnverifiedHint;
+
+  /// No description provided for @strictIsolationStatusMismatchTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес изменился'**
+  String get strictIsolationStatusMismatchTitle;
+
+  /// No description provided for @strictIsolationStatusMismatchHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Интернет остановлен — подтвердите новый адрес'**
+  String get strictIsolationStatusMismatchHint;
 
   /// No description provided for @strictIsolationVerifyNow.
   ///
   /// In ru, this message translates to:
-  /// **'Проверить выход сейчас'**
+  /// **'Проверить ещё раз'**
   String get strictIsolationVerifyNow;
 
   /// No description provided for @strictIsolationNoKillSwitchTitle.
@@ -4477,6 +4633,258 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Подтвердить новый адрес'**
   String get strictIsolationConfirmNewExit;
+
+  /// No description provided for @cabinetStatusActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Активна'**
+  String get cabinetStatusActive;
+
+  /// No description provided for @cabinetStatusExpired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Истекла'**
+  String get cabinetStatusExpired;
+
+  /// No description provided for @cabinetStatusTrial.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пробный период'**
+  String get cabinetStatusTrial;
+
+  /// No description provided for @cabinetStatusLimited.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ограничена'**
+  String get cabinetStatusLimited;
+
+  /// No description provided for @cabinetStatusDisabled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отключена'**
+  String get cabinetStatusDisabled;
+
+  /// No description provided for @cabinetMetricTraffic.
+  ///
+  /// In ru, this message translates to:
+  /// **'Трафик'**
+  String get cabinetMetricTraffic;
+
+  /// No description provided for @cabinetMetricDevices.
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройства'**
+  String get cabinetMetricDevices;
+
+  /// No description provided for @cabinetMetricExpires.
+  ///
+  /// In ru, this message translates to:
+  /// **'Действует до'**
+  String get cabinetMetricExpires;
+
+  /// No description provided for @cabinetGroupCabinet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кабинет и бот'**
+  String get cabinetGroupCabinet;
+
+  /// No description provided for @cabinetGroupSupport.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поддержка'**
+  String get cabinetGroupSupport;
+
+  /// No description provided for @cabinetGroupSocial.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мы в соцсетях'**
+  String get cabinetGroupSocial;
+
+  /// No description provided for @cabinetGroupDocs.
+  ///
+  /// In ru, this message translates to:
+  /// **'Документы'**
+  String get cabinetGroupDocs;
+
+  /// No description provided for @cabinetGroupOther.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылки'**
+  String get cabinetGroupOther;
+
+  /// No description provided for @cabinetLinkConfirmTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть внешнюю ссылку?'**
+  String get cabinetLinkConfirmTitle;
+
+  /// No description provided for @cabinetLinkConfirmBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы переходите на сайт {host}. Он откроется в браузере, не в Fetu. Не вводите пароли и данные карты, если не уверены в этом сайте.'**
+  String cabinetLinkConfirmBody(String host);
+
+  /// No description provided for @cabinetLinkConfirmIdn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Внимание: в адресе необычные символы — сайт может имитировать другой.'**
+  String get cabinetLinkConfirmIdn;
+
+  /// No description provided for @cabinetLinkOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть'**
+  String get cabinetLinkOpen;
+
+  /// No description provided for @cabinetDevicesTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройства'**
+  String get cabinetDevicesTitle;
+
+  /// No description provided for @cabinetDevicesEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройств пока нет'**
+  String get cabinetDevicesEmpty;
+
+  /// No description provided for @cabinetDevicesManage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Управление устройствами'**
+  String get cabinetDevicesManage;
+
+  /// No description provided for @cabinetDeviceCurrent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это устройство'**
+  String get cabinetDeviceCurrent;
+
+  /// No description provided for @cabinetDeviceLastSeen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Был в сети: {date}'**
+  String cabinetDeviceLastSeen(String date);
+
+  /// No description provided for @cabinetDeviceRename.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переименовать'**
+  String get cabinetDeviceRename;
+
+  /// No description provided for @cabinetDeviceRenameTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название устройства'**
+  String get cabinetDeviceRenameTitle;
+
+  /// No description provided for @cabinetDeviceRemove.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get cabinetDeviceRemove;
+
+  /// No description provided for @cabinetDeviceRemoveTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить устройство?'**
+  String get cabinetDeviceRemoveTitle;
+
+  /// No description provided for @cabinetDeviceRemoveBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'«{name}» потеряет доступ к VPN, а место в тарифе освободится.'**
+  String cabinetDeviceRemoveBody(String name);
+
+  /// No description provided for @cabinetDeviceAdd.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить устройство'**
+  String get cabinetDeviceAdd;
+
+  /// No description provided for @cabinetDeviceAddHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создаст отдельный ключ для телевизора или другого устройства.'**
+  String get cabinetDeviceAddHint;
+
+  /// No description provided for @cabinetDeviceIssued.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ключ создан'**
+  String get cabinetDeviceIssued;
+
+  /// No description provided for @cabinetDeviceIssuedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Откройте эту ссылку подписки на новом устройстве и никому её не показывайте.'**
+  String get cabinetDeviceIssuedHint;
+
+  /// No description provided for @cabinetDeviceCopyLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скопировать ссылку'**
+  String get cabinetDeviceCopyLink;
+
+  /// No description provided for @cabinetErrUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервис недоступен. Проверьте интернет и повторите.'**
+  String get cabinetErrUnavailable;
+
+  /// No description provided for @cabinetErrNotAllowed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Провайдер не разрешил это действие.'**
+  String get cabinetErrNotAllowed;
+
+  /// No description provided for @cabinetErrNotFound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройство не найдено — обновите список.'**
+  String get cabinetErrNotFound;
+
+  /// No description provided for @cabinetErrRateLimited.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слишком много запросов. Подождите минуту.'**
+  String get cabinetErrRateLimited;
+
+  /// No description provided for @cabinetErrNoSlot.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все места тарифа заняты. Удалите ненужное устройство.'**
+  String get cabinetErrNoSlot;
+
+  /// No description provided for @cabinetErrInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Провайдер вернул неожиданный ответ.'**
+  String get cabinetErrInvalid;
+
+  /// No description provided for @cabinetDevicePickReplace.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все места тарифа заняты. Выберите устройство, место которого получит новое'**
+  String get cabinetDevicePickReplace;
+
+  /// No description provided for @cabinetDeviceReplace.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заменить'**
+  String get cabinetDeviceReplace;
+
+  /// No description provided for @cabinetTrafficLeft.
+  ///
+  /// In ru, this message translates to:
+  /// **'Осталось {amount}'**
+  String cabinetTrafficLeft(String amount);
+
+  /// No description provided for @cabinetQuotaExhausted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Лимит исчерпан'**
+  String get cabinetQuotaExhausted;
 }
 
 class _AppLocalizationsDelegate

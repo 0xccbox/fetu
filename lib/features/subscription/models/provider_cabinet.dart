@@ -4,6 +4,8 @@ library;
 
 import 'package:meta/meta.dart';
 
+import 'cabinet_dashboard.dart';
+
 /// Информация о трафике аккаунта.
 @immutable
 class TrafficInfo {
@@ -370,7 +372,11 @@ class ProviderCabinet {
     this.customCards = const <ProviderCard>[],
     this.nodeBadges = const <NodeBadge>[],
     this.developerMeta,
+    this.dashboard,
   });
+
+  /// Дашборд профиля (cabinet, schema 1) — основной формат кабинета.
+  final CabinetDashboard? dashboard;
 
   /// Аккаунт (тариф, трафик, устройства, биллинг).
   final AccountInfo? account;
@@ -401,7 +407,8 @@ class ProviderCabinet {
 
   /// Собирает кабинет из корневых блоков контракта.
   static ProviderCabinet? fromJson(Map<String, dynamic> json) {
-    final hasAny = json['account'] != null ||
+    final hasAny = json['cabinet'] != null ||
+        json['account'] != null ||
         json['announcements'] != null ||
         json['provider_custom_cards'] != null ||
         json['node_badges_catalog'] != null ||
@@ -422,6 +429,7 @@ class ProviderCabinet {
           if (entry is Map<String, dynamic>) ProviderCard.fromJson(entry),
       ]),
       nodeBadges: _parseBadges(json['node_badges_catalog']),
+      dashboard: CabinetDashboard.fromJson(json['cabinet']),
       developerMeta: json['developer_meta'] is Map<String, dynamic>
           ? DeveloperMeta.fromJson(
               json['developer_meta'] as Map<String, dynamic>,
@@ -439,7 +447,18 @@ class ProviderCabinet {
     ]);
   }
 
+  /// Копия с другим [dashboard] (например, собранным из заголовков панели).
+  ProviderCabinet withDashboard(CabinetDashboard? value) => ProviderCabinet(
+        account: account,
+        announcements: announcements,
+        customCards: customCards,
+        nodeBadges: nodeBadges,
+        developerMeta: developerMeta,
+        dashboard: value,
+      );
+
   Map<String, dynamic> toJson() => {
+        if (dashboard != null) 'cabinet': dashboard!.toJson(),
         if (account != null) 'account': account!.toJson(),
         'announcements': [for (final a in announcements) a.toJson()],
         'provider_custom_cards': [
