@@ -13,6 +13,26 @@ import 'package:flutter/services.dart';
 
 import '../constants/notification_constants.dart';
 
+/// Метаданные установленного приложения Android для Per-App Split Tunneling.
+@immutable
+class InstalledAppInfo {
+  /// Создаёт запись приложения.
+  const InstalledAppInfo({
+    required this.packageName,
+    required this.label,
+    required this.isSystem,
+  });
+
+  /// Идентификатор пакета (`com.example.app`).
+  final String packageName;
+
+  /// Отображаемое название приложения.
+  final String label;
+
+  /// Является ли приложение системным.
+  final bool isSystem;
+}
+
 /// Итог просьбы добавить плитку в быстрые настройки.
 enum QuickTileResult {
   /// Плитка добавлена.
@@ -115,6 +135,36 @@ class AndroidShellChannel {
       _ => QuickTileResult.unsupported,
     };
   }
+
+  /// Загружает список launcher-приложений с выходом в сеть (Android).
+  Future<List<InstalledAppInfo>> getInstalledApps({
+    bool includeSystem = false,
+  }) async {
+    final raw = await _invoke<List<dynamic>>(
+      'getInstalledApps',
+      {'includeSystem': includeSystem},
+    );
+    if (raw == null) return const <InstalledAppInfo>[];
+    final apps = <InstalledAppInfo>[];
+    for (final entry in raw) {
+      if (entry is! Map) continue;
+      final pkg = entry['packageName'];
+      final label = entry['label'];
+      if (pkg is! String || pkg.isEmpty) continue;
+      apps.add(
+        InstalledAppInfo(
+          packageName: pkg,
+          label: label is String && label.isNotEmpty ? label : pkg,
+          isSystem: entry['isSystem'] == true,
+        ),
+      );
+    }
+    return List.unmodifiable(apps);
+  }
+
+  /// Загружает PNG-иконку установленного приложения по [packageName].
+  Future<Uint8List?> getAppIcon(String packageName) =>
+      _invoke<Uint8List>('getAppIcon', {'packageName': packageName});
 
   Future<T?> _invoke<T>(String method, [Map<String, Object?>? args]) async {
     final channel = _channel;

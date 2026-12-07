@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/modules/network_handover.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/sl.dart';
+import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
+import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
+import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
@@ -14,6 +18,7 @@ import 'package:fetu/features/servers/services/network_probe_service.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
 import 'package:fetu/features/servers/services/smart_node_scorer.dart';
+import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/models/subscription.dart';
@@ -30,16 +35,38 @@ Future<void> registerServerServices() async {
   final roamingController = NetworkRoamingController(
     memory: sl<NetworkProfileMemory>(),
     storage: sl<KeyValueStorage>(),
+    onMtuChanged: (mtu) async {
+      if (!sl.isRegistered<VpnConnectionService>()) return;
+      final vpn = sl<VpnConnectionService>();
+      vpn.setTunMtu(mtu);
+      if (vpn.currentState == ConnectionState.connected) {
+        await vpn.applySplitRules();
+      }
+    },
   );
   final lastServerMemory = LastServerMemory(storage: sl<KeyValueStorage>());
   await Future.wait<void>([
     () async {
       try {
         await roamingController.initialize();
-      } catch (_) {}
+      } on Object catch (e) {
+        CoreEventLog.instance.recordInitFailure('networkRoaming', e);
+      }
     }(),
-    lastServerMemory.initialize(),
+    () async {
+      try {
+        await lastServerMemory.initialize();
+      } on Object catch (e) {
+        CoreEventLog.instance.recordInitFailure('lastServerMemory', e);
+      }
+    }(),
   ]);
+  if (sl.isRegistered<VpnConnectionService>()) {
+    final initialMtu = roamingController.effectiveCurrentMtu;
+    if (initialMtu != null) {
+      sl<VpnConnectionService>().setTunMtu(initialMtu);
+    }
+  }
   sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
   sl.registerLazySingleton<PingService>(
     () => PingService(probeUrlsProvider: resolveActiveHealthCheckUrls),
@@ -109,7 +136,19 @@ Future<void> registerServerServices() async {
         unawaited(sl<CaptivePortalCoordinator>().onCaptiveCleared());
       }
     },
+    onUntrustedWifiCandidate: (snapshot) {
+      if (sl.isRegistered<AutoConnectCoordinator>()) {
+        unawaited(
+          sl<AutoConnectCoordinator>().onUntrustedWifiDetected(snapshot),
+        );
+      }
+    },
   );
+  if (sl.isRegistered<SettingsController>()) {
+    networkWatcher.setWatchWhenDisconnected(
+      sl<SettingsController>().autoConnectUntrustedWifi,
+    );
+  }
   networkWatcher.start();
   sl.registerLazySingleton<NetworkChangeWatcher>(() => networkWatcher);
 }

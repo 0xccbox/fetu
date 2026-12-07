@@ -55,6 +55,8 @@ class SingBoxRoutingBuilder {
     final servers = _buildDnsServers(routing);
     final hasFallback =
         servers.any((server) => server['tag'] == 'remote-dns-fallback');
+    final strategy =
+        (routing?.ipv6Enabled ?? false) ? 'prefer_ipv4' : 'ipv4_only';
 
     if (!splitDns) {
       final dnsRules = <Map<String, dynamic>>[
@@ -71,7 +73,7 @@ class SingBoxRoutingBuilder {
         'servers': servers,
         if (dnsRules.isNotEmpty) 'rules': dnsRules,
         'final': hasFallback ? 'remote-dns-fallback' : 'remote-dns',
-        'strategy': 'ipv4_only',
+        'strategy': strategy,
       };
     }
 
@@ -202,7 +204,7 @@ class SingBoxRoutingBuilder {
       'servers': servers,
       if (dnsRules.isNotEmpty) 'rules': dnsRules,
       'final': defaultServer,
-      'strategy': 'ipv4_only',
+      'strategy': strategy,
     };
   }
 

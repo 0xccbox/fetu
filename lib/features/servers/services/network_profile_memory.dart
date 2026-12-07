@@ -218,8 +218,10 @@ class NetworkProfileMemory {
     await _persist();
   }
 
-  /// Задаёт кастомный MTU для сети.
+  /// Задаёт кастомный размер MTU для сети (или сбрасывает при `null`).
   Future<void> setCustomMtu(String fingerprint, int? mtu) async {
+    final normalized = NetworkProfile.normalizeMtu(mtu);
+    if (mtu != null && normalized == null) return;
     await initialize();
     final existing = _profiles[fingerprint];
     final kind = _inferKind(fingerprint);
@@ -232,7 +234,7 @@ class NetworkProfileMemory {
               displayName: displayName,
               updatedAt: DateTime.now(),
             ))
-        .copyWith(customMtu: mtu);
+        .copyWith(customMtu: normalized, clearCustomMtu: normalized == null);
     _profiles[fingerprint] = profile;
     await _persist();
   }

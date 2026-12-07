@@ -89,6 +89,13 @@ func TestAPIConnectReloadDisconnect(t *testing.T) {
 	if snap.Status != statusConnected {
 		t.Fatalf("state = %+v", snap)
 	}
+	h.sup.stateMu.Lock()
+	h.sup.connectedAt = time.Now().Add(-95 * time.Second)
+	h.sup.stateMu.Unlock()
+	_ = json.Unmarshal(do(handler, "GET", "/v1/state", "", nil).Body.Bytes(), &snap)
+	if snap.DurationSeconds < 94 {
+		t.Fatalf("expected preserved connected duration >= 94s, got %d", snap.DurationSeconds)
+	}
 	if code := do(handler, "POST", "/v1/disconnect", "", nil).Code; code != http.StatusOK {
 		t.Fatalf("disconnect: %d", code)
 	}
@@ -199,5 +206,34 @@ func TestAPIEventsSSEAndWakeAndUnsupportedKS(t *testing.T) {
 		}
 	case <-time.After(500 * time.Millisecond):
 		t.Fatal("expected instant SSE push after status change")
+	}
+}
+
+func TestLogsEndpointAndSanitization(t *testing.T) {
+	handler, h := newTestAPI(t)
+	h.sup.appendCoreLog(sanitizeCoreLogLine(`ERROR dial tcp 198.51.100.7:443 fe80::1 node.secret.example uuid:123e4567-e89b-12d3-a456-426614174000 Authorization: Bearer bearerTok99 {"password":"jsonSecret"} alice@example.com alice@localhost vless://123e@edge.test:443?pbk=pub1#MyNode https://sub.example/tok std::error`))
+	h.sup.appendCoreLog(sanitizeCoreLogLine("INFO normal packet routed to 1.2.3.4"))
+
+	rec := do(handler, "GET", "/v1/logs", "", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /v1/logs status=%d", rec.Code)
+	}
+	var reply struct {
+		Logs []string `json:"logs"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &reply); err != nil {
+		t.Fatalf("decode logs reply: %v", err)
+	}
+	if len(reply.Logs) != 1 {
+		t.Fatalf("expected 1 warn/error log, got %d (%v)", len(reply.Logs), reply.Logs)
+	}
+	line := reply.Logs[0]
+	for _, secret := range []string{"198.51.100.7", "fe80::1", "node.secret.example", "123e4567", "bearerTok99", "jsonSecret", "alice", "pub1", "sub.example"} {
+		if strings.Contains(line, secret) {
+			t.Fatalf("PII %q leaked into core log: %q", secret, line)
+		}
+	}
+	if !strings.Contains(line, "std::error") {
+		t.Fatalf("expected std::error preserved in %q", line)
 	}
 }

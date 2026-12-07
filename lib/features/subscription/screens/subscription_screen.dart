@@ -21,7 +21,7 @@ import '../widgets/provider_card_tile.dart';
 import '../widgets/provider_rules_tile.dart';
 import '../widgets/subscription_actions.dart';
 import '../widgets/subscription_card.dart';
-import '../widgets/subscription_url_form.dart';
+import '../widgets/subscription_empty_state.dart';
 
 /// Экран подписки и кабинета провайдера.
 ///
@@ -29,8 +29,11 @@ import '../widgets/subscription_url_form.dart';
 /// аккаунт, карточки провайдера, split-правила и узлы; вся логика —
 /// в контроллерах.
 class SubscriptionScreen extends StatefulWidget {
-  /// Создаёт экран.
-  const SubscriptionScreen({super.key});
+  /// Создаёт экран для указанного [controller] или основного из дерева.
+  const SubscriptionScreen({super.key, this.controller});
+
+  /// Опциональный контроллер (например, дополнительного провайдера).
+  final SubscriptionController? controller;
 
   @override
   State<SubscriptionScreen> createState() => _SubscriptionScreenState();
@@ -104,8 +107,18 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final explicit = widget.controller;
+    if (explicit != null) {
+      return ListenableBuilder(
+        listenable: explicit,
+        builder: (context, _) => _buildScreen(context, explicit),
+      );
+    }
+    return _buildScreen(context, context.watch<SubscriptionController>());
+  }
+
+  Widget _buildScreen(BuildContext context, SubscriptionController controller) {
     final l10n = AppLocalizations.of(context)!;
-    final controller = context.watch<SubscriptionController>();
     final subscription = controller.subscription;
     final textPrimary = context.palette.textPrimary;
     final textSecondary = context.palette.textSecondary;
@@ -144,7 +157,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     IconButton(
                       icon: const Icon(Icons.refresh),
                       tooltip: l10n.subTooltipRefresh,
-                      onPressed: () => refreshSubscriptionFlow(context),
+                      onPressed: () => refreshSubscriptionFlow(
+                        context,
+                        target: controller,
+                      ),
                     ),
                   if (subscription != null)
                     IconButton(
@@ -152,7 +168,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                       tooltip: l10n.subTooltipRemove,
                       onPressed: controller.isLoading
                           ? null
-                          : () => removeSubscriptionFlow(context),
+                          : () => removeSubscriptionFlow(
+                                context,
+                                target: controller,
+                              ),
                     ),
                   IconButton(
                     icon: const Icon(Icons.add),
@@ -185,7 +204,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               if (subscription == null)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: _EmptyState(
+                  child: SubscriptionEmptyState(
                     expired: controller.isExpired,
                     restoreFailed: controller.restoreFailed,
                     loading: controller.isLoading,
@@ -249,7 +268,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             }),
           ),
       if (subscription.cabinet?.account != null)
-        SubscriptionCard(account: subscription.cabinet!.account!),
+        SubscriptionCard(account: subscription.cabinet!.account!)
+      else
+        SubscriptionSummaryCard(subscription: subscription),
       for (final card in cards)
         ProviderCardTile(
           card: card,
@@ -335,94 +356,6 @@ class _SectionLabel extends StatelessWidget {
       child: Text(
         title.toUpperCase(),
         style: AppTypography.overline.copyWith(color: textColor),
-      ),
-    );
-  }
-}
-
-/// Пустое состояние (подписка не добавлена).
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.expired,
-    required this.restoreFailed,
-    required this.onAction,
-    this.loading = false,
-    this.onSessionImport,
-    this.onSubmitUrl,
-  });
-
-  final bool expired;
-  final bool restoreFailed;
-  final VoidCallback? onAction;
-  final bool loading;
-  final VoidCallback? onSessionImport;
-  final Future<String?> Function(String url)? onSubmitUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final inline = !expired && !restoreFailed && onSubmitUrl != null;
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          20 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.cloud_off_outlined,
-                size: 64,
-                color: (context.palette.textSecondary).withOpacity(0.5),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                restoreFailed
-                    ? l10n.homeRestoreFailed
-                    : expired
-                        ? l10n.subErrorExpired
-                        : l10n.subEmptyTitle,
-                textAlign: TextAlign.center,
-                style: AppTypography.h4.copyWith(
-                  color: context.palette.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                restoreFailed
-                    ? l10n.homeRestoreHint
-                    : expired
-                        ? l10n.homeRenewHint
-                        : (inline ? l10n.subDialogHint : l10n.subEmptyHint),
-                textAlign: TextAlign.center,
-                style: AppTypography.bodySmall.copyWith(
-                  color: context.palette.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 24),
-              if (inline)
-                SubscriptionUrlForm(enabled: !loading, onSubmit: onSubmitUrl!)
-              else
-                FilledButton.icon(
-                  autofocus: true,
-                  onPressed: onAction,
-                  icon: Icon(restoreFailed ? Icons.refresh : Icons.add_link),
-                  label:
-                      Text(restoreFailed ? l10n.homeRetry : l10n.subAddButton),
-                ),
-              if (onSessionImport != null)
-                TextButton(
-                  onPressed: onSessionImport,
-                  child: Text(l10n.homeUseForSession),
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }

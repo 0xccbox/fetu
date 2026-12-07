@@ -221,12 +221,22 @@ class NetworkProfile {
       preferredProtocol: proto,
       preferredRelayId:
           json['preferred_relay_id'] as String? ?? json['relay_id'] as String?,
-      customMtu: (json['custom_mtu'] as num?)?.toInt(),
+      customMtu: normalizeMtu((json['custom_mtu'] as num?)?.toInt()),
       stats: Map.unmodifiable(parsedStats),
       updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '') ??
           DateTime.now(),
     );
   }
+
+  /// Минимальный валидный MTU с учётом IPv6 ULA адреса TUN (RFC 8200).
+  static const int minValidMtu = 1280;
+
+  /// Максимальный допустимый MTU.
+  static const int maxValidMtu = 9000;
+
+  /// Возвращает [mtu], если он в диапазоне `[minValidMtu, maxValidMtu]`, иначе `null`.
+  static int? normalizeMtu(int? mtu) =>
+      (mtu != null && mtu >= minValidMtu && mtu <= maxValidMtu) ? mtu : null;
 
   /// Сериализует профиль в JSON.
   Map<String, dynamic> toJson() => {
@@ -254,6 +264,7 @@ class NetworkProfile {
     ProtocolType? preferredProtocol,
     String? preferredRelayId,
     int? customMtu,
+    bool clearCustomMtu = false,
     Map<ProtocolType, ProtocolNetworkStats>? stats,
     DateTime? updatedAt,
   }) =>
@@ -264,7 +275,7 @@ class NetworkProfile {
         isTrusted: isTrusted ?? this.isTrusted,
         preferredProtocol: preferredProtocol ?? this.preferredProtocol,
         preferredRelayId: preferredRelayId ?? this.preferredRelayId,
-        customMtu: customMtu ?? this.customMtu,
+        customMtu: clearCustomMtu ? null : (customMtu ?? this.customMtu),
         stats: stats ?? this.stats,
         updatedAt: updatedAt ?? this.updatedAt,
       );

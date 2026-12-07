@@ -38,6 +38,7 @@ class DiagnosticSnapshot {
     this.providerName,
     this.subscriptionExpiresAt,
     this.subscriptionNodeCount,
+    this.startupWarnings = const <String>[],
   });
 
   /// Текущий режим интерфейса.
@@ -84,6 +85,9 @@ class DiagnosticSnapshot {
 
   /// Число серверов подписки.
   final int? subscriptionNodeCount;
+
+  /// Обезличенные ошибки инициализации контроллеров при запуске.
+  final List<String> startupWarnings;
 }
 
 /// Готовый диагностический отчёт.

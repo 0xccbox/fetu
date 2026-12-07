@@ -17,7 +17,11 @@ import '../models/diagnostic_report.dart';
 /// Форматирует [DiagnosticReport] в многострочный текст для поддержки.
 abstract final class DiagnosticReportFormatter {
   /// Собирает обезличенный текст отчёта на языке [l10n].
-  static String format(AppLocalizations l10n, DiagnosticReport report) {
+  static String format(
+    AppLocalizations l10n,
+    DiagnosticReport report, {
+    List<String> coreLogLines = const <String>[],
+  }) {
     final snapshot = report.snapshot;
     final routingLine = snapshot.routingMode == null
         ? l10n.reportLineRules(
@@ -62,6 +66,13 @@ abstract final class DiagnosticReportFormatter {
             ? l10n.tunnelModeReal
             : l10n.tunnelModeMock,
       ),
+      if (snapshot.startupWarnings.isNotEmpty)
+        l10n.reportLineStartupWarnings(snapshot.startupWarnings.join(', ')),
+      if (coreLogLines.isNotEmpty) ...[
+        '',
+        l10n.reportSectionCoreLogs,
+        ...coreLogLines,
+      ],
     ];
 
     return lines.join('\n');

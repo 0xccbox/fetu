@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/platform/service/service_event_stream.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
@@ -51,6 +52,7 @@ class _FakeStorage implements KeyValueStorage {
 /// Расширенный mock-канал для симуляции состояний `connecting` и внешнего отключения.
 class _LifecycleVpnChannel extends MockVpnMethodChannel {
   NativeVpnStatus overrideStatus = NativeVpnStatus.disconnected;
+  NativeVpnMetrics? overrideMetrics;
   bool useOverride = false;
   final _extraStatus = StreamController<NativeVpnStatus>.broadcast();
 
@@ -60,6 +62,10 @@ class _LifecycleVpnChannel extends MockVpnMethodChannel {
   @override
   Future<NativeVpnStatus> getStatus() async =>
       useOverride ? overrideStatus : await super.getStatus();
+
+  @override
+  Future<NativeVpnMetrics?> getMetrics() async =>
+      overrideMetrics ?? await super.getMetrics();
 
   void emitStatus(NativeVpnStatus status) {
     overrideStatus = status;
@@ -476,6 +482,112 @@ void main() {
       lifecycleChannel.overrideStatus = NativeVpnStatus.error;
       expect(await service.syncWithNativeState(), isTrue);
       expect(service.currentState, ConnectionState.error);
+      service.dispose();
+    });
+
+    test(
+        'восстанавливает длительность сессии (durationSeconds) из нативного сервиса при рестарте и после фона',
+        () async {
+      final lifecycleChannel = _LifecycleVpnChannel()
+        ..overrideStatus = NativeVpnStatus.connected
+        ..useOverride = true
+        ..overrideMetrics = NativeVpnMetrics(
+          uploadBytes: 1024,
+          downloadBytes: 2048,
+          uploadSpeed: 100,
+          downloadSpeed: 500,
+          ping: 42,
+          durationSeconds: 325,
+          timestamp: DateTime.now(),
+        );
+      addTearDown(lifecycleChannel.dispose);
+
+      await memory.save(
+        const TunnelSessionRecord(
+          node: _node,
+          candidates: [_node],
+        ),
+      );
+
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: lifecycleChannel,
+        sessionMemory: memory,
+      );
+      await pumpEventQueue();
+
+      expect(service.currentState, ConnectionState.connected);
+      expect(
+        service.currentMetrics.connectionDuration,
+        inInclusiveRange(325, 327),
+      );
+      expect(service.currentMetrics.totalDownloaded, 2048);
+
+      // Возврат из длительного сна/фона подтягивает свежий аптайм нативного сервиса.
+      lifecycleChannel.overrideMetrics = NativeVpnMetrics(
+        uploadBytes: 4096,
+        downloadBytes: 8192,
+        uploadSpeed: 0,
+        downloadSpeed: 0,
+        ping: 0,
+        durationSeconds: 610,
+        timestamp: DateTime.now(),
+      );
+      await service.syncWithNativeState();
+      expect(
+        service.currentMetrics.connectionDuration,
+        inInclusiveRange(610, 612),
+      );
+      expect(service.currentMetrics.totalDownloaded, 8192);
+      service.dispose();
+    });
+
+    test(
+        'сохраняет и восстанавливает connectedAt из TunnelSessionRecord, не сбрасывая при live reload',
+        () async {
+      final startedEarlier =
+          DateTime.now().subtract(const Duration(minutes: 4));
+      await memory.save(
+        TunnelSessionRecord(
+          node: _node,
+          candidates: const [_node],
+          connectedAt: startedEarlier,
+        ),
+      );
+      final lifecycleChannel = _LifecycleVpnChannel()
+        ..overrideStatus = NativeVpnStatus.connected
+        ..useOverride = true;
+      addTearDown(lifecycleChannel.dispose);
+
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: lifecycleChannel,
+        sessionMemory: memory,
+      );
+      await pumpEventQueue();
+
+      expect(service.currentState, ConnectionState.connected);
+      expect(
+        service.currentMetrics.connectionDuration,
+        greaterThanOrEqualTo(239),
+      );
+
+      // Повторное событие connected (после reload/фона) не обнуляет таймер сессии.
+      lifecycleChannel.emitStatus(NativeVpnStatus.connected);
+      await pumpEventQueue();
+      expect(
+        service.currentMetrics.connectionDuration,
+        greaterThanOrEqualTo(239),
+      );
+
+      // ServiceSnapshotTracker читает durationSeconds из снимка службы.
+      final tracker = ServiceSnapshotTracker();
+      final snapMetrics = tracker.recordMetrics({
+        'downloadBytes': 100,
+        'uploadBytes': 50,
+        'durationSeconds': 185,
+      });
+      expect(snapMetrics.durationSeconds, 185);
       service.dispose();
     });
   });

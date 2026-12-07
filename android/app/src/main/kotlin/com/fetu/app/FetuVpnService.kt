@@ -54,18 +54,14 @@ class FetuVpnService : VpnService() {
     private var tunPfd: ParcelFileDescriptor? = null
     private var configVault: TunnelConfigVault? = null
 
-    /** Момент подъёма туннеля (`elapsedRealtime`) для таймера в уведомлении; 0 — не поднят. */
-    @Volatile
-    private var connectedAtElapsed = 0L
-
     /** Объём трафика за сессию: переживает live-reload, когда счётчики ядра обнуляются. */
     private val traffic = TrafficAccumulator()
 
     /** Постоянное уведомление: что показывать и когда перерисовывать. */
     private val notifications = TunnelNotificationPresenter(
         context = this,
-        metrics = { latestMetrics.get() },
-        connectedAt = { connectedAtElapsed },
+        metrics = { currentMetricsMap() },
+        connectedAt = { connectedAtElapsedMs },
         status = { currentStatus },
     )
     /** Последний успешно применённый конфиг (для отката при неудачном reload). */
@@ -90,6 +86,7 @@ class FetuVpnService : VpnService() {
             serviceExecutor.execute {
                 if (commandSeq.get() != seq) return@execute
                 notifyReloadOutcome(success = false, error = "core stopped")
+                recordCoreLog("warn: core stopped unexpectedly")
                 if (isKillSwitchEnabled(applicationContext)) {
                     enterBlackholeHoldLocked()
                     updateStatus("error")
@@ -134,17 +131,19 @@ class FetuVpnService : VpnService() {
 
         override fun writeLogs(messageList: LogIterator?) {
             // Правило 16: логи ядра с адресами пользователей не дублируем в logcat;
-            // наружу уходит только обезличенный код категории сбоя.
+            // наружу уходит только обезличенный код и санитизированная строка без IP/доменов.
             if (messageList == null) return
             val now = SystemClock.elapsedRealtime()
+            var throttledDispatched = false
             while (messageList.hasNext()) {
                 val entry = messageList.next() ?: continue
+                recordCoreLog(entry.message)
                 val code = classifyCoreLogLine(entry.message) ?: continue
-                if (now - lastCoreWarnAt >= CORE_WARN_THROTTLE_MS) {
+                if (!throttledDispatched && now - lastCoreWarnAt >= CORE_WARN_THROTTLE_MS) {
                     lastCoreWarnAt = now
+                    throttledDispatched = true
                     onError?.invoke(code)
                 }
-                break
             }
         }
 
@@ -160,6 +159,7 @@ class FetuVpnService : VpnService() {
                 "uploadSpeed" to message.uplink.coerceAtLeast(0L),
                 "downloadSpeed" to message.downlink.coerceAtLeast(0L),
                 "ping" to 0,
+                "durationSeconds" to currentDurationSeconds(),
             )
             latestMetrics.set(map)
             onMetricsUpdated?.invoke(map)
@@ -393,12 +393,13 @@ class FetuVpnService : VpnService() {
             lastGoodConfig = configJson
             persistConfigLocked(configJson)
 
+            connectedAtElapsedMs = SystemClock.elapsedRealtime()
             updateStatus("connected")
-            connectedAtElapsed = SystemClock.elapsedRealtime()
             notifications.refresh(force = true)
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start sing-box tunnel: ${e.javaClass.simpleName}")
+            recordCoreLog("error: tunnel start failed (${e.javaClass.simpleName})")
             if (isKillSwitchEnabled(applicationContext)) {
                 enterBlackholeHoldLocked()
                 updateStatus("error")
@@ -454,6 +455,7 @@ class FetuVpnService : VpnService() {
         } catch (e: Exception) {
             error = e.javaClass.simpleName
             Log.e(TAG, "Live reload failed: $error")
+            recordCoreLog("error: live reload failed ($error)")
         }
 
         // Неудачный reload: туннель обязан остаться рабочим (Zero-Drop).
@@ -519,7 +521,7 @@ class FetuVpnService : VpnService() {
         platformBridge = null
 
         latestMetrics.set(emptyMetrics())
-        connectedAtElapsed = 0L
+        connectedAtElapsedMs = 0L
         traffic.reset()
         notifications.reset()
     }
@@ -654,6 +656,24 @@ class FetuVpnService : VpnService() {
         internal fun classifyCoreLogLine(raw: String?): String? =
             FetuVpnSupport.classifyCoreLogLine(raw)
 
+        internal fun recordCoreLog(raw: String?) {
+            val clean = FetuVpnSupport.sanitizeCoreLogLine(raw) ?: return
+            synchronized(coreLogsLock) {
+                coreLogs.addLast(clean)
+                while (coreLogs.size > MAX_CORE_LOGS) {
+                    coreLogs.removeFirst()
+                }
+            }
+        }
+
+        fun recentCoreLogs(): List<String> = synchronized(coreLogsLock) {
+            coreLogs.toList()
+        }
+
+        private const val MAX_CORE_LOGS = 60
+        private val coreLogsLock = Any()
+        private val coreLogs = ArrayDeque<String>()
+
         /** Контекст приложения для плитки и виджета (обновляются при смене статуса). */
         @Volatile
         var appContext: Context? = null
@@ -680,6 +700,9 @@ class FetuVpnService : VpnService() {
         private val serviceRunning = AtomicBoolean(false)
         private val statusRef = AtomicReference("disconnected")
         private val latestMetrics = AtomicReference(FetuVpnSupport.emptyMetrics())
+
+        @Volatile
+        private var connectedAtElapsedMs = 0L
 
         @Volatile
         var onStatusChanged: ((String) -> Unit)? = null
@@ -712,7 +735,19 @@ class FetuVpnService : VpnService() {
             }
         }
 
-        fun currentMetricsMap(): Map<String, Any> = latestMetrics.get()
+        /** Живая длительность подключённой сессии (секунды по `elapsedRealtime`). */
+        fun currentDurationSeconds(nowElapsed: Long = SystemClock.elapsedRealtime()): Long {
+            if (statusRef.get() != "connected") return 0L
+            return FetuVpnSupport.durationSecondsSince(connectedAtElapsedMs, nowElapsed)
+        }
+
+        fun currentMetricsMap(): Map<String, Any> {
+            val base = latestMetrics.get()
+            val duration = currentDurationSeconds()
+            return base.toMutableMap().apply {
+                this["durationSeconds"] = duration
+            }
+        }
 
         private fun updateStatus(status: String) {
             statusRef.set(status)

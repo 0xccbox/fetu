@@ -1,4 +1,7 @@
+import 'dart:io' show Platform;
+
 import 'package:fetu/l10n/app_localizations.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,6 +9,8 @@ import '../../../../core/constants/split_tunnel_constants.dart';
 import '../../../../design_system/design_system.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../../settings/widgets/settings_card.dart';
+import '../../settings/widgets/settings_row.dart';
+import '../../settings/widgets/settings_value_pill.dart';
 import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_mode.dart';
 import '../models/routing_pack.dart';
@@ -13,6 +18,7 @@ import '../models/rule_action.dart';
 import '../services/regional_pack_catalog.dart';
 import '../services/routing_snapshot_builder.dart';
 import '../services/smart_service_catalog.dart';
+import 'app_picker_sheet.dart';
 import 'quick_site_action_card.dart';
 import 'region_picker_row.dart';
 import 'routing_mode_selector.dart';
@@ -32,6 +38,7 @@ class SplitTunnelBody extends StatelessWidget {
     super.key,
     this.scrollController,
     this.bottomPadding = SplitTunnelConstants.rulesListBottomPadding,
+    this.showAppsRowOverride,
   });
 
   /// Опциональный скролл-контроллер (для `DraggableScrollableSheet`).
@@ -39,6 +46,9 @@ class SplitTunnelBody extends StatelessWidget {
 
   /// Нижний отступ списка.
   final double bottomPadding;
+
+  /// Тестовое переопределение видимости выбора Android-приложений.
+  final bool? showAppsRowOverride;
 
   /// Показывает локализованную ошибку контроллера, если она есть.
   void _showErrorIfAny(
@@ -170,7 +180,31 @@ class SplitTunnelBody extends StatelessWidget {
             ),
           ),
         ),
-        // 3. Свои сайты: добавление и список личных правил.
+        // 3. Свои сайты и Android-приложения: добавление и список личных правил.
+        if (showAppsRowOverride ?? (!kIsWeb && Platform.isAndroid)) ...[
+          const SizedBox(height: 12),
+          SettingsCard(
+            child: SettingsRow(
+              leading: SettingsIconBadge(
+                icon: Icons.apps_rounded,
+                active: controller.appRules.isNotEmpty,
+              ),
+              title: l10n.settingsAppsSplitTitle,
+              subtitle: l10n.settingsAppsSplitSubtitle,
+              trailing: ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: SettingsValuePill(
+                    label:
+                        l10n.settingsAppsSplitCount(controller.appRules.length),
+                    icon: Icons.chevron_right_rounded,
+                    active: controller.appRules.isNotEmpty,
+                  ),
+                ),
+              ),
+              onTap: () => showAppPickerSheet(context),
+            ),
+          ),
+        ],
         _SectionHeader(l10n.routingSectionMySites),
         QuickSiteActionCard(
           onCheckRoute: controller.checkRoute,

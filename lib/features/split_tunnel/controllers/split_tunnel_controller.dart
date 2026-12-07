@@ -73,6 +73,23 @@ class SplitTunnelController extends ChangeNotifier {
   List<SplitRule> get userRules =>
       List.unmodifiable(_rules.where((rule) => !rule.builtin));
 
+  /// Личные правила для Android-приложений (`RuleType.app`).
+  List<SplitRule> get appRules => List.unmodifiable(
+        _rules.where((rule) => !rule.builtin && rule.type == RuleType.app),
+      );
+
+  /// Возвращает выбранное действие для пакета [packageName] (null — не задано).
+  RuleAction? actionForApp(String packageName) {
+    final target = packageName.trim();
+    for (final rule in _rules) {
+      if (rule.builtin || !rule.enabled || rule.type != RuleType.app) continue;
+      if (rule.pattern.split(RegExp(r'[,\s]+')).contains(target)) {
+        return rule.action;
+      }
+    }
+    return null;
+  }
+
   /// Есть ли хотя бы одно правило.
   bool get hasRules => _rules.isNotEmpty;
 
@@ -259,6 +276,10 @@ class SplitTunnelController extends ChangeNotifier {
   Future<bool> applyServiceGroup(SmartService service, RuleAction action) =>
       _applyEdit(SplitRuleEdits.applyServiceGroup(_rules, service, action));
 
+  /// Назначает или сбрасывает (`null`) правило для пакета [packageName].
+  Future<bool> setAppRule(String packageName, RuleAction? action) =>
+      _applyEdit(SplitRuleEdits.setAppRule(_rules, packageName, action));
+
   /// Собирает 3-слойный [RoutingSnapshot] для `SingBoxConfigGenerator`.
   RoutingSnapshot buildRoutingSnapshot({
     List<LocalRuleSetRef> fallbackRuleSets = const <LocalRuleSetRef>[],
@@ -266,6 +287,7 @@ class SplitTunnelController extends ChangeNotifier {
     List<String> captiveBypassDomains = const <String>[],
     DnsEndpoint? primaryDns,
     DnsEndpoint? fallbackDns,
+    bool ipv6Enabled = false,
     bool blockStun = true,
   }) =>
       RoutingSnapshotBuilder.build(
@@ -281,6 +303,7 @@ class SplitTunnelController extends ChangeNotifier {
         captiveBypassDomains: captiveBypassDomains,
         primaryDns: primaryDns,
         fallbackDns: fallbackDns,
+        ipv6Enabled: ipv6Enabled,
         blockStun: blockStun,
       );
 

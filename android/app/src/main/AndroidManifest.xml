@@ -150,4 +150,16 @@
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
+
+    <!-- Google Play compliant visibility for launcher apps (per-app split tunneling without QUERY_ALL_PACKAGES). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+    </queries>
 </manifest>

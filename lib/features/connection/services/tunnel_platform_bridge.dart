@@ -58,6 +58,11 @@ class TunnelPlatformBridge {
   Future<bool> isUnderlyingCaptivePortal() =>
       _channel?.isUnderlyingCaptivePortal() ?? Future<bool>.value(false);
 
+  /// Возвращает последние обезличенные события нативного ядра `sing-box`.
+  Future<List<String>> getCoreLogs() => (_isMock || _channel == null)
+      ? Future<List<String>>.value(const <String>[])
+      : _channel.getCoreLogs();
+
   /// Переводит нативный слой в блокировку Kill Switch или закрывает мёртвый TUN.
   Future<void> engageKillSwitch() async {
     final channel = _channel;
@@ -111,6 +116,18 @@ class TunnelPlatformBridge {
       await _status.disconnectPreservingError(channel.disconnect);
     }
   }
+
+  /// Является ли ошибка до-туннельной (нет прав/ядра/невалидный конфиг),
+  /// при которой Kill Switch активировать не нужно.
+  static bool isPreTunnelError(Object error) =>
+      error is VpnChannelException &&
+      const {
+        'VPN_CORE_UNAVAILABLE',
+        'VPN_ELEVATION_REQUIRED',
+        'PERMISSION_DENIED',
+        'PERMISSION_TIMEOUT',
+        'INVALID_CONFIG',
+      }.contains(error.code);
 
   /// Корректно останавливает standalone-процесс ядра или mock-сессию перед выходом.
   ///

@@ -19,6 +19,7 @@ import com.fetu.app.notification.NotificationPermission
 import com.fetu.app.notification.TunnelNotificationFactory
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 /**
  * Канал «оболочки» Android: быстрые действия, живые данные шторки,
@@ -99,6 +100,26 @@ internal class ShellChannelHandler(
                 "requestAddQuickTile" -> requestAddQuickTile(result)
 
                 "isTelevision" -> result.success(isTelevisionDevice())
+
+                "getInstalledApps" -> {
+                    val includeSystem =
+                        (call.arguments as? Map<*, *>)?.get("includeSystem") as? Boolean ?: false
+                    val appContext = activity.applicationContext
+                    bgExecutor.execute {
+                        val apps = InstalledAppsHelper.loadInstalledApps(appContext, includeSystem)
+                        mainHandler.post { result.success(apps) }
+                    }
+                }
+
+                "getAppIcon" -> {
+                    val packageName =
+                        (call.arguments as? Map<*, *>)?.get("packageName") as? String ?: ""
+                    val appContext = activity.applicationContext
+                    bgExecutor.execute {
+                        val icon = InstalledAppsHelper.loadAppIconPng(appContext, packageName)
+                        mainHandler.post { result.success(icon) }
+                    }
+                }
 
                 else -> result.notImplemented()
             }
@@ -285,6 +306,12 @@ internal class ShellChannelHandler(
         private const val TAG = "ShellChannel"
         private const val CHANNEL = "com.fetu.app/shell"
         private const val DEEP_LINK_CHANNEL = "com.fetu.app/deep_link"
+
+        private val bgExecutor by lazy {
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "FetuShellApps").apply { isDaemon = true }
+            }
+        }
 
         @Volatile
         private var activeHandler: ShellChannelHandler? = null

@@ -33,6 +33,9 @@ abstract final class ServiceConstants {
   /// Путь запроса состояния.
   static const String statePath = '/v1/state';
 
+  /// Путь запроса обезличенных логов ядра.
+  static const String logsPath = '/v1/logs';
+
   /// Путь запуска ядра.
   static const String connectPath = '/v1/connect';
 

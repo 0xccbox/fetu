@@ -3,8 +3,19 @@ abstract final class AppConstants {
   /// Отображаемое имя приложения по умолчанию.
   static const String appName = 'Fetu';
 
-  /// Версия приложения для UI и диагностического отчёта.
-  static const String appVersion = '1.0.0-mvp';
+  /// Версия приложения по умолчанию (до синхронизации с метаданными сборки ОС).
+  static const String appVersion = '1.0.5';
+
+  /// URL API последнего официального релиза на GitHub.
+  static const String latestReleaseApiUrl =
+      'https://api.github.com/repos/0xccbox/fetu/releases/latest';
+
+  /// Страница загрузок официальных релизов для браузера.
+  static const String latestReleaseWebUrl =
+      'https://github.com/0xccbox/fetu/releases/latest';
+
+  /// Таймаут проверки обновлений приложения.
+  static const Duration updateCheckTimeout = Duration(seconds: 8);
 
   /// Текущая поддерживаемая версия схемы JSON-подписки.
   static const int subscriptionSchemaVersion = 2;

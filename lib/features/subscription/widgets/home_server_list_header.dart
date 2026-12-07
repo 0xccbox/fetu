@@ -16,6 +16,7 @@ class HomeServerListActionsRow extends StatelessWidget {
     required this.highlightInlineStatus,
     required this.onRefresh,
     required this.onRemove,
+    this.onManage,
   });
 
   /// Доступность кнопок обновления и удаления.
@@ -38,6 +39,9 @@ class HomeServerListActionsRow extends StatelessWidget {
 
   /// Коллбэк удаления подписки.
   final VoidCallback? onRemove;
+
+  /// Коллбэк открытия экрана тарифа и кабинета провайдера.
+  final VoidCallback? onManage;
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +100,7 @@ class HomeServerListActionsRow extends StatelessWidget {
         ),
         _ActionsCapsule(
           enabled: enabled,
+          onManage: onManage,
           onRefresh: onRefresh,
           onRemove: onRemove,
         ),
@@ -104,15 +109,17 @@ class HomeServerListActionsRow extends StatelessWidget {
   }
 }
 
-/// Кнопки действий шапки серверов: обновить и удалить подписку.
+/// Кнопки действий шапки серверов: кабинет, обновить и удалить подписку.
 class _ActionsCapsule extends StatelessWidget {
   const _ActionsCapsule({
     required this.enabled,
+    required this.onManage,
     required this.onRefresh,
     required this.onRemove,
   });
 
   final bool enabled;
+  final VoidCallback? onManage;
   final VoidCallback? onRefresh;
   final VoidCallback? onRemove;
 
@@ -121,6 +128,12 @@ class _ActionsCapsule extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final scheme = Theme.of(context).colorScheme;
     final actions = [
+      if (onManage != null)
+        (
+          icon: Icons.person_outline_rounded,
+          tooltip: l10n.subTooltipCabinet,
+          onTap: onManage!,
+        ),
       if (onRefresh != null)
         (
           icon: Icons.refresh_rounded,

@@ -1,8 +1,7 @@
 ﻿/// Контроллер настроек приложения для UI (ChangeNotifier).
 ///
 /// Управляет режимом интерфейса ([UiExperienceMode], AGENTS.md правило 33),
-/// языком и интервалом автообновления подписок. Экран выбора режима при
-/// первом запуске показывается, пока режим не сохранён.
+/// языком, автообновлением подписок, Kill Switch, DNS, IPv6 и автоподключением.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -21,15 +20,21 @@ class SettingsController extends ChangeNotifier {
     required SettingsService service,
     Future<void> Function(bool enabled)? onKillSwitchApplied,
     Future<void> Function(DnsSettings settings)? onDnsApplied,
+    Future<void> Function(bool enabled)? onIpv6Applied,
+    void Function(bool enabled)? onAutoConnectUntrustedWifiChanged,
     SubscriptionDnsConfig? Function()? subscriptionDnsProvider,
   })  : _service = service,
         _onKillSwitchApplied = onKillSwitchApplied,
         _onDnsApplied = onDnsApplied,
+        _onIpv6Applied = onIpv6Applied,
+        _onAutoConnectUntrustedWifiChanged = onAutoConnectUntrustedWifiChanged,
         _subscriptionDnsProvider = subscriptionDnsProvider;
 
   final SettingsService _service;
   final Future<void> Function(bool enabled)? _onKillSwitchApplied;
   final Future<void> Function(DnsSettings settings)? _onDnsApplied;
+  final Future<void> Function(bool enabled)? _onIpv6Applied;
+  final void Function(bool enabled)? _onAutoConnectUntrustedWifiChanged;
   final SubscriptionDnsConfig? Function()? _subscriptionDnsProvider;
 
   /// Опциональный DNS активной VPN-подписки (для шторки DNS и разрешения конфликта).
@@ -44,9 +49,12 @@ class SettingsController extends ChangeNotifier {
   bool _connectHintSeen = false;
   bool _killSwitchEnabled = false;
   bool _captiveAutoPauseEnabled = true;
+  bool _autoConnectOnLaunch = false;
+  bool _autoConnectUntrustedWifi = false;
+  bool _ipv6Enabled = false;
   DnsSettings _dnsSettings = const DnsSettings();
 
-  /// Загружает сохранённый режим, язык, автообновление, Kill Switch и DNS.
+  /// Загружает сохранённые настройки при старте.
   Future<void> initialize() async {
     _mode = await _service.loadMode();
     _language = await _service.loadLanguage();
@@ -54,7 +62,11 @@ class SettingsController extends ChangeNotifier {
     _connectHintSeen = await _service.loadConnectHintSeen();
     _killSwitchEnabled = await _service.loadKillSwitch();
     _captiveAutoPauseEnabled = await _service.loadCaptiveAutoPause();
+    _autoConnectOnLaunch = await _service.loadAutoConnectOnLaunch();
+    _autoConnectUntrustedWifi = await _service.loadAutoConnectUntrustedWifi();
+    _ipv6Enabled = await _service.loadIpv6Enabled();
     _dnsSettings = await _service.loadDnsSettings();
+    _onAutoConnectUntrustedWifiChanged?.call(_autoConnectUntrustedWifi);
     notifyListeners();
   }
 
@@ -76,6 +88,15 @@ class SettingsController extends ChangeNotifier {
 
   /// Разрешена ли авто-пауза VPN при обнаружении Captive Portal.
   bool get captiveAutoPauseEnabled => _captiveAutoPauseEnabled;
+
+  /// Включено ли автоподключение VPN при запуске приложения.
+  bool get autoConnectOnLaunch => _autoConnectOnLaunch;
+
+  /// Включено ли автоподключение при входе в недоверенный Wi-Fi.
+  bool get autoConnectUntrustedWifi => _autoConnectUntrustedWifi;
+
+  /// Разрешён ли IPv6 через туннель (`false` — только IPv4, без утечек).
+  bool get ipv6Enabled => _ipv6Enabled;
 
   /// Текущие настройки DNS (выбранный пресет, резерв, приоритет).
   DnsSettings get dnsSettings => _dnsSettings;
@@ -134,9 +155,7 @@ class SettingsController extends ChangeNotifier {
     notifyListeners();
     try {
       await _service.saveConnectHintSeen();
-    } catch (_) {
-      // Не удалось сохранить: подсказка вернётся при следующем запуске.
-    }
+    } catch (_) {}
   }
 
   /// Включает или выключает Kill Switch и применяет состояние к активному туннелю.
@@ -162,6 +181,47 @@ class SettingsController extends ChangeNotifier {
       await _service.saveCaptiveAutoPause(enabled);
     } catch (e) {
       _errorMessage = 'Не удалось сохранить Captive Portal: $e';
+      notifyListeners();
+    }
+  }
+
+  /// Включает или выключает автоподключение при запуске приложения.
+  Future<void> setAutoConnectOnLaunch(bool enabled) async {
+    _errorMessage = null;
+    _autoConnectOnLaunch = enabled;
+    notifyListeners();
+    try {
+      await _service.saveAutoConnectOnLaunch(enabled);
+    } catch (e) {
+      _errorMessage = 'Не удалось сохранить автоподключение: $e';
+      notifyListeners();
+    }
+  }
+
+  /// Включает или выключает автоподключение при входе в недоверенный Wi-Fi.
+  Future<void> setAutoConnectUntrustedWifi(bool enabled) async {
+    _errorMessage = null;
+    _autoConnectUntrustedWifi = enabled;
+    _onAutoConnectUntrustedWifiChanged?.call(enabled);
+    notifyListeners();
+    try {
+      await _service.saveAutoConnectUntrustedWifi(enabled);
+    } catch (e) {
+      _errorMessage = 'Не удалось сохранить Wi-Fi автоподключение: $e';
+      notifyListeners();
+    }
+  }
+
+  /// Включает или выключает IPv6 через VPN с Zero-Drop перезагрузкой туннеля.
+  Future<void> setIpv6Enabled(bool enabled) async {
+    _errorMessage = null;
+    _ipv6Enabled = enabled;
+    notifyListeners();
+    try {
+      await _service.saveIpv6Enabled(enabled);
+      await _onIpv6Applied?.call(enabled);
+    } catch (e) {
+      _errorMessage = 'Не удалось сохранить настройку IPv6: $e';
       notifyListeners();
     }
   }

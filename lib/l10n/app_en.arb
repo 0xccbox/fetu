@@ -668,5 +668,120 @@
   "settingsDesktopAutostartSubtitle": "Start Fetu after sign-in; closing the window keeps it in the tray",
   "settingsDesktopAutostartFailed": "Could not update launch at login",
   "actionClear": "Clear",
-  "subQrToggleTorch": "Toggle flashlight"
+  "subQrToggleTorch": "Toggle flashlight",
+  "startupRecoveryTitle": "Could not load app storage",
+  "startupRecoverySubtitle": "The local settings file is corrupted or locked by another process.",
+  "startupRecoveryErrorLabel": "Technical code",
+  "startupRecoveryRetry": "Retry launch",
+  "startupRecoveryReset": "Reset settings cache",
+  "startupRecoveryResetNote": "Subscriptions and keys in secure storage will be kept.",
+  "diagnosticsCoreLogSection": "CORE & EVENT LOG",
+  "diagnosticsCoreLogSubtitle": "No IPs, domains, or keys",
+  "diagnosticsStartupWarningsTitle": "Startup warnings",
+  "diagnosticsCoreLogEmpty": "No core events or warnings yet",
+  "diagnosticsCoreLogRefresh": "Refresh log",
+  "diagnosticsCoreLogCopy": "Copy log",
+  "diagnosticsCoreLogCopied": "Sanitized log copied",
+  "reportLineStartupWarnings": "Startup warnings: {warnings}",
+  "@reportLineStartupWarnings": {
+    "placeholders": {
+      "warnings": {
+        "type": "String"
+      }
+    }
+  },
+  "reportSectionCoreLogs": "Core log (sanitized):",
+  "settingsUpdateCheckButton": "Check for updates",
+  "settingsUpdateChecking": "Checking version…",
+  "settingsUpdateUpToDate": "You have the latest version",
+  "settingsUpdateAvailable": "Version {version} is available",
+  "@settingsUpdateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsUpdateDownload": "Download update",
+  "settingsUpdateError": "Could not check for updates",
+  "subTooltipCabinet": "Account & plan",
+  "subCabinetFallbackSummary": "Subscription summary",
+  "subCabinetNodesCount": "Servers in subscription: {count}",
+  "@subCabinetNodesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subTrafficResetAt": "Traffic resets {date}",
+  "@subTrafficResetAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subManageDevicesAction": "Devices",
+  "subRenewAction": "Renew",
+  "subOpenLinkFailed": "Could not open link",
+  "settingsLanBypassTitle": "Bypass local network (LAN)",
+  "settingsLanBypassSubtitle": "Direct access to router, printers, and local devices",
+  "settingsIpv6Title": "IPv6 routing",
+  "settingsIpv6SubtitleSimple": "Enable only if your ISP provides IPv6; blocked by default to prevent leaks",
+  "settingsIpv6SubtitleAdvanced": "Allow IPv6 DNS (`prefer_ipv4`); off forces `ipv4_only`",
+  "settingsAutoConnectTitle": "Auto-connect",
+  "settingsAutoConnectSubtitle": "Connect VPN automatically at launch or on untrusted Wi-Fi",
+  "settingsAutoConnectOff": "Manual",
+  "settingsAutoConnectOnLaunchLabel": "On launch",
+  "settingsAutoConnectUntrustedLabel": "Untrusted Wi-Fi",
+  "settingsAutoConnectBothLabel": "Launch & Wi-Fi",
+  "settingsAutoConnectLaunchTitle": "When app opens",
+  "settingsAutoConnectLaunchHint": "Immediately connect to the last or best server",
+  "settingsAutoConnectUntrustedTitle": "On untrusted Wi-Fi networks",
+  "settingsAutoConnectUntrustedHint": "Connect VPN when joining Wi-Fi not marked as trusted",
+  "networkRoamingTrustedTitle": "Trust current network",
+  "networkRoamingTrustedHint": "Skip auto-connect on this network ({name})",
+  "@networkRoamingTrustedHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "networkRoamingNoNetwork": "No active network",
+  "networkRoamingMtuTitle": "Custom MTU",
+  "networkRoamingMtuAuto": "Auto",
+  "networkRoamingMtuValue": "{mtu} bytes",
+  "@networkRoamingMtuValue": {
+    "placeholders": {
+      "mtu": {
+        "type": "int"
+      }
+    }
+  },
+  "networkRoamingMtuHint": "Lower if pages stall on cellular networks",
+  "settingsAppsSplitTitle": "Per-app routing",
+  "settingsAppsSplitSubtitle": "Choose which apps go via VPN or direct",
+  "settingsAppsSplitCount": "{count} rules",
+  "@settingsAppsSplitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appsPickerTitle": "Apps (Android)",
+  "appsPickerSearchHint": "Search by app name or package ID…",
+  "appsPickerShowSystem": "System apps",
+  "appsPickerLoading": "Loading installed apps…",
+  "appsPickerEmpty": "No matching apps found",
+  "appsPickerManualHint": "Package ID (e.g. com.example.app)",
+  "appsPickerManualAdd": "Add",
+  "appsPickerStateDefault": "Follow default rules",
+  "appsPickerActionProxy": "VPN",
+  "appsPickerActionDirect": "Direct",
+  "appsPickerActionBlock": "Block",
+  "appsPickerActionDefault": "Reset",
+  "appsPickerGooglePlayNote": "Shows installed apps with network access (Google Play compliant)."
 }

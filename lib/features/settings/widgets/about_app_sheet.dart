@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/app_version.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../controllers/app_update_controller.dart';
+import '../services/app_update_checker.dart';
 
 /// Открывает нижнюю шторку с информацией о приложении.
 Future<void> showAboutAppSheet(BuildContext context) {
@@ -31,9 +36,19 @@ class AboutAppSheet extends StatefulWidget {
 
 class _AboutAppSheetState extends State<AboutAppSheet> {
   final ScrollController _scrollController = ScrollController();
+  AppUpdateController? _ownedUpdateController;
+
+  AppUpdateController _resolveUpdateController(BuildContext context) {
+    try {
+      return context.watch<AppUpdateController>();
+    } catch (_) {
+      return _ownedUpdateController ??= AppUpdateController();
+    }
+  }
 
   @override
   void dispose() {
+    _ownedUpdateController?.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -64,6 +79,7 @@ class _AboutAppSheetState extends State<AboutAppSheet> {
     final theme = Theme.of(context);
     final textPrimary = context.palette.textPrimary;
     final textSecondary = context.palette.textSecondary;
+    final updateController = _resolveUpdateController(context);
 
     return SafeArea(
       child: Focus(
@@ -98,7 +114,9 @@ class _AboutAppSheetState extends State<AboutAppSheet> {
                             ),
                           ),
                           Text(
-                            l10n.settingsVersion(AppConstants.appVersion),
+                            l10n.settingsVersion(
+                              AppVersionResolver.fullVersion,
+                            ),
                             style: AppTypography.caption.copyWith(
                               color: textSecondary,
                             ),
@@ -144,6 +162,7 @@ class _AboutAppSheetState extends State<AboutAppSheet> {
                   ),
                 ),
               ),
+              _UpdateSection(controller: updateController),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Align(
@@ -207,6 +226,99 @@ class _InfoRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _UpdateSection extends StatelessWidget {
+  const _UpdateSection({required this.controller});
+
+  final AppUpdateController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final brand = AppColors.brandFor(theme.brightness);
+    final errorColor = AppColors.errorFor(theme.brightness);
+
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final result = controller.result;
+        final checking = controller.isChecking;
+        final (statusText, statusColor) = switch (result.status) {
+          AppUpdateStatus.idle => (null, context.palette.textSecondary),
+          AppUpdateStatus.checking => (
+              l10n.settingsUpdateChecking,
+              context.palette.textSecondary,
+            ),
+          AppUpdateStatus.upToDate => (l10n.settingsUpdateUpToDate, brand),
+          AppUpdateStatus.available => (
+              l10n.settingsUpdateAvailable(result.latestVersion ?? ''),
+              brand,
+            ),
+          AppUpdateStatus.error => (l10n.settingsUpdateError, errorColor),
+        };
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (statusText != null) ...[
+                Text(
+                  statusText,
+                  style: AppTypography.caption.copyWith(
+                    color: statusColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: checking ? null : controller.checkNow,
+                      icon: checking
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.system_update_outlined, size: 18),
+                      label: Text(l10n.settingsUpdateCheckButton),
+                    ),
+                  ),
+                  if (result.status == AppUpdateStatus.available)
+                    SizedBox(
+                      height: 48,
+                      child: FilledButton.tonalIcon(
+                        onPressed: () {
+                          final uri = Uri.tryParse(
+                            result.releaseUrl ??
+                                AppConstants.latestReleaseWebUrl,
+                          );
+                          if (uri != null && uri.scheme == 'https') {
+                            launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                        label: Text(l10n.settingsUpdateDownload),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

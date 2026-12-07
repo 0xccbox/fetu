@@ -8,6 +8,7 @@ import 'package:meta/meta.dart';
 
 import '../../connection/models/server_node.dart';
 import '../../servers/models/network_kind.dart';
+import '../../servers/models/network_profile.dart';
 import '../../servers/models/network_snapshot.dart';
 
 /// Одно правило подсказки для типа сети или оператора.
@@ -67,7 +68,7 @@ class NetworkHintRule {
       carrierPattern: (json['carrier'] as String?)?.trim(),
       recommendedProtocol: proto,
       recommendedPort: (json['port'] as num?)?.toInt(),
-      mtu: (json['mtu'] as num?)?.toInt(),
+      mtu: NetworkProfile.normalizeMtu((json['mtu'] as num?)?.toInt()),
     );
   }
 

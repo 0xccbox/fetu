@@ -3,7 +3,8 @@
 /// После перезапуска приложения при живом VPN Dart знает только статус, а
 /// текущий узел теряется — из-за этого не применяются изменения правил
 /// (reload требует узел). Этот сервис сохраняет последнюю активную сессию
-/// в [KeyValueStorage] и восстанавливает её при старте.
+/// в защищённом хранилище [KeyValueStorage] (в продакшене поверх
+/// `SerializedSecureStorage`) и восстанавливает её при старте.
 library;
 
 import 'dart:convert';
@@ -24,6 +25,7 @@ class TunnelSessionRecord {
     this.relayCandidates = const <ServerNode>[],
     this.isSmart = false,
     this.smartReason,
+    this.connectedAt,
   });
 
   /// Текущий выходной узел.
@@ -44,6 +46,9 @@ class TunnelSessionRecord {
   /// Причина выбора сервера от провайдера (если была).
   final String? smartReason;
 
+  /// Момент перехода туннеля в «Подключено» (для сохранения таймера сессии).
+  final DateTime? connectedAt;
+
   Map<String, dynamic> _encode() => {
         'node': node.toJson(),
         'candidates': [for (final c in candidates) c.toJson()],
@@ -52,6 +57,7 @@ class TunnelSessionRecord {
         if (isSmart) 'isSmart': true,
         if (smartReason != null && smartReason!.isNotEmpty)
           'smartReason': smartReason,
+        if (connectedAt != null) 'connectedAt': connectedAt!.toIso8601String(),
       };
 
   static TunnelSessionRecord? _decode(Map<String, dynamic> json) {
@@ -68,6 +74,7 @@ class TunnelSessionRecord {
               .map((e) => ServerNode.fromJson(e as Map<String, dynamic>))
               .toList();
       final rawReason = json['smartReason'];
+      final rawConnectedAt = json['connectedAt'];
       return TunnelSessionRecord(
         node: node,
         candidates: candidates.isEmpty ? [node] : candidates,
@@ -76,6 +83,8 @@ class TunnelSessionRecord {
         isSmart: json['isSmart'] == true,
         smartReason:
             rawReason is String && rawReason.isNotEmpty ? rawReason : null,
+        connectedAt:
+            rawConnectedAt is String ? DateTime.tryParse(rawConnectedAt) : null,
       );
     } catch (_) {
       // Битая запись — игнорируем, восстановление не критично.
@@ -130,6 +139,31 @@ class TunnelSessionMemory {
       await storage.delete(key: _kSessionKey);
     } catch (_) {
       // Лучшее усилие: чистка не критична.
+    }
+  }
+
+  /// Переносит старую незашифрованную запись из Hive в защищённое хранилище
+  /// и удаляет открытый текст с диска (компактируя файл бокса).
+  ///
+  /// Если в Hive записи нет, защищённое хранилище не затрагивается.
+  static Future<void> migrateLegacyPlaintext({
+    required KeyValueStorage legacy,
+    required KeyValueStorage secure,
+    Future<void> Function()? compactLegacy,
+  }) async {
+    try {
+      final legacyRaw = await legacy.read(key: _kSessionKey);
+      if (legacyRaw == null) return;
+      if (legacyRaw.isNotEmpty) {
+        final existing = await secure.read(key: _kSessionKey);
+        if (existing == null || existing.isEmpty) {
+          await secure.write(key: _kSessionKey, value: legacyRaw);
+        }
+      }
+      await legacy.delete(key: _kSessionKey);
+      await compactLegacy?.call();
+    } catch (_) {
+      // Не блокируем запуск: при следующем чтении/записи SecureStorage повторит перенос.
     }
   }
 }

@@ -33,6 +33,7 @@ class NetworkChangeWatcher {
     VoidCallback? onNetworkRestored,
     ValueChanged<NetworkSnapshot>? onCaptiveDetected,
     VoidCallback? onCaptiveCleared,
+    ValueChanged<NetworkSnapshot>? onUntrustedWifiCandidate,
     Duration debounceDuration = const Duration(milliseconds: 2500),
     int maxHandoverPerMinute = 3,
   })  : _connectivityStream =
@@ -44,6 +45,7 @@ class NetworkChangeWatcher {
         _onNetworkRestored = onNetworkRestored,
         _onCaptiveDetected = onCaptiveDetected,
         _onCaptiveCleared = onCaptiveCleared,
+        _onUntrustedWifiCandidate = onUntrustedWifiCandidate,
         _debounceDuration = debounceDuration,
         _maxHandoverPerMinute = maxHandoverPerMinute;
 
@@ -55,6 +57,7 @@ class NetworkChangeWatcher {
   VoidCallback? _onNetworkRestored;
   ValueChanged<NetworkSnapshot>? _onCaptiveDetected;
   VoidCallback? _onCaptiveCleared;
+  ValueChanged<NetworkSnapshot>? _onUntrustedWifiCandidate;
   final Duration _debounceDuration;
   final int _maxHandoverPerMinute;
 
@@ -65,6 +68,7 @@ class NetworkChangeWatcher {
 
   bool _isTunnelConnected = false;
   bool _captiveMonitorActive = false;
+  bool _watchWhenDisconnected = false;
   bool _wasNetworkLost = false;
   ProtocolType? _currentProtocol;
   List<ProtocolType> _availableProtocols = const <ProtocolType>[];
@@ -87,18 +91,32 @@ class NetworkChangeWatcher {
     VoidCallback? onNetworkRestored,
     ValueChanged<NetworkSnapshot>? onCaptiveDetected,
     VoidCallback? onCaptiveCleared,
+    ValueChanged<NetworkSnapshot>? onUntrustedWifiCandidate,
   }) {
     _onNetworkLost = onNetworkLost;
     _onNetworkRestored = onNetworkRestored;
     _onCaptiveDetected = onCaptiveDetected;
     _onCaptiveCleared = onCaptiveCleared;
+    if (onUntrustedWifiCandidate != null) {
+      _onUntrustedWifiCandidate = onUntrustedWifiCandidate;
+    }
   }
 
   /// Включает/отключает фоновое отслеживание выхода с Captive Portal,
   /// даже когда VPN временно поставлен на паузу.
   void setCaptiveMonitorActive(bool active) {
     _captiveMonitorActive = active;
-    if (!active && !_isTunnelConnected) {
+    if (!active && !_isTunnelConnected && !_watchWhenDisconnected) {
+      _debounceTimer?.cancel();
+      _debounceTimer = null;
+    }
+  }
+
+  /// Включает/отключает наблюдение за сменой Wi-Fi при выключенном туннеле
+  /// (для автоподключения в недоверенных сетях).
+  void setWatchWhenDisconnected(bool enabled) {
+    _watchWhenDisconnected = enabled;
+    if (!enabled && !_isTunnelConnected && !_captiveMonitorActive) {
       _debounceTimer?.cancel();
       _debounceTimer = null;
     }
@@ -151,7 +169,9 @@ class NetworkChangeWatcher {
       _wasNetworkLost = true;
       _onNetworkLost?.call();
     }
-    if (!_isTunnelConnected && !_captiveMonitorActive) {
+    if (!_isTunnelConnected &&
+        !_captiveMonitorActive &&
+        !_watchWhenDisconnected) {
       _debounceTimer?.cancel();
       _debounceTimer = null;
       return;
@@ -162,7 +182,11 @@ class NetworkChangeWatcher {
   }
 
   Future<void> _processNetworkChange() async {
-    if (!_isTunnelConnected && !_captiveMonitorActive) return;
+    if (!_isTunnelConnected &&
+        !_captiveMonitorActive &&
+        !_watchWhenDisconnected) {
+      return;
+    }
     final gen = _generation;
     final snapshot =
         await _probeService.probeCurrentNetwork(checkCaptive: true);
@@ -173,7 +197,9 @@ class NetworkChangeWatcher {
     if (snapshot.kind == NetworkKind.none) {
       if (!_wasNetworkLost) {
         _wasNetworkLost = true;
-        _onNetworkLost?.call();
+        if (_isTunnelConnected) {
+          _onNetworkLost?.call();
+        }
       }
       return;
     }
@@ -182,13 +208,17 @@ class NetworkChangeWatcher {
         _wasNetworkLost || previous?.kind == NetworkKind.none;
     if (recoveredFromLoss) {
       _wasNetworkLost = false;
-      _onNetworkRestored?.call();
+      if (_isTunnelConnected) {
+        _onNetworkRestored?.call();
+      }
     }
 
-    if (snapshot.isCaptivePortal) {
-      _onCaptiveDetected?.call(snapshot);
-    } else if (previous?.isCaptivePortal == true) {
-      _onCaptiveCleared?.call();
+    if (_isTunnelConnected || _captiveMonitorActive) {
+      if (snapshot.isCaptivePortal) {
+        _onCaptiveDetected?.call(snapshot);
+      } else if (previous?.isCaptivePortal == true) {
+        _onCaptiveCleared?.call();
+      }
     }
 
     if (!recoveredFromLoss &&
@@ -197,7 +227,14 @@ class NetworkChangeWatcher {
       return; // Физическая сеть не изменилась
     }
 
-    if (!_isTunnelConnected) return;
+    if (!_isTunnelConnected) {
+      if (_watchWhenDisconnected &&
+          snapshot.kind == NetworkKind.wifi &&
+          !snapshot.isCaptivePortal) {
+        _onUntrustedWifiCandidate?.call(snapshot);
+      }
+      return;
+    }
 
     if (!_checkFlapGuard()) {
       return; // Превышен лимит переключений в минуту (защита от флаппинга)

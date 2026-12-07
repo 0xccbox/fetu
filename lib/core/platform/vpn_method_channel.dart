@@ -53,6 +53,7 @@ class NativeVpnMetrics {
   final int uploadSpeed; // bytes/sec
   final int downloadSpeed; // bytes/sec
   final int ping; // ms
+  final int? durationSeconds;
   final DateTime timestamp;
 
   const NativeVpnMetrics({
@@ -61,6 +62,7 @@ class NativeVpnMetrics {
     required this.uploadSpeed,
     required this.downloadSpeed,
     required this.ping,
+    this.durationSeconds,
     required this.timestamp,
   });
 
@@ -71,6 +73,7 @@ class NativeVpnMetrics {
       uploadSpeed: (map['uploadSpeed'] as num?)?.toInt() ?? 0,
       downloadSpeed: (map['downloadSpeed'] as num?)?.toInt() ?? 0,
       ping: (map['ping'] as num?)?.toInt() ?? 0,
+      durationSeconds: (map['durationSeconds'] as num?)?.toInt(),
       timestamp: DateTime.now(),
     );
   }
@@ -378,6 +381,18 @@ class VpnMethodChannel {
       return null;
     } on PlatformException {
       return null;
+    }
+  }
+
+  /// Возвращает последние обезличенные предупреждения/ошибки нативного ядра `sing-box`.
+  Future<List<String>> getCoreLogs() async {
+    try {
+      final result = await _channel.invokeListMethod<String>('getCoreLogs');
+      return result ?? const <String>[];
+    } on MissingPluginException {
+      return const <String>[];
+    } on PlatformException {
+      return const <String>[];
     }
   }
 
