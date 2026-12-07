@@ -143,6 +143,9 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "$OUT"
           (cd release-assets && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
 
+      - name: Verify release APK (not debuggable, not debug-signed)
+        run: bash .github/scripts/verify_release_apk.sh "release-assets/Fetu-${{ steps.meta.outputs.tag }}-android-arm64.apk"
+
       - name: Cleanup signing credentials
         if: always()
         run: rm -f android/key.properties "$RUNNER_TEMP/fetu-release.jks"

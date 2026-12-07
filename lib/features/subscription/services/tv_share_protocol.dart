@@ -55,6 +55,25 @@ class TvShareEndpoint {
         queryParameters: {'k': encodedKey},
       ).toString();
 
+  /// Адрес для показа пользователю в формате `host:port`.
+  String get displayAddress => '$host:$port';
+
+  /// Относится ли [host] к частной/локальной сети (RFC1918, link-local, loopback).
+  ///
+  /// Публичный адрес в `fetu://tv` — признак попытки увести подписку на чужой
+  /// хост (аудит H-4): UI предупреждает об этом перед отправкой.
+  bool get isPrivateNetwork {
+    final parts = host.split('.').map(int.tryParse).toList();
+    if (parts.length != 4 || parts.any((p) => p == null)) return false;
+    final a = parts[0]!;
+    final b = parts[1]!;
+    return a == 10 ||
+        a == 127 ||
+        (a == 172 && b >= 16 && b <= 31) ||
+        (a == 192 && b == 168) ||
+        (a == 169 && b == 254);
+  }
+
   /// Одноразовый ключ в компактном Base64Url без `=`.
   String get encodedKey => base64UrlEncode(key).replaceAll('=', '');
 

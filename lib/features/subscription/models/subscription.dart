@@ -213,8 +213,38 @@ class Subscription {
     'best server',
   ];
 
-  /// Возвращает текстовое сообщение или объявление от VPN-сервиса (если указано).
-  String? get providerMessage {
+  /// Копия подписки с другим кабинетом (остальные блоки не меняются).
+  Subscription withCabinet(ProviderCabinet? value) => Subscription(
+        version: version,
+        name: name,
+        nodes: nodes,
+        description: description,
+        expireAt: expireAt,
+        createdAt: createdAt,
+        update: update,
+        splitTunnel: splitTunnel,
+        cascade: cascade,
+        networkHints: networkHints,
+        smartSelection: smartSelection,
+        dns: dns,
+        healthCheckUrls: healthCheckUrls,
+        branding: branding,
+        cabinet: value,
+      );
+
+  /// Текстовое сообщение или объявление от VPN-сервиса на языке по умолчанию.
+  String? get providerMessage => providerMessageFor('');
+
+  /// Сообщение провайдера для главного экрана на языке [languageCode].
+  ///
+  /// Порядок: сообщение cabinet.messages для home → объявление →
+  /// `branding.message` → описание сервиса.
+  String? providerMessageFor(String languageCode) {
+    final homeMessage = cabinet?.dashboard?.messagesFor('home').firstOrNull;
+    if (homeMessage != null) {
+      final text = homeMessage.text ?? homeMessage.title;
+      if (text != null) return text.resolve(languageCode);
+    }
     final announcement = cabinet?.activeAnnouncements.firstOrNull;
     final announceText = announcement?.message ?? announcement?.title;
     if (announceText != null && announceText.trim().isNotEmpty) {

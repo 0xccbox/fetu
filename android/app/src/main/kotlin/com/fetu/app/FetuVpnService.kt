@@ -54,6 +54,14 @@ class FetuVpnService : VpnService() {
     private var tunPfd: ParcelFileDescriptor? = null
     private var configVault: TunnelConfigVault? = null
 
+    /** Одноразовая передача большого конфига от Activity (мимо лимита Binder). */
+    private var stagingVault: TunnelConfigVault? = null
+
+    /**
+     * Blackhole поднят в режиме IPv4-only: IPv6 не заблокирован (частичный Kill Switch).
+     * Меняется только на [serviceExecutor].
+     */
+    private var blackholeIpv4Only = false
     /** Объём трафика за сессию: переживает live-reload, когда счётчики ядра обнуляются. */
     private val traffic = TrafficAccumulator()
 
@@ -88,9 +96,11 @@ class FetuVpnService : VpnService() {
                 notifyReloadOutcome(success = false, error = "core stopped")
                 recordCoreLog("warn: core stopped unexpectedly")
                 if (isKillSwitchEnabled(applicationContext)) {
-                    enterBlackholeHoldLocked()
+                    // Результат проверяем: если blackhole не поднялся, интерфейса нет
+                    // и нельзя утверждать, что сеть заблокирована (иначе UI врёт).
+                    val held = enterBlackholeHoldLocked()
                     updateStatus("error")
-                    onError?.invoke("kill_switch_active")
+                    if (held) notifyKillSwitchHeld() else onError?.invoke("kill_switch_unavailable")
                 } else {
                     clearTunnelLocked()
                     updateStatus("error")
@@ -174,14 +184,35 @@ class FetuVpnService : VpnService() {
         ensureLibboxSetup(applicationContext)
         TunnelNotificationFactory.ensureChannel(this)
         configVault = TunnelConfigVault(applicationContext)
+        stagingVault = TunnelConfigVault.staging(applicationContext)
         appContext = applicationContext
         notifications.start()
         notifications.applySession(pendingSessionJson)
+        // Предыдущий экземпляр мог оставить blackhole-TUN (Kill Switch): принимаем его,
+        // чтобы сеть не открывалась в паузе между destroy и новым стартом.
+        serviceExecutor.execute {
+            val retained = retainedBlackhole.getAndSet(null) ?: return@execute
+            if (tunPfd == null) {
+                tunPfd = retained
+            } else {
+                try {
+                    retained.close()
+                } catch (_: Exception) {
+                }
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
-        val config = intent?.getStringExtra(EXTRA_CONFIG)
+        // Конфиг приходит либо в extra, либо (если большой, L-2) через staging-хранилище.
+        val inlineConfig = intent?.getStringExtra(EXTRA_CONFIG)
+        val configStaged = intent?.getBooleanExtra(EXTRA_CONFIG_STAGED, false) == true
+        val hasConfig = !inlineConfig.isNullOrBlank() || configStaged
+        /** Достаёт конфиг команды; вызывается строго на [serviceExecutor] (Keystore/I/O). */
+        fun resolveConfig(): String? =
+            inlineConfig?.takeIf { it.isNotBlank() }
+                ?: if (configStaged) stagingVault?.consume()?.configJson else null
         val hasKillSwitchExtra = intent?.hasExtra(EXTRA_KILL_SWITCH) == true
         val killSwitchExtra = if (hasKillSwitchExtra) {
             intent!!.getBooleanExtra(EXTRA_KILL_SWITCH, false)
@@ -214,7 +245,7 @@ class FetuVpnService : VpnService() {
                 serviceExecutor.execute {
                     if (commandServer == null && currentStatus == "error" && tunPfd == null) {
                         if (enterBlackholeHoldLocked()) {
-                            onError?.invoke("kill_switch_active")
+                            notifyKillSwitchHeld()
                         } else {
                             stopTunnelLocked(updateToDisconnected = false)
                             onError?.invoke("VPN_PERMISSION_DENIED")
@@ -234,7 +265,7 @@ class FetuVpnService : VpnService() {
                     if (commandSeq.get() != seq) return@execute
                     if (enterBlackholeHoldLocked()) {
                         updateStatus("error")
-                        onError?.invoke("kill_switch_active")
+                        notifyKillSwitchHeld()
                         notifications.refresh(force = true)
                     } else {
                         stopTunnelLocked(updateToDisconnected = false)
@@ -269,13 +300,19 @@ class FetuVpnService : VpnService() {
 
             ACTION_RELOAD -> {
                 val seq = commandSeq.incrementAndGet()
-                if (config.isNullOrBlank()) {
+                if (!hasConfig) {
                     notifyReloadOutcome(success = false, error = "empty config")
                     return if (currentStatus == "disconnected") START_NOT_STICKY else START_STICKY
                 }
                 serviceExecutor.execute {
+                    // Staging-файл читаем до проверки seq, чтобы он не остался на диске.
+                    val config = resolveConfig()
                     if (commandSeq.get() != seq) {
                         notifyReloadOutcome(success = false, error = "superseded")
+                        return@execute
+                    }
+                    if (config.isNullOrBlank()) {
+                        notifyReloadOutcome(success = false, error = "empty config")
                         return@execute
                     }
                     performReloadLocked(config, killSwitchExtra)
@@ -293,7 +330,7 @@ class FetuVpnService : VpnService() {
                 }
                 serviceExecutor.execute {
                     if (commandSeq.get() != seq) return@execute
-                    val restartConfig = config ?: vault()?.load()?.configJson
+                    val restartConfig = resolveConfig() ?: vault()?.load()?.configJson
                     if (restartConfig.isNullOrBlank()) {
                         if (action == ACTION_RESTART) {
                             stopForegroundSafely(startId)
@@ -312,19 +349,37 @@ class FetuVpnService : VpnService() {
 
             ACTION_CONNECT -> {
                 val seq = commandSeq.incrementAndGet()
-                if (config.isNullOrBlank()) {
+                if (!hasConfig) {
                     Log.w(TAG, "VPN start ignored: config missing")
                     promoteToForeground()
+                    // L-6: при включённом Kill Switch пустой connect не должен открывать сеть —
+                    // держим blackhole вместо остановки сервиса.
+                    val hold = isKillSwitchEnabled(applicationContext)
                     serviceExecutor.execute {
                         if (commandSeq.get() != seq) return@execute
-                        updateStatus("error")
-                        stopForegroundSafely(startId)
+                        if (hold) {
+                            holdKillSwitchLocked(startId)
+                        } else {
+                            updateStatus("error")
+                            stopForegroundSafely(startId)
+                        }
                     }
-                    return START_NOT_STICKY
+                    return if (hold) START_STICKY else START_NOT_STICKY
                 }
                 promoteToForeground()
                 serviceExecutor.execute {
+                    val config = resolveConfig()
                     if (commandSeq.get() != seq) return@execute
+                    if (config.isNullOrBlank()) {
+                        // Staging-файл исчез/не расшифровался: честная ошибка, а не молчаливый старт.
+                        if (isKillSwitchEnabled(applicationContext)) {
+                            holdKillSwitchLocked(startId)
+                        } else {
+                            updateStatus("error")
+                            stopForegroundSafely(startId)
+                        }
+                        return@execute
+                    }
                     updateStatus("connecting")
                     startTunnelLocked(config)
                 }
@@ -395,15 +450,23 @@ class FetuVpnService : VpnService() {
     private fun startTunnelLocked(configJson: String): Boolean {
         return try {
             Libbox.checkConfig(configJson)
+            val killSwitch = isKillSwitchEnabled(applicationContext)
             // При переподключении с активным Kill Switch не отпускаем старый tunPfd до открытия нового.
-            if (isKillSwitchEnabled(applicationContext) && tunPfd != null) {
+            if (killSwitch && tunPfd != null) {
                 clearCoreOnlyLocked()
             } else {
                 clearTunnelLocked()
+                if (killSwitch && !enterBlackholeHoldLocked()) {
+                    // Холодный старт: сеть блокируем ДО запуска ядра, иначе от нажатия
+                    // «Подключить» до первого establish() трафик идёт напрямую (H-1).
+                    // Если blackhole не поднялся — не срываем подключение, но сообщаем в лог.
+                    Log.w(TAG, "Pre-start blackhole unavailable, continuing without it")
+                }
             }
 
             ensureCommandServerLocked()
             commandServer?.startOrReloadService(configJson, OverrideOptions())
+            FetuVpnSupport.purgePlaintextConfig(applicationContext)
             lastGoodConfig = configJson
             persistConfigLocked(configJson)
 
@@ -416,7 +479,7 @@ class FetuVpnService : VpnService() {
             recordCoreLog("error: tunnel start failed (${e.javaClass.simpleName})")
             if (isKillSwitchEnabled(applicationContext) && enterBlackholeHoldLocked()) {
                 updateStatus("error")
-                onError?.invoke("kill_switch_active")
+                notifyKillSwitchHeld()
                 notifications.refresh(force = true)
             } else {
                 stopTunnelLocked(updateToDisconnected = false)
@@ -470,6 +533,7 @@ class FetuVpnService : VpnService() {
         val error: String?
         try {
             commandServer?.startOrReloadService(configJson, OverrideOptions())
+            FetuVpnSupport.purgePlaintextConfig(applicationContext)
             if (nextKillSwitch != null) {
                 setKillSwitchEnabled(applicationContext, nextKillSwitch)
             }
@@ -504,7 +568,7 @@ class FetuVpnService : VpnService() {
             notifyReloadOutcome(success = false, error = error)
         } else if (isKillSwitchEnabled(applicationContext) && enterBlackholeHoldLocked()) {
             updateStatus("error")
-            onError?.invoke("kill_switch_active")
+            notifyKillSwitchHeld()
             notifyReloadOutcome(success = false, error = error)
             notifications.refresh(force = true)
         } else {
@@ -556,10 +620,15 @@ class FetuVpnService : VpnService() {
      * исключений приложений (чтобы selective/bypass старого TUN не текли).
      */
     private fun enterBlackholeHoldLocked(): Boolean {
+        blackholeIpv4Only = false
         val blackhole = TunConfigurator.establishBlackholeTun(
             vpnService = this,
             logWarn = { msg -> Log.w(TAG, msg) },
             logError = { msg, err -> Log.e(TAG, "$msg: ${err.javaClass.simpleName}") },
+            onIpv4OnlyFallback = {
+                blackholeIpv4Only = true
+                Log.w(TAG, "Kill switch blackhole degraded to IPv4-only: IPv6 is not blocked")
+            },
         )
         if (blackhole == null) {
             clearTunnelLocked()
@@ -573,6 +642,31 @@ class FetuVpnService : VpnService() {
         } catch (_: Exception) {
         }
         return true
+    }
+
+    /**
+     * Сообщает Flutter, что Kill Switch держит сеть: `kill_switch_active`, а при
+     * деградации blackhole до IPv4-only дополнительно [ERROR_KILL_SWITCH_PARTIAL].
+     */
+    private fun notifyKillSwitchHeld() {
+        onError?.invoke("kill_switch_active")
+        if (blackholeIpv4Only) onError?.invoke(ERROR_KILL_SWITCH_PARTIAL)
+    }
+
+    /**
+     * Переводит сервис в удержание Kill Switch без конфига (L-6): blackhole вместо остановки.
+     * Если blackhole не поднялся — `kill_switch_unavailable` и остановка сервиса.
+     */
+    private fun holdKillSwitchLocked(startId: Int) {
+        val held = enterBlackholeHoldLocked()
+        updateStatus("error")
+        if (held) {
+            notifyKillSwitchHeld()
+            notifications.refresh(force = true)
+        } else {
+            onError?.invoke("kill_switch_unavailable")
+            stopForegroundSafely(startId)
+        }
     }
 
     private fun clearTunnelLocked() {
@@ -625,7 +719,25 @@ class FetuVpnService : VpnService() {
             val shouldMarkDisconnected = activeInstance == null &&
                 currentStatus != "error" &&
                 currentStatus != "disconnected"
-            clearTunnelLocked()
+            // Путь ошибки при включённом Kill Switch: blackhole-TUN — единственная защита,
+            // его нельзя закрывать вместе с сервисом. Передаём следующему экземпляру
+            // (или держим до смерти процесса, когда система сама закроет fd).
+            val keepBlackhole = isCurrent &&
+                currentStatus == "error" &&
+                commandServer == null &&
+                tunPfd != null &&
+                isKillSwitchEnabled(applicationContext)
+            if (keepBlackhole) {
+                clearCoreOnlyLocked()
+                val held = tunPfd
+                tunPfd = null
+                try {
+                    retainedBlackhole.getAndSet(held)?.close()
+                } catch (_: Exception) {
+                }
+            } else {
+                clearTunnelLocked()
+            }
             if (shouldMarkDisconnected) {
                 updateStatus("disconnected")
             }
@@ -675,7 +787,19 @@ class FetuVpnService : VpnService() {
         const val EXTRA_SESSION = "session"
         const val EXTRA_LIVE = "live"
         const val EXTRA_KILL_SWITCH = "killSwitch"
+
+        /** Конфиг лежит в staging-хранилище (слишком большой для Binder-extra, L-2). */
+        const val EXTRA_CONFIG_STAGED = "configStaged"
+
+        /**
+         * Код для Flutter: Kill Switch держит сеть, но blackhole-TUN поднят только для
+         * IPv4 — IPv6 не заблокирован. Приходит после `kill_switch_active`.
+         */
+        const val ERROR_KILL_SWITCH_PARTIAL = "kill_switch_partial"
         private const val CORE_WARN_THROTTLE_MS = 2_000L
+
+        /** Blackhole-TUN, пережившее destroy сервиса при включённом Kill Switch. */
+        private val retainedBlackhole = AtomicReference<ParcelFileDescriptor?>(null)
 
         fun isKillSwitchEnabled(context: Context): Boolean =
             FetuVpnSupport.isKillSwitchEnabled(context)

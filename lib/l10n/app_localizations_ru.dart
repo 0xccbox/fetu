@@ -65,8 +65,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Шторка со скоростью и кнопкой «Стоп»';
 
   @override
-  String get settingsQuickTileSubtitle =>
-      'Включение VPN одним нажатием из быстрых настроек';
+  String get settingsQuickTileSubtitle => 'Включать VPN из быстрых настроек';
 
   @override
   String get settingsNotificationsOn => 'Включены';
@@ -127,7 +126,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsAutostartTitle => 'Автозапуск';
 
   @override
-  String get settingsAutostartSubtitle => 'Запуск в фоне в оболочке устройства';
+  String get settingsAutostartSubtitle => 'Разрешить запуск в фоне';
 
   @override
   String get settingsAutostartConfigure => 'Настроить';
@@ -348,10 +347,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsModeLabel => 'Режим';
 
   @override
-  String get settingsAboutDetails =>
-      'Сетевое ядро sing-box с поддержкой Hysteria 2, VLESS и AmneziaWG';
-
-  @override
   String get themeModeLight => 'Светлая';
 
   @override
@@ -380,6 +375,33 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsSectionAbout => 'О приложении';
+
+  @override
+  String get settingsGroupAppearance => 'Внешний вид';
+
+  @override
+  String get settingsGroupConnection => 'Сеть и подключение';
+
+  @override
+  String get settingsGroupConnectionHint => 'Автоподключение, DNS, подписки';
+
+  @override
+  String get settingsGroupProtection => 'Защита и приватность';
+
+  @override
+  String get settingsGroupProtectionHint => 'Kill Switch, изоляция, IPv6';
+
+  @override
+  String get settingsGroupRouting => 'Маршруты';
+
+  @override
+  String get settingsGroupSystem => 'Система';
+
+  @override
+  String get settingsGroupSystemHint => 'Уведомления, плитка, энергосбережение';
+
+  @override
+  String get settingsGroupSystemDesktopHint => 'Автозапуск при входе';
 
   @override
   String settingsVersion(String version) {
@@ -876,6 +898,19 @@ class AppLocalizationsRu extends AppLocalizations {
       'Выберите подписку для телевизора или вставьте отдельный ключ.';
 
   @override
+  String subTvTargetAddress(String address) {
+    return 'Адрес ТВ: $address';
+  }
+
+  @override
+  String get subTvTargetPublicWarning =>
+      'Этот адрес не из вашей домашней сети. Отправляйте, только если уверены, что это ваш ТВ.';
+
+  @override
+  String get subImportLinkLookalikeWarning =>
+      'Внимание: в адресе необычные символы, он может подделывать другой сайт. Добавляйте, только если доверяете источнику.';
+
+  @override
   String get subTvSendOtherUrl => 'Отправить другую ссылку';
 
   @override
@@ -954,7 +989,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subUrlEmpty => 'Введите URL подписки';
 
   @override
-  String get subUrlScheme => 'Поддерживаются https:// и vpn:// ссылки';
+  String get subUrlScheme => 'Поддерживаются https:// ссылки';
 
   @override
   String get accountPlanNotSpecified => 'Тариф не указан';
@@ -1283,37 +1318,69 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get routingSectionMode => 'Режим работы';
+  String get routingSectionMode => 'Что идёт через VPN?';
+
+  @override
+  String get routingTabApps => 'Приложения';
+
+  @override
+  String get routingTabSites => 'Сайты';
+
+  @override
+  String get routingTabLists => 'Списки';
+
+  @override
+  String get routingAppsHintExcept =>
+      'Выберите приложения, которые пойдут напрямую или будут заблокированы. Остальные — по режиму.';
+
+  @override
+  String get routingAppsHintOnly =>
+      'Выберите приложения, которые пойдут через VPN. Остальные — напрямую.';
+
+  @override
+  String get routingSitesHintExcept =>
+      'Проверьте сайт и решите, как он пойдёт: напрямую, через VPN или заблокирован.';
+
+  @override
+  String get routingSitesHintOnly =>
+      'Добавьте сайты, которые должны идти через VPN. Остальные — напрямую.';
+
+  @override
+  String routingSummaryExceptions(int count) {
+    return 'Исключений: $count';
+  }
+
+  @override
+  String get routingStrictNote =>
+      'Строгая изоляция включена: весь трафик идёт через VPN независимо от режима.';
 
   @override
   String get routingModeGlobalTitle => 'Всё через VPN';
 
   @override
-  String get routingModeGlobalDesc =>
-      'Максимальная приватность, без исключений';
+  String get routingModeGlobalDesc => 'Весь интернет под защитой';
 
   @override
-  String get routingModeSmartTitle => 'Умный доступ';
+  String get routingModeSmartTitle => 'Всё, кроме местного';
 
   @override
-  String get routingModeSmartDesc =>
-      'Местные сайты и банки — напрямую, остальное через VPN';
+  String get routingModeSmartDesc => 'Банки и местные сайты — напрямую';
 
   @override
-  String get routingModeSelectiveTitle => 'Только выбранные';
+  String get routingModeSelectiveTitle => 'Только выбранное';
 
   @override
   String get routingModeSelectiveDesc =>
-      'Всё напрямую, через VPN — только выбранное';
+      'Через VPN — только то, что отметите вы';
 
   @override
-  String get routingModeGlobalShort => 'Весь VPN';
+  String get routingModeGlobalShort => 'Всё';
 
   @override
-  String get routingModeSmartShort => 'Умный';
+  String get routingModeSmartShort => 'Кроме местного';
 
   @override
-  String get routingModeSelectiveShort => 'Выборочный';
+  String get routingModeSelectiveShort => 'Выбранное';
 
   @override
   String get routingSectionPacks => 'Готовые пакеты';
@@ -1553,7 +1620,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get networkRoamingStatusOff => 'Выкл';
 
   @override
-  String get appNameFull => 'Fetu VPN';
+  String get appNameFull => 'Fetu';
 
   @override
   String get settingsAboutCoreTitle => 'Сетевое ядро';
@@ -1562,7 +1629,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsAboutProtocolsTitle => 'Протоколы';
 
   @override
-  String get settingsAboutArchitectureTitle => 'Архитектура';
+  String get aboutTermsTitle => 'Условия использования';
+
+  @override
+  String get aboutPrivacyTitle => 'Политика конфиденциальности';
+
+  @override
+  String get aboutLicensesTitle => 'Лицензии открытого кода';
 
   @override
   String get networkKindWifi => 'Сеть Wi-Fi';
@@ -1654,8 +1727,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSubAutoUpdateTitle => 'Обновление подписок';
 
   @override
-  String get settingsSubAutoUpdateSubtitle =>
-      'Автопроверка серверов всех подписок';
+  String get settingsSubAutoUpdateSubtitle => 'Список серверов обновляется сам';
 
   @override
   String get subAutoUpdateAutoShort => 'От сервиса';
@@ -1798,32 +1870,32 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get killSwitchBannerSubtitle =>
-      'Интернет перекрыт после сбоя туннеля, чтобы реальный IP не утёк наружу. Переподключитесь или отключите защиту.';
+      'Интернет отключён после сбоя VPN, чтобы не утёк реальный IP. Переподключитесь или отключите защиту.';
 
   @override
   String get killSwitchBannerUnlockAction => 'Отключиться и открыть сеть';
 
   @override
-  String get settingsKillSwitchTitle => 'Kill Switch (защита от утечек)';
+  String get settingsKillSwitchTitle => 'Kill Switch';
 
   @override
   String get settingsKillSwitchSubtitleSimple =>
-      'Перекроет интернет, если VPN неожиданно упадёт или зависнет';
+      'Отключит интернет, если VPN упадёт';
 
   @override
   String get settingsKillSwitchSubtitleAdvanced =>
-      'Удерживает блокирующий TUN/WFP даже при падении ядра или сбое проверки трафика';
+      'Блокирует весь трафик при сбое VPN';
 
   @override
   String get settingsKillSwitchToggleTitle => 'Блокировка сети без VPN';
 
   @override
   String get settingsKillSwitchToggleHintSimple =>
-      'Перекроет интернет при обрыве или зависании VPN, чтобы реальный IP и DNS не утекли. Для обычной сети без VPN отключите защиту или нажмите «Отключиться».';
+      'Если VPN оборвётся, интернет отключится — реальный IP и DNS не утекут. Без VPN отключите защиту.';
 
   @override
   String get settingsKillSwitchToggleHintAdvanced =>
-      'Удерживает блокирующий TUN/WFP при падении ядра или сбое 204-зонда, защищая реальный IP и DNS от утечек.';
+      'При сбое VPN весь трафик блокируется, реальный IP и DNS не утекают.';
 
   @override
   String get networkRoamingCaptiveAutoPauseTitle =>
@@ -1831,7 +1903,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get networkRoamingCaptiveAutoPauseDesc =>
-      'Временно ставить VPN на паузу на отельных и кафе-порталах и автоматически возвращать после входа';
+      'VPN встанет на паузу на портале входа в Wi-Fi и вернётся сам';
 
   @override
   String get captiveBannerTitle => 'Сеть Wi-Fi требует авторизации';
@@ -1866,8 +1938,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsDnsTitle => 'DNS и фильтрация';
 
   @override
-  String get settingsDnsSubtitle =>
-      'Защита от слежки, рекламы и выбор DNS с резервом';
+  String get settingsDnsSubtitle => 'Защита от слежки и рекламы';
 
   @override
   String get dnsSheetTitle => 'DNS-серверы и защита';
@@ -2198,11 +2269,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSectionDesktop => 'СИСТЕМА И АВТОЗАПУСК';
 
   @override
-  String get settingsDesktopAutostartTitle => 'Запуск при входе в систему';
+  String get settingsDesktopAutostartTitle => 'Автозапуск';
 
   @override
   String get settingsDesktopAutostartSubtitle =>
-      'Запускать Fetu после входа; крестик сворачивает окно в трей';
+      'Старт при входе; закрытие — в трей';
 
   @override
   String get settingsDesktopAutostartFailed => 'Не удалось изменить автозапуск';
@@ -2308,29 +2379,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subOpenLinkFailed => 'Не удалось открыть ссылку';
 
   @override
-  String get settingsLanBypassTitle => 'Обход локальной сети (LAN)';
+  String get settingsLanBypassTitle => 'Локальная сеть';
 
   @override
   String get settingsLanBypassSubtitle =>
-      'Прямой доступ к роутеру, принтерам и локальным устройствам';
+      'Роутер и принтер — напрямую, без VPN';
 
   @override
-  String get settingsIpv6Title => 'Поддержка IPv6';
+  String get settingsIpv6Title => 'IPv6';
 
   @override
   String get settingsIpv6SubtitleSimple =>
-      'Включайте только при наличии IPv6 у провайдера; по умолчанию заблокирован';
+      'Включайте, если IPv6 есть у провайдера';
 
   @override
   String get settingsIpv6SubtitleAdvanced =>
-      'Разрешить IPv6 DNS (`prefer_ipv4`); выкл — только `ipv4_only`';
+      'Выкл — только IPv4, без утечек IPv6';
 
   @override
   String get settingsAutoConnectTitle => 'Автоподключение';
 
   @override
-  String get settingsAutoConnectSubtitle =>
-      'Автозапуск VPN при входе или в чужом Wi-Fi';
+  String get settingsAutoConnectSubtitle => 'Включать VPN автоматически';
 
   @override
   String get settingsAutoConnectOff => 'Вручную';
@@ -2349,14 +2419,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsAutoConnectLaunchHint =>
-      'Сразу подключаться к последнему или лучшему серверу';
+      'Сразу подключаться к последнему серверу';
 
   @override
   String get settingsAutoConnectUntrustedTitle => 'В недоверенных Wi-Fi сетях';
 
   @override
   String get settingsAutoConnectUntrustedHint =>
-      'Включать VPN при входе в Wi-Fi, не отмеченный как доверенный';
+      'VPN включится в любом незнакомом Wi-Fi';
 
   @override
   String networkRoamingTrustedHint(String name) {
@@ -2382,8 +2452,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsAppsSplitTitle => 'Выбор приложений';
 
   @override
-  String get settingsAppsSplitSubtitle =>
-      'Какие приложения идут через VPN, а какие напрямую';
+  String get settingsAppsSplitSubtitle => 'Какие приложения идут через VPN';
 
   @override
   String settingsAppsSplitCount(int count) {
@@ -2412,10 +2481,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appsPickerManualAdd => 'Добавить';
 
   @override
-  String get appsPickerStateDefault => 'По общим правилам';
+  String get appsPickerStateDefault => 'По режиму';
 
   @override
-  String get appsPickerActionProxy => 'VPN';
+  String get appsPickerActionProxy => 'Через VPN';
 
   @override
   String get appsPickerActionDirect => 'Напрямую';
@@ -2438,11 +2507,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsStrictIsolationSubtitleSimple =>
-      'Защита от утечек IP, DNS, WebRTC и смены сервера';
+      'Максимум защиты: ничего мимо VPN';
 
   @override
   String get settingsStrictIsolationSubtitleAdvanced =>
-      'Global + remote-dns, блок LAN/STUN-портов, авто-Kill Switch и IP Pinning';
+      'Весь трафик через VPN, без исключений';
 
   @override
   String get strictIsolationStatusActive => 'Активна';
@@ -2451,66 +2520,81 @@ class AppLocalizationsRu extends AppLocalizations {
   String get strictIsolationStatusOff => 'Выкл.';
 
   @override
-  String get strictIsolationToggleTitle => 'Режим строгой изоляции';
+  String get strictIsolationToggleTitle => 'Только через VPN';
 
   @override
-  String get strictIsolationToggleHintSimple =>
-      'Отключает исключения, включает Kill Switch и следит, чтобы адрес не менялся';
+  String get strictIsolationToggleHint =>
+      'Весь интернет идёт через VPN, без исключений';
 
   @override
-  String get strictIsolationToggleHintAdvanced =>
-      'Global без direct-исключений, 100% remote-dns, блок STUN/UDP (3478, 5349, 19302–19305), IPv4-only';
-
-  @override
-  String get strictIsolationBlockLanTitle => 'Блокировать локальную сеть';
+  String get strictIsolationBlockLanTitle => 'Закрыть домашнюю сеть';
 
   @override
   String get strictIsolationBlockLanHint =>
-      'Закрывает mDNS, SSDP и локальный DNS роутера';
+      'Приложения не увидят роутер и устройства в Wi-Fi';
 
   @override
-  String get strictIsolationPinIpTitle => 'Удерживать выходной IP';
+  String get strictIsolationPinIpTitle => 'Следить за адресом';
 
   @override
   String get strictIsolationPinIpHint =>
-      'Блокирует сеть при неожиданной смене адреса или страны';
+      'Если адрес VPN неожиданно сменится, интернет остановится';
 
   @override
-  String get strictIsolationExitLabel => 'Выход туннеля';
+  String get strictIsolationStatusOffTitle => 'Изоляция выключена';
 
   @override
-  String get strictIsolationExitChecking => 'Проверяем…';
+  String get strictIsolationStatusOffHint =>
+      'Включите, чтобы защита заработала';
 
   @override
-  String get strictIsolationExitUnavailable => 'Не проверен';
+  String get strictIsolationStatusWaitingTitle => 'Ждём подключения';
 
   @override
-  String get strictIsolationExitConnectHint => 'Подключите VPN';
+  String get strictIsolationStatusWaitingHint =>
+      'Подключитесь к VPN — защита включится сама';
 
   @override
-  String get strictIsolationEnvLabel => 'Окружение';
+  String get strictIsolationStatusCheckingTitle => 'Проверяем защиту…';
 
   @override
-  String strictIsolationEnvMatches(String offset) {
-    return 'Совпадает ($offset)';
+  String get strictIsolationStatusCheckingHint => 'Это займёт пару секунд';
+
+  @override
+  String get strictIsolationStatusOkTitle => 'Всё работает';
+
+  @override
+  String strictIsolationStatusOkHint(String exit) {
+    return 'Ваш адрес скрыт · $exit';
   }
 
   @override
-  String strictIsolationEnvTzMismatch(String offset) {
-    return 'Часовой пояс $offset отличается';
-  }
+  String get strictIsolationStatusWarnTitle => 'Работает, но есть нюанс';
 
   @override
-  String get strictIsolationEnvLangMismatch => 'Язык отличается';
+  String get strictIsolationStatusWarnDeviceHint =>
+      'Время или язык телефона не совпадают со страной VPN';
 
   @override
-  String get strictIsolationEnvDatacenter => 'IP дата-центра';
+  String get strictIsolationStatusWarnDatacenterHint =>
+      'Адрес VPN принадлежит дата-центру, а не дому';
 
   @override
-  String get strictIsolationEnvResidential => 'Чистый / ISP IP';
+  String get strictIsolationStatusUnverifiedTitle => 'Не удалось проверить';
 
   @override
-  String get strictIsolationVerifyNow => 'Проверить выход сейчас';
+  String get strictIsolationStatusUnverifiedHint =>
+      'Нажмите, чтобы проверить ещё раз';
+
+  @override
+  String get strictIsolationStatusMismatchTitle => 'Адрес изменился';
+
+  @override
+  String get strictIsolationStatusMismatchHint =>
+      'Интернет остановлен — подтвердите новый адрес';
+
+  @override
+  String get strictIsolationVerifyNow => 'Проверить ещё раз';
 
   @override
   String get strictIsolationNoKillSwitchTitle => 'Системный Kill Switch';
@@ -2542,4 +2626,145 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get strictIsolationConfirmNewExit => 'Подтвердить новый адрес';
+
+  @override
+  String get cabinetStatusActive => 'Активна';
+
+  @override
+  String get cabinetStatusExpired => 'Истекла';
+
+  @override
+  String get cabinetStatusTrial => 'Пробный период';
+
+  @override
+  String get cabinetStatusLimited => 'Ограничена';
+
+  @override
+  String get cabinetStatusDisabled => 'Отключена';
+
+  @override
+  String get cabinetMetricTraffic => 'Трафик';
+
+  @override
+  String get cabinetMetricDevices => 'Устройства';
+
+  @override
+  String get cabinetMetricExpires => 'Действует до';
+
+  @override
+  String get cabinetGroupCabinet => 'Кабинет и бот';
+
+  @override
+  String get cabinetGroupSupport => 'Поддержка';
+
+  @override
+  String get cabinetGroupSocial => 'Мы в соцсетях';
+
+  @override
+  String get cabinetGroupDocs => 'Документы';
+
+  @override
+  String get cabinetGroupOther => 'Ссылки';
+
+  @override
+  String get cabinetLinkConfirmTitle => 'Открыть внешнюю ссылку?';
+
+  @override
+  String cabinetLinkConfirmBody(String host) {
+    return 'Вы переходите на сайт $host. Он откроется в браузере, не в Fetu. Не вводите пароли и данные карты, если не уверены в этом сайте.';
+  }
+
+  @override
+  String get cabinetLinkConfirmIdn =>
+      'Внимание: в адресе необычные символы — сайт может имитировать другой.';
+
+  @override
+  String get cabinetLinkOpen => 'Открыть';
+
+  @override
+  String get cabinetDevicesTitle => 'Устройства';
+
+  @override
+  String get cabinetDevicesEmpty => 'Устройств пока нет';
+
+  @override
+  String get cabinetDevicesManage => 'Управление устройствами';
+
+  @override
+  String get cabinetDeviceCurrent => 'Это устройство';
+
+  @override
+  String cabinetDeviceLastSeen(String date) {
+    return 'Был в сети: $date';
+  }
+
+  @override
+  String get cabinetDeviceRename => 'Переименовать';
+
+  @override
+  String get cabinetDeviceRenameTitle => 'Название устройства';
+
+  @override
+  String get cabinetDeviceRemove => 'Удалить';
+
+  @override
+  String get cabinetDeviceRemoveTitle => 'Удалить устройство?';
+
+  @override
+  String cabinetDeviceRemoveBody(String name) {
+    return '«$name» потеряет доступ к VPN, а место в тарифе освободится.';
+  }
+
+  @override
+  String get cabinetDeviceAdd => 'Добавить устройство';
+
+  @override
+  String get cabinetDeviceAddHint =>
+      'Создаст отдельный ключ для телевизора или другого устройства.';
+
+  @override
+  String get cabinetDeviceIssued => 'Ключ создан';
+
+  @override
+  String get cabinetDeviceIssuedHint =>
+      'Откройте эту ссылку подписки на новом устройстве и никому её не показывайте.';
+
+  @override
+  String get cabinetDeviceCopyLink => 'Скопировать ссылку';
+
+  @override
+  String get cabinetErrUnavailable =>
+      'Сервис недоступен. Проверьте интернет и повторите.';
+
+  @override
+  String get cabinetErrNotAllowed => 'Провайдер не разрешил это действие.';
+
+  @override
+  String get cabinetErrNotFound => 'Устройство не найдено — обновите список.';
+
+  @override
+  String get cabinetErrRateLimited =>
+      'Слишком много запросов. Подождите минуту.';
+
+  @override
+  String get cabinetErrNoSlot =>
+      'Все места тарифа заняты. Удалите ненужное устройство.';
+
+  @override
+  String get cabinetErrInvalid => 'Провайдер вернул неожиданный ответ.';
+
+  @override
+  String get cabinetDevicePickReplace =>
+      'Все места тарифа заняты. Выберите устройство, место которого получит новое';
+
+  @override
+  String get cabinetDeviceReplace => 'Заменить';
+
+  @override
+  String cabinetTrafficLeft(String amount) {
+    return 'Осталось $amount';
+  }
+
+  @override
+  String get cabinetQuotaExhausted => 'Лимит исчерпан';
 }

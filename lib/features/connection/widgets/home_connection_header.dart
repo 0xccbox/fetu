@@ -2,7 +2,9 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
-import 'connection_status_panel.dart' show HomeHeaderGeometry;
+import 'connection_status_view.dart';
+import 'home_header_geometry.dart';
+import 'status_dashboard_card.dart' show CollapsingStatusCard;
 
 /// Сворачиваемая шапка: при скролле переводит большую панель в компактную кнопку.
 class HomeConnectionHeader extends StatelessWidget {
@@ -59,12 +61,51 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   ) {
     final extent = geometry.collapseExtent;
     final t = extent <= 0 ? 1.0 : (shrinkOffset / extent).clamp(0.0, 1.0);
+    return _HeaderBody(
+      geometry: geometry,
+      expanded: expanded,
+      compact: compact,
+      t: t,
+      overlapsContent: overlapsContent,
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _HeaderDelegate oldDelegate) =>
+      maxExtent != oldDelegate.maxExtent ||
+      minExtent != oldDelegate.minExtent ||
+      expanded != oldDelegate.expanded ||
+      compact != oldDelegate.compact;
+}
+
+/// Тело шапки: живая сессия плавно «сжимается», остальные состояния — кроссфейд.
+class _HeaderBody extends StatelessWidget {
+  const _HeaderBody({
+    required this.geometry,
+    required this.expanded,
+    required this.compact,
+    required this.t,
+    required this.overlapsContent,
+  });
+
+  final HomeHeaderGeometry geometry;
+  final Widget expanded;
+  final Widget compact;
+  final double t;
+  final bool overlapsContent;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = ConnectionStatusView.watch(context);
+    final theme = Theme.of(context);
+    // Для активной сессии между крайними точками карточка сжимается сама.
+    final morph = view.active && t > 0 && t < 1;
+
     final expandedOpacity =
         1.0 - const Interval(0.15, 0.52, curve: Curves.easeOut).transform(t);
     final compactOpacity =
         const Interval(0.50, 0.85, curve: Curves.easeInOut).transform(t);
     final showCompact = t >= 0.50;
-    final theme = Theme.of(context);
 
     return Material(
       color: theme.scaffoldBackgroundColor,
@@ -72,39 +113,45 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
       child: Stack(
         alignment: Alignment.topCenter,
         children: [
-          if (expandedOpacity > 0)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: maxExtent,
-              child: _layer(
-                opacity: expandedOpacity,
-                interactive: !showCompact,
-                child: Transform.translate(
-                  offset: Offset(0, -18 * t),
-                  child: Transform.scale(
-                    scale: lerpDouble(1, 0.88, t)!,
-                    alignment: Alignment.topCenter,
-                    child: expanded,
-                  ),
-                ),
-              ),
-            ),
-          if (compactOpacity > 0)
+          if (morph)
             Positioned.fill(
-              child: Align(
-                alignment: Alignment.center,
-                child: Transform.translate(
-                  offset: Offset(0, lerpDouble(12, 0, compactOpacity)!),
-                  child: _layer(
-                    opacity: compactOpacity,
-                    interactive: showCompact,
-                    child: compact,
+              child: CollapsingStatusCard(view: view, t: t),
+            )
+          else ...[
+            if (expandedOpacity > 0)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: geometry.expanded,
+                child: _layer(
+                  opacity: expandedOpacity,
+                  interactive: !showCompact,
+                  child: Transform.translate(
+                    offset: Offset(0, -18 * t),
+                    child: Transform.scale(
+                      scale: lerpDouble(1, 0.88, t)!,
+                      alignment: Alignment.topCenter,
+                      child: expanded,
+                    ),
                   ),
                 ),
               ),
-            ),
+            if (compactOpacity > 0)
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.center,
+                  child: Transform.translate(
+                    offset: Offset(0, lerpDouble(12, 0, compactOpacity)!),
+                    child: _layer(
+                      opacity: compactOpacity,
+                      interactive: showCompact,
+                      child: compact,
+                    ),
+                  ),
+                ),
+              ),
+          ],
           if (overlapsContent || t == 1)
             const Positioned(
               left: 0,
@@ -132,11 +179,4 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
           ),
         ),
       );
-
-  @override
-  bool shouldRebuild(covariant _HeaderDelegate oldDelegate) =>
-      maxExtent != oldDelegate.maxExtent ||
-      minExtent != oldDelegate.minExtent ||
-      expanded != oldDelegate.expanded ||
-      compact != oldDelegate.compact;
 }

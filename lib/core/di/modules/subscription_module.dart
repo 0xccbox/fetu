@@ -5,7 +5,6 @@ import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/network/device_identity.dart';
 import 'package:fetu/core/platform/deep_link_channel.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
-import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/secure_subscription_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
@@ -30,7 +29,15 @@ Future<void> registerSubscriptionServices({
   //    Загрузчик по умолчанию — общий HTTP-пул (правило 3) и передаёт
   //    анонимный ID установки (HWID): панели с лимитом устройств без него
   //    отдают заглушки «Приложение не поддерживается».
-  final deviceIdentity = DeviceIdentity(storage: sl<KeyValueStorage>());
+  //    ID установки лежит в защищённом хранилище; старая запись из Hive
+  //    переносится автоматически с тем же значением (HWID не меняется).
+  final deviceIdentity = DeviceIdentity(
+    storage: SecureSubscriptionStorage(
+      secure: secureStorage,
+      legacy: hiveStorage,
+      compactLegacy: hiveStorage.compact,
+    ),
+  );
   sl.registerLazySingleton<DeviceIdentity>(() => deviceIdentity);
   sl.registerLazySingleton<DeepLinkChannel>(
     DeepLinkChannel.new,

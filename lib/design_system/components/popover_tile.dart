@@ -27,6 +27,7 @@ class PopoverTile extends StatelessWidget {
     required this.title,
     this.hint,
     this.tag,
+    this.hintColor,
     this.active = false,
     this.value,
     this.onTap,
@@ -90,6 +91,7 @@ class PopoverTile extends StatelessWidget {
     String? hint,
     required VoidCallback? onTap,
     bool busy = false,
+    Color? hintColor,
     int cascadeIndex = 0,
     bool autofocus = false,
   }) =>
@@ -99,6 +101,7 @@ class PopoverTile extends StatelessWidget {
         icon: icon,
         title: title,
         hint: hint,
+        hintColor: hintColor,
         active: busy,
         onTap: onTap,
         cascadeIndex: cascadeIndex,
@@ -137,6 +140,9 @@ class PopoverTile extends StatelessWidget {
 
   /// Короткая зелёная метка рядом с заголовком.
   final String? tag;
+
+  /// Цвет пояснения; null — приглушённый цвет темы (например, для статуса).
+  final Color? hintColor;
 
   /// Выбрана / включена / идёт работа — подсвечивает строку зелёным.
   final bool active;
@@ -302,7 +308,7 @@ class _Texts extends StatelessWidget {
             maxLines: 6,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.bodySmall.copyWith(
-              color: scheme.onSurfaceVariant,
+              color: tile.hintColor ?? scheme.onSurfaceVariant,
             ),
           ),
         ],

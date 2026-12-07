@@ -65,8 +65,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shade card with speed and a Stop button';
 
   @override
-  String get settingsQuickTileSubtitle =>
-      'Turn VPN on with one tap from quick settings';
+  String get settingsQuickTileSubtitle => 'Turn VPN on from quick settings';
 
   @override
   String get settingsNotificationsOn => 'On';
@@ -127,8 +126,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAutostartTitle => 'Autostart';
 
   @override
-  String get settingsAutostartSubtitle =>
-      'Background startup in device settings';
+  String get settingsAutostartSubtitle => 'Allow background start';
 
   @override
   String get settingsAutostartConfigure => 'Configure';
@@ -349,10 +347,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsModeLabel => 'Mode';
 
   @override
-  String get settingsAboutDetails =>
-      'sing-box network core supporting Hysteria 2, VLESS, and AmneziaWG';
-
-  @override
   String get themeModeLight => 'Light';
 
   @override
@@ -382,6 +376,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSectionAbout => 'About';
+
+  @override
+  String get settingsGroupAppearance => 'Appearance';
+
+  @override
+  String get settingsGroupConnection => 'Network & connection';
+
+  @override
+  String get settingsGroupConnectionHint => 'Auto-connect, DNS, subscriptions';
+
+  @override
+  String get settingsGroupProtection => 'Protection & privacy';
+
+  @override
+  String get settingsGroupProtectionHint => 'Kill Switch, isolation, IPv6';
+
+  @override
+  String get settingsGroupRouting => 'Routes';
+
+  @override
+  String get settingsGroupSystem => 'System';
+
+  @override
+  String get settingsGroupSystemHint => 'Notifications, tile, battery saver';
+
+  @override
+  String get settingsGroupSystemDesktopHint => 'Launch at login';
 
   @override
   String settingsVersion(String version) {
@@ -881,6 +902,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose a subscription for your TV or paste a separate key.';
 
   @override
+  String subTvTargetAddress(String address) {
+    return 'TV address: $address';
+  }
+
+  @override
+  String get subTvTargetPublicWarning =>
+      'This address is not in your home network. Send only if you are sure it is your TV.';
+
+  @override
+  String get subImportLinkLookalikeWarning =>
+      'Warning: the address contains unusual characters and may imitate another site. Add only if you trust the source.';
+
+  @override
   String get subTvSendOtherUrl => 'Send another link';
 
   @override
@@ -959,7 +993,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subUrlEmpty => 'Enter the subscription URL';
 
   @override
-  String get subUrlScheme => 'Only https:// and vpn:// links are supported';
+  String get subUrlScheme => 'Only https:// links are supported';
 
   @override
   String get accountPlanNotSpecified => 'Plan not specified';
@@ -1284,36 +1318,68 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get routingSectionMode => 'Routing mode';
+  String get routingSectionMode => 'What goes through VPN?';
+
+  @override
+  String get routingTabApps => 'Apps';
+
+  @override
+  String get routingTabSites => 'Sites';
+
+  @override
+  String get routingTabLists => 'Lists';
+
+  @override
+  String get routingAppsHintExcept =>
+      'Pick apps that should go direct or be blocked. All others follow the mode.';
+
+  @override
+  String get routingAppsHintOnly =>
+      'Pick apps that should go through VPN. All others go direct.';
+
+  @override
+  String get routingSitesHintExcept =>
+      'Check a site and decide how it goes: direct, via VPN or blocked.';
+
+  @override
+  String get routingSitesHintOnly =>
+      'Add sites that should go through VPN. All others go direct.';
+
+  @override
+  String routingSummaryExceptions(int count) {
+    return 'Exceptions: $count';
+  }
+
+  @override
+  String get routingStrictNote =>
+      'Strict isolation is on: all traffic goes through VPN regardless of the mode.';
 
   @override
   String get routingModeGlobalTitle => 'Everything via VPN';
 
   @override
-  String get routingModeGlobalDesc => 'Maximum privacy, no exceptions';
+  String get routingModeGlobalDesc => 'All your internet is protected';
 
   @override
-  String get routingModeSmartTitle => 'Smart access';
+  String get routingModeSmartTitle => 'All except local';
 
   @override
-  String get routingModeSmartDesc =>
-      'Local sites and banks go direct, the rest via VPN';
+  String get routingModeSmartDesc => 'Banks and local sites go direct';
 
   @override
-  String get routingModeSelectiveTitle => 'Selected only';
+  String get routingModeSelectiveTitle => 'Only selected';
 
   @override
-  String get routingModeSelectiveDesc =>
-      'Everything direct, only chosen items via VPN';
+  String get routingModeSelectiveDesc => 'Only what you choose goes via VPN';
 
   @override
-  String get routingModeGlobalShort => 'All VPN';
+  String get routingModeGlobalShort => 'All';
 
   @override
-  String get routingModeSmartShort => 'Smart';
+  String get routingModeSmartShort => 'Except local';
 
   @override
-  String get routingModeSelectiveShort => 'Selective';
+  String get routingModeSelectiveShort => 'Selected';
 
   @override
   String get routingSectionPacks => 'Ready-made packs';
@@ -1553,7 +1619,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get networkRoamingStatusOff => 'Off';
 
   @override
-  String get appNameFull => 'Fetu VPN';
+  String get appNameFull => 'Fetu';
 
   @override
   String get settingsAboutCoreTitle => 'Network core';
@@ -1562,7 +1628,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAboutProtocolsTitle => 'Protocols';
 
   @override
-  String get settingsAboutArchitectureTitle => 'Architecture';
+  String get aboutTermsTitle => 'Terms of Use';
+
+  @override
+  String get aboutPrivacyTitle => 'Privacy Policy';
+
+  @override
+  String get aboutLicensesTitle => 'Open-source licenses';
 
   @override
   String get networkKindWifi => 'Wi-Fi network';
@@ -1654,8 +1726,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSubAutoUpdateTitle => 'Subscription updates';
 
   @override
-  String get settingsSubAutoUpdateSubtitle =>
-      'Auto-refresh servers for all subscriptions';
+  String get settingsSubAutoUpdateSubtitle => 'Server list updates itself';
 
   @override
   String get subAutoUpdateAutoShort => 'Provider';
@@ -1792,39 +1863,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get killSwitchBannerSubtitle =>
-      'Direct traffic is blocked after a tunnel failure so your real IP never leaks. Reconnect or turn protection off.';
+      'Internet is cut after a VPN failure so your real IP never leaks. Reconnect or turn protection off.';
 
   @override
   String get killSwitchBannerUnlockAction => 'Disconnect & unlock network';
 
   @override
-  String get settingsKillSwitchTitle => 'Kill Switch (leak protection)';
+  String get settingsKillSwitchTitle => 'Kill Switch';
 
   @override
-  String get settingsKillSwitchSubtitleSimple =>
-      'Blocks all internet if VPN drops or stalls unexpectedly';
+  String get settingsKillSwitchSubtitleSimple => 'Cuts internet if VPN drops';
 
   @override
   String get settingsKillSwitchSubtitleAdvanced =>
-      'Keeps blackhole TUN/WFP lock active if the core crashes or traffic verification fails';
+      'Blocks all traffic if VPN fails';
 
   @override
   String get settingsKillSwitchToggleTitle => 'Block network without VPN';
 
   @override
   String get settingsKillSwitchToggleHintSimple =>
-      'Blocks internet if VPN drops or stalls so your real IP and DNS never leak. Turn protection off or tap Disconnect for normal access.';
+      'If VPN drops, internet is cut — your real IP and DNS stay hidden. Turn protection off for normal use.';
 
   @override
   String get settingsKillSwitchToggleHintAdvanced =>
-      'Keeps blackhole TUN/WFP lock if the core crashes or the 204 probe fails, preventing real IP and DNS leaks.';
+      'Traffic is blocked when VPN fails, so real IP and DNS never leak.';
 
   @override
   String get networkRoamingCaptiveAutoPauseTitle => 'Auto-pause on Wi-Fi login';
 
   @override
   String get networkRoamingCaptiveAutoPauseDesc =>
-      'Temporarily pause VPN on hotel/cafe captive portals and resume automatically once signed in';
+      'VPN pauses on Wi-Fi sign-in pages and resumes by itself';
 
   @override
   String get captiveBannerTitle => 'Wi-Fi login required';
@@ -1859,8 +1929,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDnsTitle => 'DNS & filtering';
 
   @override
-  String get settingsDnsSubtitle =>
-      'Ad blocking, malware shield, and backup resolver';
+  String get settingsDnsSubtitle => 'Protection from tracking and ads';
 
   @override
   String get dnsSheetTitle => 'DNS Servers & Protection';
@@ -2191,11 +2260,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionDesktop => 'SYSTEM & STARTUP';
 
   @override
-  String get settingsDesktopAutostartTitle => 'Launch at login';
+  String get settingsDesktopAutostartTitle => 'Autostart';
 
   @override
   String get settingsDesktopAutostartSubtitle =>
-      'Start Fetu after sign-in; closing the window keeps it in the tray';
+      'Starts at login; closing goes to tray';
 
   @override
   String get settingsDesktopAutostartFailed =>
@@ -2302,29 +2371,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subOpenLinkFailed => 'Could not open link';
 
   @override
-  String get settingsLanBypassTitle => 'Bypass local network (LAN)';
+  String get settingsLanBypassTitle => 'Local network';
 
   @override
-  String get settingsLanBypassSubtitle =>
-      'Direct access to router, printers, and local devices';
+  String get settingsLanBypassSubtitle => 'Router and printer — direct, no VPN';
 
   @override
-  String get settingsIpv6Title => 'IPv6 routing';
+  String get settingsIpv6Title => 'IPv6';
 
   @override
-  String get settingsIpv6SubtitleSimple =>
-      'Enable only if your ISP provides IPv6; blocked by default to prevent leaks';
+  String get settingsIpv6SubtitleSimple => 'Enable if your ISP supports IPv6';
 
   @override
-  String get settingsIpv6SubtitleAdvanced =>
-      'Allow IPv6 DNS (`prefer_ipv4`); off forces `ipv4_only`';
+  String get settingsIpv6SubtitleAdvanced => 'Off — IPv4 only, no IPv6 leaks';
 
   @override
   String get settingsAutoConnectTitle => 'Auto-connect';
 
   @override
-  String get settingsAutoConnectSubtitle =>
-      'Connect VPN automatically at launch or on untrusted Wi-Fi';
+  String get settingsAutoConnectSubtitle => 'Connect VPN automatically';
 
   @override
   String get settingsAutoConnectOff => 'Manual';
@@ -2343,14 +2408,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAutoConnectLaunchHint =>
-      'Immediately connect to the last or best server';
+      'Connect to the last server right away';
 
   @override
   String get settingsAutoConnectUntrustedTitle => 'On untrusted Wi-Fi networks';
 
   @override
   String get settingsAutoConnectUntrustedHint =>
-      'Connect VPN when joining Wi-Fi not marked as trusted';
+      'VPN turns on in any unfamiliar Wi-Fi';
 
   @override
   String networkRoamingTrustedHint(String name) {
@@ -2376,8 +2441,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppsSplitTitle => 'Per-app routing';
 
   @override
-  String get settingsAppsSplitSubtitle =>
-      'Choose which apps go via VPN or direct';
+  String get settingsAppsSplitSubtitle => 'Choose which apps use VPN';
 
   @override
   String settingsAppsSplitCount(int count) {
@@ -2406,10 +2470,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appsPickerManualAdd => 'Add';
 
   @override
-  String get appsPickerStateDefault => 'Follow default rules';
+  String get appsPickerStateDefault => 'Follow mode';
 
   @override
-  String get appsPickerActionProxy => 'VPN';
+  String get appsPickerActionProxy => 'Via VPN';
 
   @override
   String get appsPickerActionDirect => 'Direct';
@@ -2432,11 +2496,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsStrictIsolationSubtitleSimple =>
-      'Blocks IP, DNS, WebRTC leaks and silent IP changes';
+      'Maximum protection: nothing bypasses VPN';
 
   @override
   String get settingsStrictIsolationSubtitleAdvanced =>
-      'Global + remote-dns, LAN/STUN port block, auto Kill Switch & IP Pinning';
+      'All traffic via VPN, no exceptions';
 
   @override
   String get strictIsolationStatusActive => 'Active';
@@ -2445,66 +2509,79 @@ class AppLocalizationsEn extends AppLocalizations {
   String get strictIsolationStatusOff => 'Off';
 
   @override
-  String get strictIsolationToggleTitle => 'Strict Isolation mode';
+  String get strictIsolationToggleTitle => 'VPN only';
 
   @override
-  String get strictIsolationToggleHintSimple =>
-      'Disables bypass rules, enforces Kill Switch, and pins your exit IP';
+  String get strictIsolationToggleHint =>
+      'All internet goes through the VPN, no exceptions';
 
   @override
-  String get strictIsolationToggleHintAdvanced =>
-      'Global without direct bypass, 100% remote-dns, UDP STUN/TURN 3478/5349/19302-19305 reject, IPv4-only';
-
-  @override
-  String get strictIsolationBlockLanTitle => 'Block local network';
+  String get strictIsolationBlockLanTitle => 'Close home network';
 
   @override
   String get strictIsolationBlockLanHint =>
-      'Blocks mDNS, SSDP, and router local DNS';
+      'Apps can\'t see your router or Wi-Fi devices';
 
   @override
-  String get strictIsolationPinIpTitle => 'Pin exit IP & country';
+  String get strictIsolationPinIpTitle => 'Watch your address';
 
   @override
   String get strictIsolationPinIpHint =>
-      'Freezes traffic on unexpected IP or country changes';
+      'If the VPN address suddenly changes, internet stops';
 
   @override
-  String get strictIsolationExitLabel => 'Tunnel exit';
+  String get strictIsolationStatusOffTitle => 'Isolation is off';
 
   @override
-  String get strictIsolationExitChecking => 'Checking…';
+  String get strictIsolationStatusOffHint => 'Turn it on to start protection';
 
   @override
-  String get strictIsolationExitUnavailable => 'Not verified';
+  String get strictIsolationStatusWaitingTitle => 'Waiting for connection';
 
   @override
-  String get strictIsolationExitConnectHint => 'Connect VPN';
+  String get strictIsolationStatusWaitingHint =>
+      'Connect to the VPN — protection starts automatically';
 
   @override
-  String get strictIsolationEnvLabel => 'Environment';
+  String get strictIsolationStatusCheckingTitle => 'Checking protection…';
 
   @override
-  String strictIsolationEnvMatches(String offset) {
-    return 'Matches ($offset)';
+  String get strictIsolationStatusCheckingHint => 'This takes a few seconds';
+
+  @override
+  String get strictIsolationStatusOkTitle => 'All good';
+
+  @override
+  String strictIsolationStatusOkHint(String exit) {
+    return 'Your address is hidden · $exit';
   }
 
   @override
-  String strictIsolationEnvTzMismatch(String offset) {
-    return 'Timezone $offset differs';
-  }
+  String get strictIsolationStatusWarnTitle => 'Working, with a note';
 
   @override
-  String get strictIsolationEnvLangMismatch => 'Language differs';
+  String get strictIsolationStatusWarnDeviceHint =>
+      'Phone time or language doesn\'t match the VPN country';
 
   @override
-  String get strictIsolationEnvDatacenter => 'Datacenter IP';
+  String get strictIsolationStatusWarnDatacenterHint =>
+      'The VPN address belongs to a data center, not a home';
 
   @override
-  String get strictIsolationEnvResidential => 'Residential / ISP IP';
+  String get strictIsolationStatusUnverifiedTitle => 'Couldn\'t verify';
 
   @override
-  String get strictIsolationVerifyNow => 'Verify exit now';
+  String get strictIsolationStatusUnverifiedHint => 'Tap to check again';
+
+  @override
+  String get strictIsolationStatusMismatchTitle => 'Address changed';
+
+  @override
+  String get strictIsolationStatusMismatchHint =>
+      'Internet is stopped — confirm the new address';
+
+  @override
+  String get strictIsolationVerifyNow => 'Check again';
 
   @override
   String get strictIsolationNoKillSwitchTitle => 'System Kill Switch';
@@ -2536,4 +2613,145 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get strictIsolationConfirmNewExit => 'Confirm new exit';
+
+  @override
+  String get cabinetStatusActive => 'Active';
+
+  @override
+  String get cabinetStatusExpired => 'Expired';
+
+  @override
+  String get cabinetStatusTrial => 'Trial';
+
+  @override
+  String get cabinetStatusLimited => 'Limited';
+
+  @override
+  String get cabinetStatusDisabled => 'Disabled';
+
+  @override
+  String get cabinetMetricTraffic => 'Traffic';
+
+  @override
+  String get cabinetMetricDevices => 'Devices';
+
+  @override
+  String get cabinetMetricExpires => 'Valid until';
+
+  @override
+  String get cabinetGroupCabinet => 'Account and bot';
+
+  @override
+  String get cabinetGroupSupport => 'Support';
+
+  @override
+  String get cabinetGroupSocial => 'Social networks';
+
+  @override
+  String get cabinetGroupDocs => 'Documents';
+
+  @override
+  String get cabinetGroupOther => 'Links';
+
+  @override
+  String get cabinetLinkConfirmTitle => 'Open external link?';
+
+  @override
+  String cabinetLinkConfirmBody(String host) {
+    return 'You are going to $host. It opens in your browser, not in Fetu. Do not enter passwords or card details unless you trust this site.';
+  }
+
+  @override
+  String get cabinetLinkConfirmIdn =>
+      'Warning: the address has unusual characters — the site may imitate another one.';
+
+  @override
+  String get cabinetLinkOpen => 'Open';
+
+  @override
+  String get cabinetDevicesTitle => 'Devices';
+
+  @override
+  String get cabinetDevicesEmpty => 'No devices yet';
+
+  @override
+  String get cabinetDevicesManage => 'Manage devices';
+
+  @override
+  String get cabinetDeviceCurrent => 'This device';
+
+  @override
+  String cabinetDeviceLastSeen(String date) {
+    return 'Last seen: $date';
+  }
+
+  @override
+  String get cabinetDeviceRename => 'Rename';
+
+  @override
+  String get cabinetDeviceRenameTitle => 'Device name';
+
+  @override
+  String get cabinetDeviceRemove => 'Remove';
+
+  @override
+  String get cabinetDeviceRemoveTitle => 'Remove device?';
+
+  @override
+  String cabinetDeviceRemoveBody(String name) {
+    return '\"$name\" will lose VPN access and the plan slot will be freed.';
+  }
+
+  @override
+  String get cabinetDeviceAdd => 'Add device';
+
+  @override
+  String get cabinetDeviceAddHint =>
+      'Creates a separate key for a TV or another device.';
+
+  @override
+  String get cabinetDeviceIssued => 'Key created';
+
+  @override
+  String get cabinetDeviceIssuedHint =>
+      'Open this subscription link on the new device and do not share it.';
+
+  @override
+  String get cabinetDeviceCopyLink => 'Copy link';
+
+  @override
+  String get cabinetErrUnavailable =>
+      'Service unavailable. Check your connection and retry.';
+
+  @override
+  String get cabinetErrNotAllowed => 'The provider did not allow this action.';
+
+  @override
+  String get cabinetErrNotFound => 'Device not found — refresh the list.';
+
+  @override
+  String get cabinetErrRateLimited => 'Too many requests. Wait a minute.';
+
+  @override
+  String get cabinetErrNoSlot =>
+      'All plan slots are taken. Remove an unused device.';
+
+  @override
+  String get cabinetErrInvalid =>
+      'The provider returned an unexpected response.';
+
+  @override
+  String get cabinetDevicePickReplace =>
+      'All plan slots are taken. Pick the device whose slot the new one will take';
+
+  @override
+  String get cabinetDeviceReplace => 'Replace';
+
+  @override
+  String cabinetTrafficLeft(String amount) {
+    return '$amount left';
+  }
+
+  @override
+  String get cabinetQuotaExhausted => 'Limit reached';
 }

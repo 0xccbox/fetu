@@ -1,4 +1,4 @@
-import 'package:fetu/design_system/design_system.dart';
+﻿import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -98,7 +98,7 @@ class HomeServerListActionsRow extends StatelessWidget {
             ],
           ),
         ),
-        _ActionsCapsule(
+        SubscriptionActionsCapsule(
           enabled: enabled,
           onManage: onManage,
           onRefresh: onRefresh,
@@ -110,12 +110,16 @@ class HomeServerListActionsRow extends StatelessWidget {
 }
 
 /// Кнопки действий шапки серверов: кабинет, обновить и удалить подписку.
-class _ActionsCapsule extends StatelessWidget {
-  const _ActionsCapsule({
+///
+/// Общие для главного экрана и экрана профиля: одинаковые иконки, размер и цвет.
+class SubscriptionActionsCapsule extends StatelessWidget {
+  /// Создаёт блок кнопок; кнопка без колбэка не показывается.
+  const SubscriptionActionsCapsule({
+    super.key,
     required this.enabled,
-    required this.onManage,
-    required this.onRefresh,
-    required this.onRemove,
+    this.onManage,
+    this.onRefresh,
+    this.onRemove,
   });
 
   final bool enabled;

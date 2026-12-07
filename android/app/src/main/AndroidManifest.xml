@@ -19,6 +19,14 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
+    <!-- Разрешение на внешние быстрые действия (Tasker, лаунчеры, автоматизация).
+         Без него любое приложение могло молча гасить туннель через
+         QuickActionActivity. Свои ярлыки/плитка/виджет работают как раньше:
+         их PendingIntent несёт идентичность самого приложения. -->
+    <permission
+        android:name="com.fetu.app.permission.QUICK_ACTION"
+        android:protectionLevel="normal" />
+
     <application
         android:label="Fetu"
         android:name="${applicationName}"
@@ -26,6 +34,8 @@
         android:banner="@drawable/tv_banner"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false">
         
         <activity
@@ -75,6 +85,7 @@
         <activity
             android:name=".QuickActionActivity"
             android:exported="true"
+            android:permission="com.fetu.app.permission.QUICK_ACTION"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
@@ -105,10 +116,13 @@
             </intent-filter>
         </service>
 
-        <!-- Виджет рабочего стола: статус и кнопка включения. -->
+        <!-- Виджет рабочего стола: статус и кнопка включения.
+             BIND_APPWIDGET: APPWIDGET_UPDATE шлёт только система (AppWidgetService),
+             посторонние приложения не могут дёргать приёмник. -->
         <receiver
             android:name=".FetuWidgetProvider"
             android:exported="true"
+            android:permission="android.permission.BIND_APPWIDGET"
             android:label="@string/tile_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

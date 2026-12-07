@@ -24,7 +24,6 @@ import 'package:fetu/features/subscription/models/subscription_branding.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/features/subscription/services/tv_share_transport.dart';
 import 'package:fetu/features/subscription/widgets/node_list_tile.dart';
-import 'package:fetu/features/subscription/widgets/provider_rules_tile.dart';
 import 'package:fetu/features/subscription/widgets/subscription_card.dart';
 import 'package:fetu/features/subscription/widgets/subscription_url_form.dart';
 import 'package:fetu/features/subscription/widgets/tv_qr_receive_dialog.dart';
@@ -210,6 +209,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
+    // Группы свёрнуты: раскрываем по очереди и проверяем отсутствие overflow.
+    for (final group in [
+      'Внешний вид',
+      'Сеть и подключение',
+      'Защита и приватность',
+    ]) {
+      await tester.scrollUntilVisible(
+        find.text(group),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text(group));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+    await tester.scrollUntilVisible(
+      find.text('Тема'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+
     // Капсула на 320dp не должна занимать половину экрана (ограничена <= 115dp).
     final pillSize = tester.getSize(find.byType(SettingsValuePill).first);
     expect(pillSize.width, lessThanOrEqualTo(120));
@@ -234,7 +254,7 @@ void main() {
   });
 
   testWidgets(
-      '280dp + textScaler 2.0: ProviderQuickLinks, ProviderRulesTile и SubscriptionUrlForm без overflow',
+      '280dp + textScaler 2.0: ProviderQuickLinks и SubscriptionUrlForm без overflow',
       (tester) async {
     tester.view.physicalSize = const Size(280, 568);
     tester.view.devicePixelRatio = 1;
@@ -272,7 +292,6 @@ void main() {
               children: [
                 ProviderQuickLinks(links: [links.first]),
                 ProviderQuickLinks(links: links),
-                ProviderRulesTile(rulesCount: 42, onApply: () {}),
                 SubscriptionUrlForm(enabled: true, onSubmit: (_) async => null),
               ],
             ),

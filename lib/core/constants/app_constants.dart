@@ -4,7 +4,7 @@ abstract final class AppConstants {
   static const String appName = 'Fetu';
 
   /// Версия приложения по умолчанию (до синхронизации с метаданными сборки ОС).
-  static const String appVersion = '1.0.6';
+  static const String appVersion = '1.0.7';
 
   /// URL API последнего официального релиза на GitHub.
   static const String latestReleaseApiUrl =
@@ -13,6 +13,14 @@ abstract final class AppConstants {
   /// Страница загрузок официальных релизов для браузера.
   static const String latestReleaseWebUrl =
       'https://github.com/0xccbox/fetu/releases/latest';
+
+  /// Условия использования (документ в репозитории проекта).
+  static const String termsUrl =
+      'https://github.com/0xccbox/fetu/blob/main/TERMS.md';
+
+  /// Политика конфиденциальности (документ в репозитории проекта).
+  static const String privacyPolicyUrl =
+      'https://github.com/0xccbox/fetu/blob/main/PRIVACY.md';
 
   /// Таймаут проверки обновлений приложения.
   static const Duration updateCheckTimeout = Duration(seconds: 8);

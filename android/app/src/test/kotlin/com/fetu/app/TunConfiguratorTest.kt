@@ -102,6 +102,36 @@ class TunConfiguratorTest {
     }
 
     @Test
+    fun establishWithFallback_signalsIpv4OnlyFallback_whenDualStackFails() {
+        var degraded = 0
+        TunConfigurator.establishWithFallback(
+            initialIncludeIpv6 = true,
+            logWarn = {},
+            onIpv4OnlyFallback = { degraded++ },
+        ) { includeIpv6 -> if (includeIpv6) null else "ipv4-tun-fd" }
+
+        assertEquals(1, degraded)
+    }
+
+    @Test
+    fun establishWithFallback_doesNotSignalFallback_whenDualStackSucceedsOrIpv6Disabled() {
+        var degraded = 0
+        TunConfigurator.establishWithFallback(
+            initialIncludeIpv6 = true,
+            logWarn = {},
+            onIpv4OnlyFallback = { degraded++ },
+        ) { "dual-stack-fd" }
+        // IPv6 отключён в ядре устройства — утечки IPv6 нет, это не деградация.
+        TunConfigurator.establishWithFallback(
+            initialIncludeIpv6 = false,
+            logWarn = {},
+            onIpv4OnlyFallback = { degraded++ },
+        ) { "ipv4-fd" }
+
+        assertEquals(0, degraded)
+    }
+
+    @Test
     fun shouldIncludeDns_permitsIpv4OnlyBlackholeDnsWhenIpv6Disabled() {
         assertTrue(TunConfigurator.shouldIncludeDns("172.19.0.2", includeIpv6 = false))
         assertFalse(TunConfigurator.shouldIncludeDns("fdfe:dcba:9876::2", includeIpv6 = false))

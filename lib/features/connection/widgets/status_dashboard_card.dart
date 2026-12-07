@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
+
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../models/connection_metrics.dart';
 import 'connection_status_view.dart';
+import 'home_header_geometry.dart';
 
+part 'collapsing_status_card.dart';
 part 'status_dashboard_parts.dart';
 
 /// Единый дашборд сессии: аккуратный верхний бейдж-статус и 3 показателя.

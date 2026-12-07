@@ -404,16 +404,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Запуск при входе в систему'), findsOneWidget);
+      expect(find.text('Автозапуск'), findsOneWidget);
       expect(controller.isEnabled, isFalse);
 
-      await tester.tap(find.text('Запуск при входе в систему'));
+      await tester.tap(find.text('Автозапуск'));
       await tester.pumpAndSettle();
       expect(controller.isEnabled, isTrue);
       expect(enabled, isTrue);
 
       shouldFail = true;
-      await tester.tap(find.text('Запуск при входе в систему'));
+      await tester.tap(find.text('Автозапуск'));
       await tester.pumpAndSettle();
       expect(controller.isEnabled, isTrue);
       expect(find.text('Не удалось изменить автозапуск'), findsOneWidget);
@@ -470,7 +470,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          tester.getSemantics(find.text('Запуск при входе в систему')),
+          tester.getSemantics(find.text('Автозапуск')),
           matchesSemantics(
             hasToggledState: true,
             isToggled: false,
@@ -478,15 +478,14 @@ void main() {
             isEnabled: true,
             hasTapAction: true,
             isFocusable: true,
-            label:
-                'Запуск при входе в систему\nЗапускать Fetu после входа; крестик сворачивает окно в трей',
+            label: 'Автозапуск\nСтарт при входе; закрытие — в трей',
           ),
         );
 
         // Два быстрых тапа во время ожидания ОС порождают ровно один нативный вызов.
-        await tester.tap(find.text('Запуск при входе в систему'));
+        await tester.tap(find.text('Автозапуск'));
         await tester.pump();
-        await tester.tap(find.text('Запуск при входе в систему'));
+        await tester.tap(find.text('Автозапуск'));
         await tester.pump();
         expect(setCalls, 1);
 

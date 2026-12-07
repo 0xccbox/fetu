@@ -7,8 +7,10 @@ library;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/provider_cabinet.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
+import 'panel_headers_mapper.dart';
 import 'subscription_fetcher.dart';
 import 'subscription_parser.dart';
 import 'subscription_storage_codec.dart';
@@ -30,7 +32,7 @@ class ParsedSubscriptionLoad {
   /// Разобранная подписка.
   final Subscription subscription;
 
-  /// Адрес для будущих обновлений (может быть null для vpn://-ваучера).
+  /// Адрес для будущих обновлений.
   final String? subscriptionUrl;
 
   /// Резервные адреса обновления без дублей и без основного.
@@ -60,7 +62,10 @@ abstract final class SubscriptionLoadPipeline {
     required String? url,
   }) async {
     final raw = fetched.body;
-    final parsed = await SubscriptionParser.parse(raw);
+    final parsed = _withPanelDashboard(
+      await SubscriptionParser.parse(raw),
+      fetched.panelHeaders,
+    );
 
     final updateUrl = parsed.update?.url.isNotEmpty == true
         ? VpnSubscriptionUrl.sanitizeUrl(parsed.update!.url)
@@ -87,6 +92,23 @@ abstract final class SubscriptionLoadPipeline {
       isRawUriList: !raw.trimLeft().startsWith('{'),
       raw: raw,
       headerIntervalSeconds: fetched.profileUpdateIntervalSeconds,
+    );
+  }
+
+  /// Дополняет подписку дашбордом из заголовков панели, если провайдер
+  /// не прислал ни блок `cabinet`, ни старый `account`.
+  static Subscription _withPanelDashboard(
+    Subscription subscription,
+    Map<String, String> headers,
+  ) {
+    final cabinet = subscription.cabinet;
+    if (cabinet?.dashboard != null || cabinet?.account != null) {
+      return subscription;
+    }
+    final dashboard = PanelHeadersMapper.dashboardFrom(headers);
+    if (dashboard == null) return subscription;
+    return subscription.withCabinet(
+      (cabinet ?? const ProviderCabinet()).withDashboard(dashboard),
     );
   }
 

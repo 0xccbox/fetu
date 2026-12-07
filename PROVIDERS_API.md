@@ -532,6 +532,9 @@ sha256sum unblock.srs
 > [!TIP]
 > Любой элемент с ошибкой молча отбрасывается, остальные остаются. Кривой блок не ломает подписку.
 
+> [!NOTE]
+> Полная спецификация (таблица каждого поля, лимиты, чек-лист, типичные ошибки): [docs/reference/ФОРМАТ_КАБИНЕТА.md](docs/reference/ФОРМАТ_КАБИНЕТА.md). Машинная схема: [docs/schemas/fetu-cabinet.schema.json](docs/schemas/fetu-cabinet.schema.json). Готовые примеры: [минимальный](docs/examples/cabinet.minimal.json), [полный](docs/examples/cabinet.full.json), [заголовки панелей](docs/examples/cabinet.panel-headers.md).
+
 ```json
 {
   "cabinet": {
@@ -603,12 +606,14 @@ sha256sum unblock.srs
 
 | `type` | Поля | Описание |
 |---|---|---|
-| `traffic` | `used_bytes`, `limit_bytes` (0 — безлимит), `reset_at` | Полоса расхода трафика |
+| `traffic` | `used_bytes`, `limit_bytes` (0 — безлимит), `reset_at`, `node_ids` (необяз.) | Полоса расхода трафика; отдельная плитка со своим `label` — отдельный лимит группы серверов (`node_ids` — справочная привязка к узлам, на отображение не влияет) |
 | `devices` | `used`, `limit` (0 — без лимита) | Занятые устройства |
 | `date` | `value` (ISO 8601) | Дата (срок, следующий платёж) |
 | `text` | `value`, `copy_value` | Произвольный текст; по нажатию копируется `copy_value` |
 
-Общие поля: `id`, `label`, `icon`, `tone`.
+Общие поля: `id`, `label`, `icon`, `tone`, `hint` (короткое пояснение под плиткой, ≤ 120 символов).
+
+> **Отдельный трафик для белых списков («волшебные серверы»).** Отдельная плитка `traffic` с `label`, `icon: "magic"` и `hint` показывает расход, остаток и дату сброса **только в профиле** (главный экран не меняется); необязательный `node_ids` — справочная привязка к узлам, на отображение не влияет. Подробности и пример: [docs/reference/ФОРМАТ_КАБИНЕТА.md, раздел м](docs/reference/ФОРМАТ_КАБИНЕТА.md).
 
 ### 9.4 Сообщения (`messages[]`)
 
@@ -647,7 +652,7 @@ sha256sum unblock.srs
 
 **Иконки.** Принимаются только имена из каталога приложения; неизвестное имя заменяется обычной иконкой ссылки:
 
-`site`, `website`, `cabinet`, `account`, `bot`, `support`, `chat`, `faq`, `mail`, `phone`, `telegram`, `vk`, `discord`, `whatsapp`, `facebook`, `youtube`, `instagram`, `x`, `github`, `doc`, `terms`, `privacy`, `gift`, `referral`, `wallet`, `balance`, `card`, `pay`, `renew`, `devices`, `traffic`, `calendar`, `date`, `shield`, `star`, `info`, `download`, `tv`, `key`.
+`site`, `website`, `cabinet`, `account`, `bot`, `support`, `chat`, `faq`, `mail`, `phone`, `telegram`, `vk`, `discord`, `whatsapp`, `facebook`, `youtube`, `instagram`, `x`, `github`, `doc`, `terms`, `privacy`, `gift`, `referral`, `wallet`, `balance`, `card`, `pay`, `renew`, `devices`, `traffic`, `calendar`, `date`, `shield`, `star`, `info`, `download`, `tv`, `key`, `magic`, `whitelist`.
 
 ### 9.7 Прежние блоки (обратная совместимость)
 
@@ -665,7 +670,7 @@ sha256sum unblock.srs
 
 ## 10. Cabinet API: управление устройствами
 
-Необязательный API, который позволяет пользователю видеть и менять свои устройства прямо в приложении. Объявляется в `cabinet.api`:
+Необязательный API, который позволяет пользователю видеть и менять свои устройства прямо в приложении. Объявляется в `cabinet.api`. Подробное описание с примерами запросов и ответов: [docs/reference/CABINET_API.md](docs/reference/CABINET_API.md), схема OpenAPI: [docs/schemas/cabinet-api.openapi.yaml](docs/schemas/cabinet-api.openapi.yaml).
 
 | Поле | Описание |
 |---|---|

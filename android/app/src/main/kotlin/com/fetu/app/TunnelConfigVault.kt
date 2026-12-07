@@ -20,9 +20,9 @@ import javax.crypto.spec.GCMParameterSpec
  * START_STICKY-перезапуск, Always-on VPN и запуск после reboot
  * поднимают туннель из сохранённого конфига без участия UI.
  */
-class TunnelConfigVault(context: Context) {
+class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
 
-    private val file = File(File(context.filesDir, "tunnel"), VAULT_FILE)
+    private val file = File(File(context.filesDir, "tunnel"), fileName)
     private val keystoreAlias = VAULT_KEY_ALIAS
 
     /** Последний рабочий конфиг и данные уведомления либо null. */
@@ -61,8 +61,12 @@ class TunnelConfigVault(context: Context) {
         }
     }
 
-    /** Сохраняет [config] и опциональный [session] атомарной записью. */
-    fun save(config: String, session: String?) = synchronized(vaultLock) {
+    /**
+     * Сохраняет [config] и опциональный [session] атомарной записью.
+     *
+     * Returns: `true`, если запись дошла до диска.
+     */
+    fun save(config: String, session: String?): Boolean = synchronized(vaultLock) {
         try {
             val configBytes = config.toByteArray(Charsets.UTF_8)
             val sessionBytes = session?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
@@ -79,11 +83,21 @@ class TunnelConfigVault(context: Context) {
                 if (!tmp.renameTo(file)) {
                     tmp.delete()
                     Log.w(TAG, "Vault rename failed")
+                    return@synchronized false
                 }
             }
+            true
         } catch (e: Exception) {
             Log.w(TAG, "Vault save failed: ${e.javaClass.simpleName}")
+            false
         }
+    }
+
+    /** Читает запись и сразу удаляет файл (одноразовая передача конфига сервису). */
+    fun consume(): TunnelConfigRecord? = synchronized(vaultLock) {
+        val record = load()
+        clearLocked()
+        record
     }
 
     /** Удаляет сохранённый конфиг (после явного отключения пользователем). */
@@ -122,6 +136,12 @@ class TunnelConfigVault(context: Context) {
     companion object {
         private const val TAG = "TunnelConfigVault"
         private const val VAULT_FILE = "tunnel-config.bin"
+
+        /** Файл «в пути»: большой конфиг от Activity к сервису, минуя Binder (L-2). */
+        private const val STAGING_FILE = "tunnel-config.staged.bin"
+
+        /** Хранилище одноразовой передачи конфига Activity → сервис (тот же ключ Keystore). */
+        fun staging(context: Context): TunnelConfigVault = TunnelConfigVault(context, STAGING_FILE)
         private const val VAULT_KEY_ALIAS = "fetu_tunnel_config_key"
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"

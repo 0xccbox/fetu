@@ -14,6 +14,7 @@ import '../../../core/constants/server_constants.dart';
 import '../../connection/models/server_node.dart' show ProtocolType;
 import '../../subscription/models/subscription_cascade.dart';
 import '../../subscription/models/subscription_node.dart';
+import '../../subscription/services/subscription_url_policy.dart';
 import '../models/node_health_score.dart';
 import '../models/server_info.dart';
 import '../models/smart_select_api.dart';
@@ -230,7 +231,8 @@ class SmartNodeScorer {
     if (scored.isEmpty || !isCurrent()) return null;
 
     final url = smartSelectionUrl?.trim();
-    if (url != null && url.isNotEmpty) {
+    // Запросы узлов и RTT уходят на URL провайдера: только по TLS (аудит M-7).
+    if (url != null && SubscriptionUrlPolicy.isSecureHttps(url)) {
       final response = await _selectFromProvider(
         url: url,
         scored: scored,

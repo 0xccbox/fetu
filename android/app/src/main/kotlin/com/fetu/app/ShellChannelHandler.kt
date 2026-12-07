@@ -169,8 +169,12 @@ internal class ShellChannelHandler(
         if (intent == null) return
         if (intent.action == Intent.ACTION_VIEW) {
             val uri = intent.data ?: return
-            if (!uri.scheme.equals("fetu", ignoreCase = true)) return
             val raw = uri.toString()
+            // H-4: в Dart уходят только fetu://tv и fetu://import ограниченной длины.
+            if (!isForwardableDeepLink(uri.scheme, uri.host, raw.length)) {
+                Log.w(TAG, "Deep link rejected")
+                return
+            }
             if (deepLinkReady) {
                 deepLinkChannel?.invokeMethod("onDeepLink", raw)
             } else {
@@ -306,6 +310,22 @@ internal class ShellChannelHandler(
         private const val TAG = "ShellChannel"
         private const val CHANNEL = "com.fetu.app/shell"
         private const val DEEP_LINK_CHANNEL = "com.fetu.app/deep_link"
+
+        /** Максимальная длина deep-link, пересылаемого во Flutter. */
+        internal const val MAX_DEEP_LINK_LENGTH = 4096
+
+        /** Хосты `fetu://`, которые приложение умеет обрабатывать. */
+        private val ALLOWED_DEEP_LINK_HOSTS = setOf("tv", "import")
+
+        /**
+         * Можно ли пересылать deep-link в Dart: схема `fetu`, хост из белого списка
+         * (`tv`, `import`) и длина не больше [MAX_DEEP_LINK_LENGTH].
+         */
+        internal fun isForwardableDeepLink(scheme: String?, host: String?, length: Int): Boolean {
+            if (!"fetu".equals(scheme, ignoreCase = true)) return false
+            if (host == null || host.lowercase() !in ALLOWED_DEEP_LINK_HOSTS) return false
+            return length in 1..MAX_DEEP_LINK_LENGTH
+        }
 
         private val bgExecutor by lazy {
             Executors.newSingleThreadExecutor { runnable ->

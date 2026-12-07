@@ -134,45 +134,51 @@ class _NodeProtocolMenuState extends State<NodeProtocolMenu> {
               borderRadius: pillRadius,
               child: SizedBox(
                 height: 48,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: maxPillWidth),
-                    child: FocusHighlightBox(
-                      borderRadius: pillRadius,
-                      observedFocusNode: _focusNode,
-                      child: AnimatedContainer(
-                        duration: AppMotion.fast,
-                        curve: AppMotion.standardCurve,
-                        padding:
-                            const EdgeInsetsDirectional.fromSTEB(9, 3, 5, 3),
-                        decoration: BoxDecoration(
-                          color: scheme.onSurface.withOpacity(pillAlpha),
-                          borderRadius: pillRadius,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.caption.copyWith(
-                                  color: tint,
-                                  fontWeight: FontWeight.w600,
+                // Row(min) сжимает зону нажатия до ширины капсулы: иначе
+                // SizedBox занимал всю ширину трейлинга и центрировал капсулу,
+                // оставляя пустое поле справа от неё.
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: maxPillWidth),
+                      child: FocusHighlightBox(
+                        borderRadius: pillRadius,
+                        observedFocusNode: _focusNode,
+                        child: AnimatedContainer(
+                          duration: AppMotion.fast,
+                          curve: AppMotion.standardCurve,
+                          padding:
+                              const EdgeInsetsDirectional.fromSTEB(9, 3, 5, 3),
+                          decoration: BoxDecoration(
+                            color: scheme.onSurface.withOpacity(pillAlpha),
+                            borderRadius: pillRadius,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.caption.copyWith(
+                                    color: tint,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                            Icon(
-                              Icons.unfold_more_rounded,
-                              size: 15,
-                              color: tint,
-                            ),
-                          ],
+                              Icon(
+                                Icons.unfold_more_rounded,
+                                size: 15,
+                                color: tint,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),

@@ -268,6 +268,12 @@ class TunnelStatusCoordinator {
       _emitCoreError(error);
       return;
     }
+    if (error == 'kill_switch_partial') {
+      // Информационный код: blackhole поднят только для IPv4. Состояние уже
+      // переведено в удержание кодом `kill_switch_active`, не перезаписываем его.
+      if (kDebugMode) debugPrint('[TunnelStatus] Kill switch: partial block');
+      return;
+    }
     if (error == 'kill_switch_active' || error == 'KILL_SWITCH_ACTIVE') {
       _isKillSwitchHold = true;
     }

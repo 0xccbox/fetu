@@ -23,6 +23,7 @@ import 'package:fetu/features/settings/widgets/settings_value_pill.dart';
 import 'package:fetu/features/settings/widgets/shell_access_rows.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
+import 'package:fetu/features/split_tunnel/widgets/routing_screen.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -105,6 +106,14 @@ void _tall(WidgetTester tester) {
   });
 }
 
+/// Раскрывает свёрнутые группы настроек по их заголовкам.
+Future<void> _expand(WidgetTester tester, List<String> titles) async {
+  for (final title in titles) {
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+  }
+}
+
 Future<_Env> _pumpSettings(
   WidgetTester tester, {
   UiExperienceMode mode = UiExperienceMode.simple,
@@ -145,9 +154,29 @@ void main() {
       await _pumpSettings(tester);
 
       expect(find.text('Настройки'), findsOneWidget);
-      expect(find.text('ВНЕШНИЙ ВИД И ИНТЕРФЕЙС'), findsOneWidget);
-      expect(find.text('СЕТЬ И ПРАВИЛА'), findsOneWidget);
-      expect(find.text('О ПРИЛОЖЕНИИ'), findsOneWidget);
+      // Экран открывается со свёрнутыми группами: строк внутри ещё нет.
+      for (final group in [
+        'Внешний вид',
+        'Сеть и подключение',
+        'Защита и приватность',
+        'О приложении',
+      ]) {
+        expect(find.text(group), findsOneWidget);
+      }
+      // Маршрутизация — не группа, а переход на отдельный экран со сводкой.
+      expect(find.text('Маршрутизация'), findsOneWidget);
+      expect(find.text('Всё, кроме местного'), findsOneWidget);
+      expect(find.text('Тема'), findsNothing);
+      expect(find.text('Kill Switch'), findsNothing);
+      // Единственная видимая капсула — режим маршрутизации.
+      expect(find.byType(SettingsValuePill), findsOneWidget);
+
+      await _expand(tester, [
+        'Внешний вид',
+        'Сеть и подключение',
+        'Защита и приватность',
+        'О приложении',
+      ]);
 
       // Короткие названия рядов и значения-капсулы.
       for (final label in [
@@ -156,7 +185,7 @@ void main() {
         'Режим',
         'Маршрутизация',
         'DNS и фильтрация',
-        'Kill Switch (защита от утечек)',
+        'Kill Switch',
         'Обновление подписок',
       ]) {
         expect(find.text(label), findsOneWidget);
@@ -180,6 +209,7 @@ void main() {
 
     testWidgets('тема переключается в мини-окне', (tester) async {
       final env = await _pumpSettings(tester);
+      await _expand(tester, ['Внешний вид']);
 
       await tester.tap(find.text('Тема'));
       await tester.pumpAndSettle();
@@ -201,6 +231,7 @@ void main() {
 
     testWidgets('язык переключается и сохраняется', (tester) async {
       final env = await _pumpSettings(tester);
+      await _expand(tester, ['Внешний вид']);
 
       await tester.tap(find.text('Язык'));
       await tester.pumpAndSettle();
@@ -215,6 +246,7 @@ void main() {
 
     testWidgets('режим переключается в мини-окне', (tester) async {
       final env = await _pumpSettings(tester);
+      await _expand(tester, ['Внешний вид']);
 
       await tester.tap(find.text('Режим'));
       await tester.pumpAndSettle();
@@ -225,27 +257,32 @@ void main() {
       expect(env.settings.mode, UiExperienceMode.advanced);
     });
 
-    testWidgets('сплит-туннель переключается в мини-окне одним тапом',
+    testWidgets('маршрутизация открывается отдельным экраном, режим в 1 тап',
         (tester) async {
       final env = await _pumpSettings(tester);
 
       await tester.tap(find.text('Маршрутизация'));
       await tester.pumpAndSettle();
 
+      expect(find.byType(RoutingScreen), findsOneWidget);
       expect(find.text('Всё через VPN'), findsOneWidget);
-      expect(find.text('Только выбранные'), findsOneWidget);
-      expect(find.text('Правила и сайты'), findsOneWidget);
+      expect(find.text('Всё, кроме местного'), findsOneWidget);
+      expect(find.text('Только выбранное'), findsOneWidget);
 
       await tester.tap(find.text('Всё через VPN'));
       await tester.pumpAndSettle();
-
-      expect(find.text('Правила и сайты'), findsNothing);
       expect(env.split.mode, RoutingMode.global);
+
+      // Назад в настройки: сводка и капсула показывают новый режим.
+      Navigator.of(tester.element(find.byType(RoutingScreen))).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Всё через VPN'), findsOneWidget);
     });
 
     testWidgets('интервал автообновления подписок выбирается и сохраняется',
         (tester) async {
       final env = await _pumpSettings(tester);
+      await _expand(tester, ['Сеть и подключение']);
 
       await tester.tap(find.text('Обновление подписок'));
       await tester.pumpAndSettle();
@@ -273,6 +310,7 @@ void main() {
       await _pumpSettings(tester, mode: UiExperienceMode.advanced);
 
       expect(find.text('Ключи доступа (vpn://)'), findsNothing);
+      await _expand(tester, ['Для профи']);
       await tester.tap(find.text('Диагностика'));
       await tester.pumpAndSettle();
 

@@ -86,7 +86,9 @@ class HomeProviderSection extends StatelessWidget {
         final isSmartActive = selection.isSmartActive;
         final canChoose =
             subscription != null && selection.canSelect(subscription);
-        final providerMessage = subscription?.providerMessage;
+        final providerMessage = subscription?.providerMessageFor(
+          Localizations.localeOf(context).languageCode,
+        );
         final links = ProviderLinksBar.forBranding(subscription?.branding);
         final isSmartSource =
             selection.isSmartOwner(c.storageKey, subscription) ||
