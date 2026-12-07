@@ -109,4 +109,4 @@ flutter test
 ```
 
 - **[PROVIDERS_API.md](PROVIDERS_API.md)** — спецификация подписок v2 и `.srs`-пакетов
-- **[CODE_OF_CONDUCT.ru.md](CODE_OF_CONDUCT.ru.md)** · **[SECURITY.md](SECURITY.md)** · **[LICENSE](LICENSE)** (`GPL v3` / коммерческая)
+- **[SECURITY.md](SECURITY.md)** · **[LICENSE](LICENSE)** (`GPL v3` / коммерческая)
