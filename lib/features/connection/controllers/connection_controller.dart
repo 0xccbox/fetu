@@ -115,6 +115,21 @@ class ConnectionController extends ChangeNotifier {
   /// Код ошибки последней операции (для локализации в UI).
   ConnectionError? get errorCode => _errorCode;
 
+  /// Сбрасывает ошибку последнего подключения (кроме активного Kill Switch).
+  void clearError() {
+    if (_errorCode == ConnectionError.killSwitchActive ||
+        _service.isKillSwitchActive) {
+      return;
+    }
+    _service.clearError();
+    if (_errorCode != null || _errorMessage != null) {
+      _errorCode = null;
+      _errorMessage = null;
+      _pendingCoreErrorCode = null;
+      notifyListeners();
+    }
+  }
+
   /// Идёт подбор маршрута до вызова нативного `connect()`.
   bool get isPreparing => _preparing;
 

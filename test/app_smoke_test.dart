@@ -50,7 +50,8 @@ void main() {
     // После выбора открывается главный экран.
     // В шапке нет названия, до подключения нет «нулевой» телеметрии.
     expect(find.text('Fetu'), findsNothing);
-    expect(find.text('Готово к настройке'), findsOneWidget);
+    expect(find.text('Отключено'), findsOneWidget);
+    expect(find.text('Серверы пока не добавлены'), findsOneWidget);
     expect(find.textContaining('B/s'), findsNothing);
     expect(GetIt.instance<ConnectionController>().state.name, 'disconnected');
 
@@ -83,6 +84,7 @@ void main() {
     expect(calls, isEmpty);
 
     await tester.enterText(find.byType(TextField), 'invalid-link');
+    await tester.pump();
     await tester.tap(find.text('Загрузить'));
     await tester.pumpAndSettle();
     expect(
@@ -97,7 +99,7 @@ void main() {
     await tester.tapAt(const Offset(20, 40));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.text('Готово к настройке'), findsOneWidget);
+    expect(find.text('Отключено'), findsOneWidget);
     expect(GetIt.instance<ConnectionController>().state.name, 'disconnected');
     expect(tester.takeException(), isNull);
 

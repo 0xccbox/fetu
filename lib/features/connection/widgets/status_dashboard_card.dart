@@ -65,8 +65,9 @@ class StatusDashboardCard extends StatelessWidget {
       StatusTone.on => l10n.homeStatusProtected,
       StatusTone.progress => l10n.statusConnecting,
       StatusTone.error => l10n.statusError,
-      // Без серверов защищать нечего: нейтральный статус вместо тревожного.
-      StatusTone.off => promptAdd ? l10n.homeStatusSetup : l10n.homeStatusOff,
+      // Без серверов защищать нечего: пассивный статус без ложной кнопки.
+      StatusTone.off =>
+        promptAdd ? l10n.statusDisconnected : l10n.homeStatusOff,
     };
 
     return Semantics(
@@ -160,7 +161,7 @@ class StatusDashboardCard extends StatelessWidget {
                                 tone == StatusTone.error
                                     ? Icons.error_outline_rounded
                                     : promptAdd
-                                        ? Icons.add_link_rounded
+                                        ? Icons.dns_outlined
                                         : Icons.touch_app_outlined,
                                 size: 15,
                                 color: tone == StatusTone.error

@@ -181,7 +181,12 @@ class HomeServerList extends StatelessWidget {
         // провайдер перечисляет их в features.smart_selection.hide_node_ids.
         : (subscription?.selectableNodes ?? const <SubscriptionNode>[]);
     return SliverPadding(
-      padding: EdgeInsets.fromLTRB(16, providerInfo != null ? 8 : 16, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        providerInfo != null ? 8 : (bareEmpty ? 10 : 16),
+        16,
+        16,
+      ),
       sliver: SliverMainAxisGroup(
         slivers: [
           SliverToBoxAdapter(
@@ -249,7 +254,7 @@ class HomeServerList extends StatelessWidget {
                         ),
                       ),
                     )
-                  else
+                  else if (!bareEmpty)
                     const SizedBox(height: 6),
                 ],
                 if (sessionOnly) ...[
@@ -305,7 +310,7 @@ class HomeServerList extends StatelessWidget {
                         )
                       : ServersEmptyState(
                           icon: Icons.shield_outlined,
-                          hero: const FetuLogo(size: 56),
+                          hero: const FetuLogo(size: 48),
                           title: l10n.homeEmptyTitle,
                           subtitle: onSubmitUrl != null
                               ? l10n.subDialogHint

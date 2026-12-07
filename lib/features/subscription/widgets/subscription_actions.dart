@@ -145,5 +145,13 @@ Future<void> removeSubscriptionFlow(
     await connection.disconnect();
   }
   await providers.remove(provider);
+  final hasRemainingServers = providers.all.any(
+    (c) => !c.isExpired && c.nodes.isNotEmpty,
+  );
+  if (!hasRemainingServers &&
+      !connection.state.isActive &&
+      !connection.state.isTransitioning) {
+    connection.clearError();
+  }
   if (context.mounted) _toast(context, l10n.subRemoved);
 }

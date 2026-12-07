@@ -11,6 +11,7 @@ import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
 import 'package:fetu/features/subscription/widgets/subscription_qr_flow.dart';
 import 'package:fetu/features/subscription/widgets/subscription_url_form.dart';
 import 'package:fetu/l10n/app_localizations.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -295,5 +296,123 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     expect(buttonNode.hasFocus, isTrue);
+  });
+
+  testWidgets(
+      'на desktop при работе мышью рамка фокуса скрыта, а наведение и фокус охватывают всю строку с пилюлей протокола',
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      (tester) async {
+    await GetIt.instance.reset();
+    await setUpHomeDependencies();
+    await GetIt.instance<SettingsController>()
+        .setMode(UiExperienceMode.advanced);
+
+    final session = VpnConnectionService(mode: VpnServiceMode.mock);
+    final sub = minimalSubscription(
+      nodes: [
+        {...validNode(id: 'lv'), 'name': 'Узел А', 'country': 'LV'},
+        {...validNode(id: 'nl'), 'name': 'Нидерланды', 'country': 'NL'},
+      ],
+    );
+    await bootHome(
+      tester,
+      const Size(1280, 720),
+      locale: const Locale('ru'),
+      subscription: sub,
+      service: session,
+    );
+
+    BoxDecoration focusDecorIn(Finder scope) {
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: scope,
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is DecoratedBox &&
+                    w.position == DecorationPosition.foreground,
+              ),
+            )
+            .first,
+      );
+      return box.decoration as BoxDecoration;
+    }
+
+    final lvRow = serverRow('Узел А');
+    final nlRow = serverRow('Нидерланды');
+    final lvFocusBox = find
+        .descendant(of: lvRow, matching: find.byType(FocusHighlightBox))
+        .first;
+    final nlFocusBox = find
+        .descendant(of: nlRow, matching: find.byType(FocusHighlightBox))
+        .first;
+
+    // Первый сервер держит фокус для клавиатуры, но без навигации клавишами
+    // рамка на ПК скрыта и не выглядит застрявшей обводкой.
+    final lvTile = tester.widget<ServerSelectionTile>(lvRow);
+    expect(lvTile.focusNode!.hasFocus, isTrue);
+    expect(focusDecorIn(lvFocusBox).border, isNull);
+
+    // Мышь наводится на «Нидерланды»: подсвечивается вся строка целиком,
+    // а внутренний InkWell не рисует отдельный половинный прямоугольник.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('Нидерланды')));
+    await tester.pumpAndSettle();
+
+    final nlTileRect = tester.getRect(nlRow);
+    final nlSurface = find
+        .descendant(of: nlRow, matching: find.byType(AnimatedContainer))
+        .first;
+    final nlSurfaceRect = tester.getRect(nlSurface);
+    expect(nlSurfaceRect.left, nlTileRect.left);
+    expect(nlSurfaceRect.right, nlTileRect.right);
+    final nlSurfaceWidget = tester.widget<AnimatedContainer>(nlSurface);
+    final nlSurfaceDecor = nlSurfaceWidget.decoration! as BoxDecoration;
+    expect(nlSurfaceDecor.color, isNotNull);
+    expect(nlSurfaceDecor.color, isNot(AppColors.transparent));
+
+    final nlInkWell = tester.widget<InkWell>(
+      find.descendant(of: nlRow, matching: find.byType(InkWell)).first,
+    );
+    expect(nlInkWell.hoverColor, AppColors.transparent);
+    expect(nlInkWell.highlightColor, AppColors.transparent);
+
+    // Клик мышью подключает «Нидерланды»; на «узле А» рамки фокуса по-прежнему нет.
+    await tester.tap(find.text('Нидерланды'));
+    await settleConnection(tester);
+    expect(tester.widget<ServerSelectionTile>(nlRow).active, isTrue);
+    expect(focusDecorIn(lvFocusBox).border, isNull);
+
+    // Клавиатурная навигация (ArrowDown) включает рамку фокуса ровно на всю
+    // ширину строки, включая хвостовую пилюлю выбора протокола.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(focusDecorIn(nlFocusBox).border, isNotNull);
+    final nlFocusRect = tester.getRect(nlFocusBox);
+    expect(nlFocusRect.left, nlTileRect.left);
+    expect(nlFocusRect.right, nlTileRect.right);
+
+    // ArrowRight переносит фокус на пилюлю протокола: рамка строки снимается,
+    // а у пилюли появляется своя компактная рамка.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(focusDecorIn(nlFocusBox).border, isNull);
+    final nlMenuFocusBox = find.descendant(
+      of: find.descendant(of: nlRow, matching: find.byType(NodeProtocolMenu)),
+      matching: find.byType(FocusHighlightBox),
+    );
+    expect(focusDecorIn(nlMenuFocusBox).border, isNotNull);
+
+    // Клик мышью снова переводит фокус-индикацию в pointer-режим.
+    await mouse
+        .down(tester.getTopLeft(find.byType(AppBar)) + const Offset(8, 8));
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(focusDecorIn(nlMenuFocusBox).border, isNull);
+
+    await tester.runAsync(session.disconnect);
+    await tester.pumpAndSettle();
   });
 }

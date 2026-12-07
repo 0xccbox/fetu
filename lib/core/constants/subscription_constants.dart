@@ -121,6 +121,9 @@ class SubscriptionConstants {
   /// Максимум байт одного кадра при передаче подписки на ТВ.
   static const int tvShareMaxFrameBytes = 8192;
 
+  /// Максимум байт HTTP-запроса для браузерного режима передачи на экран.
+  static const int tvShareMaxHttpBytes = 16384;
+
   /// Таймаут подключения телефона к локальному приёмнику телевизора.
   static const Duration tvShareConnectTimeout = Duration(seconds: 6);
 

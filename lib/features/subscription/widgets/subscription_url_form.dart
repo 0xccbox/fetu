@@ -83,18 +83,28 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
     super.dispose();
   }
 
-  /// Вставляет ссылку из буфера по нажатию; при неудаче показывает ошибку.
-  Future<void> _pasteFromClipboard() async {
+  /// Вставляет ссылку из буфера и сразу запускает загрузку; при неудаче показывает ошибку.
+  Future<void> _pasteAndSubmit() async {
+    if (!widget.enabled || _submitting) return;
     final url = await SubscriptionUrlPolicy.readFromClipboard();
     if (!mounted) return;
+    if (url == null) {
+      final l10n = AppLocalizations.of(context)!;
+      setState(() => _urlError = l10n.subClipboardEmpty);
+      return;
+    }
     setState(() {
-      if (url == null) {
-        _urlError = AppLocalizations.of(context)!.subClipboardEmpty;
-      } else {
-        _urlController.text = url;
-        _urlError = null;
-      }
+      _urlController.text = url;
+      _urlError = null;
     });
+    await _submit();
+  }
+
+  void _clearUrl() {
+    _urlController.clear();
+    if (_urlError != null) {
+      setState(() => _urlError = null);
+    }
   }
 
   Future<void> _handleQrAction() async {
@@ -149,157 +159,127 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
     final brand = AppColors.brandFor(theme.brightness);
     final interactive = widget.enabled && !_submitting;
     final fieldRadius = BorderRadius.circular(14);
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final compactSuffix =
-        AppBreakpoints.isCompact(screenWidth) || textScale >= 1.3;
 
     return FocusTraversalGroup(
       policy: ReadingOrderTraversalPolicy(),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DpadSingleLineFieldScope(
-            controller: _urlController,
-            child: TextField(
-              controller: _urlController,
-              enabled: interactive,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.done,
-              autocorrect: false,
-              enableSuggestions: false,
-              inputFormatters: [
-                FilteringTextInputFormatter.deny(
-                  VpnSubscriptionUrl.controlCharsPattern,
-                ),
-              ],
-              decoration: InputDecoration(
-                labelText: l10n.subDialogFieldLabel,
-                hintText: l10n.subDialogFieldHint,
-                errorText: _urlError,
-                border: OutlineInputBorder(borderRadius: fieldRadius),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: fieldRadius,
-                  borderSide: BorderSide(color: theme.colorScheme.outline),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: fieldRadius,
-                  borderSide: BorderSide(color: brand, width: 2),
-                ),
-                suffixIconConstraints: const BoxConstraints(
-                  minHeight: 48,
-                  minWidth: 48,
-                ),
-                suffixIcon: compactSuffix
-                    ? FocusHighlightBox(
-                        borderRadius: BorderRadius.circular(24),
-                        child: IconButton(
-                          focusColor: AppColors.transparent,
-                          tooltip: l10n.subPasteTooltip,
-                          onPressed: interactive ? _pasteFromClipboard : null,
-                          icon: Icon(
-                            Icons.content_paste_rounded,
-                            size: 20,
-                            color: brand,
-                          ),
-                        ),
-                      )
-                    : Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 6),
-                        child: Tooltip(
-                          message: l10n.subPasteTooltip,
-                          child: Semantics(
-                            button: true,
-                            enabled: interactive,
-                            label: l10n.subPasteTooltip,
-                            excludeSemantics: true,
-                            child: FocusHighlightBox(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Material(
-                                color: brand.withOpacity(0.10),
-                                borderRadius: BorderRadius.circular(10),
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  focusColor: AppColors.transparent,
-                                  onTap:
-                                      interactive ? _pasteFromClipboard : null,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 8,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.content_paste_rounded,
-                                          size: 16,
-                                          color: brand,
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          l10n.subPasteShort,
-                                          style: AppTypography.caption.copyWith(
-                                            color: brand,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _urlController,
+        builder: (context, value, _) {
+          final hasUrl = VpnSubscriptionUrl.sanitizeUrl(value.text).isNotEmpty;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DpadSingleLineFieldScope(
+                controller: _urlController,
+                child: TextField(
+                  controller: _urlController,
+                  enabled: interactive,
+                  keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.done,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.deny(
+                      VpnSubscriptionUrl.controlCharsPattern,
+                    ),
+                  ],
+                  decoration: InputDecoration(
+                    labelText: l10n.subDialogFieldLabel,
+                    hintText: l10n.subDialogFieldHint,
+                    errorText: _urlError,
+                    border: OutlineInputBorder(borderRadius: fieldRadius),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: fieldRadius,
+                      borderSide: BorderSide(color: theme.colorScheme.outline),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: fieldRadius,
+                      borderSide: BorderSide(color: brand, width: 2),
+                    ),
+                    suffixIconConstraints: const BoxConstraints(
+                      minHeight: 48,
+                      minWidth: 48,
+                    ),
+                    suffixIcon: hasUrl
+                        ? FocusHighlightBox(
+                            borderRadius: BorderRadius.circular(24),
+                            child: IconButton(
+                              focusColor: AppColors.transparent,
+                              tooltip: l10n.actionClear,
+                              onPressed: interactive ? _clearUrl : null,
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 20,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                          ),
-                        ),
-                      ),
+                          )
+                        : null,
+                  ),
+                  onChanged: (_) {
+                    if (_urlError != null) setState(() => _urlError = null);
+                  },
+                  onSubmitted: (_) => _submit(),
+                ),
               ),
-              onChanged: (_) {
-                if (_urlError != null) setState(() => _urlError = null);
-              },
-              onSubmitted: (_) => _submit(),
-            ),
-          ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            autofocus: !_tvMode,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(48, 52),
-              shape: const StadiumBorder(),
-            ),
-            onPressed: interactive ? _submit : null,
-            icon: _submitting
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: theme.colorScheme.onPrimary,
-                    ),
-                  )
-                : const Icon(Icons.download_rounded),
-            label: Text(l10n.subDialogLoad),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            autofocus: _tvMode,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              shape: const StadiumBorder(),
-              side: BorderSide(color: theme.colorScheme.outlineVariant),
-            ),
-            onPressed: interactive ? _handleQrAction : null,
-            icon: Icon(
-              _tvMode ? Icons.qr_code_2_rounded : Icons.qr_code_scanner_rounded,
-              size: 19,
-              color: brand,
-            ),
-            label: Text(
-              _tvMode ? l10n.subTvShareButton : l10n.subScanQrButton,
-            ),
-          ),
-        ],
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                autofocus: !_tvMode,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed:
+                    interactive ? (hasUrl ? _submit : _pasteAndSubmit) : null,
+                icon: _submitting
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: theme.colorScheme.onPrimary,
+                        ),
+                      )
+                    : Icon(
+                        hasUrl
+                            ? Icons.download_rounded
+                            : Icons.content_paste_rounded,
+                        size: 19,
+                      ),
+                label: Text(
+                  hasUrl ? l10n.subDialogLoad : l10n.subPasteAndLoad,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                autofocus: _tvMode,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  shape: const StadiumBorder(),
+                  side: BorderSide(color: theme.colorScheme.outlineVariant),
+                ),
+                onPressed: interactive ? _handleQrAction : null,
+                icon: Icon(
+                  _tvMode
+                      ? Icons.qr_code_2_rounded
+                      : Icons.qr_code_scanner_rounded,
+                  size: 19,
+                  color: brand,
+                ),
+                label: Text(
+                  _tvMode ? l10n.subTvShareButton : l10n.subScanQrButton,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

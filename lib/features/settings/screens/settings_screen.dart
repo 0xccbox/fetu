@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -30,6 +28,7 @@ import '../widgets/about_app_sheet.dart';
 import '../widgets/background_protection_rows.dart';
 import '../widgets/desktop_integration_rows.dart';
 import '../widgets/dns_settings_sheet.dart';
+import '../widgets/kill_switch_popover.dart';
 import '../widgets/language_popover.dart';
 import '../widgets/mode_popover.dart';
 import '../widgets/settings_card.dart';
@@ -73,7 +72,6 @@ class SettingsScreen extends StatelessWidget {
         subAuto: s.subscriptionAutoUpdate,
       ),
     );
-    final settings = context.read<SettingsController>();
     final themeMode =
         context.select<ThemeController, AppThemeMode>((t) => t.themeMode);
     final splitMode =
@@ -97,11 +95,7 @@ class SettingsScreen extends StatelessWidget {
       settings: settingsView.dns,
       subscriptionDns: settingsView.subDns,
     );
-    final dnsLabel = DnsL10n.activeShortLabel(l10n, resolvedDns);
-    final dnsCustomized =
-        settingsView.dns.presetId != DnsSettings.defaultPresetId ||
-            resolvedDns.source == DnsEffectiveSource.userCustom ||
-            resolvedDns.source == DnsEffectiveSource.userNextDns;
+    final dnsLabel = DnsL10n.pillShortLabel(l10n, resolvedDns);
     final roamingLabel = roamingOn
         ? l10n.networkRoamingStatusActive
         : l10n.networkRoamingStatusOff;
@@ -195,57 +189,25 @@ class SettingsScreen extends StatelessWidget {
                               child: SettingsValuePill(
                                 label: dnsLabel,
                                 icon: Icons.chevron_right_rounded,
-                                active: dnsCustomized,
+                                active: true,
                               ),
                             ),
                           ),
                           onTap: () => showDnsSettingsSheet(context),
                         ),
                         divider,
-                        Row(
-                          children: [
-                            Expanded(
-                              child: SettingsRow(
-                                leading: SettingsIconBadge(
-                                  icon: Icons.gpp_good_outlined,
-                                  active: settingsView.killSwitch,
-                                ),
-                                title: l10n.settingsKillSwitchTitle,
-                                subtitle: settingsView.mode ==
-                                        UiExperienceMode.advanced
-                                    ? l10n.settingsKillSwitchSubtitleAdvanced
-                                    : l10n.settingsKillSwitchSubtitleSimple,
-                                toggled: settingsView.killSwitch,
-                                trailing: ExcludeFocus(
-                                  child: ExcludeSemantics(
-                                    child: AppSwitch(
-                                      value: settingsView.killSwitch,
-                                      onChanged: null,
-                                    ),
-                                  ),
-                                ),
-                                onTap: () => settings
-                                    .setKillSwitch(!settingsView.killSwitch),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: FocusHighlightBox(
-                                borderRadius: BorderRadius.circular(24),
-                                child: IconButton(
-                                  focusColor: AppColors.transparent,
-                                  onPressed: () =>
-                                      _showKillSwitchHelp(context, l10n),
-                                  tooltip: l10n.settingsKillSwitchHelpTitle,
-                                  icon: Icon(
-                                    Icons.help_outline_rounded,
-                                    size: 20,
-                                    color: context.palette.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                        SettingsPopoverRow(
+                          icon: Icons.gpp_good_outlined,
+                          title: l10n.settingsKillSwitchTitle,
+                          subtitle:
+                              settingsView.mode == UiExperienceMode.advanced
+                                  ? l10n.settingsKillSwitchSubtitleAdvanced
+                                  : l10n.settingsKillSwitchSubtitleSimple,
+                          valueLabel: settingsView.killSwitch
+                              ? l10n.networkRoamingStatusActive
+                              : l10n.networkRoamingStatusOff,
+                          active: settingsView.killSwitch,
+                          onOpen: showKillSwitchPopover,
                         ),
                         divider,
                         SettingsPopoverRow(
@@ -335,25 +297,6 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  void _showKillSwitchHelp(BuildContext context, AppLocalizations l10n) {
-    unawaited(
-      showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(l10n.settingsKillSwitchHelpTitle),
-          content: Text(l10n.settingsKillSwitchHelpBody),
-          actions: [
-            TextButton(
-              autofocus: true,
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(l10n.homeConnectHintGotIt),
-            ),
-          ],
         ),
       ),
     );

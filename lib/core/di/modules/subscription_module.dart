@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/network/device_identity.dart';
+import 'package:fetu/core/platform/deep_link_channel.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/secure_subscription_storage.dart';
@@ -31,6 +32,10 @@ Future<void> registerSubscriptionServices({
   //    отдают заглушки «Приложение не поддерживается».
   final deviceIdentity = DeviceIdentity(storage: sl<KeyValueStorage>());
   sl.registerLazySingleton<DeviceIdentity>(() => deviceIdentity);
+  sl.registerLazySingleton<DeepLinkChannel>(
+    DeepLinkChannel.new,
+    dispose: (c) => c.dispose(),
+  );
   SubscriptionHttpFetcher createHttpFetcher() =>
       SubscriptionHttpFetcher(headersProvider: deviceIdentity.headers);
   // Ссылка на основную подписку для её же колбэка `onRuleSetsUpdated`:

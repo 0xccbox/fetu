@@ -41,9 +41,11 @@ enum ServerRowPosition {
 /// Тап подключает сервер; у активного сервера тап отключает туннель.
 /// Строки лежат прямо на фоне экрана без общей карточки: «карточкой»
 /// становится только активная или подключаемая строка (мягкая подсветка),
-/// остальные разделены тонкой линией. Ни пинга, ни дублирующего города
-/// в строке нет — они не нужны для выбора.
-class ServerSelectionTile extends StatelessWidget {
+/// остальные разделены тонкой линией. Наведение, нажатие и рамка фокуса
+/// рисуются едино для всей строки целиком (включая хвостовую пилюлю выбора
+/// протокола), чтобы строка и кнопка канала не распадались на два отдельных
+/// виджета на ПК и ТВ.
+class ServerSelectionTile extends StatefulWidget {
   /// Создаёт кликабельную строку или индикатор текущего соединения.
   const ServerSelectionTile({
     super.key,
@@ -90,156 +92,253 @@ class ServerSelectionTile extends StatelessWidget {
   final ServerRowPosition position;
 
   @override
+  State<ServerSelectionTile> createState() => _ServerSelectionTileState();
+}
+
+class _ServerSelectionTileState extends State<ServerSelectionTile> {
+  FocusNode? _ownedFocusNode;
+  bool _hovered = false;
+  bool _pressed = false;
+
+  FocusNode get _rowFocusNode => widget.focusNode ?? _ownedFocusNode!;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncOwnedFocusNode();
+  }
+
+  @override
+  void didUpdateWidget(covariant ServerSelectionTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      _syncOwnedFocusNode();
+    }
+    if (widget.onTap == null && _pressed) {
+      _pressed = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ownedFocusNode?.dispose();
+    super.dispose();
+  }
+
+  void _syncOwnedFocusNode() {
+    if (widget.focusNode != null) {
+      _ownedFocusNode?.dispose();
+      _ownedFocusNode = null;
+    } else {
+      _ownedFocusNode ??= FocusNode(debugLabel: 'ServerSelectionTile');
+    }
+  }
+
+  void _setHovered(bool value) {
+    if (_hovered == value) return;
+    setState(() => _hovered = value);
+  }
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final brand = AppColors.brandFor(theme.brightness);
-    final connecting = selected && !active;
-    final highlighted = active || connecting;
-    final name = displayName ?? serverDisplayName(node);
-    final detail = subtitle?.trim();
-    final fill = active
+    final enabled = widget.onTap != null;
+    final connecting = widget.selected && !widget.active;
+    final highlighted = widget.active || connecting;
+    final name = widget.displayName ?? serverDisplayName(widget.node);
+    final detail = widget.subtitle?.trim();
+    final baseFill = widget.active
         ? brand.withOpacity(0.12)
         : connecting
             ? brand.withOpacity(0.07)
             : AppColors.transparent;
-    final status = active
+    final overlay = !enabled
+        ? null
+        : _pressed
+            ? scheme.onSurface.withOpacity(0.08)
+            : _hovered
+                ? scheme.onSurface.withOpacity(0.045)
+                : null;
+    final rowFill =
+        overlay == null ? baseFill : Color.alphaBlend(overlay, baseFill);
+    final status = widget.active
         ? l10n.homeServerActiveNoPing
         : connecting
             ? l10n.statusConnecting
             : null;
     final radius = BorderRadius.circular(ServerRowPosition.radius);
+    final directionalMedia = MediaQuery.of(context).copyWith(
+      navigationMode: NavigationMode.directional,
+    );
 
     return Semantics(
-      selected: active,
-      button: onTap != null,
-      hint: active ? l10n.homeDisconnect : l10n.nodeConnect,
+      selected: widget.active,
+      button: enabled,
+      hint: widget.active ? l10n.homeDisconnect : l10n.nodeConnect,
       child: FocusTraversalGroup(
         policy: ReadingOrderTraversalPolicy(),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Material(
-              color: fill,
+            FocusHighlightBox(
               borderRadius: radius,
-              clipBehavior: Clip.antiAlias,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final rowWidth = constraints.maxWidth.isFinite
-                      ? constraints.maxWidth
-                      : MediaQuery.sizeOf(context).width;
-                  final maxTrailing = (rowWidth * 0.36).clamp(72.0, 140.0);
-                  final directionalMedia = MediaQuery.of(context).copyWith(
-                    navigationMode: NavigationMode.directional,
-                  );
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: MediaQuery(
-                          data: directionalMedia,
-                          child: FocusHighlightBox(
-                            borderRadius: radius,
-                            child: InkWell(
-                              focusNode: focusNode,
-                              focusColor: AppColors.transparent,
-                              borderRadius: radius,
-                              onTap: onTap,
-                              child: ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(minHeight: 50),
-                                child: Padding(
-                                  padding: const EdgeInsetsDirectional.fromSTEB(
-                                    10,
-                                    4,
-                                    8,
-                                    4,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      _FlagTile(
-                                        country: node.country,
-                                        loading: busy || connecting,
-                                        loadingColor: brand,
-                                        ringColor:
-                                            highlighted || busy ? brand : null,
+              observedFocusNode: _rowFocusNode,
+              child: MouseRegion(
+                cursor: enabled
+                    ? SystemMouseCursors.click
+                    : SystemMouseCursors.basic,
+                onEnter: (_) => _setHovered(true),
+                onExit: (_) => _setHovered(false),
+                child: AnimatedContainer(
+                  duration: AppMotion.fast,
+                  curve: AppMotion.standardCurve,
+                  decoration: BoxDecoration(
+                    color: rowFill,
+                    borderRadius: radius,
+                  ),
+                  child: Material(
+                    color: AppColors.transparent,
+                    borderRadius: radius,
+                    clipBehavior: Clip.antiAlias,
+                    child: MediaQuery(
+                      data: directionalMedia,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final rowWidth = constraints.maxWidth.isFinite
+                              ? constraints.maxWidth
+                              : MediaQuery.sizeOf(context).width;
+                          final maxTrailing =
+                              (rowWidth * 0.36).clamp(72.0, 140.0);
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  focusNode: _rowFocusNode,
+                                  focusColor: AppColors.transparent,
+                                  hoverColor: AppColors.transparent,
+                                  highlightColor: AppColors.transparent,
+                                  splashColor: AppColors.transparent,
+                                  splashFactory: NoSplash.splashFactory,
+                                  borderRadius: radius,
+                                  onTap: widget.onTap,
+                                  onHighlightChanged:
+                                      enabled ? _setPressed : null,
+                                  child: ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(minHeight: 50),
+                                    child: Padding(
+                                      padding:
+                                          const EdgeInsetsDirectional.fromSTEB(
+                                        10,
+                                        4,
+                                        8,
+                                        4,
                                       ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text.rich(
-                                              TextSpan(
-                                                text: name,
-                                                children: [
-                                                  if (detail != null &&
-                                                      detail.isNotEmpty)
-                                                    TextSpan(
-                                                      text: '  ·  $detail',
-                                                      style: AppTypography
-                                                          .bodySmall
-                                                          .copyWith(
-                                                        color: scheme
-                                                            .onSurfaceVariant,
-                                                        fontWeight:
-                                                            FontWeight.w400,
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppTypography.labelMedium
-                                                  .copyWith(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            if (status != null)
-                                              Padding(
-                                                padding: const EdgeInsets.only(
-                                                  top: 2,
-                                                ),
-                                                child: Text(
-                                                  status,
+                                      child: Row(
+                                        children: [
+                                          _FlagTile(
+                                            country: widget.node.country,
+                                            loading: widget.busy || connecting,
+                                            loadingColor: brand,
+                                            ringColor:
+                                                highlighted || widget.busy
+                                                    ? brand
+                                                    : null,
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text.rich(
+                                                  TextSpan(
+                                                    text: name,
+                                                    children: [
+                                                      if (detail != null &&
+                                                          detail.isNotEmpty)
+                                                        TextSpan(
+                                                          text: '  ·  $detail',
+                                                          style: AppTypography
+                                                              .bodySmall
+                                                              .copyWith(
+                                                            color: scheme
+                                                                .onSurfaceVariant,
+                                                            fontWeight:
+                                                                FontWeight.w400,
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
                                                   maxLines: 2,
                                                   overflow:
                                                       TextOverflow.ellipsis,
-                                                  style: AppTypography.caption
+                                                  style: AppTypography
+                                                      .labelMedium
                                                       .copyWith(
-                                                    color: brand,
+                                                    fontSize: 15,
                                                     fontWeight: FontWeight.w600,
                                                   ),
                                                 ),
-                                              ),
-                                          ],
-                                        ),
+                                                if (status != null)
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                      top: 2,
+                                                    ),
+                                                    child: Text(
+                                                      status,
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: AppTypography
+                                                          .caption
+                                                          .copyWith(
+                                                        color: brand,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ),
+                              if (widget.trailing != null)
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    end: 8,
+                                  ),
+                                  child: ConstrainedBox(
+                                    constraints:
+                                        BoxConstraints(maxWidth: maxTrailing),
+                                    child: widget.trailing!,
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
-                      if (trailing != null)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 8),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: maxTrailing),
-                            child: trailing!,
-                          ),
-                        ),
-                    ],
-                  );
-                },
+                    ),
+                  ),
+                ),
               ),
             ),
-            if (position.hasDivider && !highlighted)
+            if (widget.position.hasDivider && !highlighted)
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 58, end: 10),
                 child: Divider(
@@ -248,7 +347,7 @@ class ServerSelectionTile extends StatelessWidget {
                   color: scheme.onSurface.withOpacity(0.06),
                 ),
               )
-            else if (position.hasDivider)
+            else if (widget.position.hasDivider)
               const SizedBox(height: 1),
           ],
         ),

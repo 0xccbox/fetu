@@ -190,10 +190,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeEmptyTitle => 'Add your first subscription';
 
   @override
-  String get homeStatusEmptyHint => 'Add a subscription to get started';
-
-  @override
-  String get homeStatusSetup => 'Ready to set up';
+  String get homeStatusEmptyHint => 'No servers added yet';
 
   @override
   String get homeRenewHint =>
@@ -836,16 +833,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subDialogLoad => 'Load';
 
   @override
-  String get subPasteTooltip => 'Paste from clipboard';
+  String get subPasteAndLoad => 'Paste & load';
 
   @override
-  String get subPasteShort => 'Paste';
+  String get subPasteTooltip => 'Paste from clipboard';
 
   @override
   String get subScanQrButton => 'Scan QR code';
 
   @override
-  String get subTvShareButton => 'Share to TV';
+  String get subTvShareButton => 'Receive from phone via QR';
 
   @override
   String get subQrScannerTitle => 'QR code scanner';
@@ -863,18 +860,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Camera access is required. Please enable it in settings.';
 
   @override
-  String get subTvReceiveTitle => 'Share to TV';
+  String get subTvReceiveTitle => 'Receive from phone via QR';
 
   @override
   String get subTvReceiveHint =>
-      'Open the app on your phone, tap “Scan QR code” and point the camera at the screen.';
+      'Scan the QR code with your phone’s camera or via “Scan QR code” in Fetu.';
 
   @override
   String get subTvReceiveWaiting => 'Waiting for subscription from phone…';
 
   @override
   String get subTvReceiveNoNetwork =>
-      'Connect your TV to a home Wi-Fi or wired network';
+      'Connect this device to your home Wi-Fi or wired network';
 
   @override
   String get subTvSendTitle => 'Send to TV';
@@ -1798,11 +1795,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keeps blackhole TUN/WFP lock active if the core crashes or traffic verification fails';
 
   @override
-  String get settingsKillSwitchHelpTitle => 'How Kill Switch works';
+  String get settingsKillSwitchToggleTitle => 'Block network without VPN';
 
   @override
-  String get settingsKillSwitchHelpBody =>
-      'When Kill Switch is turned on and your VPN connection drops unexpectedly or fails to pass traffic, Fetu blocks all direct internet access so neither your real IP nor DNS queries leak to your ISP.\n\nTo return to normal direct internet access without VPN, tap Disconnect on the home screen or switch this toggle off.';
+  String get settingsKillSwitchToggleHintSimple =>
+      'Blocks internet if VPN drops or stalls so your real IP and DNS never leak. Turn protection off or tap Disconnect for normal access.';
+
+  @override
+  String get settingsKillSwitchToggleHintAdvanced =>
+      'Keeps blackhole TUN/WFP lock if the core crashes or the 204 probe fails, preventing real IP and DNS leaks.';
 
   @override
   String get networkRoamingCaptiveAutoPauseTitle => 'Auto-pause on Wi-Fi login';

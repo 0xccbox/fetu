@@ -45,5 +45,20 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>com.fetu.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fetu</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
