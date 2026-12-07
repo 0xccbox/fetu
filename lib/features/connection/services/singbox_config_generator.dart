@@ -7,6 +7,7 @@ library;
 import 'dart:convert';
 
 import '../../../core/utils/protocol_value_normalizer.dart';
+import '../../servers/models/network_profile.dart';
 import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
@@ -122,6 +123,7 @@ class SingBoxConfigGenerator {
   ];
 
   static List<Map<String, dynamic>> _generateInbounds({int? tunMtu}) {
+    final validMtu = NetworkProfile.normalizeMtu(tunMtu);
     return [
       {
         'type': 'tun',
@@ -130,7 +132,7 @@ class SingBoxConfigGenerator {
         'auto_route': true,
         'strict_route': true,
         'stack': 'gvisor',
-        if (tunMtu != null && tunMtu > 0) 'mtu': tunMtu,
+        if (validMtu != null) 'mtu': validMtu,
       },
     ];
   }

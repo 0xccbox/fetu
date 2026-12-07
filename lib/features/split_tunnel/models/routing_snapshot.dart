@@ -29,6 +29,7 @@ class RoutingSnapshot {
     this.primaryDns,
     this.fallbackDns,
     this.blockStun = true,
+    this.ipv6Enabled = false,
   });
 
   /// Выбранный пользователем режим маршрутизации.
@@ -68,6 +69,9 @@ class RoutingSnapshot {
   /// Отсекать WebRTC/STUN-трафик (`protocol: 'stun' -> reject`), чтобы
   /// исключить утечку реального IP в обход прокси или в режиме selective.
   final bool blockStun;
+
+  /// Разрешено ли туннелирование IPv6 (`prefer_ipv4` вместо `ipv4_only`).
+  final bool ipv6Enabled;
 
   /// Итоговый упорядоченный список активных инлайн-правил (Слой 1 → Слой 2).
   ///

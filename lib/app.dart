@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
@@ -12,6 +13,7 @@ import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dar
 import 'package:fetu/features/onboarding/screens/mode_selection_screen.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
+import 'package:fetu/features/settings/controllers/app_update_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
@@ -61,6 +63,14 @@ class _FetuAppState extends State<FetuApp> {
     } else {
       unawaited(_syncTvFocusHighlight());
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (sl.isRegistered<SettingsController>() &&
+          sl<SettingsController>().isModeSelected &&
+          sl.isRegistered<AutoConnectCoordinator>()) {
+        unawaited(sl<AutoConnectCoordinator>().runOnLaunchIfNeeded());
+      }
+    });
   }
 
   Future<void> _syncTvFocusHighlight() async {
@@ -141,6 +151,10 @@ class _FetuAppState extends State<FetuApp> {
         if (sl.isRegistered<CaptivePortalCoordinator>())
           ChangeNotifierProvider<CaptivePortalCoordinator>.value(
             value: sl<CaptivePortalCoordinator>(),
+          ),
+        if (sl.isRegistered<AppUpdateController>())
+          ChangeNotifierProvider<AppUpdateController>.value(
+            value: sl<AppUpdateController>(),
           ),
       ],
       child: Builder(

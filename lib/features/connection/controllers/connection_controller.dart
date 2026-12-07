@@ -50,6 +50,13 @@ class ConnectionController extends ChangeNotifier {
   /// Текущее состояние подключения
   ConnectionState get state => _service.currentState;
 
+  /// Активен ли нативный hold-режим Kill Switch.
+  bool get isKillSwitchActive => _service.isKillSwitchActive;
+
+  /// Дожидается первичной синхронизации состояния с нативным/системным ядром.
+  Future<void> ensureInitialStateSynced() =>
+      _service.ensureInitialStateSynced();
+
   /// Текущие метрики подключения
   ConnectionMetrics get metrics => _service.currentMetrics;
 
@@ -133,6 +140,9 @@ class ConnectionController extends ChangeNotifier {
   /// Идёт подбор маршрута до вызова нативного `connect()`.
   bool get isPreparing => _preparing;
 
+  /// Есть ли активная или переходная сессия на уровне сервиса.
+  bool get hasActiveSession => _service.hasActiveSession;
+
   /// Обновляет флаг подготовки маршрута до запуска туннеля (мгновенный отклик UI).
   void setPreparing(bool value) {
     if (_preparing == value) return;
@@ -209,6 +219,15 @@ class ConnectionController extends ChangeNotifier {
     return ConnectionError.connectFailed;
   }
 
+  void _recordFailure(String message, Object error, String debugTag) {
+    _errorMessage = message;
+    _errorCode = _errorCodeFor(error);
+    // Правило 16: в логи не попадают адреса/URL — только тип ошибки.
+    if (kDebugMode) {
+      debugPrint('[ConnectionController] $debugTag: ${error.runtimeType}');
+    }
+  }
+
   /// Подключиться к явно указанному серверу; [origin] — источник для UI.
   Future<void> connect(
     ServerNode node, {
@@ -246,12 +265,7 @@ class ConnectionController extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       _lastConnectedSelection = previousSelection;
-      _errorMessage = 'Не удалось подключиться';
-      _errorCode = _errorCodeFor(e);
-      // Правило 16: в логи не попадают адреса/URL — только тип ошибки.
-      if (kDebugMode) {
-        debugPrint('[ConnectionController] connect failed: ${e.runtimeType}');
-      }
+      _recordFailure('Не удалось подключиться', e, 'connect failed');
       notifyListeners();
       rethrow;
     }
@@ -267,16 +281,35 @@ class ConnectionController extends ChangeNotifier {
       await _service.disconnect();
       notifyListeners();
     } catch (e) {
-      _errorMessage = 'Не удалось отключиться: $e';
+      _recordFailure('Не удалось отключиться: $e', e, 'disconnect failed');
       _errorCode = ConnectionError.disconnectFailed;
-      // Правило 16: только тип ошибки, без адресов.
-      if (kDebugMode) {
-        debugPrint(
-          '[ConnectionController] disconnect failed: ${e.runtimeType}',
-        );
-      }
       notifyListeners();
       rethrow;
+    }
+  }
+
+  /// Запускает операцию переключения (узла или протокола) с общей обработкой
+  /// индикации, ошибок и сброса промежуточного состояния.
+  Future<bool> _runSwitch(
+    String nodeId,
+    String failureLabel,
+    String debugTag,
+    Future<bool> Function() action,
+  ) async {
+    _switching = true;
+    _switchingNodeId = nodeId;
+    _errorMessage = null;
+    _errorCode = null;
+    notifyListeners();
+    try {
+      return await action();
+    } catch (error) {
+      _recordFailure(failureLabel, error, debugTag);
+      return false;
+    } finally {
+      _switching = false;
+      _switchingNodeId = null;
+      notifyListeners();
     }
   }
 
@@ -292,48 +325,35 @@ class ConnectionController extends ChangeNotifier {
     String? smartReason,
   }) async {
     if (!state.isActive || _switching) return false;
-    _switching = true;
-    _switchingNodeId = node.id;
-    _errorMessage = null;
-    _errorCode = null;
-    notifyListeners();
-    try {
-      await _service.switchNode(
-        node,
-        fallbackNodes: fallbackNodes,
-        relayCandidates: relayCandidates,
-        isSmart: isSmart,
-        smartReason: smartReason,
-      );
-      final active = _service.currentNode;
-      if (active == null ||
-          !_service.currentState.isActive ||
-          active.id != node.id ||
-          active.address != node.address) {
-        return false;
-      }
-      _lastConnectedSelection = (
-        node: active,
-        origin: origin,
-        isSmart: isSmart,
-        smartReason: smartReason,
-      );
-      _emitNodeChange(active);
-      return true;
-    } catch (error) {
-      _errorMessage = 'Не удалось переключить сервер';
-      _errorCode = _errorCodeFor(error);
-      if (kDebugMode) {
-        debugPrint(
-          '[ConnectionController] switch node failed: ${error.runtimeType}',
+    return _runSwitch(
+      node.id,
+      'Не удалось переключить сервер',
+      'switch node failed',
+      () async {
+        await _service.switchNode(
+          node,
+          fallbackNodes: fallbackNodes,
+          relayCandidates: relayCandidates,
+          isSmart: isSmart,
+          smartReason: smartReason,
         );
-      }
-      return false;
-    } finally {
-      _switching = false;
-      _switchingNodeId = null;
-      notifyListeners();
-    }
+        final active = _service.currentNode;
+        if (active == null ||
+            !_service.currentState.isActive ||
+            active.id != node.id ||
+            active.address != node.address) {
+          return false;
+        }
+        _lastConnectedSelection = (
+          node: active,
+          origin: origin,
+          isSmart: isSmart,
+          smartReason: smartReason,
+        );
+        _emitNodeChange(active);
+        return true;
+      },
+    );
   }
 
   /// Переключает протокол активного узла; null — автоматический порядок.
@@ -347,39 +367,25 @@ class ConnectionController extends ChangeNotifier {
   }) async {
     final node = _service.currentNode;
     if (!state.isActive || _switching || node == null) return false;
-    _switching = true;
-    _switchingNodeId = node.id;
-    _errorMessage = null;
-    _errorCode = null;
-    notifyListeners();
-    try {
-      await _service.switchProtocol(protocol, candidates: candidates);
-      final active = _service.currentNode;
-      if (active == null || !_service.currentState.isActive) return false;
-      _lastConnectedSelection = (
-        node: active,
-        origin: _lastConnectedSelection?.origin,
-        isSmart: _lastConnectedSelection?.isSmart ?? _service.isSmartSession,
-        smartReason:
-            _lastConnectedSelection?.smartReason ?? _service.smartReason,
-      );
-      _emitNodeChange(active);
-      return true;
-    } catch (error) {
-      _errorMessage = 'Не удалось переключить протокол';
-      _errorCode = _errorCodeFor(error);
-      if (kDebugMode) {
-        debugPrint(
-          '[ConnectionController] switch protocol failed: '
-          '${error.runtimeType}',
+    return _runSwitch(
+      node.id,
+      'Не удалось переключить протокол',
+      'switch protocol failed',
+      () async {
+        await _service.switchProtocol(protocol, candidates: candidates);
+        final active = _service.currentNode;
+        if (active == null || !_service.currentState.isActive) return false;
+        _lastConnectedSelection = (
+          node: active,
+          origin: _lastConnectedSelection?.origin,
+          isSmart: _lastConnectedSelection?.isSmart ?? _service.isSmartSession,
+          smartReason:
+              _lastConnectedSelection?.smartReason ?? _service.smartReason,
         );
-      }
-      return false;
-    } finally {
-      _switching = false;
-      _switchingNodeId = null;
-      notifyListeners();
-    }
+        _emitNodeChange(active);
+        return true;
+      },
+    );
   }
 
   void _emitNodeChange(ServerNode node) {

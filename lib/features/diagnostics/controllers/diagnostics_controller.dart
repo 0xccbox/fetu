@@ -1,15 +1,21 @@
 /// Контроллер экрана диагностики (ChangeNotifier).
 ///
-/// Управляет измерением Real-Delay и сборкой диагностического
-/// отчёта; зонд выполняется только по кнопке пользователя
+/// Управляет измерением Real-Delay, журналом обезличенных событий ядра и сборкой
+/// диагностического отчёта; зонд выполняется только по кнопке пользователя
 /// (AGENTS.md, правило 23: никакого фонового поллинга).
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
+import '../../../core/diagnostics/core_event_log.dart';
 import '../models/diagnostic_report.dart';
 import '../services/diagnostic_report_builder.dart';
 import '../services/real_delay_probe.dart';
+
+/// Провайдер обезличенных строк вывода нативного ядра `sing-box`.
+typedef NativeCoreLogsProvider = Future<List<String>> Function();
 
 /// Контроллер диагностики для UI.
 class DiagnosticsController extends ChangeNotifier {
@@ -22,18 +28,34 @@ class DiagnosticsController extends ChangeNotifier {
     required DiagnosticReportBuilder builder,
     required RealDelayProbe probe,
     required bool Function() isTunnelActive,
+    CoreEventLog? eventLog,
+    NativeCoreLogsProvider? nativeCoreLogsProvider,
   })  : _builder = builder,
         _probe = probe,
-        _isTunnelActive = isTunnelActive;
+        _isTunnelActive = isTunnelActive,
+        _eventLog = eventLog,
+        _nativeCoreLogsProvider = nativeCoreLogsProvider {
+    _eventLog?.addListener(_onEventLogChanged);
+  }
 
   final DiagnosticReportBuilder _builder;
   final RealDelayProbe _probe;
   final bool Function() _isTunnelActive;
+  final CoreEventLog? _eventLog;
+  final NativeCoreLogsProvider? _nativeCoreLogsProvider;
 
   DiagnosticReport? _report;
   int? _realDelayMs;
   bool _isProbing = false;
   bool _lastProbeFailed = false;
+  bool _isLoadingLogs = false;
+  bool _disposed = false;
+  List<String> _nativeCoreLogs = const <String>[];
+
+  void _safeNotify() {
+    if (_disposed) return;
+    notifyListeners();
+  }
 
   /// Последний собранный отчёт (null — ещё не собирали).
   DiagnosticReport? get report => _report;
@@ -50,13 +72,70 @@ class DiagnosticsController extends ChangeNotifier {
   /// Неудачной ли была последняя попытка проверки задержки.
   bool get lastProbeFailed => _lastProbeFailed;
 
-  /// Пересобирает отчёт с текущим состоянием.
+  /// Идёт ли загрузка лога ядра из нативного канала.
+  bool get isLoadingLogs => _isLoadingLogs;
+
+  /// Записи обезличенного журнала запуска, туннеля и failover.
+  List<CoreLogEntry> get eventEntries =>
+      _eventLog?.entries ?? const <CoreLogEntry>[];
+
+  /// Обезличенные ошибки инициализации контроллеров при запуске.
+  List<String> get startupWarnings =>
+      _eventLog?.startupWarnings ?? const <String>[];
+
+  /// Последние обезличенные строки нативного ядра `sing-box`.
+  List<String> get nativeCoreLogs => _nativeCoreLogs;
+
+  /// Объединённый список последних строк для отображения и копирования.
+  List<String> get formattedLogLines => [
+        for (final entry in eventEntries) entry.format(),
+        for (final line in _nativeCoreLogs) '[native] $line',
+      ];
+
+  void _onEventLogChanged() {
+    _safeNotify();
+  }
+
+  /// Пересобирает отчёт с текущим состоянием и обновляет нативный лог ядра.
   void refresh() {
+    if (_disposed) return;
     if (!_isTunnelActive()) {
       _lastProbeFailed = false;
     }
     _report = _builder.build(realDelayMs: _realDelayMs);
-    notifyListeners();
+    _safeNotify();
+    if (_nativeCoreLogsProvider != null) {
+      unawaited(refreshCoreLogs());
+    }
+  }
+
+  /// Загружает последние обезличенные события нативного ядра `sing-box`.
+  Future<void> refreshCoreLogs() async {
+    final provider = _nativeCoreLogsProvider;
+    if (_disposed || provider == null || _isLoadingLogs) return;
+    _isLoadingLogs = true;
+    _safeNotify();
+    try {
+      final raw = await provider();
+      if (_disposed) return;
+      _nativeCoreLogs = List.unmodifiable(
+        raw
+            .map((line) => CoreLogSanitizer.sanitize(line))
+            .where((line) => line.isNotEmpty),
+      );
+    } on Object {
+      // Отсутствие логов ядра не должно ломать экран диагностики.
+    } finally {
+      _isLoadingLogs = false;
+      _safeNotify();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _eventLog?.removeListener(_onEventLogChanged);
+    super.dispose();
   }
 
   /// Запускает зонд Real-Delay (только при активном туннеле).
@@ -64,19 +143,21 @@ class DiagnosticsController extends ChangeNotifier {
   /// Returns: true — зонд выполнен (результат или сбой в
   /// [realDelayMs]); false — туннель не активен, зонд пропущен.
   Future<bool> measureRealDelay() async {
+    if (_disposed) return false;
     if (!_isTunnelActive()) {
       _realDelayMs = null;
       _lastProbeFailed = false;
-      notifyListeners();
+      _safeNotify();
       return false;
     }
 
     _isProbing = true;
     _lastProbeFailed = false;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final delay = await _probe.probe();
+      if (_disposed) return false;
       _realDelayMs = delay?.inMilliseconds;
       _lastProbeFailed = delay == null;
       return true;

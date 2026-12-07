@@ -184,10 +184,11 @@ class HomeProviderSection extends StatelessWidget {
           onRemove: subscription == null
               ? null
               : () => removeSubscriptionFlow(context, target: c),
-          onManage: index == 0 && (expired || c.restoreFailed)
+          onManage: subscription != null ||
+                  (index == 0 && (expired || c.restoreFailed))
               ? () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => const SubscriptionScreen(),
+                      builder: (_) => SubscriptionScreen(controller: c),
                     ),
                   )
               : null,

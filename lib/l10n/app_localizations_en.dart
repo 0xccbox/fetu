@@ -1511,7 +1511,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reliable channel when UDP is blocked';
 
   @override
-  String get networkRoamingTrustedTitle => 'Trusted network';
+  String get networkRoamingTrustedTitle => 'Trust current network';
 
   @override
   String get networkRoamingTrustedDesc => 'Mark this network as trusted';
@@ -1528,7 +1528,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get networkRoamingMtuAuto => 'Auto (1360 cellular / 1500 Wi-Fi)';
+  String get networkRoamingMtuAuto => 'Auto';
 
   @override
   String get networkRoamingCaptiveDetected =>
@@ -2206,4 +2206,221 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subQrToggleTorch => 'Toggle flashlight';
+
+  @override
+  String get startupRecoveryTitle => 'Could not load app storage';
+
+  @override
+  String get startupRecoverySubtitle =>
+      'The local settings file is corrupted or locked by another process.';
+
+  @override
+  String get startupRecoveryErrorLabel => 'Technical code';
+
+  @override
+  String get startupRecoveryRetry => 'Retry launch';
+
+  @override
+  String get startupRecoveryReset => 'Reset settings cache';
+
+  @override
+  String get startupRecoveryResetNote =>
+      'Subscriptions and keys in secure storage will be kept.';
+
+  @override
+  String get diagnosticsCoreLogSection => 'CORE & EVENT LOG';
+
+  @override
+  String get diagnosticsCoreLogSubtitle => 'No IPs, domains, or keys';
+
+  @override
+  String get diagnosticsStartupWarningsTitle => 'Startup warnings';
+
+  @override
+  String get diagnosticsCoreLogEmpty => 'No core events or warnings yet';
+
+  @override
+  String get diagnosticsCoreLogRefresh => 'Refresh log';
+
+  @override
+  String get diagnosticsCoreLogCopy => 'Copy log';
+
+  @override
+  String get diagnosticsCoreLogCopied => 'Sanitized log copied';
+
+  @override
+  String reportLineStartupWarnings(String warnings) {
+    return 'Startup warnings: $warnings';
+  }
+
+  @override
+  String get reportSectionCoreLogs => 'Core log (sanitized):';
+
+  @override
+  String get settingsUpdateCheckButton => 'Check for updates';
+
+  @override
+  String get settingsUpdateChecking => 'Checking version…';
+
+  @override
+  String get settingsUpdateUpToDate => 'You have the latest version';
+
+  @override
+  String settingsUpdateAvailable(String version) {
+    return 'Version $version is available';
+  }
+
+  @override
+  String get settingsUpdateDownload => 'Download update';
+
+  @override
+  String get settingsUpdateError => 'Could not check for updates';
+
+  @override
+  String get subTooltipCabinet => 'Account & plan';
+
+  @override
+  String get subCabinetFallbackSummary => 'Subscription summary';
+
+  @override
+  String subCabinetNodesCount(int count) {
+    return 'Servers in subscription: $count';
+  }
+
+  @override
+  String subTrafficResetAt(String date) {
+    return 'Traffic resets $date';
+  }
+
+  @override
+  String get subManageDevicesAction => 'Devices';
+
+  @override
+  String get subRenewAction => 'Renew';
+
+  @override
+  String get subOpenLinkFailed => 'Could not open link';
+
+  @override
+  String get settingsLanBypassTitle => 'Bypass local network (LAN)';
+
+  @override
+  String get settingsLanBypassSubtitle =>
+      'Direct access to router, printers, and local devices';
+
+  @override
+  String get settingsIpv6Title => 'IPv6 routing';
+
+  @override
+  String get settingsIpv6SubtitleSimple =>
+      'Enable only if your ISP provides IPv6; blocked by default to prevent leaks';
+
+  @override
+  String get settingsIpv6SubtitleAdvanced =>
+      'Allow IPv6 DNS (`prefer_ipv4`); off forces `ipv4_only`';
+
+  @override
+  String get settingsAutoConnectTitle => 'Auto-connect';
+
+  @override
+  String get settingsAutoConnectSubtitle =>
+      'Connect VPN automatically at launch or on untrusted Wi-Fi';
+
+  @override
+  String get settingsAutoConnectOff => 'Manual';
+
+  @override
+  String get settingsAutoConnectOnLaunchLabel => 'On launch';
+
+  @override
+  String get settingsAutoConnectUntrustedLabel => 'Untrusted Wi-Fi';
+
+  @override
+  String get settingsAutoConnectBothLabel => 'Launch & Wi-Fi';
+
+  @override
+  String get settingsAutoConnectLaunchTitle => 'When app opens';
+
+  @override
+  String get settingsAutoConnectLaunchHint =>
+      'Immediately connect to the last or best server';
+
+  @override
+  String get settingsAutoConnectUntrustedTitle => 'On untrusted Wi-Fi networks';
+
+  @override
+  String get settingsAutoConnectUntrustedHint =>
+      'Connect VPN when joining Wi-Fi not marked as trusted';
+
+  @override
+  String networkRoamingTrustedHint(String name) {
+    return 'Skip auto-connect on this network ($name)';
+  }
+
+  @override
+  String get networkRoamingNoNetwork => 'No active network';
+
+  @override
+  String get networkRoamingMtuTitle => 'Custom MTU';
+
+  @override
+  String networkRoamingMtuValue(int mtu) {
+    return '$mtu bytes';
+  }
+
+  @override
+  String get networkRoamingMtuHint =>
+      'Lower if pages stall on cellular networks';
+
+  @override
+  String get settingsAppsSplitTitle => 'Per-app routing';
+
+  @override
+  String get settingsAppsSplitSubtitle =>
+      'Choose which apps go via VPN or direct';
+
+  @override
+  String settingsAppsSplitCount(int count) {
+    return '$count rules';
+  }
+
+  @override
+  String get appsPickerTitle => 'Apps (Android)';
+
+  @override
+  String get appsPickerSearchHint => 'Search by app name or package ID…';
+
+  @override
+  String get appsPickerShowSystem => 'System apps';
+
+  @override
+  String get appsPickerLoading => 'Loading installed apps…';
+
+  @override
+  String get appsPickerEmpty => 'No matching apps found';
+
+  @override
+  String get appsPickerManualHint => 'Package ID (e.g. com.example.app)';
+
+  @override
+  String get appsPickerManualAdd => 'Add';
+
+  @override
+  String get appsPickerStateDefault => 'Follow default rules';
+
+  @override
+  String get appsPickerActionProxy => 'VPN';
+
+  @override
+  String get appsPickerActionDirect => 'Direct';
+
+  @override
+  String get appsPickerActionBlock => 'Block';
+
+  @override
+  String get appsPickerActionDefault => 'Reset';
+
+  @override
+  String get appsPickerGooglePlayNote =>
+      'Shows installed apps with network access (Google Play compliant).';
 }

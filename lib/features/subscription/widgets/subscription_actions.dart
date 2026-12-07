@@ -95,9 +95,12 @@ Future<void> addSubscriptionFlow(
   if (context.mounted && message != null) _toast(context, message);
 }
 
-/// Обновление текущей подписки по сохранённой ссылке.
-Future<void> refreshSubscriptionFlow(BuildContext context) async {
-  final controller = context.read<SubscriptionController>();
+/// Обновление текущей или выбранной подписки по сохранённой ссылке.
+Future<void> refreshSubscriptionFlow(
+  BuildContext context, {
+  SubscriptionController? target,
+}) async {
+  final controller = target ?? context.read<SubscriptionController>();
   if (controller.isLoading) return;
   await controller.refresh();
   if (context.mounted) _toastError(context, controller);

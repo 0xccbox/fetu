@@ -21,11 +21,14 @@ class NetworkRoamingController with ChangeNotifier {
   NetworkRoamingController({
     required NetworkProfileMemory memory,
     KeyValueStorage? storage,
+    Future<void> Function(int? mtu)? onMtuChanged,
   })  : _memory = memory,
-        _storage = storage;
+        _storage = storage,
+        _onMtuChanged = onMtuChanged;
 
   final NetworkProfileMemory _memory;
   final KeyValueStorage? _storage;
+  final Future<void> Function(int? mtu)? _onMtuChanged;
 
   static const String _configKey = 'fetu.network_roaming.config.v1';
 
@@ -35,6 +38,7 @@ class NetworkRoamingController with ChangeNotifier {
   bool _forceCellularStealth = true;
   bool _isLoading = false;
   bool _disposed = false;
+  int _snapshotGeneration = 0;
 
   /// Текущий снимок активной сети.
   NetworkSnapshot get currentSnapshot => _currentSnapshot;
@@ -51,13 +55,30 @@ class NetworkRoamingController with ChangeNotifier {
   /// Идёт ли обновление данных.
   bool get isLoading => _isLoading;
 
+  /// Помечена ли сеть с отпечатком [fingerprint] как доверенная.
+  bool isTrustedFingerprint(String fingerprint) =>
+      _profiles
+          .where((p) => p.fingerprint == fingerprint)
+          .firstOrNull
+          ?.isTrusted ??
+      false;
+
+  /// Индивидуальный MTU для [fingerprint] (null — автоматический подбор).
+  int? customMtuFor(String fingerprint) => _profiles
+      .where((p) => p.fingerprint == fingerprint)
+      .firstOrNull
+      ?.customMtu;
+
+  /// Эффективный MTU для текущей сети (пользовательский либо авто).
+  int? get effectiveCurrentMtu =>
+      currentProfile?.customMtu ??
+      (_currentSnapshot.kind == NetworkKind.none
+          ? null
+          : _currentSnapshot.suggestedMtu);
+
   /// Помечена ли текущая сеть как доверенная.
-  bool get isCurrentNetworkTrusted {
-    final currentFp = _currentSnapshot.fingerprint;
-    final match =
-        _profiles.where((p) => p.fingerprint == currentFp).firstOrNull;
-    return match?.isTrusted ?? false;
-  }
+  bool get isCurrentNetworkTrusted =>
+      isTrustedFingerprint(_currentSnapshot.fingerprint);
 
   /// Профиль текущей сети (если сохранён).
   NetworkProfile? get currentProfile {
@@ -99,9 +120,13 @@ class NetworkRoamingController with ChangeNotifier {
   }
 
   /// Обновляет текущее состояние сети (вызывается при событиях connectivity).
+  /// Фиксирует смену текущей сети и перечитывает профили без гонки асинхронных обновлений.
   Future<void> updateSnapshot(NetworkSnapshot snapshot) async {
+    final gen = ++_snapshotGeneration;
     _currentSnapshot = snapshot;
-    _profiles = await _memory.getAllProfiles();
+    final updated = await _memory.getAllProfiles();
+    if (_disposed || gen != _snapshotGeneration) return;
+    _profiles = updated;
     notifyListeners();
   }
 
@@ -130,9 +155,15 @@ class NetworkRoamingController with ChangeNotifier {
 
   /// Задаёт кастомный размер MTU для конкретной сети.
   Future<void> setCustomMtu(String fingerprint, int? mtu) async {
+    if (mtu != null && NetworkProfile.normalizeMtu(mtu) == null) return;
     await _memory.setCustomMtu(fingerprint, mtu);
+    if (_disposed) return;
     _profiles = await _memory.getAllProfiles();
+    if (_disposed) return;
     notifyListeners();
+    if (fingerprint == _currentSnapshot.fingerprint) {
+      await _onMtuChanged?.call(effectiveCurrentMtu);
+    }
   }
 
   /// Принудительно закрепляет протокол за сетью.

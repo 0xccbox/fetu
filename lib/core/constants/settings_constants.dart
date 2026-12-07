@@ -28,6 +28,17 @@ abstract final class SettingsConstants {
   static const String captiveAutoPauseStorageKey =
       'fetu.settings.captive_auto_pause';
 
+  /// Ключ автоподключения VPN при запуске приложения.
+  static const String autoConnectOnLaunchStorageKey =
+      'fetu.settings.auto_connect_on_launch';
+
+  /// Ключ автоподключения VPN при входе в недоверенный Wi-Fi.
+  static const String autoConnectUntrustedWifiStorageKey =
+      'fetu.settings.auto_connect_untrusted_wifi';
+
+  /// Ключ туннелирования IPv6-трафика через VPN (`prefer_ipv4` vs `ipv4_only`).
+  static const String ipv6EnabledStorageKey = 'fetu.settings.ipv6_enabled';
+
   /// Значение режима «простой» в хранилище.
   static const String simpleModeValue = 'simple';
 

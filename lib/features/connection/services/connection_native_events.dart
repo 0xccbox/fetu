@@ -14,11 +14,13 @@ class ConnectionNativeEvents {
     required VpnMethodChannel channel,
     required int Function() connectionDuration,
     required int? Function() measuredLatency,
+    void Function(int? durationSeconds)? onNativeDuration,
     required void Function(ConnectionState) onState,
     required void Function(ConnectionMetrics) onMetrics,
     required void Function(String) onError,
   })  : _connectionDuration = connectionDuration,
         _measuredLatency = measuredLatency,
+        _onNativeDuration = onNativeDuration,
         _onState = onState,
         _onMetrics = onMetrics,
         _onError = onError {
@@ -29,6 +31,7 @@ class ConnectionNativeEvents {
 
   final int Function() _connectionDuration;
   final int? Function() _measuredLatency;
+  final void Function(int? durationSeconds)? _onNativeDuration;
   final void Function(ConnectionState) _onState;
   final void Function(ConnectionMetrics) _onMetrics;
   final void Function(String) _onError;
@@ -47,15 +50,28 @@ class ConnectionNativeEvents {
         NativeVpnStatus.error => ConnectionState.error,
       };
 
-  void _handleMetrics(NativeVpnMetrics metrics) {
-    _onMetrics(
+  /// Собирает снимок [ConnectionMetrics] из нативных счётчиков и длительности.
+  static ConnectionMetrics toConnectionMetrics(
+    NativeVpnMetrics metrics, {
+    required int connectionDuration,
+    int? measuredLatency,
+  }) =>
       ConnectionMetrics(
         downloadSpeed: metrics.downloadSpeed,
         uploadSpeed: metrics.uploadSpeed,
         totalDownloaded: metrics.downloadBytes,
         totalUploaded: metrics.uploadBytes,
+        connectionDuration: connectionDuration,
+        latency: metrics.ping > 0 ? metrics.ping : measuredLatency,
+      );
+
+  void _handleMetrics(NativeVpnMetrics metrics) {
+    _onNativeDuration?.call(metrics.durationSeconds);
+    _onMetrics(
+      toConnectionMetrics(
+        metrics,
         connectionDuration: _connectionDuration(),
-        latency: metrics.ping > 0 ? metrics.ping : _measuredLatency(),
+        measuredLatency: _measuredLatency(),
       ),
     );
   }

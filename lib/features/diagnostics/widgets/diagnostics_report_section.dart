@@ -24,8 +24,13 @@ class DiagnosticsReportSection extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textSecondary = context.palette.textSecondary;
 
-    final reportText =
-        report == null ? '' : DiagnosticReportFormatter.format(l10n, report);
+    final reportText = report == null
+        ? ''
+        : DiagnosticReportFormatter.format(
+            l10n,
+            report,
+            coreLogLines: controller.formattedLogLines,
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,7 +69,7 @@ class DiagnosticsReportSection extends StatelessWidget {
                   children: [
                     Expanded(
                       child: SizedBox(
-                        height: 44,
+                        height: 48,
                         child: OutlinedButton.icon(
                           onPressed: report == null
                               ? null
@@ -77,7 +82,7 @@ class DiagnosticsReportSection extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: SizedBox(
-                        height: 44,
+                        height: 48,
                         child: FilledButton.icon(
                           onPressed: report == null
                               ? null

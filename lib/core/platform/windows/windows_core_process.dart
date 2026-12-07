@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../../diagnostics/core_event_log.dart';
+
 /// Запущенный процесс ядра.
 abstract interface class CoreProcess {
   /// Идентификатор процесса ОС.
@@ -28,6 +30,12 @@ abstract interface class CoreProcessLogSource {
   Stream<String> get sanitizedErrors;
 }
 
+/// Опциональный источник санитизированных warn/error строк ядра для диагностики.
+abstract interface class CoreProcessLogLines {
+  /// Поток обезличенных строк предупреждений и ошибок ядра.
+  Stream<String> get sanitizedLogLines;
+}
+
 /// Запускает процесс ядра: [executable] с аргументами [arguments].
 typedef CoreProcessStarter = Future<CoreProcess> Function(
   String executable,
@@ -44,9 +52,12 @@ typedef CoreConfigChecker = Future<bool> Function(
 ///
 /// Вывод ядра не сохраняется и не логируется: он может содержать
 /// адреса назначения (AGENTS.md, правило 16).
-class SystemCoreProcess implements CoreProcess, CoreProcessLogSource {
+class SystemCoreProcess
+    implements CoreProcess, CoreProcessLogSource, CoreProcessLogLines {
   final Process _process;
   final StreamController<String> _errors = StreamController<String>.broadcast();
+  final StreamController<String> _logLines =
+      StreamController<String>.broadcast();
 
   SystemCoreProcess._(this._process);
 
@@ -81,6 +92,7 @@ class SystemCoreProcess implements CoreProcess, CoreProcessLogSource {
     unawaited(
       process.exitCode.whenComplete(() {
         if (!wrapper._errors.isClosed) wrapper._errors.close();
+        if (!wrapper._logLines.isClosed) wrapper._logLines.close();
       }),
     );
     return wrapper;
@@ -141,6 +153,11 @@ class SystemCoreProcess implements CoreProcess, CoreProcessLogSource {
               if (code != null && !_errors.isClosed) {
                 _errors.add(code);
               }
+              final level = CoreLogSanitizer.detectLevel(line);
+              if (level != CoreLogLevel.info && !_logLines.isClosed) {
+                final clean = CoreLogSanitizer.sanitize(line);
+                if (clean.isNotEmpty) _logLines.add(clean);
+              }
             },
             onError: (Object _) {},
             cancelOnError: false,
@@ -152,6 +169,9 @@ class SystemCoreProcess implements CoreProcess, CoreProcessLogSource {
 
   @override
   Stream<String> get sanitizedErrors => _errors.stream;
+
+  @override
+  Stream<String> get sanitizedLogLines => _logLines.stream;
 
   @override
   int get pid => _process.pid;

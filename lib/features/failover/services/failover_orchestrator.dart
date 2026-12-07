@@ -40,7 +40,13 @@ class FailoverOrchestrator with ChangeNotifier {
   bool _isFailoverInProgress = false;
   bool _canWrapAfterRelaySwitch = false;
   bool _networkUnavailable = false;
+  bool _disposed = false;
   int _startGeneration = 0;
+
+  void _safeNotify() {
+    if (_disposed) return;
+    notifyListeners();
+  }
 
   final _failoverEventsController = StreamController<FailoverEvent>.broadcast();
 
@@ -77,9 +83,10 @@ class FailoverOrchestrator with ChangeNotifier {
     int? canaryTcpPort,
     bool startHealthTimer = true,
   }) async {
+    if (_disposed) return;
     final gen = ++_startGeneration;
     await _stopInternal();
-    if (gen != _startGeneration) return;
+    if (_disposed || gen != _startGeneration) return;
     if (kDebugMode) {
       debugPrint(
         '[FailoverOrchestrator] Запуск мониторинга для ${protocol.displayName}',
@@ -107,6 +114,7 @@ class FailoverOrchestrator with ChangeNotifier {
 
   /// Включает периодические проверки здоровья, если сессия была поднята без таймера.
   void enablePeriodicMonitoring() {
+    if (_disposed) return;
     final node = _currentNode;
     if (node == null || _currentProtocol == null) return;
     _healthMonitor.startMonitoring(node, canaryTcpPort: _canaryTcpPort);
@@ -114,7 +122,9 @@ class FailoverOrchestrator with ChangeNotifier {
 
   /// Выполняет немедленный failover после провала стартового зонда трафика.
   Future<bool> recoverFromTrafficFailure() async {
-    if (_currentProtocol == null || _currentNode == null) return false;
+    if (_disposed || _currentProtocol == null || _currentNode == null) {
+      return false;
+    }
     return _performFailover(
       reason: FailoverReason.timeout,
       health: ProtocolHealth.failed,
@@ -131,22 +141,24 @@ class FailoverOrchestrator with ChangeNotifier {
   /// Возвращает мониторинг в строй при появлении физической сети и сбрасывает
   /// накопленный чёрный список отказавших протоколов.
   void onNetworkRestored() {
+    if (_disposed) return;
     _networkUnavailable = false;
     if (_currentProtocol == null || _currentNode == null) return;
     _failedProtocols.clear();
     _canWrapAfterRelaySwitch = false;
     _healthMonitor.resumeMonitoring();
-    notifyListeners();
+    _safeNotify();
   }
 
   /// Передаёт сообщение об ошибке от ядра VPN для детекции DPI/сбоев.
   void reportCoreError(String message) {
-    if (_networkUnavailable) return;
+    if (_disposed || _networkUnavailable) return;
     _healthMonitor.reportLogError(message);
   }
 
   /// Останавливает мониторинг.
   Future<void> stop() async {
+    if (_disposed) return;
     _startGeneration++;
     await _stopInternal();
   }
@@ -169,11 +181,12 @@ class FailoverOrchestrator with ChangeNotifier {
     _canWrapAfterRelaySwitch = false;
     _networkUnavailable = false;
 
-    notifyListeners();
+    _safeNotify();
   }
 
   Future<void> _onHealthChanged(ProtocolHealth health) async {
-    if (_networkUnavailable ||
+    if (_disposed ||
+        _networkUnavailable ||
         _currentProtocol == null ||
         _currentNode == null) {
       return;
@@ -194,6 +207,7 @@ class FailoverOrchestrator with ChangeNotifier {
     } else if (health.requiresTcpFallback && _currentProtocol!.isUdp) {
       if (_strategy.enableCanaryCheck) {
         final canaryOk = await _healthMonitor.checkCanaryTcp(_currentNode!);
+        if (_disposed) return;
         if (canaryOk) {
           await _performFailover(
             reason: FailoverReason.packetLoss,
@@ -240,9 +254,9 @@ class FailoverOrchestrator with ChangeNotifier {
     required ProtocolHealth health,
     bool forceTcp = false,
   }) async {
-    if (_isFailoverInProgress) return false;
+    if (_disposed || _isFailoverInProgress) return false;
     _isFailoverInProgress = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final fromProtocol = _currentProtocol!;
@@ -254,6 +268,9 @@ class FailoverOrchestrator with ChangeNotifier {
         if (toProtocol == null || toProtocol == fromProtocol) {
           final relayHandler = _onSwitchBackupRelay;
           if (relayHandler != null && await relayHandler()) {
+            if (_disposed || _currentNode == null || _currentProtocol == null) {
+              return false;
+            }
             _failedProtocols.clear();
             _canWrapAfterRelaySwitch = true;
             _healthMonitor.reset();
@@ -295,6 +312,7 @@ class FailoverOrchestrator with ChangeNotifier {
             await _onSwitchProtocol!(toProtocol);
           }
         } catch (e) {
+          if (_disposed) return false;
           if (kDebugMode) {
             debugPrint(
               '[FailoverOrchestrator] Ошибка переключения: ${e.runtimeType}',
@@ -302,6 +320,9 @@ class FailoverOrchestrator with ChangeNotifier {
           }
           _failedProtocols.add(toProtocol);
           continue;
+        }
+        if (_disposed || _currentNode == null || _currentProtocol == null) {
+          return false;
         }
 
         _currentProtocol = toProtocol;
@@ -323,7 +344,7 @@ class FailoverOrchestrator with ChangeNotifier {
       }
     } finally {
       _isFailoverInProgress = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -332,7 +353,7 @@ class FailoverOrchestrator with ChangeNotifier {
     ProtocolType? preferredProtocol,
     bool forceTcp = false,
   }) async {
-    if (_currentProtocol == null || _currentNode == null) return;
+    if (_disposed || _currentProtocol == null || _currentNode == null) return;
     if (_isFailoverInProgress) return;
 
     if (preferredProtocol != null &&
@@ -357,13 +378,14 @@ class FailoverOrchestrator with ChangeNotifier {
     required FailoverReason reason,
     required ProtocolHealth health,
   }) async {
-    if (_isFailoverInProgress) return;
+    if (_disposed || _isFailoverInProgress) return;
     _isFailoverInProgress = true;
-    notifyListeners();
+    _safeNotify();
     try {
       if (_onSwitchProtocol != null) {
         await _onSwitchProtocol!(target);
       }
+      if (_disposed || _currentProtocol == null) return;
       final from = _currentProtocol!;
       _currentProtocol = target;
       _healthMonitor.reset();
@@ -382,13 +404,13 @@ class FailoverOrchestrator with ChangeNotifier {
       // При сбое сохраняем текущий протокол
     } finally {
       _isFailoverInProgress = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
   /// Принудительный переход на следующий протокол (по запросу пользователя).
   Future<void> forceFailover() async {
-    if (_currentProtocol == null || _currentNode == null) return;
+    if (_disposed || _currentProtocol == null || _currentNode == null) return;
 
     await _performFailover(
       reason: FailoverReason.manual,
@@ -398,6 +420,11 @@ class FailoverOrchestrator with ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _startGeneration++;
+    _currentNode = null;
+    _currentProtocol = null;
+    _availableProtocols = null;
     _healthSubscription?.cancel();
     _healthSubscription = null;
     _healthMonitor.dispose();

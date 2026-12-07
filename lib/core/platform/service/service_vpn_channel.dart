@@ -245,6 +245,14 @@ class ServiceVpnChannel implements VpnMethodChannel {
   }
 
   @override
+  Future<List<String>> getCoreLogs() async {
+    final reply = await _tryRequest('GET', ServiceConstants.logsPath);
+    final raw = reply?['logs'];
+    if (raw is! List) return const <String>[];
+    return raw.whereType<String>().toList(growable: false);
+  }
+
+  @override
   Future<bool?> probeTcpBypass({
     required String host,
     required int port,

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
+import 'package:fetu/core/diagnostics/core_event_log.dart';
+import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
@@ -24,12 +26,16 @@ void registerDiagnosticsServices() {
       final controller = DiagnosticsController(
         builder: DiagnosticReportBuilder(
           snapshotProvider: buildDiagnosticSnapshot,
+          appVersion: AppVersionResolver.fullVersion,
         ),
         probe: RealDelayProbe(urlsProvider: resolveActiveHealthCheckUrls),
         isTunnelActive: () => sl<ConnectionController>().state.isActive,
+        eventLog: CoreEventLog.instance,
+        nativeCoreLogsProvider: () => sl<VpnConnectionService>().getCoreLogs(),
       )..refresh();
       return controller;
     },
+    dispose: (c) => c.dispose(),
   );
 }
 
@@ -67,6 +73,7 @@ DiagnosticSnapshot buildDiagnosticSnapshot() {
     providerName: providerName,
     subscriptionExpiresAt: subscription?.expireAt,
     subscriptionNodeCount: subscription?.nodes.length,
+    startupWarnings: CoreEventLog.instance.startupWarnings,
   );
 }
 

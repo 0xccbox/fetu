@@ -172,6 +172,64 @@ abstract final class SplitRuleEdits {
     );
   }
 
+  /// Назначает или удаляет личное правило для Android-пакета [packageName].
+  ///
+  /// Передача `action == null` удаляет правило для указанного пакета.
+  static RuleEdit setAppRule(
+    List<SplitRule> rules,
+    String packageName,
+    RuleAction? action,
+  ) {
+    final normalized = SplitRuleValidator.normalizePattern(
+      RuleType.app,
+      packageName,
+    );
+    if (action == null) {
+      final filtered = rules
+          .where(
+            (r) =>
+                r.builtin || r.type != RuleType.app || r.pattern != normalized,
+          )
+          .toList();
+      return filtered.length == rules.length
+          ? const RuleEdit.unchanged()
+          : RuleEdit.changed(filtered);
+    }
+
+    final existingIdx = rules.indexWhere(
+      (r) => !r.builtin && r.type == RuleType.app && r.pattern == normalized,
+    );
+    if (existingIdx >= 0) {
+      final existing = rules[existingIdx];
+      if (existing.action == action && existing.enabled) {
+        return const RuleEdit.unchanged();
+      }
+      return RuleEdit.changed([
+        for (var i = 0; i < rules.length; i++)
+          i == existingIdx
+              ? existing.copyWith(action: action, enabled: true)
+              : rules[i],
+      ]);
+    }
+
+    final error = SplitRuleValidator.validate(
+      type: RuleType.app,
+      pattern: normalized,
+      existingRules: rules,
+    );
+    if (error != null) return RuleEdit.failed(error);
+
+    return RuleEdit.changed([
+      ...rules,
+      SplitRule(
+        id: 'user:app:$normalized',
+        type: RuleType.app,
+        pattern: normalized,
+        action: action,
+      ),
+    ]);
+  }
+
   /// Применяет пресет [presetId] (идемпотентно).
   static RuleEdit applyPreset(List<SplitRule> rules, String presetId) {
     final preset = PresetRuleSets.byId(presetId);

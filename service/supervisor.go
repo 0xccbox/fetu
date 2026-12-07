@@ -84,6 +84,8 @@ type supervisor struct {
 	allowLAN          bool
 	coreError         string
 	coreErrorSeq      int64
+	coreLogs          []string
+	connectedAt       time.Time
 }
 
 func newSupervisor(corePath string) *supervisor {
@@ -120,6 +122,21 @@ func pickFreePort() (int, error) {
 func (s *supervisor) setStatus(status, code string) {
 	s.stateMu.Lock()
 	s.status, s.errCode = status, code
+	if status != statusConnected {
+		s.connectedAt = time.Time{}
+	} else if s.connectedAt.IsZero() {
+		s.connectedAt = time.Now()
+	}
+	s.stateMu.Unlock()
+	s.events.notify()
+}
+
+func (s *supervisor) markConnected(fresh bool) {
+	s.stateMu.Lock()
+	s.status, s.errCode = statusConnected, ""
+	if fresh || s.connectedAt.IsZero() {
+		s.connectedAt = time.Now()
+	}
 	s.stateMu.Unlock()
 	s.events.notify()
 }
@@ -318,6 +335,7 @@ func (s *supervisor) disconnect() {
 	s.errCode = ""
 	s.coreError = ""
 	s.lastConfig = nil
+	s.connectedAt = time.Time{}
 	s.stateMu.Unlock()
 	s.events.notify()
 }
@@ -380,6 +398,7 @@ func (s *supervisor) startCore(raw []byte, announce bool) error {
 
 	process, err := s.start(s.corePath, payload)
 	if err != nil {
+		s.appendCoreLog("error: core start failed")
 		code := errCodeStartFailed
 		if ksEnabled && s.killSwitch != nil && s.killSwitch.IsArmed() {
 			code = errCodeKillSwitch
@@ -397,6 +416,7 @@ func (s *supervisor) startCore(raw []byte, announce bool) error {
 
 	if !s.waitReady(process, port, secret) {
 		s.stopCore()
+		s.appendCoreLog("error: core failed to become ready")
 		code := errCodeStartFailed
 		if ksEnabled && s.killSwitch != nil && s.killSwitch.IsArmed() {
 			code = errCodeKillSwitch
@@ -407,22 +427,61 @@ func (s *supervisor) startCore(raw []byte, announce bool) error {
 	if ksEnabled && s.killSwitch != nil {
 		_ = s.killSwitch.RefreshTun(tunAlias)
 	}
-	s.setStatus(statusConnected, "")
+	s.markConnected(announce)
 	return nil
 }
 
 func (s *supervisor) consumeLogs(process logStreamProcess) {
 	for line := range process.Lines() {
+		sanitized := sanitizeCoreLogLine(line)
 		code := classifyCoreLogLine(line)
-		if code == "" {
+		if sanitized == "" && code == "" {
 			continue
 		}
+		notify := false
 		s.stateMu.Lock()
-		s.coreError = code
-		s.coreErrorSeq++
+		if sanitized != "" {
+			s.appendCoreLogLocked(sanitized)
+		}
+		if code != "" {
+			s.coreError = code
+			s.coreErrorSeq++
+			notify = true
+		}
 		s.stateMu.Unlock()
-		s.events.notify()
+		if notify {
+			s.events.notify()
+		}
 	}
+}
+
+const maxCoreLogEntries = 60
+
+func (s *supervisor) appendCoreLog(line string) {
+	if line == "" {
+		return
+	}
+	s.stateMu.Lock()
+	s.appendCoreLogLocked(line)
+	s.stateMu.Unlock()
+}
+
+func (s *supervisor) appendCoreLogLocked(line string) {
+	s.coreLogs = append(s.coreLogs, line)
+	if len(s.coreLogs) > maxCoreLogEntries {
+		s.coreLogs = s.coreLogs[len(s.coreLogs)-maxCoreLogEntries:]
+	}
+}
+
+func (s *supervisor) logs() []string {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	if len(s.coreLogs) == 0 {
+		return []string{}
+	}
+	out := make([]string, len(s.coreLogs))
+	copy(out, s.coreLogs)
+	return out
 }
 
 func (s *supervisor) waitReady(process coreProcess, port int, secret string) bool {
@@ -454,6 +513,7 @@ func (s *supervisor) watch(process coreProcess) {
 			code = errCodeKillSwitch
 		}
 		s.status, s.errCode = statusError, code
+		s.appendCoreLogLocked("warn: core exited unexpectedly")
 		notify = true
 	}
 	s.stateMu.Unlock()
@@ -483,6 +543,7 @@ type snapshot struct {
 	Error               string `json:"error,omitempty"`
 	DownloadBytes       int64  `json:"downloadBytes"`
 	UploadBytes         int64  `json:"uploadBytes"`
+	DurationSeconds     int64  `json:"durationSeconds,omitempty"`
 	KillSwitchActive    bool   `json:"killSwitchActive"`
 	KillSwitchSupported bool   `json:"killSwitchSupported"`
 	CoreError           string `json:"coreError,omitempty"`
@@ -492,9 +553,16 @@ type snapshot struct {
 func (s *supervisor) snapshot() snapshot {
 	s.stateMu.Lock()
 	ksArmed := s.killSwitch != nil && s.killSwitch.IsArmed()
+	var durationSec int64
+	if s.status == statusConnected && !s.connectedAt.IsZero() {
+		if sec := int64(time.Since(s.connectedAt).Seconds()); sec > 0 {
+			durationSec = sec
+		}
+	}
 	result := snapshot{
 		Status:              s.status,
 		Error:               s.errCode,
+		DurationSeconds:     durationSec,
 		KillSwitchActive:    ksArmed,
 		KillSwitchSupported: s.killSwitchSupported(),
 		CoreError:           s.coreError,

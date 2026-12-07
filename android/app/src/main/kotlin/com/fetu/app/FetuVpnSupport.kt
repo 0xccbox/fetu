@@ -78,6 +78,60 @@ internal object FetuVpnSupport {
         }
     }
 
+    private val ansiRegex = Regex("""\x1B\[[0-9;]*[A-Za-z]""")
+    private val urlRegex = Regex(
+        """(?:https?|wss?|quic|h3|tls|vpn|vless|vmess|hysteria2|hy2|tuic|ss|ssr|anytls|trojan|wg|awg|socks5?)://[^\s"'<>\[\]\)]+""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val uuidRegex = Regex("""\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b""")
+    private val jsonSecretRegex = Regex(
+        """"(password|passwd|pass|secret|token|auth|api_?key|private_?key|public_?key|short_?id|uuid|obfs-password|credential|authorization)"\s*:\s*"[^"]*"""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val bearerRegex = Regex(
+        """(?:authorization\s*[:=]\s*)?(?:bearer|basic)\s+[^\s,;'"\)\[\]]+""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val secretRegex = Regex(
+        """\b(password|passwd|pass|secret|token|key|uuid|private_?key|public_?key|short_?id)\b\s*[:=]\s*[^\s,;\[\]"']+""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val emailRegex = Regex("""[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+""")
+    private val ipv6BracketRegex = Regex("""\[(?:[0-9a-fA-F:]*::[0-9a-fA-F:]*|(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4})\](?::\d{1,5})?""")
+    private val ipv4Regex = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b""")
+    private val ipv6BareRegex = Regex(
+        """(?<![\w:])(?:(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,7}:[0-9a-fA-F:]*|::[0-9a-fA-F:]*)(?::\d{1,5})?(?![\w:])""",
+    )
+    private val domainRegex = Regex("""\b(?:[a-zA-Z0-9-]+\.)+(?!exe\b|srs\b|dll\b|so\b|json\b)[a-zA-Z]{2,}(?::\d{1,5})?\b""")
+    private val whitespaceRegex = Regex("""\s+""")
+
+    /** Правило 16: очищает warn/error/fatal-строку ядра от IP, доменов, URL и секретов. */
+    fun sanitizeCoreLogLine(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val lower = raw.lowercase()
+        val important = lower.contains("warn") ||
+            lower.contains("error") ||
+            lower.contains("fatal") ||
+            lower.contains("panic") ||
+            lower.contains("failed") ||
+            lower.contains("core_stopped")
+        if (!important) return null
+        var clean = raw.replace(ansiRegex, " ")
+        clean = clean.replace(urlRegex, "[url]")
+        clean = clean.replace(uuidRegex, "[id]")
+        clean = clean.replace(jsonSecretRegex) { m -> "\"${m.groupValues[1]}\":\"[redacted]\"" }
+        clean = clean.replace(bearerRegex, "[redacted]")
+        clean = clean.replace(secretRegex) { m -> "${m.groupValues[1]}=[redacted]" }
+        clean = clean.replace(emailRegex, "[email]")
+        clean = clean.replace(ipv6BracketRegex, "[ipv6]")
+        clean = clean.replace(ipv4Regex, "[ip]")
+        clean = clean.replace(ipv6BareRegex, "[ipv6]")
+        clean = clean.replace(domainRegex, "[host]")
+        clean = clean.replace(whitespaceRegex, " ").trim()
+        if (clean.isEmpty()) return null
+        return if (clean.length > 220) "${clean.take(219)}…" else clean
+    }
+
     fun ensureLibboxSetup(context: Context) {
         if (!libboxInitialized.compareAndSet(false, true)) return
         try {
@@ -134,5 +188,12 @@ internal object FetuVpnSupport {
         "uploadSpeed" to 0L,
         "downloadSpeed" to 0L,
         "ping" to 0,
+        "durationSeconds" to 0L,
     )
+
+    /** Вычисляет длительность подключения в секундах по монотонным часам `elapsedRealtime`. */
+    fun durationSecondsSince(startedAtElapsed: Long, nowElapsed: Long): Long {
+        if (startedAtElapsed <= 0L) return 0L
+        return ((nowElapsed - startedAtElapsed) / 1000L).coerceAtLeast(0L)
+    }
 }

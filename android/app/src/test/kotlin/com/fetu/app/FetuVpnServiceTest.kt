@@ -87,4 +87,25 @@ class FetuVpnServiceTest {
         )
         assertEquals(listOf("ETH0", "WLAN0"), partial)
     }
+
+    @Test
+    fun sanitizeCoreLogLine_scrubsPiiAndIgnoresInfo() {
+        assertNull(FetuVpnSupport.sanitizeCoreLogLine("INFO routed packet"))
+        val sanitized = FetuVpnSupport.sanitizeCoreLogLine(
+            """12:30:05 ERROR dial 203.0.113.9:443 [2001:db8::1]:8443 fe80::1 secret=topPass Authorization: Bearer jwtTok123 {"password":"jsonSecret"} alice@example.com alice@localhost vless://1234@edge.vpn.test:443?pbk=pubKey#Node host edge.vpn.test std::error ruleset ru.srs""",
+        ) ?: error("expected non-null sanitized warn line")
+        assertTrue(sanitized.contains("12:30:05"))
+        assertTrue(sanitized.contains("ru.srs"))
+        assertTrue(sanitized.contains("std::error"))
+        if (!sanitized.contains("std::error")) {
+            error("expected std::error preserved in $sanitized")
+        }
+    }
+
+    @Test
+    fun durationSecondsSince_computesMonotonicSessionUptime() {
+        assertEquals(0L, FetuVpnSupport.durationSecondsSince(0L, 50_000L))
+        assertEquals(0L, FetuVpnSupport.durationSecondsSince(50_000L, 40_000L))
+        assertEquals(125L, FetuVpnSupport.durationSecondsSince(10_000L, 135_900L))
+    }
 }

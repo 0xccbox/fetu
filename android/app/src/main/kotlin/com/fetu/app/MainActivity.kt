@@ -184,6 +184,10 @@ class MainActivity : FlutterActivity() {
                     result.success(err)
                 }
 
+                "getCoreLogs" -> {
+                    result.success(FetuVpnService.recentCoreLogs())
+                }
+
                 "probeTcpBypass" -> {
                     val args = call.arguments as? Map<*, *>
                     val host = args?.get("host") as? String

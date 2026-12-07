@@ -108,6 +108,7 @@ final class ServiceSnapshotTracker {
       uploadSpeed: upSpeed,
       downloadSpeed: downSpeed,
       ping: 0,
+      durationSeconds: (reply['durationSeconds'] as num?)?.toInt(),
       timestamp: now,
     );
     _lastMetrics = metrics;

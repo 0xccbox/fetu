@@ -1511,7 +1511,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Надёжный канал, если UDP блокируют';
 
   @override
-  String get networkRoamingTrustedTitle => 'Доверенная сеть';
+  String get networkRoamingTrustedTitle => 'Доверенная сеть сейчас';
 
   @override
   String get networkRoamingTrustedDesc => 'Пометить эту сеть как доверенную';
@@ -1528,7 +1528,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get networkRoamingMtuAuto => 'Авто (1360 сотовая / 1500 Wi-Fi)';
+  String get networkRoamingMtuAuto => 'Авто';
 
   @override
   String get networkRoamingCaptiveDetected =>
@@ -2212,4 +2212,221 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subQrToggleTorch => 'Фонарик';
+
+  @override
+  String get startupRecoveryTitle => 'Не удалось загрузить хранилище';
+
+  @override
+  String get startupRecoverySubtitle =>
+      'Локальный файл настроек повреждён или заблокирован другим процессом.';
+
+  @override
+  String get startupRecoveryErrorLabel => 'Технический код';
+
+  @override
+  String get startupRecoveryRetry => 'Повторить запуск';
+
+  @override
+  String get startupRecoveryReset => 'Сбросить кэш настроек';
+
+  @override
+  String get startupRecoveryResetNote =>
+      'Подписки и ключи в защищённом хранилище сохранятся.';
+
+  @override
+  String get diagnosticsCoreLogSection => 'ЖУРНАЛ ЯДРА И СОБЫТИЙ';
+
+  @override
+  String get diagnosticsCoreLogSubtitle => 'Без IP-адресов, доменов и ключей';
+
+  @override
+  String get diagnosticsStartupWarningsTitle => 'Предупреждения запуска';
+
+  @override
+  String get diagnosticsCoreLogEmpty => 'Событий и ошибок пока нет';
+
+  @override
+  String get diagnosticsCoreLogRefresh => 'Обновить лог';
+
+  @override
+  String get diagnosticsCoreLogCopy => 'Копировать лог';
+
+  @override
+  String get diagnosticsCoreLogCopied => 'Обезличенный лог скопирован';
+
+  @override
+  String reportLineStartupWarnings(String warnings) {
+    return 'Предупреждения запуска: $warnings';
+  }
+
+  @override
+  String get reportSectionCoreLogs => 'Лог ядра (обезличенный):';
+
+  @override
+  String get settingsUpdateCheckButton => 'Проверить обновления';
+
+  @override
+  String get settingsUpdateChecking => 'Проверяем версию…';
+
+  @override
+  String get settingsUpdateUpToDate => 'Установлена актуальная версия';
+
+  @override
+  String settingsUpdateAvailable(String version) {
+    return 'Доступна версия $version';
+  }
+
+  @override
+  String get settingsUpdateDownload => 'Скачать обновление';
+
+  @override
+  String get settingsUpdateError => 'Не удалось проверить обновления';
+
+  @override
+  String get subTooltipCabinet => 'Кабинет и тариф';
+
+  @override
+  String get subCabinetFallbackSummary => 'Сводка подписки';
+
+  @override
+  String subCabinetNodesCount(int count) {
+    return 'Серверов в подписке: $count';
+  }
+
+  @override
+  String subTrafficResetAt(String date) {
+    return 'Сброс трафика $date';
+  }
+
+  @override
+  String get subManageDevicesAction => 'Устройства';
+
+  @override
+  String get subRenewAction => 'Продлить';
+
+  @override
+  String get subOpenLinkFailed => 'Не удалось открыть ссылку';
+
+  @override
+  String get settingsLanBypassTitle => 'Обход локальной сети (LAN)';
+
+  @override
+  String get settingsLanBypassSubtitle =>
+      'Прямой доступ к роутеру, принтерам и локальным устройствам';
+
+  @override
+  String get settingsIpv6Title => 'Поддержка IPv6';
+
+  @override
+  String get settingsIpv6SubtitleSimple =>
+      'Включайте только при наличии IPv6 у провайдера; по умолчанию заблокирован';
+
+  @override
+  String get settingsIpv6SubtitleAdvanced =>
+      'Разрешить IPv6 DNS (`prefer_ipv4`); выкл — только `ipv4_only`';
+
+  @override
+  String get settingsAutoConnectTitle => 'Автоподключение';
+
+  @override
+  String get settingsAutoConnectSubtitle =>
+      'Автозапуск VPN при входе или в чужом Wi-Fi';
+
+  @override
+  String get settingsAutoConnectOff => 'Вручную';
+
+  @override
+  String get settingsAutoConnectOnLaunchLabel => 'При запуске';
+
+  @override
+  String get settingsAutoConnectUntrustedLabel => 'Чужой Wi-Fi';
+
+  @override
+  String get settingsAutoConnectBothLabel => 'Старт и Wi-Fi';
+
+  @override
+  String get settingsAutoConnectLaunchTitle => 'При запуске приложения';
+
+  @override
+  String get settingsAutoConnectLaunchHint =>
+      'Сразу подключаться к последнему или лучшему серверу';
+
+  @override
+  String get settingsAutoConnectUntrustedTitle => 'В недоверенных Wi-Fi сетях';
+
+  @override
+  String get settingsAutoConnectUntrustedHint =>
+      'Включать VPN при входе в Wi-Fi, не отмеченный как доверенный';
+
+  @override
+  String networkRoamingTrustedHint(String name) {
+    return 'Не запускать автоподключение в этой сети ($name)';
+  }
+
+  @override
+  String get networkRoamingNoNetwork => 'Сеть не определена';
+
+  @override
+  String get networkRoamingMtuTitle => 'Размер MTU';
+
+  @override
+  String networkRoamingMtuValue(int mtu) {
+    return '$mtu байт';
+  }
+
+  @override
+  String get networkRoamingMtuHint =>
+      'Снизьте при зависании сайтов в мобильной сети';
+
+  @override
+  String get settingsAppsSplitTitle => 'Выбор приложений';
+
+  @override
+  String get settingsAppsSplitSubtitle =>
+      'Какие приложения идут через VPN, а какие напрямую';
+
+  @override
+  String settingsAppsSplitCount(int count) {
+    return 'Правил: $count';
+  }
+
+  @override
+  String get appsPickerTitle => 'Приложения (Android)';
+
+  @override
+  String get appsPickerSearchHint => 'Поиск по названию или package ID…';
+
+  @override
+  String get appsPickerShowSystem => 'Системные';
+
+  @override
+  String get appsPickerLoading => 'Загружаем список приложений…';
+
+  @override
+  String get appsPickerEmpty => 'Ничего не найдено';
+
+  @override
+  String get appsPickerManualHint => 'ID пакета (например com.example.app)';
+
+  @override
+  String get appsPickerManualAdd => 'Добавить';
+
+  @override
+  String get appsPickerStateDefault => 'По общим правилам';
+
+  @override
+  String get appsPickerActionProxy => 'VPN';
+
+  @override
+  String get appsPickerActionDirect => 'Напрямую';
+
+  @override
+  String get appsPickerActionBlock => 'Блок';
+
+  @override
+  String get appsPickerActionDefault => 'Сброс';
+
+  @override
+  String get appsPickerGooglePlayNote =>
+      'Показаны приложения с выходом в сеть (совместимо с Google Play).';
 }

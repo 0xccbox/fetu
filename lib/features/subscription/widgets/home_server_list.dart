@@ -209,6 +209,9 @@ class HomeServerList extends StatelessWidget {
                     inlineStatus: inlineStatus,
                     highlightInlineStatus: inlineStatus != null && !loading,
                     enabled: !loading,
+                    onManage: subscription != null && !expired && !restoreFailed
+                        ? onManage
+                        : null,
                     onRefresh: onRefresh,
                     onRemove: onRemove,
                   ),
@@ -265,7 +268,7 @@ class HomeServerList extends StatelessWidget {
                         .copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ],
-                if (onManage != null) ...[
+                if (onManage != null && (expired || restoreFailed)) ...[
                   const SizedBox(height: 4),
                   Align(
                     alignment: AlignmentDirectional.centerStart,

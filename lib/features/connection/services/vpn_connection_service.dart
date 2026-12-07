@@ -45,7 +45,6 @@ class VpnConnectionService {
   /// Координатор состояния: статусы, верификация трафика, сессия.
   late final TunnelStatusCoordinator _status;
 
-  ConnectionMetrics _currentMetrics = const ConnectionMetrics.empty();
   ServerNode? _currentNode;
   List<ServerNode> _protocolCandidates = const <ServerNode>[];
   final CascadeRelayResolver _relayResolver = CascadeRelayResolver();
@@ -54,6 +53,7 @@ class VpnConnectionService {
   late final TunnelSwitchCoordinator _switchCoordinator;
   final bool Function() _killSwitchEnabled;
   int? _currentTunMtu;
+  Future<void> _initialSyncFuture = Future<void>.value();
 
   ConnectionNativeEvents? _nativeEvents;
   late final TunnelPlatformBridge _platformBridge;
@@ -111,10 +111,7 @@ class VpnConnectionService {
       isMock: mode == VpnServiceMode.mock,
       currentNode: () => _currentNode,
       tunMtu: () => _currentTunMtu,
-      adoptNode: (n, c) {
-        _currentNode = n;
-        _protocolCandidates = c;
-      },
+      adoptNode: _adoptNodeAndCandidates,
     );
     _switchCoordinator = TunnelSwitchCoordinator(
       liveSwitcher: _liveSwitcher,
@@ -128,10 +125,7 @@ class VpnConnectionService {
       protocolCandidates: () => _protocolCandidates,
       tunMtu: () => _currentTunMtu,
       killSwitchEnabled: _killSwitchEnabled,
-      updateSelection: (n, c) {
-        _currentNode = n;
-        _protocolCandidates = c;
-      },
+      updateSelection: _adoptNodeAndCandidates,
     );
     _platformBridge = TunnelPlatformBridge(
       channel: _channel,
@@ -139,7 +133,7 @@ class VpnConnectionService {
       status: _status,
       resetAppliedConfig: _config.resetApplied,
       clearMetricsAndRelays: () {
-        _currentMetrics = const ConnectionMetrics.empty();
+        _status.resetMetrics();
         _relayResolver.clear();
       },
       resetTunnelState: _resetTunnelState,
@@ -149,6 +143,7 @@ class VpnConnectionService {
         channel: _channel,
         connectionDuration: () => _status.connectionDurationSeconds,
         measuredLatency: () => _status.measuredLatency,
+        onNativeDuration: _status.syncNativeDuration,
         onState: (next) {
           _status.handleNativeState(next);
           if (next == ConnectionState.disconnected &&
@@ -156,12 +151,15 @@ class VpnConnectionService {
             _resetTunnelState();
           }
         },
-        onMetrics: (metrics) => _currentMetrics = metrics,
+        onMetrics: _status.setMetrics,
         onError: _status.handleNativeError,
       );
-      unawaited(_status.syncInitialState(_channel));
+      _initialSyncFuture = _status.syncInitialState(_channel);
     }
   }
+
+  /// Гарантирует завершение первичной синхронизации с нативным/системным ядром.
+  Future<void> ensureInitialStateSynced() => _initialSyncFuture;
 
   /// Работает ли сервис напрямую с локальным процессом `sing-box` на Windows.
   bool get usesStandaloneCore => _platformBridge.usesStandaloneCore;
@@ -182,8 +180,13 @@ class VpnConnectionService {
   /// Активна ли сейчас блокировка Kill Switch на состоянии `error`.
   bool get isKillSwitchActive => _status.isKillSwitchHold;
 
-  /// Получить текущие метрики.
-  ConnectionMetrics get currentMetrics => _currentMetrics;
+  /// Получить текущие метрики (длительность всегда синхронизируется с живой сессией).
+  ConnectionMetrics get currentMetrics => _status.currentMetrics;
+
+  void _adoptNodeAndCandidates(ServerNode? node, List<ServerNode> candidates) {
+    _currentNode = node;
+    _protocolCandidates = candidates;
+  }
 
   /// Получить текущий узел подключения.
   ServerNode? get currentNode => _currentNode;
@@ -239,6 +242,7 @@ class VpnConnectionService {
       relayCandidates: _relayResolver.relayCandidates,
       isSmart: _status.isSmartSession,
       smartReason: _status.smartReason,
+      connectedAt: _status.connectionStart ?? DateTime.now(),
     );
   }
 
@@ -266,6 +270,7 @@ class VpnConnectionService {
         if (_status.current.isTransitioning || _status.current.isActive) {
           throw StateError('Подключение уже активно или в процессе');
         }
+        _status.resetStartForNewConnection();
         _protocolCandidates = fallbackNodes.isNotEmpty
             ? List.unmodifiable(fallbackNodes)
             : <ServerNode>[node];
@@ -274,13 +279,13 @@ class VpnConnectionService {
         _status.setSmartSession(isSmart: isSmart, reason: smartReason);
         _config.sync();
         _status.set(ConnectionState.connecting);
-        _currentMetrics = const ConnectionMetrics.empty();
+        _status.resetMetrics();
         // Данные уведомления — до старта сервиса, чтобы имя узла было верным.
         unawaited(_notification.push(node));
         if (mode == VpnServiceMode.mock) {
           await _mock.connect((m) {
             if (_status.current == ConnectionState.connected) {
-              _currentMetrics = m;
+              _status.setMetrics(m);
             }
           });
           _status.completeMockConnected();
@@ -312,15 +317,9 @@ class VpnConnectionService {
       // Failover мог заменить узел на резервный — синхронизируем уведомление.
       unawaited(_notification.push(_currentNode));
     } catch (e) {
-      // При до-туннельных ошибках (нет прав/ядра/невалидный конфиг) Kill Switch не держим.
-      final preTunnel = e is VpnChannelException &&
-          (e.code == 'VPN_CORE_UNAVAILABLE' ||
-              e.code == 'VPN_ELEVATION_REQUIRED' ||
-              e.code == 'PERMISSION_DENIED' ||
-              e.code == 'PERMISSION_TIMEOUT' ||
-              e.code == 'INVALID_CONFIG');
+      // При до-туннельных ошибках Kill Switch не удерживаем.
       if (killSwitch &&
-          !preTunnel &&
+          !TunnelPlatformBridge.isPreTunnelError(e) &&
           channel.supportsPostCrashKillSwitch &&
           await channel.enterKillSwitchHold()) {
         _status.engageKillSwitch();
@@ -332,6 +331,11 @@ class VpnConnectionService {
     }
   }
 
+  void _completeDisconnect() {
+    _status.set(ConnectionState.disconnected);
+    _resetTunnelState();
+  }
+
   /// Отключиться от VPN.
   Future<void> disconnect() => _operations.run(() async {
         if (_status.current == ConnectionState.disconnected) return;
@@ -339,17 +343,14 @@ class VpnConnectionService {
         _config.resetApplied();
         if (mode == VpnServiceMode.mock) {
           await _mock.disconnect();
-          _status.set(ConnectionState.disconnected);
-          _resetTunnelState();
+          _completeDisconnect();
         } else {
           try {
             await _channel!.disconnect();
-            _status.set(ConnectionState.disconnected);
-            _resetTunnelState();
+            _completeDisconnect();
           } on VpnChannelException catch (e) {
             if (e.code == 'NOT_CONNECTED') {
-              _status.set(ConnectionState.disconnected);
-              _resetTunnelState();
+              _completeDisconnect();
               return;
             }
             _status.set(ConnectionState.error);
@@ -363,7 +364,7 @@ class VpnConnectionService {
 
   void _resetTunnelState({bool clearCandidates = true}) {
     _config.resetApplied();
-    _currentMetrics = const ConnectionMetrics.empty();
+    _status.resetMetrics();
     _currentNode = null;
     _status.setSmartSession(isSmart: false);
     if (clearCandidates) _protocolCandidates = const <ServerNode>[];
@@ -476,6 +477,9 @@ class VpnConnectionService {
   /// Проверяет наличие системного Captive Portal через привязанный канал.
   Future<bool> isUnderlyingCaptivePortal() =>
       _platformBridge.isUnderlyingCaptivePortal();
+
+  /// Возвращает последние обезличенные строки ядра `sing-box`.
+  Future<List<String>> getCoreLogs() => _platformBridge.getCoreLogs();
 
   /// Аккуратно завершает локальный standalone-процесс ядра перед выходом из GUI.
   Future<void> shutdownForQuit(Duration timeout) =>

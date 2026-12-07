@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -140,6 +141,67 @@ func classifyCoreLogLine(line string) string {
 	default:
 		return ""
 	}
+}
+
+var (
+	coreLogAnsiRe       = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
+	coreLogURLRe        = regexp.MustCompile(`(?i)(?:https?|wss?|quic|h3|tls|vpn|vless|vmess|hysteria2|hy2|tuic|ss|ssr|anytls|trojan|wg|awg|socks5?)://[^\s"'<>\)\]]+`)
+	coreLogUUIDRe       = regexp.MustCompile(`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b`)
+	coreLogJsonSecretRe = regexp.MustCompile(`(?i)"(password|passwd|pass|secret|token|auth|api_?key|private_?key|public_?key|short_?id|uuid|obfs-password|credential|authorization)"\s*:\s*"[^"]*"`)
+	coreLogBearerRe     = regexp.MustCompile(`(?i)(?:authorization\s*[:=]\s*)?(?:bearer|basic)\s+[^\s,;'"\)\]]+`)
+	coreLogSecretRe     = regexp.MustCompile(`(?i)\b(password|passwd|pass|secret|token|key|uuid|private_?key|public_?key|short_?id)\b\s*[:=]\s*[^\s,;[\]"']+`)
+	coreLogEmailRe      = regexp.MustCompile(`[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+`)
+	coreLogIPv6BrRe     = regexp.MustCompile(`\[(?:[0-9a-fA-F:]*::[0-9a-fA-F:]*|(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4})\](?::\d{1,5})?`)
+	coreLogIPv4Re       = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b`)
+	coreLogIPv6BarRe    = regexp.MustCompile(`(^|[^\w:])(?:(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,7}:[0-9a-fA-F:]*|::[0-9a-fA-F:]*)(?::\d{1,5})?`)
+	coreLogDomainRe     = regexp.MustCompile(`\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?::\d{1,5})?\b`)
+)
+
+// sanitizeCoreLogLine очищает warn/error/fatal строки ядра от IP, доменов, URL и секретов (правило 16).
+func sanitizeCoreLogLine(line string) string {
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" {
+		return ""
+	}
+	lower := strings.ToLower(trimmed)
+	important := strings.Contains(lower, "warn") ||
+		strings.Contains(lower, "error") ||
+		strings.Contains(lower, "fatal") ||
+		strings.Contains(lower, "panic") ||
+		strings.Contains(lower, "failed")
+	if !important {
+		return ""
+	}
+	clean := coreLogAnsiRe.ReplaceAllString(trimmed, " ")
+	clean = coreLogURLRe.ReplaceAllString(clean, "[url]")
+	clean = coreLogUUIDRe.ReplaceAllString(clean, "[id]")
+	clean = coreLogJsonSecretRe.ReplaceAllString(clean, `"$1":"[redacted]"`)
+	clean = coreLogBearerRe.ReplaceAllString(clean, "[redacted]")
+	clean = coreLogSecretRe.ReplaceAllString(clean, "$1=[redacted]")
+	clean = coreLogEmailRe.ReplaceAllString(clean, "[email]")
+	clean = coreLogIPv6BrRe.ReplaceAllString(clean, "[ipv6]")
+	clean = coreLogIPv4Re.ReplaceAllString(clean, "[ip]")
+	clean = coreLogIPv6BarRe.ReplaceAllString(clean, "${1}[ipv6]")
+	clean = coreLogDomainRe.ReplaceAllStringFunc(clean, func(m string) string {
+		lm := strings.ToLower(m)
+		if strings.HasSuffix(lm, ".exe") ||
+			strings.HasSuffix(lm, ".srs") ||
+			strings.HasSuffix(lm, ".dll") ||
+			strings.HasSuffix(lm, ".so") ||
+			strings.HasSuffix(lm, ".json") {
+			return m
+		}
+		return "[host]"
+	})
+	clean = strings.Join(strings.Fields(clean), " ")
+	if clean == "" {
+		return ""
+	}
+	runes := []rune(clean)
+	if len(runes) > 220 {
+		return string(runes[:219]) + "…"
+	}
+	return clean
 }
 
 func extractTunPolicy(config map[string]any) (string, bool) {

@@ -6,9 +6,13 @@ import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
+import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/desktop_power_channel.dart';
+import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
+import 'package:fetu/core/storage/secure_subscription_storage.dart';
+import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
@@ -85,8 +89,10 @@ void registerTunnelServices() {
               () async => await realDelayProbe.probe(url, timeout) != null,
           ]),
         ),
-        // Восстановление узла после рестарта приложения при живом VPN.
-        sessionMemory: TunnelSessionMemory(storage: sl<KeyValueStorage>()),
+        // Восстановление узла после рестарта приложения при живом VPN (зашифровано).
+        sessionMemory: TunnelSessionMemory(
+          storage: _resolveSessionStorage(),
+        ),
       );
       final failover = sl<FailoverOrchestrator>();
       // Смена режима интерфейса меняет подпись канала в шторке.
@@ -121,6 +127,12 @@ void registerTunnelServices() {
       failover.bindRelaySwitchHandler(service.switchToBackupRelay);
       tunnelSubs.add(
         failover.failoverEvents.listen((event) {
+          CoreEventLog.instance.record(
+            'failover',
+            CoreLogLevel.warn,
+            '${event.fromProtocol.name} -> ${event.toProtocol.name} '
+                '(${event.reason.name})',
+          );
           // Штрафуем прежний протокол только при реальном сбое/блокировке,
           // не при смене сети или ручном переключении пользователем.
           if (event.reason != FailoverReason.networkChange &&
@@ -162,6 +174,17 @@ void registerTunnelServices() {
 
       tunnelSubs.add(
         service.stateStream.listen((state) {
+          if (state == ConnectionState.connected ||
+              state == ConnectionState.disconnected ||
+              state == ConnectionState.error) {
+            CoreEventLog.instance.record(
+              'tunnel',
+              state == ConnectionState.error
+                  ? CoreLogLevel.error
+                  : CoreLogLevel.info,
+              'state=${state.name}',
+            );
+          }
           final node = service.currentNode;
           if (state == ConnectionState.connected && node != null) {
             if (sl.isRegistered<NetworkChangeWatcher>()) {
@@ -220,6 +243,7 @@ void registerTunnelServices() {
       );
       tunnelSubs.add(
         service.coreErrorStream.listen((error) {
+          CoreEventLog.instance.recordCoreLine(error);
           if (error == DiagnosticsConstants.trafficVerificationFailedError) {
             unawaited(recovery.handleVerificationFailure());
             return;
@@ -334,5 +358,15 @@ void registerTunnelServices() {
       nodeChangeSub = null;
       controller.dispose();
     },
+  );
+}
+
+KeyValueStorage _resolveSessionStorage() {
+  final legacy = sl<KeyValueStorage>();
+  if (!sl.isRegistered<SerializedSecureStorage>()) return legacy;
+  return SecureSubscriptionStorage(
+    secure: sl<SerializedSecureStorage>(),
+    legacy: legacy,
+    compactLegacy: legacy is HiveStorage ? legacy.compact : null,
   );
 }

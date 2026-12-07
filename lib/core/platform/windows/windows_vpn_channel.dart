@@ -13,6 +13,7 @@ import 'windows_core_config.dart';
 import 'windows_core_locator.dart';
 import 'windows_core_process.dart';
 import 'windows_job_guard.dart';
+import 'windows_metrics_tracker.dart';
 
 /// Коды ошибок, которые адаптер кладёт в [VpnChannelException.code].
 abstract final class WindowsVpnErrorCodes {
@@ -57,12 +58,14 @@ class WindowsVpnChannel implements VpnMethodChannel {
   CoreProcess? _process;
   ClashApiClient? _clash;
   StreamSubscription<String>? _logSub;
-  Timer? _metricsTimer;
-  NativeVpnMetrics? _lastMetrics;
-  ClashTotals? _lastTotals;
-  DateTime? _lastTotalsAt;
+  StreamSubscription<String>? _logLinesSub;
+  final List<String> _coreLogs = <String>[];
+  late final WindowsMetricsTracker _metricsTracker = WindowsMetricsTracker(
+    onMetrics: (metrics) {
+      if (!_metricsController.isClosed) _metricsController.add(metrics);
+    },
+  );
   bool _expectedExit = false;
-  bool _pollingMetrics = false;
   bool _killSwitchEnabled = false;
   String? _lastGoodConfig;
   Future<void> _tail = Future<void>.value();
@@ -201,7 +204,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
   Future<NativeVpnStatus> getStatus() async => _status;
 
   @override
-  Future<NativeVpnMetrics?> getMetrics() async => _lastMetrics;
+  Future<NativeVpnMetrics?> getMetrics() async => _metricsTracker.lastMetrics;
 
   /// У Windows-адаптера нет системного уведомления Android — no-op.
   @override
@@ -221,6 +224,9 @@ class WindowsVpnChannel implements VpnMethodChannel {
 
   @override
   Future<String?> getLastError() async => null;
+
+  @override
+  Future<List<String>> getCoreLogs() async => List.unmodifiable(_coreLogs);
 
   @override
   Future<bool?> probeTcpBypass({
@@ -275,6 +281,8 @@ class WindowsVpnChannel implements VpnMethodChannel {
     _stopMetrics();
     unawaited(_logSub?.cancel());
     _logSub = null;
+    unawaited(_logLinesSub?.cancel());
+    _logLinesSub = null;
     _process?.kill();
     _process = null;
     _clash = null;
@@ -334,15 +342,17 @@ class WindowsVpnChannel implements VpnMethodChannel {
     _process = process;
     _clash = _clashFactory(port, secret);
     unawaited(_logSub?.cancel());
-    if (process is CoreProcessLogSource) {
-      _logSub = (process as CoreProcessLogSource).sanitizedErrors.listen(
-        (code) {
-          if (!_errorController.isClosed) _errorController.add(code);
-        },
-      );
-    } else {
-      _logSub = null;
-    }
+    unawaited(_logLinesSub?.cancel());
+    _logSub = process is CoreProcessLogSource
+        ? (process as CoreProcessLogSource).sanitizedErrors.listen((code) {
+            if (!_errorController.isClosed) _errorController.add(code);
+          })
+        : null;
+    _logLinesSub = process is CoreProcessLogLines
+        ? (process as CoreProcessLogLines).sanitizedLogLines.listen(
+              _appendCoreLog,
+            )
+        : null;
     unawaited(process.exitCode.then((_) => _onCoreExited(process)));
 
     try {
@@ -376,6 +386,8 @@ class WindowsVpnChannel implements VpnMethodChannel {
     _stopMetrics();
     await _logSub?.cancel();
     _logSub = null;
+    await _logLinesSub?.cancel();
+    _logLinesSub = null;
     process.kill();
     try {
       await process.exitCode.timeout(WindowsCoreConstants.stopTimeout);
@@ -394,62 +406,26 @@ class WindowsVpnChannel implements VpnMethodChannel {
     _stopMetrics();
     unawaited(_logSub?.cancel());
     _logSub = null;
+    unawaited(_logLinesSub?.cancel());
+    _logLinesSub = null;
+    _appendCoreLog('core process exited unexpectedly');
     if (!_errorController.isClosed) {
       _errorController.add('core exited');
     }
     _setStatus(NativeVpnStatus.error);
   }
 
-  void _startMetrics() {
-    _stopMetrics();
-    _lastTotals = null;
-    _lastTotalsAt = null;
-    _metricsTimer = Timer.periodic(
-      WindowsCoreConstants.metricsInterval,
-      (_) => unawaited(_pollMetrics()),
-    );
-  }
+  void _startMetrics() => _metricsTracker.start(_clash);
 
-  void _stopMetrics({bool clearLast = true}) {
-    _metricsTimer?.cancel();
-    _metricsTimer = null;
-    if (clearLast) _lastMetrics = null;
-  }
+  void _stopMetrics({bool clearLast = true}) =>
+      _metricsTracker.stop(clearLast: clearLast);
 
-  Future<void> _pollMetrics() async {
-    if (_pollingMetrics) return;
-    final clash = _clash;
-    if (clash == null) return;
-    _pollingMetrics = true;
-    try {
-      final totals = await clash.fetchTotals();
-      if (totals == null || !identical(clash, _clash)) return;
-      final now = DateTime.now();
-      final previous = _lastTotals;
-      final previousAt = _lastTotalsAt;
-      _lastTotals = totals;
-      _lastTotalsAt = now;
-      var downSpeed = 0;
-      var upSpeed = 0;
-      if (previous != null && previousAt != null) {
-        final seconds =
-            max(now.difference(previousAt).inMilliseconds, 1) / 1000;
-        downSpeed =
-            max(0, ((totals.download - previous.download) / seconds).round());
-        upSpeed = max(0, ((totals.upload - previous.upload) / seconds).round());
-      }
-      final metrics = NativeVpnMetrics(
-        uploadBytes: totals.upload,
-        downloadBytes: totals.download,
-        uploadSpeed: upSpeed,
-        downloadSpeed: downSpeed,
-        ping: 0,
-        timestamp: now,
-      );
-      _lastMetrics = metrics;
-      if (!_metricsController.isClosed) _metricsController.add(metrics);
-    } finally {
-      _pollingMetrics = false;
+  void _appendCoreLog(String line) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty) return;
+    _coreLogs.add(trimmed);
+    if (_coreLogs.length > 60) {
+      _coreLogs.removeRange(0, _coreLogs.length - 60);
     }
   }
 

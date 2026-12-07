@@ -49,4 +49,15 @@ final class HiveStorage implements KeyValueStorage {
   Future<void> close() async {
     await _box.close();
   }
+
+  /// Удаляет только несекретный локальный бокс настроек при аварийном восстановлении.
+  ///
+  /// Защищённое хранилище с подписками (`FlutterSecureStorage`) не затрагивается.
+  static Future<void> resetLocalStorage() async {
+    await Hive.initFlutter();
+    if (Hive.isBoxOpen('app_storage')) {
+      await Hive.box<String>('app_storage').close();
+    }
+    await Hive.deleteBoxFromDisk('app_storage');
+  }
 }

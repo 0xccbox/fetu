@@ -2729,7 +2729,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkRoamingTrustedTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Доверенная сеть'**
+  /// **'Доверенная сеть сейчас'**
   String get networkRoamingTrustedTitle;
 
   /// No description provided for @networkRoamingTrustedDesc.
@@ -2759,7 +2759,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkRoamingMtuAuto.
   ///
   /// In ru, this message translates to:
-  /// **'Авто (1360 сотовая / 1500 Wi-Fi)'**
+  /// **'Авто'**
   String get networkRoamingMtuAuto;
 
   /// No description provided for @networkRoamingCaptiveDetected.
@@ -3895,6 +3895,390 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Фонарик'**
   String get subQrToggleTorch;
+
+  /// No description provided for @startupRecoveryTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить хранилище'**
+  String get startupRecoveryTitle;
+
+  /// No description provided for @startupRecoverySubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Локальный файл настроек повреждён или заблокирован другим процессом.'**
+  String get startupRecoverySubtitle;
+
+  /// No description provided for @startupRecoveryErrorLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Технический код'**
+  String get startupRecoveryErrorLabel;
+
+  /// No description provided for @startupRecoveryRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить запуск'**
+  String get startupRecoveryRetry;
+
+  /// No description provided for @startupRecoveryReset.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить кэш настроек'**
+  String get startupRecoveryReset;
+
+  /// No description provided for @startupRecoveryResetNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписки и ключи в защищённом хранилище сохранятся.'**
+  String get startupRecoveryResetNote;
+
+  /// No description provided for @diagnosticsCoreLogSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'ЖУРНАЛ ЯДРА И СОБЫТИЙ'**
+  String get diagnosticsCoreLogSection;
+
+  /// No description provided for @diagnosticsCoreLogSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без IP-адресов, доменов и ключей'**
+  String get diagnosticsCoreLogSubtitle;
+
+  /// No description provided for @diagnosticsStartupWarningsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Предупреждения запуска'**
+  String get diagnosticsStartupWarningsTitle;
+
+  /// No description provided for @diagnosticsCoreLogEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Событий и ошибок пока нет'**
+  String get diagnosticsCoreLogEmpty;
+
+  /// No description provided for @diagnosticsCoreLogRefresh.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить лог'**
+  String get diagnosticsCoreLogRefresh;
+
+  /// No description provided for @diagnosticsCoreLogCopy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копировать лог'**
+  String get diagnosticsCoreLogCopy;
+
+  /// No description provided for @diagnosticsCoreLogCopied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обезличенный лог скопирован'**
+  String get diagnosticsCoreLogCopied;
+
+  /// No description provided for @reportLineStartupWarnings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Предупреждения запуска: {warnings}'**
+  String reportLineStartupWarnings(String warnings);
+
+  /// No description provided for @reportSectionCoreLogs.
+  ///
+  /// In ru, this message translates to:
+  /// **'Лог ядра (обезличенный):'**
+  String get reportSectionCoreLogs;
+
+  /// No description provided for @settingsUpdateCheckButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить обновления'**
+  String get settingsUpdateCheckButton;
+
+  /// No description provided for @settingsUpdateChecking.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверяем версию…'**
+  String get settingsUpdateChecking;
+
+  /// No description provided for @settingsUpdateUpToDate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Установлена актуальная версия'**
+  String get settingsUpdateUpToDate;
+
+  /// No description provided for @settingsUpdateAvailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступна версия {version}'**
+  String settingsUpdateAvailable(String version);
+
+  /// No description provided for @settingsUpdateDownload.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачать обновление'**
+  String get settingsUpdateDownload;
+
+  /// No description provided for @settingsUpdateError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось проверить обновления'**
+  String get settingsUpdateError;
+
+  /// No description provided for @subTooltipCabinet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кабинет и тариф'**
+  String get subTooltipCabinet;
+
+  /// No description provided for @subCabinetFallbackSummary.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сводка подписки'**
+  String get subCabinetFallbackSummary;
+
+  /// No description provided for @subCabinetNodesCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Серверов в подписке: {count}'**
+  String subCabinetNodesCount(int count);
+
+  /// No description provided for @subTrafficResetAt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сброс трафика {date}'**
+  String subTrafficResetAt(String date);
+
+  /// No description provided for @subManageDevicesAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройства'**
+  String get subManageDevicesAction;
+
+  /// No description provided for @subRenewAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продлить'**
+  String get subRenewAction;
+
+  /// No description provided for @subOpenLinkFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть ссылку'**
+  String get subOpenLinkFailed;
+
+  /// No description provided for @settingsLanBypassTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обход локальной сети (LAN)'**
+  String get settingsLanBypassTitle;
+
+  /// No description provided for @settingsLanBypassSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прямой доступ к роутеру, принтерам и локальным устройствам'**
+  String get settingsLanBypassSubtitle;
+
+  /// No description provided for @settingsIpv6Title.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поддержка IPv6'**
+  String get settingsIpv6Title;
+
+  /// No description provided for @settingsIpv6SubtitleSimple.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включайте только при наличии IPv6 у провайдера; по умолчанию заблокирован'**
+  String get settingsIpv6SubtitleSimple;
+
+  /// No description provided for @settingsIpv6SubtitleAdvanced.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разрешить IPv6 DNS (`prefer_ipv4`); выкл — только `ipv4_only`'**
+  String get settingsIpv6SubtitleAdvanced;
+
+  /// No description provided for @settingsAutoConnectTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автоподключение'**
+  String get settingsAutoConnectTitle;
+
+  /// No description provided for @settingsAutoConnectSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автозапуск VPN при входе или в чужом Wi-Fi'**
+  String get settingsAutoConnectSubtitle;
+
+  /// No description provided for @settingsAutoConnectOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вручную'**
+  String get settingsAutoConnectOff;
+
+  /// No description provided for @settingsAutoConnectOnLaunchLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'При запуске'**
+  String get settingsAutoConnectOnLaunchLabel;
+
+  /// No description provided for @settingsAutoConnectUntrustedLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чужой Wi-Fi'**
+  String get settingsAutoConnectUntrustedLabel;
+
+  /// No description provided for @settingsAutoConnectBothLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Старт и Wi-Fi'**
+  String get settingsAutoConnectBothLabel;
+
+  /// No description provided for @settingsAutoConnectLaunchTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'При запуске приложения'**
+  String get settingsAutoConnectLaunchTitle;
+
+  /// No description provided for @settingsAutoConnectLaunchHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сразу подключаться к последнему или лучшему серверу'**
+  String get settingsAutoConnectLaunchHint;
+
+  /// No description provided for @settingsAutoConnectUntrustedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'В недоверенных Wi-Fi сетях'**
+  String get settingsAutoConnectUntrustedTitle;
+
+  /// No description provided for @settingsAutoConnectUntrustedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включать VPN при входе в Wi-Fi, не отмеченный как доверенный'**
+  String get settingsAutoConnectUntrustedHint;
+
+  /// No description provided for @networkRoamingTrustedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не запускать автоподключение в этой сети ({name})'**
+  String networkRoamingTrustedHint(String name);
+
+  /// No description provided for @networkRoamingNoNetwork.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть не определена'**
+  String get networkRoamingNoNetwork;
+
+  /// No description provided for @networkRoamingMtuTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Размер MTU'**
+  String get networkRoamingMtuTitle;
+
+  /// No description provided for @networkRoamingMtuValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'{mtu} байт'**
+  String networkRoamingMtuValue(int mtu);
+
+  /// No description provided for @networkRoamingMtuHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Снизьте при зависании сайтов в мобильной сети'**
+  String get networkRoamingMtuHint;
+
+  /// No description provided for @settingsAppsSplitTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбор приложений'**
+  String get settingsAppsSplitTitle;
+
+  /// No description provided for @settingsAppsSplitSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Какие приложения идут через VPN, а какие напрямую'**
+  String get settingsAppsSplitSubtitle;
+
+  /// No description provided for @settingsAppsSplitCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Правил: {count}'**
+  String settingsAppsSplitCount(int count);
+
+  /// No description provided for @appsPickerTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложения (Android)'**
+  String get appsPickerTitle;
+
+  /// No description provided for @appsPickerSearchHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск по названию или package ID…'**
+  String get appsPickerSearchHint;
+
+  /// No description provided for @appsPickerShowSystem.
+  ///
+  /// In ru, this message translates to:
+  /// **'Системные'**
+  String get appsPickerShowSystem;
+
+  /// No description provided for @appsPickerLoading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загружаем список приложений…'**
+  String get appsPickerLoading;
+
+  /// No description provided for @appsPickerEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ничего не найдено'**
+  String get appsPickerEmpty;
+
+  /// No description provided for @appsPickerManualHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'ID пакета (например com.example.app)'**
+  String get appsPickerManualHint;
+
+  /// No description provided for @appsPickerManualAdd.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить'**
+  String get appsPickerManualAdd;
+
+  /// No description provided for @appsPickerStateDefault.
+  ///
+  /// In ru, this message translates to:
+  /// **'По общим правилам'**
+  String get appsPickerStateDefault;
+
+  /// No description provided for @appsPickerActionProxy.
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN'**
+  String get appsPickerActionProxy;
+
+  /// No description provided for @appsPickerActionDirect.
+  ///
+  /// In ru, this message translates to:
+  /// **'Напрямую'**
+  String get appsPickerActionDirect;
+
+  /// No description provided for @appsPickerActionBlock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блок'**
+  String get appsPickerActionBlock;
+
+  /// No description provided for @appsPickerActionDefault.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сброс'**
+  String get appsPickerActionDefault;
+
+  /// No description provided for @appsPickerGooglePlayNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показаны приложения с выходом в сеть (совместимо с Google Play).'**
+  String get appsPickerGooglePlayNote;
 }
 
 class _AppLocalizationsDelegate

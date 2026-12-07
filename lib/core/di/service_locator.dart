@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/desktop_tray_coordinator.dart';
 import 'package:fetu/core/di/modules/diagnostics_module.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
@@ -8,21 +10,27 @@ import 'package:fetu/core/di/modules/subscription_module.dart';
 import 'package:fetu/core/di/modules/tunnel_module.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
+import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/platform/desktop_shell_channel.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
+import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
+import 'package:fetu/features/connection/services/network_change_watcher.dart';
+import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
+import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/services/network_probe_service.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
+import 'package:fetu/features/settings/controllers/app_update_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
@@ -41,7 +49,8 @@ export 'package:fetu/core/di/sl.dart' show sl;
 /// порядок регистрации важен, а сами группы зависимостей вынесены в
 /// core/di/modules/ (туннель, подписки, серверы, диагностика).
 Future<void> setupDependencies() async {
-  // 1. Инициализируем и регистрируем локальное хранилище.
+  // 1. Инициализируем журнал диагностики и локальное хранилище.
+  sl.registerLazySingleton<CoreEventLog>(() => CoreEventLog.instance);
   final hiveStorage = HiveStorage();
   await hiveStorage.init();
   sl.registerLazySingleton<KeyValueStorage>(() => hiveStorage);
@@ -56,6 +65,7 @@ Future<void> setupDependencies() async {
       aOptions: AndroidOptions(encryptedSharedPreferences: true),
     ),
   );
+  sl.registerLazySingleton<SerializedSecureStorage>(() => secureStorage);
   final settingsController = SettingsController(
     service: SettingsService(storage: sl<KeyValueStorage>()),
     onKillSwitchApplied: (enabled) => sl.isRegistered<VpnConnectionService>()
@@ -64,6 +74,14 @@ Future<void> setupDependencies() async {
     onDnsApplied: (_) => sl.isRegistered<VpnConnectionService>()
         ? sl<VpnConnectionService>().applySplitRules()
         : Future<void>.value(),
+    onIpv6Applied: (_) => sl.isRegistered<VpnConnectionService>()
+        ? sl<VpnConnectionService>().applySplitRules()
+        : Future<void>.value(),
+    onAutoConnectUntrustedWifiChanged: (enabled) {
+      if (sl.isRegistered<NetworkChangeWatcher>()) {
+        sl<NetworkChangeWatcher>().setWatchWhenDisconnected(enabled);
+      }
+    },
     subscriptionDnsProvider: () {
       final activeNode = sl.isRegistered<VpnConnectionService>()
           ? sl<VpnConnectionService>().routingNode
@@ -123,6 +141,7 @@ Future<void> setupDependencies() async {
   );
   sl.registerLazySingleton<FailoverOrchestrator>(
     () => FailoverOrchestrator(healthMonitor: sl<ProtocolHealthMonitor>()),
+    dispose: (f) => f.dispose(),
   );
 
   sl.registerLazySingleton<DesktopShellChannel>(
@@ -139,11 +158,20 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<SplitTunnelController>(() => splitTunnelController);
 
   await Future.wait<void>([
-    _safeInit(nodeProtocolPreferences.initialize),
-    _safeInit(themeController.initialize),
-    _safeInit(settingsController.initialize),
-    _safeInit(networkMemory.initialize),
-    _safeInit(splitTunnelController.initialize),
+    _safeInit('appVersion', AppVersionResolver.initialize),
+    _safeInit('nodeProtocolPreferences', nodeProtocolPreferences.initialize),
+    _safeInit('themeController', themeController.initialize),
+    _safeInit('settingsController', settingsController.initialize),
+    _safeInit('networkMemory', networkMemory.initialize),
+    _safeInit('splitTunnelController', splitTunnelController.initialize),
+    _safeInit(
+      'tunnelSessionMigration',
+      () => TunnelSessionMemory.migrateLegacyPlaintext(
+        legacy: hiveStorage,
+        secure: secureStorage,
+        compactLegacy: hiveStorage.compact,
+      ),
+    ),
   ]);
 
   // 7. Подписки и дополнительные провайдеры (modules/subscription_module).
@@ -155,6 +183,19 @@ Future<void> setupDependencies() async {
 
   // 7.5. Роуминг сетей, список серверов и наблюдатель сети.
   await registerServerServices();
+
+  // 7.8. Координатор автоподключения и ручная проверка обновлений.
+  sl.registerLazySingleton<AutoConnectCoordinator>(
+    () => AutoConnectCoordinator(
+      connection: sl<ConnectionController>(),
+      providers: sl<ProvidersController>(),
+      servers: sl<ServerListController>(),
+      protocolPreferences: sl<NodeProtocolPreferenceController>(),
+      roaming: sl<NetworkRoamingController>(),
+      settings: sl<SettingsController>(),
+    ),
+  );
+  sl.registerLazySingleton<AppUpdateController>(AppUpdateController.new);
 
   // 8. Диагностика (ФАЗА 10).
   registerDiagnosticsServices();
@@ -178,10 +219,18 @@ Future<void> setupDependencies() async {
   }
 }
 
-Future<void> _safeInit(Future<void> Function() initialize) async {
+Future<void> _safeInit(
+  String component,
+  Future<void> Function() initialize,
+) async {
   try {
     await initialize();
-  } catch (_) {}
+  } on Object catch (error) {
+    CoreEventLog.instance.recordInitFailure(component, error);
+    if (kDebugMode) {
+      debugPrint('[DI] $component init failed: ${error.runtimeType}');
+    }
+  }
 }
 
 Future<Directory?> _resolveRuleSetCacheDir() async {

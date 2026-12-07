@@ -8,6 +8,7 @@ import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../controllers/diagnostics_controller.dart';
 import 'diagnostics_card.dart';
+import 'diagnostics_core_log_section.dart';
 import 'diagnostics_report_section.dart';
 import 'diagnostics_telemetry_section.dart';
 
@@ -40,6 +41,7 @@ class DiagnosticsBody extends StatelessWidget {
           _ConnectionCheckCard(),
           DiagnosticsTelemetrySection(),
           DiagnosticsReportSection(),
+          DiagnosticsCoreLogSection(),
         ],
       ),
     );

@@ -735,5 +735,120 @@
   "settingsDesktopAutostartSubtitle": "Запускать Fetu после входа; крестик сворачивает окно в трей",
   "settingsDesktopAutostartFailed": "Не удалось изменить автозапуск",
   "actionClear": "Очистить",
-  "subQrToggleTorch": "Фонарик"
+  "subQrToggleTorch": "Фонарик",
+  "startupRecoveryTitle": "Не удалось загрузить хранилище",
+  "startupRecoverySubtitle": "Локальный файл настроек повреждён или заблокирован другим процессом.",
+  "startupRecoveryErrorLabel": "Технический код",
+  "startupRecoveryRetry": "Повторить запуск",
+  "startupRecoveryReset": "Сбросить кэш настроек",
+  "startupRecoveryResetNote": "Подписки и ключи в защищённом хранилище сохранятся.",
+  "diagnosticsCoreLogSection": "ЖУРНАЛ ЯДРА И СОБЫТИЙ",
+  "diagnosticsCoreLogSubtitle": "Без IP-адресов, доменов и ключей",
+  "diagnosticsStartupWarningsTitle": "Предупреждения запуска",
+  "diagnosticsCoreLogEmpty": "Событий и ошибок пока нет",
+  "diagnosticsCoreLogRefresh": "Обновить лог",
+  "diagnosticsCoreLogCopy": "Копировать лог",
+  "diagnosticsCoreLogCopied": "Обезличенный лог скопирован",
+  "reportLineStartupWarnings": "Предупреждения запуска: {warnings}",
+  "@reportLineStartupWarnings": {
+    "placeholders": {
+      "warnings": {
+        "type": "String"
+      }
+    }
+  },
+  "reportSectionCoreLogs": "Лог ядра (обезличенный):",
+  "settingsUpdateCheckButton": "Проверить обновления",
+  "settingsUpdateChecking": "Проверяем версию…",
+  "settingsUpdateUpToDate": "Установлена актуальная версия",
+  "settingsUpdateAvailable": "Доступна версия {version}",
+  "@settingsUpdateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsUpdateDownload": "Скачать обновление",
+  "settingsUpdateError": "Не удалось проверить обновления",
+  "subTooltipCabinet": "Кабинет и тариф",
+  "subCabinetFallbackSummary": "Сводка подписки",
+  "subCabinetNodesCount": "Серверов в подписке: {count}",
+  "@subCabinetNodesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subTrafficResetAt": "Сброс трафика {date}",
+  "@subTrafficResetAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subManageDevicesAction": "Устройства",
+  "subRenewAction": "Продлить",
+  "subOpenLinkFailed": "Не удалось открыть ссылку",
+  "settingsLanBypassTitle": "Обход локальной сети (LAN)",
+  "settingsLanBypassSubtitle": "Прямой доступ к роутеру, принтерам и локальным устройствам",
+  "settingsIpv6Title": "Поддержка IPv6",
+  "settingsIpv6SubtitleSimple": "Включайте только при наличии IPv6 у провайдера; по умолчанию заблокирован",
+  "settingsIpv6SubtitleAdvanced": "Разрешить IPv6 DNS (`prefer_ipv4`); выкл — только `ipv4_only`",
+  "settingsAutoConnectTitle": "Автоподключение",
+  "settingsAutoConnectSubtitle": "Автозапуск VPN при входе или в чужом Wi-Fi",
+  "settingsAutoConnectOff": "Вручную",
+  "settingsAutoConnectOnLaunchLabel": "При запуске",
+  "settingsAutoConnectUntrustedLabel": "Чужой Wi-Fi",
+  "settingsAutoConnectBothLabel": "Старт и Wi-Fi",
+  "settingsAutoConnectLaunchTitle": "При запуске приложения",
+  "settingsAutoConnectLaunchHint": "Сразу подключаться к последнему или лучшему серверу",
+  "settingsAutoConnectUntrustedTitle": "В недоверенных Wi-Fi сетях",
+  "settingsAutoConnectUntrustedHint": "Включать VPN при входе в Wi-Fi, не отмеченный как доверенный",
+  "networkRoamingTrustedTitle": "Доверенная сеть сейчас",
+  "networkRoamingTrustedHint": "Не запускать автоподключение в этой сети ({name})",
+  "@networkRoamingTrustedHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "networkRoamingNoNetwork": "Сеть не определена",
+  "networkRoamingMtuTitle": "Размер MTU",
+  "networkRoamingMtuAuto": "Авто",
+  "networkRoamingMtuValue": "{mtu} байт",
+  "@networkRoamingMtuValue": {
+    "placeholders": {
+      "mtu": {
+        "type": "int"
+      }
+    }
+  },
+  "networkRoamingMtuHint": "Снизьте при зависании сайтов в мобильной сети",
+  "settingsAppsSplitTitle": "Выбор приложений",
+  "settingsAppsSplitSubtitle": "Какие приложения идут через VPN, а какие напрямую",
+  "settingsAppsSplitCount": "Правил: {count}",
+  "@settingsAppsSplitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appsPickerTitle": "Приложения (Android)",
+  "appsPickerSearchHint": "Поиск по названию или package ID…",
+  "appsPickerShowSystem": "Системные",
+  "appsPickerLoading": "Загружаем список приложений…",
+  "appsPickerEmpty": "Ничего не найдено",
+  "appsPickerManualHint": "ID пакета (например com.example.app)",
+  "appsPickerManualAdd": "Добавить",
+  "appsPickerStateDefault": "По общим правилам",
+  "appsPickerActionProxy": "VPN",
+  "appsPickerActionDirect": "Напрямую",
+  "appsPickerActionBlock": "Блок",
+  "appsPickerActionDefault": "Сброс",
+  "appsPickerGooglePlayNote": "Показаны приложения с выходом в сеть (совместимо с Google Play)."
 }

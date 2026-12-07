@@ -138,9 +138,11 @@ abstract final class ProviderRouting {
     final active = resolve(_sl<VpnConnectionService>().routingNode);
     final split = _sl<SplitTunnelController>();
     syncPacks(active, split);
-    final dnsSettings = _sl.isRegistered<SettingsController>()
-        ? _sl<SettingsController>().dnsSettings
-        : const DnsSettings();
+    final settings = _sl.isRegistered<SettingsController>()
+        ? _sl<SettingsController>()
+        : null;
+    final dnsSettings = settings?.dnsSettings ?? const DnsSettings();
+    final ipv6Enabled = settings?.ipv6Enabled ?? false;
     final resolvedDns = DnsResolutionService.resolve(
       settings: dnsSettings,
       subscriptionDns: active?.subscription?.dns,
@@ -152,6 +154,7 @@ abstract final class ProviderRouting {
           captiveBypassDomainsProvider?.call() ?? const <String>[],
       primaryDns: resolvedDns.primary,
       fallbackDns: resolvedDns.fallback,
+      ipv6Enabled: ipv6Enabled,
     );
   }
 

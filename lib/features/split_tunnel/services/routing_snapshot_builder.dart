@@ -111,6 +111,7 @@ class RoutingSnapshotBuilder {
     DnsEndpoint? primaryDns,
     DnsEndpoint? fallbackDns,
     bool blockStun = true,
+    bool ipv6Enabled = false,
   }) {
     final userActive = rules.where((r) => r.enabled).toList();
     final packInline = <SplitRule>[];
@@ -154,6 +155,7 @@ class RoutingSnapshotBuilder {
       primaryDns: primaryDns,
       fallbackDns: fallbackDns,
       blockStun: blockStun,
+      ipv6Enabled: ipv6Enabled,
     );
   }
 }

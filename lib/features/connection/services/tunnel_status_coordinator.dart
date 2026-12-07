@@ -12,11 +12,13 @@ import 'package:flutter/foundation.dart';
 import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../diagnostics/services/real_delay_probe.dart';
+import '../models/connection_metrics.dart';
 import '../models/connection_state.dart';
 import 'connection_native_events.dart';
 import 'latency_sampler.dart';
 import 'tunnel_connectivity_verifier.dart';
 import 'tunnel_session_memory.dart';
+import 'tunnel_session_sync.dart';
 
 /// Снимок активной сессии для сохранения (null — сохранять нечего).
 typedef SessionSnapshotProvider = TunnelSessionRecord? Function();
@@ -55,6 +57,17 @@ class TunnelStatusCoordinator {
           latencyFirstDelay ?? DiagnosticsConstants.latencyFirstProbeDelay,
       interval: latencyInterval ?? DiagnosticsConstants.latencySampleInterval,
     );
+    _sessionSync = TunnelSessionSync(
+      stateGeneration: () => _stateGeneration,
+      currentState: () => _current,
+      snapshotProvider: _snapshotProvider,
+      restoreSession: _restoreSession,
+      setState: set,
+      handleNativeState: handleNativeState,
+      engageKillSwitch: engageKillSwitch,
+      startLatencySession: _startLatencySession,
+      applyNativeMetrics: recordNativeMetrics,
+    );
   }
 
   final _stateController = StreamController<ConnectionState>.broadcast();
@@ -67,7 +80,9 @@ class TunnelStatusCoordinator {
   final RulesFlushCallback _onRulesFlush;
 
   late final LatencySampler _latencySampler;
+  late final TunnelSessionSync _sessionSync;
   ConnectionState _current = ConnectionState.disconnected;
+  ConnectionMetrics _metrics = const ConnectionMetrics.empty();
   DateTime? _connectionStart;
   int? _measuredLatency;
   bool _pendingRulesFlush = false;
@@ -106,10 +121,60 @@ class TunnelStatusCoordinator {
     _smartReason = isSmart ? reason : null;
   }
 
+  /// Актуальные метрики подключения (длительность синхронизируется с живой сессией).
+  ConnectionMetrics get currentMetrics => _current.isActive
+      ? _metrics.copyWith(connectionDuration: connectionDurationSeconds)
+      : _metrics;
+
+  /// Сохраняет обновлённые метрики (мок-режим или поток канала).
+  void setMetrics(ConnectionMetrics metrics) => _metrics = metrics;
+
+  /// Сбрасывает накопленные метрики в ноль.
+  void resetMetrics() => _metrics = const ConnectionMetrics.empty();
+
+  /// Применяет нативные метрики и синхронизирует время сессии.
+  void recordNativeMetrics(NativeVpnMetrics metrics) {
+    syncNativeDuration(metrics.durationSeconds);
+    _metrics = ConnectionNativeEvents.toConnectionMetrics(
+      metrics,
+      connectionDuration: connectionDurationSeconds,
+      measuredLatency: _measuredLatency,
+    );
+  }
+
+  /// Момент старта текущей активной сессии (если подключены).
+  DateTime? get connectionStart => _connectionStart;
+
   /// Длительность активной сессии в секундах (0 — туннеля нет).
   int get connectionDurationSeconds => _connectionStart == null
       ? 0
-      : DateTime.now().difference(_connectionStart!).inSeconds;
+      : DateTime.now()
+          .difference(_connectionStart!)
+          .inSeconds
+          .clamp(0, 1 << 30);
+
+  /// Сбрасывает время старта перед запуском нового подключения с нуля.
+  void resetStartForNewConnection() => _clearTelemetry(clearStart: true);
+
+  /// Синхронизирует локальный старт сессии с реальным аптаймом нативного ядра.
+  void syncNativeDuration(int? durationSeconds) {
+    if (durationSeconds == null || durationSeconds < 0) return;
+    if (_current != ConnectionState.connected &&
+        _current != ConnectionState.connecting) {
+      return;
+    }
+    final candidate =
+        DateTime.now().subtract(Duration(seconds: durationSeconds));
+    final current = _connectionStart;
+    if (current == null) {
+      _connectionStart = candidate;
+      return;
+    }
+    if (durationSeconds > 0 &&
+        current.difference(candidate).inSeconds.abs() >= 2) {
+      _connectionStart = candidate;
+    }
+  }
 
   /// Обновляет интервал фоновых замеров задержки.
   void updateLatencyInterval(Duration interval) =>
@@ -226,99 +291,17 @@ class TunnelStatusCoordinator {
   /// и замеров задержки: сэмплер запускает реальные таймеры).
   void completeMockConnected() {
     set(ConnectionState.connected);
-    _connectionStart = DateTime.now();
+    _connectionStart ??= DateTime.now();
     _flushPendingRules();
   }
 
   /// Синхронизирует состояние при старте сервиса.
-  ///
-  /// Сначала восстанавливает узел (по живому или стартующему VPN), потом
-  /// публикует статус: слушатели stateStream увидят уже актуальный currentNode.
-  Future<void> syncInitialState(VpnMethodChannel channel) async {
-    final startGen = _stateGeneration;
-    try {
-      final status = await channel.getStatus();
-      if (_stateGeneration != startGen ||
-          _current != ConnectionState.disconnected) {
-        return;
-      }
-      // Восстанавливаем как живой/стартующий туннель, так и удержание Kill Switch
-      // после перезапуска приложения (иначе баннер разблокировки пропадёт).
-      if (status == NativeVpnStatus.error) {
-        await _tryRestoreKillSwitchHold(channel, startGen);
-        return;
-      }
-      if (status == NativeVpnStatus.disconnected) return;
-      final restored = (status == NativeVpnStatus.connected ||
-              status == NativeVpnStatus.connecting) &&
-          await _restoreSession();
-      if (_stateGeneration != startGen ||
-          _current != ConnectionState.disconnected) {
-        return;
-      }
-      set(ConnectionNativeEvents.mapNativeStatus(status));
-      if (restored && status == NativeVpnStatus.connected) {
-        _startLatencySession();
-      }
-    } catch (_) {
-      if (kDebugMode) debugPrint('[TunnelStatus] Initial state sync skipped');
-    }
-  }
-
-  Future<bool> _tryRestoreKillSwitchHold(
-    VpnMethodChannel channel,
-    int startGen,
-  ) async {
-    final lastError = await channel.getLastError();
-    if (_stateGeneration != startGen ||
-        _current != ConnectionState.disconnected ||
-        lastError != 'kill_switch_active') {
-      return false;
-    }
-    engageKillSwitch();
-    return true;
-  }
+  Future<void> syncInitialState(VpnMethodChannel channel) =>
+      _sessionSync.syncInitialState(channel);
 
   /// Повторно сверяет состояние с нативным сервисом (например, при возврате из фона).
-  ///
-  /// Returns: `true`, если состояние или восстановленная сессия изменились.
-  Future<bool> syncWithNativeState(VpnMethodChannel channel) async {
-    final startGen = _stateGeneration;
-    try {
-      final status = await channel.getStatus();
-      if (_stateGeneration != startGen) return false;
-      final mapped = ConnectionNativeEvents.mapNativeStatus(status);
-      if (mapped == _current) {
-        if ((mapped == ConnectionState.connected ||
-                mapped == ConnectionState.connecting) &&
-            _snapshotProvider() == null) {
-          final restored = await _restoreSession();
-          if (_stateGeneration == startGen &&
-              restored &&
-              mapped == ConnectionState.connected) {
-            _startLatencySession();
-          }
-          return restored;
-        }
-        return false;
-      }
-      if (mapped == ConnectionState.error &&
-          _current == ConnectionState.disconnected) {
-        return _tryRestoreKillSwitchHold(channel, startGen);
-      }
-      if (mapped == ConnectionState.connected ||
-          mapped == ConnectionState.connecting) {
-        if (_snapshotProvider() == null) {
-          await _restoreSession();
-          if (_stateGeneration != startGen) return false;
-        }
-      }
-      handleNativeState(mapped);
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<bool> syncWithNativeState(VpnMethodChannel channel) =>
+      _sessionSync.syncWithNativeState(channel);
 
   /// Сохраняет снимок текущей сессии в персистентное хранилище.
   Future<void> persistSession() => _persistSession();
@@ -333,15 +316,15 @@ class TunnelStatusCoordinator {
   /// Переводит туннель в «connected» и запускает сопровождение сессии.
   void _onTunnelConnected() {
     set(ConnectionState.connected);
-    _connectionStart = DateTime.now();
+    _connectionStart ??= DateTime.now();
     _latencySampler.start();
     unawaited(_persistSession());
     _flushPendingRules();
   }
 
-  void _startLatencySession() {
+  void _startLatencySession({bool startSampler = true}) {
     _connectionStart ??= DateTime.now();
-    _latencySampler.start();
+    if (startSampler) _latencySampler.start();
   }
 
   void _clearTelemetry({bool clearStart = false}) {
@@ -349,6 +332,7 @@ class TunnelStatusCoordinator {
     _measuredLatency = null;
     if (clearStart) {
       _connectionStart = null;
+      _metrics = const ConnectionMetrics.empty();
       _pendingRulesFlush = false;
     }
   }
@@ -481,6 +465,11 @@ class TunnelStatusCoordinator {
     if (memory == null) return false;
     final record = await memory.load();
     if (record == null) return false;
+    if (_connectionStart == null &&
+        record.connectedAt != null &&
+        !record.connectedAt!.isAfter(DateTime.now())) {
+      _connectionStart = record.connectedAt;
+    }
     _isSmartSession = record.isSmart;
     _smartReason = record.smartReason;
     _sessionRestorer(record);
