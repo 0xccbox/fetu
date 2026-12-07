@@ -113,6 +113,9 @@ class ServerListController extends ChangeNotifier {
   SmartSelectionResult? get lastSmartResult =>
       (_subscription?.isExpired ?? false) ? null : _lastSmartResult;
 
+  /// ID последнего запускавшегося пользователем сервера (если сохранён).
+  String? get lastServerNodeId => _lastServer?.nodeId;
+
   /// Возвращает свежий пинг (мс) для уникального [nodeId] в подписке.
   ///
   /// Если ID повторяется, используйте [latencyForNodeInstance].

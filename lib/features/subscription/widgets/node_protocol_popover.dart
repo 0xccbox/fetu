@@ -20,6 +20,7 @@ Future<ProtocolChoice?> showNodeProtocolPopover(
   required ProtocolType? actual,
 }) {
   final l10n = AppLocalizations.of(anchor)!;
+  final hasSelectedProtocol = selected != null && protocols.contains(selected);
   return showAnchoredPopover<ProtocolChoice>(
     anchor,
     title: l10n.protocolSelectorLabel,
@@ -35,6 +36,7 @@ Future<ProtocolChoice?> showNodeProtocolPopover(
           hint: l10n.protocolAutoHint,
           tag: actual == null ? l10n.protocolMenuCurrent : null,
           checked: selected == null,
+          autofocus: selected == null || !hasSelectedProtocol,
           cascadeIndex: 0,
           onTap: () => Navigator.pop<ProtocolChoice>(
             context,
@@ -51,6 +53,7 @@ Future<ProtocolChoice?> showNodeProtocolPopover(
                 : l10n.protocolTcpHint,
             tag: actual == protocols[i] ? l10n.protocolMenuCurrent : null,
             checked: selected == protocols[i],
+            autofocus: selected == protocols[i],
             cascadeIndex: i + 1,
             onTap: () => Navigator.pop<ProtocolChoice>(
               context,

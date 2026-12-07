@@ -13,6 +13,7 @@ library design_system;
 export 'components/anchored_popover.dart';
 export 'components/app_switch.dart';
 export 'components/fetu_logo.dart';
+export 'components/focus_highlight_box.dart';
 export 'components/metric_card.dart';
 export 'components/popover_tile.dart';
 export 'components/primary_button.dart';

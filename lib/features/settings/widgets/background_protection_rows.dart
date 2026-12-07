@@ -90,6 +90,7 @@ class _BackgroundProtectionRowsState extends State<BackgroundProtectionRows>
           PopoverTile.action(
             icon: Icons.tune_rounded,
             title: l10n.settingsBatteryProtectionOpenSystem,
+            autofocus: true,
             cascadeIndex: 1,
             onTap: () {
               Navigator.pop(popoverContext);
@@ -119,16 +120,19 @@ class _BackgroundProtectionRowsState extends State<BackgroundProtectionRows>
               subtitle: batteryIgnored
                   ? l10n.settingsBatteryProtectionOnSubtitle
                   : l10n.settingsBatteryProtectionOffSubtitle,
-              trailing: SettingsValuePill(
-                key: _batteryPillKey,
-                label: batteryIgnored
-                    ? l10n.settingsBatteryProtectionOn
-                    : l10n.settingsBatteryProtectionEnable,
-                icon: batteryIgnored
-                    ? Icons.unfold_more_rounded
-                    : Icons.chevron_right_rounded,
-                active: batteryIgnored,
-                onTap: _onBatteryTap,
+              trailing: ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: SettingsValuePill(
+                    key: _batteryPillKey,
+                    label: batteryIgnored
+                        ? l10n.settingsBatteryProtectionOn
+                        : l10n.settingsBatteryProtectionEnable,
+                    icon: batteryIgnored
+                        ? Icons.unfold_more_rounded
+                        : Icons.chevron_right_rounded,
+                    active: batteryIgnored,
+                  ),
+                ),
               ),
               onTap: _onBatteryTap,
             ),
@@ -140,10 +144,13 @@ class _BackgroundProtectionRowsState extends State<BackgroundProtectionRows>
                 ),
                 title: l10n.settingsAutostartTitle,
                 subtitle: l10n.settingsAutostartSubtitle,
-                trailing: SettingsValuePill(
-                  label: l10n.settingsAutostartConfigure,
-                  icon: Icons.chevron_right_rounded,
-                  onTap: _controller.openAutostart,
+                trailing: ExcludeFocus(
+                  child: ExcludeSemantics(
+                    child: SettingsValuePill(
+                      label: l10n.settingsAutostartConfigure,
+                      icon: Icons.chevron_right_rounded,
+                    ),
+                  ),
                 ),
                 onTap: _controller.openAutostart,
               ),

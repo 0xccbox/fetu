@@ -40,10 +40,12 @@ class SubscriptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final brightness = Theme.of(context).brightness;
+    final brand = AppColors.brandFor(brightness);
     final textPrimary = context.palette.textPrimary;
     final textSecondary = context.palette.textSecondary;
-    final accent =
-        account.isExpired ? AppColors.statusError : AppColors.accentCool;
+    final accent = account.isExpired ? AppColors.errorFor(brightness) : brand;
+    final localeTag = Localizations.localeOf(context).toLanguageTag();
 
     return Card(
       color: context.palette.surface,
@@ -60,20 +62,33 @@ class SubscriptionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(Icons.workspace_premium_outlined, color: accent),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    account.planName.isEmpty
-                        ? l10n.accountPlanNotSpecified
-                        : account.planName,
-                    style: AppTypography.h4.copyWith(color: textPrimary),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        account.planName.isEmpty
+                            ? l10n.accountPlanNotSpecified
+                            : account.planName,
+                        style: AppTypography.h4.copyWith(color: textPrimary),
+                      ),
+                      Text(
+                        account.isExpired
+                            ? l10n.accountExpiredLabel
+                            : account.status,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.badge.copyWith(color: accent),
+                      ),
+                    ],
                   ),
-                ),
-                Text(
-                  account.isExpired ? l10n.accountExpiredLabel : account.status,
-                  style: AppTypography.badge.copyWith(color: accent),
                 ),
               ],
             ),
@@ -85,9 +100,7 @@ class SubscriptionCard extends StatelessWidget {
                   value: account.traffic.usedFraction,
                   minHeight: 6,
                   backgroundColor: context.palette.surfaceVariant,
-                  valueColor: const AlwaysStoppedAnimation<Color>(
-                    AppColors.accentCool,
-                  ),
+                  valueColor: AlwaysStoppedAnimation<Color>(brand),
                 ),
               ),
               const SizedBox(height: 8),
@@ -112,7 +125,7 @@ class SubscriptionCard extends StatelessWidget {
                 context,
                 Icons.event_outlined,
                 l10n.accountValidUntil(
-                  DateFormat('dd.MM.yyyy').format(account.expireAt!.toLocal()),
+                  DateFormat.yMd(localeTag).format(account.expireAt!.toLocal()),
                 ),
                 color: textSecondary,
               ),

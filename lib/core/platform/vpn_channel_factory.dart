@@ -25,6 +25,7 @@ bool forceMethodChannelForTests = false;
 ///   напрямую (нужны права администратора).
 VpnMethodChannel defaultVpnChannel() {
   if (forceMethodChannelForTests) return VpnMethodChannel.instance;
+  if (kIsWeb) return VpnMethodChannel.instance;
   if (Platform.isAndroid || Platform.isIOS) return VpnMethodChannel.instance;
   if (readServiceEndpoint() != null) return ServiceVpnChannel.instance;
   return Platform.isWindows

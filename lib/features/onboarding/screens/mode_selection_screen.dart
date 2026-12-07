@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../design_system/components/fetu_logo.dart';
+import '../../../design_system/components/focus_highlight_box.dart';
 import '../../../design_system/layout/app_breakpoints.dart';
 import '../../../design_system/theme/app_palette.dart';
 import '../../../design_system/typography/app_typography.dart';
@@ -24,56 +25,78 @@ class ModeSelectionScreen extends StatelessWidget {
     final textPrimary = context.palette.textPrimary;
     final textSecondary = context.palette.textSecondary;
 
-    return Scaffold(
-      backgroundColor: context.palette.background,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AppBreakpoints.formMaxWidth,
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 32),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const FetuLogo(size: 76),
-                  const SizedBox(height: 24),
-                  Text(
-                    l10n.modeSelectionTitle,
-                    style: AppTypography.h3.copyWith(color: textPrimary),
+    return RouteEscapeScope(
+      child: Scaffold(
+        backgroundColor: context.palette.background,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppBreakpoints.formMaxWidth,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: FocusTraversalGroup(
+                  policy: ReadingOrderTraversalPolicy(),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const FetuLogo(size: 76),
+                      const SizedBox(height: 24),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            l10n.modeSelectionTitle,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.h3.copyWith(
+                              color: textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(
+                          l10n.modeSelectionSubtitle,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.bodySmall.copyWith(
+                            color: textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      ModeOptionCard(
+                        mode: UiExperienceMode.simple,
+                        selected: false,
+                        autofocus: true,
+                        onTap: () => context
+                            .read<SettingsController>()
+                            .setMode(UiExperienceMode.simple),
+                      ),
+                      ModeOptionCard(
+                        mode: UiExperienceMode.advanced,
+                        selected: false,
+                        onTap: () => context
+                            .read<SettingsController>()
+                            .setMode(UiExperienceMode.advanced),
+                      ),
+                      const SizedBox(height: 16),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(
+                          l10n.modeSelectionHint,
+                          style: AppTypography.caption.copyWith(
+                            color: textSecondary.withOpacity(0.8),
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.modeSelectionSubtitle,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  ModeOptionCard(
-                    mode: UiExperienceMode.simple,
-                    selected: false,
-                    onTap: () => context
-                        .read<SettingsController>()
-                        .setMode(UiExperienceMode.simple),
-                  ),
-                  ModeOptionCard(
-                    mode: UiExperienceMode.advanced,
-                    selected: false,
-                    onTap: () => context
-                        .read<SettingsController>()
-                        .setMode(UiExperienceMode.advanced),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n.modeSelectionHint,
-                    style: AppTypography.caption.copyWith(
-                      color: textSecondary.withOpacity(0.8),
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+                ),
               ),
             ),
           ),

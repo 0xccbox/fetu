@@ -72,12 +72,12 @@ class AppSwitch extends StatelessWidget {
     return Semantics(
       toggled: value,
       enabled: enabled,
-      child: InkResponse(
-        onTap: enabled ? () => onChanged!(!value) : null,
-        radius: 20,
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: box,
+      child: SizedBox.square(
+        dimension: 48,
+        child: InkResponse(
+          onTap: enabled ? () => onChanged!(!value) : null,
+          radius: 24,
+          child: Center(child: box),
         ),
       ),
     );

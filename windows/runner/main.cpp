@@ -2,12 +2,13 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
-#include "flutter_window.h"
-#include "utils.h"
-
 #include <algorithm>
 
 #include <flutter_windows.h>
+
+#include "flutter_window.h"
+#include "single_instance.h"
+#include "utils.h"
 
 namespace {
 
@@ -35,10 +36,12 @@ Win32Window::Point FitAndCenter(Win32Window::Size& size) {
   const double work_width = (work.right - work.left) / scale;
   const double work_height = (work.bottom - work.top) / scale;
 
-  size.width = static_cast<unsigned int>(
-      std::min<double>(kInitialWidth, work_width * kMaxWorkAreaShare));
-  size.height = static_cast<unsigned int>(
-      std::min<double>(kInitialHeight, work_height * kMaxWorkAreaShare));
+  const double min_w = std::min<double>(360.0, work_width);
+  const double min_h = std::min<double>(480.0, work_height);
+  size.width = static_cast<unsigned int>(std::max<double>(
+      min_w, std::min<double>(kInitialWidth, work_width * kMaxWorkAreaShare)));
+  size.height = static_cast<unsigned int>(std::max<double>(
+      min_h, std::min<double>(kInitialHeight, work_height * kMaxWorkAreaShare)));
 
   const double x = work.left / scale + (work_width - size.width) / 2;
   const double y = work.top / scale + (work_height - size.height) / 2;
@@ -46,9 +49,34 @@ Win32Window::Point FitAndCenter(Win32Window::Size& size) {
                             static_cast<unsigned int>(std::max(0.0, y)));
 }
 
+bool HasMinimizedFlag(const std::vector<std::string>& args) {
+  for (const auto& arg : args) {
+    if (arg == "--minimized" || arg == "--tray") {
+      return true;
+    }
+  }
+  return false;
+}
+
+class ScopedComApartment {
+ public:
+  ScopedComApartment() { ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); }
+  ~ScopedComApartment() { ::CoUninitialize(); }
+  ScopedComApartment(const ScopedComApartment&) = delete;
+  ScopedComApartment& operator=(const ScopedComApartment&) = delete;
+};
+
 }  // namespace
+
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // Single-instance guard before starting Dart/Hive to avoid DB lock crashes.
+  SingleInstanceGuard instance_guard;
+  if (!instance_guard.TryAcquire()) {
+    instance_guard.ActivateExistingWindow();
+    return EXIT_SUCCESS;
+  }
+
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
@@ -57,16 +85,22 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
-  ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  ScopedComApartment com_guard;
 
   flutter::DartProject project(L"data");
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
+  const bool start_minimized =
+      HasMinimizedFlag(command_line_arguments) ||
+      show_command == SW_SHOWMINIMIZED ||
+      show_command == SW_SHOWMINNOACTIVE ||
+      show_command == SW_MINIMIZE;
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  FlutterWindow window(project);
+  FlutterWindow window(project, instance_guard.restore_message(),
+                       start_minimized);
   Win32Window::Size size(kInitialWidth, kInitialHeight);
   Win32Window::Point origin = FitAndCenter(size);
   if (!window.Create(L"Fetu", origin, size)) {
@@ -80,6 +114,5 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
-  ::CoUninitialize();
   return EXIT_SUCCESS;
 }

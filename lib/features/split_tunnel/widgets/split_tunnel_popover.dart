@@ -17,8 +17,10 @@ Future<void> showSplitTunnelPopover(BuildContext anchor) async {
   final openDetails = await showAnchoredPopover<bool>(
     anchor,
     title: l10n.settingsSplitTitle,
-    estimatedHeight:
-        PopoverMetrics.estimateHeight(RoutingMode.values.length + 1) + 60,
+    estimatedHeight: PopoverMetrics.estimateHeight(
+      RoutingMode.values.length + 1,
+      extraHintLines: 3,
+    ),
     builder: (_) => const _SplitOptions(),
   );
   if (openDetails == true && anchor.mounted) {
@@ -59,6 +61,7 @@ class _SplitOptions extends StatelessWidget {
             title: _order[i].title(l10n),
             hint: _order[i].description(l10n),
             checked: controller.mode == _order[i],
+            autofocus: controller.mode == _order[i],
             cascadeIndex: i,
             onTap: () {
               if (controller.mode != _order[i]) {

@@ -17,6 +17,7 @@ import 'tunnel_connectivity_verifier.dart';
 import 'tunnel_live_switcher.dart';
 import 'tunnel_notification_bridge.dart';
 import 'tunnel_operation_queue.dart';
+import 'tunnel_platform_bridge.dart';
 import 'tunnel_rules_sync.dart';
 import 'tunnel_session_memory.dart';
 import 'tunnel_status_coordinator.dart';
@@ -55,6 +56,7 @@ class VpnConnectionService {
   int? _currentTunMtu;
 
   ConnectionNativeEvents? _nativeEvents;
+  late final TunnelPlatformBridge _platformBridge;
 
   final MockTunnelSession _mock = MockTunnelSession();
 
@@ -131,18 +133,44 @@ class VpnConnectionService {
         _protocolCandidates = c;
       },
     );
+    _platformBridge = TunnelPlatformBridge(
+      channel: _channel,
+      isMock: mode == VpnServiceMode.mock,
+      status: _status,
+      resetAppliedConfig: _config.resetApplied,
+      clearMetricsAndRelays: () {
+        _currentMetrics = const ConnectionMetrics.empty();
+        _relayResolver.clear();
+      },
+      resetTunnelState: _resetTunnelState,
+    );
     if (_channel != null) {
       _nativeEvents = ConnectionNativeEvents(
         channel: _channel,
         connectionDuration: () => _status.connectionDurationSeconds,
         measuredLatency: () => _status.measuredLatency,
-        onState: _status.handleNativeState,
+        onState: (next) {
+          _status.handleNativeState(next);
+          if (next == ConnectionState.disconnected &&
+              _status.current == ConnectionState.disconnected) {
+            _resetTunnelState();
+          }
+        },
         onMetrics: (metrics) => _currentMetrics = metrics,
         onError: _status.handleNativeError,
       );
       unawaited(_status.syncInitialState(_channel));
     }
   }
+
+  /// Работает ли сервис напрямую с локальным процессом `sing-box` на Windows.
+  bool get usesStandaloneCore => _platformBridge.usesStandaloneCore;
+
+  /// Есть ли активная или переходная сессия (включая живой локальный процесс).
+  bool get hasActiveSession =>
+      _status.current != ConnectionState.disconnected ||
+      _operations.isBusy ||
+      _platformBridge.hasLiveNativeProcess;
 
   /// Поток изменений состояния подключения.
   Stream<ConnectionState> get stateStream => _status.stateStream;
@@ -316,6 +344,8 @@ class VpnConnectionService {
         } else {
           try {
             await _channel!.disconnect();
+            _status.set(ConnectionState.disconnected);
+            _resetTunnelState();
           } on VpnChannelException catch (e) {
             if (e.code == 'NOT_CONNECTED') {
               _status.set(ConnectionState.disconnected);
@@ -379,64 +409,21 @@ class VpnConnectionService {
 
   /// Переводит нативный слой в блокировку Kill Switch (`0.0.0.0/0` / WFP);
   /// если платформа/режим не поддерживает удержание — честно закрывает мёртвый туннель.
-  Future<void> engageKillSwitch() => _operations.run(() async {
-        final channel = _channel;
-        var held = mode == VpnServiceMode.mock;
-        if (!held && channel != null && channel.supportsPostCrashKillSwitch) {
-          held = await channel.enterKillSwitchHold();
-        }
-        if (!held) {
-          _config.resetApplied();
-          _currentMetrics = const ConnectionMetrics.empty();
-          _relayResolver.clear();
-          if (mode != VpnServiceMode.mock && channel != null) {
-            await _status.disconnectPreservingError(channel.disconnect);
-          } else {
-            _status.set(ConnectionState.error);
-          }
-          return;
-        }
-        _config.resetApplied();
-        _currentMetrics = const ConnectionMetrics.empty();
-        _status.engageKillSwitch();
-      });
+  Future<void> engageKillSwitch() =>
+      _operations.run(_platformBridge.engageKillSwitch);
 
   /// Временно переключает нативный Kill Switch без перезаписи пользовательской настройки.
   Future<void> suspendNativeKillSwitch(bool enabled) =>
-      _operations.run(() async {
-        final channel = _channel;
-        if (mode == VpnServiceMode.mock || channel == null) return;
-        await channel.setKillSwitch(enabled);
-      });
+      _operations.run(() => _platformBridge.suspendKillSwitch(enabled));
 
   /// Применяет переключение Kill Switch из настроек; при выключении из удержания
   /// снимает блокировку, гасит сбойный TUN и возвращает обычный доступ в сеть.
-  Future<void> setKillSwitchEnabled(bool enabled) => _operations.run(() async {
-        final channel = _channel;
-        if (mode == VpnServiceMode.mock || channel == null) return;
-        await channel.setKillSwitch(enabled);
-        if (!enabled && _status.current == ConnectionState.error) {
-          try {
-            await channel.disconnect();
-          } on VpnChannelException catch (e) {
-            if (e.code != 'NOT_CONNECTED') rethrow;
-          }
-          _resetTunnelState();
-          _status.set(ConnectionState.disconnected);
-        }
-      });
+  Future<void> setKillSwitchEnabled(bool enabled) =>
+      _operations.run(() => _platformBridge.setKillSwitchEnabled(enabled));
 
   /// Останавливает мёртвый нативный TUN, сохраняя честный статус error в UI.
-  Future<void> abortDeadTunnel() => _operations.run(() async {
-        if (_status.current != ConnectionState.error) return;
-        _config.resetApplied();
-        _currentMetrics = const ConnectionMetrics.empty();
-        _relayResolver.clear();
-        final channel = _channel;
-        if (mode != VpnServiceMode.mock && channel != null) {
-          await _status.disconnectPreservingError(channel.disconnect);
-        }
-      });
+  Future<void> abortDeadTunnel() =>
+      _operations.run(_platformBridge.abortDeadTunnel);
 
   /// Обновляет интервал фоновых замеров задержки.
   void updateLatencyInterval(Duration interval) =>
@@ -457,6 +444,36 @@ class VpnConnectionService {
           updatedCandidates: updatedCandidates,
           updatedRelays: updatedRelays,
         ),
+      );
+
+  /// Уведомляет привязанный платформенный канал об уходе ОС в сон.
+  Future<void> notifySystemSuspend() => _platformBridge.notifySystemSuspend();
+
+  /// Уведомляет привязанный платформенный канал о выходе ОС из сна.
+  Future<void> notifySystemResume() => _platformBridge.notifySystemResume();
+
+  /// Зонд TCP в обход активного TUN через привязанный канал.
+  Future<bool?> probeTcpBypass({
+    required String host,
+    required int port,
+    int timeoutMs = 2000,
+  }) =>
+      _platformBridge.probeTcpBypass(
+        host: host,
+        port: port,
+        timeoutMs: timeoutMs,
+      );
+
+  /// Проверяет наличие системного Captive Portal через привязанный канал.
+  Future<bool> isUnderlyingCaptivePortal() =>
+      _platformBridge.isUnderlyingCaptivePortal();
+
+  /// Аккуратно завершает локальный standalone-процесс ядра перед выходом из GUI.
+  Future<void> shutdownForQuit(Duration timeout) =>
+      _platformBridge.shutdownForQuit(
+        isBusy: _operations.isBusy,
+        disconnect: disconnect,
+        timeout: timeout,
       );
 
   /// Освободить ресурсы.

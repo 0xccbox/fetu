@@ -226,6 +226,7 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
           const SizedBox(height: 12),
           for (var i = 0; i < _options.length; i++)
             RadioListTile<int>(
+              autofocus: i == 0,
               value: i,
               groupValue: _selectedIndex,
               contentPadding: EdgeInsets.zero,
@@ -262,31 +263,34 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
             ),
           if (_selectedIndex == -1) ...[
             const SizedBox(height: 6),
-            TextField(
+            DpadSingleLineFieldScope(
               controller: _customController,
-              enabled: !_sending,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              enableSuggestions: false,
-              inputFormatters: [
-                FilteringTextInputFormatter.deny(
-                  VpnSubscriptionUrl.controlCharsPattern,
-                ),
-              ],
-              decoration: InputDecoration(
-                labelText: l10n.subDialogFieldLabel,
-                hintText: l10n.subDialogFieldHint,
-                suffixIcon: Tooltip(
-                  message: l10n.subPasteTooltip,
-                  child: IconButton(
-                    onPressed: _sending ? null : _pasteCustom,
-                    icon: const Icon(Icons.content_paste_rounded, size: 18),
+              child: TextField(
+                controller: _customController,
+                enabled: !_sending,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                inputFormatters: [
+                  FilteringTextInputFormatter.deny(
+                    VpnSubscriptionUrl.controlCharsPattern,
+                  ),
+                ],
+                decoration: InputDecoration(
+                  labelText: l10n.subDialogFieldLabel,
+                  hintText: l10n.subDialogFieldHint,
+                  suffixIcon: Tooltip(
+                    message: l10n.subPasteTooltip,
+                    child: IconButton(
+                      onPressed: _sending ? null : _pasteCustom,
+                      icon: const Icon(Icons.content_paste_rounded, size: 18),
+                    ),
                   ),
                 ),
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
               ),
-              onChanged: (_) {
-                if (_error != null) setState(() => _error = null);
-              },
             ),
           ],
           if (_ownKey != null) ...[
@@ -315,13 +319,16 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
                       }),
             ),
             if (_issueNew)
-              TextField(
+              DpadSingleLineFieldScope(
                 controller: _nameController,
-                enabled: !_sending,
-                maxLength: 40,
-                decoration: InputDecoration(
-                  labelText: l10n.subTvDeviceNameLabel,
-                  hintText: l10n.subTvDeviceNameHint,
+                child: TextField(
+                  controller: _nameController,
+                  enabled: !_sending,
+                  maxLength: 40,
+                  decoration: InputDecoration(
+                    labelText: l10n.subTvDeviceNameLabel,
+                    hintText: l10n.subTvDeviceNameHint,
+                  ),
                 ),
               ),
             if (_issueNew && _replaceable.isNotEmpty) ...[

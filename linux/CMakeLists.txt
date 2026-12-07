@@ -61,6 +61,10 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME}
+  "desktop_shell.cc"
+  "desktop_shell.h"
+  "desktop_state.cc"
+  "desktop_state.h"
   "main.cc"
   "my_application.cc"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
@@ -72,7 +76,7 @@ apply_standard_settings(${BINARY_NAME})
 
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
-target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
+target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK ${CMAKE_DL_LIBS})
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
@@ -149,5 +153,16 @@ set(FETU_LINUX_CORE_BIN "${CMAKE_CURRENT_SOURCE_DIR}/core/sing-box")
 if(EXISTS "${FETU_LINUX_CORE_BIN}")
   install(PROGRAMS "${FETU_LINUX_CORE_BIN}"
     DESTINATION "${CMAKE_INSTALL_PREFIX}/core"
+    COMPONENT Runtime)
+endif()
+
+# Install tray icon image into data/ and themed icon directory for AppIndicator.
+set(FETU_ICON_PNG "${CMAKE_CURRENT_SOURCE_DIR}/../assets/brand/fetu-icon.png")
+if(EXISTS "${FETU_ICON_PNG}")
+  install(FILES "${FETU_ICON_PNG}"
+    DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
+    COMPONENT Runtime)
+  install(FILES "${FETU_ICON_PNG}"
+    DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/icons/hicolor/128x128/apps"
     COMPONENT Runtime)
 endif()

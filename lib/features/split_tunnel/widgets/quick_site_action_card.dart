@@ -84,32 +84,37 @@ class _QuickSiteActionCardState extends State<QuickSiteActionCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            DpadSingleLineFieldScope(
               controller: _inputController,
-              onChanged: (value) => setState(() => _query = value),
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: scheme.onSurface.withOpacity(0.06),
-                prefixIcon: const Icon(Icons.add_link_rounded, size: 20),
-                suffixIcon: query.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: _clear,
-                      )
-                    : null,
-                hintText: l10n.routingQuickInputHint,
-                hintStyle: AppTypography.bodySmall.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
+              child: TextField(
+                controller: _inputController,
+                onChanged: (value) => setState(() => _query = value),
+                onSubmitted: (_) => _submitSite(RuleAction.proxy),
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: true,
+                  fillColor: scheme.onSurface.withOpacity(0.06),
+                  prefixIcon: const Icon(Icons.add_link_rounded, size: 20),
+                  suffixIcon: query.isNotEmpty
+                      ? IconButton(
+                          tooltip: l10n.actionClear,
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: _clear,
+                        )
+                      : null,
+                  hintText: l10n.routingQuickInputHint,
+                  hintStyle: AppTypography.bodySmall.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ),
@@ -121,6 +126,9 @@ class _QuickSiteActionCardState extends State<QuickSiteActionCard> {
                 children: [
                   Expanded(
                     child: FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
                       onPressed: () => _submitSite(RuleAction.proxy),
                       icon: const Icon(Icons.vpn_lock_rounded, size: 18),
                       label: Text(l10n.routingQuickActionProxy),
@@ -129,6 +137,9 @@ class _QuickSiteActionCardState extends State<QuickSiteActionCard> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
                       onPressed: () => _submitSite(RuleAction.direct),
                       icon: const Icon(Icons.bolt_rounded, size: 18),
                       label: Text(l10n.routingQuickActionDirect),

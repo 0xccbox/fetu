@@ -19,6 +19,7 @@ class SettingsPopoverRow extends StatefulWidget {
     required this.onOpen,
     this.subtitle,
     this.active = false,
+    this.autofocus = false,
   });
 
   /// Иконка бейджа слева.
@@ -35,6 +36,9 @@ class SettingsPopoverRow extends StatefulWidget {
 
   /// Включена ли настройка (зелёная подсветка).
   final bool active;
+
+  /// Запрашивать ли фокус сразу при открытии экрана.
+  final bool autofocus;
 
   /// Открывает мини-окно, привязанное к контексту [anchor].
   final void Function(BuildContext anchor) onOpen;
@@ -56,14 +60,18 @@ class _SettingsPopoverRowState extends State<SettingsPopoverRow> {
   @override
   Widget build(BuildContext context) {
     return SettingsRow(
+      autofocus: widget.autofocus,
       leading: SettingsIconBadge(icon: widget.icon),
       title: widget.title,
       subtitle: widget.subtitle,
-      trailing: SettingsValuePill(
-        key: _pillKey,
-        label: widget.valueLabel,
-        active: widget.active,
-        onTap: _open,
+      trailing: ExcludeFocus(
+        child: ExcludeSemantics(
+          child: SettingsValuePill(
+            key: _pillKey,
+            label: widget.valueLabel,
+            active: widget.active,
+          ),
+        ),
       ),
       onTap: _open,
     );

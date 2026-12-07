@@ -59,6 +59,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
           ValueListenableBuilder<MobileScannerState>(
             valueListenable: _controller,
             builder: (context, state, _) => IconButton(
+              tooltip: l10n.subQrToggleTorch,
               onPressed: () => _controller.toggleTorch(),
               icon: Icon(
                 state.torchState == TorchState.on

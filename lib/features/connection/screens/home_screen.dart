@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/di/sl.dart';
@@ -8,6 +9,7 @@ import '../../../core/platform/android_shell_channel.dart';
 
 import '../../../design_system/layout/app_breakpoints.dart';
 import '../../servers/controllers/server_list_controller.dart';
+import '../../settings/screens/settings_screen.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../../subscription/widgets/subscription_actions.dart';
 import '../controllers/connection_controller.dart';
@@ -45,6 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _sectionKeys = <String, GlobalKey>{};
   late final HomeSelectionController _selection;
   QuickActionCoordinator? _quickActions;
+  bool _hadServers = false;
 
   @override
   void initState() {
@@ -76,19 +79,54 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  void _focusFirstServer() {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    if (_firstServer.context == null || _firstServer.enclosingScope == null) {
+      return;
+    }
+    if (!_firstServer.canRequestFocus) return;
+    final current = FocusManager.instance.primaryFocus;
+    if (current != null && current is! FocusScopeNode) return;
+    _firstServer.requestFocus();
+  }
+
+  void _refreshProviders(ProvidersController providers) {
+    for (final c in providers.all) {
+      if (c.subscriptionUrl != null && !c.isLoading) {
+        unawaited(c.refresh());
+      }
+    }
+  }
+
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final providers = context.watch<ProvidersController>();
     final controllers = providers.all;
-    final hasServers =
-        controllers.any((c) => !c.isExpired && c.nodes.isNotEmpty);
+    final hasServers = controllers.any(
+      (c) =>
+          !c.isExpired && (c.subscription?.selectableNodes.isNotEmpty ?? false),
+    );
+    if (hasServers && !_hadServers) {
+      _hadServers = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _focusFirstServer());
+    } else if (!hasServers) {
+      _hadServers = false;
+    }
     final activeKeys = {for (final c in controllers) c.storageKey};
     _sectionKeys.removeWhere((key, _) => !activeKeys.contains(key));
     for (final c in controllers) {
       _sectionKeys.putIfAbsent(c.storageKey, GlobalKey.new);
     }
-    final (isActive, hasError) = context.select(
-      (ConnectionController c) => (c.state.isActive, c.errorCode != null),
+    final hasError = context.select(
+      (ConnectionController c) => c.errorCode != null,
     );
     final onAdd = providers.primary.restoreFailed
         ? null
@@ -108,80 +146,135 @@ class _HomeScreenState extends State<HomeScreen> {
         SliverToBoxAdapter(child: SizedBox(height: keyboardInset)),
     ];
 
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      appBar: HomeAppBar(onAddSubscription: providers.isLoading ? null : onAdd),
-      body: SafeArea(
-        top: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final insets = MediaQuery.viewPaddingOf(context);
-            final wide = constraints.maxWidth - insets.horizontal >
-                AppBreakpoints.medium;
-            final header = HomeHeaderGeometry.of(
-              context,
-              showsError: hasError,
-              showsStats: isActive,
-            );
-            final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-            final pinned = !wide &&
-                constraints.maxHeight >=
-                    _pinnedBaseHeight + _pinnedHeightPerTextScale * textScale;
+    return Shortcuts(
+      shortcuts: const <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.f5): _RefreshHomeIntent(),
+        SingleActivator(LogicalKeyboardKey.keyR, control: true):
+            _RefreshHomeIntent(),
+        SingleActivator(LogicalKeyboardKey.keyR, meta: true):
+            _RefreshHomeIntent(),
+        SingleActivator(LogicalKeyboardKey.comma, control: true):
+            _OpenSettingsIntent(),
+        SingleActivator(LogicalKeyboardKey.comma, meta: true):
+            _OpenSettingsIntent(),
+        SingleActivator(LogicalKeyboardKey.settings): _OpenSettingsIntent(),
+      },
+      child: Actions(
+        actions: <Type, Action<Intent>>{
+          _RefreshHomeIntent: CallbackAction<_RefreshHomeIntent>(
+            onInvoke: (_) {
+              if (ModalRoute.of(context)?.isCurrent != true) return null;
+              _refreshProviders(providers);
+              return null;
+            },
+          ),
+          _OpenSettingsIntent: CallbackAction<_OpenSettingsIntent>(
+            onInvoke: (_) {
+              if (ModalRoute.of(context)?.isCurrent != true) return null;
+              _openSettings();
+              return null;
+            },
+          ),
+        },
+        child: Scaffold(
+          resizeToAvoidBottomInset: false,
+          appBar: HomeAppBar(
+            onAddSubscription: providers.isLoading ? null : onAdd,
+          ),
+          body: FocusTraversalGroup(
+            policy: ReadingOrderTraversalPolicy(),
+            child: SafeArea(
+              top: false,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final insets = MediaQuery.viewPaddingOf(context);
+                  final wide = constraints.maxWidth - insets.horizontal >
+                      AppBreakpoints.medium;
+                  final header = HomeHeaderGeometry.of(
+                    context,
+                    showsError: hasError,
+                  );
+                  final textScale =
+                      MediaQuery.textScalerOf(context).scale(16) / 16;
+                  final pinned = !wide &&
+                      constraints.maxHeight >=
+                          _pinnedBaseHeight +
+                              _pinnedHeightPerTextScale * textScale;
 
-            const panel = ConnectionStatusPanel();
-            const compact = CompactStatusBar();
+                  const panel = ConnectionStatusPanel();
+                  const compact = CompactStatusBar();
 
-            if (wide) {
-              return HomeWideRow(
-                left: CustomScrollView(
-                  key: const PageStorageKey('wide-servers'),
-                  controller: _wideScroll,
-                  slivers: lists,
-                ),
-                middle: const VerticalDivider(width: 1),
-                right: const SingleChildScrollView(
-                  primary: false,
-                  child: Column(
-                    children: [
-                      panel,
-                      HomeProtectionBanner(),
-                    ],
-                  ),
-                ),
-              );
-            }
-
-            return CustomScrollView(
-              key: const PageStorageKey('mobile-home'),
-              controller: _mobileScroll,
-              slivers: [
-                if (pinned)
-                  HomeConnectionHeader(
-                    geometry: header,
-                    expanded: panel,
-                    compact: compact,
-                  )
-                else
-                  const SliverToBoxAdapter(child: panel),
-                const SliverToBoxAdapter(child: HomeProtectionBanner()),
-                ...lists,
-                // Даже единственный сервер должен докручиваться до свёрнутой шапки.
-                if (pinned)
-                  SliverLayoutBuilder(
-                    builder: (context, constraints) => SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: (constraints.viewportMainAxisExtent +
-                                header.collapseExtent -
-                                constraints.precedingScrollExtent)
-                            .clamp(0.0, constraints.viewportMainAxisExtent),
+                  if (wide) {
+                    return HomeWideRow(
+                      left: FocusTraversalGroup(
+                        policy: ReadingOrderTraversalPolicy(),
+                        child: CustomScrollView(
+                          key: const PageStorageKey('wide-servers'),
+                          controller: _wideScroll,
+                          slivers: lists,
+                        ),
                       ),
-                    ),
-                  ),
-              ],
-            );
-          },
+                      middle: const VerticalDivider(width: 1),
+                      right: FocusTraversalGroup(
+                        policy: ReadingOrderTraversalPolicy(),
+                        child: const SingleChildScrollView(
+                          primary: false,
+                          child: Column(
+                            children: [
+                              panel,
+                              HomeProtectionBanner(),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+
+                  return CustomScrollView(
+                    key: const PageStorageKey('mobile-home'),
+                    controller: _mobileScroll,
+                    slivers: [
+                      if (pinned)
+                        HomeConnectionHeader(
+                          geometry: header,
+                          expanded: panel,
+                          compact: compact,
+                        )
+                      else
+                        const SliverToBoxAdapter(child: panel),
+                      const SliverToBoxAdapter(child: HomeProtectionBanner()),
+                      ...lists,
+                      // Даже единственный сервер должен докручиваться до свёрнутой шапки.
+                      if (pinned)
+                        SliverLayoutBuilder(
+                          builder: (context, constraints) => SliverToBoxAdapter(
+                            child: SizedBox(
+                              height: (constraints.viewportMainAxisExtent +
+                                      header.collapseExtent -
+                                      constraints.precedingScrollExtent)
+                                  .clamp(
+                                0.0,
+                                constraints.viewportMainAxisExtent,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+class _RefreshHomeIntent extends Intent {
+  const _RefreshHomeIntent();
+}
+
+class _OpenSettingsIntent extends Intent {
+  const _OpenSettingsIntent();
 }

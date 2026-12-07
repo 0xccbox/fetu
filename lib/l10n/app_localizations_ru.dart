@@ -2172,4 +2172,29 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get commonClose => 'Закрыть';
+
+  @override
+  String get trayShowWindow => 'Открыть Fetu';
+
+  @override
+  String get trayQuit => 'Выйти';
+
+  @override
+  String get settingsSectionDesktop => 'СИСТЕМА И АВТОЗАПУСК';
+
+  @override
+  String get settingsDesktopAutostartTitle => 'Запуск при входе в систему';
+
+  @override
+  String get settingsDesktopAutostartSubtitle =>
+      'Запускать Fetu после входа; крестик сворачивает окно в трей';
+
+  @override
+  String get settingsDesktopAutostartFailed => 'Не удалось изменить автозапуск';
+
+  @override
+  String get actionClear => 'Очистить';
+
+  @override
+  String get subQrToggleTorch => 'Фонарик';
 }

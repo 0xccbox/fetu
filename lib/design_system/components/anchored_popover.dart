@@ -1,10 +1,14 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../motion/app_motion.dart';
 import '../theme/app_colors.dart';
 import '../typography/app_typography.dart';
+
+part 'popover_route.dart';
 
 /// Размеры и отступы мини-окна, общие для всех его потребителей.
 abstract final class PopoverMetrics {
@@ -26,22 +30,30 @@ abstract final class PopoverMetrics {
   /// Высота одной строки-варианта (используется для оценки места).
   static const double tileHeight = 48;
 
+  /// Оценка высоты одного дополнительного абзаца пояснения.
+  static const double extraLineHeight = 18;
+
   /// Оценка высоты окна с [tileCount] строками — для выбора направления.
-  static double estimateHeight(int tileCount) =>
-      headerHeight + tileHeight * tileCount + gap;
+  static double estimateHeight(
+    int tileCount, {
+    int extraHintLines = 0,
+    double textScale = 1.0,
+  }) {
+    final scale = textScale.clamp(1.0, 2.0);
+    return (headerHeight +
+                tileHeight * tileCount +
+                extraLineHeight * extraHintLines) *
+            scale +
+        gap;
+  }
 }
 
 /// Показывает компактное мини-окно рядом с виджетом [anchor].
 ///
 /// Окошко «вырастает» из якоря (масштаб от его угла), открывается вниз или
 /// вверх в зависимости от свободного места, а строки появляются каскадом
-/// ([PopoverCascade]). Это единый паттерн быстрых переключателей: канал
-/// подключения на главном экране и компактные настройки.
-///
-/// [builder] строит содержимое под заголовком (обычно колонку `PopoverTile`).
-/// [estimatedHeight] — ориентировочная высота содержимого для выбора
-/// направления открытия, см. [PopoverMetrics.estimateHeight].
-/// Возвращает значение, переданное в `Navigator.pop`, либо null при закрытии.
+/// ([PopoverCascade]). При увеличении шрифта ([textScaler]) оценка высоты
+/// автоматически масштабируется, чтобы окно открывалось вверх при нехватке места.
 Future<T?> showAnchoredPopover<T>(
   BuildContext anchor, {
   required String title,
@@ -51,18 +63,26 @@ Future<T?> showAnchoredPopover<T>(
 }) {
   final box = anchor.findRenderObject() as RenderBox;
   final origin = box.localToGlobal(Offset.zero);
+  final scale = MediaQuery.textScalerOf(anchor).scale(1.0).clamp(1.0, 2.0);
+  final scaledEstimate = estimatedHeight * scale;
+  final viewPadding = MediaQuery.viewPaddingOf(anchor);
+  final viewInsets = MediaQuery.viewInsetsOf(anchor);
+  final effectivePadding = viewPadding.copyWith(
+    bottom: math.max(viewPadding.bottom, viewInsets.bottom),
+  );
   return Navigator.of(anchor).push<T>(
     _PopoverRoute<T>(
       anchorRect: origin & box.size,
       screen: MediaQuery.sizeOf(anchor),
-      // viewPaddingOf не обнуляется внутри SafeArea, поэтому поповер не залезает под статус-бар.
-      padding: MediaQuery.viewPaddingOf(anchor),
+      // viewPaddingOf не обнуляется внутри SafeArea, а viewInsets не даёт
+      // клавиатуре перекрыть окно.
+      padding: effectivePadding,
       barrierLabelText:
           MaterialLocalizations.of(anchor).modalBarrierDismissLabel,
       title: title,
       subtitle: subtitle,
       builder: builder,
-      estimatedHeight: estimatedHeight,
+      estimatedHeight: scaledEstimate,
     ),
   );
 }
@@ -106,313 +126,22 @@ class PopoverCascade extends StatelessWidget {
     final animation = PopoverScope.maybeOf(context);
     if (animation == null) return child;
     final begin = (0.18 + index * 0.12).clamp(0.0, 0.8);
-    final progress = CurvedAnimation(
-      parent: animation,
-      curve: Interval(
-        begin,
-        (begin + 0.45).clamp(0.0, 1.0),
-        curve: AppMotion.enterCurve,
-      ),
-    );
+    final end = (begin + 0.45).clamp(begin + 0.05, 1.0);
+    final span = end - begin;
     return AnimatedBuilder(
-      animation: progress,
-      builder: (context, child) => Opacity(
-        opacity: progress.value,
-        child: Transform.translate(
-          offset: Offset(0, (1 - progress.value) * 10),
-          child: child,
-        ),
-      ),
+      animation: animation,
+      builder: (context, child) {
+        final raw = ((animation.value - begin) / span).clamp(0.0, 1.0);
+        final progress = AppMotion.enterCurve.transform(raw);
+        return Opacity(
+          opacity: progress,
+          child: Transform.translate(
+            offset: Offset(0, (1 - progress) * 10),
+            child: child,
+          ),
+        );
+      },
       child: child,
-    );
-  }
-}
-
-/// Маршрут мини-окна: прозрачный `PopupRoute` с затемнением 16% и анимацией
-/// «вырастания» из угла якоря (масштаб 0.6 → 1 с лёгким перелётом).
-class _PopoverRoute<T> extends PopupRoute<T> {
-  _PopoverRoute({
-    required this.anchorRect,
-    required this.screen,
-    required this.padding,
-    required this.barrierLabelText,
-    required this.title,
-    required this.subtitle,
-    required this.builder,
-    required this.estimatedHeight,
-  }) : openUp = _shouldOpenUp(anchorRect, screen, padding, estimatedHeight);
-
-  final Rect anchorRect;
-  final Size screen;
-  final EdgeInsets padding;
-  final String barrierLabelText;
-  final String title;
-  final String? subtitle;
-  final WidgetBuilder builder;
-  final double estimatedHeight;
-
-  /// Открывать ли окошко вверх (внизу экрана не хватает места).
-  final bool openUp;
-
-  /// Нужно ли открыть окно вверх: снизу не хватает места ([needed]), а сверху
-  /// его больше, чем снизу.
-  static bool _shouldOpenUp(
-    Rect anchor,
-    Size screen,
-    EdgeInsets padding,
-    double needed,
-  ) {
-    final below = screen.height - padding.bottom - anchor.bottom;
-    final above = anchor.top - padding.top;
-    return below < needed && above > below;
-  }
-
-  @override
-  Color? get barrierColor => AppColors.black.withOpacity(0.16);
-
-  @override
-  bool get barrierDismissible => true;
-
-  @override
-  String? get barrierLabel => barrierLabelText;
-
-  @override
-  Duration get transitionDuration => AppMotion.medium;
-
-  @override
-  Duration get reverseTransitionDuration => AppMotion.fast;
-
-  @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) {
-    final alignment = openUp ? Alignment.bottomRight : Alignment.topRight;
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: AppMotion.popoverCurve,
-      reverseCurve: AppMotion.exitCurve,
-    );
-    return _DismissOnResize(
-      child: CustomSingleChildLayout(
-        delegate: _PopoverLayout(
-          anchor: anchorRect,
-          padding: padding,
-          openUp: openUp,
-        ),
-        child: AnimatedBuilder(
-          animation: animation,
-          builder: (context, child) => Opacity(
-            opacity: AppMotion.enterCurve.transform(
-              animation.value.clamp(0.0, 1.0),
-            ),
-            child: Transform.scale(
-              scale: lerpDouble(0.6, 1, curved.value)!,
-              alignment: alignment,
-              child: child,
-            ),
-          ),
-          child: PopoverScope(
-            animation: animation,
-            child: _PopoverBody(
-              title: title,
-              subtitle: subtitle,
-              builder: builder,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Закрывает мини-окно при изменении размера окна приложения.
-///
-/// Якорь и направление открытия вычислены один раз при показе; на desktop
-/// после ресайза окна они устарели бы, поэтому окно просто закрывается.
-class _DismissOnResize extends StatefulWidget {
-  const _DismissOnResize({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_DismissOnResize> createState() => _DismissOnResizeState();
-}
-
-class _DismissOnResizeState extends State<_DismissOnResize>
-    with WidgetsBindingObserver {
-  Size? _initialSize;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _initialSize ??= MediaQuery.sizeOf(context);
-  }
-
-  @override
-  void didChangeMetrics() {
-    final initial = _initialSize;
-    if (initial == null || !mounted) return;
-    final view = View.of(context);
-    final current = view.physicalSize / view.devicePixelRatio;
-    if ((current.width - initial.width).abs() > 1 ||
-        (current.height - initial.height).abs() > 1) {
-      Navigator.of(context).maybePop();
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
-}
-
-/// Ставит окошко под (или над) якорем, выравнивая правые края.
-class _PopoverLayout extends SingleChildLayoutDelegate {
-  const _PopoverLayout({
-    required this.anchor,
-    required this.padding,
-    required this.openUp,
-  });
-
-  final Rect anchor;
-  final EdgeInsets padding;
-  final bool openUp;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final width = (constraints.maxWidth - PopoverMetrics.margin * 2)
-        .clamp(0.0, PopoverMetrics.width);
-    final maxHeight =
-        (constraints.maxHeight - padding.vertical - PopoverMetrics.margin * 2)
-            .clamp(0.0, constraints.maxHeight);
-    return BoxConstraints(
-      minWidth: width,
-      maxWidth: width,
-      maxHeight: maxHeight,
-    );
-  }
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final left = (anchor.right - childSize.width).clamp(
-      PopoverMetrics.margin,
-      size.width - childSize.width - PopoverMetrics.margin,
-    );
-    final rawTop = openUp
-        ? anchor.top - PopoverMetrics.gap - childSize.height
-        : anchor.bottom + PopoverMetrics.gap;
-    final minTop = padding.top + PopoverMetrics.margin;
-    final maxTop = (size.height -
-            padding.bottom -
-            PopoverMetrics.margin -
-            childSize.height)
-        .clamp(minTop, size.height);
-    return Offset(
-      left,
-      rawTop.clamp(minTop, maxTop),
-    );
-  }
-
-  @override
-  bool shouldRelayout(_PopoverLayout old) =>
-      anchor != old.anchor || openUp != old.openUp || padding != old.padding;
-}
-
-/// Матовая карточка с заголовком и содержимым.
-class _PopoverBody extends StatelessWidget {
-  const _PopoverBody({
-    required this.title,
-    required this.subtitle,
-    required this.builder,
-  });
-
-  final String title;
-  final String? subtitle;
-  final WidgetBuilder builder;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final shape = BorderRadius.circular(PopoverMetrics.radius);
-    return Semantics(
-      scopesRoute: true,
-      explicitChildNodes: true,
-      namesRoute: true,
-      label: title,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: shape,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.black.withOpacity(0.28),
-              blurRadius: 32,
-              offset: const Offset(0, 12),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: shape,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: scheme.surface.withOpacity(0.92),
-                borderRadius: shape,
-                border: Border.all(color: scheme.onSurface.withOpacity(0.08)),
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              style: AppTypography.labelMedium.copyWith(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (subtitle != null)
-                              Text(
-                                subtitle!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.caption.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      builder(context),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -265,14 +265,24 @@ class WindowsVpnChannel implements VpnMethodChannel {
         }
       });
 
-  @override
-  void dispose() {
+  /// Запущен ли сейчас дочерний процесс `sing-box.exe`.
+  bool get hasLiveProcess => _process != null;
+
+  /// Принудительно завершает дочерний процесс ядра без ожидания очереди.
+  void forceKillProcess() {
     _expectedExit = true;
     _lastGoodConfig = null;
     _stopMetrics();
     unawaited(_logSub?.cancel());
     _logSub = null;
     _process?.kill();
+    _process = null;
+    _clash = null;
+  }
+
+  @override
+  void dispose() {
+    forceKillProcess();
     _statusController.close();
     _metricsController.close();
     _errorController.close();

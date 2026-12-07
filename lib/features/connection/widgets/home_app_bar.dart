@@ -29,16 +29,24 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       scrolledUnderElevation: 0,
       actions: [
-        if (onAddSubscription != null)
-          IconButton(
-            icon: const Icon(Icons.add_rounded),
-            tooltip: l10n.subAddButton,
-            onPressed: onAddSubscription,
+        FocusTraversalGroup(
+          policy: ReadingOrderTraversalPolicy(),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onAddSubscription != null)
+                IconButton(
+                  icon: const Icon(Icons.add_rounded),
+                  tooltip: l10n.subAddButton,
+                  onPressed: onAddSubscription,
+                ),
+              IconButton(
+                icon: const Icon(Icons.settings_outlined),
+                tooltip: l10n.homeTooltipSettings,
+                onPressed: openSettings,
+              ),
+            ],
           ),
-        IconButton(
-          icon: const Icon(Icons.settings_outlined),
-          tooltip: l10n.homeTooltipSettings,
-          onPressed: openSettings,
         ),
       ],
     );

@@ -23,6 +23,7 @@
         android:label="Fetu"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/tv_banner"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:fullBackupContent="false">

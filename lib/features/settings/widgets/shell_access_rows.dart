@@ -89,13 +89,16 @@ class _ShellAccessRowsState extends State<ShellAccessRows>
               ),
               title: l10n.settingsNotificationsTitle,
               subtitle: l10n.settingsNotificationsSubtitle,
-              trailing: SettingsValuePill(
-                label: enabled
-                    ? l10n.settingsNotificationsOn
-                    : l10n.settingsNotificationsEnable,
-                icon: Icons.chevron_right_rounded,
-                active: enabled,
-                onTap: _controller.openOrRequestNotifications,
+              trailing: ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: SettingsValuePill(
+                    label: enabled
+                        ? l10n.settingsNotificationsOn
+                        : l10n.settingsNotificationsEnable,
+                    icon: Icons.chevron_right_rounded,
+                    active: enabled,
+                  ),
+                ),
               ),
               onTap: _controller.openOrRequestNotifications,
             ),
@@ -106,13 +109,16 @@ class _ShellAccessRowsState extends State<ShellAccessRows>
               ),
               title: l10n.settingsQuickTileTitle,
               subtitle: l10n.settingsQuickTileSubtitle,
-              trailing: SettingsValuePill(
-                label: tileAdded
-                    ? l10n.settingsQuickTileDone
-                    : l10n.settingsQuickTileAdd,
-                icon: tileAdded ? Icons.check_rounded : Icons.add_rounded,
-                active: tileAdded,
-                onTap: () => _addTile(l10n),
+              trailing: ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: SettingsValuePill(
+                    label: tileAdded
+                        ? l10n.settingsQuickTileDone
+                        : l10n.settingsQuickTileAdd,
+                    icon: tileAdded ? Icons.check_rounded : Icons.add_rounded,
+                    active: tileAdded,
+                  ),
+                ),
               ),
               onTap: () => _addTile(l10n),
             ),

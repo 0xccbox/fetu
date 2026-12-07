@@ -31,14 +31,17 @@ class DiagnosticsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return SingleChildScrollView(
       controller: scrollController,
       padding: padding,
-      children: const [
-        _ConnectionCheckCard(),
-        DiagnosticsTelemetrySection(),
-        DiagnosticsReportSection(),
-      ],
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ConnectionCheckCard(),
+          DiagnosticsTelemetrySection(),
+          DiagnosticsReportSection(),
+        ],
+      ),
     );
   }
 }
@@ -177,19 +180,26 @@ class _ConnectionCheckCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            SizedBox(
-              height: 44,
-              child: FilledButton.tonalIcon(
-                onPressed:
-                    (active && !probing) ? controller.measureRealDelay : null,
-                icon: Icon(
-                  delay != null
-                      ? Icons.refresh_rounded
-                      : Icons.play_arrow_rounded,
-                  size: 18,
-                ),
-                label: Text(
-                  delay != null ? l10n.realDelayRecheck : l10n.realDelayMeasure,
+            MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                navigationMode: NavigationMode.directional,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: FilledButton.tonalIcon(
+                  onPressed:
+                      (active && !probing) ? controller.measureRealDelay : null,
+                  icon: Icon(
+                    delay != null
+                        ? Icons.refresh_rounded
+                        : Icons.play_arrow_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    delay != null
+                        ? l10n.realDelayRecheck
+                        : l10n.realDelayMeasure,
+                  ),
                 ),
               ),
             ),

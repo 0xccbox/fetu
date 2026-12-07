@@ -7,12 +7,22 @@ project(runner LANGUAGES CXX)
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
+  "autostart_windows.cpp"
+  "autostart_windows.h"
+  "desktop_shell.cpp"
+  "desktop_shell.h"
   "flutter_window.cpp"
   "main.cpp"
   "power_monitor.cpp"
   "power_monitor.h"
+  "single_instance.cpp"
+  "single_instance.h"
+  "tray_icon.cpp"
+  "tray_icon.h"
   "utils.cpp"
   "win32_window.cpp"
+  "window_placement.cpp"
+  "window_placement.h"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
   "Runner.rc"
   "runner.exe.manifest"
@@ -35,7 +45,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
-target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "shell32.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.

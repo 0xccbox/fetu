@@ -1,6 +1,7 @@
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../design_system/layout/app_breakpoints.dart';
 import '../../../../design_system/theme/app_colors.dart';
 import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
@@ -40,6 +41,32 @@ class NodeListTile extends StatelessWidget {
     final textPrimary = context.palette.textPrimary;
     final textSecondary = context.palette.textSecondary;
     final badgeLabels = node.badges;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final stacked = AppBreakpoints.isCompact(screenWidth) || textScale >= 1.4;
+
+    final titleText = Text(
+      node.name.isEmpty ? node.id : node.name,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: AppTypography.labelLarge.copyWith(color: textPrimary),
+    );
+
+    final connectButton = FilledButton.tonalIcon(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 48),
+      ),
+      onPressed: onConnect,
+      icon: Icon(
+        isSelected ? Icons.check_circle : Icons.power_settings_new,
+        size: 18,
+      ),
+      label: Text(
+        actionLabel ?? l10n.nodeConnect,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
 
     return Card(
       color: context.palette.surface,
@@ -53,29 +80,32 @@ class NodeListTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    node.name.isEmpty ? node.id : node.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        AppTypography.labelLarge.copyWith(color: textPrimary),
-                  ),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: onConnect,
-                  icon: Icon(
-                    isSelected ? Icons.check_circle : Icons.power_settings_new,
-                    size: 18,
-                  ),
-                  label: Text(actionLabel ?? l10n.nodeConnect),
-                ),
-              ],
-            ),
+            if (stacked) ...[
+              titleText,
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: connectButton,
+              ),
+            ] else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final maxButtonWidth =
+                      (constraints.maxWidth * 0.54).clamp(96.0, 220.0);
+                  return Row(
+                    children: [
+                      Expanded(child: titleText),
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: maxButtonWidth),
+                        child: connectButton,
+                      ),
+                    ],
+                  );
+                },
+              ),
             if (badgeLabels.isNotEmpty) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -105,15 +135,16 @@ class NodeListTile extends StatelessWidget {
   Widget _badgeChip(BuildContext context, String badgeId) {
     final badge = badges[badgeId];
     final label = badge?.label ?? badgeId;
+    final brand = AppColors.brandFor(Theme.of(context).brightness);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.accentCool.withOpacity(0.12),
+        color: brand.withOpacity(0.12),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         label,
-        style: AppTypography.labelSmall.copyWith(color: AppColors.accentCool),
+        style: AppTypography.labelSmall.copyWith(color: brand),
       ),
     );
   }

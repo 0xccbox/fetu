@@ -118,6 +118,7 @@ Future<void> removeSubscriptionFlow(
       content: Text(l10n.subRemoveBody),
       actions: [
         TextButton(
+          autofocus: true,
           onPressed: () => Navigator.of(dialogContext).pop(false),
           child: Text(l10n.actionCancel),
         ),

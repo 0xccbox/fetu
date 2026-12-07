@@ -55,6 +55,7 @@ class _ThemeOptions extends StatelessWidget {
             icon: _icon(order[i]),
             title: themeModeLabel(l10n, order[i]),
             checked: controller.themeMode == order[i],
+            autofocus: controller.themeMode == order[i],
             cascadeIndex: i,
             onTap: () {
               if (controller.themeMode != order[i]) {

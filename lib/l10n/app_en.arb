@@ -649,5 +649,13 @@
   "dnsDescComssOne": "Regional resolver offering ad/threat protection and broad service compatibility.",
   "dnsDescNextDns": "Personal cloud DNS firewall: connect your own NextDNS profile ID and custom blocklists.",
   "dnsDescCustom": "Specify your own DoH (https://), DoT (tls://), DoQ (quic://), or raw IP resolver.",
-  "commonClose": "Close"
+  "commonClose": "Close",
+  "trayShowWindow": "Open Fetu",
+  "trayQuit": "Quit",
+  "settingsSectionDesktop": "SYSTEM & STARTUP",
+  "settingsDesktopAutostartTitle": "Launch at login",
+  "settingsDesktopAutostartSubtitle": "Start Fetu after sign-in; closing the window keeps it in the tray",
+  "settingsDesktopAutostartFailed": "Could not update launch at login",
+  "actionClear": "Clear",
+  "subQrToggleTorch": "Toggle flashlight"
 }

@@ -18,12 +18,14 @@ class HomeHeaderGeometry {
   factory HomeHeaderGeometry.of(
     BuildContext context, {
     required bool showsError,
-    bool showsStats = false,
   }) {
-    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
+      1.0,
+      2.2,
+    );
     final compact = math.max(48.0, 20.0 + (showsError ? 48.0 : 28.0) * scale);
     // Единая высота в любом состоянии (Off/Connecting/On), чтобы список не прыгал.
-    final cardHeight = 10.0 + (82.0 + 20.0 * scale) + 6.0;
+    final cardHeight = 10.0 + (82.0 + 26.0 * scale) + 6.0;
     final expanded = math.max(compact + 1.0, cardHeight);
     return HomeHeaderGeometry._(expanded: expanded, compact: compact);
   }
@@ -171,11 +173,11 @@ class CompactStatusBar extends StatelessWidget {
           StatusOrb(tone: tone, size: 10),
           const SizedBox(width: 12),
           Expanded(
-            child: Semantics(
-              liveRegion: true,
-              container: true,
-              child: failed
-                  ? Column(
+            child: failed
+                ? Semantics(
+                    liveRegion: true,
+                    container: true,
+                    child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -189,26 +191,31 @@ class CompactStatusBar extends StatelessWidget {
                           ),
                         ),
                       ],
-                    )
-                  : Row(
-                      children: [
-                        Flexible(child: title),
-                        if (view.active) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            ConnectionMetrics.formatDurationCompact(
-                              view.duration,
-                            ),
-                            style: AppTypography.tabularNums.copyWith(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: view.tone.color(theme),
-                            ),
-                          ),
-                        ],
-                      ],
                     ),
-            ),
+                  )
+                : Row(
+                    children: [
+                      Flexible(
+                        child: Semantics(
+                          liveRegion: true,
+                          child: title,
+                        ),
+                      ),
+                      if (view.active) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          ConnectionMetrics.formatDurationCompact(
+                            view.duration,
+                          ),
+                          style: AppTypography.tabularNums.copyWith(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: view.tone.color(theme),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
           ),
         ],
       ),

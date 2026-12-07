@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fetu/core/di/modules/desktop_tray_coordinator.dart';
 import 'package:fetu/core/di/modules/diagnostics_module.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/modules/servers_module.dart';
@@ -8,20 +9,24 @@ import 'package:fetu/core/di/modules/tunnel_module.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
+import 'package:fetu/core/platform/desktop_shell_channel.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
+import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
+import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/services/network_probe_service.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
 import 'package:flutter/foundation.dart';
@@ -73,7 +78,9 @@ Future<void> setupDependencies() async {
     },
   );
   final networkProbeService = NetworkProbeService(
-    nativeCaptiveCheck: () => defaultVpnChannel().isUnderlyingCaptivePortal(),
+    nativeCaptiveCheck: () => sl.isRegistered<VpnConnectionService>()
+        ? sl<VpnConnectionService>().isUnderlyingCaptivePortal()
+        : defaultVpnChannel().isUnderlyingCaptivePortal(),
   );
   final networkMemory = NetworkProfileMemory(
     storage: sl<KeyValueStorage>(),
@@ -101,17 +108,27 @@ Future<void> setupDependencies() async {
     () => ProtocolHealthMonitor(
       probeUrlsProvider: resolveActiveHealthCheckUrls,
       bypassTcpProbe: (node, port, timeout) =>
-          defaultVpnChannel().probeTcpBypass(
-        host: node.address,
-        port: port,
-        timeoutMs: timeout.inMilliseconds,
-      ),
+          sl.isRegistered<VpnConnectionService>()
+              ? sl<VpnConnectionService>().probeTcpBypass(
+                  host: node.address,
+                  port: port,
+                  timeoutMs: timeout.inMilliseconds,
+                )
+              : defaultVpnChannel().probeTcpBypass(
+                  host: node.address,
+                  port: port,
+                  timeoutMs: timeout.inMilliseconds,
+                ),
     ),
   );
   sl.registerLazySingleton<FailoverOrchestrator>(
     () => FailoverOrchestrator(healthMonitor: sl<ProtocolHealthMonitor>()),
   );
 
+  sl.registerLazySingleton<DesktopShellChannel>(
+    DesktopShellChannel.new,
+    dispose: (s) => s.dispose(),
+  );
   registerTunnelServices();
 
   final splitTunnelController = SplitTunnelController(
@@ -141,6 +158,24 @@ Future<void> setupDependencies() async {
 
   // 8. Диагностика (ФАЗА 10).
   registerDiagnosticsServices();
+
+  // 9. Системный трей и действия оболочки для настольных ОС.
+  if (DesktopShellChannel.isDesktopPlatform &&
+      !sl.isRegistered<DesktopTrayCoordinator>()) {
+    final tray = DesktopTrayCoordinator(
+      shell: sl<DesktopShellChannel>(),
+      vpn: sl<VpnConnectionService>(),
+      connection: sl<ConnectionController>(),
+      settings: sl<SettingsController>(),
+      providers: sl<ProvidersController>(),
+      servers: sl<ServerListController>(),
+      protocolPreferences: sl<NodeProtocolPreferenceController>(),
+    )..start();
+    sl.registerSingleton<DesktopTrayCoordinator>(
+      tray,
+      dispose: (t) => t.dispose(),
+    );
+  }
 }
 
 Future<void> _safeInit(Future<void> Function() initialize) async {

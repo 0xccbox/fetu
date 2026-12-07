@@ -114,8 +114,19 @@ class AppColors {
   /// Контрастный цвет текста ошибки на светлой поверхности.
   static const Color lightErrorText = Color(0xFFB91C1C);
 
+  /// Цвет ошибки, согласованный с яркостью темы (WCAG AA на светлом фоне).
+  static Color errorFor(Brightness brightness) =>
+      brightness == Brightness.dark ? statusError : lightErrorText;
+
   /// Предупреждение (янтарный)
   static const Color statusWarning = Color(0xFFF59E0B);
+
+  /// Контрастный янтарный цвет текста на светлой поверхности (WCAG AA > 6.5:1).
+  static const Color lightWarningText = Color(0xFF92400E);
+
+  /// Цвет предупреждения, согласованный с яркостью темы.
+  static Color warningFor(Brightness brightness) =>
+      brightness == Brightness.dark ? statusWarning : lightWarningText;
 
   // ============================================================================
   // ПРОТОКОЛЬНЫЕ ИНДИКАТОРЫ
@@ -129,6 +140,13 @@ class AppColors {
 
   /// VLESS Reality (TCP, надёжный) — sky
   static const Color protocolReality = Color(0xFF38BDF8);
+
+  /// Тёмный небесно-синий для бейджей на светлом фоне (WCAG AA > 5.8:1).
+  static const Color lightInfoText = Color(0xFF0369A1);
+
+  /// Информационный акцент, согласованный с яркостью темы.
+  static Color infoFor(Brightness brightness) =>
+      brightness == Brightness.dark ? protocolReality : lightInfoText;
 
   /// NaiveProxy (TCP, универсальный) — orange
   static const Color protocolNaive = Color(0xFFF97316);
