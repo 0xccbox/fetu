@@ -23,6 +23,19 @@
 
 ---
 
+## Screenshot
+
+<div align="center">
+<img src="https://raw.githubusercontent.com/0xccbox/fetu/main/assets/screenshots/first-launch.png" width="300" alt="Fetu VPN main screen: protection status, live speed and session timer, provider links and a server list with per-server protocol" />
+</div>
+
+- **Protection status & live stats** — session timer, download/upload speed and traffic at a glance.
+- **Provider links** — website, bot and support buttons, plus the provider's announcements.
+- **Smart server selection** — pick the best server automatically, or tap any server to connect.
+- **Per-server protocol** — Auto, AnyTLS, Hysteria 2, etc., with automatic failover.
+
+---
+
 ## Download
 
 Official signed releases and SHA-256 checksums are published on **[GitHub Releases](https://github.com/0xccbox/fetu/releases/latest)** and **[0xccbox.github.io/fetu](https://0xccbox.github.io/fetu/)**.
