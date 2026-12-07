@@ -6,14 +6,18 @@
 
 #include <memory>
 
-#include "win32_window.h"
+#include "desktop_shell.h"
 #include "power_monitor.h"
+#include "tray_icon.h"
+#include "win32_window.h"
 
-// A window that does nothing but host a Flutter view.
+// A window that hosts the Flutter view and desktop OS integration.
 class FlutterWindow : public Win32Window {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
-  explicit FlutterWindow(const flutter::DartProject& project);
+  FlutterWindow(const flutter::DartProject& project,
+                UINT restore_message = 0,
+                bool start_minimized = false);
   virtual ~FlutterWindow();
 
  protected:
@@ -24,14 +28,31 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  void RestoreAndFocusWindow();
+  void RequestQuit();
+  void PerformQuit();
+  void SaveBoundsSnapshot();
+
   // The project to run.
   flutter::DartProject project_;
+  UINT restore_message_ = 0;
+  bool start_minimized_ = false;
+  bool start_maximized_ = false;
+  bool was_maximized_ = false;
+  bool restoring_bounds_ = false;
+  bool quit_pending_ = false;
+  bool quit_requested_ = false;
+  RECT normal_bounds_ = {};
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
   // Monitors WM_POWERBROADCAST sleep/wake events for VPN recovery.
   std::unique_ptr<PowerMonitor> power_monitor_;
+
+  // System tray icon and desktop shell MethodChannel.
+  std::unique_ptr<TrayIcon> tray_icon_;
+  std::unique_ptr<DesktopShell> desktop_shell_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

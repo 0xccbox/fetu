@@ -36,35 +36,52 @@ class DnsCustomInputBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final stacked = AppBreakpoints.isCompact(screenWidth) || textScale >= 1.4;
+    final field = DpadSingleLineFieldScope(
+      controller: controller,
+      child: TextField(
+        controller: controller,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => onApply(),
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          errorText: errorText,
+          isDense: true,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+    );
+    final applyButton = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: FilledButton(
+        onPressed: onApply,
+        child: Text(l10n.dnsCustomApply),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                labelText: label,
-                hintText: hint,
-                errorText: errorText,
-                isDense: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                field,
+                const SizedBox(height: 8),
+                applyButton,
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: field),
+                const SizedBox(width: 8),
+                applyButton,
+              ],
             ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            height: 48,
-            child: FilledButton(
-              onPressed: onApply,
-              child: Text(l10n.dnsCustomApply),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

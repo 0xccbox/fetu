@@ -2,6 +2,7 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../design_system/theme/app_colors.dart';
+import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../models/provider_cabinet.dart';
 
@@ -20,10 +21,10 @@ class ProviderAnnouncementBanner extends StatelessWidget {
   /// Обработчик скрытия (только для dismissible).
   final VoidCallback onDismiss;
 
-  Color get _accent => switch (announcement.type) {
-        'warning' => AppColors.statusWarning,
-        'critical' => AppColors.statusError,
-        _ => AppColors.accentCool,
+  Color _accentFor(Brightness brightness) => switch (announcement.type) {
+        'warning' => AppColors.warningFor(brightness),
+        'critical' => AppColors.errorFor(brightness),
+        _ => AppColors.brandFor(brightness),
       };
 
   IconData get _icon => switch (announcement.type) {
@@ -35,18 +36,19 @@ class ProviderAnnouncementBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final accent = _accentFor(Theme.of(context).brightness);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _accent.withOpacity(0.10),
+        color: accent.withOpacity(0.10),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _accent.withOpacity(0.4)),
+        border: Border.all(color: accent.withOpacity(0.4)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(_icon, color: _accent),
+          Icon(_icon, color: accent),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -54,16 +56,14 @@ class ProviderAnnouncementBanner extends StatelessWidget {
               children: [
                 Text(
                   announcement.title,
-                  style: AppTypography.labelMedium.copyWith(color: _accent),
+                  style: AppTypography.labelMedium.copyWith(color: accent),
                 ),
                 if (announcement.message != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     announcement.message!,
                     style: AppTypography.bodySmall.copyWith(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? AppColors.darkTextSecondary
-                          : AppColors.lightTextSecondary,
+                      color: context.palette.textSecondary,
                     ),
                   ),
                 ],
@@ -71,7 +71,7 @@ class ProviderAnnouncementBanner extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     '${announcement.actionLabel} →',
-                    style: AppTypography.labelSmall.copyWith(color: _accent),
+                    style: AppTypography.labelSmall.copyWith(color: accent),
                   ),
                 ],
               ],

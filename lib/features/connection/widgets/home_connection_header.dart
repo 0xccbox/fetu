@@ -92,14 +92,17 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
           if (compactOpacity > 0)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: lerpDouble(12, 0, compactOpacity),
-              child: _layer(
-                opacity: compactOpacity,
-                interactive: showCompact,
-                child: compact,
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.center,
+                child: Transform.translate(
+                  offset: Offset(0, lerpDouble(12, 0, compactOpacity)!),
+                  child: _layer(
+                    opacity: compactOpacity,
+                    interactive: showCompact,
+                    child: compact,
+                  ),
+                ),
               ),
             ),
           if (overlapsContent || t == 1)

@@ -47,18 +47,16 @@ class DnsProviderCard extends StatelessWidget {
         : endpoint;
 
     return Semantics(
+      container: true,
       button: true,
       selected: selected,
-      label: title,
-      child: Material(
-        color: AppColors.transparent,
-        child: InkWell(
+      child: FocusHighlightBox(
+        borderRadius: BorderRadius.circular(16),
+        child: Material(
+          color: AppColors.transparent,
           borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: AppMotion.fast,
-            curve: AppMotion.standardCurve,
-            padding: const EdgeInsets.all(14),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
             decoration: BoxDecoration(
               color: selected
                   ? brand.withOpacity(isDark ? 0.14 : 0.08)
@@ -73,67 +71,79 @@ class DnsProviderCard extends StatelessWidget {
                 width: selected ? 1.5 : 1.0,
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+            child: InkWell(
+              focusColor: AppColors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _CategoryIcon(category: preset.category, active: selected),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.labelMedium.copyWith(
-                          color: context.palette.textPrimary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14.5,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _CategoryIcon(
+                          category: preset.category,
+                          active: selected,
                         ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelMedium.copyWith(
+                              color: context.palette.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _JurisdictionPill(code: preset.jurisdiction),
+                        const SizedBox(width: 8),
+                        ExcludeSemantics(child: AppSwitch(value: selected)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      description,
+                      style: AppTypography.bodySmall.copyWith(
+                        color: context.palette.textSecondary,
+                        height: 1.35,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    _JurisdictionPill(code: preset.jurisdiction),
-                    const SizedBox(width: 8),
-                    AppSwitch(value: selected),
+                    if (preset.badges.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final badge in preset.badges)
+                            _BadgePill(
+                              label: DnsL10n.badgeLabel(l10n, badge),
+                              badge: badge,
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (isAdvancedMode) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        techLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.monoSmall.copyWith(
+                          fontSize: 11,
+                          color:
+                              context.palette.textSecondary.withOpacity(0.85),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  description,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: context.palette.textSecondary,
-                    height: 1.35,
-                  ),
-                ),
-                if (preset.badges.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final badge in preset.badges)
-                        _BadgePill(
-                          label: DnsL10n.badgeLabel(l10n, badge),
-                          badge: badge,
-                        ),
-                    ],
-                  ),
-                ],
-                if (isAdvancedMode) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    techLine,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption.copyWith(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                      color: context.palette.textSecondary.withOpacity(0.85),
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
         ),
@@ -216,8 +226,8 @@ class _BadgePill extends StatelessWidget {
     final brand = AppColors.brandFor(theme.brightness);
     final tint = switch (badge) {
       DnsBadge.adBlock || DnsBadge.security => brand,
-      DnsBadge.familySafe => AppColors.statusWarning,
-      DnsBadge.fast || DnsBadge.dnssec => AppColors.protocolReality,
+      DnsBadge.familySafe => AppColors.warningFor(theme.brightness),
+      DnsBadge.fast || DnsBadge.dnssec => AppColors.infoFor(theme.brightness),
       DnsBadge.noLogs ||
       DnsBadge.censorFree =>
         theme.colorScheme.onSurfaceVariant,

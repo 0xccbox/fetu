@@ -1,9 +1,8 @@
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../design_system/theme/app_palette.dart';
-import '../../../../design_system/typography/app_typography.dart';
 import '../controllers/diagnostics_controller.dart';
 import 'diagnostics_body.dart';
 
@@ -40,39 +39,51 @@ class DiagnosticsSheet extends StatelessWidget {
       minChildSize: 0.5,
       maxChildSize: 0.95,
       builder: (context, scrollController) {
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.diagnosticsTitle,
-                      style: AppTypography.h3.copyWith(
-                        color: textPrimary,
-                        fontWeight: FontWeight.w700,
+        return FocusTraversalGroup(
+          policy: ReadingOrderTraversalPolicy(),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          l10n.diagnosticsTitle,
+                          style: AppTypography.h3.copyWith(
+                            color: textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.refresh_rounded),
-                    tooltip: l10n.reportRefresh,
-                    onPressed: context.read<DiagnosticsController>().refresh,
-                  ),
-                ],
+                    FocusHighlightBox(
+                      borderRadius: BorderRadius.circular(24),
+                      child: IconButton(
+                        autofocus: true,
+                        focusColor: AppColors.transparent,
+                        icon: const Icon(Icons.refresh_rounded),
+                        tooltip: l10n.reportRefresh,
+                        onPressed:
+                            context.read<DiagnosticsController>().refresh,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Divider(
-              height: 1,
-              indent: 16,
-              endIndent: 16,
-              color: theme.dividerColor.withOpacity(0.3),
-            ),
-            Expanded(
-              child: DiagnosticsBody(scrollController: scrollController),
-            ),
-          ],
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: theme.dividerColor.withOpacity(0.3),
+              ),
+              Expanded(
+                child: DiagnosticsBody(scrollController: scrollController),
+              ),
+            ],
+          ),
         );
       },
     );

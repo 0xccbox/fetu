@@ -1,9 +1,8 @@
-/// Единые темы интерактивных компонентов: переключатели, чекбоксы, диалоги.
+/// Единые темы интерактивных компонентов: переключатели, чекбоксы, диалоги, кнопки.
 ///
 /// Принцип дизайна: нейтральный серый в выключенном состоянии и фирменный
 /// зелёный (brand) во включённом — как карточки серверов на главном экране.
-/// Подключается в `darkTheme` / `lightTheme`, поэтому любой `Switch`,
-/// `SwitchListTile`, `Checkbox` или диалог в приложении выглядит одинаково.
+/// Все кнопки поддерживают явную рамку фокуса для Android TV и клавиатуры.
 library;
 
 import 'package:flutter/material.dart';
@@ -97,7 +96,88 @@ abstract final class AppComponentThemes {
   }
 
   /// Индикаторы загрузки в фирменном цвете.
-  static ProgressIndicatorThemeData progressTheme(Brightness brightness) {
-    return ProgressIndicatorThemeData(color: AppColors.brandFor(brightness));
+  static ProgressIndicatorThemeData progressTheme(Brightness brightness) =>
+      ProgressIndicatorThemeData(color: AppColors.brandFor(brightness));
+
+  /// Основная приподнятая кнопка с рамкой фокуса.
+  static ElevatedButtonThemeData elevatedButtonTheme(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    return ElevatedButtonThemeData(
+      style: focusableButtonStyle(
+        brightness,
+        radius: 8,
+        base: ElevatedButton.styleFrom(
+          backgroundColor:
+              isDark ? AppColors.accentCool : AppColors.brandOnLight,
+          foregroundColor: isDark ? AppColors.darkBackground : AppColors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      ),
+    );
+  }
+
+  /// Заполненная кнопка с рамкой фокуса.
+  static FilledButtonThemeData filledButtonTheme(Brightness brightness) =>
+      FilledButtonThemeData(
+        style: focusableButtonStyle(
+          brightness,
+          base: FilledButton.styleFrom(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+      );
+
+  /// Контурная кнопка с рамкой фокуса.
+  static OutlinedButtonThemeData outlinedButtonTheme(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    return OutlinedButtonThemeData(
+      style: focusableButtonStyle(
+        brightness,
+        base: OutlinedButton.styleFrom(
+          foregroundColor:
+              isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+          side: BorderSide(
+            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Явная рамка и подсветка фокуса для кнопок на Android TV и клавиатуре.
+  static ButtonStyle focusableButtonStyle(
+    Brightness brightness, {
+    ButtonStyle? base,
+    double radius = 14,
+  }) {
+    final brand = AppColors.brandFor(brightness);
+    final side = WidgetStateProperty.resolveWith<BorderSide?>((states) {
+      if (states.contains(WidgetState.focused)) {
+        return BorderSide(color: brand, width: 2);
+      }
+      return base?.side?.resolve(states);
+    });
+    final overlay = WidgetStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(WidgetState.focused)) {
+        return brand.withOpacity(0.16);
+      }
+      return base?.overlayColor?.resolve(states);
+    });
+    return (base ?? const ButtonStyle()).copyWith(
+      side: side,
+      overlayColor: overlay,
+      shape: base?.shape ??
+          WidgetStateProperty.all(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+          ),
+    );
   }
 }

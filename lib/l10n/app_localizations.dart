@@ -3823,6 +3823,54 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Закрыть'**
   String get commonClose;
+
+  /// No description provided for @trayShowWindow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть Fetu'**
+  String get trayShowWindow;
+
+  /// No description provided for @trayQuit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выйти'**
+  String get trayQuit;
+
+  /// No description provided for @settingsSectionDesktop.
+  ///
+  /// In ru, this message translates to:
+  /// **'СИСТЕМА И АВТОЗАПУСК'**
+  String get settingsSectionDesktop;
+
+  /// No description provided for @settingsDesktopAutostartTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запуск при входе в систему'**
+  String get settingsDesktopAutostartTitle;
+
+  /// No description provided for @settingsDesktopAutostartSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запускать Fetu после входа; крестик сворачивает окно в трей'**
+  String get settingsDesktopAutostartSubtitle;
+
+  /// No description provided for @settingsDesktopAutostartFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось изменить автозапуск'**
+  String get settingsDesktopAutostartFailed;
+
+  /// No description provided for @actionClear.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить'**
+  String get actionClear;
+
+  /// No description provided for @subQrToggleTorch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фонарик'**
+  String get subQrToggleTorch;
 }
 
 class _AppLocalizationsDelegate

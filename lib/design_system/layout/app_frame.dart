@@ -16,6 +16,7 @@ class AppFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     if (width <= AppBreakpoints.appMaxWidth) return child;
+    final media = MediaQuery.of(context);
     return ColoredBox(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Center(
@@ -24,11 +25,8 @@ class AppFrame extends StatelessWidget {
               const BoxConstraints(maxWidth: AppBreakpoints.appMaxWidth),
           // Дочерний MediaQuery отдаёт потомкам реальную (ограниченную) ширину.
           child: MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              size: Size(
-                AppBreakpoints.appMaxWidth,
-                MediaQuery.sizeOf(context).height,
-              ),
+            data: media.copyWith(
+              size: Size(AppBreakpoints.appMaxWidth, media.size.height),
             ),
             child: child,
           ),

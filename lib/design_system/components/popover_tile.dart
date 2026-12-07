@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../typography/app_typography.dart';
 import 'anchored_popover.dart';
 import 'app_switch.dart';
+import 'focus_highlight_box.dart';
 
 /// Вид строки мини-окна: определяет правую часть и семантику.
 ///
@@ -30,6 +31,7 @@ class PopoverTile extends StatelessWidget {
     this.value,
     this.onTap,
     this.cascadeIndex = 0,
+    this.autofocus = false,
   }) : _kind = kind;
 
   /// Вариант выбора (радио): [checked] отмечает текущий, [tag] — «Сейчас работает».
@@ -42,6 +44,7 @@ class PopoverTile extends StatelessWidget {
     required bool checked,
     required VoidCallback? onTap,
     int cascadeIndex = 0,
+    bool autofocus = false,
   }) =>
       PopoverTile._(
         key: key,
@@ -53,6 +56,7 @@ class PopoverTile extends StatelessWidget {
         active: checked,
         onTap: onTap,
         cascadeIndex: cascadeIndex,
+        autofocus: autofocus,
       );
 
   /// Переключатель включено/выключено; тап по всей строке меняет значение.
@@ -64,6 +68,7 @@ class PopoverTile extends StatelessWidget {
     required bool value,
     required ValueChanged<bool>? onChanged,
     int cascadeIndex = 0,
+    bool autofocus = false,
   }) =>
       PopoverTile._(
         key: key,
@@ -74,6 +79,7 @@ class PopoverTile extends StatelessWidget {
         active: value,
         onTap: onChanged == null ? null : () => onChanged(!value),
         cascadeIndex: cascadeIndex,
+        autofocus: autofocus,
       );
 
   /// Действие со стрелкой («Подробнее…»): открывает отдельный экран или шторку.
@@ -85,6 +91,7 @@ class PopoverTile extends StatelessWidget {
     required VoidCallback? onTap,
     bool busy = false,
     int cascadeIndex = 0,
+    bool autofocus = false,
   }) =>
       PopoverTile._(
         key: key,
@@ -95,6 +102,7 @@ class PopoverTile extends StatelessWidget {
         active: busy,
         onTap: onTap,
         cascadeIndex: cascadeIndex,
+        autofocus: autofocus,
       );
 
   /// Информационная строка с текущим значением справа (без нажатия).
@@ -142,6 +150,9 @@ class PopoverTile extends StatelessWidget {
   /// Номер строки для каскадного появления.
   final int cascadeIndex;
 
+  /// Запрашивать ли фокус сразу при открытии мини-окна.
+  final bool autofocus;
+
   @override
   Widget build(BuildContext context) {
     final brand = AppColors.brandFor(Theme.of(context).brightness);
@@ -169,34 +180,39 @@ class PopoverTile extends StatelessWidget {
                 : AppColors.transparent,
             borderRadius: BorderRadius.circular(13),
           ),
-          child: Material(
-            color: AppColors.transparent,
+          child: FocusHighlightBox(
             borderRadius: BorderRadius.circular(13),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap == null
-                  ? null
-                  : () {
-                      HapticFeedback.selectionClick();
-                      onTap!();
-                    },
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: PopoverMetrics.tileHeight - 2,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
+            child: Material(
+              color: AppColors.transparent,
+              borderRadius: BorderRadius.circular(13),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                autofocus: autofocus,
+                focusColor: AppColors.transparent,
+                onTap: onTap == null
+                    ? null
+                    : () {
+                        HapticFeedback.selectionClick();
+                        onTap!();
+                      },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: PopoverMetrics.tileHeight - 2,
                   ),
-                  child: Row(
-                    children: [
-                      _Badge(icon: icon, active: badgeHighlighted),
-                      const SizedBox(width: 10),
-                      Expanded(child: _Texts(tile: this, brand: brand)),
-                      const SizedBox(width: 8),
-                      _Trailing(tile: this, brand: brand),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: [
+                        _Badge(icon: icon, active: badgeHighlighted),
+                        const SizedBox(width: 10),
+                        Expanded(child: _Texts(tile: this, brand: brand)),
+                        const SizedBox(width: 8),
+                        _Trailing(tile: this, brand: brand),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -253,36 +269,37 @@ class _Texts extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Flexible(
-              child: Text(
-                tile.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.labelMedium.copyWith(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                ),
+            Text(
+              tile.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.labelMedium.copyWith(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            if (tile.tag != null) ...[
-              const SizedBox(width: 8),
+            if (tile.tag != null)
               Text(
                 tile.tag!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: AppTypography.caption.copyWith(
                   color: brand,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
           ],
         ),
         if (tile.hint != null) ...[
           const SizedBox(height: 1),
           Text(
             tile.hint!,
-            maxLines: 3,
+            maxLines: 6,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.bodySmall.copyWith(
               color: scheme.onSurfaceVariant,
@@ -342,12 +359,18 @@ class _Trailing extends StatelessWidget {
                 color: scheme.onSurfaceVariant,
               );
       case _TileKind.info:
-        return Text(
-          tile.value ?? '',
-          style: AppTypography.labelMedium.copyWith(
-            fontSize: 14,
-            color: tile.active ? brand : scheme.onSurface,
-            fontWeight: FontWeight.w700,
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 112),
+          child: Text(
+            tile.value ?? '',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: AppTypography.labelMedium.copyWith(
+              fontSize: 14,
+              color: tile.active ? brand : scheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         );
     }

@@ -29,6 +29,7 @@ class DnsActiveBanner extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final brand = AppColors.brandFor(theme.brightness);
+    final warningText = AppColors.warningFor(theme.brightness);
     final scheme = theme.colorScheme;
     final primaryName = DnsL10n.activeShortLabel(l10n, resolved);
     final sourceLabel = switch (resolved.source) {
@@ -38,6 +39,23 @@ class DnsActiveBanner extends StatelessWidget {
         l10n.dnsSourceCustom,
       DnsEffectiveSource.userPreset => l10n.dnsSourceUser,
     };
+
+    final width = MediaQuery.sizeOf(context).width;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final stackedPills = AppBreakpoints.isCompact(width) || textScale >= 1.3;
+
+    final userFirstPill = _PriorityOptionPill(
+      label: l10n.dnsConflictAlwaysUser,
+      hint: l10n.dnsConflictAlwaysUserHint,
+      selected: settings.preferenceMode == DnsPreferenceMode.alwaysSelected,
+      onTap: () => onModeChanged(DnsPreferenceMode.alwaysSelected),
+    );
+    final subFirstPill = _PriorityOptionPill(
+      label: l10n.dnsConflictSubscriptionFirst,
+      hint: l10n.dnsConflictSubscriptionFirstHint,
+      selected: settings.preferenceMode == DnsPreferenceMode.subscriptionFirst,
+      onTap: () => onModeChanged(DnsPreferenceMode.subscriptionFirst),
+    );
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -86,9 +104,7 @@ class DnsActiveBanner extends StatelessWidget {
                       resolved.subscriptionDnsLabel ?? '',
                     ),
               style: AppTypography.caption.copyWith(
-                color: resolved.isOverridingSubscription
-                    ? AppColors.statusWarning
-                    : brand,
+                color: resolved.isOverridingSubscription ? warningText : brand,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -102,31 +118,24 @@ class DnsActiveBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: _PriorityOptionPill(
-                  label: l10n.dnsConflictAlwaysUser,
-                  hint: l10n.dnsConflictAlwaysUserHint,
-                  selected: settings.preferenceMode ==
-                      DnsPreferenceMode.alwaysSelected,
-                  onTap: () => onModeChanged(DnsPreferenceMode.alwaysSelected),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _PriorityOptionPill(
-                  label: l10n.dnsConflictSubscriptionFirst,
-                  hint: l10n.dnsConflictSubscriptionFirstHint,
-                  selected: settings.preferenceMode ==
-                      DnsPreferenceMode.subscriptionFirst,
-                  onTap: () =>
-                      onModeChanged(DnsPreferenceMode.subscriptionFirst),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
+          if (stackedPills)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                userFirstPill,
+                const SizedBox(height: 8),
+                subFirstPill,
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(child: userFirstPill),
+                const SizedBox(width: 8),
+                Expanded(child: subFirstPill),
+              ],
+            ),
+          const SizedBox(height: 6),
           Text(
             settings.preferenceMode == DnsPreferenceMode.alwaysSelected
                 ? l10n.dnsConflictAlwaysUserHint
@@ -159,36 +168,54 @@ class _PriorityOptionPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brand = AppColors.brandFor(theme.brightness);
+    final radius = BorderRadius.circular(10);
     return Semantics(
       button: true,
       selected: selected,
       hint: hint,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color:
-                selected ? brand : theme.colorScheme.surface.withOpacity(0.65),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
+      child: FocusHighlightBox(
+        borderRadius: radius,
+        child: Material(
+          color: AppColors.transparent,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(
               color: selected
                   ? brand
-                  : theme.colorScheme.outlineVariant.withOpacity(0.4),
+                  : theme.colorScheme.surface.withOpacity(0.65),
+              borderRadius: radius,
+              border: Border.all(
+                color: selected
+                    ? brand
+                    : theme.colorScheme.outlineVariant.withOpacity(0.4),
+              ),
             ),
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.caption.copyWith(
-              color: selected
-                  ? AppColors.onBrandFor(theme.brightness)
-                  : context.palette.textPrimary,
-              fontWeight: FontWeight.w700,
+            child: InkWell(
+              focusColor: AppColors.transparent,
+              borderRadius: radius,
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  child: Center(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption.copyWith(
+                        color: selected
+                            ? AppColors.onBrandFor(theme.brightness)
+                            : context.palette.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

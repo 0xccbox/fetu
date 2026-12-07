@@ -2165,4 +2165,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonClose => 'Close';
+
+  @override
+  String get trayShowWindow => 'Open Fetu';
+
+  @override
+  String get trayQuit => 'Quit';
+
+  @override
+  String get settingsSectionDesktop => 'SYSTEM & STARTUP';
+
+  @override
+  String get settingsDesktopAutostartTitle => 'Launch at login';
+
+  @override
+  String get settingsDesktopAutostartSubtitle =>
+      'Start Fetu after sign-in; closing the window keeps it in the tray';
+
+  @override
+  String get settingsDesktopAutostartFailed =>
+      'Could not update launch at login';
+
+  @override
+  String get actionClear => 'Clear';
+
+  @override
+  String get subQrToggleTorch => 'Toggle flashlight';
 }

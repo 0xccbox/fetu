@@ -1,6 +1,7 @@
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import '../../../design_system/components/focus_highlight_box.dart';
 import '../../../design_system/theme/app_colors.dart';
 import '../../../design_system/typography/app_typography.dart';
 
@@ -89,55 +90,64 @@ class SmartSelectionButton extends StatelessWidget {
             width: (isSelected || connecting) ? 1.2 : 1.0,
           ),
         ),
-        child: Material(
-          color: AppColors.transparent,
-          borderRadius: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: busy ? null : onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 54),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 14, 8),
-                child: Row(
-                  children: [
-                    _SparkBadge(
-                      loading: busy,
-                      selected: isSelected,
-                      brand: accent,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.smartSelectionTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.labelMedium.copyWith(
-                              fontSize: 15,
-                              color: (isSelected || connecting)
-                                  ? accent
-                                  : scheme.onSurface,
-                              fontWeight: FontWeight.w700,
-                            ),
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            navigationMode: NavigationMode.directional,
+          ),
+          child: FocusHighlightBox(
+            borderRadius: shape,
+            child: Material(
+              color: AppColors.transparent,
+              borderRadius: shape,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                focusColor: AppColors.transparent,
+                onTap: busy ? null : onTap,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 54),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 14, 8),
+                    child: Row(
+                      children: [
+                        _SparkBadge(
+                          loading: busy,
+                          selected: isSelected,
+                          brand: accent,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.smartSelectionTitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.labelMedium.copyWith(
+                                  fontSize: 15,
+                                  color: (isSelected || connecting)
+                                      ? accent
+                                      : scheme.onSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                subtitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.bodySmall.copyWith(
+                                  color: (isSelected || connecting)
+                                      ? accent.withOpacity(0.85)
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 1),
-                          Text(
-                            subtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.bodySmall.copyWith(
-                              color: (isSelected || connecting)
-                                  ? accent.withOpacity(0.85)
-                                  : scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),

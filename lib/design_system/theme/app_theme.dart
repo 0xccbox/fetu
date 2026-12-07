@@ -12,17 +12,10 @@ import 'app_component_themes.dart';
 /// Основная тема приложения (тёмная).
 ///
 /// Базируется на глубоком slate (#0B0E14) с холодными акцентами.
-ThemeData get darkTheme => ThemeData(
-      useMaterial3: true,
+ThemeData get darkTheme => _buildTheme(
       brightness: Brightness.dark,
-      pageTransitionsTheme: appPageTransitions,
-
-      // ========================================================================
-      // ЦВЕТОВАЯ СХЕМА
-      // ========================================================================
       colorScheme: const ColorScheme.dark(
-        // Основные цвета
-        primary: AppColors.accentCool, // Brand
+        primary: AppColors.accentCool,
         onPrimary: AppColors.darkBackground,
         primaryContainer: AppColors.brandContainerDark,
         onPrimaryContainer: AppColors.accentCool,
@@ -31,145 +24,29 @@ ThemeData get darkTheme => ThemeData(
         secondaryContainer: AppColors.brandContainerDark,
         onSecondaryContainer: AppColors.accentCool,
         tertiary: AppColors.accentWarm,
-
-        // Фоны
-        surface: AppColors.darkSurface, // Карточки
-        onSurface: AppColors.darkTextPrimary, // Текст на поверхностях
+        surface: AppColors.darkSurface,
+        onSurface: AppColors.darkTextPrimary,
         onSurfaceVariant: AppColors.darkTextSecondary,
-
-        // Ошибки
         error: AppColors.statusError,
         onError: AppColors.darkTextPrimary,
-
-        // Границы и overlay
         outline: AppColors.darkBorder,
         outlineVariant: AppColors.darkSurfaceVariant,
       ),
-
-      // ========================================================================
-      // БАЗОВЫЕ ЭЛЕМЕНТЫ
-      // ========================================================================
-      scaffoldBackgroundColor: AppColors.darkBackground,
-      dividerColor: AppColors.darkBorder,
-
-      // Единые компоненты: серый → зелёный (см. AppComponentThemes)
-      switchTheme: AppComponentThemes.switchTheme(Brightness.dark),
-      checkboxTheme: AppComponentThemes.checkboxTheme(Brightness.dark),
-      radioTheme: AppComponentThemes.radioTheme(Brightness.dark),
-      dialogTheme: AppComponentThemes.dialogTheme(Brightness.dark),
-      snackBarTheme: AppComponentThemes.snackBarTheme(Brightness.dark),
-      progressIndicatorTheme: AppComponentThemes.progressTheme(Brightness.dark),
-
-      // ========================================================================
-      // КАРТОЧКИ
-      // ========================================================================
-      cardTheme: CardTheme(
-        color: AppColors.darkSurface,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(
-            color: AppColors.darkBorder,
-            width: 1,
-          ),
-        ),
-      ),
-
-      // ========================================================================
-      // КНОПКИ
-      // ========================================================================
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.accentCool,
-          foregroundColor: AppColors.darkBackground,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-        ),
-      ),
-
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
-
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.darkTextPrimary,
-          side: const BorderSide(color: AppColors.darkBorder),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
-
-      // ========================================================================
-      // APP BAR
-      // ========================================================================
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.darkBackground,
-        foregroundColor: AppColors.darkTextPrimary,
-        elevation: 0,
-        centerTitle: true,
-      ),
-
-      // ========================================================================
-      // BOTTOM SHEET
-      // ========================================================================
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.darkSurface,
-        modalBackgroundColor: AppColors.darkSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        ),
-      ),
-
-      // ========================================================================
-      // INPUT FIELDS
-      // ========================================================================
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.darkSurfaceVariant,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppColors.darkBorder),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppColors.darkBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppColors.accentCool, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppColors.statusError),
-        ),
-        labelStyle: const TextStyle(color: AppColors.darkTextSecondary),
-        hintStyle: const TextStyle(color: AppColors.darkTextSecondary),
-      ),
+      scaffoldBg: AppColors.darkBackground,
+      cardBg: AppColors.darkSurface,
+      borderColor: AppColors.darkBorder,
+      textPrimary: AppColors.darkTextPrimary,
+      textSecondary: AppColors.darkTextSecondary,
+      inputFill: AppColors.darkSurfaceVariant,
+      focusColor: AppColors.brand.withOpacity(0.18),
     );
 
 /// Светлая тема (опциональная).
 ///
 /// Инверсия тёмной темы для дневного использования.
-ThemeData get lightTheme => ThemeData(
-      useMaterial3: true,
+ThemeData get lightTheme => _buildTheme(
       brightness: Brightness.light,
-      pageTransitionsTheme: appPageTransitions,
-
-      // ========================================================================
-      // ЦВЕТОВАЯ СХЕМА
-      // ========================================================================
       colorScheme: const ColorScheme.light(
-        // Основные цвета
         primary: AppColors.brandOnLight,
         onPrimary: AppColors.white,
         primaryContainer: AppColors.brandContainerLight,
@@ -179,129 +56,99 @@ ThemeData get lightTheme => ThemeData(
         secondaryContainer: AppColors.brandContainerLight,
         onSecondaryContainer: AppColors.brandOnLight,
         tertiary: AppColors.accentWarm,
-
-        // Фоны
         surface: AppColors.lightSurface,
         onSurface: AppColors.lightTextPrimary,
         onSurfaceVariant: AppColors.lightTextSecondary,
-
-        // Ошибки
         error: AppColors.lightErrorText,
         onError: Colors.white,
-
-        // Границы
         outline: AppColors.lightBorder,
         outlineVariant: AppColors.lightSurfaceVariant,
       ),
-
-      // ========================================================================
-      // БАЗОВЫЕ ЭЛЕМЕНТЫ
-      // ========================================================================
-      scaffoldBackgroundColor: AppColors.lightBackground,
-      dividerColor: AppColors.lightBorder,
-
-      // Единые компоненты: серый → зелёный (см. AppComponentThemes)
-      switchTheme: AppComponentThemes.switchTheme(Brightness.light),
-      checkboxTheme: AppComponentThemes.checkboxTheme(Brightness.light),
-      radioTheme: AppComponentThemes.radioTheme(Brightness.light),
-      dialogTheme: AppComponentThemes.dialogTheme(Brightness.light),
-      snackBarTheme: AppComponentThemes.snackBarTheme(Brightness.light),
-      progressIndicatorTheme:
-          AppComponentThemes.progressTheme(Brightness.light),
-
-      // ========================================================================
-      // КАРТОЧКИ
-      // ========================================================================
-      cardTheme: CardTheme(
-        color: AppColors.lightSurface,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(
-            color: AppColors.lightBorder,
-            width: 1,
-          ),
-        ),
-      ),
-
-      // ========================================================================
-      // КНОПКИ
-      // ========================================================================
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.brandOnLight,
-          foregroundColor: AppColors.white,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-        ),
-      ),
-
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
-
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.lightTextPrimary,
-          side: const BorderSide(color: AppColors.lightBorder),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
-
-      // ========================================================================
-      // APP BAR
-      // ========================================================================
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.lightBackground,
-        foregroundColor: AppColors.lightTextPrimary,
-        elevation: 0,
-        centerTitle: true,
-      ),
-
-      // ========================================================================
-      // BOTTOM SHEET
-      // ========================================================================
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.lightSurface,
-        modalBackgroundColor: AppColors.lightSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        ),
-      ),
-
-      // ========================================================================
-      // INPUT FIELDS
-      // ========================================================================
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.lightSurfaceVariant,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppColors.lightBorder),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppColors.lightBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppColors.accentCool, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppColors.statusError),
-        ),
-        labelStyle: const TextStyle(color: AppColors.lightTextSecondary),
-        hintStyle: const TextStyle(color: AppColors.lightTextSecondary),
-      ),
+      scaffoldBg: AppColors.lightBackground,
+      cardBg: AppColors.lightSurface,
+      borderColor: AppColors.lightBorder,
+      textPrimary: AppColors.lightTextPrimary,
+      textSecondary: AppColors.lightTextSecondary,
+      inputFill: AppColors.lightSurfaceVariant,
+      focusColor: AppColors.brandOnLight.withOpacity(0.14),
     );
+
+ThemeData _buildTheme({
+  required Brightness brightness,
+  required ColorScheme colorScheme,
+  required Color scaffoldBg,
+  required Color cardBg,
+  required Color borderColor,
+  required Color textPrimary,
+  required Color textSecondary,
+  required Color inputFill,
+  required Color focusColor,
+}) {
+  return ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    pageTransitionsTheme: appPageTransitions,
+    colorScheme: colorScheme,
+    scaffoldBackgroundColor: scaffoldBg,
+    dividerColor: borderColor,
+    focusColor: focusColor,
+    switchTheme: AppComponentThemes.switchTheme(brightness),
+    checkboxTheme: AppComponentThemes.checkboxTheme(brightness),
+    radioTheme: AppComponentThemes.radioTheme(brightness),
+    dialogTheme: AppComponentThemes.dialogTheme(brightness),
+    snackBarTheme: AppComponentThemes.snackBarTheme(brightness),
+    progressIndicatorTheme: AppComponentThemes.progressTheme(brightness),
+    cardTheme: CardTheme(
+      color: cardBg,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: borderColor, width: 1),
+      ),
+    ),
+    elevatedButtonTheme: AppComponentThemes.elevatedButtonTheme(brightness),
+    filledButtonTheme: AppComponentThemes.filledButtonTheme(brightness),
+    outlinedButtonTheme: AppComponentThemes.outlinedButtonTheme(brightness),
+    textButtonTheme: TextButtonThemeData(
+      style: AppComponentThemes.focusableButtonStyle(brightness),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: AppComponentThemes.focusableButtonStyle(brightness, radius: 999),
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: scaffoldBg,
+      foregroundColor: textPrimary,
+      elevation: 0,
+      centerTitle: true,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: cardBg,
+      modalBackgroundColor: cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: inputFill,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: borderColor),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: borderColor),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.accentCool, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.statusError),
+      ),
+      labelStyle: TextStyle(color: textSecondary),
+      hintStyle: TextStyle(color: textSecondary),
+    ),
+  );
+}

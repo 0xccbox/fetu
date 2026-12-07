@@ -67,43 +67,70 @@ class NodeProtocolMenu extends StatelessWidget {
     final tint = actual != null
         ? AppColors.brandFor(theme.brightness)
         : scheme.onSurfaceVariant;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: '${l10n.protocolSelectorLabel}: $label',
-      excludeSemantics: true,
-      onTap: enabled ? () => _open(context) : null,
-      child: InkWell(
-        onTap: enabled ? () => _open(context) : null,
-        borderRadius: BorderRadius.circular(16),
-        child: SizedBox(
-          height: 48,
-          child: Center(
-            child: Container(
-              padding: const EdgeInsetsDirectional.fromSTEB(9, 3, 5, 3),
-              decoration: BoxDecoration(
-                color: scheme.onSurface.withOpacity(enabled ? 0.07 : 0.04),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption.copyWith(
-                      color: tint,
-                      fontWeight: FontWeight.w600,
+    const pillRadius = BorderRadius.all(Radius.circular(10));
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxPillWidth =
+            constraints.maxWidth.isFinite ? constraints.maxWidth : 140.0;
+        return Semantics(
+          button: true,
+          enabled: enabled,
+          label: '${l10n.protocolSelectorLabel}: $label',
+          excludeSemantics: true,
+          onTap: enabled ? () => _open(context) : null,
+          child: FocusHighlightBox(
+            borderRadius: pillRadius,
+            child: Material(
+              color: AppColors.transparent,
+              borderRadius: pillRadius,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                focusColor: AppColors.transparent,
+                onTap: enabled ? () => _open(context) : null,
+                borderRadius: pillRadius,
+                child: SizedBox(
+                  height: 48,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: maxPillWidth),
+                      child: Container(
+                        padding:
+                            const EdgeInsetsDirectional.fromSTEB(9, 3, 5, 3),
+                        decoration: BoxDecoration(
+                          color: scheme.onSurface
+                              .withOpacity(enabled ? 0.07 : 0.04),
+                          borderRadius: pillRadius,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.caption.copyWith(
+                                  color: tint,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.unfold_more_rounded,
+                              size: 15,
+                              color: tint,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  Icon(Icons.unfold_more_rounded, size: 15, color: tint),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

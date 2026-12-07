@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
@@ -90,18 +91,32 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final brand = AppColors.brandFor(theme.brightness);
+    final width = MediaQuery.sizeOf(context).width;
+    final narrow = AppBreakpoints.isCompact(width);
     return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: narrow ? 16 : 40,
+        vertical: 20,
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            narrow ? 18 : 24,
+            20,
+            narrow ? 18 : 24,
+            16,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                l10n.subTvReceiveTitle,
-                textAlign: TextAlign.center,
-                style: AppTypography.h3,
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.subTvReceiveTitle,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.h3,
+                ),
               ),
               const SizedBox(height: 16),
               if (_starting)
@@ -115,35 +130,50 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
                   child: Text(
                     _error!,
                     textAlign: TextAlign.center,
-                    style: AppTypography.bodyMedium
-                        .copyWith(color: theme.colorScheme.error),
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: AppColors.errorFor(theme.brightness),
+                    ),
                   ),
                 )
               else if (_qrPayload != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: theme.colorScheme.outlineVariant),
-                  ),
-                  child: SizedBox.square(
-                    dimension: 200,
-                    child: QrImageView(
-                      data: _qrPayload!,
-                      version: QrVersions.auto,
-                      size: 200,
-                      backgroundColor: AppColors.white,
-                      eyeStyle: const QrEyeStyle(
-                        eyeShape: QrEyeShape.square,
-                        color: AppColors.lightTextPrimary,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final available = constraints.maxWidth.isFinite
+                        ? constraints.maxWidth - 32
+                        : 200.0;
+                    final qrSize = math.max(120.0, math.min(200.0, available));
+                    return Semantics(
+                      image: true,
+                      label: l10n.subTvReceiveTitle,
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        child: SizedBox.square(
+                          dimension: qrSize,
+                          child: QrImageView(
+                            data: _qrPayload!,
+                            version: QrVersions.auto,
+                            size: qrSize,
+                            backgroundColor: AppColors.white,
+                            eyeStyle: const QrEyeStyle(
+                              eyeShape: QrEyeShape.square,
+                              color: AppColors.lightTextPrimary,
+                            ),
+                            dataModuleStyle: const QrDataModuleStyle(
+                              dataModuleShape: QrDataModuleShape.square,
+                              color: AppColors.lightTextPrimary,
+                            ),
+                          ),
+                        ),
                       ),
-                      dataModuleStyle: const QrDataModuleStyle(
-                        dataModuleShape: QrDataModuleShape.square,
-                        color: AppColors.lightTextPrimary,
-                      ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -181,6 +211,10 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(
+                  autofocus: true,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(l10n.actionCancel),
                 ),

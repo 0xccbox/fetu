@@ -41,6 +41,7 @@ class RegionPickerRow extends StatelessWidget {
               icon: Icons.location_on_outlined,
               title: codes[i].regionLabel(l10n),
               checked: codes[i] == regionCode,
+              autofocus: codes[i] == regionCode,
               cascadeIndex: i,
               onTap: () {
                 if (codes[i] != regionCode) onChanged(codes[i]);

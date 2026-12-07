@@ -119,6 +119,7 @@ class _AutoUpdateOptions extends StatelessWidget {
             title: _title(l10n, options[i]),
             hint: _hint(l10n, options[i]),
             checked: controller.subscriptionAutoUpdate == options[i],
+            autofocus: controller.subscriptionAutoUpdate == options[i],
             cascadeIndex: i,
             onTap: () {
               if (controller.subscriptionAutoUpdate != options[i]) {

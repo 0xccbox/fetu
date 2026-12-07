@@ -121,8 +121,11 @@ class HomeProviderSection extends StatelessWidget {
         final onAdd = providers.primary.restoreFailed
             ? null
             : () => addSubscriptionFlow(context);
-        final firstWithServers =
-            all.indexWhere((p) => !p.isExpired && p.nodes.isNotEmpty);
+        final firstWithServers = all.indexWhere(
+          (p) =>
+              !p.isExpired &&
+              (p.subscription?.selectableNodes.isNotEmpty ?? false),
+        );
         final showHintHere = firstWithServers == index;
 
         return HomeServerList(
@@ -142,7 +145,7 @@ class HomeProviderSection extends StatelessWidget {
                   ? chosen?.node
                   : null),
           firstServerFocus: firstServerFocus,
-          attachFocus: index == 0,
+          attachFocus: firstWithServers == index,
           sectionAnchor: sectionAnchor,
           loading: c.isLoading,
           expired: expired,

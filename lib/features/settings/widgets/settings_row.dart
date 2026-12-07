@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../design_system/components/focus_highlight_box.dart';
+import '../../../../design_system/theme/app_colors.dart';
 import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 
@@ -13,6 +15,9 @@ class SettingsRow extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.leading,
+    this.autofocus = false,
+    this.toggled,
+    this.enabled = true,
   });
 
   /// Название настройки.
@@ -30,45 +35,68 @@ class SettingsRow extends StatelessWidget {
   /// Обработчик тапа (null — ряд не кликабельный).
   final VoidCallback? onTap;
 
+  /// Запрашивать ли фокус сразу при показе экрана (TV/клавиатура).
+  final bool autofocus;
+
+  /// Состояние переключателя для screen reader (если строка управляет switch).
+  final bool? toggled;
+
+  /// Доступна ли строка для нажатия.
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
     final textPrimary = context.palette.textPrimary;
     final textSecondary = context.palette.textSecondary;
 
-    return Semantics(
-      button: onTap != null,
-      label: title,
-      child: ListTile(
-        onTap: onTap,
-        leading: leading,
-        // Единая компактная высота всех рядов настроек (с описанием и без).
-        minTileHeight: 58,
-        title: Text(
-          title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.labelMedium.copyWith(
-            fontSize: 15,
-            color: textPrimary,
-            fontWeight: FontWeight.w600,
+    return MergeSemantics(
+      child: Semantics(
+        button: toggled == null && onTap != null,
+        toggled: toggled,
+        enabled: enabled && (onTap != null || toggled != null),
+        child: FocusHighlightBox(
+          borderRadius: BorderRadius.circular(12),
+          child: ListTile(
+            autofocus: autofocus,
+            enabled: enabled,
+            onTap: onTap,
+            focusColor: AppColors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            leading: leading,
+            // Единая компактная высота всех рядов настроек (с описанием и без).
+            minTileHeight: 58,
+            title: Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.labelMedium.copyWith(
+                fontSize: 15,
+                color: textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: subtitle == null
+                ? null
+                : Text(
+                    subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        AppTypography.bodySmall.copyWith(color: textSecondary),
+                  ),
+            trailing: onTap != null && trailing == null
+                ? Icon(
+                    Icons.chevron_right_rounded,
+                    color: textSecondary,
+                    size: 20,
+                  )
+                : trailing,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
           ),
         ),
-        subtitle: subtitle == null
-            ? null
-            : Text(
-                subtitle!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodySmall.copyWith(color: textSecondary),
-              ),
-        trailing: onTap != null && trailing == null
-            ? Icon(
-                Icons.chevron_right_rounded,
-                color: textSecondary,
-                size: 20,
-              )
-            : trailing,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       ),
     );
   }

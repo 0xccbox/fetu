@@ -1,0 +1,149 @@
+import '../../../core/platform/vpn_method_channel.dart';
+import '../../../core/platform/windows/windows_vpn_channel.dart';
+import '../models/connection_state.dart';
+import 'tunnel_status_coordinator.dart';
+
+/// Платформенный мост [VpnConnectionService]: нативные системные события,
+/// зонды, управление Kill Switch и завершение standalone-ядра при выходе.
+class TunnelPlatformBridge {
+  /// Создаёт мост вокруг платформенного канала и координатора статусов.
+  const TunnelPlatformBridge({
+    required VpnMethodChannel? channel,
+    required bool isMock,
+    required TunnelStatusCoordinator status,
+    required void Function() resetAppliedConfig,
+    required void Function() clearMetricsAndRelays,
+    required void Function() resetTunnelState,
+  })  : _channel = channel,
+        _isMock = isMock,
+        _status = status,
+        _resetAppliedConfig = resetAppliedConfig,
+        _clearMetricsAndRelays = clearMetricsAndRelays,
+        _resetTunnelState = resetTunnelState;
+
+  final VpnMethodChannel? _channel;
+  final bool _isMock;
+  final TunnelStatusCoordinator _status;
+  final void Function() _resetAppliedConfig;
+  final void Function() _clearMetricsAndRelays;
+  final void Function() _resetTunnelState;
+
+  /// Работает ли сервис напрямую с локальным процессом `sing-box` на Windows.
+  bool get usesStandaloneCore => !_isMock && _channel is WindowsVpnChannel;
+
+  /// Работает ли сейчас живой дочерний процесс standalone-ядра.
+  bool get hasLiveNativeProcess {
+    final channel = _channel;
+    return channel is WindowsVpnChannel && channel.hasLiveProcess;
+  }
+
+  /// Уведомляет платформенный канал об уходе ОС в сон.
+  Future<void> notifySystemSuspend() =>
+      _channel?.onSystemSuspend() ?? Future<void>.value();
+
+  /// Уведомляет платформенный канал о выходе ОС из сна.
+  Future<void> notifySystemResume() =>
+      _channel?.onSystemResume() ?? Future<void>.value();
+
+  /// Выполняет TCP-зонд в обход активного TUN через платформенный канал.
+  Future<bool?> probeTcpBypass({
+    required String host,
+    required int port,
+    int timeoutMs = 2000,
+  }) =>
+      _channel?.probeTcpBypass(host: host, port: port, timeoutMs: timeoutMs) ??
+      Future<bool?>.value(null);
+
+  /// Проверяет наличие системного Captive Portal через платформенный канал.
+  Future<bool> isUnderlyingCaptivePortal() =>
+      _channel?.isUnderlyingCaptivePortal() ?? Future<bool>.value(false);
+
+  /// Переводит нативный слой в блокировку Kill Switch или закрывает мёртвый TUN.
+  Future<void> engageKillSwitch() async {
+    final channel = _channel;
+    var held = _isMock;
+    if (!held && channel != null && channel.supportsPostCrashKillSwitch) {
+      held = await channel.enterKillSwitchHold();
+    }
+    _resetAppliedConfig();
+    _clearMetricsAndRelays();
+    if (!held) {
+      if (!_isMock && channel != null) {
+        await _status.disconnectPreservingError(channel.disconnect);
+      } else {
+        _status.set(ConnectionState.error);
+      }
+      return;
+    }
+    _status.engageKillSwitch();
+  }
+
+  /// Временно переключает нативный Kill Switch без перезаписи настройки.
+  Future<void> suspendKillSwitch(bool enabled) async {
+    final channel = _channel;
+    if (_isMock || channel == null) return;
+    await channel.setKillSwitch(enabled);
+  }
+
+  /// Применяет переключение Kill Switch из настроек (при снятии очищает error).
+  Future<void> setKillSwitchEnabled(bool enabled) async {
+    final channel = _channel;
+    if (_isMock || channel == null) return;
+    await channel.setKillSwitch(enabled);
+    if (!enabled && _status.current == ConnectionState.error) {
+      try {
+        await channel.disconnect();
+      } on VpnChannelException catch (e) {
+        if (e.code != 'NOT_CONNECTED') rethrow;
+      }
+      _resetTunnelState();
+      _status.set(ConnectionState.disconnected);
+    }
+  }
+
+  /// Останавливает мёртвый нативный TUN, сохраняя статус `error` в UI.
+  Future<void> abortDeadTunnel() async {
+    if (_status.current != ConnectionState.error) return;
+    _resetAppliedConfig();
+    _clearMetricsAndRelays();
+    final channel = _channel;
+    if (!_isMock && channel != null) {
+      await _status.disconnectPreservingError(channel.disconnect);
+    }
+  }
+
+  /// Корректно останавливает standalone-процесс ядра или mock-сессию перед выходом.
+  ///
+  /// Системная служба (`ServiceVpnChannel`) продолжает работу при выходе из трея.
+  Future<void> shutdownForQuit({
+    required bool isBusy,
+    required Future<void> Function() disconnect,
+    required Duration timeout,
+  }) async {
+    if (_isMock) {
+      if (_status.current != ConnectionState.disconnected || isBusy) {
+        try {
+          await disconnect().timeout(timeout, onTimeout: () {});
+        } catch (_) {}
+      }
+      return;
+    }
+    final channel = _channel;
+    if (channel is! WindowsVpnChannel) return;
+    if (_status.current == ConnectionState.disconnected &&
+        !isBusy &&
+        !channel.hasLiveProcess) {
+      return;
+    }
+    try {
+      await disconnect().timeout(timeout, onTimeout: () {});
+    } catch (_) {
+    } finally {
+      if (channel.hasLiveProcess) {
+        channel.forceKillProcess();
+      }
+      _status.set(ConnectionState.disconnected);
+      _resetTunnelState();
+    }
+  }
+}

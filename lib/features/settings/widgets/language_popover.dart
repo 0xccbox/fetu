@@ -58,6 +58,7 @@ class _LanguageOptions extends StatelessWidget {
             icon: _icon(order[i]),
             title: languageModeLabel(l10n, order[i]),
             checked: controller.language == order[i],
+            autofocus: controller.language == order[i],
             cascadeIndex: i,
             onTap: () {
               if (controller.language != order[i]) {

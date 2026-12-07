@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show VoidCallback;
 
 import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
@@ -7,7 +8,6 @@ import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/desktop_power_channel.dart';
-import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
@@ -47,188 +47,229 @@ void registerTunnelServices() {
   );
   // Быстрые действия, живые данные шторки, плитка (Android).
   sl.registerLazySingleton<AndroidShellChannel>(AndroidShellChannel.new);
-  sl.registerLazySingleton<VpnConnectionService>(() {
-    final realDelayProbe = RealDelayProbe(
-      urlsProvider: resolveActiveHealthCheckUrls,
-    );
-    late final VpnConnectionService service;
-    service = VpnConnectionService(
-      routingSnapshotProvider: ProviderRouting.snapshotForActiveProvider,
-      splitRulesProvider: () => sl<SplitTunnelController>().activeRules,
-      ruleSetsProvider: () =>
-          ProviderRouting.resolve(sl<VpnConnectionService>().routingNode)
-              ?.activeRuleSets ??
-          const <LocalRuleSetRef>[],
-      killSwitchEnabled: () => sl<SettingsController>().killSwitchEnabled,
-      notificationSession: (node) => TunnelNotificationPayload.encode(
-        node: node,
-        l10n: activeLocalizations(),
-        languageTag: activeLanguageTag(),
-        // Закреплённый вручную канал в шторке без метки «Авто».
-        isAuto: !sl.isRegistered<NodeProtocolPreferenceController>() ||
-            sl<NodeProtocolPreferenceController>().preferenceFor(node.id) ==
-                null,
-        // Простой режим: вместо названия протокола — человеческое описание.
-        mode: sl<SettingsController>().mode,
-        availableProtocols: service.availableProtocols,
-      ),
-      // Верификация реального трафика до показа «Подключено»: гонка нескольких
-      // независимых endpoints (подписка + резервные), любой 204/200 = канал жив.
-      connectivityVerifier: TunnelConnectivityVerifier(
-        probe: (timeout) => TunnelConnectivityVerifier.raceProbes([
-          for (final url in resolveActiveHealthCheckUrls())
-            () async => await realDelayProbe.probe(url, timeout) != null,
-        ]),
-      ),
-      // Восстановление узла после рестарта приложения при живом VPN.
-      sessionMemory: TunnelSessionMemory(storage: sl<KeyValueStorage>()),
-    );
-    final failover = sl<FailoverOrchestrator>();
-    // Смена режима интерфейса меняет подпись канала в шторке.
-    sl<SettingsController>().addListener(service.refreshNotification);
-    // Качество канала (цвет таймера, задержка) и сообщения о failover в шторке.
-    if (!sl.isRegistered<TunnelQualityReporter>()) {
-      final reporter = TunnelQualityReporter(
-        shell: sl<AndroidShellChannel>(),
-        states: service.stateStream,
-        currentState: () => service.currentState,
-        latency: () => service.currentMetrics.latency,
-        failovers: failover.failoverEvents,
-        noticeText: (event) => UxTerminologyTranslator.failoverSwitchMessage(
-          activeLocalizations(),
-          sl<SettingsController>().mode,
-          event,
-        ),
-      )..start();
-      sl.registerSingleton<TunnelQualityReporter>(reporter);
-    }
-    // Выбор канала сохраняется уже после живого переключения: обновляем шторку.
-    if (sl.isRegistered<NodeProtocolPreferenceController>()) {
-      sl<NodeProtocolPreferenceController>()
-          .addListener(service.refreshNotification);
-    }
-    failover.bindSwitchHandler(service.switchProtocol);
-    failover.bindRelaySwitchHandler(service.switchToBackupRelay);
-    failover.failoverEvents.listen((event) {
-      // Штрафуем прежний протокол только при реальном сбое/блокировке,
-      // не при смене сети или ручном переключении пользователем.
-      if (event.reason != FailoverReason.networkChange &&
-          event.reason != FailoverReason.manual) {
-        unawaited(
-          sl<NetworkProfileMemory>()
-              .recordFailure(protocol: event.fromProtocol),
-        );
-        unawaited(
-          sl<NetworkProfileMemory>().recordSuccess(protocol: event.toProtocol),
-        );
-      }
-      if (sl.isRegistered<NetworkChangeWatcher>()) {
-        sl<NetworkChangeWatcher>().updateTunnelState(
-          isConnected: true,
-          currentProtocol: event.toProtocol,
+  final tunnelSubs = <StreamSubscription<Object?>>[];
+  VoidCallback? settingsRefreshListener;
+  VoidCallback? prefRefreshListener;
+
+  sl.registerLazySingleton<VpnConnectionService>(
+    () {
+      final realDelayProbe = RealDelayProbe(
+        urlsProvider: resolveActiveHealthCheckUrls,
+      );
+      late final VpnConnectionService service;
+      service = VpnConnectionService(
+        routingSnapshotProvider: ProviderRouting.snapshotForActiveProvider,
+        splitRulesProvider: () => sl<SplitTunnelController>().activeRules,
+        ruleSetsProvider: () =>
+            ProviderRouting.resolve(sl<VpnConnectionService>().routingNode)
+                ?.activeRuleSets ??
+            const <LocalRuleSetRef>[],
+        killSwitchEnabled: () => sl<SettingsController>().killSwitchEnabled,
+        notificationSession: (node) => TunnelNotificationPayload.encode(
+          node: node,
+          l10n: activeLocalizations(),
+          languageTag: activeLanguageTag(),
+          // Закреплённый вручную канал в шторке без метки «Авто».
+          isAuto: !sl.isRegistered<NodeProtocolPreferenceController>() ||
+              sl<NodeProtocolPreferenceController>().preferenceFor(node.id) ==
+                  null,
+          // Простой режим: вместо названия протокола — человеческое описание.
+          mode: sl<SettingsController>().mode,
           availableProtocols: service.availableProtocols,
+        ),
+        // Верификация реального трафика до показа «Подключено»: гонка нескольких
+        // независимых endpoints (подписка + резервные), любой 204/200 = канал жив.
+        connectivityVerifier: TunnelConnectivityVerifier(
+          probe: (timeout) => TunnelConnectivityVerifier.raceProbes([
+            for (final url in resolveActiveHealthCheckUrls())
+              () async => await realDelayProbe.probe(url, timeout) != null,
+          ]),
+        ),
+        // Восстановление узла после рестарта приложения при живом VPN.
+        sessionMemory: TunnelSessionMemory(storage: sl<KeyValueStorage>()),
+      );
+      final failover = sl<FailoverOrchestrator>();
+      // Смена режима интерфейса меняет подпись канала в шторке.
+      settingsRefreshListener = service.refreshNotification;
+      sl<SettingsController>().addListener(settingsRefreshListener!);
+      // Качество канала (цвет таймера, задержка) и сообщения о failover в шторке.
+      if (!sl.isRegistered<TunnelQualityReporter>()) {
+        final reporter = TunnelQualityReporter(
+          shell: sl<AndroidShellChannel>(),
+          states: service.stateStream,
+          currentState: () => service.currentState,
+          latency: () => service.currentMetrics.latency,
+          failovers: failover.failoverEvents,
+          noticeText: (event) => UxTerminologyTranslator.failoverSwitchMessage(
+            activeLocalizations(),
+            sl<SettingsController>().mode,
+            event,
+          ),
+        )..start();
+        sl.registerSingleton<TunnelQualityReporter>(
+          reporter,
+          dispose: (r) => r.dispose(),
         );
       }
-    });
-
-    final recovery = TunnelStartupRecovery(
-      service: service,
-      failover: failover,
-      killSwitchEnabled: () => sl<SettingsController>().killSwitchEnabled,
-      onFailureRecorded: (nodeId, protocol) {
-        if (sl.isRegistered<ServerListController>()) {
-          unawaited(
-            sl<ServerListController>().recordConnectionFailure(
-              nodeId: nodeId,
-              protocol: protocol,
-            ),
-          );
-        }
-      },
-    );
-
-    service.stateStream.listen((state) {
-      final node = service.currentNode;
-      if (state == ConnectionState.connected && node != null) {
-        if (sl.isRegistered<NetworkChangeWatcher>()) {
-          sl<NetworkChangeWatcher>().updateTunnelState(
-            isConnected: true,
-            currentProtocol: node.protocol,
-            availableProtocols: service.availableProtocols,
-          );
-        }
-        if (!failover.isFailoverInProgress) {
-          unawaited(
-            failover.start(
-              node,
-              node.protocol,
+      // Выбор канала сохраняется уже после живого переключения: обновляем шторку.
+      if (sl.isRegistered<NodeProtocolPreferenceController>()) {
+        prefRefreshListener = service.refreshNotification;
+        sl<NodeProtocolPreferenceController>()
+            .addListener(prefRefreshListener!);
+      }
+      failover.bindSwitchHandler(service.switchProtocol);
+      failover.bindRelaySwitchHandler(service.switchToBackupRelay);
+      tunnelSubs.add(
+        failover.failoverEvents.listen((event) {
+          // Штрафуем прежний протокол только при реальном сбое/блокировке,
+          // не при смене сети или ручном переключении пользователем.
+          if (event.reason != FailoverReason.networkChange &&
+              event.reason != FailoverReason.manual) {
+            unawaited(
+              sl<NetworkProfileMemory>()
+                  .recordFailure(protocol: event.fromProtocol),
+            );
+            unawaited(
+              sl<NetworkProfileMemory>()
+                  .recordSuccess(protocol: event.toProtocol),
+            );
+          }
+          if (sl.isRegistered<NetworkChangeWatcher>()) {
+            sl<NetworkChangeWatcher>().updateTunnelState(
+              isConnected: true,
+              currentProtocol: event.toProtocol,
               availableProtocols: service.availableProtocols,
-              canaryTcpPort: service.canaryTcpPort,
-            ),
-          );
-        }
-        if (sl.isRegistered<ServerListController>()) {
-          unawaited(
-            sl<ServerListController>().recordConnectionSuccess(
-              protocol: node.protocol,
-              relayId: service.currentRelayNode?.id,
-            ),
-          );
-        }
-        // Один раз предлагаем исключение из энергосбережения (Android).
-        unawaited(
-          sl<BackgroundProtectionService>().maybePromptAfterFirstConnect(),
-        );
-        // Bootstrap-through-Tunnel: если .srs или автообновление провалились без VPN,
-        // тихо докачиваем их после подключения (с учётом backoff в updater).
-        for (final provider in ProviderRouting.allProviders()) {
-          if (provider.hasPendingRuleSetRetries) {
-            unawaited(provider.syncRuleSets());
+            );
           }
-          if (provider.updater?.status ==
-              SubscriptionUpdateStatus.fallbackLkg) {
-            unawaited(provider.checkAutoUpdateIfDue());
+        }),
+      );
+
+      final recovery = TunnelStartupRecovery(
+        service: service,
+        failover: failover,
+        killSwitchEnabled: () => sl<SettingsController>().killSwitchEnabled,
+        onFailureRecorded: (nodeId, protocol) {
+          if (sl.isRegistered<ServerListController>()) {
+            unawaited(
+              sl<ServerListController>().recordConnectionFailure(
+                nodeId: nodeId,
+                protocol: protocol,
+              ),
+            );
           }
-        }
-      } else if (state == ConnectionState.disconnected ||
-          (state == ConnectionState.error && service.isKillSwitchActive)) {
-        if (sl.isRegistered<NetworkChangeWatcher>()) {
-          sl<NetworkChangeWatcher>().updateTunnelState(isConnected: false);
-        }
-        unawaited(failover.stop());
-      }
-    });
-    // Списки в UI следуют за провайдером подключённого сервера.
-    service.stateStream
-        .listen((_) => ProviderRouting.uiSync?.call(service.currentNode));
-    service.coreErrorStream.listen((error) {
-      if (error == DiagnosticsConstants.trafficVerificationFailedError) {
-        unawaited(recovery.handleVerificationFailure());
-        return;
-      }
-      failover.reportCoreError(error);
-    });
-    if (!sl.isRegistered<DesktopPowerChannel>()) {
-      final power = DesktopPowerChannel();
-      power.events.listen((event) {
-        if (event == DesktopPowerEvent.suspend) {
-          if (service.currentState == ConnectionState.connected) {
-            failover.onNetworkLost();
-          }
-          unawaited(defaultVpnChannel().onSystemSuspend());
-        } else if (event == DesktopPowerEvent.resume) {
-          unawaited(() async {
-            await defaultVpnChannel().onSystemResume();
-            if (service.currentState == ConnectionState.connected) {
-              failover.onNetworkRestored();
+        },
+      );
+
+      tunnelSubs.add(
+        service.stateStream.listen((state) {
+          final node = service.currentNode;
+          if (state == ConnectionState.connected && node != null) {
+            if (sl.isRegistered<NetworkChangeWatcher>()) {
+              sl<NetworkChangeWatcher>().updateTunnelState(
+                isConnected: true,
+                currentProtocol: node.protocol,
+                availableProtocols: service.availableProtocols,
+              );
             }
-          }());
-        }
-      });
-      sl.registerSingleton<DesktopPowerChannel>(power);
-    }
-    return service;
-  });
+            if (!failover.isFailoverInProgress) {
+              unawaited(
+                failover.start(
+                  node,
+                  node.protocol,
+                  availableProtocols: service.availableProtocols,
+                  canaryTcpPort: service.canaryTcpPort,
+                ),
+              );
+            }
+            if (sl.isRegistered<ServerListController>()) {
+              unawaited(
+                sl<ServerListController>().recordConnectionSuccess(
+                  protocol: node.protocol,
+                  relayId: service.currentRelayNode?.id,
+                ),
+              );
+            }
+            // Один раз предлагаем исключение из энергосбережения (Android).
+            unawaited(
+              sl<BackgroundProtectionService>().maybePromptAfterFirstConnect(),
+            );
+            // Bootstrap-through-Tunnel: если .srs или автообновление провалились без VPN,
+            // тихо докачиваем их после подключения (с учётом backoff в updater).
+            for (final provider in ProviderRouting.allProviders()) {
+              if (provider.hasPendingRuleSetRetries) {
+                unawaited(provider.syncRuleSets());
+              }
+              if (provider.updater?.status ==
+                  SubscriptionUpdateStatus.fallbackLkg) {
+                unawaited(provider.checkAutoUpdateIfDue());
+              }
+            }
+          } else if (state == ConnectionState.disconnected ||
+              (state == ConnectionState.error && service.isKillSwitchActive)) {
+            if (sl.isRegistered<NetworkChangeWatcher>()) {
+              sl<NetworkChangeWatcher>().updateTunnelState(isConnected: false);
+            }
+            unawaited(failover.stop());
+          }
+        }),
+      );
+      // Списки в UI следуют за провайдером подключённого сервера.
+      tunnelSubs.add(
+        service.stateStream
+            .listen((_) => ProviderRouting.uiSync?.call(service.currentNode)),
+      );
+      tunnelSubs.add(
+        service.coreErrorStream.listen((error) {
+          if (error == DiagnosticsConstants.trafficVerificationFailedError) {
+            unawaited(recovery.handleVerificationFailure());
+            return;
+          }
+          failover.reportCoreError(error);
+        }),
+      );
+      if (!sl.isRegistered<DesktopPowerChannel>()) {
+        final power = DesktopPowerChannel();
+        tunnelSubs.add(
+          power.events.listen((event) {
+            if (event == DesktopPowerEvent.suspend) {
+              if (service.currentState == ConnectionState.connected) {
+                failover.onNetworkLost();
+              }
+              unawaited(service.notifySystemSuspend());
+            } else if (event == DesktopPowerEvent.resume) {
+              unawaited(() async {
+                await service.notifySystemResume();
+                if (service.currentState == ConnectionState.connected) {
+                  failover.onNetworkRestored();
+                }
+              }());
+            }
+          }),
+        );
+        sl.registerSingleton<DesktopPowerChannel>(
+          power,
+          dispose: (p) => p.dispose(),
+        );
+      }
+      return service;
+    },
+    dispose: (service) {
+      for (final sub in tunnelSubs) {
+        unawaited(sub.cancel());
+      }
+      tunnelSubs.clear();
+      if (settingsRefreshListener != null &&
+          sl.isRegistered<SettingsController>()) {
+        sl<SettingsController>().removeListener(settingsRefreshListener!);
+      }
+      if (prefRefreshListener != null &&
+          sl.isRegistered<NodeProtocolPreferenceController>()) {
+        sl<NodeProtocolPreferenceController>()
+            .removeListener(prefRefreshListener!);
+      }
+      service.dispose();
+    },
+  );
   sl.registerLazySingleton<CaptivePortalCoordinator>(() {
     final coordinator = CaptivePortalCoordinator(
       probeService: sl<NetworkProbeService>(),
@@ -248,42 +289,50 @@ void registerTunnelServices() {
         () => coordinator.bypassDomains;
     return coordinator;
   });
-  sl.registerLazySingleton<ConnectionController>(() {
-    final controller = ConnectionController(sl<VpnConnectionService>());
-    controller.nodeChanges.listen((node) {
-      final service = sl<VpnConnectionService>();
-      ProviderRouting.uiSync?.call(node);
-      if (sl.isRegistered<FailoverOrchestrator>()) {
-        final failover = sl<FailoverOrchestrator>();
-        final sameSelection = failover.currentNode?.id == node.id &&
-            failover.currentProtocol == node.protocol;
-        if (!failover.isFailoverInProgress && !sameSelection) {
+  StreamSubscription<Object?>? nodeChangeSub;
+  sl.registerLazySingleton<ConnectionController>(
+    () {
+      final controller = ConnectionController(sl<VpnConnectionService>());
+      nodeChangeSub = controller.nodeChanges.listen((node) {
+        final service = sl<VpnConnectionService>();
+        ProviderRouting.uiSync?.call(node);
+        if (sl.isRegistered<FailoverOrchestrator>()) {
+          final failover = sl<FailoverOrchestrator>();
+          final sameSelection = failover.currentNode?.id == node.id &&
+              failover.currentProtocol == node.protocol;
+          if (!failover.isFailoverInProgress && !sameSelection) {
+            unawaited(
+              failover.start(
+                node,
+                node.protocol,
+                availableProtocols: service.availableProtocols,
+                canaryTcpPort: service.canaryTcpPort,
+              ),
+            );
+          }
+        }
+        if (sl.isRegistered<NetworkChangeWatcher>()) {
+          sl<NetworkChangeWatcher>().updateTunnelState(
+            isConnected: true,
+            currentProtocol: node.protocol,
+            availableProtocols: service.availableProtocols,
+          );
+        }
+        if (sl.isRegistered<ServerListController>()) {
           unawaited(
-            failover.start(
-              node,
-              node.protocol,
-              availableProtocols: service.availableProtocols,
-              canaryTcpPort: service.canaryTcpPort,
+            sl<ServerListController>().recordConnectionSuccess(
+              protocol: node.protocol,
+              relayId: service.currentRelayNode?.id,
             ),
           );
         }
-      }
-      if (sl.isRegistered<NetworkChangeWatcher>()) {
-        sl<NetworkChangeWatcher>().updateTunnelState(
-          isConnected: true,
-          currentProtocol: node.protocol,
-          availableProtocols: service.availableProtocols,
-        );
-      }
-      if (sl.isRegistered<ServerListController>()) {
-        unawaited(
-          sl<ServerListController>().recordConnectionSuccess(
-            protocol: node.protocol,
-            relayId: service.currentRelayNode?.id,
-          ),
-        );
-      }
-    });
-    return controller;
-  });
+      });
+      return controller;
+    },
+    dispose: (controller) {
+      unawaited(nodeChangeSub?.cancel());
+      nodeChangeSub = null;
+      controller.dispose();
+    },
+  );
 }

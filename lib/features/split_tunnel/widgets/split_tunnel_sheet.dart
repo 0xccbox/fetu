@@ -27,32 +27,40 @@ class SplitTunnelSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.9,
       minChildSize: 0.5,
       maxChildSize: 0.95,
       builder: (context, scrollController) {
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  l10n.settingsSplitTitle,
-                  style: AppTypography.h3.copyWith(fontWeight: FontWeight.w700),
+        return FocusTraversalGroup(
+          policy: ReadingOrderTraversalPolicy(),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.settingsSplitTitle,
+                      style: AppTypography.h3
+                          .copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: SplitTunnelBody(
-                scrollController: scrollController,
-                bottomPadding: 32,
+              const Divider(height: 1),
+              Expanded(
+                child: SplitTunnelBody(
+                  scrollController: scrollController,
+                  bottomPadding: 32 + viewInsetsBottom,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );

@@ -19,14 +19,15 @@ class HomeProtectionBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final connection = context.watch<ConnectionController>();
+    final brightness = Theme.of(context).brightness;
+    final isKillSwitchHold = context.select<ConnectionController, bool>(
+      (c) => c.errorCode == ConnectionError.killSwitchActive,
+    );
     CaptivePortalCoordinator? captive;
     try {
       captive = context.watch<CaptivePortalCoordinator>();
     } catch (_) {}
 
-    final isKillSwitchHold =
-        connection.errorCode == ConnectionError.killSwitchActive;
     final showCaptive = captive != null &&
         (captive.isPortalDetected || captive.isPausedForLogin);
 
@@ -41,11 +42,11 @@ class HomeProtectionBanner extends StatelessWidget {
           if (isKillSwitchHold)
             _AlertCard(
               icon: Icons.gpp_maybe_outlined,
-              tint: Theme.of(context).colorScheme.error,
+              tint: AppColors.errorFor(brightness),
               title: l10n.killSwitchBannerTitle,
               subtitle: l10n.killSwitchBannerSubtitle,
               actionLabel: l10n.killSwitchBannerUnlockAction,
-              onAction: () => connection.disconnect(),
+              onAction: () => context.read<ConnectionController>().disconnect(),
             ),
           if (isKillSwitchHold && showCaptive) const SizedBox(height: 8),
           if (showCaptive) _buildCaptiveCard(context, l10n, captive),
@@ -59,6 +60,7 @@ class HomeProtectionBanner extends StatelessWidget {
     AppLocalizations l10n,
     CaptivePortalCoordinator captive,
   ) {
+    final warningTint = AppColors.warningFor(Theme.of(context).brightness);
     final ssid = captive.portalSsid;
     final title = ssid != null && ssid.isNotEmpty
         ? l10n.captiveBannerNamedTitle(ssid)
@@ -67,7 +69,7 @@ class HomeProtectionBanner extends StatelessWidget {
     if (captive.isPausedForLogin) {
       return _AlertCard(
         icon: Icons.wifi_lock_rounded,
-        tint: AppColors.statusWarning,
+        tint: warningTint,
         title: title,
         subtitle: l10n.captiveBannerSubtitlePaused,
         actionLabel: l10n.captiveBannerActionResume,
@@ -79,7 +81,7 @@ class HomeProtectionBanner extends StatelessWidget {
 
     return _AlertCard(
       icon: Icons.login_rounded,
-      tint: AppColors.statusWarning,
+      tint: warningTint,
       title: title,
       subtitle: captive.requiresExplicitConsent
           ? l10n.captiveBannerSubtitleKillSwitch

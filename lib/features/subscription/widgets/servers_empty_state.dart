@@ -21,6 +21,7 @@ class ServersEmptyState extends StatelessWidget {
     this.onAction,
     this.actionIcon = Icons.add_link_rounded,
     this.inlineForm,
+    this.autofocusAction = false,
   });
 
   /// Крупная иконка в верхней части карточки.
@@ -46,6 +47,9 @@ class ServersEmptyState extends StatelessWidget {
 
   /// Встроенная форма ввода ссылки вместо кнопки открытия шторки.
   final Widget? inlineForm;
+
+  /// Запрашивать ли фокус на кнопке действия при показе.
+  final bool autofocusAction;
 
   /// Непрозрачность каждой строки-заглушки: список «растворяется» вниз.
   static const _ghostOpacities = [0.55, 0.35, 0.18];
@@ -80,48 +84,46 @@ class ServersEmptyState extends StatelessWidget {
                     ],
                   ),
                 ),
-                child: InkWell(
-                  onTap: inlineForm != null ? null : onAction,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                    child: Column(
-                      children: [
-                        hero ?? _HeroIcon(icon: icon, color: brand),
-                        const SizedBox(height: 18),
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.h4.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                  child: Column(
+                    children: [
+                      hero ?? _HeroIcon(icon: icon, color: brand),
+                      const SizedBox(height: 18),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.h4.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          subtitle,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.bodySmall.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.4,
-                          ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        subtitle,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.bodySmall.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.4,
                         ),
-                        const SizedBox(height: 20),
-                        if (inlineForm != null)
-                          inlineForm!
-                        else if (actionLabel != null)
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: onAction,
-                              icon: Icon(actionIcon, size: 20),
-                              label: Text(actionLabel!),
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size.fromHeight(48),
-                                shape: const StadiumBorder(),
-                              ),
+                      ),
+                      const SizedBox(height: 20),
+                      if (inlineForm != null)
+                        inlineForm!
+                      else if (actionLabel != null)
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            autofocus: autofocusAction,
+                            onPressed: onAction,
+                            icon: Icon(actionIcon, size: 20),
+                            label: Text(actionLabel!),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                              shape: const StadiumBorder(),
                             ),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 ),
               ),

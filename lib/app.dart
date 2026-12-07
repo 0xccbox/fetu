@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/service_locator.dart';
+import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
@@ -16,20 +17,27 @@ import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.d
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/l10n/app_localizations.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 /// Корневой виджет приложения Fetu.
 class FetuApp extends StatefulWidget {
-  /// Создаёт корневой экземпляр [FetuApp].
-  const FetuApp({super.key});
+  /// Создаёт корневой экземляр [FetuApp].
+  const FetuApp({super.key, this.initialIsTelevision = false});
+
+  /// Признак Android TV, определённый до первого кадра.
+  final bool initialIsTelevision;
 
   @override
   State<FetuApp> createState() => _FetuAppState();
 }
 
 class _FetuAppState extends State<FetuApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycleListener;
+  late bool _isTelevision = widget.initialIsTelevision;
 
   @override
   void initState() {
@@ -37,6 +45,26 @@ class _FetuAppState extends State<FetuApp> {
     _lifecycleListener = AppLifecycleListener(
       onResume: _handleResume,
     );
+    if (_isTelevision) {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+    } else {
+      unawaited(_syncTvFocusHighlight());
+    }
+  }
+
+  Future<void> _syncTvFocusHighlight() async {
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        !sl.isRegistered<AndroidShellChannel>()) {
+      return;
+    }
+    final isTv = await sl<AndroidShellChannel>().isTelevision();
+    if (isTv && mounted) {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      setState(() => _isTelevision = true);
+    }
   }
 
   void _handleResume() {
@@ -106,28 +134,59 @@ class _FetuAppState extends State<FetuApp> {
       ],
       child: Builder(
         builder: (context) {
-          final themeController = context.watch<ThemeController>();
-          final settingsController = context.watch<SettingsController>();
+          final themeMode = context.select<ThemeController, ThemeMode>(
+            (t) => t.flutterThemeMode,
+          );
+          final appSettings = context.select<SettingsController,
+              ({AppLanguageMode language, bool isModeSelected})>(
+            (s) => (language: s.language, isModeSelected: s.isModeSelected),
+          );
 
           return MaterialApp(
+            navigatorKey: _navigatorKey,
             title: 'Fetu',
             debugShowCheckedModeBanner: false,
             scrollBehavior: const AppScrollBehavior(),
             theme: lightTheme,
             darkTheme: darkTheme,
-            themeMode: themeController.flutterThemeMode,
+            themeMode: themeMode,
             // Локализация RU/EN (AGENTS.md, правило 14): язык системы или
             // ручной выбор в настройках; неизвестная локаль — русский.
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            locale: _localeFor(settingsController.language),
+            locale: _localeFor(appSettings.language),
             localeResolutionCallback: _resolveLocale,
             builder: (context, child) {
               if (child == null) return const SizedBox.shrink();
-              return AppFrame(child: child);
+              Widget content = AppFrame(child: child);
+              if (_isTelevision) {
+                content = MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    navigationMode: NavigationMode.directional,
+                  ),
+                  child: content,
+                );
+              }
+              return Shortcuts(
+                shortcuts: const <ShortcutActivator, Intent>{
+                  SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
+                  SingleActivator(LogicalKeyboardKey.gameButtonA):
+                      ActivateIntent(),
+                  SingleActivator(LogicalKeyboardKey.numpadEnter):
+                      ActivateIntent(),
+                  SingleActivator(LogicalKeyboardKey.goBack): DismissIntent(),
+                  SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
+                },
+                child: Actions(
+                  actions: <Type, Action<Intent>>{
+                    DismissIntent: _RootDismissAction(_navigatorKey),
+                  },
+                  child: content,
+                ),
+              );
             },
             // Первый запуск: экран выбора режима (правило 33).
-            home: settingsController.isModeSelected
+            home: appSettings.isModeSelected
                 ? const HomeScreen()
                 : const ModeSelectionScreen(),
           );
@@ -151,4 +210,22 @@ Locale _resolveLocale(Locale? locale, Iterable<Locale> supported) {
     if (candidate.languageCode == locale.languageCode) return candidate;
   }
   return const Locale('ru');
+}
+
+/// Обрабатывает системный `DismissIntent` (Back / Escape) только при наличии
+/// верхнего экрана в стеке навигатора, не блокируя выход с корневого экрана.
+class _RootDismissAction extends DismissAction {
+  _RootDismissAction(this._navigatorKey);
+
+  final GlobalKey<NavigatorState> _navigatorKey;
+
+  @override
+  bool isEnabled(DismissIntent intent) =>
+      _navigatorKey.currentState?.canPop() ?? false;
+
+  @override
+  Object? invoke(DismissIntent intent) {
+    _navigatorKey.currentState?.maybePop();
+    return null;
+  }
 }

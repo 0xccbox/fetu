@@ -716,5 +716,13 @@
   "dnsDescComssOne": "Региональный DNS-сервис с фильтрацией рекламы и угроз для стабильной работы сервисов.",
   "dnsDescNextDns": "Персональный облачный брандмауэр: подключите собственный ID профиля со своими чёрными списками.",
   "dnsDescCustom": "Укажите любой собственный DoH, DoT, DoQ сервер или прямой IP-адрес резолвера.",
-  "commonClose": "Закрыть"
+  "commonClose": "Закрыть",
+  "trayShowWindow": "Открыть Fetu",
+  "trayQuit": "Выйти",
+  "settingsSectionDesktop": "СИСТЕМА И АВТОЗАПУСК",
+  "settingsDesktopAutostartTitle": "Запуск при входе в систему",
+  "settingsDesktopAutostartSubtitle": "Запускать Fetu после входа; крестик сворачивает окно в трей",
+  "settingsDesktopAutostartFailed": "Не удалось изменить автозапуск",
+  "actionClear": "Очистить",
+  "subQrToggleTorch": "Фонарик"
 }

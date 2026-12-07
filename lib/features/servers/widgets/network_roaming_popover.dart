@@ -14,7 +14,7 @@ Future<void> showNetworkRoamingPopover(BuildContext anchor) {
   return showAnchoredPopover<void>(
     anchor,
     title: l10n.networkRoamingTitle,
-    estimatedHeight: PopoverMetrics.estimateHeight(3) + 40,
+    estimatedHeight: PopoverMetrics.estimateHeight(3, extraHintLines: 2),
     builder: (_) => const _RoamingOptions(),
   );
 }
@@ -41,6 +41,7 @@ class _RoamingOptions extends StatelessWidget {
           title: l10n.networkRoamingSmartTitle,
           hint: l10n.networkRoamingSmartDesc,
           value: controller.isSmartRoamingEnabled,
+          autofocus: true,
           cascadeIndex: 0,
           onChanged: controller.setSmartRoamingEnabled,
         ),

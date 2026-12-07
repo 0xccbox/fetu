@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../design_system/components/focus_highlight_box.dart';
 import '../../../design_system/layout/adaptive_body.dart';
 import '../../../design_system/theme/app_palette.dart';
 import '../../../design_system/typography/app_typography.dart';
@@ -121,98 +122,104 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         badge.id: badge,
     };
 
-    return Scaffold(
-      backgroundColor: context.palette.background,
-      body: CustomScrollView(
-        slivers: [
-          // Sticky-шапка брендинга провайдера.
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: 96,
-            collapsedHeight: 64,
-            backgroundColor: context.palette.surface,
-            title: Text(
-              providerName,
-              style: AppTypography.h3.copyWith(color: textPrimary),
-            ),
-            actions: [
-              if (controller.subscriptionUrl != null)
-                IconButton(
-                  icon: const Icon(Icons.refresh),
-                  tooltip: l10n.subTooltipRefresh,
-                  onPressed: () => refreshSubscriptionFlow(context),
+    return RouteEscapeScope(
+      child: Scaffold(
+        backgroundColor: context.palette.background,
+        body: FocusTraversalGroup(
+          policy: ReadingOrderTraversalPolicy(),
+          child: CustomScrollView(
+            slivers: [
+              // Sticky-шапка брендинга провайдера.
+              SliverAppBar(
+                pinned: true,
+                expandedHeight: 96,
+                collapsedHeight: 64,
+                backgroundColor: context.palette.surface,
+                title: Text(
+                  providerName,
+                  style: AppTypography.h3.copyWith(color: textPrimary),
                 ),
-              if (subscription != null)
-                IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: l10n.subTooltipRemove,
-                  onPressed: controller.isLoading
-                      ? null
-                      : () => removeSubscriptionFlow(context),
-                ),
-              IconButton(
-                icon: const Icon(Icons.add),
-                tooltip: controller.restoreFailed
-                    ? l10n.homeUseForSession
-                    : l10n.subTooltipAdd,
-                onPressed: controller.isLoading
-                    ? null
-                    : () => addSubscriptionFlow(
-                          context,
-                          sessionOnly: controller.restoreFailed,
-                        ),
-              ),
-            ],
-            bottom: controller.isLoading
-                ? const PreferredSize(
-                    preferredSize: Size.fromHeight(4),
-                    child: LinearProgressIndicator(minHeight: 4),
-                  )
-                : null,
-            flexibleSpace: FlexibleSpaceBar(
-              background: _BrandingHeader(
-                companyName: subscription?.branding?.companyName,
-                websiteUrl: subscription?.branding?.websiteUrl ??
-                    subscription?.branding?.telegramUrl,
-                textColor: textSecondary,
-              ),
-            ),
-          ),
-          if (subscription == null)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: _EmptyState(
-                expired: controller.isExpired,
-                restoreFailed: controller.restoreFailed,
-                loading: controller.isLoading,
-                onSessionImport:
-                    controller.restoreFailed && !controller.isLoading
-                        ? () => addSubscriptionFlow(
+                actions: [
+                  if (controller.subscriptionUrl != null)
+                    IconButton(
+                      icon: const Icon(Icons.refresh),
+                      tooltip: l10n.subTooltipRefresh,
+                      onPressed: () => refreshSubscriptionFlow(context),
+                    ),
+                  if (subscription != null)
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: l10n.subTooltipRemove,
+                      onPressed: controller.isLoading
+                          ? null
+                          : () => removeSubscriptionFlow(context),
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.add),
+                    tooltip: controller.restoreFailed
+                        ? l10n.homeUseForSession
+                        : l10n.subTooltipAdd,
+                    onPressed: controller.isLoading
+                        ? null
+                        : () => addSubscriptionFlow(
                               context,
-                              sessionOnly: true,
-                            )
-                        : null,
-                onSubmitUrl: !controller.isExpired && !controller.restoreFailed
-                    ? (url) => submitSubscriptionUrlFlow(context, url)
+                              sessionOnly: controller.restoreFailed,
+                            ),
+                  ),
+                ],
+                bottom: controller.isLoading
+                    ? const PreferredSize(
+                        preferredSize: Size.fromHeight(4),
+                        child: LinearProgressIndicator(minHeight: 4),
+                      )
                     : null,
-                onAction: controller.isLoading
-                    ? null
-                    : controller.restoreFailed
-                        ? controller.initialize
-                        : () => addSubscriptionFlow(context),
+                flexibleSpace: FlexibleSpaceBar(
+                  background: _BrandingHeader(
+                    companyName: subscription?.branding?.companyName,
+                    websiteUrl: subscription?.branding?.websiteUrl ??
+                        subscription?.branding?.telegramUrl,
+                    textColor: textSecondary,
+                  ),
+                ),
               ),
-            )
-          else
-            AdaptiveSliverBody(
-              slivers: _contentSlivers(
-                context,
-                subscription,
-                announcements,
-                cards,
-                badgesMap,
-              ),
-            ),
-        ],
+              if (subscription == null)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _EmptyState(
+                    expired: controller.isExpired,
+                    restoreFailed: controller.restoreFailed,
+                    loading: controller.isLoading,
+                    onSessionImport:
+                        controller.restoreFailed && !controller.isLoading
+                            ? () => addSubscriptionFlow(
+                                  context,
+                                  sessionOnly: true,
+                                )
+                            : null,
+                    onSubmitUrl:
+                        !controller.isExpired && !controller.restoreFailed
+                            ? (url) => submitSubscriptionUrlFlow(context, url)
+                            : null,
+                    onAction: controller.isLoading
+                        ? null
+                        : controller.restoreFailed
+                            ? controller.initialize
+                            : () => addSubscriptionFlow(context),
+                  ),
+                )
+              else
+                AdaptiveSliverBody(
+                  slivers: _contentSlivers(
+                    context,
+                    subscription,
+                    announcements,
+                    cards,
+                    badgesMap,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -402,6 +409,7 @@ class _EmptyState extends StatelessWidget {
                 SubscriptionUrlForm(enabled: !loading, onSubmit: onSubmitUrl!)
               else
                 FilledButton.icon(
+                  autofocus: true,
                   onPressed: onAction,
                   icon: Icon(restoreFailed ? Icons.refresh : Icons.add_link),
                   label:

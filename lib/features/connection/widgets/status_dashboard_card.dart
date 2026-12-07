@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../models/connection_metrics.dart';
 import 'connection_status_view.dart';
 
+part 'status_dashboard_parts.dart';
+
 /// Единый дашборд сессии: аккуратный верхний бейдж-статус и 3 показателя.
 ///
 /// Обрамление карточки подсвечивается при активном VPN.
@@ -69,6 +71,7 @@ class StatusDashboardCard extends StatelessWidget {
 
     return Semantics(
       container: true,
+      excludeSemantics: true,
       label: active
           ? '$statusText. '
               '${l10n.telemetryUpload}: ${ConnectionMetrics.formatSpeed(view.upload)}, '
@@ -84,7 +87,7 @@ class StatusDashboardCard extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Padding(
-              padding: const EdgeInsets.only(top: 11, bottom: 11),
+              padding: const EdgeInsets.only(top: 12, bottom: 12),
               child: AnimatedContainer(
                 duration: AppMotion.medium,
                 constraints: const BoxConstraints(minHeight: 72),
@@ -183,256 +186,29 @@ class StatusDashboardCard extends StatelessWidget {
                       ),
               ),
             ),
-            // Маленький аккуратный бейдж статуса сверху по центру
+            // Маленький аккуратный бейдж статуса сверху по центру.
             Positioned(
               top: 0,
-              child: _NotchBadge(
-                tone: tone,
-                label: statusText,
+              left: 16,
+              right: 16,
+              child: Center(
+                child: _NotchBadge(
+                  tone: tone,
+                  label: statusText,
+                ),
               ),
             ),
             if (active)
               Positioned(
                 bottom: 0,
-                child: _TrafficPill(label: trafficText),
+                left: 16,
+                right: 16,
+                child: Center(
+                  child: _TrafficPill(label: trafficText),
+                ),
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Матовая нижняя капсула трафика (Вариант 1: серая иконка, белый/тёмный текст).
-class _TrafficPill extends StatelessWidget {
-  const _TrafficPill({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final scheme = theme.colorScheme;
-    final brand = AppColors.brandFor(theme.brightness);
-    return _NotchPill(
-      icon: Icons.swap_vert_rounded,
-      label: label,
-      fillColor:
-          isDark ? AppColors.brandContainerDark : AppColors.brandContainerLight,
-      borderColor: brand.withOpacity(isDark ? 0.65 : 0.72),
-      iconColor: scheme.onSurfaceVariant,
-      textColor: scheme.onSurface,
-      bold: true,
-      tabular: true,
-    );
-  }
-}
-
-/// Единый компактный ярлычок-капсула, врезанный в верхнюю или нижнюю грань карточки.
-class _NotchPill extends StatelessWidget {
-  const _NotchPill({
-    required this.icon,
-    required this.label,
-    required this.fillColor,
-    required this.borderColor,
-    required this.iconColor,
-    required this.textColor,
-    required this.bold,
-    this.tabular = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color fillColor;
-  final Color borderColor;
-  final Color iconColor;
-  final Color textColor;
-  final bool bold;
-  final bool tabular;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      color: theme.scaffoldBackgroundColor,
-      shape: const StadiumBorder(),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: Container(
-          height: 22,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: fillColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: borderColor, width: 0.9),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 11.5, color: iconColor),
-              const SizedBox(width: 4.5),
-              Text(
-                label,
-                style: (tabular
-                        ? AppTypography.tabularNums
-                        : AppTypography.caption)
-                    .copyWith(
-                  fontSize: 11,
-                  fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
-                  color: textColor,
-                  letterSpacing: 0.1,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Аккуратный маленький бейдж статуса («горка-ярлычок»), врезанный в верхнюю грань.
-class _NotchBadge extends StatelessWidget {
-  const _NotchBadge({
-    required this.tone,
-    required this.label,
-  });
-
-  final StatusTone tone;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final color = tone.color(theme);
-    final active = tone == StatusTone.on;
-
-    final icon = switch (tone) {
-      StatusTone.on => Icons.verified_user_rounded,
-      StatusTone.progress => Icons.sync_rounded,
-      StatusTone.error => Icons.gpp_maybe_rounded,
-      StatusTone.off => Icons.shield_outlined,
-    };
-
-    if (active) {
-      final fg = AppColors.onBrandFor(theme.brightness);
-      return _NotchPill(
-        icon: icon,
-        label: label,
-        fillColor: color,
-        borderColor: color,
-        iconColor: fg,
-        textColor: fg,
-        bold: true,
-      );
-    }
-
-    final bgColor = switch (tone) {
-      StatusTone.on => color,
-      StatusTone.progress => color.withOpacity(0.14),
-      StatusTone.error => color.withOpacity(0.14),
-      StatusTone.off => scheme.surfaceContainerHighest.withOpacity(0.9),
-    };
-
-    return _NotchPill(
-      icon: icon,
-      label: label,
-      fillColor: bgColor,
-      borderColor: scheme.outlineVariant.withOpacity(0.3),
-      iconColor: color,
-      textColor: color,
-      bold: false,
-    );
-  }
-}
-
-class _TimerColumn extends StatelessWidget {
-  const _TimerColumn({required this.value});
-
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            value,
-            maxLines: 1,
-            style: AppTypography.tabularNums.copyWith(
-              fontSize: 21,
-              fontWeight: FontWeight.w700,
-              color: scheme.onSurface,
-              letterSpacing: 0.3,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatColumn extends StatelessWidget {
-  const _StatColumn({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 11.5,
-                color: scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 3),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption.copyWith(
-                    fontSize: 11,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              maxLines: 1,
-              style: AppTypography.tabularNums.copyWith(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -53,6 +53,12 @@ abstract final class AppBreakpoints {
   /// См. [wideListMinWidth].
   static const double wideListMaxWidth = 560;
 
+  /// Ширина узкого телефона: ниже неё строки перестраиваются (dp).
+  static const double compactPhone = 360;
+
+  /// `true`, если ширина [width] меньше [compactPhone].
+  static bool isCompact(double width) => width < compactPhone;
+
   /// Класс размера для ширины [width].
   static WindowSizeClass classify(double width) {
     if (width >= large) return WindowSizeClass.large;
@@ -79,4 +85,8 @@ extension AppLayoutContext on BuildContext {
 
   /// `true`, если окно не [WindowSizeClass.compact].
   bool get isWideWindow => windowSizeClass.isWide;
+
+  /// `true`, если ширина экрана меньше [AppBreakpoints.compactPhone].
+  bool get isCompactPhone =>
+      AppBreakpoints.isCompact(MediaQuery.sizeOf(this).width);
 }

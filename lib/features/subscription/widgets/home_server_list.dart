@@ -7,12 +7,12 @@ import '../../settings/models/ui_experience_mode.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
+import 'home_server_list_header.dart';
 import 'server_entry.dart';
 import 'server_location.dart' show serverDisplayNamesIn;
 import 'server_selection_tile.dart' show ServerRowPosition;
 import 'servers_empty_state.dart';
 import 'subscription_actions.dart' show subscriptionErrorMessage;
-import 'subscription_last_updated_text.dart';
 import 'subscription_url_form.dart';
 
 /// Провайдер выбранного протокола узла (null — автоматический режим).
@@ -197,7 +197,7 @@ class HomeServerList extends StatelessWidget {
                 if (bareEmpty)
                   SizedBox.shrink(key: sectionAnchor)
                 else
-                  _ActionsRow(
+                  HomeServerListActionsRow(
                     key: sectionAnchor,
                     title: subscription?.name,
                     lastUpdatedAt: lastUpdatedAt,
@@ -291,6 +291,7 @@ class HomeServerList extends StatelessWidget {
                       subtitle: l10n.homeRestoreHint,
                       actionLabel: l10n.homeRetry,
                       actionIcon: Icons.refresh_rounded,
+                      autofocusAction: true,
                       onAction: onRetry,
                     )
                   : expired
@@ -299,6 +300,7 @@ class HomeServerList extends StatelessWidget {
                           title: l10n.subErrorExpired,
                           subtitle: l10n.homeRenewHint,
                           actionLabel: l10n.subAddButton,
+                          autofocusAction: true,
                           onAction: onAdd,
                         )
                       : ServersEmptyState(
@@ -322,6 +324,13 @@ class HomeServerList extends StatelessWidget {
             Builder(
               builder: (context) {
                 final displayNames = serverDisplayNamesIn(nodes);
+                final idCounts = <String, int>{};
+                final rowKeys = [
+                  for (final node in nodes)
+                    ValueKey<String>(
+                      '${node.id}#${idCounts.update(node.id, (v) => v + 1, ifAbsent: () => 0)}',
+                    ),
+                ];
                 return SliverList.builder(
                   itemCount: nodes.length,
                   itemBuilder: (context, index) {
@@ -329,6 +338,7 @@ class HomeServerList extends StatelessWidget {
                     final pick = onSelected;
                     final chooseProtocol = onProtocolSelected;
                     return ServerEntry(
+                      key: rowKeys[index],
                       position: ServerRowPosition.of(index, nodes.length),
                       node: node,
                       focusNode:
@@ -354,145 +364,6 @@ class HomeServerList extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// Строка над серверами: название подписки, динамический статус/время обновления и действия.
-class _ActionsRow extends StatelessWidget {
-  const _ActionsRow({
-    super.key,
-    required this.enabled,
-    required this.title,
-    required this.lastUpdatedAt,
-    required this.inlineStatus,
-    required this.highlightInlineStatus,
-    required this.onRefresh,
-    required this.onRemove,
-  });
-
-  final bool enabled;
-  final String? title;
-  final DateTime? lastUpdatedAt;
-  final String? inlineStatus;
-  final bool highlightInlineStatus;
-  final VoidCallback? onRefresh;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final brand = AppColors.brandFor(theme.brightness);
-    final name = title?.trim();
-    final isDefaultOrEmpty = name == null ||
-        name.isEmpty ||
-        name.toLowerCase() == 'fetu subscription';
-    final label = isDefaultOrEmpty ? l10n.subSectionServers : name;
-    final subtitleStyle = AppTypography.caption.copyWith(
-      color: highlightInlineStatus ? brand : theme.colorScheme.onSurfaceVariant,
-      fontWeight: highlightInlineStatus ? FontWeight.w500 : FontWeight.w400,
-    );
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.labelMedium.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
-              if (inlineStatus != null) ...[
-                const SizedBox(height: 2),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    inlineStatus!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: subtitleStyle,
-                  ),
-                ),
-              ] else if (lastUpdatedAt != null) ...[
-                const SizedBox(height: 2),
-                SubscriptionLastUpdatedText(
-                  updatedAt: lastUpdatedAt!,
-                  style: subtitleStyle,
-                ),
-              ],
-            ],
-          ),
-        ),
-        _ActionsCapsule(
-          enabled: enabled,
-          onRefresh: onRefresh,
-          onRemove: onRemove,
-        ),
-      ],
-    );
-  }
-}
-
-/// Строка действий секции: обновить и удалить (добавление вынесено в верхнюю панель).
-class _ActionsCapsule extends StatelessWidget {
-  const _ActionsCapsule({
-    required this.enabled,
-    required this.onRefresh,
-    required this.onRemove,
-  });
-
-  final bool enabled;
-  final VoidCallback? onRefresh;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final scheme = Theme.of(context).colorScheme;
-    final actions = [
-      if (onRefresh != null)
-        (
-          icon: Icons.refresh_rounded,
-          tooltip: l10n.subTooltipRefreshShort,
-          onTap: onRefresh!,
-        ),
-      if (onRemove != null)
-        (
-          icon: Icons.delete_outline_rounded,
-          tooltip: l10n.subTooltipRemoveShort,
-          onTap: onRemove!,
-        ),
-    ];
-    if (actions.isEmpty) return const SizedBox.shrink();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final action in actions)
-          IconButton(
-            iconSize: 20,
-            style: IconButton.styleFrom(
-              minimumSize: const Size(36, 36),
-              maximumSize: const Size(36, 36),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.padded,
-            ),
-            color: scheme.onSurfaceVariant,
-            onPressed: enabled ? action.onTap : null,
-            tooltip: action.tooltip,
-            icon: Icon(action.icon),
-          ),
-      ],
     );
   }
 }

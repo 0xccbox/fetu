@@ -155,118 +155,159 @@ class _DnsSettingsSheetState extends State<DnsSettingsSheet> {
         ? DnsCatalog.presets
         : DnsCatalog.forCategory(_selectedCategory!);
     final activeEditorId = _editingPresetId ?? dnsSettings.presetId;
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
 
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.88,
       minChildSize: 0.55,
       maxChildSize: 0.96,
-      builder: (context, scrollController) => Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.dnsSheetTitle,
-                        style: AppTypography.h3.copyWith(
-                          color: context.palette.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
+      builder: (context, scrollController) => FocusTraversalGroup(
+        policy: ReadingOrderTraversalPolicy(),
+        child: CustomScrollView(
+          controller: scrollController,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+              sliver: SliverToBoxAdapter(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              l10n.dnsSheetTitle,
+                              style: AppTypography.h3.copyWith(
+                                color: context.palette.textPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.dnsSheetSubtitle,
+                            style: AppTypography.caption.copyWith(
+                              color: context.palette.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        l10n.dnsSheetSubtitle,
-                        style: AppTypography.caption.copyWith(
-                          color: context.palette.textSecondary,
-                        ),
+                    ),
+                    FocusHighlightBox(
+                      borderRadius: BorderRadius.circular(24),
+                      child: IconButton(
+                        focusColor: AppColors.transparent,
+                        onPressed: () => Navigator.of(context).pop(),
+                        tooltip: l10n.commonClose,
+                        icon: const Icon(Icons.close_rounded),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  tooltip: l10n.commonClose,
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
+              ),
             ),
-          ),
-          Expanded(
-            child: ListView(
-              controller: scrollController,
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-              children: [
-                DnsActiveBanner(
-                  resolved: resolved,
-                  settings: dnsSettings,
-                  onModeChanged: (mode) => settingsCtrl.setDnsSettings(
-                    dnsSettings.copyWith(preferenceMode: mode),
-                  ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DnsActiveBanner(
+                      resolved: resolved,
+                      settings: dnsSettings,
+                      onModeChanged: (mode) => settingsCtrl.setDnsSettings(
+                        dnsSettings.copyWith(preferenceMode: mode),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _CategoryTabs(
+                      selected: _selectedCategory,
+                      onSelect: (c) => setState(() => _selectedCategory = c),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                _CategoryTabs(
-                  selected: _selectedCategory,
-                  onSelect: (c) => setState(() => _selectedCategory = c),
-                ),
-                const SizedBox(height: 12),
-                for (final preset in filtered) ...[
-                  DnsProviderCard(
-                    preset: preset,
-                    selected: dnsSettings.presetId == preset.id ||
-                        _editingPresetId == preset.id,
-                    isAdvancedMode: isAdvanced,
-                    customEndpointOverride:
-                        preset.id == DnsSettings.nextDnsPresetId
-                            ? DnsCatalog.nextDnsEndpoint(
-                                dnsSettings.nextDnsProfileId,
-                              )?.rawAddress
-                            : (preset.id == DnsSettings.customPresetId
-                                ? dnsSettings.customAddress
-                                : null),
-                    onTap: () => _selectPreset(
-                      settingsCtrl,
-                      preset,
-                      subDns != null,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (preset.requiresProfileId &&
-                      activeEditorId == DnsSettings.nextDnsPresetId)
-                    DnsCustomInputBox(
-                      controller: _nextDnsController,
-                      label: l10n.dnsNextDnsIdLabel,
-                      hint: l10n.dnsNextDnsIdHint,
-                      errorText: _inputError,
-                      onApply: () => _applyNextDns(settingsCtrl, l10n),
-                    ),
-                  if (preset.isCustom &&
-                      activeEditorId == DnsSettings.customPresetId)
-                    DnsCustomInputBox(
-                      controller: _customUrlController,
-                      label: l10n.dnsCustomAddressLabel,
-                      hint: l10n.dnsCustomAddressHint,
-                      errorText: _inputError,
-                      onApply: () => _applyCustomAddress(settingsCtrl, l10n),
-                    ),
-                ],
-                const SizedBox(height: 8),
-                DnsFallbackSelectorCard(
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverList.builder(
+                itemCount: filtered.length,
+                itemBuilder: (context, index) {
+                  final preset = filtered[index];
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DnsProviderCard(
+                        preset: preset,
+                        selected: dnsSettings.presetId == preset.id ||
+                            _editingPresetId == preset.id,
+                        isAdvancedMode: isAdvanced,
+                        customEndpointOverride:
+                            preset.id == DnsSettings.nextDnsPresetId
+                                ? DnsCatalog.nextDnsEndpoint(
+                                    dnsSettings.nextDnsProfileId,
+                                  )?.rawAddress
+                                : (preset.id == DnsSettings.customPresetId
+                                    ? dnsSettings.customAddress
+                                    : null),
+                        onTap: () => _selectPreset(
+                          settingsCtrl,
+                          preset,
+                          subDns != null,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (preset.requiresProfileId &&
+                          activeEditorId == DnsSettings.nextDnsPresetId)
+                        DnsCustomInputBox(
+                          controller: _nextDnsController,
+                          label: l10n.dnsNextDnsIdLabel,
+                          hint: l10n.dnsNextDnsIdHint,
+                          errorText: _inputError,
+                          onApply: () => _applyNextDns(settingsCtrl, l10n),
+                        ),
+                      if (preset.isCustom &&
+                          activeEditorId == DnsSettings.customPresetId)
+                        DnsCustomInputBox(
+                          controller: _customUrlController,
+                          label: l10n.dnsCustomAddressLabel,
+                          hint: l10n.dnsCustomAddressHint,
+                          errorText: _inputError,
+                          onApply: () =>
+                              _applyCustomAddress(settingsCtrl, l10n),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                28 + viewInsetsBottom,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: DnsFallbackSelectorCard(
                   settings: dnsSettings,
                   onChanged: (fallbackId) => settingsCtrl.setDnsSettings(
                     fallbackId == null
-                        ? dnsSettings.copyWith(clearFallbackPresetId: true)
-                        : dnsSettings.copyWith(fallbackPresetId: fallbackId),
+                        ? dnsSettings.copyWith(
+                            clearFallbackPresetId: true,
+                          )
+                        : dnsSettings.copyWith(
+                            fallbackPresetId: fallbackId,
+                          ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -301,6 +342,7 @@ class _CategoryTabs extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
+                autofocus: selected == cat,
                 label: Text(DnsL10n.categoryLabel(l10n, cat)),
                 selected: selected == cat,
                 selectedColor: brand.withOpacity(0.18),

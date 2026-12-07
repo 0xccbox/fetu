@@ -10,8 +10,8 @@ import 'rule_l10n.dart';
 
 /// Строка личного сайта: домен, «Через VPN / Напрямую», тумблер и удаление.
 ///
-/// Тап по строке включает или выключает правило. Технические типы правил
-/// (regex, CIDR) здесь намеренно не показываются.
+/// Тап по строке включает или выключает правило. Кнопка удаления вынесена
+/// рядом вне [SettingsRow], чтобы фокус D-pad/клавиатуры доходил до неё.
 class SiteRuleTile extends StatelessWidget {
   /// Создаёт строку сайта.
   const SiteRuleTile({
@@ -40,31 +40,35 @@ class SiteRuleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return SettingsRow(
-      leading: SettingsIconBadge(icon: _icon(rule.action)),
-      title: rule.pattern,
-      subtitle: rule.action.label(l10n),
-      onTap: () => onToggle(!rule.enabled),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            label: rule.enabled
-                ? l10n.ruleEnabledSemantic(rule.pattern)
-                : l10n.ruleDisabledSemantic(rule.pattern),
-            child: ExcludeSemantics(
-              child: IgnorePointer(
+    return Row(
+      children: [
+        Expanded(
+          child: SettingsRow(
+            leading: SettingsIconBadge(icon: _icon(rule.action)),
+            title: rule.pattern,
+            subtitle: rule.action.label(l10n),
+            toggled: rule.enabled,
+            onTap: () => onToggle(!rule.enabled),
+            trailing: ExcludeFocus(
+              child: ExcludeSemantics(
                 child: AppSwitch(value: rule.enabled),
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline_rounded),
-            tooltip: l10n.splitTooltipDeleteRule,
-            onPressed: onDelete,
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 6),
+          child: FocusHighlightBox(
+            borderRadius: BorderRadius.circular(24),
+            child: IconButton(
+              focusColor: AppColors.transparent,
+              icon: const Icon(Icons.delete_outline_rounded),
+              tooltip: l10n.splitTooltipDeleteRule,
+              onPressed: onDelete,
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
