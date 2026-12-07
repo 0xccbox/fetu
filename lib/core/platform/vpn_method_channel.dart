@@ -438,6 +438,9 @@ class VpnMethodChannel {
   /// Уведомляет канал о пробуждении ОС (сброс зависших сокетов/перезапуск ядра).
   Future<void> onSystemResume() async {}
 
+  /// Сбрасывает активные соединения внутри работающего ядра без разрыва туннеля.
+  Future<bool> resetConnections() async => false;
+
   /// Очищает ресурсы (закрывает stream контроллеры).
   void dispose() {
     _statusController.close();

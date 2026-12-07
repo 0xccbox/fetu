@@ -241,12 +241,12 @@ func (k *wfpKillSwitch) installFilters(engine windows.Handle, corePath, tunAlias
 		}
 	}
 
-	// 6. Link-Local и (строго при включённом обходе LAN) локальные подсети.
+	// 6. Link-Local и (строго при включённом обходе LAN) локальные подсети + multicast discovery.
 	v4Cidrs := []string{"169.254.0.0/16"}
-	v6Cidrs := []string{"fe80::/10", "ff02::/16"}
+	v6Cidrs := []string{"fe80::/10"}
 	if allowLAN {
 		v4Cidrs = append(v4Cidrs, "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
-		v6Cidrs = append(v6Cidrs, "fc00::/7")
+		v6Cidrs = append(v6Cidrs, "fc00::/7", "ff02::/16")
 	}
 	for _, cidr := range v4Cidrs {
 		if err := addRemoteV4PrefixPermit(engine, cidr, 10); err != nil {

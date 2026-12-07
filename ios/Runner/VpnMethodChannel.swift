@@ -84,8 +84,13 @@ final class VpnMethodChannel: NSObject {
       setKillSwitch(enabled, result: result)
 
     case "enterKillSwitchHold":
-      sendProviderAction(["action": "holdKillSwitch"]) { reply in
-        result((reply?["killSwitchActive"] as? Bool) ?? false)
+      sendProviderAction(["action": "holdKillSwitch"]) { [weak self] reply in
+        let active = (reply?["killSwitchActive"] as? Bool) ?? false
+        if active {
+          self?.channel.invokeMethod("onError", arguments: "kill_switch_active")
+          self?.channel.invokeMethod("onStatusChanged", arguments: "error")
+        }
+        result(active)
       }
 
     case "getLastError":
@@ -135,6 +140,12 @@ final class VpnMethodChannel: NSObject {
         manager.loadFromPreferences { loadError in
           if let loadError {
             result(FlutterError(code: "START_FAILED", message: loadError.localizedDescription, details: nil))
+            return
+          }
+          if manager.connection.status == .connected || manager.connection.status == .reasserting {
+            // Если PacketTunnel удерживается в blackhole-режиме, startVPNTunnel() не сработает —
+            // переключаем его через живой reload поверх активного провайдера.
+            self.reloadConfig(configJson: configJson, killSwitch: killSwitch, result: result)
             return
           }
           do {
@@ -352,6 +363,9 @@ final class VpnMethodChannel: NSObject {
     case .connecting, .reasserting:
       return "connecting"
     case .connected:
+      if FetuAppGroup.loadErrorState() == "kill_switch_active" {
+        return "error"
+      }
       return "connected"
     case .disconnecting:
       return "disconnecting"

@@ -1,6 +1,8 @@
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../../core/platform/windows/windows_vpn_channel.dart';
 import '../models/connection_state.dart';
+import 'connection_native_events.dart';
+import 'singbox_config_generator.dart';
 import 'tunnel_status_coordinator.dart';
 
 /// Платформенный мост [VpnConnectionService]: нативные системные события,
@@ -37,6 +39,10 @@ class TunnelPlatformBridge {
     return channel is WindowsVpnChannel && channel.hasLiveProcess;
   }
 
+  /// Поддерживает ли текущий канал нативное удержание Kill Switch.
+  bool get isKillSwitchSupported =>
+      _isMock || (_channel?.supportsPostCrashKillSwitch ?? true);
+
   /// Уведомляет платформенный канал об уходе ОС в сон.
   Future<void> notifySystemSuspend() =>
       _channel?.onSystemSuspend() ?? Future<void>.value();
@@ -63,6 +69,31 @@ class TunnelPlatformBridge {
       ? Future<List<String>>.value(const <String>[])
       : _channel.getCoreLogs();
 
+  /// Подключает поток событий нативного канала и запускает первичную сверку.
+  ConnectionNativeEvents? attachNativeEvents({
+    required Future<void> Function(Future<void> Function()) onInitialSync,
+  }) {
+    final channel = _channel;
+    if (channel == null) return null;
+    final events = ConnectionNativeEvents(
+      channel: channel,
+      connectionDuration: () => _status.connectionDurationSeconds,
+      measuredLatency: () => _status.measuredLatency,
+      onNativeDuration: _status.syncNativeDuration,
+      onState: (next) {
+        _status.handleNativeState(next);
+        if (next == ConnectionState.disconnected &&
+            _status.current == ConnectionState.disconnected) {
+          _resetTunnelState();
+        }
+      },
+      onMetrics: _status.setMetrics,
+      onError: _status.handleNativeError,
+    );
+    onInitialSync(() => _status.syncInitialState(channel));
+    return events;
+  }
+
   /// Переводит нативный слой в блокировку Kill Switch или закрывает мёртвый TUN.
   Future<void> engageKillSwitch() async {
     final channel = _channel;
@@ -83,10 +114,15 @@ class TunnelPlatformBridge {
     _status.engageKillSwitch();
   }
 
+  bool get _canArmKillSwitchNow =>
+      _status.current != ConnectionState.disconnected &&
+      (_status.current != ConnectionState.error || _status.isKillSwitchHold);
+
   /// Временно переключает нативный Kill Switch без перезаписи настройки.
   Future<void> suspendKillSwitch(bool enabled) async {
     final channel = _channel;
     if (_isMock || channel == null) return;
+    if (enabled && !_canArmKillSwitchNow) return;
     await channel.setKillSwitch(enabled);
   }
 
@@ -94,6 +130,11 @@ class TunnelPlatformBridge {
   Future<void> setKillSwitchEnabled(bool enabled) async {
     final channel = _channel;
     if (_isMock || channel == null) return;
+    // Не блокируем весь интернет в отключённом состоянии и при обычной ошибке
+    // подключения (без активного hold); connect() сам передаст актуальный флаг.
+    if (enabled && !_canArmKillSwitchNow) {
+      return;
+    }
     await channel.setKillSwitch(enabled);
     if (!enabled && _status.current == ConnectionState.error) {
       try {
@@ -120,14 +161,20 @@ class TunnelPlatformBridge {
   /// Является ли ошибка до-туннельной (нет прав/ядра/невалидный конфиг),
   /// при которой Kill Switch активировать не нужно.
   static bool isPreTunnelError(Object error) =>
-      error is VpnChannelException &&
-      const {
-        'VPN_CORE_UNAVAILABLE',
-        'VPN_ELEVATION_REQUIRED',
-        'PERMISSION_DENIED',
-        'PERMISSION_TIMEOUT',
-        'INVALID_CONFIG',
-      }.contains(error.code);
+      error is ConfigGenerationException ||
+      (error is VpnChannelException &&
+          const {
+            'VPN_CORE_UNAVAILABLE',
+            'VPN_ELEVATION_REQUIRED',
+            'PERMISSION_DENIED',
+            'VPN_PERMISSION_DENIED',
+            'PERMISSION_ERROR',
+            'PERMISSION_IN_PROGRESS',
+            'PERMISSION_TIMEOUT',
+            'ACTIVITY_DESTROYED',
+            'CONNECT_TIMEOUT',
+            'INVALID_CONFIG',
+          }.contains(error.code));
 
   /// Корректно останавливает standalone-процесс ядра или mock-сессию перед выходом.
   ///

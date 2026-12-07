@@ -10,6 +10,7 @@ library;
 
 import 'dart:io' show Platform;
 
+import '../../../core/constants/strict_isolation_constants.dart';
 import '../../settings/models/dns_settings.dart';
 import '../../split_tunnel/models/routing_mode.dart';
 import '../../split_tunnel/models/routing_snapshot.dart';
@@ -41,6 +42,20 @@ class SingBoxRoutingBuilder {
     'protocol': 'stun',
     'action': 'reject',
   };
+
+  /// Усиленная блокировка стандартных UDP-портов STUN/TURN в строгой изоляции.
+  static const List<Map<String, dynamic>> _stunPortRejectRules = [
+    {
+      'network': 'udp',
+      'port': StrictIsolationConstants.stunTurnPorts,
+      'action': 'reject',
+    },
+    {
+      'network': 'udp',
+      'port_range': StrictIsolationConstants.stunTurnPortRanges,
+      'action': 'reject',
+    },
+  ];
 
   /// Строит секцию `dns` с основным и резервным резолвером и Split-DNS.
   static Map<String, dynamic> buildDnsConfig({
@@ -323,14 +338,29 @@ class SingBoxRoutingBuilder {
     final extraInline = routing != null && splitRules.isNotEmpty
         ? _dedupeExtraRules(splitRules, userRules, packRules)
         : const <SplitRule>[];
+    final effectiveExtra = (routing?.strictIsolation ?? false)
+        ? [
+            for (final r in extraInline)
+              if (r.action == RuleAction.block) r,
+          ]
+        : extraInline;
 
     final bypassDomains = _normalizedBypassDomains(routing);
 
     final blockStun = routing?.blockStun ?? true;
+    final blockStunPorts = routing?.blockStunPorts ?? false;
+    final strictIsolation = routing?.strictIsolation ?? false;
+    final ipv6Enabled = routing?.ipv6Enabled ?? false;
 
     final rules = <Map<String, dynamic>>[
       ..._baseRouteRules,
       if (blockStun) _stunRejectRule,
+      if (blockStunPorts) ..._stunPortRejectRules,
+      if (strictIsolation && !ipv6Enabled)
+        const {
+          'ip_cidr': ['::/0'],
+          'action': 'reject',
+        },
       // Слой 1 (высший приоритет): личные правила пользователя.
       ...RuleEngine.buildRouteRules(userRules),
       // Домены подписки всегда идут напрямую, чтобы обновление не ломалось через туннель.
@@ -340,9 +370,12 @@ class SingBoxRoutingBuilder {
           'outbound': 'direct',
         },
       // Автозащита локальной сети (роутер, принтеры, умный дом, AirPlay/Cast).
-      if (bypassLocal) const {'ip_is_private': true, 'outbound': 'direct'},
+      if (bypassLocal)
+        const {'ip_is_private': true, 'outbound': 'direct'}
+      else if (strictIsolation)
+        const {'ip_is_private': true, 'action': 'reject'},
       // Слой 2: активные пакеты и дополнительные инлайн-правила.
-      ...RuleEngine.buildRouteRules([...packRules, ...extraInline]),
+      ...RuleEngine.buildRouteRules([...packRules, ...effectiveExtra]),
       // Слой 2 (бинарный): локальные `.srs`-наборы.
       for (final ref in allRuleSets)
         {
@@ -397,12 +430,14 @@ class SingBoxRoutingBuilder {
     RoutingSnapshot? routing,
     List<LocalRuleSetRef> extra,
   ) {
+    final strictIsolation = routing?.strictIsolation ?? false;
     final merged = <LocalRuleSetRef>[];
     final seenTags = <String>{};
     for (final ref in [
       if (routing != null) ...routing.ruleSets,
       ...extra,
     ]) {
+      if (strictIsolation && ref.action != RuleAction.block) continue;
       if (ref.tag.isEmpty || ref.path.isEmpty) continue;
       if (seenTags.add(ref.tag)) {
         merged.add(ref);

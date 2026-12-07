@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/di/modules/captive_portal_coordinator.dart';
+import '../../../../core/di/modules/strict_isolation_coordinator.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../controllers/connection_controller.dart';
@@ -10,8 +11,9 @@ import '../models/connection_error.dart';
 /// Информационный и управляющий баннер безопасности на главном экране.
 ///
 /// Показывает:
-/// 1. Активную блокировку Kill Switch после сбоя туннеля с кнопкой разблокировки.
-/// 2. Обнаружение Wi-Fi Captive Portal с 1-тап паузой / возвратом VPN.
+/// 1. Неожиданную смену выходного IP/страны в строгой изоляции (с подтверждением).
+/// 2. Активную блокировку Kill Switch после сбоя туннеля с кнопкой разблокировки.
+/// 3. Обнаружение Wi-Fi Captive Portal с 1-тап паузой / возвратом VPN.
 class HomeProtectionBanner extends StatelessWidget {
   /// Создаёт баннер.
   const HomeProtectionBanner({super.key});
@@ -23,15 +25,22 @@ class HomeProtectionBanner extends StatelessWidget {
     final isKillSwitchHold = context.select<ConnectionController, bool>(
       (c) => c.errorCode == ConnectionError.killSwitchActive,
     );
+    StrictIsolationCoordinator? strict;
+    try {
+      strict = context.watch<StrictIsolationCoordinator>();
+    } catch (_) {}
     CaptivePortalCoordinator? captive;
     try {
       captive = context.watch<CaptivePortalCoordinator>();
     } catch (_) {}
 
+    final mismatch = strict?.ipMismatch;
+    final showMismatch = mismatch != null;
+    final showGenericKillSwitch = isKillSwitchHold && !showMismatch;
     final showCaptive = captive != null &&
         (captive.isPortalDetected || captive.isPausedForLogin);
 
-    if (!isKillSwitchHold && !showCaptive) {
+    if (!showMismatch && !showGenericKillSwitch && !showCaptive) {
       return const SizedBox.shrink();
     }
 
@@ -39,7 +48,28 @@ class HomeProtectionBanner extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
       child: Column(
         children: [
-          if (isKillSwitchHold)
+          if (showMismatch)
+            _AlertCard(
+              icon: Icons.verified_user_outlined,
+              tint: AppColors.errorFor(brightness),
+              title: l10n.strictIsolationMismatchTitle,
+              subtitle: isKillSwitchHold
+                  ? l10n.strictIsolationMismatchSubtitle(
+                      '${mismatch.previous.countryCode} (${mismatch.previous.maskedIp})',
+                      '${mismatch.current.countryCode} (${mismatch.current.maskedIp})',
+                    )
+                  : l10n.strictIsolationMismatchDisconnectedSubtitle(
+                      '${mismatch.previous.countryCode} (${mismatch.previous.maskedIp})',
+                      '${mismatch.current.countryCode} (${mismatch.current.maskedIp})',
+                    ),
+              actionLabel: l10n.strictIsolationConfirmNewExit,
+              onAction: () => strict!.confirmNewExitAndReconnect(),
+              secondaryLabel: isKillSwitchHold
+                  ? l10n.killSwitchBannerUnlockAction
+                  : l10n.strictIsolationDismissBanner,
+              onSecondary: () => strict!.dismissMismatchAndDisconnect(),
+            ),
+          if (showGenericKillSwitch)
             _AlertCard(
               icon: Icons.gpp_maybe_outlined,
               tint: AppColors.errorFor(brightness),
@@ -48,7 +78,8 @@ class HomeProtectionBanner extends StatelessWidget {
               actionLabel: l10n.killSwitchBannerUnlockAction,
               onAction: () => context.read<ConnectionController>().disconnect(),
             ),
-          if (isKillSwitchHold && showCaptive) const SizedBox(height: 8),
+          if ((showMismatch || showGenericKillSwitch) && showCaptive)
+            const SizedBox(height: 8),
           if (showCaptive) _buildCaptiveCard(context, l10n, captive),
         ],
       ),

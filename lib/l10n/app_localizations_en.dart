@@ -2423,4 +2423,117 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appsPickerGooglePlayNote =>
       'Shows installed apps with network access (Google Play compliant).';
+
+  @override
+  String get strictIsolationTooltip => 'Strict Isolation';
+
+  @override
+  String get settingsStrictIsolationTitle => 'Strict Isolation';
+
+  @override
+  String get settingsStrictIsolationSubtitleSimple =>
+      'Blocks IP, DNS, WebRTC leaks and silent IP changes';
+
+  @override
+  String get settingsStrictIsolationSubtitleAdvanced =>
+      'Global + remote-dns, LAN/STUN port block, auto Kill Switch & IP Pinning';
+
+  @override
+  String get strictIsolationStatusActive => 'Active';
+
+  @override
+  String get strictIsolationStatusOff => 'Off';
+
+  @override
+  String get strictIsolationToggleTitle => 'Strict Isolation mode';
+
+  @override
+  String get strictIsolationToggleHintSimple =>
+      'Disables bypass rules, enforces Kill Switch, and pins your exit IP';
+
+  @override
+  String get strictIsolationToggleHintAdvanced =>
+      'Global without direct bypass, 100% remote-dns, UDP STUN/TURN 3478/5349/19302-19305 reject, IPv4-only';
+
+  @override
+  String get strictIsolationBlockLanTitle => 'Block local network';
+
+  @override
+  String get strictIsolationBlockLanHint =>
+      'Blocks mDNS, SSDP, and router local DNS';
+
+  @override
+  String get strictIsolationPinIpTitle => 'Pin exit IP & country';
+
+  @override
+  String get strictIsolationPinIpHint =>
+      'Freezes traffic on unexpected IP or country changes';
+
+  @override
+  String get strictIsolationExitLabel => 'Tunnel exit';
+
+  @override
+  String get strictIsolationExitChecking => 'Checking…';
+
+  @override
+  String get strictIsolationExitUnavailable => 'Not verified';
+
+  @override
+  String get strictIsolationExitConnectHint => 'Connect VPN';
+
+  @override
+  String get strictIsolationEnvLabel => 'Environment';
+
+  @override
+  String strictIsolationEnvMatches(String offset) {
+    return 'Matches ($offset)';
+  }
+
+  @override
+  String strictIsolationEnvTzMismatch(String offset) {
+    return 'Timezone $offset differs';
+  }
+
+  @override
+  String get strictIsolationEnvLangMismatch => 'Language differs';
+
+  @override
+  String get strictIsolationEnvDatacenter => 'Datacenter IP';
+
+  @override
+  String get strictIsolationEnvResidential => 'Residential / ISP IP';
+
+  @override
+  String get strictIsolationVerifyNow => 'Verify exit now';
+
+  @override
+  String get strictIsolationNoKillSwitchTitle => 'System Kill Switch';
+
+  @override
+  String get strictIsolationNoKillSwitchValue => 'Needs system service';
+
+  @override
+  String get settingsKillSwitchForcedTitle => 'Enforced by Strict Isolation';
+
+  @override
+  String get settingsKillSwitchForcedValue => 'Active';
+
+  @override
+  String get strictIsolationMismatchTitle => 'Exit IP or country changed';
+
+  @override
+  String get strictIsolationDismissBanner => 'Dismiss notice';
+
+  @override
+  String strictIsolationMismatchSubtitle(String prev, String next) {
+    return 'Changed from $prev to $next. Strict Isolation is holding traffic until confirmed.';
+  }
+
+  @override
+  String strictIsolationMismatchDisconnectedSubtitle(String prev, String next) {
+    return 'Changed from $prev to $next. Tunnel stopped on unexpected exit change — confirm before reconnecting.';
+  }
+
+  @override
+  String get strictIsolationConfirmNewExit => 'Confirm new exit';
 }

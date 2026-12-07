@@ -56,6 +56,7 @@ func newAPI(sup *supervisor, token string, port int) http.Handler {
 	mux.HandleFunc("POST /v1/connect", a.connect)
 	mux.HandleFunc("POST /v1/reload", a.reload)
 	mux.HandleFunc("POST /v1/wake", a.wake)
+	mux.HandleFunc("POST /v1/connections/reset", a.resetConnections)
 	mux.HandleFunc("POST /v1/disconnect", a.disconnect)
 	mux.HandleFunc("POST /v1/killswitch", a.killSwitch)
 	mux.HandleFunc("POST /v1/probe", a.probe)
@@ -103,6 +104,11 @@ func (a *api) events(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) wake(w http.ResponseWriter, _ *http.Request) {
 	a.finish(w, a.sup.handleWake())
+}
+
+func (a *api) resetConnections(w http.ResponseWriter, _ *http.Request) {
+	ok := a.sup.resetConnections()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": ok})
 }
 
 func (a *api) connect(w http.ResponseWriter, r *http.Request) {

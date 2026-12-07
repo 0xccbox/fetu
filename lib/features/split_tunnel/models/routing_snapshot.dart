@@ -29,6 +29,8 @@ class RoutingSnapshot {
     this.primaryDns,
     this.fallbackDns,
     this.blockStun = true,
+    this.blockStunPorts = false,
+    this.strictIsolation = false,
     this.ipv6Enabled = false,
   });
 
@@ -70,8 +72,48 @@ class RoutingSnapshot {
   /// исключить утечку реального IP в обход прокси или в режиме selective.
   final bool blockStun;
 
+  /// Дополнительно резать стандартные UDP-порты STUN/TURN (3478, 5349, 19302-19305).
+  final bool blockStunPorts;
+
+  /// Активен ли режим строгой изоляции (запрет LAN/IPv6 и обходов).
+  final bool strictIsolation;
+
   /// Разрешено ли туннелирование IPv6 (`prefer_ipv4` вместо `ipv4_only`).
   final bool ipv6Enabled;
+
+  /// Возвращает копию снимка с указанными переопределениями.
+  RoutingSnapshot copyWith({
+    RoutingMode? mode,
+    bool? bypassLocalNetwork,
+    bool? splitDnsEnabled,
+    List<SplitRule>? userRules,
+    List<SplitRule>? packRules,
+    List<LocalRuleSetRef>? ruleSets,
+    List<String>? bypassDomains,
+    List<String>? captiveBypassDomains,
+    DnsEndpoint? primaryDns,
+    DnsEndpoint? fallbackDns,
+    bool? blockStun,
+    bool? blockStunPorts,
+    bool? strictIsolation,
+    bool? ipv6Enabled,
+  }) =>
+      RoutingSnapshot(
+        mode: mode ?? this.mode,
+        bypassLocalNetwork: bypassLocalNetwork ?? this.bypassLocalNetwork,
+        splitDnsEnabled: splitDnsEnabled ?? this.splitDnsEnabled,
+        userRules: userRules ?? this.userRules,
+        packRules: packRules ?? this.packRules,
+        ruleSets: ruleSets ?? this.ruleSets,
+        bypassDomains: bypassDomains ?? this.bypassDomains,
+        captiveBypassDomains: captiveBypassDomains ?? this.captiveBypassDomains,
+        primaryDns: primaryDns ?? this.primaryDns,
+        fallbackDns: fallbackDns ?? this.fallbackDns,
+        blockStun: blockStun ?? this.blockStun,
+        blockStunPorts: blockStunPorts ?? this.blockStunPorts,
+        strictIsolation: strictIsolation ?? this.strictIsolation,
+        ipv6Enabled: ipv6Enabled ?? this.ipv6Enabled,
+      );
 
   /// Итоговый упорядоченный список активных инлайн-правил (Слой 1 → Слой 2).
   ///

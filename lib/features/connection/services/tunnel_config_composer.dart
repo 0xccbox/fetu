@@ -5,6 +5,7 @@
 library;
 
 import '../../split_tunnel/models/routing_snapshot.dart';
+import '../../split_tunnel/models/rule_action.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
@@ -89,7 +90,13 @@ class TunnelConfigComposer {
     splitRules = routing == null
         ? (_splitRulesProvider?.call() ?? const <SplitRule>[])
         : const <SplitRule>[];
-    ruleSets = _ruleSetsProvider?.call() ?? const <LocalRuleSetRef>[];
+    final rawRuleSets = _ruleSetsProvider?.call() ?? const <LocalRuleSetRef>[];
+    ruleSets = routing != null && routing!.strictIsolation
+        ? List<LocalRuleSetRef>.unmodifiable([
+            for (final ref in rawRuleSets)
+              if (ref.action == RuleAction.block) ref,
+          ])
+        : rawRuleSets;
   }
 
   /// Генерирует конфигурацию sing-box для [node].

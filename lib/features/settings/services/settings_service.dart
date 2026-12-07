@@ -9,6 +9,7 @@ import 'package:fetu/core/storage/key_value_storage.dart';
 import '../../../core/constants/settings_constants.dart';
 import '../models/app_language_mode.dart';
 import '../models/dns_settings.dart';
+import '../models/strict_isolation_settings.dart';
 import '../models/subscription_auto_update_interval.dart';
 import '../models/ui_experience_mode.dart';
 
@@ -195,6 +196,31 @@ class SettingsService {
     if (storage == null) return;
     await storage.write(
       key: SettingsConstants.dnsSettingsStorageKey,
+      value: settings.toJsonString(),
+    );
+  }
+
+  /// Загружает настройки режима «Строгая изоляция».
+  Future<StrictIsolationSettings> loadStrictIsolationSettings() async {
+    final storage = _storage;
+    if (storage == null) return const StrictIsolationSettings();
+    try {
+      return StrictIsolationSettings.fromJsonString(
+        await storage.read(key: SettingsConstants.strictIsolationStorageKey),
+      );
+    } catch (_) {
+      return const StrictIsolationSettings();
+    }
+  }
+
+  /// Сохраняет настройки режима «Строгая изоляция».
+  Future<void> saveStrictIsolationSettings(
+    StrictIsolationSettings settings,
+  ) async {
+    final storage = _storage;
+    if (storage == null) return;
+    await storage.write(
+      key: SettingsConstants.strictIsolationStorageKey,
       value: settings.toJsonString(),
     );
   }

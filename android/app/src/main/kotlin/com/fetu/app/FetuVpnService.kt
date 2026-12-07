@@ -182,11 +182,14 @@ class FetuVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         val config = intent?.getStringExtra(EXTRA_CONFIG)
-        if (intent != null && intent.hasExtra(EXTRA_KILL_SWITCH)) {
-            setKillSwitchEnabled(
-                applicationContext,
-                intent.getBooleanExtra(EXTRA_KILL_SWITCH, false),
-            )
+        val hasKillSwitchExtra = intent?.hasExtra(EXTRA_KILL_SWITCH) == true
+        val killSwitchExtra = if (hasKillSwitchExtra) {
+            intent!!.getBooleanExtra(EXTRA_KILL_SWITCH, false)
+        } else {
+            null
+        }
+        if (killSwitchExtra != null && action != ACTION_RELOAD) {
+            setKillSwitchEnabled(applicationContext, killSwitchExtra)
         }
         applySessionFrom(intent)
 
@@ -210,8 +213,13 @@ class FetuVpnService : VpnService() {
                 promoteToForeground()
                 serviceExecutor.execute {
                     if (commandServer == null && currentStatus == "error" && tunPfd == null) {
-                        enterBlackholeHoldLocked()
-                        onError?.invoke("kill_switch_active")
+                        if (enterBlackholeHoldLocked()) {
+                            onError?.invoke("kill_switch_active")
+                        } else {
+                            stopTunnelLocked(updateToDisconnected = false)
+                            onError?.invoke("VPN_PERMISSION_DENIED")
+                            stopForegroundSafely(startId)
+                        }
                         notifications.refresh(force = true)
                     }
                 }
@@ -224,10 +232,16 @@ class FetuVpnService : VpnService() {
                 promoteToForeground()
                 serviceExecutor.execute {
                     if (commandSeq.get() != seq) return@execute
-                    enterBlackholeHoldLocked()
-                    updateStatus("error")
-                    onError?.invoke("kill_switch_active")
-                    notifications.refresh(force = true)
+                    if (enterBlackholeHoldLocked()) {
+                        updateStatus("error")
+                        onError?.invoke("kill_switch_active")
+                        notifications.refresh(force = true)
+                    } else {
+                        stopTunnelLocked(updateToDisconnected = false)
+                        updateStatus("error")
+                        onError?.invoke("VPN_PERMISSION_DENIED")
+                        stopForegroundSafely(startId)
+                    }
                 }
                 return START_STICKY
             }
@@ -264,7 +278,7 @@ class FetuVpnService : VpnService() {
                         notifyReloadOutcome(success = false, error = "superseded")
                         return@execute
                     }
-                    performReloadLocked(config)
+                    performReloadLocked(config, killSwitchExtra)
                 }
             }
 
@@ -400,8 +414,7 @@ class FetuVpnService : VpnService() {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start sing-box tunnel: ${e.javaClass.simpleName}")
             recordCoreLog("error: tunnel start failed (${e.javaClass.simpleName})")
-            if (isKillSwitchEnabled(applicationContext)) {
-                enterBlackholeHoldLocked()
+            if (isKillSwitchEnabled(applicationContext) && enterBlackholeHoldLocked()) {
                 updateStatus("error")
                 onError?.invoke("kill_switch_active")
                 notifications.refresh(force = true)
@@ -422,11 +435,21 @@ class FetuVpnService : VpnService() {
      * вернуть [lastGoodConfig], и только если и это не удалось — гасим всё.
      * Результат уходит в Dart через [onReloadResult].
      */
-    private fun performReloadLocked(configJson: String) {
+    private fun performReloadLocked(
+        configJson: String,
+        nextKillSwitch: Boolean? = null,
+    ) {
         if (commandServer == null || currentStatus != "connected") {
             // Сервис перезапущен или ядро мертво: reload превращается в полный старт.
+            val prevKS = isKillSwitchEnabled(applicationContext)
+            if (nextKillSwitch != null) {
+                setKillSwitchEnabled(applicationContext, nextKillSwitch)
+            }
             if (currentStatus == "disconnected") updateStatus("connecting")
             val started = startTunnelLocked(configJson)
+            if (!started && nextKillSwitch != null) {
+                setKillSwitchEnabled(applicationContext, prevKS)
+            }
             notifyReloadOutcome(started, if (started) null else "tunnel start failed")
             return
         }
@@ -447,6 +470,9 @@ class FetuVpnService : VpnService() {
         val error: String?
         try {
             commandServer?.startOrReloadService(configJson, OverrideOptions())
+            if (nextKillSwitch != null) {
+                setKillSwitchEnabled(applicationContext, nextKillSwitch)
+            }
             lastGoodConfig = configJson
             persistConfigLocked(configJson)
             updateStatus("connected")
@@ -476,8 +502,7 @@ class FetuVpnService : VpnService() {
             // Старый конфиг снова работает — туннель жив, сообщаем об отказе reload.
             updateStatus("connected")
             notifyReloadOutcome(success = false, error = error)
-        } else if (isKillSwitchEnabled(applicationContext)) {
-            enterBlackholeHoldLocked()
+        } else if (isKillSwitchEnabled(applicationContext) && enterBlackholeHoldLocked()) {
             updateStatus("error")
             onError?.invoke("kill_switch_active")
             notifyReloadOutcome(success = false, error = error)
@@ -530,12 +555,16 @@ class FetuVpnService : VpnService() {
      * Гасит ядро и поднимает чистую чёрную дыру TUN `0.0.0.0/0` + `::/0` без
      * исключений приложений (чтобы selective/bypass старого TUN не текли).
      */
-    private fun enterBlackholeHoldLocked() {
+    private fun enterBlackholeHoldLocked(): Boolean {
         val blackhole = TunConfigurator.establishBlackholeTun(
             vpnService = this,
             logWarn = { msg -> Log.w(TAG, msg) },
             logError = { msg, err -> Log.e(TAG, "$msg: ${err.javaClass.simpleName}") },
         )
+        if (blackhole == null) {
+            clearTunnelLocked()
+            return false
+        }
         val previous = tunPfd
         tunPfd = blackhole
         clearCoreOnlyLocked()
@@ -543,6 +572,7 @@ class FetuVpnService : VpnService() {
             previous?.close()
         } catch (_: Exception) {
         }
+        return true
     }
 
     private fun clearTunnelLocked() {

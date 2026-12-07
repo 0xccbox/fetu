@@ -4,6 +4,7 @@ import 'dart:ui' show VoidCallback;
 import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
+import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
@@ -68,7 +69,8 @@ void registerTunnelServices() {
             ProviderRouting.resolve(sl<VpnConnectionService>().routingNode)
                 ?.activeRuleSets ??
             const <LocalRuleSetRef>[],
-        killSwitchEnabled: () => sl<SettingsController>().killSwitchEnabled,
+        killSwitchEnabled: () =>
+            sl<SettingsController>().effectiveKillSwitchEnabled,
         notificationSession: (node) => TunnelNotificationPayload.encode(
           node: node,
           l10n: activeLocalizations(),
@@ -159,7 +161,8 @@ void registerTunnelServices() {
       final recovery = TunnelStartupRecovery(
         service: service,
         failover: failover,
-        killSwitchEnabled: () => sl<SettingsController>().killSwitchEnabled,
+        killSwitchEnabled: () =>
+            sl<SettingsController>().effectiveKillSwitchEnabled,
         onFailureRecorded: (nodeId, protocol) {
           if (sl.isRegistered<ServerListController>()) {
             unawaited(
@@ -265,6 +268,10 @@ void registerTunnelServices() {
                 await service.notifySystemResume();
                 if (service.currentState == ConnectionState.connected) {
                   failover.onNetworkRestored();
+                  if (sl.isRegistered<StrictIsolationCoordinator>() &&
+                      sl<StrictIsolationCoordinator>().isEnabled) {
+                    unawaited(sl<StrictIsolationCoordinator>().verifyExitIp());
+                  }
                 }
               }());
             }
@@ -298,7 +305,8 @@ void registerTunnelServices() {
     final coordinator = CaptivePortalCoordinator(
       probeService: sl<NetworkProbeService>(),
       vpnService: sl<VpnConnectionService>(),
-      killSwitchEnabled: () => sl<SettingsController>().killSwitchEnabled,
+      killSwitchEnabled: () =>
+          sl<SettingsController>().effectiveKillSwitchEnabled,
       autoPauseEnabled: () => sl<SettingsController>().captiveAutoPauseEnabled,
       // При паузе для портала ослабляем только нативный Kill Switch, не трогая настройку на диске.
       setKillSwitchEnabled: (enabled) =>

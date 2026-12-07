@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/di/modules/strict_isolation_coordinator.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../controllers/settings_controller.dart';
@@ -28,6 +29,11 @@ class _KillSwitchOptions extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final settings = context.watch<SettingsController>();
+    StrictIsolationCoordinator? strict;
+    try {
+      strict = context.watch<StrictIsolationCoordinator>();
+    } catch (_) {}
+    final ksSupported = strict?.isKillSwitchSupported ?? true;
     final hint = settings.mode == UiExperienceMode.advanced
         ? l10n.settingsKillSwitchToggleHintAdvanced
         : l10n.settingsKillSwitchToggleHintSimple;
@@ -45,6 +51,22 @@ class _KillSwitchOptions extends StatelessWidget {
           cascadeIndex: 0,
           onChanged: settings.setKillSwitch,
         ),
+        if (settings.strictIsolationEnabled)
+          PopoverTile.info(
+            icon: Icons.verified_user_outlined,
+            title: l10n.settingsKillSwitchForcedTitle,
+            value: l10n.settingsKillSwitchForcedValue,
+            highlighted: true,
+            cascadeIndex: 1,
+          ),
+        if (!ksSupported)
+          PopoverTile.info(
+            icon: Icons.gpp_maybe_outlined,
+            title: l10n.strictIsolationNoKillSwitchTitle,
+            value: l10n.strictIsolationNoKillSwitchValue,
+            highlighted: false,
+            cascadeIndex: settings.strictIsolationEnabled ? 2 : 1,
+          ),
       ],
     );
   }

@@ -237,3 +237,24 @@ func TestLogsEndpointAndSanitization(t *testing.T) {
 		t.Fatalf("expected std::error preserved in %q", line)
 	}
 }
+
+func TestAPIResetConnections(t *testing.T) {
+	handler, h := newTestAPI(t)
+	if rec := do(handler, "POST", "/v1/connections/reset", "", nil); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), `"ok":true`) {
+		t.Fatalf("expected ok:false when disconnected, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	resetCalls := 0
+	h.sup.resetConns = func(port int, secret string) bool {
+		resetCalls++
+		return port > 0 && secret != ""
+	}
+	body, _ := json.Marshal(map[string]json.RawMessage{"config": json.RawMessage(validConfig)})
+	if code := do(handler, "POST", "/v1/connect", string(body), nil).Code; code != http.StatusOK {
+		t.Fatalf("connect: %d", code)
+	}
+	rec := do(handler, "POST", "/v1/connections/reset", "", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ok":true`) || resetCalls != 1 {
+		t.Fatalf("unexpected reset response: %d %s calls=%d", rec.Code, rec.Body.String(), resetCalls)
+	}
+}

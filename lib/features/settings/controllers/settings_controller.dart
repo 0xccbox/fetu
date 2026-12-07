@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import '../../subscription/models/subscription_dns.dart';
 import '../models/app_language_mode.dart';
 import '../models/dns_settings.dart';
+import '../models/strict_isolation_settings.dart';
 import '../models/subscription_auto_update_interval.dart';
 import '../models/ui_experience_mode.dart';
 import '../services/settings_service.dart';
@@ -21,12 +22,15 @@ class SettingsController extends ChangeNotifier {
     Future<void> Function(bool enabled)? onKillSwitchApplied,
     Future<void> Function(DnsSettings settings)? onDnsApplied,
     Future<void> Function(bool enabled)? onIpv6Applied,
+    Future<void> Function(StrictIsolationSettings settings)?
+        onStrictIsolationApplied,
     void Function(bool enabled)? onAutoConnectUntrustedWifiChanged,
     SubscriptionDnsConfig? Function()? subscriptionDnsProvider,
   })  : _service = service,
         _onKillSwitchApplied = onKillSwitchApplied,
         _onDnsApplied = onDnsApplied,
         _onIpv6Applied = onIpv6Applied,
+        _onStrictIsolationApplied = onStrictIsolationApplied,
         _onAutoConnectUntrustedWifiChanged = onAutoConnectUntrustedWifiChanged,
         _subscriptionDnsProvider = subscriptionDnsProvider;
 
@@ -34,6 +38,8 @@ class SettingsController extends ChangeNotifier {
   final Future<void> Function(bool enabled)? _onKillSwitchApplied;
   final Future<void> Function(DnsSettings settings)? _onDnsApplied;
   final Future<void> Function(bool enabled)? _onIpv6Applied;
+  final Future<void> Function(StrictIsolationSettings settings)?
+      _onStrictIsolationApplied;
   final void Function(bool enabled)? _onAutoConnectUntrustedWifiChanged;
   final SubscriptionDnsConfig? Function()? _subscriptionDnsProvider;
 
@@ -53,6 +59,14 @@ class SettingsController extends ChangeNotifier {
   bool _autoConnectUntrustedWifi = false;
   bool _ipv6Enabled = false;
   DnsSettings _dnsSettings = const DnsSettings();
+  StrictIsolationSettings _strictIsolation = const StrictIsolationSettings();
+  Future<void> _securityQueue = Future<void>.value();
+
+  Future<void> _runSerializedSecurity(Future<void> Function() action) {
+    final next = _securityQueue.then((_) => action());
+    _securityQueue = next.catchError((Object _) {});
+    return next;
+  }
 
   /// Загружает сохранённые настройки при старте.
   Future<void> initialize() async {
@@ -66,6 +80,7 @@ class SettingsController extends ChangeNotifier {
     _autoConnectUntrustedWifi = await _service.loadAutoConnectUntrustedWifi();
     _ipv6Enabled = await _service.loadIpv6Enabled();
     _dnsSettings = await _service.loadDnsSettings();
+    _strictIsolation = await _service.loadStrictIsolationSettings();
     _onAutoConnectUntrustedWifiChanged?.call(_autoConnectUntrustedWifi);
     notifyListeners();
   }
@@ -100,6 +115,16 @@ class SettingsController extends ChangeNotifier {
 
   /// Текущие настройки DNS (выбранный пресет, резерв, приоритет).
   DnsSettings get dnsSettings => _dnsSettings;
+
+  /// Настройки режима «Строгая изоляция» (Lockdown).
+  StrictIsolationSettings get strictIsolationSettings => _strictIsolation;
+
+  /// Активен ли режим «Строгая изоляция».
+  bool get strictIsolationEnabled => _strictIsolation.enabled;
+
+  /// Итоговый статус Kill Switch с учётом принудительной строгой изоляции.
+  bool get effectiveKillSwitchEnabled =>
+      _killSwitchEnabled || _strictIsolation.enabled;
 
   /// Выбирал ли пользователь режим (false — показать экран выбора).
   bool get isModeSelected => _mode != null;
@@ -159,18 +184,23 @@ class SettingsController extends ChangeNotifier {
   }
 
   /// Включает или выключает Kill Switch и применяет состояние к активному туннелю.
-  Future<void> setKillSwitch(bool enabled) async {
-    _errorMessage = null;
-    _killSwitchEnabled = enabled;
-    notifyListeners();
-    try {
-      await _service.saveKillSwitch(enabled);
-      await _onKillSwitchApplied?.call(enabled);
-    } catch (e) {
-      _errorMessage = 'Не удалось сохранить Kill Switch: $e';
-      notifyListeners();
-    }
-  }
+  Future<void> setKillSwitch(bool enabled) => _runSerializedSecurity(() async {
+        _errorMessage = null;
+        final previous = _killSwitchEnabled;
+        _killSwitchEnabled = enabled;
+        notifyListeners();
+        try {
+          await _service.saveKillSwitch(enabled);
+          await _onKillSwitchApplied?.call(effectiveKillSwitchEnabled);
+        } catch (e) {
+          _killSwitchEnabled = previous;
+          try {
+            await _service.saveKillSwitch(previous);
+          } catch (_) {}
+          _errorMessage = 'Не удалось сохранить Kill Switch: $e';
+          notifyListeners();
+        }
+      });
 
   /// Включает или выключает авто-паузу при Captive Portal.
   Future<void> setCaptiveAutoPause(bool enabled) async {
@@ -239,4 +269,30 @@ class SettingsController extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Обновляет настройки режима «Строгая изоляция» и применяет политику.
+  Future<void> setStrictIsolationSettings(
+    StrictIsolationSettings settings,
+  ) =>
+      _runSerializedSecurity(() async {
+        _errorMessage = null;
+        final previous = _strictIsolation;
+        _strictIsolation = settings;
+        notifyListeners();
+        try {
+          await _service.saveStrictIsolationSettings(settings);
+          await _onStrictIsolationApplied?.call(settings);
+        } catch (e) {
+          _strictIsolation = previous;
+          try {
+            await _service.saveStrictIsolationSettings(previous);
+          } catch (_) {}
+          _errorMessage = 'Не удалось сохранить строгую изоляцию: $e';
+          notifyListeners();
+        }
+      });
+
+  /// Быстрое включение/выключение строгой изоляции.
+  Future<void> setStrictIsolationEnabled(bool enabled) =>
+      setStrictIsolationSettings(_strictIsolation.copyWith(enabled: enabled));
 }

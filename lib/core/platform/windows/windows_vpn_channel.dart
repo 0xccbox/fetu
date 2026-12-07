@@ -240,6 +240,13 @@ class WindowsVpnChannel implements VpnMethodChannel {
   Future<bool> isUnderlyingCaptivePortal() async => false;
 
   @override
+  Future<bool> resetConnections() async {
+    final clash = _clash;
+    if (_process == null || clash == null) return false;
+    return clash.resetConnections();
+  }
+
+  @override
   Future<void> onSystemSuspend() async {
     _stopMetrics(clearLast: false);
   }
