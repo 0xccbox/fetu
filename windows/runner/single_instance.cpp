@@ -1,5 +1,7 @@
 #include "single_instance.h"
 
+#include "deep_link.h"
+
 namespace {
 
 constexpr wchar_t kMutexName[] = L"Local\\com.fetu.app.SingleInstanceMutex";
@@ -60,7 +62,8 @@ bool SingleInstanceGuard::TryAcquire() {
   return true;
 }
 
-void SingleInstanceGuard::ActivateExistingWindow() const {
+void SingleInstanceGuard::ActivateExistingWindow(
+    const std::string& link) const {
   if (restore_message_ == 0) {
     return;
   }
@@ -79,6 +82,15 @@ void SingleInstanceGuard::ActivateExistingWindow() const {
   ::GetWindowThreadProcessId(hwnd, &pid);
   if (pid != 0) {
     ::AllowSetForegroundWindow(pid);
+  }
+  if (!link.empty()) {
+    COPYDATASTRUCT data = {};
+    data.dwData = deep_link::kCopyDataMagic;
+    data.cbData = static_cast<DWORD>(link.size());
+    data.lpData = const_cast<char*>(link.data());
+    DWORD_PTR ignored = 0;
+    ::SendMessageTimeoutW(hwnd, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data),
+                          SMTO_ABORTIFHUNG, 3000, &ignored);
   }
   ::PostMessageW(hwnd, restore_message_, 0, 0);
 }

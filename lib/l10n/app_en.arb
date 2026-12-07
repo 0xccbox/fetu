@@ -288,6 +288,17 @@
   "subTvIssueUnavailable": "Could not get a key for the new device. Check your connection and try again.",
   "subTvSendButton": "Send to TV",
   "subTvSendSuccess": "Subscription sent to TV",
+  "subImportLinkTitle": "Add subscription?",
+  "subImportLinkBody": "This link came from {host}. Add this subscription to Fetu?",
+  "@subImportLinkBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "subImportLinkConfirm": "Add",
+  "subImportLinkAdded": "Subscription added",
   "subTvSendUnreachable": "TV is unreachable. Make sure your phone and TV are on the same Wi-Fi network.",
   "subTvSendRejected": "The TV rejected the link. Check the URL and try again.",
   "subClipboardEmpty": "No subscription link in the clipboard",

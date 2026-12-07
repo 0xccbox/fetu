@@ -9,6 +9,8 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME} WIN32
   "autostart_windows.cpp"
   "autostart_windows.h"
+  "deep_link.cpp"
+  "deep_link.h"
   "desktop_shell.cpp"
   "desktop_shell.h"
   "flutter_window.cpp"

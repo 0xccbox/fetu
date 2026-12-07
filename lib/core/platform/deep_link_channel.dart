@@ -1,4 +1,5 @@
-/// Platform channel приёма deep-link ссылок (`fetu://tv?...`) на Android и iOS.
+/// Platform channel приёма deep-link ссылок (`fetu://tv?...`, `fetu://import?...`)
+/// на Android, iOS и Windows.
 library;
 
 import 'dart:async';
@@ -23,7 +24,8 @@ class DeepLinkChannel {
   static MethodChannel? _defaultChannel() {
     if (kIsWeb) return null;
     if (defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS) {
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.windows) {
       return const MethodChannel(channelName);
     }
     return null;

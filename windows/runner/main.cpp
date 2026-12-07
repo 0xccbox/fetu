@@ -8,6 +8,7 @@
 
 #include "flutter_window.h"
 #include "single_instance.h"
+#include "deep_link.h"
 #include "utils.h"
 
 namespace {
@@ -72,10 +73,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   // Single-instance guard before starting Dart/Hive to avoid DB lock crashes.
   SingleInstanceGuard instance_guard;
+  std::vector<std::string> command_line_arguments = GetCommandLineArguments();
+  // A browser click on Open in Fetu starts us with a etu://… argument.
+  const std::string deep_link_url = deep_link::FindLink(command_line_arguments);
   if (!instance_guard.TryAcquire()) {
-    instance_guard.ActivateExistingWindow();
+    instance_guard.ActivateExistingWindow(deep_link_url);
     return EXIT_SUCCESS;
   }
+  deep_link::RegisterProtocolForCurrentUser();
 
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
@@ -89,9 +94,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   flutter::DartProject project(L"data");
 
-  std::vector<std::string> command_line_arguments =
-      GetCommandLineArguments();
   const bool start_minimized =
+      !deep_link_url.empty() ? false :
       HasMinimizedFlag(command_line_arguments) ||
       show_command == SW_SHOWMINIMIZED ||
       show_command == SW_SHOWMINNOACTIVE ||
@@ -100,7 +104,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project, instance_guard.restore_message(),
-                       start_minimized);
+                       start_minimized, deep_link_url);
   Win32Window::Size size(kInitialWidth, kInitialHeight);
   Win32Window::Point origin = FitAndCenter(size);
   if (!window.Create(L"Fetu", origin, size)) {

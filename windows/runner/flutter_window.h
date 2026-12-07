@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "deep_link.h"
 #include "desktop_shell.h"
 #include "power_monitor.h"
 #include "tray_icon.h"
@@ -17,7 +18,8 @@ class FlutterWindow : public Win32Window {
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
   FlutterWindow(const flutter::DartProject& project,
                 UINT restore_message = 0,
-                bool start_minimized = false);
+                bool start_minimized = false,
+                std::string initial_deep_link = std::string());
   virtual ~FlutterWindow();
 
  protected:
@@ -37,6 +39,8 @@ class FlutterWindow : public Win32Window {
   flutter::DartProject project_;
   UINT restore_message_ = 0;
   bool start_minimized_ = false;
+  // etu://… the process was started with: delivered once Dart is listening.
+  std::string initial_deep_link_;
   bool start_maximized_ = false;
   bool was_maximized_ = false;
   bool restoring_bounds_ = false;
@@ -53,6 +57,9 @@ class FlutterWindow : public Win32Window {
   // System tray icon and desktop shell MethodChannel.
   std::unique_ptr<TrayIcon> tray_icon_;
   std::unique_ptr<DesktopShell> desktop_shell_;
+
+  // etu:// links from the browser (add a subscription, send to TV).
+  std::unique_ptr<DeepLinkBridge> deep_link_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
