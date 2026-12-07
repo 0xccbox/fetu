@@ -101,7 +101,7 @@ async function syncLatestRelease() {
     if (!res.ok) return;
     const rel = await res.json();
     if (!rel || !Array.isArray(rel.assets)) return;
-    const tag = rel.tag_name || "v1.0.5";
+    const tag = rel.tag_name || "v1.0.6";
     document.getElementById("releaseBadge").textContent = `${tag} · sing-box 1.14.7`;
 
     const apk = rel.assets.find((a) => a.name.endsWith(".apk"));
