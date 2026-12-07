@@ -133,12 +133,12 @@ internal class ShellChannelHandler(
     /** Обрабатывает результат системного запроса разрешения на уведомления. */
     fun onRequestPermissionsResult(requestCode: Int, grantResults: IntArray): Boolean {
         if (requestCode != NotificationPermission.REQUEST_CODE) return false
-        val pending = pendingNotificationPermissionResult ?: return true
-        pendingNotificationPermissionResult = null
         val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
         if (granted) {
             TunnelNotificationFactory.ensureChannel(activity)
         }
+        val pending = pendingNotificationPermissionResult ?: return true
+        pendingNotificationPermissionResult = null
         pending.success(granted)
         return true
     }

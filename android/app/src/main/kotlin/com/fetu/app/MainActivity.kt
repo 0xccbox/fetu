@@ -43,6 +43,7 @@ class MainActivity : FlutterActivity() {
 
     private var resumed = false
     private var lastMetricsPushAt = 0L
+    private val promptQueue = SystemPromptQueue()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,10 +60,12 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        promptQueue.onResume()
     }
 
     override fun onPause() {
         resumed = false
+        promptQueue.onPause()
         super.onPause()
     }
 
@@ -235,7 +238,16 @@ class MainActivity : FlutterActivity() {
 
                 // Фоновая живучесть (Xiaomi/Huawei/Samsung и энергосбережение).
                 "requestIgnoreBatteryOptimizations" -> {
-                    result.success(BackgroundSettingsHelper.requestIgnoreBatteryOptimizations(this))
+                    promptQueue.requestBatteryOptimization(
+                        launch = {
+                            if (isFinishing || isDestroyed) {
+                                false
+                            } else {
+                                BackgroundSettingsHelper.requestIgnoreBatteryOptimizations(this)
+                            }
+                        },
+                        deliver = { shown -> result.success(shown) },
+                    )
                 }
 
                 "isIgnoringBatteryOptimizations" -> {
@@ -315,6 +327,7 @@ class MainActivity : FlutterActivity() {
         }
         pendingPermissionResult = result
         pendingPermissionAt = SystemClock.elapsedRealtime()
+        promptQueue.onVpnPromptChanged(true)
         @Suppress("DEPRECATION")
         startActivityForResult(prepareIntent, REQUEST_VPN_PERMISSION)
     }
@@ -338,6 +351,7 @@ class MainActivity : FlutterActivity() {
         pendingConnectConfig = config
         pendingConnectResult = result
         pendingConnectAt = SystemClock.elapsedRealtime()
+        promptQueue.onVpnPromptChanged(true)
         @Suppress("DEPRECATION")
         startActivityForResult(prepareIntent, REQUEST_VPN_PERMISSION)
     }
@@ -378,12 +392,14 @@ class MainActivity : FlutterActivity() {
             )
             pendingReloadResult = null
         }
+        promptQueue.onVpnPromptChanged(pendingPermissionResult != null || pendingConnectResult != null)
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == REQUEST_VPN_PERMISSION) {
             val granted = resultCode == Activity.RESULT_OK
+            promptQueue.onVpnPromptChanged(false)
 
             pendingPermissionResult?.let { res ->
                 pendingPermissionResult = null
@@ -411,6 +427,9 @@ class MainActivity : FlutterActivity() {
         permissions: Array<out String>,
         grantResults: IntArray,
     ) {
+        if (requestCode == NotificationPermission.REQUEST_CODE) {
+            promptQueue.onNotificationPromptFinished()
+        }
         if (shell.onRequestPermissionsResult(requestCode, grantResults)) return
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
@@ -423,9 +442,12 @@ class MainActivity : FlutterActivity() {
         live: String? = null,
     ): Boolean {
         // Без разрешения на уведомления шторка VPN остаётся пустой (Android 13+).
-        // Просим его после согласия на VPN, когда системный диалог уже закрыт.
-        if (action == FetuVpnService.ACTION_CONNECT) {
+        // Просим его после согласия на VPN, когда системный диалог уже закрыт,
+        // и фиксируем окно в очереди, чтобы батарея не перекрыла запрос уведомлений.
+        if (action == FetuVpnService.ACTION_CONNECT &&
             NotificationPermission.requestIfNeeded(this)
+        ) {
+            promptQueue.onNotificationPromptStarted()
         }
         return try {
             val intent = Intent(this, FetuVpnService::class.java).apply {
@@ -467,6 +489,7 @@ class MainActivity : FlutterActivity() {
         pendingConnectResult = null
         pendingConnectConfig = null
         pendingReloadResult = null
+        promptQueue.clear()
     }
 
     override fun onDestroy() {
