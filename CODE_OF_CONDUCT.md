@@ -2,15 +2,15 @@
 
 **English** · **[Русский](CODE_OF_CONDUCT.ru.md)**
 
-This is a short set of rules for how we talk to each other around Fetu VPN: in Issues, Discussions, pull requests, and any official channel of the project.
+These are short rules for how we talk to each other around Fetu VPN: in Issues, Discussions, pull requests, and any official channel of the project.
 
-The project is run by a Muslim developer, and its spaces follow Islamic ethics (*adab*) in the Hanafi tradition. You do not have to be Muslim to take part. You only have to respect these rules.
+We value modesty, honesty, and good manners. Everyone is welcome who follows these rules.
 
 ## What we expect
 
 - **Respect and good manners.** Speak politely, even when you disagree. Kind words, patience, and modesty are the norm.
 - **Honesty.** Report bugs truthfully, do not deceive, do not pass off someone else's work as your own, and do not spread rumours.
-- **Justice to everyone.** Treat every person fairly, whatever their background or beliefs.
+- **Justice to everyone.** Treat every person fairly and keep your word.
 - **Criticise the work, not the person.** Feedback on code, ideas, and decisions is welcome. Attacking a person is not.
 - **Admit mistakes.** If you were wrong, say so and fix it.
 - **Stay on topic.** Issues and Discussions are for Fetu: bugs, features, questions, and documentation.
@@ -18,11 +18,11 @@ The project is run by a Muslim developer, and its spaces follow Islamic ethics (
 ## What is not allowed
 
 - Insults, mockery, nicknames, swearing, and obscene language.
-- Slander and backbiting (*gheebah*): spreading lies or humiliating talk about people, including other developers and providers.
+- Slander and gossip: lies or humiliating talk about people behind their backs, including other developers and providers.
 - Hatred, threats, and harassment toward anyone, in public or in private messages.
-- Sexual content, indecent images, and flirting.
-- Promoting things that contradict Islamic norms, such as alcohol, gambling, pornography, and sexual lifestyles or ideologies. These are off-topic in this project.
-- Arguments about politics, religion, or between schools of thought (*madhhabs*) and groups. Accusing others of unbelief (*takfir*) is not allowed.
+- Indecent content, immodest images, and flirting.
+- Promoting alcohol, gambling, pornography, and lifestyles or ideologies that contradict traditional family values and public decency. These are off-topic in this project.
+- Arguments about politics, faith, or between groups and movements. Declaring others unworthy or accusing them of wrongdoing in their beliefs is not allowed.
 - Publishing other people's private data (addresses, phone numbers, keys, subscription links) without their permission.
 - Using the project's spaces for scams, spam, and advertising of unrelated services.
 
