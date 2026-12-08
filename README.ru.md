@@ -15,7 +15,7 @@
 [![Релиз](https://img.shields.io/github/v/release/0xccbox/fetu?label=%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D1%8F%D1%8F&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
 [![Загрузки](https://img.shields.io/github/downloads/0xccbox/fetu/total?label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8&color=0F766E)](https://github.com/0xccbox/fetu/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/0xccbox/fetu/quality_check.yml?branch=main&label=CI)](https://github.com/0xccbox/fetu/actions/workflows/quality_check.yml)
-[![Лицензия](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-GPLv3%20%2F%20Commercial-blue)](LICENSE)
+[![Лицензия](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-GPLv3-blue)](LICENSE)
 
 [English](README.md) · **Русский** · [Сайт](https://0xccbox.github.io/fetu/) · [API провайдеров](PROVIDERS_API.md)
 
@@ -159,7 +159,7 @@
 | Тип | Протоколы |
 |---|---|
 | ⚡ **Быстрые** (UDP) | `Hysteria 2` · `TUIC` · `AmneziaWG` |
-| 🥷 **Скрытные** (TCP) | `VLESS Reality` (Vision, XHTTP / SplitHTTP, TLS Fragment) · `AnyTLS` · `NaiveProxy` · `ShadowTLS` |
+| 🥷 **Скрытные** (TCP) | `VLESS Reality` (Vision, TLS Fragment; XHTTP ядром sing-box не поддерживается) · `AnyTLS` · `NaiveProxy` · `ShadowTLS` |
 | 🧱 **Классика** | `Shadowsocks` · `VMess` · `WireGuard` |
 
 <details>
@@ -170,6 +170,19 @@
 `AmneziaWG` работает в режиме совместимости с WireGuard endpoint. `Mieru` и расширенные CPS-параметры AmneziaWG уже заложены в контракт подписок и логику failover на перспективу, но на ядре `sing-box 1.14.7` не поддерживаются и безопасно пропускаются.
 
 </details>
+
+<br />
+
+## 🧪 Экспериментальное ядро shoes (бета)
+
+В Android-сборку встроено **второе сетевое ядро — [shoes](https://github.com/cfal/shoes) v0.3.8**. Это эксперимент: Fetu находится в бета-тесте, и второе ядро активно проверяется на стабильность, скорость и совместимость.
+
+- **По умолчанию работает sing-box** — ничего не меняется, пока вы сами не переключитесь.
+- Включить эксперимент: **Настройки → Для профи → Ядро туннеля → shoes (эксперимент)**, затем переподключитесь. Обратно — тем же меню.
+- Что уже проверено: подключение и смена узлов без разрыва, правила «по приложениям» (через систему Android), Kill Switch и восстановление после сбоя ядра.
+- Ограничения: нет блокировки отдельного приложения, нет имитации браузерного отпечатка и TLS-фрагментации; недоступны AmneziaWG, Mieru и WireGuard.
+
+Об ошибках с ядром shoes сообщайте в [Issues](https://github.com/0xccbox/fetu/issues) — это помогает довести его до стабильного состояния.
 
 <br />
 
@@ -217,6 +230,6 @@ flutter test
 
 **[⬇️ Скачать](https://github.com/0xccbox/fetu/releases/latest)** · **[🌐 Сайт](https://0xccbox.github.io/fetu/)** · **[🐞 Сообщить об ошибке](https://github.com/0xccbox/fetu/issues/new/choose)**
 
-<sub>Лицензия GPLv3 / Commercial · см. [LICENSE](LICENSE)</sub>
+<sub>Лицензия GPLv3 · см. [LICENSE](LICENSE)</sub>
 
 </div>

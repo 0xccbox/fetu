@@ -15,7 +15,7 @@ Free, open-source VPN client for Android, Android TV & Windows.
 [![Release](https://img.shields.io/github/v/release/0xccbox/fetu?label=latest&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/0xccbox/fetu/total?color=0F766E)](https://github.com/0xccbox/fetu/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/0xccbox/fetu/quality_check.yml?branch=main&label=CI)](https://github.com/0xccbox/fetu/actions/workflows/quality_check.yml)
-[![License](https://img.shields.io/badge/license-GPLv3%20%2F%20Commercial-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 
 **English** · [Русский](README.ru.md) · [Website](https://0xccbox.github.io/fetu/) · [Providers API](PROVIDERS_API.md)
 
@@ -159,7 +159,7 @@ Powered by **sing-box 1.14.7**. Fetu accepts any mix of protocols from your prov
 | Type | Protocols |
 |---|---|
 | ⚡ **Fast** (UDP) | `Hysteria 2` · `TUIC` · `AmneziaWG` |
-| 🥷 **Stealth** (TCP) | `VLESS Reality` (Vision, XHTTP / SplitHTTP, TLS Fragment) · `AnyTLS` · `NaiveProxy` · `ShadowTLS` |
+| 🥷 **Stealth** (TCP) | `VLESS Reality` (Vision, TLS Fragment; XHTTP is not supported by the sing-box core) · `AnyTLS` · `NaiveProxy` · `ShadowTLS` |
 | 🧱 **Classic** | `Shadowsocks` · `VMess` · `WireGuard` |
 
 <details>
@@ -170,6 +170,19 @@ Powered by **sing-box 1.14.7**. Fetu accepts any mix of protocols from your prov
 `AmneziaWG` runs in WireGuard-endpoint compatibility mode. `Mieru` and extended AmneziaWG CPS parameters are already modeled in the subscription / failover contract for future core support and are safely skipped at runtime on `sing-box 1.14.7`.
 
 </details>
+
+<br />
+
+## 🧪 Experimental shoes core (beta)
+
+The Android build ships a **second network engine — [shoes](https://github.com/cfal/shoes) v0.3.8**. This is an experiment: Fetu is in beta, and the second core is actively being tested for stability, speed and compatibility.
+
+- **sing-box remains the default** — nothing changes until you switch manually.
+- Try the experiment: **Settings → For pros → Tunnel core → shoes (experimental)**, then reconnect. Switch back from the same menu.
+- Already verified: connecting and switching nodes without dropping the session, per-app rules (via the Android system), Kill Switch and recovery after a core crash.
+- Limitations: no per-app blocking, no browser fingerprint emulation or TLS fragmentation; AmneziaWG, Mieru and WireGuard are unavailable on it.
+
+If shoes misbehaves, please report it in [Issues](https://github.com/0xccbox/fetu/issues) — that helps make it stable.
 
 <br />
 
@@ -217,6 +230,6 @@ flutter test
 
 **[⬇️ Download](https://github.com/0xccbox/fetu/releases/latest)** · **[🌐 Website](https://0xccbox.github.io/fetu/)** · **[🐞 Report a bug](https://github.com/0xccbox/fetu/issues/new/choose)**
 
-<sub>Licensed under GPLv3 / Commercial · see [LICENSE](LICENSE)</sub>
+<sub>Licensed under GPLv3 · see [LICENSE](LICENSE)</sub>
 
 </div>
