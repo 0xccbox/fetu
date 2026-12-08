@@ -342,7 +342,9 @@ class SingBoxConfigGenerator {
     };
   }
 
-  /// Генерирует VLESS outbound (Vision / XHTTP + Reality + tls.fragment).
+  /// Генерирует VLESS outbound (Vision + Reality + tls.fragment).
+  ///
+  /// XHTTP/SplitHTTP ядром sing-box не поддерживается — см. [SingBoxTransportBuilder.isUnsupported].
   ///
   /// `tls.fragment` подтверждён в ядре sing-box 1.14.7
   /// (`OutboundTLSOptions.Fragment`, json `fragment`).
@@ -360,6 +362,15 @@ class SingBoxConfigGenerator {
       );
     }
 
+    // XHTTP/SplitHTTP — транспорт Xray, в sing-box его нет. Не подменяем его
+    // на `http` (HTTP/2): сервер такой запрос не поймёт. Канал исключается из
+    // failover, как и Mieru.
+    if (SingBoxTransportBuilder.isUnsupported(config)) {
+      throw ConfigGenerationException(
+        'XHTTP transport is not supported by the sing-box 1.14.x core',
+        protocol: node.protocol,
+      );
+    }
     final transport = SingBoxTransportBuilder.build(config);
     final reality = config['reality'];
     final realityPubKey =

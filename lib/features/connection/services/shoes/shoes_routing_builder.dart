@@ -12,7 +12,9 @@
 ///   `conditions: {network: udp}` не парсится в TUN;
 /// - путь к `.srs` должен быть **абсолютным** — в shoes он разрешается
 ///   относительно файла конфига, а конфиг идёт строкой;
-/// - активные правила для приложений требуют ядра с поддержкой `package_name`.
+/// - правил по приложениям в ядре нет: [appFilters] переводит их в фильтры
+///   `VpnService.Builder` на уровне ОС; блокировка одного приложения
+///   средствами ОС невозможна и отклоняется.
 library;
 
 import 'dart:io' show InternetAddress;
@@ -26,6 +28,7 @@ import '../../../split_tunnel/models/rule_type.dart';
 import '../../../split_tunnel/models/split_rule.dart';
 import '../../../split_tunnel/services/domain_matcher.dart';
 import '../../models/local_rule_set_ref.dart';
+import '../../models/tun_app_filters.dart';
 import '../singbox_config_generator.dart' show ConfigGenerationException;
 import 'shoes_yaml.dart';
 
@@ -258,20 +261,86 @@ abstract final class ShoesRoutingBuilder {
     ];
   }
 
-  static final _packagePattern = RegExp(r'[^,\s]');
+  /// Имя Android-пакета: минимум два сегмента через точку (`com.example.app`).
+  static final _packagePattern = RegExp(r'^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$');
+
+  /// Правила «по приложениям» как фильтры Android `VpnService.Builder`.
+  ///
+  /// shoes не видит принадлежность соединения приложению, поэтому прямые и
+  /// прокси-приложения разделяет ОС: в режимах global/smart приложения с
+  /// действием `direct` исключаются из TUN, в selective приложения с
+  /// действием `proxy` становятся единственными внутри TUN. Блокировка
+  /// одного приложения на уровне ОС невозможна — такое правило отклоняется
+  /// [ConfigGenerationException] (аналога `package_name → reject` нет).
+  ///
+  /// Сбор источников правил повторяет [buildTun]: личные правила всегда,
+  /// пакеты всегда, дополнительные правила — вне строгой изоляции.
+  static TunAppFilters appFilters({
+    RoutingSnapshot? routing,
+    List<SplitRule> splitRules = const <SplitRule>[],
+  }) {
+    final mode = routing?.mode ?? RoutingMode.global;
+    final strict = routing?.strictIsolation ?? false;
+    final include = <String>{};
+    final exclude = <String>{};
+    for (final rule in _appRules(routing, splitRules, strict)) {
+      final packages = _splitPackages(rule.pattern);
+      if (packages.isEmpty) continue;
+      switch (rule.action) {
+        case RuleAction.block:
+          throw const ConfigGenerationException(
+            'Shoes cannot block a single app on Android. '
+            'Use sing-box to keep that rule active.',
+          );
+        case RuleAction.direct:
+          // В selective прямой маршрут и так действие по умолчанию.
+          if (mode != RoutingMode.selective) exclude.addAll(packages);
+        case RuleAction.proxy:
+          // В global/smart прокси и так действие по умолчанию.
+          if (mode == RoutingMode.selective) include.addAll(packages);
+      }
+    }
+    return TunAppFilters(
+      includePackages: List.unmodifiable(include),
+      excludePackages: List.unmodifiable(exclude),
+    );
+  }
+
+  /// Активные правила приложений из тех же слоёв, что и правила [buildTun].
+  static Iterable<SplitRule> _appRules(
+    RoutingSnapshot? routing,
+    List<SplitRule> splitRules,
+    bool strict,
+  ) {
+    final userRules = routing?.userRules ?? splitRules;
+    final extraRules = routing == null
+        ? const <SplitRule>[]
+        : _extraSplitRules(routing, splitRules, strict);
+    return [
+      for (final rule in [
+        ...userRules,
+        ...?routing?.packRules,
+        ...extraRules,
+      ])
+        if (rule.enabled && rule.type == RuleType.app) rule,
+    ];
+  }
+
+  /// Шаблон правила на имена пакетов: `com.a, com.b` → отдельные имена.
+  static List<String> _splitPackages(String pattern) => [
+        for (final token in pattern.split(RegExp(r'[,\s]+')))
+          if (token.isNotEmpty && _packagePattern.hasMatch(token)) token,
+      ];
 
   /// Инлайн-правила пользователя/паков в блочной форме shoes.
+  ///
+  /// Правила приложений сюда не попадают: для shoes их применяет ОС
+  /// (см. [appFilters]), в YAML ядра их нечем выразить.
   static List<Map<String, dynamic>> _inlineRules(List<SplitRule> rules) {
     final result = <Map<String, dynamic>>[];
     for (final rule in rules) {
       if (!rule.enabled) continue;
-      if (rule.type == RuleType.app) {
-        if (!_packagePattern.hasMatch(rule.pattern)) continue;
-        throw const ConfigGenerationException(
-          'Shoes cannot apply per-app routing rules on Android. '
-          'Use sing-box to keep those rules active.',
-        );
-      }
+      if (rule.type == RuleType.app) continue;
       final expression = _expression(rule);
       if (expression == null) continue;
       if (rule.action == RuleAction.block) {

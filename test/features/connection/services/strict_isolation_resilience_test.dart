@@ -31,6 +31,8 @@ class _RecordingSpyChannel extends MockVpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) async {
     final code = throwCodeOnConnect;
     if (code != null) {
@@ -49,6 +51,8 @@ class _RecordingSpyChannel extends MockVpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) async {
     reloadKillSwitchArgs.add(killSwitchEnabled);
     if (throwOnNextReload) {

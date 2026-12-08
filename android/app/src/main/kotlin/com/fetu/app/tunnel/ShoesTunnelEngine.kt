@@ -21,8 +21,16 @@ internal class ShoesTunnelEngine(
     private val socketProtect = SocketProtect(vpnService)
     private var started = false
 
-    /** Готовит конфиг до остановки текущего ядра. Исходный YAML остаётся в хранилище без временных IP. */
-    fun prepare(config: String): Profile? {
+    /**
+     * Готовит конфиг до остановки текущего ядра. Исходный YAML остаётся в
+     * хранилище без временных IP; фильтры приложений идут рядом с профилем —
+     * TUN для них строит сервис (`VpnService.Builder`).
+     */
+    fun prepare(
+        config: String,
+        includePackages: List<String> = emptyList(),
+        excludePackages: List<String> = emptyList(),
+    ): Profile? {
         if (!DEVICE_FD_LINE.containsMatchIn(config)) {
             Log.w(TAG, "Missing TUN descriptor field")
             return null
@@ -34,7 +42,7 @@ internal class ShoesTunnelEngine(
             Log.w(TAG, "Entry address preparation failed")
             return null
         }
-        return Profile(resolved, mtu)
+        return Profile(resolved, mtu, includePackages, excludePackages)
     }
 
     /** Передаёт ядру заимствованный дескриптор. Rust дублирует его и закрывает свою копию. */
@@ -93,7 +101,12 @@ internal class ShoesTunnelEngine(
     fun isRunning(): Boolean = started && ShoesNative.isRunningOrNull()
 
     /** Конфиг с готовым адресом первого узла, пригодный для отката без повторного DNS. */
-    class Profile(private val yaml: String, val mtu: Int) {
+    class Profile(
+        private val yaml: String,
+        val mtu: Int,
+        val includePackages: List<String> = emptyList(),
+        val excludePackages: List<String> = emptyList(),
+    ) {
         /** Заменяет только поле дескриптора. Такой же текст может встретиться в пароле или пути. */
         fun withDeviceFd(fd: Int): String = DEVICE_FD_LINE.replaceFirst(yaml, fd.toString())
     }

@@ -30,6 +30,12 @@ class SingBoxExtraOutbounds {
         protocol: ProtocolType.vmess,
       );
     }
+    if (SingBoxTransportBuilder.isUnsupported(c)) {
+      throw const ConfigGenerationException(
+        'XHTTP transport is not supported by the sing-box 1.14.x core',
+        protocol: ProtocolType.vmess,
+      );
+    }
     final transport = SingBoxTransportBuilder.build(c);
     final tlsEnabled = c['tls_enabled'] == true;
     final alterId = c['alter_id'];

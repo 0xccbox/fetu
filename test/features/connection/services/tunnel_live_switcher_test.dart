@@ -185,6 +185,8 @@ class _FailingReloadChannel extends MockVpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) {
     if (failAllReloads || failNextReload) {
       failNextReload = false;

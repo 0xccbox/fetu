@@ -1,0 +1,25 @@
+# Проба 02: Hysteria2 (salamander + port hopping). Brutal/up_mbps у shoes НЕТ — только адаптивная конжестия.
+# Формат повторяет examples/quic_clients.yaml: транспорт QUIC подразумевается протоколом.
+# ВАЖНО: SNI для Hy2 задаётся в quic_settings.sni_hostname (проверено живьём: без него
+# shoes проверяет сертификат по адресу сервера и падает «certificate not valid for name»).
+- address: "127.0.0.1:10802"
+  protocol:
+    type: socks
+  rules:
+    - masks: "0.0.0.0/0"
+      action: allow
+      client_chain:
+        address: "hy2.invalid:443"
+        quic_settings:
+          sni_hostname: "hy2.invalid"
+        protocol:
+          type: hysteria2
+          password: "HY2_PASSWORD"
+          # fetu: drop-block HY2_OBFS_PASSWORD
+          obfs:
+            type: salamander
+            password: "HY2_OBFS_PASSWORD"
+          hopping:
+            ports: "443,20000-30000"
+            interval_secs: 30
+          udp_enabled: true

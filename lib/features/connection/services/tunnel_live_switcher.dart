@@ -12,11 +12,13 @@ import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
+import '../models/tun_app_filters.dart';
 import '../models/tunnel_core.dart';
 import 'cascade_relay_resolver.dart';
 import 'tunnel_config_composer.dart';
 import 'tunnel_config_router.dart';
 import 'tunnel_core_selector.dart';
+import 'tunnel_reload_with_filters.dart';
 
 /// Результат успешного live-переключения.
 typedef LiveSwitchResult = ({
@@ -97,10 +99,11 @@ class TunnelLiveSwitcher {
         tunMtu: tunMtu,
       );
       reloadAttempted = true;
-      await channel.reloadConfig(
+      await channel.reloadWithFilters(
         plan.configJson,
         coreName: plan.core.name,
         killSwitchEnabled: killSwitchEnabled,
+        appFilters: plan.appFilters,
       );
       relayResolver.setCurrent(plan.relayNode);
       return (node: plan.exitNode, candidates: ordered);
@@ -186,10 +189,11 @@ class TunnelLiveSwitcher {
         tunMtu: tunMtu,
       );
       reloadAttempted = true;
-      await channel.reloadConfig(
+      await channel.reloadWithFilters(
         config,
         coreName: selectedCore.name,
         killSwitchEnabled: killSwitchEnabled,
+        appFilters: _appFilters(selectedCore, routing, splitRules),
       );
     } catch (error) {
       if (!reloadAttempted) {
@@ -197,7 +201,7 @@ class TunnelLiveSwitcher {
       }
       var rolledBack = false;
       try {
-        await channel.reloadConfig(
+        await channel.reloadWithFilters(
           _generateConfig(
             current,
             core: selectedCore,
@@ -209,6 +213,7 @@ class TunnelLiveSwitcher {
           ),
           coreName: selectedCore.name,
           killSwitchEnabled: killSwitchEnabled,
+          appFilters: _appFilters(selectedCore, routing, splitRules),
         );
         rolledBack = true;
       } catch (_) {
@@ -294,7 +299,7 @@ class TunnelLiveSwitcher {
     final node = previousNode;
     if (node == null) return false;
     try {
-      await channel.reloadConfig(
+      await channel.reloadWithFilters(
         _generateConfig(
           node,
           core: core,
@@ -306,6 +311,7 @@ class TunnelLiveSwitcher {
         ),
         coreName: core.name,
         killSwitchEnabled: killSwitchEnabled,
+        appFilters: _appFilters(core, routing, splitRules),
       );
       return true;
     } catch (_) {
@@ -370,10 +376,11 @@ class TunnelLiveSwitcher {
       );
     }
 
-    await channel.reloadConfig(
+    await channel.reloadWithFilters(
       configJson,
       coreName: core.name,
       killSwitchEnabled: killSwitchEnabled,
+      appFilters: config.appFilters,
     );
     config.markApplied(configJson);
     return (
@@ -411,10 +418,11 @@ class TunnelLiveSwitcher {
       if (resetConnectionsOnUnchanged) {
         final resetOk = await channel.resetConnections();
         if (!resetOk) {
-          await channel.reloadConfig(
+          await channel.reloadWithFilters(
             configJson,
             coreName: core.name,
             killSwitchEnabled: killSwitchEnabled,
+            appFilters: config.appFilters,
           );
           config.markApplied(configJson);
           return true;
@@ -422,10 +430,11 @@ class TunnelLiveSwitcher {
       }
       return false;
     }
-    await channel.reloadConfig(
+    await channel.reloadWithFilters(
       configJson,
       coreName: core.name,
       killSwitchEnabled: killSwitchEnabled,
+      appFilters: config.appFilters,
     );
     config.markApplied(configJson);
     return true;
@@ -466,5 +475,18 @@ class TunnelLiveSwitcher {
         routing: routing,
         relayNode: relayNode,
         tunMtu: tunMtu,
+      );
+
+  /// Фильтры приложений для reload на ядре [core] (в YAML shoes их нет —
+  /// применяет ОС, поэтому фильтры идут отдельно от конфига).
+  static TunAppFilters _appFilters(
+    TunnelCore core,
+    RoutingSnapshot? routing,
+    List<SplitRule> splitRules,
+  ) =>
+      TunnelConfigRouter.appFilters(
+        core: core,
+        routing: routing,
+        splitRules: splitRules,
       );
 }

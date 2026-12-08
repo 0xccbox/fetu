@@ -10,8 +10,10 @@ import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
+import '../models/tun_app_filters.dart';
 import '../models/tunnel_core.dart';
 import 'shoes/shoes_config_generator.dart';
+import 'shoes/shoes_routing_builder.dart';
 import 'singbox_config_generator.dart';
 import 'tunnel_core_selector.dart';
 
@@ -72,6 +74,26 @@ abstract final class TunnelConfigRouter {
       TunnelCore.shoes => ShoesConfigGenerator.canGenerate(
           node,
           relayNode: relayNode,
+        ),
+    };
+  }
+
+  /// Фильтры приложений Android для конфигурации на ядре [core].
+  ///
+  /// sing-box применяет правила приложений внутри ядра — фильтры пусты.
+  /// shoes — через `VpnService.Builder` (см. `ShoesRoutingBuilder.appFilters`);
+  /// блокирующее правило приложения бросает [ConfigGenerationException].
+  static TunAppFilters appFilters({
+    TunnelCore? core,
+    RoutingSnapshot? routing,
+    List<SplitRule> splitRules = const <SplitRule>[],
+  }) {
+    final effective = core ?? TunnelCoreSelector.current;
+    return switch (effective) {
+      TunnelCore.singBox => const TunAppFilters(),
+      TunnelCore.shoes => ShoesRoutingBuilder.appFilters(
+          routing: routing,
+          splitRules: splitRules,
         ),
     };
   }

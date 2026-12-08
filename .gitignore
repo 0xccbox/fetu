@@ -104,15 +104,20 @@ lcov.info
 *.lock
 pubspec.lock
 
-# Внутренние документы и правила для разработки (не публикуются)
-docs/
+# Внутренние документы и правила для разработки (не публикуются; исключения — публичные схемы для PROVIDERS_API.md)
+/docs/*
+!/docs/schemas/
+!/docs/examples/
+!/docs/reference/
+/docs/reference/*
+!/docs/reference/CABINET_API.md
+!/docs/reference/ФОРМАТ_КАБИНЕТА.md
 AGENTS.md
 CLAUDE.md
 GEMINI.md
 
 # --- Внутренние файлы: не публиковать ---
 # Документация, планы, отчёты
-/docs/
 /doc/
 /notes/
 /plans/

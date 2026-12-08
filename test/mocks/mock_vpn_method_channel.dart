@@ -14,6 +14,8 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   String? _lastError;
   String? _currentConfig;
   String? _currentCore;
+  List<String> _lastIncludePackages = const <String>[];
+  List<String> _lastExcludePackages = const <String>[];
 
   /// Сколько раз вызывался reloadConfig (для проверок в тестах).
   int reloadCalls = 0;
@@ -54,6 +56,8 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) async {
     if (_isConnected) {
       throw PlatformException(
@@ -70,6 +74,8 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     _lastError = null;
     _currentConfig = configJson;
     _currentCore = coreName;
+    _lastIncludePackages = List.unmodifiable(includePackages);
+    _lastExcludePackages = List.unmodifiable(excludePackages);
 
     // Симуляция подключения
     _statusController.add(NativeVpnStatus.connecting);
@@ -103,6 +109,8 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) async {
     if (!_isConnected) {
       throw PlatformException(
@@ -117,6 +125,8 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     // Zero-Drop Live Reload: конфигурация меняется, статус не трогаем.
     _currentConfig = configJson;
     _currentCore = coreName;
+    _lastIncludePackages = List.unmodifiable(includePackages);
+    _lastExcludePackages = List.unmodifiable(excludePackages);
     reloadCalls++;
   }
 
@@ -244,4 +254,13 @@ class MockVpnMethodChannel implements VpnMethodChannel {
 
   /// Получает текущую конфигурацию (для проверки в тестах)
   String? get currentConfig => _currentConfig;
+
+  /// Последние фильтры приложений, переданные в connect/reload.
+  List<String> get lastIncludePackages => _lastIncludePackages;
+
+  /// Последние исключённые из VPN приложения.
+  List<String> get lastExcludePackages => _lastExcludePackages;
+
+  /// Ядро последнего connect/reload (для проверок в тестах).
+  String? get currentCore => _currentCore;
 }

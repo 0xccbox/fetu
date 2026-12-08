@@ -216,7 +216,7 @@ Fetu понимает два формата подписки:
 | `amneziawg` | UDP | 1-й эшелон | `client_private_key`, `server_public_key`, `local_address`, `jc`, `jmin`, `jmax`, `s1`, `s2`, `h1`–`h4`, `i1`–`i5` |
 | `vless` | TCP | 2-й эшелон, стелс | `uuid`, `flow`, `transport`, `path`, `host`, `service_name`, `tls_sni`, `utls_fingerprint`, `tls_fragment`; с блоком `reality` работает как **VLESS Reality** |
 | `anytls` | TCP | Стелс | `password`, `tls_sni`, `idle_session_check_interval`, `idle_session_timeout`, `min_idle_session` |
-| `naive` | TCP (HTTP/2 + TLS) | 3-й эшелон | `username`, `password`, `tls_sni` |
+| `naive` | TCP (HTTPS-прокси / TLS) | 3-й эшелон | `username`, `password`, `tls_sni` (в текущем `libbox` работает как `type: http` + TLS без padding-камуфляжа) |
 | `mieru` | TCP | 4-й эшелон | `username`, `password`, `transport` |
 | `tuic` | UDP / QUIC | Скорость | `uuid`, `password`, `congestion_control`, `udp_relay_mode`, `zero_rtt_handshake` |
 | `shadowtls` | TCP | Стелс | `shadowtls_password`, `shadowtls_version`, `tls_sni` |
@@ -664,7 +664,7 @@ sha256sum unblock.srs
 | `announcements[]` | `id`, `type` (`info`, `warning`, `critical`), `title`, `message`, `action_label`, `action_url`, `dismissible`, `expires_at` |
 | `provider_custom_cards[]` | `id`, `title`, `subtitle`, `copy_value`, `action_url` (например, реферальные программы) |
 | `node_badges_catalog` | Объект `id → { label, icon }` для бейджей узлов (`gaming`, `streaming`, ...) |
-| `developer_meta` | Диагностика для расширенного режима: `config_generated_ms`, `backend_node`, `ab_test_group`, `recommended_ui_mode` (`simple` / `advanced` / `auto`), `diagnostic_webhook` |
+| `developer_meta` | Диагностика для расширенного режима: `config_generated_ms`, `backend_node`, `ab_test_group`, `recommended_ui_mode` (`simple` / `advanced` / `auto`); `diagnostic_webhook` (зарезервировано, отправка отключена) |
 
 ---
 

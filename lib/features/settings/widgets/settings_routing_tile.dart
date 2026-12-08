@@ -24,10 +24,9 @@ class SettingsRoutingTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final split = context
         .select<SplitTunnelController, ({RoutingMode mode, int exceptions})>(
-      (s) => (
-        mode: s.mode,
-        exceptions: s.appRules.length + s.userRules.length,
-      ),
+      // App-правила уже входят в userRules — иначе правило приложения
+      // считается в сводке дважды.
+      (s) => (mode: s.mode, exceptions: s.userRules.length),
     );
     final strict = context
         .select<SettingsController, bool>((s) => s.strictIsolationEnabled);

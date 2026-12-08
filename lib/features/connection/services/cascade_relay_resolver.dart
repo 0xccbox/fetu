@@ -8,6 +8,7 @@ import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
+import '../models/tun_app_filters.dart';
 import '../models/tunnel_core.dart';
 import 'singbox_config_generator.dart';
 import 'tunnel_config_router.dart';
@@ -21,6 +22,7 @@ class RelayConnectionPlan {
     required this.configJson,
     this.core = TunnelCore.singBox,
     this.relayNode,
+    this.appFilters = const TunAppFilters(),
   });
 
   /// Выбранный выходной узел.
@@ -34,6 +36,9 @@ class RelayConnectionPlan {
 
   /// Ядро, которому нужно передать этот конфиг.
   final TunnelCore core;
+
+  /// Фильтры приложений Android (`VpnService.Builder`) для этого плана.
+  final TunAppFilters appFilters;
 }
 
 /// Управляет кандидатами входных каскадов и историей отказавших релеев.
@@ -88,6 +93,13 @@ class CascadeRelayResolver {
     TunnelCore? core,
   }) {
     final selectedCore = core ?? TunnelCoreSelector.current;
+    // Фильтры приложений не зависят от узла — считаем один раз до перебора
+    // кандидатов; блокирующее правило приложения отклоняет весь план.
+    final appFilters = TunnelConfigRouter.appFilters(
+      core: selectedCore,
+      routing: routing,
+      splitRules: splitRules,
+    );
     final relaysToTry = _relayCandidates.isEmpty
         ? const <ServerNode?>[null]
         : <ServerNode?>[..._relayCandidates];
@@ -110,6 +122,7 @@ class CascadeRelayResolver {
             relayNode: relay,
             configJson: configJson,
             core: selectedCore,
+            appFilters: appFilters,
           );
         } on ConfigGenerationException catch (e) {
           lastError = e;
@@ -144,6 +157,12 @@ class CascadeRelayResolver {
     TunnelCore? core,
   }) {
     final selectedCore = core ?? TunnelCoreSelector.current;
+    // Узел независим от фильтров приложений — считаем до подбора релея.
+    final appFilters = TunnelConfigRouter.appFilters(
+      core: selectedCore,
+      routing: routing,
+      splitRules: splitRules,
+    );
     while (true) {
       final relay = nextBackupRelay(core: selectedCore);
       if (relay == null) return null;
@@ -162,6 +181,7 @@ class CascadeRelayResolver {
           relayNode: relay,
           configJson: configJson,
           core: selectedCore,
+          appFilters: appFilters,
         );
       } on ConfigGenerationException {
         markFailed(relay);
@@ -225,6 +245,8 @@ class CascadeRelayResolver {
         plan.configJson,
         coreName: plan.core.name,
         killSwitchEnabled: killSwitchEnabled,
+        includePackages: plan.appFilters.includePackages,
+        excludePackages: plan.appFilters.excludePackages,
       );
       return plan.exitNode;
     } on VpnChannelException catch (e) {
@@ -247,6 +269,8 @@ class CascadeRelayResolver {
             next.configJson,
             coreName: next.core.name,
             killSwitchEnabled: killSwitchEnabled,
+            includePackages: next.appFilters.includePackages,
+            excludePackages: next.appFilters.excludePackages,
           );
           setCurrent(next.relayNode);
           return next.exitNode;
@@ -306,6 +330,8 @@ class CascadeRelayResolver {
           plan.configJson,
           coreName: plan.core.name,
           killSwitchEnabled: killSwitchEnabled,
+          includePackages: plan.appFilters.includePackages,
+          excludePackages: plan.appFilters.excludePackages,
         );
         setCurrent(plan.relayNode);
         return true;

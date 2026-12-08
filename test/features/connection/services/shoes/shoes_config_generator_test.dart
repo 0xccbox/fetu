@@ -476,56 +476,99 @@ void main() {
       );
     });
 
-    test('effective Android app policies prevent shoes config generation', () {
-      const perApp = SplitRule(
-        id: 'private-app',
+    test('app rules move to Android package filters, block is rejected', () {
+      const appDirect = SplitRule(
+        id: 'app-1',
         type: RuleType.app,
         pattern: 'com.example.app',
-        action: RuleAction.block,
+        action: RuleAction.direct,
       );
-      final unsupported = throwsA(
-        isA<ConfigGenerationException>().having(
-          (error) => error.message,
-          'message',
-          allOf(contains('per-app'), contains('sing-box')),
-        ),
+      const appProxy = SplitRule(
+        id: 'app-2',
+        type: RuleType.app,
+        pattern: 'org.example.two, org.example.three',
+        action: RuleAction.proxy,
       );
+      // YAML больше не содержит правил приложений — их применяет ОС
+      // (VpnService.Builder), поэтому генерация проходит без исключения.
       expect(
-        () => ShoesConfigGenerator.generate(node, splitRules: const [perApp]),
-        unsupported,
-      );
-      expect(
-        () => ShoesConfigGenerator.generate(
-          node,
-          routing: const RoutingSnapshot(userRules: [perApp]),
-        ),
-        unsupported,
-      );
-      expect(
-        () => ShoesConfigGenerator.generate(
-          node,
-          routing: RoutingSnapshot(
-            mode: RoutingMode.selective,
-            packRules: [perApp.copyWith(action: RuleAction.proxy)],
-          ),
-        ),
-        unsupported,
-      );
-      expect(
-        () => ShoesConfigGenerator.generate(
-          node,
-          routing: const RoutingSnapshot(mode: RoutingMode.smart),
-          splitRules: [perApp.copyWith(action: RuleAction.direct)],
-        ),
-        unsupported,
-      );
-      expect(
-        () => ShoesConfigGenerator.generate(
-          node,
-          routing: const RoutingSnapshot(strictIsolation: true),
-          splitRules: [perApp.copyWith(action: RuleAction.direct)],
-        ),
+        () =>
+            ShoesConfigGenerator.generate(node, splitRules: const [appDirect]),
         returnsNormally,
+      );
+      // global: direct-приложения исключаются из TUN, proxy — по умолчанию.
+      final global = TunnelConfigRouter.appFilters(
+        core: TunnelCore.shoes,
+        splitRules: const [appDirect, appProxy],
+      );
+      expect(global.excludePackages, ['com.example.app']);
+      expect(global.includePackages, isEmpty);
+      // selective: proxy-приложения — единственные внутри TUN, direct — по умолчанию.
+      final selective = TunnelConfigRouter.appFilters(
+        core: TunnelCore.shoes,
+        routing: const RoutingSnapshot(mode: RoutingMode.selective),
+        splitRules: const [appDirect, appProxy],
+      );
+      expect(
+        selective.includePackages,
+        containsAll(['org.example.two', 'org.example.three']),
+      );
+      expect(selective.excludePackages, isEmpty);
+      // Блокировку одного приложения ОС не выражает — честный отказ.
+      expect(
+        () => TunnelConfigRouter.appFilters(
+          core: TunnelCore.shoes,
+          splitRules: const [
+            SplitRule(
+              id: 'app-3',
+              type: RuleType.app,
+              pattern: 'com.example.blocked',
+              action: RuleAction.block,
+            ),
+          ],
+        ),
+        throwsA(isA<ConfigGenerationException>()),
+      );
+      // Мусорные шаблоны не превращаются в пакеты.
+      final junk = TunnelConfigRouter.appFilters(
+        core: TunnelCore.shoes,
+        splitRules: const [
+          SplitRule(
+            id: 'app-4',
+            type: RuleType.app,
+            pattern: 'not a package',
+            action: RuleAction.direct,
+          ),
+        ],
+      );
+      expect(junk, isEmpty);
+      // Строгая изоляция: дополнительные app-правила игнорируются
+      // (изоляция важнее исключения приложения из TUN), личные — активны.
+      expect(
+        TunnelConfigRouter.appFilters(
+          core: TunnelCore.shoes,
+          routing: const RoutingSnapshot(strictIsolation: true),
+          splitRules: const [appDirect],
+        ),
+        isEmpty,
+      );
+      expect(
+        TunnelConfigRouter.appFilters(
+          core: TunnelCore.shoes,
+          routing: const RoutingSnapshot(
+            strictIsolation: true,
+            userRules: [appDirect],
+          ),
+        ).excludePackages,
+        ['com.example.app'],
+      );
+      // У sing-box правила приложений применяет ядро — фильтры не нужны.
+      expect(
+        TunnelConfigRouter.appFilters(
+          core: TunnelCore.singBox,
+          splitRules: const [appDirect],
+        ),
+        isEmpty,
       );
     });
 

@@ -251,19 +251,16 @@ void main() {
       expect(tun['auto_route'], isTrue);
     });
 
-    test('vlessReality с XHTTP, uTLS и TLS fragment', () {
+    test('vlessReality с uTLS и TLS fragment (Vision, без транспорта)', () {
       const realityNode = ServerNode(
         id: 'reality-1',
-        name: 'Reality XHTTP',
+        name: 'Reality Vision',
         countryCode: 'NL',
         address: '1.2.3.7',
         protocol: ProtocolType.vlessReality,
         config: {
           'port': 443,
           'uuid': 'uuid-x',
-          'transport': 'xhttp',
-          'path': '/split',
-          'host': 'cdn.example.com',
           'tls_fragment': true,
           'utls_fingerprint': 'chrome',
           'reality': {
@@ -280,18 +277,53 @@ void main() {
           .cast<Map<String, dynamic>>()
           .first;
       final tls = proxy['tls'] as Map<String, dynamic>;
-      final transport = proxy['transport'] as Map<String, dynamic>;
 
       expect(proxy['type'], 'vless');
-      expect(proxy.containsKey('flow'), isFalse);
-      expect(transport, {
-        'type': 'http',
-        'path': '/split',
-        'host': ['cdn.example.com'],
-      });
+      expect(proxy['flow'], 'xtls-rprx-vision');
+      expect(proxy.containsKey('transport'), isFalse);
       expect(tls['fragment'], isTrue);
       expect(tls['utls'], {'enabled': true, 'fingerprint': 'chrome'});
       expect((tls['reality'] as Map<String, dynamic>)['enabled'], isTrue);
+    });
+
+    test('XHTTP/SplitHTTP не поддерживается ядром — генерация запрещена', () {
+      for (final transport in ['xhttp', 'splithttp', 'XHTTP']) {
+        final xhttpNode = ServerNode(
+          id: 'reality-xhttp',
+          name: 'Reality XHTTP',
+          countryCode: 'NL',
+          address: '1.2.3.7',
+          protocol: ProtocolType.vlessReality,
+          config: {
+            'port': 443,
+            'uuid': 'uuid-x',
+            'transport': transport,
+            'path': '/split',
+            'host': 'cdn.example.com',
+            'reality': const {'public_key': 'PubKey', 'short_id': '6ba8'},
+          },
+        );
+
+        expect(
+          () => SingBoxConfigGenerator.generate(xhttpNode),
+          throwsA(isA<ConfigGenerationException>()),
+          reason: 'sing-box не имеет XHTTP; подмена на http ломает соединение',
+        );
+        expect(SingBoxConfigGenerator.canGenerate(xhttpNode), isFalse);
+      }
+    });
+
+    test('VMess с XHTTP тоже отвергается', () {
+      const vmessNode = ServerNode(
+        id: 'vmess-xhttp',
+        name: 'VMess XHTTP',
+        countryCode: 'DE',
+        address: '1.2.3.9',
+        protocol: ProtocolType.vmess,
+        config: {'port': 443, 'uuid': 'u', 'transport': 'xhttp'},
+      );
+
+      expect(SingBoxConfigGenerator.canGenerate(vmessNode), isFalse);
     });
 
     test('wireguard генерирует endpoint, а amneziaWg с CPS бросает исключение',
@@ -504,7 +536,7 @@ void main() {
         config: {
           'port': 443,
           'uuid': 'uuid-mh',
-          'transport': 'xhttp',
+          'transport': 'h2',
           'host': ['a.example.com', 'b.example.com'],
           'utls_fingerprint': 123,
           'reality': {

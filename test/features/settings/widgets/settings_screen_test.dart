@@ -19,10 +19,13 @@ import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/settings/widgets/background_protection_rows.dart';
 import 'package:fetu/features/settings/widgets/settings_card.dart';
+import 'package:fetu/features/settings/widgets/settings_routing_tile.dart';
 import 'package:fetu/features/settings/widgets/settings_value_pill.dart';
 import 'package:fetu/features/settings/widgets/shell_access_rows.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
+import 'package:fetu/features/split_tunnel/models/rule_action.dart';
+import 'package:fetu/features/split_tunnel/models/rule_type.dart';
 import 'package:fetu/features/split_tunnel/widgets/routing_screen.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -450,6 +453,33 @@ void main() {
       await tester.tap(find.text('Автозапуск'));
       await tester.pumpAndSettle();
       expect(calls, contains('openVendorAutostartSettings'));
+    });
+  });
+
+  group('SettingsRoutingTile', () {
+    testWidgets(
+        'считает исключения по одному разу (app-правила уже в userRules)',
+        (tester) async {
+      final env = await _Env.create();
+      addTearDown(() => env.split.dispose());
+      await env.split.initialize();
+      await env.split.setAppRule('com.android.chrome', RuleAction.direct);
+      await env.split.addRule(
+        type: RuleType.domainSuffix,
+        pattern: 'vk.com',
+        action: RuleAction.direct,
+      );
+
+      await tester.pumpWidget(
+        env.app(
+          const Scaffold(
+            body: SettingsCard(child: SettingsRoutingTile()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Исключений: 2'), findsOneWidget);
     });
   });
 }

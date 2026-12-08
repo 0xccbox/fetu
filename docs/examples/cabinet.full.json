@@ -1,0 +1,233 @@
+{
+  "version": 2,
+  "name": "MyVPN",
+  "description": "Быстрый и безопасный VPN",
+  "expire_at": "2027-12-31T23:59:59Z",
+  "update": {
+    "url": "https://sub.myvpn.example/sub/AbCdEf0123456789",
+    "interval": 3600
+  },
+  "nodes": [
+    {
+      "id": "nl-1",
+      "name": "Нидерланды #1",
+      "country": "NL",
+      "city": "Amsterdam",
+      "domains": [
+        { "address": "nl1.myvpn.example", "priority": 1, "type": "domain", "status": "active" }
+      ],
+      "protocols": [
+        { "type": "hysteria2", "port": 443, "priority": 1, "password": "example-hy2-password" }
+      ]
+    },
+    {
+      "id": "wl-ru-1",
+      "name": "Белый список #1",
+      "country": "RU",
+      "city": "Moscow",
+      "domains": [
+        { "address": "wl1.myvpn.example", "priority": 1, "type": "domain", "status": "active" }
+      ],
+      "protocols": [
+        { "type": "hysteria2", "port": 443, "priority": 1, "password": "example-wl1-password" }
+      ]
+    },
+    {
+      "id": "wl-ru-2",
+      "name": "Белый список #2",
+      "country": "RU",
+      "city": "Saint Petersburg",
+      "domains": [
+        { "address": "wl2.myvpn.example", "priority": 1, "type": "domain", "status": "active" }
+      ],
+      "protocols": [
+        { "type": "hysteria2", "port": 443, "priority": 1, "password": "example-wl2-password" }
+      ]
+    }
+  ],
+  "cabinet": {
+    "schema": 1,
+    "title": { "ru": "Pro Unlimited", "en": "Pro Unlimited" },
+    "status": {
+      "code": "active",
+      "label": { "ru": "Активен", "en": "Active" },
+      "tone": "success"
+    },
+    "expire_at": "2027-12-31T23:59:59Z",
+    "metrics": [
+      {
+        "id": "traffic",
+        "type": "traffic",
+        "used_bytes": 48318382080,
+        "limit_bytes": 1073741824000,
+        "reset_at": "2027-01-01T00:00:00Z"
+      },
+      { "id": "devices", "type": "devices", "used": 2, "limit": 5 },
+      {
+        "id": "paid-until",
+        "type": "date",
+        "label": { "ru": "Оплачено до", "en": "Paid until" },
+        "icon": "calendar",
+        "value": "2027-12-31T23:59:59Z"
+      },
+      {
+        "id": "balance",
+        "type": "text",
+        "label": { "ru": "Баланс", "en": "Balance" },
+        "icon": "wallet",
+        "value": "450 ₽"
+      },
+      {
+        "id": "magic",
+        "type": "traffic",
+        "label": { "ru": "Волшебные серверы", "en": "Magic servers" },
+        "icon": "magic",
+        "hint": {
+          "ru": "Для серверов обхода белых списков",
+          "en": "For whitelist-bypass servers"
+        },
+        "used_bytes": 3221225472,
+        "limit_bytes": 10737418240,
+        "reset_at": "2027-01-01T00:00:00Z",
+        "node_ids": ["wl-ru-1", "wl-ru-2"]
+      },
+      {
+        "id": "referral",
+        "type": "text",
+        "label": { "ru": "Промокод друга", "en": "Friend promo code" },
+        "icon": "gift",
+        "tone": "info",
+        "value": "FRIEND123",
+        "copy_value": "FRIEND123"
+      }
+    ],
+    "messages": [
+      {
+        "id": "welcome-2027",
+        "placement": "home",
+        "tone": "info",
+        "title": { "ru": "MyVPN — надёжная защита", "en": "MyVPN — reliable protection" },
+        "text": {
+          "ru": "Сервис в бета-тесте. Если что-то не работает — обновите подписку в меню.",
+          "en": "The service is in beta. If something does not work, refresh the subscription in the menu."
+        },
+        "dismissible": true,
+        "action": {
+          "label": { "ru": "Кабинет", "en": "Account" },
+          "url": "https://myvpn.example/cabinet"
+        }
+      },
+      {
+        "id": "maintenance-2027-12",
+        "placement": ["home", "profile"],
+        "tone": "warning",
+        "title": { "ru": "Плановые работы", "en": "Scheduled maintenance" },
+        "text": {
+          "ru": "10 декабря с 03:00 до 04:00 (МСК) соединение может прерваться на несколько минут.\nПриложение переподключится само.",
+          "en": "On December 10 from 03:00 to 04:00 (MSK) the connection may drop for a few minutes.\nThe app will reconnect on its own."
+        },
+        "dismissible": true,
+        "expires_at": "2027-12-11T00:00:00Z",
+        "action": {
+          "label": { "ru": "Подробнее", "en": "Details" },
+          "url": "https://t.me/myvpn_news/42"
+        }
+      },
+      {
+        "id": "profile-tip",
+        "placement": "profile",
+        "tone": "success",
+        "text": "Добавьте ТВ в разделе «Устройства»: ключ выдаётся за пару секунд."
+      }
+    ],
+    "links": [
+      {
+        "id": "site",
+        "group": "cabinet",
+        "icon": "site",
+        "label": { "ru": "Веб-кабинет", "en": "Web account" },
+        "subtitle": { "ru": "Подписка, продление, поддержка", "en": "Subscription, renewal, support" },
+        "url": "https://myvpn.example/cabinet"
+      },
+      {
+        "id": "bot",
+        "group": "cabinet",
+        "icon": "bot",
+        "label": { "ru": "Telegram-бот", "en": "Telegram bot" },
+        "subtitle": { "ru": "Управление подпиской в мессенджере", "en": "Manage your subscription in Telegram" },
+        "url": "https://t.me/myvpn_bot"
+      },
+      {
+        "id": "support",
+        "group": "support",
+        "icon": "support",
+        "label": { "ru": "Поддержка", "en": "Support" },
+        "url": "https://t.me/myvpn_support"
+      },
+      {
+        "id": "faq",
+        "group": "support",
+        "icon": "faq",
+        "label": { "ru": "Вопросы и ответы", "en": "FAQ" },
+        "url": "https://myvpn.example/faq"
+      },
+      {
+        "id": "channel",
+        "group": "social",
+        "icon": "telegram",
+        "label": "Telegram",
+        "url": "https://t.me/myvpn_news"
+      },
+      {
+        "id": "vk",
+        "group": "social",
+        "icon": "vk",
+        "label": "VK",
+        "url": "https://vk.com/myvpn"
+      },
+      {
+        "id": "terms",
+        "group": "docs",
+        "icon": "terms",
+        "label": { "ru": "Условия использования", "en": "Terms of use" },
+        "url": "https://myvpn.example/terms"
+      },
+      {
+        "id": "status",
+        "group": "other",
+        "icon": "info",
+        "label": { "ru": "Статус сервиса", "en": "Service status" },
+        "subtitle": { "ru": "Сторонний сайт: откроется после подтверждения", "en": "Third-party site: opens after confirmation" },
+        "url": "https://status.example.net/myvpn"
+      }
+    ],
+    "actions": [
+      {
+        "id": "renew",
+        "type": "open_url",
+        "style": "primary",
+        "icon": "renew",
+        "label": { "ru": "Продлить", "en": "Renew" },
+        "url": "https://myvpn.example/pay"
+      },
+      {
+        "id": "devices",
+        "type": "api",
+        "capability": "devices.list",
+        "icon": "devices",
+        "label": { "ru": "Устройства", "en": "Devices" }
+      },
+      {
+        "id": "gift",
+        "type": "open_url",
+        "icon": "gift",
+        "label": { "ru": "Пригласить друга", "en": "Invite a friend" },
+        "url": "https://t.me/myvpn_bot?start=ref"
+      }
+    ],
+    "api": {
+      "base_url": "https://sub.myvpn.example/cabinet/v1",
+      "capabilities": ["devices.list", "devices.rename", "devices.remove", "devices.issue"]
+    }
+  }
+}

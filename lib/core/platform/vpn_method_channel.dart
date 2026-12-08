@@ -14,71 +14,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../constants/protocol_constants.dart';
+import 'native_vpn_models.dart';
 
-/// Исключение платформенного канала VPN.
-class VpnChannelException implements Exception {
-  final String message;
-  final String? code;
-  final dynamic details;
-
-  const VpnChannelException(this.message, {this.code, this.details});
-
-  @override
-  String toString() => 'VpnChannelException: $message (code: $code)';
-}
-
-/// Статус VPN-подключения из нативного слоя.
-enum NativeVpnStatus {
-  disconnected,
-  connecting,
-  connected,
-  disconnecting,
-  error;
-
-  factory NativeVpnStatus.fromString(String value) {
-    return switch (value) {
-      'disconnected' => NativeVpnStatus.disconnected,
-      'connecting' => NativeVpnStatus.connecting,
-      'connected' => NativeVpnStatus.connected,
-      'disconnecting' => NativeVpnStatus.disconnecting,
-      'error' => NativeVpnStatus.error,
-      _ => NativeVpnStatus.disconnected,
-    };
-  }
-}
-
-/// Метрики VPN-подключения из нативного слоя.
-class NativeVpnMetrics {
-  final int uploadBytes;
-  final int downloadBytes;
-  final int uploadSpeed; // bytes/sec
-  final int downloadSpeed; // bytes/sec
-  final int ping; // ms
-  final int? durationSeconds;
-  final DateTime timestamp;
-
-  const NativeVpnMetrics({
-    required this.uploadBytes,
-    required this.downloadBytes,
-    required this.uploadSpeed,
-    required this.downloadSpeed,
-    required this.ping,
-    this.durationSeconds,
-    required this.timestamp,
-  });
-
-  factory NativeVpnMetrics.fromMap(Map<dynamic, dynamic> map) {
-    return NativeVpnMetrics(
-      uploadBytes: (map['uploadBytes'] as num?)?.toInt() ?? 0,
-      downloadBytes: (map['downloadBytes'] as num?)?.toInt() ?? 0,
-      uploadSpeed: (map['uploadSpeed'] as num?)?.toInt() ?? 0,
-      downloadSpeed: (map['downloadSpeed'] as num?)?.toInt() ?? 0,
-      ping: (map['ping'] as num?)?.toInt() ?? 0,
-      durationSeconds: (map['durationSeconds'] as num?)?.toInt(),
-      timestamp: DateTime.now(),
-    );
-  }
-}
+export 'native_vpn_models.dart';
 
 /// Platform channel для VPN операций.
 ///
@@ -189,7 +127,9 @@ class VpnMethodChannel {
   /// Подключается к VPN с указанной конфигурацией ядра.
   ///
   /// [configJson] — JSON-строка sing-box (по умолчанию) или YAML-строка
-  /// ядра [coreName].
+  /// ядра [coreName]. [includePackages]/[excludePackages] — фильтры
+  /// приложений Android для ядра shoes (их применяет ОС); для sing-box
+  /// не передаются.
   ///
   /// Ответ может включать ожидание системного диалога VPN-разрешения;
   /// таймаут страхует от потерянного результата диалога (иначе операция
@@ -200,6 +140,8 @@ class VpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) async {
     try {
       _validateConfig(configJson, coreName);
@@ -208,6 +150,8 @@ class VpnMethodChannel {
         'config': configJson,
         'core': coreName,
         if (killSwitchEnabled != null) 'killSwitch': killSwitchEnabled,
+        if (includePackages.isNotEmpty) 'includePackages': includePackages,
+        if (excludePackages.isNotEmpty) 'excludePackages': excludePackages,
       }).timeout(ProtocolConstants.nativeConnectTimeout);
     } on TimeoutException {
       throw const VpnChannelException(
@@ -265,12 +209,17 @@ class VpnMethodChannel {
   /// по реальному результату reload.
   ///
   /// [configJson] — JSON-строка с полной конфигурацией sing-box.
+  /// [includePackages]/[excludePackages] — фильтры приложений Android для
+  /// ядра shoes; передаются при каждом reload, чтобы смена правил «по
+  /// приложениям» переустанавливала TUN с новыми фильтрами.
   ///
   /// Throws: [VpnChannelException] если перезагрузка не удалась.
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) async {
     try {
       _validateConfig(configJson, coreName);
@@ -279,6 +228,8 @@ class VpnMethodChannel {
         'config': configJson,
         'core': coreName,
         if (killSwitchEnabled != null) 'killSwitch': killSwitchEnabled,
+        if (includePackages.isNotEmpty) 'includePackages': includePackages,
+        if (excludePackages.isNotEmpty) 'excludePackages': excludePackages,
       }).timeout(ProtocolConstants.liveReloadTimeout);
     } on TimeoutException {
       throw const VpnChannelException(

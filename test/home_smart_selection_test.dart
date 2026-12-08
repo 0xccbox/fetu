@@ -617,6 +617,8 @@ class _HoldReloadChannel extends MockVpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) async {
     final gate = Completer<void>();
     _pendingReload = gate;

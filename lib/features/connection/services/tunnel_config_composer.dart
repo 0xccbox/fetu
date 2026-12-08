@@ -9,6 +9,7 @@ import '../../split_tunnel/models/rule_action.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
+import '../models/tun_app_filters.dart';
 import '../models/tunnel_core.dart';
 import 'tunnel_config_router.dart';
 import 'tunnel_core_selector.dart';
@@ -77,11 +78,23 @@ class TunnelConfigComposer {
 
   String? _lastAppliedConfigJson;
 
+  /// Фильтры приложений последнего применённого конфига.
+  ///
+  /// Правила «по приложениям» не меняют YAML shoes (их применяет ОС),
+  /// поэтому смену правил отслеживаем рядом с конфигом, иначе live-reload
+  /// посчитает конфиг «неизменным» и фильтры не дойдут до ядра.
+  TunAppFilters? _lastAppliedFilters;
+
   /// Совпадает ли [configJson] с последней применённой в ядре конфигурацией.
-  bool isUnchanged(String configJson) => _lastAppliedConfigJson == configJson;
+  bool isUnchanged(String configJson) =>
+      _lastAppliedConfigJson == configJson &&
+      (_lastAppliedFilters == null || _lastAppliedFilters == appFilters);
 
   /// Фиксирует [configJson] как применённый в активном туннеле.
-  void markApplied(String configJson) => _lastAppliedConfigJson = configJson;
+  void markApplied(String configJson) {
+    _lastAppliedConfigJson = configJson;
+    _lastAppliedFilters = appFilters;
+  }
 
   /// Генерирует и запоминает снимок конфигурации для [node] (без броска).
   void markNodeApplied(
@@ -96,13 +109,17 @@ class TunnelConfigComposer {
         relayNode: relayNode,
         tunMtu: tunMtu,
       );
+      _lastAppliedFilters = appFilters;
     } on Object {
       // Игнорируем ошибку сборки снимка; следующий reload выполнится штатно.
     }
   }
 
   /// Сбрасывает снимок применённой конфигурации (при отключении/сбое).
-  void resetApplied() => _lastAppliedConfigJson = null;
+  void resetApplied() {
+    _lastAppliedConfigJson = null;
+    _lastAppliedFilters = null;
+  }
 
   /// Обновляет снимок из провайдеров перед генерацией конфига.
   ///
@@ -141,5 +158,15 @@ class TunnelConfigComposer {
         routing: routing,
         relayNode: relayNode,
         tunMtu: tunMtu,
+      );
+
+  /// Фильтры приложений Android для текущего снимка правил.
+  ///
+  /// Правила «по приложениям» не входят в YAML shoes — их применяет ОС,
+  /// поэтому нативный слой получает их вместе с конфигом.
+  TunAppFilters get appFilters => TunnelConfigRouter.appFilters(
+        core: core,
+        routing: routing,
+        splitRules: splitRules,
       );
 }

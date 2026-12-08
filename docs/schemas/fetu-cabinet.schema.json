@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fetu/schemas/fetu-cabinet.schema.json",
+  "title": "Fetu cabinet (schema 1)",
+  "description": "Блок `cabinet` JSON-подписки Fetu v2: дашборд профиля провайдера. Схема описывает ДОПУСТИМЫЕ значения; приложение молча отбрасывает отдельные неверные элементы, а не всю подписку. Подробности: docs/reference/ФОРМАТ_КАБИНЕТА.md.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "schema": {
+      "description": "Версия схемы блока. Сейчас 1; по умолчанию 1.",
+      "type": "integer",
+      "minimum": 1,
+      "default": 1
+    },
+    "title": {
+      "description": "Заголовок плашки профиля (название тарифа или устройства). До 60 символов.",
+      "$ref": "#/$defs/LocalizedText60"
+    },
+    "status": {
+      "description": "Статус аккаунта: строка-код или объект. Нужен хотя бы code или label.",
+      "oneOf": [
+        { "$ref": "#/$defs/StatusCode" },
+        { "$ref": "#/$defs/Status" }
+      ]
+    },
+    "expire_at": {
+      "description": "Дата окончания подписки, ISO 8601 (например 2027-12-31T23:59:59Z).",
+      "type": "string",
+      "format": "date-time"
+    },
+    "metrics": {
+      "description": "Плитки дашборда: трафик, устройства, дата, произвольный текст. Не больше 8; неверные отбрасываются.",
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/Metric" }
+    },
+    "messages": {
+      "description": "Сообщения провайдера для главного экрана и/или профиля. Не больше 5.",
+      "type": "array",
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/Message" }
+    },
+    "links": {
+      "description": "Ярлыки-ссылки (кабинет, бот, поддержка, соцсети, документы). Не больше 16; дубли адресов объединяются.",
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/Link" }
+    },
+    "actions": {
+      "description": "Кнопки дашборда: открыть ссылку (open_url) или вызвать Cabinet API (api). Не больше 6.",
+      "type": "array",
+      "maxItems": 6,
+      "items": { "$ref": "#/$defs/Action" }
+    },
+    "api": {
+      "description": "Объявление необязательного Cabinet API (управление устройствами). Адрес обязан быть на домене подписки.",
+      "$ref": "#/$defs/Api"
+    }
+  },
+  "$defs": {
+    "LocalizedText60": {
+      "description": "Текст до 60 символов: строка или объект «язык → строка».",
+      "oneOf": [
+        { "type": "string", "minLength": 1, "maxLength": 60 },
+        { "$ref": "#/$defs/LocalizedMap60" }
+      ]
+    },
+    "LocalizedText120": {
+      "description": "Текст до 120 символов: строка или объект «язык → строка».",
+      "oneOf": [
+        { "type": "string", "minLength": 1, "maxLength": 120 },
+        { "$ref": "#/$defs/LocalizedMap120" }
+      ]
+    },
+    "LocalizedText600": {
+      "description": "Текст до 600 символов (допустимы переводы строк \\n): строка или объект «язык → строка».",
+      "oneOf": [
+        { "type": "string", "minLength": 1, "maxLength": 600 },
+        { "$ref": "#/$defs/LocalizedMap600" }
+      ]
+    },
+    "LocalizedMap60": {
+      "description": "Объект «код языка → текст». Ключи: ru, en, pt-br; `*` — для любого языка. До 12 языков.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 12,
+      "propertyNames": { "pattern": "^([a-z]{2,3}([-_][a-z0-9]{2,8})?|\\*|default)$" },
+      "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 60 }
+    },
+    "LocalizedMap120": {
+      "description": "Объект «код языка → текст» (до 120 символов).",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 12,
+      "propertyNames": { "pattern": "^([a-z]{2,3}([-_][a-z0-9]{2,8})?|\\*|default)$" },
+      "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 120 }
+    },
+    "LocalizedMap600": {
+      "description": "Объект «код языка → текст» (до 600 символов).",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 12,
+      "propertyNames": { "pattern": "^([a-z]{2,3}([-_][a-z0-9]{2,8})?|\\*|default)$" },
+      "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 600 }
+    },
+    "Id": {
+      "description": "Идентификатор: латиница, цифры, символы _ - . : ; до 64 символов; уникален в своём массиве.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_.:\\-]+$"
+    },
+    "IconName": {
+      "description": "Имя иконки из каталога приложения. Неизвестное имя превращается в нейтральную иконку.",
+      "type": "string",
+      "maxLength": 32,
+      "examples": [
+        "site", "website", "cabinet", "account", "bot", "support", "chat", "faq", "mail", "phone",
+        "telegram", "vk", "discord", "whatsapp", "facebook", "youtube", "instagram", "x", "github",
+        "doc", "terms", "privacy", "gift", "referral", "wallet", "balance", "card", "pay", "renew",
+        "devices", "traffic", "calendar", "date", "shield", "star", "info", "download", "tv", "key", "magic", "whitelist"
+      ]
+    },
+    "Tone": {
+      "description": "Тон оформления; цвет подбирает приложение. Hex-цвета не принимаются.",
+      "type": "string",
+      "enum": ["neutral", "info", "success", "warning", "danger"]
+    },
+    "SafeUrl": {
+      "description": "Безопасная ссылка: https://публичный-домен/… (без логина, IP, localhost, внутренних зон) или tg://resolve?… / tg://join?…; до 2048 символов. Чужие домены открываются только после подтверждения пользователем.",
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^(https://[^\\s/@]+(/\\S*)?|tg://(resolve|join)\\?\\S+)$"
+    },
+    "StatusCode": {
+      "description": "Код статуса: active, trial, expired, suspended и т.д. Латиница, до 64 символов.",
+      "$ref": "#/$defs/Id"
+    },
+    "Status": {
+      "type": "object",
+      "description": "Статус аккаунта. Нужен хотя бы code или label.",
+      "anyOf": [{ "required": ["code"] }, { "required": ["label"] }],
+      "properties": {
+        "code": {
+          "description": "Машинный код статуса (active, trial, limited, expired, disabled…). Определяет тон по умолчанию.",
+          "$ref": "#/$defs/Id"
+        },
+        "label": {
+          "description": "Подпись статуса для пользователя (до 60 символов). Для известных кодов можно не указывать.",
+          "$ref": "#/$defs/LocalizedText60"
+        },
+        "tone": {
+          "description": "Тон статуса. Если не указан или неизвестен — выводится из code.",
+          "$ref": "#/$defs/Tone"
+        }
+      }
+    },
+    "Metric": {
+      "description": "Плитка дашборда. Тип определяет набор полей; плитка с неизвестным type отбрасывается.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "id": { "description": "Идентификатор плитки. Если не указан — <type>-<номер>.", "$ref": "#/$defs/Id" },
+        "type": {
+          "description": "Тип плитки: traffic — трафик, devices — устройства, date — дата, text — произвольный текст.",
+          "type": "string",
+          "enum": ["traffic", "devices", "date", "text"]
+        },
+        "label": { "description": "Подпись плитки (до 60 символов).", "$ref": "#/$defs/LocalizedText60" },
+        "icon": { "description": "Иконка плитки из каталога.", "$ref": "#/$defs/IconName" },
+        "tone": { "description": "Тон значения плитки. По умолчанию neutral.", "$ref": "#/$defs/Tone" },
+        "hint": { "description": "Короткое пояснение под плиткой (до 120 символов), для любой плитки. Например «Для серверов обхода белых списков».", "$ref": "#/$defs/LocalizedText120" }
+      },
+      "oneOf": [
+        {
+          "description": "Трафик.",
+          "properties": {
+            "type": { "const": "traffic" },
+            "used_bytes": { "description": "Использовано байт (>= 0).", "type": "integer", "minimum": 0 },
+            "limit_bytes": { "description": "Лимит в байтах; 0 — безлимит.", "type": "integer", "minimum": 0 },
+            "reset_at": { "description": "Дата сброса счётчика, ISO 8601.", "type": "string", "format": "date-time" },
+            "node_ids": {
+              "description": "Необязательно. К каким узлам подписки (nodes[].id) относится этот лимит трафика (белые списки, «волшебные серверы»). Справочная привязка для справки/будущих функций: на отображение не влияет, плитка показывается только в профиле. До 50 id.",
+              "type": "array",
+              "maxItems": 50,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/Id" }
+            }
+          }
+        },
+        {
+          "description": "Устройства.",
+          "properties": {
+            "type": { "const": "devices" },
+            "used": { "description": "Занято устройств (>= 0).", "type": "integer", "minimum": 0 },
+            "limit": { "description": "Лимит устройств; 0 — без лимита.", "type": "integer", "minimum": 0 }
+          }
+        },
+        {
+          "description": "Дата.",
+          "required": ["value"],
+          "properties": {
+            "type": { "const": "date" },
+            "value": { "description": "Дата, ISO 8601. Обязательна, иначе плитка отбрасывается.", "type": "string", "format": "date-time" }
+          }
+        },
+        {
+          "description": "Произвольный текст (например, баланс или промокод).",
+          "required": ["value"],
+          "properties": {
+            "type": { "const": "text" },
+            "value": { "description": "Значение (до 120 символов). Обязательно, иначе плитка отбрасывается.", "$ref": "#/$defs/LocalizedText120" },
+            "copy_value": { "description": "Что копируется по нажатию (до 120 символов), например реферальный код.", "type": "string", "maxLength": 120 }
+          }
+        }
+      ]
+    },
+    "Message": {
+      "description": "Сообщение провайдера. Нужен хотя бы title или text.",
+      "type": "object",
+      "anyOf": [{ "required": ["title"] }, { "required": ["text"] }, { "required": ["message"] }],
+      "properties": {
+        "id": { "description": "Идентификатор сообщения; по нему пользователь скрывает его. Для нового сообщения берите новый id.", "$ref": "#/$defs/Id" },
+        "title": { "description": "Заголовок (до 60 символов).", "$ref": "#/$defs/LocalizedText60" },
+        "text": { "description": "Текст сообщения (до 600 символов, переводы строк \\n разрешены). Без HTML и Markdown.", "$ref": "#/$defs/LocalizedText600" },
+        "message": { "description": "Синоним поля text (если text не указан).", "$ref": "#/$defs/LocalizedText600" },
+        "tone": { "description": "Тон оформления. По умолчанию info.", "$ref": "#/$defs/Tone" },
+        "placement": {
+          "description": "Где показывать: home — главный экран, profile — профиль. Строка или массив; по умолчанию оба места.",
+          "oneOf": [
+            { "type": "string", "enum": ["home", "profile"] },
+            { "type": "array", "maxItems": 2, "items": { "type": "string", "enum": ["home", "profile"] } }
+          ]
+        },
+        "dismissible": { "description": "Можно ли скрыть сообщение. По умолчанию true.", "type": "boolean", "default": true },
+        "expires_at": { "description": "Дата, после которой сообщение не показывается, ISO 8601.", "type": "string", "format": "date-time" },
+        "action": {
+          "description": "Кнопка-ссылка внутри сообщения. Если ссылка небезопасна — отбрасывается только кнопка.",
+          "type": "object",
+          "required": ["label", "url"],
+          "properties": {
+            "label": { "description": "Подпись кнопки (до 60 символов).", "$ref": "#/$defs/LocalizedText60" },
+            "url": { "description": "Адрес (безопасная ссылка).", "$ref": "#/$defs/SafeUrl" }
+          }
+        }
+      }
+    },
+    "Link": {
+      "description": "Ярлык-ссылка. Без label или с небезопасным url ярлык отбрасывается.",
+      "type": "object",
+      "required": ["label", "url"],
+      "properties": {
+        "id": { "description": "Идентификатор ярлыка. По умолчанию link-<номер>.", "$ref": "#/$defs/Id" },
+        "label": { "description": "Подпись ярлыка (до 60 символов).", "$ref": "#/$defs/LocalizedText60" },
+        "subtitle": { "description": "Подзаголовок (до 120 символов).", "$ref": "#/$defs/LocalizedText120" },
+        "icon": { "description": "Иконка ярлыка из каталога.", "$ref": "#/$defs/IconName" },
+        "group": {
+          "description": "Группа в профиле. Если не указана — выводится из иконки.",
+          "type": "string",
+          "enum": ["cabinet", "support", "social", "docs", "other"]
+        },
+        "url": { "description": "Адрес ярлыка (безопасная ссылка).", "$ref": "#/$defs/SafeUrl" }
+      }
+    },
+    "Action": {
+      "description": "Кнопка дашборда. open_url требует url, api — capability.",
+      "type": "object",
+      "required": ["type", "label"],
+      "properties": {
+        "id": { "description": "Идентификатор кнопки. По умолчанию action-<номер>.", "$ref": "#/$defs/Id" },
+        "type": { "description": "open_url — открыть ссылку во внешнем браузере; api — управление через Cabinet API.", "type": "string", "enum": ["open_url", "api"] },
+        "label": { "description": "Подпись кнопки (до 60 символов).", "$ref": "#/$defs/LocalizedText60" },
+        "icon": { "description": "Иконка кнопки из каталога.", "$ref": "#/$defs/IconName" },
+        "style": { "description": "primary — акцентная кнопка; иначе обычная.", "type": "string", "enum": ["primary", "default"] },
+        "url": { "description": "Адрес для open_url (безопасная ссылка).", "$ref": "#/$defs/SafeUrl" },
+        "capability": {
+          "description": "Возможность Cabinet API для типа api.",
+          "type": "string",
+          "enum": ["devices.list", "devices.rename", "devices.remove", "devices.issue"]
+        }
+      },
+      "oneOf": [
+        { "properties": { "type": { "const": "open_url" } }, "required": ["url"] },
+        { "properties": { "type": { "const": "api" } }, "required": ["capability"] }
+      ]
+    },
+    "Api": {
+      "type": "object",
+      "required": ["base_url", "capabilities"],
+      "properties": {
+        "base_url": {
+          "description": "Базовый адрес Cabinet API: https, домен той же площадки, что и ссылка подписки, без ?query и #fragment, без IP и не-ASCII доменов.",
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^https://[^\\s/@?#]+(/[^\\s?#]*)?$"
+        },
+        "capabilities": {
+          "description": "Что умеет ваш сервер. Пустой список — блок игнорируется.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["devices.list", "devices.rename", "devices.remove", "devices.issue"] }
+        },
+        "token": {
+          "description": "Персональный токен API (8–512 символов). Если не указан — используется токен из ссылки подписки.",
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9._~+/=\\-]+$"
+        }
+      }
+    }
+  }
+}

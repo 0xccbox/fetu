@@ -31,10 +31,15 @@ class TunnelCoreCapabilities {
   /// Умеет ли ядро заменить конфиг без разрыва туннеля (Zero-Drop).
   final bool supportsHotReload;
 
-  /// Отдаёт ли ядро счётчики байт (скорость в UI).
+  /// Умеет ли ядро (или ОС вокруг него) отдавать счётчики байт для UI.
+  ///
+  /// sing-box — через FFI; shoes — через статистику UID приложения
+  /// (`ShoesTrafficStats`), с честными нулями там, где ОС её не отдаёт.
   final bool supportsTrafficStats;
 
-  /// Правила «по приложениям» на уровне ядра (иначе — только через ОС).
+  /// Правила «по приложениям»: у sing-box — внутри ядра, у shoes — через
+  /// `VpnService.Builder` (прямые/прокси-приложения разделяет ОС).
+  /// Блокировку одного приложения shoes не поддерживает.
   final bool supportsPerAppRules;
 
   /// Отпечаток браузера для TLS-клиента (uTLS; критично для Reality).
@@ -61,14 +66,15 @@ enum TunnelCore {
   /// shoes — второе ядро только для Android, включается флагом разработчика.
   ///
   /// Возможности сверены с исходниками v0.3.8 (см. план и `docs/reference/`):
-  /// нет reload в FFI, нет статистики, нет правил по приложениям, нет
-  /// uTLS-отпечатка и TLS-фрагментации, нет AmneziaWG и Mieru.
+  /// нет reload в FFI, нет uTLS-отпечатка и TLS-фрагментации, нет AmneziaWG
+  /// и Mieru. Правила по приложениям применяет ОС (`VpnService.Builder`),
+  /// счётчики — через статистику UID приложения.
   shoes(
     capabilities: TunnelCoreCapabilities(
       protocols: _shoesProtocols,
       supportsHotReload: false,
-      supportsTrafficStats: false,
-      supportsPerAppRules: false,
+      supportsTrafficStats: true,
+      supportsPerAppRules: true,
       supportsBrowserFingerprint: false,
       supportsTlsFragmentation: false,
     ),

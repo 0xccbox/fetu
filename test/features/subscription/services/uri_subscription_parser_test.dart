@@ -70,23 +70,19 @@ void main() {
         {'enabled': true, 'fingerprint': 'chrome'},
       );
 
-      final xhttpConfig = jsonDecode(
-        SingBoxConfigGenerator.generate(sub.nodes[1].toServerNode()),
-      ) as Map<String, dynamic>;
-      final xhttpProxy = (xhttpConfig['outbounds'] as List<dynamic>)
-          .cast<Map<String, dynamic>>()
-          .first;
-      expect(xhttpProxy.containsKey('flow'), isFalse);
-      expect(xhttpProxy['transport'], {
-        'type': 'http',
-        'path': '/xhttp',
-        'host': ['cdn.apple.com'],
-      });
+      // XHTTP — транспорт Xray: узел парсится и сохраняется в подписке,
+      // но sing-box его не поддерживает, поэтому конфиг не генерируется
+      // (канал исключается из failover, остаётся Vision).
+      final xhttpNode = sub.nodes[1].toServerNode();
+      expect(xhttpNode.config['transport'], 'xhttp');
+      expect(xhttpNode.config['path'], '/xhttp');
+      expect(xhttpNode.config['utls_fingerprint'], 'safari');
+      expect(xhttpNode.config['tls_fragment'], isTrue);
+      expect(SingBoxConfigGenerator.canGenerate(xhttpNode), isFalse);
       expect(
-        (xhttpProxy['tls'] as Map<String, dynamic>)['utls'],
-        {'enabled': true, 'fingerprint': 'safari'},
+        () => SingBoxConfigGenerator.generate(xhttpNode),
+        throwsA(isA<ConfigGenerationException>()),
       );
-      expect((xhttpProxy['tls'] as Map<String, dynamic>)['fragment'], isTrue);
     });
 
     test(
@@ -138,6 +134,26 @@ void main() {
 
       expect(proxy['username'], 'user:name');
       expect(proxy['password'], 'p@ss:1');
+    });
+
+    test('hy2: параметры, склеенные без &, не теряют obfs и obfs-password', () {
+      // Дефект провайдера: `obfs=salamander` склеен с `obfs-password=…`
+      // без разделителя `&` — раньше пароль обфускации терялся молча.
+      const raw =
+          'hysteria2://glued-pass@ru.example.com:443?sni=ru.example.com&obfs=salamanderobfs-password=gluedsecret&insecure=1#RU-Glued';
+
+      final sub = UriSubscriptionParser.tryParse(raw)!;
+      expect(sub.nodes, hasLength(1));
+
+      final node = sub.nodes.single.toServerNode();
+      expect(node.protocol, ProtocolType.hysteria2);
+      final config = jsonDecode(SingBoxConfigGenerator.generate(node))
+          as Map<String, dynamic>;
+      final proxy = (config['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      expect(proxy['obfs'], {'type': 'salamander', 'password': 'gluedsecret'});
+      expect((proxy['tls'] as Map<String, dynamic>)['insecure'], isTrue);
     });
 
     test('убирает flow=none и не навязывает Vision для обычного VLESS+TLS', () {
