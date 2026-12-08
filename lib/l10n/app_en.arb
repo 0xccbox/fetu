@@ -913,5 +913,11 @@
   "cabinetDevicePickReplace": "All plan slots are taken. Pick the device whose slot the new one will take",
   "cabinetDeviceReplace": "Replace",
   "cabinetTrafficLeft": "{amount} left",
-  "cabinetQuotaExhausted": "Limit reached"
+  "cabinetQuotaExhausted": "Limit reached",
+  "settingsTunnelCoreTitle": "Tunnel core (developer)",
+  "settingsTunnelCoreSubtitle": "Which engine encrypts traffic. sing-box by default. The change applies on the next connection.",
+  "settingsTunnelCoreSingBox": "sing-box (default)",
+  "settingsTunnelCoreShoes": "shoes (experimental)",
+  "settingsTunnelCoreShoesHint": "No speed stats, no per-app rules, some protocols unavailable",
+  "settingsTunnelCoreRestartNeeded": "Reconnect to switch the core"
 }

@@ -84,6 +84,7 @@ class TunnelSwitchCoordinator {
       routing: _config.routing,
       tunMtu: _tunMtu(),
       killSwitchEnabled: _killSwitchEnabled(),
+      core: _config.core,
     );
     if (!switched) {
       if (recovering) _status.cancelRecovery();
@@ -142,6 +143,7 @@ class TunnelSwitchCoordinator {
         previousRelays: prevRelays,
         previousRelay: prevRelay,
         killSwitchEnabled: _killSwitchEnabled(),
+        core: _config.core,
       ),
     );
   }
@@ -173,6 +175,7 @@ class TunnelSwitchCoordinator {
         tunMtu: _tunMtu(),
         forceReload: forceReload,
         killSwitchEnabled: _killSwitchEnabled(),
+        core: _config.core,
       ),
     );
   }

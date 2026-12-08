@@ -170,3 +170,6 @@ release-assets/
 
 # Internal developer docs (not published)
 /ARCHITECTURE.md
+
+# Second tunnel core (shoes): build artifact, never committed
+android/app/libs/shoes/

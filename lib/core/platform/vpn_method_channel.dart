@@ -10,6 +10,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../constants/protocol_constants.dart';
@@ -83,8 +84,13 @@ class NativeVpnMetrics {
 ///
 /// Использует единственный канал 'com.fetu.app/method_channel' для всех операций.
 /// Регистрирует обработчик нативных событий через setMethodCallHandler.
+///
+/// Получает конфигурацию и её ядро от сервиса подключения.
 class VpnMethodChannel {
   static const _channel = MethodChannel('com.fetu.app/method_channel');
+
+  /// Имя ядра по умолчанию — sing-box.
+  static const String defaultCoreName = 'singBox';
 
   /// Stream контроллер для событий статуса VPN.
   final _statusController = StreamController<NativeVpnStatus>.broadcast();
@@ -180,9 +186,10 @@ class VpnMethodChannel {
     }
   }
 
-  /// Подключается к VPN с указанной sing-box конфигурацией.
+  /// Подключается к VPN с указанной конфигурацией ядра.
   ///
-  /// [configJson] — JSON-строка с полной конфигурацией sing-box.
+  /// [configJson] — JSON-строка sing-box (по умолчанию) или YAML-строка
+  /// ядра [coreName].
   ///
   /// Ответ может включать ожидание системного диалога VPN-разрешения;
   /// таймаут страхует от потерянного результата диалога (иначе операция
@@ -192,20 +199,16 @@ class VpnMethodChannel {
   Future<void> connect(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = defaultCoreName,
   }) async {
     try {
-      // Валидируем JSON перед отправкой
-      final _ = jsonDecode(configJson);
+      _validateConfig(configJson, coreName);
 
       await _channel.invokeMethod<void>('connect', {
         'config': configJson,
+        'core': coreName,
         if (killSwitchEnabled != null) 'killSwitch': killSwitchEnabled,
       }).timeout(ProtocolConstants.nativeConnectTimeout);
-    } on FormatException catch (e) {
-      throw VpnChannelException(
-        'Invalid JSON configuration: ${e.message}',
-        code: 'INVALID_CONFIG',
-      );
     } on TimeoutException {
       throw const VpnChannelException(
         'VPN connect timed out (permission dialog lost?)',
@@ -216,6 +219,21 @@ class VpnMethodChannel {
         'Failed to connect VPN: ${e.message}',
         code: e.code,
         details: e.details,
+      );
+    }
+  }
+
+  /// Проверяет конфиг до отправки: JSON — только для sing-box.
+  ///
+  /// У другого ядра свой формат (YAML), его проверяет само ядро.
+  static void _validateConfig(String config, String coreName) {
+    if (coreName != defaultCoreName) return;
+    try {
+      jsonDecode(config);
+    } on FormatException catch (e) {
+      throw VpnChannelException(
+        'Invalid JSON configuration: ${e.message}',
+        code: 'INVALID_CONFIG',
       );
     }
   }
@@ -252,20 +270,16 @@ class VpnMethodChannel {
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = defaultCoreName,
   }) async {
     try {
-      // Валидируем JSON перед отправкой
-      final _ = jsonDecode(configJson);
+      _validateConfig(configJson, coreName);
 
       await _channel.invokeMethod<void>('reloadConfig', {
         'config': configJson,
+        'core': coreName,
         if (killSwitchEnabled != null) 'killSwitch': killSwitchEnabled,
       }).timeout(ProtocolConstants.liveReloadTimeout);
-    } on FormatException catch (e) {
-      throw VpnChannelException(
-        'Invalid JSON configuration: ${e.message}',
-        code: 'INVALID_CONFIG',
-      );
     } on TimeoutException {
       throw const VpnChannelException(
         'Live reload timed out',
@@ -277,6 +291,34 @@ class VpnMethodChannel {
         code: e.code,
         details: e.details,
       );
+    }
+  }
+
+  /// Проверяет наличие экспериментального ядра для архитектуры устройства.
+  static Future<bool> isTunnelCoreAvailable(String coreName) async {
+    try {
+      return await _channel.invokeMethod<bool>('isTunnelCoreAvailable', {
+            'core': coreName,
+          }).timeout(ProtocolConstants.nativeConnectTimeout) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    } on TimeoutException {
+      return false;
+    }
+  }
+
+  /// Возвращает ядро живой или восстанавливаемой сессии Android.
+  Future<String?> getActiveTunnelCore() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      return await _channel.invokeMethod<String>('getActiveTunnelCore');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
     }
   }
 

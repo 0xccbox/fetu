@@ -41,6 +41,7 @@ class _AsyncStatusVpnChannel extends MockVpnMethodChannel {
   Future<void> connect(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = VpnMethodChannel.defaultCoreName,
   }) async {
     _statusController.add(NativeVpnStatus.connecting);
     unawaited(
@@ -65,6 +66,7 @@ class _AsyncStatusVpnChannel extends MockVpnMethodChannel {
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = VpnMethodChannel.defaultCoreName,
   }) async {
     if (!_running) {
       throw PlatformException(

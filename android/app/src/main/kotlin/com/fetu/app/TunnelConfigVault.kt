@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
+import com.fetu.app.tunnel.TunnelEngine
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -47,12 +48,23 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
             val separator = plain.indexOf(SEPARATOR)
             if (separator < 0) return@synchronized null
             val config = String(plain, 0, separator, Charsets.UTF_8)
-            val session = if (separator + 1 < plain.size) {
-                String(plain, separator + 1, plain.size - separator - 1, Charsets.UTF_8)
+            // Формат: config SEP core SEP session. Записи без второго SEP
+            // (старые, до появления второго ядра) — это sing-box.
+            val rest = plain.copyOfRange(separator + 1, plain.size)
+            val secondSeparator = rest.indexOf(SEPARATOR)
+            val (core, sessionBytes) = if (secondSeparator < 0) {
+                TunnelEngine.CORE_SING_BOX to rest
+            } else {
+                val coreName = String(rest, 0, secondSeparator, Charsets.UTF_8)
+                    .ifBlank { TunnelEngine.CORE_SING_BOX }
+                coreName to rest.copyOfRange(secondSeparator + 1, rest.size)
+            }
+            val session = if (sessionBytes.isNotEmpty()) {
+                String(sessionBytes, Charsets.UTF_8)
             } else {
                 null
             }
-            if (config.isBlank()) null else TunnelConfigRecord(config, session)
+            if (config.isBlank()) null else TunnelConfigRecord(config, session, core)
         } catch (e: Exception) {
             // Ключ Keystore мог быть инвалидирован системой — чистим и живём дальше.
             Log.w(TAG, "Vault decrypt failed: ${e.javaClass.simpleName}")
@@ -62,15 +74,17 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
     }
 
     /**
-     * Сохраняет [config] и опциональный [session] атомарной записью.
+     * Сохраняет [config], [core] и опциональный [session] атомарной записью.
      *
      * Returns: `true`, если запись дошла до диска.
      */
-    fun save(config: String, session: String?): Boolean = synchronized(vaultLock) {
+    fun save(config: String, session: String?, core: String = TunnelEngine.CORE_SING_BOX): Boolean =
+        synchronized(vaultLock) {
         try {
             val configBytes = config.toByteArray(Charsets.UTF_8)
+            val coreBytes = core.toByteArray(Charsets.UTF_8)
             val sessionBytes = session?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
-            val plain = configBytes + SEPARATOR + sessionBytes
+            val plain = configBytes + SEPARATOR + coreBytes + SEPARATOR + sessionBytes
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, obtainKey())
             val encrypted = cipher.doFinal(plain)
@@ -153,8 +167,10 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
     }
 }
 
-/** Запись хранилища: конфиг sing-box + JSON-сессия уведомления. */
+/** Запись хранилища: конфиг ядра (JSON sing-box или YAML shoes) + JSON-сессия уведомления. */
 data class TunnelConfigRecord(
     val configJson: String,
     val sessionJson: String?,
+    /** Ядро, для которого собран [configJson] (`singBox` по умолчанию для старых записей). */
+    val core: String = TunnelEngine.CORE_SING_BOX,
 )

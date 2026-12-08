@@ -4885,6 +4885,42 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Лимит исчерпан'**
   String get cabinetQuotaExhausted;
+
+  /// No description provided for @settingsTunnelCoreTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ядро туннеля (для разработчика)'**
+  String get settingsTunnelCoreTitle;
+
+  /// No description provided for @settingsTunnelCoreSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Какой движок шифрует трафик. По умолчанию sing-box. Смена ядра применяется при следующем подключении.'**
+  String get settingsTunnelCoreSubtitle;
+
+  /// No description provided for @settingsTunnelCoreSingBox.
+  ///
+  /// In ru, this message translates to:
+  /// **'sing-box (основное)'**
+  String get settingsTunnelCoreSingBox;
+
+  /// No description provided for @settingsTunnelCoreShoes.
+  ///
+  /// In ru, this message translates to:
+  /// **'shoes (эксперимент)'**
+  String get settingsTunnelCoreShoes;
+
+  /// No description provided for @settingsTunnelCoreShoesHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет статистики скорости, нет правил по приложениям, часть протоколов недоступна'**
+  String get settingsTunnelCoreShoesHint;
+
+  /// No description provided for @settingsTunnelCoreRestartNeeded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переподключитесь, чтобы сменить ядро'**
+  String get settingsTunnelCoreRestartNeeded;
 }
 
 class _AppLocalizationsDelegate

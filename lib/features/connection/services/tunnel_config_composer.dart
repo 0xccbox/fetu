@@ -1,4 +1,4 @@
-/// Снимок правил маршрутизации для генерации конфигурации sing-box.
+/// Снимок правил маршрутизации для генерации конфигурации туннеля.
 ///
 /// Держит актуальные Split Tunneling / `.srs` / routing-данные и освобождает
 /// [VpnConnectionService] от повторяющейся сборки конфига (AGENTS.md №1).
@@ -9,7 +9,9 @@ import '../../split_tunnel/models/rule_action.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
-import 'singbox_config_generator.dart';
+import '../models/tunnel_core.dart';
+import 'tunnel_config_router.dart';
+import 'tunnel_core_selector.dart';
 
 /// Провайдер текущих правил раздельного туннелирования.
 typedef SplitRulesProvider = List<SplitRule> Function();
@@ -23,17 +25,43 @@ typedef RoutingSnapshotProvider = RoutingSnapshot Function();
 /// Собирает и кэширует актуальный снимок правил для генератора.
 class TunnelConfigComposer {
   /// Создаёт композер из провайдеров правил и маршрутизации.
+  ///
+  /// До подключения ядро выбирает [selectCore]. Во время сессии используется
+  /// ядро, зафиксированное при подключении или восстановленное из Android.
   TunnelConfigComposer({
     List<SplitRule> Function()? splitRulesProvider,
     List<LocalRuleSetRef> Function()? ruleSetsProvider,
     RoutingSnapshot? Function()? routingSnapshotProvider,
+    TunnelCore? core,
+    TunnelCore Function()? selectCore,
   })  : _splitRulesProvider = splitRulesProvider,
         _ruleSetsProvider = ruleSetsProvider,
-        _routingSnapshotProvider = routingSnapshotProvider;
+        _routingSnapshotProvider = routingSnapshotProvider,
+        _selectCore = selectCore ?? (() => core ?? TunnelCoreSelector.current);
 
   final List<SplitRule> Function()? _splitRulesProvider;
   final List<LocalRuleSetRef> Function()? _ruleSetsProvider;
   final RoutingSnapshot? Function()? _routingSnapshotProvider;
+  final TunnelCore Function() _selectCore;
+  TunnelCore? _sessionCore;
+
+  /// Ядро активной сессии или выбор для следующего подключения.
+  TunnelCore get core => _sessionCore ?? _selectCore();
+
+  /// Фиксирует выбор до отправки первого конфига в нативный сервис.
+  void beginSession() => _sessionCore = _selectCore();
+
+  /// Принимает фактическое ядро от сервиса Android после запуска приложения.
+  void restoreCore(String? coreName) {
+    _sessionCore =
+        TunnelCore.fromName(coreName) ?? _sessionCore ?? TunnelCore.singBox;
+  }
+
+  /// Освобождает выбор завершённой сессии и снимок её конфига.
+  void endSession() {
+    _sessionCore = null;
+    resetApplied();
+  }
 
   /// Актуальные инлайн-правила (если routing-снимок недоступен).
   List<SplitRule> splitRules = const <SplitRule>[];
@@ -99,14 +127,15 @@ class TunnelConfigComposer {
         : rawRuleSets;
   }
 
-  /// Генерирует конфигурацию sing-box для [node].
+  /// Генерирует конфигурацию туннеля для [node] на ядре [core].
   String generate(
     ServerNode node, {
     ServerNode? relayNode,
     int? tunMtu,
   }) =>
-      SingBoxConfigGenerator.generate(
+      TunnelConfigRouter.generate(
         node,
+        core: core,
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,

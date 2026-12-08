@@ -1,4 +1,4 @@
-﻿/// Сервис чтения/записи настроек приложения.
+/// Сервис чтения/записи настроек приложения.
 ///
 /// Обёртка над [KeyValueStorage]: хранит режим интерфейса, язык,
 /// параметры сети (Kill Switch, Captive Portal, IPv6, автоподключение) и DNS.
@@ -7,6 +7,7 @@ library;
 import 'package:fetu/core/storage/key_value_storage.dart';
 
 import '../../../core/constants/settings_constants.dart';
+import '../../connection/models/tunnel_core.dart';
 import '../models/app_language_mode.dart';
 import '../models/dns_settings.dart';
 import '../models/strict_isolation_settings.dart';
@@ -222,6 +223,29 @@ class SettingsService {
     await storage.write(
       key: SettingsConstants.strictIsolationStorageKey,
       value: settings.toJsonString(),
+    );
+  }
+
+  /// Загружает ядро туннеля, выбранное разработчиком (`null` — по умолчанию).
+  Future<TunnelCore?> loadTunnelCore() async {
+    final storage = _storage;
+    if (storage == null) return null;
+    try {
+      return TunnelCore.fromName(
+        await storage.read(key: SettingsConstants.tunnelCoreStorageKey),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Сохраняет ядро туннеля для разработчика (`null` — сбросить на default).
+  Future<void> saveTunnelCore(TunnelCore? core) async {
+    final storage = _storage;
+    if (storage == null) return;
+    await storage.write(
+      key: SettingsConstants.tunnelCoreStorageKey,
+      value: core?.name ?? '',
     );
   }
 }

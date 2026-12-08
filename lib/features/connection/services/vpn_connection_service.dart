@@ -7,6 +7,7 @@ import '../../../core/platform/vpn_method_channel.dart';
 import '../models/connection_metrics.dart';
 import '../models/connection_state.dart';
 import '../models/server_node.dart';
+import '../models/tunnel_core.dart';
 import 'cascade_relay_resolver.dart';
 import 'connection_native_events.dart';
 import 'latency_sampler.dart';
@@ -56,10 +57,6 @@ class VpnConnectionService {
 
   /// Создает сервис.
   ///
-  /// [mode] — режим работы (real/mock); [splitRulesProvider] — правила
-  /// Split Tunneling; [channel] — переопределение канала (только для тестов);
-  /// [connectivityVerifier] — зонд реального трафика после connect;
-  /// [sessionMemory] — восстановление узла после рестарта приложения.
   VpnConnectionService({
     this.mode = VpnServiceMode.real,
     SplitRulesProvider? splitRulesProvider,
@@ -67,6 +64,7 @@ class VpnConnectionService {
     RoutingSnapshotProvider? routingSnapshotProvider,
     NotificationSessionProvider? notificationSession,
     @visibleForTesting VpnMethodChannel? channel,
+    @visibleForTesting TunnelCore Function()? selectCore,
     @visibleForTesting LatencyProbe? latencyProbe,
     @visibleForTesting Duration? latencyFirstDelay,
     @visibleForTesting Duration? latencyInterval,
@@ -80,6 +78,7 @@ class VpnConnectionService {
           splitRulesProvider: splitRulesProvider,
           ruleSetsProvider: ruleSetsProvider,
           routingSnapshotProvider: routingSnapshotProvider,
+          selectCore: selectCore,
         ) {
     _notification = TunnelNotificationBridge(
       channel: _channel,
@@ -93,6 +92,7 @@ class VpnConnectionService {
       latencyInterval: latencyInterval,
       snapshotProvider: _sessionSnapshot,
       sessionRestorer: _adoptRestoredSession,
+      restoreCore: _config.restoreCore,
       onRulesFlush: applySplitRules,
     );
     _rulesSync = TunnelRulesSync(
@@ -189,11 +189,11 @@ class VpnConnectionService {
 
   /// Список доступных и поддерживаемых ядром протоколов для текущего узла.
   List<ProtocolType> get availableProtocols =>
-      TunnelChannelInfo.available(_protocolCandidates);
+      TunnelChannelInfo.available(_protocolCandidates, core: _config.core);
 
   /// Порт первого доступного TCP-канала текущего узла (для canary-проверки).
   int? get canaryTcpPort =>
-      TunnelChannelInfo.canaryTcpPort(_protocolCandidates);
+      TunnelChannelInfo.canaryTcpPort(_protocolCandidates, core: _config.core);
 
   /// Текущий размер MTU для TUN-интерфейса.
   int? get currentTunMtu => _currentTunMtu;
@@ -254,6 +254,7 @@ class VpnConnectionService {
         if (_status.current.isTransitioning || _status.current.isActive) {
           throw StateError('Подключение уже активно или в процессе');
         }
+        _config.beginSession();
         _status.resetStartForNewConnection();
         _protocolCandidates = fallbackNodes.isNotEmpty
             ? List.unmodifiable(fallbackNodes)
@@ -287,6 +288,7 @@ class VpnConnectionService {
         channel: channel,
         node: node,
         protocolCandidates: _protocolCandidates,
+        core: _config.core,
         splitRules: _config.splitRules,
         ruleSets: _config.ruleSets,
         routing: _config.routing,
@@ -347,7 +349,7 @@ class VpnConnectionService {
       });
 
   void _resetTunnelState({bool clearCandidates = true}) {
-    _config.resetApplied();
+    _config.endSession();
     _status.resetMetrics();
     _currentNode = null;
     _status.setSmartSession(isSmart: false);

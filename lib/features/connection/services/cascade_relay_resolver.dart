@@ -8,7 +8,10 @@ import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
+import '../models/tunnel_core.dart';
 import 'singbox_config_generator.dart';
+import 'tunnel_config_router.dart';
+import 'tunnel_core_selector.dart';
 
 /// План генерации конфигурации с выбранным выходным узлом и опциональным релеем.
 class RelayConnectionPlan {
@@ -16,6 +19,7 @@ class RelayConnectionPlan {
   const RelayConnectionPlan({
     required this.exitNode,
     required this.configJson,
+    this.core = TunnelCore.singBox,
     this.relayNode,
   });
 
@@ -25,8 +29,11 @@ class RelayConnectionPlan {
   /// Входной каскадный узел (если используется).
   final ServerNode? relayNode;
 
-  /// Сгенерированная конфигурация sing-box.
+  /// Сгенерированная конфигурация для [core].
   final String configJson;
+
+  /// Ядро, которому нужно передать этот конфиг.
+  final TunnelCore core;
 }
 
 /// Управляет кандидатами входных каскадов и историей отказавших релеев.
@@ -78,7 +85,9 @@ class CascadeRelayResolver {
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
     int? tunMtu,
+    TunnelCore? core,
   }) {
+    final selectedCore = core ?? TunnelCoreSelector.current;
     final relaysToTry = _relayCandidates.isEmpty
         ? const <ServerNode?>[null]
         : <ServerNode?>[..._relayCandidates];
@@ -87,8 +96,9 @@ class CascadeRelayResolver {
     for (final relay in relaysToTry) {
       for (final exitNode in exitCandidates) {
         try {
-          final configJson = SingBoxConfigGenerator.generate(
+          final configJson = TunnelConfigRouter.generate(
             exitNode,
+            core: selectedCore,
             splitRules: splitRules,
             ruleSets: ruleSets,
             routing: routing,
@@ -99,6 +109,7 @@ class CascadeRelayResolver {
             exitNode: exitNode,
             relayNode: relay,
             configJson: configJson,
+            core: selectedCore,
           );
         } on ConfigGenerationException catch (e) {
           lastError = e;
@@ -110,14 +121,14 @@ class CascadeRelayResolver {
   }
 
   /// Возвращает следующий резервный релей, способный сгенерировать конфиг.
-  ServerNode? nextBackupRelay() {
+  ServerNode? nextBackupRelay({TunnelCore? core}) {
     final current = _currentRelayNode;
     if (current == null || _relayCandidates.isEmpty) return null;
     final currentSig = signature(current);
     for (final candidate in _relayCandidates) {
       final sig = signature(candidate);
       if (sig == currentSig || _failedSignatures.contains(sig)) continue;
-      if (!SingBoxConfigGenerator.canGenerate(candidate)) continue;
+      if (!TunnelConfigRouter.canGenerate(candidate, core: core)) continue;
       return candidate;
     }
     return null;
@@ -130,13 +141,16 @@ class CascadeRelayResolver {
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
     int? tunMtu,
+    TunnelCore? core,
   }) {
+    final selectedCore = core ?? TunnelCoreSelector.current;
     while (true) {
-      final relay = nextBackupRelay();
+      final relay = nextBackupRelay(core: selectedCore);
       if (relay == null) return null;
       try {
-        final configJson = SingBoxConfigGenerator.generate(
+        final configJson = TunnelConfigRouter.generate(
           exitNode,
+          core: selectedCore,
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,
@@ -147,6 +161,7 @@ class CascadeRelayResolver {
           exitNode: exitNode,
           relayNode: relay,
           configJson: configJson,
+          core: selectedCore,
         );
       } on ConfigGenerationException {
         markFailed(relay);
@@ -168,6 +183,7 @@ class CascadeRelayResolver {
     RoutingSnapshot? routing,
     int? tunMtu,
     bool? killSwitchEnabled,
+    TunnelCore? core,
   }) {
     final candidates = [
       node,
@@ -176,6 +192,7 @@ class CascadeRelayResolver {
     ];
     final plan = buildInitialPlan(
       exitCandidates: candidates,
+      core: core,
       splitRules: splitRules,
       ruleSets: ruleSets,
       routing: routing,
@@ -206,6 +223,7 @@ class CascadeRelayResolver {
     try {
       await channel.connect(
         plan.configJson,
+        coreName: plan.core.name,
         killSwitchEnabled: killSwitchEnabled,
       );
       return plan.exitNode;
@@ -217,6 +235,7 @@ class CascadeRelayResolver {
       while (true) {
         final next = buildBackupPlan(
           exitNode: plan.exitNode,
+          core: plan.core,
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,
@@ -226,6 +245,7 @@ class CascadeRelayResolver {
         try {
           await channel.connect(
             next.configJson,
+            coreName: next.core.name,
             killSwitchEnabled: killSwitchEnabled,
           );
           setCurrent(next.relayNode);
@@ -256,13 +276,15 @@ class CascadeRelayResolver {
     RoutingSnapshot? routing,
     int? tunMtu,
     bool? killSwitchEnabled,
+    TunnelCore? core,
   }) async {
+    final selectedCore = core ?? TunnelCoreSelector.current;
     final currentRelay = _currentRelayNode;
     if (currentRelay == null) return false;
 
     markFailed(currentRelay);
     if (isMock) {
-      final nextRelay = nextBackupRelay();
+      final nextRelay = nextBackupRelay(core: selectedCore);
       if (nextRelay == null) return false;
       setCurrent(nextRelay);
       return true;
@@ -272,6 +294,7 @@ class CascadeRelayResolver {
     while (true) {
       final plan = buildBackupPlan(
         exitNode: exitNode,
+        core: selectedCore,
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
@@ -281,6 +304,7 @@ class CascadeRelayResolver {
       try {
         await channel.reloadConfig(
           plan.configJson,
+          coreName: plan.core.name,
           killSwitchEnabled: killSwitchEnabled,
         );
         setCurrent(plan.relayNode);

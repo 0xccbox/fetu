@@ -21,6 +21,7 @@ import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/services/background_protection_service.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/tunnel_connectivity_verifier.dart';
+import 'package:fetu/features/connection/services/tunnel_core_selector.dart';
 import 'package:fetu/features/connection/services/tunnel_notification_payload.dart';
 import 'package:fetu/features/connection/services/tunnel_quality_reporter.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
@@ -52,6 +53,10 @@ void registerTunnelServices() {
   );
   // Быстрые действия, живые данные шторки, плитка (Android).
   sl.registerLazySingleton<AndroidShellChannel>(AndroidShellChannel.new);
+  TunnelCoreSelector.overrideProvider =
+      () => sl<SettingsController>().tunnelCore;
+  TunnelCoreSelector.availabilityProvider =
+      () => sl<SettingsController>().canSwitchTunnelCore;
   final tunnelSubs = <StreamSubscription<Object?>>[];
   VoidCallback? settingsRefreshListener;
   VoidCallback? prefRefreshListener;

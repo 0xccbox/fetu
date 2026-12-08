@@ -15,6 +15,12 @@
 -keep class com.fetu.app.FetuWidgetProvider { *; }
 -keep class com.fetu.app.TunnelBootReceiver { *; }
 
+# Rust ищет класс JNI и метод защиты сокета по фиксированным именам.
+-keep class com.shoesproxy.ShoesNative { native <methods>; }
+-keepclassmembers class com.fetu.app.tunnel.ShoesTunnelEngine$SocketProtect {
+    boolean protect(int);
+}
+
 # Flutter embedding & AndroidX Window.
 -keep class io.flutter.app.** { *; }
 -keep class io.flutter.plugin.** { *; }

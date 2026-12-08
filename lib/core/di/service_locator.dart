@@ -15,6 +15,7 @@ import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/platform/desktop_shell_channel.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
+import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
@@ -22,6 +23,7 @@ import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
+import 'package:fetu/features/connection/models/tunnel_core.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -69,6 +71,9 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<SerializedSecureStorage>(() => secureStorage);
   final settingsController = SettingsController(
     service: SettingsService(storage: sl<KeyValueStorage>()),
+    checkTunnelCoreAvailability: () async =>
+        TunnelCore.isSwitchable &&
+        await VpnMethodChannel.isTunnelCoreAvailable(TunnelCore.shoes.name),
     onKillSwitchApplied: (enabled) => sl.isRegistered<VpnConnectionService>()
         ? sl<VpnConnectionService>().setKillSwitchEnabled(enabled)
         : Future<void>.value(),

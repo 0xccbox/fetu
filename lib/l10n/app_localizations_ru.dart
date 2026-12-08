@@ -2767,4 +2767,25 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cabinetQuotaExhausted => 'Лимит исчерпан';
+
+  @override
+  String get settingsTunnelCoreTitle => 'Ядро туннеля (для разработчика)';
+
+  @override
+  String get settingsTunnelCoreSubtitle =>
+      'Какой движок шифрует трафик. По умолчанию sing-box. Смена ядра применяется при следующем подключении.';
+
+  @override
+  String get settingsTunnelCoreSingBox => 'sing-box (основное)';
+
+  @override
+  String get settingsTunnelCoreShoes => 'shoes (эксперимент)';
+
+  @override
+  String get settingsTunnelCoreShoesHint =>
+      'Нет статистики скорости, нет правил по приложениям, часть протоколов недоступна';
+
+  @override
+  String get settingsTunnelCoreRestartNeeded =>
+      'Переподключитесь, чтобы сменить ядро';
 }

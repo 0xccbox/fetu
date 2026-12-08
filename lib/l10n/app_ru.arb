@@ -984,5 +984,11 @@
   "cabinetDeviceReplace": "Заменить",
   "cabinetTrafficLeft": "Осталось {amount}",
   "@cabinetTrafficLeft": { "placeholders": { "amount": { "type": "String" } } },
-  "cabinetQuotaExhausted": "Лимит исчерпан"
+  "cabinetQuotaExhausted": "Лимит исчерпан",
+  "settingsTunnelCoreTitle": "Ядро туннеля (для разработчика)",
+  "settingsTunnelCoreSubtitle": "Какой движок шифрует трафик. По умолчанию sing-box. Смена ядра применяется при следующем подключении.",
+  "settingsTunnelCoreSingBox": "sing-box (основное)",
+  "settingsTunnelCoreShoes": "shoes (эксперимент)",
+  "settingsTunnelCoreShoesHint": "Нет статистики скорости, нет правил по приложениям, часть протоколов недоступна",
+  "settingsTunnelCoreRestartNeeded": "Переподключитесь, чтобы сменить ядро"
 }

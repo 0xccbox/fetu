@@ -1,0 +1,385 @@
+import 'dart:async';
+
+import 'package:fetu/core/platform/vpn_method_channel.dart';
+import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/models/tunnel_core.dart';
+import 'package:fetu/features/connection/services/singbox_config_generator.dart';
+import 'package:fetu/features/connection/services/tunnel_config_composer.dart';
+import 'package:fetu/features/connection/services/tunnel_config_router.dart';
+import 'package:fetu/features/connection/services/tunnel_core_selector.dart';
+import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
+import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/services/settings_service.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/test_storage.dart';
+import '../../../mocks/mock_vpn_method_channel.dart';
+
+const _anytlsNode = ServerNode(
+  id: 'a',
+  name: 'A',
+  countryCode: 'NL',
+  address: 'edge.example.com',
+  protocol: ProtocolType.anytls,
+  config: {'port': 443, 'password': 'pw'},
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  group('TunnelCore', () {
+    test('sing-box is the default with an empty profile', () {
+      expect(TunnelCoreSelector.current, TunnelCore.singBox);
+    });
+
+    test('unknown flag value falls back to sing-box', () {
+      expect(TunnelCore.fromName('openvpn'), isNull);
+      expect(TunnelCore.fromName(null), isNull);
+      expect(TunnelCore.fromName('  '), isNull);
+    });
+
+    test('flag value is case-insensitive and tolerates -/_', () {
+      expect(TunnelCore.fromName('shoes'), TunnelCore.shoes);
+      expect(TunnelCore.fromName('SHOES'), TunnelCore.shoes);
+      expect(TunnelCore.fromName('sing-box'), TunnelCore.singBox);
+      expect(TunnelCore.fromName('sing_box'), TunnelCore.singBox);
+      expect(TunnelCore.fromName('SingBox'), TunnelCore.singBox);
+    });
+  });
+
+  group('TunnelCoreCapabilities', () {
+    test('shoes lacks reload, stats, per-app rules, uTLS and fragmentation',
+        () {
+      final c = TunnelCore.shoes.capabilities;
+      expect(c.supportsHotReload, isFalse);
+      expect(c.supportsTrafficStats, isFalse);
+      expect(c.supportsPerAppRules, isFalse);
+      expect(c.supportsBrowserFingerprint, isFalse);
+      expect(c.supportsTlsFragmentation, isFalse);
+    });
+
+    test('shoes excludes AmneziaWG and Mieru, keeps the owner stack', () {
+      final p = TunnelCore.shoes.capabilities.protocols;
+      expect(p, isNot(contains(ProtocolType.amneziaWg)));
+      expect(p, isNot(contains(ProtocolType.mieru)));
+      expect(p, isNot(contains(ProtocolType.wireguard)));
+      expect(
+        p,
+        containsAll(<ProtocolType>[
+          ProtocolType.hysteria2,
+          ProtocolType.vlessReality,
+          ProtocolType.anytls,
+          ProtocolType.tuic,
+          ProtocolType.vless,
+        ]),
+      );
+    });
+
+    test('sing-box excludes only Mieru', () {
+      final p = TunnelCore.singBox.capabilities.protocols;
+      expect(p, isNot(contains(ProtocolType.mieru)));
+      expect(
+        p,
+        containsAll(
+          ProtocolType.values.where(
+            (x) => x != ProtocolType.mieru,
+          ),
+        ),
+      );
+    });
+  });
+
+  group('TunnelConfigRouter', () {
+    const anytls = ServerNode(
+      id: 'a',
+      name: 'A',
+      countryCode: 'NL',
+      address: 'edge.example.com',
+      protocol: ProtocolType.anytls,
+      config: {'port': 443, 'password': 'pw', 'tls_sni': 'edge.example.com'},
+    );
+    const mieru = ServerNode(
+      id: 'm',
+      name: 'M',
+      countryCode: 'NL',
+      address: 'edge.example.com',
+      protocol: ProtocolType.mieru,
+      config: {'port': 443},
+    );
+    const awg = ServerNode(
+      id: 'w',
+      name: 'W',
+      countryCode: 'NL',
+      address: 'edge.example.com',
+      protocol: ProtocolType.amneziaWg,
+      config: {
+        'port': 51820,
+        'private_key': 'k',
+        'peer_public_key': 'p',
+      },
+    );
+
+    test('sing-box routing is byte-identical to the direct generator', () {
+      expect(
+        TunnelConfigRouter.generate(anytls, core: TunnelCore.singBox),
+        SingBoxConfigGenerator.generate(anytls),
+      );
+      expect(
+        TunnelConfigRouter.generate(
+          anytls,
+          core: TunnelCore.singBox,
+          tunMtu: 1360,
+        ),
+        SingBoxConfigGenerator.generate(anytls, tunMtu: 1360),
+      );
+    });
+
+    test('default core is sing-box (same string as explicit singBox)', () {
+      expect(
+        TunnelConfigRouter.generate(anytls),
+        TunnelConfigRouter.generate(anytls, core: TunnelCore.singBox),
+      );
+      expect(
+        TunnelConfigRouter.canGenerate(anytls),
+        TunnelConfigRouter.canGenerate(anytls, core: TunnelCore.singBox),
+      );
+    });
+
+    test('a supported exit does not make an invalid relay usable', () {
+      expect(
+        TunnelConfigRouter.canGenerate(
+          anytls,
+          core: TunnelCore.singBox,
+          relayNode: awg,
+        ),
+        isFalse,
+      );
+    });
+
+    test('unsupported protocol is excluded by capabilities before generator',
+        () {
+      expect(
+        TunnelConfigRouter.canGenerate(mieru, core: TunnelCore.singBox),
+        isFalse,
+      );
+      expect(
+        TunnelConfigRouter.canGenerate(mieru, core: TunnelCore.shoes),
+        isFalse,
+      );
+      expect(
+        TunnelConfigRouter.canGenerate(awg, core: TunnelCore.singBox),
+        isTrue,
+      );
+      expect(
+        TunnelConfigRouter.canGenerate(awg, core: TunnelCore.shoes),
+        isFalse,
+      );
+    });
+  });
+
+  group('TunnelConfigComposer', () {
+    test('core defaults to the selector and can be pinned explicitly', () {
+      expect(TunnelConfigComposer().core, TunnelCoreSelector.current);
+      expect(TunnelConfigComposer().core, TunnelCore.singBox);
+      expect(
+        TunnelConfigComposer(core: TunnelCore.shoes).core,
+        TunnelCore.shoes,
+      );
+    });
+
+    test('selection changes only take effect in the next session', () {
+      var selected = TunnelCore.singBox;
+      final composer = TunnelConfigComposer(selectCore: () => selected);
+      composer.beginSession();
+      selected = TunnelCore.shoes;
+      expect(composer.core, TunnelCore.singBox);
+      expect(composer.generate(_anytlsNode), startsWith('{'));
+      composer.endSession();
+      composer.beginSession();
+      expect(composer.core, TunnelCore.shoes);
+      expect(composer.generate(_anytlsNode), startsWith('- device_fd:'));
+    });
+
+    test('sing-box composer output is byte-identical to the generator', () {
+      const node = ServerNode(
+        id: 'a',
+        name: 'A',
+        countryCode: 'NL',
+        address: 'edge.example.com',
+        protocol: ProtocolType.anytls,
+        config: {'port': 443, 'password': 'pw'},
+      );
+      final composer = TunnelConfigComposer(core: TunnelCore.singBox);
+      final json = composer.generate(node, tunMtu: 1400);
+      expect(json, SingBoxConfigGenerator.generate(node, tunMtu: 1400));
+      expect(composer.isUnchanged(json), isFalse);
+      composer.markApplied(json);
+      expect(composer.isUnchanged(json), isTrue);
+      composer.resetApplied();
+      expect(composer.isUnchanged(json), isFalse);
+    });
+  });
+
+  group('TunnelCoreSelector override', () {
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      TunnelCoreSelector.overrideProvider = null;
+      TunnelCoreSelector.availabilityProvider = null;
+    });
+
+    test('shoes requires an Android build flag and an available library', () {
+      var libraryAvailable = false;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
+      TunnelCoreSelector.availabilityProvider = () => libraryAvailable;
+      expect(TunnelCoreSelector.current, TunnelCore.singBox);
+      libraryAvailable = true;
+      final buildAllowsShoes =
+          TunnelCore.buildFlag.trim().toLowerCase() == 'shoes';
+      expect(
+        TunnelCoreSelector.current,
+        buildAllowsShoes ? TunnelCore.shoes : TunnelCore.singBox,
+      );
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      expect(TunnelCoreSelector.current, TunnelCore.singBox);
+    });
+
+    test('pinned composer ignores selector override (tests only)', () {
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
+      final composer = TunnelConfigComposer(core: TunnelCore.singBox);
+      expect(composer.core, TunnelCore.singBox);
+    });
+  });
+
+  group('SettingsController.tunnelCore', () {
+    test('persisted and read back through storage', () async {
+      final storage = TestStorage();
+      addTearDown(storage.close);
+      final controller = SettingsController(
+        service: SettingsService(storage: storage),
+        checkTunnelCoreAvailability: () async => true,
+      );
+      await controller.initialize();
+      expect(controller.tunnelCore, isNull);
+      expect(controller.canSwitchTunnelCore, isTrue);
+      expect(controller.effectiveTunnelCore, TunnelCore.singBox);
+      await controller.setTunnelCore(TunnelCore.shoes);
+      expect(controller.tunnelCore, TunnelCore.shoes);
+      expect(controller.effectiveTunnelCore, TunnelCore.shoes);
+      final reread =
+          SettingsController(service: SettingsService(storage: storage));
+      await reread.initialize();
+      expect(reread.tunnelCore, TunnelCore.shoes);
+      expect(reread.canSwitchTunnelCore, isFalse);
+      expect(reread.effectiveTunnelCore, TunnelCore.singBox);
+      await reread.setTunnelCore(null);
+      expect(reread.tunnelCore, isNull);
+    });
+  });
+
+  test('channel sends the matching core and config for connect and reload',
+      () async {
+    const methodChannel = MethodChannel('com.fetu.app/method_channel');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(methodChannel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(methodChannel, null));
+    final channel = VpnMethodChannel.instance;
+    const yaml = '- device_fd: __FETU_DEVICE_FD__';
+    await channel.connect('{}');
+    await channel.reloadConfig(yaml, coreName: TunnelCore.shoes.name);
+    expect(calls.map((call) => call.method), ['connect', 'reloadConfig']);
+    expect(calls.map((call) => call.arguments), [
+      {'config': '{}', 'core': 'singBox'},
+      {'config': yaml, 'core': 'shoes'},
+    ]);
+    await expectLater(
+      channel.connect(yaml),
+      throwsA(isA<VpnChannelException>()),
+    );
+    expect(calls, hasLength(2));
+  });
+
+  test('active tunnel reload keeps its core when the next choice changes',
+      () async {
+    var selected = TunnelCore.singBox;
+    final channel = MockVpnMethodChannel();
+    final service =
+        VpnConnectionService(channel: channel, selectCore: () => selected);
+    addTearDown(channel.dispose);
+    addTearDown(service.dispose);
+    await service.ensureInitialStateSynced();
+    await service.connect(_anytlsNode);
+    selected = TunnelCore.shoes;
+    await service.applySplitRules(forceReload: true);
+    expect(await channel.getActiveTunnelCore(), 'singBox');
+    expect(channel.currentConfig, startsWith('{'));
+    expect(channel.reloadCalls, 1);
+
+    await service.disconnect();
+    await service.connect(_anytlsNode);
+    expect(await channel.getActiveTunnelCore(), 'shoes');
+    expect(channel.currentConfig, startsWith('- device_fd:'));
+
+    selected = TunnelCore.singBox;
+    await service.applySplitRules(forceReload: true);
+    expect(await channel.getActiveTunnelCore(), 'shoes');
+    expect(channel.currentConfig, startsWith('- device_fd:'));
+    expect(channel.reloadCalls, 2);
+  });
+
+  test('restores native core when a connected event arrives during startup',
+      () async {
+    final storage = TestStorage();
+    final memory = TunnelSessionMemory(storage: storage);
+    final channel = _RestoringShoesChannel();
+    addTearDown(storage.close);
+    addTearDown(channel.dispose);
+    await memory.save(
+      const TunnelSessionRecord(node: _anytlsNode, candidates: [_anytlsNode]),
+    );
+    await channel.connect('- old shoes config', coreName: 'shoes');
+
+    final service = VpnConnectionService(
+      channel: channel,
+      sessionMemory: memory,
+      selectCore: () => TunnelCore.singBox,
+    );
+    addTearDown(service.dispose);
+    await service.ensureInitialStateSynced();
+    await service.applySplitRules(forceReload: true);
+    expect(await channel.getActiveTunnelCore(), 'shoes');
+    expect(channel.currentConfig, startsWith('- device_fd:'));
+    expect(channel.reloadCalls, 1);
+  });
+}
+
+class _RestoringShoesChannel extends MockVpnMethodChannel {
+  final _notifications = StreamController<NativeVpnStatus>.broadcast();
+  bool _firstRead = true;
+
+  @override
+  Stream<NativeVpnStatus> get statusStream => _notifications.stream;
+
+  @override
+  Future<String?> getActiveTunnelCore() async {
+    if (_firstRead) {
+      _firstRead = false;
+      _notifications.add(NativeVpnStatus.connected);
+      await Future<void>.delayed(Duration.zero);
+    }
+    return super.getActiveTunnelCore();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_notifications.close());
+    super.dispose();
+  }
+}
