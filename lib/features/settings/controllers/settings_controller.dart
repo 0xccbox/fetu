@@ -1,4 +1,4 @@
-﻿/// Контроллер настроек приложения для UI (ChangeNotifier).
+/// Контроллер настроек приложения для UI (ChangeNotifier).
 ///
 /// Управляет режимом интерфейса ([UiExperienceMode], AGENTS.md правило 33),
 /// языком, автообновлением подписок, Kill Switch, DNS, IPv6 и автоподключением.
@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../../connection/models/tunnel_core.dart';
 import '../../subscription/models/subscription_dns.dart';
 import '../models/app_language_mode.dart';
 import '../models/dns_settings.dart';
@@ -26,13 +27,15 @@ class SettingsController extends ChangeNotifier {
         onStrictIsolationApplied,
     void Function(bool enabled)? onAutoConnectUntrustedWifiChanged,
     SubscriptionDnsConfig? Function()? subscriptionDnsProvider,
+    Future<bool> Function()? checkTunnelCoreAvailability,
   })  : _service = service,
         _onKillSwitchApplied = onKillSwitchApplied,
         _onDnsApplied = onDnsApplied,
         _onIpv6Applied = onIpv6Applied,
         _onStrictIsolationApplied = onStrictIsolationApplied,
         _onAutoConnectUntrustedWifiChanged = onAutoConnectUntrustedWifiChanged,
-        _subscriptionDnsProvider = subscriptionDnsProvider;
+        _subscriptionDnsProvider = subscriptionDnsProvider,
+        _checkTunnelCoreAvailability = checkTunnelCoreAvailability;
 
   final SettingsService _service;
   final Future<void> Function(bool enabled)? _onKillSwitchApplied;
@@ -42,6 +45,7 @@ class SettingsController extends ChangeNotifier {
       _onStrictIsolationApplied;
   final void Function(bool enabled)? _onAutoConnectUntrustedWifiChanged;
   final SubscriptionDnsConfig? Function()? _subscriptionDnsProvider;
+  final Future<bool> Function()? _checkTunnelCoreAvailability;
 
   /// Опциональный DNS активной VPN-подписки (для шторки DNS и разрешения конфликта).
   SubscriptionDnsConfig? get activeSubscriptionDns =>
@@ -60,6 +64,8 @@ class SettingsController extends ChangeNotifier {
   bool _ipv6Enabled = false;
   DnsSettings _dnsSettings = const DnsSettings();
   StrictIsolationSettings _strictIsolation = const StrictIsolationSettings();
+  TunnelCore? _tunnelCore;
+  bool _canSwitchTunnelCore = false;
   Future<void> _securityQueue = Future<void>.value();
 
   Future<void> _runSerializedSecurity(Future<void> Function() action) {
@@ -81,6 +87,8 @@ class SettingsController extends ChangeNotifier {
     _ipv6Enabled = await _service.loadIpv6Enabled();
     _dnsSettings = await _service.loadDnsSettings();
     _strictIsolation = await _service.loadStrictIsolationSettings();
+    _tunnelCore = await _service.loadTunnelCore();
+    _canSwitchTunnelCore = await _checkTunnelCoreAvailability?.call() ?? false;
     _onAutoConnectUntrustedWifiChanged?.call(_autoConnectUntrustedWifi);
     notifyListeners();
   }
@@ -118,6 +126,30 @@ class SettingsController extends ChangeNotifier {
 
   /// Настройки режима «Строгая изоляция» (Lockdown).
   StrictIsolationSettings get strictIsolationSettings => _strictIsolation;
+
+  /// Ядро туннеля, выбранное разработчиком (`null` — sing-box, по умолчанию).
+  TunnelCore? get tunnelCore => _tunnelCore;
+
+  /// Доступен ли выбор второго ядра на этом устройстве.
+  bool get canSwitchTunnelCore => _canSwitchTunnelCore;
+
+  /// Выбор для следующего подключения с учётом доступности и умолчания.
+  TunnelCore get effectiveTunnelCore => canSwitchTunnelCore
+      ? _tunnelCore ?? TunnelCore.singBox
+      : TunnelCore.singBox;
+
+  /// Выбирает ядро туннеля (только для разработчика; `null` — сбросить).
+  Future<void> setTunnelCore(TunnelCore? core) async {
+    _errorMessage = null;
+    _tunnelCore = core;
+    notifyListeners();
+    try {
+      await _service.saveTunnelCore(core);
+    } catch (e) {
+      _errorMessage = 'Не удалось сохранить ядро туннеля: $e';
+      notifyListeners();
+    }
+  }
 
   /// Активен ли режим «Строгая изоляция».
   bool get strictIsolationEnabled => _strictIsolation.enabled;

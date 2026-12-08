@@ -31,9 +31,9 @@ class ConfigGenerationException implements Exception {
 /// Генератор sing-box конфигурации (совместимость с ядром 1.12+).
 class SingBoxConfigGenerator {
   /// Проверяет, может ли генератор построить валидный конфиг для узла [node].
-  static bool canGenerate(ServerNode node) {
+  static bool canGenerate(ServerNode node, {ServerNode? relayNode}) {
     try {
-      generate(node);
+      generate(node, relayNode: relayNode);
       return true;
     } on ConfigGenerationException {
       return false;

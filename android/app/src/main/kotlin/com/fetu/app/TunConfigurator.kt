@@ -59,9 +59,9 @@ internal object TunConfigurator {
 
     private const val FALLBACK_INET4_ADDRESS = "172.19.0.1"
     private const val FALLBACK_INET4_PREFIX = 30
-    private const val FALLBACK_DNS_TUN = "172.19.0.2"
+    const val FALLBACK_DNS_TUN = "172.19.0.2"
     private const val FALLBACK_DNS_PUBLIC = "1.1.1.1"
-    private const val DEFAULT_MTU = 1500
+    const val DEFAULT_MTU = 1500
 
     private val disableIpv6Paths = listOf(
         "/proc/sys/net/ipv6/conf/all/disable_ipv6",
@@ -121,7 +121,7 @@ internal object TunConfigurator {
             val dualStack = attempt(true)
             if (dualStack != null) return dualStack
             logWarn("Dual-stack TUN establish failed, retrying IPv4-only")
-            // IPv6 не попадает в TUN: вызывающий обязан знать о частичной защите.
+            // Вызывающий может учесть, что интерфейс будет без IPv6-маршрутов.
             onIpv4OnlyFallback()
         }
         return attempt(false)
@@ -130,8 +130,9 @@ internal object TunConfigurator {
     /**
      * Собирает и устанавливает [VpnService.Builder] по [snapshot].
      *
-     * [onIpv4OnlyFallback] вызывается, если dual-stack не поднялся и TUN построен
-     * только для IPv4 (IPv6 остаётся вне туннеля — частичная защита).
+     * [onIpv4OnlyFallback] сообщает, что после отказа dual-stack используется
+     * IPv4-only интерфейс. Для блокировки отсутствующего семейства Android
+     * не должен получать `allowFamily`, адрес, маршрут или DNS этого семейства.
      */
     fun establishTun(
         vpnService: VpnService,
@@ -160,43 +161,47 @@ internal object TunConfigurator {
     }
 
     /**
-     * Поднимает «чёрную дыру» TUN (Kill Switch) на `0.0.0.0/0` и `::/0` без
-     * маршрутизатора и без исключения приложений, чтобы после падения ядра
-     * ни один пакет не ушёл в обычную сеть.
+     * Создаёт полный TUN для shoes или Kill Switch. Android установит маршрут
+     * только после успешного добавления адресов, DNS и маршрутов.
      *
-     * [onIpv4OnlyFallback] сигнализирует о деградации до IPv4-only: IPv6 в этом
-     * случае НЕ заблокирован (частичный Kill Switch).
+     * При IPv4-only адреса, маршруты и DNS IPv6 полностью опущены. Android
+     * блокирует такое семейство, пока явно не вызван `allowFamily`.
      */
-    fun establishBlackholeTun(
+    fun establishFullTunnel(
         vpnService: VpnService,
+        mtu: Int,
         logWarn: (String) -> Unit,
         logError: (String, Exception) -> Unit,
-        onIpv4OnlyFallback: () -> Unit = {},
-    ): ParcelFileDescriptor? = establishTun(
-        vpnService = vpnService,
-        snapshot = TunOptionsSnapshot(
-            mtu = DEFAULT_MTU,
-            autoRoute = true,
-            inet4Addresses = listOf(TunPrefix(FALLBACK_INET4_ADDRESS, FALLBACK_INET4_PREFIX)),
-            inet6Addresses = listOf(TunPrefix(FALLBACK_INET6_ADDRESS, FALLBACK_INET6_PREFIX)),
-            dnsServers = listOf(FALLBACK_DNS_TUN),
-            inet4RouteAddresses = emptyList(),
-            inet4RouteRanges = emptyList(),
-            inet6RouteAddresses = emptyList(),
-            inet6RouteRanges = emptyList(),
-            inet4RouteExcludes = emptyList(),
-            inet6RouteExcludes = emptyList(),
-            includePackages = emptyList(),
-            excludePackages = emptyList(),
-            isHttpProxyEnabled = false,
-            httpProxyServer = null,
-            httpProxyServerPort = 0,
-            httpProxyBypassDomains = emptyList(),
-        ),
+    ): ParcelFileDescriptor? = establishWithFallback(
+        initialIncludeIpv6 = !isKernelIpv6Disabled(),
         logWarn = logWarn,
-        logError = logError,
-        onIpv4OnlyFallback = onIpv4OnlyFallback,
-    )
+    ) { includeIpv6 ->
+        try {
+            val builder = newBuilder(vpnService, mtu, logWarn)
+                .addAddress(FALLBACK_INET4_ADDRESS, FALLBACK_INET4_PREFIX)
+                .addDnsServer(FALLBACK_DNS_TUN)
+                .addRoute("0.0.0.0", 0)
+            if (includeIpv6) {
+                builder.addAddress(FALLBACK_INET6_ADDRESS, FALLBACK_INET6_PREFIX)
+                builder.addRoute("::", 0)
+            }
+            builder.establish()
+        } catch (e: Exception) {
+            logError("Full TUN establish failed (ipv6=$includeIpv6)", e)
+            null
+        }
+    }
+
+    private fun newBuilder(vpnService: VpnService, mtu: Int, logWarn: (String) -> Unit): VpnService.Builder {
+        val builder = vpnService.Builder().setSession("Fetu").setMtu(mtu)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
+        try {
+            builder.setBlocking(true)
+        } catch (e: Exception) {
+            logWarn("Failed to enable blocking mode: ${e.javaClass.simpleName}")
+        }
+        return builder
+    }
 
     private fun configureBuilder(
         vpnService: VpnService,
@@ -204,26 +209,7 @@ internal object TunConfigurator {
         includeIpv6: Boolean,
         logWarn: (String) -> Unit,
     ): VpnService.Builder {
-        val builder = vpnService.Builder()
-            .setSession("Fetu")
-            .setMtu(snapshot.mtu)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            builder.setMetered(false)
-        }
-
-        // Блокирующий TUN: `establish()` не возвращается, пока интерфейс не готов,
-        // а `setUnderlyingNetworks` не переключает маршрут раньше времени. Без этого
-        // на холодном старте и при handover Wi-Fi↔LTE пакеты успевают уйти в
-        // физическую сеть мимо туннеля (правило 18, Kill Switch).
-        // Builder одноразовый — `establishWithFallback` создаёт новый на каждую попытку.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
-            try {
-                builder.setBlocking(true)
-            } catch (e: Exception) {
-                logWarn("Failed to enable blocking mode: ${e.javaClass.simpleName}")
-            }
-        }
+        val builder = newBuilder(vpnService, snapshot.mtu, logWarn)
 
         addAddresses(builder, snapshot, includeIpv6, logWarn)
 

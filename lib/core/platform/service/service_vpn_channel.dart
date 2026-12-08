@@ -105,6 +105,7 @@ class ServiceVpnChannel implements VpnMethodChannel {
   Future<void> connect(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = VpnMethodChannel.defaultCoreName,
   }) async {
     _validateJson(configJson);
     await _exclusive(() async {
@@ -145,6 +146,7 @@ class ServiceVpnChannel implements VpnMethodChannel {
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = VpnMethodChannel.defaultCoreName,
   }) async {
     _validateJson(configJson);
     await _exclusive(() async {
@@ -172,6 +174,9 @@ class ServiceVpnChannel implements VpnMethodChannel {
       _startMonitoring();
     });
   }
+
+  @override
+  Future<String?> getActiveTunnelCore() async => null;
 
   @override
   Future<NativeVpnStatus> getStatus() async {

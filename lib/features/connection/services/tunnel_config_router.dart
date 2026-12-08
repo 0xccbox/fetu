@@ -1,0 +1,78 @@
+/// Маршрутизатор конфигураций: по [TunnelCore] выбирает генератор строки конфига.
+///
+/// Все места, где собирается конфиг туннеля (композер, живое переключение,
+/// выбор релея, список каналов), идут через этот класс — единственная точка,
+/// где выбор ядра влияет на генерацию. Нативный слой получает готовую строку и
+/// имя ядра, сам канал и Zero-Drop-механика не меняются.
+library;
+
+import '../../split_tunnel/models/routing_snapshot.dart';
+import '../../split_tunnel/models/split_rule.dart';
+import '../models/local_rule_set_ref.dart';
+import '../models/server_node.dart';
+import '../models/tunnel_core.dart';
+import 'shoes/shoes_config_generator.dart';
+import 'singbox_config_generator.dart';
+import 'tunnel_core_selector.dart';
+
+abstract final class TunnelConfigRouter {
+  /// Собирает конфиг для [node] на ядре [core] (по умолчанию — выбранное флагом).
+  ///
+  /// [relayNode] — входной узел каскада (трафик к [node] идёт через него).
+  /// Бросает [ConfigGenerationException], если ядро не умеет такой узел.
+  static String generate(
+    ServerNode node, {
+    TunnelCore? core,
+    List<SplitRule> splitRules = const <SplitRule>[],
+    List<LocalRuleSetRef> ruleSets = const <LocalRuleSetRef>[],
+    RoutingSnapshot? routing,
+    ServerNode? relayNode,
+    int? tunMtu,
+  }) {
+    final effective = core ?? TunnelCoreSelector.current;
+    return switch (effective) {
+      TunnelCore.singBox => SingBoxConfigGenerator.generate(
+          node,
+          splitRules: splitRules,
+          ruleSets: ruleSets,
+          routing: routing,
+          relayNode: relayNode,
+          tunMtu: tunMtu,
+        ),
+      TunnelCore.shoes => ShoesConfigGenerator.generate(
+          node,
+          splitRules: splitRules,
+          ruleSets: ruleSets,
+          routing: routing,
+          relayNode: relayNode,
+          tunMtu: tunMtu,
+        ),
+    };
+  }
+
+  /// Может ли ядро [core] (по умолчанию — выбранное флагом) собрать конфиг для [node].
+  static bool canGenerate(
+    ServerNode node, {
+    TunnelCore? core,
+    ServerNode? relayNode,
+  }) {
+    final effective = core ?? TunnelCoreSelector.current;
+    if (!effective.capabilities.protocols.contains(node.protocol)) {
+      return false;
+    }
+    if (relayNode != null &&
+        !effective.capabilities.protocols.contains(relayNode.protocol)) {
+      return false;
+    }
+    return switch (effective) {
+      TunnelCore.singBox => SingBoxConfigGenerator.canGenerate(
+          node,
+          relayNode: relayNode,
+        ),
+      TunnelCore.shoes => ShoesConfigGenerator.canGenerate(
+          node,
+          relayNode: relayNode,
+        ),
+    };
+  }
+}

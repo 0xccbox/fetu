@@ -1,4 +1,4 @@
-﻿/// Константы фичи настроек (AGENTS.md, правило 12: без magic numbers).
+/// Константы фичи настроек (AGENTS.md, правило 12: без magic numbers).
 abstract final class SettingsConstants {
   /// Ключ хранения выбранного режима интерфейса.
   static const String uiModeStorageKey = 'fetu.settings.ui_experience_mode';
@@ -42,6 +42,12 @@ abstract final class SettingsConstants {
   /// Ключ хранения настроек режима «Строгая изоляция» (Lockdown).
   static const String strictIsolationStorageKey =
       'fetu.settings.strict_isolation';
+
+  /// Ключ выбора ядра туннеля для разработчика (`singBox` / `shoes`).
+  ///
+  /// Обычному пользователю переключатель недоступен: ядро по умолчанию —
+  /// sing-box, shoes включается только в расширенном режиме.
+  static const String tunnelCoreStorageKey = 'fetu.settings.tunnel_core';
 
   /// Значение режима «простой» в хранилище.
   static const String simpleModeValue = 'simple';

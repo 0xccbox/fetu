@@ -28,6 +28,7 @@ import '../widgets/settings_row.dart';
 import '../widgets/settings_value_pill.dart';
 import '../widgets/shell_access_rows.dart';
 import '../widgets/theme_popover.dart';
+import '../widgets/tunnel_core_row.dart';
 
 /// Экран настроек: список свёрнутых групп.
 ///
@@ -50,6 +51,9 @@ class SettingsScreen extends StatelessWidget {
     final settingsView = context.select<SettingsController,
         ({UiExperienceMode mode, AppLanguageMode language})>(
       (s) => (mode: s.mode, language: s.language),
+    );
+    final canSwitchTunnelCore = context.select<SettingsController, bool>(
+      (controller) => controller.canSwitchTunnelCore,
     );
     final themeMode =
         context.select<ThemeController, AppThemeMode>((t) => t.themeMode);
@@ -153,7 +157,7 @@ class SettingsScreen extends StatelessWidget {
                       rows: const [DesktopIntegrationRows()],
                     ),
 
-                  // 6. Для профи: диагностика (только расширенный режим).
+                  // 6. Для профи: диагностика и (только в dev-сборке) ядро туннеля.
                   if (settingsView.mode == UiExperienceMode.advanced)
                     SettingsGroup(
                       icon: Icons.science_outlined,
@@ -180,6 +184,7 @@ class SettingsScreen extends StatelessWidget {
                           ),
                           onTap: () => showDiagnosticsSheet(context),
                         ),
+                        if (canSwitchTunnelCore) const TunnelCoreRow(),
                       ],
                     ),
 

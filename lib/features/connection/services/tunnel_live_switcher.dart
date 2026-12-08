@@ -12,9 +12,11 @@ import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
+import '../models/tunnel_core.dart';
 import 'cascade_relay_resolver.dart';
-import 'singbox_config_generator.dart';
 import 'tunnel_config_composer.dart';
+import 'tunnel_config_router.dart';
+import 'tunnel_core_selector.dart';
 
 /// Результат успешного live-переключения.
 typedef LiveSwitchResult = ({
@@ -76,7 +78,9 @@ class TunnelLiveSwitcher {
     required List<ServerNode> previousRelays,
     required ServerNode? previousRelay,
     bool? killSwitchEnabled,
+    TunnelCore? core,
   }) async {
+    final selectedCore = core ?? TunnelCoreSelector.current;
     final ordered = List<ServerNode>.unmodifiable(candidates);
     if (isMock || channel == null) {
       return (node: target, candidates: ordered);
@@ -86,6 +90,7 @@ class TunnelLiveSwitcher {
     try {
       final plan = relayResolver.buildInitialPlan(
         exitCandidates: ordered,
+        core: selectedCore,
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
@@ -94,6 +99,7 @@ class TunnelLiveSwitcher {
       reloadAttempted = true;
       await channel.reloadConfig(
         plan.configJson,
+        coreName: plan.core.name,
         killSwitchEnabled: killSwitchEnabled,
       );
       relayResolver.setCurrent(plan.relayNode);
@@ -109,6 +115,7 @@ class TunnelLiveSwitcher {
         channel: channel,
         relayResolver: relayResolver,
         previousNode: previousNode,
+        core: selectedCore,
         previousRelays: previousRelays,
         previousRelay: previousRelay,
         splitRules: splitRules,
@@ -137,10 +144,13 @@ class TunnelLiveSwitcher {
     required int? tunMtu,
     bool forceReload = false,
     bool? killSwitchEnabled,
+    TunnelCore? core,
   }) async {
+    final selectedCore = core ?? TunnelCoreSelector.current;
     final target = _resolveTarget(
       protocol: protocol,
       candidates: candidates,
+      core: selectedCore,
     );
     if (target == null) {
       throw LiveSwitchFailure(
@@ -168,6 +178,7 @@ class TunnelLiveSwitcher {
     try {
       final config = _generateConfig(
         target,
+        core: selectedCore,
         relayNode: currentRelay,
         splitRules: splitRules,
         ruleSets: ruleSets,
@@ -177,6 +188,7 @@ class TunnelLiveSwitcher {
       reloadAttempted = true;
       await channel.reloadConfig(
         config,
+        coreName: selectedCore.name,
         killSwitchEnabled: killSwitchEnabled,
       );
     } catch (error) {
@@ -188,12 +200,14 @@ class TunnelLiveSwitcher {
         await channel.reloadConfig(
           _generateConfig(
             current,
+            core: selectedCore,
             relayNode: currentRelay,
             splitRules: splitRules,
             ruleSets: ruleSets,
             routing: routing,
             tunMtu: tunMtu,
           ),
+          coreName: selectedCore.name,
           killSwitchEnabled: killSwitchEnabled,
         );
         rolledBack = true;
@@ -216,11 +230,13 @@ class TunnelLiveSwitcher {
     required RoutingSnapshot? routing,
     required int? tunMtu,
     bool? killSwitchEnabled,
+    TunnelCore? core,
   }) =>
       relayResolver.switchToBackupRelay(
         channel: channel,
         isMock: isMock,
         exitNode: exitNode,
+        core: core,
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
@@ -239,9 +255,12 @@ class TunnelLiveSwitcher {
   static ServerNode? _resolveTarget({
     required ProtocolType? protocol,
     required List<ServerNode> candidates,
+    required TunnelCore core,
   }) {
     final supported = candidates
-        .where((candidate) => SingBoxConfigGenerator.canGenerate(candidate))
+        .where(
+          (candidate) => TunnelConfigRouter.canGenerate(candidate, core: core),
+        )
         .toList();
     if (supported.isEmpty) return null;
 
@@ -261,6 +280,7 @@ class TunnelLiveSwitcher {
     required VpnMethodChannel channel,
     required CascadeRelayResolver relayResolver,
     required ServerNode? previousNode,
+    required TunnelCore core,
     required List<ServerNode> previousRelays,
     required ServerNode? previousRelay,
     required List<SplitRule> splitRules,
@@ -277,12 +297,14 @@ class TunnelLiveSwitcher {
       await channel.reloadConfig(
         _generateConfig(
           node,
+          core: core,
           relayNode: previousRelay,
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,
           tunMtu: tunMtu,
         ),
+        coreName: core.name,
         killSwitchEnabled: killSwitchEnabled,
       );
       return true;
@@ -333,6 +355,7 @@ class TunnelLiveSwitcher {
       );
     }
 
+    final core = config.core;
     final configJson = config.generate(
       target,
       relayNode: nextRelay,
@@ -349,6 +372,7 @@ class TunnelLiveSwitcher {
 
     await channel.reloadConfig(
       configJson,
+      coreName: core.name,
       killSwitchEnabled: killSwitchEnabled,
     );
     config.markApplied(configJson);
@@ -377,6 +401,7 @@ class TunnelLiveSwitcher {
   }) async {
     if (isMock || node == null || channel == null) return false;
     config.sync();
+    final core = config.core;
     final configJson = config.generate(
       node,
       relayNode: relayNode,
@@ -388,6 +413,7 @@ class TunnelLiveSwitcher {
         if (!resetOk) {
           await channel.reloadConfig(
             configJson,
+            coreName: core.name,
             killSwitchEnabled: killSwitchEnabled,
           );
           config.markApplied(configJson);
@@ -398,6 +424,7 @@ class TunnelLiveSwitcher {
     }
     await channel.reloadConfig(
       configJson,
+      coreName: core.name,
       killSwitchEnabled: killSwitchEnabled,
     );
     config.markApplied(configJson);
@@ -424,14 +451,16 @@ class TunnelLiveSwitcher {
 
   static String _generateConfig(
     ServerNode node, {
+    required TunnelCore core,
     required ServerNode? relayNode,
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
     required RoutingSnapshot? routing,
     required int? tunMtu,
   }) =>
-      SingBoxConfigGenerator.generate(
+      TunnelConfigRouter.generate(
         node,
+        core: core,
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,

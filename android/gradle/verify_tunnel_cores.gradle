@@ -1,0 +1,81 @@
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.zip.ZipFile
+
+// Проверка ELF64 и выравнивания LOAD-сегментов для обоих ядер и ABI.
+ext.verifyTunnelElf = { stream, size, name, int machine, invalid ->
+    final int elfHeaderSize = 64
+    final int programHeaderSize = 56
+    final long pageSize = 16L * 1024
+    byte[] headerBytes = stream.readNBytes(elfHeaderSize)
+    if (headerBytes.length != elfHeaderSize || headerBytes[0] != 0x7f || headerBytes[1] != 0x45 ||
+            headerBytes[2] != 0x4c || headerBytes[3] != 0x46 || headerBytes[4] != 2 || headerBytes[5] != 1) {
+        invalid("${name}: expected a little-endian ELF64 library")
+    }
+    def header = ByteBuffer.wrap(headerBytes).order(ByteOrder.LITTLE_ENDIAN)
+    if (header.getShort(16) != 3 || header.getShort(18) != machine) {
+        invalid("${name}: unexpected ELF type or architecture")
+    }
+    long tableOffset = header.getLong(32)
+    int entrySize = Short.toUnsignedInt(header.getShort(54))
+    int entryCount = Short.toUnsignedInt(header.getShort(56))
+    if (entrySize != programHeaderSize || entryCount == 0 || entryCount == 0xffff ||
+            tableOffset < elfHeaderSize || tableOffset > size - (long) entrySize * entryCount) {
+        invalid("${name}: invalid ELF program header table")
+    }
+    stream.skipNBytes(tableOffset - elfHeaderSize)
+    boolean hasLoadSegment = false
+    for (int i = 0; i < entryCount; i++) {
+        byte[] segmentBytes = stream.readNBytes(programHeaderSize)
+        if (segmentBytes.length != programHeaderSize) {
+            invalid("${name}: truncated ELF program header table")
+        }
+        def segment = ByteBuffer.wrap(segmentBytes).order(ByteOrder.LITTLE_ENDIAN)
+        if (segment.getInt(0) != 1) continue // PT_LOAD
+        hasLoadSegment = true
+        long fileOffset = segment.getLong(8)
+        long address = segment.getLong(16)
+        long alignment = segment.getLong(48)
+        long mask = alignment - 1
+        if (alignment < pageSize || Long.bitCount(alignment) != 1 ||
+                (fileOffset & mask) != (address & mask)) {
+            invalid("${name}: an ELF LOAD segment fails 16 KB alignment")
+        }
+    }
+    if (!hasLoadSegment) invalid("${name}: ELF has no LOAD segments")
+}
+
+// Check the actual ARM64 binary inside the libbox AAR before a release is packaged.
+ext.verifyArm64Libbox = { File archive ->
+    final String libraryPath = 'jni/arm64-v8a/libbox.so'
+    def invalid = { String detail ->
+        throw new GradleException("Invalid release libbox: ${detail}. Use a verified 16 KB AAR with FETU_ANDROID_LIBBOX (see README).")
+    }
+    try {
+        new ZipFile(archive).withCloseable { zip ->
+            def library = zip.getEntry(libraryPath)
+            if (library == null || library.isDirectory()) {
+                invalid("missing ${libraryPath}")
+            }
+            zip.getInputStream(library).withCloseable { stream ->
+                verifyTunnelElf(stream, library.size, 'libbox.so', 183, invalid)
+            }
+        }
+    } catch (IOException cause) {
+        throw new GradleException('Could not read the release libbox AAR. Check FETU_ANDROID_LIBBOX (see README).', cause)
+    }
+}
+
+// Check the native shoes library before packaging a developer build.
+ext.verifyShoesElf = { File so, String abi, int machine ->
+    def invalid = { String detail ->
+        throw new GradleException("Invalid shoes library: ${detail}. Rebuild with tools/build_shoes_android.sh.")
+    }
+    try {
+        so.withInputStream { stream ->
+            verifyTunnelElf(stream, so.length(), "${abi}/libshoes.so", machine, invalid)
+        }
+    } catch (IOException cause) {
+        throw new GradleException("Could not read ${so.absolutePath}.", cause)
+    }
+}

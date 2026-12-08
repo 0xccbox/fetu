@@ -50,6 +50,23 @@ if (!libboxFile.isFile() || !libboxFile.name.endsWith('.aar')) {
     throw new GradleException('Android requires a libbox AAR. See README or set FETU_ANDROID_LIBBOX.')
 }
 
+// Flutter передаёт --dart-define как список значений Base64. Один флаг
+// отвечает и за интерфейс выбора ядра, и за библиотеку в APK.
+def requestedShoesCore = (findProperty('dart-defines') ?: '').toString().split(',').any { encoded ->
+    encoded && new String(encoded.decodeBase64(), 'UTF-8').trim().equalsIgnoreCase('FETU_TUNNEL_CORE=shoes')
+}
+def legacyShoesFlag = findProperty('fetu.shoesCore') ?: providers.environmentVariable('FETU_SHOES_CORE').orNull
+if (legacyShoesFlag != null && legacyShoesFlag.toString().toBoolean() != requestedShoesCore) {
+    throw new GradleException('Use --dart-define=FETU_TUNNEL_CORE=shoes and remove the conflicting Android shoes flag.')
+}
+def shoesLibsDir = file('libs/shoes')
+def shoesArm64Lib = new File(shoesLibsDir, 'arm64-v8a/libshoes.so')
+def shoesX64Lib = new File(shoesLibsDir, 'x86_64/libshoes.so')
+if (requestedShoesCore && !shoesArm64Lib.isFile()) {
+    throw new GradleException('libshoes.so for arm64-v8a is missing. Run tools/build_shoes_android.sh.')
+}
+def developmentAbis = requestedShoesCore && !shoesX64Lib.isFile() ? ['arm64-v8a'] : ['arm64-v8a', 'x86_64']
+
 android {
     namespace "com.fetu.app"
     compileSdk 36
@@ -66,6 +83,9 @@ android {
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
+        if (requestedShoesCore) {
+            main.jniLibs.srcDirs += shoesLibsDir
+        }
     }
 
     defaultConfig {
@@ -89,10 +109,10 @@ android {
 
     buildTypes {
         debug {
-            ndk.abiFilters.addAll(['arm64-v8a', 'x86_64'])
+            ndk.abiFilters.addAll(developmentAbis)
         }
         profile {
-            ndk.abiFilters.addAll(['arm64-v8a', 'x86_64'])
+            ndk.abiFilters.addAll(developmentAbis)
         }
         release {
             ndk.abiFilters.add('arm64-v8a')
@@ -131,11 +151,15 @@ android {
     }
 }
 
-apply from: rootProject.file('gradle/verify_libbox.gradle')
+apply from: rootProject.file('gradle/verify_tunnel_cores.gradle')
 
 // Keep debug builds independent of release credentials, and fail before compiling a release.
 // Check the task graph so direct Gradle builds enforce the same rule as the wrapper script.
 gradle.taskGraph.whenReady { graph ->
+    if (requestedShoesCore && graph.allTasks.any { it.project == project && it.name == 'preBuild' }) {
+        verifyShoesElf(shoesArm64Lib, 'arm64-v8a', 183)
+        if (shoesX64Lib.isFile()) verifyShoesElf(shoesX64Lib, 'x86_64', 62)
+    }
     if (!graph.allTasks.any { it.project == project && it.name == 'preReleaseBuild' }) return
     if (!releaseSigningFile.isFile()) {
         throw new GradleException('Android release requires android/key.properties (see README).')

@@ -115,6 +115,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
   Future<void> connect(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = VpnMethodChannel.defaultCoreName,
   }) =>
       _serialized(() async {
         if (_process != null) {
@@ -153,6 +154,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = VpnMethodChannel.defaultCoreName,
   }) =>
       _serialized(() async {
         if (_process == null && _status != NativeVpnStatus.error) {
@@ -199,6 +201,9 @@ class WindowsVpnChannel implements VpnMethodChannel {
         _setStatus(NativeVpnStatus.connected);
         _startMetrics();
       });
+
+  @override
+  Future<String?> getActiveTunnelCore() async => null;
 
   @override
   Future<NativeVpnStatus> getStatus() async => _status;

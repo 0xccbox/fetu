@@ -30,26 +30,36 @@ class _RecordingSpyChannel extends MockVpnMethodChannel {
   Future<void> connect(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = VpnMethodChannel.defaultCoreName,
   }) async {
     final code = throwCodeOnConnect;
     if (code != null) {
       throwCodeOnConnect = null;
       throw PlatformException(code: code, message: code);
     }
-    await super.connect(configJson, killSwitchEnabled: killSwitchEnabled);
+    await super.connect(
+      configJson,
+      killSwitchEnabled: killSwitchEnabled,
+      coreName: coreName,
+    );
   }
 
   @override
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = VpnMethodChannel.defaultCoreName,
   }) async {
     reloadKillSwitchArgs.add(killSwitchEnabled);
     if (throwOnNextReload) {
       throwOnNextReload = false;
       throw const VpnChannelException('reload_failed', code: 'RELOAD_FAILED');
     }
-    await super.reloadConfig(configJson, killSwitchEnabled: killSwitchEnabled);
+    await super.reloadConfig(
+      configJson,
+      killSwitchEnabled: killSwitchEnabled,
+      coreName: coreName,
+    );
   }
 
   @override

@@ -2754,4 +2754,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cabinetQuotaExhausted => 'Limit reached';
+
+  @override
+  String get settingsTunnelCoreTitle => 'Tunnel core (developer)';
+
+  @override
+  String get settingsTunnelCoreSubtitle =>
+      'Which engine encrypts traffic. sing-box by default. The change applies on the next connection.';
+
+  @override
+  String get settingsTunnelCoreSingBox => 'sing-box (default)';
+
+  @override
+  String get settingsTunnelCoreShoes => 'shoes (experimental)';
+
+  @override
+  String get settingsTunnelCoreShoesHint =>
+      'No speed stats, no per-app rules, some protocols unavailable';
+
+  @override
+  String get settingsTunnelCoreRestartNeeded => 'Reconnect to switch the core';
 }

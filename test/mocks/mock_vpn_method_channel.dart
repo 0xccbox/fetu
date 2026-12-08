@@ -13,6 +13,7 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   bool _simulatedError = false;
   String? _lastError;
   String? _currentConfig;
+  String? _currentCore;
 
   /// Сколько раз вызывался reloadConfig (для проверок в тестах).
   int reloadCalls = 0;
@@ -52,6 +53,7 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   Future<void> connect(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = VpnMethodChannel.defaultCoreName,
   }) async {
     if (_isConnected) {
       throw PlatformException(
@@ -67,6 +69,7 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     _simulatedError = false;
     _lastError = null;
     _currentConfig = configJson;
+    _currentCore = coreName;
 
     // Симуляция подключения
     _statusController.add(NativeVpnStatus.connecting);
@@ -91,6 +94,7 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     _simulatedError = false;
     _lastError = null;
     _currentConfig = null;
+    _currentCore = null;
     _statusController.add(NativeVpnStatus.disconnected);
   }
 
@@ -98,6 +102,7 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
+    String coreName = VpnMethodChannel.defaultCoreName,
   }) async {
     if (!_isConnected) {
       throw PlatformException(
@@ -111,8 +116,12 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     }
     // Zero-Drop Live Reload: конфигурация меняется, статус не трогаем.
     _currentConfig = configJson;
+    _currentCore = coreName;
     reloadCalls++;
   }
+
+  @override
+  Future<String?> getActiveTunnelCore() async => _currentCore;
 
   @override
   Future<NativeVpnStatus> getStatus() async {
