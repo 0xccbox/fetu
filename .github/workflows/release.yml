@@ -102,6 +102,20 @@ jobs:
             -tags="$TAGS" \
             github.com/sagernet/sing-box/experimental/libbox
 
+      - name: Setup Rust (shoes core)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build libshoes.so (shoes v0.3.8, arm64, 16 KB aligned)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          SDKM="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          "$SDKM" "ndk;26.3.11579264" > /dev/null
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264"
+          tools/build_shoes_android.sh
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -130,12 +144,13 @@ jobs:
           keyPassword=$KP
           EOF
 
-      - name: Build signed release APK (arm64-v8a)
+      - name: Build signed release APK (arm64-v8a, experimental shoes core)
         run: |
           flutter build apk --release \
             --obfuscate \
             --split-debug-info=build/symbols \
             --target-platform android-arm64 \
+            --dart-define=FETU_TUNNEL_CORE=shoes \
             --build-name="${{ steps.meta.outputs.version }}" \
             --build-number="${{ github.run_number }}"
           mkdir -p release-assets
@@ -280,7 +295,7 @@ jobs:
           cat <<EOF | sed 's/^          //' > release-notes.md
           ## Fetu ${TAG}
 
-          Адаптивный VPN-клиент на базе **sing-box 1.14.7**: подключение по ссылке-подписке в один тап, автоматический failover протоколов, умная маршрутизация и простой/расширенный режимы.
+          Адаптивный VPN-клиент на базе **sing-box 1.14.7**: подключение по ссылке-подписке в один тап, автоматический failover протоколов, умная маршрутизация и простой/расширенный режимы. Приложение находится в **бета-тесте**.
 
           ### Что скачать?
 
@@ -289,6 +304,16 @@ jobs:
           | **Android** (телефоны и планшеты) | [Скачать ${APK_FILE}](${BASE_URL}/${APK_FILE}) | Android 7.0+ (большинство современных устройств, ARM64). Скачайте файл и установите. |
           | **Windows** (установщик) | [Скачать ${WIN_SETUP_FILE}](${BASE_URL}/${WIN_SETUP_FILE}) | **Рекомендуется.** Windows 10 / 11 (64-bit). Обычный мастер установки с ярлыками на рабочий стол и в меню Пуск. |
           | **Windows** (portable ZIP) | [Скачать ${WIN_ZIP_FILE}](${BASE_URL}/${WIN_ZIP_FILE}) | Переносная версия без установки. Распакуйте весь архив в папку и запустите \`fetu.exe\`. |
+
+          ### 🧪 Экспериментальное ядро shoes (бета)
+
+          В этой сборке Android появилось **второе сетевое ядро — shoes (эксперимент)**. Оно активно тестируется: проверяются стабильность, скорость и совместимость. Основное ядро **sing-box остаётся по умолчанию** — ничего не меняется, пока вы сами не включите эксперимент.
+
+          - Включить: **Настройки → Для профи → Ядро туннеля → shoes (эксперимент)** и переподключиться.
+          - Уже проверено: подключение и смена узлов без разрыва, правила «по приложениям», Kill Switch и восстановление после сбоя ядра.
+          - Ограничения эксперимента: нет блокировки отдельного приложения, имитации браузерного отпечатка и TLS-фрагментации; недоступны AmneziaWG, Mieru и WireGuard.
+
+          Нашли проблему с новым ядром — напишите в [Issues](https://github.com/0xccbox/fetu/issues).
 
           ### Быстрая установка
           - **Android:** при первой установке разрешите браузеру или проводнику установку приложений. На Xiaomi/Huawei/Samsung для стабильной работы в фоне откройте *Настройки → Фоновая работа*.
@@ -303,7 +328,7 @@ jobs:
           | \`${WIN_SETUP_FILE}\` | \`windows-amd64\` (Inno Setup installer) | \`${WIN_SETUP_SHA}\` |
           | \`${WIN_ZIP_FILE}\` | \`windows-amd64\` (portable bundle) | \`${WIN_ZIP_SHA}\` |
 
-          - **Ядро:** \`sing-box v1.14.7\`
+          - **Ядра:** \`sing-box v1.14.7\` · \`shoes v0.3.8\` (эксперимент, включается в настройках)
           - **Android signing cert (SHA-256):** \`50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38\`
 
           </details>
