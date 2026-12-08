@@ -48,8 +48,9 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
             val separator = plain.indexOf(SEPARATOR)
             if (separator < 0) return@synchronized null
             val config = String(plain, 0, separator, Charsets.UTF_8)
-            // Формат: config SEP core SEP session. Записи без второго SEP
-            // (старые, до появления второго ядра) — это sing-box.
+            // Формат: config SEP core SEP session SEP include SEP exclude.
+            // Записи без второго SEP (старые, до появления второго ядра) —
+            // это sing-box; без 4-5-го — сессии до фильтров приложений shoes.
             val rest = plain.copyOfRange(separator + 1, plain.size)
             val secondSeparator = rest.indexOf(SEPARATOR)
             val (core, sessionBytes) = if (secondSeparator < 0) {
@@ -59,12 +60,23 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
                     .ifBlank { TunnelEngine.CORE_SING_BOX }
                 coreName to rest.copyOfRange(secondSeparator + 1, rest.size)
             }
-            val session = if (sessionBytes.isNotEmpty()) {
-                String(sessionBytes, Charsets.UTF_8)
+            val sessionThird = sessionBytes.indexOf(SEPARATOR)
+            val session = if (sessionThird < 0) {
+                if (sessionBytes.isNotEmpty()) String(sessionBytes, Charsets.UTF_8) else null
             } else {
-                null
+                String(sessionBytes, 0, sessionThird, Charsets.UTF_8)
+                    .ifBlank { null }
             }
-            if (config.isBlank()) null else TunnelConfigRecord(config, session, core)
+            val filterBytes = if (sessionThird < 0) ByteArray(0) else {
+                sessionBytes.copyOfRange(sessionThird + 1, sessionBytes.size)
+            }
+            val filterFourth = filterBytes.indexOf(SEPARATOR)
+            val (includePackages, excludePackages) = parsePackageFilters(
+                if (filterFourth < 0) filterBytes else filterBytes.copyOfRange(0, filterFourth),
+                if (filterFourth < 0) ByteArray(0) else filterBytes.copyOfRange(filterFourth + 1, filterBytes.size),
+            )
+            if (config.isBlank()) null
+            else TunnelConfigRecord(config, session, core, includePackages, excludePackages)
         } catch (e: Exception) {
             // Ключ Keystore мог быть инвалидирован системой — чистим и живём дальше.
             Log.w(TAG, "Vault decrypt failed: ${e.javaClass.simpleName}")
@@ -76,15 +88,28 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
     /**
      * Сохраняет [config], [core] и опциональный [session] атомарной записью.
      *
+     * [includePackages]/[excludePackages] — фильтры приложений TUN ядра shoes
+     * (для восстановления после смерти процесса; см. [TunnelConfigRecord]).
+     *
      * Returns: `true`, если запись дошла до диска.
      */
-    fun save(config: String, session: String?, core: String = TunnelEngine.CORE_SING_BOX): Boolean =
+    fun save(
+        config: String,
+        session: String?,
+        core: String = TunnelEngine.CORE_SING_BOX,
+        includePackages: List<String> = emptyList(),
+        excludePackages: List<String> = emptyList(),
+    ): Boolean =
         synchronized(vaultLock) {
         try {
             val configBytes = config.toByteArray(Charsets.UTF_8)
             val coreBytes = core.toByteArray(Charsets.UTF_8)
             val sessionBytes = session?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
-            val plain = configBytes + SEPARATOR + coreBytes + SEPARATOR + sessionBytes
+            val filterBytes = encodePackageFilters(includePackages) +
+                SEPARATOR +
+                encodePackageFilters(excludePackages)
+            val plain = configBytes + SEPARATOR + coreBytes + SEPARATOR +
+                sessionBytes + SEPARATOR + filterBytes
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, obtainKey())
             val encrypted = cipher.doFinal(plain)
@@ -151,6 +176,31 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
         private const val TAG = "TunnelConfigVault"
         private const val VAULT_FILE = "tunnel-config.bin"
 
+        /** Внутренний разделитель имён пакетов (не встречается в именах Android). */
+        private const val PACKAGE_SEPARATOR: Byte = 0x1F
+
+        /** Сериализует список имён пакетов. */
+        private fun encodePackageFilters(packages: List<String>): ByteArray =
+            if (packages.isEmpty()) {
+                ByteArray(0)
+            } else {
+                packages.joinToString("\u001F").toByteArray(Charsets.UTF_8)
+            }
+
+        /** Разбирает секцию имён пакетов; пустые значения отбрасываются. */
+        private fun parsePackageFilters(bytes: ByteArray): List<String> {
+            if (bytes.isEmpty()) return emptyList()
+            val raw = String(bytes, Charsets.UTF_8)
+            return raw.split('\u001F').filter { it.isNotBlank() }
+        }
+
+        /** Разбирает пару секций фильтров приложений. */
+        private fun parsePackageFilters(
+            includeBytes: ByteArray,
+            excludeBytes: ByteArray,
+        ): Pair<List<String>, List<String>> =
+            parsePackageFilters(includeBytes) to parsePackageFilters(excludeBytes)
+
         /** Файл «в пути»: большой конфиг от Activity к сервису, минуя Binder (L-2). */
         private const val STAGING_FILE = "tunnel-config.staged.bin"
 
@@ -173,4 +223,8 @@ data class TunnelConfigRecord(
     val sessionJson: String?,
     /** Ядро, для которого собран [configJson] (`singBox` по умолчанию для старых записей). */
     val core: String = TunnelEngine.CORE_SING_BOX,
+    /** Приложения, которые должны идти через VPN (только для ядра shoes). */
+    val includePackages: List<String> = emptyList(),
+    /** Приложения, которые должны идти мимо VPN (только для ядра shoes). */
+    val excludePackages: List<String> = emptyList(),
 )

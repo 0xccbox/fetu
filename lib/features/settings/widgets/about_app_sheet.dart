@@ -182,7 +182,7 @@ class _AboutAppSheetState extends State<AboutAppSheet> {
                 const SizedBox(height: 4),
                 _InfoRow(
                   title: l10n.settingsAboutCoreTitle,
-                  value: 'sing-box 1.12',
+                  value: 'sing-box 1.14.7',
                   textPrimary: textPrimary,
                   textSecondary: textSecondary,
                 ),

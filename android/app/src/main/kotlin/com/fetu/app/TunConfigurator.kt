@@ -164,6 +164,10 @@ internal object TunConfigurator {
      * Создаёт полный TUN для shoes или Kill Switch. Android установит маршрут
      * только после успешного добавления адресов, DNS и маршрутов.
      *
+     * [includePackages]/[excludePackages] — фильтры приложений ядра shoes
+     * (правила «по приложениям» применяет ОС). Пустые списки — TUN без
+     * фильтров, как у Kill Switch.
+     *
      * При IPv4-only адреса, маршруты и DNS IPv6 полностью опущены. Android
      * блокирует такое семейство, пока явно не вызван `allowFamily`.
      */
@@ -172,6 +176,8 @@ internal object TunConfigurator {
         mtu: Int,
         logWarn: (String) -> Unit,
         logError: (String, Exception) -> Unit,
+        includePackages: List<String> = emptyList(),
+        excludePackages: List<String> = emptyList(),
     ): ParcelFileDescriptor? = establishWithFallback(
         initialIncludeIpv6 = !isKernelIpv6Disabled(),
         logWarn = logWarn,
@@ -185,6 +191,7 @@ internal object TunConfigurator {
                 builder.addAddress(FALLBACK_INET6_ADDRESS, FALLBACK_INET6_PREFIX)
                 builder.addRoute("::", 0)
             }
+            applyPackageFilters(builder, vpnService, includePackages, excludePackages)
             builder.establish()
         } catch (e: Exception) {
             logError("Full TUN establish failed (ipv6=$includeIpv6)", e)
@@ -222,7 +229,12 @@ internal object TunConfigurator {
                     excludeRoutes(builder, snapshot.inet6RouteExcludes)
                 }
             }
-            applyPackageFilters(builder, snapshot)
+            applyPackageFilters(
+                builder,
+                vpnService,
+                snapshot.includePackages,
+                snapshot.excludePackages,
+            )
         }
 
         if (snapshot.isHttpProxyEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -394,14 +406,30 @@ internal object TunConfigurator {
         }
     }
 
-    private fun applyPackageFilters(builder: VpnService.Builder, snapshot: TunOptionsSnapshot) {
-        // Android VpnService.Builder запрещает вызывать addAllowedApplication и
-        // addDisallowedApplication одновременно (бросает IllegalStateException).
-        // Само приложение (vpnService.packageName) намеренно остаётся внутри TUN:
-        // это гарантирует честность 204-зонда в Dart и соблюдение Kill Switch
-        // (инвариант #4), а хосты подписок обходят туннель через bypass-правила.
-        if (snapshot.includePackages.isNotEmpty()) {
-            for (pkg in snapshot.includePackages) {
+    /**
+     * Применяет фильтры приложений к [builder].
+     *
+     * Android запрещает вызывать addAllowedApplication и
+     * addDisallowedApplication одновременно (бросает IllegalStateException).
+     * Само приложение ([vpnService.packageName]) намеренно остаётся внутри
+     * TUN: это гарантирует честность 204-зонда в Dart и соблюдение Kill Switch
+     * (инвариант #4), а хосты подписок обходят туннель через bypass-правила.
+     */
+    fun applyPackageFilters(
+        builder: VpnService.Builder,
+        vpnService: VpnService,
+        includePackages: List<String>,
+        excludePackages: List<String>,
+    ) {
+        val include = if (includePackages.isEmpty()) {
+            emptyList()
+        } else {
+            // include-режим: собственный пакет обязан остаться в TUN,
+            // иначе зонды и метрики пойдут мимо VPN.
+            listOf(vpnService.packageName) + includePackages.filter { it != vpnService.packageName }
+        }
+        if (include.isNotEmpty()) {
+            for (pkg in include) {
                 try {
                     builder.addAllowedApplication(pkg)
                 } catch (_: PackageManager.NameNotFoundException) {
@@ -409,7 +437,7 @@ internal object TunConfigurator {
             }
             return
         }
-        for (pkg in snapshot.excludePackages) {
+        for (pkg in excludePackages) {
             try {
                 builder.addDisallowedApplication(pkg)
             } catch (_: PackageManager.NameNotFoundException) {

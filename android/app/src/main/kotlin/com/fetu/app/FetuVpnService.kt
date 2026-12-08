@@ -10,6 +10,7 @@ import android.util.Log
 import com.fetu.app.notification.TrafficAccumulator
 import com.fetu.app.notification.TunnelNotificationFactory
 import com.fetu.app.notification.TunnelNotificationPresenter
+import com.fetu.app.tunnel.ShoesTrafficStats
 import com.fetu.app.tunnel.ShoesTunnelEngine
 import com.fetu.app.tunnel.TunnelEngine
 import io.nekohasekai.libbox.CommandClient
@@ -63,6 +64,10 @@ class FetuVpnService : VpnService() {
 
     // Сервис владеет дескриптором. Запоминаем MTU только для полного TUN shoes / Kill Switch.
     private var fullTunMtu: Int? = null
+
+    /** Фильтры приложений текущего полного TUN (shoes); пустые — TUN без фильтров. */
+    private var fullTunInclude: List<String> = emptyList()
+    private var fullTunExclude: List<String> = emptyList()
     @Volatile
     private var killSwitchHolding = false
     /** Объём трафика за сессию: переживает live-reload, когда счётчики ядра обнуляются. */
@@ -86,6 +91,11 @@ class FetuVpnService : VpnService() {
     private var shoesProfile: ShoesTunnelEngine.Profile? = null
     private var shoesWatchdog: ScheduledFuture<*>? = null
     private var shoesWatchdogGeneration = 0L
+
+    /** Опрос TrafficStats для метрик shoes (у ядра нет FFI-счётчиков). */
+    private var shoesMetricsPoller: ScheduledFuture<*>? = null
+    private var shoesMetricsGeneration = 0L
+    private var shoesTrafficStats: ShoesTrafficStats? = null
 
     /** Антиспам троттлинга предупреждений из потока логов ядра. */
     @Volatile
@@ -226,6 +236,10 @@ class FetuVpnService : VpnService() {
         }
         // Ядро передаётся с каждым connect/reload; отсутствует — прежнее или sing-box.
         val coreExtra = intent?.getStringExtra(EXTRA_CORE)?.takeIf { it.isNotBlank() }
+        // Фильтры приложений: правила «по приложениям» для shoes применяет ОС,
+        // поэтому списки идут рядом с конфигом, а не внутри YAML.
+        val tunIncludeExtra = intent?.getStringArrayListExtra(EXTRA_TUN_INCLUDE).orEmpty()
+        val tunExcludeExtra = intent?.getStringArrayListExtra(EXTRA_TUN_EXCLUDE).orEmpty()
         applySessionFrom(intent)
 
         when (action) {
@@ -317,7 +331,14 @@ class FetuVpnService : VpnService() {
                         notifyReloadOutcome(success = false, error = "empty config")
                         return@execute
                     }
-                    performReloadLocked(config, killSwitchExtra, coreExtra, seq)
+                    performReloadLocked(
+                        config,
+                        killSwitchExtra,
+                        coreExtra,
+                        seq,
+                        tunIncludeExtra,
+                        tunExcludeExtra,
+                    )
                 }
             }
 
@@ -340,6 +361,8 @@ class FetuVpnService : VpnService() {
                     val persisted = if (inlineRestart == null) vault()?.load() else null
                     val restartConfig = inlineRestart ?: persisted?.configJson
                     val restartCore = persisted?.core ?: coreExtra ?: activeCore
+                    val restartInclude = persisted?.includePackages ?: tunIncludeExtra
+                    val restartExclude = persisted?.excludePackages ?: tunExcludeExtra
                     if (restartConfig.isNullOrBlank()) {
                         if (action == ACTION_RESTART) {
                             stopForegroundSafely(startId)
@@ -352,7 +375,13 @@ class FetuVpnService : VpnService() {
                     applySessionFromVault()
                     promoteToForeground()
                     if (currentStatus == "disconnected") updateStatus("connecting")
-                    startTunnelLocked(restartConfig, core = restartCore, seq = seq)
+                    startTunnelLocked(
+                        restartConfig,
+                        core = restartCore,
+                        seq = seq,
+                        includePackages = restartInclude,
+                        excludePackages = restartExclude,
+                    )
                 }
             }
 
@@ -390,7 +419,13 @@ class FetuVpnService : VpnService() {
                         return@execute
                     }
                     updateStatus("connecting")
-                    startTunnelLocked(config, core = coreExtra, seq = seq)
+                    startTunnelLocked(
+                        config,
+                        core = coreExtra,
+                        seq = seq,
+                        includePackages = tunIncludeExtra,
+                        excludePackages = tunExcludeExtra,
+                    )
                 }
             }
 
@@ -455,10 +490,12 @@ class FetuVpnService : VpnService() {
         configJson: String,
         core: String? = null,
         seq: Long = commandSeq.get(),
+        includePackages: List<String> = emptyList(),
+        excludePackages: List<String> = emptyList(),
     ): Boolean {
         val requestedCore = core ?: activeCore ?: TunnelEngine.CORE_SING_BOX
         if (requestedCore == TunnelEngine.CORE_SHOES) {
-            return startShoesTunnelLocked(configJson, seq)
+            return startShoesTunnelLocked(configJson, seq, includePackages, excludePackages)
         }
         return try {
             Libbox.checkConfig(configJson)
@@ -505,25 +542,41 @@ class FetuVpnService : VpnService() {
         }
     }
 
-    /** Готовит первый адрес через сеть до старта shoes и удерживает маршрут при сбое JNI. */
-    private fun startShoesTunnelLocked(configYaml: String, seq: Long): Boolean {
+    /**
+     * Готовит первый адрес через сеть до старта shoes и удерживает маршрут при сбое JNI.
+     *
+     * [includePackages]/[excludePackages] — фильтры приложений TUN: правила
+     * «по приложениям» для shoes применяет `VpnService.Builder`.
+     */
+    private fun startShoesTunnelLocked(
+        configYaml: String,
+        seq: Long,
+        includePackages: List<String>,
+        excludePackages: List<String>,
+    ): Boolean {
         val killSwitch = isKillSwitchEnabled(applicationContext)
         if (killSwitch && fullTunMtu == null && !enterBlackholeHoldLocked()) {
             Log.w(TAG, "Pre-start blackhole unavailable")
         }
         val engine = ShoesTunnelEngine(this)
-        val profile = engine.prepare(configYaml)
+        val profile = engine.prepare(configYaml, includePackages, excludePackages)
+        Log.i(TAG, "shoes start: filters=${includePackages.size}+${excludePackages.size}")
         if (commandSeq.get() != seq) return false
         activeCore = TunnelEngine.CORE_SHOES
         if (profile != null) {
             clearCoreOnlyLocked()
-            val tun = ensureFullTunLocked(profile.mtu)
+            val tun = ensureFullTunLocked(
+                profile.mtu,
+                profile.includePackages,
+                profile.excludePackages,
+            )
             if (tun != null && engine.start(profile, tun)) {
                 shoesEngine = engine
                 shoesProfile = profile
                 killSwitchHolding = false
                 connectedAtElapsedMs = SystemClock.elapsedRealtime()
                 publishShoesConfigLocked(configYaml)
+                startShoesMetricsLocked()
                 return true
             }
         }
@@ -541,6 +594,50 @@ class FetuVpnService : VpnService() {
         scheduleShoesWatchdog()
     }
 
+    /**
+     * Метрики shoes: опрос TrafficStats раз в секунду.
+     *
+     * Отсчёт публикуется на `serviceExecutor`, чтобы не состязаться с
+     * сбросом сессии в [clearCoreOnlyLocked].
+     */
+    private fun startShoesMetricsLocked() {
+        stopShoesMetricsLocked()
+        val stats = ShoesTrafficStats()
+        shoesTrafficStats = stats
+        val generation = ++shoesMetricsGeneration
+        shoesMetricsPoller = watchdogExecutor.scheduleAtFixedRate(
+            {
+                val sample = stats.sample() ?: return@scheduleAtFixedRate
+                serviceExecutor.execute {
+                    if (shoesMetricsGeneration != generation) return@execute
+                    if (activeCore != TunnelEngine.CORE_SHOES) return@execute
+                    traffic.update(sample.uploadBytes, sample.downloadBytes)
+                    val map = mapOf<String, Any>(
+                        "uploadBytes" to traffic.uploadTotal,
+                        "downloadBytes" to traffic.downloadTotal,
+                        "uploadSpeed" to sample.uploadSpeed,
+                        "downloadSpeed" to sample.downloadSpeed,
+                        "ping" to 0,
+                        "durationSeconds" to currentDurationSeconds(),
+                    )
+                    latestMetrics.set(map)
+                    onMetricsUpdated?.invoke(map)
+                    notifications.refreshThrottled()
+                }
+            },
+            SHOES_METRICS_INTERVAL_MS,
+            SHOES_METRICS_INTERVAL_MS,
+            TimeUnit.MILLISECONDS,
+        )
+    }
+
+    private fun stopShoesMetricsLocked() {
+        shoesMetricsGeneration++
+        shoesMetricsPoller?.cancel(false)
+        shoesMetricsPoller = null
+        shoesTrafficStats = null
+    }
+
     private fun hasActiveCoreLocked(): Boolean = commandServer != null || shoesEngine?.isRunning() == true
 
     /** Останавливает ядро, сохраняя TUN для переключения или Kill Switch. */
@@ -553,22 +650,39 @@ class FetuVpnService : VpnService() {
         shoesProfile = null
     }
 
-    private fun ensureFullTunLocked(mtu: Int): ParcelFileDescriptor? {
-        tunPfd?.takeIf { fullTunMtu == mtu }?.let { return it }
+    private fun ensureFullTunLocked(
+        mtu: Int,
+        includePackages: List<String> = emptyList(),
+        excludePackages: List<String> = emptyList(),
+    ): ParcelFileDescriptor? {
+        tunPfd?.takeIf {
+            fullTunMtu == mtu &&
+                fullTunInclude == includePackages &&
+                fullTunExclude == excludePackages
+        }?.let { return it }
         val fullTun = TunConfigurator.establishFullTunnel(
             vpnService = this,
             mtu = mtu,
             logWarn = { msg -> Log.w(TAG, msg) },
             logError = { msg, err -> Log.e(TAG, "$msg: ${err.javaClass.simpleName}") },
+            includePackages = includePackages,
+            excludePackages = excludePackages,
         ) ?: return null
-        replaceTunLocked(fullTun, mtu)
+        replaceTunLocked(fullTun, mtu, includePackages, excludePackages)
         return fullTun
     }
 
-    private fun replaceTunLocked(newPfd: ParcelFileDescriptor, mtu: Int?) {
+    private fun replaceTunLocked(
+        newPfd: ParcelFileDescriptor,
+        mtu: Int?,
+        includePackages: List<String> = emptyList(),
+        excludePackages: List<String> = emptyList(),
+    ) {
         val previous = tunPfd
         tunPfd = newPfd
         fullTunMtu = mtu
+        fullTunInclude = includePackages
+        fullTunExclude = excludePackages
         runCatching { previous?.close() }
     }
 
@@ -642,6 +756,8 @@ class FetuVpnService : VpnService() {
         nextKillSwitch: Boolean? = null,
         core: String? = null,
         seq: Long = commandSeq.get(),
+        includePackages: List<String> = emptyList(),
+        excludePackages: List<String> = emptyList(),
     ) {
         val requestedCore = core ?: activeCore ?: TunnelEngine.CORE_SING_BOX
         if (activeCore != null && requestedCore != activeCore && currentStatus != "disconnected") {
@@ -649,7 +765,7 @@ class FetuVpnService : VpnService() {
             return
         }
         if (requestedCore == TunnelEngine.CORE_SHOES && shoesEngine != null && currentStatus == "connected") {
-            performShoesReloadLocked(configJson, nextKillSwitch, seq)
+            performShoesReloadLocked(configJson, nextKillSwitch, seq, includePackages, excludePackages)
             return
         }
         if (commandServer == null || currentStatus != "connected") {
@@ -659,7 +775,13 @@ class FetuVpnService : VpnService() {
                 setKillSwitchEnabled(applicationContext, prevKS || nextKillSwitch)
             }
             if (currentStatus == "disconnected") updateStatus("connecting")
-            val started = startTunnelLocked(configJson, core = requestedCore, seq = seq)
+            val started = startTunnelLocked(
+                configJson,
+                core = requestedCore,
+                seq = seq,
+                includePackages = includePackages,
+                excludePackages = excludePackages,
+            )
             if (nextKillSwitch != null) {
                 setKillSwitchEnabled(applicationContext, if (started) nextKillSwitch else prevKS)
             }
@@ -732,21 +854,33 @@ class FetuVpnService : VpnService() {
     }
 
     /**
-     * Shoes меняет профиль перезапуском Rust-задачи. При прежнем MTU сохраняем
-     * один TUN. Новый TUN (другой MTU) сразу берём под управление сервиса, чтобы
-     * отказ JNI оставил маршрут закрытым. Откат использует уже готовый профиль.
+     * Shoes меняет профиль перезапуском Rust-задачи. При прежнем MTU и прежних
+     * фильтрах приложений сохраняем один TUN; иначе (в т.ч. при смене правил
+     * «по приложениям») TUN переустанавливается с новыми фильтрами. Новый TUN
+     * (другой MTU) сразу берём под управление сервиса, чтобы отказ JNI оставил
+     * маршрут закрытым. Откат использует уже готовый профиль с его фильтрами.
      */
-    private fun performShoesReloadLocked(configYaml: String, nextKillSwitch: Boolean?, seq: Long) {
+    private fun performShoesReloadLocked(
+        configYaml: String,
+        nextKillSwitch: Boolean?,
+        seq: Long,
+        includePackages: List<String>,
+        excludePackages: List<String>,
+    ) {
         val engine = checkNotNull(shoesEngine)
         val previous = checkNotNull(shoesProfile)
-        val replacement = engine.prepare(configYaml)
+        val replacement = engine.prepare(configYaml, includePackages, excludePackages)
         if (replacement == null || commandSeq.get() != seq) {
             notifyReloadOutcome(success = false, error = "shoes reload rejected before restart")
             return
         }
 
         engine.stop()
-        val tun = ensureFullTunLocked(replacement.mtu)
+        val tun = ensureFullTunLocked(
+            replacement.mtu,
+            replacement.includePackages,
+            replacement.excludePackages,
+        )
         if (tun != null && engine.start(replacement, tun)) {
             shoesProfile = replacement
             if (nextKillSwitch != null) setKillSwitchEnabled(applicationContext, nextKillSwitch)
@@ -755,7 +889,11 @@ class FetuVpnService : VpnService() {
             return
         }
 
-        val fallbackTun = ensureFullTunLocked(previous.mtu)
+        val fallbackTun = ensureFullTunLocked(
+            previous.mtu,
+            previous.includePackages,
+            previous.excludePackages,
+        )
         if (fallbackTun != null && engine.start(previous, fallbackTun)) {
             scheduleShoesWatchdog()
         } else {
@@ -768,13 +906,22 @@ class FetuVpnService : VpnService() {
     /** Сохраняет конфиг в зашифрованное хранилище (правило 17) + сессию уведомления. */
     private fun persistConfigLocked(configJson: String) {
         val core = activeCore ?: return
-        vault()?.save(configJson, notifications.session.toJson(), core = core)
+        val include = if (core == TunnelEngine.CORE_SHOES) fullTunInclude else emptyList()
+        val exclude = if (core == TunnelEngine.CORE_SHOES) fullTunExclude else emptyList()
+        vault()?.save(
+            configJson,
+            notifications.session.toJson(),
+            core = core,
+            includePackages = include,
+            excludePackages = exclude,
+        )
     }
 
     private fun vault(): TunnelConfigVault? = configVault
 
     /** Останавливает только ядро (любое), сохраняя текущий `tunPfd` как защиту Kill Switch. */
     private fun clearCoreOnlyLocked() {
+        stopShoesMetricsLocked()
         stopShoesEngineLocked()
         try {
             commandClient?.disconnect()
@@ -803,9 +950,15 @@ class FetuVpnService : VpnService() {
 
     /** Удерживает полный Android-маршрут без читающего его ядра. */
     private fun enterBlackholeHoldLocked(): Boolean {
-        // TUN shoes уже покрывает все приложения и оба семейства (маршрутизирует или блокирует).
-        // Переоткрытие интерфейса здесь создало бы лишнюю точку отказа.
-        val held = (tunPfd != null && (fullTunMtu != null || killSwitchHolding)) ||
+        // Полный TUN без фильтров покрывает все приложения и оба семейства.
+        // TUN с фильтрами приложений (правила shoes) исключённые приложения
+        // не блокирует — переоткрываем интерфейс без фильтров, чтобы при сбое
+        // ядра не протекло ни одного пакета (инвариант Kill Switch).
+        val reusable = tunPfd != null &&
+            (fullTunMtu != null || killSwitchHolding) &&
+            fullTunInclude.isEmpty() &&
+            fullTunExclude.isEmpty()
+        val held = reusable ||
             ensureFullTunLocked(TunConfigurator.DEFAULT_MTU) != null
         clearCoreOnlyLocked()
         killSwitchHolding = held
@@ -841,6 +994,8 @@ class FetuVpnService : VpnService() {
         }
         tunPfd = null
         fullTunMtu = null
+        fullTunInclude = emptyList()
+        fullTunExclude = emptyList()
         killSwitchHolding = false
     }
 
@@ -957,6 +1112,10 @@ class FetuVpnService : VpnService() {
         /** Ядро туннеля: `singBox` (по умолчанию) или `shoes` (флаг разработчика). */
         const val EXTRA_CORE = "core"
 
+        /** Фильтры приложений TUN для shoes: список имён пакетов. */
+        const val EXTRA_TUN_INCLUDE = "tunInclude"
+        const val EXTRA_TUN_EXCLUDE = "tunExclude"
+
         /** Конфиг лежит в staging-хранилище (слишком большой для Binder-extra, L-2). */
         const val EXTRA_CONFIG_STAGED = "configStaged"
 
@@ -964,6 +1123,9 @@ class FetuVpnService : VpnService() {
 
         /** Период проверки «живо ли ядро shoes» (у него нет колбэка остановки). */
         private const val SHOES_WATCHDOG_INTERVAL_MS = 3_000L
+
+        /** Период опроса TrafficStats для метрик shoes (не чаще раза в секунду). */
+        private const val SHOES_METRICS_INTERVAL_MS = 1_000L
 
         /** Планировщик пауз watchdog (только sleep; работа — на serviceExecutor). */
         private val watchdogExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->

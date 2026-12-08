@@ -116,6 +116,8 @@ class WindowsVpnChannel implements VpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) =>
       _serialized(() async {
         if (_process != null) {
@@ -155,6 +157,8 @@ class WindowsVpnChannel implements VpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) =>
       _serialized(() async {
         if (_process == null && _status != NativeVpnStatus.error) {

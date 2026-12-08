@@ -50,12 +50,14 @@ void main() {
   });
 
   group('TunnelCoreCapabilities', () {
-    test('shoes lacks reload, stats, per-app rules, uTLS and fragmentation',
+    test('shoes: no FFI reload/uTLS/fragmentation; stats and app rules via OS',
         () {
       final c = TunnelCore.shoes.capabilities;
       expect(c.supportsHotReload, isFalse);
-      expect(c.supportsTrafficStats, isFalse);
-      expect(c.supportsPerAppRules, isFalse);
+      // Счётчики — через TrafficStats UID, правила по приложениям — через
+      // VpnService.Builder (блокировка одного приложения невозможна).
+      expect(c.supportsTrafficStats, isTrue);
+      expect(c.supportsPerAppRules, isTrue);
       expect(c.supportsBrowserFingerprint, isFalse);
       expect(c.supportsTlsFragmentation, isFalse);
     });

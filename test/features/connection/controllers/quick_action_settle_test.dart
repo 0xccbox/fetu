@@ -42,6 +42,8 @@ class _AsyncStatusVpnChannel extends MockVpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) async {
     _statusController.add(NativeVpnStatus.connecting);
     unawaited(
@@ -67,6 +69,8 @@ class _AsyncStatusVpnChannel extends MockVpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) async {
     if (!_running) {
       throw PlatformException(

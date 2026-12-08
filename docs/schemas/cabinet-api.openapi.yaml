@@ -1,0 +1,167 @@
+openapi: 3.0.3
+info:
+  title: Fetu Cabinet API
+  version: "1"
+  description: |
+    Необязательный слой управления устройствами для провайдеров Fetu.
+    Адрес (`base_url`) объявляется в блоке `cabinet.api` подписки и обязан
+    находиться на домене подписки. Подробнее: docs/reference/CABINET_API.md.
+servers:
+  - url: https://sub.myvpn.example/cabinet/v1
+security:
+  - bearerAuth: []
+paths:
+  /devices:
+    get:
+      operationId: listDevices
+      summary: Список устройств (capability devices.list)
+      responses:
+        "200":
+          description: Список устройств и лимит тарифа
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceList"
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /devices/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+          pattern: "^[A-Za-z0-9_.:-]+$"
+    patch:
+      operationId: renameDevice
+      summary: Переименовать устройство (capability devices.rename)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  maxLength: 40
+      responses:
+        "200":
+          description: Готово (тело игнорируется; допустим и 204)
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: removeDevice
+      summary: Удалить устройство (capability devices.remove)
+      responses:
+        "200":
+          description: Готово (допустим и 204)
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /devices/issue:
+    post:
+      operationId: issueDevice
+      summary: Выдать ключ новому устройству (capability devices.issue)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, idempotency_key]
+              properties:
+                name:
+                  type: string
+                  maxLength: 40
+                idempotency_key:
+                  type: string
+                  description: Повтор с тем же ключом не должен занимать второе место.
+                replace_device_id:
+                  type: string
+                  maxLength: 64
+                  description: Какое устройство вытеснить, если нет свободного места.
+      responses:
+        "200":
+          description: Ссылка подписки нового устройства (на домене подписки)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscription_url]
+                properties:
+                  subscription_url:
+                    type: string
+                    format: uri
+                    maxLength: 2048
+                    example: https://sub.myvpn.example/sub/NewKey9876543210
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409":
+          description: Нет свободного места (`error` = `no_free_slot`) или иной отказ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: >
+        Токен: cabinet.api.token, либо ?token= из ссылки подписки, либо
+        последний сегмент пути ссылки подписки (8–512 символов A-Za-z0-9._~+/=-).
+  schemas:
+    DeviceList:
+      type: object
+      properties:
+        limit:
+          type: integer
+          minimum: 0
+          description: Лимит устройств (0 — без лимита)
+        devices:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Device"
+    Device:
+      type: object
+      required: [id]
+      properties:
+        id:
+          oneOf:
+            - type: string
+              maxLength: 64
+              pattern: "^[A-Za-z0-9_.:-]+$"
+            - type: integer
+        name:
+          type: string
+          maxLength: 40
+        kind:
+          type: string
+          enum: [phone, tablet, pc, desktop, laptop, tv, other]
+        last_seen:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: no_free_slot
+  responses:
+    Error:
+      description: Ошибка (401/403 — нет доступа, 404 — не найдено, 429 — лимит запросов)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

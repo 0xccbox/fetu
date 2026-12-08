@@ -17,19 +17,16 @@ Fetu — клиент для подключения к VPN-серверам. М�
 ## Что хранится на устройстве
 
 - данные подписки (адреса серверов, ключи) — в зашифрованном хранилище устройства (Android Keystore / Keychain);
+- случайный анонимный идентификатор установки (`install_id`) — не связан с железом или аккаунтом; пересоздаётся при очистке данных приложения;
 - настройки приложения (тема, язык, правила маршрутизации).
 
 Эти данные не передаются разработчику.
 
 ## Сетевые запросы приложения
 
-- к серверу вашего провайдера — для получения и обновления подписки;
+- к серверу вашего провайдера — для получения и обновления подписки (включая заголовок со случайным `install_id`, если панель требует лимит устройств);
 - к GitHub Releases — только когда вы сами нажимаете «Проверить обновления» (передаётся стандартная информация HTTPS-запроса);
 - через туннель — короткая проверка выходного адреса для режима «Строгая изоляция»; результат хранится только в памяти.
-
-## Анонимная статистика
-
-Отключена по умолчанию. Если вы включите её в настройках, отправляются только обезличенные счётчики (число подключений, длительность сессии, переключения протоколов) без персональных данных.
 
 ## Ваш VPN-провайдер
 
@@ -47,4 +44,4 @@ Fetu — клиент для подключения к VPN-серверам. М�
 
 ## English summary
 
-Fetu is a VPN client. It does not log browsing activity, DNS queries, IP addresses or traffic content, contains no ads or trackers, and ships with no built-in servers. Subscription data is stored encrypted on the device and never sent to the developer. The app contacts your provider (subscription updates) and GitHub Releases (only when you tap "Check for updates"). Anonymous statistics are opt-in. Traffic is handled by your VPN provider's servers under their own privacy policy.
+Fetu is a VPN client. It does not log browsing activity, DNS queries, IP addresses or traffic content, contains no ads or trackers, and ships with no built-in servers. Subscription data and a random anonymous install ID (used only when a provider enforces device limits) are stored locally and never sent to the developer. The app contacts your provider (subscription updates) and GitHub Releases (only when you tap "Check for updates"). Traffic is handled by your VPN provider's servers under their own privacy policy.

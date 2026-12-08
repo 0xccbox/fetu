@@ -106,6 +106,8 @@ class ServiceVpnChannel implements VpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) async {
     _validateJson(configJson);
     await _exclusive(() async {
@@ -147,6 +149,8 @@ class ServiceVpnChannel implements VpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
     String coreName = VpnMethodChannel.defaultCoreName,
+    List<String> includePackages = const <String>[],
+    List<String> excludePackages = const <String>[],
   }) async {
     _validateJson(configJson);
     await _exclusive(() async {

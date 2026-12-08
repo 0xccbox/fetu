@@ -107,8 +107,19 @@ class UriSubscriptionParser {
     final sni = params['sni'] ?? params['peer'];
     final insecure = UriParseUtils.isTruthyFlag(params['insecure']) ||
         UriParseUtils.isTruthyFlag(params['allowInsecure']);
-    final obfsType = params['obfs']?.trim().toLowerCase();
-    final obfsPassword = (params['obfs-password'] ?? '').trim();
+    var obfsType = params['obfs']?.trim().toLowerCase();
+    var obfsPassword = (params['obfs-password'] ?? '').trim();
+    // Дефект провайдера: параметры склеены без `&` —
+    // `obfs=salamanderobfs-password=SECRET` превращается в один параметр.
+    // Восстанавливаем разбиение, чтобы obfs и пароль не терялись молча.
+    if (obfsPassword.isEmpty && obfsType != null) {
+      final glueIndex = obfsType.indexOf('obfs-password=');
+      if (glueIndex > 0) {
+        obfsPassword =
+            obfsType.substring(glueIndex + 'obfs-password='.length).trim();
+        obfsType = obfsType.substring(0, glueIndex).trim();
+      }
+    }
     final upMbps = int.tryParse(params['upmbps'] ?? params['up'] ?? '');
     final downMbps = int.tryParse(params['downmbps'] ?? params['down'] ?? '');
     final serverPorts = ProtocolValueNormalizer.serverPorts(

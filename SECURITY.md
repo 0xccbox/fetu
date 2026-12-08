@@ -5,7 +5,7 @@
 If you discover a traffic leak (IP, DNS, WebRTC/STUN, IPv6, Kill Switch bypass), cryptographic weakness, privilege-escalation bug in the Windows service, or subscription parser issue in **Fetu VPN**, please report it responsibly without posting exploit details or personal keys publicly:
 
 - Open a private report via **[GitHub Security Advisories](https://github.com/0xccbox/fetu/security/advisories/new)**.
-- Include the affected platform (`Android` / `Windows`), Fetu release tag (for example `v1.0.2`), reproduction steps, and expected vs actual behavior.
+- Include the affected platform (`Android` / `Windows`), Fetu release tag (for example `v1.0.6`), reproduction steps, and expected vs actual behavior.
 
 ## Security & Privacy Guarantees
 

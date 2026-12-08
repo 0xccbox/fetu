@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "name": "MyVPN",
+  "description": "Быстрый и безопасный VPN",
+  "expire_at": "2027-12-31T23:59:59Z",
+  "update": {
+    "url": "https://sub.myvpn.example/sub/AbCdEf0123456789",
+    "interval": 3600
+  },
+  "nodes": [
+    {
+      "id": "nl-1",
+      "name": "Нидерланды #1",
+      "country": "NL",
+      "city": "Amsterdam",
+      "domains": [
+        { "address": "nl1.myvpn.example", "priority": 1, "type": "domain", "status": "active" }
+      ],
+      "protocols": [
+        { "type": "hysteria2", "port": 443, "priority": 1, "password": "example-hy2-password" }
+      ]
+    }
+  ],
+  "cabinet": {
+    "schema": 1,
+    "title": "Pro Unlimited",
+    "status": { "code": "active" },
+    "expire_at": "2027-12-31T23:59:59Z",
+    "metrics": [
+      { "type": "traffic", "used_bytes": 48318382080, "limit_bytes": 0 },
+      { "type": "devices", "used": 2, "limit": 5 }
+    ],
+    "links": [
+      { "label": "Личный кабинет", "icon": "site", "url": "https://myvpn.example/cabinet" }
+    ]
+  }
+}
