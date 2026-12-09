@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fetu/core/constants/failover_constants.dart';
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/desktop_tray_coordinator.dart';
 import 'package:fetu/core/di/modules/diagnostics_module.dart';
@@ -8,6 +9,7 @@ import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/modules/servers_module.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/modules/subscription_module.dart';
+import 'package:fetu/core/di/modules/system_lockdown_controller.dart';
 import 'package:fetu/core/di/modules/tunnel_module.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
@@ -37,6 +39,7 @@ import 'package:fetu/features/settings/controllers/app_update_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/models/rule_action.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
@@ -72,7 +75,7 @@ Future<void> setupDependencies() async {
   final settingsController = SettingsController(
     service: SettingsService(storage: sl<KeyValueStorage>()),
     checkTunnelCoreAvailability: () async =>
-        TunnelCore.isSwitchable &&
+        TunnelCore.isSupportedPlatform &&
         await VpnMethodChannel.isTunnelCoreAvailable(TunnelCore.shoes.name),
     onKillSwitchApplied: (enabled) => sl.isRegistered<VpnConnectionService>()
         ? sl<VpnConnectionService>().setKillSwitchEnabled(enabled)
@@ -147,6 +150,18 @@ Future<void> setupDependencies() async {
                   port: port,
                   timeoutMs: timeout.inMilliseconds,
                 ),
+      // Канарейка 2-го слоя: независимый хост физической сети в обход TUN.
+      referenceTcpProbe: (timeout) => sl.isRegistered<VpnConnectionService>()
+          ? sl<VpnConnectionService>().probeTcpBypass(
+              host: FailoverConstants.referenceProbeHost,
+              port: FailoverConstants.referenceProbePort,
+              timeoutMs: timeout.inMilliseconds,
+            )
+          : defaultVpnChannel().probeTcpBypass(
+              host: FailoverConstants.referenceProbeHost,
+              port: FailoverConstants.referenceProbePort,
+              timeoutMs: timeout.inMilliseconds,
+            ),
     ),
   );
   sl.registerLazySingleton<FailoverOrchestrator>(
@@ -193,6 +208,28 @@ Future<void> setupDependencies() async {
 
   // 7.5. Роуминг сетей, список серверов и наблюдатель сети.
   await registerServerServices();
+
+  // 7.6. Статус системной блокировки Android (Always-on VPN) для настроек.
+  if (!sl.isRegistered<SystemLockdownController>()) {
+    sl.registerLazySingleton<SystemLockdownController>(
+      () => SystemLockdownController(
+        // Конфликт с правилами «приложение напрямую»: OS-фильтры мимо VPN
+        // применяет только ядро shoes, у sing-box они живут внутри туннеля.
+        appBypassConflict: () {
+          if (!sl.isRegistered<SplitTunnelController>() ||
+              !sl.isRegistered<SettingsController>()) {
+            return false;
+          }
+          final hasDirectAppRule = sl<SplitTunnelController>().appRules.any(
+                (rule) => rule.enabled && rule.action == RuleAction.direct,
+              );
+          return hasDirectAppRule &&
+              sl<SettingsController>().effectiveTunnelCore == TunnelCore.shoes;
+        },
+      ),
+      dispose: (c) => c.dispose(),
+    );
+  }
 
   // 7.7. Координатор режима «Строгая изоляция» (Lockdown, IP Pinning, готовность).
   if (!sl.isRegistered<StrictIsolationCoordinator>()) {

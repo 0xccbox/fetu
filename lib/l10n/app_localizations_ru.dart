@@ -1870,6 +1870,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Kill Switch заблокировал выход в сеть для защиты от утечки IP';
 
   @override
+  String get connectionErrorChannelsExhausted =>
+      'Все каналы сервера перестали отвечать. Переподключитесь или выберите другой сервер.';
+
+  @override
   String get killSwitchBannerTitle => 'Сеть заблокирована Kill Switch';
 
   @override
@@ -1900,6 +1904,27 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get settingsKillSwitchToggleHintAdvanced =>
       'При сбое VPN весь трафик блокируется, реальный IP и DNS не утекают.';
+
+  @override
+  String get settingsKillSwitchSystemTitle => 'Системная блокировка Android';
+
+  @override
+  String get settingsKillSwitchSystemHintLocked =>
+      'Включена: Android не выпускает трафик без VPN, даже если приложение закрыто. Fetu сам восстановит туннель, когда сможет.';
+
+  @override
+  String get settingsKillSwitchSystemHintAlwaysOn =>
+      'Частично: система перезапустит Fetu, но без «Блокировки подключений без VPN» трафик при сбое может пойти мимо туннеля. Включите её в настройках Android.';
+
+  @override
+  String get settingsKillSwitchSystemHintOff =>
+      'Выключена: защита работает, только пока приложение запущено. Включите «Постоянный VPN» и «Блокировку подключений без VPN» в настройках Android.';
+
+  @override
+  String get settingsKillSwitchSystemAppBypassTitle => 'Приложения напрямую';
+
+  @override
+  String get settingsKillSwitchSystemAppBypassValue => 'Перестанут работать';
 
   @override
   String get networkRoamingCaptiveAutoPauseTitle =>

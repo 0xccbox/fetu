@@ -55,4 +55,8 @@ abstract final class DiagnosticsConstants {
   /// Код ошибки ядра при провале стартового зонда трафика.
   static const String trafficVerificationFailedError =
       'traffic_verification_failed';
+
+  /// Код ошибки при исчерпании всех каналов узла посреди сессии
+  /// («тихая смерть сервера»): UI обязан показать честный сбой.
+  static const String channelsExhaustedError = 'channels_exhausted';
 }

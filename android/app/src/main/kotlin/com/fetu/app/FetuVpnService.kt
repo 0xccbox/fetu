@@ -6,6 +6,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import com.fetu.app.notification.TrafficAccumulator
 import com.fetu.app.notification.TunnelNotificationFactory
@@ -1033,7 +1034,7 @@ class FetuVpnService : VpnService() {
         const val EXTRA_SESSION = "session"
         const val EXTRA_LIVE = "live"
         const val EXTRA_KILL_SWITCH = "killSwitch"
-        /** Ядро туннеля: `singBox` (по умолчанию) или `shoes` (флаг разработчика). */
+        /** Ядро туннеля: `singBox` (по умолчанию) или `shoes`. */
         const val EXTRA_CORE = "core"
 
         /** Фильтры приложений TUN для shoes: список имён пакетов. */
@@ -1064,6 +1065,29 @@ class FetuVpnService : VpnService() {
 
         fun setKillSwitchEnabled(context: Context, enabled: Boolean) =
             FetuVpnSupport.setKillSwitchEnabled(context, enabled)
+
+        /**
+         * Статус системного Always-on VPN для Flutter (`getSystemVpnLockdown`).
+         *
+         * Живой сервис (API 29+) опрашивает систему напрямую; когда сервиса
+         * нет — читаем настройки ОС (скрытые константы AOSP `Vpn.java`:
+         * `always_on_vpn_app` / `always_on_vpn_lockdown`).
+         */
+        fun currentSystemVpnLockdown(context: Context): Map<String, Boolean>? {
+            val fromService = activeInstance
+                ?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q }
+                ?.let { it.isAlwaysOn to it.isLockdownEnabled }
+            val fromSettings = runCatching {
+                val resolver = context.contentResolver
+                Settings.Secure.getString(resolver, "always_on_vpn_app") to
+                    (Settings.Secure.getInt(resolver, "always_on_vpn_lockdown", 0) == 1)
+            }.getOrNull()
+            return FetuVpnSupport.systemVpnLockdownState(
+                ownPackage = context.packageName,
+                serviceState = fromService,
+                settingsState = fromSettings,
+            )
+        }
 
         internal fun classifyCoreLogLine(raw: String?): String? =
             FetuVpnSupport.classifyCoreLogLine(raw)

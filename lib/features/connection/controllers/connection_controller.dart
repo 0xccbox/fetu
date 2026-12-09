@@ -161,7 +161,7 @@ class ConnectionController extends ChangeNotifier {
   Stream<ServerNode> get nodeChanges => _nodeChangeController.stream;
 
   void _handleCoreError(String message) {
-    final code = _errorCodeForNativeMessage(message);
+    final code = ConnectionError.fromNativeCode(message);
     if (code != null) {
       _pendingCoreErrorCode = code;
       if (state == ConnectionState.error && _errorCode != code) {
@@ -200,22 +200,12 @@ class ConnectionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  static ConnectionError? _errorCodeForNativeMessage(String? message) =>
-      switch (message) {
-        'VPN_CORE_UNAVAILABLE' => ConnectionError.coreUnavailable,
-        'VPN_ELEVATION_REQUIRED' => ConnectionError.elevationRequired,
-        'KILL_SWITCH_ACTIVE' ||
-        'kill_switch_active' =>
-          ConnectionError.killSwitchActive,
-        _ => null,
-      };
-
   static ConnectionError _errorCodeFor(Object error) => switch (error) {
         LiveSwitchFailure() => error.cause is DnsConfigGenerationException
             ? ConnectionError.dnsUnsupported
             : ConnectionError.switchFailed,
         DnsConfigGenerationException() => ConnectionError.dnsUnsupported,
-        VpnChannelException() => _errorCodeForNativeMessage(error.code) ??
+        VpnChannelException() => ConnectionError.fromNativeCode(error.code) ??
             ConnectionError.connectFailed,
         _ => ConnectionError.connectFailed,
       };

@@ -1,3 +1,4 @@
+import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../../core/platform/windows/windows_vpn_channel.dart';
 import '../models/connection_state.dart';
@@ -156,6 +157,23 @@ class TunnelPlatformBridge {
     if (!_isMock && channel != null) {
       await _status.disconnectPreservingError(channel.disconnect);
     }
+  }
+
+  /// Все каналы узла отказали посреди сессии (failover исчерпан).
+  ///
+  /// Честная ошибка вместо молчаливого «зелёного» туннеля: при включённом
+  /// Kill Switch удерживаем блокировку (инвариант #4), иначе закрываем
+  /// мёртвый TUN, чтобы трафик не висел в чёрной дыре без ведома пользователя.
+  /// Код причины ставится ПОСЛЕДНИМ: иначе `kill_switch_active` из
+  /// [engageKillSwitch] затрёт его, и пользователь не узнает причину.
+  Future<void> handleChannelsExhausted(bool killSwitchEnabled) async {
+    if (_status.current == ConnectionState.disconnected) return;
+    if (killSwitchEnabled) {
+      await engageKillSwitch();
+    } else {
+      await abortDeadTunnel();
+    }
+    _status.handleNativeError(DiagnosticsConstants.channelsExhaustedError);
   }
 
   /// Является ли ошибка до-туннельной (нет прав/ядра/невалидный конфиг),

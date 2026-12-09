@@ -6,6 +6,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -219,6 +220,26 @@ class MainActivity : FlutterActivity() {
                     result.success(FetuVpnService.recentCoreLogs())
                 }
 
+                "getSystemVpnLockdown" -> {
+                    result.success(FetuVpnService.currentSystemVpnLockdown(applicationContext))
+                }
+
+                "openVpnSettings" -> {
+                    // Системный экран VPN: там пользователь сам включает
+                    // «Постоянный VPN» и «Блокировку подключений без VPN» —
+                    // программно эти настройки менять нельзя.
+                    val opened = runCatching {
+                        val intent = Intent(Settings.ACTION_VPN_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                        true
+                    }.getOrDefault(false)
+                    if (!opened) {
+                        Log.w("FetuMainActivity", "VPN settings screen unavailable")
+                    }
+                    result.success(opened)
+                }
+
                 "probeTcpBypass" -> {
                     val args = call.arguments as? Map<*, *>
                     val host = args?.get("host") as? String
@@ -356,7 +377,7 @@ class MainActivity : FlutterActivity() {
 
     /**
      * Доступно ли выбранное ядро в этой сборке: sing-box — всегда (libbox.aar),
-     * shoes — только если собран `libshoes.so` (флаг разработчика).
+     * shoes — если `libshoes.so` есть под архитектуру устройства и загрузилась.
      */
     private fun isCoreAvailable(core: String?): Boolean = TunnelCores.isAvailable(core)
 

@@ -1863,6 +1863,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Kill Switch blocked network access to prevent IP leaks';
 
   @override
+  String get connectionErrorChannelsExhausted =>
+      'All channels of this server stopped responding. Reconnect or pick another server.';
+
+  @override
   String get killSwitchBannerTitle => 'Network locked by Kill Switch';
 
   @override
@@ -1892,6 +1896,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsKillSwitchToggleHintAdvanced =>
       'Traffic is blocked when VPN fails, so real IP and DNS never leak.';
+
+  @override
+  String get settingsKillSwitchSystemTitle => 'Android system lockdown';
+
+  @override
+  String get settingsKillSwitchSystemHintLocked =>
+      'On: Android blocks all traffic without VPN, even if the app is killed. Fetu will restore the tunnel as soon as it can.';
+
+  @override
+  String get settingsKillSwitchSystemHintAlwaysOn =>
+      'Partial: the system restarts Fetu, but without “Block connections without VPN” traffic may bypass the tunnel during a failure. Turn it on in Android settings.';
+
+  @override
+  String get settingsKillSwitchSystemHintOff =>
+      'Off: protection works only while the app is running. Enable “Always-on VPN” and “Block connections without VPN” in Android settings.';
+
+  @override
+  String get settingsKillSwitchSystemAppBypassTitle => 'Direct apps';
+
+  @override
+  String get settingsKillSwitchSystemAppBypassValue => 'Will stop working';
 
   @override
   String get networkRoamingCaptiveAutoPauseTitle => 'Auto-pause on Wi-Fi login';

@@ -15,8 +15,10 @@ import 'package:flutter/services.dart';
 
 import '../constants/protocol_constants.dart';
 import 'native_vpn_models.dart';
+import 'vpn_lockdown_state.dart';
 
 export 'native_vpn_models.dart';
+export 'vpn_lockdown_state.dart';
 
 /// Platform channel для VPN операций.
 ///
@@ -418,6 +420,40 @@ class VpnMethodChannel {
     try {
       return await _channel.invokeMethod<bool>('isUnderlyingCaptivePortal') ??
           false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Состояние системного Always-on VPN Android («Постоянный VPN» и
+  /// «Блокировка подключений без VPN»).
+  ///
+  /// Returns: `null`, если платформа без такого понятия (настольные ОС)
+  /// или статус прочитать не удалось — тогда UI его просто не показывает.
+  Future<VpnLockdownState?> getSystemVpnLockdown() async {
+    try {
+      final raw = await _channel
+          .invokeMapMethod<String, Object?>('getSystemVpnLockdown');
+      if (raw == null) return null;
+      return VpnLockdownState(
+        alwaysOn: raw['alwaysOn'] == true,
+        lockdown: raw['lockdown'] == true,
+      );
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Открывает системные настройки VPN (Android).
+  ///
+  /// Returns: `true`, если экран настроек открыт.
+  Future<bool> openVpnSettings() async {
+    try {
+      return await _channel.invokeMethod<bool>('openVpnSettings') ?? false;
     } on MissingPluginException {
       return false;
     } on PlatformException {

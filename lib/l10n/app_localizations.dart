@@ -3320,6 +3320,12 @@ abstract class AppLocalizations {
   /// **'Kill Switch заблокировал выход в сеть для защиты от утечки IP'**
   String get connectionErrorKillSwitchActive;
 
+  /// No description provided for @connectionErrorChannelsExhausted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все каналы сервера перестали отвечать. Переподключитесь или выберите другой сервер.'**
+  String get connectionErrorChannelsExhausted;
+
   /// No description provided for @killSwitchBannerTitle.
   ///
   /// In ru, this message translates to:
@@ -3373,6 +3379,42 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'При сбое VPN весь трафик блокируется, реальный IP и DNS не утекают.'**
   String get settingsKillSwitchToggleHintAdvanced;
+
+  /// No description provided for @settingsKillSwitchSystemTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Системная блокировка Android'**
+  String get settingsKillSwitchSystemTitle;
+
+  /// No description provided for @settingsKillSwitchSystemHintLocked.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включена: Android не выпускает трафик без VPN, даже если приложение закрыто. Fetu сам восстановит туннель, когда сможет.'**
+  String get settingsKillSwitchSystemHintLocked;
+
+  /// No description provided for @settingsKillSwitchSystemHintAlwaysOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Частично: система перезапустит Fetu, но без «Блокировки подключений без VPN» трафик при сбое может пойти мимо туннеля. Включите её в настройках Android.'**
+  String get settingsKillSwitchSystemHintAlwaysOn;
+
+  /// No description provided for @settingsKillSwitchSystemHintOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключена: защита работает, только пока приложение запущено. Включите «Постоянный VPN» и «Блокировку подключений без VPN» в настройках Android.'**
+  String get settingsKillSwitchSystemHintOff;
+
+  /// No description provided for @settingsKillSwitchSystemAppBypassTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложения напрямую'**
+  String get settingsKillSwitchSystemAppBypassTitle;
+
+  /// No description provided for @settingsKillSwitchSystemAppBypassValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перестанут работать'**
+  String get settingsKillSwitchSystemAppBypassValue;
 
   /// No description provided for @networkRoamingCaptiveAutoPauseTitle.
   ///
