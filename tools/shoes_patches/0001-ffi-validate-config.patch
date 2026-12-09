@@ -1,0 +1,297 @@
+diff --git a/src/ffi/android.rs b/src/ffi/android.rs
+index 6689ee8..dad959b 100644
+--- a/src/ffi/android.rs
++++ b/src/ffi/android.rs
+@@ -165,6 +165,44 @@ pub extern "system" fn Java_com_shoesproxy_ShoesNative_setLogFile<'local>(
+     setup_log_file(&path_str)
+ }
+ 
++/// Validate a config YAML without starting or stopping the service.
++///
++/// A host can reject an invalid candidate before it stops the running service,
++/// so a rejected reload leaves the live tunnel untouched.
++///
++/// # Arguments
++/// * `unowned` - JNI environment
++/// * `_class` - Java class (unused)
++/// * `config_yaml` - YAML configuration string (includes TUN config with device_fd)
++///
++/// # Returns
++/// * JNI_TRUE if this FFI host can start the config
++/// * JNI_FALSE otherwise
++#[unsafe(no_mangle)]
++pub extern "system" fn Java_com_shoesproxy_ShoesNative_validateConfig<'local>(
++    mut unowned: EnvUnowned<'local>,
++    _class: JClass<'local>,
++    config_yaml: JString<'local>,
++) -> jboolean {
++    let config_str: String = match unowned
++        .with_env(|env| env.get_string(&config_yaml).map(|s| s.to_string()))
++        .into_outcome()
++    {
++        Outcome::Ok(s) => s,
++        Outcome::Err(e) => {
++            error!("Failed to get config string for validation: {}", e);
++            return JNI_FALSE;
++        }
++        Outcome::Panic(_) => return JNI_FALSE,
++    };
++
++    if common::validate_config(&config_str) {
++        JNI_TRUE
++    } else {
++        JNI_FALSE
++    }
++}
++
+ /// Start the shoes service.
+ ///
+ /// # Arguments
+diff --git a/src/ffi/common.rs b/src/ffi/common.rs
+index b18be58..9c30778 100644
+--- a/src/ffi/common.rs
++++ b/src/ffi/common.rs
+@@ -209,6 +209,87 @@ pub fn is_service_running() -> bool {
+     false
+ }
+ 
++/// FFI hosts have no process runtime, so remote rule refresh cannot be served.
++fn reject_remote_refresh(configs: &mut [Config]) -> std::io::Result<()> {
++    let mut remote_refresh = configs
++        .iter()
++        .any(|config| matches!(config, Config::GlobalSettings(settings) if settings.rule_cache_dir.is_some()));
++    if !remote_refresh {
++        crate::rule_set::visit_sources(configs, &mut |source| {
++            remote_refresh |= source.parsed_url()?.is_some();
++            Ok(())
++        })?;
++    }
++    if remote_refresh {
++        return Err(std::io::Error::new(
++            std::io::ErrorKind::Unsupported,
++            "remote rule refresh requires the process runtime and is not supported by FFI",
++        ));
++    }
++    Ok(())
++}
++
++/// Checks a config string exactly like [`start_from_config`] does before it opens
++/// anything, so a host can reject a bad candidate while its service keeps running.
++pub async fn validate_config_str(config_yaml: &str) -> std::io::Result<()> {
++    let mut configs = load_config_str(config_yaml)?;
++    reject_remote_refresh(&mut configs)?;
++    let (configs, _) = convert_cert_paths(configs).await?;
++    let validated = crate::config::compile_configs(configs).await?;
++    validated.validate_ffi_support()?;
++    crate::dns::check_interception(&validated.configs, &validated.dns_groups).await?;
++
++    let mut tun_configs = 0;
++    for config in &validated.configs {
++        let ResolvedConfig::TunServer(tun) = config else {
++            continue;
++        };
++        tun_configs += 1;
++        if tun.device_fd.is_none() {
++            return Err(std::io::Error::new(
++                std::io::ErrorKind::InvalidData,
++                "TUN config missing device_fd - must be injected by caller",
++            ));
++        }
++    }
++    match tun_configs {
++        1 => Ok(()),
++        0 => Err(std::io::Error::new(
++            std::io::ErrorKind::InvalidData,
++            "No TUN config found",
++        )),
++        _ => Err(std::io::Error::new(
++            std::io::ErrorKind::InvalidData,
++            "Multiple TUN configs found - only one is allowed for mobile",
++        )),
++    }
++}
++
++/// Validates a config string on a throwaway runtime. The running service, its
++/// socket protector and the process resource limits are left untouched.
++pub fn validate_config(config_yaml: &str) -> bool {
++    if !is_lifecycle_thread() {
++        return false;
++    }
++    let runtime = match tokio::runtime::Builder::new_multi_thread()
++        .worker_threads(1)
++        .enable_all()
++        .build()
++    {
++        Ok(runtime) => runtime,
++        Err(error) => {
++            log::error!("Failed to create validation runtime: {error}");
++            return false;
++        }
++    };
++    let result = runtime.block_on(validate_config_str(config_yaml));
++    runtime.shutdown_timeout(std::time::Duration::from_secs(5));
++    if let Err(error) = &result {
++        log::debug!("Config validation failed: {error}");
++    }
++    result.is_ok()
++}
++
+ /// Start the service from a config YAML string.
+ ///
+ /// This parses the config YAML and starts both TUN and any Server configs
+@@ -226,21 +307,7 @@ pub async fn start_from_config(
+             .await
+             .map_err(std::io::Error::other)??;
+ 
+-    let mut remote_refresh = configs
+-        .iter()
+-        .any(|config| matches!(config, Config::GlobalSettings(settings) if settings.rule_cache_dir.is_some()));
+-    if !remote_refresh {
+-        crate::rule_set::visit_sources(&mut configs, &mut |source| {
+-            remote_refresh |= source.parsed_url()?.is_some();
+-            Ok(())
+-        })?;
+-    }
+-    if remote_refresh {
+-        return Err(std::io::Error::new(
+-            std::io::ErrorKind::Unsupported,
+-            "remote rule refresh requires the process runtime and is not supported by FFI",
+-        ));
+-    }
++    reject_remote_refresh(&mut configs)?;
+ 
+     let (configs, pem_count) = convert_cert_paths(configs).await?;
+     if pem_count > 0 {
+@@ -385,6 +452,10 @@ pub async fn start_from_config(
+     result
+ }
+ 
++#[cfg(test)]
++#[path = "validation_tests.rs"]
++mod validation_tests;
++
+ #[cfg(all(test, unix))]
+ #[path = "certificate_tests.rs"]
+ mod certificate_tests;
+diff --git a/src/ffi/validation_tests.rs b/src/ffi/validation_tests.rs
+new file mode 100644
+index 0000000..f18b660
+--- /dev/null
++++ b/src/ffi/validation_tests.rs
+@@ -0,0 +1,116 @@
++use super::{validate_config, validate_config_str};
++use serde_json::json;
++use std::io;
++
++fn tun_config() -> String {
++    json!([{"device_fd": 4242}]).to_string()
++}
++
++#[tokio::test]
++async fn minimal_tun_config_passes_validation() {
++    validate_config_str(&tun_config()).await.unwrap();
++}
++
++#[tokio::test]
++async fn missing_device_fd_is_rejected() {
++    let config = json!([{"device_name": "tun0", "address": "10.0.0.1"}]).to_string();
++    let error = validate_config_str(&config).await.unwrap_err();
++    assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
++    assert!(error.to_string().contains("device_fd"), "{error}");
++}
++
++#[tokio::test]
++async fn missing_tun_config_is_rejected() {
++    let config = json!([
++        {"address": "127.0.0.1:1080", "protocol": {"type": "socks"}}
++    ])
++    .to_string();
++    let error = validate_config_str(&config).await.unwrap_err();
++    assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
++    assert!(error.to_string().contains("No TUN config"), "{error}");
++}
++
++#[tokio::test]
++async fn multiple_tun_configs_are_rejected() {
++    let config = json!([{"device_fd": 4242}, {"device_fd": 4243}]).to_string();
++    let error = validate_config_str(&config).await.unwrap_err();
++    assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
++    assert!(
++        error.to_string().contains("Multiple TUN configs"),
++        "{error}"
++    );
++}
++
++#[tokio::test]
++async fn malformed_yaml_is_rejected() {
++    assert!(validate_config_str("- device_fd: [").await.is_err());
++}
++
++#[tokio::test]
++async fn url_test_group_is_rejected_without_a_process_supervisor() {
++    let config = json!([
++        {"device_fd": 4242},
++        {
++            "client_group": "automatic",
++            "type": "url-test",
++            "url": "http://probe.invalid/",
++            "client_chains": ["direct"]
++        }
++    ])
++    .to_string();
++    let error = validate_config_str(&config).await.unwrap_err();
++    assert_eq!(error.kind(), io::ErrorKind::Unsupported, "{error}");
++    assert!(error.to_string().contains("url-test groups"), "{error}");
++}
++
++#[tokio::test]
++async fn managed_rule_cache_is_rejected() {
++    let config = json!([
++        {"global_settings": {"rule_cache_dir": "/unavailable/cache"}},
++        {"device_fd": 4242}
++    ])
++    .to_string();
++    let error = validate_config_str(&config).await.unwrap_err();
++    assert_eq!(error.kind(), io::ErrorKind::Unsupported, "{error}");
++    assert!(error.to_string().contains("remote rule refresh"), "{error}");
++}
++
++#[tokio::test]
++async fn remote_rule_url_is_rejected() {
++    let config = json!([
++        {"device_fd": 4242, "rules": [{
++            "url": "http://127.0.0.1:1/rules.json",
++            "action": "block",
++            "download": {"client_chain": "direct", "bootstrap_url": "system"}
++        }]}
++    ])
++    .to_string();
++    let error = validate_config_str(&config).await.unwrap_err();
++    assert!(error.to_string().contains("remote rule"), "{error}");
++}
++
++#[tokio::test]
++async fn missing_rule_source_file_is_rejected() {
++    let dir = tempfile::tempdir().unwrap();
++    let path = dir.path().join("missing.srs");
++    let config = json!([
++        {"device_fd": 4242, "rules": [{"path": path, "action": "block"}]}
++    ])
++    .to_string();
++    assert!(validate_config_str(&config).await.is_err());
++}
++
++#[tokio::test]
++async fn unsupported_dns_upstream_is_rejected() {
++    let config = json!([
++        {"device_fd": 4242, "dns": {"servers": [{"url": "quic://1.1.1.1"}]}}
++    ])
++    .to_string();
++    assert!(validate_config_str(&config).await.is_err());
++}
++
++#[test]
++fn synchronous_validation_reports_both_outcomes() {
++    assert!(validate_config(&tun_config()));
++    assert!(!validate_config("- device_fd: ["));
++}

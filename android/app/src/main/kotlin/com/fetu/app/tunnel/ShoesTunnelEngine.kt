@@ -45,6 +45,13 @@ internal class ShoesTunnelEngine(
         return Profile(resolved, mtu, includePackages, excludePackages)
     }
 
+    /**
+     * Проверяет конфиг в ядре до остановки работающей задачи: плохой YAML
+     * отклоняется, и живой туннель остаётся нетронутым.
+     */
+    fun isConfigValid(configWithFd: String): Boolean =
+        ShoesNative.validateConfigOrNull(configWithFd)
+
     /** Передаёт ядру заимствованный дескриптор. Rust дублирует его и закрывает свою копию. */
     fun start(profile: Profile, tun: ParcelFileDescriptor): Boolean {
         if (started || !ShoesNative.initialize()) return false

@@ -75,6 +75,21 @@ ext.verifyShoesElf = { File so, String abi, int machine ->
         so.withInputStream { stream ->
             verifyTunnelElf(stream, so.length(), "${abi}/libshoes.so", machine, invalid)
         }
+        // Патч Fetu добавляет JNI validateConfig. Без него смена узла молча
+        // отклоняется, поэтому устаревшая непропатченная библиотека = брак сборки.
+        final String needle = 'Java_com_shoesproxy_ShoesNative_validateConfig'
+        final byte[] buffer = new byte[1 << 20]
+        String tail = ''
+        boolean found = false
+        so.withInputStream { stream ->
+            int read
+            while (!found && (read = stream.read(buffer)) > 0) {
+                String text = tail + new String(buffer, 0, read, 'US-ASCII')
+                found = text.contains(needle)
+                tail = text.substring(Math.max(0, text.length() - needle.length() + 1))
+            }
+        }
+        if (!found) invalid("${abi}/libshoes.so: no JNI validateConfig (Fetu patch)")
     } catch (IOException cause) {
         throw new GradleException("Could not read ${so.absolutePath}.", cause)
     }

@@ -295,9 +295,15 @@ class SettingsController extends ChangeNotifier {
     notifyListeners();
     try {
       await _service.saveDnsSettings(settings);
-      await _onDnsApplied?.call(settings);
     } catch (e) {
       _errorMessage = 'Не удалось сохранить DNS: $e';
+      notifyListeners();
+      return;
+    }
+    try {
+      await _onDnsApplied?.call(settings);
+    } catch (e) {
+      _errorMessage = 'DNS сохранён, но применить его не удалось: $e';
       notifyListeners();
     }
   }

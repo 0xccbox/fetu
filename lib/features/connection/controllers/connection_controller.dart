@@ -7,6 +7,7 @@ import '../models/connection_error.dart';
 import '../models/connection_metrics.dart';
 import '../models/connection_state.dart';
 import '../models/server_node.dart';
+import '../services/singbox_config_generator.dart';
 import '../services/tunnel_live_switcher.dart';
 import '../services/vpn_connection_service.dart';
 
@@ -209,15 +210,15 @@ class ConnectionController extends ChangeNotifier {
         _ => null,
       };
 
-  /// Сопоставляет исключение подключения с локализуемым кодом ошибки.
-  static ConnectionError _errorCodeFor(Object error) {
-    if (error is LiveSwitchFailure) return ConnectionError.switchFailed;
-    if (error is VpnChannelException) {
-      return _errorCodeForNativeMessage(error.code) ??
-          ConnectionError.connectFailed;
-    }
-    return ConnectionError.connectFailed;
-  }
+  static ConnectionError _errorCodeFor(Object error) => switch (error) {
+        LiveSwitchFailure() => error.cause is DnsConfigGenerationException
+            ? ConnectionError.dnsUnsupported
+            : ConnectionError.switchFailed,
+        DnsConfigGenerationException() => ConnectionError.dnsUnsupported,
+        VpnChannelException() => _errorCodeForNativeMessage(error.code) ??
+            ConnectionError.connectFailed,
+        _ => ConnectionError.connectFailed,
+      };
 
   void _recordFailure(String message, Object error, String debugTag) {
     _errorMessage = message;

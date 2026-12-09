@@ -99,6 +99,12 @@ class DnsEndpoint {
   /// Опциональный проверенный IP-адрес сервера (для SNI-соединения без bootstrap DNS).
   final String? bootstrapIp;
 
+  /// Схема адреса в нижнем регистре; голый IP трактуется как `udp`.
+  String get scheme {
+    final parsed = Uri.tryParse(rawAddress)?.scheme.toLowerCase() ?? '';
+    return parsed.isEmpty ? 'udp' : parsed;
+  }
+
   /// Тег защищённого DoH-резолвера внутри туннеля для разрешения доменных DoH/DoT.
   static const String encryptedResolverTag = 'tunnel-resolver';
 

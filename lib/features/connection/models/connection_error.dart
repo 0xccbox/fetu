@@ -16,6 +16,9 @@ enum ConnectionError {
   /// В сборке отсутствует нативное ядро VPN.
   coreUnavailable,
 
+  /// Выбранный DNS-адрес не поддерживается текущим ядром.
+  dnsUnsupported,
+
   /// Для сетевого адаптера нужны права администратора (Windows).
   elevationRequired,
 

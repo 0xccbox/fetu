@@ -1,4 +1,4 @@
-package com.fetu.app
+package com.fetu.app.tunnel.singbox
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -12,6 +12,7 @@ import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import android.util.Log
+import com.fetu.app.tunnel.PhysicalNetworkSupport
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
 import io.nekohasekai.libbox.ConnectionOwner
@@ -75,8 +76,8 @@ class FetuPlatformBridge(
     }
 
     override fun openTun(options: TunOptions): Int {
-        val snapshot = TunConfigurator.snapshot(options)
-        val pfd = TunConfigurator.establishTun(
+        val snapshot = LibboxTunConfigurator.snapshot(options)
+        val pfd = LibboxTunConfigurator.establishTun(
             vpnService = vpnService,
             snapshot = snapshot,
             logWarn = { message -> Log.w(TAG, message) },
@@ -223,7 +224,7 @@ class FetuPlatformBridge(
     ): Boolean {
         val caps = runCatching { connectivityManager.getNetworkCapabilities(network) }.getOrNull()
             ?: return false
-        return hasPhysicalInternetCapabilities(
+        return PhysicalNetworkSupport.hasPhysicalInternetCapabilities(
             hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
             notVpn = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN),
             validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
@@ -234,7 +235,7 @@ class FetuPlatformBridge(
     }
 
     private fun hasPhysicalInternetCapabilities(caps: NetworkCapabilities): Boolean =
-        hasPhysicalInternetCapabilities(
+        PhysicalNetworkSupport.hasPhysicalInternetCapabilities(
             hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
             notVpn = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN),
             validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
@@ -315,14 +316,14 @@ class FetuPlatformBridge(
 
     private fun safeCollectInterfaces(
         provider: () -> java.util.Enumeration<NetworkInterface>?,
-    ): List<LibboxNetworkInterface> = safeMapInterfaces(provider) { netIf ->
-        if (!netIf.isUp) return@safeMapInterfaces null
+    ): List<LibboxNetworkInterface> = PhysicalNetworkSupport.safeMapInterfaces(provider) iface@{ netIf ->
+        if (!netIf.isUp) return@iface null
         val addresses = mutableListOf<String>()
         for (ifa in netIf.interfaceAddresses) {
             val hostAddr = ifa.address?.hostAddress?.substringBefore('%') ?: continue
             addresses.add("$hostAddr/${ifa.networkPrefixLength}")
         }
-        if (addresses.isEmpty()) return@safeMapInterfaces null
+        if (addresses.isEmpty()) return@iface null
 
         LibboxNetworkInterface().apply {
             index = netIf.index
@@ -521,45 +522,5 @@ class FetuPlatformBridge(
 
     internal companion object {
         const val TAG = "FetuPlatformBridge"
-
-        internal fun <T, R> safeMapInterfaces(
-            provider: () -> java.util.Enumeration<T>?,
-            mapper: (T) -> R?,
-        ): List<R> {
-            val list = mutableListOf<R>()
-            val interfaces = try {
-                provider()
-            } catch (_: Exception) {
-                return emptyList()
-            } ?: return emptyList()
-
-            while (true) {
-                val item = try {
-                    if (!interfaces.hasMoreElements()) break
-                    interfaces.nextElement()
-                } catch (_: Exception) {
-                    break
-                }
-                try {
-                    mapper(item)?.let(list::add)
-                } catch (_: Exception) {
-                }
-            }
-            return list
-        }
-
-        internal fun hasPhysicalInternetCapabilities(
-            hasInternet: Boolean,
-            notVpn: Boolean,
-            validated: Boolean = false,
-            notMetered: Boolean = false,
-            requireValidated: Boolean = false,
-            requireNotMetered: Boolean = false,
-        ): Boolean {
-            if (!hasInternet || !notVpn) return false
-            if (requireValidated && !validated) return false
-            if (requireNotMetered && !notMetered) return false
-            return true
-        }
     }
 }

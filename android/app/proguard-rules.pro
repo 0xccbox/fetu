@@ -5,8 +5,9 @@
 -keep class io.nekohasekai.** { *; }
 
 # Нативные компоненты Fetu, вызываемые системой, виджетами и JNI.
--keep class com.fetu.app.FetuPlatformBridge { *; }
--keep class com.fetu.app.FetuPlatformBridge$* { *; }
+# Пакет sing-box держим целиком: мост реализует интерфейс libbox, который
+# вызывается из Go по именам методов.
+-keep class com.fetu.app.tunnel.singbox.** { *; }
 -keep class com.fetu.app.FetuVpnService { *; }
 -keep class com.fetu.app.MainActivity { *; }
 -keep class com.fetu.app.QuickActionActivity { *; }

@@ -12,21 +12,9 @@ import com.fetu.app.notification.TunnelNotificationFactory
 import com.fetu.app.notification.TunnelNotificationPresenter
 import com.fetu.app.tunnel.ShoesTrafficStats
 import com.fetu.app.tunnel.ShoesTunnelEngine
+import com.fetu.app.tunnel.SingBoxEngine
 import com.fetu.app.tunnel.TunnelEngine
-import io.nekohasekai.libbox.CommandClient
-import io.nekohasekai.libbox.CommandClientHandler
-import io.nekohasekai.libbox.CommandClientOptions
-import io.nekohasekai.libbox.CommandServer
-import io.nekohasekai.libbox.CommandServerHandler
-import io.nekohasekai.libbox.ConnectionEvents
-import io.nekohasekai.libbox.Libbox
-import io.nekohasekai.libbox.LogIterator
-import io.nekohasekai.libbox.OutboundGroupIterator
-import io.nekohasekai.libbox.OutboundGroupItemIterator
-import io.nekohasekai.libbox.OverrideOptions
-import io.nekohasekai.libbox.StatusMessage
-import io.nekohasekai.libbox.StringIterator
-import io.nekohasekai.libbox.SystemProxyStatus
+import com.fetu.app.tunnel.singbox.SingBoxEngineFactory
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -53,9 +41,7 @@ import java.util.concurrent.atomic.AtomicReference
  */
 class FetuVpnService : VpnService() {
 
-    private var platformBridge: FetuPlatformBridge? = null
-    private var commandServer: CommandServer? = null
-    private var commandClient: CommandClient? = null
+    private var singBoxEngine: SingBoxEngine? = null
     private var tunPfd: ParcelFileDescriptor? = null
     private var configVault: TunnelConfigVault? = null
 
@@ -101,84 +87,20 @@ class FetuVpnService : VpnService() {
     @Volatile
     private var lastCoreWarnAt = 0L
 
-    /** Обработчик команд ядра: системный прокси не поддерживается, stop — полная остановка. */
-    private val commandServerHandler = object : CommandServerHandler {
-        override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus()
-
-        override fun serviceReload() {
-            // Перегрузка конфига инициируется Flutter через ACTION_RELOAD.
+    /** События ядра sing-box: TUN, счётчики, логи и самоостановка. */
+    private val singBoxCallbacks = object : SingBoxEngine.Callbacks {
+        override fun onTunOpened(pfd: ParcelFileDescriptor) {
+            replaceTunLocked(pfd, mtu = null)
         }
 
-        override fun serviceStop() {
-            // Ядро остановилось само (фатальная ошибка). При включённом Kill Switch
-            // ставим чистую чёрную дыру TUN, чтобы не протекло ни одного пакета.
-            val seq = commandSeq.get()
-            serviceExecutor.execute {
-                if (commandSeq.get() != seq || activeCore == TunnelEngine.CORE_SHOES || commandServer == null) {
-                    return@execute
-                }
-                handleCoreStoppedLocked()
-            }
-        }
-
-        override fun setSystemProxyEnabled(isEnabled: Boolean) {}
-
-        override fun connectSSHAgent(): Int = -1
-
-        override fun triggerNativeCrash() {}
-
-        override fun writeDebugMessage(message: String) {
-            // Правило 16: подробные отладочные строки ядра с IP/доменами в logcat не пишем.
-        }
-    }
-
-    /** Подписка на метрики ядра через CommandClient (только Status). */
-    private val metricsClientHandler = object : CommandClientHandler {
-        override fun clearLogs() {}
-
-        override fun connected() {}
-
-        override fun disconnected(message: String?) {}
-
-        override fun initializeClashMode(modeList: StringIterator?, currentMode: String?) {}
-
-        override fun setDefaultLogLevel(level: Int) {}
-
-        override fun updateClashMode(newMode: String?) {}
-
-        override fun writeConnectionEvents(message: ConnectionEvents?) {}
-
-        override fun writeGroups(message: OutboundGroupIterator?) {}
-
-        override fun writeLogs(messageList: LogIterator?) {
-            // Правило 16: логи ядра с адресами пользователей не дублируем в logcat;
-            // наружу уходит только обезличенный код и санитизированная строка без IP/доменов.
-            if (messageList == null) return
-            val now = SystemClock.elapsedRealtime()
-            var throttledDispatched = false
-            while (messageList.hasNext()) {
-                val entry = messageList.next() ?: continue
-                recordCoreLog(entry.message)
-                val code = classifyCoreLogLine(entry.message) ?: continue
-                if (!throttledDispatched && now - lastCoreWarnAt >= CORE_WARN_THROTTLE_MS) {
-                    lastCoreWarnAt = now
-                    throttledDispatched = true
-                    onError?.invoke(code)
-                }
-            }
-        }
-
-        override fun writeOutbounds(message: OutboundGroupItemIterator?) {}
-
-        override fun writeStatus(message: StatusMessage?) {
-            if (message == null || !message.trafficAvailable) return
+        override fun onTraffic(uplink: Long, downlink: Long, uplinkTotal: Long, downlinkTotal: Long) {
             // Счётчики ядра обнуляются при live-reload — копим объём за сессию сами.
-            traffic.update(message.uplinkTotal, message.downlinkTotal)
+            traffic.update(uplinkTotal, downlinkTotal)
             val map = mapOf<String, Any>(
                 "uploadBytes" to traffic.uploadTotal,
                 "downloadBytes" to traffic.downloadTotal,
-                "uploadSpeed" to message.uplink.coerceAtLeast(0L),
-                "downloadSpeed" to message.downlink.coerceAtLeast(0L),
+                "uploadSpeed" to uplink.coerceAtLeast(0L),
+                "downloadSpeed" to downlink.coerceAtLeast(0L),
                 "ping" to 0,
                 "durationSeconds" to currentDurationSeconds(),
             )
@@ -186,13 +108,37 @@ class FetuVpnService : VpnService() {
             onMetricsUpdated?.invoke(map)
             notifications.refreshThrottled()
         }
+
+        override fun onLogLine(message: String) {
+            // Правило 16: наружу уходит только обезличенный код, без IP и доменов.
+            recordCoreLog(message)
+            val code = classifyCoreLogLine(message) ?: return
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastCoreWarnAt < CORE_WARN_THROTTLE_MS) return
+            lastCoreWarnAt = now
+            onError?.invoke(code)
+        }
+
+        override fun onCoreStopped() {
+            // Ядро остановилось само (фатальная ошибка). При включённом Kill Switch
+            // ставим чистую чёрную дыру TUN, чтобы не протекло ни одного пакета.
+            val seq = commandSeq.get()
+            serviceExecutor.execute {
+                if (commandSeq.get() != seq || activeCore == TunnelEngine.CORE_SHOES ||
+                    singBoxEngine?.isRunning != true
+                ) {
+                    return@execute
+                }
+                handleCoreStoppedLocked()
+            }
+        }
     }
 
     override fun onCreate() {
         super.onCreate()
         activeInstance = this
         serviceRunning.set(true)
-        ensureLibboxSetup(applicationContext)
+        SingBoxEngineFactory.ensureSetup(applicationContext)
         TunnelNotificationFactory.ensureChannel(this)
         configVault = TunnelConfigVault(applicationContext)
         stagingVault = TunnelConfigVault.staging(applicationContext)
@@ -457,32 +403,13 @@ class FetuVpnService : VpnService() {
         )
     }
 
-    /** Создаёт CommandServer с PlatformInterface и подписку на метрики (однократно). */
-    private fun ensureCommandServerLocked() {
-        if (commandServer != null) return
-
-        val bridge = FetuPlatformBridge(this) { newPfd ->
-            replaceTunLocked(newPfd, mtu = null)
-        }
-        platformBridge = bridge
-
-        val server = CommandServer(commandServerHandler, bridge)
-        server.start()
-        commandServer = server
-
-        val options = CommandClientOptions().apply {
-            addCommand(Libbox.CommandStatus)
-            addCommand(Libbox.CommandLog)
-            // В libbox (v1.14+) StatusInterval — Go time.Duration (наносекунды), не миллисекунды.
-            statusInterval = STATUS_INTERVAL_NS
-        }
-        val client = Libbox.newCommandClient(metricsClientHandler, options)
-        try {
-            client.connect()
-            commandClient = client
-        } catch (e: Exception) {
-            Log.w(TAG, "CommandClient metrics subscription unavailable: ${e.javaClass.simpleName}")
-        }
+    /** Создаёт ядро sing-box с мостом платформы и подпиской на метрики (однократно). */
+    private fun ensureSingBoxEngineLocked(): SingBoxEngine {
+        singBoxEngine?.let { return it }
+        val engine = SingBoxEngineFactory.create(this, singBoxCallbacks)
+        engine.ensureStarted()
+        singBoxEngine = engine
+        return engine
     }
 
     /** Запускает туннель с нуля; возвращает успех. */
@@ -498,7 +425,9 @@ class FetuVpnService : VpnService() {
             return startShoesTunnelLocked(configJson, seq, includePackages, excludePackages)
         }
         return try {
-            Libbox.checkConfig(configJson)
+            val engine = singBoxEngine
+                ?: SingBoxEngineFactory.create(this, singBoxCallbacks).also { singBoxEngine = it }
+            engine.validate(configJson)
             activeCore = TunnelEngine.CORE_SING_BOX
             val killSwitch = isKillSwitchEnabled(applicationContext)
             // При переподключении с активным Kill Switch не отпускаем старый tunPfd до открытия нового.
@@ -514,8 +443,7 @@ class FetuVpnService : VpnService() {
                 }
             }
 
-            ensureCommandServerLocked()
-            commandServer?.startOrReloadService(configJson, OverrideOptions())
+            ensureSingBoxEngineLocked().startOrReload(configJson)
             FetuVpnSupport.purgePlaintextConfig(applicationContext)
             lastGoodConfig = configJson
             persistConfigLocked(configJson)
@@ -638,7 +566,8 @@ class FetuVpnService : VpnService() {
         shoesTrafficStats = null
     }
 
-    private fun hasActiveCoreLocked(): Boolean = commandServer != null || shoesEngine?.isRunning() == true
+    private fun hasActiveCoreLocked(): Boolean =
+        singBoxEngine?.isRunning == true || shoesEngine?.isRunning() == true
 
     /** Останавливает ядро, сохраняя TUN для переключения или Kill Switch. */
     private fun stopShoesEngineLocked() {
@@ -768,7 +697,8 @@ class FetuVpnService : VpnService() {
             performShoesReloadLocked(configJson, nextKillSwitch, seq, includePackages, excludePackages)
             return
         }
-        if (commandServer == null || currentStatus != "connected") {
+        val engine = singBoxEngine
+        if (engine == null || !engine.isRunning || currentStatus != "connected") {
             // Ядро ещё не работает: восстанавливаем сессию полным стартом.
             val prevKS = isKillSwitchEnabled(applicationContext)
             if (nextKillSwitch != null) {
@@ -792,7 +722,7 @@ class FetuVpnService : VpnService() {
         // 1. Валидация нового конфига: при ошибке старый туннель не тронут —
         //    рестарт ядра не нужен (Zero-Drop), просто откатываем отказ в Dart.
         try {
-            Libbox.checkConfig(configJson)
+            engine.validate(configJson)
         } catch (e: Exception) {
             val code = e.javaClass.simpleName
             Log.w(TAG, "Live reload rejected (invalid config): $code")
@@ -804,7 +734,7 @@ class FetuVpnService : VpnService() {
         //    через PlatformInterface.openTun (смена tunPfd в коллбэке моста).
         val error: String?
         try {
-            commandServer?.startOrReloadService(configJson, OverrideOptions())
+            engine.startOrReload(configJson)
             FetuVpnSupport.purgePlaintextConfig(applicationContext)
             if (nextKillSwitch != null) {
                 setKillSwitchEnabled(applicationContext, nextKillSwitch)
@@ -826,7 +756,7 @@ class FetuVpnService : VpnService() {
             if (fallback.isNullOrBlank()) {
                 false
             } else {
-                commandServer?.startOrReloadService(fallback, OverrideOptions())
+                engine.startOrReload(fallback)
                 true
             }
         } catch (e: Exception) {
@@ -859,6 +789,8 @@ class FetuVpnService : VpnService() {
      * «по приложениям») TUN переустанавливается с новыми фильтрами. Новый TUN
      * (другой MTU) сразу берём под управление сервиса, чтобы отказ JNI оставил
      * маршрут закрытым. Откат использует уже готовый профиль с его фильтрами.
+     * Непринятый ядром конфиг отклоняется до остановки, поэтому живой туннель
+     * такой отказ не прерывает.
      */
     private fun performShoesReloadLocked(
         configYaml: String,
@@ -872,6 +804,14 @@ class FetuVpnService : VpnService() {
         val replacement = engine.prepare(configYaml, includePackages, excludePackages)
         if (replacement == null || commandSeq.get() != seq) {
             notifyReloadOutcome(success = false, error = "shoes reload rejected before restart")
+            return
+        }
+
+        // Ядро проверяет конфиг до остановки: отказ не трогает живой туннель.
+        val liveFd = checkNotNull(tunPfd).fd
+        if (!engine.isConfigValid(replacement.withDeviceFd(liveFd))) {
+            recordCoreLog("error: shoes config rejected before restart")
+            notifyReloadOutcome(success = false, error = "shoes config rejected")
             return
         }
 
@@ -923,24 +863,9 @@ class FetuVpnService : VpnService() {
     private fun clearCoreOnlyLocked() {
         stopShoesMetricsLocked()
         stopShoesEngineLocked()
-        try {
-            commandClient?.disconnect()
-        } catch (_: Exception) {
-        }
-        commandClient = null
 
-        try {
-            commandServer?.closeService()
-        } catch (_: Exception) {
-        }
-        try {
-            commandServer?.close()
-        } catch (_: Exception) {
-        }
-        commandServer = null
-
-        platformBridge?.shutdown()
-        platformBridge = null
+        singBoxEngine?.close()
+        singBoxEngine = null
 
         latestMetrics.set(emptyMetrics())
         connectedAtElapsedMs = 0L
@@ -1096,7 +1021,6 @@ class FetuVpnService : VpnService() {
     companion object {
         private const val TAG = "FetuVpnService"
         private const val NOTIFICATION_ID = TunnelNotificationFactory.NOTIFICATION_ID
-        internal const val STATUS_INTERVAL_NS = 1_000_000_000L
 
         const val ACTION_CONNECT = "com.fetu.app.ACTION_CONNECT"
         const val ACTION_DISCONNECT = "com.fetu.app.ACTION_DISCONNECT"
@@ -1253,7 +1177,5 @@ class FetuVpnService : VpnService() {
         }
 
         private fun emptyMetrics(): Map<String, Any> = FetuVpnSupport.emptyMetrics()
-
-        fun ensureLibboxSetup(context: Context) = FetuVpnSupport.ensureLibboxSetup(context)
     }
 }

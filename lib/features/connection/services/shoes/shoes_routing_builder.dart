@@ -19,6 +19,7 @@ library;
 
 import 'dart:io' show InternetAddress;
 
+import '../../../../core/constants/split_tunnel_constants.dart';
 import '../../../../core/constants/strict_isolation_constants.dart';
 import '../../../settings/models/dns_settings.dart';
 import '../../../split_tunnel/models/routing_mode.dart';
@@ -29,7 +30,9 @@ import '../../../split_tunnel/models/split_rule.dart';
 import '../../../split_tunnel/services/domain_matcher.dart';
 import '../../models/local_rule_set_ref.dart';
 import '../../models/tun_app_filters.dart';
-import '../singbox_config_generator.dart' show ConfigGenerationException;
+import '../../models/tunnel_core.dart';
+import '../singbox_config_generator.dart'
+    show ConfigGenerationException, DnsConfigGenerationException;
 import 'shoes_yaml.dart';
 
 /// Имена групп конфигурации shoes (одни на весь конфиг).
@@ -82,7 +85,7 @@ abstract final class ShoesRoutingBuilder {
           'ip_cidr': ['::/0'],
         }),
       // Слой 1: правила пользователя (высший приоритет).
-      ..._inlineRules(routing?.userRules ?? const <SplitRule>[]),
+      ..._inlineRules(_capped(routing?.userRules ?? const <SplitRule>[])),
       // Домены подписки всегда напрямую, чтобы обновление не ломалось.
       ..._directDomainRule(_bypassDomains(routing)),
       // Локальная сеть: в строгой изоляции — блок (изоляция важнее), иначе
@@ -92,10 +95,12 @@ abstract final class ShoesRoutingBuilder {
       else if (bypassLocal)
         _allowRule({'ip_cidr': _privateCidrs}, chain: 'direct'),
       // Слой 2: пакеты и дополнительные инлайн-правила.
-      ..._inlineRules([
-        ...(routing?.packRules ?? const <SplitRule>[]),
-        ..._extraSplitRules(routing, splitRules, strict),
-      ]),
+      ..._inlineRules(
+        _capped([
+          ...(routing?.packRules ?? const <SplitRule>[]),
+          ..._extraSplitRules(routing, splitRules, strict),
+        ]),
+      ),
       // Слой 2 (бинарный): локальные `.srs`-наборы.
       ..._srsRules(routing, ruleSets, strict),
       // Слой 3: действие по умолчанию из режима.
@@ -116,6 +121,10 @@ abstract final class ShoesRoutingBuilder {
 
   /// Секция DNS и, если нужно, закрытая группа для разрешения имени DNS-сервера.
   /// Оба слоя отправляют запросы через `tunnel`.
+  ///
+  /// Неподдерживаемый ядром адрес — [DnsConfigGenerationException], без
+  /// молчаливой подмены на публичный DoH: UI не должен показывать один
+  /// резолвер, а ядро — использовать другой.
   static ({Map<String, dynamic> config, Map<String, dynamic>? bootstrapGroup})
       buildDns({RoutingSnapshot? routing}) {
     final strategy =
@@ -125,11 +134,9 @@ abstract final class ShoesRoutingBuilder {
     final servers = [
       dnsServer(primary, ipStrategy: strategy),
       if (fallback != null) dnsServer(fallback, ipStrategy: strategy),
-    ].whereType<Map<String, dynamic>>().toList();
+    ];
     final defaultServer =
-        dnsServer(DnsEndpoint.defaultPrimary, ipStrategy: strategy)!;
-    // Пустой список заставляет shoes использовать системный DNS для трафика.
-    if (servers.isEmpty) servers.add(defaultServer);
+        dnsServer(DnsEndpoint.defaultPrimary, ipStrategy: strategy);
     return (
       config: {'servers': servers},
       bootstrapGroup:
@@ -142,17 +149,25 @@ abstract final class ShoesRoutingBuilder {
     );
   }
 
-  /// Сервер DoH/DoT, который shoes умеет достигать через туннель.
-  static Map<String, dynamic>? dnsServer(
+  /// Сервер DoH/DoT/DoH3, который shoes умеет достигать через туннель.
+  ///
+  /// Бросает [DnsConfigGenerationException], если схема адреса не поддержана
+  /// ядром (`quic`, `udp`, `tcp`, голый IP) — см. [TunnelCoreCapabilities.dnsSchemes].
+  static Map<String, dynamic> dnsServer(
     DnsEndpoint endpoint, {
     required String ipStrategy,
   }) {
     final uri = Uri.tryParse(endpoint.rawAddress);
-    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'tls')) {
-      return null;
+    if (uri == null ||
+        !TunnelCore.shoes.capabilities.supportsDnsScheme(uri.scheme)) {
+      throw const DnsConfigGenerationException(
+        'Shoes DNS supports only https://, tls:// and h3:// addresses',
+      );
     }
     final host = _stripBrackets(uri.host);
-    if (host.isEmpty) return null;
+    if (host.isEmpty) {
+      throw const DnsConfigGenerationException('DNS address has no host');
+    }
     final hostIsIp = InternetAddress.tryParse(host) != null;
     final bootstrapIp = endpoint.bootstrapIp;
     final connectHost = !hostIsIp &&
@@ -163,7 +178,7 @@ abstract final class ShoesRoutingBuilder {
     // Uri сохраняет порт и заключает числовой IPv6 в квадратные скобки.
     final url = uri.replace(
       host: connectHost,
-      path: uri.scheme == 'https' && uri.path.isNotEmpty ? uri.path : '/',
+      path: uri.scheme != 'tls' && uri.path.isNotEmpty ? uri.path : '/',
     );
     return {
       'url': url.toString(),
@@ -331,6 +346,17 @@ abstract final class ShoesRoutingBuilder {
         for (final token in pattern.split(RegExp(r'[,\s]+')))
           if (token.isNotEmpty && _packagePattern.hasMatch(token)) token,
       ];
+
+  /// Потолок встроенных правил, как у sing-box: хвост сверх лимита отбрасывается,
+  /// большие списки подключаются наборами `.srs`.
+  static List<SplitRule> _capped(List<SplitRule> rules) {
+    final active = rules
+        .where((rule) => rule.enabled && rule.type != RuleType.app)
+        .toList();
+    return active.length > SplitTunnelConstants.maxInlineRules
+        ? active.sublist(0, SplitTunnelConstants.maxInlineRules)
+        : active;
+  }
 
   /// Инлайн-правила пользователя/паков в блочной форме shoes.
   ///

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Собирает libshoes.so (ядро shoes, Android arm64) через cargo-ndk и кладёт
-# артефакт в android/app/libs/shoes/arm64-v8a/. Запускать на Linux/WSL/macOS с
-# Rust (stable), cargo-ndk и Android NDK (ANDROID_NDK_HOME или ANDROID_HOME).
+# артефакт в android/app/libs/shoes/arm64-v8a/. Запускать на Linux/WSL/macOS или
+# Windows (Git Bash) с Rust (stable), cargo-ndk и Android NDK (ANDROID_NDK_HOME,
+# ANDROID_HOME/ANDROID_SDK_ROOT или стандартный путь SDK в профиле).
 #
 #   tools/build_shoes_android.sh            # arm64 (release), проверка 16 KB
 #   tools/build_shoes_android.sh --x86_64   # дополнительно x86_64 (эмулятор)
 #
-# Версия shoes закреплена тегом и коммитом. Библиотеки находятся в .gitignore.
+# Версия shoes закреплена тегом и коммитом; поверх применяются патчи Fetu из
+# tools/shoes_patches (проверка конфига до перезапуска ядра). Библиотеки в .gitignore.
 set -euo pipefail
 
 SHOES_TAG="v0.3.8"
@@ -33,17 +35,35 @@ trap 'rm -rf -- "$WORK_DIR"' EXIT
 need cargo; need git
 CARGO_NDK="$(command -v cargo-ndk || true)"
 [[ -n "$CARGO_NDK" ]] || fail "нужен cargo-ndk: cargo install cargo-ndk"
-NDK="${ANDROID_NDK_HOME:-${ANDROID_HOME:+$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)}}"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-${LOCALAPPDATA:+$LOCALAPPDATA/Android/Sdk}}}"
+NDK="${ANDROID_NDK_HOME:-${SDK:+$SDK/ndk/$(ls "$SDK/ndk" 2>/dev/null | sort -V | tail -1)}}"
 [[ -d "$NDK" ]] || fail "NDK не найден: задайте ANDROID_NDK_HOME"
-READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-[[ "$(uname -s)" == "Darwin" ]] && READELF="$NDK/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-readelf"
+export ANDROID_NDK_HOME="$NDK"
+case "$(uname -s)" in
+  Darwin) HOST_PREBUILT="darwin-x86_64" ;;
+  MINGW* | MSYS* | CYGWIN*) HOST_PREBUILT="windows-x86_64" ;;
+  *) HOST_PREBUILT="linux-x86_64" ;;
+esac
+READELF="$NDK/toolchains/llvm/prebuilt/$HOST_PREBUILT/bin/llvm-readelf"
+[[ -x "$READELF" ]] || READELF="$READELF.exe"
 [[ -x "$READELF" ]] || fail "llvm-readelf не найден в NDK ($NDK)"
 
 # 1. Исходники ровно pinned-коммита (полный clone: --filter=blob:none не нужен,
 #    исходники shoes весят немного, а shallow-fetch тега надёжнее).
-git clone -q --branch "$SHOES_TAG" --depth 1 "https://github.com/cfal/shoes" "$WORK_DIR/shoes"
+#    core.autocrlf=false: патчи Fetu в LF, перевод строк сломал бы их применение.
+git clone -q -c core.autocrlf=false --branch "$SHOES_TAG" --depth 1 "https://github.com/cfal/shoes" "$WORK_DIR/shoes"
 ACTUAL="$(git -C "$WORK_DIR/shoes" rev-parse HEAD)"
 [[ "$ACTUAL" == "$SHOES_COMMIT" ]] || fail "commit mismatch: ожидался $SHOES_COMMIT, получен $ACTUAL"
+
+# 1b. Патчи Fetu поверх pinned-коммита. Отказ применения = остановка сборки:
+#     молча собрать непропатченное ядро значит потерять проверку конфига.
+PATCH_DIR="$REPO_ROOT/tools/shoes_patches"
+for patch in "$PATCH_DIR"/*.patch; do
+  [[ -e "$patch" ]] || continue
+  git -C "$WORK_DIR/shoes" apply --check "$patch" || fail "патч не применяется: $(basename "$patch")"
+  git -C "$WORK_DIR/shoes" apply "$patch" || fail "патч не применён: $(basename "$patch")"
+  echo "  патч: $(basename "$patch") ✓"
+done
 
 # 2. Сборка cdylib. JNI-модуль включается на Android автоматически
 #    (cfg(target_os = "android") в src/ffi/mod.rs), feature `ffi` не нужна.
@@ -90,11 +110,17 @@ check_elf() {
 ABIS=(arm64-v8a)
 [[ "$BUILD_X86_64" == "1" ]] && ABIS+=(x86_64)
 STRIP="${READELF%/*}/llvm-strip"
+[[ -x "$STRIP" ]] || STRIP="$STRIP.exe"
 for abi in "${ABIS[@]}"; do
   so="$WORK_DIR/out/$abi/libshoes.so"
   [[ -f "$so" ]] || fail "$abi: cargo-ndk не создал libshoes.so"
   "$STRIP" --strip-unneeded "$so"
   check_elf "$so" "$abi"
+  # Без JNI-символа патча приложение молча отклоняет любую смену узла.
+  syms="$("$READELF" --dyn-syms -W "$so")"
+  grep -q "Java_com_shoesproxy_ShoesNative_validateConfig" <<<"$syms" \
+    || fail "$abi: нет JNI validateConfig — патч не применён"
+  echo "  $abi: JNI validateConfig экспортирован ✓"
 done
 for abi in "${ABIS[@]}"; do
   mkdir -p "$OUT_DIR/$abi"

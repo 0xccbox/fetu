@@ -1,5 +1,6 @@
 package com.fetu.app
 
+import com.fetu.app.tunnel.PhysicalNetworkSupport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -7,11 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FetuVpnServiceTest {
-
-    @Test
-    fun statusInterval_isOneSecondInNanoseconds() {
-        assertEquals(1_000_000_000L, FetuVpnService.STATUS_INTERVAL_NS)
-    }
 
     @Test
     fun killSwitchActionConstant_matchesServiceContract() {
@@ -51,7 +47,7 @@ class FetuVpnServiceTest {
     @Test
     fun physicalNetworkFilter_rejectsVpnEvenIfValidatedAndUnmetered() {
         assertFalse(
-            FetuPlatformBridge.hasPhysicalInternetCapabilities(
+            PhysicalNetworkSupport.hasPhysicalInternetCapabilities(
                 hasInternet = true,
                 notVpn = false,
                 validated = true,
@@ -59,7 +55,7 @@ class FetuVpnServiceTest {
             ),
         )
         assertTrue(
-            FetuPlatformBridge.hasPhysicalInternetCapabilities(
+            PhysicalNetworkSupport.hasPhysicalInternetCapabilities(
                 hasInternet = true,
                 notVpn = true,
                 validated = true,
@@ -72,13 +68,13 @@ class FetuVpnServiceTest {
 
     @Test
     fun safeMapInterfaces_catchesEnumerationAndPerElementExceptions() {
-        val failedEnumeration = FetuPlatformBridge.safeMapInterfaces<String, String>(
+        val failedEnumeration = PhysicalNetworkSupport.safeMapInterfaces<String, String>(
             provider = { throw java.net.SocketException("netlink denied") },
             mapper = { it },
         )
         assertTrue(failedEnumeration.isEmpty())
 
-        val partial = FetuPlatformBridge.safeMapInterfaces<String, String>(
+        val partial = PhysicalNetworkSupport.safeMapInterfaces<String, String>(
             provider = { java.util.Collections.enumeration(listOf("eth0", "broken", "wlan0")) },
             mapper = { item ->
                 if (item == "broken") throw SecurityException("denied")

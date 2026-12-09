@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
+import com.fetu.app.tunnel.PhysicalNetworkSupport
 import java.net.InetSocketAddress
 
 /**
@@ -57,7 +58,7 @@ internal object PhysicalNetworkProbe {
             val caps = cm.getNetworkCapabilities(network) ?: return@mapNotNull null
             val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             val notVpn = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-            if (!FetuPlatformBridge.hasPhysicalInternetCapabilities(hasInternet = hasInternet, notVpn = notVpn)) {
+            if (!PhysicalNetworkSupport.hasPhysicalInternetCapabilities(hasInternet = hasInternet, notVpn = notVpn)) {
                 return@mapNotNull null
             }
             val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)

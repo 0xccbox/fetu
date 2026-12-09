@@ -6,14 +6,11 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.util.Log
-import io.nekohasekai.libbox.Libbox
-import io.nekohasekai.libbox.SetupOptions
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Чистые вспомогательные функции сервиса VPN: настройки Kill Switch,
- * обезличенный классификатор логов ядра, инициализация libbox и foreground.
+ * обезличенный классификатор логов ядра и foreground.
  */
 internal object FetuVpnSupport {
     private const val TAG = "FetuVpnService"
@@ -23,8 +20,6 @@ internal object FetuVpnSupport {
 
     /** Максимум символов конфига в Binder-extra (≈200 КБ в Parcel, запас до лимита 1 МБ). */
     const val BINDER_CONFIG_LIMIT_CHARS = 100_000
-
-    private val libboxInitialized = AtomicBoolean(false)
 
     @Volatile
     private var killSwitchCache: Boolean? = null
@@ -155,25 +150,6 @@ internal object FetuVpnSupport {
     fun purgePlaintextConfig(context: Context) {
         runCatching {
             File(File(context.filesDir, "sing-box"), PLAINTEXT_CONFIG_FILE).delete()
-        }
-    }
-
-    fun ensureLibboxSetup(context: Context) {
-        if (!libboxInitialized.compareAndSet(false, true)) return
-        try {
-            val baseDir = File(context.filesDir, "sing-box").apply { mkdirs() }
-            val workDir = File(baseDir, "working").apply { mkdirs() }
-            val tempDir = File(context.cacheDir, "sing-box-tmp").apply { mkdirs() }
-            val options = SetupOptions().apply {
-                basePath = baseDir.absolutePath
-                workingPath = workDir.absolutePath
-                tempPath = tempDir.absolutePath
-                fixAndroidStack = true
-            }
-            Libbox.setup(options)
-        } catch (e: Throwable) {
-            libboxInitialized.set(false)
-            Log.e(TAG, "Libbox setup failed: ${e.javaClass.simpleName}")
         }
     }
 
