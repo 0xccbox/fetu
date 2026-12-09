@@ -7,6 +7,7 @@ import '../../../core/utils/protocol_value_normalizer.dart';
 import '../../connection/models/server_node.dart';
 import 'extra_protocol_config.dart';
 import 'node_domain_entry.dart';
+import 'node_entry.dart';
 import 'node_protocol.dart';
 
 /// Иммутабельный узел VPN из подписки.
@@ -20,6 +21,7 @@ class SubscriptionNode {
     this.country,
     this.city,
     this.domains = const <NodeDomainEntry>[],
+    this.entries = const <NodeEntry>[],
     this.badges = const <String>[],
     this.domainRotation = const <String, dynamic>{},
     this.loadPercent,
@@ -41,6 +43,13 @@ class SubscriptionNode {
 
   /// Адреса входа (домены + IP fallback).
   final List<NodeDomainEntry> domains;
+
+  /// Входы узла (`nodes[].entries[]`): основной каскад, резервный, прямой.
+  ///
+  /// Пустой список — подписка не передаёт запасные входы, клиент работает
+  /// как раньше (только `domains[]`). Переключение между входами не
+  /// выполняется, пока провайдер не подтвердит одинаковый SNI на всех входах.
+  final List<NodeEntry> entries;
 
   /// Протоколы узла (failover-цепочка).
   final List<NodeProtocol> protocols;
@@ -79,6 +88,10 @@ class SubscriptionNode {
         for (final entry in (json['domains'] as List? ?? const []))
           if (entry is Map<String, dynamic>) NodeDomainEntry.fromJson(entry),
       ]),
+      entries: List.unmodifiable([
+        for (final entry in (json['entries'] as List? ?? const []))
+          if (NodeEntry.tryFromJson(entry) case final parsed?) parsed,
+      ]),
       protocols: List.unmodifiable([
         for (final entry in (json['protocols'] as List? ?? const []))
           if (entry is Map<String, dynamic>) NodeProtocol.fromJson(entry),
@@ -103,6 +116,8 @@ class SubscriptionNode {
         if (country != null) 'country': country,
         if (city != null) 'city': city,
         'domains': [for (final d in domains) d.toJson()],
+        if (entries.isNotEmpty)
+          'entries': [for (final e in entries) e.toJson()],
         'protocols': [for (final p in protocols) p.toJson()],
         if (badges.isNotEmpty) 'badges': badges,
         if (domainRotation.isNotEmpty) 'domain_rotation': domainRotation,

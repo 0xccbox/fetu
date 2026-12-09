@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/constants/failover_constants.dart';
+import 'package:fetu/core/network/heavy_traffic_probe.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/failover/models/protocol_health.dart';
@@ -33,14 +34,20 @@ class ProtocolHealthMonitor {
     this.checkInterval = const Duration(seconds: 5),
     this.packetLossWindow = const Duration(seconds: 30),
     List<Uri> Function()? probeUrlsProvider,
+    List<Uri> Function()? heavyProbeUrlsProvider,
+    this.heavyProbeEveryNChecks = DiagnosticsConstants.heavyProbeEveryNChecks,
     BypassTcpProbeImpl? bypassTcpProbe,
     ReferenceTcpProbeImpl? referenceTcpProbe,
     @visibleForTesting HealthProbeImpl? healthProbe,
+    @visibleForTesting HeavyProbeImpl? heavyProbe,
     @visibleForTesting CanaryTcpProbeImpl? canaryProbe,
   })  : _probeUrlsProvider = probeUrlsProvider,
+        _heavyProbeUrlsProvider = heavyProbeUrlsProvider,
         _bypassTcpProbe = bypassTcpProbe,
         _referenceTcpProbe = referenceTcpProbe,
         _healthProbeOverride = healthProbe,
+        _heavyProbe = heavyProbe,
+        _heavyTrafficProbe = heavyProbe == null ? HeavyTrafficProbe() : null,
         _canaryProbe = canaryProbe ?? _defaultCanaryTcpProbe;
 
   /// Интервал периодической проверки здоровья.
@@ -49,10 +56,20 @@ class ProtocolHealthMonitor {
   /// Окно времени для подсчёта потери пакетов.
   final Duration packetLossWindow;
 
+  /// Через сколько проверок повторять тяжёлую пробу.
+  ///
+  /// Тяжёлая проба нужна редко: замерший канал проходит лёгкую пробу, поэтому
+  /// без неё «зелёный» статус держится на мёртвом канале, но гонять 32 КБ
+  /// каждую проверку нельзя — это сотни мегабайт в сутки.
+  final int heavyProbeEveryNChecks;
+
   final List<Uri> Function()? _probeUrlsProvider;
+  final List<Uri> Function()? _heavyProbeUrlsProvider;
   final BypassTcpProbeImpl? _bypassTcpProbe;
   final ReferenceTcpProbeImpl? _referenceTcpProbe;
   final HealthProbeImpl? _healthProbeOverride;
+  final HeavyProbeImpl? _heavyProbe;
+  final HeavyTrafficProbe? _heavyTrafficProbe;
   final CanaryTcpProbeImpl _canaryProbe;
 
   Timer? _monitorTimer;
@@ -61,6 +78,7 @@ class ProtocolHealthMonitor {
   bool _isChecking = false;
   bool _paused = false;
   int _generation = 0;
+  int _checksSinceHeavyProbe = 0;
   final _healthController = StreamController<ProtocolHealth>.broadcast();
 
   final List<bool> _recentProbes = <bool>[];
@@ -91,6 +109,9 @@ class ProtocolHealthMonitor {
     _currentHealth = ProtocolHealth.unknown;
     _recentProbes.clear();
     _coreWarnTimestamps.clear();
+    // Первая проверка после старта — тяжёлая: лёгкая проба проходит и через
+    // замерший канал, поэтому без неё монитор сразу покажет «здоров».
+    _checksSinceHeavyProbe = heavyProbeEveryNChecks;
 
     _monitorTimer = Timer.periodic(checkInterval, (_) {
       if (!_paused) unawaited(_checkHealth(node));
@@ -135,11 +156,18 @@ class ProtocolHealthMonitor {
     _isChecking = true;
     final gen = _generation;
     try {
-      final ok = await _runHealthProbe(node);
+      final result = await _runHealthProbe(node);
       if (gen != _generation || _paused) return;
-      _recentProbes.add(ok);
+      _recentProbes.add(result.ok);
       if (_recentProbes.length > _maxWindowProbes) {
         _recentProbes.removeAt(0);
+      }
+
+      if (result.heavy && !result.ok) {
+        // Замерший канал лёгкая проба не отличает: окно лёгких проб вернёт
+        // «здоров» уже через пару проверок. Провал тяжёлой — сразу сбой.
+        _updateHealth(ProtocolHealth.failed);
+        return;
       }
 
       final failures = _recentProbes.where((passed) => !passed).length;
@@ -165,15 +193,68 @@ class ProtocolHealthMonitor {
     }
   }
 
-  Future<bool> _runHealthProbe(ServerNode node) {
+  /// Выполняет проверку канала: тяжёлую по расписанию, иначе лёгкую.
+  Future<({bool ok, bool heavy})> _runHealthProbe(ServerNode node) async {
     final custom = _healthProbeOverride;
-    if (custom != null) return custom(node);
+    if (custom != null) return (ok: await custom(node), heavy: false);
+    if (_heavyProbeDue()) {
+      // Одиночный провал может быть медленным каналом — подтверждаем второй
+      // пробой, чтобы не уводить пользователя с живого канала.
+      final ok = await _runHeavyProbe();
+      return (ok: ok || await _runHeavyProbe(), heavy: true);
+    }
     final urls = _probeUrlsProvider?.call() ??
         [
           for (final raw in DiagnosticsConstants.connectivityProbeUrls)
             Uri.parse(raw),
         ];
-    return _defaultMultiUrlProbe(urls);
+    return (ok: await _defaultMultiUrlProbe(urls), heavy: false);
+  }
+
+  /// Пора ли делать тяжёлую пробу вместо лёгкой.
+  ///
+  /// Тяжёлая проба выполняется первой после старта и затем раз в
+  /// [heavyProbeEveryNChecks] проверок. После провала счётчик сбрасывается,
+  /// поэтому следующая проверка снова тяжёлая — до подтверждения сбоя.
+  bool _heavyProbeDue() {
+    if (_heavyProbeUrlsProvider?.call().isEmpty ?? true) return false;
+    if (_checksSinceHeavyProbe < heavyProbeEveryNChecks) {
+      _checksSinceHeavyProbe++;
+      return false;
+    }
+    _checksSinceHeavyProbe = 0;
+    return true;
+  }
+
+  /// Скачивает не меньше порога байт: отличает живой канал от замерзшего.
+  ///
+  /// Пустой список адресов (провайдер не дал `heavy_check_urls`) — проба не
+  /// выполняется, вызывающий код делает лёгкую пробу.
+  Future<bool> _runHeavyProbe() async {
+    final urls = _heavyProbeUrlsProvider?.call() ?? const <Uri>[];
+    if (urls.isEmpty) return false;
+    const timeout = DiagnosticsConstants.heavyProbeTimeout;
+    final probe = _heavyTrafficProbe;
+    if (probe != null) {
+      for (final url in urls) {
+        if (await probe.probe(url, timeout)) return true;
+      }
+      return false;
+    }
+    // Тестовый транспорт: возвращает число скачанных байт.
+    final custom = _heavyProbe;
+    if (custom == null) return false;
+    for (final url in urls) {
+      try {
+        if (await custom(url, timeout) >=
+            DiagnosticsConstants.heavyProbeMinBytes) {
+          return true;
+        }
+      } catch (_) {
+        // Сбой одного адреса — пробуем следующий.
+      }
+    }
+    return false;
   }
 
   /// Проверяет сквозную доступность по гонке независимых URL (правило 3).

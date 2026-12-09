@@ -8,6 +8,7 @@ import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
+import 'package:fetu/core/network/heavy_traffic_probe.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/desktop_power_channel.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
@@ -66,6 +67,7 @@ void registerTunnelServices() {
       final realDelayProbe = RealDelayProbe(
         urlsProvider: resolveActiveHealthCheckUrls,
       );
+      final heavyProbe = HeavyTrafficProbe();
       late final VpnConnectionService service;
       service = VpnConnectionService(
         routingSnapshotProvider: ProviderRouting.snapshotForActiveProvider,
@@ -90,11 +92,27 @@ void registerTunnelServices() {
         ),
         // Верификация реального трафика до показа «Подключено»: гонка нескольких
         // независимых endpoints (подписка + резервные), любой 204/200 = канал жив.
+        // Если провайдер дал `heavy_check_urls`, канал подтверждается объёмом
+        // скачанного: лёгкая проба проходит и через «замерзший» канал, который
+        // отдаёт первые 14–24 КБ и замирает.
         connectivityVerifier: TunnelConnectivityVerifier(
-          probe: (timeout) => TunnelConnectivityVerifier.raceProbes([
-            for (final url in resolveActiveHealthCheckUrls())
-              () async => await realDelayProbe.probe(url, timeout) != null,
-          ]),
+          probe: (timeout) async {
+            final heavyUrls = resolveActiveHeavyCheckUrls();
+            if (heavyUrls.isNotEmpty) {
+              final heavyOk = await TunnelConnectivityVerifier.raceProbes([
+                for (final url in heavyUrls)
+                  () => heavyProbe.probe(
+                        url,
+                        DiagnosticsConstants.heavyProbeTimeout,
+                      ),
+              ]);
+              if (heavyOk) return true;
+            }
+            return TunnelConnectivityVerifier.raceProbes([
+              for (final url in resolveActiveHealthCheckUrls())
+                () async => await realDelayProbe.probe(url, timeout) != null,
+            ]);
+          },
         ),
         // Восстановление узла после рестарта приложения при живом VPN (зашифровано).
         sessionMemory: TunnelSessionMemory(

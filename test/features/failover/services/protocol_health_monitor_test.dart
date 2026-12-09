@@ -127,6 +127,98 @@ void main() {
     });
   });
 
+  group('Тяжёлая проба', () {
+    const node = ServerNode(
+      id: 'heavy-node',
+      name: 'Heavy Node',
+      countryCode: 'LV',
+      address: '1.2.3.4:8448',
+      protocol: ProtocolType.anytls,
+      config: {},
+    );
+    final heavyUrl = Uri.parse('https://probe.example/heavy');
+
+    test('первая проверка после старта — тяжёлая', () async {
+      var heavyCalls = 0;
+      final monitor = ProtocolHealthMonitor(
+        checkInterval: const Duration(milliseconds: 50),
+        heavyProbeUrlsProvider: () => [heavyUrl],
+        heavyProbe: (_, __) async {
+          heavyCalls++;
+          return 64 * 1024;
+        },
+      );
+      addTearDown(monitor.dispose);
+
+      monitor.startMonitoring(node);
+      await Future.delayed(const Duration(milliseconds: 120));
+      monitor.stopMonitoring();
+
+      expect(heavyCalls, greaterThan(0));
+      expect(monitor.currentHealth, ProtocolHealth.healthy);
+    });
+
+    test('замерзший канал сразу переводит в failed', () async {
+      // Лёгкая проба через замерзший канал проходит, поэтому без тяжёлой пробы
+      // монитор держал бы «здоров» на мёртвом канале.
+      final monitor = ProtocolHealthMonitor(
+        checkInterval: const Duration(milliseconds: 50),
+        heavyProbeUrlsProvider: () => [heavyUrl],
+        heavyProbe: (_, __) async => 16 * 1024,
+      );
+      final events = <ProtocolHealth>[];
+      monitor.healthStream.listen(events.add);
+      addTearDown(monitor.dispose);
+
+      monitor.startMonitoring(node);
+      await Future.delayed(const Duration(milliseconds: 120));
+      monitor.stopMonitoring();
+
+      expect(events, contains(ProtocolHealth.failed));
+    });
+
+    test('одиночный провал тяжёлой пробы подтверждается второй', () async {
+      var calls = 0;
+      final monitor = ProtocolHealthMonitor(
+        checkInterval: const Duration(milliseconds: 50),
+        heavyProbeUrlsProvider: () => [heavyUrl],
+        heavyProbe: (_, __) async {
+          calls++;
+          // Первая проба неудачна (медленный канал), вторая проходит.
+          return calls == 1 ? 0 : 64 * 1024;
+        },
+      );
+      addTearDown(monitor.dispose);
+
+      monitor.startMonitoring(node);
+      await Future.delayed(const Duration(milliseconds: 60));
+      monitor.stopMonitoring();
+
+      expect(calls, greaterThanOrEqualTo(2));
+      expect(monitor.currentHealth, isNot(ProtocolHealth.failed));
+    });
+
+    test('без адресов провайдера тяжёлая проба не выполняется', () async {
+      var heavyCalls = 0;
+      final monitor = ProtocolHealthMonitor(
+        checkInterval: const Duration(milliseconds: 50),
+        heavyProbeUrlsProvider: () => const <Uri>[],
+        probeUrlsProvider: () => const <Uri>[],
+        heavyProbe: (_, __) async {
+          heavyCalls++;
+          return 64 * 1024;
+        },
+      );
+      addTearDown(monitor.dispose);
+
+      monitor.startMonitoring(node);
+      await Future.delayed(const Duration(milliseconds: 120));
+      monitor.stopMonitoring();
+
+      expect(heavyCalls, 0);
+    });
+  });
+
   group('Канарейка 2-го слоя', () {
     const probeNode = ServerNode(
       id: 'probe-node',

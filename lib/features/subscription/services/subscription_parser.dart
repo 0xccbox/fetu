@@ -187,6 +187,7 @@ class SubscriptionParser {
       smartSelection: subscription.smartSelection,
       dns: subscription.dns,
       healthCheckUrls: subscription.healthCheckUrls,
+      heavyCheckUrls: subscription.heavyCheckUrls,
       branding: subscription.branding,
       cabinet: subscription.cabinet,
     );

@@ -182,4 +182,69 @@ void main() {
       expect(serverNode.config['tls_insecure'], isTrue);
     });
   });
+
+  group('features.heavy_check_urls', () {
+    test('читает адреса тяжёлой пробы из features', () async {
+      final raw = minimalSubscription();
+      raw['features'] = {
+        'heavy_check_urls': [
+          'https://probe.example/heavy?bytes=32768',
+          'https://probe2.example/heavy',
+        ],
+      };
+
+      final sub = await SubscriptionParser.parse(asJson(raw));
+
+      expect(
+        sub.heavyCheckUrls.map((u) => u.toString()),
+        [
+          'https://probe.example/heavy?bytes=32768',
+          'https://probe2.example/heavy',
+        ],
+      );
+    });
+
+    test('мусор и дубли отбрасываются, не-https схемы не берутся', () async {
+      final raw = minimalSubscription();
+      raw['features'] = {
+        'heavy_check_urls': [
+          'https://probe.example/heavy',
+          'https://probe.example/heavy',
+          'ftp://probe.example/heavy',
+          'not a url',
+          '',
+          42,
+        ],
+      };
+
+      final sub = await SubscriptionParser.parse(asJson(raw));
+
+      expect(sub.heavyCheckUrls, hasLength(1));
+      expect(sub.heavyCheckUrls.single.host, 'probe.example');
+    });
+
+    test('подписка без блока — пустой список (тяжёлая проба не выполняется)',
+        () async {
+      final sub = await SubscriptionParser.parse(asJson(minimalSubscription()));
+
+      expect(sub.heavyCheckUrls, isEmpty);
+    });
+
+    test('адреса переживают отбраковку узлов без протоколов', () async {
+      final raw = minimalSubscription(
+        nodes: [
+          {'id': 'empty', 'name': 'Empty', 'protocols': <Object>[]},
+          validNode(),
+        ],
+      );
+      raw['features'] = {
+        'heavy_check_urls': ['https://probe.example/heavy'],
+      };
+
+      final sub = await SubscriptionParser.parse(asJson(raw));
+
+      expect(sub.nodes, hasLength(1));
+      expect(sub.heavyCheckUrls, hasLength(1));
+    });
+  });
 }
