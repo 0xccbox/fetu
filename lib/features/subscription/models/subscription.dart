@@ -84,6 +84,7 @@ class Subscription {
     this.smartSelection,
     this.dns,
     this.healthCheckUrls = const <Uri>[],
+    this.heavyCheckUrls = const <Uri>[],
     this.branding,
     this.cabinet,
   });
@@ -126,6 +127,13 @@ class Subscription {
 
   /// Независимые check-URL от провайдера (`features.health_check_urls`).
   final List<Uri> healthCheckUrls;
+
+  /// Адреса тяжёлой пробы от провайдера (`features.heavy_check_urls`).
+  ///
+  /// Должны отдавать не меньше 32 КБ: по объёму скачанного клиент отличает
+  /// живой канал от «замерзшего» (первые 14–24 КБ проходят, дальше тишина).
+  /// Пустой список — тяжёлая проба не выполняется.
+  final List<Uri> heavyCheckUrls;
 
   /// White-label брендинг.
   final SubscriptionBranding? branding;
@@ -228,6 +236,7 @@ class Subscription {
         smartSelection: smartSelection,
         dns: dns,
         healthCheckUrls: healthCheckUrls,
+        heavyCheckUrls: heavyCheckUrls,
         branding: branding,
         cabinet: value,
       );
@@ -285,6 +294,7 @@ class Subscription {
         smartSelection: _smartSelectionFrom(json),
         dns: _dnsFrom(json),
         healthCheckUrls: _healthCheckUrlsFrom(json),
+        heavyCheckUrls: _heavyCheckUrlsFrom(json),
         branding: json['branding'] is Map<String, dynamic>
             ? SubscriptionBranding.fromJson(
                 json['branding'] as Map<String, dynamic>,
@@ -348,6 +358,20 @@ class Subscription {
             : null) ??
         json['health_check_urls'] ??
         json['check_urls'];
+    return _urlListFrom(raw);
+  }
+
+  static List<Uri> _heavyCheckUrlsFrom(Map<String, dynamic> json) {
+    final features = json['features'];
+    final raw = (features is Map<String, dynamic>
+            ? features['heavy_check_urls']
+            : null) ??
+        json['heavy_check_urls'];
+    return _urlListFrom(raw);
+  }
+
+  /// Приводит список строк к списку http(s)-адресов без дублей и мусора.
+  static List<Uri> _urlListFrom(Object? raw) {
     if (raw is! List) return const <Uri>[];
     final result = <Uri>[];
     final seen = <String>{};
@@ -390,6 +414,10 @@ class Subscription {
           if (healthCheckUrls.isNotEmpty)
             'health_check_urls': [
               for (final u in healthCheckUrls) u.toString(),
+            ],
+          if (heavyCheckUrls.isNotEmpty)
+            'heavy_check_urls': [
+              for (final u in heavyCheckUrls) u.toString(),
             ],
         },
         if (branding != null) 'branding': branding!.toJson(),

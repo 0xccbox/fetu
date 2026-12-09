@@ -138,6 +138,7 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<ProtocolHealthMonitor>(
     () => ProtocolHealthMonitor(
       probeUrlsProvider: resolveActiveHealthCheckUrls,
+      heavyProbeUrlsProvider: resolveActiveHeavyCheckUrls,
       bypassTcpProbe: (node, port, timeout) =>
           sl.isRegistered<VpnConnectionService>()
               ? sl<VpnConnectionService>().probeTcpBypass(

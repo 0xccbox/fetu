@@ -34,3 +34,26 @@ List<Uri> resolveActiveHealthCheckUrls() {
   if (filtered.isNotEmpty) return List.unmodifiable(filtered);
   return List.unmodifiable([Uri.parse('https://1.1.1.1/cdn-cgi/trace')]);
 }
+
+/// Адреса тяжёлой пробы активной подписки (`features.heavy_check_urls`).
+///
+/// Встроенных адресов здесь нет намеренно: лёгкие точки (204, `cdn-cgi/trace`)
+/// отдают сотни байт и тяжёлую пробу не проходят. Пустой список — провайдер
+/// не дал адрес, тяжёлая проба не выполняется.
+List<Uri> resolveActiveHeavyCheckUrls() {
+  if (!sl.isRegistered<VpnConnectionService>()) return const <Uri>[];
+  final bypassedHosts = {
+    for (final host in ProviderRouting.captiveBypassDomainsProvider?.call() ??
+        const <String>[])
+      host.toLowerCase(),
+  };
+  final subUrls =
+      ProviderRouting.resolve(sl<VpnConnectionService>().routingNode)
+          ?.subscription
+          ?.heavyCheckUrls;
+  if (subUrls == null || subUrls.isEmpty) return const <Uri>[];
+  return List.unmodifiable([
+    for (final candidate in subUrls)
+      if (!bypassedHosts.contains(candidate.host.toLowerCase())) candidate,
+  ]);
+}
