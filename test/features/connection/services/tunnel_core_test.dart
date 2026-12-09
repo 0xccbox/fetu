@@ -91,6 +91,21 @@ void main() {
         ),
       );
     });
+
+    test('DNS schemes: shoes takes https/tls/h3 only, sing-box takes all', () {
+      final shoes = TunnelCore.shoes.capabilities;
+      expect(shoes.supportsDnsScheme('https'), isTrue);
+      expect(shoes.supportsDnsScheme('tls'), isTrue);
+      expect(shoes.supportsDnsScheme('h3'), isTrue);
+      expect(shoes.supportsDnsScheme('HTTPS'), isTrue);
+      expect(shoes.supportsDnsScheme('quic'), isFalse);
+      expect(shoes.supportsDnsScheme('udp'), isFalse);
+      expect(shoes.supportsDnsScheme('tcp'), isFalse);
+      final singBox = TunnelCore.singBox.capabilities;
+      for (final scheme in ['https', 'tls', 'quic', 'h3', 'udp', 'tcp']) {
+        expect(singBox.supportsDnsScheme(scheme), isTrue, reason: scheme);
+      }
+    });
   });
 
   group('TunnelConfigRouter', () {

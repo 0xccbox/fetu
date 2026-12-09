@@ -28,6 +28,14 @@ class ConfigGenerationException implements Exception {
       'ConfigGenerationException: $message${protocol != null ? ' (protocol: $protocol)' : ''}';
 }
 
+/// Ядро не принимает выбранный пользователем DNS-адрес.
+///
+/// Отдельный тип, чтобы UI показал понятный шаг (сменить адрес DNS),
+/// а не общее «не удалось подключиться».
+class DnsConfigGenerationException extends ConfigGenerationException {
+  const DnsConfigGenerationException(super.message);
+}
+
 /// Генератор sing-box конфигурации (совместимость с ядром 1.12+).
 class SingBoxConfigGenerator {
   /// Проверяет, может ли генератор построить валидный конфиг для узла [node].

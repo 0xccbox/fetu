@@ -11,11 +11,11 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import com.fetu.app.notification.NotificationPermission
+import com.fetu.app.tunnel.TunnelCores
 import com.fetu.app.tunnel.TunnelEngine
-import com.shoesproxy.ShoesNative
-import io.nekohasekai.libbox.Libbox
+import com.fetu.app.tunnel.singbox.SingBoxEngineFactory
 
-/** Связывает Flutter Platform Channel с нативным VPN-сервисом libbox. */
+/** Связывает Flutter Platform Channel с нативным VPN-сервисом и его ядрами. */
 class MainActivity : FlutterActivity() {
 
     private var channel: MethodChannel? = null
@@ -78,7 +78,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        FetuVpnService.ensureLibboxSetup(applicationContext)
+        SingBoxEngineFactory.ensureSetup(applicationContext)
         FetuVpnService.clearStaleErrorIfIdle()
 
         val methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
@@ -120,7 +120,7 @@ class MainActivity : FlutterActivity() {
 
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "isVpnAvailable" -> result.success(isLibboxLoaded())
+                "isVpnAvailable" -> result.success(TunnelCores.anyAvailable())
                 "isTunnelCoreAvailable" -> {
                     val core = (call.arguments as? Map<*, *>)?.get("core") as? String
                     result.success(core != null && isCoreAvailable(core))
@@ -354,24 +354,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun isLibboxLoaded(): Boolean {
-        return try {
-            Libbox.touch()
-            true
-        } catch (_: Throwable) {
-            false
-        }
-    }
-
     /**
      * Доступно ли выбранное ядро в этой сборке: sing-box — всегда (libbox.aar),
      * shoes — только если собран `libshoes.so` (флаг разработчика).
      */
-    private fun isCoreAvailable(core: String?): Boolean {
-        if (core == null || core == TunnelEngine.CORE_SING_BOX) return isLibboxLoaded()
-        if (core == TunnelEngine.CORE_SHOES) return ShoesNative.load()
-        return false
-    }
+    private fun isCoreAvailable(core: String?): Boolean = TunnelCores.isAvailable(core)
 
     private fun handleRequestPermission(result: MethodChannel.Result) {
         expireStalePendingResults()
@@ -397,8 +384,9 @@ class MainActivity : FlutterActivity() {
         includePackages: List<String> = emptyList(),
         excludePackages: List<String> = emptyList(),
     ) {
-        if (!isLibboxLoaded()) {
-            result.error("VPN_CORE_UNAVAILABLE", "libbox native library is unavailable", null)
+        val core = pendingConnectCore ?: TunnelEngine.CORE_SING_BOX
+        if (!TunnelCores.isAvailable(core)) {
+            result.error("VPN_CORE_UNAVAILABLE", "selected tunnel core is unavailable", null)
             return
         }
         expireStalePendingResults()
@@ -407,7 +395,7 @@ class MainActivity : FlutterActivity() {
             dispatchToService(
                 FetuVpnService.ACTION_CONNECT,
                 config,
-                core = pendingConnectCore ?: TunnelEngine.CORE_SING_BOX,
+                core = core,
                 includePackages = includePackages,
                 excludePackages = excludePackages,
             )

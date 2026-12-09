@@ -15,6 +15,7 @@ class TunnelCoreCapabilities {
   /// Создаёт описание возможностей ядра.
   const TunnelCoreCapabilities({
     required this.protocols,
+    required this.dnsSchemes,
     required this.supportsHotReload,
     required this.supportsTrafficStats,
     required this.supportsPerAppRules,
@@ -27,6 +28,16 @@ class TunnelCoreCapabilities {
   /// Детали (например, AmneziaWG с CPS-полями или XHTTP-транспорт) проверяет
   /// сам генератор — он бросает `ConfigGenerationException`.
   final Set<ProtocolType> protocols;
+
+  /// Схемы URI пользовательских DNS-серверов, которые ядро принимает.
+  ///
+  /// Голый IP трактуется как `udp`. Неподдерживаемая схема — явная ошибка
+  /// генерации, а не молчаливая подмена резолвера.
+  final Set<String> dnsSchemes;
+
+  /// Принимает ли ядро DNS-адрес со схемой [scheme] (регистр не важен).
+  bool supportsDnsScheme(String scheme) =>
+      dnsSchemes.contains(scheme.toLowerCase());
 
   /// Умеет ли ядро заменить конфиг без разрыва туннеля (Zero-Drop).
   final bool supportsHotReload;
@@ -55,6 +66,7 @@ enum TunnelCore {
   singBox(
     capabilities: TunnelCoreCapabilities(
       protocols: _singBoxProtocols,
+      dnsSchemes: {'https', 'tls', 'quic', 'h3', 'udp', 'tcp'},
       supportsHotReload: true,
       supportsTrafficStats: true,
       supportsPerAppRules: true,
@@ -72,6 +84,8 @@ enum TunnelCore {
   shoes(
     capabilities: TunnelCoreCapabilities(
       protocols: _shoesProtocols,
+      // Сверено с исходниками v0.3.8 (`src/dns/parsed.rs`): DoQ (`quic`) нет.
+      dnsSchemes: {'https', 'tls', 'h3'},
       supportsHotReload: false,
       supportsTrafficStats: true,
       supportsPerAppRules: true,

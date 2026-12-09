@@ -1,10 +1,11 @@
 package com.shoesproxy
 
 /**
- * JNI-объявления ядра shoes (`libshoes.so`, v0.3.8).
+ * JNI-объявления ядра shoes (`libshoes.so`, v0.3.8 + патч `validateConfig`).
  *
  * Пакет и имена жёстко привязаны к JNI-символам Rust
- * (`Java_com_shoesproxy_ShoesNative_init`, `_start`, `_stop`, `_isRunning`, `_getVersion`),
+ * (`Java_com_shoesproxy_ShoesNative_init`, `_start`, `_validateConfig`, `_stop`,
+ * `_isRunning`, `_getVersion`),
  * поэтому класс обязан лежать именно в `com.shoesproxy`, а методы — называться
  * точно так же. Kotlin-объект с `@JvmStatic external` даёт нужные имена.
  *
@@ -51,6 +52,16 @@ object ShoesNative {
     fun startOrNull(configYaml: String, protect: Any): Boolean =
         loaded && runCatching { start(configYaml, protect) > 0 }.getOrDefault(false)
 
+    /**
+     * Проверяет YAML-конфиг в ядре, не запуская и не останавливая службу.
+     *
+     * Позволяет отклонить плохой конфиг до остановки работающего ядра, поэтому
+     * неудачная перезагрузка не трогает живой туннель. Требует нашу сборку
+     * `libshoes.so` с JNI-функцией `validateConfig`.
+     */
+    fun validateConfigOrNull(configYaml: String): Boolean =
+        loaded && runCatching { validateConfig(configYaml) }.getOrDefault(false)
+
     /** Останавливает ядро (ядро само ждёт завершения до 5 секунд). */
     fun stopOrNull() {
         if (loaded) runCatching { stop(0L) }
@@ -69,6 +80,9 @@ object ShoesNative {
 
     @JvmStatic
     external fun start(configYaml: String, protect: Any): Long
+
+    @JvmStatic
+    external fun validateConfig(configYaml: String): Boolean
 
     @JvmStatic
     external fun stop(handle: Long)

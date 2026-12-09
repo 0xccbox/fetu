@@ -501,6 +501,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Запустите Fetu от имени администратора: нужен для сетевого адаптера';
 
   @override
+  String get connectionErrorDnsUnsupported =>
+      'Ядро не поддерживает выбранный DNS. Откройте Настройки → DNS и укажите адрес https://, tls:// или h3://';
+
+  @override
   String get homeDisconnect => 'Отключить';
 
   @override
@@ -2064,6 +2068,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get dnsCustomInvalidAddress =>
       'Укажите валидный адрес https://, tls://, quic://, h3:// или IPv4/IPv6';
+
+  @override
+  String get dnsCustomUnsupportedByCore =>
+      'Текущее ядро поддерживает только адреса https://, tls:// или h3://';
 
   @override
   String get dnsCustomApply => 'Применить';

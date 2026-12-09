@@ -1004,6 +1004,12 @@ abstract class AppLocalizations {
   /// **'Запустите Fetu от имени администратора: нужен для сетевого адаптера'**
   String get connectionErrorElevationRequired;
 
+  /// No description provided for @connectionErrorDnsUnsupported.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ядро не поддерживает выбранный DNS. Откройте Настройки → DNS и укажите адрес https://, tls:// или h3://'**
+  String get connectionErrorDnsUnsupported;
+
   /// No description provided for @homeDisconnect.
   ///
   /// In ru, this message translates to:
@@ -3661,6 +3667,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Укажите валидный адрес https://, tls://, quic://, h3:// или IPv4/IPv6'**
   String get dnsCustomInvalidAddress;
+
+  /// No description provided for @dnsCustomUnsupportedByCore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текущее ядро поддерживает только адреса https://, tls:// или h3://'**
+  String get dnsCustomUnsupportedByCore;
 
   /// No description provided for @dnsCustomApply.
   ///

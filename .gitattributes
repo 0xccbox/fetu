@@ -1,0 +1,4 @@
+# Shell-скрипты и патчи ядра обязаны оставаться LF: CRLF ломает bash и `git apply`
+# при сборке на Windows (core.autocrlf=true иначе переписывает их при checkout).
+*.sh -text
+tools/shoes_patches/*.patch -text

@@ -1,5 +1,6 @@
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
+import 'package:fetu/features/settings/models/dns_settings.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +96,32 @@ void main() {
       await second.initialize();
 
       expect(second.language, AppLanguageMode.ru);
+    });
+
+    test('DNS: сбой применения не отменяет сохранённую настройку', () async {
+      final storage = TestStorage();
+      final controller = SettingsController(
+        service: SettingsService(storage: storage),
+        onDnsApplied: (_) async => throw Exception('apply failed'),
+      );
+      await controller.initialize();
+
+      await controller.setDnsSettings(
+        const DnsSettings(
+          presetId: DnsSettings.customPresetId,
+          customAddress: 'https://dns.example/dns-query',
+        ),
+      );
+
+      expect(controller.errorMessage, contains('сохранён'));
+      final reopened = SettingsController(
+        service: SettingsService(storage: storage),
+      );
+      await reopened.initialize();
+      expect(
+        reopened.dnsSettings.customAddress,
+        'https://dns.example/dns-query',
+      );
     });
   });
 }

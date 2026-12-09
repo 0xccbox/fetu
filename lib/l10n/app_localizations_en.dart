@@ -502,6 +502,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Run Fetu as administrator: it is needed for the network adapter';
 
   @override
+  String get connectionErrorDnsUnsupported =>
+      'The network engine does not support the selected DNS. Open Settings → DNS and use an https://, tls:// or h3:// address';
+
+  @override
   String get homeDisconnect => 'Disconnect';
 
   @override
@@ -2055,6 +2059,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dnsCustomInvalidAddress =>
       'Enter a valid https://, tls://, quic://, h3:// URI or IPv4/IPv6 address';
+
+  @override
+  String get dnsCustomUnsupportedByCore =>
+      'The current network engine supports only https://, tls:// or h3:// addresses';
 
   @override
   String get dnsCustomApply => 'Apply';

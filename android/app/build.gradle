@@ -38,16 +38,18 @@ if (releaseSigningFile.isFile()) {
 
 // A candidate AAR can be used without replacing the locally installed core.
 // Resolve relative paths from the Flutter project root, not android/app/.
+// `none` собирает APK без sing-box: вместо модуля ядра компилируется заглушка.
 def libboxOverride = providers.environmentVariable('FETU_ANDROID_LIBBOX').orNull?.trim()
+def libboxDisabled = libboxOverride?.equalsIgnoreCase('none') == true
 def libboxFile = file('libs/libbox.aar')
-if (libboxOverride) {
+if (libboxOverride && !libboxDisabled) {
     libboxFile = new File(libboxOverride)
     if (!libboxFile.isAbsolute()) {
         libboxFile = new File(rootProject.projectDir.parentFile, libboxOverride)
     }
 }
-if (!libboxFile.isFile() || !libboxFile.name.endsWith('.aar')) {
-    throw new GradleException('Android requires a libbox AAR. See README or set FETU_ANDROID_LIBBOX.')
+if (!libboxDisabled && (!libboxFile.isFile() || !libboxFile.name.endsWith('.aar'))) {
+    throw new GradleException('Android requires a libbox AAR. See README or set FETU_ANDROID_LIBBOX (use "none" for a shoes-only build).')
 }
 
 // Flutter передаёт --dart-define как список значений Base64. Один флаг
@@ -64,6 +66,9 @@ def shoesArm64Lib = new File(shoesLibsDir, 'arm64-v8a/libshoes.so')
 def shoesX64Lib = new File(shoesLibsDir, 'x86_64/libshoes.so')
 if (requestedShoesCore && !shoesArm64Lib.isFile()) {
     throw new GradleException('libshoes.so for arm64-v8a is missing. Run tools/build_shoes_android.sh.')
+}
+if (libboxDisabled && !requestedShoesCore) {
+    throw new GradleException('No tunnel core in this build: add --dart-define=FETU_TUNNEL_CORE=shoes when building with FETU_ANDROID_LIBBOX=none.')
 }
 def developmentAbis = requestedShoesCore && !shoesX64Lib.isFile() ? ['arm64-v8a'] : ['arm64-v8a', 'x86_64']
 
@@ -83,6 +88,12 @@ android {
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
+        // Модуль sing-box живёт в отдельном наборе исходников: без libbox.aar
+        // вместо него компилируется заглушка, и APK остаётся рабочим на shoes.
+        main.java.srcDirs += libboxDisabled ? 'src/main/kotlin-singbox-stub' : 'src/main/kotlin-singbox'
+        if (!libboxDisabled) {
+            test.java.srcDirs += 'src/test/kotlin-singbox'
+        }
         if (requestedShoesCore) {
             main.jniLibs.srcDirs += shoesLibsDir
         }
@@ -180,7 +191,9 @@ gradle.taskGraph.whenReady { graph ->
             releaseSigning.getProperty('keyAlias').trim().equalsIgnoreCase('androiddebugkey')) {
         throw new GradleException('Android release cannot use a debug signing key.')
     }
-    verifyArm64Libbox(libboxFile)
+    if (!libboxDisabled) {
+        verifyArm64Libbox(libboxFile)
+    }
 }
 
 flutter {
@@ -188,6 +201,8 @@ flutter {
 }
 
 dependencies {
-    implementation files(libboxFile)
+    if (!libboxDisabled) {
+        implementation files(libboxFile)
+    }
     testImplementation 'junit:junit:4.13.2'
 }

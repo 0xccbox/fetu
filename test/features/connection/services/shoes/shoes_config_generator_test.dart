@@ -674,21 +674,56 @@ void main() {
       expect('url:'.allMatches(yaml).length, 2);
     });
 
-    test('DNS: unsupported settings fall back to tunneled DoH', () {
-      for (final scheme in ['udp', 'tcp', 'h3', 'quic']) {
-        final yaml = ShoesConfigGenerator.generate(
-          node,
-          routing: RoutingSnapshot(
-            primaryDns: DnsEndpoint(rawAddress: '$scheme://192.0.2.53'),
-            fallbackDns: const DnsEndpoint(rawAddress: 'udp://192.0.2.54'),
+    test('DNS: h3 is accepted with its path, like https', () {
+      final yaml = ShoesConfigGenerator.generate(
+        node,
+        routing: const RoutingSnapshot(
+          primaryDns: DnsEndpoint(
+            rawAddress: 'h3://dns.example.org/custom-query',
+            bootstrapIp: '192.0.2.53',
           ),
+        ),
+      );
+      expect(
+        yaml,
+        contains('url: "h3://192.0.2.53/custom-query"'),
+      );
+      expect(yaml, contains('server_name: dns.example.org'));
+    });
+
+    test('DNS: unsupported schemes are rejected, not silently substituted', () {
+      for (final scheme in ['udp', 'tcp', 'quic']) {
+        expect(
+          () => ShoesConfigGenerator.generate(
+            node,
+            routing: RoutingSnapshot(
+              primaryDns: DnsEndpoint(rawAddress: '$scheme://192.0.2.53'),
+            ),
+          ),
+          throwsA(isA<DnsConfigGenerationException>()),
+          reason: scheme,
         );
-        expect(yaml, isNot(contains('192.0.2.53')), reason: scheme);
-        expect(yaml, isNot(contains('192.0.2.54')), reason: scheme);
-        expect(yaml, contains('url: "https://1.1.1.1/dns-query"'));
-        expect(yaml, contains('client_chain:\n          - tunnel'));
-        expect('url:'.allMatches(yaml).length, 1);
       }
+      // Голый IP — это udp, ядро shoes его не принимает.
+      expect(
+        () => ShoesConfigGenerator.generate(
+          node,
+          routing: const RoutingSnapshot(
+            primaryDns: DnsEndpoint(rawAddress: '192.0.2.53'),
+          ),
+        ),
+        throwsA(isA<DnsConfigGenerationException>()),
+      );
+      // Неподдерживаемый резерв тоже отклоняется, а не подменяется.
+      expect(
+        () => ShoesConfigGenerator.generate(
+          node,
+          routing: const RoutingSnapshot(
+            fallbackDns: DnsEndpoint(rawAddress: 'udp://192.0.2.54'),
+          ),
+        ),
+        throwsA(isA<DnsConfigGenerationException>()),
+      );
     });
 
     test('DNS: IPv6 literals preserve brackets, path, port and SNI', () {
