@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
+import 'package:fetu/core/di/modules/system_lockdown_controller.dart';
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/deep_link_channel.dart';
@@ -163,6 +164,11 @@ class _FetuAppState extends State<FetuApp> {
         if (sl.isRegistered<StrictIsolationCoordinator>())
           ChangeNotifierProvider<StrictIsolationCoordinator>.value(
             value: sl<StrictIsolationCoordinator>(),
+          ),
+        // Статус системной блокировки Android (Always-on VPN) для настроек
+        if (sl.isRegistered<SystemLockdownController>())
+          ChangeNotifierProvider<SystemLockdownController>.value(
+            value: sl<SystemLockdownController>(),
           ),
         if (sl.isRegistered<AppUpdateController>())
           ChangeNotifierProvider<AppUpdateController>.value(

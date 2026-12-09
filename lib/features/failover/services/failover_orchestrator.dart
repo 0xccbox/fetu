@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:fetu/core/constants/failover_constants.dart';
+import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/failover/models/failover_event.dart';
 import 'package:fetu/features/failover/models/failover_strategy.dart';
 import 'package:fetu/features/failover/models/protocol_health.dart';
+import 'package:fetu/features/failover/services/failover_dead_end.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
 import 'package:flutter/foundation.dart';
 
@@ -13,6 +16,9 @@ typedef ProtocolSwitchHandler = Future<void> Function(ProtocolType target);
 /// Колбэк переключения входного каскада на резервный (DI из композиционного корня).
 typedef RelayBackupSwitchHandler = Future<bool> Function();
 
+/// Колбэк эскалации «все каналы узла мертвы» (DI из композиционного корня).
+typedef ChannelsDeadEndHandler = Future<void> Function();
+
 /// Оркестратор автоматического failover между протоколами и каскадами.
 class FailoverOrchestrator with ChangeNotifier {
   /// Создаёт оркестратор.
@@ -21,15 +27,39 @@ class FailoverOrchestrator with ChangeNotifier {
     FailoverStrategy? strategy,
     ProtocolSwitchHandler? onSwitchProtocol,
     RelayBackupSwitchHandler? onSwitchBackupRelay,
+    @visibleForTesting Duration? deadEndWindow,
   })  : _healthMonitor = healthMonitor ?? ProtocolHealthMonitor(),
         _strategy = strategy ?? FailoverStrategy.defaultStrategy,
         _onSwitchProtocol = onSwitchProtocol,
-        _onSwitchBackupRelay = onSwitchBackupRelay;
+        _onSwitchBackupRelay = onSwitchBackupRelay,
+        _deadEndWindow =
+            deadEndWindow ?? FailoverConstants.deadEndConfirmationWindow;
 
   final ProtocolHealthMonitor _healthMonitor;
   final FailoverStrategy _strategy;
+  final Duration _deadEndWindow;
   ProtocolSwitchHandler? _onSwitchProtocol;
   RelayBackupSwitchHandler? _onSwitchBackupRelay;
+  ChannelsDeadEndHandler? _onDeadEnd;
+
+  /// Эскалация «тихой смерти сервера» (окно подтверждения + канарейка).
+  late final FailoverDeadEndWatcher _deadEnd = FailoverDeadEndWatcher(
+    window: _deadEndWindow,
+    isSessionActive: () =>
+        !_disposed && _currentNode != null && _currentProtocol != null,
+    isNetworkUnavailable: () => _networkUnavailable,
+    healthStillFailed: () => _healthMonitor.currentHealth.requiresFailover,
+    probeNodeBypass: () => _healthMonitor.checkNodeBypassTcp(_currentNode!),
+    probeReferenceConnectivity: _healthMonitor.probeReferenceConnectivity,
+    onEscalate: () async {
+      CoreEventLog.instance.record(
+        'failover',
+        CoreLogLevel.error,
+        'channels_exhausted node=${_currentNode?.id}',
+      );
+      await _onDeadEnd?.call();
+    },
+  );
 
   StreamSubscription<ProtocolHealth>? _healthSubscription;
   ServerNode? _currentNode;
@@ -84,6 +114,11 @@ class FailoverOrchestrator with ChangeNotifier {
     _onSwitchBackupRelay = handler;
   }
 
+  /// Задаёт обработчик эскалации при смерти всех каналов узла.
+  void bindDeadEndHandler(ChannelsDeadEndHandler handler) {
+    _onDeadEnd = handler;
+  }
+
   /// Запускает мониторинг и автоматический failover.
   Future<void> start(
     ServerNode initialNode,
@@ -109,6 +144,7 @@ class FailoverOrchestrator with ChangeNotifier {
     _failedProtocols.clear();
     _canWrapAfterRelaySwitch = false;
     _networkUnavailable = false;
+    _deadEnd.reset();
 
     _healthSubscription = _healthMonitor.healthStream.listen(_onHealthChanged);
     if (startHealthTimer) {
@@ -152,6 +188,7 @@ class FailoverOrchestrator with ChangeNotifier {
   void onNetworkRestored() {
     if (_disposed) return;
     _networkUnavailable = false;
+    _deadEnd.reset();
     if (_currentProtocol == null || _currentNode == null) return;
     _failedProtocols.clear();
     _canWrapAfterRelaySwitch = false;
@@ -189,6 +226,7 @@ class FailoverOrchestrator with ChangeNotifier {
     _isFailoverInProgress = false;
     _canWrapAfterRelaySwitch = false;
     _networkUnavailable = false;
+    _deadEnd.cancel();
 
     _safeNotify();
   }
@@ -204,6 +242,11 @@ class FailoverOrchestrator with ChangeNotifier {
 
     if (kDebugMode) {
       debugPrint('[FailoverOrchestrator] Здоровье протокола: $health');
+    }
+
+    if (!health.requiresFailover && !health.requiresTcpFallback) {
+      // Канал жив — эскалация «все каналы мертвы» больше не актуальна.
+      _deadEnd.cancel();
     }
 
     if (health.requiresFailover) {
@@ -302,6 +345,7 @@ class FailoverOrchestrator with ChangeNotifier {
             if (!_failoverEventsController.isClosed) {
               _failoverEventsController.add(event);
             }
+            _deadEnd.cancel();
             return true;
           }
           if (kDebugMode) {
@@ -309,6 +353,8 @@ class FailoverOrchestrator with ChangeNotifier {
               '[FailoverOrchestrator] Нет доступных протоколов для failover',
             );
           }
+          // «Тихая смерть»: эскалация после окна подтверждения (dead-end).
+          if (_onDeadEnd != null) _deadEnd.schedule();
           return false;
         }
 
@@ -351,6 +397,7 @@ class FailoverOrchestrator with ChangeNotifier {
         if (!_failoverEventsController.isClosed) {
           _failoverEventsController.add(event);
         }
+        _deadEnd.cancel();
         return true;
       }
     } finally {
@@ -411,6 +458,7 @@ class FailoverOrchestrator with ChangeNotifier {
       if (!_failoverEventsController.isClosed) {
         _failoverEventsController.add(event);
       }
+      _deadEnd.cancel();
     } catch (_) {
       // При сбое сохраняем текущий протокол
     } finally {
@@ -433,6 +481,7 @@ class FailoverOrchestrator with ChangeNotifier {
   void dispose() {
     _disposed = true;
     _startGeneration++;
+    _deadEnd.dispose();
     _currentNode = null;
     _currentProtocol = null;
     _availableProtocols = null;

@@ -1,3 +1,4 @@
+import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/models/connection_error.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
@@ -60,6 +61,20 @@ void main() {
 
       expect(controller.state, ConnectionState.error);
       expect(controller.errorCode, ConnectionError.elevationRequired);
+    });
+
+    test('тихая смерть сервера даёт честный код channelsExhausted', () async {
+      await controller.connect(testNode);
+      channel.simulateError(DiagnosticsConstants.channelsExhaustedError);
+      await pumpEventQueue();
+
+      expect(controller.state, ConnectionState.error);
+      expect(controller.errorCode, ConnectionError.channelsExhausted);
+      // Перевод существует на обоих языках — страж l10n проверит паритет.
+      expect(
+        AppLocalizationsRu().connectionErrorChannelsExhausted,
+        isNotEmpty,
+      );
     });
 
     test('следующий connecting/connected очищает предыдущий errorCode',

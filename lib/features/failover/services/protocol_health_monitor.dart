@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:fetu/core/constants/diagnostics_constants.dart';
+import 'package:fetu/core/constants/failover_constants.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/failover/models/protocol_health.dart';
@@ -21,6 +22,10 @@ typedef BypassTcpProbeImpl = Future<bool?> Function(
   Duration timeout,
 );
 
+/// Канарейка 2-го слоя: независимый зонд физической сети в обход TUN
+/// («жив ли интернет вообще»); null, если проверить нельзя.
+typedef ReferenceTcpProbeImpl = Future<bool?> Function(Duration timeout);
+
 /// Мониторинг состояния здоровья активного VPN-протокола.
 class ProtocolHealthMonitor {
   /// Создаёт монитор здоровья.
@@ -29,10 +34,12 @@ class ProtocolHealthMonitor {
     this.packetLossWindow = const Duration(seconds: 30),
     List<Uri> Function()? probeUrlsProvider,
     BypassTcpProbeImpl? bypassTcpProbe,
+    ReferenceTcpProbeImpl? referenceTcpProbe,
     @visibleForTesting HealthProbeImpl? healthProbe,
     @visibleForTesting CanaryTcpProbeImpl? canaryProbe,
   })  : _probeUrlsProvider = probeUrlsProvider,
         _bypassTcpProbe = bypassTcpProbe,
+        _referenceTcpProbe = referenceTcpProbe,
         _healthProbeOverride = healthProbe,
         _canaryProbe = canaryProbe ?? _defaultCanaryTcpProbe;
 
@@ -44,6 +51,7 @@ class ProtocolHealthMonitor {
 
   final List<Uri> Function()? _probeUrlsProvider;
   final BypassTcpProbeImpl? _bypassTcpProbe;
+  final ReferenceTcpProbeImpl? _referenceTcpProbe;
   final HealthProbeImpl? _healthProbeOverride;
   final CanaryTcpProbeImpl _canaryProbe;
 
@@ -213,15 +221,11 @@ class ProtocolHealthMonitor {
   /// Canary TCP-проверка: доступен ли узел по TCP в обход TUN, когда UDP деградирует.
   Future<bool> checkCanaryTcp(ServerNode node, {int? tcpPort}) async {
     try {
-      final port = tcpPort ??
-          _canaryTcpPort ??
-          (node.config['port'] as int?) ??
-          (node.config['server_port'] as int?) ??
-          443;
+      final port = _resolveCanaryPort(node, tcpPort);
       final bypass = _bypassTcpProbe;
       if (bypass != null && node.address.isNotEmpty && port > 0) {
         final nativeResult =
-            await bypass(node, port, const Duration(seconds: 3));
+            await bypass(node, port, FailoverConstants.bypassProbeTimeout);
         if (nativeResult != null) return nativeResult;
       }
       return await _canaryProbe(node, port);
@@ -230,6 +234,44 @@ class ProtocolHealthMonitor {
     }
   }
 
+  /// TCP-зонд до узла строго в обход TUN (второй слой канарейки).
+  ///
+  /// В отличие от [checkCanaryTcp] не подменяет нативный обход сокетом
+  /// внутри туннеля: `null` означает «обход недоступен, вывода нет».
+  Future<bool?> checkNodeBypassTcp(ServerNode node, {int? tcpPort}) async {
+    final bypass = _bypassTcpProbe;
+    if (bypass == null) return null;
+    final port = _resolveCanaryPort(node, tcpPort);
+    if (node.address.isEmpty || port <= 0) return null;
+    try {
+      return await bypass(node, port, FailoverConstants.bypassProbeTimeout);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Канарейка 2-го слоя: есть ли у пользователя интернет в обход туннеля.
+  ///
+  /// Независимый TCP-хост физической сети: `true` — интернет есть,
+  /// `false` — физической сети нет (утечки невозможны), `null` — проверить
+  /// нельзя.
+  Future<bool?> probeReferenceConnectivity() async {
+    final probe = _referenceTcpProbe;
+    if (probe == null) return null;
+    try {
+      return await probe(FailoverConstants.bypassProbeTimeout);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  int _resolveCanaryPort(ServerNode node, int? tcpPort) =>
+      tcpPort ??
+      _canaryTcpPort ??
+      (node.config['port'] as int?) ??
+      (node.config['server_port'] as int?) ??
+      443;
+
   static Future<bool> _defaultCanaryTcpProbe(ServerNode node, int port) async {
     if (node.address.isEmpty || port <= 0) return false;
     Socket? socket;
@@ -237,7 +279,7 @@ class ProtocolHealthMonitor {
       socket = await Socket.connect(
         node.address,
         port,
-        timeout: const Duration(seconds: 3),
+        timeout: FailoverConstants.bypassProbeTimeout,
       );
       return true;
     } catch (_) {

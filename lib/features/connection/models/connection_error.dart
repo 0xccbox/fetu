@@ -3,6 +3,10 @@
 /// Контроллер выставляет код; UI переводит его в сообщение
 /// через `AppLocalizations` (AGENTS.md, правило 14). Сырой текст
 /// остаётся только в debug-логах.
+library;
+
+import '../../../core/constants/diagnostics_constants.dart';
+
 enum ConnectionError {
   /// Узел подключения не указан.
   nodeMissing,
@@ -27,4 +31,21 @@ enum ConnectionError {
 
   /// Сеть заблокирована Kill Switch из-за сбоя или разрыва VPN.
   killSwitchActive,
+
+  /// Все каналы текущего сервера перестали пропускать трафик посреди сессии.
+  channelsExhausted;
+
+  /// Код ошибки по сообщению нативного слоя (`null` — сообщения нет).
+  ///
+  /// Сообщения — устойчивые wire-коды (никаких текстов ядра).
+  static ConnectionError? fromNativeCode(String? message) => switch (message) {
+        'VPN_CORE_UNAVAILABLE' => ConnectionError.coreUnavailable,
+        'VPN_ELEVATION_REQUIRED' => ConnectionError.elevationRequired,
+        'KILL_SWITCH_ACTIVE' ||
+        'kill_switch_active' =>
+          ConnectionError.killSwitchActive,
+        DiagnosticsConstants.channelsExhaustedError =>
+          ConnectionError.channelsExhausted,
+        _ => null,
+      };
 }

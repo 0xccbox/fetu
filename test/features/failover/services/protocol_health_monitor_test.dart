@@ -126,4 +126,63 @@ void main() {
       expect(events, isNot(contains(ProtocolHealth.failed)));
     });
   });
+
+  group('Канарейка 2-го слоя', () {
+    const probeNode = ServerNode(
+      id: 'probe-node',
+      name: 'Probe Node',
+      countryCode: 'US',
+      address: '1.2.3.4',
+      protocol: ProtocolType.vlessReality,
+      config: {'port': 8080},
+    );
+
+    test('probeReferenceConnectivity возвращает три состояния', () async {
+      bool? reference;
+      final monitor = ProtocolHealthMonitor(
+        referenceTcpProbe: (_) async => reference,
+      );
+      addTearDown(monitor.dispose);
+
+      reference = null;
+      expect(await monitor.probeReferenceConnectivity(), isNull);
+      reference = true;
+      expect(await monitor.probeReferenceConnectivity(), isTrue);
+      reference = false;
+      expect(await monitor.probeReferenceConnectivity(), isFalse);
+    });
+
+    test('probeReferenceConnectivity без зонда — честный null', () async {
+      final monitor = ProtocolHealthMonitor();
+      addTearDown(monitor.dispose);
+      expect(await monitor.probeReferenceConnectivity(), isNull);
+    });
+
+    test('checkNodeBypassTcp не подменяет обход сокетом внутри туннеля',
+        () async {
+      final monitor = ProtocolHealthMonitor(
+        // Нативный обход недоступен, а «внутритуннельный» сокет — ловушка:
+        // для dead-end решения его результат использовать нельзя.
+        bypassTcpProbe: (_, __, ___) async => null,
+        canaryProbe: (_, __) async => true,
+      );
+      addTearDown(monitor.dispose);
+
+      expect(await monitor.checkNodeBypassTcp(probeNode), isNull);
+    });
+
+    test('checkNodeBypassTcp передаёт порт узла в обходной зонд', () async {
+      int? probedPort;
+      final monitor = ProtocolHealthMonitor(
+        bypassTcpProbe: (_, port, __) async {
+          probedPort = port;
+          return false;
+        },
+      );
+      addTearDown(monitor.dispose);
+
+      expect(await monitor.checkNodeBypassTcp(probeNode), isFalse);
+      expect(probedPort, 8080);
+    });
+  });
 }

@@ -132,6 +132,13 @@ void registerTunnelServices() {
       }
       failover.bindSwitchHandler(service.switchProtocol);
       failover.bindRelaySwitchHandler(service.switchToBackupRelay);
+      // «Тихая смерть сервера»: все каналы узла мертвы и подтверждены
+      // канарейкой — честная ошибка вместо зелёного туннеля. Дальше
+      // мониторинг не нужен: новый запуск failover сделает connect().
+      failover.bindDeadEndHandler(() async {
+        await service.handleChannelsExhausted();
+        await failover.stop();
+      });
       tunnelSubs.add(
         failover.failoverEvents.listen((event) {
           CoreEventLog.instance.record(

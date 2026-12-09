@@ -104,4 +104,42 @@ class FetuVpnServiceTest {
         assertEquals(0L, FetuVpnSupport.durationSecondsSince(50_000L, 40_000L))
         assertEquals(125L, FetuVpnSupport.durationSecondsSince(10_000L, 135_900L))
     }
+
+    @Test
+    fun systemVpnLockdownState_prefersServiceAndMapsSettingsHonestly() {
+        // Живой сервис (API 29+) знает статус лучше системных настроек.
+        assertEquals(
+            mapOf("alwaysOn" to true, "lockdown" to false),
+            FetuVpnSupport.systemVpnLockdownState(
+                ownPackage = "com.fetu.app",
+                serviceState = true to false,
+                settingsState = null,
+            ),
+        )
+        // Без сервиса читаем настройки: always-on только для своего пакета.
+        assertEquals(
+            mapOf("alwaysOn" to true, "lockdown" to true),
+            FetuVpnSupport.systemVpnLockdownState(
+                ownPackage = "com.fetu.app",
+                serviceState = null,
+                settingsState = "com.fetu.app" to true,
+            ),
+        )
+        assertEquals(
+            mapOf("alwaysOn" to false, "lockdown" to true),
+            FetuVpnSupport.systemVpnLockdownState(
+                ownPackage = "com.fetu.app",
+                serviceState = null,
+                settingsState = "other.vpn.app" to true,
+            ),
+        )
+        // Ничего не прочитано — честный null, UI статус не показывает.
+        assertNull(
+            FetuVpnSupport.systemVpnLockdownState(
+                ownPackage = "com.fetu.app",
+                serviceState = null,
+                settingsState = null,
+            ),
+        )
+    }
 }

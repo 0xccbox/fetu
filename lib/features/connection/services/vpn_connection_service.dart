@@ -30,10 +30,8 @@ export 'tunnel_config_composer.dart'
 /// Режим работы VPN-сервиса (`real` — Platform Channel + sing-box, `mock` — UI-мок).
 enum VpnServiceMode { real, mock }
 
-/// Сервис управления VPN-подключением с очередью сериализации (AGENTS.md, #8).
-///
-/// Состояниями владеет [TunnelStatusCoordinator] (верификация трафика,
-/// персистентность сессии, замер задержки); сервис — узлами и операциями.
+/// Сервис управления VPN-подключением с очередью сериализации (AGENTS.md, #8):
+/// состояниями владеет [TunnelStatusCoordinator], сервис — узлами и операциями.
 class VpnConnectionService {
   final VpnServiceMode mode;
   final VpnMethodChannel? _channel;
@@ -55,8 +53,7 @@ class VpnConnectionService {
   late final TunnelPlatformBridge _platformBridge;
   final MockTunnelSession _mock = MockTunnelSession();
 
-  /// Создает сервис.
-  ///
+  /// Создаёт сервис.
   VpnConnectionService({
     this.mode = VpnServiceMode.real,
     SplitRulesProvider? splitRulesProvider,
@@ -411,6 +408,11 @@ class VpnConnectionService {
   /// Останавливает мёртвый нативный TUN, сохраняя честный статус error в UI.
   Future<void> abortDeadTunnel() =>
       _operations.run(_platformBridge.abortDeadTunnel);
+
+  /// Все каналы узла отказали посреди сессии: честная ошибка (инвариант #4).
+  Future<void> handleChannelsExhausted() => _operations.run(
+        () => _platformBridge.handleChannelsExhausted(_killSwitchEnabled()),
+      );
 
   /// Сбрасывает ошибку прошлого подключения, если туннель не удерживается Kill Switch.
   void clearError() {

@@ -53,6 +53,35 @@ internal object FetuVpnSupport {
      */
     fun shouldStageConfig(config: String): Boolean = config.length > BINDER_CONFIG_LIMIT_CHARS
 
+    /** Ключ ответа каналу Flutter: включён ли «Постоянный VPN». */
+    const val KEY_SYSTEM_ALWAYS_ON = "alwaysOn"
+
+    /** Ключ ответа каналу Flutter: включена ли блокировка без VPN. */
+    const val KEY_SYSTEM_LOCKDOWN = "lockdown"
+
+    /**
+     * Статус системного Always-on VPN («Постоянный VPN» / «Блокировка без VPN»).
+     *
+     * Приоритет у живого VPN-сервиса (API 29+): он читает состояние напрямую
+     * у системы. Резерв — настройки `Settings.Secure`, когда сервис не запущен.
+     * `null` — статус неизвестен, UI его не показывает (честное «не знаем»).
+     */
+    fun systemVpnLockdownState(
+        ownPackage: String,
+        serviceState: Pair<Boolean, Boolean>?,
+        settingsState: Pair<String?, Boolean>?,
+    ): Map<String, Boolean>? = when {
+        serviceState != null -> mapOf(
+            KEY_SYSTEM_ALWAYS_ON to serviceState.first,
+            KEY_SYSTEM_LOCKDOWN to serviceState.second,
+        )
+        settingsState != null -> mapOf(
+            KEY_SYSTEM_ALWAYS_ON to (settingsState.first == ownPackage),
+            KEY_SYSTEM_LOCKDOWN to settingsState.second,
+        )
+        else -> null
+    }
+
     /** Правило 16: переводит строку лога ядра в обезличенный код без IP/доменов. */
     fun classifyCoreLogLine(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
