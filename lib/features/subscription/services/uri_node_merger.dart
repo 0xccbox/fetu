@@ -22,10 +22,16 @@ class UriNodeMerger {
     return cleaned;
   }
 
+  // Reality убирается только при группировке: самостоятельный узел
+  // сохраняет исходное название провайдера.
+  static String _groupName(String name) => cleanNodeName(name)
+      .replaceFirst(RegExp(r' • (?:vless )?reality$', caseSensitive: false), '')
+      .trim();
+
   /// Ключ группировки узлов одного сервера с разными протоколами.
   static String groupKey(SubscriptionNode node) {
     final host = (node.primaryAddress ?? '').trim().toLowerCase();
-    final baseName = cleanNodeName(node.name).toLowerCase();
+    final baseName = _groupName(node.name).toLowerCase();
     return '$host|$baseName';
   }
 
@@ -40,14 +46,16 @@ class UriNodeMerger {
     SubscriptionNode incoming,
   ) {
     final seenTypes = {
-      for (final protocol in base.protocols) protocol.type,
+      for (final protocol in base.protocols)
+        protocol.protocolType ?? protocol.type,
     };
     final combined = [
       ...base.protocols,
       for (final protocol in incoming.protocols)
-        if (!seenTypes.contains(protocol.type)) protocol,
+        if (seenTypes.add(protocol.protocolType ?? protocol.type)) protocol,
     ]..sort((a, b) => a.priority.compareTo(b.priority));
-    final cleanBaseName = cleanNodeName(base.name);
+    final cleanBaseName =
+        combined.length > 1 ? _groupName(base.name) : cleanNodeName(base.name);
     return SubscriptionNode(
       id: canonicalNodeId(base, incoming),
       name: cleanBaseName.isEmpty ? base.name : cleanBaseName,

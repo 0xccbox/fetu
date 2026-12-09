@@ -232,6 +232,66 @@ void main() {
         ProtocolType.anytls,
       ]);
     });
+
+    test('объединяет Reality с другими протоколами того же узла', () {
+      final name = Uri.encodeComponent('🇱🇻 Латвия');
+      final realityName = Uri.encodeComponent('🇱🇻 Латвия • REALITY');
+      final hy2 = 'hy2://test@lv.example.com:8443#$name';
+      final anytls = 'anytls://test@lv.example.com:8443#$name';
+      final vless = 'vless://11111111-1111-1111-1111-111111111111'
+          '@lv.example.com:443?security=reality&pbk=test#$realityName';
+      for (final lines in [
+        [hy2, anytls, vless],
+        [vless, anytls, hy2],
+      ]) {
+        final nodes = UriSubscriptionParser.tryParse(lines.join('\n'))!.nodes;
+        expect(nodes, hasLength(1));
+        final node = nodes.single;
+        expect(node.name, '🇱🇻 Латвия');
+        expect(
+          node.supportedProtocolTypes,
+          unorderedEquals([
+            ProtocolType.hysteria2,
+            ProtocolType.anytls,
+            ProtocolType.vlessReality,
+          ]),
+        );
+        final candidates = node.toProtocolCandidates(
+          preferred: ProtocolType.vlessReality,
+        );
+        expect(candidates.first.protocol, ProtocolType.vlessReality);
+        expect(candidates.first.config['port'], 443);
+      }
+    });
+
+    test('сохраняет обычный VLESS и Reality как разные каналы', () {
+      final name = Uri.encodeComponent('Latvia');
+      final realityName = Uri.encodeComponent('Latvia • VLESS Reality');
+      const user = '11111111-1111-1111-1111-111111111111';
+      final plain = 'vless://$user@lv.example.com:8443#$name';
+      final reality = 'vless://$user@lv.example.com:443'
+          '?security=reality&pbk=test#$realityName';
+      final node =
+          UriSubscriptionParser.tryParse('$plain\n$reality')!.nodes.single;
+      expect(
+        node.supportedProtocolTypes,
+        unorderedEquals([
+          ProtocolType.vless,
+          ProtocolType.vlessReality,
+        ]),
+      );
+    });
+
+    test('не объединяет одноимённые узлы на разных адресах', () {
+      final name = Uri.encodeComponent('🇱🇻 Латвия');
+      final realityName = Uri.encodeComponent('🇱🇻 Латвия • REALITY');
+      final hy2 = 'hy2://test@lv.example.com:8443#$name';
+      final vless = 'vless://11111111-1111-1111-1111-111111111111'
+          '@other.example.com:443?security=reality&pbk=test#$realityName';
+      final nodes = UriSubscriptionParser.tryParse('$hy2\n$vless')!.nodes;
+      expect(nodes, hasLength(2));
+      expect(nodes.last.name, '🇱🇻 Латвия • REALITY');
+    });
   });
 
   group('UriSubscriptionParser — стабильная идентичность узлов', () {
