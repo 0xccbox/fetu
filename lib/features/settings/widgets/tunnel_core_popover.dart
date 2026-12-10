@@ -6,7 +6,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../connection/models/tunnel_core.dart';
 import '../controllers/settings_controller.dart';
 
-/// Открывает мини-окно выбора ядра туннеля рядом с [anchor] (только разработчик).
+/// Открывает мини-окно выбора ядра туннеля рядом с [anchor].
 ///
 /// Один тап по варианту применяет ядро и закрывает окно; само ядро меняется
 /// при следующем подключении — текущий туннель не рвём.
@@ -51,7 +51,9 @@ class _TunnelCoreOptions extends StatelessWidget {
         PopoverTile.option(
           icon: Icons.science_outlined,
           title: l10n.settingsTunnelCoreShoes,
-          hint: l10n.settingsTunnelCoreShoesHint,
+          hint: TunnelCore.isShoesDesktopPlatform
+              ? l10n.settingsTunnelCoreShoesDesktopHint
+              : l10n.settingsTunnelCoreShoesHint,
           checked: current == TunnelCore.shoes,
           autofocus: current == TunnelCore.shoes,
           cascadeIndex: 1,

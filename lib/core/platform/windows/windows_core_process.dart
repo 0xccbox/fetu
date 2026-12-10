@@ -5,7 +5,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../../constants/diagnostics_constants.dart';
+import '../../constants/windows_core_constants.dart';
 import '../../diagnostics/core_event_log.dart';
+import '../native_vpn_models.dart';
+import 'windows_core_lease.dart';
 
 /// Запущенный процесс ядра.
 abstract interface class CoreProcess {
@@ -63,21 +67,24 @@ class SystemCoreProcess
 
   /// Проверяет конфигурацию на совместимость с ядром через stdin (правило 33).
   static Future<bool> checkConfig(String executable, String config) async {
+    Process? child;
     try {
-      final process = await Process.start(executable, const [
-        'check',
-        '-c',
-        'stdin',
-      ]);
-      unawaited(process.stdout.drain<void>().catchError((Object _) {}));
-      unawaited(process.stderr.drain<void>().catchError((Object _) {}));
-      process.stdin.add(utf8.encode(config));
-      await process.stdin.flush();
-      await process.stdin.close();
-      return await process.exitCode == 0;
+      child = await _launch(executable, WindowsCoreConstants.checkArguments);
+      unawaited(child.stdout.drain<void>().catchError((Object _) {}));
+      unawaited(child.stderr.drain<void>().catchError((Object _) {}));
+      return await _checkOverStdin(child, config)
+          .timeout(WindowsCoreConstants.checkTimeout);
+    } on VpnChannelException {
+      rethrow;
     } on Object {
+      child?.kill();
       return false;
     }
+  }
+
+  static Future<bool> _checkOverStdin(Process process, String config) async {
+    await _writeToStdin(process, config);
+    return await process.exitCode == 0;
   }
 
   /// Стартует процесс без окна консоли.
@@ -85,7 +92,7 @@ class SystemCoreProcess
     String executable,
     List<String> arguments,
   ) async {
-    final process = await Process.start(executable, arguments);
+    final process = await _launch(executable, arguments);
     final wrapper = SystemCoreProcess._(process);
     wrapper._drainAndClassify(process.stdout);
     wrapper._drainAndClassify(process.stderr);
@@ -96,6 +103,37 @@ class SystemCoreProcess
       }),
     );
     return wrapper;
+  }
+
+  static Future<Process> _launch(
+    String executable,
+    List<String> arguments,
+  ) async {
+    if (!Platform.isWindows) {
+      return Process.start(executable, arguments);
+    }
+
+    final WindowsCoreLease lease;
+    try {
+      lease = await WindowsCoreLease.acquire(executable);
+    } on Object {
+      throw const VpnChannelException(
+        'Windows core failed integrity verification',
+        code: DiagnosticsConstants.windowsCoreIntegrityError,
+      );
+    }
+    try {
+      final child = await Process.start(
+        lease.executable,
+        arguments,
+        workingDirectory: File(lease.executable).parent.path,
+      );
+      unawaited(child.exitCode.then<void>((_) => lease.close()));
+      return child;
+    } on Object {
+      lease.close();
+      rethrow;
+    }
   }
 
   /// Классифицирует строку лога в обезличенный код (без сохранения самого текста).
@@ -155,8 +193,7 @@ class SystemCoreProcess
               }
               final level = CoreLogSanitizer.detectLevel(line);
               if (level != CoreLogLevel.info && !_logLines.isClosed) {
-                final clean = CoreLogSanitizer.sanitize(line);
-                if (clean.isNotEmpty) _logLines.add(clean);
+                _logLines.add(CoreEventLog.coreEvent(level));
               }
             },
             onError: (Object _) {},
@@ -180,10 +217,12 @@ class SystemCoreProcess
   Future<int> get exitCode => _process.exitCode;
 
   @override
-  Future<void> writeConfig(String config) async {
-    _process.stdin.add(utf8.encode(config));
-    await _process.stdin.flush();
-    await _process.stdin.close();
+  Future<void> writeConfig(String config) => _writeToStdin(_process, config);
+
+  static Future<void> _writeToStdin(Process process, String config) async {
+    process.stdin.add(utf8.encode(config));
+    await process.stdin.flush();
+    await process.stdin.close();
   }
 
   @override

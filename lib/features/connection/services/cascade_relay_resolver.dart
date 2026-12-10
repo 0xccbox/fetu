@@ -3,6 +3,7 @@
 /// Выделен из [VpnConnectionService] для соблюдения принципа SRP (AGENTS.md #1).
 library;
 
+import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
@@ -287,6 +288,7 @@ class CascadeRelayResolver {
         'PERMISSION_TIMEOUT',
         'CONNECT_TIMEOUT',
         'VPN_CORE_UNAVAILABLE',
+        DiagnosticsConstants.windowsCoreIntegrityError,
         'VPN_ELEVATION_REQUIRED',
       }.contains(code);
 

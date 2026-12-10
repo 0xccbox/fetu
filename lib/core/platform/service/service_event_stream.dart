@@ -203,6 +203,7 @@ final class ServiceEventStream {
         cancelToken: token,
         options: Options(
           method: 'GET',
+          followRedirects: false,
           headers: {
             'Authorization': 'Bearer ${endpoint.token}',
             'Accept': 'text/event-stream',

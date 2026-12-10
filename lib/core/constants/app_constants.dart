@@ -4,7 +4,7 @@ abstract final class AppConstants {
   static const String appName = 'Fetu';
 
   /// Версия приложения по умолчанию (до синхронизации с метаданными сборки ОС).
-  static const String appVersion = '1.1.1';
+  static const String appVersion = '1.1.2';
 
   /// URL API последнего официального релиза на GitHub.
   static const String latestReleaseApiUrl =
@@ -21,6 +21,16 @@ abstract final class AppConstants {
   /// Политика конфиденциальности (документ в репозитории проекта).
   static const String privacyPolicyUrl =
       'https://github.com/0xccbox/fetu/blob/main/PRIVACY.md';
+
+  /// Канал обновлений выбирает сборочный конвейер.
+  static const bool playBuild = bool.fromEnvironment('FETU_PLAY_BUILD');
+
+  /// Страница приложения для обновлений через Google Play.
+  static const String playStoreUrl =
+      'https://play.google.com/store/apps/details?id=com.fetu.app';
+
+  /// Максимальный размер ответа с метаданными релиза.
+  static const int updateResponseMaxBytes = 256 * 1024;
 
   /// Таймаут проверки обновлений приложения.
   static const Duration updateCheckTimeout = Duration(seconds: 8);

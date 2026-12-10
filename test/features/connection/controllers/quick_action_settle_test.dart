@@ -147,6 +147,22 @@ void main() {
       return (home: home, shell: shell, coordinator: coordinator);
     }
 
+    test('быстрое подключение продолжает работу только после подтверждения',
+        () async {
+      final h = await buildHarness(NativeVpnStatus.connected);
+      expect(
+        await h.home.quickConnect(confirmConnection: () async => false),
+        isFalse,
+      );
+      expect(h.home.connection.state, ConnectionState.disconnected);
+
+      expect(
+        await h.home.quickConnect(confirmConnection: () async => true),
+        isTrue,
+      );
+      expect(h.home.connection.state, ConnectionState.connected);
+    });
+
     test('ждёт асинхронного connected и сворачивает окно после успеха',
         () async {
       final h = await buildHarness(NativeVpnStatus.connected);

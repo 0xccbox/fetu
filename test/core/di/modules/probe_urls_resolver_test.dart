@@ -69,12 +69,19 @@ void main() {
     test('порт берётся из адреса проверки', () async {
       await register(
         url: 'https://panel.example.com/sub/token',
-        healthCheckUrls: const ['http://probe.example.net:8080/204'],
+        healthCheckUrls: const [
+          'http://probe.example.net:8080/204',
+          'https://probe.example.net:8443/204',
+        ],
       );
 
+      expect(resolveProviderProbePoints(), const <ProbePoint>[
+        (host: 'probe.example.net', port: 8443),
+        (host: 'panel.example.com', port: 443),
+      ]);
       expect(
-        resolveProviderProbePoints().first,
-        (host: 'probe.example.net', port: 8080),
+        resolveActiveHealthCheckUrls().first,
+        Uri.parse('https://probe.example.net:8443/204'),
       );
     });
 

@@ -1,3 +1,5 @@
+import 'package:fetu/core/app/data_disclosure_dialog.dart';
+import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -48,27 +50,43 @@ void _toastError(BuildContext context, SubscriptionController controller) {
   );
 }
 
-/// Добавление подписки по уже введённому [url] (без повторного окна).
-///
-/// Возвращает локализованную ошибку при неудаче или `null`, если загрузилось.
+/// Обрабатывает форму и возвращает сообщение ошибки, если нужно его показать.
 Future<String?> submitSubscriptionUrlFlow(
+  BuildContext context,
+  String url, {
+  bool sessionOnly = false,
+}) async =>
+    (await submitSubscriptionUrl(context, url, sessionOnly: sessionOnly)).error;
+
+/// Загружает подписку после подтверждения передачи данных.
+/// [sessionOnly] оставляет её в памяти, если обычное хранилище недоступно.
+Future<({bool submitted, String? error})> submitSubscriptionUrl(
   BuildContext context,
   String url, {
   bool sessionOnly = false,
 }) async {
   final providers = context.read<ProvidersController>();
   final controller = providers.primary;
-  if (providers.isLoading || (!sessionOnly && controller.restoreFailed)) {
-    return null;
-  }
   final l10n = AppLocalizations.of(context)!;
+  bool isBusy() =>
+      providers.isLoading || (!sessionOnly && controller.restoreFailed);
+  if (isBusy() ||
+      !await confirmSubscriptionDataDisclosure(context) ||
+      !context.mounted ||
+      isBusy()) {
+    return (submitted: false, error: null);
+  }
+  final SubscriptionError? code;
   if (sessionOnly) {
     await controller.addForSession(url);
-    final code = controller.errorCode;
-    return code == null ? null : subscriptionErrorMessage(l10n, code);
+    code = controller.errorCode;
+  } else {
+    code = await providers.addFromUrl(url);
   }
-  final error = await providers.addFromUrl(url);
-  return error == null ? null : subscriptionErrorMessage(l10n, error);
+  return (
+    submitted: true,
+    error: code == null ? null : subscriptionErrorMessage(l10n, code)
+  );
 }
 
 /// Добавление подписки: шторка со ссылкой, затем загрузка.
@@ -95,15 +113,25 @@ Future<void> addSubscriptionFlow(
   if (context.mounted && message != null) _toast(context, message);
 }
 
+/// Подтверждает передачу данных до загрузки или обновления подписки.
+Future<bool> confirmSubscriptionDataDisclosure(BuildContext context) =>
+    confirmDataDisclosure(context, DataDisclosure.subscription);
+
 /// Обновление текущей или выбранной подписки по сохранённой ссылке.
 Future<void> refreshSubscriptionFlow(
   BuildContext context, {
   SubscriptionController? target,
+  bool showError = true,
 }) async {
   final controller = target ?? context.read<SubscriptionController>();
-  if (controller.isLoading) return;
+  if (controller.isLoading ||
+      !await confirmSubscriptionDataDisclosure(context) ||
+      !context.mounted ||
+      controller.isLoading) {
+    return;
+  }
   await controller.refresh();
-  if (context.mounted) _toastError(context, controller);
+  if (showError && context.mounted) _toastError(context, controller);
 }
 
 /// Удаление провайдера с подтверждением; туннель через него отключается.
@@ -145,7 +173,7 @@ Future<void> removeSubscriptionFlow(
       connection.state.isActive && origin == null && providers.all.length <= 1;
   if (connection.state.isTransitioning ||
       (connection.state.isActive && (ownsTunnel || orphanActive))) {
-    await connection.disconnect();
+    if (!await connection.disconnectFromUser()) return;
   }
   await providers.remove(provider);
   final hasRemainingServers = providers.all.any(

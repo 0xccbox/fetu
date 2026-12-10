@@ -1,3 +1,5 @@
+import 'package:fetu/core/app/data_disclosure_dialog.dart';
+import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +10,7 @@ import '../../settings/models/ui_experience_mode.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../../subscription/models/subscription.dart';
 import '../../subscription/screens/subscription_screen.dart';
+import '../../subscription/services/node_lookup.dart';
 import '../../subscription/widgets/home_server_list.dart';
 import '../../subscription/widgets/server_location.dart';
 import '../../subscription/widgets/subscription_actions.dart';
@@ -116,8 +119,9 @@ class HomeProviderSection extends StatelessWidget {
                 activeServerName: isSmartConnected && current != null
                     ? serverDisplayName(current)
                     : null,
-                onTap:
-                    canChoose ? () => _onSmartTap(context, subscription) : null,
+                onTap: canChoose
+                    ? () => _onSmartTap(context, () => c.subscription)
+                    : null,
               )
             : null;
         final onAdd = providers.primary.restoreFailed
@@ -176,13 +180,28 @@ class HomeProviderSection extends StatelessWidget {
           busyNodeId: (isSmartActive || manualSwitchNode != null)
               ? null
               : context.read<ConnectionController>().switchingNodeId,
-          onSelected: canChoose ? selection.onServerTap : null,
+          onSelected: canChoose
+              ? (node) async {
+                  if (!selection.connection.state.isActive &&
+                      !await confirmAndroidVpnDisclosure(context)) {
+                    return;
+                  }
+                  if (!context.mounted || !providers.all.contains(c)) return;
+                  final nodes = c.nodes;
+                  final index = NodeLookup.indexOf(nodes, node);
+                  if (index >= 0) selection.onServerTap(nodes[index]);
+                }
+              : null,
           onAdd: onAdd,
           onRetry: c.restoreFailed ? c.initialize : null,
           onRefresh:
               c.subscriptionUrl == null || (c.restoreFailed && !c.sessionOnly)
                   ? null
-                  : c.refresh,
+                  : () => refreshSubscriptionFlow(
+                        context,
+                        target: c,
+                        showError: false,
+                      ),
           onRemove: subscription == null
               ? null
               : () => removeSubscriptionFlow(context, target: c),
@@ -190,7 +209,9 @@ class HomeProviderSection extends StatelessWidget {
                   (index == 0 && (expired || c.restoreFailed))
               ? () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => SubscriptionScreen(controller: c),
+                      builder: (_) => SensitiveContent(
+                        child: SubscriptionScreen(controller: c),
+                      ),
                     ),
                   )
               : null,
@@ -200,11 +221,21 @@ class HomeProviderSection extends StatelessWidget {
   }
 
   /// Умный выбор: при отсутствии подходящего сервера показывает подсказку.
-  Future<void> _onSmartTap(BuildContext context, Subscription source) async {
+  Future<void> _onSmartTap(
+    BuildContext context,
+    Subscription? Function() currentSubscription,
+  ) async {
+    if (!selection.connection.state.isActive &&
+        !await confirmAndroidVpnDisclosure(context)) {
+      return;
+    }
+    if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final unavailableText =
         AppLocalizations.of(context)!.smartSelectionUnavailable;
     messenger.hideCurrentSnackBar();
+    final source = currentSubscription();
+    if (source == null) return;
     final outcome = await selection.onSmartTap(source);
     if (outcome != SmartSelectOutcome.unavailable || !context.mounted) return;
     if (ModalRoute.of(context)?.isCurrent != true) return;

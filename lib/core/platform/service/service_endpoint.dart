@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../constants/service_constants.dart';
+import 'windows_service_identity.dart';
 
 /// Порт и токен локальной службы.
 class ServiceEndpoint {
@@ -33,10 +34,11 @@ class ServiceEndpoint {
       final version = data['version'];
       if (port is! int || port <= 0 || port > 65535) return null;
       if (token is! String || token.isEmpty) return null;
+      if (version != ServiceConstants.protocolVersion) return null;
       return ServiceEndpoint(
         port: port,
         token: token,
-        version: version is String ? version : '',
+        version: ServiceConstants.protocolVersion,
       );
     } on FormatException {
       return null;
@@ -62,13 +64,42 @@ String serviceDataDirectory({
 
 /// Читает `service.json`; `null`, если службы нет или файл недоступен.
 ServiceEndpoint? readServiceEndpoint({String? directory}) {
-  final dir = directory ?? serviceDataDirectory();
+  const maxEndpointBytes = 4096;
   try {
-    final file = File('$dir${Platform.pathSeparator}'
-        '${ServiceConstants.connectionFileName}');
-    if (!file.existsSync()) return null;
-    return ServiceEndpoint.tryParse(file.readAsStringSync());
+    final String dir;
+    if (Platform.isWindows && directory == null) {
+      final base = windowsProgramDataDirectory();
+      if (base == null) return null;
+      dir = '$base\\${ServiceConstants.windowsDirName}';
+    } else {
+      dir = directory ?? serviceDataDirectory();
+    }
+    final path = '$dir${Platform.pathSeparator}'
+        '${ServiceConstants.connectionFileName}';
+    if (FileSystemEntity.typeSync(path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      return null;
+    }
+    final file = File(path).openSync();
+    final List<int> bytes;
+    try {
+      bytes = file.readSync(maxEndpointBytes + 1);
+    } finally {
+      file.closeSync();
+    }
+    if (bytes.length > maxEndpointBytes) return null;
+    final endpoint = ServiceEndpoint.tryParse(utf8.decode(bytes));
+    if (endpoint != null &&
+        Platform.isWindows &&
+        !isWindowsFetuServicePort(endpoint.port)) {
+      return null;
+    }
+    return endpoint;
   } on FileSystemException {
+    return null;
+  } on FormatException {
+    return null;
+  } on ArgumentError {
     return null;
   }
 }

@@ -42,16 +42,29 @@ void main() {
       (tester) async {
     final (coordinator, _) = await pumpApp(tester);
     final pending = coordinator.handleUri(
-      'fetu://import?url=${Uri.encodeComponent('https://subscriptions.example/sub/sample')}',
+      'fetu://import?url=${Uri.encodeComponent('https://subscriptions.example:8443/sub/example-secret?token=example-query')}',
     );
     await tester.pumpAndSettle();
 
     expect(find.text('Добавить подписку?'), findsOneWidget);
-    expect(find.textContaining('subscriptions.example'), findsOneWidget);
+    expect(
+      find.textContaining('https://subscriptions.example:8443'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('example-secret'), findsNothing);
+    expect(find.textContaining('example-query'), findsNothing);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).autofocus,
+      isFalse,
+    );
 
     await tester.tap(find.text('Отмена'));
     await tester.pumpAndSettle();
     await pending;
+    await coordinator.handleUri(
+      'fetu://import?url=${Uri.encodeComponent('https://second.example/sub')}',
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Добавить подписку?'), findsNothing);
   });
 

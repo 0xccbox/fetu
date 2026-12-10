@@ -92,6 +92,17 @@ class VpnConnectionService {
       restoreCore: _config.restoreCore,
       onRulesFlush: applySplitRules,
     );
+    _platformBridge = TunnelPlatformBridge(
+      channel: _channel,
+      isMock: mode == VpnServiceMode.mock,
+      status: _status,
+      resetAppliedConfig: _config.resetApplied,
+      clearMetricsAndRelays: () {
+        _status.resetMetrics();
+        _relayResolver.clear();
+      },
+      resetTunnelState: _resetTunnelState,
+    );
     _rulesSync = TunnelRulesSync(
       liveSwitcher: _liveSwitcher,
       config: _config,
@@ -103,8 +114,7 @@ class VpnConnectionService {
       currentNode: () => _currentNode,
       tunMtu: () => _currentTunMtu,
       adoptNode: _adoptNodeAndCandidates,
-      setNativeKillSwitch: (enabled) =>
-          _platformBridge.setKillSwitchEnabled(enabled),
+      setNativeKillSwitch: _platformBridge.setKillSwitchEnabled,
     );
     _switchCoordinator = TunnelSwitchCoordinator(
       liveSwitcher: _liveSwitcher,
@@ -118,18 +128,8 @@ class VpnConnectionService {
       protocolCandidates: () => _protocolCandidates,
       tunMtu: () => _currentTunMtu,
       killSwitchEnabled: _killSwitchEnabled,
+      engageKillSwitch: _platformBridge.engageKillSwitch,
       updateSelection: _adoptNodeAndCandidates,
-    );
-    _platformBridge = TunnelPlatformBridge(
-      channel: _channel,
-      isMock: mode == VpnServiceMode.mock,
-      status: _status,
-      resetAppliedConfig: _config.resetApplied,
-      clearMetricsAndRelays: () {
-        _status.resetMetrics();
-        _relayResolver.clear();
-      },
-      resetTunnelState: _resetTunnelState,
     );
     _nativeEvents = _platformBridge.attachNativeEvents(
       onInitialSync: (run) => _initialSyncFuture = run(),

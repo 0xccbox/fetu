@@ -99,10 +99,14 @@ class RealDelayProbe {
     Duration timeout,
   ) async {
     final stopwatch = Stopwatch()..start();
+    final cancel = CancelToken();
     try {
-      await HttpConnectionPool.instance.client.getUri<dynamic>(
+      await HttpConnectionPool.instance.client.getUri<ResponseBody>(
         url,
+        cancelToken: cancel,
         options: Options(
+          followRedirects: false,
+          responseType: ResponseType.stream,
           connectTimeout: timeout,
           receiveTimeout: timeout,
           sendTimeout: timeout,
@@ -116,6 +120,8 @@ class RealDelayProbe {
       return stopwatch.elapsed;
     } on DioException {
       return null;
+    } finally {
+      cancel.cancel();
     }
   }
 }

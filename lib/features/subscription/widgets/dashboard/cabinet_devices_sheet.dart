@@ -1,6 +1,6 @@
+import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constants/cabinet_constants.dart';
@@ -23,9 +23,13 @@ Future<void> showCabinetDevicesSheet(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: context.palette.surface,
-    builder: (_) => _DevicesSheet(
-      controller: CabinetDevicesController(client)..load(),
-      config: config,
+    builder: (_) => SensitiveContent(
+      child: Builder(
+        builder: (_) => _DevicesSheet(
+          controller: CabinetDevicesController(client)..load(),
+          config: config,
+        ),
+      ),
     ),
   );
 }
@@ -372,7 +376,12 @@ class _IssuedBox extends StatelessWidget {
                 icon: const Icon(Icons.copy, size: 17),
                 label: Text(l10n.cabinetDeviceCopyLink),
                 onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: url));
+                  await copySensitiveText(url);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.subLinkCopiedSafely)),
+                    );
+                  }
                 },
               ),
               TextButton(onPressed: onDone, child: Text(l10n.commonClose)),

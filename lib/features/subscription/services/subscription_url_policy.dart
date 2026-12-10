@@ -13,24 +13,28 @@ abstract final class SubscriptionUrlPolicy {
   ///
   /// Credentials передаются только по TLS; `http` — лишь для локальной
   /// отладки.
-  static bool isAllowed(String url) {
-    final uri = Uri.tryParse(url);
-    return uri != null &&
-        uri.hasAuthority &&
-        uri.host.isNotEmpty &&
-        (uri.isScheme('https') || (kDebugMode && uri.isScheme('http')));
-  }
+  static bool isAllowed(String url) => parse(url) != null;
 
-  /// Только https с непустым хостом и без userinfo (без исключений для debug).
-  ///
-  /// Для внешних ресурсов, влияющих на маршрутизацию (.srs, зонды).
-  static bool isSecureHttps(String url) {
+  /// Только HTTPS с непустым хостом и без пользовательских данных.
+  static bool isSecureHttps(String url) =>
+      parse(url, allowHttpInDebug: false) != null;
+
+  /// Разбирает адрес по тем же правилам, что действуют перед загрузкой.
+  static Uri? parse(String url, {bool allowHttpInDebug = true}) {
     final uri = Uri.tryParse(url);
-    return uri != null &&
-        uri.isScheme('https') &&
-        uri.hasAuthority &&
-        uri.host.isNotEmpty &&
-        uri.userInfo.isEmpty;
+    if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
+    if (!uri.isScheme('https') &&
+        !(allowHttpInDebug && kDebugMode && uri.isScheme('http'))) {
+      return null;
+    }
+    try {
+      final port = uri.port;
+      return port >= 1 && port <= 65535 && !uri.authority.contains('@')
+          ? uri
+          : null;
+    } on FormatException {
+      return null;
+    }
   }
 
   /// Похож ли [host] на подделку чужого домена (аудит M-6): содержит символы

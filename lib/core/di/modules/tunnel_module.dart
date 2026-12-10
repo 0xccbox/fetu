@@ -5,6 +5,7 @@ import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
+import 'package:fetu/core/di/modules/system_lockdown_controller.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
@@ -338,6 +339,11 @@ void registerTunnelServices() {
       killSwitchEnabled: () =>
           sl<SettingsController>().effectiveKillSwitchEnabled,
       autoPauseEnabled: () => sl<SettingsController>().captiveAutoPauseEnabled,
+      systemLockdownEnabled: () async =>
+          sl.isRegistered<SystemLockdownController>() &&
+          await sl<SystemLockdownController>().isLockdownEnabled(),
+      openSystemVpnSettings: () =>
+          sl<SystemLockdownController>().openSettings(),
       // При паузе для портала ослабляем только нативный Kill Switch, не трогая настройку на диске.
       setKillSwitchEnabled: (enabled) =>
           sl<VpnConnectionService>().suspendNativeKillSwitch(enabled),
@@ -354,7 +360,12 @@ void registerTunnelServices() {
   StreamSubscription<Object?>? nodeChangeSub;
   sl.registerLazySingleton<ConnectionController>(
     () {
-      final controller = ConnectionController(sl<VpnConnectionService>());
+      final controller = ConnectionController(
+        sl<VpnConnectionService>(),
+        handleLockedDisconnect: () async =>
+            sl.isRegistered<SystemLockdownController>() &&
+            await sl<SystemLockdownController>().handleLockedDisconnect(),
+      );
       nodeChangeSub = controller.nodeChanges.listen((node) {
         final service = sl<VpnConnectionService>();
         ProviderRouting.uiSync?.call(node);

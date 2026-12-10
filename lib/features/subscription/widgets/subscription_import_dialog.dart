@@ -1,3 +1,5 @@
+import 'package:fetu/core/app/data_disclosure_dialog.dart';
+import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -11,39 +13,23 @@ Future<bool> showSubscriptionImportDialog(
   required String url,
 }) async {
   final l10n = AppLocalizations.of(context)!;
-  final host = Uri.tryParse(url)?.host ?? url;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(l10n.subImportLinkTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.subImportLinkBody(host)),
-          // Гомографы (кириллица вместо латиницы, punycode) — типовой фишинг.
-          if (SubscriptionUrlPolicy.isLookalikeHost(host)) ...[
-            const SizedBox(height: 12),
-            Text(
-              l10n.subImportLinkLookalikeWarning,
-              style:
-                  TextStyle(color: Theme.of(dialogContext).colorScheme.error),
-            ),
-          ],
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(l10n.actionCancel),
-        ),
-        FilledButton(
-          autofocus: true,
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(l10n.subImportLinkConfirm),
+  final uri = SubscriptionUrlPolicy.parse(url, allowHttpInDebug: false);
+  if (uri == null) return false;
+  return confirmDataDisclosure(
+    context,
+    DataDisclosure.subscription,
+    title: l10n.subImportLinkTitle,
+    confirmLabel: l10n.subImportLinkConfirm,
+    details: [
+      Text(l10n.subImportLinkBody(uri.origin)),
+      // Гомографы (кириллица вместо латиницы, punycode) — типовой фишинг.
+      if (SubscriptionUrlPolicy.isLookalikeHost(uri.host)) ...[
+        const SizedBox(height: 12),
+        Text(
+          l10n.subImportLinkLookalikeWarning,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
         ),
       ],
-    ),
+    ],
   );
-  return confirmed ?? false;
 }

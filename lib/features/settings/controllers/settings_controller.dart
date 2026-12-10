@@ -27,7 +27,7 @@ class SettingsController extends ChangeNotifier {
         onStrictIsolationApplied,
     void Function(bool enabled)? onAutoConnectUntrustedWifiChanged,
     SubscriptionDnsConfig? Function()? subscriptionDnsProvider,
-    Future<bool> Function()? checkTunnelCoreAvailability,
+    Future<bool?> Function()? checkTunnelCoreAvailability,
   })  : _service = service,
         _onKillSwitchApplied = onKillSwitchApplied,
         _onDnsApplied = onDnsApplied,
@@ -45,7 +45,7 @@ class SettingsController extends ChangeNotifier {
       _onStrictIsolationApplied;
   final void Function(bool enabled)? _onAutoConnectUntrustedWifiChanged;
   final SubscriptionDnsConfig? Function()? _subscriptionDnsProvider;
-  final Future<bool> Function()? _checkTunnelCoreAvailability;
+  final Future<bool?> Function()? _checkTunnelCoreAvailability;
 
   /// Опциональный DNS активной VPN-подписки (для шторки DNS и разрешения конфликта).
   SubscriptionDnsConfig? get activeSubscriptionDns =>
@@ -58,6 +58,8 @@ class SettingsController extends ChangeNotifier {
   String? _errorMessage;
   bool _connectHintSeen = false;
   bool _killSwitchEnabled = false;
+  bool _killSwitchChangeInProgress = false;
+  bool _killSwitchChangeFailed = false;
   bool _captiveAutoPauseEnabled = true;
   bool _autoConnectOnLaunch = false;
   bool _autoConnectUntrustedWifi = false;
@@ -66,6 +68,7 @@ class SettingsController extends ChangeNotifier {
   StrictIsolationSettings _strictIsolation = const StrictIsolationSettings();
   TunnelCore? _tunnelCore;
   bool _canSwitchTunnelCore = false;
+  bool _tunnelCoreAvailabilityUnknown = false;
   Future<void> _securityQueue = Future<void>.value();
 
   Future<void> _runSerializedSecurity(Future<void> Function() action) {
@@ -88,8 +91,31 @@ class SettingsController extends ChangeNotifier {
     _dnsSettings = await _service.loadDnsSettings();
     _strictIsolation = await _service.loadStrictIsolationSettings();
     _tunnelCore = await _service.loadTunnelCore();
-    _canSwitchTunnelCore = await _checkTunnelCoreAvailability?.call() ?? false;
+    await refreshTunnelCoreAvailability();
     _onAutoConnectUntrustedWifiChanged?.call(_autoConnectUntrustedWifi);
+    notifyListeners();
+  }
+
+  /// Перепроверяет, доступно ли второе ядро туннеля на этом устройстве.
+  ///
+  /// Ответ `null` (или сбой проверки) означает «узнать не удалось», а не
+  /// «ядра нет»: сохранённый выбор пользователя при этом не трогаем и не
+  /// откатываем молча, а проверку повторим при следующем возврате в
+  /// приложение. Уже известный ответ не сбрасывается из-за одной осечки.
+  Future<void> refreshTunnelCoreAvailability() async {
+    bool? available;
+    try {
+      available = await _checkTunnelCoreAvailability?.call();
+    } on Object {
+      available = null;
+    }
+    if (available == null) {
+      _tunnelCoreAvailabilityUnknown = true;
+      return;
+    }
+    _tunnelCoreAvailabilityUnknown = false;
+    if (available == _canSwitchTunnelCore) return;
+    _canSwitchTunnelCore = available;
     notifyListeners();
   }
 
@@ -109,6 +135,12 @@ class SettingsController extends ChangeNotifier {
   /// Включён ли Kill Switch (блокировка сети при аварийном сбое туннеля).
   bool get killSwitchEnabled => _killSwitchEnabled;
 
+  /// Подтверждает ли сейчас системная служба изменение Kill Switch.
+  bool get killSwitchChangeInProgress => _killSwitchChangeInProgress;
+
+  /// Не удалось применить последний ручной выбор защиты.
+  bool get killSwitchChangeFailed => _killSwitchChangeFailed;
+
   /// Разрешена ли авто-пауза VPN при обнаружении Captive Portal.
   bool get captiveAutoPauseEnabled => _captiveAutoPauseEnabled;
 
@@ -127,18 +159,24 @@ class SettingsController extends ChangeNotifier {
   /// Настройки режима «Строгая изоляция» (Lockdown).
   StrictIsolationSettings get strictIsolationSettings => _strictIsolation;
 
-  /// Ядро туннеля, выбранное разработчиком (`null` — sing-box, по умолчанию).
+  /// Ядро туннеля, выбранное пользователем (`null` — sing-box, по умолчанию).
   TunnelCore? get tunnelCore => _tunnelCore;
 
   /// Доступен ли выбор второго ядра на этом устройстве.
   bool get canSwitchTunnelCore => _canSwitchTunnelCore;
+
+  /// Удалось ли узнать доступность второго ядра (`false` — ответ получен).
+  ///
+  /// Пока `true`, пункт выбора может быть скрыт лишь временно: ответ придёт
+  /// при следующей проверке, и сохранённый выбор пользователя не потеряется.
+  bool get tunnelCoreAvailabilityUnknown => _tunnelCoreAvailabilityUnknown;
 
   /// Выбор для следующего подключения с учётом доступности и умолчания.
   TunnelCore get effectiveTunnelCore => canSwitchTunnelCore
       ? _tunnelCore ?? TunnelCore.singBox
       : TunnelCore.singBox;
 
-  /// Выбирает ядро туннеля (только для разработчика; `null` — сбросить).
+  /// Выбирает ядро туннеля (`null` — сбросить).
   Future<void> setTunnelCore(TunnelCore? core) async {
     _errorMessage = null;
     _tunnelCore = core;
@@ -219,17 +257,21 @@ class SettingsController extends ChangeNotifier {
   Future<void> setKillSwitch(bool enabled) => _runSerializedSecurity(() async {
         _errorMessage = null;
         final previous = _killSwitchEnabled;
-        _killSwitchEnabled = enabled;
+        _killSwitchChangeInProgress = true;
+        _killSwitchChangeFailed = false;
         notifyListeners();
         try {
           await _service.saveKillSwitch(enabled);
-          await _onKillSwitchApplied?.call(effectiveKillSwitchEnabled);
-        } catch (e) {
-          _killSwitchEnabled = previous;
+          await _onKillSwitchApplied?.call(enabled || _strictIsolation.enabled);
+          _killSwitchEnabled = enabled;
+        } catch (_) {
           try {
             await _service.saveKillSwitch(previous);
           } catch (_) {}
-          _errorMessage = 'Не удалось сохранить Kill Switch: $e';
+          _killSwitchChangeFailed = true;
+          _errorMessage = 'Не удалось применить Kill Switch';
+        } finally {
+          _killSwitchChangeInProgress = false;
           notifyListeners();
         }
       });

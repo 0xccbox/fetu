@@ -120,8 +120,9 @@ class DiagnosticsController extends ChangeNotifier {
       if (_disposed) return;
       _nativeCoreLogs = List.unmodifiable(
         raw
-            .map((line) => CoreLogSanitizer.sanitize(line))
-            .where((line) => line.isNotEmpty),
+            .where((line) => line.trim().isNotEmpty)
+            .map(CoreEventLog.coreLineLevel)
+            .map(CoreEventLog.coreEvent),
       );
     } on Object {
       // Отсутствие логов ядра не должно ломать экран диагностики.

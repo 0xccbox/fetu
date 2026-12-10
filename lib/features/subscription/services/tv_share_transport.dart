@@ -7,7 +7,6 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../../../core/constants/subscription_constants.dart';
-import 'tv_share_http_handler.dart';
 import 'tv_share_protocol.dart';
 
 /// Причина сбоя локального обмена между телефоном и телевизором.
@@ -37,27 +36,26 @@ class TvShareException implements Exception {
 /// Провайдер локального IPv4-адреса устройства (переопределяется в тестах).
 typedef LanIpv4Resolver = Future<String?> Function();
 
-/// Приёмник на стороне телевизора/ПК: слушает локальный сокет для Fetu и браузера.
+/// Приёмник на стороне телевизора/ПК: слушает локальный сокет для шифрованного обмена Fetu.
 class TvShareReceiver {
   TvShareReceiver._({
     required ServerSocket server,
     required this.endpoint,
-    required bool preferRu,
-  })  : _server = server,
-        _preferRu = preferRu {
+  }) : _server = server {
     _listen();
   }
 
   final ServerSocket _server;
-  final bool _preferRu;
+  final Set<Socket> _clients = {};
+  Socket? _acceptedClient;
   final Completer<String> _received = Completer<String>();
   bool _closed = false;
 
   /// Точка подключения, которая кодируется в QR-код.
   final TvShareEndpoint endpoint;
 
-  /// Универсальный локальный URL для QR-кода (работает и в камере, и в Fetu).
-  String get qrPayload => endpoint.toWebUriString();
+  /// QR-код для сканера Fetu с одноразовым ключом шифрования.
+  String get qrPayload => endpoint.toUriString();
 
   /// Ожидает получения валидной ссылки подписки от телефона.
   Future<String> waitForUrl() => _received.future;
@@ -69,7 +67,6 @@ class TvShareReceiver {
   static Future<TvShareReceiver> start({
     LanIpv4Resolver? resolveIp,
     InternetAddress? bindAddress,
-    bool preferRu = true,
   }) async {
     final host = await (resolveIp ?? findLanIpv4)();
     if (host == null) {
@@ -77,13 +74,12 @@ class TvShareReceiver {
     }
     final key = _randomKey();
     final server = await ServerSocket.bind(
-      bindAddress ?? InternetAddress.anyIPv4,
+      bindAddress ?? host,
       0,
     );
     return TvShareReceiver._(
       server: server,
       endpoint: TvShareEndpoint(host: host, port: server.port, key: key),
-      preferRu: preferRu,
     );
   }
 
@@ -185,7 +181,16 @@ class TvShareReceiver {
 
   void _listen() {
     _server.listen(
-      (socket) => unawaited(_handleClient(socket)),
+      (socket) {
+        if (_closed ||
+            _acceptedClient != null ||
+            _clients.length >= SubscriptionConstants.tvShareMaxClients) {
+          socket.destroy();
+          return;
+        }
+        _clients.add(socket);
+        unawaited(_handleClient(socket));
+      },
       onError: (_) {},
       cancelOnError: false,
     );
@@ -199,20 +204,7 @@ class TvShareReceiver {
         DateTime.now().add(SubscriptionConstants.tvShareReadTimeout),
       );
       if (first == null || first.isEmpty) return;
-      if (_looksLikeHttp(first)) {
-        await TvShareHttpHandler.handle(
-          socket: socket,
-          iterator: iterator,
-          firstChunk: first,
-          endpoint: endpoint,
-          preferRu: _preferRu,
-          isCompleted: () => _received.isCompleted || _closed,
-          readChunk: _nextChunk,
-          onAccepted: _completeWithUrl,
-        );
-      } else {
-        await _handleBinaryClient(socket, iterator, first);
-      }
+      await _handleBinaryClient(socket, iterator, first);
     } catch (_) {
       // Игнорируем случайные/битые подключения в локальной сети.
     } finally {
@@ -222,12 +214,8 @@ class TvShareReceiver {
       try {
         await socket.close();
       } catch (_) {}
+      _clients.remove(socket);
     }
-  }
-
-  static bool _looksLikeHttp(Uint8List first) {
-    final byte = first[0];
-    return byte >= 0x41 && byte <= 0x5A;
   }
 
   Future<void> _handleBinaryClient(
@@ -241,19 +229,18 @@ class TvShareReceiver {
       return;
     }
     final url = await TvShareProtocol.decodePayload(payload, endpoint.key);
-    if (url == null) {
+    if (url == null || _closed || _acceptedClient != null) {
       await _sendAck(socket, accepted: false);
       return;
     }
-    await _sendAck(socket, accepted: true);
-    await _completeWithUrl(url);
-  }
-
-  Future<void> _completeWithUrl(String url) async {
-    if (!_received.isCompleted) {
-      _received.complete(url);
+    _acceptedClient = socket;
+    try {
+      await _sendAck(socket, accepted: true);
+      if (!_closed) _received.complete(url);
+      await close();
+    } finally {
+      _acceptedClient = null;
     }
-    await close();
   }
 
   static Future<Uint8List?> _nextChunk(
@@ -314,6 +301,9 @@ class TvShareReceiver {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    for (final socket in _clients) {
+      if (socket != _acceptedClient) socket.destroy();
+    }
     await _server.close();
   }
 }

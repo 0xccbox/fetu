@@ -46,15 +46,6 @@ class TvShareEndpoint {
         },
       ).toString();
 
-  /// Кодирует точку подключения в универсальный локальный URL для камеры и браузера.
-  String toWebUriString() => Uri(
-        scheme: 'http',
-        host: host,
-        port: port,
-        path: TvShareProtocol.webPath,
-        queryParameters: {'k': encodedKey},
-      ).toString();
-
   /// Адрес для показа пользователю в формате `host:port`.
   String get displayAddress => '$host:$port';
 
@@ -77,56 +68,43 @@ class TvShareEndpoint {
   /// Одноразовый ключ в компактном Base64Url без `=`.
   String get encodedKey => base64UrlEncode(key).replaceAll('=', '');
 
-  /// Проверяет, совпадает ли [rawKey] с ключом приёмника (constant-time).
-  bool matchesKey(String? rawKey) {
-    if (rawKey == null || rawKey.trim().isEmpty) return false;
-    try {
-      final decoded = VpnSubscriptionUrl.decodeBase64(rawKey.trim());
-      if (decoded.length != key.length) return false;
-      var diff = 0;
-      for (var i = 0; i < key.length; i++) {
-        diff |= decoded[i] ^ key[i];
-      }
-      return diff == 0;
-    } on VpnSubscriptionUrlException {
-      return false;
-    }
-  }
-
-  /// Разбирает QR-строку или deep link (`fetu://tv?...` либо `http://<ip>:<port>/tv?k=...`).
+  /// Разбирает QR-код Fetu. Старый HTTP-адрес читается как данные QR
+  /// для зашифрованного обмена со старым приёмником.
   static TvShareEndpoint? tryParse(String raw) {
-    final uri = Uri.tryParse(VpnSubscriptionUrl.sanitizeUrl(raw));
-    if (uri == null) return null;
-    final scheme = uri.scheme.toLowerCase();
-    final String host;
-    final int? port;
-    if (scheme == TvShareProtocol.scheme &&
-        uri.host.toLowerCase() == TvShareProtocol.host) {
-      host = uri.queryParameters['h']?.trim() ?? '';
-      port = int.tryParse(uri.queryParameters['p'] ?? '');
-    } else if (scheme == 'http' &&
-        uri.hasPort &&
-        (uri.path == TvShareProtocol.webPath ||
-            uri.path == '${TvShareProtocol.webPath}/')) {
-      host = uri.host.trim();
-      port = uri.port;
-    } else {
-      return null;
-    }
-    final keyRaw = uri.queryParameters['k']?.trim() ?? '';
-    final addr = InternetAddress.tryParse(host);
-    if (addr == null ||
-        addr.type != InternetAddressType.IPv4 ||
-        port == null ||
-        port < 1 ||
-        port > 65535 ||
-        keyRaw.isEmpty) {
-      return null;
-    }
     try {
+      final uri = Uri.parse(VpnSubscriptionUrl.sanitizeUrl(raw));
+      if (uri.authority.contains('@')) return null;
+      final scheme = uri.scheme.toLowerCase();
+      final String host;
+      final int? port;
+      if (scheme == TvShareProtocol.scheme &&
+          uri.host.toLowerCase() == TvShareProtocol.host) {
+        host = uri.queryParameters['h']?.trim() ?? '';
+        port = int.tryParse(uri.queryParameters['p'] ?? '');
+      } else if (scheme == 'http' &&
+          uri.hasPort &&
+          (uri.path == TvShareProtocol.webPath ||
+              uri.path == '${TvShareProtocol.webPath}/')) {
+        host = uri.host.trim();
+        port = uri.port;
+      } else {
+        return null;
+      }
+      final keyRaw = uri.queryParameters['k']?.trim() ?? '';
+      final addr = InternetAddress.tryParse(host);
+      if (addr == null ||
+          addr.type != InternetAddressType.IPv4 ||
+          port == null ||
+          port < 1 ||
+          port > 65535 ||
+          keyRaw.isEmpty) {
+        return null;
+      }
       final key = VpnSubscriptionUrl.decodeBase64(keyRaw);
       if (key.length != TvShareProtocol.keyLengthBytes) return null;
       return TvShareEndpoint(host: host, port: port, key: key);
+    } on FormatException {
+      return null;
     } on VpnSubscriptionUrlException {
       return null;
     }
@@ -141,7 +119,7 @@ abstract final class TvShareProtocol {
   /// Хост URI телевизионного QR-кода.
   static const String host = 'tv';
 
-  /// Путь локальной веб-страницы для сканирования обычной камерой телефона.
+  /// Путь в старых QR-кодах, поддерживаемых сканером Fetu.
   static const String webPath = '/tv';
 
   /// Длина ключа шифрования (AES-256).

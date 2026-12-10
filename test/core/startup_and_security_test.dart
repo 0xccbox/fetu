@@ -60,12 +60,32 @@ void main() {
       expect(clean, contains('secret=[redacted]'));
     });
 
+    test('журнал исключает произвольный текст ядра и источника', () {
+      final log = CoreEventLog();
+      log.record('unlisted-source', CoreLogLevel.fatal, 'fixture-key');
+      log.record('flutter', CoreLogLevel.error, 'fixture-key');
+      log.record(
+        'failover',
+        CoreLogLevel.error,
+        'channels_exhausted node=private-node',
+      );
+      log.recordCoreLine('error dial singlelabel:443 (fake-token)');
+      log.recordInitFailure('fake-component', StateError('fixture-key'));
+      expect(log.entries.map((entry) => entry.message), [
+        'framework_error',
+        'channels_exhausted',
+        'core_error',
+        'init_failed',
+      ]);
+      expect(log.startupWarnings, isEmpty);
+    });
+
     test('recordInitFailure добавляет предупреждение старта без дублей', () {
       final log = CoreEventLog();
       log.recordInitFailure('settingsController', const FormatException('bad'));
       log.recordInitFailure('settingsController', const FormatException('bad'));
 
-      expect(log.startupWarnings, ['settingsController (FormatException)']);
+      expect(log.startupWarnings, ['settingsController']);
       expect(log.entries, hasLength(2));
       expect(log.entries.first.source, 'startup');
       expect(log.entries.first.level, CoreLogLevel.error);

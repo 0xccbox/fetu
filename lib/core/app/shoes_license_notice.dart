@@ -3,8 +3,8 @@
 /// Распространение бинарника shoes (libshoes.so) требует сохранять
 /// LICENSE, THIRD_PARTY_NOTICES.md и licenses/ (v0.3.8). Файлы лежат в
 /// ассетах и подгружаются лениво — только когда пользователь открыл
-/// страницу лицензий. Регистрация выполняется в сборке с этим ядром
-/// (`--dart-define=FETU_TUNNEL_CORE=shoes`).
+/// страницу лицензий. Ядро входит в стандартную Android-сборку, поэтому
+/// уведомления регистрируются на Android всегда.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -22,10 +22,9 @@ const List<String> _shoesNoticeFiles = [
   'licenses/rust-1.100.0-sysroot-supplement.txt',
 ];
 
-const String _buildFlag = String.fromEnvironment('FETU_TUNNEL_CORE');
-
-/// `true`, если сборка содержит ядро shoes (флаг разработчика).
-bool get isShoesBuild => _buildFlag.trim().toLowerCase() == 'shoes';
+/// `true`, если на этой платформе в приложении есть ядро shoes.
+bool get isShoesBuild =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 /// Регистрирует файлы уведомлений shoes в [LicenseRegistry].
 void registerShoesLicenseNotices() {

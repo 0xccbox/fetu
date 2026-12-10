@@ -10,6 +10,7 @@ import '../../../core/storage/key_value_storage.dart';
 import '../models/subscription_error.dart';
 import 'subscription_fetcher.dart';
 import 'subscription_parser.dart';
+import 'subscription_url_policy.dart';
 import 'vpn_subscription_url.dart';
 
 /// Запись подписки, прочитанная из [KeyValueStorage].
@@ -62,7 +63,7 @@ class SubscriptionStorageCodec {
             in (savedFallbacks is List ? savedFallbacks : const <Object?>[]))
           if (item is String) item,
       ],
-      exclude: url,
+      subscriptionUrl: url,
     );
 
     final rawLastUpdated = record['last_updated_at'] as String?;
@@ -103,17 +104,25 @@ class SubscriptionStorageCodec {
         }),
       );
 
-  /// Очищает и дедуплицирует список URL, исключая [exclude].
+  /// Оставляет только зеркала на источнике подписки. Сохранённые записи
+  /// могли получить зеркала от сервера, происхождение адресов не хранится.
   static List<String> sanitizeUrls(
     Iterable<String> rawUrls, {
-    String? exclude,
+    required String? subscriptionUrl,
   }) {
-    final seen = <String>{if (exclude != null && exclude.isNotEmpty) exclude};
+    final source = SubscriptionUrlPolicy.parse(subscriptionUrl ?? '');
+    if (source == null) return const [];
+    final seen = <String>{source.toString()};
     final result = <String>[];
     for (final raw in rawUrls) {
-      final clean = VpnSubscriptionUrl.sanitizeUrl(raw);
-      if (clean.isNotEmpty && seen.add(clean)) {
-        result.add(clean);
+      final uri = SubscriptionUrlPolicy.parse(
+        VpnSubscriptionUrl.sanitizeUrl(raw),
+        allowHttpInDebug: false,
+      );
+      if (uri != null &&
+          uri.origin == source.origin &&
+          seen.add(uri.toString())) {
+        result.add(uri.toString());
       }
     }
     return List.unmodifiable(result);

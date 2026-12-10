@@ -35,8 +35,11 @@ abstract final class TunnelNotificationPayload {
     UiExperienceMode mode = UiExperienceMode.advanced,
     List<ProtocolType> availableProtocols = const <ProtocolType>[],
   }) {
+    final nodeName = stripLeadingFlags(node.name);
     final session = TunnelSessionInfo(
-      nodeName: cleanServerName(node.name, fallback: node.address),
+      nodeName: nodeName.toLowerCase() == node.address.trim().toLowerCase()
+          ? ''
+          : nodeName,
       protocolLabel: UxTerminologyTranslator.protocolLabel(
         l10n,
         mode,

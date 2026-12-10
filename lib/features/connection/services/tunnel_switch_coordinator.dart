@@ -29,6 +29,7 @@ class TunnelSwitchCoordinator {
     required List<ServerNode> Function() protocolCandidates,
     required int? Function() tunMtu,
     required bool Function() killSwitchEnabled,
+    required Future<void> Function() engageKillSwitch,
     required void Function(ServerNode? node, List<ServerNode> candidates)
         updateSelection,
   })  : _liveSwitcher = liveSwitcher,
@@ -42,6 +43,7 @@ class TunnelSwitchCoordinator {
         _protocolCandidates = protocolCandidates,
         _tunMtu = tunMtu,
         _killSwitchEnabled = killSwitchEnabled,
+        _engageKillSwitch = engageKillSwitch,
         _updateSelection = updateSelection;
 
   final TunnelLiveSwitcher _liveSwitcher;
@@ -55,6 +57,7 @@ class TunnelSwitchCoordinator {
   final List<ServerNode> Function() _protocolCandidates;
   final int? Function() _tunMtu;
   final bool Function() _killSwitchEnabled;
+  final Future<void> Function() _engageKillSwitch;
   final void Function(ServerNode? node, List<ServerNode> candidates)
       _updateSelection;
 
@@ -197,7 +200,7 @@ class TunnelSwitchCoordinator {
       _updateSelection(previousNode, previousCandidates);
       if (recovering || !failure.rolledBack) {
         if (!failure.rolledBack && _killSwitchEnabled()) {
-          _status.engageKillSwitch();
+          await _engageKillSwitch();
         } else {
           _status.cancelRecovery();
         }

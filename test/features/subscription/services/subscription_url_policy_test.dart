@@ -27,6 +27,19 @@ void main() {
       );
     });
 
+    test('обе проверки отклоняют userinfo и недопустимые порты', () {
+      for (final url in [
+        'https://user@panel.example/sub',
+        'https://user:pass@panel.example/sub',
+        'https://panel.example:0/sub',
+        'https://panel.example:65536/sub',
+        'https://panel.example:999999999999999999999999999/sub',
+      ]) {
+        expect(SubscriptionUrlPolicy.isAllowed(url), isFalse);
+        expect(SubscriptionUrlPolicy.isSecureHttps(url), isFalse);
+      }
+    });
+
     test('гомографы и punycode считаются подозрительными', () {
       expect(SubscriptionUrlPolicy.isLookalikeHost('example.com'), isFalse);
       expect(SubscriptionUrlPolicy.isLookalikeHost('\u0430pple.com'), isTrue);

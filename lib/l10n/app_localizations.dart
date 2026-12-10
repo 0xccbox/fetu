@@ -998,6 +998,12 @@ abstract class AppLocalizations {
   /// **'В этой сборке отсутствует сетевое ядро'**
   String get connectionErrorCoreUnavailable;
 
+  /// No description provided for @connectionErrorCoreIntegrityFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось подтвердить подлинность файлов ядра. Переустановите Fetu из официального источника.'**
+  String get connectionErrorCoreIntegrityFailed;
+
   /// No description provided for @connectionErrorElevationRequired.
   ///
   /// In ru, this message translates to:
@@ -1691,7 +1697,7 @@ abstract class AppLocalizations {
   /// No description provided for @subTvReceiveHint.
   ///
   /// In ru, this message translates to:
-  /// **'Отсканируйте QR-код обычной камерой телефона или через «Сканировать QR-код» в Fetu.'**
+  /// **'Откройте «Сканировать QR-код» в Fetu на телефоне и наведите камеру на экран.'**
   String get subTvReceiveHint;
 
   /// No description provided for @subTvReceiveWaiting.
@@ -1817,7 +1823,7 @@ abstract class AppLocalizations {
   /// No description provided for @subImportLinkBody.
   ///
   /// In ru, this message translates to:
-  /// **'Ссылка пришла с сайта {host}. Добавить эту подписку в Fetu?'**
+  /// **'Ссылка пришла из внешнего приложения. Адрес подписки: {host}'**
   String subImportLinkBody(String host);
 
   /// No description provided for @subImportLinkConfirm.
@@ -1849,6 +1855,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'В буфере обмена нет ссылки на подписку'**
   String get subClipboardEmpty;
+
+  /// No description provided for @subCopiedSafely.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скопировано'**
+  String get subCopiedSafely;
+
+  /// No description provided for @subLinkCopiedSafely.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка скопирована. Храните её как ключ доступа.'**
+  String get subLinkCopiedSafely;
 
   /// No description provided for @subTooltipRefreshShort.
   ///
@@ -2960,6 +2978,48 @@ abstract class AppLocalizations {
   /// **'Политика конфиденциальности'**
   String get aboutPrivacyTitle;
 
+  /// No description provided for @legalLinkUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть документ в браузере.'**
+  String get legalLinkUnavailable;
+
+  /// No description provided for @subscriptionDisclosureTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Данные для подписки'**
+  String get subscriptionDisclosureTitle;
+
+  /// No description provided for @subscriptionDisclosureBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'При загрузке и обновлении, в том числе автоматически, Fetu отправляет провайдеру ссылку подписки, случайный идентификатор установки и сведения об операционной системе. Это нужно, чтобы получить подписку и учесть устройство.'**
+  String get subscriptionDisclosureBody;
+
+  /// No description provided for @subscriptionDisclosureConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разрешить'**
+  String get subscriptionDisclosureConfirm;
+
+  /// No description provided for @vpnDisclosureTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Как работает VPN'**
+  String get vpnDisclosureTitle;
+
+  /// No description provided for @vpnDisclosureBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Fetu использует VPN Android, чтобы направлять интернет-трафик через выбранный сервер. Провайдер видит IP-адрес подключения и обрабатывает трафик. Fetu не отправляет разработчику историю посещений и содержимое трафика.'**
+  String get vpnDisclosureBody;
+
+  /// No description provided for @vpnDisclosureConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить'**
+  String get vpnDisclosureConfirm;
+
   /// No description provided for @aboutLicensesTitle.
   ///
   /// In ru, this message translates to:
@@ -3320,6 +3380,12 @@ abstract class AppLocalizations {
   /// **'Kill Switch заблокировал выход в сеть для защиты от утечки IP'**
   String get connectionErrorKillSwitchActive;
 
+  /// No description provided for @connectionErrorKillSwitchUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Fetu не смог подтвердить блокировку трафика. Переподключитесь или проверьте системные настройки VPN.'**
+  String get connectionErrorKillSwitchUnavailable;
+
   /// No description provided for @connectionErrorChannelsExhausted.
   ///
   /// In ru, this message translates to:
@@ -3371,14 +3437,26 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchToggleHintSimple.
   ///
   /// In ru, this message translates to:
-  /// **'Если VPN оборвётся, интернет отключится — реальный IP и DNS не утекут. Без VPN отключите защиту.'**
+  /// **'При сбое VPN Fetu блокирует интернет, пока работает служба VPN.'**
   String get settingsKillSwitchToggleHintSimple;
 
   /// No description provided for @settingsKillSwitchToggleHintAdvanced.
   ///
   /// In ru, this message translates to:
-  /// **'При сбое VPN весь трафик блокируется, реальный IP и DNS не утекают.'**
+  /// **'При сбое ядра Fetu удерживает блокировку, пока работает служба VPN. Защита между перезапусками зависит от настроек системы.'**
   String get settingsKillSwitchToggleHintAdvanced;
+
+  /// No description provided for @settingsKillSwitchChangePending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Применяем настройку…'**
+  String get settingsKillSwitchChangePending;
+
+  /// No description provided for @settingsKillSwitchChangeFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось изменить блокировку. Попробуйте ещё раз.'**
+  String get settingsKillSwitchChangeFailed;
 
   /// No description provided for @settingsKillSwitchSystemTitle.
   ///
@@ -3457,6 +3535,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Пауза VPN и войти'**
   String get captiveBannerActionPause;
+
+  /// No description provided for @captiveBannerSubtitleSystemLockdown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Android блокирует вход в Wi-Fi без VPN. Откройте системные настройки VPN, чтобы управлять блокировкой.'**
+  String get captiveBannerSubtitleSystemLockdown;
+
+  /// No description provided for @captiveBannerActionVpnSettings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки VPN'**
+  String get captiveBannerActionVpnSettings;
 
   /// No description provided for @captiveBannerSubtitlePaused.
   ///
@@ -4177,6 +4267,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Проверить обновления'**
   String get settingsUpdateCheckButton;
+
+  /// No description provided for @settingsUpdateOpenPlay.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновления в Google Play'**
+  String get settingsUpdateOpenPlay;
 
   /// No description provided for @settingsUpdateChecking.
   ///
@@ -4943,7 +5039,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTunnelCoreTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Ядро туннеля (для разработчика)'**
+  /// **'Ядро туннеля'**
   String get settingsTunnelCoreTitle;
 
   /// No description provided for @settingsTunnelCoreSubtitle.
@@ -4967,8 +5063,14 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTunnelCoreShoesHint.
   ///
   /// In ru, this message translates to:
-  /// **'Нет статистики скорости, нет правил по приложениям, часть протоколов недоступна'**
+  /// **'Часть протоколов недоступна, смена узла может прервать отдельные соединения'**
   String get settingsTunnelCoreShoesHint;
+
+  /// No description provided for @settingsTunnelCoreShoesDesktopHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите режим «Весь трафик», отключите раздельные правила и переподключитесь.'**
+  String get settingsTunnelCoreShoesDesktopHint;
 
   /// No description provided for @settingsTunnelCoreRestartNeeded.
   ///

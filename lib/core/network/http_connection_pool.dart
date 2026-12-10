@@ -45,7 +45,11 @@ final class HttpConnectionPool {
         ..idleTimeout = NetworkConstants.idleTimeout
         ..maxConnectionsPerHost = NetworkConstants.maxConnectionsPerHost
         // gzip-ответы (подписки, правила) распаковываются автоматически.
-        ..autoUncompress = true,
+        ..autoUncompress = true
+        ..findProxy = (uri) {
+          if (uri.scheme == 'http' && uri.host == '127.0.0.1') return 'DIRECT';
+          return HttpClient.findProxyFromEnvironment(uri);
+        },
     );
 
     // Логирование только в debug и без URL/заголовков/токенов запроса:

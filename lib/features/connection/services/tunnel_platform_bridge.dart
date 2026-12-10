@@ -95,24 +95,27 @@ class TunnelPlatformBridge {
     return events;
   }
 
-  /// Переводит нативный слой в блокировку Kill Switch или закрывает мёртвый TUN.
-  Future<void> engageKillSwitch() async {
+  /// Устанавливает блокировку и сохраняет действующий маршрут при отказе ОС.
+  Future<void> engageKillSwitch({String? failureReason}) async {
     final channel = _channel;
-    var held = _isMock;
-    if (!held && channel != null && channel.supportsPostCrashKillSwitch) {
-      held = await channel.enterKillSwitchHold();
-    }
+    final canHold = (channel?.supportsPostCrashKillSwitch ?? false) ||
+        _status.isKillSwitchHold;
+    final held = _isMock ||
+        (channel != null && canHold && await channel.enterKillSwitchHold());
     _resetAppliedConfig();
     _clearMetricsAndRelays();
-    if (!held) {
-      if (!_isMock && channel != null) {
-        await _status.disconnectPreservingError(channel.disconnect);
-      } else {
-        _status.set(ConnectionState.error);
-      }
+    if (held) {
+      _status.engageKillSwitch();
+    } else if (canHold) {
+      _status
+          .handleNativeError(DiagnosticsConstants.killSwitchUnavailableError);
       return;
+    } else if (channel != null) {
+      await _status.disconnectPreservingError(channel.disconnect);
+    } else {
+      _status.set(ConnectionState.error);
     }
-    _status.engageKillSwitch();
+    if (failureReason != null) _status.handleNativeError(failureReason);
   }
 
   bool get _canArmKillSwitchNow =>
@@ -124,7 +127,19 @@ class TunnelPlatformBridge {
     final channel = _channel;
     if (_isMock || channel == null) return;
     if (enabled && !_canArmKillSwitchNow) return;
-    await channel.setKillSwitch(enabled);
+    await _applyKillSwitch(channel, enabled);
+  }
+
+  Future<void> _applyKillSwitch(VpnMethodChannel channel, bool enabled) async {
+    final needsConfirmation =
+        channel.supportsPostCrashKillSwitch || _status.isKillSwitchHold;
+    final applied = await channel.setKillSwitch(enabled);
+    if (!applied && needsConfirmation) {
+      throw const VpnChannelException(
+        'VPN service did not apply the Kill Switch setting',
+        code: 'KILL_SWITCH_CHANGE_FAILED',
+      );
+    }
   }
 
   /// Применяет переключение Kill Switch из настроек (при снятии очищает error).
@@ -136,8 +151,9 @@ class TunnelPlatformBridge {
     if (enabled && !_canArmKillSwitchNow) {
       return;
     }
-    await channel.setKillSwitch(enabled);
-    if (!enabled && _status.current == ConnectionState.error) {
+    final wasHolding = _status.isKillSwitchHold;
+    await _applyKillSwitch(channel, enabled);
+    if (!enabled && wasHolding && _status.current == ConnectionState.error) {
       try {
         await channel.disconnect();
       } on VpnChannelException catch (e) {
@@ -169,10 +185,12 @@ class TunnelPlatformBridge {
   Future<void> handleChannelsExhausted(bool killSwitchEnabled) async {
     if (_status.current == ConnectionState.disconnected) return;
     if (killSwitchEnabled) {
-      await engageKillSwitch();
-    } else {
-      await abortDeadTunnel();
+      await engageKillSwitch(
+        failureReason: DiagnosticsConstants.channelsExhaustedError,
+      );
+      return;
     }
+    await abortDeadTunnel();
     _status.handleNativeError(DiagnosticsConstants.channelsExhaustedError);
   }
 
@@ -183,6 +201,7 @@ class TunnelPlatformBridge {
       (error is VpnChannelException &&
           const {
             'VPN_CORE_UNAVAILABLE',
+            DiagnosticsConstants.windowsCoreIntegrityError,
             'VPN_ELEVATION_REQUIRED',
             'PERMISSION_DENIED',
             'VPN_PERMISSION_DENIED',

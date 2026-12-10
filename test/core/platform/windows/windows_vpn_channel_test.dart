@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/core/platform/windows/clash_api_client.dart';
 import 'package:fetu/core/platform/windows/windows_core_process.dart';
@@ -126,6 +127,59 @@ void main() {
       ),
     );
     expect(started, isEmpty);
+  });
+
+  test('connect сохраняет код ошибки целостности ядра', () async {
+    final guarded = WindowsVpnChannel(
+      locateCore: () => core,
+      isElevated: () => true,
+      startProcess: (exe, args) async => throw const VpnChannelException(
+        'Core integrity verification failed',
+        code: DiagnosticsConstants.windowsCoreIntegrityError,
+      ),
+      pickPort: () async => 19090,
+    );
+    addTearDown(guarded.dispose);
+
+    await expectLater(
+      guarded.connect(config),
+      throwsA(
+        isA<VpnChannelException>()
+            .having((e) => e.code, 'code', 'VPN_CORE_INTEGRITY_FAILED'),
+      ),
+    );
+    expect(guarded.hasLiveProcess, isFalse);
+    expect(await guarded.getStatus(), NativeVpnStatus.error);
+  });
+
+  test('reload сохраняет код ошибки целостности и текущий процесс', () async {
+    final guarded = WindowsVpnChannel(
+      locateCore: () => core,
+      isElevated: () => true,
+      startProcess: (exe, args) async {
+        final process = _FakeProcess(started.length + 1);
+        started.add(process);
+        return process;
+      },
+      checkConfig: (exe, raw) async => throw const VpnChannelException(
+        'Core integrity verification failed',
+        code: DiagnosticsConstants.windowsCoreIntegrityError,
+      ),
+      clashFactory: (port, secret) => _FakeClash(() => ready, () => totals),
+      pickPort: () async => 19090,
+    );
+    addTearDown(guarded.dispose);
+    await guarded.connect(config);
+
+    await expectLater(
+      guarded.reloadConfig(config),
+      throwsA(
+        isA<VpnChannelException>()
+            .having((e) => e.code, 'code', 'VPN_CORE_INTEGRITY_FAILED'),
+      ),
+    );
+    expect(started.single.killed, isFalse);
+    expect(await guarded.getStatus(), NativeVpnStatus.connected);
   });
 
   test('повторный connect отклоняется', () async {

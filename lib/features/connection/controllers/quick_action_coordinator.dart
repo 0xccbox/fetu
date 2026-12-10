@@ -23,15 +23,18 @@ class QuickActionCoordinator {
     required AndroidShellChannel shell,
     required HomeSelectionController selection,
     required ProvidersController providers,
+    Future<bool> Function()? confirmConnection,
     Duration readyTimeout = NotificationConstants.quickActionReadyTimeout,
   })  : _shell = shell,
         _selection = selection,
         _providers = providers,
+        _confirmConnection = confirmConnection,
         _readyTimeout = readyTimeout;
 
   final AndroidShellChannel _shell;
   final HomeSelectionController _selection;
   final ProvidersController _providers;
+  final Future<bool> Function()? _confirmConnection;
   final Duration _readyTimeout;
 
   StreamSubscription<String>? _subscription;
@@ -52,7 +55,9 @@ class QuickActionCoordinator {
       if (name == NotificationConstants.quickActionConnect) {
         await _waitUntilReady();
         if (_disposed) return;
-        success = await _selection.quickConnect();
+        success = await _selection.quickConnect(
+          confirmConnection: _confirmConnection,
+        );
       } else if (name == NotificationConstants.quickActionAuto) {
         await _waitUntilReady();
         if (_disposed) return;

@@ -24,14 +24,24 @@ class HomeQuickActions {
     required SubscriptionNode? Function() resolveNode,
     required Future<void> Function(SubscriptionNode node) connectTo,
     required bool Function() isDisposed,
+    Future<bool> Function()? confirmConnection,
     Duration settleTimeout = NotificationConstants.quickActionConnectTimeout,
   }) async {
     if (connection.state.isActive) return true;
     if (connection.state.isTransitioning) {
       return waitForSettle(settleTimeout, isDisposed: isDisposed);
     }
-    final node = resolveNode();
+    var node = resolveNode();
     if (node == null) return false;
+    if (confirmConnection != null) {
+      if (!await confirmConnection() || isDisposed()) return false;
+      if (connection.state.isActive) return true;
+      if (connection.state.isTransitioning) {
+        return waitForSettle(settleTimeout, isDisposed: isDisposed);
+      }
+      node = resolveNode();
+      if (node == null) return false;
+    }
     await connectTo(node);
     if (!isDisposed() && connection.state.isTransitioning) {
       return waitForSettle(settleTimeout, isDisposed: isDisposed);

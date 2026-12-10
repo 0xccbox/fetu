@@ -247,19 +247,22 @@ class VpnMethodChannel {
     }
   }
 
-  /// Проверяет наличие экспериментального ядра для архитектуры устройства.
-  static Future<bool> isTunnelCoreAvailable(String coreName) async {
+  /// Проверяет наличие второго ядра для архитектуры устройства.
+  ///
+  /// `null` — узнать не удалось (сбой канала, нет ответа за
+  /// [ProtocolConstants.coreAvailabilityTimeout]). Это не «ядра нет»:
+  /// вызывающий код обязан повторить проверку, а не прятать выбор молча.
+  static Future<bool?> isTunnelCoreAvailable(String coreName) async {
     try {
       return await _channel.invokeMethod<bool>('isTunnelCoreAvailable', {
-            'core': coreName,
-          }).timeout(ProtocolConstants.nativeConnectTimeout) ??
-          false;
+        'core': coreName,
+      }).timeout(ProtocolConstants.coreAvailabilityTimeout);
     } on PlatformException {
-      return false;
+      return null;
     } on MissingPluginException {
-      return false;
+      return null;
     } on TimeoutException {
-      return false;
+      return null;
     }
   }
 

@@ -6,6 +6,7 @@ library;
 import 'package:meta/meta.dart';
 
 import '../../connection/models/server_node.dart';
+import '../services/subscription_url_policy.dart';
 import 'provider_cabinet.dart';
 import 'subscription_branding.dart';
 import 'subscription_cascade.dart';
@@ -370,21 +371,16 @@ class Subscription {
     return _urlListFrom(raw);
   }
 
-  /// Приводит список строк к списку http(s)-адресов без дублей и мусора.
+  /// Приводит список строк к списку HTTPS-адресов без дублей и мусора.
   static List<Uri> _urlListFrom(Object? raw) {
     if (raw is! List) return const <Uri>[];
     final result = <Uri>[];
     final seen = <String>{};
     for (final item in raw) {
       if (item is! String) continue;
-      final trimmed = item.trim();
-      final uri = Uri.tryParse(trimmed);
-      if (uri == null ||
-          !uri.hasScheme ||
-          (uri.scheme != 'https' && uri.scheme != 'http') ||
-          uri.host.isEmpty) {
-        continue;
-      }
+      final uri =
+          SubscriptionUrlPolicy.parse(item.trim(), allowHttpInDebug: false);
+      if (uri == null) continue;
       if (seen.add(uri.toString())) {
         result.add(uri);
       }

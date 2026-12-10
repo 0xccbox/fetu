@@ -7,7 +7,7 @@ abstract final class ServiceConstants {
   static const String dirOverrideEnv = 'FETU_SERVICE_DIR';
 
   /// Каталог данных службы на Windows (в `%ProgramData%`).
-  static const String windowsDirName = 'Fetu';
+  static const String windowsDirName = 'FetuVpnService';
 
   /// Каталог данных службы на Linux.
   static const String linuxDir = '/var/lib/fetu';

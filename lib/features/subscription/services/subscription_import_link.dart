@@ -28,11 +28,17 @@ abstract final class SubscriptionImportLink {
     final uri = Uri.tryParse(VpnSubscriptionUrl.sanitizeUrl(raw));
     if (uri == null ||
         uri.scheme.toLowerCase() != scheme ||
-        uri.host.toLowerCase() != host) {
+        uri.host.toLowerCase() != host ||
+        uri.authority.contains('@') ||
+        uri.hasPort) {
       return null;
     }
-    final url =
-        VpnSubscriptionUrl.sanitizeUrl(uri.queryParameters['url'] ?? '');
-    return url.isNotEmpty && SubscriptionUrlPolicy.isAllowed(url) ? url : null;
+    try {
+      final url =
+          VpnSubscriptionUrl.sanitizeUrl(uri.queryParameters['url'] ?? '');
+      return SubscriptionUrlPolicy.isSecureHttps(url) ? url : null;
+    } on FormatException {
+      return null;
+    }
   }
 }

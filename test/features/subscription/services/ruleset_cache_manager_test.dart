@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
@@ -151,15 +152,20 @@ void main() {
       final warm = manager();
       await warm.fetch(id: 'test', url: 'https://u');
 
-      expect((await warm.cachedSet('test'))?.bytes, bytesOf([5]));
+      expect(
+        (await warm.cachedSet('test', url: 'https://u'))?.bytes,
+        bytesOf([5]),
+      );
 
-      await warm.invalidate('test');
-      expect(await warm.cachedSet('test'), isNull);
+      await warm.invalidate('test', url: 'https://u');
+      expect(await warm.cachedSet('test', url: 'https://u'), isNull);
     });
 
     test('битый кэш в хранилище не ломает менеджер', () async {
       await storage.write(
-        key: RuleSetCacheManager.storageKeyFor('broken'),
+        key: RuleSetCacheManager.storageKeyFor(
+          RuleSetCacheManager.cacheKeyFor('broken', Uri.parse('https://u')),
+        ),
         value: 'not-json',
       );
       fetcherImpl = (url, etag) async => RuleSetDownload(
@@ -172,6 +178,84 @@ void main() {
 
       expect(result.status, RuleSetFetchStatus.updated);
       expect(result.ruleSet!.bytes, bytesOf([8]));
+    });
+
+    test('304 и LKG не обходят новый хеш или уменьшенный лимит', () async {
+      final data = Uint8List(2 * 1024);
+      fetcherImpl = (_, __) async =>
+          RuleSetDownload(statusCode: 200, bytes: data, etag: 'old');
+      final cache = manager();
+      const url = 'https://cdn.example/rules.srs';
+      await cache.fetch(id: 'rules', url: url, maxSizeKb: 2);
+
+      final futureSha = crypto.sha256.convert([1]).toString();
+      fetcherImpl = (_, etag) async {
+        expect(etag, isNull);
+        return const RuleSetDownload(statusCode: 304);
+      };
+      final wrongHash =
+          await cache.fetch(id: 'rules', url: url, expectedSha256: futureSha);
+      final tooLarge = await cache.fetch(id: 'rules', url: url, maxSizeKb: 1);
+      expect(wrongHash.status, RuleSetFetchStatus.failed);
+      expect(tooLarge.status, RuleSetFetchStatus.failed);
+      fetcherImpl = (_, etag) async {
+        expect(etag, isNull);
+        return null;
+      };
+      expect(
+        (await cache.fetch(id: 'rules', url: url, maxSizeKb: 1)).ruleSet,
+        isNull,
+      );
+    });
+
+    test('ETag закреплён за зеркалом, а LKG требует сохранённый источник',
+        () async {
+      const primary = 'https://primary.example/rules.srs';
+      const mirror = 'https://mirror.example/rules.srs';
+      final cache = manager();
+      fetcherImpl = (url, _) async => url == primary
+          ? null
+          : RuleSetDownload(
+              statusCode: 200,
+              bytes: bytesOf([1]),
+              etag: 'mirror',
+            );
+      await cache.fetch(id: 'r', url: primary, backupUrls: [mirror]);
+      fetcherImpl = (url, etag) async {
+        if (url == primary) {
+          expect(etag, isNull);
+          return const RuleSetDownload(statusCode: 304);
+        }
+        expect(etag, 'mirror');
+        return const RuleSetDownload(statusCode: 304);
+      };
+      final current =
+          await cache.fetch(id: 'r', url: primary, backupUrls: [mirror]);
+      expect(current.status, RuleSetFetchStatus.notModified);
+      expect(current.usedMirrorIndex, 1);
+      expect(
+        (await cache.fetch(id: 'r', url: primary)).status,
+        RuleSetFetchStatus.failed,
+      );
+    });
+
+    test('legacy Base64 восстанавливается по ожидаемому хешу файла', () async {
+      const id = 'legacy-base64';
+      const url = 'https://cdn.example/legacy.srs';
+      final bytes = bytesOf([5, 8, 13]);
+      await storage.write(
+        key: RuleSetCacheManager.storageKeyFor(id),
+        value: jsonEncode({'data': base64Encode(bytes), 'etag': 'old'}),
+      );
+      final cache = manager();
+      final result = await cache.fetch(
+        id: id,
+        url: url,
+        expectedSha256: crypto.sha256.convert(bytes).toString(),
+      );
+      expect(result.status, RuleSetFetchStatus.lkgFallback);
+      expect(result.ruleSet!.bytes, bytes);
+      expect(result.ruleSet!.etag, isEmpty);
     });
 
     test('iOS лимит жёстко ограничивает размер .srs до 2048 КБ', () {

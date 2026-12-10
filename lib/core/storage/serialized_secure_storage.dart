@@ -19,17 +19,22 @@ final class SerializedSecureStorage implements KeyValueStorage {
 
   /// Выполняет группу операций без параллельного доступа к платформенному файлу.
   Future<T> run<T>(Future<T> Function(FlutterSecureStorage) operation) {
-    final done = Completer<void>();
-    final previous = _tail;
-    _tail = done.future;
-    return previous
-        .catchError((Object _) {})
-        .then((_) => operation(_storage).timeout(_operationTimeout))
-        .whenComplete(() {
-      if (!done.isCompleted) {
-        done.complete();
+    var expired = false;
+    final running = _tail.then((_) {
+      if (expired) {
+        throw TimeoutException('Secure storage is busy', _operationTimeout);
       }
+      return operation(_storage);
     });
+    // A platform invocation can still be running after the caller times out.
+    _tail = running.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return running.timeout(
+      _operationTimeout,
+      onTimeout: () {
+        expired = true;
+        throw TimeoutException('Secure storage timed out', _operationTimeout);
+      },
+    );
   }
 
   @override

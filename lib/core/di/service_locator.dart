@@ -15,8 +15,10 @@ import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/platform/desktop_shell_channel.dart';
+import 'package:fetu/core/platform/service/service_vpn_channel.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
+import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
@@ -60,6 +62,9 @@ Future<void> setupDependencies() async {
   final hiveStorage = HiveStorage();
   await hiveStorage.init();
   sl.registerLazySingleton<KeyValueStorage>(() => hiveStorage);
+  final dataDisclosures = DataDisclosurePreferences(hiveStorage);
+  await dataDisclosures.initialize();
+  sl.registerSingleton<DataDisclosurePreferences>(dataDisclosures);
 
   // 1.5–6. Параллельная инициализация независимых контроллеров и хранилищ.
   final nodeProtocolPreferences = NodeProtocolPreferenceController(
@@ -74,9 +79,14 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<SerializedSecureStorage>(() => secureStorage);
   final settingsController = SettingsController(
     service: SettingsService(storage: sl<KeyValueStorage>()),
-    checkTunnelCoreAvailability: () async =>
-        TunnelCore.isSwitchable &&
-        await VpnMethodChannel.isTunnelCoreAvailable(TunnelCore.shoes.name),
+    checkTunnelCoreAvailability: () async {
+      if (!TunnelCore.isSupportedPlatform) return false;
+      if (TunnelCore.isShoesDesktopPlatform) {
+        final channel = defaultVpnChannel();
+        return channel is ServiceVpnChannel && await channel.isShoesAvailable();
+      }
+      return VpnMethodChannel.isTunnelCoreAvailable(TunnelCore.shoes.name);
+    },
     onKillSwitchApplied: (enabled) => sl.isRegistered<VpnConnectionService>()
         ? sl<VpnConnectionService>().setKillSwitchEnabled(enabled)
         : Future<void>.value(),
@@ -283,6 +293,8 @@ Future<void> setupDependencies() async {
       protocolPreferences: sl<NodeProtocolPreferenceController>(),
       roaming: sl<NetworkRoamingController>(),
       settings: sl<SettingsController>(),
+      canStart: () =>
+          !Platform.isAndroid || dataDisclosures.isAccepted(DataDisclosure.vpn),
     ),
   );
   sl.registerLazySingleton<AppUpdateController>(AppUpdateController.new);

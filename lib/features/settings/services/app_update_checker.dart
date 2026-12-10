@@ -1,10 +1,13 @@
 /// Проверка новых версий Fetu через официальный GitHub Releases API.
 library;
 
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/network/bounded_body_reader.dart';
 import '../../../core/network/http_connection_pool.dart';
 import '../../../core/utils/app_version.dart';
 
@@ -82,19 +85,7 @@ class AppUpdateChecker {
       if (_fetchJson != null) {
         data = await _fetchJson(apiUrl);
       } else {
-        final response = await _client.get<Object?>(
-          apiUrl,
-          options: Options(
-            headers: const {
-              'Accept': 'application/vnd.github+json',
-              'X-GitHub-Api-Version': '2022-11-28',
-            },
-            sendTimeout: AppConstants.updateCheckTimeout,
-            receiveTimeout: AppConstants.updateCheckTimeout,
-            responseType: ResponseType.json,
-          ),
-        );
-        data = response.data;
+        data = await _fetchReleaseMetadata(apiUrl);
       }
       if (data is! Map<Object?, Object?>) {
         return AppUpdateCheckResult(
@@ -114,7 +105,8 @@ class AppUpdateChecker {
       final current = _currentVersionProvider();
       final hasUpdate =
           AppVersionResolver.isNewerVersion(current, latestVersion);
-      final safeUrl = _safeReleaseUrl(data['html_url'] as String?);
+      final safeUrl =
+          _safeReleaseUrl(data['html_url'] as String?, latestVersion);
       return AppUpdateCheckResult(
         status:
             hasUpdate ? AppUpdateStatus.available : AppUpdateStatus.upToDate,
@@ -130,24 +122,50 @@ class AppUpdateChecker {
     }
   }
 
-  static String? _normalizeTag(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return null;
-    final clean = (trimmed.startsWith('v') || trimmed.startsWith('V'))
-        ? trimmed.substring(1).trim()
-        : trimmed;
-    return clean.isEmpty ? null : clean;
+  Future<Object?> _fetchReleaseMetadata(String apiUrl) async {
+    final cancel = CancelToken();
+    try {
+      final response = await _client.get<ResponseBody>(
+        apiUrl,
+        cancelToken: cancel,
+        options: Options(
+          headers: const {
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+          },
+          followRedirects: false,
+          sendTimeout: AppConstants.updateCheckTimeout,
+          receiveTimeout: AppConstants.updateCheckTimeout,
+          responseType: ResponseType.stream,
+        ),
+      );
+      final stream = response.data;
+      if (stream == null) return null;
+      final bytes = await readBoundedBody(
+        stream,
+        AppConstants.updateResponseMaxBytes,
+      ).timeout(AppConstants.updateCheckTimeout);
+      return jsonDecode(utf8.decode(bytes));
+    } finally {
+      cancel.cancel();
+    }
   }
 
-  static String _safeReleaseUrl(String? raw) {
-    final candidate = raw?.trim();
-    if (candidate == null || candidate.isEmpty) {
-      return AppConstants.latestReleaseWebUrl;
-    }
-    final uri = Uri.tryParse(candidate);
+  static final _versionPattern = RegExp(r'^v?(\d+\.\d+\.\d+)$');
+
+  static String? _normalizeTag(String raw) =>
+      _versionPattern.firstMatch(raw.trim())?.group(1);
+
+  static String _safeReleaseUrl(String? raw, String version) {
+    final uri = Uri.tryParse(raw?.trim() ?? '');
     if (uri == null ||
-        uri.scheme != 'https' ||
-        uri.host.toLowerCase() != 'github.com') {
+        !uri.isScheme('https') ||
+        uri.host != 'github.com' ||
+        uri.port != 443 ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        uri.path != '/0xccbox/fetu/releases/tag/v$version') {
       return AppConstants.latestReleaseWebUrl;
     }
     return uri.toString();

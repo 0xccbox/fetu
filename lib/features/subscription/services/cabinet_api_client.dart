@@ -1,8 +1,7 @@
 /// Клиент Cabinet API: управление устройствами аккаунта у провайдера.
 ///
 /// Безопасность:
-///  * адрес API обязан быть на домене самой подписки — токен пользователя
-///    никогда не уходит на чужой сайт (`SafeLinkPolicy.trustedApiBase`);
+///  * адрес API обязан совпадать с источником подписки по схеме, хосту и порту;
 ///  * только `https`, редиректы запрещены (иначе токен «утёк» бы по `Location`);
 ///  * размер ответа и число устройств ограничены, ответ разбирается защитно;
 ///  * к URL, имени и токену ничего не пишется в логи (правило 16);
@@ -15,11 +14,13 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import '../../../core/constants/cabinet_constants.dart';
-import '../../../core/network/http_connection_pool.dart';
+import '../../../core/network/bounded_body_reader.dart';
 import '../../../core/security/safe_link_policy.dart';
 import '../models/cabinet_api_config.dart';
 import '../models/cabinet_device.dart';
 import '../models/cabinet_text.dart';
+import 'cabinet_http_transport.dart';
+import 'subscription_url_policy.dart';
 
 /// Причина отказа Cabinet API.
 enum CabinetApiFailure {
@@ -64,27 +65,41 @@ typedef CabinetHttp = Future<Response<String>> Function(
 
 /// Проверенное подключение к Cabinet API.
 class CabinetApiClient {
-  CabinetApiClient._(this._base, this._token, this._trustedHosts, this._http);
+  CabinetApiClient._(this._base, this._token, this._origin, this._http);
 
   /// Создаёт клиент или возвращает `null`, если API нельзя использовать.
-  ///
-  /// [subscriptionUrl] и [fallbackUrls] — адреса, с которых пользователь сам
-  /// получил подписку: только их домены считаются доверенными.
   static CabinetApiClient? create({
     required CabinetApiConfig? config,
     required String? subscriptionUrl,
-    List<String> fallbackUrls = const <String>[],
     CabinetHttp? http,
   }) {
     if (config == null || subscriptionUrl == null) return null;
-    final hosts = trustedHostsOf([subscriptionUrl, ...fallbackUrls]);
-    final base = SafeLinkPolicy.trustedApiBase(
-      config.baseUrl,
-      trustedHosts: hosts,
+    final subscription = SubscriptionUrlPolicy.parse(
+      subscriptionUrl,
+      allowHttpInDebug: false,
     );
+    final link = SafeLinkPolicy.evaluate(config.baseUrl);
+    if (subscription == null || link == null || link.isInternational) {
+      return null;
+    }
+    final base = SubscriptionUrlPolicy.parse(
+      link.uri.toString(),
+      allowHttpInDebug: false,
+    );
+    if (base == null ||
+        base.origin != subscription.origin ||
+        base.hasQuery ||
+        base.hasFragment) {
+      return null;
+    }
     final token = config.token ?? tokenFromUrl(subscriptionUrl);
-    if (base == null || token == null) return null;
-    return CabinetApiClient._(base, token, hosts, http ?? _defaultHttp);
+    if (token == null) return null;
+    return CabinetApiClient._(
+      base,
+      token,
+      subscription.origin,
+      http ?? requestCabinetApi,
+    );
   }
 
   /// Хосты доверенных адресов.
@@ -96,7 +111,7 @@ class CabinetApiClient {
 
   /// Токен из ссылки подписки: `?token=…` либо последний сегмент пути.
   static String? tokenFromUrl(String url) {
-    final uri = Uri.tryParse(url);
+    final uri = SubscriptionUrlPolicy.parse(url, allowHttpInDebug: false);
     if (uri == null) return null;
     final fromQuery = uri.queryParameters['token'];
     final candidate = fromQuery != null && fromQuery.isNotEmpty
@@ -112,7 +127,7 @@ class CabinetApiClient {
 
   final Uri _base;
   final String _token;
-  final List<String> _trustedHosts;
+  final String _origin;
   final CabinetHttp _http;
 
   /// Список устройств.
@@ -160,15 +175,14 @@ class CabinetApiClient {
           'replace_device_id': _segment(replaceDeviceId),
       },
     );
-    final link = SafeLinkPolicy.evaluate(
-      json['subscription_url'],
-      trustedHosts: _trustedHosts,
-    );
-    // Ссылка нового устройства должна вести на тот же сайт, что и подписка.
-    if (link == null || link.needsConfirmation) {
+    final raw = json['subscription_url'];
+    final uri = raw is String
+        ? SubscriptionUrlPolicy.parse(raw, allowHttpInDebug: false)
+        : null;
+    if (uri == null || uri.origin != _origin) {
       throw const CabinetApiException(CabinetApiFailure.invalidResponse);
     }
-    return link.uri.toString();
+    return uri.toString();
   }
 
   static String _segment(String id) {
@@ -198,10 +212,17 @@ class CabinetApiClient {
       );
     } on DioException {
       throw const CabinetApiException(CabinetApiFailure.unavailable);
+    } on ResponseTooLargeException {
+      throw const CabinetApiException(CabinetApiFailure.invalidResponse);
+    } on FormatException {
+      throw const CabinetApiException(CabinetApiFailure.invalidResponse);
     }
     final status = response.statusCode ?? 0;
+    if (status >= 300 && status < 400) {
+      throw const CabinetApiException(CabinetApiFailure.unavailable);
+    }
     final data = response.data ?? '';
-    if (data.length > CabinetConstants.maxApiResponseBytes) {
+    if (utf8.encode(data).length > CabinetConstants.maxApiResponseBytes) {
       throw const CabinetApiException(CabinetApiFailure.invalidResponse);
     }
     final json = _asMap(data);
@@ -230,29 +251,4 @@ class CabinetApiClient {
     }
     return const <String, dynamic>{};
   }
-
-  static Future<Response<String>> _defaultHttp(
-    String method,
-    Uri url,
-    Map<String, String> headers,
-    Object? body,
-  ) =>
-      HttpConnectionPool.instance.client.requestUri<String>(
-        url,
-        data: body == null ? null : jsonEncode(body),
-        options: Options(
-          method: method,
-          headers: {
-            ...headers,
-            if (body != null) 'Content-Type': 'application/json',
-          },
-          responseType: ResponseType.plain,
-          followRedirects: false,
-          maxRedirects: 0,
-          connectTimeout: CabinetConstants.apiTimeout,
-          receiveTimeout: CabinetConstants.apiTimeout,
-          sendTimeout: CabinetConstants.apiTimeout,
-          validateStatus: (status) => status != null && status < 500,
-        ),
-      );
 }

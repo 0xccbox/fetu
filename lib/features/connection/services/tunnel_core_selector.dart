@@ -1,7 +1,8 @@
 /// Единственная точка выбора ядра туннеля.
 ///
-/// sing-box работает по умолчанию. Выбор shoes доступен в экспериментальной
-/// сборке Android после проверки библиотеки и применяется при подключении.
+/// sing-box работает по умолчанию. Выбор shoes доступен, когда Android
+/// подтвердил загрузку библиотеки или desktop-служба объявила поддержку shoes.
+/// Выбор применяется при следующем подключении.
 library;
 
 import '../models/tunnel_core.dart';
@@ -10,7 +11,7 @@ abstract final class TunnelCoreSelector {
   /// Ядро, если флаг не задан или задан неверно.
   static const TunnelCore defaultCore = TunnelCore.singBox;
 
-  /// Настройка разработчика из хранилища (`null` — не выбрана).
+  /// Выбор пользователя из хранилища (`null` — не выбрана).
   ///
   /// Устанавливается в `core/di`; `core/` не импортирует `features/`.
   static TunnelCore? Function()? overrideProvider;
@@ -20,7 +21,7 @@ abstract final class TunnelCoreSelector {
 
   /// Ядро для следующего подключения.
   static TunnelCore get current =>
-      TunnelCore.isSwitchable && (availabilityProvider?.call() ?? false)
+      TunnelCore.isSupportedPlatform && (availabilityProvider?.call() ?? false)
           ? overrideProvider?.call() ?? defaultCore
           : defaultCore;
 }

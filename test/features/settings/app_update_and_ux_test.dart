@@ -65,6 +65,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('AppVersionResolver & AppUpdateChecker', () {
+    test('fallback version matches the release version', () {
+      final declared = File('pubspec.yaml')
+          .readAsLinesSync()
+          .firstWhere((line) => line.startsWith('version:'));
+      expect(
+        declared.split(':').last.trim().split('+').first,
+        AppConstants.appVersion,
+      );
+    });
+
     test('isNewerVersion compares semver cleanly', () {
       expect(AppVersionResolver.isNewerVersion('1.0.5', 'v1.0.6'), isTrue);
       expect(AppVersionResolver.isNewerVersion('1.0.5+8', 'v1.0.5'), isFalse);
@@ -88,6 +98,20 @@ void main() {
 
       expect(result.status, AppUpdateStatus.available);
       expect(result.latestVersion, '1.2.0');
+      expect(result.releaseUrl, AppConstants.latestReleaseWebUrl);
+    });
+
+    test('AppUpdateChecker accepts only releases from the Fetu repository',
+        () async {
+      final checker = AppUpdateChecker(
+        currentVersionProvider: () => '1.0.5',
+        fetchJson: (_) async => {
+          'tag_name': 'v1.2.0',
+          'html_url': 'https://github.com/another/project/releases/tag/v1.2.0',
+        },
+      );
+
+      final result = await checker.checkLatest();
       expect(result.releaseUrl, AppConstants.latestReleaseWebUrl);
     });
 
@@ -208,12 +232,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('settingsController (FormatException)'),
+        find.textContaining('settingsController'),
         findsAtLeast(1),
       );
       expect(
-        find.textContaining('[native] error: core route fail [ip]'),
+        find.textContaining('[native] core_error'),
         findsOneWidget,
+      );
+      expect(
+        diag.formattedLogLines.join('\n'),
+        isNot(contains('core route fail')),
       );
     });
   });

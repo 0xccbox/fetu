@@ -258,8 +258,7 @@ void main() {
     test('заголовки из примера разбираются в дашборд', () {
       final md = File('test/fixtures/cabinet/cabinet.panel-headers.md')
           .readAsStringSync();
-      final block =
-          RegExp(r'```http\r?\n([\s\S]*?)```').firstMatch(md)!.group(1)!;
+      final block = RegExp(r'```http\n([\s\S]*?)```').firstMatch(md)!.group(1)!;
       final headers = <String, String>{};
       for (final line in LineSplitter.split(block)) {
         final i = line.indexOf(':');

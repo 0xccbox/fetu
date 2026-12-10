@@ -365,7 +365,7 @@ class WindowsVpnChannel implements VpnMethodChannel {
     _jobGuard?.attach(process.pid);
     _expectedExit = false;
     _process = process;
-    _clash = _clashFactory(port, secret);
+    _clash = _clashFactory(port, secret)..bindToProcess(process.pid);
     unawaited(_logSub?.cancel());
     unawaited(_logLinesSub?.cancel());
     _logSub = process is CoreProcessLogSource

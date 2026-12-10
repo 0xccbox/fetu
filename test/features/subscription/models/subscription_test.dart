@@ -24,6 +24,24 @@ void main() {
       expect(subscription.update?.signaturePublicKey, 'MCowBQYDK2VwAyEA');
     });
 
+    test('точки проверки провайдера принимают HTTPS без userinfo', () {
+      final parsed = Subscription.fromJson({
+        ...minimalSubscription(),
+        'features': const {
+          'health_check_urls': [
+            'http://checks.example/204',
+            'https://checks.example/204',
+          ],
+          'heavy_check_urls': [
+            'https://example@checks.example/test',
+            'https://checks.example/test',
+          ],
+        },
+      });
+      expect(parsed.healthCheckUrls, [Uri.parse('https://checks.example/204')]);
+      expect(parsed.heavyCheckUrls, [Uri.parse('https://checks.example/test')]);
+    });
+
     test('парсит узел: домены, протоколы, бейджи', () {
       final node = subscription.nodes.first;
 

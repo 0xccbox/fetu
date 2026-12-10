@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/settings/models/dns_settings.dart';
@@ -96,6 +98,48 @@ void main() {
       await second.initialize();
 
       expect(second.language, AppLanguageMode.ru);
+    });
+
+    test('Kill Switch отображает включение после подтверждения службы',
+        () async {
+      final received = Completer<bool>();
+      final confirmation = Completer<void>();
+      final controller = SettingsController(
+        service: SettingsService(storage: TestStorage()),
+        onKillSwitchApplied: (enabled) {
+          received.complete(enabled);
+          return confirmation.future;
+        },
+      );
+      addTearDown(controller.dispose);
+      final toggle = controller.setKillSwitch(true);
+
+      expect(await received.future, isTrue);
+      expect(controller.killSwitchEnabled, isFalse);
+      expect(controller.killSwitchChangeInProgress, isTrue);
+      confirmation.complete();
+      await toggle;
+      expect(controller.killSwitchEnabled, isTrue);
+      expect(controller.killSwitchChangeInProgress, isFalse);
+      expect(controller.killSwitchChangeFailed, isFalse);
+    });
+
+    test('при отказе службы сохраняет прежнее значение Kill Switch', () async {
+      final settings = SettingsService(storage: TestStorage());
+      await settings.saveKillSwitch(true);
+      final controller = SettingsController(
+        service: settings,
+        onKillSwitchApplied: (_) async => throw StateError('apply failed'),
+      );
+      addTearDown(controller.dispose);
+      await controller.initialize();
+
+      await controller.setKillSwitch(false);
+
+      expect(controller.killSwitchEnabled, isTrue);
+      expect(await settings.loadKillSwitch(), isTrue);
+      expect(controller.killSwitchChangeFailed, isTrue);
+      expect(controller.killSwitchChangeInProgress, isFalse);
     });
 
     test('DNS: сбой применения не отменяет сохранённую настройку', () async {

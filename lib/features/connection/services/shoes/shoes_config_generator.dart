@@ -1,14 +1,18 @@
-/// Генератор конфигурации shoes (YAML) для поддерживаемых протоколов.
+/// Генератор конфигурации shoes для поддерживаемых протоколов.
 ///
-/// Конфиг — список записей shoes: DNS-резолверы, TUN-запись и клиентская
-/// группа (цепочка узлов). Передаётся в ядро строкой через память
-/// (`load_config_str`) — инвариант №5 выполняется автоматически.
+/// Android получает YAML для нативной библиотеки, desktop — JSON для службы.
+/// Оба формата передают настройки ядра строкой через память.
 ///
 /// Неподдерживаемые ядром протоколы (AmneziaWG, Mieru, WireGuard) и
 /// транспорты отбрасываются [ConfigGenerationException] — тот же тип, что у
 /// sing-box, поэтому failover и `canGenerate` работают без изменений.
 library;
 
+import 'dart:convert';
+import 'dart:io' show InternetAddress, InternetAddressType;
+
+import '../../../settings/models/dns_settings.dart';
+import '../../../split_tunnel/models/routing_mode.dart';
 import '../../../split_tunnel/models/routing_snapshot.dart';
 import '../../../split_tunnel/models/split_rule.dart';
 import '../../models/local_rule_set_ref.dart';
@@ -50,19 +54,9 @@ abstract final class ShoesConfigGenerator {
     ServerNode? relayNode,
     int? tunMtu,
   }) {
-    if (relayNode != null &&
-        (node.protocol == ProtocolType.hysteria2 ||
-            node.protocol == ProtocolType.tuic)) {
-      throw ConfigGenerationException(
-        'Shoes supports ${node.protocol.name} only as the first hop',
-        protocol: node.protocol,
-      );
-    }
+    _validateChain(node, relayNode);
     final dns = ShoesRoutingBuilder.buildDns(routing: routing);
-    final chain = <Map<String, dynamic>>[
-      if (relayNode != null) ShoesTransportBuilder.build(relayNode),
-      ShoesTransportBuilder.build(node),
-    ];
+    final chain = _buildChain(node, relayNode);
     final config = <Map<String, dynamic>>[
       ShoesRoutingBuilder.buildTun(
         dns: dns.config,
@@ -82,5 +76,110 @@ abstract final class ShoesConfigGenerator {
       if (dns.bootstrapGroup case final bootstrap?) bootstrap,
     ];
     return ShoesYaml.encode(config);
+  }
+
+  /// Генерирует профиль shoes для системной службы Windows и Linux.
+  static String generateDesktop(
+    ServerNode node, {
+    List<SplitRule> splitRules = const <SplitRule>[],
+    List<LocalRuleSetRef> ruleSets = const <LocalRuleSetRef>[],
+    RoutingSnapshot? routing,
+    ServerNode? relayNode,
+  }) {
+    _validateChain(node, relayNode);
+    _validateDesktopRouting(routing, splitRules, ruleSets);
+    final primary = routing?.primaryDns ?? DnsEndpoint.defaultPrimary;
+    final backup = routing?.fallbackDns ??
+        (primary.rawAddress == DnsEndpoint.defaultFallback.rawAddress
+            ? DnsEndpoint.defaultPrimary
+            : DnsEndpoint.defaultFallback);
+    final ipv6 = routing?.ipv6Enabled ?? false;
+    return jsonEncode({
+      'chain': _buildChain(node, relayNode),
+      'primaryDns': _desktopDns(primary, ipv6),
+      if (backup.rawAddress != primary.rawAddress)
+        'backupDns': _desktopDns(backup, ipv6),
+      'ipv6Enabled': ipv6,
+      'strictIsolation': routing?.strictIsolation ?? false,
+      'blockStun': routing?.blockStun ?? true,
+      'blockStunPorts': routing?.blockStunPorts ?? false,
+    });
+  }
+
+  static void _validateChain(ServerNode node, ServerNode? relayNode) {
+    if (relayNode != null &&
+        (node.protocol == ProtocolType.hysteria2 ||
+            node.protocol == ProtocolType.tuic)) {
+      throw ConfigGenerationException(
+        'Shoes supports ${node.protocol.name} only as the first hop',
+        protocol: node.protocol,
+      );
+    }
+  }
+
+  static List<Map<String, dynamic>> _buildChain(
+    ServerNode node,
+    ServerNode? relayNode,
+  ) =>
+      [
+        if (relayNode != null) ShoesTransportBuilder.build(relayNode),
+        ShoesTransportBuilder.build(node),
+      ];
+
+  static void _validateDesktopRouting(
+    RoutingSnapshot? routing,
+    List<SplitRule> splitRules,
+    List<LocalRuleSetRef> ruleSets,
+  ) {
+    if (routing != null && routing.mode != RoutingMode.global) {
+      throw const ConfigGenerationException(
+        'Shoes on desktop requires global routing.',
+      );
+    }
+    if (splitRules.any((rule) => rule.enabled) ||
+        (routing?.effectiveInlineRules.isNotEmpty ?? false)) {
+      throw const ConfigGenerationException(
+        'Shoes on desktop does not support split-tunnel rules.',
+      );
+    }
+    if (ruleSets.isNotEmpty || (routing?.ruleSets.isNotEmpty ?? false)) {
+      throw const ConfigGenerationException(
+        'Shoes on desktop does not support active .srs rule sets.',
+      );
+    }
+    if (routing?.captiveBypassDomains.isNotEmpty ?? false) {
+      throw const ConfigGenerationException(
+        'Shoes on desktop does not support captive portal bypass.',
+      );
+    }
+  }
+
+  static Map<String, String> _desktopDns(DnsEndpoint endpoint, bool ipv6) {
+    final parsed = DnsEndpoint.tryParse(
+      endpoint.rawAddress,
+      bootstrapIp: endpoint.bootstrapIp,
+    );
+    final uri = parsed == null ? null : Uri.tryParse(parsed.rawAddress);
+    final dialHost = parsed?.bootstrapIp ?? uri?.host;
+    final dialIp = dialHost == null ? null : InternetAddress.tryParse(dialHost);
+    if (parsed == null ||
+        uri == null ||
+        (uri.scheme != 'https' && uri.scheme != 'tls') ||
+        uri.authority.contains('@') ||
+        uri.hasFragment ||
+        (uri.scheme == 'tls' &&
+            (uri.hasQuery || (uri.path.isNotEmpty && uri.path != '/'))) ||
+        (endpoint.bootstrapIp != null && parsed.bootstrapIp == null) ||
+        dialIp == null ||
+        (!ipv6 && dialIp.type == InternetAddressType.IPv6)) {
+      throw const DnsConfigGenerationException(
+        'Shoes DNS on desktop requires https:// or tls:// and an IP address '
+        'reachable with the selected IPv6 settings.',
+      );
+    }
+    return {
+      'url': parsed.rawAddress,
+      if (parsed.bootstrapIp case final ip?) 'bootstrapIp': ip,
+    };
   }
 }

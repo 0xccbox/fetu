@@ -244,7 +244,7 @@ void main() {
       await tester.tap(find.text('Kill Switch'));
       await tester.pumpAndSettle();
       expect(find.text('Блокировка сети без VPN'), findsOneWidget);
-      expect(find.textContaining('реальный IP'), findsOneWidget);
+      expect(find.textContaining('пока работает служба VPN'), findsOneWidget);
 
       await tester.tap(find.text('Блокировка сети без VPN'));
       await tester.pumpAndSettle();

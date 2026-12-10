@@ -61,9 +61,16 @@ class _KillSwitchOptions extends StatelessWidget {
       lockdown = context.watch<SystemLockdownController>();
     } catch (_) {}
     final ksSupported = strict?.isKillSwitchSupported ?? true;
-    final hint = settings.mode == UiExperienceMode.advanced
-        ? l10n.settingsKillSwitchToggleHintAdvanced
-        : l10n.settingsKillSwitchToggleHintSimple;
+    final String hint;
+    if (settings.killSwitchChangeInProgress) {
+      hint = l10n.settingsKillSwitchChangePending;
+    } else if (settings.killSwitchChangeFailed) {
+      hint = l10n.settingsKillSwitchChangeFailed;
+    } else {
+      hint = settings.mode == UiExperienceMode.advanced
+          ? l10n.settingsKillSwitchToggleHintAdvanced
+          : l10n.settingsKillSwitchToggleHintSimple;
+    }
     final system = lockdown?.state;
 
     var cascade = 0;
@@ -75,7 +82,8 @@ class _KillSwitchOptions extends StatelessWidget {
         value: settings.killSwitchEnabled,
         autofocus: true,
         cascadeIndex: cascade++,
-        onChanged: settings.setKillSwitch,
+        onChanged:
+            settings.killSwitchChangeInProgress ? null : settings.setKillSwitch,
       ),
     ];
     if (settings.strictIsolationEnabled) {

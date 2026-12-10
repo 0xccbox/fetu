@@ -55,6 +55,9 @@ class SubscriptionConstants {
   /// Таймаут скачивания `.srs`-набора.
   static const Duration srsDownloadTimeout = Duration(seconds: 15);
 
+  /// Сколько ждать перед показом следующего диалога по внешней ссылке.
+  static const Duration importLinkCooldown = Duration(seconds: 2);
+
   /// Максимальный размер ответа сервера подписки в байтах (защита от OOM).
   static const int subscriptionMaxBodyBytes = 8 * 1024 * 1024;
 
@@ -124,8 +127,8 @@ class SubscriptionConstants {
   /// Максимум байт одного кадра при передаче подписки на ТВ.
   static const int tvShareMaxFrameBytes = 8192;
 
-  /// Максимум байт HTTP-запроса для браузерного режима передачи на экран.
-  static const int tvShareMaxHttpBytes = 16384;
+  /// Максимум одновременных подключений к локальному приёмнику.
+  static const int tvShareMaxClients = 4;
 
   /// Таймаут подключения телефона к локальному приёмнику телевизора.
   static const Duration tvShareConnectTimeout = Duration(seconds: 6);

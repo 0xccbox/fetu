@@ -1,3 +1,4 @@
+import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -29,10 +30,12 @@ Future<bool> showTvSendSubscriptionSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => TvSendSubscriptionSheet(
-      endpoint: endpoint,
-      sender: sender,
-      issuer: issuer,
+    builder: (_) => SensitiveContent(
+      child: TvSendSubscriptionSheet(
+        endpoint: endpoint,
+        sender: sender,
+        issuer: issuer,
+      ),
     ),
   );
   return sent ?? false;

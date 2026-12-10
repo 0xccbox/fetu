@@ -14,6 +14,7 @@ import 'panel_headers_mapper.dart';
 import 'subscription_fetcher.dart';
 import 'subscription_parser.dart';
 import 'subscription_storage_codec.dart';
+import 'subscription_url_policy.dart';
 import 'vpn_subscription_url.dart';
 
 /// Подписка, разобранная из ответа сервера, вместе с итоговыми адресами.
@@ -67,14 +68,15 @@ abstract final class SubscriptionLoadPipeline {
       fetched.panelHeaders,
     );
 
-    final updateUrl = parsed.update?.url.isNotEmpty == true
-        ? VpnSubscriptionUrl.sanitizeUrl(parsed.update!.url)
-        : null;
-    final resolvedUrl = fetched.resolvedUrl.isNotEmpty
-        ? VpnSubscriptionUrl.sanitizeUrl(fetched.resolvedUrl)
-        : null;
-    final subscriptionUrl =
-        fetched.newDomainUrl ?? updateUrl ?? url ?? resolvedUrl;
+    final source = SubscriptionUrlPolicy.parse(url ?? fetched.resolvedUrl);
+    final updateUrl = SubscriptionUrlPolicy.parse(
+      VpnSubscriptionUrl.sanitizeUrl(parsed.update?.url ?? ''),
+      allowHttpInDebug: false,
+    );
+    final subscriptionUrl = updateUrl != null &&
+            (source == null || source.origin == updateUrl.origin)
+        ? updateUrl.toString()
+        : source?.toString();
     final fallbackUrls = SubscriptionStorageCodec.sanitizeUrls(
       [
         ...fetched.fallbackUrls,
@@ -82,7 +84,7 @@ abstract final class SubscriptionLoadPipeline {
         if (url != null && subscriptionUrl != null && url != subscriptionUrl)
           url,
       ],
-      exclude: subscriptionUrl,
+      subscriptionUrl: subscriptionUrl,
     );
 
     return ParsedSubscriptionLoad(

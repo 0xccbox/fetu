@@ -25,7 +25,7 @@ void main() {
       );
       for (final encoded in [
         endpoint.toUriString(),
-        endpoint.toWebUriString(),
+        'http://${endpoint.displayAddress}/tv?k=${endpoint.encodedKey}',
       ]) {
         final parsed = TvShareEndpoint.tryParse(encoded);
         expect(parsed, isNotNull);
@@ -33,8 +33,6 @@ void main() {
         expect(parsed.port, 54321);
         expect(parsed.key, sampleKey);
       }
-      expect(endpoint.matchesKey(endpoint.encodedKey), isTrue);
-      expect(endpoint.matchesKey('wrong'), isFalse);
     });
 
     test('отклоняет некорректные QR-строки', () {
@@ -55,6 +53,16 @@ void main() {
       );
       expect(
         TvShareEndpoint.tryParse('fetu://tv?h=192.168.1.1&p=5000&k=short'),
+        isNull,
+      );
+    });
+
+    test('старый HTTP QR с переполнением порта отклоняется без исключения', () {
+      final key = base64UrlEncode(sampleKey);
+      expect(
+        TvShareEndpoint.tryParse(
+          'http://192.168.1.1:9999999999999999999999/tv?k=$key',
+        ),
         isNull,
       );
     });
@@ -101,6 +109,7 @@ void main() {
       );
       addTearDown(receiver.close);
 
+      expect(Uri.parse(receiver.qrPayload).scheme, 'fetu');
       final parsed = TvShareEndpoint.tryParse(receiver.qrPayload);
       expect(parsed, isNotNull);
 
@@ -125,67 +134,31 @@ void main() {
       expect(picked, '192.168.1.45');
     });
 
-    test('браузерный HTTP-обмен отдаёт страницу и принимает ссылку по POST',
+    test('HTTP не публикует форму или ключ и не заменяет шифрованную передачу',
         () async {
       final receiver = await TvShareReceiver.start(
         resolveIp: () async => InternetAddress.loopbackIPv4.address,
-        bindAddress: InternetAddress.loopbackIPv4,
       );
       addTearDown(receiver.close);
-
-      final webUri = Uri.parse(receiver.qrPayload);
-      final badGet = await _sendRawHttp(
-        port: webUri.port,
-        request: 'GET ${webUri.path}?k=bad HTTP/1.1\r\n'
-            'Host: ${webUri.host}:${webUri.port}\r\n'
-            'Connection: close\r\n\r\n',
+      for (final method in ['GET', 'POST']) {
+        final socket = await Socket.connect(
+          receiver.endpoint.host,
+          receiver.endpoint.port,
+        );
+        addTearDown(socket.destroy);
+        socket.add(
+          ascii.encode('$method /tv HTTP/1.1\r\nHost: localhost\r\n\r\n'),
+        );
+        await socket.flush();
+        final response = await socket.first;
+        expect(response, [TvShareProtocol.ackRejected]);
+      }
+      const url = 'https://subscriptions.example/sub/sample-device';
+      await TvShareSender.sendUrl(
+        endpoint: receiver.endpoint,
+        subscriptionUrl: url,
       );
-      expect(badGet.statusCode, 403);
-
-      final getResp = await _sendRawHttp(
-        port: webUri.port,
-        request: 'GET ${webUri.path}?${webUri.query} HTTP/1.1\r\n'
-            'Host: ${webUri.host}:${webUri.port}\r\n'
-            'Accept-Language: ru-RU,ru;q=0.9\r\n'
-            'Connection: close\r\n\r\n',
-      );
-      expect(getResp.statusCode, 200);
-      expect(getResp.body, contains('Открыть в приложении Fetu'));
-      expect(
-        getResp.body,
-        contains(receiver.endpoint.toUriString().replaceAll('&', '&amp;')),
-      );
-
-      final badBody =
-          'k=${Uri.encodeQueryComponent(receiver.endpoint.encodedKey)}'
-          '&url=${Uri.encodeQueryComponent('ftp://invalid.example/sub')}';
-      final badPostResp = await _sendRawHttp(
-        port: webUri.port,
-        request: 'POST ${webUri.path} HTTP/1.1\r\n'
-            'Host: ${webUri.host}:${webUri.port}\r\n'
-            'Content-Type: application/x-www-form-urlencoded\r\n'
-            'Content-Length: ${utf8.encode(badBody).length}\r\n'
-            'Connection: close\r\n\r\n$badBody',
-      );
-      expect(badPostResp.statusCode, 400);
-
-      final goodBody =
-          'k=${Uri.encodeQueryComponent(receiver.endpoint.encodedKey)}'
-          '&url=${Uri.encodeQueryComponent('https://subscriptions.example/sub/from-browser')}';
-      final postResp = await _sendRawHttp(
-        port: webUri.port,
-        request: 'POST ${webUri.path} HTTP/1.1\r\n'
-            'Host: ${webUri.host}:${webUri.port}\r\n'
-            'Content-Type: application/x-www-form-urlencoded\r\n'
-            'Content-Length: ${utf8.encode(goodBody).length}\r\n'
-            'Connection: close\r\n\r\n$goodBody',
-      );
-      expect(postResp.statusCode, 200);
-      expect(postResp.body, contains('Подписка отправлена'));
-      expect(
-        await receiver.waitForUrl(),
-        'https://subscriptions.example/sub/from-browser',
-      );
+      expect(await receiver.waitForUrl(), url);
     });
   });
 
@@ -343,28 +316,4 @@ void main() {
       expect(find.text('Отправить на ТВ'), findsOneWidget);
     });
   });
-}
-
-Future<({int statusCode, String body})> _sendRawHttp({
-  required int port,
-  required String request,
-}) async {
-  final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
-  try {
-    socket.add(utf8.encode(request));
-    await socket.flush();
-    final bytes = <int>[];
-    await for (final chunk in socket) {
-      bytes.addAll(chunk);
-    }
-    final raw = utf8.decode(bytes, allowMalformed: true);
-    final split = raw.indexOf('\r\n\r\n');
-    final head = split >= 0 ? raw.substring(0, split) : raw;
-    final body = split >= 0 ? raw.substring(split + 4) : '';
-    final statusLine = head.split('\r\n').first;
-    final statusCode = int.parse(statusLine.split(' ')[1]);
-    return (statusCode: statusCode, body: body);
-  } finally {
-    await socket.close();
-  }
 }

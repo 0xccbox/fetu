@@ -3,6 +3,7 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/security/safe_link_policy.dart';
 import '../../subscription/models/subscription_branding.dart';
 import 'provider_quick_links.dart';
 
@@ -24,7 +25,7 @@ class ProviderLinksBar extends StatefulWidget {
   /// Ссылки провайдера (сайт, бот, поддержка).
   final List<ProviderLink> links;
 
-  /// Извлекает ссылки из брендинга; дубликаты адресов и не-HTTP(S) отсекаются.
+  /// Извлекает ссылки из брендинга; отсекает дубликаты и небезопасные адреса.
   /// Приоритет «Золотой триады»: Сайт/Кабинет → Бот → Поддержка → Кастомные.
   static List<ProviderLink> forBranding(SubscriptionBranding? branding) {
     if (branding == null) return const [];
@@ -93,15 +94,7 @@ class ProviderLinksBar extends StatefulWidget {
     return List.unmodifiable(result);
   }
 
-  static Uri? _webUri(String? raw) {
-    final uri = Uri.tryParse(raw?.trim() ?? '');
-    return uri != null &&
-            (uri.isScheme('https') || uri.isScheme('http')) &&
-            uri.host.isNotEmpty &&
-            uri.userInfo.isEmpty
-        ? uri
-        : null;
-  }
+  static Uri? _webUri(String? raw) => SafeLinkPolicy.evaluate(raw)?.uri;
 
   @override
   State<ProviderLinksBar> createState() => _ProviderLinksBarState();
@@ -213,8 +206,32 @@ class _ProviderMessage extends StatelessWidget {
 /// При неудаче показывает локализованное сообщение без адреса в тексте
 /// и без логирования (AGENTS.md правило 16).
 Future<void> openProviderLink(BuildContext context, Uri uri) async {
+  final link = SafeLinkPolicy.evaluate(uri.toString());
+  if (link == null) return;
+  if (link.needsConfirmation) {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.cabinetLinkConfirmTitle),
+        content: Text(l10n.cabinetLinkConfirmBody(link.uri.origin)),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.actionCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.cabinetLinkOpen),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+  }
   try {
-    if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    if (await launchUrl(link.uri, mode: LaunchMode.externalApplication)) return;
   } on Exception catch (_) {
     // Не выводим URL или детали исключения плагина в лог.
   }

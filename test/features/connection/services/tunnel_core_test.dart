@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/app/shoes_license_notice.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/models/tunnel_core.dart';
@@ -246,20 +247,39 @@ void main() {
       TunnelCoreSelector.availabilityProvider = null;
     });
 
-    test('shoes requires an Android build flag and an available library', () {
+    test('shoes requires Android and an available library', () {
       var libraryAvailable = false;
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
       TunnelCoreSelector.availabilityProvider = () => libraryAvailable;
       expect(TunnelCoreSelector.current, TunnelCore.singBox);
       libraryAvailable = true;
-      final buildAllowsShoes =
-          TunnelCore.buildFlag.trim().toLowerCase() == 'shoes';
-      expect(
-        TunnelCoreSelector.current,
-        buildAllowsShoes ? TunnelCore.shoes : TunnelCore.singBox,
-      );
+      expect(TunnelCoreSelector.current, TunnelCore.shoes);
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      expect(TunnelCoreSelector.current, TunnelCore.singBox);
+    });
+
+    test('second core is selectable on Android and supported desktop platforms',
+        () {
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
+      TunnelCoreSelector.availabilityProvider = () => true;
+      for (final platform in TargetPlatform.values) {
+        debugDefaultTargetPlatformOverride = platform;
+        final desktop = platform == TargetPlatform.windows ||
+            platform == TargetPlatform.linux;
+        final supported = desktop || platform == TargetPlatform.android;
+        expect(TunnelCore.isShoesDesktopPlatform, desktop);
+        expect(TunnelCore.isSupportedPlatform, supported, reason: '$platform');
+        expect(isShoesBuild, platform == TargetPlatform.android);
+        expect(TunnelCore.shoes.capabilities.supportsDnsScheme('h3'), !desktop);
+        expect(TunnelCore.shoes.capabilities.supportsPerAppRules, !desktop);
+        expect(
+          TunnelCoreSelector.current,
+          supported ? TunnelCore.shoes : TunnelCore.singBox,
+        );
+      }
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      TunnelCoreSelector.availabilityProvider = () => false;
       expect(TunnelCoreSelector.current, TunnelCore.singBox);
     });
 
@@ -293,6 +313,60 @@ void main() {
       expect(reread.effectiveTunnelCore, TunnelCore.singBox);
       await reread.setTunnelCore(null);
       expect(reread.tunnelCore, isNull);
+    });
+
+    test('unknown availability keeps the saved choice and recovers later',
+        () async {
+      final storage = TestStorage();
+      addTearDown(storage.close);
+      final service = SettingsService(storage: storage);
+      bool? answer;
+      final controller = SettingsController(
+        service: service,
+        checkTunnelCoreAvailability: () async => answer,
+      );
+      answer = true;
+      await controller.initialize();
+      await controller.setTunnelCore(TunnelCore.shoes);
+
+      // Нативный слой не ответил: выбор не откатываем, пункт лишь скрыт.
+      answer = null;
+      await controller.refreshTunnelCoreAvailability();
+      expect(controller.canSwitchTunnelCore, isTrue);
+      expect(controller.tunnelCoreAvailabilityUnknown, isTrue);
+      expect(controller.tunnelCore, TunnelCore.shoes);
+      expect(controller.effectiveTunnelCore, TunnelCore.shoes);
+
+      // Сбой проверки — то же самое, что «не знаем».
+      final failing = SettingsController(
+        service: service,
+        checkTunnelCoreAvailability: () async => throw StateError('no native'),
+      );
+      await failing.initialize();
+      expect(failing.canSwitchTunnelCore, isFalse);
+      expect(failing.tunnelCoreAvailabilityUnknown, isTrue);
+      expect(failing.tunnelCore, TunnelCore.shoes);
+
+      // Ответ пришёл при возврате в приложение — выбор снова виден.
+      answer = true;
+      await controller.refreshTunnelCoreAvailability();
+      expect(controller.canSwitchTunnelCore, isTrue);
+      expect(controller.tunnelCoreAvailabilityUnknown, isFalse);
+    });
+
+    test('library really absent hides the choice and keeps it saved', () async {
+      final storage = TestStorage();
+      addTearDown(storage.close);
+      final controller = SettingsController(
+        service: SettingsService(storage: storage),
+        checkTunnelCoreAvailability: () async => false,
+      );
+      await controller.initialize();
+      await controller.setTunnelCore(TunnelCore.shoes);
+      expect(controller.canSwitchTunnelCore, isFalse);
+      expect(controller.tunnelCoreAvailabilityUnknown, isFalse);
+      expect(controller.tunnelCore, TunnelCore.shoes);
+      expect(controller.effectiveTunnelCore, TunnelCore.singBox);
     });
   });
 

@@ -106,6 +106,26 @@ void main() {
     controller.dispose();
   });
 
+  test('таймаут записи не позволяет следующей операции обойти её', () async {
+    const timeout = Duration(milliseconds: 50);
+    final queue = SerializedSecureStorage(
+      FakeSecureStorage(),
+      operationTimeout: timeout,
+    );
+    final gate = Completer<void>();
+    final first = queue.run((backend) async {
+      await gate.future;
+      await backend.write(key: key, value: old);
+    });
+    await expectLater(first, throwsA(isA<TimeoutException>()));
+    await expectLater(queue.delete(key: key), throwsA(isA<TimeoutException>()));
+
+    final removal = queue.delete(key: key);
+    gate.complete();
+    await removal;
+    expect(await queue.read(key: key), isNull);
+  });
+
   test('SerializedSecureStorage не зависает бесконечно при таймауте плагина',
       () async {
     final queue = SerializedSecureStorage(
