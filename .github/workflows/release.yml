@@ -217,6 +217,14 @@ jobs:
           go-version-file: 'service/go.mod'
           cache: false
 
+      - name: Ensure unzip is available to Flutter setup
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null; then
+            choco install unzip -y --no-progress
+          fi
+          command -v unzip
+
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
