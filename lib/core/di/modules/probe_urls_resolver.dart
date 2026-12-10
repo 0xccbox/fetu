@@ -1,7 +1,9 @@
 import 'package:fetu/core/constants/diagnostics_constants.dart';
+import 'package:fetu/core/constants/failover_constants.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/failover/models/probe_point.dart';
 
 /// Возвращает актуальный список независимых URL проверки прохождения трафика.
 ///
@@ -33,6 +35,44 @@ List<Uri> resolveActiveHealthCheckUrls() {
   ];
   if (filtered.isNotEmpty) return List.unmodifiable(filtered);
   return List.unmodifiable([Uri.parse('https://1.1.1.1/cdn-cgi/trace')]);
+}
+
+/// Точки владельца подписки для слоя 3 проверки «жив ли интернет».
+///
+/// Сначала `features.health_check_urls` — провайдер задал их именно как точки
+/// связи; затем домены, по которым пользователь получил подписку (основной и
+/// резервные). Домен, а не IP: адрес панели может смениться, а подписка
+/// обновляется по нему же. Порт берётся из самого адреса: `https` → 443,
+/// `http` → 80, явный порт — как указан.
+List<ProbePoint> resolveProviderProbePoints() {
+  if (!sl.isRegistered<VpnConnectionService>()) return const <ProbePoint>[];
+  final controller =
+      ProviderRouting.resolve(sl<VpnConnectionService>().routingNode);
+  if (controller == null) return const <ProbePoint>[];
+  final seen = <String>{};
+  final points = <ProbePoint>[];
+  void add(String host, int port) {
+    if (host.isEmpty || port <= 0) return;
+    if (seen.add('$host:$port')) points.add((host: host, port: port));
+  }
+
+  for (final url in controller.subscription?.healthCheckUrls ?? const <Uri>[]) {
+    add(url.host.toLowerCase(), url.port);
+  }
+  final update = controller.subscription?.update;
+  for (final raw in [
+    controller.subscriptionUrl,
+    ...controller.fallbackUrls,
+    update?.url,
+    ...?update?.fallbackUrls,
+  ]) {
+    final uri = raw == null ? null : Uri.tryParse(raw);
+    if (uri == null) continue;
+    add(uri.host.trim().toLowerCase(), uri.port);
+  }
+  return List.unmodifiable(
+    points.take(FailoverConstants.maxProviderProbePoints),
+  );
 }
 
 /// Адреса тяжёлой пробы активной подписки (`features.heavy_check_urls`).

@@ -195,6 +195,12 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   @override
   Future<bool> isUnderlyingCaptivePortal() async => false;
 
+  /// Настраиваемое состояние интернета по данным ОС (null — «не знаю»).
+  bool? physicalInternetState;
+
+  @override
+  Future<bool?> getPhysicalInternetState() async => physicalInternetState;
+
   /// Настраиваемый статус системной блокировки (null — «платформа без неё»).
   VpnLockdownState? systemVpnLockdown;
 

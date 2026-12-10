@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetAddress
 
 class FetuVpnServiceTest {
 
@@ -64,6 +65,160 @@ class FetuVpnServiceTest {
                 requireNotMetered = true,
             ),
         )
+    }
+
+    @Test
+    fun resolveSystemInternetState_separatesNoNetworkFromUnvalidated() {
+        // ОС подтвердила выход в интернет на не-VPN сети — интернет есть.
+        assertEquals(
+            true,
+            PhysicalNetworkSupport.resolveSystemInternetState(
+                anyPhysicalNetwork = true,
+                anyValidatedNetwork = true,
+            ),
+        )
+        // Сеть есть, но выход не подтверждён (портал, оборванный роутер,
+        // заблокирован проверочный узел ОС) — вывода нет, решают сетевые точки.
+        assertNull(
+            PhysicalNetworkSupport.resolveSystemInternetState(
+                anyPhysicalNetwork = true,
+                anyValidatedNetwork = false,
+            ),
+        )
+        // Физической сети нет вовсе: утечки невозможны, туннель не рвём.
+        assertEquals(
+            false,
+            PhysicalNetworkSupport.resolveSystemInternetState(
+                anyPhysicalNetwork = false,
+                anyValidatedNetwork = false,
+            ),
+        )
+    }
+
+    @Test
+    fun probeTcp_triesEveryAddressUntilOneConnects() {
+        val first = InetAddress.getByAddress(byteArrayOf(1, 1, 1, 1))
+        val second = InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8))
+        val attempted = mutableListOf<InetAddress>()
+        val connected = PhysicalNetworkProbe.connectFirstAvailable(
+            addresses = listOf(first, second),
+            budgetMs = 3000,
+            startedAtMs = 0L,
+            clock = { 0L },
+        ) { address, _ ->
+            attempted.add(address)
+            address == second
+        }
+        assertTrue(connected)
+        assertEquals(listOf(first, second), attempted)
+    }
+
+    @Test
+    fun probeTcp_givesUpWhenBudgetIsSpent() {
+        val first = InetAddress.getByAddress(byteArrayOf(1, 1, 1, 1))
+        val second = InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8))
+        var now = 0L
+        val attempted = mutableListOf<InetAddress>()
+        val connected = PhysicalNetworkProbe.connectFirstAvailable(
+            addresses = listOf(first, second),
+            budgetMs = 3000,
+            startedAtMs = 0L,
+            clock = { now },
+        ) { address, remainingMs ->
+            attempted.add(address)
+            // Первый адрес съел весь бюджет — второй не опрашивается.
+            now += remainingMs.toLong()
+            false
+        }
+        assertFalse(connected)
+        assertEquals(listOf(first), attempted)
+    }
+
+    @Test
+    fun probeTcp_returnsFalseWithoutAddresses() {
+        val connected = PhysicalNetworkProbe.connectFirstAvailable(
+            addresses = emptyList(),
+            budgetMs = 3000,
+            startedAtMs = 0L,
+            clock = { 0L },
+        ) { _, _ -> true }
+        assertFalse(connected)
+    }
+
+    @Test
+    fun parseIpLiteral_readsIpv4WithoutDns() {
+        val parsed = PhysicalNetworkProbe.parseIpLiteral("77.88.8.8")
+        assertEquals(listOf(InetAddress.getByAddress(byteArrayOf(77, 88, 8, 8))), parsed)
+    }
+
+    @Test
+    fun parseIpLiteral_readsIpv6WithoutDns() {
+        // Ожидаемые адреса заданы байтами: тест не должен зависеть от резолвера.
+        assertEquals(
+            listOf(
+                InetAddress.getByAddress(
+                    byteArrayOf(
+                        0x20, 0x01, 0x48, 0x60, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0x88.toByte(), 0x88.toByte(),
+                    ),
+                ),
+            ),
+            PhysicalNetworkProbe.parseIpLiteral("[2001:4860:4860::8888]"),
+        )
+        assertEquals(
+            listOf(
+                InetAddress.getByAddress(
+                    byteArrayOf(0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8),
+                ),
+            ),
+            PhysicalNetworkProbe.parseIpLiteral("1:2:3:4:5:6:7:8"),
+        )
+        assertEquals(
+            listOf(InetAddress.getByAddress(ByteArray(16))),
+            PhysicalNetworkProbe.parseIpLiteral("::"),
+        )
+    }
+
+    @Test
+    fun parseIpLiteral_countsIpv4SuffixAsTwoGroups() {
+        // Полный адрес с IPv4-суффиксом — это восемь групп: 6 hex + 2.
+        assertEquals(
+            listOf(
+                InetAddress.getByAddress(
+                    byteArrayOf(0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 1, 2, 3, 4),
+                ),
+            ),
+            PhysicalNetworkProbe.parseIpLiteral("1:2:3:4:5:6:1.2.3.4"),
+        )
+        // IPv4-mapped: `::ffff:1.2.3.4`.
+        assertEquals(
+            listOf(
+                InetAddress.getByAddress(
+                    byteArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF.toByte(), 0xFF.toByte(), 1, 2, 3, 4),
+                ),
+            ),
+            PhysicalNetworkProbe.parseIpLiteral("::ffff:1.2.3.4"),
+        )
+        // Девять групп адресом не являются — и в DNS уходить не должны.
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("1:2:3:4:5:6:7::1.2.3.4"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("1:2:3:4:5:6:7:1.2.3.4"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("::1:2:3:4:5:6:7:8"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("1:2:3:4:5:6:7:8::"))
+    }
+
+    @Test
+    fun parseIpLiteral_rejectsDomainNamesAndBrokenAddresses() {
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("probe.example.com"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("1.1.1.1.1"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("999.1.1.1"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("dead.beef"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral(""))
+        // Строка с двоеточием, но не IPv6: не должна уходить в DNS.
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("dead:beef"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("1::2::3"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("1:2:3:4:5:6:7:8:9"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("2001:db8::1%eth0"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("1:2:3:4:5:6:7:"))
+        assertNull(PhysicalNetworkProbe.parseIpLiteral("1:2:3:4:5:6:7:1.2.3.4.5"))
     }
 
     @Test

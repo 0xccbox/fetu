@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fetu/core/constants/failover_constants.dart';
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/desktop_tray_coordinator.dart';
 import 'package:fetu/core/di/modules/diagnostics_module.dart';
@@ -30,6 +29,7 @@ import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
+import 'package:fetu/features/failover/services/physical_connectivity_probe.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
@@ -135,6 +135,32 @@ Future<void> setupDependencies() async {
       cacheDirProvider: _resolveRuleSetCacheDir,
     ),
   );
+  sl.registerLazySingleton<PhysicalConnectivityProbe>(
+    () => PhysicalConnectivityProbe(
+      probePoint: (point, timeout) => sl.isRegistered<VpnConnectionService>()
+          ? sl<VpnConnectionService>().probeTcpBypass(
+              host: point.host,
+              port: point.port,
+              timeoutMs: timeout.inMilliseconds,
+            )
+          : defaultVpnChannel().probeTcpBypass(
+              host: point.host,
+              port: point.port,
+              timeoutMs: timeout.inMilliseconds,
+            ),
+      // Состояние ОС читаем напрямую из канала: в VpnConnectionService уже
+      // 500 строк — жёсткий потолок, а канал на Android тот же самый. В
+      // mock-режиме состояние ОС придёт от настоящего канала — на логику
+      // «тихой смерти» это не влияет: в mock-режиме нет живого туннеля.
+      systemState: () => defaultVpnChannel().getPhysicalInternetState(),
+      // Портал авторизации перехватывает любые соединения: ответ точки не
+      // означает интернет, поэтому до точек спрашиваем ОС.
+      captivePortal: () => sl.isRegistered<VpnConnectionService>()
+          ? sl<VpnConnectionService>().isUnderlyingCaptivePortal()
+          : defaultVpnChannel().isUnderlyingCaptivePortal(),
+      providerPoints: resolveProviderProbePoints,
+    ),
+  );
   sl.registerLazySingleton<ProtocolHealthMonitor>(
     () => ProtocolHealthMonitor(
       probeUrlsProvider: resolveActiveHealthCheckUrls,
@@ -151,18 +177,11 @@ Future<void> setupDependencies() async {
                   port: port,
                   timeoutMs: timeout.inMilliseconds,
                 ),
-      // Канарейка 2-го слоя: независимый хост физической сети в обход TUN.
-      referenceTcpProbe: (timeout) => sl.isRegistered<VpnConnectionService>()
-          ? sl<VpnConnectionService>().probeTcpBypass(
-              host: FailoverConstants.referenceProbeHost,
-              port: FailoverConstants.referenceProbePort,
-              timeoutMs: timeout.inMilliseconds,
-            )
-          : defaultVpnChannel().probeTcpBypass(
-              host: FailoverConstants.referenceProbeHost,
-              port: FailoverConstants.referenceProbePort,
-              timeoutMs: timeout.inMilliseconds,
-            ),
+      // Канарейка 2-го слоя «жив ли интернет»: независимые сетевые точки →
+      // состояние ОС Android → своя точка владельца подписки. Одна
+      // заблокированная точка больше не выглядит как «интернета нет».
+      referenceTcpProbe: (timeout) =>
+          sl<PhysicalConnectivityProbe>().check(timeout: timeout),
     ),
   );
   sl.registerLazySingleton<FailoverOrchestrator>(
