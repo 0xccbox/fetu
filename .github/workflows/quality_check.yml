@@ -15,6 +15,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check that ignored files are not tracked
+        shell: bash
+        run: |
+          ignored_tracked_files=$(git ls-files --cached --ignored --exclude-standard)
+          if [[ -n "$ignored_tracked_files" ]]; then
+            echo "Tracked files match .gitignore. Review git ls-files --cached --ignored --exclude-standard locally."
+            exit 1
+          fi
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
