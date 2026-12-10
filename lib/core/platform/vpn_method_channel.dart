@@ -427,6 +427,21 @@ class VpnMethodChannel {
     }
   }
 
+  /// Подтвердила ли ОС интернет на физической не-VPN сети (без отправки пакетов).
+  ///
+  /// Returns: `true` — интернет подтверждён, `false` — физической сети нет
+  /// вовсе, `null` — сеть есть, но выход не подтверждён, либо платформа
+  /// такого не отдаёт или чтение не удалось.
+  Future<bool?> getPhysicalInternetState() async {
+    try {
+      return await _channel.invokeMethod<bool>('getPhysicalInternetState');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
   /// Состояние системного Always-on VPN Android («Постоянный VPN» и
   /// «Блокировка подключений без VPN»).
   ///

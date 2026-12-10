@@ -249,19 +249,42 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     } else {
                         Thread {
-                            val probeResult = PhysicalNetworkProbe.probeTcp(
-                                applicationContext,
-                                host,
-                                port,
-                                timeoutMs,
-                            )
+                            // Неперехваченная ошибка в этом потоке (в том числе
+                            // `Error` вроде `NoClassDefFoundError`) убила бы
+                            // процесс: зонд не должен ронять приложение.
+                            val probeResult = try {
+                                PhysicalNetworkProbe.probeTcp(
+                                    applicationContext,
+                                    host,
+                                    port,
+                                    timeoutMs,
+                                )
+                            } catch (_: Throwable) {
+                                null
+                            }
                             runOnUiThread { result.success(probeResult) }
                         }.start()
                     }
                 }
 
                 "isUnderlyingCaptivePortal" -> {
-                    result.success(PhysicalNetworkProbe.isCaptivePortal(applicationContext))
+                    result.success(
+                        try {
+                            PhysicalNetworkProbe.isCaptivePortal(applicationContext)
+                        } catch (_: Throwable) {
+                            false
+                        },
+                    )
+                }
+
+                "getPhysicalInternetState" -> {
+                    result.success(
+                        try {
+                            PhysicalNetworkProbe.systemInternetState(applicationContext)
+                        } catch (_: Throwable) {
+                            null
+                        },
+                    )
                 }
 
                 "disconnect" -> {

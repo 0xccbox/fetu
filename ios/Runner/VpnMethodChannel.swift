@@ -105,6 +105,11 @@ final class VpnMethodChannel: NSObject {
     case "isUnderlyingCaptivePortal":
       result(false)
 
+    case "getPhysicalInternetState":
+      // iOS не отдаёт приложению подтверждённый статус физической сети:
+      // честный «не знаю», слои 1 и 3 остаются в силе.
+      result(nil)
+
     case "updateNotificationSession":
       result(nil)
 

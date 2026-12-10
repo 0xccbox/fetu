@@ -296,6 +296,9 @@ class ServiceVpnChannel implements VpnMethodChannel {
   Future<bool> isUnderlyingCaptivePortal() async => false;
 
   @override
+  Future<bool?> getPhysicalInternetState() async => null;
+
+  @override
   Future<VpnLockdownState?> getSystemVpnLockdown() async => null;
 
   @override
