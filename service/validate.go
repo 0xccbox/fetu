@@ -1,11 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -30,7 +30,7 @@ var (
 	forbiddenKeys = setOf(
 		"plugin", "plugin_opts", "certificate_path", "key_path",
 		"client_certificate_path", "client_key_path", "certificate_directory_path",
-		"cache_file", "geoip", "geosite", "output", "ca_path",
+		"cache_file", "geoip", "geosite", "output", "ca_path", "ech_key_path", "ech_config_path", "server_certificate_path",
 	)
 )
 
@@ -48,19 +48,18 @@ func validateConfig(raw []byte) (map[string]any, error) {
 	if len(raw) == 0 || len(raw) > maxConfigBytes {
 		return nil, fmt.Errorf("%w: size", errInvalidConfig)
 	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
 	var config map[string]any
-	if err := decoder.Decode(&config); err != nil {
+	if err := json.Unmarshal(raw, &config); err != nil || config == nil {
 		return nil, fmt.Errorf("%w: json", errInvalidConfig)
 	}
 
 	for key := range config {
 		if !allowedTopLevel[key] {
-			return nil, fmt.Errorf("%w: top-level key %q", errInvalidConfig, key)
+			return nil, fmt.Errorf("%w: unsupported top-level key", errInvalidConfig)
 		}
 	}
-	if key, bad := findForbiddenKey(config); bad {
-		return nil, fmt.Errorf("%w: forbidden key %q", errInvalidConfig, key)
+	if _, bad := findForbiddenKey(config); bad {
+		return nil, fmt.Errorf("%w: forbidden option", errInvalidConfig)
 	}
 	if err := validateInbounds(config["inbounds"]); err != nil {
 		return nil, err
@@ -129,7 +128,7 @@ func validateTypedList(value any, kind string, allowed map[string]bool) error {
 		entry, ok := item.(map[string]any)
 		typeName, _ := entry["type"].(string)
 		if !ok || !allowed[typeName] {
-			return fmt.Errorf("%w: %s type %q", errInvalidConfig, kind, typeName)
+			return fmt.Errorf("%w: %s type", errInvalidConfig, kind)
 		}
 	}
 	return nil
@@ -148,7 +147,7 @@ func validateDNS(value any) error {
 		entry, ok := item.(map[string]any)
 		typeName, _ := entry["type"].(string)
 		if !ok || !allowedDNSServers[typeName] {
-			return fmt.Errorf("%w: dns server type %q", errInvalidConfig, typeName)
+			return fmt.Errorf("%w: dns server type", errInvalidConfig)
 		}
 	}
 	return nil
@@ -171,9 +170,82 @@ func validateRuleSets(value any) error {
 		}
 		path, _ := entry["path"].(string)
 		if !filepath.IsAbs(path) || !strings.HasSuffix(strings.ToLower(path), ".srs") ||
-			filepath.Clean(path) != path {
+			filepath.Clean(path) != path || (runtime.GOOS == "windows" && !isLocalWindowsFilePath(path)) {
 			return fmt.Errorf("%w: rule_set path", errInvalidConfig)
 		}
 	}
+	return nil
+}
+
+func isLocalWindowsFilePath(path string) bool {
+	if len(path) < 3 || path[1] != ':' || (path[2] != '\\' && path[2] != '/') {
+		return false
+	}
+	drive := path[0] | ' '
+	return drive >= 'a' && drive <= 'z' && !strings.ContainsRune(path[2:], ':')
+}
+
+// prepareCoreConfig применяет политику службы до передачи конфигурации в check и run.
+func prepareCoreConfig(raw []byte, killSwitch bool) (map[string]any, error) {
+	config, err := validateConfig(raw)
+	if err != nil {
+		return nil, err
+	}
+	config["log"] = map[string]any{"level": coreLogLevel}
+	if runtime.GOOS == "windows" {
+		if err := enforceWindowsTun(config, killSwitch); err != nil {
+			return nil, err
+		}
+	}
+	// Ядро читает только копии `.srs` из хранилища службы (S-18).
+	if err := isolateRuleSets(config); err != nil {
+		return nil, err
+	}
+	return config, nil
+}
+
+// restoreCoreConfig проверяет сохранённые копии и применяет текущий флаг
+// Kill Switch при перезапуске после смены состояния службы.
+func restoreCoreConfig(profile []byte, killSwitch bool) (map[string]any, error) {
+	var config map[string]any
+	if json.Unmarshal(profile, &config) != nil {
+		return nil, errInvalidConfig
+	}
+	if err := validateInbounds(config["inbounds"]); err != nil {
+		return nil, err
+	}
+	if err := verifyStoredRuleSets(ruleSetPaths(config)); err != nil {
+		return nil, err
+	}
+	if runtime.GOOS == "windows" {
+		inbound := config["inbounds"].([]any)[0].(map[string]any)
+		inbound["strict_route"] = killSwitch
+	}
+	return config, nil
+}
+
+func enforceWindowsTun(config map[string]any, killSwitch bool) error {
+	const defaultMTU = 1500
+	inbounds := config["inbounds"].([]any)
+	if len(inbounds) != 1 {
+		return fmt.Errorf("%w: exactly one Windows tun inbound is required", errInvalidConfig)
+	}
+	input := inbounds[0].(map[string]any)
+	mtu := float64(defaultMTU)
+	if requested, ok := input["mtu"].(float64); ok && requested >= 1280 && requested <= 9000 && requested == float64(int(requested)) {
+		mtu = requested
+	}
+	tun := map[string]any{
+		"type": "tun", "interface_name": defaultTunAlias, "auto_route": true,
+		"strict_route": killSwitch, "mtu": mtu,
+		"address":       []string{"172.31.250.1/30", "fdfe:dcba:9877::1/126"},
+		"route_address": []string{"0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"},
+	}
+	for _, key := range []string{"tag", "stack"} {
+		if value, exists := input[key]; exists {
+			tun[key] = value
+		}
+	}
+	inbounds[0] = tun
 	return nil
 }

@@ -2,13 +2,20 @@
 # Тонкая обёртка над unified-скриптом fetch_singbox_desktop.ps1.
 param(
     [string]$Version = '1.14.4',
-    [string]$Sha256 = '99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df'
+    [string]$Sha256,
+    [string]$OutDir,
+    [switch]$VerifyOnly
 )
 
 $ErrorActionPreference = 'Stop'
-& (Join-Path $PSScriptRoot 'fetch_singbox_desktop.ps1') `
-    -Os 'windows' `
-    -Arch 'amd64' `
-    -Version $Version `
-    -Sha256 $Sha256
-exit $LASTEXITCODE
+$fetchArgs = @{
+    Os = 'windows'
+    Arch = 'amd64'
+    Version = $Version
+    OutDir = $OutDir
+    VerifyOnly = $VerifyOnly
+}
+if ($PSBoundParameters.ContainsKey('Sha256')) {
+    $fetchArgs.Sha256 = $Sha256
+}
+& (Join-Path $PSScriptRoot 'fetch_singbox_desktop.ps1') @fetchArgs

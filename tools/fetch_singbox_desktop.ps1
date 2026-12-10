@@ -5,9 +5,12 @@ param(
     [string]$Os = 'windows',
     [ValidateSet('amd64', 'arm64')]
     [string]$Arch = 'amd64',
+    [ValidatePattern('\A[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?\z')]
     [string]$Version = '1.14.4',
     [string]$OutDir = '',
-    [string]$Sha256 = ''
+    [ValidatePattern('\A[0-9A-Fa-f]{64}\z')]
+    [string]$Sha256,
+    [switch]$VerifyOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,55 +40,81 @@ if (-not $OutDir) {
 $binName = if ($Os -eq 'windows') { 'sing-box.exe' } else { 'sing-box' }
 $destBin = Join-Path $OutDir $binName
 
-if ($Os -eq 'windows' -and (Test-Path $destBin)) {
-    try {
-        $current = (& $destBin version | Select-Object -First 1)
-        if ($current -match [regex]::Escape($Version)) {
-            Write-Host "sing-box $Version уже установлен: $destBin"
-            exit 0
-        }
-    } catch {
-        # Перекачаем, если существующий бинарник повреждён.
+# Windows amd64 v1.14.4, извлечено из архива с SHA-256 выше.
+$windowsFiles = if ($key -eq 'windows-amd64' -and $Version -eq '1.14.4' -and $Sha256 -eq $knownHashes[$key]) {
+    @{
+        'sing-box.exe' = '8f30682ee198855440d2a7fe070d5d3653793b2d01bb8c85eea88f93bbe7c8b9'
+        'libcronet.dll' = '3217c6260fbca5f16072e0b79735742f40109a63bb0ff88fd6b96dd6b54a2928'
     }
+}
+
+function Test-WindowsFiles([string]$Directory) {
+    foreach ($file in $windowsFiles.Keys) {
+        $path = Join-Path $Directory $file
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $windowsFiles[$file]) {
+            return $false
+        }
+    }
+    return $true
+}
+
+if ($windowsFiles -and (Test-WindowsFiles $OutDir)) {
+    Write-Host "Хеши sing-box $Version проверены: $OutDir"
+    return
+}
+if ($VerifyOnly) {
+    throw "Не удалось подтвердить SHA-256 файлов sing-box $Version в $OutDir."
 }
 
 $ext = if ($Os -eq 'windows') { 'zip' } else { 'tar.gz' }
 $name = "sing-box-$Version-$key"
-$archive = Join-Path ([IO.Path]::GetTempPath()) "$name.$ext"
 $url = "https://github.com/SagerNet/sing-box/releases/download/v$Version/$name.$ext"
+$tempDir = Join-Path ([IO.Path]::GetTempPath()) "fetu-singbox-$([Guid]::NewGuid())"
+New-Item -ItemType Directory -Path $tempDir | Out-Null
+try {
+    $archive = Join-Path $tempDir "$name.$ext"
+    Write-Host "Скачиваю $url"
+    $curl = (Get-Command curl -CommandType Application).Source
+    & $curl -L --fail --connect-timeout 20 --max-time 600 -o $archive $url
+    if ($LASTEXITCODE -ne 0) { throw "Не удалось скачать $url." }
 
-Write-Host "Скачиваю $url"
-& curl.exe -L --fail --connect-timeout 20 --max-time 600 -o $archive $url
-if ($LASTEXITCODE -ne 0) { throw "Не удалось скачать $url." }
+    $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+    if ($actual -ne $Sha256) {
+        throw "SHA-256 архива не совпал: ожидался $Sha256, получен $actual."
+    }
 
-$actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($actual -ne $Sha256.ToLowerInvariant()) {
-    Remove-Item $archive -Force -ErrorAction SilentlyContinue
-    throw "SHA-256 не совпал: ожидался $Sha256, получен $actual."
+    if ($ext -eq 'zip') {
+        Expand-Archive -LiteralPath $archive -DestinationPath $tempDir
+    } else {
+        & tar -xzf $archive -C $tempDir
+        if ($LASTEXITCODE -ne 0) { throw "Не удалось распаковать $archive." }
+    }
+
+    $unpack = Join-Path $tempDir $name
+    $sourceBin = Join-Path $unpack $binName
+    if (-not (Test-Path -LiteralPath $sourceBin -PathType Leaf)) {
+        throw "В архиве не найден ${binName}: $sourceBin"
+    }
+    if ($windowsFiles -and -not (Test-WindowsFiles $unpack)) {
+        throw 'SHA-256 распакованных файлов Windows не совпали с закреплёнными значениями.'
+    }
+
+    New-Item -ItemType Directory -Force $OutDir | Out-Null
+    if ($Os -eq 'windows') {
+        $dll = Join-Path $unpack 'libcronet.dll'
+        $destDll = Join-Path $OutDir 'libcronet.dll'
+        if (Test-Path -LiteralPath $dll -PathType Leaf) {
+            Copy-Item -LiteralPath $dll -Destination $destDll -Force
+        } elseif (Test-Path -LiteralPath $destDll) {
+            throw "Проверьте содержимое ${OutDir}: в новом архиве нет libcronet.dll."
+        }
+    }
+    Copy-Item -LiteralPath $sourceBin -Destination $destBin -Force
+    if ($windowsFiles -and -not (Test-WindowsFiles $OutDir)) {
+        throw 'SHA-256 установленных файлов Windows не совпали с закреплёнными значениями.'
+    }
+    Write-Host "Готово: $destBin"
+} finally {
+    Remove-Item -LiteralPath $tempDir -Recurse -Force
 }
-
-New-Item -ItemType Directory -Force $OutDir | Out-Null
-$unpack = Join-Path ([IO.Path]::GetTempPath()) "fetu-$name"
-if (Test-Path $unpack) { Remove-Item $unpack -Recurse -Force }
-New-Item -ItemType Directory -Force $unpack | Out-Null
-
-if ($ext -eq 'zip') {
-    Expand-Archive $archive -DestinationPath $unpack -Force
-} else {
-    & tar -xzf $archive -C $unpack
-    if ($LASTEXITCODE -ne 0) { throw "Не удалось распаковать $archive." }
-}
-
-$sourceBin = Join-Path (Join-Path $unpack $name) $binName
-if (-not (Test-Path $sourceBin)) {
-    throw "В архиве не найден ${binName}: $sourceBin"
-}
-Copy-Item $sourceBin $destBin -Force
-
-if ($Os -eq 'windows') {
-    $dll = Join-Path (Join-Path $unpack $name) 'libcronet.dll'
-    if (Test-Path $dll) { Copy-Item $dll $OutDir -Force }
-}
-
-Remove-Item $archive, $unpack -Recurse -Force -ErrorAction SilentlyContinue
-Write-Host "Готово: $destBin"

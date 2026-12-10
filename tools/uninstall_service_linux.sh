@@ -9,7 +9,14 @@ fi
 
 TARGET_DIR="/opt/fetu"
 if [ -x "$TARGET_DIR/fetu-service" ]; then
-  "$TARGET_DIR/fetu-service" stop || true
+  if [ -f "$TARGET_DIR/core/shoes/shoes" ]; then
+    if systemctl is-active --quiet FetuVpnService.service; then
+      "$TARGET_DIR/fetu-service" stop
+    fi
+    "$TARGET_DIR/fetu-service" clear-shoes-protection
+  else
+    "$TARGET_DIR/fetu-service" stop || true
+  fi
   "$TARGET_DIR/fetu-service" uninstall || true
 fi
 

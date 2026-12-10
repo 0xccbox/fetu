@@ -8,14 +8,13 @@ import (
 )
 
 // configureCmd просит ядро завершить sing-box при смерти службы и изолирует группу процессов.
-func configureCmd(cmd *exec.Cmd) {
+func configureCmd(cmd *exec.Cmd) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Pdeathsig: syscall.SIGKILL,
 		Setpgid:   true,
 	}
+	return nil
 }
-
-func afterStart(*exec.Cmd) {}
 
 func killProcess(cmd *exec.Cmd) error {
 	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err != nil {

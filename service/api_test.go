@@ -5,11 +5,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -128,6 +130,12 @@ func TestAPIBadBody(t *testing.T) {
 func TestConnectionInfoFileIsWritten(t *testing.T) {
 	dir := t.TempDir()
 	if err := writeConnectionInfo(dir, connectionInfo{Port: 1234, Token: "t", Version: Version}, ""); err != nil {
+		if runtime.GOOS == "windows" && errors.Is(err, os.ErrPermission) {
+			if _, statErr := os.Stat(filepath.Join(dir, "service.json")); !errors.Is(statErr, os.ErrNotExist) {
+				t.Fatalf("Windows published an endpoint after access was denied: %v", statErr)
+			}
+			return
+		}
 		t.Fatalf("write: %v", err)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "service.json"))
@@ -209,10 +217,17 @@ func TestAPIEventsSSEAndWakeAndUnsupportedKS(t *testing.T) {
 	}
 }
 
-func TestLogsEndpointAndSanitization(t *testing.T) {
+type testCoreLogStream chan string
+
+func (s testCoreLogStream) Lines() <-chan string { return s }
+
+func TestLogsEndpointReturnsOnlyErrorCodes(t *testing.T) {
 	handler, h := newTestAPI(t)
-	h.sup.appendCoreLog(sanitizeCoreLogLine(`ERROR dial tcp 198.51.100.7:443 fe80::1 node.secret.example uuid:123e4567-e89b-12d3-a456-426614174000 Authorization: Bearer bearerTok99 {"password":"jsonSecret"} alice@example.com alice@localhost vless://123e@edge.test:443?pbk=pub1#MyNode https://sub.example/tok std::error`))
-	h.sup.appendCoreLog(sanitizeCoreLogLine("INFO normal packet routed to 1.2.3.4"))
+	lines := make(testCoreLogStream, 2)
+	lines <- `ERROR TLS dial tcp 198.51.100.7:443 fe80::1 node.secret.example uuid:123e4567-e89b-12d3-a456-426614174000 Authorization: Bearer bearerTok99 {"password":"jsonSecret"} alice@example.com alice@localhost vless://123e@edge.test:443?pbk=pub1#MyNode https://sub.example/tok std::error`
+	lines <- "INFO normal packet routed to 1.2.3.4"
+	close(lines)
+	h.sup.consumeLogs(lines)
 
 	rec := do(handler, "GET", "/v1/logs", "", nil)
 	if rec.Code != http.StatusOK {
@@ -233,8 +248,8 @@ func TestLogsEndpointAndSanitization(t *testing.T) {
 			t.Fatalf("PII %q leaked into core log: %q", secret, line)
 		}
 	}
-	if !strings.Contains(line, "std::error") {
-		t.Fatalf("expected std::error preserved in %q", line)
+	if line != "core_warn:tls_error" {
+		t.Fatalf("expected only a fixed error code, received %q", line)
 	}
 }
 
@@ -256,5 +271,26 @@ func TestAPIResetConnections(t *testing.T) {
 	rec := do(handler, "POST", "/v1/connections/reset", "", nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ok":true`) || resetCalls != 1 {
 		t.Fatalf("unexpected reset response: %d %s calls=%d", rec.Code, rec.Body.String(), resetCalls)
+	}
+}
+
+func TestAPIBearerSchemeIsRequired(t *testing.T) {
+	handler, _ := newTestAPI(t)
+	for _, value := range []string{"Bogus! secret-token", "Basic  secret-token", "secret-token"} {
+		mutate := func(r *http.Request) { r.Header.Set("Authorization", value) }
+		if got := do(handler, "GET", "/v1/ping", "", mutate).Code; got != http.StatusUnauthorized {
+			t.Errorf("status with invalid authorization scheme = %d", got)
+		}
+	}
+}
+
+func TestEventsRejectsExcessSubscribers(t *testing.T) {
+	handler, h := newTestAPI(t)
+	for range sseMaxSubscribers {
+		_, unsubscribe := h.sup.events.subscribe()
+		defer unsubscribe()
+	}
+	if got := do(handler, "GET", "/v1/events", "", nil).Code; got != http.StatusTooManyRequests {
+		t.Fatalf("status with full SSE hub = %d, want 429", got)
 	}
 }

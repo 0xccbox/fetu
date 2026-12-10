@@ -8,11 +8,10 @@ import (
 )
 
 // На macOS запускаем ядро в отдельной группе процессов для чистого завершения.
-func configureCmd(cmd *exec.Cmd) {
+func configureCmd(cmd *exec.Cmd) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	return nil
 }
-
-func afterStart(*exec.Cmd) {}
 
 func killProcess(cmd *exec.Cmd) error {
 	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err != nil {

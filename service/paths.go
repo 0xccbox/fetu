@@ -22,18 +22,14 @@ const (
 )
 
 // configDir — каталог данных службы (service.json, install.json).
-func configDir() string {
+func configDir() (string, error) {
 	switch runtime.GOOS {
 	case "windows":
-		base := os.Getenv("ProgramData")
-		if base == "" {
-			base = `C:\ProgramData`
-		}
-		return filepath.Join(base, "Fetu")
+		return windowsDataDir()
 	case "darwin":
-		return "/Library/Application Support/Fetu"
+		return "/Library/Application Support/Fetu", nil
 	default:
-		return "/var/lib/fetu"
+		return "/var/lib/fetu", nil
 	}
 }
 
@@ -51,4 +47,7 @@ func defaultCorePath() (string, error) {
 }
 
 // errNoCore — ядро не найдено.
-var errNoCore = errors.New("sing-box core not found")
+var (
+	errNoCore        = errors.New("sing-box core not found")
+	errUntrustedCore = errors.New("core integrity verification failed")
+)

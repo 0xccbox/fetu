@@ -1,19 +1,18 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
-	"strconv"
+	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/kardianos/service"
 )
-
-const shutdownTimeout = 5 * time.Second
 
 func fileExists(path string) bool {
 	info, err := os.Stat(path)
@@ -29,12 +28,31 @@ type program struct {
 }
 
 // Start поднимает API и возвращается сразу (требование service.Interface).
-func (p *program) Start(service.Service) error {
+func (p *program) Start(svc service.Service) error {
+	logger, err := svc.Logger(nil)
+	if err != nil {
+		return err
+	}
+	if err := verifyServiceLocation(p.core); err != nil {
+		_ = logger.Error("Fetu service location is untrusted")
+		return err
+	}
+	if err := prepareDataDir(p.dir, false); err != nil {
+		_ = logger.Error("Fetu service data directory is untrusted or unavailable")
+		return err
+	}
+	// Чистим забытые временные файлы и устаревшие `.srs`-копии прошлого запуска.
+	sweepRuleSetStore()
+	user, err := readInstallUser(p.dir)
+	if err != nil {
+		_ = logger.Error("Fetu service installation metadata is unavailable")
+		return err
+	}
 	token, err := newToken()
 	if err != nil {
 		return err
 	}
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := listenService()
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
@@ -42,35 +60,49 @@ func (p *program) Start(service.Service) error {
 
 	if err := writeConnectionInfo(p.dir, connectionInfo{
 		Port: port, Token: token, Version: Version,
-	}, readInstallUser(p.dir)); err != nil {
+	}, user); err != nil {
 		_ = listener.Close()
+		_ = logger.Error("Fetu service could not publish its local endpoint")
 		return err
 	}
 	p.sup = newSupervisor(p.core)
+	p.sup.recoverShoesProtection()
 	p.server = &http.Server{
 		Handler:           newAPI(p.sup, token, port),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+		ErrorLog:          log.New(serviceHTTPLog{logger}, "", 0),
 	}
 	go func() {
 		if err := p.server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			fmt.Fprintln(os.Stderr, "serve:", err)
+			_ = logger.Error("Fetu local API stopped unexpectedly")
 		}
 	}()
 	return nil
 }
 
-// Stop останавливает ядро и API.
+type serviceHTTPLog struct{ logger service.Logger }
+
+func (l serviceHTTPLog) Write(message []byte) (int, error) {
+	return len(message), l.logger.Error("Fetu local API request failed")
+}
+
+// Stop останавливает API и ядро.
 func (p *program) Stop(service.Service) error {
-	if p.sup != nil {
-		p.sup.disconnect()
-	}
 	if p.server != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-		defer cancel()
-		_ = p.server.Shutdown(ctx)
+		_ = p.server.Close()
 	}
-	_ = os.Remove(p.dir + string(os.PathSeparator) + "service.json")
-	return nil
+	var stopErr error
+	if p.sup != nil {
+		stopErr = p.sup.shutdown()
+	}
+	err := os.Remove(filepath.Join(p.dir, "service.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return stopErr
+	}
+	return errors.Join(stopErr, err)
 }
 
 func main() {
@@ -79,7 +111,12 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	prog := &program{dir: configDir(), core: core}
+	dir, err := configDir()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	prog := &program{dir: dir, core: core}
 	svc, err := service.New(prog, &service.Config{
 		Name:        serviceName,
 		DisplayName: "Fetu VPN Service",
@@ -104,12 +141,24 @@ func main() {
 // install принимает имя пользователя, которому разрешено читать service.json.
 func runCommand(svc service.Service, prog *program, args []string) int {
 	switch args[0] {
+	case "verify-shoes":
+		return report(verifyShoesPackage(prog.core))
+	case "clear-shoes-protection":
+		if runtime.GOOS != "linux" || os.Geteuid() != 0 {
+			return report(errKillSwitchUnsupported)
+		}
+		return report(clearShoesProtection())
 	case "install":
+		if err := verifyCoreFiles(prog.core); err != nil {
+			return report(err)
+		}
 		user := ""
 		if len(args) > 1 {
 			user = args[1]
-		} else if sudoUser := os.Getenv("SUDO_USER"); sudoUser != "" && sudoUser != "root" {
-			user = sudoUser
+		} else if runtime.GOOS != "windows" {
+			if sudoUser := os.Getenv("SUDO_USER"); sudoUser != "root" {
+				user = sudoUser
+			}
 		}
 		if err := writeInstallUser(prog.dir, user); err != nil {
 			fmt.Fprintln(os.Stderr, "install user:", err)
@@ -119,13 +168,6 @@ func runCommand(svc service.Service, prog *program, args []string) int {
 	case "uninstall", "start", "stop":
 		return report(service.Control(svc, args[0]))
 	case "run":
-		// Запуск на переднем плане для отладки: порт можно задать через FETU_PORT.
-		if v := os.Getenv("FETU_PORT"); v != "" {
-			if _, err := strconv.Atoi(v); err != nil {
-				fmt.Fprintln(os.Stderr, "bad FETU_PORT")
-				return 1
-			}
-		}
 		if err := svc.Run(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1

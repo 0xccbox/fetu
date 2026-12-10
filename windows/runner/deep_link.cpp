@@ -89,12 +89,9 @@ void RegisterProtocolForCurrentUser() {
   }
   const std::wstring command = L"\"" + std::wstring(exe) + L"\" \"%1\"";
   const std::wstring current = ReadRegistryString(kCommandKey, nullptr);
-  if (current == command) {
-    return;
-  }
-  // Запись, которая ведёт на другую программу, не перехватываем.
-  if (!current.empty() &&
-      current.find(L"fetu.exe") == std::wstring::npos) {
+  // The installer handles moves and upgrades. A portable run respects the
+  // handler that is already registered for the current user.
+  if (!current.empty()) {
     return;
   }
   SetRegistryString(kClassKey, nullptr, L"URL:Fetu");

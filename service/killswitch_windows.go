@@ -17,15 +17,25 @@ import (
 // wfpKillSwitch использует динамическую WFP-сессию (`FWPM_SESSION_FLAG_DYNAMIC`):
 // при остановке или падении службы Windows-ядро мгновенно удаляет все фильтры,
 // исключая риск навсегда заблокировать интернет пользователю.
+type wfpPolicy struct {
+	handle   windows.Handle
+	sublayer windows.GUID
+	record   *[]uint64
+}
+
 type wfpKillSwitch struct {
 	mu          sync.Mutex
-	engine      windows.Handle
+	engine      wfpPolicy
 	tunFilterV4 uint64
 	tunFilterV6 uint64
 	corePath    string
 	tunAlias    string
 	allowLAN    bool
 	armed       bool
+	filterIDs   []uint64
+	shoes       bool
+	shoesTun    []uint64
+	shoesPeers  []netip.Addr
 }
 
 func newPlatformKillSwitch() killSwitchManager {
@@ -47,16 +57,51 @@ func (k *wfpKillSwitch) Arm(corePath string, tunAlias string, allowLAN bool) err
 	k.mu.Lock()
 	defer k.mu.Unlock()
 
-	if k.armed && k.engine != 0 && k.corePath == corePath && k.allowLAN == allowLAN {
+	if k.armed && !k.shoes && k.engine.handle != 0 && k.corePath == corePath && k.allowLAN == allowLAN {
 		if tunAlias != "" && tunAlias != k.tunAlias {
 			return k.refreshTunLocked(tunAlias)
 		}
 		return nil
 	}
 
-	k.disarmLocked()
+	engine, err := openWFPPolicy()
+	if err != nil {
+		return err
+	}
+	var ids []uint64
+	engine.record = &ids
+	prevTun4, prevTun6 := k.tunFilterV4, k.tunFilterV6
+	if err := k.installFilters(engine, corePath, tunAlias, allowLAN); err != nil {
+		_, _, _ = procFwpmEngineClose0.Call(uintptr(engine.handle))
+		return err
+	}
+	// Старая политика действует, пока новая не зафиксирована целиком.
+	if previous := k.engine.handle; previous != 0 {
+		if rc, _, _ := procFwpmEngineClose0.Call(uintptr(previous)); rc != 0 {
+			_, _, _ = procFwpmEngineClose0.Call(uintptr(engine.handle))
+			k.tunFilterV4, k.tunFilterV6 = prevTun4, prevTun6
+			return fmt.Errorf("FwpmEngineClose0: 0x%x", rc)
+		}
+	}
+	engine.record = nil
+	k.engine = engine
+	k.corePath = corePath
+	k.tunAlias = tunAlias
+	k.allowLAN = allowLAN
+	k.armed = true
+	k.filterIDs = ids
+	k.shoes = false
+	k.shoesTun = nil
+	k.shoesPeers = nil
+	return nil
+}
 
-	var engine windows.Handle
+func openWFPPolicy() (wfpPolicy, error) {
+	guid, err := windows.GenerateGUID()
+	if err != nil {
+		return wfpPolicy{}, err
+	}
+	engine := wfpPolicy{sublayer: guid}
 	sessName := mustUTF16Ptr("Fetu Kill Switch Session")
 	sessDesc := mustUTF16Ptr("Dynamic WFP Kill Switch for Fetu VPN")
 	session := fwpmSession0{
@@ -66,25 +111,14 @@ func (k *wfpKillSwitch) Arm(corePath string, tunAlias string, allowLAN bool) err
 		},
 		flags: fwpmSessionFlagDynamic,
 	}
-	r0, _, _ := procFwpmEngineOpen0.Call(0, 10, 0, uintptr(unsafe.Pointer(&session)), uintptr(unsafe.Pointer(&engine)))
+	r0, _, _ := procFwpmEngineOpen0.Call(0, 10, 0, uintptr(unsafe.Pointer(&session)), uintptr(unsafe.Pointer(&engine.handle)))
 	runtime.KeepAlive(sessName)
 	runtime.KeepAlive(sessDesc)
 	runtime.KeepAlive(&session)
 	if r0 != 0 {
-		return fmt.Errorf("FwpmEngineOpen0: 0x%x", r0)
+		return wfpPolicy{}, fmt.Errorf("FwpmEngineOpen0: 0x%x", r0)
 	}
-
-	if err := k.installFilters(engine, corePath, tunAlias, allowLAN); err != nil {
-		_, _, _ = procFwpmEngineClose0.Call(uintptr(engine))
-		return err
-	}
-
-	k.engine = engine
-	k.corePath = corePath
-	k.tunAlias = tunAlias
-	k.allowLAN = allowLAN
-	k.armed = true
-	return nil
+	return engine, nil
 }
 
 func (k *wfpKillSwitch) RefreshTun(tunAlias string) error {
@@ -94,43 +128,47 @@ func (k *wfpKillSwitch) RefreshTun(tunAlias string) error {
 }
 
 func (k *wfpKillSwitch) refreshTunLocked(tunAlias string) error {
-	if !k.armed || k.engine == 0 || tunAlias == "" {
+	if !k.armed || k.engine.handle == 0 || tunAlias == "" {
 		return nil
 	}
 	var luid uint64
 	var ok bool
-	for attempt := 0; attempt < 10; attempt++ {
+	for delay := 25 * time.Millisecond; delay <= 800*time.Millisecond; delay *= 2 {
 		if luid, ok = lookupInterfaceLUID(tunAlias); ok {
 			break
 		}
-		time.Sleep(50 * time.Millisecond)
+		time.Sleep(delay)
 	}
 	if !ok {
-		return fmt.Errorf("tun interface %q LUID not found", tunAlias)
+		return fmt.Errorf("tunnel interface LUID not found")
 	}
-	r0, _, _ := procFwpmTransactionBegin0.Call(uintptr(k.engine), 0)
+	if k.shoes {
+		return k.refreshShoesTun(tunAlias, luid)
+	}
+	r0, _, _ := procFwpmTransactionBegin0.Call(uintptr(k.engine.handle), 0)
 	if r0 != 0 {
 		return fmt.Errorf("FwpmTransactionBegin0: 0x%x", r0)
 	}
-	if k.tunFilterV4 != 0 {
-		_, _, _ = procFwpmFilterDeleteById0.Call(uintptr(k.engine), uintptr(k.tunFilterV4))
-		k.tunFilterV4 = 0
-	}
-	if k.tunFilterV6 != 0 {
-		_, _, _ = procFwpmFilterDeleteById0.Call(uintptr(k.engine), uintptr(k.tunFilterV6))
-		k.tunFilterV6 = 0
+	for _, id := range []uint64{k.tunFilterV4, k.tunFilterV6} {
+		if id == 0 {
+			continue
+		}
+		if rc, _, _ := procFwpmFilterDeleteById0.Call(uintptr(k.engine.handle), uintptr(id)); rc != 0 {
+			_, _, _ = procFwpmTransactionAbort0.Call(uintptr(k.engine.handle))
+			return fmt.Errorf("FwpmFilterDeleteById0: 0x%x", rc)
+		}
 	}
 	id4, err4 := addTunPermitFilter(k.engine, guidLayerALEAuthConnectV4, luid, 12)
 	id6, err6 := addTunPermitFilter(k.engine, guidLayerALEAuthConnectV6, luid, 12)
 	if err4 != nil || err6 != nil {
-		_, _, _ = procFwpmTransactionAbort0.Call(uintptr(k.engine))
+		_, _, _ = procFwpmTransactionAbort0.Call(uintptr(k.engine.handle))
 		if err4 != nil {
 			return err4
 		}
 		return err6
 	}
-	if rc, _, _ := procFwpmTransactionCommit0.Call(uintptr(k.engine)); rc != 0 {
-		_, _, _ = procFwpmTransactionAbort0.Call(uintptr(k.engine))
+	if rc, _, _ := procFwpmTransactionCommit0.Call(uintptr(k.engine.handle)); rc != 0 {
+		_, _, _ = procFwpmTransactionAbort0.Call(uintptr(k.engine.handle))
 		return fmt.Errorf("FwpmTransactionCommit0: 0x%x", rc)
 	}
 	k.tunFilterV4 = id4
@@ -142,42 +180,51 @@ func (k *wfpKillSwitch) refreshTunLocked(tunAlias string) error {
 func (k *wfpKillSwitch) Disarm() error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.disarmLocked()
-	return nil
-}
-
-func (k *wfpKillSwitch) disarmLocked() {
-	if k.engine != 0 {
-		_, _, _ = procFwpmEngineClose0.Call(uintptr(k.engine))
-		k.engine = 0
+	if k.engine.handle != 0 {
+		if rc, _, _ := procFwpmEngineClose0.Call(uintptr(k.engine.handle)); rc != 0 {
+			return fmt.Errorf("FwpmEngineClose0: 0x%x", rc)
+		}
+		k.engine = wfpPolicy{}
 	}
 	k.tunFilterV4 = 0
 	k.tunFilterV6 = 0
 	k.armed = false
+	k.filterIDs = nil
+	k.shoes = false
+	k.shoesTun = nil
+	k.shoesPeers = nil
+	return nil
 }
 
-func (k *wfpKillSwitch) installFilters(engine windows.Handle, corePath, tunAlias string, allowLAN bool) error {
-	if rc, _, _ := procFwpmTransactionBegin0.Call(uintptr(engine), 0); rc != 0 {
-		return fmt.Errorf("FwpmTransactionBegin0: 0x%x", rc)
-	}
+func addWFPSubLayer(engine wfpPolicy) error {
 	subName := mustUTF16Ptr("Fetu Kill Switch Sublayer")
 	subDesc := mustUTF16Ptr("Blocks non-tunnel traffic while Kill Switch is enabled")
 	sub := fwpmSublayer0{
-		subLayerKey: guidSublayerKillSwitch,
+		subLayerKey: engine.sublayer,
 		displayData: fwpmDisplayData0{name: subName, description: subDesc},
 		weight:      0x7fff,
 	}
-	rcSub, _, _ := procFwpmSubLayerAdd0.Call(uintptr(engine), uintptr(unsafe.Pointer(&sub)), 0)
+	rcSub, _, _ := procFwpmSubLayerAdd0.Call(uintptr(engine.handle), uintptr(unsafe.Pointer(&sub)), 0)
 	runtime.KeepAlive(subName)
 	runtime.KeepAlive(subDesc)
 	runtime.KeepAlive(&sub)
 	if rcSub != 0 {
-		_, _, _ = procFwpmTransactionAbort0.Call(uintptr(engine))
 		return fmt.Errorf("FwpmSubLayerAdd0: 0x%x", rcSub)
+	}
+	return nil
+}
+
+func (k *wfpKillSwitch) installFilters(engine wfpPolicy, corePath, tunAlias string, allowLAN bool) error {
+	if rc, _, _ := procFwpmTransactionBegin0.Call(uintptr(engine.handle), 0); rc != 0 {
+		return fmt.Errorf("FwpmTransactionBegin0: 0x%x", rc)
+	}
+	if err := addWFPSubLayer(engine); err != nil {
+		_, _, _ = procFwpmTransactionAbort0.Call(uintptr(engine.handle))
+		return err
 	}
 
 	fail := func(err error) error {
-		_, _, _ = procFwpmTransactionAbort0.Call(uintptr(engine))
+		_, _, _ = procFwpmTransactionAbort0.Call(uintptr(engine.handle))
 		return err
 	}
 
@@ -220,14 +267,16 @@ func (k *wfpKillSwitch) installFilters(engine windows.Handle, corePath, tunAlias
 	}
 
 	// 4. Разрешаем трафик через интерфейс Wintun FetuVPN (если уже поднят).
-	if tunAlias != "" {
-		if luid, ok := lookupInterfaceLUID(tunAlias); ok {
-			if id4, err := addTunPermitFilter(engine, guidLayerALEAuthConnectV4, luid, 12); err == nil {
-				k.tunFilterV4 = id4
-			}
-			if id6, err := addTunPermitFilter(engine, guidLayerALEAuthConnectV6, luid, 12); err == nil {
-				k.tunFilterV6 = id6
-			}
+	var tun4, tun6 uint64
+	if luid, ok := lookupInterfaceLUID(tunAlias); tunAlias != "" && ok {
+		var err error
+		tun4, err = addTunPermitFilter(engine, guidLayerALEAuthConnectV4, luid, 12)
+		if err != nil {
+			return fail(err)
+		}
+		tun6, err = addTunPermitFilter(engine, guidLayerALEAuthConnectV6, luid, 12)
+		if err != nil {
+			return fail(err)
 		}
 	}
 
@@ -266,20 +315,21 @@ func (k *wfpKillSwitch) installFilters(engine windows.Handle, corePath, tunAlias
 		}
 	}
 
-	if rc, _, _ := procFwpmTransactionCommit0.Call(uintptr(engine)); rc != 0 {
+	if rc, _, _ := procFwpmTransactionCommit0.Call(uintptr(engine.handle)); rc != 0 {
 		return fail(fmt.Errorf("FwpmTransactionCommit0: 0x%x", rc))
 	}
+	k.tunFilterV4, k.tunFilterV6 = tun4, tun6
 	return nil
 }
 
-func addFilter(engine windows.Handle, layer windows.GUID, name string, action uint32, weight uint64, conds []fwpmFilterCondition0, keepAlives ...any) (uint64, error) {
+func addFilter(engine wfpPolicy, layer windows.GUID, name string, action uint32, weight uint64, conds []fwpmFilterCondition0, keepAlives ...any) (uint64, error) {
 	w := weight
 	namePtr := mustUTF16Ptr(name)
 	filter := fwpmFilter0{
 		displayData: fwpmDisplayData0{name: namePtr},
 		flags:       fwpmFilterFlagNone,
 		layerKey:    layer,
-		subLayerKey: guidSublayerKillSwitch,
+		subLayerKey: engine.sublayer,
 		weight: fwpValue0{
 			dataType: fwpDataTypeUint64,
 			value:    uintptr(unsafe.Pointer(&w)),
@@ -291,7 +341,7 @@ func addFilter(engine windows.Handle, layer windows.GUID, name string, action ui
 		filter.filterCondition = &conds[0]
 	}
 	var id uint64
-	rc, _, _ := procFwpmFilterAdd0.Call(uintptr(engine), uintptr(unsafe.Pointer(&filter)), 0, uintptr(unsafe.Pointer(&id)))
+	rc, _, _ := procFwpmFilterAdd0.Call(uintptr(engine.handle), uintptr(unsafe.Pointer(&filter)), 0, uintptr(unsafe.Pointer(&id)))
 	runtime.KeepAlive(namePtr)
 	runtime.KeepAlive(&w)
 	runtime.KeepAlive(conds)
@@ -302,10 +352,13 @@ func addFilter(engine windows.Handle, layer windows.GUID, name string, action ui
 	if rc != 0 {
 		return 0, fmt.Errorf("FwpmFilterAdd0 (%s): 0x%x", name, rc)
 	}
+	if engine.record != nil {
+		*engine.record = append(*engine.record, id)
+	}
 	return id, nil
 }
 
-func addAppPermitFilters(engine windows.Handle, exePath string, weight uint64) error {
+func addAppPermitFilters(engine wfpPolicy, exePath string, weight uint64) error {
 	pathPtr, err := windows.UTF16PtrFromString(exePath)
 	if err != nil {
 		return fmt.Errorf("app path utf16: %w", err)
@@ -333,7 +386,8 @@ func addAppPermitFilters(engine windows.Handle, exePath string, weight uint64) e
 	return nil
 }
 
-func addTunPermitFilter(engine windows.Handle, layer windows.GUID, luid uint64, weight uint64) (uint64, error) {
+func addTunPermitFilter(engine wfpPolicy, layer windows.GUID, luid uint64, weight uint64) (uint64, error) {
+	engine.record = nil // RefreshTun tracks these filter IDs separately.
 	val := luid
 	cond := fwpmFilterCondition0{
 		fieldKey:  guidCondLocalInterface,
@@ -346,11 +400,11 @@ func addTunPermitFilter(engine windows.Handle, layer windows.GUID, luid uint64, 
 	return addFilter(engine, layer, "Fetu Permit TUN Interface", fwpActionPermit, weight, []fwpmFilterCondition0{cond}, &val)
 }
 
-func addProtocolPortPermit(engine windows.Handle, layer windows.GUID, proto uint8, port uint16, weight uint64) error {
+func addProtocolPortPermit(engine wfpPolicy, layer windows.GUID, proto uint8, port uint16, weight uint64) error {
 	return addProtocolPortRule(engine, layer, "Fetu Permit DHCP", fwpActionPermit, proto, port, weight)
 }
 
-func addProtocolPortRule(engine windows.Handle, layer windows.GUID, name string, action uint32, proto uint8, port uint16, weight uint64) error {
+func addProtocolPortRule(engine wfpPolicy, layer windows.GUID, name string, action uint32, proto uint8, port uint16, weight uint64) error {
 	conds := []fwpmFilterCondition0{
 		{
 			fieldKey:  guidCondIPProtocol,
@@ -373,7 +427,7 @@ func addProtocolPortRule(engine windows.Handle, layer windows.GUID, name string,
 	return err
 }
 
-func addRemoteV4PrefixPermit(engine windows.Handle, cidr string, weight uint64) error {
+func addRemoteV4PrefixPermit(engine wfpPolicy, cidr string, weight uint64) error {
 	pfx, err := netip.ParsePrefix(cidr)
 	if err != nil {
 		return err
@@ -397,7 +451,7 @@ func addRemoteV4PrefixPermit(engine windows.Handle, cidr string, weight uint64) 
 	return err
 }
 
-func addRemoteV6PrefixPermit(engine windows.Handle, cidr string, weight uint64) error {
+func addRemoteV6PrefixPermit(engine wfpPolicy, cidr string, weight uint64) error {
 	pfx, err := netip.ParsePrefix(cidr)
 	if err != nil {
 		return err
