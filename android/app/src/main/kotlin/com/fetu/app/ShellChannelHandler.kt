@@ -164,26 +164,24 @@ internal class ShellChannelHandler(
         return true
     }
 
-    /** Запоминает быстрое действие или deep-link и сообщает его Flutter, если тот уже слушает. */
-    fun handleIntent(intent: Intent?) {
-        if (intent == null) return
-        if (intent.action == Intent.ACTION_VIEW) {
-            val uri = intent.data ?: return
-            val raw = uri.toString()
-            // H-4: в Dart уходят только fetu://tv и fetu://import ограниченной длины.
-            if (!isForwardableDeepLink(uri.scheme, uri.host, raw.length)) {
-                Log.w(TAG, "Deep link rejected")
-                return
-            }
-            if (deepLinkReady) {
-                deepLinkChannel?.invokeMethod("onDeepLink", raw)
-            } else {
-                pendingDeepLink = raw
-            }
+    /** Передаёт Flutter внешнюю ссылку для обработки в интерфейсе. */
+    fun handleDeepLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        val raw = uri.toString()
+        if (!isForwardableDeepLink(uri.scheme, uri.host, raw.length)) {
+            Log.w(TAG, "Deep link rejected")
             return
         }
-        if (intent.action != QuickActions.ACTION_OPEN_QUICK) return
-        val quick = intent.getStringExtra(QuickActions.EXTRA_QUICK) ?: return
+        if (deepLinkReady) {
+            deepLinkChannel?.invokeMethod("onDeepLink", raw)
+        } else {
+            pendingDeepLink = raw
+        }
+    }
+
+    /** Доставляет команду, подтверждённую закрытым компонентом Fetu. */
+    fun handleQuickAction(quick: String) {
         launchedByQuickAction = true
         if (dartReady) {
             channel?.invokeMethod("onQuickAction", quick)

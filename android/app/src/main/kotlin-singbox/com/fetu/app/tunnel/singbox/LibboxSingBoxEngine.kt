@@ -44,8 +44,13 @@ internal class LibboxSingBoxEngine(
         this.bridge = bridge
 
         val server = CommandServer(serverHandler, bridge)
-        server.start()
         this.server = server
+        try {
+            server.start()
+        } catch (e: Exception) {
+            close()
+            throw e
+        }
 
         val options = CommandClientOptions().apply {
             addCommand(Libbox.CommandStatus)
@@ -67,7 +72,7 @@ internal class LibboxSingBoxEngine(
     }
 
     override fun startOrReload(config: String) {
-        server?.startOrReloadService(config, OverrideOptions())
+        checkNotNull(server).startOrReloadService(config, OverrideOptions())
     }
 
     override fun close() {
@@ -133,12 +138,10 @@ internal class LibboxSingBoxEngine(
         override fun writeGroups(message: OutboundGroupIterator?) {}
 
         override fun writeLogs(messageList: LogIterator?) {
-            // Правило 16: логи ядра с адресами пользователей не дублируем в logcat;
-            // наружу уходит только обезличенный код и санитизированная строка без IP/доменов.
             if (messageList == null) return
             while (messageList.hasNext()) {
                 val entry = messageList.next() ?: continue
-                callbacks.onLogLine(entry.message)
+                if (entry.level in 0..WARN_LOG_LEVEL) callbacks.onLogLine(entry.message)
             }
         }
 
@@ -157,6 +160,8 @@ internal class LibboxSingBoxEngine(
 
     internal companion object {
         private const val TAG = "LibboxSingBoxEngine"
+        // sing-box log/level.go: Panic, Fatal, Error, Warn, Info, Debug, Trace.
+        private const val WARN_LOG_LEVEL = 3
         internal const val STATUS_INTERVAL_NS = 1_000_000_000L
     }
 }

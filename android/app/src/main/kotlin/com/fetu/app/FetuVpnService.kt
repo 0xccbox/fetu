@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.Settings
@@ -45,9 +47,10 @@ class FetuVpnService : VpnService() {
     private var singBoxEngine: SingBoxEngine? = null
     private var tunPfd: ParcelFileDescriptor? = null
     private var configVault: TunnelConfigVault? = null
+    private var receivedStartCommand = false
 
-    /** Одноразовая передача большого конфига от Activity (мимо лимита Binder). */
-    private var stagingVault: TunnelConfigVault? = null
+    @Volatile
+    private var restoreStartId: Int = 0
 
     // Сервис владеет дескриптором. Запоминаем MTU только для полного TUN shoes / Kill Switch.
     private var fullTunMtu: Int? = null
@@ -111,9 +114,9 @@ class FetuVpnService : VpnService() {
         }
 
         override fun onLogLine(message: String) {
-            // Правило 16: наружу уходит только обезличенный код, без IP и доменов.
-            recordCoreLog(message)
-            val code = classifyCoreLogLine(message) ?: return
+            val code = classifyCoreLogLine(message)
+            recordDiagnosticCode(code ?: "core_event:unclassified_warning")
+            if (code == null) return
             val now = SystemClock.elapsedRealtime()
             if (now - lastCoreWarnAt < CORE_WARN_THROTTLE_MS) return
             lastCoreWarnAt = now
@@ -139,16 +142,16 @@ class FetuVpnService : VpnService() {
         super.onCreate()
         activeInstance = this
         serviceRunning.set(true)
-        SingBoxEngineFactory.ensureSetup(applicationContext)
         TunnelNotificationFactory.ensureChannel(this)
         configVault = TunnelConfigVault(applicationContext)
-        stagingVault = TunnelConfigVault.staging(applicationContext)
         appContext = applicationContext
         notifications.start()
         notifications.applySession(pendingSessionJson)
         // Предыдущий экземпляр мог оставить blackhole-TUN (Kill Switch): принимаем его,
         // чтобы сеть не открывалась в паузе между destroy и новым стартом.
         serviceExecutor.execute {
+            configVault?.removeLegacyTemp()
+            TunnelConfigVault.clearLegacyStaging(applicationContext)
             val retained = retainedBlackhole.getAndSet(null) ?: return@execute
             if (tunPfd == null) {
                 tunPfd = retained
@@ -163,23 +166,20 @@ class FetuVpnService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val initialStart = !receivedStartCommand
+        receivedStartCommand = true
         val action = intent?.action
-        // Конфиг приходит либо в extra, либо (если большой, L-2) через staging-хранилище.
-        val inlineConfig = intent?.getStringExtra(EXTRA_CONFIG)
-        val configStaged = intent?.getBooleanExtra(EXTRA_CONFIG_STAGED, false) == true
-        val hasConfig = !inlineConfig.isNullOrBlank() || configStaged
-        /** Достаёт конфиг команды; вызывается строго на [serviceExecutor] (Keystore/I/O). */
-        fun resolveConfig(): String? =
-            inlineConfig?.takeIf { it.isNotBlank() }
-                ?: if (configStaged) stagingVault?.consume()?.configJson else null
+        // Сервис и Activity живут в одном процессе. Binder несёт только одноразовый билет.
+        val config = if (action == ACTION_CONNECT || action == ACTION_RELOAD) {
+            intent?.getStringExtra(EXTRA_CONFIG_TICKET)?.let { TunnelConfigHandoff.consume(it) }
+        } else {
+            null
+        }
         val hasKillSwitchExtra = intent?.hasExtra(EXTRA_KILL_SWITCH) == true
         val killSwitchExtra = if (hasKillSwitchExtra) {
             intent!!.getBooleanExtra(EXTRA_KILL_SWITCH, false)
         } else {
             null
-        }
-        if (killSwitchExtra != null && action != ACTION_RELOAD) {
-            setKillSwitchEnabled(applicationContext, killSwitchExtra)
         }
         // Ядро передаётся с каждым connect/reload; отсутствует — прежнее или sing-box.
         val coreExtra = intent?.getStringExtra(EXTRA_CORE)?.takeIf { it.isNotBlank() }
@@ -187,57 +187,23 @@ class FetuVpnService : VpnService() {
         // поэтому списки идут рядом с конфигом, а не внутри YAML.
         val tunIncludeExtra = intent?.getStringArrayListExtra(EXTRA_TUN_INCLUDE).orEmpty()
         val tunExcludeExtra = intent?.getStringArrayListExtra(EXTRA_TUN_EXCLUDE).orEmpty()
-        applySessionFrom(intent)
+        if (action != ACTION_CONNECT || config != null) applySessionFrom(intent)
 
         when (action) {
-            ACTION_SET_KILL_SWITCH -> {
-                val enabled = intent?.getBooleanExtra(EXTRA_KILL_SWITCH, false) ?: false
-                setKillSwitchEnabled(applicationContext, enabled)
-                if (!enabled) {
-                    serviceExecutor.execute {
-                        if (!isKillSwitchEnabled(applicationContext) && currentStatus == "error") {
-                            stopTunnelLocked(updateToDisconnected = true)
-                            configVault?.clear()
-                            lastGoodConfig = null
-                            stopForegroundSafely(startId)
-                        }
-                    }
-                    return if (currentStatus == "disconnected") START_NOT_STICKY else START_STICKY
-                }
-                promoteToForeground()
-                serviceExecutor.execute {
-                    if (currentStatus == "error" && !killSwitchHolding) {
-                        if (enterBlackholeHoldLocked()) {
-                            notifyKillSwitchHeld()
-                        } else {
-                            stopTunnelLocked(updateToDisconnected = false)
-                            onError?.invoke("VPN_PERMISSION_DENIED")
-                            stopForegroundSafely(startId)
-                        }
-                        notifications.refresh(force = true)
+            ACTION_SET_KILL_SWITCH, ACTION_ENTER_KILL_SWITCH_HOLD -> {
+                val operation = when (action) {
+                    ACTION_ENTER_KILL_SWITCH_HOLD -> KillSwitchRequests.Operation.HOLD
+                    else -> when (killSwitchExtra) {
+                        true -> KillSwitchRequests.Operation.ENABLE
+                        false -> KillSwitchRequests.Operation.DISABLE
+                        null -> return killSwitchStartMode()
                     }
                 }
-                return START_STICKY
-            }
-
-            ACTION_ENTER_KILL_SWITCH_HOLD -> {
-                val seq = commandSeq.incrementAndGet()
-                setKillSwitchEnabled(applicationContext, true)
-                promoteToForeground()
-                serviceExecutor.execute {
-                    if (commandSeq.get() != seq) return@execute
-                    if (enterBlackholeHoldLocked()) {
-                        updateStatus("error")
-                        notifyKillSwitchHeld()
-                        notifications.refresh(force = true)
-                    } else {
-                        stopTunnelLocked(updateToDisconnected = false)
-                        updateStatus("error")
-                        onError?.invoke("VPN_PERMISSION_DENIED")
-                        stopForegroundSafely(startId)
-                    }
-                }
-                return START_STICKY
+                return handleKillSwitchCommand(
+                    intent?.getStringExtra(EXTRA_KILL_SWITCH_REQUEST),
+                    operation,
+                    startId,
+                )
             }
 
             ACTION_DISCONNECT -> {
@@ -263,19 +229,13 @@ class FetuVpnService : VpnService() {
 
             ACTION_RELOAD -> {
                 val seq = commandSeq.incrementAndGet()
-                if (!hasConfig) {
+                if (config == null) {
                     notifyReloadOutcome(success = false, error = "empty config")
                     return if (currentStatus == "disconnected") START_NOT_STICKY else START_STICKY
                 }
                 serviceExecutor.execute {
-                    // Staging-файл читаем до проверки seq, чтобы он не остался на диске.
-                    val config = resolveConfig()
                     if (commandSeq.get() != seq) {
                         notifyReloadOutcome(success = false, error = "superseded")
-                        return@execute
-                    }
-                    if (config.isNullOrBlank()) {
-                        notifyReloadOutcome(success = false, error = "empty config")
                         return@execute
                     }
                     performReloadLocked(
@@ -283,6 +243,7 @@ class FetuVpnService : VpnService() {
                         killSwitchExtra,
                         coreExtra,
                         seq,
+                        startId,
                         tunIncludeExtra,
                         tunExcludeExtra,
                     )
@@ -291,78 +252,32 @@ class FetuVpnService : VpnService() {
 
             // Перезапуск после смерти процесса (START_STICKY, intent == null),
             // запуск системным Always-on (action android.net.VpnService) или
-            // boot-ресивером (Android < 15): поднимаем последний рабочий конфиг
-            // из хранилища строго на serviceExecutor (без KeyStore/I/O на main-потоке).
+            // boot-ресивером после BOOT_COMPLETED: читаем последнее рабочее
+            // состояние на serviceExecutor (без KeyStore/I/O на main-потоке).
             ACTION_RESTART, SERVICE_INTERFACE, null -> {
                 val seq = commandSeq.get()
-                if (action == ACTION_RESTART) {
-                    promoteToForeground()
-                }
+                if (!requireForeground(startId)) return START_NOT_STICKY
+                restoreStartId = startId
                 serviceExecutor.execute {
-                    if (commandSeq.get() != seq) return@execute
-                    // Always-on также может прислать команду сразу после ручного connect.
-                    if (!hasConfig && currentStatus == "connected" && hasActiveCoreLocked()) return@execute
-                    // Рестарт после смерти процесса: ядро берём из хранилища
-                    // (иначе YAML shoes попал бы в libbox и наоборот).
-                    val inlineRestart = resolveConfig()
-                    val persisted = if (inlineRestart == null) vault()?.load() else null
-                    val restartConfig = inlineRestart ?: persisted?.configJson
-                    val restartCore = persisted?.core ?: coreExtra ?: activeCore
-                    val restartInclude = persisted?.includePackages ?: tunIncludeExtra
-                    val restartExclude = persisted?.excludePackages ?: tunExcludeExtra
-                    if (restartConfig.isNullOrBlank()) {
-                        if (action == ACTION_RESTART) {
-                            stopForegroundSafely(startId)
-                        } else {
-                            stopSelf(startId)
-                        }
+                    if (commandSeq.get() != seq || restoreStartId != startId) return@execute
+                    // A second system start can arrive after the tunnel is already up.
+                    if (currentStatus == "connected" && hasActiveCoreLocked()) {
+                        notifications.refresh(force = true)
                         return@execute
                     }
-                    Log.i(TAG, "Restarting tunnel from persisted config")
-                    applySessionFromVault()
-                    promoteToForeground()
-                    if (currentStatus == "disconnected") updateStatus("connecting")
-                    startTunnelLocked(
-                        restartConfig,
-                        core = restartCore,
-                        seq = seq,
-                        includePackages = restartInclude,
-                        excludePackages = restartExclude,
-                    )
+                    restartFromVaultLocked(startId, seq, RESTORE_RETRIES)
                 }
             }
 
             ACTION_CONNECT -> {
+                if (config == null) return rejectConnectWithoutConfig(startId, initialStart)
                 val seq = commandSeq.incrementAndGet()
-                if (!hasConfig) {
-                    Log.w(TAG, "VPN start ignored: config missing")
-                    promoteToForeground()
-                    // L-6: при включённом Kill Switch пустой connect не должен открывать сеть —
-                    // держим blackhole вместо остановки сервиса.
-                    val hold = isKillSwitchEnabled(applicationContext)
-                    serviceExecutor.execute {
-                        if (commandSeq.get() != seq) return@execute
-                        if (hold) {
-                            holdKillSwitchLocked(startId)
-                        } else {
-                            updateStatus("error")
-                            stopForegroundSafely(startId)
-                        }
-                    }
-                    return if (hold) START_STICKY else START_NOT_STICKY
-                }
-                promoteToForeground()
+                if (!requireForeground(startId)) return START_NOT_STICKY
                 serviceExecutor.execute {
-                    val config = resolveConfig()
                     if (commandSeq.get() != seq) return@execute
-                    if (config.isNullOrBlank()) {
-                        // Staging-файл исчез/не расшифровался: честная ошибка, а не молчаливый старт.
-                        if (isKillSwitchEnabled(applicationContext)) {
-                            holdKillSwitchLocked(startId)
-                        } else {
-                            updateStatus("error")
-                            stopForegroundSafely(startId)
-                        }
+                    if (killSwitchExtra != null && !setKillSwitchEnabled(applicationContext, killSwitchExtra)) {
+                        onError?.invoke("KILL_SWITCH_SAVE_FAILED")
+                        stopIdleKillSwitchStart(startId)
                         return@execute
                     }
                     updateStatus("connecting")
@@ -384,23 +299,176 @@ class FetuVpnService : VpnService() {
         return START_STICKY
     }
 
-    private fun stopForegroundSafely(startId: Int) {
-        // Если сервис поднят через startForegroundService, Android 8+ требует
-        // startForeground() до stopSelf(), иначе падает ForegroundServiceDidNotStartInTimeException.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            runCatching { promoteToForeground() }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
+    private fun rejectConnectWithoutConfig(startId: Int, initialStart: Boolean): Int {
+        recordDiagnosticCode("VPN_START_CONFIG_MISSING")
+        if (initialStart || currentStatus == "disconnected") {
+            FetuVpnSupport.promoteToForeground(this, NOTIFICATION_ID, notifications.initialNotification())
+            serviceExecutor.execute {
+                if (activeInstance !== this || tunPfd != null || hasActiveCoreLocked()) return@execute
+                if (stopSelfResult(startId)) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    updateStatus("error")
+                    onError?.invoke("VPN_START_CONFIG_MISSING")
+                }
             }
         }
-        stopSelf(startId)
+        return killSwitchStartMode()
     }
 
-    private fun promoteToForeground() {
-        FetuVpnSupport.promoteToForeground(
-            service = this,
-            notificationId = NOTIFICATION_ID,
-            notification = notifications.initialNotification(),
+    private fun handleKillSwitchCommand(
+        id: String?,
+        operation: KillSwitchRequests.Operation,
+        startId: Int,
+    ): Int {
+        val needsForeground = operation != KillSwitchRequests.Operation.DISABLE
+        if (id == null) return killSwitchStartMode()
+        if (!killSwitchRequests.accept(id, operation)) {
+            // Android may deliver a startForegroundService intent after its caller timed out.
+            // Acknowledge the platform start while leaving the tunnel and setting alone.
+            if (needsForeground && currentStatus == "disconnected") {
+                requireForeground(startId)
+                serviceExecutor.execute { stopIdleKillSwitchStart(startId) }
+            }
+            return killSwitchStartMode()
+        }
+        if (needsForeground && !requireForeground(startId)) {
+            killSwitchRequests.cancel(id)
+            return START_NOT_STICKY
+        }
+        val seq = commandSeq.get()
+        serviceExecutor.execute {
+            val applied = runKillSwitchRequest(id) {
+                if (activeInstance !== this) return@runKillSwitchRequest false
+                if (operation == KillSwitchRequests.Operation.HOLD) {
+                    if (!commandSeq.compareAndSet(seq, seq + 1)) return@runKillSwitchRequest false
+                    enterRequestedHoldLocked(id, seq + 1, startId)
+                } else {
+                    applyKillSwitchSettingLocked(operation == KillSwitchRequests.Operation.ENABLE, startId)
+                }
+            }
+            if (!applied) stopIdleKillSwitchStart(startId)
+        }
+        return if (needsForeground) START_STICKY else killSwitchStartMode()
+    }
+
+    private fun killSwitchStartMode(): Int =
+        if (currentStatus == "disconnected") START_NOT_STICKY else START_STICKY
+
+    private fun stopIdleKillSwitchStart(startId: Int) {
+        if (activeInstance === this && currentStatus == "disconnected" && tunPfd == null) {
+            stopForegroundSafely(startId)
+        }
+    }
+
+    private fun enterRequestedHoldLocked(id: String, seq: Long, startId: Int): Boolean {
+        val wasEnabled = isKillSwitchEnabled(applicationContext)
+        if (!isCurrentHoldRequest(id, seq)) return false
+        if (!wasEnabled && !setKillSwitchEnabled(applicationContext, true)) return false
+        if (!isCurrentHoldRequest(id, seq)) {
+            if (!wasEnabled) setKillSwitchEnabled(applicationContext, false)
+            return false
+        }
+        val held = enterBlackholeHoldLocked(preserveOnFailure = true)
+        updateStatus("error")
+        if (held) {
+            notifyKillSwitchHeld()
+            notifications.refresh(force = true)
+        } else {
+            reportRequestedHoldFailureLocked(startId)
+        }
+        return held
+    }
+
+    private fun isCurrentHoldRequest(id: String, seq: Long): Boolean =
+        activeInstance === this && commandSeq.get() == seq && killSwitchRequests.isRunning(id)
+
+    private fun reportRequestedHoldFailureLocked(startId: Int) {
+        onError?.invoke("kill_switch_unavailable")
+        if (tunPfd == null) {
+            stopTunnelLocked(updateToDisconnected = false)
+            stopForegroundSafely(startId)
+        } else {
+            notifications.refresh(force = true)
+        }
+    }
+
+    private fun applyKillSwitchSettingLocked(enabled: Boolean, startId: Int): Boolean {
+        val previous = isKillSwitchEnabled(applicationContext)
+        if (!setKillSwitchEnabled(applicationContext, enabled)) return false
+
+        if (!enabled) {
+            if (!killSwitchHolding && (currentStatus != "error" || hasActiveCoreLocked())) return true
+            configVault?.clear()
+            lastGoodConfig = null
+            stopTunnelLocked(updateToDisconnected = true)
+            stopForegroundSafely(startId)
+            return true
+        }
+        if (currentStatus != "error" || killSwitchHolding) return true
+        if (enterBlackholeHoldLocked(preserveOnFailure = true)) {
+            notifyKillSwitchHeld()
+            notifications.refresh(force = true)
+            return true
+        }
+
+        if (!previous) setKillSwitchEnabled(applicationContext, false)
+        reportRequestedHoldFailureLocked(startId)
+        return false
+    }
+
+    private fun stopForegroundSafely(startId: Int) {
+        if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
+    }
+
+    private fun requireForeground(startId: Int): Boolean {
+        if (FetuVpnSupport.promoteToForeground(this, NOTIFICATION_ID, notifications.initialNotification())) {
+            return true
+        }
+        recordDiagnosticCode("VPN_FOREGROUND_START_DENIED")
+        if (currentStatus != "connected") {
+            updateStatus("error")
+            onError?.invoke("VPN_FOREGROUND_START_DENIED")
+            stopSelf(startId)
+        }
+        return false
+    }
+
+    private fun restartFromVaultLocked(startId: Int, seq: Long, retriesLeft: Int) {
+        if (activeInstance !== this || commandSeq.get() != seq || restoreStartId != startId) return
+        if (currentStatus == "connected" && hasActiveCoreLocked()) return
+        val result = vault()?.load() ?: VaultLoad.Unavailable
+        if (activeInstance !== this || commandSeq.get() != seq || restoreStartId != startId) return
+        if (result == VaultLoad.Unavailable && retriesLeft > 0) {
+            updateStatus("connecting")
+            notifications.refresh(force = true)
+            watchdogExecutor.schedule({
+                serviceExecutor.execute { restartFromVaultLocked(startId, seq, retriesLeft - 1) }
+            }, RESTORE_RETRY_DELAY_MS, TimeUnit.MILLISECONDS)
+            return
+        }
+        if (result !is VaultLoad.Ready) {
+            val code = FetuVpnSupport.vaultBootFailureCode(result)
+            updateStatus("error")
+            recordDiagnosticCode(code)
+            onError?.invoke(code)
+            // System lockdown remains enforced by Android even when no tunnel can start.
+            if (killSwitchHolding && isKillSwitchEnabled(applicationContext)) {
+                notifications.refresh(force = true)
+            } else {
+                stopForegroundSafely(startId)
+            }
+            return
+        }
+        val record = result.record
+        if (notifications.applySession(record.sessionJson)) publishNodeName()
+        updateStatus("connecting")
+        startTunnelLocked(
+            record.configJson,
+            core = record.core,
+            seq = seq,
+            includePackages = record.includePackages,
+            excludePackages = record.excludePackages,
+            persist = false,
         )
     }
 
@@ -420,10 +488,12 @@ class FetuVpnService : VpnService() {
         seq: Long = commandSeq.get(),
         includePackages: List<String> = emptyList(),
         excludePackages: List<String> = emptyList(),
+        persist: Boolean = true,
+        confirmStart: (() -> Boolean)? = null,
     ): Boolean {
         val requestedCore = core ?: activeCore ?: TunnelEngine.CORE_SING_BOX
         if (requestedCore == TunnelEngine.CORE_SHOES) {
-            return startShoesTunnelLocked(configJson, seq, includePackages, excludePackages)
+            return startShoesTunnelLocked(configJson, seq, includePackages, excludePackages, persist, confirmStart)
         }
         return try {
             val engine = singBoxEngine
@@ -436,27 +506,22 @@ class FetuVpnService : VpnService() {
                 clearCoreOnlyLocked()
             } else {
                 clearTunnelLocked()
-                if (killSwitch && !enterBlackholeHoldLocked()) {
-                    // Холодный старт: сеть блокируем ДО запуска ядра, иначе от нажатия
-                    // «Подключить» до первого establish() трафик идёт напрямую (H-1).
-                    // Если blackhole не поднялся — не срываем подключение, но сообщаем в лог.
-                    Log.w(TAG, "Pre-start blackhole unavailable, continuing without it")
-                }
+                if (killSwitch && !preparePreStartProtectionLocked()) return false
             }
 
             ensureSingBoxEngineLocked().startOrReload(configJson)
-            FetuVpnSupport.purgePlaintextConfig(applicationContext)
+            killSwitchHolding = false
+            if (confirmStart?.invoke() == false) return false
             lastGoodConfig = configJson
-            persistConfigLocked(configJson)
+            if (persist) persistConfigLocked(configJson)
 
             connectedAtElapsedMs = SystemClock.elapsedRealtime()
-            killSwitchHolding = false
             updateStatus("connected")
             notifications.refresh(force = true)
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start sing-box tunnel: ${e.javaClass.simpleName}")
-            recordCoreLog("error: tunnel start failed (${e.javaClass.simpleName})")
+            recordDiagnosticCode("CORE_START_FAILED")
             if (isKillSwitchEnabled(applicationContext) && enterBlackholeHoldLocked()) {
                 updateStatus("error")
                 notifyKillSwitchHeld()
@@ -464,7 +529,7 @@ class FetuVpnService : VpnService() {
             } else {
                 stopTunnelLocked(updateToDisconnected = false)
                 updateStatus("error")
-                onError?.invoke(e.javaClass.simpleName)
+                onError?.invoke("CORE_START_FAILED")
                 stopSelf()
             }
             false
@@ -482,11 +547,11 @@ class FetuVpnService : VpnService() {
         seq: Long,
         includePackages: List<String>,
         excludePackages: List<String>,
+        persist: Boolean,
+        confirmStart: (() -> Boolean)?,
     ): Boolean {
         val killSwitch = isKillSwitchEnabled(applicationContext)
-        if (killSwitch && fullTunMtu == null && !enterBlackholeHoldLocked()) {
-            Log.w(TAG, "Pre-start blackhole unavailable")
-        }
+        if (killSwitch && fullTunMtu == null && !preparePreStartProtectionLocked()) return false
         val engine = ShoesTunnelEngine(this)
         val profile = engine.prepare(configYaml, includePackages, excludePackages)
         Log.i(TAG, "shoes start: filters=${includePackages.size}+${excludePackages.size}")
@@ -501,23 +566,24 @@ class FetuVpnService : VpnService() {
             )
             if (tun != null && engine.start(profile, tun)) {
                 shoesEngine = engine
-                shoesProfile = profile
                 killSwitchHolding = false
+                if (confirmStart?.invoke() == false) return false
+                shoesProfile = profile
                 connectedAtElapsedMs = SystemClock.elapsedRealtime()
-                publishShoesConfigLocked(configYaml)
+                publishShoesConfigLocked(configYaml, persist)
                 startShoesMetricsLocked()
                 return true
             }
         }
-        recordCoreLog("error: shoes tunnel start failed")
+        recordDiagnosticCode("SHOES_START_FAILED")
         finishShoesFailureLocked("SHOES_START_FAILED")
         return false
     }
 
     /** Публикует принятый конфиг. Прохождение трафика подтверждает HTTP-зонд в Dart. */
-    private fun publishShoesConfigLocked(configYaml: String) {
+    private fun publishShoesConfigLocked(configYaml: String, persist: Boolean = true) {
         lastGoodConfig = configYaml
-        persistConfigLocked(configYaml)
+        if (persist) persistConfigLocked(configYaml)
         updateStatus("connected")
         notifications.refresh(force = true)
         scheduleShoesWatchdog()
@@ -641,7 +707,7 @@ class FetuVpnService : VpnService() {
      */
     private fun handleCoreStoppedLocked() {
         notifyReloadOutcome(success = false, error = "core stopped")
-        recordCoreLog("warn: core stopped unexpectedly")
+        recordDiagnosticCode("CORE_STOPPED")
         if (isKillSwitchEnabled(applicationContext)) {
             // Результат проверяем: если blackhole не поднялся, интерфейса нет
             // и нельзя утверждать, что сеть заблокирована (иначе UI врёт).
@@ -683,11 +749,12 @@ class FetuVpnService : VpnService() {
      */
     private fun performReloadLocked(
         configJson: String,
-        nextKillSwitch: Boolean? = null,
-        core: String? = null,
-        seq: Long = commandSeq.get(),
-        includePackages: List<String> = emptyList(),
-        excludePackages: List<String> = emptyList(),
+        nextKillSwitch: Boolean?,
+        core: String?,
+        seq: Long,
+        startId: Int,
+        includePackages: List<String>,
+        excludePackages: List<String>,
     ) {
         val requestedCore = core ?: activeCore ?: TunnelEngine.CORE_SING_BOX
         if (activeCore != null && requestedCore != activeCore && currentStatus != "disconnected") {
@@ -700,23 +767,7 @@ class FetuVpnService : VpnService() {
         }
         val engine = singBoxEngine
         if (engine == null || !engine.isRunning || currentStatus != "connected") {
-            // Ядро ещё не работает: восстанавливаем сессию полным стартом.
-            val prevKS = isKillSwitchEnabled(applicationContext)
-            if (nextKillSwitch != null) {
-                setKillSwitchEnabled(applicationContext, prevKS || nextKillSwitch)
-            }
-            if (currentStatus == "disconnected") updateStatus("connecting")
-            val started = startTunnelLocked(
-                configJson,
-                core = requestedCore,
-                seq = seq,
-                includePackages = includePackages,
-                excludePackages = excludePackages,
-            )
-            if (nextKillSwitch != null) {
-                setKillSwitchEnabled(applicationContext, if (started) nextKillSwitch else prevKS)
-            }
-            notifyReloadOutcome(started, if (started) null else "tunnel start failed")
+            restartForReloadLocked(configJson, nextKillSwitch, requestedCore, seq, startId, includePackages, excludePackages)
             return
         }
 
@@ -725,35 +776,33 @@ class FetuVpnService : VpnService() {
         try {
             engine.validate(configJson)
         } catch (e: Exception) {
-            val code = e.javaClass.simpleName
-            Log.w(TAG, "Live reload rejected (invalid config): $code")
-            notifyReloadOutcome(success = false, error = code)
+            Log.w(TAG, "Live reload rejected (invalid config): ${e.javaClass.simpleName}")
+            recordDiagnosticCode("CORE_CONFIG_REJECTED")
+            notifyReloadOutcome(success = false, error = "CORE_CONFIG_REJECTED")
             return
         }
 
         // 2. Живой reload: ядро само закроет старый инстанс и переоткроет TUN
         //    через PlatformInterface.openTun (смена tunPfd в коллбэке моста).
-        val error: String?
-        try {
+        val error = try {
             engine.startOrReload(configJson)
-            FetuVpnSupport.purgePlaintextConfig(applicationContext)
-            if (nextKillSwitch != null) {
-                setKillSwitchEnabled(applicationContext, nextKillSwitch)
+            if (saveReloadKillSwitchLocked(nextKillSwitch)) {
+                lastGoodConfig = configJson
+                persistConfigLocked(configJson)
+                updateStatus("connected")
+                notifyReloadOutcome(success = true, error = null)
+                return
             }
-            lastGoodConfig = configJson
-            persistConfigLocked(configJson)
-            updateStatus("connected")
-            notifyReloadOutcome(success = true, error = null)
-            return
+            "KILL_SWITCH_SAVE_FAILED"
         } catch (e: Exception) {
-            error = e.javaClass.simpleName
-            Log.e(TAG, "Live reload failed: $error")
-            recordCoreLog("error: live reload failed ($error)")
+            Log.e(TAG, "Live reload failed: ${e.javaClass.simpleName}")
+            "CORE_RELOAD_FAILED"
         }
+        recordDiagnosticCode(error)
 
         // Неудачный reload: туннель обязан остаться рабочим (Zero-Drop).
         val restored = try {
-            val fallback = lastGoodConfig ?: vault()?.load()?.configJson
+            val fallback = lastGoodConfig
             if (fallback.isNullOrBlank()) {
                 false
             } else {
@@ -784,6 +833,79 @@ class FetuVpnService : VpnService() {
         }
     }
 
+    /** Keeps the previous protection until a replacement core has started successfully. */
+    private fun restartForReloadLocked(
+        config: String,
+        nextKillSwitch: Boolean?,
+        core: String,
+        seq: Long,
+        startId: Int,
+        includePackages: List<String>,
+        excludePackages: List<String>,
+    ) {
+        if (!requireForeground(startId)) {
+            notifyReloadOutcome(success = false, error = "VPN_FOREGROUND_START_DENIED")
+            return
+        }
+        if (activeInstance !== this || commandSeq.get() != seq) {
+            notifyReloadOutcome(success = false, error = "superseded")
+            return
+        }
+        val previousConfig = lastGoodConfig?.takeIf { hasActiveCoreLocked() }
+        val previousInclude = fullTunInclude
+        val previousExclude = fullTunExclude
+        val enabledBeforeStart = nextKillSwitch == true && !isKillSwitchEnabled(applicationContext)
+        if (enabledBeforeStart && !setKillSwitchEnabled(applicationContext, true)) {
+            notifyReloadOutcome(success = false, error = "KILL_SWITCH_SAVE_FAILED")
+            return
+        }
+
+        if (currentStatus == "disconnected") updateStatus("connecting")
+        var saved = true
+        val started = startTunnelLocked(
+            config,
+            core = core,
+            seq = seq,
+            includePackages = includePackages,
+            excludePackages = excludePackages,
+            confirmStart = {
+                saved = saveReloadKillSwitchLocked(nextKillSwitch)
+                saved
+            },
+        )
+        if (started) {
+            notifyReloadOutcome(success = true, error = null)
+            return
+        }
+        if (!saved) {
+            val restored = previousConfig != null && startTunnelLocked(
+                previousConfig,
+                core = core,
+                seq = seq,
+                includePackages = previousInclude,
+                excludePackages = previousExclude,
+                persist = false,
+            )
+            if (!restored) {
+                val held = enterBlackholeHoldLocked(preserveOnFailure = true)
+                updateStatus("error")
+                if (held) {
+                    notifyKillSwitchHeld()
+                    notifications.refresh(force = true)
+                } else {
+                    reportRequestedHoldFailureLocked(startId)
+                }
+            }
+        } else if (enabledBeforeStart) {
+            saved = setKillSwitchEnabled(applicationContext, false)
+        }
+        notifyReloadOutcome(success = false, error = if (saved) "tunnel start failed" else "KILL_SWITCH_SAVE_FAILED")
+    }
+
+    private fun saveReloadKillSwitchLocked(enabled: Boolean?): Boolean =
+        enabled == null || enabled == isKillSwitchEnabled(applicationContext) ||
+            setKillSwitchEnabled(applicationContext, enabled)
+
     /**
      * Shoes меняет профиль перезапуском Rust-задачи. При прежнем MTU и прежних
      * фильтрах приложений сохраняем один TUN; иначе (в т.ч. при смене правил
@@ -811,7 +933,7 @@ class FetuVpnService : VpnService() {
         // Ядро проверяет конфиг до остановки: отказ не трогает живой туннель.
         val liveFd = checkNotNull(tunPfd).fd
         if (!engine.isConfigValid(replacement.withDeviceFd(liveFd))) {
-            recordCoreLog("error: shoes config rejected before restart")
+            recordDiagnosticCode("SHOES_CONFIG_REJECTED")
             notifyReloadOutcome(success = false, error = "shoes config rejected")
             return
         }
@@ -822,12 +944,16 @@ class FetuVpnService : VpnService() {
             replacement.includePackages,
             replacement.excludePackages,
         )
+        var failure = "SHOES_RELOAD_FAILED"
         if (tun != null && engine.start(replacement, tun)) {
-            shoesProfile = replacement
-            if (nextKillSwitch != null) setKillSwitchEnabled(applicationContext, nextKillSwitch)
-            publishShoesConfigLocked(configYaml)
-            notifyReloadOutcome(success = true, error = null)
-            return
+            if (saveReloadKillSwitchLocked(nextKillSwitch)) {
+                shoesProfile = replacement
+                publishShoesConfigLocked(configYaml)
+                notifyReloadOutcome(success = true, error = null)
+                return
+            }
+            failure = "KILL_SWITCH_SAVE_FAILED"
+            engine.stop()
         }
 
         val fallbackTun = ensureFullTunLocked(
@@ -840,8 +966,8 @@ class FetuVpnService : VpnService() {
         } else {
             finishShoesFailureLocked("reload_failed")
         }
-        recordCoreLog("error: shoes reload rejected")
-        notifyReloadOutcome(success = false, error = "shoes reload rejected")
+        recordDiagnosticCode(failure)
+        notifyReloadOutcome(success = false, error = failure)
     }
 
     /** Сохраняет конфиг в зашифрованное хранилище (правило 17) + сессию уведомления. */
@@ -849,13 +975,14 @@ class FetuVpnService : VpnService() {
         val core = activeCore ?: return
         val include = if (core == TunnelEngine.CORE_SHOES) fullTunInclude else emptyList()
         val exclude = if (core == TunnelEngine.CORE_SHOES) fullTunExclude else emptyList()
-        vault()?.save(
+        val saved = vault()?.save(
             configJson,
             notifications.session.toJson(),
             core = core,
             includePackages = include,
             excludePackages = exclude,
-        )
+        ) == true
+        if (!saved) recordDiagnosticCode("VAULT_SAVE_FAILED")
     }
 
     private fun vault(): TunnelConfigVault? = configVault
@@ -874,8 +1001,18 @@ class FetuVpnService : VpnService() {
         notifications.reset()
     }
 
+    /** Проверяет защиту до старта ядра, если пользователь включил Kill Switch. */
+    private fun preparePreStartProtectionLocked(): Boolean {
+        if (enterBlackholeHoldLocked() || isSystemLockdownActive(applicationContext)) return true
+        recordDiagnosticCode("KILL_SWITCH_UNAVAILABLE")
+        updateStatus("error")
+        onError?.invoke("kill_switch_unavailable")
+        stopSelf()
+        return false
+    }
+
     /** Удерживает полный Android-маршрут без читающего его ядра. */
-    private fun enterBlackholeHoldLocked(): Boolean {
+    private fun enterBlackholeHoldLocked(preserveOnFailure: Boolean = false): Boolean {
         // Полный TUN без фильтров покрывает все приложения и оба семейства.
         // TUN с фильтрами приложений (правила shoes) исключённые приложения
         // не блокирует — переоткрываем интерфейс без фильтров, чтобы при сбое
@@ -886,7 +1023,7 @@ class FetuVpnService : VpnService() {
             fullTunExclude.isEmpty()
         val held = reusable ||
             ensureFullTunLocked(TunConfigurator.DEFAULT_MTU) != null
-        clearCoreOnlyLocked()
+        if (held || !preserveOnFailure) clearCoreOnlyLocked()
         killSwitchHolding = held
         return held
     }
@@ -894,22 +1031,6 @@ class FetuVpnService : VpnService() {
     /** Уведомляет Flutter только после установки маршрута блокировки. */
     private fun notifyKillSwitchHeld() {
         onError?.invoke("kill_switch_active")
-    }
-
-    /**
-     * Переводит сервис в удержание Kill Switch без конфига (L-6): blackhole вместо остановки.
-     * Если blackhole не поднялся — `kill_switch_unavailable` и остановка сервиса.
-     */
-    private fun holdKillSwitchLocked(startId: Int) {
-        val held = enterBlackholeHoldLocked()
-        updateStatus("error")
-        if (held) {
-            notifyKillSwitchHeld()
-            notifications.refresh(force = true)
-        } else {
-            onError?.invoke("kill_switch_unavailable")
-            stopForegroundSafely(startId)
-        }
     }
 
     private fun clearTunnelLocked() {
@@ -1001,13 +1122,6 @@ class FetuVpnService : VpnService() {
         pendingSessionJson = null
     }
 
-    /** Восстанавливает данные уведомления из хранилища (перезапуск без UI). */
-    private fun applySessionFromVault() {
-        val record = vault()?.load() ?: return
-        val session = record.sessionJson ?: return
-        if (notifications.applySession(session)) publishNodeName()
-    }
-
     /** Публикует имя сервера для плитки и виджета и просит их перерисоваться. */
     private fun publishNodeName() {
         activeNodeName = notifications.session.nodeName
@@ -1030,10 +1144,11 @@ class FetuVpnService : VpnService() {
         const val ACTION_UPDATE_SESSION = "com.fetu.app.ACTION_UPDATE_SESSION"
         const val ACTION_SET_KILL_SWITCH = "com.fetu.app.ACTION_SET_KILL_SWITCH"
         const val ACTION_ENTER_KILL_SWITCH_HOLD = "com.fetu.app.ACTION_ENTER_KILL_SWITCH_HOLD"
-        const val EXTRA_CONFIG = "config"
+        const val EXTRA_CONFIG_TICKET = "configTicket"
         const val EXTRA_SESSION = "session"
         const val EXTRA_LIVE = "live"
         const val EXTRA_KILL_SWITCH = "killSwitch"
+        internal const val EXTRA_KILL_SWITCH_REQUEST = "killSwitchRequest"
         /** Ядро туннеля: `singBox` (по умолчанию) или `shoes`. */
         const val EXTRA_CORE = "core"
 
@@ -1041,10 +1156,9 @@ class FetuVpnService : VpnService() {
         const val EXTRA_TUN_INCLUDE = "tunInclude"
         const val EXTRA_TUN_EXCLUDE = "tunExclude"
 
-        /** Конфиг лежит в staging-хранилище (слишком большой для Binder-extra, L-2). */
-        const val EXTRA_CONFIG_STAGED = "configStaged"
-
         private const val CORE_WARN_THROTTLE_MS = 2_000L
+        private const val RESTORE_RETRIES = 2
+        private const val RESTORE_RETRY_DELAY_MS = 1_000L
 
         /** Период проверки «живо ли ядро shoes» (у него нет колбэка остановки). */
         private const val SHOES_WATCHDOG_INTERVAL_MS = 3_000L
@@ -1063,8 +1177,42 @@ class FetuVpnService : VpnService() {
         fun isKillSwitchEnabled(context: Context): Boolean =
             FetuVpnSupport.isKillSwitchEnabled(context)
 
-        fun setKillSwitchEnabled(context: Context, enabled: Boolean) =
+        private fun setKillSwitchEnabled(context: Context, enabled: Boolean): Boolean =
             FetuVpnSupport.setKillSwitchEnabled(context, enabled)
+
+        internal fun setIdleKillSwitch(
+            context: Context,
+            id: String,
+            operation: KillSwitchRequests.Operation,
+        ): Boolean {
+            if (operation == KillSwitchRequests.Operation.HOLD ||
+                !killSwitchRequests.accept(id, operation)
+            ) return false
+            serviceExecutor.execute {
+                runKillSwitchRequest(id) {
+                    val enabled = operation == KillSwitchRequests.Operation.ENABLE
+                    if (!setKillSwitchEnabled(context, enabled)) return@runKillSwitchRequest false
+                    if (!enabled) retainedBlackhole.getAndSet(null)?.close()
+                    true
+                }
+            }
+            return true
+        }
+
+        /** Runs accepted requests serially, then posts exactly one outcome to the activity. */
+        private fun runKillSwitchRequest(id: String, work: () -> Boolean): Boolean {
+            if (!killSwitchRequests.begin(id)) return false
+            var applied = false
+            try {
+                applied = work()
+            } catch (error: Exception) {
+                Log.w(TAG, "Kill Switch request failed: ${error.javaClass.simpleName}")
+                onError?.invoke("kill_switch_unavailable")
+            } finally {
+                killSwitchRequests.finish(id, applied)
+            }
+            return applied
+        }
 
         /**
          * Статус системного Always-on VPN для Flutter (`getSystemVpnLockdown`).
@@ -1074,14 +1222,15 @@ class FetuVpnService : VpnService() {
          * `always_on_vpn_app` / `always_on_vpn_lockdown`).
          */
         fun currentSystemVpnLockdown(context: Context): Map<String, Boolean>? {
-            val fromService = activeInstance
-                ?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q }
-                ?.let { it.isAlwaysOn to it.isLockdownEnabled }
-            val fromSettings = runCatching {
+            val fromService = runCatching {
+                activeInstance?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q }
+                    ?.let { it.isAlwaysOn to it.isLockdownEnabled }
+            }.getOrNull()
+            val fromSettings = if (fromService == null) runCatching {
                 val resolver = context.contentResolver
                 Settings.Secure.getString(resolver, "always_on_vpn_app") to
                     (Settings.Secure.getInt(resolver, "always_on_vpn_lockdown", 0) == 1)
-            }.getOrNull()
+            }.getOrNull() else null
             return FetuVpnSupport.systemVpnLockdownState(
                 ownPackage = context.packageName,
                 serviceState = fromService,
@@ -1089,13 +1238,16 @@ class FetuVpnService : VpnService() {
             )
         }
 
+        /** Активна ли системная блокировка для Fetu в текущем профиле Android. */
+        fun isSystemLockdownActive(context: Context): Boolean =
+            currentSystemVpnLockdown(context)?.get(FetuVpnSupport.KEY_SYSTEM_LOCKDOWN) == true
+
         internal fun classifyCoreLogLine(raw: String?): String? =
             FetuVpnSupport.classifyCoreLogLine(raw)
 
-        internal fun recordCoreLog(raw: String?) {
-            val clean = FetuVpnSupport.sanitizeCoreLogLine(raw) ?: return
+        private fun recordDiagnosticCode(code: String) {
             synchronized(coreLogsLock) {
-                coreLogs.addLast(clean)
+                coreLogs.addLast(code)
                 while (coreLogs.size > MAX_CORE_LOGS) {
                     coreLogs.removeFirst()
                 }
@@ -1130,6 +1282,10 @@ class FetuVpnService : VpnService() {
             Thread(runnable, "FetuVpnWorker").apply { isDaemon = true }
         }
         private val commandSeq = AtomicLong(0L)
+        private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+        internal val killSwitchRequests = KillSwitchRequests(SystemClock::elapsedRealtime) { reply ->
+            mainHandler.post { reply() }
+        }
         @Volatile
         private var activeInstance: FetuVpnService? = null
 

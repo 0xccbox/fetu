@@ -36,9 +36,19 @@ if (releaseSigningFile.isFile()) {
     }
 }
 
+// One APK for every build: both tunnel cores (sing-box + shoes) always ship
+// together. Earlier shoes was added only with --dart-define=FETU_TUNNEL_CORE=shoes,
+// so a plain build differed from the release one — that was the "two builds" trap.
+// The flag is gone: shoes is part of the standard build.
+// A leftover flag must not look like a special build: say plainly it does nothing.
+def legacyCoreFlag = providers.environmentVariable('FETU_TUNNEL_CORE').orNull?.trim()
+if (legacyCoreFlag) {
+    logger.warn("FETU_TUNNEL_CORE=${legacyCoreFlag} is ignored: every build ships both tunnel cores (sing-box + shoes).")
+}
+
 // A candidate AAR can be used without replacing the locally installed core.
 // Resolve relative paths from the Flutter project root, not android/app/.
-// `none` собирает APK без sing-box: вместо модуля ядра компилируется заглушка.
+// `none` is a developer tool: an APK without sing-box, shoes only.
 def libboxOverride = providers.environmentVariable('FETU_ANDROID_LIBBOX').orNull?.trim()
 def libboxDisabled = libboxOverride?.equalsIgnoreCase('none') == true
 def libboxFile = file('libs/libbox.aar')
@@ -52,25 +62,18 @@ if (!libboxDisabled && (!libboxFile.isFile() || !libboxFile.name.endsWith('.aar'
     throw new GradleException('Android requires a libbox AAR. See README or set FETU_ANDROID_LIBBOX (use "none" for a shoes-only build).')
 }
 
-// Flutter передаёт --dart-define как список значений Base64. Один флаг
-// отвечает и за интерфейс выбора ядра, и за библиотеку в APK.
-def requestedShoesCore = (findProperty('dart-defines') ?: '').toString().split(',').any { encoded ->
-    encoded && new String(encoded.decodeBase64(), 'UTF-8').trim().equalsIgnoreCase('FETU_TUNNEL_CORE=shoes')
-}
-def legacyShoesFlag = findProperty('fetu.shoesCore') ?: providers.environmentVariable('FETU_SHOES_CORE').orNull
-if (legacyShoesFlag != null && legacyShoesFlag.toString().toBoolean() != requestedShoesCore) {
-    throw new GradleException('Use --dart-define=FETU_TUNNEL_CORE=shoes and remove the conflicting Android shoes flag.')
-}
+// shoes is packaged by library presence, not by a flag: arm64 is mandatory,
+// x86_64 serves the emulator. A library without the Fetu patch (validateConfig)
+// is rejected in verify_tunnel_cores.gradle before anything is packaged.
 def shoesLibsDir = file('libs/shoes')
 def shoesArm64Lib = new File(shoesLibsDir, 'arm64-v8a/libshoes.so')
 def shoesX64Lib = new File(shoesLibsDir, 'x86_64/libshoes.so')
-if (requestedShoesCore && !shoesArm64Lib.isFile()) {
-    throw new GradleException('libshoes.so for arm64-v8a is missing. Run tools/build_shoes_android.sh.')
+if (!shoesArm64Lib.isFile()) {
+    throw new GradleException('libshoes.so for arm64-v8a is missing. Run tools/build_shoes_android.sh (Git Bash).')
 }
-if (libboxDisabled && !requestedShoesCore) {
-    throw new GradleException('No tunnel core in this build: add --dart-define=FETU_TUNNEL_CORE=shoes when building with FETU_ANDROID_LIBBOX=none.')
-}
-def developmentAbis = requestedShoesCore && !shoesX64Lib.isFile() ? ['arm64-v8a'] : ['arm64-v8a', 'x86_64']
+// Without the x86_64 library the emulator build simply has no shoes: the menu
+// item stays hidden there (ShoesNative.load() == false) and sing-box works.
+def developmentAbis = ['arm64-v8a', 'x86_64']
 
 android {
     namespace "com.fetu.app"
@@ -94,9 +97,7 @@ android {
         if (!libboxDisabled) {
             test.java.srcDirs += 'src/test/kotlin-singbox'
         }
-        if (requestedShoesCore) {
-            main.jniLibs.srcDirs += shoesLibsDir
-        }
+        main.jniLibs.srcDirs += shoesLibsDir
     }
 
     defaultConfig {
@@ -166,10 +167,17 @@ apply from: rootProject.file('gradle/verify_tunnel_cores.gradle')
 
 // Keep debug builds independent of release credentials, and fail before compiling a release.
 // Check the task graph so direct Gradle builds enforce the same rule as the wrapper script.
+// Every build carries shoes, so every library it actually packages is verified
+// before anything is compiled: a stale unpatched libshoes.so breaks node
+// switching silently, and a broken one must never reach an APK. A release
+// packages arm64 only, so an unused x86_64 file lying around must not fail it.
 gradle.taskGraph.whenReady { graph ->
-    if (requestedShoesCore && graph.allTasks.any { it.project == project && it.name == 'preBuild' }) {
+    def projectTasks = graph.allTasks.findAll { it.project == project }.collect { it.name }
+    if (projectTasks.contains('preBuild')) {
         verifyShoesElf(shoesArm64Lib, 'arm64-v8a', 183)
-        if (shoesX64Lib.isFile()) verifyShoesElf(shoesX64Lib, 'x86_64', 62)
+        if (shoesX64Lib.isFile() && projectTasks.any { it.startsWith('preDebug') || it.startsWith('preProfile') }) {
+            verifyShoesElf(shoesX64Lib, 'x86_64', 62)
+        }
     }
     if (!graph.allTasks.any { it.project == project && it.name == 'preReleaseBuild' }) return
     if (!releaseSigningFile.isFile()) {

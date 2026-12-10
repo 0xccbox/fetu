@@ -24,7 +24,6 @@ internal object TunConfigurator {
     internal const val FALLBACK_INET4_ADDRESS = "172.19.0.1"
     internal const val FALLBACK_INET4_PREFIX = 30
     const val FALLBACK_DNS_TUN = "172.19.0.2"
-    internal const val FALLBACK_DNS_PUBLIC = "1.1.1.1"
     const val DEFAULT_MTU = 1500
 
     private val disableIpv6Paths = listOf(

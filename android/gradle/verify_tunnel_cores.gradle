@@ -66,7 +66,7 @@ ext.verifyArm64Libbox = { File archive ->
     }
 }
 
-// Check the native shoes library before packaging a developer build.
+// Check the native shoes library before it is packaged into any build.
 ext.verifyShoesElf = { File so, String abi, int machine ->
     def invalid = { String detail ->
         throw new GradleException("Invalid shoes library: ${detail}. Rebuild with tools/build_shoes_android.sh.")

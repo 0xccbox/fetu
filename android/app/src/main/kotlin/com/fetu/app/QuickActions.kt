@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 
 /**
  * Быстрые действия вне приложения: плитка шторки, ярлыки иконки, виджет
@@ -33,8 +35,8 @@ object QuickActions {
     /** Действие, с которым приложение будится быстрым действием. */
     const val ACTION_OPEN_QUICK = "com.fetu.app.quick.OPEN"
 
-    /** Имя быстрого действия для Flutter в extra [ACTION_OPEN_QUICK]. */
-    const val EXTRA_QUICK = "quick_action"
+    private const val EXTRA_QUICK_TICKET = "quick_action_ticket"
+    private val handoff = QuickActionHandoff(SystemClock::elapsedRealtime)
 
     /** Идентификатор протокола (`auto`, `hysteria2`, `anytls`, …). */
     const val EXTRA_PROTOCOL = "protocol"
@@ -43,7 +45,7 @@ object QuickActions {
     const val QUICK_AUTO = "auto"
     const val QUICK_PROTOCOL_PREFIX = "protocol:"
 
-    private const val REQUEST_BASE = 4200
+    private const val REQUEST_TOGGLE = 4200
     private const val REQUEST_PROTOCOL_BASE = 4300
 
     /** Интент в [QuickActionActivity] для действия [action]. */
@@ -53,15 +55,13 @@ object QuickActions {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         }
 
-    /** PendingIntent на быстрое действие [action] (для виджета и плитки). */
-    fun pending(context: Context, action: String): PendingIntent {
-        return PendingIntent.getActivity(
-            context,
-            REQUEST_BASE + action.hashCode().and(0xFF),
-            intent(context, action),
-            immutableFlags(),
-        )
-    }
+    /** Действие виджета выполняется от имени Fetu. */
+    fun pendingToggle(context: Context): PendingIntent = PendingIntent.getActivity(
+        context,
+        REQUEST_TOGGLE,
+        intent(context, ACTION_TOGGLE),
+        immutableFlags(),
+    )
 
     /**
      * PendingIntent для чипа протокола в уведомлении.
@@ -91,15 +91,21 @@ object QuickActions {
         return status == "connected" || status == "connecting"
     }
 
-    /** Останавливает VPN прямо в сервисе, без запуска Flutter. */
+    /** Делегирует отключение Android при системной блокировке. */
     fun stopTunnel(context: Context) {
-        val intent = Intent(context, FetuVpnService::class.java).apply {
-            action = FetuVpnService.ACTION_DISCONNECT
-        }
         try {
-            context.startService(intent)
+            if (FetuVpnService.isSystemLockdownActive(context)) {
+                val settings = Intent(Settings.ACTION_VPN_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(settings)
+            } else {
+                val stop = Intent(context, FetuVpnService::class.java).apply {
+                    action = FetuVpnService.ACTION_DISCONNECT
+                }
+                context.startService(stop)
+            }
         } catch (_: Exception) {
-            // Сервис уже остановлен — делать нечего.
+            // Сервис уже остановлен или экран VPN недоступен на устройстве.
         }
     }
 
@@ -107,10 +113,17 @@ object QuickActions {
     fun openApp(context: Context, quick: String) {
         val intent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_OPEN_QUICK
-            putExtra(EXTRA_QUICK, quick)
+            putExtra(EXTRA_QUICK_TICKET, handoff.issue(quick))
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         context.startActivity(intent)
+    }
+
+    /** Принимает только билет, выданный закрытым компонентом этого процесса. */
+    fun consumeFrom(intent: Intent?): String? {
+        if (intent?.action != ACTION_OPEN_QUICK) return null
+        val ticket = runCatching { intent.getStringExtra(EXTRA_QUICK_TICKET) }.getOrNull()
+        return handoff.take(ticket)
     }
 
     private fun immutableFlags(): Int = PendingIntent.FLAG_UPDATE_CURRENT or

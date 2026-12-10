@@ -92,9 +92,8 @@ internal object LibboxTunConfigurator {
         logWarn = logWarn,
         onIpv4OnlyFallback = onIpv4OnlyFallback,
     ) { includeIpv6 ->
-        val builder = configureBuilder(vpnService, snapshot, includeIpv6, logWarn)
         try {
-            builder.establish()
+            configureBuilder(vpnService, snapshot, includeIpv6, logWarn).establish()
         } catch (e: Exception) {
             // e.message может содержать системные детали (адреса/маршруты) — в лог
             // идёт только класс исключения (правило 16).
@@ -119,7 +118,7 @@ internal object LibboxTunConfigurator {
 
         if (snapshot.autoRoute) {
             addDnsServers(builder, snapshot.dnsServers, includeIpv6, logWarn)
-            addRoutes(builder, snapshot, includeIpv6, logWarn)
+            addRoutes(builder, snapshot, includeIpv6)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 excludeRoutes(builder, snapshot.inet4RouteExcludes)
                 if (includeIpv6) {
@@ -170,11 +169,7 @@ internal object LibboxTunConfigurator {
             }
         }
         if (!addedInet4) {
-            try {
-                builder.addAddress(TunConfigurator.FALLBACK_INET4_ADDRESS, TunConfigurator.FALLBACK_INET4_PREFIX)
-            } catch (e: Exception) {
-                logWarn("Failed to add fallback IPv4 address: ${e.javaClass.simpleName}")
-            }
+            builder.addAddress(TunConfigurator.FALLBACK_INET4_ADDRESS, TunConfigurator.FALLBACK_INET4_PREFIX)
         }
 
         if (!includeIpv6) return
@@ -192,11 +187,7 @@ internal object LibboxTunConfigurator {
         // auto_route — назначаем приватный ULA-диапазон, чтобы IPv6-трафик
         // шёл в туннель, а не мимо VPN через физический интерфейс (правило 18).
         if (snapshot.autoRoute && !addedInet6) {
-            try {
-                builder.addAddress(TunConfigurator.FALLBACK_INET6_ADDRESS, TunConfigurator.FALLBACK_INET6_PREFIX)
-            } catch (e: Exception) {
-                logWarn("Failed to add fallback IPv6 address: ${e.javaClass.simpleName}")
-            }
+            builder.addAddress(TunConfigurator.FALLBACK_INET6_ADDRESS, TunConfigurator.FALLBACK_INET6_PREFIX)
         }
     }
 
@@ -217,14 +208,7 @@ internal object LibboxTunConfigurator {
             }
         }
         if (!addedDns) {
-            try {
-                builder.addDnsServer(TunConfigurator.FALLBACK_DNS_TUN)
-            } catch (_: Exception) {
-                try {
-                    builder.addDnsServer(TunConfigurator.FALLBACK_DNS_PUBLIC)
-                } catch (_: Exception) {
-                }
-            }
+            builder.addDnsServer(TunConfigurator.FALLBACK_DNS_TUN)
         }
     }
 
@@ -232,65 +216,28 @@ internal object LibboxTunConfigurator {
         builder: VpnService.Builder,
         snapshot: TunOptionsSnapshot,
         includeIpv6: Boolean,
-        logWarn: (String) -> Unit,
     ) {
-        addFamilyRoutes(
-            builder = builder,
-            explicitRoutes = snapshot.inet4RouteAddresses,
-            autoRoutes = snapshot.inet4RouteRanges,
-            fallbackAddress = "0.0.0.0",
-            familyLabel = "IPv4",
-            logWarn = logWarn,
-        )
+        addFamilyRoutes(snapshot.inet4RouteAddresses, snapshot.inet4RouteRanges, "0.0.0.0") { route ->
+            builder.addRoute(route.address, route.prefix)
+        }
         if (includeIpv6) {
-            addFamilyRoutes(
-                builder = builder,
-                explicitRoutes = snapshot.inet6RouteAddresses,
-                autoRoutes = snapshot.inet6RouteRanges,
-                fallbackAddress = "::",
-                familyLabel = "IPv6",
-                logWarn = logWarn,
-            )
+            addFamilyRoutes(snapshot.inet6RouteAddresses, snapshot.inet6RouteRanges, "::") { route ->
+                builder.addRoute(route.address, route.prefix)
+            }
         }
     }
 
-    private fun addFamilyRoutes(
-        builder: VpnService.Builder,
+    /** A failed route invalidates this builder, including routes already added to it. */
+    internal fun addFamilyRoutes(
         explicitRoutes: List<TunPrefix>,
         autoRoutes: List<TunPrefix>,
         fallbackAddress: String,
-        familyLabel: String,
-        logWarn: (String) -> Unit,
+        addRoute: (TunPrefix) -> Unit,
     ) {
-        var added = addRouteList(builder, explicitRoutes, "$familyLabel route", logWarn)
-        if (!added) {
-            added = addRouteList(builder, autoRoutes, "$familyLabel auto route", logWarn)
+        val required = explicitRoutes.ifEmpty { autoRoutes }.ifEmpty {
+            listOf(TunPrefix(fallbackAddress, 0))
         }
-        if (!added) {
-            try {
-                builder.addRoute(fallbackAddress, 0)
-            } catch (e: Exception) {
-                logWarn("Failed to add default $familyLabel route: ${e.javaClass.simpleName}")
-            }
-        }
-    }
-
-    private fun addRouteList(
-        builder: VpnService.Builder,
-        routes: List<TunPrefix>,
-        label: String,
-        logWarn: (String) -> Unit,
-    ): Boolean {
-        var addedAny = false
-        for (route in routes) {
-            try {
-                builder.addRoute(route.address, route.prefix)
-                addedAny = true
-            } catch (e: Exception) {
-                logWarn("Failed to add $label: ${e.javaClass.simpleName}")
-            }
-        }
-        return addedAny
+        required.forEach(addRoute)
     }
 
     private fun excludeRoutes(builder: VpnService.Builder, excluded: List<TunPrefix>) {

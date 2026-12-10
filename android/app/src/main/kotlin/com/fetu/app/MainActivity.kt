@@ -1,19 +1,26 @@
 package com.fetu.app
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PersistableBundle
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.view.MotionEvent
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import com.fetu.app.notification.NotificationPermission
 import com.fetu.app.tunnel.TunnelCores
-import com.fetu.app.tunnel.TunnelEngine
 import com.fetu.app.tunnel.singbox.SingBoxEngineFactory
 
 /** Связывает Flutter Platform Channel с нативным VPN-сервисом и его ядрами. */
@@ -21,12 +28,15 @@ class MainActivity : FlutterActivity() {
 
     private var channel: MethodChannel? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
-    private var pendingConnectConfig: String? = null
-    /** Ядро, выбранное для отложенного connect (после диалога VPN-разрешения). */
-    private var pendingConnectCore: String? = null
-    /** Фильтры приложений отложенного connect (правила «по приложениям» shoes). */
-    private var pendingConnectInclude: List<String> = emptyList()
-    private var pendingConnectExclude: List<String> = emptyList()
+    private data class ConnectRequest(
+        val config: String,
+        val core: String?,
+        val killSwitch: Boolean?,
+        val includePackages: List<String>,
+        val excludePackages: List<String>,
+    )
+
+    private var pendingConnect: ConnectRequest? = null
     private var pendingConnectResult: MethodChannel.Result? = null
 
     /** Момент выдачи отложенных ответов (`elapsedRealtime`), для авто-очистки. */
@@ -43,6 +53,8 @@ class MainActivity : FlutterActivity() {
     private var metricsCallback: ((Map<String, Any>) -> Unit)? = null
     private var errorCallback: ((String) -> Unit)? = null
     private var reloadCallback: ((Boolean, String?) -> Unit)? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val killSwitchTimeouts = mutableMapOf<String, Runnable>()
 
     /** Канал «оболочки»: быстрые действия, уведомления, плитка (Android-специфика). */
     private val shell = ShellChannelHandler(this) { live ->
@@ -50,19 +62,70 @@ class MainActivity : FlutterActivity() {
     }
 
     private var resumed = false
+    private var sensitiveContent = false
+    private var suppressTouchGesture = false
     private var lastMetricsPushAt = 0L
     private val promptQueue = SystemPromptQueue()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val incoming = intent
+        val quick = QuickActions.consumeFrom(incoming)
+        setIntent(Intent(Intent.ACTION_MAIN))
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
         FetuVpnService.appContext = applicationContext
-        shell.handleIntent(intent)
+        deliverLaunch(incoming, quick)
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        shell.handleIntent(intent)
+        val quick = QuickActions.consumeFrom(intent)
+        // The exported activity accepts links, but Flutter must not interpret caller extras.
+        super.onNewIntent(Intent(Intent.ACTION_MAIN))
+        deliverLaunch(intent, quick)
+    }
+
+    private fun deliverLaunch(incoming: Intent?, quick: String?) {
+        if (quick != null) {
+            shell.handleQuickAction(quick)
+        } else {
+            shell.handleDeepLink(incoming)
+        }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) suppressTouchGesture = false
+        val obscuredFlags = MotionEvent.FLAG_WINDOW_IS_OBSCURED or
+            (if (sensitiveContent) MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED else 0)
+        if (event.flags and obscuredFlags != 0 && !suppressTouchGesture) {
+            suppressTouchGesture = true
+            if (event.actionMasked != MotionEvent.ACTION_DOWN) {
+                val cancel = MotionEvent.obtain(event)
+                try {
+                    cancel.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(cancel)
+                } finally {
+                    cancel.recycle()
+                }
+            }
+        }
+        return suppressTouchGesture || super.dispatchTouchEvent(event)
+    }
+
+    private fun setSensitiveContent(enabled: Boolean) {
+        sensitiveContent = enabled
+        val flag = WindowManager.LayoutParams.FLAG_SECURE
+        if (enabled) window.addFlags(flag) else window.clearFlags(flag)
+    }
+
+    private fun copySensitiveText(text: String) {
+        val clip = ClipData.newPlainText(null, text)
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+        val clipboard = checkNotNull(getSystemService(ClipboardManager::class.java))
+        clipboard.setPrimaryClip(clip)
     }
 
     override fun onResume() {
@@ -121,12 +184,31 @@ class MainActivity : FlutterActivity() {
 
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "isVpnAvailable" -> result.success(TunnelCores.anyAvailable())
+                "isVpnAvailable" -> answerOffUiThread(result) { TunnelCores.anyAvailable() }
                 "isTunnelCoreAvailable" -> {
                     val core = (call.arguments as? Map<*, *>)?.get("core") as? String
-                    result.success(core != null && isCoreAvailable(core))
+                    if (core == null) {
+                        result.success(false)
+                    } else {
+                        answerOffUiThread(result) { isCoreAvailable(core) }
+                    }
                 }
                 "getActiveTunnelCore" -> result.success(FetuVpnService.currentTunnelCore)
+
+                "copySensitiveText" -> {
+                    val text = call.arguments as? String
+                    if (text == null) {
+                        result.error("INVALID_ARGUMENT", "Text is required", null)
+                    } else {
+                        copySensitiveText(text)
+                        result.success(null)
+                    }
+                }
+
+                "setSensitiveContent" -> {
+                    setSensitiveContent(call.arguments == true)
+                    result.success(null)
+                }
 
                 "requestVpnPermission" -> handleRequestPermission(result)
 
@@ -137,21 +219,14 @@ class MainActivity : FlutterActivity() {
                     val killSwitch = args?.get("killSwitch") as? Boolean
                     val includePackages = stringListArgument(args, "includePackages")
                     val excludePackages = stringListArgument(args, "excludePackages")
-                    if (killSwitch != null) {
-                        FetuVpnService.setKillSwitchEnabled(this, killSwitch)
-                    }
                     if (config.isNullOrBlank()) {
                         result.error("INVALID_ARGUMENT", "VPN configuration is required", null)
                     } else if (!isCoreAvailable(core)) {
                         result.error("VPN_CORE_UNAVAILABLE", "selected tunnel core is unavailable", null)
                     } else {
-                        Log.i(TAG, "connect: core=$core filters=${includePackages.size}+${excludePackages.size}")
-                        pendingConnectCore = core
                         handleConnect(
-                            config,
+                            ConnectRequest(config, core, killSwitch, includePackages, excludePackages),
                             result,
-                            includePackages = includePackages,
-                            excludePackages = excludePackages,
                         )
                     }
                 }
@@ -180,32 +255,15 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "setKillSwitch" -> {
-                    val enabled = (call.arguments as? Map<*, *>)?.get("enabled") as? Boolean ?: false
-                    FetuVpnService.setKillSwitchEnabled(this, enabled)
-                    if (FetuVpnService.currentStatus != "disconnected") {
-                        val intent = Intent(this, FetuVpnService::class.java).apply {
-                            action = FetuVpnService.ACTION_SET_KILL_SWITCH
-                            putExtra(FetuVpnService.EXTRA_KILL_SWITCH, enabled)
-                        }
-                        runCatching {
-                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                startForegroundService(intent)
-                            } else {
-                                startService(intent)
-                            }
-                        }
+                    val enabled = (call.arguments as? Map<*, *>)?.get("enabled") as? Boolean
+                    when (enabled) {
+                        true -> requestKillSwitch(KillSwitchRequests.Operation.ENABLE, result)
+                        false -> requestKillSwitch(KillSwitchRequests.Operation.DISABLE, result)
+                        null -> result.success(false)
                     }
-                    result.success(true)
                 }
 
-                "enterKillSwitchHold" -> {
-                    FetuVpnService.setKillSwitchEnabled(this, true)
-                    val dispatched = dispatchToService(
-                        FetuVpnService.ACTION_ENTER_KILL_SWITCH_HOLD,
-                        null,
-                    )
-                    result.success(dispatched)
-                }
+                "enterKillSwitchHold" -> requestKillSwitch(KillSwitchRequests.Operation.HOLD, result)
 
                 "getLastError" -> {
                     val err = if (FetuVpnService.isKillSwitchHolding) {
@@ -404,6 +462,19 @@ class MainActivity : FlutterActivity() {
      */
     private fun isCoreAvailable(core: String?): Boolean = TunnelCores.isAvailable(core)
 
+    /**
+     * Отвечает на запрос из фонового потока.
+     *
+     * Проверка ядра подгружает нативную библиотеку (десятки мегабайт), а делать
+     * это на UI-потоке нельзя: холодный старт приложения встал бы на это время.
+     */
+    private fun answerOffUiThread(result: MethodChannel.Result, block: () -> Boolean) {
+        Thread {
+            val value = block()
+            runOnUiThread { result.success(value) }
+        }.start()
+    }
+
     private fun handleRequestPermission(result: MethodChannel.Result) {
         expireStalePendingResults()
         val prepareIntent = VpnService.prepare(this)
@@ -422,43 +493,39 @@ class MainActivity : FlutterActivity() {
         startActivityForResult(prepareIntent, REQUEST_VPN_PERMISSION)
     }
 
-    private fun handleConnect(
-        config: String,
-        result: MethodChannel.Result,
-        includePackages: List<String> = emptyList(),
-        excludePackages: List<String> = emptyList(),
-    ) {
-        val core = pendingConnectCore ?: TunnelEngine.CORE_SING_BOX
-        if (!TunnelCores.isAvailable(core)) {
-            result.error("VPN_CORE_UNAVAILABLE", "selected tunnel core is unavailable", null)
-            return
-        }
+    private fun handleConnect(request: ConnectRequest, result: MethodChannel.Result) {
         expireStalePendingResults()
-        val prepareIntent = VpnService.prepare(this)
-        if (prepareIntent == null) {
-            dispatchToService(
-                FetuVpnService.ACTION_CONNECT,
-                config,
-                core = core,
-                includePackages = includePackages,
-                excludePackages = excludePackages,
-            )
-            pendingConnectCore = null
-            result.success(null)
-            return
-        }
         if (pendingPermissionResult != null || pendingConnectResult != null) {
             result.error("PERMISSION_IN_PROGRESS", "VPN permission dialog already active", null)
             return
         }
-        pendingConnectConfig = config
-        pendingConnectInclude = includePackages
-        pendingConnectExclude = excludePackages
+        val prepareIntent = VpnService.prepare(this)
+        if (prepareIntent == null) {
+            dispatchConnect(request, result)
+            return
+        }
+        pendingConnect = request
         pendingConnectResult = result
         pendingConnectAt = SystemClock.elapsedRealtime()
         promptQueue.onVpnPromptChanged(true)
         @Suppress("DEPRECATION")
         startActivityForResult(prepareIntent, REQUEST_VPN_PERMISSION)
+    }
+
+    private fun dispatchConnect(request: ConnectRequest, result: MethodChannel.Result) {
+        val dispatched = dispatchToService(
+            action = FetuVpnService.ACTION_CONNECT,
+            config = request.config,
+            killSwitch = request.killSwitch,
+            core = request.core,
+            includePackages = request.includePackages,
+            excludePackages = request.excludePackages,
+        )
+        if (dispatched) {
+            result.success(null)
+        } else {
+            result.error("DISPATCH_FAILED", "VPN service is unreachable", null)
+        }
     }
 
     /**
@@ -479,9 +546,7 @@ class MainActivity : FlutterActivity() {
                 null,
             )
             pendingConnectResult = null
-            pendingConnectConfig = null
-            pendingConnectInclude = emptyList()
-            pendingConnectExclude = emptyList()
+            pendingConnect = null
         }
         if (pendingPermissionResult != null && now - pendingPermissionAt > PENDING_RESULT_TTL_MS) {
             pendingPermissionResult?.error(
@@ -514,24 +579,11 @@ class MainActivity : FlutterActivity() {
             }
 
             pendingConnectResult?.let { res ->
-                val config = pendingConnectConfig
-                val core = pendingConnectCore ?: TunnelEngine.CORE_SING_BOX
-                val includePackages = pendingConnectInclude
-                val excludePackages = pendingConnectExclude
+                val request = pendingConnect
                 pendingConnectResult = null
-                pendingConnectConfig = null
-                pendingConnectCore = null
-                pendingConnectInclude = emptyList()
-                pendingConnectExclude = emptyList()
-                if (granted && !config.isNullOrBlank()) {
-                    dispatchToService(
-                        FetuVpnService.ACTION_CONNECT,
-                        config,
-                        core = core,
-                        includePackages = includePackages,
-                        excludePackages = excludePackages,
-                    )
-                    res.success(null)
+                pendingConnect = null
+                if (granted && request != null) {
+                    dispatchConnect(request, res)
                 } else {
                     res.error("VPN_PERMISSION_DENIED", "User denied VPN permission", null)
                 }
@@ -553,6 +605,37 @@ class MainActivity : FlutterActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
+    private fun requestKillSwitch(operation: KillSwitchRequests.Operation, result: MethodChannel.Result) {
+        val requests = FetuVpnService.killSwitchRequests
+        val timeouts = killSwitchTimeouts
+        val handler = mainHandler
+        lateinit var id: String
+        id = requests.register(operation) { success ->
+            timeouts.remove(id)?.let(handler::removeCallbacks)
+            result.success(success)
+        }
+        val timeout = Runnable { requests.expire(id) }
+        timeouts[id] = timeout
+        handler.postDelayed(timeout, KillSwitchRequests.TIMEOUT_MS)
+
+        val dispatched = when {
+            operation == KillSwitchRequests.Operation.HOLD -> dispatchToService(
+                action = FetuVpnService.ACTION_ENTER_KILL_SWITCH_HOLD,
+                config = null,
+                killSwitchRequest = id,
+            )
+            !FetuVpnService.isServiceOrTunnelActive() ->
+                FetuVpnService.setIdleKillSwitch(applicationContext, id, operation)
+            else -> dispatchToService(
+                action = FetuVpnService.ACTION_SET_KILL_SWITCH,
+                config = null,
+                killSwitch = operation == KillSwitchRequests.Operation.ENABLE,
+                killSwitchRequest = id,
+            )
+        }
+        if (!dispatched) requests.cancel(id)
+    }
+
     /** Возвращает успех доставки интента сервису. */
     private fun dispatchToService(
         action: String,
@@ -563,6 +646,7 @@ class MainActivity : FlutterActivity() {
         core: String? = null,
         includePackages: List<String> = emptyList(),
         excludePackages: List<String> = emptyList(),
+        killSwitchRequest: String? = null,
     ): Boolean {
         // Без разрешения на уведомления шторка VPN остаётся пустой (Android 13+).
         // Просим его после согласия на VPN, когда системный диалог уже закрыт,
@@ -572,20 +656,12 @@ class MainActivity : FlutterActivity() {
         ) {
             promptQueue.onNotificationPromptStarted()
         }
+        val configTicket = if (config == null) null else TunnelConfigHandoff.stage(config) ?: return false
         return try {
             val intent = Intent(this, FetuVpnService::class.java).apply {
                 this.action = action
-                if (config != null) {
-                    // L-2: большой конфиг не кладём в Binder-extra (TransactionTooLargeException),
-                    // а передаём через зашифрованное staging-хранилище. Списки пакетов
-                    // невелики — идут обычными extras.
-                    if (FetuVpnSupport.shouldStageConfig(config) &&
-                        TunnelConfigVault.staging(applicationContext).save(config, null)
-                    ) {
-                        putExtra(FetuVpnService.EXTRA_CONFIG_STAGED, true)
-                    } else {
-                        putExtra(FetuVpnService.EXTRA_CONFIG, config)
-                    }
+                if (configTicket != null) {
+                    putExtra(FetuVpnService.EXTRA_CONFIG_TICKET, configTicket)
                 }
                 if (session != null) {
                     putExtra(FetuVpnService.EXTRA_SESSION, session)
@@ -605,23 +681,31 @@ class MainActivity : FlutterActivity() {
                 if (excludePackages.isNotEmpty()) {
                     putStringArrayListExtra(FetuVpnService.EXTRA_TUN_EXCLUDE, ArrayList(excludePackages))
                 }
+                if (killSwitchRequest != null) {
+                    putExtra(FetuVpnService.EXTRA_KILL_SWITCH_REQUEST, killSwitchRequest)
+                }
             }
             val needsForeground = (action == FetuVpnService.ACTION_CONNECT ||
-                action == FetuVpnService.ACTION_ENTER_KILL_SWITCH_HOLD) &&
+                action == FetuVpnService.ACTION_ENTER_KILL_SWITCH_HOLD ||
+                (action == FetuVpnService.ACTION_SET_KILL_SWITCH && killSwitch == true)) &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-            if (needsForeground) {
-                startForegroundService(intent)
-            } else {
-                startService(intent)
-            }
-            true
+            val component = if (needsForeground) startForegroundService(intent) else startService(intent)
+            if (component == null && configTicket != null) TunnelConfigHandoff.cancel(configTicket)
+            component != null
         } catch (e: Exception) {
+            if (configTicket != null) TunnelConfigHandoff.cancel(configTicket)
             Log.e(TAG, "Failed to dispatch action $action to FetuVpnService: ${e.javaClass.simpleName}")
             false
         }
     }
 
     private fun clearPendingResults() {
+        val killSwitchIds = killSwitchTimeouts.keys.toList()
+        killSwitchTimeouts.values.forEach(mainHandler::removeCallbacks)
+        killSwitchTimeouts.clear()
+        killSwitchIds.forEach { id ->
+            runCatching { FetuVpnService.killSwitchRequests.cancel(id) }
+        }
         listOf(pendingPermissionResult, pendingConnectResult, pendingReloadResult)
             .filterNotNull()
             .forEach { pending ->
@@ -631,9 +715,7 @@ class MainActivity : FlutterActivity() {
             }
         pendingPermissionResult = null
         pendingConnectResult = null
-        pendingConnectConfig = null
-        pendingConnectInclude = emptyList()
-        pendingConnectExclude = emptyList()
+        pendingConnect = null
         pendingReloadResult = null
         promptQueue.clear()
     }

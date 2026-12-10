@@ -36,16 +36,17 @@ class FetuTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        if (QuickActions.isTunnelOn()) {
+        val active = QuickActions.isTunnelOn()
+        if (active && !FetuVpnService.isSystemLockdownActive(this)) {
             QuickActions.stopTunnel(this)
             refreshTile()
         } else {
-            openApp()
+            openAction(if (active) QuickActions.ACTION_DISCONNECT else QuickActions.ACTION_CONNECT)
         }
     }
 
-    private fun openApp() {
-        val intent = QuickActions.intent(this, QuickActions.ACTION_CONNECT)
+    private fun openAction(action: String) {
+        val intent = QuickActions.intent(this, action)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val pending = PendingIntent.getActivity(
                 this,
