@@ -1,8 +1,8 @@
 # Политика конфиденциальности Fetu / Privacy Policy
 
-> Черновик от 10 декабря 2026 года / Draft dated 10 December 2026.
-> До публикации нужно указать издателя и закрытый контакт для обращений, подтвердить порядок хранения и удаления переписки и проверить текст для стран распространения.
-> Before publication, add the publisher and a private contact, confirm how support correspondence is kept and deleted, and review the policy for the countries where the app will be available.
+_Обновлено 10 декабря 2026 года / Last updated 10 December 2026._
+
+Издатель Fetu / Fetu publisher: **Valeev Renat**.
 
 ## Что делает Fetu
 
@@ -31,6 +31,8 @@ VPN-сервер видит IP-адрес, с которого вы подклю
 Приложение не предназначено для детей младше 13 лет.
 
 ## Связь с проектом
+
+По вопросам обработки или удаления данных напишите на [0xccbox@gmail.com](mailto:0xccbox@gmail.com). Издатель использует ваш email и содержание письма, чтобы ответить на обращение, и не ведёт архив переписки.
 
 Общие вопросы о Fetu можно задать в [обсуждениях проекта](https://github.com/0xccbox/fetu/discussions). Это публичная площадка. Не публикуйте там ключи, ссылки подписок или персональные данные.
 
@@ -65,5 +67,7 @@ A saved subscription remains on the device until you remove it in Fetu or clear 
 The app is not intended for children under 13.
 
 ### Contact the project
+
+For questions about your data or to request deletion, email [0xccbox@gmail.com](mailto:0xccbox@gmail.com). The publisher uses your email address and the contents of your message to respond and does not keep an archive of correspondence.
 
 You can ask general questions about Fetu in the [project discussions](https://github.com/0xccbox/fetu/discussions). This is a public forum. Do not post access credentials, subscription links, or personal information there.
