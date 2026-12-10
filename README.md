@@ -17,7 +17,7 @@ Free, open-source VPN client for Android, Android TV & Windows.
 [![CI](https://img.shields.io/github/actions/workflow/status/0xccbox/fetu/quality_check.yml?branch=main&label=CI)](https://github.com/0xccbox/fetu/actions/workflows/quality_check.yml)
 [![License](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 
-**English** · [Русский](README.ru.md) · [Website](https://0xccbox.github.io/fetu/) · [Providers API](PROVIDERS_API.md)
+**English** · [Русский](README.ru.md) · [Website](https://0xccbox.github.io/fetu/) · [Support](#support) · [Providers API](PROVIDERS_API.md)
 
 </div>
 
@@ -89,6 +89,13 @@ If a third-party build presents itself as an official Fetu release, share a link
 | **3** | **Done.** The status turns green: *Protected*. |
 
 <br />
+
+## Support
+
+- [Ask a question](https://github.com/0xccbox/fetu/discussions) about installing, connecting or using Fetu.
+- [Report an app bug](https://github.com/0xccbox/fetu/issues/new/choose). Include your Fetu version, device and the steps to reproduce it. Keep subscription URLs and access keys out of public posts.
+
+For payments or access to VPN servers, contact your VPN provider.
 
 ## 👀 What it looks like
 
