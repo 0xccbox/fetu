@@ -1,47 +1,69 @@
 # Политика конфиденциальности Fetu / Privacy Policy
 
-> **Черновик.** Перед публикацией в Google Play / App Store его должен проверить юрист и владелец проекта.
+> Черновик от 10 декабря 2026 года / Draft dated 10 December 2026.
+> До публикации нужно указать издателя и закрытый контакт для обращений, подтвердить порядок хранения и удаления переписки и проверить текст для стран распространения.
+> Before publication, add the publisher and a private contact, confirm how support correspondence is kept and deleted, and review the policy for the countries where the app will be available.
 
-_Последнее обновление: 2026-12-07_
+## Что делает Fetu
 
-## Кратко
+Fetu подключает ваше устройство к VPN-серверу из добавленной вами подписки или ваучера. На Android приложение использует системную службу VPN, чтобы направлять через этот сервер трафик, который проходит через VPN по вашим настройкам. Приложение не отправляет разработчику историю посещений или содержимое трафика и не отправляет ему диагностические отчёты автоматически.
 
-Fetu — клиент для подключения к VPN-серверам. Мы **не ведём журналов вашей активности** и не собираем персональные данные.
+VPN-сервер видит IP-адрес, с которого вы подключаетесь, и обрабатывает проходящий через него трафик. То, какие данные провайдер сохраняет, как долго он хранит их и как их удалить, определяется правилами этого провайдера.
 
-## Что приложение НЕ делает
+## Данные на устройстве
 
-- не записывает посещаемые сайты, DNS-запросы, IP-адреса и содержимое трафика;
-- не содержит рекламы и сторонних трекеров;
-- не содержит встроенных серверов — узлы приходят только из вашей подписки или ваучера.
+- Fetu сохраняет данные подписки, включая ключи доступа, в защищённом хранилище приложения. Там же хранится случайный идентификатор установки. Он создаётся приложением и не берётся из серийного номера устройства или аккаунта.
+- Fetu хранит настройки, правила подключения и подтверждения пояснений о данных. Для восстановления соединения и выбора сервера приложение запоминает на устройстве результаты прошлых подключений. Если системе доступно имя сети Wi‑Fi, приложение может использовать его на устройстве для отображения сети и вычисления её локального идентификатора.
+- На Android Fetu получает у системы список доступных приложений и их значки, когда вы выбираете, какие приложения должны работать через VPN или напрямую. Этот список используется на устройстве. Камера используется при открытии сканера QR-кодов. Fetu обрабатывает распознанную строку, например ссылку подписки, и не отправляет кадры камеры.
 
-## Что хранится на устройстве
+## Какие запросы отправляет приложение
 
-- данные подписки (адреса серверов, ключи) — в зашифрованном хранилище устройства (Android Keystore / Keychain);
-- случайный анонимный идентификатор установки (`install_id`) — не связан с железом или аккаунтом; пересоздаётся при очистке данных приложения;
-- настройки приложения (тема, язык, правила маршрутизации).
+- **Загрузка подписки.** При добавлении подписки по ссылке и её последующих обновлениях, в том числе автоматических, Fetu обращается к серверу подписки. В ссылке может быть ключ доступа. Вместе с запросом Fetu отправляет случайный идентификатор установки, название и, если доступна, версию операционной системы. Эти данные помогают провайдеру выдавать совместимую подписку и учитывать установки при ограничении числа устройств. Автообновление можно отключить в настройках.
+- **Функции провайдера.** Если подписка поддерживает рекомендации серверов, при запросе рекомендации Fetu может сообщить провайдеру сведения о серверах из подписки, результаты замеров задержки, тип сети (например, Wi‑Fi), платформу и версию приложения. При использовании кабинета провайдера Fetu передаёт ему ключ авторизации и данные, нужные для выбранного действия, например название или идентификатор устройства.
+- **Работа сети.** Fetu обращается к серверам провайдера и внешним сервисам, чтобы проверять связь, измерять задержку и обнаруживать страницы входа в публичную сеть Wi‑Fi. Некоторые проверки выполняются через обычный HTTP или на физической сети вне туннеля. Для проверки выходного IP-адреса Fetu может обращаться к Cloudflare через VPN. DNS-сервис (служба, которая находит IP-адрес по имени сайта) получает запросы на поиск адресов в соответствии с настройками подключения. Fetu также загружает списки правил с адресов, заданных в подписке. Сборка из Google Play открывает страницу приложения в магазине. В других сборках ручная проверка обновлений обращается к GitHub. Получатель сетевого запроса видит IP-адрес, с которого пришёл запрос.
+- **Передача подписки на телевизор.** Если вы отправляете ссылку через Fetu, она передаётся в зашифрованном виде по локальной сети на выбранное устройство.
+- **Диагностика.** Отчёт формируется на устройстве и может содержать версию приложения, платформу, тип сети, состояние и скорость подключения, коды ошибок и число серверов. Если вы нажимаете «Поделиться», отчёт получает выбранное вами приложение или получатель.
 
-Эти данные не передаются разработчику.
+## Хранение и удаление
 
-## Сетевые запросы приложения
+Сохранённая подписка остаётся на устройстве, пока вы не удалите её в Fetu или не очистите данные приложения. На Android можно удалить локальные данные Fetu, включая настройки и идентификатор установки, через системную функцию «Очистить данные» или при удалении приложения. Чтобы узнать, какие сведения остались у провайдера, или запросить их удаление, обратитесь к нему.
 
-- к серверу вашего провайдера — для получения и обновления подписки (включая заголовок со случайным `install_id`, если панель требует лимит устройств);
-- к GitHub Releases — только когда вы сами нажимаете «Проверить обновления» (передаётся стандартная информация HTTPS-запроса);
-- через туннель — короткая проверка выходного адреса для режима «Строгая изоляция»; результат хранится только в памяти.
+Приложение не предназначено для детей младше 13 лет.
 
-## Ваш VPN-провайдер
+## Связь с проектом
 
-Трафик проходит через серверы вашего провайдера, и на него распространяется **его** политика конфиденциальности. Fetu не контролирует работу сторонних серверов.
-
-## Дети
-
-Приложение не предназначено для лиц младше 13 лет и не собирает данные детей сознательно.
-
-## Контакты
-
-Вопросы и обращения: https://github.com/0xccbox/fetu/discussions
+Общие вопросы о Fetu можно задать в [обсуждениях проекта](https://github.com/0xccbox/fetu/discussions). Это публичная площадка. Не публикуйте там ключи, ссылки подписок или персональные данные.
 
 ---
 
-## English summary
+## English version
 
-Fetu is a VPN client. It does not log browsing activity, DNS queries, IP addresses or traffic content, contains no ads or trackers, and ships with no built-in servers. Subscription data and a random anonymous install ID (used only when a provider enforces device limits) are stored locally and never sent to the developer. The app contacts your provider (subscription updates) and GitHub Releases (only when you tap "Check for updates"). Traffic is handled by your VPN provider's servers under their own privacy policy.
+### What Fetu does
+
+Fetu connects your device to a VPN server from a subscription or voucher you add. On Android, the app uses the system VPN service to route the traffic covered by your VPN settings through that server. The app does not send your browsing history or traffic contents to the developer and does not automatically send diagnostic reports to the developer.
+
+The VPN server sees the IP address you connect from and handles the traffic that passes through it. The VPN provider’s own rules determine what it keeps, how long it keeps it, and how to request deletion.
+
+### Data on your device
+
+- Fetu saves subscription data, including access credentials, in the app’s secure storage. It also stores a random installation ID there. The app generates the ID independently of your device serial number or account.
+- Fetu stores your settings, connection rules, and acknowledgments of the data disclosures. It remembers past connection results on your device to help reconnect and choose a server. If the operating system makes the Wi‑Fi network name available, the app may use it on the device to display the network and compute a local identifier for it.
+- On Android, Fetu reads the list of apps visible to it and their icons when you choose which apps should use the VPN or connect directly. This list is used on the device. Fetu uses the camera when you open the QR scanner. The app processes the scanned text, such as a subscription link, and does not send the camera frames.
+
+### Requests the app sends
+
+- **Loading subscriptions.** When you add a subscription from a link and when the app refreshes it, including automatic refreshes, Fetu contacts the subscription server. The link can contain an access credential. Fetu sends a random installation ID, the operating system name, and its version when available. This helps the provider deliver a compatible subscription and count installations if it limits the number of devices. You can turn off automatic subscription refreshes in settings.
+- **Provider features.** If the subscription supports server recommendations, Fetu may send the provider details about servers from the subscription, latency measurements, the network type (such as Wi‑Fi), the platform and the app version when requesting a recommendation. When you use the provider dashboard, Fetu sends the provider an authorization credential and the information needed for your chosen action, such as a device name or ID.
+- **Network features.** Fetu connects to provider servers and external services to check connectivity, measure latency, and detect public Wi‑Fi sign-in pages. Some checks use plain HTTP or the physical network outside the tunnel. Fetu may contact Cloudflare through the VPN to check the VPN’s public IP address. The DNS service (which looks up IP addresses for domain names) receives lookups according to your connection settings. Fetu also downloads rule lists from addresses supplied in the subscription. The Google Play build opens the app’s store listing. When you manually check for app updates in other builds, Fetu contacts GitHub. Each network request recipient can see the IP address the request came from.
+- **Sending a subscription to a TV.** If you use Fetu to send a link, the app encrypts it and sends it over your local network to the device you choose.
+- **Diagnostics.** The app creates the report on your device. It may include the app version, platform, network type, connection status, speeds, error codes, and number of servers. If you tap Share, the app or recipient you choose receives the report.
+
+### Retention and deletion
+
+A saved subscription remains on the device until you remove it in Fetu or clear the app’s data. On Android, you can remove Fetu’s local data, including settings and the installation ID, by using the system’s Clear storage option or uninstalling the app. To find out what your provider retains or to request deletion of information it holds, contact the provider.
+
+The app is not intended for children under 13.
+
+### Contact the project
+
+You can ask general questions about Fetu in the [project discussions](https://github.com/0xccbox/fetu/discussions). This is a public forum. Do not post access credentials, subscription links, or personal information there.
