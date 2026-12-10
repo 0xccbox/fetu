@@ -75,7 +75,7 @@ Future<void> setupDependencies() async {
   final settingsController = SettingsController(
     service: SettingsService(storage: sl<KeyValueStorage>()),
     checkTunnelCoreAvailability: () async =>
-        TunnelCore.isSupportedPlatform &&
+        TunnelCore.isSwitchable &&
         await VpnMethodChannel.isTunnelCoreAvailable(TunnelCore.shoes.name),
     onKillSwitchApplied: (enabled) => sl.isRegistered<VpnConnectionService>()
         ? sl<VpnConnectionService>().setKillSwitchEnabled(enabled)
