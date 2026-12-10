@@ -1,4 +1,4 @@
-﻿# Скачивает официальный бинарник sing-box для Windows, Linux или macOS с проверкой SHA-256.
+# Скачивает официальный бинарник sing-box для Windows, Linux или macOS с проверкой SHA-256.
 # Пример: tools/fetch_singbox_desktop.ps1 -Os linux -Arch amd64
 param(
     [ValidateSet('windows', 'linux', 'darwin')]
@@ -75,7 +75,7 @@ New-Item -ItemType Directory -Path $tempDir | Out-Null
 try {
     $archive = Join-Path $tempDir "$name.$ext"
     Write-Host "Скачиваю $url"
-    $curl = (Get-Command curl -CommandType Application).Source
+    $curl = Get-Command curl -CommandType Application -ErrorAction Stop | Select-Object -First 1 -ExpandProperty Source
     & $curl -L --fail --connect-timeout 20 --max-time 600 -o $archive $url
     if ($LASTEXITCODE -ne 0) { throw "Не удалось скачать $url." }
 
