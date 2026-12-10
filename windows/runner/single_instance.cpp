@@ -1,5 +1,7 @@
 #include "single_instance.h"
 
+#include <array>
+
 #include "deep_link.h"
 
 namespace {
@@ -7,16 +9,47 @@ namespace {
 constexpr wchar_t kMutexName[] = L"Local\\com.fetu.app.SingleInstanceMutex";
 constexpr wchar_t kRestoreMessageName[] = L"com.fetu.app.RestoreWindow";
 constexpr wchar_t kWindowPropName[] = L"FetuMainWindow";
-constexpr wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 constexpr DWORD kFindWindowStepMs = 25;
 constexpr int kFindWindowAttempts = 80;  // до 2 секунд ожидания создания HWND
+constexpr size_t kMaxImagePath = 32768;
+
+// The window tag supports discovery. Verify the owner before passing a link.
+DWORD TrustedWindowPid(HWND hwnd) {
+  DWORD pid = 0;
+  if (::GetWindowThreadProcessId(hwnd, &pid) == 0) {
+    return 0;
+  }
+  HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (process == nullptr) {
+    return 0;
+  }
+  std::array<wchar_t, kMaxImagePath> image_path;
+  DWORD image_length = static_cast<DWORD>(image_path.size());
+  const BOOL has_image =
+      ::QueryFullProcessImageNameW(process, 0, image_path.data(), &image_length);
+  ::CloseHandle(process);
+  if (!has_image) {
+    return 0;
+  }
+  std::array<wchar_t, kMaxImagePath> self_path;
+  const DWORD self_length = ::GetModuleFileNameW(
+      nullptr, self_path.data(), static_cast<DWORD>(self_path.size()));
+  if (self_length == 0 || self_length >= self_path.size()) {
+    return 0;
+  }
+  return ::CompareStringOrdinal(
+             image_path.data(), static_cast<int>(image_length), self_path.data(),
+             static_cast<int>(self_length), TRUE) == CSTR_EQUAL
+             ? pid
+             : 0;
+}
 
 struct EnumTarget {
   HWND found = nullptr;
 };
 
 BOOL CALLBACK FindTaggedWindowProc(HWND hwnd, LPARAM lparam) {
-  if (::GetPropW(hwnd, kWindowPropName) != nullptr) {
+  if (::GetPropW(hwnd, kWindowPropName) != nullptr && TrustedWindowPid(hwnd) != 0) {
     auto* target = reinterpret_cast<EnumTarget*>(lparam);
     target->found = hwnd;
     return FALSE;
@@ -27,10 +60,7 @@ BOOL CALLBACK FindTaggedWindowProc(HWND hwnd, LPARAM lparam) {
 HWND FindPrimaryWindow() {
   EnumTarget target;
   ::EnumWindows(FindTaggedWindowProc, reinterpret_cast<LPARAM>(&target));
-  if (target.found != nullptr) {
-    return target.found;
-  }
-  return ::FindWindowW(kWindowClassName, L"Fetu");
+  return target.found;
 }
 
 }  // namespace
@@ -78,11 +108,11 @@ void SingleInstanceGuard::ActivateExistingWindow(
   if (hwnd == nullptr) {
     return;
   }
-  DWORD pid = 0;
-  ::GetWindowThreadProcessId(hwnd, &pid);
-  if (pid != 0) {
-    ::AllowSetForegroundWindow(pid);
+  const DWORD pid = TrustedWindowPid(hwnd);
+  if (pid == 0) {
+    return;
   }
+  ::AllowSetForegroundWindow(pid);
   if (!link.empty()) {
     COPYDATASTRUCT data = {};
     data.dwData = deep_link::kCopyDataMagic;

@@ -110,3 +110,29 @@ func TestValidatedConfigRoundTrips(t *testing.T) {
 		t.Fatalf("config must marshal: %v", err)
 	}
 }
+
+func TestRejectsTrailingJSON(t *testing.T) {
+	for _, tail := range []string{"{}", "null", "x"} {
+		if _, err := validateConfig([]byte(validConfig + tail)); err == nil {
+			t.Fatal("accepted trailing data")
+		}
+	}
+}
+
+func TestEnforceWindowsTunPreservesMTUAndRoutesBothFamilies(t *testing.T) {
+	var config map[string]any
+	err := json.Unmarshal([]byte(`{"inbounds":[{"type":"tun","tag":"tun-in","stack":"gvisor","mtu":1350,"auto_route":false,"route_address":[],"route_exclude_address":["0.0.0.0/0"],"interface_name":"unrelated"}]}`), &config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := enforceWindowsTun(config, false); err != nil {
+		t.Fatal(err)
+	}
+	tun := config["inbounds"].([]any)[0].(map[string]any)
+	if tun["auto_route"] != true || tun["strict_route"] != false || tun["interface_name"] != defaultTunAlias || tun["mtu"] != float64(1350) || tun["stack"] != "gvisor" || tun["tag"] != "tun-in" {
+		t.Fatalf("unexpected tun policy: %v", tun)
+	}
+	if _, found := tun["route_exclude_address"]; found || len(tun["route_address"].([]string)) != 4 {
+		t.Fatalf("Windows tun routes are not protected: %v", tun)
+	}
+}

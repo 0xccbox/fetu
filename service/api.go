@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -14,12 +15,13 @@ import (
 type connectRequest struct {
 	Config     json.RawMessage `json:"config"`
 	KillSwitch *bool           `json:"killSwitch,omitempty"`
+	CoreName   string          `json:"coreName,omitempty"`
 }
 
 // killSwitchRequest — тело /v1/killswitch.
 type killSwitchRequest struct {
-	Enabled bool `json:"enabled"`
-	Hold    bool `json:"hold,omitempty"`
+	Enabled *bool `json:"enabled"`
+	Hold    bool  `json:"hold,omitempty"`
 }
 
 // probeRequest — тело /v1/probe (TCP canary в обход TUN).
@@ -31,10 +33,12 @@ type probeRequest struct {
 
 // api — HTTP-интерфейс службы на loopback.
 type api struct {
-	sup   *supervisor
-	token string
-	hosts map[string]bool
-	core  func() bool
+	sup       *supervisor
+	token     string
+	hosts     map[string]bool
+	core      func() bool
+	requests  chan struct{}
+	mutations chan struct{}
 }
 
 // newAPI создаёт обработчик. [port] нужен для проверки заголовка Host.
@@ -46,7 +50,9 @@ func newAPI(sup *supervisor, token string, port int) http.Handler {
 			"127.0.0.1:" + strconv.Itoa(port): true,
 			"localhost:" + strconv.Itoa(port): true,
 		},
-		core: func() bool { return fileExists(sup.corePath) },
+		core:      func() bool { return fileExists(sup.corePath) },
+		requests:  make(chan struct{}, 32),
+		mutations: make(chan struct{}, 8),
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/ping", a.ping)
@@ -66,26 +72,56 @@ func newAPI(sup *supervisor, token string, port int) http.Handler {
 // guard отсекает запросы из браузера (Origin), DNS rebinding (Host) и без токена.
 func (a *api) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Origin") != "" || !a.hosts[r.Host] {
+		if len(r.Header.Values("Origin")) != 0 || !a.hosts[r.Host] {
 			writeError(w, http.StatusForbidden, "forbidden")
 			return
 		}
 		const prefix = "Bearer "
-		header := r.Header.Get("Authorization")
-		if len(header) <= len(prefix) ||
-			subtle.ConstantTimeCompare([]byte(header[len(prefix):]), []byte(a.token)) != 1 {
+		head := r.Header.Values("Authorization")
+		if len(head) != 1 || !strings.HasPrefix(head[0], prefix) ||
+			subtle.ConstantTimeCompare([]byte(head[0][len(prefix):]), []byte(a.token)) != 1 {
 			writeError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxConfigBytes+1024)
+		limit := int64(4096)
+		active := a.requests
+		switch r.URL.Path {
+		case "/v1/connect", "/v1/reload":
+			limit = maxConfigBytes + 1024
+		case "/v1/events":
+			if r.Method == http.MethodGet {
+				next.ServeHTTP(w, r)
+				return
+			}
+		}
+		if r.Method == http.MethodPost {
+			active = a.mutations
+		}
+		select {
+		case active <- struct{}{}:
+			defer func() { <-active }()
+		default:
+			writeError(w, http.StatusTooManyRequests, "too_many_requests")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 	})
 }
 
 func (a *api) ping(w http.ResponseWriter, _ *http.Request) {
+	corePresent := a.core()
+	cores := make([]string, 0, 2)
+	if corePresent {
+		cores = append(cores, serviceSingBoxCore)
+	}
+	if a.sup.shoesAvailable() {
+		cores = append(cores, serviceShoesCore)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":             Version,
-		"core":                a.core(),
+		"core":                corePresent,
+		"cores":               cores,
 		"killSwitchSupported": a.sup.killSwitchSupported(),
 	})
 }
@@ -116,7 +152,7 @@ func (a *api) connect(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a.finish(w, a.sup.connectWithOptions(req.Config, req.KillSwitch))
+	a.finish(w, a.sup.connectSelected(req))
 }
 
 func (a *api) reload(w http.ResponseWriter, r *http.Request) {
@@ -124,7 +160,7 @@ func (a *api) reload(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a.finish(w, a.sup.reloadWithOptions(req.Config, req.KillSwitch))
+	a.finish(w, a.sup.reloadSelected(req))
 }
 
 func (a *api) killSwitch(w http.ResponseWriter, r *http.Request) {
@@ -134,16 +170,28 @@ func (a *api) killSwitch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req killSwitchRequest
-	if json.Unmarshal(body, &req) != nil {
+	if json.Unmarshal(body, &req) != nil || req.Enabled == nil || (req.Hold && !*req.Enabled) {
 		writeError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	if req.Hold && req.Enabled {
+	if req.Hold {
 		err = a.sup.holdKillSwitch()
 	} else {
-		err = a.sup.setKillSwitch(req.Enabled)
+		err = a.sup.setKillSwitch(*req.Enabled)
 	}
 	if err != nil {
+		if errors.Is(err, errInvalidConfig) {
+			writeError(w, http.StatusBadRequest, "invalid_config")
+			return
+		}
+		if errors.Is(err, errServiceStopping) {
+			writeError(w, http.StatusServiceUnavailable, "service_stopping")
+			return
+		}
+		if errors.Is(err, errKillSwitchActive) {
+			writeError(w, http.StatusBadGateway, errCodeKillSwitch)
+			return
+		}
 		if errors.Is(err, errKillSwitchUnsupported) {
 			writeError(w, http.StatusNotImplemented, "kill_switch_unsupported")
 			return
@@ -180,8 +228,7 @@ func (a *api) probe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) disconnect(w http.ResponseWriter, _ *http.Request) {
-	a.sup.disconnect()
-	writeJSON(w, http.StatusOK, a.sup.snapshot())
+	a.finish(w, a.sup.disconnect())
 }
 
 func (a *api) finish(w http.ResponseWriter, err error) {
@@ -190,10 +237,14 @@ func (a *api) finish(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusOK, a.sup.snapshot())
 	case errors.Is(err, errInvalidConfig):
 		writeError(w, http.StatusBadRequest, "invalid_config")
-	case errors.Is(err, errNoCore):
+	case errors.Is(err, errNoCore), errors.Is(err, errUntrustedCore):
 		writeError(w, http.StatusFailedDependency, "core_not_found")
 	case errors.Is(err, errAlreadyConnected):
 		writeError(w, http.StatusConflict, "already_connected")
+	case errors.Is(err, errServiceStopping):
+		writeError(w, http.StatusServiceUnavailable, "service_stopping")
+	case errors.Is(err, errKillSwitchActive):
+		writeError(w, http.StatusBadGateway, errCodeKillSwitch)
 	case errors.Is(err, errNotConnected):
 		writeError(w, http.StatusConflict, "not_connected")
 	case errors.Is(err, errKillSwitchUnsupported):

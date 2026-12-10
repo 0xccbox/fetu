@@ -9,20 +9,21 @@ import (
 )
 
 const (
-	fwpmSessionFlagDynamic     uint32 = 0x00000001
-	fwpmFilterFlagNone         uint32 = 0x00000000
-	fwpActionBlock             uint32 = 0x00001001 // 0x0001 | TERMINATING
-	fwpActionPermit            uint32 = 0x00001002 // 0x0002 | TERMINATING
-	fwpMatchEqual              uint32 = 0
-	fwpMatchFlagsAllSet        uint32 = 6
-	fwpDataTypeUint8           uint32 = 1
-	fwpDataTypeUint16          uint32 = 2
-	fwpDataTypeUint32          uint32 = 3
-	fwpDataTypeUint64          uint32 = 4
-	fwpDataTypeByteBlob        uint32 = 12
-	fwpDataTypeV4AddrMask      uint32 = 256
-	fwpDataTypeV6AddrMask      uint32 = 257
-	fwpConditionFlagIsLoopback uint32 = 0x00000001
+	fwpmSessionFlagDynamic        uint32 = 0x00000001
+	fwpmFilterFlagNone            uint32 = 0x00000000
+	fwpActionBlock                uint32 = 0x00001001 // 0x0001 | TERMINATING
+	fwpActionPermit               uint32 = 0x00001002 // 0x0002 | TERMINATING
+	fwpMatchEqual                 uint32 = 0
+	fwpMatchFlagsAllSet           uint32 = 6
+	fwpDataTypeUint8              uint32 = 1
+	fwpDataTypeUint16             uint32 = 2
+	fwpDataTypeUint32             uint32 = 3
+	fwpDataTypeUint64             uint32 = 4
+	fwpDataTypeByteBlob           uint32 = 12
+	fwpDataTypeV4AddrMask         uint32 = 256
+	fwpDataTypeV6AddrMask         uint32 = 257
+	fwpConditionFlagIsLoopback    uint32 = 0x00000001
+	fwpConditionFlagIsReauthorize uint32 = 0x00000004
 )
 
 var (
@@ -42,10 +43,6 @@ var (
 )
 
 var (
-	guidSublayerKillSwitch = windows.GUID{
-		Data1: 0x7a42c5d1, Data2: 0x93f0, Data3: 0x4b91,
-		Data4: [8]byte{0x8d, 0x1a, 0x2c, 0x73, 0x6f, 0x8e, 0x11, 0x01},
-	}
 	guidLayerALEAuthConnectV4 = windows.GUID{
 		Data1: 0xc38d57d1, Data2: 0x05a7, Data3: 0x4c33,
 		Data4: [8]byte{0x90, 0x4f, 0x7f, 0xbc, 0xee, 0xe6, 0x0e, 0x82},
@@ -53,6 +50,30 @@ var (
 	guidLayerALEAuthConnectV6 = windows.GUID{
 		Data1: 0x4a72393b, Data2: 0x319f, Data3: 0x44bc,
 		Data4: [8]byte{0x84, 0xc3, 0xba, 0x54, 0xdc, 0xb3, 0xb6, 0xb4},
+	}
+	guidLayerALERecvV4 = windows.GUID{
+		Data1: 0xe1cd9fe7, Data2: 0xf4b5, Data3: 0x4273,
+		Data4: [8]byte{0x96, 0xc0, 0x59, 0x2e, 0x48, 0x7b, 0x86, 0x50},
+	}
+	guidLayerALERecvV6 = windows.GUID{
+		Data1: 0xa3b42c97, Data2: 0x9f04, Data3: 0x4672,
+		Data4: [8]byte{0xb8, 0x7e, 0xce, 0xe9, 0xc4, 0x83, 0x25, 0x7f},
+	}
+	guidCondArrivalInterface = windows.GUID{
+		Data1: 0x618a9b6d, Data2: 0x386b, Data3: 0x4136,
+		Data4: [8]byte{0xad, 0x6e, 0xb5, 0x15, 0x87, 0xcf, 0xb1, 0xcd},
+	}
+	guidCondNexthopInterface = windows.GUID{
+		Data1: 0x93ae8f5b, Data2: 0x7f6f, Data3: 0x4719,
+		Data4: [8]byte{0x98, 0xc8, 0x14, 0xe9, 0x74, 0x29, 0xef, 0x04},
+	}
+	guidCondLocalAddr = windows.GUID{
+		Data1: 0xd9ee00de, Data2: 0xc1ef, Data3: 0x4617,
+		Data4: [8]byte{0xbf, 0xe3, 0xff, 0xd8, 0xf5, 0xa0, 0x89, 0x57},
+	}
+	guidCondLocalPort = windows.GUID{
+		Data1: 0x0c1ba1af, Data2: 0x5765, Data3: 0x453f,
+		Data4: [8]byte{0xaf, 0x22, 0xa8, 0xf7, 0x91, 0xac, 0x77, 0x5b},
 	}
 	guidCondALEAppID = windows.GUID{
 		Data1: 0xd78e1e87, Data2: 0x8644, Data3: 0x4ea5,
@@ -147,7 +168,7 @@ type fwpmFilter0 struct {
 	_                   uint32
 	filterCondition     *fwpmFilterCondition0
 	action              fwpmAction0
-	providerContext     [2]uint64
+	contextUnion        [2]uint64 // SDK union: UINT64 rawContext or GUID providerContextKey.
 	reserved            *windows.GUID
 	filterId            uint64
 	effectiveWeight     fwpValue0

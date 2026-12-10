@@ -5,8 +5,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os/exec"
 	"path/filepath"
@@ -35,12 +37,17 @@ func (p *execProcess) Kill() error {
 // checkExec проверяет конфигурацию через `sing-box check -c stdin` до остановки
 // работающего туннеля. Содержимое stderr не пробрасывается наружу (правило 16).
 func checkExec(corePath string, config []byte) error {
+	if err := verifyCoreFiles(corePath); err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), coreCheckTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, corePath, "check", "-c", "stdin")
 	cmd.Dir = filepath.Dir(corePath)
 	cmd.Stdin = bytes.NewReader(config)
-	configureCmd(cmd)
+	if err := configureCmd(cmd); err != nil {
+		return errStartFailed
+	}
 	if err := cmd.Run(); err != nil {
 		return errInvalidConfig
 	}
@@ -52,16 +59,27 @@ func (p *execProcess) Lines() <-chan string  { return p.lines }
 
 // startExec запускает sing-box: конфиг идёт в stdin и не касается диска.
 func startExec(corePath string, config []byte) (coreProcess, error) {
+	if err := verifyCoreFiles(corePath); err != nil {
+		return nil, err
+	}
 	cmd := exec.Command(corePath, "run", "-c", "stdin")
 	cmd.Dir = filepath.Dir(corePath)
 	cmd.Stdin = bytes.NewReader(config)
-	stdoutPipe, _ := cmd.StdoutPipe()
-	stderrPipe, _ := cmd.StderrPipe()
-	configureCmd(cmd)
+	if err := configureCmd(cmd); err != nil {
+		return nil, err
+	}
+	stdoutPipe, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	stderrPipe, err := cmd.StderrPipe()
+	if err != nil {
+		_ = stdoutPipe.Close()
+		return nil, err
+	}
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start core: %w", err)
 	}
-	afterStart(cmd)
 	process := &execProcess{
 		cmd:   cmd,
 		done:  make(chan struct{}),
@@ -82,6 +100,10 @@ func startExec(corePath string, config []byte) (coreProcess, error) {
 				case process.lines <- scanner.Text():
 				default:
 				}
+			}
+			if scanner.Err() != nil {
+				// Продолжаем читать трубку, если ядро напечатало слишком длинную строку.
+				_, _ = io.Copy(io.Discard, r)
 			}
 		}()
 	}
@@ -143,67 +165,6 @@ func classifyCoreLogLine(line string) string {
 	}
 }
 
-var (
-	coreLogAnsiRe       = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
-	coreLogURLRe        = regexp.MustCompile(`(?i)(?:https?|wss?|quic|h3|tls|vpn|vless|vmess|hysteria2|hy2|tuic|ss|ssr|anytls|trojan|wg|awg|socks5?)://[^\s"'<>\)\]]+`)
-	coreLogUUIDRe       = regexp.MustCompile(`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b`)
-	coreLogJsonSecretRe = regexp.MustCompile(`(?i)"(password|passwd|pass|secret|token|auth|api_?key|private_?key|public_?key|short_?id|uuid|obfs-password|credential|authorization)"\s*:\s*"[^"]*"`)
-	coreLogBearerRe     = regexp.MustCompile(`(?i)(?:authorization\s*[:=]\s*)?(?:bearer|basic)\s+[^\s,;'"\)\]]+`)
-	coreLogSecretRe     = regexp.MustCompile(`(?i)\b(password|passwd|pass|secret|token|key|uuid|private_?key|public_?key|short_?id)\b\s*[:=]\s*[^\s,;[\]"']+`)
-	coreLogEmailRe      = regexp.MustCompile(`[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+`)
-	coreLogIPv6BrRe     = regexp.MustCompile(`\[(?:[0-9a-fA-F:]*::[0-9a-fA-F:]*|(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4})\](?::\d{1,5})?`)
-	coreLogIPv4Re       = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b`)
-	coreLogIPv6BarRe    = regexp.MustCompile(`(^|[^\w:])(?:(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,7}:[0-9a-fA-F:]*|::[0-9a-fA-F:]*)(?::\d{1,5})?`)
-	coreLogDomainRe     = regexp.MustCompile(`\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?::\d{1,5})?\b`)
-)
-
-// sanitizeCoreLogLine очищает warn/error/fatal строки ядра от IP, доменов, URL и секретов (правило 16).
-func sanitizeCoreLogLine(line string) string {
-	trimmed := strings.TrimSpace(line)
-	if trimmed == "" {
-		return ""
-	}
-	lower := strings.ToLower(trimmed)
-	important := strings.Contains(lower, "warn") ||
-		strings.Contains(lower, "error") ||
-		strings.Contains(lower, "fatal") ||
-		strings.Contains(lower, "panic") ||
-		strings.Contains(lower, "failed")
-	if !important {
-		return ""
-	}
-	clean := coreLogAnsiRe.ReplaceAllString(trimmed, " ")
-	clean = coreLogURLRe.ReplaceAllString(clean, "[url]")
-	clean = coreLogUUIDRe.ReplaceAllString(clean, "[id]")
-	clean = coreLogJsonSecretRe.ReplaceAllString(clean, `"$1":"[redacted]"`)
-	clean = coreLogBearerRe.ReplaceAllString(clean, "[redacted]")
-	clean = coreLogSecretRe.ReplaceAllString(clean, "$1=[redacted]")
-	clean = coreLogEmailRe.ReplaceAllString(clean, "[email]")
-	clean = coreLogIPv6BrRe.ReplaceAllString(clean, "[ipv6]")
-	clean = coreLogIPv4Re.ReplaceAllString(clean, "[ip]")
-	clean = coreLogIPv6BarRe.ReplaceAllString(clean, "${1}[ipv6]")
-	clean = coreLogDomainRe.ReplaceAllStringFunc(clean, func(m string) string {
-		lm := strings.ToLower(m)
-		if strings.HasSuffix(lm, ".exe") ||
-			strings.HasSuffix(lm, ".srs") ||
-			strings.HasSuffix(lm, ".dll") ||
-			strings.HasSuffix(lm, ".so") ||
-			strings.HasSuffix(lm, ".json") {
-			return m
-		}
-		return "[host]"
-	})
-	clean = strings.Join(strings.Fields(clean), " ")
-	if clean == "" {
-		return ""
-	}
-	runes := []rune(clean)
-	if len(runes) > 220 {
-		return string(runes[:219]) + "…"
-	}
-	return clean
-}
-
 func extractTunPolicy(config map[string]any) (string, bool) {
 	alias := defaultTunAlias
 	allowLAN := false
@@ -242,7 +203,11 @@ func extractTunPolicy(config map[string]any) (string, bool) {
 	return alias, allowLAN
 }
 
-var clashClient = &http.Client{Timeout: readyRequestLimit}
+var clashClient = &http.Client{
+	Timeout:       readyRequestLimit,
+	Transport:     &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: 30 * time.Second},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
 
 func clashGet(port int, secret, path string) (*http.Response, error) {
 	url := fmt.Sprintf("http://%s:%d%s", clashHost, port, path)
@@ -271,13 +236,20 @@ func clashResetConnections(port int, secret string) bool {
 	return response.StatusCode >= 200 && response.StatusCode < 300
 }
 
+var clashVersionPattern = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+([-+][a-zA-Z0-9.+-]+)?$`)
+
 func clashReady(port int, secret string) bool {
 	response, err := clashGet(port, secret, "/version")
 	if err != nil {
 		return false
 	}
 	defer response.Body.Close()
-	return response.StatusCode == http.StatusOK
+	var version struct {
+		Version string `json:"version"`
+	}
+	return response.StatusCode == http.StatusOK &&
+		json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&version) == nil &&
+		clashVersionPattern.MatchString(version.Version)
 }
 
 func fetchTotals(port int, secret string) (download, upload int64, ok bool) {
@@ -290,7 +262,7 @@ func fetchTotals(port int, secret string) (download, upload int64, ok bool) {
 		DownloadTotal int64 `json:"downloadTotal"`
 		UploadTotal   int64 `json:"uploadTotal"`
 	}
-	if json.NewDecoder(response.Body).Decode(&body) != nil {
+	if response.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(response.Body, 256<<10)).Decode(&body) != nil {
 		return 0, 0, false
 	}
 	return body.DownloadTotal, body.UploadTotal, true
@@ -306,7 +278,7 @@ func (s *supervisor) resetConnections() bool {
 	port := s.port
 	secret := s.secret
 	s.stateMu.Unlock()
-	if proc == nil || s.resetConns == nil {
+	if proc == nil || port == 0 || s.resetConns == nil || !ownsCoreListener(proc, port) {
 		return false
 	}
 	return s.resetConns(port, secret)
@@ -320,7 +292,7 @@ func (s *supervisor) waitReady(process coreProcess, port int, secret string) boo
 			return false
 		default:
 		}
-		if s.ready(port, secret) {
+		if ownsCoreListener(process, port) && s.ready(port, secret) {
 			return true
 		}
 		time.Sleep(readyPollInterval)
@@ -336,7 +308,8 @@ func (s *supervisor) watch(process coreProcess) {
 	if s.current == process {
 		s.current = nil
 		code := errCodeCoreExited
-		if s.killSwitchEnabled && s.killSwitch != nil && s.killSwitch.IsArmed() {
+		shoesProtected := s.coreName == serviceShoesCore && s.shoesFirewall != nil && s.shoesFirewall.IsArmed()
+		if shoesProtected || (s.killSwitchEnabled && s.killSwitch != nil && s.killSwitch.IsArmed()) {
 			// Kill Switch намеренно остаётся взведённым, блокируя утечку трафика.
 			code = errCodeKillSwitch
 		}
@@ -365,46 +338,147 @@ func (s *supervisor) stopCore() {
 	}
 }
 
-// snapshot — состояние для клиента.
-type snapshot struct {
-	Status              string `json:"status"`
-	Error               string `json:"error,omitempty"`
-	DownloadBytes       int64  `json:"downloadBytes"`
-	UploadBytes         int64  `json:"uploadBytes"`
-	DurationSeconds     int64  `json:"durationSeconds,omitempty"`
-	KillSwitchEnabled   bool   `json:"killSwitchEnabled"`
-	KillSwitchActive    bool   `json:"killSwitchActive"`
-	KillSwitchSupported bool   `json:"killSwitchSupported"`
-	CoreError           string `json:"coreError,omitempty"`
-	CoreErrorSeq        int64  `json:"coreErrorSeq,omitempty"`
+// restartCore восстанавливает профиль и использует сохранённые копии .srs.
+func (s *supervisor) restartCore(profile []byte, killSwitch bool) error {
+	config, err := restoreCoreConfig(profile, killSwitch)
+	if err != nil {
+		s.setStatus(statusError, errCodeInvalidConfig)
+		return err
+	}
+	return s.startCore(config, false, nil)
 }
 
-func (s *supervisor) snapshot() snapshot {
+func (s *supervisor) startCore(config map[string]any, announce bool, beforeConnected func() error) error {
 	s.stateMu.Lock()
-	ksArmed := s.killSwitch != nil && s.killSwitch.IsArmed()
-	var durationSec int64
-	if s.status == statusConnected && !s.connectedAt.IsZero() {
-		if sec := int64(time.Since(s.connectedAt).Seconds()); sec > 0 {
-			durationSec = sec
-		}
-	}
-	result := snapshot{
-		Status:              s.status,
-		Error:               s.errCode,
-		DurationSeconds:     durationSec,
-		KillSwitchEnabled:   s.killSwitchEnabled,
-		KillSwitchActive:    ksArmed,
-		KillSwitchSupported: s.killSwitchSupported(),
-		CoreError:           s.coreError,
-		CoreErrorSeq:        s.coreErrorSeq,
-	}
-	running := s.current != nil
-	port, secret := s.port, s.secret
+	ksEnabled := s.killSwitchEnabled
 	s.stateMu.Unlock()
-	if running {
-		if download, upload, ok := fetchTotals(port, secret); ok {
-			result.DownloadBytes, result.UploadBytes = download, upload
+	profile, err := json.Marshal(config)
+	if err != nil {
+		s.setStatus(statusError, errCodeInvalidConfig)
+		return errInvalidConfig
+	}
+	if !fileExists(s.corePath) {
+		s.setStatus(statusError, "core_not_found")
+		return errNoCore
+	}
+	port, err := s.pickPort()
+	if err != nil {
+		s.setStatus(statusError, errCodeStartFailed)
+		return errStartFailed
+	}
+	secret, err := newToken()
+	if err != nil {
+		s.setStatus(statusError, errCodeStartFailed)
+		return errStartFailed
+	}
+	runtimeConfig := maps.Clone(config)
+	runtimeConfig["experimental"] = map[string]any{
+		"clash_api": map[string]any{
+			"external_controller": fmt.Sprintf("%s:%d", clashHost, port),
+			"secret":              secret,
+		},
+	}
+	payload, err := json.Marshal(runtimeConfig)
+	if err != nil {
+		s.setStatus(statusError, errCodeStartFailed)
+		return errStartFailed
+	}
+
+	if announce {
+		s.setStatus(statusConnecting, "")
+	}
+	tunAlias, allowLAN := extractTunPolicy(config)
+	s.stateMu.Lock()
+	s.tunAlias = tunAlias
+	s.allowLAN = allowLAN
+	s.coreError = ""
+	s.stateMu.Unlock()
+
+	if ksEnabled && s.killSwitch != nil {
+		if ksErr := s.killSwitch.Arm(s.corePath, tunAlias, allowLAN); ksErr != nil {
+			s.setStatus(statusError, errCodeStartFailed)
+			return errStartFailed
 		}
 	}
-	return result
+
+	process, err := s.start(s.corePath, payload)
+	if err != nil {
+		if errors.Is(err, errNoCore) || errors.Is(err, errUntrustedCore) {
+			s.setStatus(statusError, "core_not_found")
+			return err
+		}
+		s.appendCoreLog("error: core start failed")
+		code := errCodeStartFailed
+		if ksEnabled && s.killSwitch != nil && s.killSwitch.IsArmed() {
+			code = errCodeKillSwitch
+		}
+		s.setStatus(statusError, code)
+		return errStartFailed
+	}
+	s.stateMu.Lock()
+	s.current, s.port, s.secret = process, port, secret
+	s.stateMu.Unlock()
+	if logProc, ok := process.(logStreamProcess); ok {
+		go s.consumeLogs(logProc)
+	}
+	go s.watch(process)
+
+	if !s.waitReady(process, port, secret) {
+		s.stopCore()
+		s.appendCoreLog("error: core failed to become ready")
+		code := errCodeStartFailed
+		if ksEnabled && s.killSwitch != nil && s.killSwitch.IsArmed() {
+			code = errCodeKillSwitch
+		}
+		s.setStatus(statusError, code)
+		return errStartFailed
+	}
+	if ksEnabled {
+		if err := s.refreshKillSwitchTun(tunAlias); err != nil {
+			return err
+		}
+	}
+	if beforeConnected != nil {
+		if err := beforeConnected(); err != nil {
+			return err
+		}
+	}
+	if !s.markConnected(process, announce) {
+		return errStartFailed
+	}
+	s.stateMu.Lock()
+	s.lastConfig = profile
+	s.stateMu.Unlock()
+	return nil
+}
+
+// activeRuleSetPaths возвращает `.srs`-пути текущей сессии: эти копии
+// свипка обязана оставлять на месте для wake и откката.
+func (s *supervisor) activeRuleSetPaths() []string {
+	s.stateMu.Lock()
+	raw := s.lastConfig
+	s.stateMu.Unlock()
+	if len(raw) == 0 {
+		return nil
+	}
+	var config map[string]any
+	if json.Unmarshal(raw, &config) != nil {
+		return nil
+	}
+	return ruleSetPaths(config)
+}
+
+// sweepRuleSetStore чистит хранилище копий, не трогая активную сессию.
+func (s *supervisor) sweepRuleSetStore() {
+	sweepRuleSetStore(s.activeRuleSetPaths()...)
+}
+
+func (s *supervisor) refreshKillSwitchTun(tunAlias string) error {
+	if s.killSwitch != nil && s.killSwitch.RefreshTun(tunAlias) != nil {
+		s.stopCore()
+		s.appendCoreLog("error: kill switch tunnel interface could not be refreshed")
+		s.setStatus(statusError, errCodeKillSwitch)
+		return errKillSwitchActive
+	}
+	return nil
 }

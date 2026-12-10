@@ -1,9 +1,11 @@
 ﻿# Сборка релизного установщика Fetu для Windows (.exe через Inno Setup 6)
 # с предложением сразу установить или обновить приложение на текущем ПК.
+# Для -WithShoes заранее соберите пару службы и shoes через build_service.ps1 -WithShoes.
 param(
     [switch]$NoPrompt,
     [switch]$SkipService,
-    [switch]$Clean
+    [switch]$Clean,
+    [switch]$WithShoes
 )
 
 $ErrorActionPreference = 'Stop'
@@ -131,6 +133,17 @@ function Read-YesNoAnswer([string]$PromptText) {
 }
 
 try {
+    $serviceDist = 'service\dist\windows-amd64'
+    $serviceExe = Join-Path $serviceDist 'fetu-service.exe'
+    $shoesModule = Join-Path $serviceDist 'core\shoes'
+    if ($WithShoes) {
+        if ($SkipService) { throw 'Параметры -WithShoes и -SkipService нельзя использовать вместе.' }
+        if (!(Test-Path -LiteralPath $serviceExe -PathType Leaf) -or
+            !(Test-Path -LiteralPath (Join-Path $shoesModule 'shoes.exe') -PathType Leaf)) {
+            throw 'Для -WithShoes сначала соберите модуль и службу: tools/build_service.ps1 -Os windows -Arch amd64 -WithShoes.'
+        }
+    }
+
     $verInfo = Get-PubspecVersionInfo
     $appVersion = $verInfo.Version
     $buildNumber = $verInfo.BuildNumber
@@ -140,16 +153,16 @@ try {
     Write-Host ''
 
     Write-Host '  [1/5] 🔍 Проверка ядра sing-box и Inno Setup 6...' -ForegroundColor Gray
-    if (-not (Test-Path -LiteralPath 'windows\core\sing-box.exe' -PathType Leaf)) {
-        & (Join-Path $PSScriptRoot 'fetch_singbox_windows.ps1')
-        if ($LASTEXITCODE -ne 0) { throw 'Не удалось скачать sing-box.exe для Windows.' }
-    }
+    & (Join-Path $PSScriptRoot 'fetch_singbox_windows.ps1')
     $iscc = Ensure-InnoSetupCompiler
     Write-Host "        ISCC: $iscc" -ForegroundColor DarkGray
 
     Write-Host '  [2/5] ⚙️  Подготовка службы Windows (fetu-service.exe)...' -ForegroundColor Gray
     $go = Get-Command go -ErrorAction SilentlyContinue
-    if (-not $SkipService -and $go -and (Test-Path -LiteralPath 'service\go.mod' -PathType Leaf)) {
+    $withService = $WithShoes -or (!$SkipService -and $null -ne $go -and (Test-Path -LiteralPath 'service\go.mod' -PathType Leaf))
+    if ($WithShoes) {
+        Write-Host '        Используется уже собранная служба с модулем shoes.' -ForegroundColor DarkGray
+    } elseif ($withService) {
         & (Join-Path $PSScriptRoot 'build_service.ps1') -Os windows -Arch amd64 -SkipCore
         if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать fetu-service.exe.' }
     } else {
@@ -163,28 +176,34 @@ try {
     }
 
     Write-Host '  [3/5] 🔨 Сборка Flutter Windows Release (с обфускацией и split-debug-info)...' -ForegroundColor Gray
-    & flutter pub get
+    & flutter pub get --enforce-lockfile
     if ($LASTEXITCODE -ne 0) { throw 'Ошибка flutter pub get.' }
 
     $symbolsDir = 'build\symbols\windows'
     New-Item -ItemType Directory -Force -Path $symbolsDir | Out-Null
-    & flutter build windows --release --obfuscate "--split-debug-info=$symbolsDir" "--build-name=$appVersion" "--build-number=$buildNumber"
+    & flutter build windows --release --no-pub --obfuscate "--split-debug-info=$symbolsDir" "--build-name=$appVersion" "--build-number=$buildNumber"
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать Windows Release.' }
 
     $bundleDir = 'build\windows\x64\runner\Release'
-    $serviceExe = 'service\dist\windows-amd64\fetu-service.exe'
-    if (Test-Path -LiteralPath $serviceExe -PathType Leaf) {
+    if ($withService) {
         $svcOut = Join-Path $bundleDir 'service'
-        New-Item -ItemType Directory -Force -Path $svcOut | Out-Null
+        $serviceCore = Join-Path $svcOut 'core'
+        New-Item -ItemType Directory -Force -Path $serviceCore | Out-Null
         Copy-Item -LiteralPath $serviceExe -Destination $svcOut -Force
-        Copy-Item -LiteralPath 'tools\install_service_windows.ps1' -Destination $svcOut -Force
-        Copy-Item -LiteralPath 'tools\uninstall_service_windows.ps1' -Destination $svcOut -Force
+        Copy-Item -LiteralPath 'windows\core\sing-box.exe', 'windows\core\libcronet.dll' -Destination $serviceCore -Force
     }
 
     Write-Host '  [4/5] 📦 Компиляция установщика (.exe)...' -ForegroundColor Gray
     New-Item -ItemType Directory -Force -Path 'release-assets' | Out-Null
     $setupBase = "Fetu-v$appVersion-windows-x64-setup"
-    & $iscc "/DAppVersion=$appVersion" "/DOutputBase=$setupBase" 'windows\packaging\fetu_setup.iss'
+    if ($WithShoes) { $setupBase = "Fetu-v$appVersion-windows-x64-shoes-test-setup" }
+    $innoArgs = @("/DAppVersion=$appVersion", "/DOutputBase=$setupBase")
+    if (!$withService) { $innoArgs += '/DSkipVpnService=1' }
+    if ($WithShoes) {
+        $shoesSource = (Resolve-Path -LiteralPath $shoesModule).ProviderPath
+        $innoArgs += '/DIncludeShoes=1', "/DShoesSourceDir=$shoesSource"
+    }
+    & $iscc @innoArgs 'windows\packaging\fetu_setup.iss'
     if ($LASTEXITCODE -ne 0) { throw "ISCC завершился с кодом $LASTEXITCODE." }
 
     $setupPath = (Resolve-Path -LiteralPath "release-assets\$setupBase.exe").Path

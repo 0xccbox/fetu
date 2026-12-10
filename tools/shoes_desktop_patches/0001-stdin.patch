@@ -1,0 +1,834 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index c538eeb..b2b87cc 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2971,6 +2971,7 @@ dependencies = [
+  "url",
+  "uuid",
+  "webpki-roots",
++ "windows-sys 0.61.2",
+  "x509-parser",
+  "yaml-rust2",
+  "zeroize",
+diff --git a/Cargo.toml b/Cargo.toml
+index a6f405d..29da5f2 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -228,6 +228,9 @@ hickory-resolver = { version = "*", default-features = false, features = ["syste
+ [target.'cfg(not(any(target_env = "msvc", target_os = "ios", target_os = "android")))'.dependencies]
+ tikv-jemallocator = "*"
+ 
++[target.'cfg(windows)'.dependencies]
++windows-sys = { version = "0.61", features = ["Win32_Networking_WinSock"] }
++
+ [target.'cfg(target_os = "android")'.dependencies]
+ android_logger = "*"
+ jni = "0.22"
+diff --git a/src/cli.rs b/src/cli.rs
+index d22b659..1f0ceb0 100644
+--- a/src/cli.rs
++++ b/src/cli.rs
+@@ -10,6 +10,7 @@ use crate::shadowsocks::ShadowsocksCipher;
+ use crate::thread_util::set_num_threads;
+ use crate::{logging, process, uuid_util};
+ 
++mod stdin_profile;
+ mod tendns_generator;
+ 
+ fn print_usage_and_exit(arg0: String) -> ! {
+@@ -39,6 +40,7 @@ fn print_usage_and_exit(arg0: String) -> ! {
+     eprintln!();
+     eprintln!("COMMANDS:");
+     eprintln!("    check <config.yaml>                            Validate configuration and exit");
++    eprintln!("    --stdin / check --stdin                        Run or validate a local SOCKS5 profile from stdin");
+     eprintln!("    version                                        Print version information");
+     #[cfg(target_os = "linux")]
+     eprintln!(
+@@ -89,6 +91,17 @@ impl Drop for FileLogShutdownGuard {
+ fn run() -> i32 {
+     let mut args: Vec<String> = std::env::args().collect();
+     let arg0 = args.remove(0);
++    match args.as_slice() {
++        [input] if input == "--stdin" => return stdin_profile::run(false),
++        [check, input] if check == "check" && input == "--stdin" => {
++            return stdin_profile::run(true);
++        }
++        _ if args.iter().any(|arg| arg == "--stdin") => {
++            eprintln!("shoes: invalid stdin invocation");
++            return 1;
++        }
++        _ => {}
++    }
+     if args.first().is_some_and(|arg| arg == "check") {
+         args[0] = "--dry-run".into();
+     } else if args.first().is_some_and(|arg| arg == "version") {
+diff --git a/src/cli/stdin_profile.rs b/src/cli/stdin_profile.rs
+new file mode 100644
+index 0000000..416b67a
+--- /dev/null
++++ b/src/cli/stdin_profile.rs
+@@ -0,0 +1,309 @@
++use std::io::{self, Read};
++
++use rustls::pki_types::{CertificateDer, pem::PemObject};
++use x509_parser::{extensions::GeneralName, public_key::PublicKey};
++
++use crate::config::{self, BindLocation, Config, PemSource, ServerProxyConfig, Transport};
++use crate::dns::fake_ip::FakeIpConfig;
++use crate::{process, thread_util};
++
++const MAX_CONFIG_BYTES: usize = 1024 * 1024;
++const STARTUP_STACK_BYTES: usize = 8 * 1024 * 1024;
++const LOOPBACK_SNI: &str = "shoes.fetu.invalid";
++const LOOPBACK_CERT: &str = "fetu-loopback-cert";
++const LOOPBACK_KEY: &str = "fetu-loopback-key";
++
++pub(super) fn run(dry_run: bool) -> i32 {
++    // A panic payload can contain configuration data.
++    std::panic::set_hook(Box::new(|_| eprintln!("shoes: worker panic")));
++    // The debug runtime's startup future exceeds the default Windows main stack.
++    let worker = std::thread::Builder::new()
++        .stack_size(STARTUP_STACK_BYTES)
++        .spawn(move || run_profile(dry_run));
++    match worker {
++        Ok(worker) => worker.join().unwrap_or(1),
++        Err(_) => {
++            eprintln!("shoes: runtime initialization failed");
++            1
++        }
++    }
++}
++
++fn run_profile(dry_run: bool) -> i32 {
++    let Ok(configs) = read_profile(io::stdin().lock()) else {
++        eprintln!("shoes: invalid stdin profile");
++        return 1;
++    };
++    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().max(2));
++    thread_util::set_num_threads(threads);
++    let Ok(runtime) = tokio::runtime::Builder::new_multi_thread()
++        .worker_threads(threads)
++        .enable_all()
++        .build()
++    else {
++        eprintln!("shoes: runtime initialization failed");
++        return 1;
++    };
++    let result = runtime.block_on(process::run_memory(configs, dry_run));
++    runtime.shutdown_timeout(std::time::Duration::from_secs(5));
++    if result.is_ok() {
++        return 0;
++    }
++    eprintln!("shoes: worker failed");
++    1
++}
++
++fn read_profile(input: impl Read) -> io::Result<Vec<Config>> {
++    let mut yaml = zeroize::Zeroizing::new(Vec::new());
++    input
++        .take((MAX_CONFIG_BYTES + 1) as u64)
++        .read_to_end(&mut yaml)?;
++    if yaml.len() > MAX_CONFIG_BYTES {
++        return Err(invalid_profile());
++    }
++    let text = std::str::from_utf8(&yaml).map_err(|_| invalid_profile())?;
++    let mut configs = config::load_config_str(text).map_err(|_| invalid_profile())?;
++    let mut listener_count = 0;
++    let mut tls_cert = None;
++    let mut tls_key = None;
++    for entry in &configs {
++        match entry {
++            Config::Server(server) => {
++                let BindLocation::Address(addresses) = &server.bind_location else {
++                    return Err(invalid_profile());
++                };
++                let mut addresses = addresses.iter();
++                let Some(address) = addresses
++                    .next()
++                    .and_then(|value| value.literal_socket_addr())
++                else {
++                    return Err(invalid_profile());
++                };
++                if listener_count != 0
++                    || addresses.next().is_some()
++                    || !address.ip().is_loopback()
++                    || address.port() == 0
++                    || server.transport != Transport::Tcp
++                    || server.quic_settings.is_some()
++                    || !is_private_tls_socks(&server.protocol)
++                    || server
++                        .dns
++                        .as_ref()
++                        .is_some_and(|dns| has_state(&dns.fake_ip))
++                {
++                    return Err(invalid_profile());
++                }
++                listener_count += 1;
++            }
++            Config::GlobalSettings(settings)
++                if settings.rule_cache_dir.is_none()
++                    && settings.ntp.is_none()
++                    && !settings
++                        .default_dns
++                        .as_ref()
++                        .is_some_and(|dns| has_state(&dns.fake_ip)) => {}
++            Config::DnsConfigGroup(group) if !has_state(&group.fake_ip) => {}
++            Config::NamedPem(pem) => {
++                let PemSource::Data(ref data) = pem.source else {
++                    return Err(invalid_profile());
++                };
++                let slot = match pem.pem.as_str() {
++                    LOOPBACK_CERT => &mut tls_cert,
++                    LOOPBACK_KEY => &mut tls_key,
++                    _ => return Err(invalid_profile()),
++                };
++                if slot.replace(data.as_str()).is_some() {
++                    return Err(invalid_profile());
++                }
++            }
++            Config::ClientConfigGroup(_) | Config::RuleConfigGroup(_) => {}
++            _ => return Err(invalid_profile()),
++        }
++    }
++    match (listener_count, tls_cert, tls_key) {
++        (1, Some(cert), Some(key)) => validate_loopback_pem(cert, key)?,
++        _ => return Err(invalid_profile()),
++    }
++    // Rule-source files and URLs are both disallowed. The common PEM walker
++    // also catches chain and DNS CA files embedded inside otherwise safe entries.
++    crate::rule_set::visit_sources(&mut configs, &mut |_| Err(invalid_profile()))?;
++    if !config::pem_candidate_dependencies(&mut configs)?.is_empty() {
++        return Err(invalid_profile());
++    }
++    Ok(configs)
++}
++
++fn is_private_tls_socks(protocol: &ServerProxyConfig) -> bool {
++    let ServerProxyConfig::Tls {
++        tls_targets,
++        default_tls_target: None,
++        shadowtls_targets,
++        reality_targets,
++        tls_buffer_size: None,
++    } = protocol
++    else {
++        return false;
++    };
++    if tls_targets.len() != 1 || !shadowtls_targets.is_empty() || !reality_targets.is_empty() {
++        return false;
++    }
++    let Some(target) = tls_targets.get(LOOPBACK_SNI) else {
++        return false;
++    };
++    target.cert == LOOPBACK_CERT
++        && target.key == LOOPBACK_KEY
++        && target.certificate_source.is_none()
++        && target.client_ca_certs.is_empty()
++        && target.client_fingerprints.is_empty()
++        && target.alpn_protocols.is_empty()
++        && target.override_rules.is_empty()
++        && target.key_exchange_groups.is_default()
++        && !target.vision
++        && matches!(target.protocol, ServerProxyConfig::Socks {
++            username: Some(ref username), password: Some(ref password), ..
++        } if (1..=255).contains(&username.len()) && (1..=255).contains(&password.len()))
++}
++
++fn validate_loopback_pem(cert: &str, key: &str) -> io::Result<()> {
++    if !single_pem_block(
++        cert,
++        "-----BEGIN CERTIFICATE-----",
++        "-----END CERTIFICATE-----",
++    ) || !single_pem_block(
++        key,
++        "-----BEGIN PRIVATE KEY-----",
++        "-----END PRIVATE KEY-----",
++    ) {
++        return Err(invalid_profile());
++    }
++    let der = CertificateDer::from_pem_slice(cert.as_bytes()).map_err(|_| invalid_profile())?;
++    let (remaining, leaf) =
++        x509_parser::parse_x509_certificate(&der).map_err(|_| invalid_profile())?;
++    let san = leaf
++        .subject_alternative_name()
++        .map_err(|_| invalid_profile())?;
++    if !remaining.is_empty()
++        || leaf.is_ca()
++        || leaf.subject() != leaf.issuer()
++        || !matches!(leaf.public_key().parsed(), Ok(PublicKey::EC(_)))
++        || !san.is_some_and(|san| {
++            matches!(san.value.general_names.as_slice(),
++            [GeneralName::DNSName(name)] if *name == LOOPBACK_SNI)
++        })
++    {
++        return Err(invalid_profile());
++    }
++    // The common shoes validator loads the PKCS#8 key and verifies the key pair.
++    leaf.verify_signature(None).map_err(|_| invalid_profile())
++}
++
++fn single_pem_block(pem: &str, begin: &str, end: &str) -> bool {
++    pem.trim()
++        .strip_prefix(begin)
++        .and_then(|body| body.strip_suffix(end))
++        .is_some_and(|body| !body.contains("-----"))
++}
++
++fn has_state(fake_ip: &Option<FakeIpConfig>) -> bool {
++    matches!(fake_ip, Some(FakeIpConfig::Options(options)) if options.state_file.is_some())
++}
++
++fn invalid_profile() -> io::Error {
++    io::ErrorKind::InvalidInput.into()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use serde_json::{Value, json};
++
++    fn profile_for_sni(sni: &str) -> Value {
++        let identity = rcgen::generate_simple_self_signed(vec![sni.into()]).unwrap();
++        json!([
++            {"pem": LOOPBACK_CERT, "data": identity.cert.pem()},
++            {"pem": LOOPBACK_KEY, "data": identity.signing_key.serialize_pem()},
++            {
++                "address": "127.0.0.1:1080",
++                "protocol": {"type": "tls", "tls_targets": {LOOPBACK_SNI: {
++                    "cert": LOOPBACK_CERT, "key": LOOPBACK_KEY,
++                    "protocol": {"type": "socks", "username": "adapter", "password": "test-password", "udp_enabled": true},
++                }}},
++            },
++        ])
++    }
++
++    fn accepted(profile: &Value) -> bool {
++        read_profile(profile.to_string().as_bytes()).is_ok()
++    }
++
++    #[test]
++    fn accepts_only_one_authenticated_tls_listener_on_loopback() {
++        let good = profile_for_sni(LOOPBACK_SNI);
++        assert!(accepted(&good));
++        for address in ["0.0.0.0:1080", "127.0.0.1:0"] {
++            let mut invalid = good.clone();
++            invalid[2]["address"] = json!(address);
++            assert!(!accepted(&invalid));
++        }
++        let mut plain = good.clone();
++        plain[2]["protocol"] = json!({"type": "socks", "username": "a", "password": "b"});
++        assert!(!accepted(&plain));
++        let mut no_auth = good.clone();
++        no_auth[2]["protocol"]["tls_targets"][LOOPBACK_SNI]["protocol"] = json!({"type": "socks"});
++        assert!(!accepted(&no_auth));
++        let mut extra_listener = good.clone();
++        extra_listener.as_array_mut().unwrap().push(good[2].clone());
++        assert!(!accepted(&extra_listener));
++        let mut fallback = good.clone();
++        fallback[2]["protocol"]["default_tls_target"] =
++            good[2]["protocol"]["tls_targets"][LOOPBACK_SNI].clone();
++        assert!(!accepted(&fallback));
++    }
++
++    #[test]
++    fn requires_two_named_pems_and_matching_san() {
++        assert!(!accepted(&profile_for_sni("wrong.invalid")));
++        let mut profile = profile_for_sni(LOOPBACK_SNI);
++        let cert = profile[0]["data"].as_str().unwrap().to_owned();
++        profile[0]["data"] = json!(format!("{cert}{cert}"));
++        assert!(!accepted(&profile));
++        let mut profile = profile_for_sni(LOOPBACK_SNI);
++        profile[1] = json!({"pem": LOOPBACK_KEY, "path": "private.pem"});
++        assert!(!accepted(&profile));
++    }
++
++    #[test]
++    fn rejects_unbounded_or_non_utf8_input() {
++        assert!(read_profile(&[0xff][..]).is_err());
++        let mut yaml = profile_for_sni(LOOPBACK_SNI).to_string();
++        yaml.extend(std::iter::repeat_n(' ', MAX_CONFIG_BYTES - yaml.len()));
++        assert!(read_profile(yaml.as_bytes()).is_ok());
++        yaml.push(' ');
++        assert!(read_profile(yaml.as_bytes()).is_err());
++    }
++
++    #[test]
++    fn rejects_local_and_remote_resources() {
++        let good = profile_for_sni(LOOPBACK_SNI);
++        for entry in [
++            json!({"pem": "cert", "path": "private.pem"}),
++            json!({"cache_file_path": "cache.db"}),
++            json!({"global_settings": {"rule_cache_dir": "local-cache"}}),
++            json!({"dns_group": "fake", "dns_servers": "system", "fake_ip": {"state_file": "state.json"}}),
++            json!({"rule_source_group": "files", "rules": ["local.srs"]}),
++        ] {
++            let mut profile = good.clone();
++            profile.as_array_mut().unwrap().push(entry);
++            assert!(!accepted(&profile));
++        }
++        for rule in [
++            json!({"path": "local.srs", "action": "block"}),
++            json!({"url": "https://example.invalid/rules", "action": "block"}),
++        ] {
++            let mut profile = good.clone();
++            profile[2]["rules"] = json!([rule]);
++            assert!(config::load_config_str(&profile.to_string()).is_ok());
++            assert!(!accepted(&profile));
++        }
++    }
++}
+diff --git a/src/config/mod.rs b/src/config/mod.rs
+index 65e49c5..eeec37a 100644
+--- a/src/config/mod.rs
++++ b/src/config/mod.rs
+@@ -153,12 +153,8 @@ pub(crate) async fn blocking_compile<T: Send + 'static>(
+     .map_err(std::io::Error::other)?
+ }
+ 
+-/// Load config from a string (used by FFI targets)
+-#[cfg(any(target_os = "android", target_os = "ios", feature = "ffi"))]
+-#[cfg_attr(
+-    all(feature = "ffi", not(any(target_os = "android", target_os = "ios"))),
+-    allow(dead_code)
+-)]
++/// Loads configuration from in-memory YAML.
++
+ pub fn load_config_str(config_str: &str) -> std::io::Result<Vec<Config>> {
+     parse_config_yaml(config_str).map_err(|e| {
+         std::io::Error::new(
+diff --git a/src/config/validate.rs b/src/config/validate.rs
+index 68dc6ef..de26784 100644
+--- a/src/config/validate.rs
++++ b/src/config/validate.rs
+@@ -1411,7 +1411,7 @@ fn normalize_fingerprints(
+     peer: &str,
+ ) -> std::io::Result<()> {
+     if !fingerprints.is_unspecified() && fingerprints.is_empty() {
+-        println!("WARNING: {peer} fingerprints provided but empty, defaulting to 'any'");
++        log::warn!("{peer} fingerprints provided but empty, defaulting to 'any'");
+     }
+ 
+     if fingerprints.iter().any(|fp| fp == "any") {
+diff --git a/src/mixed_handler.rs b/src/mixed_handler.rs
+index 7f2f84c..dfc654c 100644
+--- a/src/mixed_handler.rs
++++ b/src/mixed_handler.rs
+@@ -96,6 +96,7 @@ impl TcpServerHandler for MixedTcpServerHandler {
+             setup_socks_server_stream_inner(
+                 self.auth_info.as_ref(),
+                 udp_bind_ip,
++                true,
+                 &self.proxy_selector,
+                 &self.resolver,
+                 server_stream,
+diff --git a/src/process.rs b/src/process.rs
+index f96471c..fd0e447 100644
+--- a/src/process.rs
++++ b/src/process.rs
+@@ -844,8 +844,24 @@ impl ReloadSignal {
+ }
+ 
+ pub async fn run(paths: Vec<String>, dry_run: bool, no_reload: bool) -> io::Result<()> {
++    run_profile(paths, None, dry_run, no_reload).await
++}
++
++pub(crate) async fn run_memory(configs: Vec<Config>, dry_run: bool) -> io::Result<()> {
++    run_profile(Vec::new(), Some(configs), dry_run, true).await
++}
++
++async fn run_profile(
++    paths: Vec<String>,
++    memory: Option<Vec<Config>>,
++    dry_run: bool,
++    no_reload: bool,
++) -> io::Result<()> {
+     if dry_run {
+-        let configs = config::load_config_files(&paths).await?;
++        let configs = match memory {
++            Some(configs) => configs,
++            None => config::load_config_files(&paths).await?,
++        };
+         validate_configs(&paths, configs, &mut |_, _, _| {}).await?;
+         println!("Configuration valid");
+         return Ok(());
+@@ -857,6 +873,7 @@ pub async fn run(paths: Vec<String>, dry_run: bool, no_reload: bool) -> io::Resu
+     let mut api = None;
+     let result = run_inner(
+         paths,
++        memory,
+         no_reload,
+         &mut control,
+         &mut api,
+@@ -884,6 +901,7 @@ pub async fn run(paths: Vec<String>, dry_run: bool, no_reload: bool) -> io::Resu
+ 
+ async fn run_inner(
+     paths: Vec<String>,
++    memory: Option<Vec<Config>>,
+     no_reload: bool,
+     control: &mut Option<crate::control::runtime::ControlService>,
+     api: &mut Option<crate::clash_api::ApiService>,
+@@ -893,10 +911,14 @@ async fn run_inner(
+ ) -> io::Result<()> {
+     let (change_tx, mut changes) = mpsc::channel(1);
+     let mut watches = ConfigWatches::new(&paths, change_tx, no_reload)?;
+-    let configs = tokio::select! {
+-        biased;
+-        _ = shutdown.recv() => return Ok(()),
+-        result = config::load_config_files(&paths) => result?,
++    let reload_allowed = memory.is_none();
++    let configs = match memory {
++        Some(configs) => configs,
++        None => tokio::select! {
++            biased;
++            _ = shutdown.recv() => return Ok(()),
++            result = config::load_config_files(&paths) => result?,
++        },
+     };
+     let mut lifetime = crate::network_tasks::NetworkLifetime::default();
+     *network = lifetime
+@@ -919,8 +941,12 @@ async fn run_inner(
+     {
+         prepared.managed = network.ingress();
+     }
+-    prepared.tcp =
+-        TcpListeners::prepare(&prepared.validated.configs, &TcpListeners::default(), &[])?;
++    let initial_listeners = if reload_allowed {
++        TcpListeners::default()
++    } else {
++        TcpListeners::for_private_socks()
++    };
++    prepared.tcp = TcpListeners::prepare(&prepared.validated.configs, &initial_listeners, &[])?;
+     watches.activated(&prepared.validated.reload_files);
+     let mut running = RunningServers::default();
+     if let (Some(control), Some(generation)) = (control.as_ref(), prepared.generation.as_ref()) {
+@@ -974,9 +1000,9 @@ async fn run_inner(
+                     _ = shutdown.recv() => Change::Shutdown,
+                     error = running.tun_failure() => Change::TunFailure(error),
+                     _ = std::future::ready(()), if force_network_reset => Change::Reconnect,
+-                    _ = reload.recv() => Change::Reload { debounce: false },
+-                    _ = lifetime.scope(remote_rule_change(&mut prepared)), if !reconnecting => Change::Reload { debounce: false },
+-                    _ = watches.changed(&mut changes) => Change::Reload { debounce: true },
++                    _ = reload.recv(), if reload_allowed => Change::Reload { debounce: false },
++                    _ = lifetime.scope(remote_rule_change(&mut prepared)), if reload_allowed && !reconnecting => Change::Reload { debounce: false },
++                    _ = watches.changed(&mut changes), if reload_allowed => Change::Reload { debounce: true },
+                     _ = tokio::time::sleep_until(retry_at), if can_retry => Change::Reconnect,
+                 }
+             },
+@@ -1097,7 +1123,7 @@ async fn run_inner(
+                 },
+                 result = wait_with_reconciliation(async {
+                     tokio::select! {
+-                        _ = reload.recv() => {},
++                        _ = reload.recv(), if reload_allowed => {},
+                         _ = watches.debounce(&mut changes) => {},
+                     }
+                 }, network) => result,
+diff --git a/src/socket_util.rs b/src/socket_util.rs
+index f5c5c86..074794d 100644
+--- a/src/socket_util.rs
++++ b/src/socket_util.rs
+@@ -251,6 +251,15 @@ pub fn new_tcp_listener(
+     bind_address: SocketAddr,
+     backlog: u32,
+     bind_interface: Option<String>,
++) -> std::io::Result<tokio::net::TcpListener> {
++    new_tcp_listener_with_policy(bind_address, backlog, bind_interface, false)
++}
++
++pub(crate) fn new_tcp_listener_with_policy(
++    bind_address: SocketAddr,
++    backlog: u32,
++    bind_interface: Option<String>,
++    exclusive: bool,
+ ) -> std::io::Result<tokio::net::TcpListener> {
+     let domain = if bind_address.is_ipv6() {
+         Domain::IPV6
+@@ -261,8 +270,15 @@ pub fn new_tcp_listener(
+     crate::socket_policy::apply(socket2::SockRef::from(&socket), bind_interface.as_deref())?;
+ 
+     socket.set_nonblocking(true)?;
++    #[cfg(windows)]
++    if exclusive {
++        set_exclusive_address_use(&socket)?;
++    }
+     #[cfg(not(windows))]
+-    socket.set_reuse_address(true)?;
++    {
++        let _ = exclusive;
++        socket.set_reuse_address(true)?;
++    }
+ 
+     if let Some(ref interface) = bind_interface {
+         #[cfg(any(target_os = "android", target_os = "fuchsia", target_os = "linux"))]
+@@ -282,6 +298,32 @@ pub fn new_tcp_listener(
+     tokio::net::TcpListener::from_std(std_listener)
+ }
+ 
++#[cfg(windows)]
++fn set_exclusive_address_use(socket: &Socket) -> std::io::Result<()> {
++    use std::os::windows::io::AsRawSocket;
++    use windows_sys::Win32::Networking::WinSock::{
++        SO_EXCLUSIVEADDRUSE, SOCKET_ERROR, SOL_SOCKET, WSAGetLastError, setsockopt,
++    };
++
++    let enabled = 1_i32;
++    // The socket remains alive and Winsock reads the fixed-size BOOL during the call.
++    let result = unsafe {
++        setsockopt(
++            socket.as_raw_socket() as usize,
++            SOL_SOCKET,
++            SO_EXCLUSIVEADDRUSE,
++            (&enabled as *const i32).cast(),
++            size_of::<i32>() as i32,
++        )
++    };
++    if result == SOCKET_ERROR {
++        return Err(std::io::Error::from_raw_os_error(unsafe {
++            WSAGetLastError()
++        }));
++    }
++    Ok(())
++}
++
+ #[cfg(target_family = "unix")]
+ pub fn new_unix_listener<P: AsRef<Path>>(
+     path: P,
+diff --git a/src/socks_handler.rs b/src/socks_handler.rs
+index 422f610..2cde32e 100644
+--- a/src/socks_handler.rs
++++ b/src/socks_handler.rs
+@@ -46,6 +46,7 @@ pub struct SocksTcpServerHandler {
+     auth_info: Option<(String, String)>,
+     /// Enable UDP functionality (UDP ASSOCIATE and UDP-over-TCP)
+     udp_enabled: bool,
++    allow_udp_associate: bool,
+     /// IP address to bind UDP sockets on (same as TCP server)
+     bind_ip: IpAddr,
+     /// Proxy selector for outbound connections
+@@ -73,11 +74,17 @@ impl SocksTcpServerHandler {
+         Self {
+             auth_info,
+             udp_enabled,
++            allow_udp_associate: true,
+             bind_ip,
+             proxy_selector,
+             resolver,
+         }
+     }
++
++    pub(crate) fn with_udp_associate(mut self, allowed: bool) -> Self {
++        self.allow_udp_associate = allowed;
++        self
++    }
+ }
+ 
+ #[async_trait]
+@@ -95,6 +102,7 @@ impl TcpServerHandler for SocksTcpServerHandler {
+         setup_socks_server_stream_inner(
+             self.auth_info.as_ref(),
+             udp_bind_ip,
++            self.allow_udp_associate,
+             &self.proxy_selector,
+             &self.resolver,
+             server_stream,
+@@ -116,7 +124,8 @@ async fn send_rejection(stream: &mut Box<dyn AsyncStream>, response: &[u8]) -> s
+ ///
+ /// # Arguments
+ /// * `auth_info` - Optional username/password for authentication
+-/// * `udp_bind_ip` - If Some, UDP is enabled and this is the IP to bind UDP sockets on
++/// * `udp_bind_ip` - If Some, UoT is enabled and this is the IP for any allowed UDP relay
++/// * `allow_udp_associate` - Permits opening a UDP relay socket after SOCKS5 authentication
+ /// * `proxy_selector` - Proxy selector for outbound connections (only cloned if UDP request)
+ /// * `resolver` - DNS resolver (only cloned if UDP request)
+ /// * `server_stream` - The client TCP stream
+@@ -124,6 +133,7 @@ async fn send_rejection(stream: &mut Box<dyn AsyncStream>, response: &[u8]) -> s
+ pub async fn setup_socks_server_stream_inner(
+     auth_info: Option<&(String, String)>,
+     udp_bind_ip: Option<IpAddr>,
++    allow_udp_associate: bool,
+     proxy_selector: &Arc<ClientProxySelector>,
+     resolver: &Arc<dyn Resolver>,
+     mut server_stream: Box<dyn AsyncStream>,
+@@ -234,7 +244,7 @@ pub async fn setup_socks_server_stream_inner(
+     }
+ 
+     if connection_request[1] == CMD_UDP_ASSOCIATE {
+-        let bind_ip = match udp_bind_ip {
++        let bind_ip = match udp_bind_ip.filter(|_| allow_udp_associate) {
+             Some(ip) => ip,
+             None => {
+                 let response = build_error_response(REPLY_COMMAND_NOT_SUPPORTED);
+@@ -1105,6 +1115,61 @@ mod tests {
+         assert_eq!(error.kind(), io::ErrorKind::Unsupported);
+     }
+ 
++    #[tokio::test]
++    async fn private_socks_allows_uot_after_auth_and_rejects_udp_associate() {
++        for command in [CMD_UDP_ASSOCIATE, CMD_CONNECT] {
++            let (mut client, server_stream) = tokio::io::duplex(1024);
++            let setup = tokio::spawn(async move {
++                SocksTcpServerHandler::new(
++                    credentials(),
++                    true,
++                    "127.0.0.1".parse().unwrap(),
++                    Arc::new(ClientProxySelector::new(vec![])),
++                    Arc::new(NativeResolver::new()),
++                )
++                .with_udp_associate(false)
++                .setup_server_stream(Box::new(FlushGatedStream::new(server_stream)))
++                .await
++            });
++            client
++                .write_all(&[VER_SOCKS5, 1, METHOD_USERNAME])
++                .await
++                .unwrap();
++            assert_eq!(
++                read_bytes(&mut client, 2).await,
++                [VER_SOCKS5, METHOD_USERNAME]
++            );
++            client.write_all(AUTH_REQUEST).await.unwrap();
++            assert_eq!(read_bytes(&mut client, 2).await, [VER_AUTH, RESULT_SUCCESS]);
++            let mut request = vec![VER_SOCKS5, command, 0];
++            if command == CMD_UDP_ASSOCIATE {
++                client.write_all(&request).await.unwrap();
++                assert_eq!(
++                    read_bytes(&mut client, 10).await,
++                    build_error_response(REPLY_COMMAND_NOT_SUPPORTED)
++                );
++                assert_eq!(
++                    bounded(setup).await.unwrap().err().unwrap().kind(),
++                    io::ErrorKind::Unsupported
++                );
++            } else {
++                let uot = NetLocation::new(Address::Hostname(UOT_V2_MAGIC_ADDRESS.into()), 0);
++                request.extend(write_location_to_vec(&uot).unwrap());
++                request.push(1); // UoT v2 connect mode
++                request.extend(write_location_to_vec(&destination()).unwrap());
++                client.write_all(&request).await.unwrap();
++                assert_eq!(
++                    read_bytes(&mut client, 10).await[..4],
++                    [VER_SOCKS5, REPLY_SUCCESS, 0, ADDR_TYPE_IPV4]
++                );
++                let result = bounded(setup).await.unwrap().unwrap();
++                assert!(
++                    matches!(result, TcpServerSetupResult::BidirectionalUdp { remote_location, .. } if remote_location == destination())
++                );
++            }
++        }
++    }
++
+     #[tokio::test]
+     async fn server_flushes_udp_bind_failure_reply() {
+         // Binding the UDP relay to TEST-NET-1 fails unless the host assigns it or allows
+diff --git a/src/tcp/tcp_server.rs b/src/tcp/tcp_server.rs
+index 66c4cbb..c983625 100644
+--- a/src/tcp/tcp_server.rs
++++ b/src/tcp/tcp_server.rs
+@@ -18,7 +18,7 @@ use crate::copy_bidirectional_message::copy_bidirectional_message;
+ use crate::quic_server::start_quic_servers;
+ use crate::resolver::Resolver;
+ use crate::routing::{ServerStream, run_udp_routing};
+-use crate::socket_util::{new_tcp_listener, set_tcp_keepalive};
++use crate::socket_util::{new_tcp_listener_with_policy, set_tcp_keepalive};
+ use crate::tcp::tcp_handler::{TcpClientSetupResult, TcpServerHandler, TcpServerSetupResult};
+ #[cfg(unix)]
+ use crate::tun::start_tun_server;
+@@ -450,6 +450,7 @@ pub async fn start_servers(
+ /// Socket ownership is independent of handlers and routing generations.
+ #[derive(Default)]
+ pub(crate) struct TcpListeners {
++    private_socks: bool,
+     sockets: HashMap<SocketAddr, Arc<tokio::net::TcpListener>>,
+     // Automatic ports participate in overlap checks without extending socket ownership.
+     automatic_sockets: Vec<Weak<tokio::net::TcpListener>>,
+@@ -457,12 +458,22 @@ pub(crate) struct TcpListeners {
+ }
+ 
+ impl TcpListeners {
++    pub(crate) fn for_private_socks() -> Self {
++        Self {
++            private_socks: true,
++            ..Self::default()
++        }
++    }
++
+     pub(crate) fn prepare(
+         configs: &[ResolvedConfig],
+         previous: &Self,
+         retiring_http: &[SocketAddr],
+     ) -> std::io::Result<Self> {
+-        let mut next = Self::default();
++        let mut next = Self {
++            private_socks: previous.private_socks,
++            ..Self::default()
++        };
+         next.defer_admission();
+         let mut seen = std::collections::HashSet::new();
+         for config in configs {
+@@ -543,7 +554,12 @@ impl TcpListeners {
+         if let Some(listener) = self.sockets.get(&address) {
+             return Ok(listener.clone());
+         }
+-        let listener = Arc::new(new_tcp_listener(address, 4096, None)?);
++        let listener = Arc::new(new_tcp_listener_with_policy(
++            address,
++            4096,
++            None,
++            self.private_socks,
++        )?);
+         if address.port() != 0 {
+             self.sockets.insert(address, listener.clone());
+         } else {
+@@ -627,7 +643,7 @@ async fn start_tcp_servers(
+         ..
+     } = config;
+ 
+-    println!("Starting {} TCP server at {}", protocol, bind_location);
++    log::info!("Starting {} TCP server at {}", protocol, bind_location);
+ 
+     let rules = rules.into_vec();
+     // We should always have a direct entry.
+@@ -649,6 +665,7 @@ async fn start_tcp_servers(
+             // Shares protocol state across ports without reusing an interface-specific UDP bind IP.
+             let mut handlers: HashMap<IpAddr, Arc<dyn TcpServerHandler>> = HashMap::new();
+             let mut services = super::tcp_server_handler_factory::HandlerServices::default();
++            services.private_socks = sockets.private_socks;
+             let mut listeners = Vec::new();
+             let mut seen = std::collections::HashSet::new();
+             for address in addresses.into_vec() {
+diff --git a/src/tcp/tcp_server_handler_factory.rs b/src/tcp/tcp_server_handler_factory.rs
+index 89ba38d..6d93d48 100644
+--- a/src/tcp/tcp_server_handler_factory.rs
++++ b/src/tcp/tcp_server_handler_factory.rs
+@@ -41,6 +41,7 @@ use super::tcp_client_handler_factory::create_tcp_client_proxy_selector;
+ 
+ #[derive(Default)]
+ pub(crate) struct HandlerServices {
++    pub(crate) private_socks: bool,
+     xhttp: std::collections::HashMap<Vec<String>, crate::xhttp::XhttpServer>,
+     vless: std::collections::HashMap<Vec<String>, Arc<crate::vless::encryption::ServerEncryption>>,
+ }
+@@ -172,13 +173,16 @@ fn create_handler(
+         } => {
+             // Use 0.0.0.0 as default if bind_ip not provided
+             let ip = bind_ip.unwrap_or(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED));
+-            Box::new(SocksTcpServerHandler::new(
+-                create_auth_credentials(username, password),
+-                udp_enabled,
+-                ip,
+-                client_proxy_selector.clone(),
+-                resolver.clone(),
+-            ))
++            Box::new(
++                SocksTcpServerHandler::new(
++                    create_auth_credentials(username, password),
++                    udp_enabled,
++                    ip,
++                    client_proxy_selector.clone(),
++                    resolver.clone(),
++                )
++                .with_udp_associate(!scope.services.private_socks),
++            )
+         }
+         ResolvedServerProxyConfig::Mixed {
+             username,

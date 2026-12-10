@@ -4,10 +4,14 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
+
+const maxInstallInfoBytes = 4096
 
 // connectionInfo — то, что клиент читает из service.json.
 type connectionInfo struct {
@@ -16,12 +20,11 @@ type connectionInfo struct {
 	Version string `json:"version"`
 }
 
-// installInfo — кто установил службу (получает право читать service.json).
+// installInfo хранит учётную запись (SID в Windows), которой разрешено читать service.json.
 type installInfo struct {
 	User string `json:"user"`
 }
 
-// newToken возвращает случайный токен доступа.
 func newToken() (string, error) {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
@@ -30,54 +33,56 @@ func newToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(buf), nil
 }
 
-// writeConnectionInfo записывает service.json так, чтобы файл не был
-// доступен другим пользователям ни на один момент.
-func writeConnectionInfo(dir string, info connectionInfo, user string) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("mkdir: %w", err)
-	}
-	path := filepath.Join(dir, "service.json")
-	_ = os.Remove(path)
-
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+// writePrivateJSON публикует только закрытый и полностью записанный файл.
+func writePrivateJSON(path, user string, value any) error {
+	name, err := newToken()
 	if err != nil {
-		return fmt.Errorf("create service.json: %w", err)
-	}
-	defer file.Close()
-
-	// Сначала права, потом содержимое.
-	if err := restrictToUser(path, user); err != nil {
 		return err
 	}
-	data, err := json.Marshal(info)
+	temp := filepath.Join(filepath.Dir(path), "."+name+".tmp")
+	file, err := createPrivateFile(temp, user)
 	if err != nil {
-		return fmt.Errorf("marshal: %w", err)
+		return err
 	}
-	if _, err := file.Write(data); err != nil {
-		return fmt.Errorf("write service.json: %w", err)
+	defer os.Remove(temp)
+	if err := json.NewEncoder(file).Encode(value); err != nil {
+		_ = file.Close()
+		return err
 	}
-	return nil
+	if err := file.Close(); err != nil {
+		return err
+	}
+	return os.Rename(temp, path)
 }
 
-func readInstallUser(dir string) string {
-	data, err := os.ReadFile(filepath.Join(dir, "install.json"))
+func writeConnectionInfo(dir string, info connectionInfo, user string) error {
+	return writePrivateJSON(filepath.Join(dir, "service.json"), user, info)
+}
+
+func readInstallUser(dir string) (string, error) {
+	file, err := openInstallFile(filepath.Join(dir, "install.json"))
 	if err != nil {
-		return ""
+		return "", err
 	}
-	var info installInfo
-	if json.Unmarshal(data, &info) != nil {
-		return ""
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxInstallInfoBytes+1))
+	if err != nil {
+		return "", err
 	}
-	return info.User
+	var info *installInfo
+	if len(data) > maxInstallInfoBytes || json.Unmarshal(data, &info) != nil || info == nil {
+		return "", errors.New("invalid install metadata")
+	}
+	return readInstallIdentity(info.User)
 }
 
 func writeInstallUser(dir, user string) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("mkdir: %w", err)
-	}
-	data, err := json.Marshal(installInfo{User: user})
+	identity, err := normalizeInstallUser(user)
 	if err != nil {
-		return fmt.Errorf("marshal: %w", err)
+		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "install.json"), data, 0o644)
+	if err := prepareDataDir(dir, true); err != nil {
+		return err
+	}
+	return writePrivateJSON(filepath.Join(dir, "install.json"), "", installInfo{User: identity})
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"sync"
 	"time"
 )
@@ -18,9 +17,10 @@ const (
 	statusConnected    = "connected"
 	statusError        = "error"
 
-	errCodeStartFailed = "start_failed"
-	errCodeCoreExited  = "core_exited"
-	errCodeKillSwitch  = "kill_switch_active"
+	errCodeStartFailed   = "start_failed"
+	errCodeCoreExited    = "core_exited"
+	errCodeKillSwitch    = "kill_switch_active"
+	errCodeInvalidConfig = "invalid_config"
 
 	coreStartTimeout   = 20 * time.Second
 	coreStopTimeout    = 5 * time.Second
@@ -38,6 +38,8 @@ var (
 	errAlreadyConnected = errors.New("already_connected")
 	errNotConnected     = errors.New("not_connected")
 	errStartFailed      = errors.New(errCodeStartFailed)
+	errKillSwitchActive = errors.New(errCodeKillSwitch)
+	errServiceStopping  = errors.New("service_stopping")
 )
 
 // coreProcess — запущенное ядро (интерфейс нужен для тестов).
@@ -59,21 +61,26 @@ type checkFunc func(corePath string, config []byte) error
 
 // supervisor управляет жизненным циклом ядра. Операции сериализуются (правило 8).
 type supervisor struct {
-	corePath   string
-	start      startFunc
-	check      checkFunc
-	pickPort   func() (int, error)
-	ready      func(port int, secret string) bool
-	resetConns func(port int, secret string) bool
-	timeout    time.Duration
-	killSwitch killSwitchManager
-	prober     netProber
-	events     *eventHub
+	corePath      string
+	shoesFirewall shoesFirewall
+	shoesSession  *desktopShoesSession
+	start         startFunc
+	check         checkFunc
+	pickPort      func() (int, error)
+	ready         func(port int, secret string) bool
+	resetConns    func(port int, secret string) bool
+	timeout       time.Duration
+	killSwitch    killSwitchManager
+	prober        netProber
+	events        *eventHub
+	metrics       metricsCache
 
-	opMu sync.Mutex // сериализация connect/reload/disconnect/wake
+	opMu     sync.Mutex // сериализация connect/reload/disconnect/wake
+	stopping bool
 
 	stateMu           sync.Mutex
 	status            string
+	coreName          string
 	errCode           string
 	current           coreProcess
 	port              int
@@ -89,7 +96,7 @@ type supervisor struct {
 }
 
 func newSupervisor(corePath string) *supervisor {
-	return &supervisor{
+	sup := &supervisor{
 		corePath:   corePath,
 		start:      startExec,
 		check:      checkExec,
@@ -101,9 +108,12 @@ func newSupervisor(corePath string) *supervisor {
 		prober:     newPlatformProber(),
 		events:     newEventHub(),
 		status:     statusDisconnected,
+		coreName:   serviceSingBoxCore,
 		tunAlias:   defaultTunAlias,
 		allowLAN:   false,
 	}
+	sup.shoesFirewall = newShoesFirewall(sup.killSwitch)
+	return sup
 }
 
 func (s *supervisor) killSwitchSupported() bool {
@@ -119,26 +129,23 @@ func pickFreePort() (int, error) {
 	return listener.Addr().(*net.TCPAddr).Port, nil
 }
 
-func (s *supervisor) setStatus(status, code string) {
-	s.stateMu.Lock()
-	s.status, s.errCode = status, code
-	if status != statusConnected {
-		s.connectedAt = time.Time{}
-	} else if s.connectedAt.IsZero() {
-		s.connectedAt = time.Now()
+// prepareCheckedConfig готовит один профиль для check и последующего запуска.
+func (s *supervisor) prepareCheckedConfig(raw []byte, killSwitch bool) (map[string]any, error) {
+	config, err := prepareCoreConfig(raw, killSwitch)
+	if err != nil || s.check == nil {
+		return config, err
 	}
-	s.stateMu.Unlock()
-	s.events.notify()
-}
-
-func (s *supervisor) markConnected(fresh bool) {
-	s.stateMu.Lock()
-	s.status, s.errCode = statusConnected, ""
-	if fresh || s.connectedAt.IsZero() {
-		s.connectedAt = time.Now()
+	payload, err := json.Marshal(config)
+	if err != nil {
+		return nil, errInvalidConfig
 	}
-	s.stateMu.Unlock()
-	s.events.notify()
+	if err := s.check(s.corePath, payload); err != nil {
+		if errors.Is(err, errNoCore) || errors.Is(err, errUntrustedCore) || errors.Is(err, errStartFailed) {
+			return nil, err
+		}
+		return nil, errInvalidConfig
+	}
+	return config, nil
 }
 
 // connect запускает ядро с конфигурацией [raw].
@@ -150,33 +157,47 @@ func (s *supervisor) connect(raw []byte) error {
 func (s *supervisor) connectWithOptions(raw []byte, killSwitch *bool) error {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
+	if s.stopping {
+		return errServiceStopping
+	}
 	if s.hasProcess() {
 		return errAlreadyConnected
 	}
-	if _, err := validateConfig(raw); err != nil {
+	s.stateMu.Lock()
+	leavingShoes := s.coreName == serviceShoesCore
+	enabled := s.killSwitchEnabled || leavingShoes
+	s.stateMu.Unlock()
+	if killSwitch != nil {
+		enabled = *killSwitch
+	}
+	config, err := s.prepareCheckedConfig(raw, enabled)
+	if err != nil {
 		return err
 	}
-	if s.check != nil {
-		if err := s.check(s.corePath, raw); err != nil {
-			return errInvalidConfig
+	if leavingShoes {
+		if err := s.leaveShoesLocked(killSwitch); err != nil {
+			return err
 		}
 	}
+	s.stateMu.Lock()
+	s.coreName = serviceSingBoxCore
+	s.stateMu.Unlock()
 	if killSwitch != nil {
 		if *killSwitch && !s.killSwitchSupported() {
 			return errKillSwitchUnsupported
 		}
+		if !*killSwitch {
+			if err := s.disarmKillSwitch(); err != nil {
+				return err
+			}
+		}
 		s.stateMu.Lock()
 		s.killSwitchEnabled = *killSwitch
 		s.stateMu.Unlock()
-		if !*killSwitch && s.killSwitch != nil {
-			_ = s.killSwitch.Disarm()
-		}
 	}
-	err := s.startCore(raw, true)
+	err = s.startCore(config, true, nil)
 	if err == nil {
-		s.stateMu.Lock()
-		s.lastConfig = append([]byte(nil), raw...)
-		s.stateMu.Unlock()
+		s.sweepRuleSetStore()
 	}
 	return err
 }
@@ -190,47 +211,82 @@ func (s *supervisor) reload(raw []byte) error {
 func (s *supervisor) reloadWithOptions(raw []byte, killSwitch *bool) error {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
-	if !s.hasProcess() {
+	return s.reloadLocked(raw, killSwitch)
+}
+
+// reloadLocked выполняет reload; вызывающий уже держит opMu.
+func (s *supervisor) reloadLocked(raw []byte, killSwitch *bool) error {
+	if s.stopping {
+		return errServiceStopping
+	}
+	if s.activeCoreName() == serviceShoesCore || !s.hasProcess() {
 		return errNotConnected
 	}
+	s.stateMu.Lock()
+	prevConfig := s.lastConfig
+	prevKS := s.killSwitchEnabled
+	prevConnectedAt := s.connectedAt
+	alias, allowLAN := s.tunAlias, s.allowLAN
+	s.stateMu.Unlock()
+	nextKS := prevKS
+	if killSwitch != nil {
+		nextKS = *killSwitch
+	}
 	// Конфиг полностью валидируется и проверяется до остановки работающего туннеля.
-	if _, err := validateConfig(raw); err != nil {
+	config, err := s.prepareCheckedConfig(raw, nextKS)
+	if err != nil {
 		return err
 	}
-	if s.check != nil {
-		if err := s.check(s.corePath, raw); err != nil {
-			return errInvalidConfig
-		}
-	}
-	if killSwitch != nil && *killSwitch && !s.killSwitchSupported() {
+	if killSwitch != nil && nextKS && !s.killSwitchSupported() {
 		return errKillSwitchUnsupported
 	}
 
 	s.stateMu.Lock()
-	prevConfig := append([]byte(nil), s.lastConfig...)
-	prevKS := s.killSwitchEnabled
-	if killSwitch != nil {
-		s.killSwitchEnabled = *killSwitch
-	}
+	s.killSwitchEnabled = nextKS
 	s.stateMu.Unlock()
 
-	s.stopCore()
-	err := s.startCore(raw, false)
-	if err != nil {
-		if len(prevConfig) > 0 {
+	// Включение Kill Switch взводит WFP до остановки старого ядра: между
+	// исчезновением TUN и новой блокировкой не остаётся окна утечки.
+	if nextKS && !prevKS {
+		if err := s.killSwitch.Arm(s.corePath, alias, allowLAN); err != nil {
 			s.stateMu.Lock()
 			s.killSwitchEnabled = prevKS
 			s.stateMu.Unlock()
-			_ = s.startCore(prevConfig, false)
+			return err
+		}
+	}
+	s.stopCore()
+	var beforeConnected func() error
+	if !nextKS && prevKS {
+		beforeConnected = s.disarmKillSwitch
+	}
+	err = s.startCore(config, false, beforeConnected)
+	if err != nil {
+		s.stopCore()
+		s.stateMu.Lock()
+		s.killSwitchEnabled = prevKS
+		s.stateMu.Unlock()
+		if !prevKS {
+			if disarmErr := s.disarmKillSwitch(); disarmErr != nil {
+				return disarmErr
+			}
+		}
+		if len(prevConfig) > 0 {
+			if rollbackErr := s.restartCore(prevConfig, prevKS); rollbackErr == nil {
+				// Счётчик длительности переживает неудачный reload.
+				s.stateMu.Lock()
+				if !prevConnectedAt.IsZero() {
+					s.connectedAt = prevConnectedAt
+				}
+				s.stateMu.Unlock()
+				if errors.Is(err, errKillSwitchActive) {
+					return errStartFailed
+				}
+			}
 		}
 		return err
 	}
-	s.stateMu.Lock()
-	s.lastConfig = append([]byte(nil), raw...)
-	s.stateMu.Unlock()
-	if killSwitch != nil && !*killSwitch && s.killSwitch != nil {
-		_ = s.killSwitch.Disarm()
-	}
+	s.sweepRuleSetStore()
 	s.events.notify()
 	return nil
 }
@@ -240,20 +296,38 @@ func (s *supervisor) reloadWithOptions(raw []byte, killSwitch *bool) error {
 func (s *supervisor) handleWake() error {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
+	if s.stopping {
+		return errServiceStopping
+	}
 	s.stateMu.Lock()
 	proc := s.current
 	port := s.port
 	secret := s.secret
 	lastCfg := append([]byte(nil), s.lastConfig...)
+	ksEnabled, alias, coreName := s.killSwitchEnabled, s.tunAlias, s.coreName
 	s.stateMu.Unlock()
+	if coreName == serviceShoesCore {
+		if len(lastCfg) == 0 {
+			return errNotConnected
+		}
+		if proc == nil {
+			return s.connectShoesLocked(lastCfg, nil)
+		}
+		return s.reloadShoesLocked(lastCfg, nil)
+	}
 
 	if proc == nil {
 		if len(lastCfg) == 0 {
 			return errNotConnected
 		}
-		return s.startCore(lastCfg, false)
+		return s.restartCore(lastCfg, ksEnabled)
 	}
-	if s.resetConns != nil && s.resetConns(port, secret) && s.ready(port, secret) {
+	if s.resetConns != nil && ownsCoreListener(proc, port) && s.resetConns(port, secret) && s.ready(port, secret) {
+		if ksEnabled {
+			if err := s.refreshKillSwitchTun(alias); err != nil {
+				return err
+			}
+		}
 		s.events.notify()
 		return nil
 	}
@@ -261,21 +335,25 @@ func (s *supervisor) handleWake() error {
 		return errStartFailed
 	}
 	s.stopCore()
-	return s.startCore(lastCfg, false)
+	return s.restartCore(lastCfg, ksEnabled)
 }
 
-// setKillSwitch управляет Kill Switch на лету; при выключении из удержания
-// после сбоя гасит неисправное ядро, снимает блокировку и переводит в disconnected.
+// setKillSwitch переключает WFP у работающего туннеля. Параметр strict_route
+// sing-box читает при следующем создании интерфейса.
 func (s *supervisor) setKillSwitch(enabled bool) error {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
+	if s.stopping {
+		return errServiceStopping
+	}
+	if s.activeCoreName() == serviceShoesCore {
+		return s.setShoesKillSwitchLocked(enabled)
+	}
 	if enabled && !s.killSwitchSupported() {
 		return errKillSwitchUnsupported
 	}
 	s.stateMu.Lock()
-	s.killSwitchEnabled = enabled
-	alias := s.tunAlias
-	allowLAN := s.allowLAN
+	alias, allowLAN := s.tunAlias, s.allowLAN
 	wasError := s.status == statusError
 	s.stateMu.Unlock()
 
@@ -283,203 +361,90 @@ func (s *supervisor) setKillSwitch(enabled bool) error {
 		if err := s.killSwitch.Arm(s.corePath, alias, allowLAN); err != nil {
 			return err
 		}
-		s.events.notify()
-		return nil
+	} else if err := s.disarmKillSwitch(); err != nil {
+		return err
 	}
-	if wasError {
+	s.stateMu.Lock()
+	s.killSwitchEnabled = enabled
+	s.stateMu.Unlock()
+	if !enabled && wasError {
 		s.stopCore()
-	}
-	if s.killSwitch != nil {
-		_ = s.killSwitch.Disarm()
-	}
-	if wasError {
 		s.setStatus(statusDisconnected, "")
 		return nil
+	}
+	if enabled && s.hasProcess() {
+		if err := s.refreshKillSwitchTun(alias); err != nil {
+			return err
+		}
 	}
 	s.events.notify()
 	return nil
 }
 
-// holdKillSwitch гасит неисправное ядро, удерживает WFP-блокировку и ставит `error`.
+func (s *supervisor) disarmKillSwitch() error {
+	if s.killSwitch != nil && s.killSwitch.IsArmed() {
+		if err := s.killSwitch.Disarm(); err != nil {
+			s.appendCoreLog("error: kill switch could not be disarmed")
+			s.setStatus(statusError, errCodeKillSwitch)
+			return errKillSwitchActive
+		}
+	}
+	return nil
+}
+
+// holdKillSwitch ставит WFP-блокировку до остановки неисправного ядра.
 func (s *supervisor) holdKillSwitch() error {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
+	if s.stopping {
+		return errServiceStopping
+	}
+	if s.activeCoreName() == serviceShoesCore {
+		return s.holdShoesLocked()
+	}
 	if !s.killSwitchSupported() {
 		return errKillSwitchUnsupported
+	}
+	s.stateMu.Lock()
+	alias, allowLAN := s.tunAlias, s.allowLAN
+	s.stateMu.Unlock()
+	if err := s.killSwitch.Arm(s.corePath, alias, allowLAN); err != nil {
+		return err
 	}
 	s.stopCore()
 	s.stateMu.Lock()
 	s.killSwitchEnabled = true
-	alias := s.tunAlias
-	allowLAN := s.allowLAN
 	s.stateMu.Unlock()
-
-	if err := s.killSwitch.Arm(s.corePath, alias, allowLAN); err != nil {
-		s.setStatus(statusError, errCodeStartFailed)
-		return err
-	}
 	s.setStatus(statusError, errCodeKillSwitch)
 	return nil
 }
 
-// disconnect останавливает ядро и гарантированно снимает Kill Switch.
-func (s *supervisor) disconnect() {
+// disconnect останавливает ядро и возвращает ошибку, если блокировка осталась активна.
+func (s *supervisor) disconnect() error {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
-	s.stopCore()
-	if s.killSwitch != nil {
-		_ = s.killSwitch.Disarm()
+	return s.disconnectLocked()
+}
+
+func (s *supervisor) shutdown() error {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	s.stopping = true
+	return s.disconnectLocked()
+}
+
+func (s *supervisor) disconnectLocked() error {
+	if s.activeCoreName() == serviceShoesCore {
+		return s.disconnectShoesLocked()
 	}
+	s.stopCore()
 	s.stateMu.Lock()
-	s.status = statusDisconnected
-	s.errCode = ""
 	s.coreError = ""
 	s.lastConfig = nil
-	s.connectedAt = time.Time{}
 	s.stateMu.Unlock()
-	s.events.notify()
-}
-
-func (s *supervisor) hasProcess() bool {
-	s.stateMu.Lock()
-	defer s.stateMu.Unlock()
-	return s.current != nil
-}
-
-func (s *supervisor) startCore(raw []byte, announce bool) error {
-	config, err := validateConfig(raw)
-	if err != nil {
+	if err := s.disarmKillSwitch(); err != nil {
 		return err
 	}
-	if _, err := os.Stat(s.corePath); err != nil {
-		s.setStatus(statusError, "core_not_found")
-		return errNoCore
-	}
-	port, err := s.pickPort()
-	if err != nil {
-		s.setStatus(statusError, errCodeStartFailed)
-		return errStartFailed
-	}
-	secret, err := newToken()
-	if err != nil {
-		s.setStatus(statusError, errCodeStartFailed)
-		return errStartFailed
-	}
-	config["log"] = map[string]any{"level": coreLogLevel}
-	config["experimental"] = map[string]any{
-		"clash_api": map[string]any{
-			"external_controller": fmt.Sprintf("%s:%d", clashHost, port),
-			"secret":              secret,
-		},
-	}
-	payload, err := json.Marshal(config)
-	if err != nil {
-		s.setStatus(statusError, errCodeStartFailed)
-		return errStartFailed
-	}
-
-	if announce {
-		s.setStatus(statusConnecting, "")
-	}
-	tunAlias, allowLAN := extractTunPolicy(config)
-	s.stateMu.Lock()
-	s.tunAlias = tunAlias
-	s.allowLAN = allowLAN
-	s.coreError = ""
-	ksEnabled := s.killSwitchEnabled
-	s.stateMu.Unlock()
-
-	if ksEnabled && s.killSwitch != nil {
-		if ksErr := s.killSwitch.Arm(s.corePath, tunAlias, allowLAN); ksErr != nil {
-			s.setStatus(statusError, errCodeStartFailed)
-			return errStartFailed
-		}
-	}
-
-	process, err := s.start(s.corePath, payload)
-	if err != nil {
-		s.appendCoreLog("error: core start failed")
-		code := errCodeStartFailed
-		if ksEnabled && s.killSwitch != nil && s.killSwitch.IsArmed() {
-			code = errCodeKillSwitch
-		}
-		s.setStatus(statusError, code)
-		return errStartFailed
-	}
-	s.stateMu.Lock()
-	s.current, s.port, s.secret = process, port, secret
-	s.stateMu.Unlock()
-	if logProc, ok := process.(logStreamProcess); ok {
-		go s.consumeLogs(logProc)
-	}
-	go s.watch(process)
-
-	if !s.waitReady(process, port, secret) {
-		s.stopCore()
-		s.appendCoreLog("error: core failed to become ready")
-		code := errCodeStartFailed
-		if ksEnabled && s.killSwitch != nil && s.killSwitch.IsArmed() {
-			code = errCodeKillSwitch
-		}
-		s.setStatus(statusError, code)
-		return errStartFailed
-	}
-	if ksEnabled && s.killSwitch != nil {
-		_ = s.killSwitch.RefreshTun(tunAlias)
-	}
-	s.markConnected(announce)
+	s.setStatus(statusDisconnected, "")
 	return nil
-}
-
-func (s *supervisor) consumeLogs(process logStreamProcess) {
-	for line := range process.Lines() {
-		sanitized := sanitizeCoreLogLine(line)
-		code := classifyCoreLogLine(line)
-		if sanitized == "" && code == "" {
-			continue
-		}
-		notify := false
-		s.stateMu.Lock()
-		if sanitized != "" {
-			s.appendCoreLogLocked(sanitized)
-		}
-		if code != "" {
-			s.coreError = code
-			s.coreErrorSeq++
-			notify = true
-		}
-		s.stateMu.Unlock()
-		if notify {
-			s.events.notify()
-		}
-	}
-}
-
-const maxCoreLogEntries = 60
-
-func (s *supervisor) appendCoreLog(line string) {
-	if line == "" {
-		return
-	}
-	s.stateMu.Lock()
-	s.appendCoreLogLocked(line)
-	s.stateMu.Unlock()
-}
-
-func (s *supervisor) appendCoreLogLocked(line string) {
-	s.coreLogs = append(s.coreLogs, line)
-	if len(s.coreLogs) > maxCoreLogEntries {
-		s.coreLogs = s.coreLogs[len(s.coreLogs)-maxCoreLogEntries:]
-	}
-}
-
-func (s *supervisor) logs() []string {
-	s.stateMu.Lock()
-	defer s.stateMu.Unlock()
-	if len(s.coreLogs) == 0 {
-		return []string{}
-	}
-	out := make([]string, len(s.coreLogs))
-	copy(out, s.coreLogs)
-	return out
 }
