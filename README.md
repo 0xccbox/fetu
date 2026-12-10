@@ -23,6 +23,13 @@ Free, open-source VPN client for Android, Android TV & Windows.
 
 <br />
 
+## Official sources
+
+- [Fetu repository](https://github.com/0xccbox/fetu) · [Official builds](https://github.com/0xccbox/fetu/releases/latest) · [Project website](https://0xccbox.github.io/fetu/)
+- [Terms of Use](TERMS.md) · [Privacy Policy](PRIVACY.md)
+
+If a third-party build presents itself as an official Fetu release, share a link in [Issues](https://github.com/0xccbox/fetu/issues). File checksums and the Android signing fingerprint are listed in the download section below.
+
 ## 📥 Download
 
 > **Which file do I need?** &nbsp;Phone, tablet or TV → **Android**. &nbsp;Computer on Windows → **Windows installer**.
@@ -206,7 +213,7 @@ Fetu works out of the box with standard links (`vless://`, `hysteria2://`, `ss:/
 - 📦 **Safe rule packs** — binary `.srs` with `ETag` + `SHA-256` checks, mirrors, RAM caps and last-known-good fallback.
 - 🏷️ **White-label** — service name, support links, plan, remaining traffic and announcements inside the app.
 
-→ **[Read the Providers API](PROVIDERS_API.md)**
+→ **[Read the Providers API](PROVIDERS_API.md)** · **[Discuss an integration](https://github.com/0xccbox/fetu/discussions)**
 
 <br />
 
@@ -223,6 +230,12 @@ flutter test
 ```
 
 📚 **Docs:** [PROVIDERS_API.md](PROVIDERS_API.md) · [SECURITY.md](SECURITY.md)
+
+## Forks and contributions
+
+A fork is your own version of the project. When you distribute it, [GPLv3](LICENSE#L208) requires you to keep copyright and license notices and to mark your changes and their date. If you publish an installer or app package, provide the corresponding source code as described in [GPLv3 section 6](LICENSE#L245). Third-party components have their own terms, including [sing-box](https://github.com/SagerNet/sing-box/blob/v1.14.7/LICENSE) and [shoes](assets/licenses/shoes/LICENSE).
+
+For an independent release, please use your own name and logo and credit its origin with wording such as “based on Fetu”. To share an improvement with all Fetu users, open a [pull request](https://github.com/0xccbox/fetu/pulls).
 
 <br />
 

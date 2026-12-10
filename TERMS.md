@@ -2,7 +2,7 @@
 
 > **Черновик.** Перед публикацией в Google Play / App Store его должен проверить юрист и владелец проекта.
 
-_Последнее обновление: 2026-12-07_
+_Последнее обновление: 2026-12-10_
 
 ## 1. Что такое Fetu
 
@@ -26,7 +26,7 @@ Fetu — программа-клиент для подключения к VPN-с
 
 ## 6. Обновления и изменения
 
-Условия могут изменяться; актуальная версия доступна по ссылке в разделе «О приложении». Продолжая пользоваться приложением после изменений, вы принимаете новые условия.
+Актуальные условия и политика конфиденциальности доступны в разделе «О приложении». [Политика конфиденциальности](PRIVACY.md) описывает, какие данные обрабатываются при работе Fetu.
 
 ## 7. Лицензия
 
@@ -40,4 +40,4 @@ https://github.com/0xccbox/fetu/discussions
 
 ## English summary
 
-Fetu is a client app for connecting to VPN servers supplied by your provider. Use it lawfully. Third-party servers and subscriptions are governed by your provider. The app is provided "as is" without warranty; liability is limited to the extent permitted by law. Source code is licensed under the terms in the LICENSE file.
+Fetu is a client app for connecting to VPN servers supplied by your provider. Use it lawfully. Third-party servers and subscriptions are governed by your provider. The app is provided "as is" without warranty; liability is limited to the extent permitted by law. Source code is licensed under the terms in the LICENSE file. The [Privacy Policy](PRIVACY.md) explains how Fetu handles data.
