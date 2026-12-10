@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main, develop ]
 
+permissions:
+  contents: read
+
 jobs:
   analyze_and_test:
     name: Analyze & Test
@@ -13,31 +16,38 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - name: Check that ignored files are not tracked
+      - name: Check that local secrets are not tracked
         shell: bash
         run: |
-          ignored_tracked_files=$(git ls-files --cached --ignored --exclude-standard)
-          if [[ -n "$ignored_tracked_files" ]]; then
-            echo "Tracked files match .gitignore. Review git ls-files --cached --ignored --exclude-standard locally."
+          tracked_secrets=$(git ls-files --cached -- \
+            ':(glob)**/.env' ':(glob)**/secrets.json' \
+            ':(glob)**/keystore.properties' 'android/key.properties' \
+            ':(glob)**/*.jks' ':(glob)**/*.keystore' ':(glob)**/*.p12' \
+            ':(glob)local-artifacts/**' 'tools/shoes_stage0/nodes.json' \
+            ':(glob)tools/shoes_stage0/filled/**')
+          if [[ -n "$tracked_secrets" ]]; then
+            echo 'A local secret or generated test configuration is tracked. Review the Git index.'
             exit 1
           fi
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.24.0'
+          flutter-version: '3.24.5'
           channel: 'stable'
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Verify formatting
         run: dart format --output=none --set-exit-if-changed lib/core/ lib/design_system/ lib/features/ lib/app.dart lib/main.dart test/ tools/
 
       - name: Run static analysis
-        run: flutter analyze
+        run: flutter analyze --no-pub
 
       - name: Run architecture checks
         run: dart run tools/architecture_check.dart
@@ -46,4 +56,28 @@ jobs:
         run: dart run tools/l10n_check.dart
 
       - name: Run unit and widget tests
-        run: flutter test
+        run: flutter test --no-pub
+
+  windows_service:
+    name: Verify Windows service
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: service
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: service/go.mod
+          cache: false
+
+      - name: Check and test Windows service
+        run: |
+          go vet -mod=readonly ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test -mod=readonly ./...

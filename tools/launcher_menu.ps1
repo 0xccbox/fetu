@@ -15,8 +15,11 @@ if (-not [Console]::IsOutputRedirected) {
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $ProjectRoot
 
+# Проверка нативных ядер Android (sing-box + shoes) перед запуском и сборкой.
+. (Join-Path $PSScriptRoot 'android_cores.ps1')
+
 function Initialize-FetuEnvironment {
-    $jdkPath = (Join-Path $env:USERPROFILE 'jdk17\jdk17.0.21_1')
+    $jdkPath = Join-Path $env:USERPROFILE 'jdk17\jdk17.0.21_1'
     if (Test-Path -LiteralPath $jdkPath) {
         $env:JAVA_HOME = $jdkPath
     }
@@ -132,6 +135,8 @@ function Invoke-EmulatorLaunch([switch]$ColdBoot) {
     }
     Write-Host ''
 
+    # Ядра проверяет сам run_android_emulator.ps1 — до подъёма эмулятора.
+    # Здесь повторять нельзя: получилось бы два одинаковых отчёта подряд.
     $scriptPath = Join-Path $PSScriptRoot 'run_android_emulator.ps1'
     if ($ColdBoot) {
         & $scriptPath -ColdBoot
@@ -149,6 +154,11 @@ function Invoke-PhoneLaunch {
     Write-Host ''
     Write-Host '  🔌 Поиск подключённого телефона (USB)...' -ForegroundColor Cyan
     Write-Host ''
+
+    if (-not (Test-FetuAndroidCores)) {
+        Wait-KeyToContinue
+        return
+    }
 
     $phone = Find-UsbPhoneSerial
     if (-not $phone) {

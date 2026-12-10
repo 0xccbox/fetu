@@ -2,3 +2,4 @@
 # при сборке на Windows (core.autocrlf=true иначе переписывает их при checkout).
 *.sh -text
 tools/shoes_patches/*.patch -text
+tools/shoes_desktop_patches/*.patch -text whitespace=-blank-at-eol
