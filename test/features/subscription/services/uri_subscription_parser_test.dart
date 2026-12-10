@@ -48,9 +48,9 @@ void main() {
         'парсит vless:// Reality (raw/Vision, xhttp, сохраняет fp и ставит chrome по умолчанию)',
         () {
       const rawVision =
-          'vless://11111111-1111-1111-1111-111111111111@1.2.3.4:443?type=raw&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sid=abcd&sni=www.microsoft.com&flow=xtls-rprx-vision#RealityVision';
+          'vless://11111111-1111-1111-1111-111111111111@192.0.2.1:443?type=raw&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sid=abcd&sni=tls-a.example&flow=xtls-rprx-vision#RealityVision';
       const rawXhttp =
-          'vless://22222222-2222-2222-2222-222222222222@5.6.7.8:443?type=xhttp&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sni=www.apple.com&fp=safari&path=%2Fxhttp&host=cdn.apple.com&fragment=1#RealityXHTTP';
+          'vless://22222222-2222-2222-2222-222222222222@198.51.100.1:443?type=xhttp&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sni=tls-b.example&fp=safari&path=%2Fxhttp&host=cdn.example.com&fragment=1#RealityXHTTP';
 
       final sub = UriSubscriptionParser.tryParse('$rawVision\n$rawXhttp');
       expect(sub, isNotNull);
@@ -137,7 +137,7 @@ void main() {
     });
 
     test('hy2: параметры, склеенные без &, не теряют obfs и obfs-password', () {
-      // Дефект провайдера: `obfs=salamander` склеен с `obfs-password=…`
+      // Некорректная строка: `obfs=salamander` склеен с `obfs-password=…`
       // без разделителя `&` — раньше пароль обфускации терялся молча.
       const raw =
           'hysteria2://glued-pass@ru.example.com:443?sni=ru.example.com&obfs=salamanderobfs-password=gluedsecret&insecure=1#RU-Glued';
@@ -158,9 +158,9 @@ void main() {
 
     test('убирает flow=none и не навязывает Vision для обычного VLESS+TLS', () {
       const flowNoneReality =
-          'vless://11111111-1111-1111-1111-111111111111@1.2.3.4:443?type=tcp&flow=none&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sni=www.microsoft.com#NoFlowReality';
+          'vless://11111111-1111-1111-1111-111111111111@192.0.2.1:443?type=tcp&flow=none&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sni=tls-a.example#NoFlowReality';
       const plainTls =
-          'vless://22222222-2222-2222-2222-222222222222@1.2.3.5:443?type=tcp&security=tls&sni=cdn.example.com#PlainTls';
+          'vless://22222222-2222-2222-2222-222222222222@192.0.2.2:443?type=tcp&security=tls&sni=cdn.example.com#PlainTls';
 
       final sub =
           UriSubscriptionParser.tryParse('$flowNoneReality\n$plainTls')!;
@@ -212,17 +212,17 @@ void main() {
 
     test('объединяет hy2:// и anytls:// одного узла (с суффиксом • TCP)', () {
       const hy2 =
-          'hy2://hy-pw@node-a.example:8448?sni=tls-a.example&obfs=salamander&obfs-password=sal&mport=40000-49999#%F0%9F%87%B1%F0%9F%87%BB%20%D0%A3%D0%B7%D0%B5%D0%BB%20%D0%90';
+          'hy2://hy-pw@node-a.example:8448?sni=tls-a.example&obfs=salamander&obfs-password=sal&mport=40000-49999#%F0%9F%87%A8%F0%9F%87%A6%20%D0%A3%D0%B7%D0%B5%D0%BB%20%D0%90';
       const anytls =
-          'anytls://any-pw@node-a.example:8448?sni=tls-a.example&fp=chrome#%F0%9F%87%B1%F0%9F%87%BB%20%D0%A3%D0%B7%D0%B5%D0%BB%20%D0%90%20%E2%80%A2%20TCP';
+          'anytls://any-pw@node-a.example:8448?sni=tls-a.example&fp=chrome#%F0%9F%87%A8%F0%9F%87%A6%20%D0%A3%D0%B7%D0%B5%D0%BB%20%D0%90%20%E2%80%A2%20TCP';
 
       final sub = UriSubscriptionParser.tryParse('$hy2\n$anytls');
       expect(sub, isNotNull);
       expect(sub!.nodes, hasLength(1));
 
       final node = sub.nodes.single;
-      expect(node.name, '🇱🇻 Узел А');
-      expect(node.country, 'LV');
+      expect(node.name, '🇨🇦 Узел А');
+      expect(node.country, 'CA');
       expect(
         node.protocols.map((p) => p.type).toList(),
         ['hysteria2', 'anytls'],
@@ -234,8 +234,8 @@ void main() {
     });
 
     test('объединяет Reality с другими протоколами того же узла', () {
-      final name = Uri.encodeComponent('🇱🇻 Узел А');
-      final realityName = Uri.encodeComponent('🇱🇻 Узел А • REALITY');
+      final name = Uri.encodeComponent('🇨🇦 Узел А');
+      final realityName = Uri.encodeComponent('🇨🇦 Узел А • REALITY');
       final hy2 = 'hy2://test@node-a.example:8443#$name';
       final anytls = 'anytls://test@node-a.example:8443#$name';
       final vless = 'vless://11111111-1111-1111-1111-111111111111'
@@ -247,7 +247,7 @@ void main() {
         final nodes = UriSubscriptionParser.tryParse(lines.join('\n'))!.nodes;
         expect(nodes, hasLength(1));
         final node = nodes.single;
-        expect(node.name, '🇱🇻 Узел А');
+        expect(node.name, '🇨🇦 Узел А');
         expect(
           node.supportedProtocolTypes,
           unorderedEquals([
@@ -283,24 +283,24 @@ void main() {
     });
 
     test('не объединяет одноимённые узлы на разных адресах', () {
-      final name = Uri.encodeComponent('🇱🇻 Узел А');
-      final realityName = Uri.encodeComponent('🇱🇻 Узел А • REALITY');
+      final name = Uri.encodeComponent('🇨🇦 Узел А');
+      final realityName = Uri.encodeComponent('🇨🇦 Узел А • REALITY');
       final hy2 = 'hy2://test@node-a.example:8443#$name';
       final vless = 'vless://11111111-1111-1111-1111-111111111111'
-          '@other.example.com:443?security=reality&pbk=test#$realityName';
+          '@node-b.example:443?security=reality&pbk=test#$realityName';
       final nodes = UriSubscriptionParser.tryParse('$hy2\n$vless')!.nodes;
       expect(nodes, hasLength(2));
-      expect(nodes.last.name, '🇱🇻 Узел А • REALITY');
+      expect(nodes.last.name, '🇨🇦 Узел А • REALITY');
     });
   });
 
   group('UriSubscriptionParser — стабильная идентичность узлов', () {
     const hy2 =
-        'hy2://hy-pw@node-a.example:8448?sni=tls-a.example#%F0%9F%87%B1%F0%9F%87%BB%20Sample%20Node';
+        'hy2://hy-pw@node-a.example:8448?sni=tls-a.example#%F0%9F%87%A8%F0%9F%87%A6%20Sample%20Node';
     const anytls =
-        'anytls://any-pw@node-a.example:8448?sni=tls-a.example#%F0%9F%87%B1%F0%9F%87%BB%20Sample%20Node%20%E2%80%A2%20TCP';
+        'anytls://any-pw@node-a.example:8448?sni=tls-a.example#%F0%9F%87%A8%F0%9F%87%A6%20Sample%20Node%20%E2%80%A2%20TCP';
     const vless =
-        'vless://11111111-1111-1111-1111-111111111111@1.2.3.4:443?type=raw&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sni=www.microsoft.com#%F0%9F%87%A9%F0%9F%87%AA%20Germany';
+        'vless://11111111-1111-1111-1111-111111111111@192.0.2.1:443?type=raw&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sni=tls-a.example#%F0%9F%87%A9%F0%9F%87%AA%20Germany';
 
     test('перестановка строк не меняет id узлов', () {
       final first = UriSubscriptionParser.tryParse('$hy2\n$vless')!;

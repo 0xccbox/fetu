@@ -18,9 +18,9 @@ Map<String, dynamic> _smartFixture() => {
       ...minimalSubscription(
         nodes: [
           {
-            ...validNode(id: 'lv'),
+            ...validNode(id: 'node-a'),
             'name': 'Узел А',
-            'country': 'LV',
+            'country': 'CA',
             'protocols': [
               {
                 'type': 'hysteria2',
@@ -36,7 +36,7 @@ Map<String, dynamic> _smartFixture() => {
               },
             ],
           },
-          {...validNode(id: 'nl'), 'name': 'Нидерланды', 'country': 'NL'},
+          {...validNode(id: 'node-b'), 'name': 'Узел Б', 'country': 'JP'},
         ],
       ),
       'name': 'Демо-провайдер',
@@ -302,7 +302,7 @@ void main() {
     expect(gap, inInclusiveRange(0.0, 8.0));
 
     expect(firstServerRect.height, inInclusiveRange(48.0, 56.0));
-    final secondServerRect = tester.getRect(serverRow('Нидерланды'));
+    final secondServerRect = tester.getRect(serverRow('Узел Б'));
     expect(secondServerRect.height, inInclusiveRange(48.0, 56.0));
 
     // Кнопка «+» остаётся только в верхней панели, напротив названия подписки её нет.
@@ -320,7 +320,7 @@ void main() {
       'SmartSelectionButton без галочки справа и строка не прыгает при переключении',
       (tester) async {
     final node = SubscriptionNode.fromJson(
-      {...validNode(id: 'lv'), 'name': 'Узел А', 'country': 'LV'},
+      {...validNode(id: 'node-a'), 'name': 'Узел А', 'country': 'CA'},
     );
 
     await tester.pumpWidget(
@@ -333,7 +333,7 @@ void main() {
             children: [
               SmartSelectionButton(
                 isSelected: true,
-                activeServerName: 'Нидерланды',
+                activeServerName: 'Узел Б',
                 onTap: () {},
               ),
               ServerSelectionTile(
@@ -370,7 +370,7 @@ void main() {
             children: [
               SmartSelectionButton(
                 isSelected: true,
-                activeServerName: 'Нидерланды',
+                activeServerName: 'Узел Б',
                 onTap: () {},
               ),
               ServerSelectionTile(

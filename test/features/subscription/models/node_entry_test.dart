@@ -93,8 +93,8 @@ void main() {
 
   group('SubscriptionNode.entries', () {
     Map<String, dynamic> nodeWithEntries(Object? entries) => {
-          'id': 'lv',
-          'name': '🇱🇻 Узел А',
+          'id': 'sample-node',
+          'name': 'Пример узла',
           'protocols': [
             {
               'type': 'hysteria2',

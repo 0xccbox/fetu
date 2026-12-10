@@ -310,8 +310,8 @@ void main() {
     final session = VpnConnectionService(mode: VpnServiceMode.mock);
     final sub = minimalSubscription(
       nodes: [
-        {...validNode(id: 'lv'), 'name': 'Узел А', 'country': 'LV'},
-        {...validNode(id: 'nl'), 'name': 'Нидерланды', 'country': 'NL'},
+        {...validNode(id: 'node-a'), 'name': 'Узел А', 'country': 'CA'},
+        {...validNode(id: 'node-b'), 'name': 'Узел Б', 'country': 'JP'},
       ],
     );
     await bootHome(
@@ -338,79 +338,82 @@ void main() {
       return box.decoration as BoxDecoration;
     }
 
-    final lvRow = serverRow('Узел А');
-    final nlRow = serverRow('Нидерланды');
-    final lvFocusBox = find
-        .descendant(of: lvRow, matching: find.byType(FocusHighlightBox))
+    final firstRow = serverRow('Узел А');
+    final secondRow = serverRow('Узел Б');
+    final firstFocusBox = find
+        .descendant(of: firstRow, matching: find.byType(FocusHighlightBox))
         .first;
-    final nlFocusBox = find
-        .descendant(of: nlRow, matching: find.byType(FocusHighlightBox))
+    final secondFocusBox = find
+        .descendant(of: secondRow, matching: find.byType(FocusHighlightBox))
         .first;
 
     // Первый сервер держит фокус для клавиатуры, но без навигации клавишами
     // рамка на ПК скрыта и не выглядит застрявшей обводкой.
-    final lvTile = tester.widget<ServerSelectionTile>(lvRow);
-    expect(lvTile.focusNode!.hasFocus, isTrue);
-    expect(focusDecorIn(lvFocusBox).border, isNull);
+    final firstTile = tester.widget<ServerSelectionTile>(firstRow);
+    expect(firstTile.focusNode!.hasFocus, isTrue);
+    expect(focusDecorIn(firstFocusBox).border, isNull);
 
-    // Мышь наводится на «Нидерланды»: подсвечивается вся строка целиком,
+    // Мышь наводится на «Узел Б»: подсвечивается вся строка целиком,
     // а внутренний InkWell не рисует отдельный половинный прямоугольник.
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer();
     addTearDown(mouse.removePointer);
-    await mouse.moveTo(tester.getCenter(find.text('Нидерланды')));
+    await mouse.moveTo(tester.getCenter(find.text('Узел Б')));
     await tester.pumpAndSettle();
 
-    final nlTileRect = tester.getRect(nlRow);
-    final nlSurface = find
-        .descendant(of: nlRow, matching: find.byType(AnimatedContainer))
+    final secondTileRect = tester.getRect(secondRow);
+    final secondSurface = find
+        .descendant(of: secondRow, matching: find.byType(AnimatedContainer))
         .first;
-    final nlSurfaceRect = tester.getRect(nlSurface);
-    expect(nlSurfaceRect.left, nlTileRect.left);
-    expect(nlSurfaceRect.right, nlTileRect.right);
-    final nlSurfaceWidget = tester.widget<AnimatedContainer>(nlSurface);
-    final nlSurfaceDecor = nlSurfaceWidget.decoration! as BoxDecoration;
-    expect(nlSurfaceDecor.color, isNotNull);
-    expect(nlSurfaceDecor.color, isNot(AppColors.transparent));
+    final secondSurfaceRect = tester.getRect(secondSurface);
+    expect(secondSurfaceRect.left, secondTileRect.left);
+    expect(secondSurfaceRect.right, secondTileRect.right);
+    final secondSurfaceWidget = tester.widget<AnimatedContainer>(secondSurface);
+    final secondSurfaceDecor = secondSurfaceWidget.decoration! as BoxDecoration;
+    expect(secondSurfaceDecor.color, isNotNull);
+    expect(secondSurfaceDecor.color, isNot(AppColors.transparent));
 
-    final nlInkWell = tester.widget<InkWell>(
-      find.descendant(of: nlRow, matching: find.byType(InkWell)).first,
+    final secondInkWell = tester.widget<InkWell>(
+      find.descendant(of: secondRow, matching: find.byType(InkWell)).first,
     );
-    expect(nlInkWell.hoverColor, AppColors.transparent);
-    expect(nlInkWell.highlightColor, AppColors.transparent);
+    expect(secondInkWell.hoverColor, AppColors.transparent);
+    expect(secondInkWell.highlightColor, AppColors.transparent);
 
-    // Клик мышью подключает «Нидерланды»; на «узле А» рамки фокуса по-прежнему нет.
-    await tester.tap(find.text('Нидерланды'));
+    // Клик мышью подключает «Узел Б»; на «узле А» рамки фокуса по-прежнему нет.
+    await tester.tap(find.text('Узел Б'));
     await settleConnection(tester);
-    expect(tester.widget<ServerSelectionTile>(nlRow).active, isTrue);
-    expect(focusDecorIn(lvFocusBox).border, isNull);
+    expect(tester.widget<ServerSelectionTile>(secondRow).active, isTrue);
+    expect(focusDecorIn(firstFocusBox).border, isNull);
 
     // Клавиатурная навигация (ArrowDown) включает рамку фокуса ровно на всю
     // ширину строки, включая хвостовую пилюлю выбора протокола.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    expect(focusDecorIn(nlFocusBox).border, isNotNull);
-    final nlFocusRect = tester.getRect(nlFocusBox);
-    expect(nlFocusRect.left, nlTileRect.left);
-    expect(nlFocusRect.right, nlTileRect.right);
+    expect(focusDecorIn(secondFocusBox).border, isNotNull);
+    final nlFocusRect = tester.getRect(secondFocusBox);
+    expect(nlFocusRect.left, secondTileRect.left);
+    expect(nlFocusRect.right, secondTileRect.right);
 
     // ArrowRight переносит фокус на пилюлю протокола: рамка строки снимается,
     // а у пилюли появляется своя компактная рамка.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    expect(focusDecorIn(nlFocusBox).border, isNull);
-    final nlMenuFocusBox = find.descendant(
-      of: find.descendant(of: nlRow, matching: find.byType(NodeProtocolMenu)),
+    expect(focusDecorIn(secondFocusBox).border, isNull);
+    final menuFocusBox = find.descendant(
+      of: find.descendant(
+        of: secondRow,
+        matching: find.byType(NodeProtocolMenu),
+      ),
       matching: find.byType(FocusHighlightBox),
     );
-    expect(focusDecorIn(nlMenuFocusBox).border, isNotNull);
+    expect(focusDecorIn(menuFocusBox).border, isNotNull);
 
     // Клик мышью снова переводит фокус-индикацию в pointer-режим.
     await mouse
         .down(tester.getTopLeft(find.byType(AppBar)) + const Offset(8, 8));
     await mouse.up();
     await tester.pumpAndSettle();
-    expect(focusDecorIn(nlMenuFocusBox).border, isNull);
+    expect(focusDecorIn(menuFocusBox).border, isNull);
 
     await tester.runAsync(session.disconnect);
     await tester.pumpAndSettle();

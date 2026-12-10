@@ -42,7 +42,7 @@ void main() {
       (tester) async {
     final (coordinator, _) = await pumpApp(tester);
     final pending = coordinator.handleUri(
-      'fetu://import?url=${Uri.encodeComponent('https://subscriptions.example/sub/hk_x')}',
+      'fetu://import?url=${Uri.encodeComponent('https://subscriptions.example/sub/sample')}',
     );
     await tester.pumpAndSettle();
 

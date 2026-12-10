@@ -88,7 +88,7 @@ Free, open-source VPN client for Android, Android TV & Windows.
 <table>
   <tr>
     <td width="320" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/0xccbox/fetu/main/assets/screenshots/first-launch.png" width="300" alt="Fetu main screen: protection status, speed, session timer, provider links and server list" />
+      <img src="assets/screenshots/first-launch.png" width="300" alt="Fetu home screen before adding a subscription" />
     </td>
     <td valign="middle">
       <b>🟢 Status</b><br />

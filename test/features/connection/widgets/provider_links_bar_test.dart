@@ -22,7 +22,7 @@ void main() {
           BrandLink(
             icon: 'discord',
             label: 'Discord',
-            url: 'https://discord.gg/example',
+            url: 'https://community.example/invite',
           ), // Unique -> kept
         ],
       );
@@ -34,7 +34,7 @@ void main() {
       expect(links[0].uri.toString(), 'https://provider.example/family');
       expect(links[1].uri.toString(), 'https://provider.example/bot');
       expect(links[2].uri.toString(), 'https://provider.example/support');
-      expect(links[3].uri.toString(), 'https://discord.gg/example');
+      expect(links[3].uri.toString(), 'https://community.example/invite');
     });
 
     test('clean Golden Triad produces exactly 3 buttons', () {

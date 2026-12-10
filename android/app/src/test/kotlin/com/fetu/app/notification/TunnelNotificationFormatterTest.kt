@@ -91,7 +91,7 @@ class TunnelNotificationFormatterTest {
     fun serverDetails_skipsCountryAlreadyInName() {
         assertEquals(
             "Авто · AnyTLS",
-            TunnelNotificationFormatter.serverDetails("Узел А", "Узел А", "Авто", "AnyTLS"),
+            TunnelNotificationFormatter.serverDetails("Канада", "Канада", "Авто", "AnyTLS"),
         )
     }
 

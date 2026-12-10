@@ -88,7 +88,7 @@
 <table>
   <tr>
     <td width="320" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/0xccbox/fetu/main/assets/screenshots/first-launch.png" width="300" alt="Главный экран Fetu: статус защиты, скорость, таймер сессии, ссылки провайдера и список серверов" />
+      <img src="assets/screenshots/first-launch.png" width="300" alt="Главный экран Fetu до добавления подписки" />
     </td>
     <td valign="middle">
       <b>🟢 Статус</b><br />

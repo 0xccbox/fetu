@@ -60,7 +60,7 @@ void main() {
     });
 
     test('шифрование и расшифровка кадра защищены тегом подлинности', () async {
-      const url = 'https://subscriptions.example/sub/hk_secret123';
+      const url = 'https://subscriptions.example/sub/sample-encrypted';
       final frame = await TvShareProtocol.encodeFrame(url, sampleKey);
       final payload = Uint8List.sublistView(frame, 4);
 
@@ -107,12 +107,12 @@ void main() {
       final waitFuture = receiver.waitForUrl();
       await TvShareSender.sendUrl(
         endpoint: parsed!,
-        subscriptionUrl: 'https://subscriptions.example/sub/hk_tv_device',
+        subscriptionUrl: 'https://subscriptions.example/sub/sample-device',
       );
 
       expect(
         await waitFuture,
-        'https://subscriptions.example/sub/hk_tv_device',
+        'https://subscriptions.example/sub/sample-device',
       );
     });
 
@@ -234,14 +234,14 @@ void main() {
       await tester.runAsync(() async {
         await TvShareSender.sendUrl(
           endpoint: receiver.endpoint,
-          subscriptionUrl: 'https://subscriptions.example/sub/hk_tv_ok',
+          subscriptionUrl: 'https://subscriptions.example/sub/sample-qr',
         );
         await receiver.waitForUrl();
         await Future<void>.delayed(Duration.zero);
       });
       await tester.pumpAndSettle();
 
-      expect(dialogResult, 'https://subscriptions.example/sub/hk_tv_ok');
+      expect(dialogResult, 'https://subscriptions.example/sub/sample-qr');
     });
 
     testWidgets('TvSendSubscriptionSheet отправляет введённый ключ на ТВ',
@@ -286,12 +286,12 @@ void main() {
 
       await tester.enterText(
         find.byType(TextField),
-        'https://subscriptions.example/sub/hk_new_tv',
+        'https://subscriptions.example/sub/sample-send',
       );
       await tester.tap(find.text('Отправить на ТВ'));
       await tester.pumpAndSettle();
 
-      expect(sentUrl, 'https://subscriptions.example/sub/hk_new_tv');
+      expect(sentUrl, 'https://subscriptions.example/sub/sample-send');
       expect(sheetResult, isTrue);
     });
 
