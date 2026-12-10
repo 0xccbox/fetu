@@ -213,6 +213,50 @@ void main() {
       expect(service.currentState, ConnectionState.connected);
     });
 
+    test('системная блокировка оставляет VPN при входе в Wi-Fi', () async {
+      final service = VpnConnectionService(mode: VpnServiceMode.mock);
+      addTearDown(service.dispose);
+      await service.connect(node);
+      var lockdown = true;
+      var settingsOpened = 0;
+      final coordinator = CaptivePortalCoordinator(
+        probeService: NetworkProbeService(),
+        vpnService: service,
+        killSwitchEnabled: () => false,
+        autoPauseEnabled: () => true,
+        setKillSwitchEnabled: (_) async {},
+        systemLockdownEnabled: () async => lockdown,
+        openSystemVpnSettings: () async {
+          settingsOpened++;
+          return true;
+        },
+      );
+      addTearDown(coordinator.dispose);
+
+      await coordinator.onCaptiveDetected(
+        NetworkSnapshot(
+          kind: NetworkKind.wifi,
+          fingerprint: 'wifi:portal',
+          isCaptivePortal: true,
+          timestamp: DateTime.now(),
+        ),
+      );
+      expect(coordinator.systemLockdownBlocksLogin, isTrue);
+      expect(coordinator.isPausedForLogin, isFalse);
+      expect(service.currentState, ConnectionState.connected);
+      expect(settingsOpened, 0);
+
+      await coordinator.pauseVpnForLogin();
+      expect(settingsOpened, 1);
+      expect(service.currentState, ConnectionState.connected);
+
+      lockdown = false;
+      await coordinator.pauseVpnForLogin();
+      expect(coordinator.systemLockdownBlocksLogin, isFalse);
+      expect(coordinator.isPausedForLogin, isTrue);
+      expect(service.currentState, ConnectionState.disconnected);
+    });
+
     test('с Kill Switch требует явного согласия и возвращает Kill Switch',
         () async {
       final probeService = NetworkProbeService(

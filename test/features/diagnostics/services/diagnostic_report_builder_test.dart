@@ -16,6 +16,7 @@ void main() {
   DiagnosticSnapshot snapshot({
     UiExperienceMode mode = UiExperienceMode.advanced,
     String? providerName = 'Test VPN Pro',
+    int? subscriptionNodeCount = 3,
     ConnectionError? connectionError,
     NetworkKind? networkKind = NetworkKind.wifi,
     bool hasCaptivePortal = false,
@@ -42,7 +43,7 @@ void main() {
         hasCaptivePortal: hasCaptivePortal,
         providerName: providerName,
         subscriptionExpiresAt: DateTime.utc(2030, 1, 1),
-        subscriptionNodeCount: 3,
+        subscriptionNodeCount: subscriptionNodeCount,
       );
 
   group('DiagnosticReportBuilder', () {
@@ -96,6 +97,7 @@ void main() {
         ru,
         DiagnosticReportBuilder(
           snapshotProvider: () => snapshot(
+            providerName: 'https://private.example/sub/fake-token',
             connectionError: ConnectionError.connectFailed,
             hasCaptivePortal: true,
           ),
@@ -111,7 +113,9 @@ void main() {
           ),
         ),
       );
-      expect(text, contains(ru.reportLineSubscription('Test VPN Pro', 3)));
+      expect(text, contains(ru.reportLineSubscriptionNodesOnly(3)));
+      expect(text, isNot(contains('private.example')));
+      expect(text, isNot(contains('2030-01-01')));
       expect(text, contains(ru.reportLineRealDelay(55)));
       expect(text, contains(ru.reportLineCore('sing-box')));
       expect(
@@ -125,7 +129,8 @@ void main() {
       final text = DiagnosticReportFormatter.format(
         ru,
         DiagnosticReportBuilder(
-          snapshotProvider: () => snapshot(providerName: null),
+          snapshotProvider: () =>
+              snapshot(providerName: null, subscriptionNodeCount: null),
         ).build(),
       );
 
@@ -152,7 +157,7 @@ void main() {
       final text = DiagnosticReportFormatter.format(en, report);
 
       expect(text, contains(en.reportLineCore('sing-box')));
-      expect(text, contains(en.reportLineSubscription('Test VPN Pro', 3)));
+      expect(text, contains(en.reportLineSubscriptionNodesOnly(3)));
       expect(
         DiagnosticReportFormatter.subscriptionLabel(en, report.snapshot),
         'Test VPN Pro · 3 servers',

@@ -226,7 +226,7 @@ class SettingsService {
     );
   }
 
-  /// Загружает ядро туннеля, выбранное разработчиком (`null` — по умолчанию).
+  /// Загружает выбранное ядро туннеля (`null` — по умолчанию).
   Future<TunnelCore?> loadTunnelCore() async {
     final storage = _storage;
     if (storage == null) return null;
@@ -239,7 +239,7 @@ class SettingsService {
     }
   }
 
-  /// Сохраняет ядро туннеля для разработчика (`null` — сбросить на default).
+  /// Сохраняет выбранное ядро туннеля (`null` — сбросить на default).
   Future<void> saveTunnelCore(TunnelCore? core) async {
     final storage = _storage;
     if (storage == null) return;

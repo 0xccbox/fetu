@@ -16,6 +16,9 @@ abstract final class WindowsCoreConstants {
   /// Аргументы предварительной проверки конфига через stdin (без запуска TUN).
   static const List<String> checkArguments = ['check', '-c', 'stdin'];
 
+  /// Максимальное ожидание завершения проверки конфигурации ядром.
+  static const Duration checkTimeout = Duration(seconds: 5);
+
   /// Имя Wintun-адаптера.
   static const String tunInterfaceName = 'FetuVPN';
 

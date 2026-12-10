@@ -29,7 +29,8 @@ List<Uri> resolveActiveHealthCheckUrls() {
   final seen = <String>{};
   final filtered = <Uri>[
     for (final candidate in [...?subUrls, ...defaults])
-      if (seen.add(candidate.toString()) &&
+      if (_isSecureProbe(candidate) &&
+          seen.add(candidate.toString()) &&
           !bypassedHosts.contains(candidate.host.toLowerCase()))
         candidate,
   ];
@@ -57,7 +58,7 @@ List<ProbePoint> resolveProviderProbePoints() {
   }
 
   for (final url in controller.subscription?.healthCheckUrls ?? const <Uri>[]) {
-    add(url.host.toLowerCase(), url.port);
+    if (_isSecureProbe(url)) add(url.host.toLowerCase(), url.port);
   }
   final update = controller.subscription?.update;
   for (final raw in [
@@ -94,6 +95,11 @@ List<Uri> resolveActiveHeavyCheckUrls() {
   if (subUrls == null || subUrls.isEmpty) return const <Uri>[];
   return List.unmodifiable([
     for (final candidate in subUrls)
-      if (!bypassedHosts.contains(candidate.host.toLowerCase())) candidate,
+      if (_isSecureProbe(candidate) &&
+          !bypassedHosts.contains(candidate.host.toLowerCase()))
+        candidate,
   ]);
 }
+
+bool _isSecureProbe(Uri uri) =>
+    uri.isScheme('https') && uri.host.isNotEmpty && uri.userInfo.isEmpty;

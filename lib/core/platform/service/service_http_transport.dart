@@ -109,6 +109,7 @@ class ServiceHttpTransport {
         data: body,
         options: Options(
           method: method,
+          followRedirects: false,
           headers: {
             'Authorization': 'Bearer ${endpoint.token}',
             if (body != null) 'Content-Type': 'application/json',
@@ -140,7 +141,11 @@ class ServiceHttpTransport {
         'invalid_config' => ServiceErrorCodes.invalidConfig,
         'already_connected' => 'ALREADY_CONNECTED',
         'not_connected' => 'NOT_CONNECTED',
-        'unauthorized' || 'forbidden' => ServiceErrorCodes.serviceUnavailable,
+        'kill_switch_active' => 'KILL_SWITCH_ACTIVE',
+        'unauthorized' ||
+        'forbidden' ||
+        'service_stopping' =>
+          ServiceErrorCodes.serviceUnavailable,
         _ => ServiceErrorCodes.startFailed,
       };
 }

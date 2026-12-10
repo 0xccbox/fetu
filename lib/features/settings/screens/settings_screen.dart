@@ -157,7 +157,8 @@ class SettingsScreen extends StatelessWidget {
                       rows: const [DesktopIntegrationRows()],
                     ),
 
-                  // 6. Для профи: диагностика и (только в dev-сборке) ядро туннеля.
+                  // 6. Для профи: диагностика и (если нативный слой подтвердил
+                  // наличие второго ядра) ядро туннеля.
                   if (settingsView.mode == UiExperienceMode.advanced)
                     SettingsGroup(
                       icon: Icons.science_outlined,

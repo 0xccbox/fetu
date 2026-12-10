@@ -97,6 +97,11 @@ class _FetuAppState extends State<FetuApp> {
     if (sl.isRegistered<ConnectionController>()) {
       await sl<ConnectionController>().syncWithNativeState();
     }
+    if (sl.isRegistered<SettingsController>()) {
+      // Нативный слой мог не ответить на вопрос про второе ядро при старте —
+      // при возврате в приложение спрашиваем ещё раз.
+      unawaited(sl<SettingsController>().refreshTunnelCoreAvailability());
+    }
     if (sl.isRegistered<StrictIsolationCoordinator>()) {
       sl<StrictIsolationCoordinator>().onAppResumed();
     }

@@ -278,6 +278,8 @@ class TunnelStatusCoordinator {
     }
     if (error == 'kill_switch_active' || error == 'KILL_SWITCH_ACTIVE') {
       _isKillSwitchHold = true;
+    } else if (error == DiagnosticsConstants.killSwitchUnavailableError) {
+      _isKillSwitchHold = false;
     }
     if (kDebugMode) debugPrint('[TunnelStatus] Native error received');
     _clearTelemetry();

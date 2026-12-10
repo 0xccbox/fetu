@@ -1,7 +1,7 @@
 /// Обезличенный журнал событий запуска, ядра и сетевых переходов (правило 16).
 ///
-/// Все сообщения проходят через [CoreLogSanitizer], чтобы в память и на экран
-/// диагностики никогда не попадали IP-адреса, домены, URL, UUID или пароли.
+/// Журнал хранит только события из закрытого набора. Текст ошибок и строки
+/// вывода ядра не сохраняются.
 library;
 
 import 'dart:collection';
@@ -154,30 +154,65 @@ class CoreEventLog extends ChangeNotifier {
   /// Обезличенные ошибки инициализации контроллеров при запуске.
   List<String> get startupWarnings => List.unmodifiable(_startupWarnings);
 
-  /// Фиксирует сбой инициализации некритичного компонента в `_safeInit`.
+  /// Фиксирует сбой инициализации известного компонента.
   void recordInitFailure(String component, Object error) {
-    final warning = '$component (${error.runtimeType})';
-    if (!_startupWarnings.contains(warning)) {
-      _startupWarnings.add(warning);
+    const knownComponents = {
+      'appVersion',
+      'nodeProtocolPreferences',
+      'themeController',
+      'settingsController',
+      'networkMemory',
+      'splitTunnelController',
+      'tunnelSessionMigration',
+      'networkRoaming',
+      'lastServerMemory',
+    };
+    if (knownComponents.contains(component) &&
+        !_startupWarnings.contains(component)) {
+      _startupWarnings.add(component);
     }
-    record('startup', CoreLogLevel.error, 'init failed: $warning');
+    record('startup', CoreLogLevel.error, 'init_failed');
   }
 
-  /// Фиксирует произвольное событие, прогоняя сообщение через санитайзер.
+  /// Сохраняет событие без произвольного текста источника или сообщения.
   void record(
     String source,
     CoreLogLevel level,
     String rawMessage, {
     DateTime? at,
   }) {
-    final sanitized = CoreLogSanitizer.sanitize(rawMessage);
-    if (sanitized.isEmpty) return;
+    final message = switch (source) {
+      'flutter' => 'framework_error',
+      'platform' => 'platform_error',
+      'zone' => 'unhandled_error',
+      'startup' =>
+        level == CoreLogLevel.fatal ? 'bootstrap_failed' : 'init_failed',
+      'core' => coreEvent(level),
+      'tunnel' => switch (rawMessage) {
+          'state=connected' => 'tunnel_connected',
+          'state=disconnected' => 'tunnel_disconnected',
+          'state=error' => 'tunnel_error',
+          _ => 'tunnel_event',
+        },
+      'failover' =>
+        level == CoreLogLevel.error ? 'channels_exhausted' : 'channel_switched',
+      'strict_isolation' => rawMessage.startsWith('exit_pinned ')
+          ? 'exit_pinned'
+          : rawMessage.startsWith('exit_confirmed ')
+              ? 'exit_confirmed'
+              : 'exit_changed',
+      'auto_connect' => level == CoreLogLevel.info
+          ? 'auto_connect_started'
+          : 'auto_connect_skipped',
+      _ => null,
+    };
+    if (message == null) return;
     _entries.addLast(
       CoreLogEntry(
         timestamp: at ?? DateTime.now(),
         source: source,
         level: level,
-        message: sanitized,
+        message: message,
       ),
     );
     while (_entries.length > maxEntries) {
@@ -188,13 +223,24 @@ class CoreEventLog extends ChangeNotifier {
 
   /// Фиксирует предупреждение/ошибку нативного ядра (`core_warn:...` или строку stderr).
   void recordCoreLine(String rawLine) {
-    final sanitized = CoreLogSanitizer.sanitize(rawLine);
-    if (sanitized.isEmpty) return;
-    final level = rawLine.startsWith('core_warn:')
-        ? CoreLogLevel.warn
-        : CoreLogSanitizer.detectLevel(rawLine);
-    record('core', level, sanitized);
+    if (rawLine.trim().isEmpty) return;
+    final level = coreLineLevel(rawLine);
+    record('core', level, coreEvent(level));
   }
+
+  /// Определяет важность события по нативной строке.
+  static CoreLogLevel coreLineLevel(String rawLine) =>
+      rawLine.startsWith('core_warn:')
+          ? CoreLogLevel.warn
+          : CoreLogSanitizer.detectLevel(rawLine);
+
+  /// Фиксированное событие из журнала ядра.
+  static String coreEvent(CoreLogLevel level) => switch (level) {
+        CoreLogLevel.info => 'core_event',
+        CoreLogLevel.warn => 'core_warning',
+        CoreLogLevel.error => 'core_error',
+        CoreLogLevel.fatal => 'core_fatal',
+      };
 
   /// Очищает журнал событий в памяти (ошибки старта сохраняются для отчёта).
   void clear() {

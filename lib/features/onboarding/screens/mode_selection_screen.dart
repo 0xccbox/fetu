@@ -1,3 +1,4 @@
+import 'package:fetu/core/app/legal_document_links.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -94,6 +95,7 @@ class ModeSelectionScreen extends StatelessWidget {
                           textAlign: TextAlign.center,
                         ),
                       ),
+                      const LegalDocumentLinks(showTerms: true),
                     ],
                   ),
                 ),

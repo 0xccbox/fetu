@@ -76,4 +76,10 @@ abstract final class DiagnosticsConstants {
   /// Код ошибки при исчерпании всех каналов узла посреди сессии
   /// («тихая смерть сервера»): UI обязан показать честный сбой.
   static const String channelsExhaustedError = 'channels_exhausted';
+
+  /// Нативный слой не подтвердил удержание всего трафика при сбое.
+  static const String killSwitchUnavailableError = 'kill_switch_unavailable';
+
+  /// Упакованное ядро Windows не прошло проверку перед запуском.
+  static const String windowsCoreIntegrityError = 'VPN_CORE_INTEGRITY_FAILED';
 }

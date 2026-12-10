@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -153,7 +154,10 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SensitiveContent(child: _buildForm(context));
+
+  Widget _buildForm(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final brand = AppColors.brandFor(theme.brightness);

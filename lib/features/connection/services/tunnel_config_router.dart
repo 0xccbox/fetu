@@ -41,6 +41,14 @@ abstract final class TunnelConfigRouter {
           relayNode: relayNode,
           tunMtu: tunMtu,
         ),
+      TunnelCore.shoes when TunnelCore.isShoesDesktopPlatform =>
+        ShoesConfigGenerator.generateDesktop(
+          node,
+          splitRules: splitRules,
+          ruleSets: ruleSets,
+          routing: routing,
+          relayNode: relayNode,
+        ),
       TunnelCore.shoes => ShoesConfigGenerator.generate(
           node,
           splitRules: splitRules,
@@ -91,6 +99,8 @@ abstract final class TunnelConfigRouter {
     final effective = core ?? TunnelCoreSelector.current;
     return switch (effective) {
       TunnelCore.singBox => const TunAppFilters(),
+      TunnelCore.shoes when TunnelCore.isShoesDesktopPlatform =>
+        const TunAppFilters(),
       TunnelCore.shoes => ShoesRoutingBuilder.appFilters(
           routing: routing,
           splitRules: splitRules,

@@ -4,6 +4,8 @@ library;
 import 'dart:ffi' as ffi;
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import '../../constants/windows_core_constants.dart';
 
 /// Ищет исполняемый файл ядра.
@@ -18,7 +20,9 @@ String? locateWindowsCore({
 }) {
   final fileExists = exists ?? (path) => File(path).existsSync();
   final override = overridePath ??
-      Platform.environment[WindowsCoreConstants.coreOverrideEnv];
+      (kDebugMode
+          ? Platform.environment[WindowsCoreConstants.coreOverrideEnv]
+          : null);
   if (override != null && override.isNotEmpty && fileExists(override)) {
     return override;
   }

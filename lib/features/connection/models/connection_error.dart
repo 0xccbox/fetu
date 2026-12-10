@@ -20,6 +20,9 @@ enum ConnectionError {
   /// В сборке отсутствует нативное ядро VPN.
   coreUnavailable,
 
+  /// Файлы ядра не совпали с доверенной сборкой.
+  coreIntegrityFailed,
+
   /// Выбранный DNS-адрес не поддерживается текущим ядром.
   dnsUnsupported,
 
@@ -32,6 +35,9 @@ enum ConnectionError {
   /// Сеть заблокирована Kill Switch из-за сбоя или разрыва VPN.
   killSwitchActive,
 
+  /// Платформа не подтвердила блокировку сети.
+  killSwitchUnavailable,
+
   /// Все каналы текущего сервера перестали пропускать трафик посреди сессии.
   channelsExhausted;
 
@@ -40,10 +46,14 @@ enum ConnectionError {
   /// Сообщения — устойчивые wire-коды (никаких текстов ядра).
   static ConnectionError? fromNativeCode(String? message) => switch (message) {
         'VPN_CORE_UNAVAILABLE' => ConnectionError.coreUnavailable,
+        DiagnosticsConstants.windowsCoreIntegrityError =>
+          ConnectionError.coreIntegrityFailed,
         'VPN_ELEVATION_REQUIRED' => ConnectionError.elevationRequired,
         'KILL_SWITCH_ACTIVE' ||
         'kill_switch_active' =>
           ConnectionError.killSwitchActive,
+        DiagnosticsConstants.killSwitchUnavailableError =>
+          ConnectionError.killSwitchUnavailable,
         DiagnosticsConstants.channelsExhaustedError =>
           ConnectionError.channelsExhausted,
         _ => null,

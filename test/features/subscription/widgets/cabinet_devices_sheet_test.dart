@@ -17,7 +17,7 @@ Response<String> _resp(int status, Object body) => Response<String>(
 void main() {
   const subUrl = 'https://sub.myvpn.example/sub/tok_ABCDEFGH12345678';
   final config = CabinetApiConfig.fromJson({
-    'base_url': 'https://api.myvpn.example/cabinet/v1',
+    'base_url': 'https://sub.myvpn.example/cabinet/v1',
     'capabilities': [
       'devices.list',
       'devices.rename',

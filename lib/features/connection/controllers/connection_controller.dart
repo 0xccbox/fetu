@@ -17,7 +17,7 @@ import '../services/vpn_connection_service.dart';
 /// Подписывается на обновления метрик и пробрасывает их в виджеты.
 class ConnectionController extends ChangeNotifier {
   final VpnConnectionService _service;
-
+  final Future<bool> Function()? _handleLockedDisconnect;
   Timer? _metricsPollingTimer;
   StreamSubscription<ConnectionState>? _stateSubscription;
   StreamSubscription<String>? _coreErrorSubscription;
@@ -37,7 +37,10 @@ class ConnectionController extends ChangeNotifier {
   final _nodeChangeController = StreamController<ServerNode>.broadcast();
 
   /// Создаёт контроллер для сервиса подключения.
-  ConnectionController(this._service) {
+  ConnectionController(
+    this._service, {
+    Future<bool> Function()? handleLockedDisconnect,
+  }) : _handleLockedDisconnect = handleLockedDisconnect {
     _stateSubscription = _service.stateStream.listen(_handleServiceState);
     _coreErrorSubscription = _service.coreErrorStream.listen(_handleCoreError);
     if (_service.currentState == ConnectionState.error) {
@@ -272,7 +275,7 @@ class ConnectionController extends ChangeNotifier {
       await _service.disconnect();
       notifyListeners();
     } catch (e) {
-      _recordFailure('Не удалось отключиться: $e', e, 'disconnect failed');
+      _recordFailure('Не удалось отключиться', e, 'disconnect failed');
       _errorCode = ConnectionError.disconnectFailed;
       notifyListeners();
       rethrow;
@@ -383,6 +386,17 @@ class ConnectionController extends ChangeNotifier {
     if (!_nodeChangeController.isClosed) _nodeChangeController.add(node);
   }
 
+  /// Выполняет ручное отключение, учитывая блокировку на уровне Android.
+  Future<bool> disconnectFromUser() async {
+    if (await _handleLockedDisconnect?.call() ?? false) return false;
+    try {
+      await disconnect();
+      return true;
+    } catch (_) {
+      return false; // Ошибка уже доступна интерфейсу через errorCode.
+    }
+  }
+
   /// Переключает VPN из UI, передавая [origin] при новом подключении.
   Future<void> toggle({
     ServerNode Function()? resolveNode,
@@ -394,11 +408,7 @@ class ConnectionController extends ChangeNotifier {
   }) async {
     if (state.isTransitioning || _switching) return;
     if (state.isActive) {
-      try {
-        await disconnect();
-      } catch (_) {
-        // disconnect уже выставил локализуемый код ошибки.
-      }
+      await disconnectFromUser();
     } else if (resolveNode != null) {
       await connectFromSelection(
         resolveNode,

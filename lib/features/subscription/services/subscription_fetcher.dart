@@ -1,4 +1,4 @@
-/// Отказоустойчивый HTTP-загрузчик подписок с повторами, зеркалами и `New-Domain`.
+/// Отказоустойчивый HTTP-загрузчик подписок с повторами и зеркалами.
 ///
 /// Использует общий пул соединений [HttpConnectionPool] (AGENTS.md, правило 3).
 library;
@@ -9,11 +9,13 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/constants/network_constants.dart';
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/network/bounded_body_reader.dart';
 import '../../../core/network/http_connection_pool.dart';
 import '../services/panel_headers_mapper.dart';
-import '../services/vpn_subscription_url.dart';
+import 'subscription_url_policy.dart';
+import 'vpn_subscription_url.dart';
 
 /// Причина сбоя HTTP-загрузки подписки.
 enum SubscriptionFetchErrorKind {
@@ -53,7 +55,6 @@ class SubscriptionFetchResult {
     required this.body,
     required this.resolvedUrl,
     this.fallbackUrls = const <String>[],
-    this.newDomainUrl,
     this.profileUpdateIntervalSeconds,
     this.panelHeaders = const <String, String>{},
   });
@@ -66,9 +67,6 @@ class SubscriptionFetchResult {
 
   /// Запасной URL из заголовка `Fallback-Url`, если передан и валиден.
   final List<String> fallbackUrls;
-
-  /// Новый URL при миграции домена из заголовка `New-Domain`.
-  final String? newDomainUrl;
 
   /// Интервал обновления из HTTP-заголовка `Profile-Update-Interval` (в секундах).
   final int? profileUpdateIntervalSeconds;
@@ -83,8 +81,7 @@ typedef SubscriptionHttpGet = Future<Response<String>> Function(
   Options options,
 );
 
-/// Загрузчик подписок с повторами, поддержкой `Fallback-Url`, `New-Domain`
-/// и `Retry-After`.
+/// Загрузчик подписок с повторами, зеркалами и переходами внутри HTTPS-источника.
 class SubscriptionHttpFetcher {
   /// Создаёт загрузчик.
   SubscriptionHttpFetcher({
@@ -151,19 +148,20 @@ class SubscriptionHttpFetcher {
       _fetchSingleUrlWithRetries(String url) async {
     SubscriptionFetchException? lastError;
     final extraHeaders = await _loadHeaders();
+    final options = Options(
+      headers: extraHeaders,
+      responseType: ResponseType.plain,
+      followRedirects: false,
+      maxRedirects: 0,
+      connectTimeout: SubscriptionConstants.httpConnectTimeout,
+      receiveTimeout: SubscriptionConstants.httpTimeout,
+      sendTimeout: SubscriptionConstants.httpTimeout,
+      validateStatus: (_) => true,
+    );
     for (var attempt = 1; attempt <= _maxAttemptsPerUrl; attempt++) {
       try {
-        final response = await _httpGet(
-          url,
-          Options(
-            headers: extraHeaders,
-            responseType: ResponseType.plain,
-            connectTimeout: SubscriptionConstants.httpConnectTimeout,
-            receiveTimeout: SubscriptionConstants.httpTimeout,
-            sendTimeout: SubscriptionConstants.httpTimeout,
-            validateStatus: (_) => true,
-          ),
-        );
+        final (response, resolvedUrl) =
+            await _getFollowingRedirects(url, options);
         final status = response.statusCode ?? 0;
         if (status >= 200 && status < 300) {
           final body = response.data ?? '';
@@ -179,7 +177,7 @@ class SubscriptionHttpFetcher {
             return (result: null, error: lastError);
           }
           return (
-            result: _parseSuccess(url, body, response.headers),
+            result: _parseSuccess(resolvedUrl, body, response.headers),
             error: null,
           );
         }
@@ -207,18 +205,59 @@ class SubscriptionHttpFetcher {
     );
   }
 
+  Future<(Response<String>, String)> _getFollowingRedirects(
+    String url,
+    Options options,
+  ) async {
+    var current = Uri.parse(url).removeFragment();
+    final visited = {current};
+    for (var hops = 0;; hops++) {
+      final response = await _httpGet(current.toString(), options);
+      if (hops >= NetworkConstants.maxRedirects) {
+        return (response, current.toString());
+      }
+      final target = _redirectTarget(current, response);
+      if (target == null || !visited.add(target)) {
+        return (response, current.toString());
+      }
+      current = target;
+    }
+  }
+
+  static Uri? _redirectTarget(Uri source, Response<String> response) {
+    const redirectStatuses = {301, 302, 303, 307, 308};
+    if (!source.isScheme('https') ||
+        !redirectStatuses.contains(response.statusCode)) {
+      return null;
+    }
+    final location = response.headers['location']?.singleOrNull?.trim();
+    if (location == null || location.isEmpty) return null;
+    try {
+      final target = SubscriptionUrlPolicy.parse(
+        source.resolve(location).removeFragment().toString(),
+        allowHttpInDebug: false,
+      );
+      return target?.origin == source.origin ? target : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   SubscriptionFetchResult _parseSuccess(
     String url,
     String body,
     Headers headers,
   ) {
-    final fallbackHeader = headers.value('fallback-url');
-    final validatedFallback = _sanitizeCandidateUrl(
-      fallbackHeader,
+    final fallbackHeader = headers['fallback-url']?.singleOrNull;
+    final fallback = SubscriptionUrlPolicy.parse(
+      VpnSubscriptionUrl.sanitizeUrl(fallbackHeader ?? ''),
       allowHttpInDebug: false,
     );
-    final newDomainHeader = headers.value('new-domain');
-    final newDomainUrl = _applyNewDomain(url, newDomainHeader);
+    final source = SubscriptionUrlPolicy.parse(url);
+    final validatedFallback =
+        fallback != null && fallback.origin == source?.origin
+            ? fallback.toString()
+            : null;
     final profileUpdateSeconds = _parseProfileUpdateInterval(
       headers.value('profile-update-interval'),
     );
@@ -228,7 +267,6 @@ class SubscriptionHttpFetcher {
       fallbackUrls: validatedFallback == null || validatedFallback == url
           ? const <String>[]
           : <String>[validatedFallback],
-      newDomainUrl: newDomainUrl,
       profileUpdateIntervalSeconds: profileUpdateSeconds,
       panelHeaders: _panelHeaders(headers),
     );
@@ -285,30 +323,11 @@ class SubscriptionHttpFetcher {
   }) {
     if (raw == null) return null;
     final clean = VpnSubscriptionUrl.sanitizeUrl(raw);
-    if (clean.isEmpty) return null;
-    final uri = Uri.tryParse(clean);
-    if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
-    if (uri.userInfo.isNotEmpty) return null;
-    final isAllowedScheme = uri.isScheme('https') ||
-        (allowHttpInDebug && kDebugMode && uri.isScheme('http'));
-    return isAllowedScheme ? clean : null;
-  }
-
-  static String? _applyNewDomain(String currentUrl, String? rawDomain) {
-    final domain = rawDomain?.trim();
-    if (domain == null ||
-        domain.isEmpty ||
-        domain.length > 253 ||
-        domain.contains(RegExp(r'[/:?#@\s]'))) {
-      return null;
-    }
-    final uri = Uri.tryParse(currentUrl);
-    if (uri == null ||
-        uri.host.isEmpty ||
-        uri.host.toLowerCase() == domain.toLowerCase()) {
-      return null;
-    }
-    return uri.replace(host: domain).toString();
+    final uri = SubscriptionUrlPolicy.parse(
+      clean,
+      allowHttpInDebug: allowHttpInDebug,
+    );
+    return uri == null ? null : clean;
   }
 
   static Duration? _parseRetryAfter(Headers headers) {
@@ -394,11 +413,22 @@ class SubscriptionHttpFetcher {
     String url,
     Options options,
   ) async {
+    final cancel = CancelToken();
     final response = await HttpConnectionPool.instance.client.get<ResponseBody>(
       url,
+      cancelToken: cancel,
       options: options.copyWith(responseType: ResponseType.stream),
     );
     final body = response.data;
+    final status = response.statusCode ?? 0;
+    if (body != null && (status < 200 || status >= 300)) {
+      cancel.cancel();
+      return Response<String>(
+        requestOptions: response.requestOptions,
+        statusCode: status,
+        headers: response.headers,
+      );
+    }
     try {
       final bytes = body == null
           ? Uint8List(0)
@@ -413,6 +443,7 @@ class SubscriptionHttpFetcher {
         data: utf8.decode(bytes, allowMalformed: true),
       );
     } on ResponseTooLargeException {
+      cancel.cancel();
       // Слишком большой ответ — сетевая ошибка без повторов.
       throw DioException(
         requestOptions: response.requestOptions,

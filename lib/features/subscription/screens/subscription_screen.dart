@@ -1,6 +1,6 @@
+import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../design_system/components/focus_highlight_box.dart';
@@ -15,6 +15,7 @@ import '../models/subscription.dart';
 import '../services/cabinet_api_client.dart';
 import '../services/cabinet_dashboard_resolver.dart';
 import '../services/cabinet_dashboard_tidy.dart';
+import '../services/subscription_url_policy.dart';
 import '../widgets/dashboard/cabinet_devices_sheet.dart';
 import '../widgets/dashboard/cabinet_link_flow.dart';
 import '../widgets/dashboard/dashboard_message_card.dart';
@@ -62,7 +63,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     final client = CabinetApiClient.create(
       config: api,
       subscriptionUrl: controller.subscriptionUrl,
-      fallbackUrls: controller.fallbackUrls,
     );
     if (client == null || api == null) {
       _showMessage(
@@ -99,8 +99,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   Future<void> _copyValue(BuildContext context, String value) async {
     final l10n = AppLocalizations.of(context)!;
-    await Clipboard.setData(ClipboardData(text: value));
-    if (context.mounted) _showMessage(context, l10n.subCopied(value));
+    await copySensitiveText(value);
+    if (context.mounted) {
+      _showMessage(
+        context,
+        SubscriptionUrlPolicy.isSecureHttps(value)
+            ? l10n.subLinkCopiedSafely
+            : l10n.subCopiedSafely,
+      );
+    }
   }
 
   @override

@@ -52,15 +52,24 @@ void main() {
 
       // В Hive/storage не должно быть base64 поля data.
       final rawMeta = await storage.read(
-        key: RuleSetCacheManager.storageKeyFor('geo-ru'),
+        key: RuleSetCacheManager.storageKeyFor(
+          RuleSetCacheManager.cacheKeyFor(
+            'geo-ru',
+            Uri.parse('https://cdn.example/geo-ru.srs'),
+          ),
+        ),
       );
       final decodedMeta = jsonDecode(rawMeta!) as Map<String, dynamic>;
       expect(decodedMeta.containsKey('data'), isFalse);
-      expect(decodedMeta['file_path'], file.path);
+      expect(decodedMeta.containsKey('file_path'), isFalse);
+      expect(decodedMeta['on_disk'], isTrue);
       expect(decodedMeta['size_bytes'], bytes.length);
 
       // Повторное чтение с диска валидирует sha256.
-      final cached = await manager.cachedSet('geo-ru');
+      final cached = await manager.cachedSet(
+        'geo-ru',
+        url: 'https://cdn.example/geo-ru.srs',
+      );
       expect(cached, isNotNull);
       expect(cached!.bytes, bytes);
       expect(cached.filePath, file.path);
@@ -82,7 +91,78 @@ void main() {
       final res = await manager.fetch(id: 'tamper', url: 'https://a/t.srs');
       await File(res.ruleSet!.filePath!).writeAsBytes([9, 9, 9]);
 
-      expect(await manager.cachedSet('tamper'), isNull);
+      expect(await manager.cachedSet('tamper', url: 'https://a/t.srs'), isNull);
+    });
+
+    test('кэш игнорирует путь из метаданных и не читает посторонний файл',
+        () async {
+      const url = 'https://cdn.example/r.srs';
+      const id = 'local';
+      final bytes = Uint8List.fromList([4, 5, 6]);
+      final manager = RuleSetCacheManager(
+        storage: storage,
+        cacheDirProvider: () async => tempDir,
+        fetcher: (_, __) async =>
+            RuleSetDownload(statusCode: 200, bytes: bytes),
+      );
+      final result = await manager.fetch(id: id, url: url);
+      final cacheKey =
+          RuleSetCacheManager.storageKeyFor(result.ruleSet!.cacheKey);
+      final expectedFile = File(result.ruleSet!.filePath!);
+      final outside =
+          await File('${tempDir.path}${Platform.pathSeparator}unrelated.bin')
+              .writeAsBytes(bytes);
+      final metadata = jsonDecode((await storage.read(key: cacheKey))!)
+          as Map<String, dynamic>;
+      metadata['file_path'] = outside.path;
+      await storage.write(key: cacheKey, value: jsonEncode(metadata));
+      expect(
+        (await manager.cachedSet(id, url: url))?.filePath,
+        expectedFile.path,
+      );
+      await expectedFile.delete();
+      expect(await manager.cachedSet(id, url: url), isNull);
+      await manager.invalidate(id, url: url);
+      expect(await outside.exists(), isTrue);
+    });
+
+    test('старый кэш переносится только по хешу из подписки, без старого ETag',
+        () async {
+      const id = 'legacy';
+      const url = 'https://cdn.example/legacy.srs';
+      final bytes = Uint8List.fromList([4, 8, 12]);
+      final hash = crypto.sha256.convert(bytes).toString();
+      final path = '${tempDir.path}${Platform.pathSeparator}$id.srs';
+      final file = await File(path).writeAsBytes(bytes);
+      await storage.write(
+        key: RuleSetCacheManager.storageKeyFor(id),
+        value: jsonEncode({
+          'file_path': '$path.untrusted',
+          'etag': 'legacy-tag',
+          'sha256': hash,
+        }),
+      );
+      final manager = RuleSetCacheManager(
+        storage: storage,
+        cacheDirProvider: () async => tempDir,
+        fetcher: (_, etag) async {
+          expect(etag, isNull);
+          return null;
+        },
+      );
+      expect(
+        (await manager.fetch(id: id, url: url)).status,
+        RuleSetFetchStatus.failed,
+      );
+      final mismatch =
+          await manager.fetch(id: id, url: url, expectedSha256: '0' * 64);
+      expect(mismatch.status, RuleSetFetchStatus.failed);
+      final migrated =
+          await manager.fetch(id: id, url: url, expectedSha256: hash);
+      expect(migrated.status, RuleSetFetchStatus.lkgFallback);
+      expect(migrated.ruleSet!.bytes, bytes);
+      expect(migrated.ruleSet!.filePath, isNot(file.path));
+      expect(await file.exists(), isTrue);
     });
 
     test('перебирает backupUrls при отказе/блокировке основного зеркала',
@@ -172,9 +252,9 @@ void main() {
       final file = File(res.ruleSet!.filePath!);
       expect(file.existsSync(), isTrue);
 
-      await manager.invalidate('drop');
+      await manager.invalidate('drop', url: 'https://cdn/d.srs');
       expect(file.existsSync(), isFalse);
-      expect(await manager.cachedSet('drop'), isNull);
+      expect(await manager.cachedSet('drop', url: 'https://cdn/d.srs'), isNull);
     });
   });
 }

@@ -24,6 +24,7 @@ import '../services/subscription_load_pipeline.dart';
 import '../services/subscription_parser.dart';
 import '../services/subscription_storage_codec.dart';
 import '../services/subscription_updater.dart';
+import '../services/subscription_url_policy.dart';
 import '../services/vpn_subscription_url.dart';
 import 'subscription_routing.dart';
 
@@ -44,6 +45,7 @@ class SubscriptionController extends ChangeNotifier {
     VoidCallback? onRuleSetsUpdated,
     SubscriptionUpdater? updater,
     bool enableAutoUpdate = false,
+    bool Function()? canAutoUpdate,
     SubscriptionAutoUpdateInterval autoUpdatePreference =
         SubscriptionAutoUpdateInterval.auto,
     DateTime Function()? clock,
@@ -66,7 +68,10 @@ class SubscriptionController extends ChangeNotifier {
             (enableAutoUpdate ? SubscriptionUpdater(clock: clock) : null) {
     _updater?.bindRefreshHandler(
       _runScheduledRefresh,
-      isBusy: () => _isLoading || (_restoreFailed && !_sessionOnly),
+      isBusy: () =>
+          _isLoading ||
+          (_restoreFailed && !_sessionOnly) ||
+          canAutoUpdate?.call() == false,
     );
   }
 
@@ -157,11 +162,9 @@ class SubscriptionController extends ChangeNotifier {
     for (final raw in [
       _subscriptionUrl,
       ..._fallbackUrls,
-      _subscription?.update?.url,
-      ...?_subscription?.update?.fallbackUrls,
     ]) {
       if (raw == null || raw.isEmpty) continue;
-      final host = Uri.tryParse(raw)?.host.trim().toLowerCase();
+      final host = SubscriptionUrlPolicy.parse(raw)?.host;
       if (host != null && host.isNotEmpty && seen.add(host)) {
         hosts.add(host);
       }
@@ -242,7 +245,7 @@ class SubscriptionController extends ChangeNotifier {
       _subscription = parsed;
       _fallbackUrls = SubscriptionStorageCodec.sanitizeUrls(
         [...record.fallbackUrls, ...?parsed.update?.fallbackUrls],
-        exclude: _subscriptionUrl,
+        subscriptionUrl: _subscriptionUrl,
       );
       _lastUpdatedAt = record.lastUpdatedAt;
       _headerIntervalSeconds = record.headerIntervalSeconds;
@@ -318,7 +321,7 @@ class SubscriptionController extends ChangeNotifier {
     _subscriptionUrl = url;
     final fallbacks = SubscriptionStorageCodec.sanitizeUrls(
       [..._fallbackUrls, ...?_subscription?.update?.fallbackUrls],
-      exclude: url,
+      subscriptionUrl: url,
     );
     await _load(
       url: url,
@@ -448,8 +451,8 @@ class SubscriptionController extends ChangeNotifier {
         lastUpdatedAt: _lastUpdatedAt,
         headerIntervalSeconds: _headerIntervalSeconds,
       );
-    } catch (e) {
-      _errorMessage = 'Не удалось сохранить подписку: $e';
+    } catch (_) {
+      _errorMessage = 'Не удалось сохранить подписку';
       _errorCode = SubscriptionError.saveFailed;
     }
   }

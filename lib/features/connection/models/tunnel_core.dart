@@ -75,7 +75,7 @@ enum TunnelCore {
     ),
   ),
 
-  /// shoes — второе ядро только для Android, включается флагом разработчика.
+  /// shoes доступен в Android-сборке и на поддерживаемых desktop-службах.
   ///
   /// Возможности сверены с исходниками v0.3.8 (см. план и `docs/reference/`):
   /// нет reload в FFI, нет uTLS-отпечатка и TLS-фрагментации, нет AmneziaWG
@@ -92,27 +92,42 @@ enum TunnelCore {
       supportsBrowserFingerprint: false,
       supportsTlsFragmentation: false,
     ),
+    desktopCapabilities: TunnelCoreCapabilities(
+      protocols: _shoesProtocols,
+      dnsSchemes: {'https', 'tls'},
+      supportsHotReload: false,
+      supportsTrafficStats: true,
+      supportsPerAppRules: false,
+      supportsBrowserFingerprint: false,
+      supportsTlsFragmentation: false,
+    ),
   );
 
-  const TunnelCore({required this.capabilities});
+  const TunnelCore({
+    required TunnelCoreCapabilities capabilities,
+    TunnelCoreCapabilities? desktopCapabilities,
+  })  : _capabilities = capabilities,
+        _desktopCapabilities = desktopCapabilities;
 
-  /// Возможности ядра.
-  final TunnelCoreCapabilities capabilities;
+  final TunnelCoreCapabilities _capabilities;
+  final TunnelCoreCapabilities? _desktopCapabilities;
 
-  /// Имя `--dart-define`, которым разработчик включает второе ядро.
-  ///
-  /// Одно и то же значение включает и Gradle (`fetu.shoesCore`), и Dart:
-  /// пока оно не задано, `libshoes.so` нет в APK и переключатель скрыт.
-  static const String buildFlagKey = 'FETU_TUNNEL_CORE';
+  /// Возможности ядра на текущей платформе.
+  TunnelCoreCapabilities get capabilities => isShoesDesktopPlatform
+      ? _desktopCapabilities ?? _capabilities
+      : _capabilities;
 
-  /// Значение флага сборки (`''`, если не задан).
-  static const String buildFlag = String.fromEnvironment(buildFlagKey);
-
-  /// Допускает ли сборка проверку второго ядра на Android.
-  static bool get isSwitchable =>
+  /// Платформы, на которых канал может подтвердить доступность shoes.
+  static bool get isSupportedPlatform =>
       !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android &&
-      buildFlag.trim().toLowerCase() == 'shoes';
+      (defaultTargetPlatform == TargetPlatform.android ||
+          isShoesDesktopPlatform);
+
+  /// На Windows и Linux shoes запускает системная служба.
+  static bool get isShoesDesktopPlatform =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux);
 
   /// Ядро по имени (регистр и `-`/`_` не важны) или `null`, если имя незнакомо.
   ///

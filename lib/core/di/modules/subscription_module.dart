@@ -4,6 +4,7 @@ import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/network/device_identity.dart';
 import 'package:fetu/core/platform/deep_link_channel.dart';
+import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/secure_subscription_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
@@ -49,6 +50,8 @@ Future<void> registerSubscriptionServices({
   // колбэк создаётся раньше, чем сам контроллер, поэтому читает её лениво.
   SubscriptionController? primaryRef;
   final settingsController = sl<SettingsController>();
+  final disclosures = sl<DataDisclosurePreferences>();
+  bool canAutoUpdate() => disclosures.isAccepted(DataDisclosure.subscription);
   final subscriptionController = SubscriptionController(
     storage: SecureSubscriptionStorage(
       secure: secureStorage,
@@ -59,6 +62,7 @@ Future<void> registerSubscriptionServices({
     ruleSetCacheManager: sl<RuleSetCacheManager>(),
     onRuleSetsUpdated: () => ProviderRouting.reloadIfActive(primaryRef),
     enableAutoUpdate: true,
+    canAutoUpdate: canAutoUpdate,
     autoUpdatePreference: settingsController.subscriptionAutoUpdate,
   );
   primaryRef = subscriptionController;
@@ -87,6 +91,7 @@ Future<void> registerSubscriptionServices({
         ruleSetCacheManager: sl<RuleSetCacheManager>(),
         onRuleSetsUpdated: () => ProviderRouting.reloadIfActive(self),
         enableAutoUpdate: true,
+        canAutoUpdate: canAutoUpdate,
         autoUpdatePreference: settingsController.subscriptionAutoUpdate,
         storageKey: key,
       );

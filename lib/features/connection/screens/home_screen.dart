@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/app/data_disclosure_dialog.dart';
 import '../../../core/di/sl.dart';
 import '../../../core/platform/android_shell_channel.dart';
 
@@ -64,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
         shell: sl<AndroidShellChannel>(),
         selection: _selection,
         providers: context.read<ProvidersController>(),
+        confirmConnection: () => confirmAndroidVpnDisclosure(context),
       );
       unawaited(_quickActions!.start());
     }
@@ -92,7 +94,8 @@ class _HomeScreenState extends State<HomeScreen> {
     _firstServer.requestFocus();
   }
 
-  void _refreshProviders(ProvidersController providers) {
+  Future<void> _refreshProviders(ProvidersController providers) async {
+    if (!await confirmSubscriptionDataDisclosure(context) || !mounted) return;
     for (final c in providers.all) {
       if (c.subscriptionUrl != null && !c.isLoading) {
         unawaited(c.refresh());
@@ -164,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _RefreshHomeIntent: CallbackAction<_RefreshHomeIntent>(
             onInvoke: (_) {
               if (ModalRoute.of(context)?.isCurrent != true) return null;
-              _refreshProviders(providers);
+              unawaited(_refreshProviders(providers));
               return null;
             },
           ),

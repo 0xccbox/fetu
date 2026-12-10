@@ -45,6 +45,21 @@ class SystemLockdownController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Проверяет, блокирует ли Android подключения без Fetu в текущем профиле.
+  Future<bool> isLockdownEnabled() async {
+    await refresh();
+    return _state?.lockdown == true;
+  }
+
+  /// Переносит отключение в системные настройки, пока Android блокирует сеть без VPN.
+  Future<bool> handleLockedDisconnect() async {
+    await refresh();
+    final state = _state;
+    if (state == null || !state.alwaysOn || !state.lockdown) return false;
+    await openSettings();
+    return true;
+  }
+
   /// Открывает системные настройки VPN; `false` — не удалось.
   Future<bool> openSettings() async =>
       await _channel?.openVpnSettings() ?? false;

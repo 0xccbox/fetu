@@ -76,7 +76,8 @@ class HomeProtectionBanner extends StatelessWidget {
               title: l10n.killSwitchBannerTitle,
               subtitle: l10n.killSwitchBannerSubtitle,
               actionLabel: l10n.killSwitchBannerUnlockAction,
-              onAction: () => context.read<ConnectionController>().disconnect(),
+              onAction: () =>
+                  context.read<ConnectionController>().disconnectFromUser(),
             ),
           if ((showMismatch || showGenericKillSwitch) && showCaptive)
             const SizedBox(height: 8),
@@ -114,10 +115,14 @@ class HomeProtectionBanner extends StatelessWidget {
       icon: Icons.login_rounded,
       tint: warningTint,
       title: title,
-      subtitle: captive.requiresExplicitConsent
-          ? l10n.captiveBannerSubtitleKillSwitch
-          : l10n.captiveBannerSubtitleNeedPause,
-      actionLabel: l10n.captiveBannerActionPause,
+      subtitle: captive.systemLockdownBlocksLogin
+          ? l10n.captiveBannerSubtitleSystemLockdown
+          : captive.requiresExplicitConsent
+              ? l10n.captiveBannerSubtitleKillSwitch
+              : l10n.captiveBannerSubtitleNeedPause,
+      actionLabel: captive.systemLockdownBlocksLogin
+          ? l10n.captiveBannerActionVpnSettings
+          : l10n.captiveBannerActionPause,
       onAction: () => captive.pauseVpnForLogin(),
       secondaryLabel: l10n.captiveBannerDismiss,
       onSecondary: captive.dismiss,

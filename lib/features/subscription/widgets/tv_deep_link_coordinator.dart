@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 
+import 'package:fetu/core/constants/subscription_constants.dart';
 import 'package:fetu/core/platform/deep_link_channel.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +31,7 @@ class TvDeepLinkCoordinator {
   StreamSubscription<String>? _subscription;
   bool _disposed = false;
   bool _openingSheet = false;
+  final Stopwatch _importCooldown = Stopwatch();
 
   /// Начинает слушать входящие deep-link ссылки и проверяет холодный старт.
   Future<void> start() async {
@@ -46,7 +48,15 @@ class TvDeepLinkCoordinator {
     final endpoint = TvShareEndpoint.tryParse(rawUri);
     if (endpoint == null) {
       final importUrl = SubscriptionImportLink.tryParse(rawUri);
-      if (importUrl != null) await _handleImport(importUrl);
+      if (importUrl != null &&
+          (!_importCooldown.isRunning ||
+              _importCooldown.elapsed >=
+                  SubscriptionConstants.importLinkCooldown)) {
+        _importCooldown
+          ..reset()
+          ..start();
+        await _handleImport(importUrl);
+      }
       return;
     }
 
@@ -80,8 +90,9 @@ class TvDeepLinkCoordinator {
       final confirmed =
           await showSubscriptionImportDialog(navContext, url: url);
       if (!confirmed || _disposed || !navContext.mounted) return;
-      final error = await submitSubscriptionUrlFlow(navContext, url);
-      if (_disposed || !navContext.mounted) return;
+      final (submitted: submitted, error: error) =
+          await submitSubscriptionUrl(navContext, url);
+      if (!submitted || _disposed || !navContext.mounted) return;
       final messenger = ScaffoldMessenger.maybeOf(navContext);
       final l10n = AppLocalizations.of(navContext);
       if (messenger == null || l10n == null) return;
@@ -108,6 +119,7 @@ class TvDeepLinkCoordinator {
   /// Останавливает прослушивание ссылок.
   Future<void> dispose() async {
     _disposed = true;
+    _importCooldown.stop();
     await _subscription?.cancel();
   }
 }

@@ -19,6 +19,13 @@ class AboutUpdateSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    if (AppConstants.playBuild) {
+      return PopoverTile.action(
+        icon: Icons.system_update_outlined,
+        title: l10n.settingsUpdateOpenPlay,
+        onTap: () => openExternalHttps(AppConstants.playStoreUrl),
+      );
+    }
     final brightness = Theme.of(context).brightness;
     final brand = AppColors.brandFor(brightness);
     final errorColor = AppColors.errorFor(brightness);

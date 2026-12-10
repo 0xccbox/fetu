@@ -1,10 +1,13 @@
 /// Клиент локального Clash API работающего `sing-box.exe`.
 library;
 
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 
 import '../../constants/windows_core_constants.dart';
 import '../../network/http_connection_pool.dart';
+import '../service/windows_service_identity.dart';
 
 /// Накопленные счётчики трафика ядра.
 class ClashTotals {
@@ -25,6 +28,7 @@ class ClashApiClient {
   final int port;
   final String _secret;
   final Dio _dio;
+  int? _corePid;
 
   /// [port] — loopback-порт, [secret] — токен; [dio] — для тестов.
   ClashApiClient({required this.port, required String secret, Dio? dio})
@@ -34,7 +38,17 @@ class ClashApiClient {
   Uri _uri(String path) =>
       Uri.parse('http://${WindowsCoreConstants.clashHost}:$port$path');
 
+  /// Associates the temporary control endpoint with its launched process.
+  void bindToProcess(int pid) => _corePid = pid;
+
+  bool get _isTrustedListener {
+    final pid = _corePid;
+    return !Platform.isWindows ||
+        (pid != null && windowsProcessOwnsLoopbackListener(port, pid));
+  }
+
   Options get _options => Options(
+        followRedirects: false,
         headers: {'Authorization': 'Bearer $_secret'},
         sendTimeout: WindowsCoreConstants.readyRequestTimeout,
         receiveTimeout: WindowsCoreConstants.readyRequestTimeout,
@@ -43,11 +57,15 @@ class ClashApiClient {
   /// Отвечает ли ядро на запросы.
   Future<bool> isReady() async {
     try {
+      if (!_isTrustedListener) return false;
       final response = await _dio.getUri<Object?>(
         _uri('/version'),
         options: _options,
       );
-      return response.statusCode == 200;
+      final reply = response.data;
+      return response.statusCode == 200 &&
+          reply is Map<Object?, Object?> &&
+          reply['version'] is String;
     } on DioException {
       return false;
     }
@@ -56,6 +74,7 @@ class ClashApiClient {
   /// Текущие суммарные счётчики трафика или `null`, если ядро недоступно.
   Future<ClashTotals?> fetchTotals() async {
     try {
+      if (!_isTrustedListener) return null;
       final response = await _dio.getUri<Object?>(
         _uri('/connections'),
         options: _options,
@@ -74,6 +93,7 @@ class ClashApiClient {
   /// Закрывает зависшие соединения и сбрасывает сетевой стек ядра (после сна ОС).
   Future<bool> resetConnections() async {
     try {
+      if (!_isTrustedListener) return false;
       final response = await _dio.deleteUri<Object?>(
         _uri('/connections'),
         options: _options,

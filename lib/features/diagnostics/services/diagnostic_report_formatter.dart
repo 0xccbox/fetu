@@ -144,19 +144,10 @@ abstract final class DiagnosticReportFormatter {
     AppLocalizations l10n,
     DiagnosticSnapshot s,
   ) {
-    final provider = s.providerName?.trim();
-    if (provider == null) return l10n.reportLineNoSubscription;
-
-    final nodes = s.subscriptionNodeCount ?? 0;
-    final expires = s.subscriptionExpiresAt;
-    final header = provider.isEmpty
-        ? l10n.reportLineSubscriptionNodesOnly(nodes)
-        : l10n.reportLineSubscription(provider, nodes);
-    return [
-      header,
-      if (expires != null)
-        l10n.reportLineSubscriptionExpires(_formatDateTime(expires)),
-    ].join('\n');
+    final nodes = s.subscriptionNodeCount;
+    return nodes == null
+        ? l10n.reportLineNoSubscription
+        : l10n.reportLineSubscriptionNodesOnly(nodes);
   }
 
   static String _formatDateTime(DateTime dateTime) {

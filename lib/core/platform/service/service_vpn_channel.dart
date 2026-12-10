@@ -31,9 +31,8 @@ abstract final class ServiceErrorCodes {
 
 /// VPN-канал через системную службу: приложению не нужны права администратора.
 ///
-/// Конфигурация уходит в службу по loopback-HTTP с токеном и попадает в ядро
-/// через stdin (правило 33). `reloadConfig` — быстрая замена ядра внутри
-/// мьютекса службы; статус `disconnected` при этом не публикуется.
+/// Конфигурация передаётся в память ядра через loopback-HTTP с токеном.
+/// Служба меняет профиль внутри мьютекса и сохраняет статус подключения.
 class ServiceVpnChannel implements VpnMethodChannel {
   final ServiceEndpoint? Function() _readEndpoint;
   final Dio _dio;
@@ -61,7 +60,7 @@ class ServiceVpnChannel implements VpnMethodChannel {
   bool _serviceReachable = false;
   bool _killSwitchSupported = false;
   bool _suspended = false;
-  String? _lastGoodConfig;
+  ({String config, String coreName})? _lastGoodSession;
   Future<void> _operationChain = Future<void>.value();
 
   /// Создаёт канал; параметры нужны только для тестов.
@@ -89,11 +88,19 @@ class ServiceVpnChannel implements VpnMethodChannel {
   @override
   Future<bool> isVpnAvailable() async {
     final reply = await _tryRequest('GET', ServiceConstants.pingPath);
-    _serviceReachable = reply != null && reply['core'] == true;
+    _serviceReachable = reply?['core'] == true || _hasShoes(reply?['cores']);
     final ksRaw = reply?['killSwitchSupported'];
     _killSwitchSupported = ksRaw is bool ? ksRaw : Platform.isWindows;
     return _serviceReachable;
   }
+
+  /// Проверяет, объявляет ли установленная служба рабочий модуль shoes.
+  Future<bool> isShoesAvailable() async {
+    final reply = await _tryRequest('GET', ServiceConstants.pingPath);
+    return _hasShoes(reply?['cores']);
+  }
+
+  static bool _hasShoes(Object? raw) => raw is List && raw.contains('shoes');
 
   /// Права администратора не нужны: достаточно, чтобы служба была доступна.
   @override
@@ -109,7 +116,7 @@ class ServiceVpnChannel implements VpnMethodChannel {
     List<String> includePackages = const <String>[],
     List<String> excludePackages = const <String>[],
   }) async {
-    _validateJson(configJson);
+    _validateJson(configJson, coreName);
     await _exclusive(() async {
       if (killSwitchEnabled != null) _killSwitchEnabled = killSwitchEnabled;
       _snapshotTracker.resetAll();
@@ -118,13 +125,13 @@ class ServiceVpnChannel implements VpnMethodChannel {
         await _post(
           ServiceConstants.connectPath,
           configJson,
-          killSwitch: _killSwitchEnabled,
+          coreName: coreName,
         );
       } on Object {
         _setStatus(NativeVpnStatus.error);
         rethrow;
       }
-      _lastGoodConfig = configJson;
+      _lastGoodSession = (config: configJson, coreName: coreName);
       _setStatus(NativeVpnStatus.connected);
       _startMonitoring();
     });
@@ -134,7 +141,7 @@ class ServiceVpnChannel implements VpnMethodChannel {
   Future<void> disconnect() => _exclusive(() async {
         _setStatus(NativeVpnStatus.disconnecting);
         _stopMonitoring();
-        _lastGoodConfig = null;
+        _lastGoodSession = null;
         try {
           await _post(ServiceConstants.disconnectPath, null);
         } on VpnChannelException catch (e) {
@@ -152,35 +159,38 @@ class ServiceVpnChannel implements VpnMethodChannel {
     List<String> includePackages = const <String>[],
     List<String> excludePackages = const <String>[],
   }) async {
-    _validateJson(configJson);
+    _validateJson(configJson, coreName);
     await _exclusive(() async {
       if (killSwitchEnabled != null) _killSwitchEnabled = killSwitchEnabled;
       try {
         await _post(
           ServiceConstants.reloadPath,
           configJson,
-          killSwitch: _killSwitchEnabled,
+          coreName: coreName,
         );
       } on VpnChannelException catch (e) {
-        if (e.code == 'NOT_CONNECTED') {
-          // Ядро упало, но WFP Kill Switch мог удержаться: восстанавливаемся через connect.
-          await _post(
-            ServiceConstants.connectPath,
-            configJson,
-            killSwitch: _killSwitchEnabled,
-          );
-        } else {
-          rethrow;
-        }
+        if (e.code != 'NOT_CONNECTED') rethrow;
+        // Ядро упало, но WFP Kill Switch мог удержаться: восстанавливаемся через connect.
+        await _post(
+          ServiceConstants.connectPath,
+          configJson,
+          coreName: coreName,
+        );
       }
-      _lastGoodConfig = configJson;
+      _lastGoodSession = (config: configJson, coreName: coreName);
       _setStatus(NativeVpnStatus.connected);
       _startMonitoring();
     });
   }
 
   @override
-  Future<String?> getActiveTunnelCore() async => null;
+  Future<String?> getActiveTunnelCore() async {
+    final coreName =
+        (await _tryRequest('GET', ServiceConstants.statePath))?['coreName'];
+    return coreName == 'shoes' || coreName == VpnMethodChannel.defaultCoreName
+        ? coreName as String
+        : null;
+  }
 
   @override
   Future<NativeVpnStatus> getStatus() async {
@@ -344,7 +354,7 @@ class ServiceVpnChannel implements VpnMethodChannel {
             return;
           }
         }
-        final fallback = _lastGoodConfig;
+        final fallback = _lastGoodSession;
         if (fallback == null) {
           _setStatus(NativeVpnStatus.error);
           return;
@@ -352,8 +362,8 @@ class ServiceVpnChannel implements VpnMethodChannel {
         try {
           await _post(
             ServiceConstants.connectPath,
-            fallback,
-            killSwitch: _killSwitchEnabled,
+            fallback.config,
+            coreName: fallback.coreName,
           );
           _setStatus(NativeVpnStatus.connected);
           _startMonitoring();
@@ -391,14 +401,21 @@ class ServiceVpnChannel implements VpnMethodChannel {
   Future<void> _post(
     String path,
     String? configJson, {
-    bool? killSwitch,
+    String coreName = VpnMethodChannel.defaultCoreName,
   }) async {
-    final reply = await _transport.postCommand(
-      path,
-      configJson,
-      killSwitch: killSwitch,
-      currentKillSwitchEnabled: _killSwitchEnabled,
-    );
+    final reply = coreName == 'shoes'
+        ? await _request(
+            'POST',
+            path,
+            body: '{"config":$configJson,"killSwitch":$_killSwitchEnabled,'
+                '"coreName":"shoes"}',
+          )
+        : await _transport.postCommand(
+            path,
+            configJson,
+            killSwitch: _killSwitchEnabled,
+            currentKillSwitchEnabled: _killSwitchEnabled,
+          );
     _syncFromReply(reply);
     final status = reply['status'];
     if (status is String) _status = NativeVpnStatus.fromString(status);
@@ -431,7 +448,18 @@ class ServiceVpnChannel implements VpnMethodChannel {
   }) =>
       _transport.request(method, path, body: body);
 
-  void _validateJson(String configJson) => _transport.validateJson(configJson);
+  void _validateJson(String configJson, String coreName) {
+    if (coreName != 'shoes') return _transport.validateJson(configJson);
+    try {
+      if (jsonDecode(configJson) is Map<String, dynamic>) return;
+    } on FormatException {
+      // Сообщение парсера может содержать часть профиля с секретами.
+    }
+    throw const VpnChannelException(
+      'Invalid JSON configuration for shoes',
+      code: ServiceErrorCodes.invalidConfig,
+    );
+  }
 
   void _startMonitoring() {
     if (_suspended) return;

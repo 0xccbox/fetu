@@ -15,32 +15,22 @@ void main() {
   runZonedGuarded<void>(
     () {
       WidgetsFlutterBinding.ensureInitialized();
-      FlutterError.onError = (details) {
-        CoreEventLog.instance.record(
-          'flutter',
-          CoreLogLevel.error,
-          '${details.exception.runtimeType}: ${details.exception}',
-        );
-        FlutterError.presentError(details);
+      FlutterError.onError = (_) {
+        CoreEventLog.instance
+            .record('flutter', CoreLogLevel.error, 'framework_error');
       };
-      PlatformDispatcher.instance.onError = (error, stack) {
-        CoreEventLog.instance.record(
-          'platform',
-          CoreLogLevel.fatal,
-          '${error.runtimeType}: $error',
-        );
+      PlatformDispatcher.instance.onError = (_, __) {
+        CoreEventLog.instance
+            .record('platform', CoreLogLevel.fatal, 'platform_error');
         return true;
       };
       // Уведомления о лицензиях ядра shoes — лениво, при открытии страницы.
       registerShoesLicenseNotices();
       unawaited(bootstrapFetuApp());
     },
-    (error, stack) {
-      CoreEventLog.instance.record(
-        'zone',
-        CoreLogLevel.fatal,
-        '${error.runtimeType}: $error',
-      );
+    (_, __) {
+      CoreEventLog.instance
+          .record('zone', CoreLogLevel.fatal, 'unhandled_error');
     },
   );
 }
@@ -75,7 +65,7 @@ Future<void> bootstrapFetuApp({
     CoreEventLog.instance.record(
       'startup',
       CoreLogLevel.fatal,
-      'bootstrap failed (${error.runtimeType})',
+      'bootstrap_failed',
     );
     await _safeResetDependencies();
     run(

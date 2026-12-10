@@ -43,10 +43,10 @@ abstract final class SettingsConstants {
   static const String strictIsolationStorageKey =
       'fetu.settings.strict_isolation';
 
-  /// Ключ выбора ядра туннеля для разработчика (`singBox` / `shoes`).
+  /// Ключ выбора ядра туннеля (`singBox` / `shoes`).
   ///
-  /// Обычному пользователю переключатель недоступен: ядро по умолчанию —
-  /// sing-box, shoes включается только в расширенном режиме.
+  /// Ядро по умолчанию — sing-box; shoes включается только в расширенном
+  /// режиме и только там, где нативный слой подтвердил, что ядро есть.
   static const String tunnelCoreStorageKey = 'fetu.settings.tunnel_core';
 
   /// Значение режима «простой» в хранилище.

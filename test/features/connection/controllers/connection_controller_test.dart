@@ -32,6 +32,27 @@ void main() {
     expect(controller.currentNodeOrigin, isNull);
   });
 
+  test('ручное отключение передаётся настройкам при системной блокировке',
+      () async {
+    final channel = MockVpnMethodChannel();
+    final service = VpnConnectionService(channel: channel);
+    var handled = false;
+    final controller = ConnectionController(
+      service,
+      handleLockedDisconnect: () async => handled = true,
+    );
+    addTearDown(() {
+      controller.dispose();
+      channel.dispose();
+    });
+    await controller
+        .connect(SubscriptionNode.fromJson(validNode()).toServerNode());
+    await controller.disconnectFromUser();
+
+    expect(handled, isTrue);
+    expect(controller.state, ConnectionState.connected);
+  });
+
   test('switchNode не сообщает об успехе, если туннель исчез во время операции',
       () async {
     final node = SubscriptionNode.fromJson(validNode()).toServerNode();

@@ -24,6 +24,8 @@ class CaptivePortalCoordinator extends ChangeNotifier {
     required bool Function() killSwitchEnabled,
     required bool Function() autoPauseEnabled,
     required Future<void> Function(bool enabled) setKillSwitchEnabled,
+    Future<bool> Function()? systemLockdownEnabled,
+    Future<bool> Function()? openSystemVpnSettings,
     ValueChanged<bool>? onPortalMonitorStateChanged,
     Duration recheckInterval = const Duration(seconds: 5),
     Duration maxPauseDuration = const Duration(minutes: 5),
@@ -32,6 +34,8 @@ class CaptivePortalCoordinator extends ChangeNotifier {
         _killSwitchEnabled = killSwitchEnabled,
         _autoPauseEnabled = autoPauseEnabled,
         _setKillSwitchEnabled = setKillSwitchEnabled,
+        _systemLockdownEnabled = systemLockdownEnabled,
+        _openSystemVpnSettings = openSystemVpnSettings,
         _onPortalMonitorStateChanged = onPortalMonitorStateChanged,
         _recheckInterval = recheckInterval,
         _maxPauseDuration = maxPauseDuration;
@@ -41,6 +45,8 @@ class CaptivePortalCoordinator extends ChangeNotifier {
   final bool Function() _killSwitchEnabled;
   final bool Function() _autoPauseEnabled;
   final Future<void> Function(bool enabled) _setKillSwitchEnabled;
+  final Future<bool> Function()? _systemLockdownEnabled;
+  final Future<bool> Function()? _openSystemVpnSettings;
   final ValueChanged<bool>? _onPortalMonitorStateChanged;
   final Duration _recheckInterval;
   final Duration _maxPauseDuration;
@@ -48,6 +54,7 @@ class CaptivePortalCoordinator extends ChangeNotifier {
   bool _isPortalDetected = false;
   bool _isPausedForLogin = false;
   bool _requiresExplicitConsent = false;
+  bool _systemLockdownBlocksLogin = false;
   bool _restoreKillSwitchOnResume = false;
   String? _portalSsid;
 
@@ -70,6 +77,9 @@ class CaptivePortalCoordinator extends ChangeNotifier {
 
   /// Нужно ли явное действие пользователя (включён Kill Switch).
   bool get requiresExplicitConsent => _requiresExplicitConsent;
+
+  /// Требует ли вход в Wi-Fi изменения системной настройки VPN.
+  bool get systemLockdownBlocksLogin => _systemLockdownBlocksLogin;
 
   /// SSID текущей Wi-Fi сети (если ОС позволила его прочитать).
   String? get portalSsid => _portalSsid;
@@ -99,7 +109,7 @@ class CaptivePortalCoordinator extends ChangeNotifier {
 
     if (vpnActive && canAutoPause && !_isPausedForLogin) {
       notifyListeners();
-      await pauseVpnForLogin();
+      await pauseVpnForLogin(automatic: true);
       return;
     }
 
@@ -110,10 +120,17 @@ class CaptivePortalCoordinator extends ChangeNotifier {
   }
 
   /// Ставит VPN (и при явном согласии — Kill Switch) на временную паузу для входа.
-  Future<void> pauseVpnForLogin() async {
+  Future<void> pauseVpnForLogin({bool automatic = false}) async {
     if (_busy || _disposed || _isPausedForLogin) return;
     _busy = true;
     try {
+      final lockdown = await _systemLockdownEnabled?.call() ?? false;
+      if (_disposed || (automatic && !_isPortalDetected)) return;
+      _systemLockdownBlocksLogin = lockdown;
+      if (lockdown) {
+        if (!automatic) await _openSystemVpnSettings?.call();
+        return;
+      }
       final node = _vpnService.currentNode;
       if (node != null) {
         _savedNode = node;
@@ -191,6 +208,7 @@ class CaptivePortalCoordinator extends ChangeNotifier {
       _isPortalDetected = false;
       _portalSsid = null;
       _requiresExplicitConsent = false;
+      _systemLockdownBlocksLogin = false;
       if (_vpnService.currentState == ConnectionState.connected) {
         unawaited(_vpnService.applySplitRules());
       }
@@ -251,6 +269,7 @@ class CaptivePortalCoordinator extends ChangeNotifier {
     _savedSmart = false;
     _savedSmartReason = null;
     _restoreKillSwitchOnResume = false;
+    _systemLockdownBlocksLogin = false;
     _pausedAt = null;
   }
 

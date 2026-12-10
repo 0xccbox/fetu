@@ -37,6 +37,24 @@ void main() {
       expect(links[3].uri.toString(), 'https://community.example/invite');
     });
 
+    test(
+        'политика пропускает HTTPS и Telegram, отклоняет открытый HTTP и локальные хосты',
+        () {
+      final links = ProviderLinksBar.forBranding(
+        const SubscriptionBranding(
+          websiteUrl: 'http://provider.example',
+          botUrl: 'tg://resolve?domain=example',
+          supportUrl: 'https://localhost/help',
+          telegramUrl: 'tg://join?invite=example',
+          buyUrl: 'https://user@provider.example',
+        ),
+      );
+      expect(links.map((link) => link.uri.toString()), [
+        'tg://resolve?domain=example',
+        'tg://join?invite=example',
+      ]);
+    });
+
     test('clean Golden Triad produces exactly 3 buttons', () {
       const branding = SubscriptionBranding(
         websiteUrl: 'https://provider.example/family',

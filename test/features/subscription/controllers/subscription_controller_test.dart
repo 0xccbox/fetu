@@ -135,17 +135,28 @@ void main() {
       controller_.dispose();
     });
 
-    test('addFromUrl из блока update предпочитает url провайдера', () async {
+    test('addFromUrl разрешает новый путь на том же источнике', () async {
       fetchedResponse = asJson({
         ...minimalSubscription(),
         'update': {'url': 'https://api.provider/v2/sub'},
       });
       final controller_ = controller();
 
-      await controller_.addFromUrl('https://mirror/sub');
+      await controller_.addFromUrl('https://api.provider/sub');
 
       expect(controller_.subscriptionUrl, 'https://api.provider/v2/sub');
       controller_.dispose();
+    });
+
+    test('update.url не меняет источник подписки', () async {
+      fetchedResponse = asJson({
+        ...minimalSubscription(),
+        'update': {'url': 'https://mirror.example/sub'},
+      });
+      final controller_ = controller();
+      addTearDown(controller_.dispose);
+      await controller_.addFromUrl('https://primary.example/sub');
+      expect(controller_.subscriptionUrl, 'https://primary.example/sub');
     });
 
     test('подписка восстанавливается из хранилища после рестарта', () async {
@@ -285,7 +296,11 @@ void main() {
 
       expect(controller_.activeRuleSets, hasLength(1));
       expect(controller_.activeRuleSets.single.tag, 'geoip-ru');
-      expect(controller_.activeRuleSets.single.path, '/tmp/geoip-ru.srs');
+      final cacheKey = RuleSetCacheManager.cacheKeyFor(
+        'geoip-ru',
+        Uri.parse('https://cdn.example/geoip-ru.srs'),
+      );
+      expect(controller_.activeRuleSets.single.path, '/tmp/$cacheKey.srs');
       expect(controller_.activeRuleSets.single.action, RuleAction.direct);
       controller_.dispose();
     });
@@ -299,7 +314,7 @@ void main() {
         maxAttemptsPerUrl: 1,
         httpGet: (url, _) async {
           requested.add(url);
-          if (failPrimary && url.startsWith('https://primary.example')) {
+          if (failPrimary && url == 'https://primary.example/sub/tok') {
             throw DioException(
               requestOptions: RequestOptions(path: url),
               type: DioExceptionType.connectionError,
@@ -313,12 +328,15 @@ void main() {
               'name': failPrimary ? 'From Fallback' : 'From Primary',
               'update': {
                 'url': 'https://primary.example/sub/tok',
-                'fallback_urls': ['https://backup.example/sub/tok'],
+                'fallback_urls': [
+                  'https://primary.example/backup/tok',
+                  'https://unapproved.example/sub/tok',
+                ],
                 'interval': 3600,
               },
             }),
             headers: Headers.fromMap({
-              'fallback-url': ['https://header-backup.example/sub/tok'],
+              'fallback-url': ['https://primary.example/header-backup/tok'],
             }),
           );
         },
@@ -330,14 +348,11 @@ void main() {
       );
       await c1.addFromUrl('https://primary.example/sub/tok');
       expect(c1.subscription?.name, 'From Primary');
-      expect(
-        c1.subscriptionHosts,
-        containsAll([
-          'primary.example',
-          'backup.example',
-          'header-backup.example',
-        ]),
-      );
+      expect(c1.subscriptionHosts, ['primary.example']);
+      expect(c1.fallbackUrls, [
+        'https://primary.example/header-backup/tok',
+        'https://primary.example/backup/tok',
+      ]);
       c1.dispose();
 
       failPrimary = true;
@@ -350,7 +365,7 @@ void main() {
 
       expect(c2.errorCode, isNull);
       expect(c2.subscription?.name, 'From Fallback');
-      expect(requested.last, 'https://header-backup.example/sub/tok');
+      expect(requested.last, 'https://primary.example/header-backup/tok');
       c2.dispose();
     });
 

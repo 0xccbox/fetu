@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:fetu/core/constants/network_constants.dart';
 import 'package:fetu/features/subscription/services/subscription_fetcher.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -98,9 +99,7 @@ void main() {
       expect(sleeps.single, const Duration(seconds: 5));
     });
 
-    test(
-        'разбирает заголовки Fallback-Url и New-Domain и отсекает небезопасные',
-        () async {
+    test('принимает HTTPS-зеркала без смены адреса по New-Domain', () async {
       final fetcher = SubscriptionHttpFetcher(
         sleep: (_) async {},
         httpGet: (url, _) async => _response(
@@ -108,7 +107,7 @@ void main() {
           200,
           data: 'ok',
           headers: {
-            'fallback-url': ['https://mirror.example/sub/tok?x=1'],
+            'fallback-url': ['https://old.example/mirror/tok?x=1'],
             'new-domain': ['new.example'],
           },
         ),
@@ -116,8 +115,8 @@ void main() {
 
       final result = await fetcher.fetch('https://old.example/sub/tok?a=1');
 
-      expect(result.fallbackUrls, ['https://mirror.example/sub/tok?x=1']);
-      expect(result.newDomainUrl, 'https://new.example/sub/tok?a=1');
+      expect(result.fallbackUrls, ['https://old.example/mirror/tok?x=1']);
+      expect(result.resolvedUrl, 'https://old.example/sub/tok?a=1');
 
       final unsafeFetcher = SubscriptionHttpFetcher(
         sleep: (_) async {},
@@ -126,14 +125,146 @@ void main() {
           200,
           data: 'ok',
           headers: {
-            'fallback-url': ['http://insecure.example/sub/tok'],
+            'fallback-url': ['https://unapproved.example/sub/tok'],
             'new-domain': ['evil.example/path'],
           },
         ),
       );
       final unsafeResult = await unsafeFetcher.fetch('https://old.example/sub');
       expect(unsafeResult.fallbackUrls, isEmpty);
-      expect(unsafeResult.newDomainUrl, isNull);
+    });
+
+    test('адрес с userinfo отвергается до запроса, редирект не выполняется',
+        () async {
+      final requested = <String>[];
+      final fetcher = SubscriptionHttpFetcher(
+        httpGet: (url, options) async {
+          requested.add(url);
+          expect(options.followRedirects, isFalse);
+          return _response(
+            url,
+            308,
+            headers: {
+              'location': ['https://mirror.example/sub'],
+            },
+          );
+        },
+      );
+      await expectLater(
+        fetcher.fetch('https://user@primary.example/sub'),
+        throwsA(isA<SubscriptionFetchException>()),
+      );
+      expect(requested, isEmpty);
+      await expectLater(
+        fetcher.fetch('https://primary.example/sub'),
+        throwsA(isA<SubscriptionFetchException>()),
+      );
+      expect(requested, ['https://primary.example/sub']);
+    });
+
+    test('отклоняет плохой порт зеркала и сохраняет полученную подписку',
+        () async {
+      final fetcher = SubscriptionHttpFetcher(
+        httpGet: (url, _) async => _response(
+          url,
+          200,
+          data: 'ok',
+          headers: {
+            'fallback-url': [
+              'https://primary.example:999999999999999999999999999/sub',
+            ],
+          },
+        ),
+      );
+      final result = await fetcher.fetch('https://primary.example/sub');
+      expect(result.body, 'ok');
+      expect(result.fallbackUrls, isEmpty);
+    });
+
+    test('проходит относительный и абсолютный переходы того же HTTPS-источника',
+        () async {
+      final requested = <String>[];
+      final fetcher = SubscriptionHttpFetcher(
+        httpGet: (url, options) async {
+          expect(options.followRedirects, isFalse);
+          requested.add(url);
+          return switch (Uri.parse(url).path) {
+            '/sub/start' => _response(
+                url,
+                302,
+                headers: {
+                  'location': ['next?profile=sample'],
+                },
+              ),
+            '/sub/next' => _response(
+                url,
+                308,
+                headers: {
+                  'location': ['https://PRIMARY.example:443/final#preview'],
+                },
+              ),
+            _ => _response(url, 200, data: 'ok'),
+          };
+        },
+      );
+      final result = await fetcher.fetch('https://primary.example/sub/start');
+      expect(requested, [
+        'https://primary.example/sub/start',
+        'https://primary.example/sub/next?profile=sample',
+        'https://primary.example/final',
+      ]);
+      expect(result.resolvedUrl, requested.last);
+    });
+
+    test('проверяет каждый переход на схему, хост, порт и userinfo', () async {
+      for (final location in [
+        'http://primary.example/final',
+        '//external.example/final',
+        'https://primary.example:443/final',
+        'https://primary.example:999999999999999999999999999/final',
+        'https://user@primary.example:8443/final',
+      ]) {
+        final requested = <String>[];
+        final fetcher = SubscriptionHttpFetcher(
+          httpGet: (url, _) async {
+            requested.add(url);
+            return _response(
+              url,
+              307,
+              headers: {
+                'location': [requested.length == 1 ? '/next' : location],
+              },
+            );
+          },
+        );
+        await expectLater(
+          fetcher.fetch('https://primary.example:8443/start'),
+          throwsA(isA<SubscriptionFetchException>()),
+        );
+        expect(requested, [
+          'https://primary.example:8443/start',
+          'https://primary.example:8443/next',
+        ]);
+      }
+    });
+
+    test('останавливает бесконечную цепочку переходов одного источника',
+        () async {
+      var calls = 0;
+      final fetcher = SubscriptionHttpFetcher(
+        httpGet: (url, _) async => _response(
+          url,
+          301,
+          headers: {
+            'location': ['/next/${++calls}'],
+          },
+        ),
+      );
+      await expectLater(
+        fetcher.fetch('https://primary.example/start'),
+        throwsA(isA<SubscriptionFetchException>()),
+      );
+      expect(calls, NetworkConstants.maxRedirects + 1);
     });
 
     test('403 не пробует fallback и классифицируется как accessDenied',

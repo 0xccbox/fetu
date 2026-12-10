@@ -250,12 +250,14 @@ class HomeSelectionController extends ChangeNotifier {
   ///
   /// Returns: `true`, если туннель перешёл в активное состояние.
   Future<bool> quickConnect({
+    Future<bool> Function()? confirmConnection,
     Duration settleTimeout = NotificationConstants.quickActionConnectTimeout,
   }) =>
       HomeQuickActions(connection: connection).quickConnect(
         resolveNode: () => _selection?.node ?? _defaultNode(),
         connectTo: connectTo,
         isDisposed: () => _disposed,
+        confirmConnection: confirmConnection,
         settleTimeout: settleTimeout,
       );
 

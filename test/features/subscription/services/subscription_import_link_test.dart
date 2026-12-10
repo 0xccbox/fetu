@@ -24,6 +24,7 @@ void main() {
       expect(SubscriptionImportLink.tryParse('fetu://tv?h=192.0.2.1'), isNull);
       expect(SubscriptionImportLink.tryParse('fetu://import'), isNull);
       expect(SubscriptionImportLink.tryParse('fetu://import?url='), isNull);
+      expect(SubscriptionImportLink.tryParse('fetu://import?url=%FF'), isNull);
       expect(
         SubscriptionImportLink.tryParse(
           'fetu://import?url=${Uri.encodeComponent('ftp://x/sub')}',
@@ -36,6 +37,16 @@ void main() {
         ),
         isNull,
       );
+      for (final url in [
+        'http://panel.example/sub',
+        'https://user@panel.example/sub',
+        'https://panel.example:999999999999999999999999999/sub',
+      ]) {
+        expect(
+          SubscriptionImportLink.tryParse(SubscriptionImportLink.build(url)),
+          isNull,
+        );
+      }
       expect(SubscriptionImportLink.tryParse('https://example.com'), isNull);
     });
   });

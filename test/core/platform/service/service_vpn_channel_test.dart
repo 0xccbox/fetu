@@ -102,7 +102,7 @@ void main() {
           environment: {'ProgramData': r'D:\PD'},
           operatingSystem: 'windows',
         ),
-        r'D:\PD\Fetu',
+        r'D:\PD\FetuVpnService',
       );
       expect(
         serviceDataDirectory(environment: {}, operatingSystem: 'linux'),
@@ -135,6 +135,7 @@ void main() {
       expect(request.uri.toString(), 'http://127.0.0.1:4321/v1/connect');
       expect(request.headers['Authorization'], 'Bearer tok');
       final sent = jsonDecode(adapter.bodies.single!) as Map<String, dynamic>;
+      expect(sent.keys, unorderedEquals(['config', 'killSwitch']));
       final tun = ((sent['config'] as Map)['inbounds'] as List).single as Map;
       expect(tun['interface_name'], 'FetuVPN');
       expect(tun['route_address'], contains('0.0.0.0/1'));
@@ -226,6 +227,106 @@ void main() {
       expect(await channel.isVpnAvailable(), isFalse);
       current = null;
       expect(await channel.isVpnAvailable(), isFalse);
+    });
+
+    const shoesConfig = '{"chain": [{"address":"vpn.example.test:443"}], '
+        '"primaryDns":{"url":"https://dns.example.test/dns-query"},'
+        '"ipv6Enabled":false,"strictIsolation":false,'
+        '"blockStun":true,"blockStunPorts":false}';
+
+    test('shoes availability requires an explicit service capability',
+        () async {
+      adapter.reply = {'core': true};
+      expect(await channel.isShoesAvailable(), isFalse);
+      expect(await channel.isVpnAvailable(), isTrue);
+      adapter.reply = {'core': false, 'cores': 'shoes'};
+      expect(await channel.isShoesAvailable(), isFalse);
+      expect(await channel.isVpnAvailable(), isFalse);
+      adapter.reply = {
+        'core': true,
+        'cores': ['singBox'],
+      };
+      expect(await channel.isShoesAvailable(), isFalse);
+      adapter.reply = {
+        'core': true,
+        'cores': ['singBox', 'shoes'],
+      };
+      expect(await channel.isShoesAvailable(), isTrue);
+    });
+
+    test('reports only a recognized core from the service state', () async {
+      adapter.reply = {'status': 'connected'};
+      expect(await channel.getActiveTunnelCore(), isNull);
+      for (final core in ['shoes', 'singBox', 13, 'unknown']) {
+        adapter.reply = {'status': 'connected', 'coreName': core};
+        expect(
+          await channel.getActiveTunnelCore(),
+          core == 'shoes' || core == 'singBox' ? core : null,
+        );
+      }
+      expect(
+        adapter.requests.map((r) => r.uri.path),
+        everyElement('/v1/state'),
+      );
+    });
+
+    test('connect and reload transmit the original shoes JSON object',
+        () async {
+      await channel.connect(
+        shoesConfig,
+        coreName: 'shoes',
+        killSwitchEnabled: true,
+      );
+      await channel.reloadConfig(
+        shoesConfig,
+        coreName: 'shoes',
+        killSwitchEnabled: false,
+      );
+      final bodies = adapter.bodies.whereType<String>().toList();
+      expect(bodies, [
+        '{"config":$shoesConfig,"killSwitch":true,"coreName":"shoes"}',
+        '{"config":$shoesConfig,"killSwitch":false,"coreName":"shoes"}',
+      ]);
+    });
+
+    test('reload recovery and wake fallback reuse the shoes profile', () async {
+      adapter.statusOverride = (opt) => switch (opt.uri.path) {
+            '/v1/reload' => 409,
+            '/v1/wake' => 404,
+            _ => 200,
+          };
+      adapter.reply = {'status': 'disconnected', 'error': 'not_connected'};
+      await channel.reloadConfig(shoesConfig, coreName: 'shoes');
+      await channel.onSystemSuspend();
+      await channel.onSystemResume();
+      final commands = adapter.requests.where((r) => r.data != null).toList();
+      expect(
+        commands.map((r) => r.uri.path),
+        ['/v1/reload', '/v1/connect', '/v1/connect'],
+      );
+      expect(
+        commands.map((r) => r.data),
+        everyElement(
+          '{"config":$shoesConfig,"killSwitch":false,"coreName":"shoes"}',
+        ),
+      );
+    });
+
+    test('malformed or non-object shoes profiles never reach the service',
+        () async {
+      for (final raw in ['{"chain":', 'null', '[]', 'true', '"settings"']) {
+        final invalid = isA<VpnChannelException>()
+            .having((e) => e.code, 'code', ServiceErrorCodes.invalidConfig);
+        await expectLater(
+          channel.connect(raw, coreName: 'shoes'),
+          throwsA(invalid),
+        );
+        await expectLater(
+          channel.reloadConfig(raw, coreName: 'shoes'),
+          throwsA(invalid),
+        );
+      }
+      expect(adapter.requests, isEmpty);
     });
 
     test('метрики считают скорость по счётчикам службы', () async {

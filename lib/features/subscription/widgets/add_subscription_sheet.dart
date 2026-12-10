@@ -1,3 +1,6 @@
+import 'package:fetu/core/app/data_disclosure_dialog.dart';
+import 'package:fetu/core/platform/sensitive_content.dart';
+import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +16,7 @@ Future<String?> showAddSubscriptionSheet(BuildContext context) =>
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => const AddSubscriptionSheet(),
+      builder: (_) => const SensitiveContent(child: AddSubscriptionSheet()),
     );
 
 /// Содержимое шторки: ссылка вставляется кнопкой «Вставить из буфера», затем «Загрузить».
@@ -53,7 +56,13 @@ class AddSubscriptionSheet extends StatelessWidget {
           const SizedBox(height: 16),
           SubscriptionUrlForm(
             onSubmit: (url) async {
-              if (context.mounted) Navigator.of(context).pop<String>(url);
+              final confirmed = await confirmDataDisclosure(
+                context,
+                DataDisclosure.subscription,
+              );
+              if (confirmed && context.mounted) {
+                Navigator.of(context).pop<String>(url);
+              }
               return null;
             },
             onSentToTv: () {

@@ -120,6 +120,8 @@ abstract final class UxTerminologyTranslator {
         ConnectionError.connectFailed => l10n.connectionErrorConnectFailed,
         ConnectionError.switchFailed => l10n.connectionErrorSwitchFailed,
         ConnectionError.coreUnavailable => l10n.connectionErrorCoreUnavailable,
+        ConnectionError.coreIntegrityFailed =>
+          l10n.connectionErrorCoreIntegrityFailed,
         ConnectionError.dnsUnsupported => l10n.connectionErrorDnsUnsupported,
         ConnectionError.elevationRequired =>
           l10n.connectionErrorElevationRequired,
@@ -127,6 +129,8 @@ abstract final class UxTerminologyTranslator {
           l10n.connectionErrorDisconnectFailed,
         ConnectionError.killSwitchActive =>
           l10n.connectionErrorKillSwitchActive,
+        ConnectionError.killSwitchUnavailable =>
+          l10n.connectionErrorKillSwitchUnavailable,
         ConnectionError.channelsExhausted =>
           l10n.connectionErrorChannelsExhausted,
       };

@@ -51,11 +51,14 @@ void main() {
       expect(payload['nodeName'], 'Амстердам-1');
     });
 
-    test('подставляет адрес, если провайдер не дал имени', () {
-      final payload =
-          encode(target: node(name: '🇳🇱 ', address: 'nl9.example.com'));
+    test('уведомление скрывает адрес при пустом имени', () {
+      final payload = encode(target: node(name: '🇳🇱 '));
+      expect(payload['nodeName'], isEmpty);
+    });
 
-      expect(payload['nodeName'], 'nl9.example.com');
+    test('уведомление скрывает адрес, даже если он используется как имя', () {
+      final payload = encode(target: node(name: 'NL1.example.com'));
+      expect(payload['nodeName'], isEmpty);
     });
 
     test('показывает протокол узла, а не запрошенный вручную', () {

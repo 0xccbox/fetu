@@ -57,23 +57,33 @@ class HeavyTrafficProbe {
   /// Адрес запроса не логируется (правило 16: в адресах подписки лежат ключи).
   static Future<int> _probeViaConnectionPool(Uri url, Duration timeout) async {
     final client = HttpConnectionPool.instance.client;
-    final response = await client.getUri<ResponseBody>(
-      url,
-      options: Options(
-        connectTimeout: timeout,
-        receiveTimeout: timeout,
-        sendTimeout: timeout,
-        // Старые keep-alive сокеты после переподключения VPN не годятся.
-        persistentConnection: false,
-        headers: const {'Connection': 'close', 'Range': 'bytes=0-65535'},
-        responseType: ResponseType.stream,
-        validateStatus: (status) =>
-            status == 200 || status == 206 || status == 204,
-      ),
-    );
+    final cancel = CancelToken();
+    try {
+      final response = await client.getUri<ResponseBody>(
+        url,
+        cancelToken: cancel,
+        options: Options(
+          followRedirects: false,
+          connectTimeout: timeout,
+          receiveTimeout: timeout,
+          sendTimeout: timeout,
+          // Старые keep-alive сокеты после переподключения VPN не годятся.
+          persistentConnection: false,
+          headers: const {'Connection': 'close', 'Range': 'bytes=0-65535'},
+          responseType: ResponseType.stream,
+          validateStatus: (status) =>
+              status == 200 || status == 206 || status == 204,
+        ),
+      );
+      return await _readSample(response.data!.stream).timeout(timeout);
+    } finally {
+      cancel.cancel();
+    }
+  }
+
+  static Future<int> _readSample(Stream<List<int>> stream) async {
     var received = 0;
-    // Выход из await for отменяет подписку: тело не дочитывается целиком.
-    await for (final chunk in response.data!.stream) {
+    await for (final chunk in stream) {
       received += chunk.length;
       if (received >= DiagnosticsConstants.heavyProbeMinBytes) break;
     }

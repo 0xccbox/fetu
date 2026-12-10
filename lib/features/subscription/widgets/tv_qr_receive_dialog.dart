@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -19,7 +20,9 @@ Future<String?> showTvQrReceiveDialog(
     showDialog<String>(
       context: context,
       barrierDismissible: true,
-      builder: (_) => TvQrReceiveDialog(starter: starter),
+      builder: (_) => SensitiveContent(
+        child: TvQrReceiveDialog(starter: starter),
+      ),
     );
 
 /// Диалог приёма подписки с телефона по QR-коду на экране телевизора.
@@ -56,10 +59,8 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
   }
 
   Future<void> _startReceiver() async {
-    final preferRu = Localizations.localeOf(context).languageCode == 'ru';
     try {
-      final receiver = await (widget.starter ??
-          () => TvShareReceiver.start(preferRu: preferRu))();
+      final receiver = await (widget.starter ?? TvShareReceiver.start)();
       if (!mounted) {
         await receiver.close();
         return;

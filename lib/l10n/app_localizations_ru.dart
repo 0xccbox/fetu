@@ -497,6 +497,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'В этой сборке отсутствует сетевое ядро';
 
   @override
+  String get connectionErrorCoreIntegrityFailed =>
+      'Не удалось подтвердить подлинность файлов ядра. Переустановите Fetu из официального источника.';
+
+  @override
   String get connectionErrorElevationRequired =>
       'Запустите Fetu от имени администратора: нужен для сетевого адаптера';
 
@@ -885,7 +889,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subTvReceiveHint =>
-      'Отсканируйте QR-код обычной камерой телефона или через «Сканировать QR-код» в Fetu.';
+      'Откройте «Сканировать QR-код» в Fetu на телефоне и наведите камеру на экран.';
 
   @override
   String get subTvReceiveWaiting => 'Ожидаем подписку с телефона…';
@@ -960,7 +964,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String subImportLinkBody(String host) {
-    return 'Ссылка пришла с сайта $host. Добавить эту подписку в Fetu?';
+    return 'Ссылка пришла из внешнего приложения. Адрес подписки: $host';
   }
 
   @override
@@ -979,6 +983,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subClipboardEmpty => 'В буфере обмена нет ссылки на подписку';
+
+  @override
+  String get subCopiedSafely => 'Скопировано';
+
+  @override
+  String get subLinkCopiedSafely =>
+      'Ссылка скопирована. Храните её как ключ доступа.';
 
   @override
   String get subTooltipRefreshShort => 'Обновить';
@@ -1639,6 +1650,29 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aboutPrivacyTitle => 'Политика конфиденциальности';
 
   @override
+  String get legalLinkUnavailable => 'Не удалось открыть документ в браузере.';
+
+  @override
+  String get subscriptionDisclosureTitle => 'Данные для подписки';
+
+  @override
+  String get subscriptionDisclosureBody =>
+      'При загрузке и обновлении, в том числе автоматически, Fetu отправляет провайдеру ссылку подписки, случайный идентификатор установки и сведения об операционной системе. Это нужно, чтобы получить подписку и учесть устройство.';
+
+  @override
+  String get subscriptionDisclosureConfirm => 'Разрешить';
+
+  @override
+  String get vpnDisclosureTitle => 'Как работает VPN';
+
+  @override
+  String get vpnDisclosureBody =>
+      'Fetu использует VPN Android, чтобы направлять интернет-трафик через выбранный сервер. Провайдер видит IP-адрес подключения и обрабатывает трафик. Fetu не отправляет разработчику историю посещений и содержимое трафика.';
+
+  @override
+  String get vpnDisclosureConfirm => 'Продолжить';
+
+  @override
   String get aboutLicensesTitle => 'Лицензии открытого кода';
 
   @override
@@ -1870,6 +1904,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Kill Switch заблокировал выход в сеть для защиты от утечки IP';
 
   @override
+  String get connectionErrorKillSwitchUnavailable =>
+      'Fetu не смог подтвердить блокировку трафика. Переподключитесь или проверьте системные настройки VPN.';
+
+  @override
   String get connectionErrorChannelsExhausted =>
       'Все каналы сервера перестали отвечать. Переподключитесь или выберите другой сервер.';
 
@@ -1899,11 +1937,18 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsKillSwitchToggleHintSimple =>
-      'Если VPN оборвётся, интернет отключится — реальный IP и DNS не утекут. Без VPN отключите защиту.';
+      'При сбое VPN Fetu блокирует интернет, пока работает служба VPN.';
 
   @override
   String get settingsKillSwitchToggleHintAdvanced =>
-      'При сбое VPN весь трафик блокируется, реальный IP и DNS не утекают.';
+      'При сбое ядра Fetu удерживает блокировку, пока работает служба VPN. Защита между перезапусками зависит от настроек системы.';
+
+  @override
+  String get settingsKillSwitchChangePending => 'Применяем настройку…';
+
+  @override
+  String get settingsKillSwitchChangeFailed =>
+      'Не удалось изменить блокировку. Попробуйте ещё раз.';
 
   @override
   String get settingsKillSwitchSystemTitle => 'Системная блокировка Android';
@@ -1952,6 +1997,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get captiveBannerActionPause => 'Пауза VPN и войти';
+
+  @override
+  String get captiveBannerSubtitleSystemLockdown =>
+      'Android блокирует вход в Wi-Fi без VPN. Откройте системные настройки VPN, чтобы управлять блокировкой.';
+
+  @override
+  String get captiveBannerActionVpnSettings => 'Настройки VPN';
 
   @override
   String get captiveBannerSubtitlePaused =>
@@ -2368,6 +2420,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsUpdateCheckButton => 'Проверить обновления';
+
+  @override
+  String get settingsUpdateOpenPlay => 'Обновления в Google Play';
 
   @override
   String get settingsUpdateChecking => 'Проверяем версию…';
@@ -2802,7 +2857,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get cabinetQuotaExhausted => 'Лимит исчерпан';
 
   @override
-  String get settingsTunnelCoreTitle => 'Ядро туннеля (для разработчика)';
+  String get settingsTunnelCoreTitle => 'Ядро туннеля';
 
   @override
   String get settingsTunnelCoreSubtitle =>
@@ -2816,7 +2871,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsTunnelCoreShoesHint =>
-      'Нет статистики скорости, нет правил по приложениям, часть протоколов недоступна';
+      'Часть протоколов недоступна, смена узла может прервать отдельные соединения';
+
+  @override
+  String get settingsTunnelCoreShoesDesktopHint =>
+      'Выберите режим «Весь трафик», отключите раздельные правила и переподключитесь.';
 
   @override
   String get settingsTunnelCoreRestartNeeded =>

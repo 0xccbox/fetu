@@ -12,7 +12,9 @@ import 'dart:math';
 
 import 'package:dio/dio.dart';
 
-import '../../../core/network/http_connection_pool.dart';
+import '../../../core/network/bounded_body_reader.dart';
+import 'cabinet_http_transport.dart';
+import 'subscription_url_policy.dart';
 
 /// Устройство тарифа, место которого можно отдать новому.
 class ReplaceableDevice {
@@ -95,15 +97,15 @@ class OwnKeyRef {
 
   /// Разбирает ссылку подписки; `null`, если это не ключ `hk_…` нашего вида.
   static OwnKeyRef? tryParse(String url) {
-    final uri = Uri.tryParse(url.trim());
-    if (uri == null || !uri.hasAuthority || uri.scheme != 'https') return null;
+    final uri =
+        SubscriptionUrlPolicy.parse(url.trim(), allowHttpInDebug: false);
+    if (uri == null) return null;
     final segments = uri.pathSegments;
     final at = segments.indexOf('sub');
     if (at < 0 || at + 1 >= segments.length) return null;
     final token = segments[at + 1];
-    if (!token.startsWith('hk_') || token.length < 16) return null;
-    final port = uri.hasPort ? ':${uri.port}' : '';
-    return OwnKeyRef._('https://${uri.host}$port', token);
+    if (!RegExp(r'^hk_[A-Za-z0-9_~-]{13,509}$').hasMatch(token)) return null;
+    return OwnKeyRef._(uri.origin, token);
   }
 }
 
@@ -121,24 +123,12 @@ class DeviceKeyIssuer {
 
   final DeviceKeyPost _post;
 
-  static Future<Response<dynamic>> _defaultPost(
+  static Future<Response<String>> _defaultPost(
     String url,
     Map<String, dynamic> body,
     Map<String, String> headers,
   ) =>
-      HttpConnectionPool.instance.client.post<dynamic>(
-        url,
-        data: jsonEncode(body),
-        options: Options(
-          headers: <String, String>{
-            ...headers,
-            'Content-Type': 'application/json',
-          },
-          responseType: ResponseType.json,
-          // Разбираем 4xx сами: 409 несёт список устройств для замены.
-          validateStatus: (status) => status != null && status < 500,
-        ),
-      );
+      requestCabinetApi('POST', Uri.parse(url), headers, body);
 
   /// Новый случайный ключ идемпотентности: повтор запроса не займёт второе место.
   static String newIdempotencyKey([Random? random]) {
@@ -177,6 +167,10 @@ class DeviceKeyIssuer {
       );
     } on DioException {
       throw const DeviceKeyIssueException(DeviceKeyIssueFailure.unavailable);
+    } on ResponseTooLargeException {
+      throw const DeviceKeyIssueException(DeviceKeyIssueFailure.unavailable);
+    } on FormatException {
+      throw const DeviceKeyIssueException(DeviceKeyIssueFailure.unavailable);
     }
     final status = response.statusCode ?? 0;
     final data = _asMap(response.data);
@@ -195,8 +189,17 @@ class DeviceKeyIssuer {
     if (status != 200 || path is! String || !path.startsWith('/sub/')) {
       throw const DeviceKeyIssueException(DeviceKeyIssueFailure.unavailable);
     }
+    final issued = SubscriptionUrlPolicy.parse(
+      '${own.origin}$path',
+      allowHttpInDebug: false,
+    );
+    if (issued == null ||
+        issued.origin != own.origin ||
+        !issued.path.startsWith('/sub/')) {
+      throw const DeviceKeyIssueException(DeviceKeyIssueFailure.unavailable);
+    }
     return IssuedDeviceKey(
-      url: '${own.origin}$path',
+      url: issued.toString(),
       devicesUsed: _asInt(data['devices_used']),
       deviceLimit: _asInt(data['device_limit']),
     );
@@ -222,7 +225,8 @@ class DeviceKeyIssuer {
         if (item is Map && item['id'] is num)
           ReplaceableDevice(
             id: (item['id'] as num).toInt(),
-            alias: (item['alias'] as String?)?.trim().isNotEmpty == true
+            alias: item['alias'] is String &&
+                    (item['alias'] as String).trim().isNotEmpty
                 ? item['alias'] as String
                 : '#${item['id']}',
           ),

@@ -27,12 +27,14 @@ class AutoConnectCoordinator {
     required NodeProtocolPreferenceController protocolPreferences,
     required NetworkRoamingController roaming,
     required SettingsController settings,
+    bool Function()? canStart,
   })  : _connection = connection,
         _providers = providers,
         _servers = servers,
         _protocolPreferences = protocolPreferences,
         _roaming = roaming,
-        _settings = settings;
+        _settings = settings,
+        _canStart = canStart;
 
   final ConnectionController _connection;
   final ProvidersController _providers;
@@ -40,6 +42,7 @@ class AutoConnectCoordinator {
   final NodeProtocolPreferenceController _protocolPreferences;
   final NetworkRoamingController _roaming;
   final SettingsController _settings;
+  final bool Function()? _canStart;
 
   bool _launchEvaluated = false;
   bool _inFlight = false;
@@ -64,7 +67,7 @@ class AutoConnectCoordinator {
   }
 
   Future<void> _tryAutoConnect({required String reason}) async {
-    if (_inFlight) return;
+    if (_inFlight || _canStart?.call() == false) return;
     _inFlight = true;
     try {
       await _connection.ensureInitialStateSynced();

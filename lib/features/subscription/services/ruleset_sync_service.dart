@@ -15,7 +15,7 @@ import 'ruleset_cache_manager.dart';
 
 /// Инъектируемая запись бинарного `.srs`-набора на диск для sing-box.
 typedef RuleSetFileWriter = Future<String?> Function(
-  String id,
+  String cacheKey,
   Uint8List bytes,
 );
 
@@ -92,7 +92,7 @@ class RuleSetSyncService {
       final existingPath = cached.filePath;
       final path = (existingPath != null && existingPath.isNotEmpty)
           ? existingPath
-          : await _fileWriter(d.id, cached.bytes);
+          : await _fileWriter(cached.cacheKey, cached.bytes);
       if (path != null && path.isNotEmpty) {
         resolved.add(
           LocalRuleSetRef(
@@ -114,17 +114,14 @@ class RuleSetSyncService {
 
   /// Записывает `.srs` на диск в каталог поддержки приложения (fallback).
   static Future<String?> defaultFileWriter(
-    String id,
+    String cacheKey,
     Uint8List bytes,
   ) async {
     try {
       final dir = await getApplicationSupportDirectory();
-      final safeId = id.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-      final rulesDir = Directory('${dir.path}${Platform.pathSeparator}rulesets')
-        ..createSync(recursive: true);
-      final file = File('${rulesDir.path}${Platform.pathSeparator}$safeId.srs');
-      await file.writeAsBytes(bytes, flush: true);
-      return file.path;
+      final rulesDir =
+          Directory('${dir.path}${Platform.pathSeparator}rulesets');
+      return RuleSetCacheManager.writeFileForCore(rulesDir, cacheKey, bytes);
     } catch (_) {
       return null;
     }

@@ -498,6 +498,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This build does not include the network engine';
 
   @override
+  String get connectionErrorCoreIntegrityFailed =>
+      'Fetu could not verify the network engine files. Reinstall Fetu from an official source.';
+
+  @override
   String get connectionErrorElevationRequired =>
       'Run Fetu as administrator: it is needed for the network adapter';
 
@@ -889,7 +893,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subTvReceiveHint =>
-      'Scan the QR code with your phone’s camera or via “Scan QR code” in Fetu.';
+      'Open “Scan QR code” in Fetu on your phone and point the camera at this screen.';
 
   @override
   String get subTvReceiveWaiting => 'Waiting for subscription from phone…';
@@ -964,7 +968,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String subImportLinkBody(String host) {
-    return 'This link came from $host. Add this subscription to Fetu?';
+    return 'This link came from outside Fetu. Subscription address: $host';
   }
 
   @override
@@ -983,6 +987,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subClipboardEmpty => 'No subscription link in the clipboard';
+
+  @override
+  String get subCopiedSafely => 'Copied';
+
+  @override
+  String get subLinkCopiedSafely =>
+      'Link copied. Keep it private like an access key.';
 
   @override
   String get subTooltipRefreshShort => 'Refresh';
@@ -1638,6 +1649,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutPrivacyTitle => 'Privacy Policy';
 
   @override
+  String get legalLinkUnavailable =>
+      'Could not open the document in a browser.';
+
+  @override
+  String get subscriptionDisclosureTitle => 'Subscription data';
+
+  @override
+  String get subscriptionDisclosureBody =>
+      'When Fetu loads or refreshes a subscription, including automatic refreshes, it sends the provider the subscription link, a random installation ID, and operating system information. This lets the provider deliver the subscription and count the device.';
+
+  @override
+  String get subscriptionDisclosureConfirm => 'Allow';
+
+  @override
+  String get vpnDisclosureTitle => 'How the VPN works';
+
+  @override
+  String get vpnDisclosureBody =>
+      'Fetu uses Android’s VPN service to route internet traffic through your selected server. The provider sees your connection IP address and handles your traffic. Fetu does not send your browsing history or traffic contents to the developer.';
+
+  @override
+  String get vpnDisclosureConfirm => 'Continue';
+
+  @override
   String get aboutLicensesTitle => 'Open-source licenses';
 
   @override
@@ -1863,6 +1898,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Kill Switch blocked network access to prevent IP leaks';
 
   @override
+  String get connectionErrorKillSwitchUnavailable =>
+      'Fetu could not confirm that traffic is blocked. Reconnect or check your system VPN settings.';
+
+  @override
   String get connectionErrorChannelsExhausted =>
       'All channels of this server stopped responding. Reconnect or pick another server.';
 
@@ -1891,11 +1930,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKillSwitchToggleHintSimple =>
-      'If VPN drops, internet is cut — your real IP and DNS stay hidden. Turn protection off for normal use.';
+      'If the VPN fails, Fetu blocks internet access while the VPN service is running.';
 
   @override
   String get settingsKillSwitchToggleHintAdvanced =>
-      'Traffic is blocked when VPN fails, so real IP and DNS never leak.';
+      'If the VPN core fails, Fetu holds the block while the VPN service is running. Protection between restarts depends on your system settings.';
+
+  @override
+  String get settingsKillSwitchChangePending => 'Applying setting…';
+
+  @override
+  String get settingsKillSwitchChangeFailed =>
+      'Could not change the network block. Try again.';
 
   @override
   String get settingsKillSwitchSystemTitle => 'Android system lockdown';
@@ -1943,6 +1989,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get captiveBannerActionPause => 'Pause VPN & sign in';
+
+  @override
+  String get captiveBannerSubtitleSystemLockdown =>
+      'Android blocks Wi-Fi sign-in outside the VPN. Open system VPN settings to manage the block.';
+
+  @override
+  String get captiveBannerActionVpnSettings => 'VPN settings';
 
   @override
   String get captiveBannerSubtitlePaused =>
@@ -2360,6 +2413,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsUpdateCheckButton => 'Check for updates';
+
+  @override
+  String get settingsUpdateOpenPlay => 'Updates in Google Play';
 
   @override
   String get settingsUpdateChecking => 'Checking version…';
@@ -2789,7 +2845,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cabinetQuotaExhausted => 'Limit reached';
 
   @override
-  String get settingsTunnelCoreTitle => 'Tunnel core (developer)';
+  String get settingsTunnelCoreTitle => 'Tunnel core';
 
   @override
   String get settingsTunnelCoreSubtitle =>
@@ -2803,7 +2859,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTunnelCoreShoesHint =>
-      'No speed stats, no per-app rules, some protocols unavailable';
+      'Some protocols unavailable, switching nodes may drop some connections';
+
+  @override
+  String get settingsTunnelCoreShoesDesktopHint =>
+      'Choose All traffic, turn off split rules, then reconnect.';
 
   @override
   String get settingsTunnelCoreRestartNeeded => 'Reconnect to switch the core';
