@@ -4,26 +4,21 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import com.fetu.app.FetuVpnService
+import com.fetu.app.QuickActions
 
-/**
- * Действия уведомления: остановка туннеля и переход в приложение.
- *
- * Кнопки работают через PendingIntent прямо в сервис, поэтому «Стоп»
- * срабатывает даже при выгруженном Flutter.
- */
+/** Действия уведомления работают и после выгрузки Flutter. */
 internal object TunnelNotificationActions {
 
     private const val REQUEST_STOP = 4102
     private const val REQUEST_OPEN = 4103
 
-    /** Кнопка «Стоп» — полное завершение VPN. */
-    fun stop(context: Context): PendingIntent {
-        val intent = Intent(context, FetuVpnService::class.java).apply {
-            action = FetuVpnService.ACTION_DISCONNECT
-        }
-        return PendingIntent.getService(context, REQUEST_STOP, intent, flags())
-    }
+    /** Открывает системные настройки при блокировке или останавливает VPN. */
+    fun stop(context: Context): PendingIntent = PendingIntent.getActivity(
+        context,
+        REQUEST_STOP,
+        QuickActions.intent(context, QuickActions.ACTION_DISCONNECT),
+        flags(),
+    )
 
     /** Тап по уведомлению — открыть приложение. */
     fun openApp(context: Context): PendingIntent? {

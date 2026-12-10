@@ -65,7 +65,7 @@ class FetuWidgetProvider : AppWidgetProvider() {
                 R.id.widget_button,
                 context.getString(if (on || connecting) R.string.widget_action_off else R.string.widget_action_on),
             )
-            val toggle = QuickActions.pending(context, QuickActions.ACTION_TOGGLE)
+            val toggle = QuickActions.pendingToggle(context)
             views.setOnClickPendingIntent(R.id.widget_button, toggle)
             views.setOnClickPendingIntent(R.id.widget_root, toggle)
             return views

@@ -8,7 +8,8 @@
 #      в режиме Cold Boot (-no-snapshot-load), удаляя битый снапшот default_boot.
 #   3. Перед запуском подтверждаем готовность (get-state + sys.boot_completed).
 #   4. Запускаем `flutter run` одной сборкой с поддержкой hot reload (r/R/q)
-#      и автоповтором, если эмулятор отвалился при установке.
+#      и автоповтором, если эмулятор отвалился при установке. Состав сборки
+#      стандартный: sing-box + shoes внутри APK, без флагов.
 #   5. Вывод эмулятора пишется в build\_diag\emulator-*.log; старые логи чистятся.
 
 param(
@@ -458,6 +459,12 @@ if ($MyInvocation.InvocationName -ne '.') {
     $ErrorActionPreference = 'Stop'
     try {
         Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+        # Ядра проверяем до подъёма эмулятора: иначе вместо понятного сообщения
+        # пользователь дождётся загрузки Android и увидит ошибку Gradle.
+        . (Join-Path $PSScriptRoot 'android_cores.ps1')
+        if (-not (Test-FetuAndroidCores)) {
+            throw 'Не хватает нативных ядер Android (см. список выше).'
+        }
         $adb = (Get-Command adb.exe -CommandType Application -ErrorAction Stop).Source
         $flutter = (Get-Command flutter.bat -CommandType Application -ErrorAction Stop).Source
 

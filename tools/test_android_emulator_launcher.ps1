@@ -277,4 +277,71 @@ function Ensure-FetuEmulator {
 Assert-Equal (Invoke-FetuLaunchWithRetry -AdbPath 'fake-adb' -FlutterPath 'fake-flutter' -Serial 'emulator-5554') 1
 Assert-Equal $script:launchSerials.Count 0
 
+# --- Проверка нативных ядер Android (стандартная сборка: sing-box + shoes) ---
+. "$PSScriptRoot\android_cores.ps1"
+
+function New-CoresRoot {
+    return (Join-Path ([IO.Path]::GetTempPath()) ("fetu-cores-test-" + [Guid]::NewGuid().ToString('N')))
+}
+
+function New-CoresFile([string]$Root, [string]$RelativePath) {
+    $path = Join-Path $Root $RelativePath
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
+    Set-Content -LiteralPath $path -Value 'stub' -Encoding ASCII
+}
+
+$oldLibboxEnv = $env:FETU_ANDROID_LIBBOX
+try {
+    $env:FETU_ANDROID_LIBBOX = $null
+
+    # Оба ядра на месте — стандартная сборка разрешена, x86_64 shoes не обязателен.
+    $root = New-CoresRoot
+    try {
+        New-CoresFile $root 'android/app/libs/libbox.aar'
+        New-CoresFile $root 'android/app/libs/shoes/arm64-v8a/libshoes.so'
+        $status = Get-FetuAndroidCoresStatus -ProjectRoot $root
+        Assert-Equal $status.HasLibbox $true
+        Assert-Equal $status.HasShoesArm64 $true
+        Assert-Equal $status.HasShoesX64 $false
+        Assert-Equal (Test-FetuAndroidCores -ProjectRoot $root) $true
+    } finally {
+        if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    # Нет shoes для телефонов — сборка не запускается (раньше это молча давало APK без ядра).
+    $root = New-CoresRoot
+    try {
+        New-CoresFile $root 'android/app/libs/libbox.aar'
+        Assert-Equal (Test-FetuAndroidCores -ProjectRoot $root) $false
+    } finally {
+        if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    # Нет sing-box — сборка не запускается, кроме режима разработчика FETU_ANDROID_LIBBOX=none.
+    $root = New-CoresRoot
+    try {
+        New-CoresFile $root 'android/app/libs/shoes/arm64-v8a/libshoes.so'
+        Assert-Equal (Test-FetuAndroidCores -ProjectRoot $root) $false
+        $env:FETU_ANDROID_LIBBOX = 'none'
+        Assert-Equal (Test-FetuAndroidCores -ProjectRoot $root) $true
+    } finally {
+        $env:FETU_ANDROID_LIBBOX = $null
+        if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    # Опечатка в пути к кандидату AAR — понятный отказ, а не «ядра на месте».
+    $root = New-CoresRoot
+    try {
+        New-CoresFile $root 'android/app/libs/shoes/arm64-v8a/libshoes.so'
+        $env:FETU_ANDROID_LIBBOX = 'android/app/libs/missing.aar'
+        Assert-Equal (Get-FetuAndroidCoresStatus -ProjectRoot $root).HasLibbox $false
+        Assert-Equal (Test-FetuAndroidCores -ProjectRoot $root) $false
+    } finally {
+        $env:FETU_ANDROID_LIBBOX = $null
+        if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+} finally {
+    $env:FETU_ANDROID_LIBBOX = $oldLibboxEnv
+}
+
 Write-Host 'Все проверки запуска Android-эмулятора прошли.'

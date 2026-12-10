@@ -240,17 +240,20 @@ class FetuVpnServiceTest {
     }
 
     @Test
-    fun sanitizeCoreLogLine_scrubsPiiAndIgnoresInfo() {
-        assertNull(FetuVpnSupport.sanitizeCoreLogLine("INFO routed packet"))
-        val sanitized = FetuVpnSupport.sanitizeCoreLogLine(
-            """12:30:05 ERROR dial 203.0.113.9:443 [2001:db8::1]:8443 fe80::1 secret=topPass Authorization: Bearer jwtTok123 {"password":"jsonSecret"} alice@example.com alice@localhost vless://1234@edge.vpn.test:443?pbk=pubKey#Node host edge.vpn.test std::error ruleset ru.srs""",
-        ) ?: error("expected non-null sanitized warn line")
-        assertTrue(sanitized.contains("12:30:05"))
-        assertTrue(sanitized.contains("ru.srs"))
-        assertTrue(sanitized.contains("std::error"))
-        if (!sanitized.contains("std::error")) {
-            error("expected std::error preserved in $sanitized")
-        }
+    fun classifiesLibboxMessageWithoutDependingOnSeverityInTheText() {
+        assertEquals(
+            "core_warn:handshake_timeout",
+            FetuVpnSupport.classifyCoreLogLine("dial 203.0.113.9:443 failed: i/o timeout"),
+        )
+        assertNull(FetuVpnSupport.classifyCoreLogLine("unexpected failure for an opaque identifier"))
+    }
+
+    @Test
+    fun restoreFailuresExposeStableCodes() {
+        assertEquals("VPN_RESTORE_CONFIG_MISSING", FetuVpnSupport.vaultBootFailureCode(VaultLoad.Missing))
+        assertEquals("VPN_RESTORE_CONFIG_UNAVAILABLE", FetuVpnSupport.vaultBootFailureCode(VaultLoad.Unavailable))
+        assertEquals("VPN_RESTORE_CONFIG_CORRUPT", FetuVpnSupport.vaultBootFailureCode(VaultLoad.Corrupt))
+        assertEquals("VPN_RESTORE_KEY_LOST", FetuVpnSupport.vaultBootFailureCode(VaultLoad.KeyLost))
     }
 
     @Test
@@ -281,11 +284,27 @@ class FetuVpnServiceTest {
             ),
         )
         assertEquals(
-            mapOf("alwaysOn" to false, "lockdown" to true),
+            mapOf("alwaysOn" to false, "lockdown" to false),
             FetuVpnSupport.systemVpnLockdownState(
                 ownPackage = "com.fetu.app",
                 serviceState = null,
                 settingsState = "other.vpn.app" to true,
+            ),
+        )
+        assertEquals(
+            mapOf("alwaysOn" to false, "lockdown" to false),
+            FetuVpnSupport.systemVpnLockdownState(
+                ownPackage = "com.fetu.app",
+                serviceState = false to true,
+                settingsState = "com.fetu.app" to true,
+            ),
+        )
+        assertEquals(
+            mapOf("alwaysOn" to false, "lockdown" to false),
+            FetuVpnSupport.systemVpnLockdownState(
+                ownPackage = "com.fetu.app",
+                serviceState = null,
+                settingsState = null to true,
             ),
         )
         // Ничего не прочитано — честный null, UI статус не показывает.

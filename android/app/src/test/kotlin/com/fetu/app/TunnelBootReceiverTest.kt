@@ -1,45 +1,18 @@
 package com.fetu.app
 
-import android.os.Build
+import android.content.Intent
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TunnelBootReceiverTest {
-
     @Test
-    fun shouldStartServiceOnBoot_falseWhenNoConfig() {
-        assertFalse(
-            TunnelBootReceiver.shouldStartServiceOnBoot(
-                sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
-                hasPersistedConfig = false,
-            ),
-        )
-    }
-
-    @Test
-    fun shouldStartServiceOnBoot_trueBelowAndroid15WhenConfigExists() {
-        assertTrue(
-            TunnelBootReceiver.shouldStartServiceOnBoot(
-                sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
-                hasPersistedConfig = true,
-            ),
-        )
-    }
-
-    @Test
-    fun shouldStartServiceOnBoot_falseOnAndroid15Plus() {
-        assertFalse(
-            TunnelBootReceiver.shouldStartServiceOnBoot(
-                sdkInt = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-                hasPersistedConfig = true,
-            ),
-        )
-        assertFalse(
-            TunnelBootReceiver.shouldStartServiceOnBoot(
-                sdkInt = Build.VERSION_CODES.VANILLA_ICE_CREAM + 1,
-                hasPersistedConfig = true,
-            ),
-        )
+    fun startsAfterUnlockOnlyForBootCompletedWithSavedConfig() {
+        assertTrue(TunnelBootReceiver.shouldStartServiceOnBoot(Intent.ACTION_BOOT_COMPLETED) { true })
+        assertFalse(TunnelBootReceiver.shouldStartServiceOnBoot(Intent.ACTION_BOOT_COMPLETED) { false })
+        assertFalse(TunnelBootReceiver.shouldStartServiceOnBoot(Intent.ACTION_LOCKED_BOOT_COMPLETED) {
+            error("Should not touch credential-protected storage before unlock")
+        })
+        assertFalse(TunnelBootReceiver.shouldStartServiceOnBoot(null) { error("Unexpected broadcast") })
     }
 }

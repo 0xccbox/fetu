@@ -127,4 +127,4 @@ for abi in "${ABIS[@]}"; do
   cp "$WORK_DIR/out/$abi/libshoes.so" "$OUT_DIR/$abi/libshoes.so"
   echo "  $abi/libshoes.so: $(du -h "$OUT_DIR/$abi/libshoes.so" | cut -f1)"
 done
-echo "Готово: $OUT_DIR. Флаг APK: --dart-define=FETU_TUNNEL_CORE=shoes"
+echo "Готово: $OUT_DIR. Библиотека сразу входит в стандартную сборку Android — флаг не нужен."
