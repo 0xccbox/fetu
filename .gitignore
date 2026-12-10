@@ -102,7 +102,7 @@ lcov.info
 
 # Другое
 *.lock
-pubspec.lock
+!/pubspec.lock
 
 # Public provider documentation. New files under docs/ stay local by default.
 /docs/*
@@ -179,6 +179,7 @@ SCRATCH*.md
 # Ядро sing-box и артефакты локальной сборки/установщика для Windows
 windows/core/
 service/dist/
+/service/fetu-service
 release-assets/
 
 # Internal developer docs (not published)
