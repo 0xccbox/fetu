@@ -52,7 +52,7 @@ if ($isBundle) {
     try {
         $bundletool = Join-Path $tempDir "bundletool-all-$bundletoolVersion.jar"
         $bundletoolUrl = "https://github.com/google/bundletool/releases/download/$bundletoolVersion/bundletool-all-$bundletoolVersion.jar"
-        $curl = (Get-Command curl -CommandType Application).Source
+        $curl = Get-Command curl -CommandType Application -ErrorAction Stop | Select-Object -First 1 -ExpandProperty Source
         & $curl -fLsS --connect-timeout 20 --max-time 180 -o $bundletool $bundletoolUrl
         if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $bundletool -Algorithm SHA256).Hash -ne $bundletoolHash) {
             throw 'Не удалось получить bundletool с закреплённым SHA-256.'
