@@ -17,7 +17,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/0xccbox/fetu/quality_check.yml?branch=main&label=CI)](https://github.com/0xccbox/fetu/actions/workflows/quality_check.yml)
 [![Лицензия](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-GPLv3-blue)](LICENSE)
 
-[English](README.md) · **Русский** · [Сайт](https://0xccbox.github.io/fetu/) · [API провайдеров](PROVIDERS_API.md)
+[English](README.md) · **Русский** · [Сайт](https://0xccbox.github.io/fetu/) · [Поддержка](#поддержка) · [API провайдеров](PROVIDERS_API.md)
 
 </div>
 
@@ -89,6 +89,13 @@
 | **3** | **Готово.** Статус станет зелёным: *«Защищено»*. |
 
 <br />
+
+## Поддержка
+
+- [Задать вопрос](https://github.com/0xccbox/fetu/discussions) об установке, подключении или настройках Fetu.
+- [Сообщить об ошибке приложения](https://github.com/0xccbox/fetu/issues/new/choose). Укажите версию Fetu, устройство и шаги, на которых возникает ошибка. Не публикуйте ссылки подписок и ключи доступа.
+
+По вопросам оплаты или доступа к серверам обращайтесь к своему VPN-провайдеру.
 
 ## 👀 Как это выглядит
 
