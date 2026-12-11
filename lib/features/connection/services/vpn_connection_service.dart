@@ -251,7 +251,6 @@ class VpnConnectionService {
         if (_status.current.isTransitioning || _status.current.isActive) {
           throw StateError('Подключение уже активно или в процессе');
         }
-        _config.beginSession();
         _status.resetStartForNewConnection();
         _protocolCandidates = fallbackNodes.isNotEmpty
             ? List.unmodifiable(fallbackNodes)
@@ -260,6 +259,7 @@ class VpnConnectionService {
         _currentNode = node;
         _status.setSmartSession(isSmart: isSmart, reason: smartReason);
         _config.sync();
+        _config.beginSession(node, _protocolCandidates, relayCandidates);
         _status.set(ConnectionState.connecting);
         _status.resetMetrics();
         // Данные уведомления — до старта сервиса, чтобы имя узла было верным.

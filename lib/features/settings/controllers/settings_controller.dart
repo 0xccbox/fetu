@@ -159,7 +159,7 @@ class SettingsController extends ChangeNotifier {
   /// Настройки режима «Строгая изоляция» (Lockdown).
   StrictIsolationSettings get strictIsolationSettings => _strictIsolation;
 
-  /// Ядро туннеля, выбранное пользователем (`null` — sing-box, по умолчанию).
+  /// Ядро туннеля, выбранное пользователем (`null` — умолчание платформы).
   TunnelCore? get tunnelCore => _tunnelCore;
 
   /// Доступен ли выбор второго ядра на этом устройстве.
@@ -173,7 +173,7 @@ class SettingsController extends ChangeNotifier {
 
   /// Выбор для следующего подключения с учётом доступности и умолчания.
   TunnelCore get effectiveTunnelCore => canSwitchTunnelCore
-      ? _tunnelCore ?? TunnelCore.singBox
+      ? _tunnelCore ?? TunnelCore.platformDefault
       : TunnelCore.singBox;
 
   /// Выбирает ядро туннеля (`null` — сбросить).

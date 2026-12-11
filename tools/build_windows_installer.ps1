@@ -1,11 +1,13 @@
 ﻿# Сборка релизного установщика Fetu для Windows (.exe через Inno Setup 6)
 # с предложением сразу установить или обновить приложение на текущем ПК.
-# Для -WithShoes заранее соберите пару службы и shoes через build_service.ps1 -WithShoes.
+# Ядро shoes входит в установщик по умолчанию (Windows работает на нём, sing-box
+# остаётся запасным). Уже собранная пара «служба + shoes» переиспользуется,
+# иначе собирается заново через build_service.ps1 -WithShoes.
 param(
     [switch]$NoPrompt,
     [switch]$SkipService,
     [switch]$Clean,
-    [switch]$WithShoes
+    [switch]$NoShoes
 )
 
 $ErrorActionPreference = 'Stop'
@@ -102,6 +104,14 @@ function Stop-RunningInstalledFetu([string]$InstallDir) {
     }
 }
 
+function Test-ShoesServicePair([string]$ServiceExe, [string]$ShoesExe) {
+    if (!(Test-Path -LiteralPath $ServiceExe -PathType Leaf)) { return $false }
+    if (!(Test-Path -LiteralPath $ShoesExe -PathType Leaf)) { return $false }
+    $hash = (Get-FileHash -LiteralPath $ShoesExe -Algorithm SHA256).Hash.ToLowerInvariant()
+    $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $ServiceExe).Path)
+    return [Text.Encoding]::ASCII.GetString($bytes).Contains($hash)
+}
+
 function Read-YesNoAnswer([string]$PromptText) {
     Write-Host "  $PromptText " -ForegroundColor Cyan -NoNewline
     if ([Console]::IsInputRedirected) {
@@ -136,13 +146,9 @@ try {
     $serviceDist = 'service\dist\windows-amd64'
     $serviceExe = Join-Path $serviceDist 'fetu-service.exe'
     $shoesModule = Join-Path $serviceDist 'core\shoes'
-    if ($WithShoes) {
-        if ($SkipService) { throw 'Параметры -WithShoes и -SkipService нельзя использовать вместе.' }
-        if (!(Test-Path -LiteralPath $serviceExe -PathType Leaf) -or
-            !(Test-Path -LiteralPath (Join-Path $shoesModule 'shoes.exe') -PathType Leaf)) {
-            throw 'Для -WithShoes сначала соберите модуль и службу: tools/build_service.ps1 -Os windows -Arch amd64 -WithShoes.'
-        }
-    }
+    $shoesExe = Join-Path $shoesModule 'shoes.exe'
+    # shoes — ядро по умолчанию на Windows (решение владельца 2026-12-10).
+    $withShoes = !$SkipService -and !$NoShoes
 
     $verInfo = Get-PubspecVersionInfo
     $appVersion = $verInfo.Version
@@ -159,13 +165,28 @@ try {
 
     Write-Host '  [2/5] ⚙️  Подготовка службы Windows (fetu-service.exe)...' -ForegroundColor Gray
     $go = Get-Command go -ErrorAction SilentlyContinue
-    $withService = $WithShoes -or (!$SkipService -and $null -ne $go -and (Test-Path -LiteralPath 'service\go.mod' -PathType Leaf))
-    if ($WithShoes) {
-        Write-Host '        Используется уже собранная служба с модулем shoes.' -ForegroundColor DarkGray
-    } elseif ($withService) {
+    if ($withShoes) {
+        $withService = $true
+        if (Test-ShoesServicePair $serviceExe $shoesExe) {
+            Write-Host '        Используется уже собранная служба с модулем shoes.' -ForegroundColor DarkGray
+        } else {
+            Write-Host '        Собираю службу с модулем shoes (нужны Rust и Go)...' -ForegroundColor Gray
+            & (Join-Path $PSScriptRoot 'build_service.ps1') -Os windows -Arch amd64 -WithShoes
+            if ($LASTEXITCODE -ne 0) {
+                throw 'Не удалось собрать службу с ядром shoes. Устраните причину или соберите установщик без второго ядра: -NoShoes (Windows останется на sing-box).'
+            }
+            if (!(Test-ShoesServicePair $serviceExe $shoesExe)) {
+                throw 'Собранная служба не содержит SHA-256 модуля shoes. Повторите сборку или используйте -NoShoes.'
+            }
+        }
+    } elseif (!$SkipService -and $null -ne $go -and (Test-Path -LiteralPath 'service\go.mod' -PathType Leaf)) {
+        $withService = $true
         & (Join-Path $PSScriptRoot 'build_service.ps1') -Os windows -Arch amd64 -SkipCore
         if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать fetu-service.exe.' }
+        Write-Host '        Сборка без ядра shoes: Windows будет работать на sing-box.' -ForegroundColor Yellow
+        Write-Host '        Пара shoes в service\dist перезаписана — вернуть её: tools/build_service.ps1 -Os windows -Arch amd64 -WithShoes' -ForegroundColor DarkGray
     } else {
+        $withService = $false
         Write-Host '        Go не найден или сборка службы пропущена — продолжится standalone-режим.' -ForegroundColor DarkGray
     }
 
@@ -196,10 +217,10 @@ try {
     Write-Host '  [4/5] 📦 Компиляция установщика (.exe)...' -ForegroundColor Gray
     New-Item -ItemType Directory -Force -Path 'release-assets' | Out-Null
     $setupBase = "Fetu-v$appVersion-windows-x64-setup"
-    if ($WithShoes) { $setupBase = "Fetu-v$appVersion-windows-x64-shoes-test-setup" }
+    if ($withService -and !$withShoes) { $setupBase = "Fetu-v$appVersion-windows-x64-noshoes-setup" }
     $innoArgs = @("/DAppVersion=$appVersion", "/DOutputBase=$setupBase")
     if (!$withService) { $innoArgs += '/DSkipVpnService=1' }
-    if ($WithShoes) {
+    if ($withShoes) {
         $shoesSource = (Resolve-Path -LiteralPath $shoesModule).ProviderPath
         $innoArgs += '/DIncludeShoes=1', "/DShoesSourceDir=$shoesSource"
     }

@@ -36,7 +36,17 @@ SetupIconFile=..\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\fetu.exe
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern
+WizardStyle=modern dynamic
+; В Inno Setup 6 стартовая страница скрыта по умолчанию — без неё не видно левую панель.
+DisableWelcomePage=no
+; Изображения мастера: левая панель 202×386 (100% DPI) и 430×824 (200% DPI),
+; квадратный значок в правом верхнем углу.
+; Перерисовка: tools/render_installer_art.ps1
+WizardImageFile=art\wizard-left-100.png,art\wizard-left-200.png
+WizardSmallImageFile=..\..\assets\brand\fetu-icon.png
+VersionInfoDescription=Fetu VPN
+VersionInfoProductName=Fetu
+VersionInfoCompany=Fetu
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
@@ -57,6 +67,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
+#ifndef SkipVpnService
+; Извлекается в PrepareToInstall до распаковки, поэтому идёт первым (solid compression).
+Source: "..\..\tools\prepare_service_windows.ps1"; Flags: dontcopy noencryption
+#endif
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\service\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 #ifndef SkipVpnService
 Source: "{#SourceDir}\service\fetu-service.exe"; DestDir: "{tmp}\fetu-service"; Flags: deleteafterinstall; Check: IsAdminInstallMode
@@ -83,16 +97,14 @@ Source: "..\..\tools\uninstall_service_windows.ps1"; DestDir: "{tmp}\fetu-servic
 #endif
 
 [CustomMessages]
-english.VpnReaderHeading=VPN service access
-russian.VpnReaderHeading=Доступ к службе VPN
-english.VpnReaderSubtitle=Choose which Windows account will use Fetu.
-russian.VpnReaderSubtitle=Выберите учётную запись Windows, которая будет пользоваться Fetu.
-english.VpnReaderDetails=Leave the field blank to use the account running Setup. If you entered a different administrator account at the Windows prompt, enter your usual account as COMPUTER\username or DOMAIN\username.
-russian.VpnReaderDetails=Оставьте поле пустым, чтобы выбрать учётную запись установщика. Если при запросе Windows вы ввели данные другого администратора, укажите свою обычную учётную запись в виде КОМПЬЮТЕР\пользователь или ДОМЕН\пользователь.
-english.VpnReaderAccount=Windows account (optional)
-russian.VpnReaderAccount=Учётная запись Windows (необязательно)
-english.VpnReaderInvalid=Enter a valid Windows account name without quotation marks.
-russian.VpnReaderInvalid=Укажите допустимое имя учётной записи Windows без кавычек.
+english.WelcomeText=Fetu is a VPN client that keeps your connection private.%n%nThe installer will close Fetu, restart the VPN service and replace the application files. An active VPN connection will drop for a few seconds.
+russian.WelcomeText=Fetu — VPN-клиент, который защищает ваше подключение.%n%nУстановщик закроет Fetu, перезапустит службу VPN и заменит файлы приложения. Активное VPN-подключение прервётся на несколько секунд.
+english.FinishedText=Fetu is installed and the VPN service is running.%n%nWindows may ask for administrator rights the first time you connect. Launch Fetu and pick a server to start.
+russian.FinishedText=Fetu установлен, служба VPN запущена.%n%nПри первом подключении Windows может запросить права администратора. Запустите Fetu и выберите сервер.
+english.FinishedTextNoService=Fetu is installed.%n%nThe VPN service was not installed in this mode. To add it later, run the installer again and choose installation for all users.
+russian.FinishedTextNoService=Fetu установлен.%n%nВ этом режиме служба VPN не устанавливалась. Чтобы добавить её позже, снова запустите установщик и выберите установку для всех пользователей.
+english.PrepareFailed=Fetu files could not be released for the update. Restart Windows and run the installer again.
+russian.PrepareFailed=Не удалось освободить файлы Fetu для обновления. Перезагрузите Windows и запустите установщик снова.
 english.NoVpnService=The VPN service is available when Fetu is installed for all users. In this installation mode Windows may ask for administrator rights to connect.
 russian.NoVpnService=Служба VPN доступна при установке Fetu для всех пользователей. В этом режиме Windows может запросить права администратора при подключении.
 english.ServiceInstallFailed=The VPN service could not be installed. Check the Windows event log and run the Fetu installer again as administrator.
@@ -116,42 +128,49 @@ Filename: "{app}\fetu.exe"; Description: "{cm:LaunchProgram,Fetu}"; Flags: nowai
 
 #ifndef SkipVpnService
 [Code]
-var
-  VpnReaderPage: TInputQueryWizardPage;
-
-procedure InitializeWizard;
-begin
-  if IsAdminInstallMode then
-  begin
-    VpnReaderPage := CreateInputQueryPage(wpSelectDir, CustomMessage('VpnReaderHeading'),
-      CustomMessage('VpnReaderSubtitle'), CustomMessage('VpnReaderDetails'));
-    VpnReaderPage.Add(CustomMessage('VpnReaderAccount'), False);
-  end;
-end;
-
-function NextButtonClick(CurPageID: Integer): Boolean;
-var
-  Account: String;
-begin
-  Result := True;
-  if Assigned(VpnReaderPage) and (CurPageID = VpnReaderPage.ID) then
-  begin
-    Account := Trim(VpnReaderPage.Values[0]);
-    if (Pos('"', Account) <> 0) or (Length(Account) > 256) then
-    begin
-      SuppressibleMsgBox(CustomMessage('VpnReaderInvalid'), mbError, MB_OK, IDOK);
-      Result := False;
-    end;
-  end;
-end;
 function ServicePowerShell(): String;
 begin
   Result := ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe');
 end;
 
+procedure InitializeWizard;
+begin
+  WizardForm.WelcomeLabel2.Caption := CustomMessage('WelcomeText');
+end;
+
+{ Inno переписывает текст завершения при показе страницы, поэтому задаём его там. }
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpFinished then
+    if IsAdminInstallMode then
+      WizardForm.FinishedLabel.Caption := CustomMessage('FinishedText')
+    else
+      WizardForm.FinishedLabel.Caption := CustomMessage('FinishedTextNoService');
+end;
+
+{ Служба держит файлы ядра открытыми, поэтому останавливаем её до распаковки.
+  Регистрацию не удаляем: при прерванной установке прежняя служба восстановима. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ScriptPath, Options: String;
+  ExitCode: Integer;
+begin
+  Result := '';
+  NeedsRestart := False;
+  if not IsAdminInstallMode then
+    Exit;
+  ExtractTemporaryFile('prepare_service_windows.ps1');
+  ScriptPath := ExpandConstant('{tmp}\prepare_service_windows.ps1');
+  Options := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath +
+    '" -AppDir "' + ExpandConstant('{app}') + '"';
+  if not ExecAndLogOutput(ServicePowerShell(), Options, '', SW_HIDE, ewWaitUntilTerminated, ExitCode, nil) or
+    (ExitCode <> 0) then
+    Result := CustomMessage('PrepareFailed');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  ScriptPath, SourcePath, Options, Account: String;
+  ScriptPath, SourcePath, Options: String;
   ExitCode: Integer;
 begin
   if CurStep <> ssPostInstall then
@@ -166,12 +185,6 @@ begin
   ScriptPath := SourcePath + '\install_service_windows.ps1';
   Options := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath +
     '" -Source "' + SourcePath + '" -FromInnoSetup';
-  if Assigned(VpnReaderPage) and not WizardSilent then
-  begin
-    Account := Trim(VpnReaderPage.Values[0]);
-    if Account <> '' then
-      Options := Options + ' -User "' + Account + '"';
-  end;
   if not ExecAndLogOutput(ServicePowerShell(), Options, SourcePath, SW_HIDE,
     ewWaitUntilTerminated, ExitCode, nil) or (ExitCode <> 0) then
     RaiseException(CustomMessage('ServiceInstallFailed'));

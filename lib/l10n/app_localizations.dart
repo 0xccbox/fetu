@@ -5045,19 +5045,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTunnelCoreSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Какой движок шифрует трафик. По умолчанию sing-box. Смена ядра применяется при следующем подключении.'**
+  /// **'Какой движок шифрует трафик. На Windows по умолчанию shoes, на Android — sing-box. Смена ядра применяется при следующем подключении.'**
   String get settingsTunnelCoreSubtitle;
 
   /// No description provided for @settingsTunnelCoreSingBox.
   ///
   /// In ru, this message translates to:
-  /// **'sing-box (основное)'**
+  /// **'sing-box'**
   String get settingsTunnelCoreSingBox;
 
   /// No description provided for @settingsTunnelCoreShoes.
   ///
   /// In ru, this message translates to:
-  /// **'shoes (эксперимент)'**
+  /// **'shoes'**
   String get settingsTunnelCoreShoes;
 
   /// No description provided for @settingsTunnelCoreShoesHint.
@@ -5069,7 +5069,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTunnelCoreShoesDesktopHint.
   ///
   /// In ru, this message translates to:
-  /// **'Выберите режим «Весь трафик», отключите раздельные правила и переподключитесь.'**
+  /// **'На Windows shoes используется по умолчанию. Для узлов и правил, которые он не умеет, Fetu выберет sing-box; явный выбор shoes не заменяется.'**
   String get settingsTunnelCoreShoesDesktopHint;
 
   /// No description provided for @settingsTunnelCoreRestartNeeded.

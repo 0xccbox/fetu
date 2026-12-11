@@ -1,4 +1,4 @@
-# Скачивает официальный бинарник sing-box для Windows, Linux или macOS с проверкой SHA-256.
+﻿# Скачивает официальный бинарник sing-box для Windows, Linux или macOS с проверкой SHA-256.
 # Пример: tools/fetch_singbox_desktop.ps1 -Os linux -Arch amd64
 param(
     [ValidateSet('windows', 'linux', 'darwin')]

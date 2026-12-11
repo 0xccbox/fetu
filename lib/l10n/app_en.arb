@@ -940,10 +940,10 @@
   "cabinetTrafficLeft": "{amount} left",
   "cabinetQuotaExhausted": "Limit reached",
   "settingsTunnelCoreTitle": "Tunnel core",
-  "settingsTunnelCoreSubtitle": "Which engine encrypts traffic. sing-box by default. The change applies on the next connection.",
-  "settingsTunnelCoreSingBox": "sing-box (default)",
-  "settingsTunnelCoreShoes": "shoes (experimental)",
+  "settingsTunnelCoreSubtitle": "Which engine encrypts traffic. shoes is the default on Windows, sing-box on Android. The change applies on the next connection.",
+  "settingsTunnelCoreSingBox": "sing-box",
+  "settingsTunnelCoreShoes": "shoes",
   "settingsTunnelCoreShoesHint": "Some protocols unavailable, switching nodes may drop some connections",
-  "settingsTunnelCoreShoesDesktopHint": "Choose All traffic, turn off split rules, then reconnect.",
+  "settingsTunnelCoreShoesDesktopHint": "shoes is the default on Windows. For nodes and rules it cannot handle, Fetu chooses sing-box; an explicit shoes choice is never replaced.",
   "settingsTunnelCoreRestartNeeded": "Reconnect to switch the core"
 }

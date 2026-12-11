@@ -62,7 +62,7 @@ class TunnelCoreCapabilities {
 
 /// Доступные ядра туннеля.
 enum TunnelCore {
-  /// sing-box — ядро по умолчанию на всех платформах.
+  /// sing-box — ядро по умолчанию на всех платформах, кроме Windows.
   singBox(
     capabilities: TunnelCoreCapabilities(
       protocols: _singBoxProtocols,
@@ -128,6 +128,15 @@ enum TunnelCore {
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.windows ||
           defaultTargetPlatform == TargetPlatform.linux);
+
+  /// Ядро по умолчанию для текущей платформы.
+  ///
+  /// Windows — shoes (решение владельца 2026-12-10); sing-box остаётся
+  /// запасным для узлов и правил, которые shoes не умеет.
+  static TunnelCore get platformDefault =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
+          ? TunnelCore.shoes
+          : TunnelCore.singBox;
 
   /// Ядро по имени (регистр и `-`/`_` не важны) или `null`, если имя незнакомо.
   ///

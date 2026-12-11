@@ -225,6 +225,13 @@ jobs:
           fi
           command -v unzip
 
+      - name: Setup Inno Setup
+        shell: pwsh
+        run: |
+          # WizardStyle=modern dynamic and the 6.6+ wizard image sizes require Inno Setup 6.6+.
+          choco install innosetup --version=6.7.1 -y --no-progress --allow-downgrade
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup 6.7.1 installation failed.' }
+
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
@@ -238,8 +245,8 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          # The owner approved an unsigned Windows build for this exact version.
-          if ($env:RELEASE_TAG -ceq 'v1.1.2') {
+          # The owner approved unsigned Windows builds for these exact versions.
+          if ($env:RELEASE_TAG -ceq 'v1.1.2' -or $env:RELEASE_TAG -ceq 'v1.1.3') {
             'required=false' >> $env:GITHUB_OUTPUT
           } else {
             if ($env:WINDOWS_SIGNING_CERT_SHA256 -cnotmatch '\A[0-9A-Fa-f]{64}\z') {
@@ -316,9 +323,9 @@ jobs:
 
           $setupBase = "Fetu-$env:RELEASE_TAG-windows-x64-setup"
           $iscc = @(
-            (Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue).Source
             "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
             "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+            (Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue).Source
           ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
           if (-not $iscc) { throw 'Inno Setup (ISCC.exe) is required to build the Windows installer.' }
           $isccArgs = @('/DIncludeShoes=1', "/DAppVersion=$env:RELEASE_VERSION", "/DOutputBase=$setupBase")
@@ -405,7 +412,7 @@ jobs:
           case "$WINDOWS_SIGNING_STATUS" in
             signed) WINDOWS_SIGNING_NOTE='Цифровая подпись Authenticode проверена для приложения, службы, установщика и программы удаления.' ;;
             unsigned)
-              [[ "$TAG" == v1.1.2 ]] || { echo '::error::Unsigned Windows assets are allowed only for v1.1.2.'; exit 1; }
+              [[ "$TAG" == v1.1.2 || "$TAG" == v1.1.3 ]] || { echo '::error::Unsigned Windows assets are allowed only for v1.1.2 and v1.1.3.'; exit 1; }
               WINDOWS_SIGNING_NOTE='Файлы Fetu для Windows выпущены без цифровой подписи Authenticode. Windows может предупредить о неизвестном издателе.'
               ;;
             *) echo '::error::Missing Windows signing status.'; exit 1 ;;
@@ -435,13 +442,13 @@ jobs:
           | **Windows** (установщик) | [Скачать ${WIN_SETUP_FILE}](${BASE_URL}/${WIN_SETUP_FILE}) | **Рекомендуется.** Windows 10 / 11 (64-bit). Обычный мастер установки с ярлыками на рабочий стол и в меню Пуск. |
           | **Windows** (portable ZIP) | [Скачать ${WIN_ZIP_FILE}](${BASE_URL}/${WIN_ZIP_FILE}) | Распакуйте весь архив в папку и запустите \`fetu.exe\`. ZIP сам по себе не устанавливает службу VPN. |
 
-          ### Экспериментальное ядро shoes (бета)
+          ### Второе ядро shoes
 
-          Android и Windows включают второе сетевое ядро **shoes**. По умолчанию используется **sing-box**.
+          Android и Windows включают второе сетевое ядро **shoes**.
 
-          - На Android откройте **Настройки → Для профи → Ядро туннеля**, выберите **shoes (эксперимент)** и переподключитесь.
-          - На Windows 10 версии 2004 и новее или Windows 11 (x64) установите Fetu для всех пользователей, чтобы мастер добавил службу VPN. В меню **Настройки → Для профи → Ядро туннеля** выберите **shoes (эксперимент)**, включите режим **Весь трафик** и отключите правила раздельного туннелирования. В сборку входят драйвер Wintun и его лицензия.
-          - Ограничения эксперимента: нет блокировки отдельного приложения, имитации браузерного отпечатка и TLS-фрагментации. Недоступны AmneziaWG, Mieru и WireGuard.
+          - На Windows 10 версии 2004 и новее или Windows 11 (x64) shoes используется **по умолчанию**, если Fetu установлен для всех пользователей (мастер добавляет службу VPN). Для узлов и правил, которые shoes не умеет, приложение само переходит на sing-box на время сессии. В сборку входят драйвер Wintun и его лицензия.
+          - На Android откройте **Настройки → Для профи → Ядро туннеля**, выберите **shoes** и переподключитесь.
+          - Ограничения shoes: нет блокировки отдельного приложения, имитации браузерного отпечатка и TLS-фрагментации. Недоступны AmneziaWG, Mieru и WireGuard.
 
           Нашли проблему с новым ядром — напишите в [Issues](https://github.com/0xccbox/fetu/issues).
 
