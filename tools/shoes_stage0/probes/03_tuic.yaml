@@ -1,0 +1,15 @@
+# Проба 03: TUIC v5 (формат — examples/quic_clients.yaml)
+- address: "127.0.0.1:10803"
+  protocol:
+    type: socks
+  rules:
+    - masks: "0.0.0.0/0"
+      action: allow
+      client_chain:
+        address: "tuic.invalid:443"
+        protocol:
+          type: tuic
+          uuid: "22222222-2222-4222-8222-222222222222"
+          password: "TUIC_PASSWORD"
+          udp_relay_mode: native
+          udp_enabled: true

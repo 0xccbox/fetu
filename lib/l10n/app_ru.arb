@@ -1011,10 +1011,10 @@
   "@cabinetTrafficLeft": { "placeholders": { "amount": { "type": "String" } } },
   "cabinetQuotaExhausted": "Лимит исчерпан",
   "settingsTunnelCoreTitle": "Ядро туннеля",
-  "settingsTunnelCoreSubtitle": "Какой движок шифрует трафик. По умолчанию sing-box. Смена ядра применяется при следующем подключении.",
-  "settingsTunnelCoreSingBox": "sing-box (основное)",
-  "settingsTunnelCoreShoes": "shoes (эксперимент)",
+  "settingsTunnelCoreSubtitle": "Какой движок шифрует трафик. На Windows по умолчанию shoes, на Android — sing-box. Смена ядра применяется при следующем подключении.",
+  "settingsTunnelCoreSingBox": "sing-box",
+  "settingsTunnelCoreShoes": "shoes",
   "settingsTunnelCoreShoesHint": "Часть протоколов недоступна, смена узла может прервать отдельные соединения",
-  "settingsTunnelCoreShoesDesktopHint": "Выберите режим «Весь трафик», отключите раздельные правила и переподключитесь.",
+  "settingsTunnelCoreShoesDesktopHint": "На Windows shoes используется по умолчанию. Для узлов и правил, которые он не умеет, Fetu выберет sing-box; явный выбор shoes не заменяется.",
   "settingsTunnelCoreRestartNeeded": "Переподключитесь, чтобы сменить ядро"
 }

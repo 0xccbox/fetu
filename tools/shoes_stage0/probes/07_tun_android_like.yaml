@@ -1,0 +1,46 @@
+# Проба 07: TUN-конфиг в том виде, в каком его будет передавать Android-обёртка (device_fd от VpnService).
+# `shoes check` на Linux не открывает TUN — проверяет схему, правила и DNS-группы.
+# В FFI remote rule sources и url-test/fallback отклоняются (validate_ffi_support),
+# поэтому здесь только локальный .srs через path (тестовый файл из репозитория shoes).
+- device_fd: 0
+  mtu: 9000
+  tcp_enabled: true
+  udp_enabled: true
+  icmp_enabled: true
+  dns_hijack: true
+  dns:
+    servers:
+      - url: https://1.1.1.1/dns-query
+        server_name: cloudflare-dns.com
+        client_chain: tunnel
+        ip_strategy: ipv4_only
+        timeout_secs: 5
+  rules:
+    # Путь к .srs разрешается ОТНОСИТЕЛЬНО ФАЙЛА конфига (проверено: shoes ищет
+    # <dir конфига>/fixtures/...). В Android-обёртке конфиг идёт строкой без файла,
+    # поэтому там нужен АБСОЛЮТНЫЙ путь к кэшу RuleSetCacheManager.
+    - masks: { path: "../fixtures/singbox-v2.srs" }
+      action: block
+    # Встроенная форма `conditions: { network: udp, protocol: [stun, dtls] }` из
+    # документации НЕ парсится в TUN (проверено бисекцией); блочная форма работает.
+    - conditions:
+        all:
+          - network: udp
+          - protocol: [stun, dtls]
+      action: block
+    - masks: "0.0.0.0/0"
+      action: allow
+      client_chain: tunnel
+
+- client_group: tunnel
+  client_chains:
+    - address: "reality.invalid:443"
+      protocol:
+        type: reality
+        public_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        short_id: "0123456789abcdef"
+        sni_hostname: "www.example.com"
+        vision: true
+        protocol:
+          type: vless
+          user_id: "11111111-1111-4111-8111-111111111111"

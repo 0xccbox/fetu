@@ -60,6 +60,103 @@ abstract final class TunnelConfigRouter {
     };
   }
 
+  /// Конфиг и ядро, которое его собрало.
+  static ({String configJson, TunnelCore core}) generateWithFallback(
+    ServerNode node, {
+    TunnelCore? core,
+    List<SplitRule> splitRules = const <SplitRule>[],
+    List<LocalRuleSetRef> ruleSets = const <LocalRuleSetRef>[],
+    RoutingSnapshot? routing,
+    ServerNode? relayNode,
+    int? tunMtu,
+  }) {
+    final preferred = core ?? TunnelCoreSelector.current;
+    try {
+      return (
+        configJson: generate(
+          node,
+          core: preferred,
+          splitRules: splitRules,
+          ruleSets: ruleSets,
+          routing: routing,
+          relayNode: relayNode,
+          tunMtu: tunMtu,
+        ),
+        core: preferred,
+      );
+    } on ConfigGenerationException {
+      if (preferred != TunnelCore.shoes ||
+          TunnelCoreSelector.hasExplicitChoice) {
+        rethrow;
+      }
+      return (
+        configJson: generate(
+          node,
+          core: TunnelCore.singBox,
+          splitRules: splitRules,
+          ruleSets: ruleSets,
+          routing: routing,
+          relayNode: relayNode,
+          tunMtu: tunMtu,
+        ),
+        core: TunnelCore.singBox,
+      );
+    }
+  }
+
+  /// Ядро для новой сессии: [preferred] или sing-box, если shoes не умеет всё.
+  ///
+  /// Сессия не может сменить ядро на лету (служба Windows отклоняет reload с
+  /// другим ядром), поэтому решение принимается один раз — по всем каналам
+  /// узла, релеям и правилам. Явный выбор пользователя не подменяется.
+  static TunnelCore sessionCore({
+    required TunnelCore preferred,
+    required List<ServerNode> candidates,
+    List<ServerNode> relays = const <ServerNode>[],
+    List<SplitRule> splitRules = const <SplitRule>[],
+    List<LocalRuleSetRef> ruleSets = const <LocalRuleSetRef>[],
+    RoutingSnapshot? routing,
+    int? tunMtu,
+  }) {
+    if (preferred != TunnelCore.shoes || TunnelCoreSelector.hasExplicitChoice) {
+      return preferred;
+    }
+    final capabilities = TunnelCore.shoes.capabilities;
+    for (final candidate in candidates) {
+      for (final relay in <ServerNode?>[null, ...relays]) {
+        if (!_keepsDpiCamouflage(capabilities, candidate.protocol) ||
+            (relay != null &&
+                !_keepsDpiCamouflage(capabilities, relay.protocol))) {
+          return TunnelCore.singBox;
+        }
+        try {
+          generate(
+            candidate,
+            core: TunnelCore.shoes,
+            splitRules: splitRules,
+            ruleSets: ruleSets,
+            routing: routing,
+            relayNode: relay,
+            tunMtu: tunMtu,
+          );
+        } on ConfigGenerationException {
+          return TunnelCore.singBox;
+        }
+      }
+    }
+    return TunnelCore.shoes;
+  }
+
+  /// Сохраняет ли ядро маскировку протокола, который без неё теряет
+  /// устойчивость к DPI (Reality — uTLS-отпечаток и дробление TLS).
+  static bool _keepsDpiCamouflage(
+    TunnelCoreCapabilities capabilities,
+    ProtocolType protocol,
+  ) =>
+      protocol != ProtocolType.vlessReality ||
+      (capabilities.supportsBrowserFingerprint &&
+          capabilities.supportsTlsFragmentation);
+
   /// Может ли ядро [core] (по умолчанию — выбранное флагом) собрать конфиг для [node].
   static bool canGenerate(
     ServerNode node, {

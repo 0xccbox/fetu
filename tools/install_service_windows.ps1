@@ -99,7 +99,9 @@ function Assert-ProtectedDirectory([string]$Path, [bool]$SystemDirectory = $fals
     }
     $write = if ($CanHaveSiblings) { 0x520D0040 } else { 0x520D0156 } # Write, delete, change ACL or owner.
     foreach ($rule in $descriptor.DiscretionaryAcl) {
-        if ($SystemDirectory -and ($rule.AceFlags -band [Security.AccessControl.AceFlags]::InheritOnly)) { continue }
+        # AceFlags -band AceFlags throws InvalidCastException in Windows
+        # PowerShell: compare with a plain int mask (InheritOnly = 0x08).
+        if ($SystemDirectory -and (([int]$rule.AceFlags) -band 0x08)) { continue }
         if ($rule.AceType -eq 'AccessDenied') { continue }
         if ($rule.AceType -ne 'AccessAllowed') { throw 'Unsupported Windows access rule.' }
         if (($rule.AccessMask -band $write) -and $rule.SecurityIdentifier.Value -notin $trusted) {
@@ -153,6 +155,24 @@ $programData = [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonA
 Assert-ProtectedDirectory $programData $true $true
 New-ProtectedDirectory (Join-Path $programData 'FetuVpnService') $false
 
+# Releases before 1.1.2 kept the service endpoint in ProgramData\Fetu.
+# Remove stale endpoints so upgraded old clients cannot reach a dead service.
+try {
+    $legacyData = Join-Path $programData 'Fetu'
+    if ([IO.Directory]::Exists($legacyData)) {
+        Assert-ProtectedDirectory $legacyData
+        foreach ($legacyName in @('service.json', 'install.json')) {
+            $legacyFile = Join-Path $legacyData $legacyName
+            if ([IO.File]::Exists($legacyFile)) { [IO.File]::Delete($legacyFile) }
+        }
+        if (-not (Get-ChildItem -LiteralPath $legacyData -Force | Select-Object -First 1)) {
+            [IO.Directory]::Delete($legacyData)
+        }
+    }
+} catch {
+    # A leftover directory with unexpected permissions must not block the install.
+}
+
 Assert-ProtectedDirectory $programFiles $true
 New-ProtectedDirectory $serviceDir
 New-ProtectedDirectory (Join-Path $serviceDir 'core')
@@ -174,7 +194,15 @@ if ($existingService) {
         $existingService.Dispose()
     }
     & $sc delete FetuVpnService | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not remove the previous service registration.' }
+    # 1072: already marked for deletion, which is the state we want.
+    if ($LASTEXITCODE -notin 0, 1072) { throw 'Could not remove the previous service registration.' }
+    for ($attempt = 0; $attempt -lt 40; $attempt++) {
+        if (-not (Get-Service -Name FetuVpnService -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 250
+    }
+    if (Get-Service -Name FetuVpnService -ErrorAction SilentlyContinue) {
+        throw 'The previous VPN service is still registered. Restart Windows and run the installer again.'
+    }
 }
 
 function Copy-ProtectedFile([string]$InputFile, [string]$Destination) {

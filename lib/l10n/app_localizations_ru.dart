@@ -2861,13 +2861,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsTunnelCoreSubtitle =>
-      'Какой движок шифрует трафик. По умолчанию sing-box. Смена ядра применяется при следующем подключении.';
+      'Какой движок шифрует трафик. На Windows по умолчанию shoes, на Android — sing-box. Смена ядра применяется при следующем подключении.';
 
   @override
-  String get settingsTunnelCoreSingBox => 'sing-box (основное)';
+  String get settingsTunnelCoreSingBox => 'sing-box';
 
   @override
-  String get settingsTunnelCoreShoes => 'shoes (эксперимент)';
+  String get settingsTunnelCoreShoes => 'shoes';
 
   @override
   String get settingsTunnelCoreShoesHint =>
@@ -2875,7 +2875,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsTunnelCoreShoesDesktopHint =>
-      'Выберите режим «Весь трафик», отключите раздельные правила и переподключитесь.';
+      'На Windows shoes используется по умолчанию. Для узлов и правил, которые он не умеет, Fetu выберет sing-box; явный выбор shoes не заменяется.';
 
   @override
   String get settingsTunnelCoreRestartNeeded =>

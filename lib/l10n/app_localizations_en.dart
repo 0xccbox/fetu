@@ -2849,13 +2849,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTunnelCoreSubtitle =>
-      'Which engine encrypts traffic. sing-box by default. The change applies on the next connection.';
+      'Which engine encrypts traffic. shoes is the default on Windows, sing-box on Android. The change applies on the next connection.';
 
   @override
-  String get settingsTunnelCoreSingBox => 'sing-box (default)';
+  String get settingsTunnelCoreSingBox => 'sing-box';
 
   @override
-  String get settingsTunnelCoreShoes => 'shoes (experimental)';
+  String get settingsTunnelCoreShoes => 'shoes';
 
   @override
   String get settingsTunnelCoreShoesHint =>
@@ -2863,7 +2863,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTunnelCoreShoesDesktopHint =>
-      'Choose All traffic, turn off split rules, then reconnect.';
+      'shoes is the default on Windows. For nodes and rules it cannot handle, Fetu chooses sing-box; an explicit shoes choice is never replaced.';
 
   @override
   String get settingsTunnelCoreRestartNeeded => 'Reconnect to switch the core';

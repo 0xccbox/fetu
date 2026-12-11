@@ -253,8 +253,10 @@ Future<void> setupDependencies() async {
           final hasDirectAppRule = sl<SplitTunnelController>().appRules.any(
                 (rule) => rule.enabled && rule.action == RuleAction.direct,
               );
+          final core = sl<SettingsController>().effectiveTunnelCore;
           return hasDirectAppRule &&
-              sl<SettingsController>().effectiveTunnelCore == TunnelCore.shoes;
+              core == TunnelCore.shoes &&
+              core.capabilities.supportsPerAppRules;
         },
       ),
       dispose: (c) => c.dispose(),

@@ -49,8 +49,28 @@ class TunnelConfigComposer {
   /// Ядро активной сессии или выбор для следующего подключения.
   TunnelCore get core => _sessionCore ?? _selectCore();
 
-  /// Фиксирует выбор до отправки первого конфига в нативный сервис.
-  void beginSession() => _sessionCore = _selectCore();
+  /// Фиксирует ядро сессии по набору каналов узла до отправки первого конфига.
+  ///
+  /// Сессия не может сменить ядро на лету, поэтому shoes достаётся только тот
+  /// набор каналов и правил, который он умеет целиком; иначе — sing-box.
+  void beginSession(
+    ServerNode node,
+    List<ServerNode> candidates,
+    List<ServerNode> relayCandidates,
+  ) {
+    _sessionCore = TunnelConfigRouter.sessionCore(
+      preferred: _selectCore(),
+      candidates: [
+        node,
+        for (final candidate in candidates)
+          if (candidate.protocol != node.protocol) candidate,
+      ],
+      relays: relayCandidates,
+      splitRules: splitRules,
+      ruleSets: ruleSets,
+      routing: routing,
+    );
+  }
 
   /// Принимает фактическое ядро от сервиса Android после запуска приложения.
   void restoreCore(String? coreName) {
@@ -97,6 +117,9 @@ class TunnelConfigComposer {
   }
 
   /// Генерирует и запоминает снимок конфигурации для [node] (без броска).
+  ///
+  /// Принимает ядро, которое реально собрало конфиг: подключение могло уйти
+  /// на запасной sing-box, и живое переключение обязано знать об этом.
   void markNodeApplied(
     ServerNode? node, {
     ServerNode? relayNode,
@@ -104,11 +127,17 @@ class TunnelConfigComposer {
   }) {
     if (node == null) return;
     try {
-      _lastAppliedConfigJson = generate(
+      final generated = TunnelConfigRouter.generateWithFallback(
         node,
+        core: core,
+        splitRules: splitRules,
+        ruleSets: ruleSets,
+        routing: routing,
         relayNode: relayNode,
         tunMtu: tunMtu,
       );
+      _sessionCore = generated.core;
+      _lastAppliedConfigJson = generated.configJson;
       _lastAppliedFilters = appFilters;
     } on Object {
       // Игнорируем ошибку сборки снимка; следующий reload выполнится штатно.

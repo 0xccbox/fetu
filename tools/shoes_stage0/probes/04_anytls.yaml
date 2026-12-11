@@ -1,0 +1,16 @@
+# Проба 04: AnyTLS поверх TLS (формат — examples/anytls.yaml, секция клиента)
+- address: "127.0.0.1:10804"
+  protocol:
+    type: socks
+  rules:
+    - masks: "0.0.0.0/0"
+      action: allow
+      client_chain:
+        address: "anytls.invalid:443"
+        protocol:
+          type: tls
+          sni_hostname: "anytls.invalid"
+          protocol:
+            type: anytls
+            password: "ANYTLS_PASSWORD"
+            udp_enabled: true

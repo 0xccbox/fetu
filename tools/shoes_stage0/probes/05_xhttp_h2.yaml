@@ -1,0 +1,20 @@
+# Проба 05: VLESS + XHTTP (packet-up, H2). В sing-box 1.14.7 этого транспорта нет — потенциальный плюс shoes.
+- address: "127.0.0.1:10805"
+  protocol:
+    type: socks
+  rules:
+    - masks: "0.0.0.0/0"
+      action: allow
+      client_chain:
+        - address: "xhttp.invalid:8443"
+          protocol:
+            type: tls
+            sni_hostname: "xhttp.invalid"
+            protocol:
+              type: xhttp
+              path: "/XHTTP_PATH"
+              http_version: h2
+              mode: packet-up
+              protocol:
+                type: vless
+                user_id: "33333333-3333-4333-8333-333333333333"

@@ -20,7 +20,7 @@ Future<void> showTunnelCorePopover(BuildContext anchor) {
   );
 }
 
-/// Варианты ядра; sing-box — основной, shoes — эксперимент с честными ограничениями.
+/// Варианты ядра; на Windows shoes — умолчание с запасным sing-box.
 class _TunnelCoreOptions extends StatelessWidget {
   const _TunnelCoreOptions();
 

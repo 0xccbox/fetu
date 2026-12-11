@@ -28,6 +28,30 @@ const _anytlsNode = ServerNode(
   config: {'port': 443, 'password': 'pw'},
 );
 
+const _realityNode = ServerNode(
+  id: 'r',
+  name: 'R',
+  countryCode: 'NL',
+  address: 'reality.example.com',
+  protocol: ProtocolType.vlessReality,
+  config: {
+    'port': 443,
+    'uuid': 'fixture-uuid',
+    'public_key': 'fixture-public-key',
+    'short_id': 'ab',
+    'server_name': 'www.example.com',
+  },
+);
+
+const _awgNode = ServerNode(
+  id: 'w',
+  name: 'W',
+  countryCode: 'NL',
+  address: 'awg.example.com',
+  protocol: ProtocolType.amneziaWg,
+  config: {'port': 51820, 'private_key': 'k', 'peer_public_key': 'p'},
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('TunnelCore', () {
@@ -210,12 +234,20 @@ void main() {
     test('selection changes only take effect in the next session', () {
       var selected = TunnelCore.singBox;
       final composer = TunnelConfigComposer(selectCore: () => selected);
-      composer.beginSession();
+      composer.beginSession(
+        _anytlsNode,
+        const <ServerNode>[],
+        const <ServerNode>[],
+      );
       selected = TunnelCore.shoes;
       expect(composer.core, TunnelCore.singBox);
       expect(composer.generate(_anytlsNode), startsWith('{'));
       composer.endSession();
-      composer.beginSession();
+      composer.beginSession(
+        _anytlsNode,
+        const <ServerNode>[],
+        const <ServerNode>[],
+      );
       expect(composer.core, TunnelCore.shoes);
       expect(composer.generate(_anytlsNode), startsWith('- device_fd:'));
     });
@@ -287,6 +319,148 @@ void main() {
       TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
       final composer = TunnelConfigComposer(core: TunnelCore.singBox);
       expect(composer.core, TunnelCore.singBox);
+    });
+  });
+
+  group('Windows: shoes by default, sing-box as fallback', () {
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      TunnelCoreSelector.overrideProvider = null;
+      TunnelCoreSelector.availabilityProvider = null;
+    });
+
+    test('platform default is shoes on Windows only', () {
+      for (final platform in TargetPlatform.values) {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(
+          TunnelCore.platformDefault,
+          platform == TargetPlatform.windows
+              ? TunnelCore.shoes
+              : TunnelCore.singBox,
+          reason: '$platform',
+        );
+      }
+    });
+
+    test('selector uses shoes until the user picks a core', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      TunnelCoreSelector.availabilityProvider = () => true;
+      expect(TunnelCoreSelector.current, TunnelCore.shoes);
+      expect(TunnelCoreSelector.hasExplicitChoice, isFalse);
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.singBox;
+      expect(TunnelCoreSelector.current, TunnelCore.singBox);
+      expect(TunnelCoreSelector.hasExplicitChoice, isTrue);
+    });
+
+    test('session keeps shoes only when it can build every channel', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      expect(
+        TunnelConfigRouter.sessionCore(
+          preferred: TunnelCore.shoes,
+          candidates: const [_anytlsNode],
+        ),
+        TunnelCore.shoes,
+      );
+      // Reality без отпечатка браузера и дробления TLS теряет маскировку.
+      expect(
+        TunnelConfigRouter.sessionCore(
+          preferred: TunnelCore.shoes,
+          candidates: const [_anytlsNode, _realityNode],
+        ),
+        TunnelCore.singBox,
+      );
+      // AmneziaWG shoes не умеет вовсе.
+      expect(
+        TunnelConfigRouter.sessionCore(
+          preferred: TunnelCore.shoes,
+          candidates: const [_awgNode],
+        ),
+        TunnelCore.singBox,
+      );
+      // Запасное ядро не подменяет sing-box.
+      expect(
+        TunnelConfigRouter.sessionCore(
+          preferred: TunnelCore.singBox,
+          candidates: const [_realityNode],
+        ),
+        TunnelCore.singBox,
+      );
+    });
+
+    test('explicit shoes choice is never replaced by the fallback', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
+      expect(
+        TunnelConfigRouter.sessionCore(
+          preferred: TunnelCore.shoes,
+          candidates: const [_awgNode],
+        ),
+        TunnelCore.shoes,
+      );
+      expect(
+        () => TunnelConfigRouter.generateWithFallback(
+          _awgNode,
+          core: TunnelCore.shoes,
+        ),
+        throwsA(isA<ConfigGenerationException>()),
+      );
+    });
+
+    test('fallback builds the config on sing-box when shoes cannot', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final fallback = TunnelConfigRouter.generateWithFallback(
+        _awgNode,
+        core: TunnelCore.shoes,
+      );
+      expect(fallback.core, TunnelCore.singBox);
+      expect(fallback.configJson, SingBoxConfigGenerator.generate(_awgNode));
+
+      final shoes = TunnelConfigRouter.generateWithFallback(
+        _anytlsNode,
+        core: TunnelCore.shoes,
+      );
+      expect(shoes.core, TunnelCore.shoes);
+      expect(shoes.configJson, contains('"chain"'));
+    });
+
+    test('connect keeps the fallback core for the whole session', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final channel = MockVpnMethodChannel();
+      final service = VpnConnectionService(
+        channel: channel,
+        selectCore: () => TunnelCore.shoes,
+      );
+      addTearDown(channel.dispose);
+      addTearDown(service.dispose);
+      await service.ensureInitialStateSynced();
+      await service.connect(
+        _anytlsNode,
+        fallbackNodes: const [
+          _anytlsNode,
+          _realityNode,
+        ],
+      );
+      expect(channel.currentCore, 'singBox');
+      expect(channel.currentConfig, startsWith('{'));
+
+      await service.applySplitRules(forceReload: true);
+      expect(channel.currentCore, 'singBox');
+      expect(channel.reloadCalls, 1);
+    });
+
+    test('connect uses shoes when the node needs no fallback', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final channel = MockVpnMethodChannel();
+      final service = VpnConnectionService(
+        channel: channel,
+        selectCore: () => TunnelCore.shoes,
+      );
+      addTearDown(channel.dispose);
+      addTearDown(service.dispose);
+      await service.ensureInitialStateSynced();
+      await service.connect(_anytlsNode);
+      expect(channel.currentCore, 'shoes');
+      expect(channel.currentConfig, contains('"chain"'));
     });
   });
 

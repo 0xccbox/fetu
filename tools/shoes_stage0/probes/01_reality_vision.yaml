@@ -1,0 +1,21 @@
+# Проба 01: VLESS + Reality + Vision (наш основной TCP-канал).
+# В sing-box мы добавляем utls.fingerprint=chrome и tls.fragment — в shoes их НЕТ (CHANGELOG v0.3.4).
+# Значения ниже — фиктивные, но валидные по формату (чтобы `shoes check` проверял схему).
+# fill_probes.py заменяет их целиком на реальные из nodes.json.
+- address: "127.0.0.1:10801"
+  protocol:
+    type: socks
+  rules:
+    - masks: "0.0.0.0/0"
+      action: allow
+      client_chain:
+        address: "reality.invalid:443"
+        protocol:
+          type: reality
+          public_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+          short_id: "0123456789abcdef"
+          sni_hostname: "www.example.com"
+          vision: true
+          protocol:
+            type: vless
+            user_id: "11111111-1111-4111-8111-111111111111"

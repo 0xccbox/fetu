@@ -256,8 +256,10 @@ void main() {
 
   group('docs/examples/cabinet.panel-headers.md', () {
     test('заголовки из примера разбираются в дашборд', () {
+      // Windows checkout может отдать файл с CRLF: регексп рассчитан на `\n`.
       final md = File('test/fixtures/cabinet/cabinet.panel-headers.md')
-          .readAsStringSync();
+          .readAsStringSync()
+          .replaceAll('\r\n', '\n');
       final block = RegExp(r'```http\n([\s\S]*?)```').firstMatch(md)!.group(1)!;
       final headers = <String, String>{};
       for (final line in LineSplitter.split(block)) {

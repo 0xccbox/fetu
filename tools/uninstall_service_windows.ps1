@@ -24,7 +24,15 @@ if ($controller) {
     }
     $sc = Join-Path ([Environment]::SystemDirectory) 'sc.exe'
     & $sc delete FetuVpnService | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not remove the VPN service registration.' }
+    # 1072: already marked for deletion, which is the state we want.
+    if ($LASTEXITCODE -notin 0, 1072) { throw 'Could not remove the VPN service registration.' }
+    for ($attempt = 0; $attempt -lt 40; $attempt++) {
+        if (-not (Get-Service -Name FetuVpnService -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 250
+    }
+    if (Get-Service -Name FetuVpnService -ErrorAction SilentlyContinue) {
+        throw 'The VPN service is still registered. Restart Windows and run the uninstaller again.'
+    }
 }
 
 function Assert-SafeDirectory([string]$Path, [bool]$SystemDirectory = $false, [bool]$CanHaveSiblings = $false) {
@@ -44,7 +52,9 @@ function Assert-SafeDirectory([string]$Path, [bool]$SystemDirectory = $false, [b
     }
     $write = if ($CanHaveSiblings) { 0x520D0040 } else { 0x520D0156 }
     foreach ($rule in $descriptor.DiscretionaryAcl) {
-        if ($SystemDirectory -and ($rule.AceFlags -band [Security.AccessControl.AceFlags]::InheritOnly)) { continue }
+        # AceFlags -band AceFlags throws InvalidCastException in Windows
+        # PowerShell: compare with a plain int mask (InheritOnly = 0x08).
+        if ($SystemDirectory -and (([int]$rule.AceFlags) -band 0x08)) { continue }
         if ($rule.AceType -eq 'AccessDenied') { continue }
         if ($rule.AceType -ne 'AccessAllowed') { throw 'Unsupported Windows access rule.' }
         if (($rule.AccessMask -band $write) -and $rule.SecurityIdentifier.Value -notin $trusted) {
@@ -101,5 +111,19 @@ if ([IO.Directory]::Exists($serviceData)) {
         }
     }
     Remove-ServiceFiles $serviceData @('install.json', 'service.json')
+}
+# Releases before 1.1.2 kept the endpoint in ProgramData\Fetu (the data
+# directory was renamed to FetuVpnService). A stale endpoint there sends
+# old clients to a service that no longer exists. Best effort: the directory
+# predates the protected-directory hardening, so its ACLs can be weaker than
+# the current policy requires.
+try {
+    $legacyData = Join-Path $programData 'Fetu'
+    if ([IO.Directory]::Exists($legacyData)) {
+        Assert-SafeDirectory $legacyData
+        Remove-ServiceFiles $legacyData @('service.json', 'install.json')
+    }
+} catch {
+    Write-Warning "Could not remove the legacy service endpoint directory: $_"
 }
 Write-Host 'Fetu VPN service removed.'
