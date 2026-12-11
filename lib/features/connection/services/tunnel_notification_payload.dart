@@ -122,7 +122,7 @@ abstract final class TunnelNotificationPayload {
         items.add(
           (
             id: protocol.name,
-            label: compact ? _compactLabel(protocol) : protocol.displayName,
+            label: compact ? protocol.shortLabel : protocol.displayName,
             active: !isAuto && protocol == activeProtocol,
           ),
         );
@@ -148,21 +148,6 @@ abstract final class TunnelNotificationPayload {
     }
     return picked;
   }
-
-  static String _compactLabel(ProtocolType protocol) => switch (protocol) {
-        ProtocolType.hysteria2 => 'HY2',
-        ProtocolType.amneziaWg => 'AWG',
-        ProtocolType.vlessReality => 'Reality',
-        ProtocolType.anytls => 'AnyTLS',
-        ProtocolType.naive => 'Naive',
-        ProtocolType.mieru => 'Mieru',
-        ProtocolType.shadowsocks => 'SS',
-        ProtocolType.wireguard => 'WG',
-        ProtocolType.vless => 'VLESS',
-        ProtocolType.tuic => 'TUIC',
-        ProtocolType.vmess => 'VMess',
-        ProtocolType.shadowTls => 'STLS',
-      };
 
   /// Двухбуквенный ISO-код в верхнем регистре; заглушки вроде `??` → пусто.
   static String _normalizeCountry(String raw) {

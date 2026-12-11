@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/app_version.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../features/connection/models/server_node.dart';
+import '../../../../features/connection/models/tunnel_core.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../controllers/app_update_controller.dart';
 import '../controllers/settings_controller.dart';
@@ -58,6 +60,16 @@ class _AboutAppSheetState extends State<AboutAppSheet> {
     }
   }
 
+  /// Ядро, которое будет использовано при следующем подключении:
+  /// выбор пользователя или умолчание платформы (Windows — shoes).
+  TunnelCore _effectiveCore(BuildContext context) {
+    try {
+      return context.watch<SettingsController>().effectiveTunnelCore;
+    } catch (_) {
+      return TunnelCore.platformDefault;
+    }
+  }
+
   @override
   void dispose() {
     _ownedUpdateController?.dispose();
@@ -93,6 +105,7 @@ class _AboutAppSheetState extends State<AboutAppSheet> {
     final textSecondary = context.palette.textSecondary;
     final updateController = _resolveUpdateController(context);
     final advanced = _isAdvancedMode(context);
+    final core = _effectiveCore(context);
 
     return SafeArea(
       child: Focus(
@@ -182,13 +195,15 @@ class _AboutAppSheetState extends State<AboutAppSheet> {
                 const SizedBox(height: 4),
                 _InfoRow(
                   title: l10n.settingsAboutCoreTitle,
-                  value: 'sing-box 1.14.7',
+                  value: '${core.displayName} ${core.version}',
                   textPrimary: textPrimary,
                   textSecondary: textSecondary,
                 ),
                 _InfoRow(
                   title: l10n.settingsAboutProtocolsTitle,
-                  value: 'HY2 · AWG · Reality · Naive',
+                  value: core.capabilities.protocols
+                      .map((protocol) => protocol.shortLabel)
+                      .join(' · '),
                   textPrimary: textPrimary,
                   textSecondary: textSecondary,
                 ),

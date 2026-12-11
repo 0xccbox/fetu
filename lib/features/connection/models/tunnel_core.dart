@@ -149,6 +149,20 @@ enum TunnelCore {
     }
     return null;
   }
+
+  /// Короткое имя ядра для интерфейса («О приложении», поповер выбора).
+  String get displayName => this == TunnelCore.shoes ? 'shoes' : 'sing-box';
+
+  /// Версия ядра, вшитая в текущую сборку.
+  ///
+  /// Версии держатся в пинах сборки: Android libbox — 1.14.7 (релизный CI),
+  /// desktop `sing-box.exe` — 1.14.4 (`windows_core_lease.dart` и скрипт
+  /// загрузки), shoes — v0.3.8 на всех платформах.
+  String get version => switch (this) {
+        TunnelCore.shoes => '0.3.8',
+        TunnelCore.singBox =>
+          defaultTargetPlatform == TargetPlatform.android ? '1.14.7' : '1.14.4',
+      };
 }
 
 const Set<ProtocolType> _singBoxProtocols = {
