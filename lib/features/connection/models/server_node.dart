@@ -95,6 +95,25 @@ enum ProtocolType {
   }
 }
 
+/// Короткие метки протоколов для интерфейса: чипы уведомления,
+/// строка «Протоколы» в «О приложении».
+extension ProtocolShortLabel on ProtocolType {
+  String get shortLabel => switch (this) {
+        ProtocolType.hysteria2 => 'HY2',
+        ProtocolType.amneziaWg => 'AWG',
+        ProtocolType.vlessReality => 'Reality',
+        ProtocolType.anytls => 'AnyTLS',
+        ProtocolType.naive => 'Naive',
+        ProtocolType.mieru => 'Mieru',
+        ProtocolType.shadowsocks => 'SS',
+        ProtocolType.wireguard => 'WG',
+        ProtocolType.vless => 'VLESS',
+        ProtocolType.tuic => 'TUIC',
+        ProtocolType.vmess => 'VMess',
+        ProtocolType.shadowTls => 'STLS',
+      };
+}
+
 /// Базовая модель узла сервера.
 @immutable
 class ServerNode {
