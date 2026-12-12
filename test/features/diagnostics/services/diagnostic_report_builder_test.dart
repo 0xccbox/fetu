@@ -2,6 +2,9 @@ import 'package:fetu/features/connection/models/connection_error.dart';
 import 'package:fetu/features/connection/models/connection_metrics.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/models/tunnel_core.dart';
+import 'package:fetu/features/connection/models/tunnel_core_choice.dart';
+import 'package:fetu/features/connection/models/tunnel_core_journal_summary.dart';
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_formatter.dart';
@@ -13,6 +16,23 @@ import 'package:fetu/l10n/app_localizations_ru.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  // Ключ карты переопределяет равенство, поэтому карта — не константа.
+  final journal = TunnelCoreJournalSummary(
+    counts: {
+      const TunnelCoreChoice(
+        TunnelCore.shoes,
+        TunnelCoreChoiceReason.preferred,
+      ): 3,
+      const TunnelCoreChoice.fallback(
+        TunnelCoreChoiceReason.realityCamouflage,
+      ): 2,
+      const TunnelCoreChoice(
+        TunnelCore.singBox,
+        TunnelCoreChoiceReason.platformDefault,
+      ): 7,
+    },
+  );
+
   DiagnosticSnapshot snapshot({
     UiExperienceMode mode = UiExperienceMode.advanced,
     String? providerName = 'Test VPN Pro',
@@ -20,11 +40,16 @@ void main() {
     ConnectionError? connectionError,
     NetworkKind? networkKind = NetworkKind.wifi,
     bool hasCaptivePortal = false,
+    String tunnelMode = 'real',
+    ConnectionState connectionState = ConnectionState.connected,
+    TunnelCore? tunnelCore,
+    TunnelCoreChoiceReason? tunnelCoreReason,
+    TunnelCoreJournalSummary? coreJournal,
   }) =>
       DiagnosticSnapshot(
         uiMode: mode,
-        tunnelMode: 'real',
-        connectionState: ConnectionState.connected,
+        tunnelMode: tunnelMode,
+        connectionState: connectionState,
         platformLabel: 'Windows',
         protocol: ProtocolType.hysteria2,
         connectionError: connectionError,
@@ -44,6 +69,15 @@ void main() {
         providerName: providerName,
         subscriptionExpiresAt: DateTime.utc(2030, 1, 1),
         subscriptionNodeCount: subscriptionNodeCount,
+        tunnelCore: tunnelCore,
+        tunnelCoreReason: tunnelCoreReason,
+        coreJournal: coreJournal,
+      );
+
+  String formatted(AppLocalizationsRu l10n, DiagnosticSnapshot snapshot) =>
+      DiagnosticReportFormatter.format(
+        l10n,
+        DiagnosticReportBuilder(snapshotProvider: () => snapshot).build(),
       );
 
   group('DiagnosticReportBuilder', () {
@@ -117,7 +151,9 @@ void main() {
       expect(text, isNot(contains('private.example')));
       expect(text, isNot(contains('2030-01-01')));
       expect(text, contains(ru.reportLineRealDelay(55)));
-      expect(text, contains(ru.reportLineCore('sing-box')));
+      // Ядро в снимок не передано — отчёт честно пишет «—», а не угадывает.
+      expect(text, contains(ru.reportLineCore(ru.telemetryNoValue)));
+      expect(text, isNot(contains('sing-box')));
       expect(
         text,
         contains(ru.reportLineError(ru.connectionErrorConnectFailed)),
@@ -156,7 +192,7 @@ void main() {
           DiagnosticReportBuilder(snapshotProvider: snapshot).build();
       final text = DiagnosticReportFormatter.format(en, report);
 
-      expect(text, contains(en.reportLineCore('sing-box')));
+      expect(text, contains(en.reportLineCore(en.telemetryNoValue)));
       expect(text, contains(en.reportLineSubscriptionNodesOnly(3)));
       expect(
         DiagnosticReportFormatter.subscriptionLabel(en, report.snapshot),
@@ -169,6 +205,158 @@ void main() {
         ),
         'Test VPN Pro · 3 сервера',
       );
+    });
+  });
+
+  group('DiagnosticReportFormatter: ядро и журнал выбора', () {
+    final ru = AppLocalizationsRu();
+
+    test('отказ shoes объяснён одной причиной рядом с ядром', () {
+      final text = formatted(
+        ru,
+        snapshot(
+          tunnelCore: TunnelCore.singBox,
+          tunnelCoreReason: TunnelCoreChoiceReason.unsupportedRouting,
+        ),
+      );
+
+      expect(
+        text,
+        contains(
+          ru.reportLineCore(
+            ru.telemetryTunnelCoreValue(
+              'sing-box',
+              ru.coreReasonUnsupportedRouting,
+            ),
+          ),
+        ),
+      );
+    });
+
+    test('норма, ручной выбор и умолчание платформы идут без пояснений', () {
+      const plain = [
+        TunnelCoreChoiceReason.preferred,
+        TunnelCoreChoiceReason.userChoice,
+        TunnelCoreChoiceReason.platformDefault,
+      ];
+      for (final reason in plain) {
+        final text = formatted(
+          ru,
+          snapshot(tunnelCore: TunnelCore.shoes, tunnelCoreReason: reason),
+        );
+        // Строка ядра в отчёте последняя: перевод строки после неё не нужен.
+        expect(
+          text.split('\n').last,
+          ru.reportLineCore('shoes'),
+          reason: '$reason',
+        );
+      }
+    });
+
+    test('сессия без известной причины показывает только ядро', () {
+      final text = formatted(ru, snapshot(tunnelCore: TunnelCore.shoes));
+
+      expect(text.split('\n').last, ru.reportLineCore('shoes'));
+    });
+
+    test('без сессии строка «Ядро» говорит, что это выбор на будущее', () {
+      // Настройка «shoes» ещё не факт: при «умном» режиме подключение может
+      // уйти на sing-box, и это станет видно только после подключения.
+      for (final state in [
+        ConnectionState.disconnected,
+        ConnectionState.error,
+      ]) {
+        final text = formatted(
+          ru,
+          snapshot(
+            connectionState: state,
+            tunnelCore: TunnelCore.shoes,
+          ),
+        );
+
+        expect(
+          text.split('\n').last,
+          ru.reportLineCore(ru.telemetryTunnelCoreNext('shoes')),
+          reason: '$state',
+        );
+      }
+    });
+
+    test('сводка журнала складывает причины по ядрам без списка имён', () {
+      // 7 + 2 подключений на sing-box и 3 на shoes: имена ядер в сводке
+      // берутся из журнала, а не перечислены в коде.
+      expect(
+        DiagnosticReportFormatter.coreJournalLabel(
+          snapshot(coreJournal: journal),
+        ),
+        'sing-box: 9 · shoes: 3',
+      );
+    });
+
+    test('каждая причина отказа имеет своё пояснение', () {
+      final explained = TunnelCoreChoiceReason.values
+          .where((reason) => reason.isFallback)
+          .map(
+            (reason) => DiagnosticReportFormatter.coreReasonLabel(ru, reason),
+          )
+          .toSet();
+
+      expect(explained, hasLength(6));
+      expect(explained, isNot(contains(ru.telemetryNoValue)));
+    });
+
+    test('журнал выбора ядра идёт в отчёт по ядрам и причинам', () {
+      final text = formatted(
+        ru,
+        snapshot(
+          tunnelCore: TunnelCore.shoes,
+          tunnelCoreReason: TunnelCoreChoiceReason.preferred,
+          coreJournal: journal,
+        ),
+      );
+
+      expect(
+        text,
+        contains(
+          ru.reportLineCoreChoices(
+            [
+              ru.coreJournalEntry('sing-box', ru.coreReasonPlatformDefault, 7),
+              ru.coreJournalEntry(
+                'sing-box',
+                ru.coreReasonRealityCamouflage,
+                2,
+              ),
+              ru.coreJournalEntry('shoes', ru.coreReasonPreferred, 3),
+            ].join('; '),
+          ),
+        ),
+      );
+    });
+
+    test('без подключений строка журнала не печатается', () {
+      final text = formatted(
+        ru,
+        snapshot(coreJournal: TunnelCoreJournalSummary.empty),
+      );
+
+      expect(text, isNot(contains(ru.telemetryCoreChoices)));
+      expect(
+        DiagnosticReportFormatter.coreJournalLine(
+          ru,
+          snapshot(coreJournal: null),
+        ),
+        isNull,
+      );
+    });
+
+    test('тестовый туннель помечен как mock, а не названием ядра', () {
+      final text = formatted(
+        ru,
+        snapshot(tunnelMode: 'mock', tunnelCore: TunnelCore.shoes),
+      );
+
+      expect(text, contains(ru.reportLineCore(ru.tunnelModeMock)));
+      expect(text, isNot(contains('shoes')));
     });
   });
 }

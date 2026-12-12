@@ -1,8 +1,8 @@
+import 'package:fetu/features/connection/models/config_generation_exception.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/models/tunnel_core.dart';
 import 'package:fetu/features/connection/services/shoes/shoes_config_generator.dart';
-import 'package:fetu/features/connection/services/singbox_config_generator.dart';
 import 'package:fetu/features/connection/services/tunnel_config_router.dart';
 import 'package:fetu/features/settings/models/dns_settings.dart';
 import 'package:fetu/features/split_tunnel/models/routing_mode.dart';

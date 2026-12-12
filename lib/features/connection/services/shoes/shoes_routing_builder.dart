@@ -28,11 +28,14 @@ import '../../../split_tunnel/models/rule_action.dart';
 import '../../../split_tunnel/models/rule_type.dart';
 import '../../../split_tunnel/models/split_rule.dart';
 import '../../../split_tunnel/services/domain_matcher.dart';
+import '../../models/config_generation_exception.dart'
+    show
+        ConfigGenerationException,
+        ConfigGenerationFailure,
+        DnsConfigGenerationException;
 import '../../models/local_rule_set_ref.dart';
 import '../../models/tun_app_filters.dart';
 import '../../models/tunnel_core.dart';
-import '../singbox_config_generator.dart'
-    show ConfigGenerationException, DnsConfigGenerationException;
 import 'shoes_yaml.dart';
 
 /// Имена групп конфигурации shoes (одни на весь конфиг).
@@ -306,6 +309,7 @@ abstract final class ShoesRoutingBuilder {
           throw const ConfigGenerationException(
             'Shoes cannot block a single app on Android. '
             'Use sing-box to keep that rule active.',
+            failure: ConfigGenerationFailure.unsupportedRouting,
           );
         case RuleAction.direct:
           // В selective прямой маршрут и так действие по умолчанию.

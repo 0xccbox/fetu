@@ -20,10 +20,17 @@ abstract final class TunnelCoreSelector {
   /// Доступно ли второе ядро на текущем устройстве.
   static bool Function()? availabilityProvider;
 
+  /// Ядро, которое выбрал пользователь, а без выбора — платформа.
+  ///
+  /// Доступность не учитывается: в отличие от [current], здесь видно, что
+  /// хотели shoes там, где его нет (это нужно журналу выбора ядра).
+  static TunnelCore get requestedCore =>
+      overrideProvider?.call() ?? TunnelCore.platformDefault;
+
   /// Ядро для следующего подключения.
   static TunnelCore get current =>
       TunnelCore.isSupportedPlatform && (availabilityProvider?.call() ?? false)
-          ? overrideProvider?.call() ?? TunnelCore.platformDefault
+          ? requestedCore
           : defaultCore;
 
   /// Выбрал ли пользователь ядро явно.
@@ -31,4 +38,11 @@ abstract final class TunnelCoreSelector {
   /// Явный выбор не подменяется запасным sing-box: shoes получает только те
   /// узлы и правила, которые умеет, а остальные остаются недоступными.
   static bool get hasExplicitChoice => overrideProvider?.call() != null;
+
+  /// Закрепил ли пользователь shoes вручную.
+  ///
+  /// Тогда правила, которых shoes не умеет, не заработают и после
+  /// переподключения: ядро выберется то же. Без явного выбора переподключение
+  /// уйдёт на sing-box, и правило начнёт действовать.
+  static bool get pinsShoes => hasExplicitChoice && current == TunnelCore.shoes;
 }

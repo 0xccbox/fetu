@@ -1,10 +1,13 @@
 import 'dart:convert';
 
 import 'package:fetu/core/constants/split_tunnel_constants.dart';
+import 'package:fetu/features/connection/models/config_generation_exception.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
 import 'package:fetu/features/split_tunnel/models/rule_type.dart';
 import 'package:fetu/features/split_tunnel/models/split_rule.dart';
+import 'package:fetu/features/split_tunnel/models/split_tunnel_error.dart';
 import 'package:fetu/features/split_tunnel/services/preset_rule_sets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -272,6 +275,98 @@ void main() {
 
       expect(failing.rules, hasLength(1), reason: 'правила сохранены');
       expect(failing.errorMessage, contains('native channel down'));
+      expect(failing.errorCode, SplitTunnelError.reloadFailed);
+      failing.dispose();
+    });
+
+    test('правила, которых текущее подключение не принимает, — не сбой',
+        () async {
+      // Как на Windows: сессия идёт на shoes, а пользователь включил «умный»
+      // режим. Правило сохранено и заработает после переподключения — это не
+      // «reload не удался», и пользователь должен понять, что делать.
+      final blocked = SplitTunnelController(
+        storage: storage,
+        onRulesChanged: () async => throw const ConfigGenerationException(
+          'Shoes on desktop requires global routing.',
+          failure: ConfigGenerationFailure.unsupportedRouting,
+        ),
+      );
+
+      await blocked.setRoutingMode(RoutingMode.smart);
+
+      expect(blocked.mode, RoutingMode.smart, reason: 'настройка сохранена');
+      expect(blocked.errorCode, SplitTunnelError.rulesAfterReconnect);
+      expect(blocked.errorCode!.isNotice, isTrue);
+      // Что именно не принял генератор, видно только в отладочном сообщении:
+      // пользователь получает перевод по коду, а не этот текст.
+      expect(blocked.errorMessage, contains('global routing'));
+      blocked.dispose();
+    });
+
+    test('подсказка снимается, когда правила заработали, а ошибка — нет',
+        () async {
+      final noticed = SplitTunnelController(
+        storage: storage,
+        onRulesChanged: () async => throw const ConfigGenerationException(
+          'Shoes on desktop requires global routing.',
+          failure: ConfigGenerationFailure.unsupportedRouting,
+        ),
+      );
+      final failed = SplitTunnelController(
+        storage: storage,
+        onRulesChanged: () async => throw Exception('native channel down'),
+      );
+      await noticed.setRoutingMode(RoutingMode.smart);
+      await failed.addRule(
+        type: RuleType.domainSuffix,
+        pattern: 'vk.com',
+        action: RuleAction.direct,
+      );
+      expect(failed.errorCode, SplitTunnelError.reloadFailed);
+      expect(failed.errorCode!.isNotice, isFalse);
+
+      // Переподключились: правила заработали, подсказка больше не нужна.
+      noticed.clearNotice();
+      failed.clearNotice();
+
+      expect(noticed.errorCode, isNull);
+      expect(failed.errorCode, SplitTunnelError.reloadFailed);
+      noticed.dispose();
+      failed.dispose();
+    });
+
+    test('ядро, закреплённое вручную, не даст правилам заработать позже',
+        () async {
+      // Пользователь сам выбрал ядро: после переподключения оно останется тем же,
+      // и «заработает после переподключения» было бы ложью.
+      final pinned = SplitTunnelController(
+        storage: storage,
+        corePinnedByUser: () => true,
+        onRulesChanged: () async => throw const ConfigGenerationException(
+          'Shoes on desktop requires global routing.',
+          failure: ConfigGenerationFailure.unsupportedRouting,
+        ),
+      );
+
+      await pinned.setRoutingMode(RoutingMode.smart);
+
+      expect(pinned.mode, RoutingMode.smart, reason: 'настройка сохранена');
+      expect(pinned.errorCode, SplitTunnelError.rulesUnsupportedByCore);
+      pinned.dispose();
+    });
+
+    test('другой отказ генератора остаётся сбоем reload', () async {
+      final failing = SplitTunnelController(
+        storage: storage,
+        onRulesChanged: () async => throw const ConfigGenerationException(
+          'Hysteria2 config missing required field: password',
+          failure: ConfigGenerationFailure.other,
+        ),
+      );
+
+      await failing.setRoutingMode(RoutingMode.smart);
+
+      expect(failing.errorCode, SplitTunnelError.reloadFailed);
       failing.dispose();
     });
 

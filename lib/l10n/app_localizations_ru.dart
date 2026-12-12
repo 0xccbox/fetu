@@ -509,6 +509,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Ядро не поддерживает выбранный DNS. Откройте Настройки → DNS и укажите адрес https://, tls:// или h3://';
 
   @override
+  String get connectionErrorRulesUnsupported =>
+      'Выбранное вручную ядро не поддерживает текущие правила маршрутизации. Выберите другое ядро в Настройках или упростите правила';
+
+  @override
   String get homeDisconnect => 'Отключить';
 
   @override
@@ -784,6 +788,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get splitErrorReloadFailed =>
       'Правила сохранены, но применить их к активному соединению не удалось';
+
+  @override
+  String get splitErrorRulesAfterReconnect =>
+      'Правила сохранены и заработают после переподключения: текущее подключение их не принимает';
+
+  @override
+  String get splitErrorRulesUnsupportedByCore =>
+      'Правила сохранены, но с ними подключение не заработает: ядро выбрано вручную и эти правила не умеет. Выберите другое ядро в Настройках или уберите эти правила';
 
   @override
   String get subTooltipRefresh => 'Обновить подписку';
@@ -1156,6 +1168,50 @@ class AppLocalizationsRu extends AppLocalizations {
   String get telemetryPlatform => 'Платформа';
 
   @override
+  String get telemetryCoreChoices => 'Выбор ядра';
+
+  @override
+  String telemetryTunnelCoreValue(String core, String reason) {
+    return '$core · $reason';
+  }
+
+  @override
+  String telemetryTunnelCoreNext(String core) {
+    return '$core · для следующего подключения';
+  }
+
+  @override
+  String get coreReasonPreferred => 'подходит для этого подключения';
+
+  @override
+  String get coreReasonUserChoice => 'выбран вручную';
+
+  @override
+  String get coreReasonPlatformDefault => 'ядро по умолчанию на этой платформе';
+
+  @override
+  String get coreReasonShoesUnavailable =>
+      'shoes недоступен на этом устройстве';
+
+  @override
+  String get coreReasonRealityCamouflage =>
+      'VLESS Reality: shoes не умеет нужную маскировку';
+
+  @override
+  String get coreReasonUnsupportedProtocol =>
+      'протокол или транспорт не поддерживается shoes';
+
+  @override
+  String get coreReasonUnsupportedRouting =>
+      'правила маршрутизации недоступны для shoes на этом устройстве';
+
+  @override
+  String get coreReasonUnsupportedDns => 'адрес DNS не поддерживается shoes';
+
+  @override
+  String get coreReasonOther => 'shoes не смог собрать конфигурацию';
+
+  @override
   String get telemetryNetwork => 'Сеть';
 
   @override
@@ -1246,9 +1302,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Отчёт не содержит адресов серверов и другой приватной информации';
 
   @override
-  String get tunnelModeReal => 'sing-box';
-
-  @override
   String get tunnelModeMock => 'тест (mock)';
 
   @override
@@ -1330,6 +1383,16 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String reportLineCore(String mode) {
     return 'Ядро: $mode';
+  }
+
+  @override
+  String reportLineCoreChoices(String entries) {
+    return 'Выбор ядра: $entries';
+  }
+
+  @override
+  String coreJournalEntry(String core, String reason, int count) {
+    return '$core ($reason) — $count';
   }
 
   @override

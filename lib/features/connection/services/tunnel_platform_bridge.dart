@@ -1,9 +1,9 @@
 import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../../core/platform/windows/windows_vpn_channel.dart';
+import '../models/config_generation_exception.dart';
 import '../models/connection_state.dart';
 import 'connection_native_events.dart';
-import 'singbox_config_generator.dart';
 import 'tunnel_status_coordinator.dart';
 
 /// Платформенный мост [VpnConnectionService]: нативные системные события,

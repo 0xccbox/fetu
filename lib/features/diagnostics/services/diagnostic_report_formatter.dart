@@ -8,6 +8,8 @@ import 'package:fetu/l10n/app_localizations.dart';
 
 import '../../connection/models/connection_metrics.dart';
 import '../../connection/models/connection_state.dart';
+import '../../connection/models/tunnel_core.dart';
+import '../../connection/models/tunnel_core_choice.dart';
 import '../../servers/models/network_kind.dart';
 import '../../settings/models/ui_experience_mode.dart';
 import '../../settings/services/ux_terminology_translator.dart';
@@ -61,11 +63,8 @@ abstract final class DiagnosticReportFormatter {
       if (network != null) l10n.reportLineNetwork(network),
       routingLine,
       _subscriptionLine(l10n, snapshot),
-      l10n.reportLineCore(
-        snapshot.tunnelMode == 'real'
-            ? l10n.tunnelModeReal
-            : l10n.tunnelModeMock,
-      ),
+      l10n.reportLineCore(coreLabel(l10n, snapshot)),
+      if (coreJournalLine(l10n, snapshot) case final journalLine?) journalLine,
       if (snapshot.startupWarnings.isNotEmpty)
         l10n.reportLineStartupWarnings(snapshot.startupWarnings.join(', ')),
       if (coreLogLines.isNotEmpty) ...[
@@ -109,6 +108,88 @@ abstract final class DiagnosticReportFormatter {
       NetworkKind.none => l10n.networkKindNone,
     };
     return s.hasCaptivePortal ? l10n.telemetryNetworkCaptive(base) : base;
+  }
+
+  /// Ядро для строки «Ядро».
+  ///
+  /// Режим разработки помечен явно. Для живой сессии показано её ядро;
+  /// причина добавляется, только если shoes нужен был, но подключение
+  /// досталось sing-box. Без сессии это ещё не факт, а выбор для следующего
+  /// подключения: какое ядро возьмёт его маршрутизатор, заранее неизвестно.
+  static String coreLabel(AppLocalizations l10n, DiagnosticSnapshot s) {
+    if (s.tunnelMode != 'real') return l10n.tunnelModeMock;
+    final core = s.tunnelCore;
+    if (core == null) return l10n.telemetryNoValue;
+    final name = core.displayName;
+    final reason = s.tunnelCoreReason;
+    if (reason != null && reason.isFallback) {
+      return l10n.telemetryTunnelCoreValue(name, coreReasonLabel(l10n, reason));
+    }
+    if (!s.connectionState.hasSession) {
+      return l10n.telemetryTunnelCoreNext(name);
+    }
+    return name;
+  }
+
+  /// Короткая сводка журнала по ядрам (например, «sing-box: 9 · shoes: 3»)
+  /// или null, если подключений ещё не было.
+  ///
+  /// Ядра не перечислены руками: новое появится в сводке само.
+  static String? coreJournalLabel(DiagnosticSnapshot s) {
+    final journal = s.coreJournal;
+    if (journal == null || journal.isEmpty) return null;
+    final perCore = <TunnelCore, int>{};
+    for (final entry in journal.entries) {
+      perCore.update(
+        entry.key.core,
+        (sum) => sum + entry.value,
+        ifAbsent: () => entry.value,
+      );
+    }
+    return [
+      for (final core in TunnelCore.values)
+        if (perCore[core] case final count?) '${core.displayName}: $count',
+    ].join(' · ');
+  }
+
+  /// Человеческое описание причины выбора ядра.
+  static String coreReasonLabel(
+    AppLocalizations l10n,
+    TunnelCoreChoiceReason reason,
+  ) =>
+      switch (reason) {
+        TunnelCoreChoiceReason.preferred => l10n.coreReasonPreferred,
+        TunnelCoreChoiceReason.userChoice => l10n.coreReasonUserChoice,
+        TunnelCoreChoiceReason.platformDefault =>
+          l10n.coreReasonPlatformDefault,
+        TunnelCoreChoiceReason.shoesUnavailable =>
+          l10n.coreReasonShoesUnavailable,
+        TunnelCoreChoiceReason.realityCamouflage =>
+          l10n.coreReasonRealityCamouflage,
+        TunnelCoreChoiceReason.unsupportedProtocol =>
+          l10n.coreReasonUnsupportedProtocol,
+        TunnelCoreChoiceReason.unsupportedRouting =>
+          l10n.coreReasonUnsupportedRouting,
+        TunnelCoreChoiceReason.unsupportedDns => l10n.coreReasonUnsupportedDns,
+        TunnelCoreChoiceReason.other => l10n.coreReasonOther,
+      };
+
+  /// Строка отчёта с причинами по каждому ядру или null, если журнала нет.
+  static String? coreJournalLine(
+    AppLocalizations l10n,
+    DiagnosticSnapshot s,
+  ) {
+    final journal = s.coreJournal;
+    if (journal == null || journal.isEmpty) return null;
+    final entries = [
+      for (final entry in journal.entries)
+        l10n.coreJournalEntry(
+          entry.key.core.displayName,
+          coreReasonLabel(l10n, entry.key.reason),
+          entry.value,
+        ),
+    ];
+    return l10n.reportLineCoreChoices(entries.join('; '));
   }
 
   static String _tunnelLine(AppLocalizations l10n, DiagnosticSnapshot s) {

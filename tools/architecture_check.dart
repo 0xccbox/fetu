@@ -10,6 +10,7 @@ Future<void> main() async {
     ...await checkUiServiceSeparation(),
     ...await checkNoHardcodedColors(),
     ...await checkNoDirectHttpClient(),
+    ...await checkSingBoxImports(),
   ];
 
   if (errors.isEmpty) {
@@ -182,6 +183,53 @@ Future<List<String>> checkNoDirectHttpClient() async {
         errors.add(
           '${file.path}:${i + 1} — прямое создание HttpClient/Dio запрещено. '
           'Используйте HttpConnectionPool.instance.client.',
+        );
+      }
+    }
+  }
+  return errors;
+}
+
+/// Проверка 5: Генераторы sing-box импортируют только они сами и маршрутизатор
+/// конфигов.
+///
+/// Так знание о sing-box не расползается по общему коду, и его удаление
+/// остаётся стиранием файлов, а не правкой всех фич. Упоминания в комментариях
+/// и строках не считаются: ловим только `import` и `export`.
+///
+/// [libDir] подменяется в тестах; по умолчанию — `lib` текущего проекта.
+Future<List<String>> checkSingBoxImports({Directory? libDir}) async {
+  final errors = <String>[];
+  final root = libDir ?? Directory('lib');
+  if (!root.existsSync()) return errors;
+
+  bool isAllowed(String path) =>
+      RegExp(r'/connection/services/singbox_[a-z_]+\.dart$').hasMatch(path) ||
+      path.endsWith('/connection/services/tunnel_config_router.dart');
+
+  /// Четыре файла генератора: похожие имена (`singbox_like.dart`) не считаются.
+  /// Путь необязателен: импорт соседа по папке пишется без него.
+  final importRegex = RegExp(
+    r'''^\s*(import|export)\s+['"](?:.*/)?singbox_'''
+    r'''(config_generator|extra_outbounds|routing_builder|transport_builder)'''
+    r'''\.dart['"]''',
+  );
+
+  final dartFiles = root
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.dart'));
+
+  for (final file in dartFiles) {
+    // На Windows пути приходят с обратными слэшами.
+    final normalizedPath = file.path.replaceAll(r'\', '/');
+    if (isAllowed(normalizedPath)) continue;
+    final lines = await file.readAsLines();
+    for (var i = 0; i < lines.length; i++) {
+      if (importRegex.hasMatch(lines[i])) {
+        errors.add(
+          '${file.path}:${i + 1} — прямой импорт генератора sing-box. '
+          'Собирайте конфиг через TunnelConfigRouter.',
         );
       }
     }

@@ -24,10 +24,7 @@ import 'tunnel_session_memory.dart';
 import 'tunnel_status_coordinator.dart';
 import 'tunnel_switch_coordinator.dart';
 
-export 'tunnel_config_composer.dart'
-    show RoutingSnapshotProvider, RuleSetsProvider, SplitRulesProvider;
-
-/// Режим работы VPN-сервиса (`real` — Platform Channel + sing-box, `mock` — UI-мок).
+/// Режим работы VPN-сервиса (`real` — Platform Channel и ядро туннеля, `mock` — UI-мок).
 enum VpnServiceMode { real, mock }
 
 /// Сервис управления VPN-подключением с очередью сериализации (AGENTS.md, #8):
@@ -68,6 +65,7 @@ class VpnConnectionService {
     TunnelConnectivityVerifier? connectivityVerifier,
     TunnelSessionMemory? sessionMemory,
     bool Function()? killSwitchEnabled,
+    SessionCoreChosenCallback? onSessionCoreChosen,
   })  : _channel = channel ??
             (mode == VpnServiceMode.real ? defaultVpnChannel() : null),
         _killSwitchEnabled = killSwitchEnabled ?? (() => false),
@@ -76,6 +74,7 @@ class VpnConnectionService {
           ruleSetsProvider: ruleSetsProvider,
           routingSnapshotProvider: routingSnapshotProvider,
           selectCore: selectCore,
+          onSessionCoreChosen: onSessionCoreChosen,
         ) {
     _notification = TunnelNotificationBridge(
       channel: _channel,

@@ -8,10 +8,12 @@ library;
 
 import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
+import '../models/config_generation_exception.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import '../models/tun_app_filters.dart';
 import '../models/tunnel_core.dart';
+import '../models/tunnel_core_choice.dart';
 import 'shoes/shoes_config_generator.dart';
 import 'shoes/shoes_routing_builder.dart';
 import 'singbox_config_generator.dart';
@@ -104,12 +106,13 @@ abstract final class TunnelConfigRouter {
     }
   }
 
-  /// Ядро для новой сессии: [preferred] или sing-box, если shoes не умеет всё.
+  /// Ядро для новой сессии и причина этого выбора.
   ///
   /// Сессия не может сменить ядро на лету (служба Windows отклоняет reload с
   /// другим ядром), поэтому решение принимается один раз — по всем каналам
   /// узла, релеям и правилам. Явный выбор пользователя не подменяется.
-  static TunnelCore sessionCore({
+  /// Первая же найденная причина и объясняет отказ от shoes.
+  static TunnelCoreChoice chooseSessionCore({
     required TunnelCore preferred,
     required List<ServerNode> candidates,
     List<ServerNode> relays = const <ServerNode>[],
@@ -118,8 +121,25 @@ abstract final class TunnelConfigRouter {
     RoutingSnapshot? routing,
     int? tunMtu,
   }) {
-    if (preferred != TunnelCore.shoes || TunnelCoreSelector.hasExplicitChoice) {
-      return preferred;
+    final explicit = TunnelCoreSelector.hasExplicitChoice;
+    if (preferred != TunnelCore.shoes) {
+      // Хотели shoes, а селектор отдал sing-box — shoes недоступен на
+      // устройстве, даже если его выбрали вручную. Журнал должен видеть
+      // именно это, а не «выбран вручную».
+      return TunnelCoreChoice(
+        preferred,
+        TunnelCoreSelector.requestedCore == TunnelCore.shoes
+            ? TunnelCoreChoiceReason.shoesUnavailable
+            : explicit
+                ? TunnelCoreChoiceReason.userChoice
+                : TunnelCoreChoiceReason.platformDefault,
+      );
+    }
+    if (explicit) {
+      return const TunnelCoreChoice(
+        TunnelCore.shoes,
+        TunnelCoreChoiceReason.userChoice,
+      );
     }
     final capabilities = TunnelCore.shoes.capabilities;
     for (final candidate in candidates) {
@@ -127,7 +147,9 @@ abstract final class TunnelConfigRouter {
         if (!_keepsDpiCamouflage(capabilities, candidate.protocol) ||
             (relay != null &&
                 !_keepsDpiCamouflage(capabilities, relay.protocol))) {
-          return TunnelCore.singBox;
+          return const TunnelCoreChoice.fallback(
+            TunnelCoreChoiceReason.realityCamouflage,
+          );
         }
         try {
           generate(
@@ -139,16 +161,36 @@ abstract final class TunnelConfigRouter {
             relayNode: relay,
             tunMtu: tunMtu,
           );
-        } on ConfigGenerationException {
-          return TunnelCore.singBox;
+        } on ConfigGenerationException catch (e) {
+          return TunnelCoreChoice.fallback(_fallbackReason(e.failure));
         }
       }
     }
-    return TunnelCore.shoes;
+    return const TunnelCoreChoice(
+      TunnelCore.shoes,
+      TunnelCoreChoiceReason.preferred,
+    );
   }
 
-  /// Сохраняет ли ядро маскировку протокола, который без неё теряет
-  /// устойчивость к DPI (Reality — uTLS-отпечаток и дробление TLS).
+  /// Причина запасного ядра по классу отказа генератора.
+  ///
+  /// Соответствие полное: новый класс отказа не скомпилируется, пока его
+  /// не добавят и в причину выбора (её увидит журнал и диагностика).
+  static TunnelCoreChoiceReason _fallbackReason(
+    ConfigGenerationFailure failure,
+  ) =>
+      switch (failure) {
+        ConfigGenerationFailure.unsupportedProtocol =>
+          TunnelCoreChoiceReason.unsupportedProtocol,
+        ConfigGenerationFailure.unsupportedRouting =>
+          TunnelCoreChoiceReason.unsupportedRouting,
+        ConfigGenerationFailure.unsupportedDns =>
+          TunnelCoreChoiceReason.unsupportedDns,
+        ConfigGenerationFailure.other => TunnelCoreChoiceReason.other,
+      };
+
+  /// Сохраняет ли ядро незаметность протокола, который без неё теряет
+  /// устойчивость к сетевым фильтрам (Reality — поведение браузера и дробление TLS).
   static bool _keepsDpiCamouflage(
     TunnelCoreCapabilities capabilities,
     ProtocolType protocol,

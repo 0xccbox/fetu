@@ -8,6 +8,7 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/storage/key_value_storage.dart';
+import '../../connection/models/config_generation_exception.dart';
 import '../../connection/models/local_rule_set_ref.dart';
 import '../../settings/models/dns_settings.dart';
 import '../models/route_check_result.dart';
@@ -29,19 +30,26 @@ import '../services/split_tunnel_storage.dart';
 /// Колбэк, вызываемый после каждого изменения правил или режима.
 typedef OnSplitRulesChanged = Future<void> Function();
 
+/// Верно, когда пользователь закрепил ядро вручную: тогда правила, которых
+/// это ядро не умеет, не заработают и после переподключения.
+typedef CorePinnedByUser = bool Function();
+
 /// Контроллер Split Tunneling для UI (ChangeNotifier).
 class SplitTunnelController extends ChangeNotifier {
   /// Создаёт контроллер.
   SplitTunnelController({
     KeyValueStorage? storage,
     OnSplitRulesChanged? onRulesChanged,
+    CorePinnedByUser? corePinnedByUser,
     String? initialRegionCode,
   })  : _store = storage == null ? null : SplitTunnelStorage(storage),
         _onRulesChanged = onRulesChanged,
+        _corePinnedByUser = corePinnedByUser,
         _regionCode = RegionalPackCatalog.detectRegion(initialRegionCode);
 
   final SplitTunnelStorage? _store;
   final OnSplitRulesChanged? _onRulesChanged;
+  final CorePinnedByUser? _corePinnedByUser;
 
   List<SplitRule> _rules = <SplitRule>[];
   RoutingMode _mode = RoutingMode.smart;
@@ -428,20 +436,53 @@ class SplitTunnelController extends ChangeNotifier {
 
     final callback = _onRulesChanged;
     if (callback == null) return;
+    Object? failure;
     try {
       await callback();
     } catch (e) {
-      _setError(
-        SplitTunnelError.reloadFailed,
-        'Правила сохранены, но reload не удался: $e',
-      );
+      failure = e;
     }
+    if (failure == null) return;
+    // Ядро активной сессии не умеет новые правила (например, shoes на
+    // компьютере умеет только «весь трафик»). Это не сбой reload: правило
+    // сохранено, и пользователю нужен честный следующий шаг.
+    if (failure is ConfigGenerationException &&
+        failure.failure == ConfigGenerationFailure.unsupportedRouting) {
+      // Ядро выбралось автоматически — после переподключения правила возьмёт
+      // sing-box. Выбрано вручную — останется тем же, и переподключение
+      // не поможет: обещать его нельзя.
+      final code = (_corePinnedByUser?.call() ?? false)
+          ? SplitTunnelError.rulesUnsupportedByCore
+          : SplitTunnelError.rulesAfterReconnect;
+      // Что именно не принято (режим, правило, `.srs`, портал), знает только
+      // генератор: его текст остаётся в отладочном сообщении. Пользователь
+      // видит перевод по коду, а не этот текст.
+      _setError(
+        code,
+        '${SplitRuleValidator.defaultDebugMessage(code)}: ${failure.message}',
+      );
+      return;
+    }
+    _setError(
+      SplitTunnelError.reloadFailed,
+      'Правила сохранены, но reload не удался: $failure',
+    );
   }
 
   void _setError(SplitTunnelError code, [String? debugMessage]) {
     _errorCode = code;
     _errorMessage =
         debugMessage ?? SplitRuleValidator.defaultDebugMessage(code);
+    notifyListeners();
+  }
+
+  /// Снимает подсказку, которая больше не нужна: правила заработали.
+  ///
+  /// Настоящие ошибки не трогает — их снимает следующая операция с правилами.
+  void clearNotice() {
+    if (_errorCode?.isNotice != true) return;
+    _errorMessage = null;
+    _errorCode = null;
     notifyListeners();
   }
 }

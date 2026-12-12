@@ -5,8 +5,8 @@
 library;
 
 import '../../../core/utils/protocol_value_normalizer.dart';
+import '../models/config_generation_exception.dart';
 import '../models/server_node.dart';
-import 'singbox_config_generator.dart';
 import 'singbox_transport_builder.dart';
 
 /// Генерация исходящих сторонних протоколов.
