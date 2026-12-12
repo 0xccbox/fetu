@@ -28,6 +28,7 @@ import 'package:fetu/features/connection/controllers/connection_controller.dart'
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/models/tunnel_core.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
+import 'package:fetu/features/connection/services/tunnel_core_selector.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
@@ -207,6 +208,7 @@ Future<void> setupDependencies() async {
 
   final splitTunnelController = SplitTunnelController(
     storage: sl<KeyValueStorage>(),
+    corePinnedByUser: () => TunnelCoreSelector.pinsShoes,
     initialRegionCode: PlatformDispatcher.instance.locale.countryCode,
     onRulesChanged: () => sl<VpnConnectionService>().applySplitRules(),
   );

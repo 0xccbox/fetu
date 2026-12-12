@@ -510,6 +510,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The network engine does not support the selected DNS. Open Settings → DNS and use an https://, tls:// or h3:// address';
 
   @override
+  String get connectionErrorRulesUnsupported =>
+      'The network engine you picked does not support the current routing rules. Choose another engine in Settings or simplify the rules';
+
+  @override
   String get homeDisconnect => 'Disconnect';
 
   @override
@@ -787,6 +791,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get splitErrorReloadFailed =>
       'Rules were saved, but could not be applied to the active connection';
+
+  @override
+  String get splitErrorRulesAfterReconnect =>
+      'Rules saved. They take effect after you reconnect: the current connection cannot apply them';
+
+  @override
+  String get splitErrorRulesUnsupportedByCore =>
+      'Rules saved, but the VPN will not connect with them: the engine you picked cannot apply them. Choose another engine in Settings or remove these rules';
 
   @override
   String get subTooltipRefresh => 'Refresh subscription';
@@ -1160,6 +1172,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get telemetryPlatform => 'Platform';
 
   @override
+  String get telemetryCoreChoices => 'Core choices';
+
+  @override
+  String telemetryTunnelCoreValue(String core, String reason) {
+    return '$core · $reason';
+  }
+
+  @override
+  String telemetryTunnelCoreNext(String core) {
+    return '$core · for the next connection';
+  }
+
+  @override
+  String get coreReasonPreferred => 'fits this connection';
+
+  @override
+  String get coreReasonUserChoice => 'chosen manually';
+
+  @override
+  String get coreReasonPlatformDefault => 'default core on this platform';
+
+  @override
+  String get coreReasonShoesUnavailable =>
+      'shoes is unavailable on this device';
+
+  @override
+  String get coreReasonRealityCamouflage =>
+      'VLESS Reality: shoes cannot apply the needed disguise';
+
+  @override
+  String get coreReasonUnsupportedProtocol =>
+      'protocol or transport is not supported by shoes';
+
+  @override
+  String get coreReasonUnsupportedRouting =>
+      'routing rules are not available to shoes on this device';
+
+  @override
+  String get coreReasonUnsupportedDns =>
+      'DNS address is not supported by shoes';
+
+  @override
+  String get coreReasonOther => 'shoes could not build the configuration';
+
+  @override
   String get telemetryNetwork => 'Network';
 
   @override
@@ -1246,9 +1303,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The report contains no server addresses or other private information';
 
   @override
-  String get tunnelModeReal => 'sing-box';
-
-  @override
   String get tunnelModeMock => 'mock';
 
   @override
@@ -1330,6 +1384,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String reportLineCore(String mode) {
     return 'Core: $mode';
+  }
+
+  @override
+  String reportLineCoreChoices(String entries) {
+    return 'Core choices: $entries';
+  }
+
+  @override
+  String coreJournalEntry(String core, String reason, int count) {
+    return '$core ($reason): $count';
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fetu/features/connection/models/config_generation_exception.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/singbox_config_generator.dart';

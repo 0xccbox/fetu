@@ -7,11 +7,11 @@ import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
+import '../models/config_generation_exception.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import '../models/tun_app_filters.dart';
 import '../models/tunnel_core.dart';
-import 'singbox_config_generator.dart';
 import 'tunnel_config_router.dart';
 import 'tunnel_core_selector.dart';
 

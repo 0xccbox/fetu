@@ -23,6 +23,7 @@ import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/services/background_protection_service.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/tunnel_connectivity_verifier.dart';
+import 'package:fetu/features/connection/services/tunnel_core_journal.dart';
 import 'package:fetu/features/connection/services/tunnel_core_selector.dart';
 import 'package:fetu/features/connection/services/tunnel_notification_payload.dart';
 import 'package:fetu/features/connection/services/tunnel_quality_reporter.dart';
@@ -59,6 +60,14 @@ void registerTunnelServices() {
       () => sl<SettingsController>().tunnelCore;
   TunnelCoreSelector.availabilityProvider =
       () => sl<SettingsController>().canSwitchTunnelCore;
+  // Журнал «какое ядро везло подключения и почему» — только локальные счётчики.
+  sl.registerLazySingleton<TunnelCoreJournal>(
+    () => TunnelCoreJournal(storage: sl<KeyValueStorage>()),
+    dispose: (journal) => journal.dispose(),
+  );
+  // Создаётся сразу при запуске: сессия могла пережить перезапуск приложения,
+  // и диагностика должна показать её ядро из журнала, а не настройку.
+  final coreJournal = sl<TunnelCoreJournal>();
   final tunnelSubs = <StreamSubscription<Object?>>[];
   VoidCallback? settingsRefreshListener;
   VoidCallback? prefRefreshListener;
@@ -119,6 +128,9 @@ void registerTunnelServices() {
         sessionMemory: TunnelSessionMemory(
           storage: _resolveSessionStorage(),
         ),
+        // Каждое решение о ядре — в локальный журнал: по нему видно, что мешает
+        // shoes. Счётчик растёт при состоянии «подключено» (см. stateStream).
+        onSessionCoreChosen: coreJournal.sessionStarted,
       );
       final failover = sl<FailoverOrchestrator>();
       // Смена режима интерфейса меняет подпись канала в шторке.
@@ -218,6 +230,16 @@ void registerTunnelServices() {
                   : CoreLogLevel.info,
               'state=${state.name}',
             );
+          }
+          // В счётчик ядра попадают только сессии, которые подключились:
+          // неудачная попытка — не подключение.
+          if (state == ConnectionState.connected) {
+            unawaited(coreJournal.sessionConnected());
+            // Подсказка «правила заработают после переподключения» снята:
+            // новая сессия собрана уже с ними. Настоящие ошибки не трогаем.
+            if (sl.isRegistered<SplitTunnelController>()) {
+              sl<SplitTunnelController>().clearNotice();
+            }
           }
           final node = service.currentNode;
           if (state == ConnectionState.connected && node != null) {

@@ -2,13 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/platform/vpn_method_channel.dart';
 import '../models/connection_error.dart';
 import '../models/connection_metrics.dart';
 import '../models/connection_state.dart';
 import '../models/server_node.dart';
-import '../services/singbox_config_generator.dart';
-import '../services/tunnel_live_switcher.dart';
+import '../services/connection_error_mapper.dart';
 import '../services/vpn_connection_service.dart';
 
 /// Контроллер управления VPN-подключением для UI.
@@ -203,19 +201,9 @@ class ConnectionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  static ConnectionError _errorCodeFor(Object error) => switch (error) {
-        LiveSwitchFailure() => error.cause is DnsConfigGenerationException
-            ? ConnectionError.dnsUnsupported
-            : ConnectionError.switchFailed,
-        DnsConfigGenerationException() => ConnectionError.dnsUnsupported,
-        VpnChannelException() => ConnectionError.fromNativeCode(error.code) ??
-            ConnectionError.connectFailed,
-        _ => ConnectionError.connectFailed,
-      };
-
   void _recordFailure(String message, Object error, String debugTag) {
     _errorMessage = message;
-    _errorCode = _errorCodeFor(error);
+    _errorCode = ConnectionErrorMapper.codeFor(error);
     // Правило 16: в логи не попадают адреса/URL — только тип ошибки.
     if (kDebugMode) {
       debugPrint('[ConnectionController] $debugTag: ${error.runtimeType}');

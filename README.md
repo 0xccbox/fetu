@@ -168,7 +168,7 @@ For payments or access to VPN servers, contact your VPN provider.
 
 ## 🧩 Protocols
 
-Powered by **sing-box 1.14.7**. Fetu accepts any mix of protocols from your provider and falls back automatically.
+Powered by **sing-box 1.14.7** and **[shoes](https://github.com/cfal/shoes) 0.3.8**. Fetu accepts any mix of protocols from your provider and falls back automatically.
 
 | Type | Protocols |
 |---|---|
@@ -187,16 +187,17 @@ Powered by **sing-box 1.14.7**. Fetu accepts any mix of protocols from your prov
 
 <br />
 
-## 🧪 Experimental shoes core (beta)
+## 🧪 The shoes core (beta)
 
-The Android build ships a **second network engine — [shoes](https://github.com/cfal/shoes) v0.3.8**. This is an experiment: Fetu is in beta, and the second core is actively being tested for stability, speed and compatibility.
+Fetu ships two network engines. The goal is to keep only [shoes](https://github.com/cfal/shoes) v0.3.8; **sing-box 1.14.7** stays as the safety net until shoes catches up.
 
-- **sing-box remains the default** — nothing changes until you switch manually.
-- Try the experiment: **Settings → For pros → Tunnel core → shoes (experimental)**, then reconnect. Switch back from the same menu.
-- Already verified: connecting and switching nodes without dropping the session, per-app rules (via the Android system), Kill Switch and recovery after a core crash.
-- Limitations: no per-app blocking, no browser fingerprint emulation or TLS fragmentation; AmneziaWG, Mieru and WireGuard are unavailable on it.
+- **Windows (installer):** shoes is the default where it can handle the connection. Fetu quietly uses sing-box for a VLESS Reality node, for any routing mode other than "all traffic through VPN", for routing rules, and for AmneziaWG and WireGuard nodes — so with the default "smart" routing sing-box still carries the session.
+- **Android:** sing-box is the default. To try shoes: **Settings → For pros → Tunnel core → shoes**, then reconnect. Switch back from the same menu.
+- **See for yourself:** Diagnostics shows the engine of the current connection and, when sing-box was used as the fallback, the reason — plus a count of connected sessions per engine. The same numbers are in the copied report; nothing is sent anywhere.
+- Limitations of shoes: no per-app blocking, no browser fingerprint emulation or TLS fragmentation, switching nodes may drop some connections on Android; AmneziaWG and WireGuard are unavailable on it. Mieru is not supported by Fetu yet.
+- The portable ZIP and the macOS and iOS builds use sing-box only. On Linux sing-box is the default; the shoes path exists but has not been tested live.
 
-If shoes misbehaves, please report it in [Issues](https://github.com/0xccbox/fetu/issues) — that helps make it stable.
+If shoes misbehaves, please report it in [Issues](https://github.com/0xccbox/fetu/issues) and attach the diagnostics report — that helps make it stable.
 
 <br />
 

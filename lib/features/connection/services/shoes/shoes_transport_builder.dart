@@ -15,8 +15,8 @@
 library;
 
 import '../../../../core/utils/protocol_value_normalizer.dart';
+import '../../models/config_generation_exception.dart';
 import '../../models/server_node.dart';
-import '../singbox_config_generator.dart';
 
 /// Сборка звена цепочки shoes из [ServerNode].
 class ShoesTransportBuilder {
@@ -49,16 +49,19 @@ class ShoesTransportBuilder {
         throw const ConfigGenerationException(
           'Mieru is not supported by the shoes core (issue #290 open)',
           protocol: ProtocolType.mieru,
+          failure: ConfigGenerationFailure.unsupportedProtocol,
         );
       case ProtocolType.amneziaWg:
         throw const ConfigGenerationException(
           'AmneziaWG is not supported by the shoes core (PR #275 not merged)',
           protocol: ProtocolType.amneziaWg,
+          failure: ConfigGenerationFailure.unsupportedProtocol,
         );
       case ProtocolType.wireguard:
         throw const ConfigGenerationException(
           'WireGuard endpoints are not wired for the shoes core yet',
           protocol: ProtocolType.wireguard,
+          failure: ConfigGenerationFailure.unsupportedProtocol,
         );
     }
     return {'address': hostPort(node.address, _port(node)), ...protocol};
@@ -407,6 +410,7 @@ class ShoesTransportBuilder {
     throw ConfigGenerationException(
       'Transport "$transport" is not supported by the shoes core',
       protocol: node.protocol,
+      failure: ConfigGenerationFailure.unsupportedProtocol,
     );
   }
 

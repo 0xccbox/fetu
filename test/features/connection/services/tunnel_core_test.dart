@@ -2,16 +2,27 @@ import 'dart:async';
 
 import 'package:fetu/core/app/shoes_license_notice.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
+import 'package:fetu/features/connection/controllers/connection_controller.dart';
+import 'package:fetu/features/connection/models/config_generation_exception.dart';
+import 'package:fetu/features/connection/models/connection_error.dart';
+import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/models/tunnel_core.dart';
+import 'package:fetu/features/connection/models/tunnel_core_choice.dart';
 import 'package:fetu/features/connection/services/singbox_config_generator.dart';
 import 'package:fetu/features/connection/services/tunnel_config_composer.dart';
 import 'package:fetu/features/connection/services/tunnel_config_router.dart';
+import 'package:fetu/features/connection/services/tunnel_core_journal.dart';
 import 'package:fetu/features/connection/services/tunnel_core_selector.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/models/dns_settings.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
+import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
+import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
+import 'package:fetu/features/split_tunnel/models/split_tunnel_error.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +61,15 @@ const _awgNode = ServerNode(
   address: 'awg.example.com',
   protocol: ProtocolType.amneziaWg,
   config: {'port': 51820, 'private_key': 'k', 'peer_public_key': 'p'},
+);
+
+const _hysteriaNode = ServerNode(
+  id: 'h',
+  name: 'H',
+  countryCode: 'NL',
+  address: 'hy.example.com',
+  protocol: ProtocolType.hysteria2,
+  config: {'port': 443, 'password': 'pw'},
 );
 
 void main() {
@@ -270,6 +290,111 @@ void main() {
       composer.resetApplied();
       expect(composer.isUnchanged(json), isFalse);
     });
+
+    test('session exposes the core chosen at connect', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final composer = TunnelConfigComposer(
+        selectCore: () => TunnelCore.shoes,
+      );
+      expect(composer.sessionCore, isNull);
+
+      composer.beginSession(
+        _realityNode,
+        const <ServerNode>[],
+        const <ServerNode>[],
+      );
+      expect(composer.core, TunnelCore.singBox);
+      expect(composer.sessionCore, TunnelCore.singBox);
+
+      composer.endSession();
+      expect(composer.sessionCore, isNull);
+    });
+
+    test('a service-level listener receives every session choice', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final channel = MockVpnMethodChannel();
+      final choices = <TunnelCoreChoice>[];
+      final service = VpnConnectionService(
+        channel: channel,
+        selectCore: () => TunnelCore.shoes,
+        onSessionCoreChosen: choices.add,
+      );
+      addTearDown(channel.dispose);
+      addTearDown(service.dispose);
+      await service.ensureInitialStateSynced();
+
+      await service.connect(
+        _anytlsNode,
+        fallbackNodes: const [_anytlsNode, _realityNode],
+      );
+
+      expect(choices, [
+        const TunnelCoreChoice.fallback(
+          TunnelCoreChoiceReason.realityCamouflage,
+        ),
+      ]);
+    });
+
+    test('a failing listener does not break the session start', () {
+      // Журнал диагностики — вспомогательный потребитель: его сбой не должен
+      // ронять подключение, у которого узел и ядро уже проставлены.
+      final composer = TunnelConfigComposer(
+        core: TunnelCore.shoes,
+        onSessionCoreChosen: (_) => throw StateError('journal is closed'),
+      );
+
+      composer.beginSession(_anytlsNode, const [_anytlsNode], const []);
+
+      expect(composer.sessionCore, TunnelCore.shoes);
+    });
+
+    test('the journal counts a session only once it is connected', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final journal = TunnelCoreJournal(storage: TestStorage());
+      final channel = MockVpnMethodChannel();
+      final service = VpnConnectionService(
+        channel: channel,
+        selectCore: () => TunnelCore.shoes,
+        onSessionCoreChosen: journal.sessionStarted,
+      );
+      // Так журнал подключён в DI (tunnel_module): подтверждение — из потока
+      // состояний, а не из начала сессии.
+      final confirmations = service.stateStream.listen((state) {
+        if (state == ConnectionState.connected) {
+          unawaited(journal.sessionConnected());
+        }
+      });
+      addTearDown(confirmations.cancel);
+      addTearDown(channel.dispose);
+      addTearDown(service.dispose);
+      addTearDown(journal.dispose);
+      await service.ensureInitialStateSynced();
+
+      await service.connect(_anytlsNode);
+      // Ядро уже известно, а нативный слой ещё не ответил: попытка — не подключение.
+      expect(journal.lastChoice?.core, TunnelCore.shoes);
+      expect(journal.total, 0);
+
+      for (var i = 0;
+          i < 50 && service.currentState != ConnectionState.connected;
+          i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await pumpEventQueue();
+
+      const started = TunnelCoreChoice(
+        TunnelCore.shoes,
+        TunnelCoreChoiceReason.preferred,
+      );
+      expect(journal.count(started), 1);
+    });
+
+    test('a core restored from the native layer is the session core', () {
+      final composer = TunnelConfigComposer(core: TunnelCore.singBox);
+      composer.restoreCore('shoes');
+      expect(composer.sessionCore, TunnelCore.shoes);
+    });
   });
 
   group('TunnelCoreSelector override', () {
@@ -320,6 +445,25 @@ void main() {
       final composer = TunnelConfigComposer(core: TunnelCore.singBox);
       expect(composer.core, TunnelCore.singBox);
     });
+
+    test('only a hand-picked, available shoes keeps rules from working later',
+        () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      TunnelCoreSelector.availabilityProvider = () => true;
+      // Без явного выбора переподключение уйдёт на sing-box — правила заработают.
+      expect(TunnelCoreSelector.pinsShoes, isFalse);
+
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
+      expect(TunnelCoreSelector.pinsShoes, isTrue);
+
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.singBox;
+      expect(TunnelCoreSelector.pinsShoes, isFalse, reason: 'выбран sing-box');
+
+      // Выбрано вручную, но недоступно: следующая сессия всё равно на sing-box.
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
+      TunnelCoreSelector.availabilityProvider = () => false;
+      expect(TunnelCoreSelector.pinsShoes, isFalse);
+    });
   });
 
   group('Windows: shoes by default, sing-box as fallback', () {
@@ -354,49 +498,167 @@ void main() {
 
     test('session keeps shoes only when it can build every channel', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      TunnelCoreChoice choose(List<ServerNode> candidates) =>
+          TunnelConfigRouter.chooseSessionCore(
+            preferred: TunnelCore.shoes,
+            candidates: candidates,
+          );
+      expect(choose(const [_anytlsNode]).core, TunnelCore.shoes);
+      // Reality без поведения браузера и дробления TLS теряет незаметность.
       expect(
-        TunnelConfigRouter.sessionCore(
-          preferred: TunnelCore.shoes,
-          candidates: const [_anytlsNode],
-        ),
-        TunnelCore.shoes,
-      );
-      // Reality без отпечатка браузера и дробления TLS теряет маскировку.
-      expect(
-        TunnelConfigRouter.sessionCore(
-          preferred: TunnelCore.shoes,
-          candidates: const [_anytlsNode, _realityNode],
-        ),
+        choose(const [_anytlsNode, _realityNode]).core,
         TunnelCore.singBox,
       );
       // AmneziaWG shoes не умеет вовсе.
-      expect(
-        TunnelConfigRouter.sessionCore(
-          preferred: TunnelCore.shoes,
-          candidates: const [_awgNode],
-        ),
-        TunnelCore.singBox,
-      );
+      expect(choose(const [_awgNode]).core, TunnelCore.singBox);
       // Запасное ядро не подменяет sing-box.
       expect(
-        TunnelConfigRouter.sessionCore(
+        TunnelConfigRouter.chooseSessionCore(
           preferred: TunnelCore.singBox,
           candidates: const [_realityNode],
-        ),
+        ).core,
         TunnelCore.singBox,
       );
     });
 
-    test('explicit shoes choice is never replaced by the fallback', () {
+    test('each fallback names the gap that sent the session to sing-box', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
+      TunnelCoreChoiceReason reasonFor(
+        ServerNode node, {
+        List<ServerNode> relays = const <ServerNode>[],
+        RoutingSnapshot? routing,
+      }) =>
+          TunnelConfigRouter.chooseSessionCore(
+            preferred: TunnelCore.shoes,
+            candidates: [node],
+            relays: relays,
+            routing: routing,
+          ).reason;
+
+      expect(reasonFor(_realityNode), TunnelCoreChoiceReason.realityCamouflage);
+      // Reality на входе каскада так же лишает shoes незаметности.
       expect(
-        TunnelConfigRouter.sessionCore(
+        reasonFor(_anytlsNode, relays: const [_realityNode]),
+        TunnelCoreChoiceReason.realityCamouflage,
+      );
+      expect(reasonFor(_awgNode), TunnelCoreChoiceReason.unsupportedProtocol);
+      // Hysteria 2 бывает только входом каскада, но не выходом.
+      expect(
+        reasonFor(_hysteriaNode, relays: const [_anytlsNode]),
+        TunnelCoreChoiceReason.unsupportedProtocol,
+      );
+      // «Умный» режим — то, с чего начинается свежая установка Windows.
+      expect(
+        reasonFor(
+          _anytlsNode,
+          routing: const RoutingSnapshot(mode: RoutingMode.smart),
+        ),
+        TunnelCoreChoiceReason.unsupportedRouting,
+      );
+      expect(
+        reasonFor(
+          _anytlsNode,
+          routing: const RoutingSnapshot(
+            primaryDns: DnsEndpoint(rawAddress: 'h3://192.0.2.53/dns-query'),
+          ),
+        ),
+        TunnelCoreChoiceReason.unsupportedDns,
+      );
+      // Протокол shoes знает, а конфиг узла собрать не смог (нет пароля).
+      expect(
+        reasonFor(
+          const ServerNode(
+            id: 'broken',
+            name: 'Broken',
+            countryCode: 'NL',
+            address: 'broken.example.com',
+            protocol: ProtocolType.anytls,
+            config: {'port': 443},
+          ),
+        ),
+        TunnelCoreChoiceReason.other,
+      );
+    });
+
+    test('reason separates the norm, the user choice and the default', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      expect(
+        TunnelConfigRouter.chooseSessionCore(
+          preferred: TunnelCore.shoes,
+          candidates: const [_anytlsNode],
+        ),
+        const TunnelCoreChoice(
+          TunnelCore.shoes,
+          TunnelCoreChoiceReason.preferred,
+        ),
+      );
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
+      // Явный shoes не заменяется, даже если узел ему не по силам.
+      expect(
+        TunnelConfigRouter.chooseSessionCore(
           preferred: TunnelCore.shoes,
           candidates: const [_awgNode],
         ),
-        TunnelCore.shoes,
+        const TunnelCoreChoice(
+          TunnelCore.shoes,
+          TunnelCoreChoiceReason.userChoice,
+        ),
       );
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.singBox;
+      expect(
+        TunnelConfigRouter.chooseSessionCore(
+          preferred: TunnelCore.singBox,
+          candidates: const [_anytlsNode],
+        ).reason,
+        TunnelCoreChoiceReason.userChoice,
+      );
+    });
+
+    test('platform default is named where sing-box stays the default', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(
+        TunnelConfigRouter.chooseSessionCore(
+          preferred: TunnelCoreSelector.current,
+          candidates: const [_anytlsNode],
+        ).reason,
+        TunnelCoreChoiceReason.platformDefault,
+      );
+    });
+
+    test('shoes wanted but missing on the device reads as unavailable', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      TunnelCoreSelector.availabilityProvider = () => false;
+      // Селектор уже отдал sing-box; журнал должен видеть, что хотели shoes.
+      expect(TunnelCoreSelector.requestedCore, TunnelCore.shoes);
+      expect(TunnelCoreSelector.current, TunnelCore.singBox);
+      expect(
+        TunnelConfigRouter.chooseSessionCore(
+          preferred: TunnelCoreSelector.current,
+          candidates: const [_anytlsNode],
+        ).reason,
+        TunnelCoreChoiceReason.shoesUnavailable,
+      );
+    });
+
+    test('hand-picked shoes that is missing is still "unavailable"', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      // Выбор сохранён, но служба его не подтвердила: пользователь выбрал
+      // не sing-box, и журнал не должен писать «выбран вручную».
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
+      TunnelCoreSelector.availabilityProvider = () => false;
+
+      final choice = TunnelConfigRouter.chooseSessionCore(
+        preferred: TunnelCoreSelector.current,
+        candidates: const [_anytlsNode],
+      );
+
+      expect(choice.core, TunnelCore.singBox);
+      expect(choice.reason, TunnelCoreChoiceReason.shoesUnavailable);
+    });
+
+    test('explicit shoes choice turns the config fallback off', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
       expect(
         () => TunnelConfigRouter.generateWithFallback(
           _awgNode,
@@ -461,6 +723,117 @@ void main() {
       await service.connect(_anytlsNode);
       expect(channel.currentCore, 'shoes');
       expect(channel.currentConfig, contains('"chain"'));
+    });
+
+    test('rules the session core cannot take ask to reconnect, not to fail',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      var routing = const RoutingSnapshot(mode: RoutingMode.global);
+      final channel = MockVpnMethodChannel();
+      final service = VpnConnectionService(
+        channel: channel,
+        selectCore: () => TunnelCore.shoes,
+        routingSnapshotProvider: () => routing,
+      );
+      final rules = SplitTunnelController(
+        onRulesChanged: () => service.applySplitRules(),
+      );
+      addTearDown(channel.dispose);
+      addTearDown(service.dispose);
+      addTearDown(rules.dispose);
+      await service.ensureInitialStateSynced();
+      await service.connect(_anytlsNode);
+      expect(channel.currentCore, 'shoes');
+      // «Подключено» приходит от нативного слоя отдельным событием.
+      for (var i = 0;
+          i < 50 && service.currentState != ConnectionState.connected;
+          i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(service.currentState, ConnectionState.connected);
+
+      // «Умный» режим shoes на компьютере не умеет: раньше это выглядело
+      // как «reload не удался», хотя туннель цел и правило просто ждёт
+      // переподключения.
+      routing = const RoutingSnapshot(mode: RoutingMode.smart);
+      await rules.setRoutingMode(RoutingMode.smart);
+
+      expect(channel.currentCore, 'shoes');
+      expect(channel.reloadCalls, 0);
+      expect(service.currentState, ConnectionState.connected);
+      expect(rules.mode, RoutingMode.smart);
+      expect(rules.errorCode, SplitTunnelError.rulesAfterReconnect);
+    });
+
+    test('hand-picked core: the rules screen does not promise a reconnect',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
+      TunnelCoreSelector.availabilityProvider = () => true;
+      var routing = const RoutingSnapshot(mode: RoutingMode.global);
+      final channel = MockVpnMethodChannel();
+      final service = VpnConnectionService(
+        channel: channel,
+        selectCore: () => TunnelCore.shoes,
+        routingSnapshotProvider: () => routing,
+      );
+      final rules = SplitTunnelController(
+        corePinnedByUser: () => TunnelCoreSelector.pinsShoes,
+        onRulesChanged: () => service.applySplitRules(),
+      );
+      addTearDown(channel.dispose);
+      addTearDown(service.dispose);
+      addTearDown(rules.dispose);
+      await service.ensureInitialStateSynced();
+      await service.connect(_anytlsNode);
+      for (var i = 0;
+          i < 50 && service.currentState != ConnectionState.connected;
+          i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(channel.currentCore, 'shoes');
+
+      // Ядро выбрано вручную: после переподключения оно останется тем же, и
+      // «заработает после переподключения» было бы ложью.
+      routing = const RoutingSnapshot(mode: RoutingMode.smart);
+      await rules.setRoutingMode(RoutingMode.smart);
+
+      expect(rules.mode, RoutingMode.smart, reason: 'настройка сохранена');
+      expect(rules.errorCode, SplitTunnelError.rulesUnsupportedByCore);
+      // Туннель цел: отказ правил не роняет активное подключение.
+      expect(channel.reloadCalls, 0);
+      expect(service.currentState, ConnectionState.connected);
+    });
+
+    test(
+        'hand-picked core: a refused connect names the rules, not a generic failure',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      // Пользователь сам закрепил shoes и включил «умный» режим. Запасного ядра
+      // нет, конфиг не соберётся — и «не удалось подключиться» не говорит, что делать.
+      TunnelCoreSelector.overrideProvider = () => TunnelCore.shoes;
+      final channel = MockVpnMethodChannel();
+      final service = VpnConnectionService(
+        channel: channel,
+        selectCore: () => TunnelCore.shoes,
+        routingSnapshotProvider: () =>
+            const RoutingSnapshot(mode: RoutingMode.smart),
+      );
+      final controller = ConnectionController(service);
+      addTearDown(channel.dispose);
+      addTearDown(service.dispose);
+      addTearDown(controller.dispose);
+
+      // Контроллер запоминает ошибку и пробрасывает её экрану.
+      await expectLater(
+        controller.connect(_anytlsNode),
+        throwsA(isA<ConfigGenerationException>()),
+      );
+
+      expect(controller.state, ConnectionState.error);
+      expect(controller.errorCode, ConnectionError.rulesUnsupported);
+      // Отказ случился до туннеля: ядро даже не запускалось.
+      expect(channel.currentCore, isNull);
     });
   });
 

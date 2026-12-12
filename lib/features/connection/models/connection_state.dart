@@ -24,4 +24,10 @@ enum ConnectionState {
   bool get isTransitioning =>
       this == ConnectionState.connecting ||
       this == ConnectionState.disconnecting;
+
+  /// Есть ли сессия туннеля: подключена или сейчас меняется.
+  ///
+  /// «Отключено» и «ошибка» — сессии нет: прошлый выбор ядра не выдаётся
+  /// за факт текущего подключения.
+  bool get hasSession => isActive || isTransitioning;
 }

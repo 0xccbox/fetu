@@ -15,9 +15,9 @@ import '../../../settings/models/dns_settings.dart';
 import '../../../split_tunnel/models/routing_mode.dart';
 import '../../../split_tunnel/models/routing_snapshot.dart';
 import '../../../split_tunnel/models/split_rule.dart';
+import '../../models/config_generation_exception.dart';
 import '../../models/local_rule_set_ref.dart';
 import '../../models/server_node.dart';
-import '../singbox_config_generator.dart';
 import 'shoes_routing_builder.dart';
 import 'shoes_transport_builder.dart';
 import 'shoes_yaml.dart';
@@ -113,6 +113,7 @@ abstract final class ShoesConfigGenerator {
       throw ConfigGenerationException(
         'Shoes supports ${node.protocol.name} only as the first hop',
         protocol: node.protocol,
+        failure: ConfigGenerationFailure.unsupportedProtocol,
       );
     }
   }
@@ -134,22 +135,26 @@ abstract final class ShoesConfigGenerator {
     if (routing != null && routing.mode != RoutingMode.global) {
       throw const ConfigGenerationException(
         'Shoes on desktop requires global routing.',
+        failure: ConfigGenerationFailure.unsupportedRouting,
       );
     }
     if (splitRules.any((rule) => rule.enabled) ||
         (routing?.effectiveInlineRules.isNotEmpty ?? false)) {
       throw const ConfigGenerationException(
         'Shoes on desktop does not support split-tunnel rules.',
+        failure: ConfigGenerationFailure.unsupportedRouting,
       );
     }
     if (ruleSets.isNotEmpty || (routing?.ruleSets.isNotEmpty ?? false)) {
       throw const ConfigGenerationException(
         'Shoes on desktop does not support active .srs rule sets.',
+        failure: ConfigGenerationFailure.unsupportedRouting,
       );
     }
     if (routing?.captiveBypassDomains.isNotEmpty ?? false) {
       throw const ConfigGenerationException(
         'Shoes on desktop does not support captive portal bypass.',
+        failure: ConfigGenerationFailure.unsupportedRouting,
       );
     }
   }

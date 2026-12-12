@@ -1016,6 +1016,12 @@ abstract class AppLocalizations {
   /// **'Ядро не поддерживает выбранный DNS. Откройте Настройки → DNS и укажите адрес https://, tls:// или h3://'**
   String get connectionErrorDnsUnsupported;
 
+  /// No description provided for @connectionErrorRulesUnsupported.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбранное вручную ядро не поддерживает текущие правила маршрутизации. Выберите другое ядро в Настройках или упростите правила'**
+  String get connectionErrorRulesUnsupported;
+
   /// No description provided for @homeDisconnect.
   ///
   /// In ru, this message translates to:
@@ -1513,6 +1519,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Правила сохранены, но применить их к активному соединению не удалось'**
   String get splitErrorReloadFailed;
+
+  /// No description provided for @splitErrorRulesAfterReconnect.
+  ///
+  /// In ru, this message translates to:
+  /// **'Правила сохранены и заработают после переподключения: текущее подключение их не принимает'**
+  String get splitErrorRulesAfterReconnect;
+
+  /// No description provided for @splitErrorRulesUnsupportedByCore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Правила сохранены, но с ними подключение не заработает: ядро выбрано вручную и эти правила не умеет. Выберите другое ядро в Настройках или уберите эти правила'**
+  String get splitErrorRulesUnsupportedByCore;
 
   /// No description provided for @subTooltipRefresh.
   ///
@@ -2168,6 +2186,78 @@ abstract class AppLocalizations {
   /// **'Платформа'**
   String get telemetryPlatform;
 
+  /// No description provided for @telemetryCoreChoices.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбор ядра'**
+  String get telemetryCoreChoices;
+
+  /// No description provided for @telemetryTunnelCoreValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'{core} · {reason}'**
+  String telemetryTunnelCoreValue(String core, String reason);
+
+  /// No description provided for @telemetryTunnelCoreNext.
+  ///
+  /// In ru, this message translates to:
+  /// **'{core} · для следующего подключения'**
+  String telemetryTunnelCoreNext(String core);
+
+  /// No description provided for @coreReasonPreferred.
+  ///
+  /// In ru, this message translates to:
+  /// **'подходит для этого подключения'**
+  String get coreReasonPreferred;
+
+  /// No description provided for @coreReasonUserChoice.
+  ///
+  /// In ru, this message translates to:
+  /// **'выбран вручную'**
+  String get coreReasonUserChoice;
+
+  /// No description provided for @coreReasonPlatformDefault.
+  ///
+  /// In ru, this message translates to:
+  /// **'ядро по умолчанию на этой платформе'**
+  String get coreReasonPlatformDefault;
+
+  /// No description provided for @coreReasonShoesUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'shoes недоступен на этом устройстве'**
+  String get coreReasonShoesUnavailable;
+
+  /// No description provided for @coreReasonRealityCamouflage.
+  ///
+  /// In ru, this message translates to:
+  /// **'VLESS Reality: shoes не умеет нужную маскировку'**
+  String get coreReasonRealityCamouflage;
+
+  /// No description provided for @coreReasonUnsupportedProtocol.
+  ///
+  /// In ru, this message translates to:
+  /// **'протокол или транспорт не поддерживается shoes'**
+  String get coreReasonUnsupportedProtocol;
+
+  /// No description provided for @coreReasonUnsupportedRouting.
+  ///
+  /// In ru, this message translates to:
+  /// **'правила маршрутизации недоступны для shoes на этом устройстве'**
+  String get coreReasonUnsupportedRouting;
+
+  /// No description provided for @coreReasonUnsupportedDns.
+  ///
+  /// In ru, this message translates to:
+  /// **'адрес DNS не поддерживается shoes'**
+  String get coreReasonUnsupportedDns;
+
+  /// No description provided for @coreReasonOther.
+  ///
+  /// In ru, this message translates to:
+  /// **'shoes не смог собрать конфигурацию'**
+  String get coreReasonOther;
+
   /// No description provided for @telemetryNetwork.
   ///
   /// In ru, this message translates to:
@@ -2294,12 +2384,6 @@ abstract class AppLocalizations {
   /// **'Отчёт не содержит адресов серверов и другой приватной информации'**
   String get reportNote;
 
-  /// No description provided for @tunnelModeReal.
-  ///
-  /// In ru, this message translates to:
-  /// **'sing-box'**
-  String get tunnelModeReal;
-
   /// No description provided for @tunnelModeMock.
   ///
   /// In ru, this message translates to:
@@ -2407,6 +2491,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Ядро: {mode}'**
   String reportLineCore(String mode);
+
+  /// No description provided for @reportLineCoreChoices.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбор ядра: {entries}'**
+  String reportLineCoreChoices(String entries);
+
+  /// No description provided for @coreJournalEntry.
+  ///
+  /// In ru, this message translates to:
+  /// **'{core} ({reason}) — {count}'**
+  String coreJournalEntry(String core, String reason, int count);
 
   /// No description provided for @routingSectionMode.
   ///

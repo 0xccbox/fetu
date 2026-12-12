@@ -94,13 +94,14 @@ class _RoutingScreenState extends State<RoutingScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (controller.errorCode != null)
+                          if (controller.errorCode case final code?)
                             RoutingErrorBanner(
                               message:
                                   UxTerminologyTranslator.splitTunnelErrorLabel(
                                 l10n,
-                                controller.errorCode!,
+                                code,
                               ),
+                              isNotice: code.isNotice,
                             ),
                           const _StrictIsolationNote(),
                           RoutingSectionHeader(l10n.routingSectionMode),

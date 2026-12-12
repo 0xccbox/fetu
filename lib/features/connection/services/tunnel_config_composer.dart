@@ -4,6 +4,8 @@
 /// [VpnConnectionService] от повторяющейся сборки конфига (AGENTS.md №1).
 library;
 
+import 'package:flutter/foundation.dart';
+
 import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/rule_action.dart';
 import '../../split_tunnel/models/split_rule.dart';
@@ -11,6 +13,7 @@ import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import '../models/tun_app_filters.dart';
 import '../models/tunnel_core.dart';
+import '../models/tunnel_core_choice.dart';
 import 'tunnel_config_router.dart';
 import 'tunnel_core_selector.dart';
 
@@ -23,31 +26,41 @@ typedef RuleSetsProvider = List<LocalRuleSetRef> Function();
 /// Провайдер полного 3-слойного снимка маршрутизации (режим, Split-DNS, пакеты).
 typedef RoutingSnapshotProvider = RoutingSnapshot Function();
 
+/// Получатель решения «какое ядро везёт новую сессию и почему».
+typedef SessionCoreChosenCallback = void Function(TunnelCoreChoice choice);
+
 /// Собирает и кэширует актуальный снимок правил для генератора.
 class TunnelConfigComposer {
   /// Создаёт композер из провайдеров правил и маршрутизации.
   ///
   /// До подключения ядро выбирает [selectCore]. Во время сессии используется
   /// ядро, зафиксированное при подключении или восстановленное из Android.
+  /// Каждое решение о ядре новой сессии уходит в [onSessionCoreChosen].
   TunnelConfigComposer({
     List<SplitRule> Function()? splitRulesProvider,
     List<LocalRuleSetRef> Function()? ruleSetsProvider,
     RoutingSnapshot? Function()? routingSnapshotProvider,
     TunnelCore? core,
     TunnelCore Function()? selectCore,
+    SessionCoreChosenCallback? onSessionCoreChosen,
   })  : _splitRulesProvider = splitRulesProvider,
         _ruleSetsProvider = ruleSetsProvider,
         _routingSnapshotProvider = routingSnapshotProvider,
-        _selectCore = selectCore ?? (() => core ?? TunnelCoreSelector.current);
+        _selectCore = selectCore ?? (() => core ?? TunnelCoreSelector.current),
+        _onSessionCoreChosen = onSessionCoreChosen;
 
   final List<SplitRule> Function()? _splitRulesProvider;
   final List<LocalRuleSetRef> Function()? _ruleSetsProvider;
   final RoutingSnapshot? Function()? _routingSnapshotProvider;
   final TunnelCore Function() _selectCore;
+  final SessionCoreChosenCallback? _onSessionCoreChosen;
   TunnelCore? _sessionCore;
 
   /// Ядро активной сессии или выбор для следующего подключения.
   TunnelCore get core => _sessionCore ?? _selectCore();
+
+  /// Ядро активной сессии (null — сессии нет, выбор ещё не сделан).
+  TunnelCore? get sessionCore => _sessionCore;
 
   /// Фиксирует ядро сессии по набору каналов узла до отправки первого конфига.
   ///
@@ -58,7 +71,7 @@ class TunnelConfigComposer {
     List<ServerNode> candidates,
     List<ServerNode> relayCandidates,
   ) {
-    _sessionCore = TunnelConfigRouter.sessionCore(
+    final choice = TunnelConfigRouter.chooseSessionCore(
       preferred: _selectCore(),
       candidates: [
         node,
@@ -70,6 +83,18 @@ class TunnelConfigComposer {
       ruleSets: ruleSets,
       routing: routing,
     );
+    _sessionCore = choice.core;
+    // Получатель решения (журнал диагностики) — вспомогательный потребитель:
+    // его сбой не должен ронять подключение, у которого узел и ядро уже
+    // проставлены. В лог — только тип ошибки.
+    try {
+      _onSessionCoreChosen?.call(choice);
+    } on Object catch (error) {
+      debugPrint(
+        '[TunnelConfigComposer] core choice listener failed: '
+        '${error.runtimeType}',
+      );
+    }
   }
 
   /// Принимает фактическое ядро от сервиса Android после запуска приложения.

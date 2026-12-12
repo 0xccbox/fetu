@@ -14,6 +14,9 @@ import '../../connection/models/connection_error.dart';
 import '../../connection/models/connection_metrics.dart';
 import '../../connection/models/connection_state.dart';
 import '../../connection/models/server_node.dart';
+import '../../connection/models/tunnel_core.dart';
+import '../../connection/models/tunnel_core_choice.dart';
+import '../../connection/models/tunnel_core_journal_summary.dart';
 import '../../servers/models/network_kind.dart';
 import '../../settings/models/ui_experience_mode.dart';
 import '../../split_tunnel/models/routing_mode.dart';
@@ -39,13 +42,32 @@ class DiagnosticSnapshot {
     this.subscriptionExpiresAt,
     this.subscriptionNodeCount,
     this.startupWarnings = const <String>[],
+    this.tunnelCore,
+    this.tunnelCoreReason,
+    this.coreJournal,
   });
 
   /// Текущий режим интерфейса.
   final UiExperienceMode uiMode;
 
-  /// Режим VPN-ядра: 'real' (sing-box) или 'mock' (разработка).
+  /// Режим VPN-ядра: 'real' (настоящий туннель) или 'mock' (разработка).
   final String tunnelMode;
+
+  /// Ядро активной сессии, а без сессии — ядро для следующего подключения.
+  ///
+  /// null — режим mock или ядро неизвестно.
+  final TunnelCore? tunnelCore;
+
+  /// Почему сессия досталась этому ядру.
+  ///
+  /// null — сессии нет (показано ядро для следующего подключения) или причина
+  /// неизвестна.
+  final TunnelCoreChoiceReason? tunnelCoreReason;
+
+  /// Локальные счётчики «какое ядро везло подключения и почему».
+  ///
+  /// null — журнал недоступен; пустой — подключений ещё не было.
+  final TunnelCoreJournalSummary? coreJournal;
 
   /// Состояние подключения.
   final ConnectionState connectionState;

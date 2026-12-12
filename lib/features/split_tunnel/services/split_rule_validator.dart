@@ -96,6 +96,10 @@ class SplitRuleValidator {
           'Некорректный IP/CIDR (пример: 192.168.1.0/24)',
         SplitTunnelError.reloadFailed =>
           'Правила сохранены, но reload не удался',
+        SplitTunnelError.rulesAfterReconnect =>
+          'Правила сохранены и заработают после переподключения',
+        SplitTunnelError.rulesUnsupportedByCore =>
+          'Правила сохранены, но ядро, выбранное вручную, их не принимает',
       };
 
   static final RegExp _domainPattern = RegExp(

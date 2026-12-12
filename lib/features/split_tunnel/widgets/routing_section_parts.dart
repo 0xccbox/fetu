@@ -48,38 +48,53 @@ class RoutingHint extends StatelessWidget {
   }
 }
 
-/// Красная плашка с ошибкой операции.
+/// Плашка с ошибкой операции — или спокойная подсказка ([isNotice]), когда
+/// правило сохранено и объяснён следующий шаг: это не сбой, и красным его
+/// показывать нельзя.
 class RoutingErrorBanner extends StatelessWidget {
   /// Создаёт плашку с текстом [message].
-  const RoutingErrorBanner({super.key, required this.message});
+  const RoutingErrorBanner({
+    super.key,
+    required this.message,
+    this.isNotice = false,
+  });
 
   /// Локализованный текст ошибки.
   final String message;
 
+  /// Плашка — подсказка, а не ошибка: другой цвет и значок.
+  final bool isNotice;
+
   @override
   Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final color =
+        isNotice ? AppColors.warningFor(brightness) : AppColors.statusError;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.statusError
-            .withOpacity(SplitTunnelConstants.errorBannerBackgroundOpacity),
+        color: color.withOpacity(
+          SplitTunnelConstants.errorBannerBackgroundOpacity,
+        ),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: AppColors.statusError
-              .withOpacity(SplitTunnelConstants.errorBannerBorderOpacity),
+          color: color.withOpacity(
+            SplitTunnelConstants.errorBannerBorderOpacity,
+          ),
         ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: AppColors.statusError),
+          Icon(
+            isNotice ? Icons.info_outline : Icons.error_outline,
+            color: color,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               message,
-              style: AppTypography.bodySmall.copyWith(
-                color: AppColors.statusError,
-              ),
+              style: AppTypography.bodySmall.copyWith(color: color),
             ),
           ),
         ],

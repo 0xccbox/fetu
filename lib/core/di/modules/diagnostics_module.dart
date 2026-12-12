@@ -6,6 +6,11 @@ import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
+import 'package:fetu/features/connection/models/connection_state.dart';
+import 'package:fetu/features/connection/models/tunnel_core.dart';
+import 'package:fetu/features/connection/models/tunnel_core_choice.dart';
+import 'package:fetu/features/connection/services/tunnel_core_journal.dart';
+import 'package:fetu/features/connection/services/tunnel_core_selector.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
@@ -57,9 +62,21 @@ DiagnosticSnapshot buildDiagnosticSnapshot() {
       ? null
       : (subscription.branding?.appName ?? subscription.name).trim();
 
+  final journal =
+      sl.isRegistered<TunnelCoreJournal>() ? sl<TunnelCoreJournal>() : null;
+  final core = tunnelCoreForDiagnostics(
+    realMode: service.mode == VpnServiceMode.real,
+    state: connection.state,
+    journal: journal,
+    nextConnectionCore: () => TunnelCoreSelector.current,
+  );
+
   return DiagnosticSnapshot(
     uiMode: sl<SettingsController>().mode,
     tunnelMode: service.mode.name,
+    tunnelCore: core.core,
+    tunnelCoreReason: core.reason,
+    coreJournal: journal?.summary,
     connectionState: connection.state,
     platformLabel: _currentPlatformLabel(),
     protocol: connection.currentNode?.protocol,
@@ -75,6 +92,35 @@ DiagnosticSnapshot buildDiagnosticSnapshot() {
     subscriptionNodeCount: subscription?.nodes.length,
     startupWarnings: CoreEventLog.instance.startupWarnings,
   );
+}
+
+/// Ядро и причина для строки «Ядро» диагностики.
+///
+/// Пока сессия жива (подключена или меняется) — её выбор из [journal]: ядро и
+/// причина, с которыми она началась; после перезапуска приложения выбор
+/// берётся из сохранённой записи. «Отключено» и «ошибка» — сессии нет:
+/// прошлый выбор не выдаётся за факт, показывается то, что платформа и
+/// пользователь выбрали для следующего подключения ([nextConnectionCore]).
+/// Какое ядро возьмёт его маршрутизатор, заранее неизвестно — строка «Ядро»
+/// об этом говорит. В режиме mock ядра нет.
+///
+/// Вынесено отдельно, чтобы правило проверялось тестом без всего графа DI.
+@visibleForTesting
+({
+  TunnelCore? core,
+  TunnelCoreChoiceReason? reason,
+}) tunnelCoreForDiagnostics({
+  required bool realMode,
+  required ConnectionState state,
+  required TunnelCoreJournal? journal,
+  required TunnelCore Function() nextConnectionCore,
+}) {
+  if (!realMode) return (core: null, reason: null);
+  if (state.hasSession) {
+    final choice = journal?.lastChoice;
+    if (choice != null) return (core: choice.core, reason: choice.reason);
+  }
+  return (core: nextConnectionCore(), reason: null);
 }
 
 String _currentPlatformLabel() {

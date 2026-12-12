@@ -10,31 +10,12 @@ import '../../../core/utils/protocol_value_normalizer.dart';
 import '../../servers/models/network_profile.dart';
 import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
+import '../models/config_generation_exception.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import 'singbox_extra_outbounds.dart';
 import 'singbox_routing_builder.dart';
 import 'singbox_transport_builder.dart';
-
-/// Исключение генерации конфигурации.
-class ConfigGenerationException implements Exception {
-  final String message;
-  final ProtocolType? protocol;
-
-  const ConfigGenerationException(this.message, {this.protocol});
-
-  @override
-  String toString() =>
-      'ConfigGenerationException: $message${protocol != null ? ' (protocol: $protocol)' : ''}';
-}
-
-/// Ядро не принимает выбранный пользователем DNS-адрес.
-///
-/// Отдельный тип, чтобы UI показал понятный шаг (сменить адрес DNS),
-/// а не общее «не удалось подключиться».
-class DnsConfigGenerationException extends ConfigGenerationException {
-  const DnsConfigGenerationException(super.message);
-}
 
 /// Генератор sing-box конфигурации (совместимость с ядром 1.12+).
 class SingBoxConfigGenerator {
