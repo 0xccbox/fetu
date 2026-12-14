@@ -12,9 +12,23 @@ import '../widgets/diagnostics_body.dart';
 ///
 /// Полная телеметрия доступна в расширенном режиме (правило 33);
 /// в простом показываются человекочитаемые метрики.
-class DiagnosticsScreen extends StatelessWidget {
+class DiagnosticsScreen extends StatefulWidget {
   /// Создаёт экран диагностики.
   const DiagnosticsScreen({super.key});
+
+  @override
+  State<DiagnosticsScreen> createState() => _DiagnosticsScreenState();
+}
+
+class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<DiagnosticsController>().refresh();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

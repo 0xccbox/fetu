@@ -23,6 +23,7 @@ import 'package:fetu/features/servers/services/smart_select_api_client.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/services/isolation_policy_resolver.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/models/subscription.dart';
@@ -202,9 +203,15 @@ Future<void> setupTestDependencies({
           metrics: sl<ConnectionController>().state.isActive
               ? sl<ConnectionController>().metrics
               : null,
-          activeSplitRules: sl<SplitTunnelController>().activeRules.length,
+          activeSplitRules: IsolationPolicyResolver.effectiveActiveRules(
+            sl<SplitTunnelController>().rules,
+            strictIsolation: sl<SettingsController>().strictIsolationEnabled,
+          ).length,
           totalSplitRules: sl<SplitTunnelController>().rules.length,
-          routingMode: sl<SplitTunnelController>().mode,
+          routingMode: IsolationPolicyResolver.effectiveMode(
+            sl<SplitTunnelController>().mode,
+            strictIsolation: sl<SettingsController>().strictIsolationEnabled,
+          ),
           connectionError: sl<ConnectionController>().errorCode,
           networkKind: sl<NetworkRoamingController>().currentSnapshot.kind,
           hasCaptivePortal:
@@ -220,6 +227,12 @@ Future<void> setupTestDependencies({
         probeImpl: (_, __) async => const Duration(milliseconds: 42),
       ),
       isTunnelActive: () => sl<ConnectionController>().state.isActive,
+      snapshotDependencies: [
+        sl<ConnectionController>(),
+        sl<SettingsController>(),
+        sl<SplitTunnelController>(),
+        sl<NetworkRoamingController>(),
+      ],
     )..refresh(),
   );
 }

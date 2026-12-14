@@ -14,6 +14,7 @@ import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/services/isolation_policy_resolver.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:flutter/foundation.dart';
 
@@ -32,6 +33,15 @@ void registerDiagnosticsServices() {
         isTunnelActive: () => sl<ConnectionController>().state.isActive,
         eventLog: CoreEventLog.instance,
         nativeCoreLogsProvider: () => sl<VpnConnectionService>().getCoreLogs(),
+        snapshotDependencies: [
+          if (sl.isRegistered<ConnectionController>())
+            sl<ConnectionController>(),
+          if (sl.isRegistered<SettingsController>()) sl<SettingsController>(),
+          if (sl.isRegistered<SplitTunnelController>())
+            sl<SplitTunnelController>(),
+          if (sl.isRegistered<NetworkRoamingController>())
+            sl<NetworkRoamingController>(),
+        ],
       )..refresh();
       return controller;
     },
@@ -45,6 +55,7 @@ void registerDiagnosticsServices() {
 /// разных фич читаются вместе (правило зависимостей CODEBASE_MAP).
 DiagnosticSnapshot buildDiagnosticSnapshot() {
   final connection = sl<ConnectionController>();
+  final settings = sl<SettingsController>();
   final splitTunnel = sl<SplitTunnelController>();
   final service = sl<VpnConnectionService>();
   final roaming = sl.isRegistered<NetworkRoamingController>()
@@ -56,17 +67,24 @@ DiagnosticSnapshot buildDiagnosticSnapshot() {
   final providerName = subscription == null
       ? null
       : (subscription.branding?.appName ?? subscription.name).trim();
+  final strictIsolation = settings.strictIsolationEnabled;
 
   return DiagnosticSnapshot(
-    uiMode: sl<SettingsController>().mode,
+    uiMode: settings.mode,
     tunnelMode: service.mode.name,
     connectionState: connection.state,
     platformLabel: _currentPlatformLabel(),
     protocol: connection.currentNode?.protocol,
     connectionError: connection.errorCode,
     metrics: connection.state.isActive ? connection.metrics : null,
-    routingMode: splitTunnel.mode,
-    activeSplitRules: splitTunnel.activeRules.length,
+    routingMode: IsolationPolicyResolver.effectiveMode(
+      splitTunnel.mode,
+      strictIsolation: strictIsolation,
+    ),
+    activeSplitRules: IsolationPolicyResolver.effectiveActiveRules(
+      splitTunnel.rules,
+      strictIsolation: strictIsolation,
+    ).length,
     totalSplitRules: splitTunnel.rules.length,
     networkKind: roaming?.currentSnapshot.kind,
     hasCaptivePortal: roaming?.currentSnapshot.isCaptivePortal ?? false,

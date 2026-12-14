@@ -481,5 +481,37 @@ void main() {
 
       expect(find.textContaining('Исключений: 2'), findsOneWidget);
     });
+
+    testWidgets(
+        'при строгой изоляции показывает Всё через VPN и считает только '
+        'включённые block-правила', (tester) async {
+      final env = await _Env.create();
+      addTearDown(() => env.split.dispose());
+      await env.split.initialize();
+      await env.split.setRoutingMode(RoutingMode.selective);
+      await env.split.addRule(
+        type: RuleType.domainSuffix,
+        pattern: 'example.com',
+        action: RuleAction.direct,
+      );
+      await env.split.addRule(
+        type: RuleType.domainSuffix,
+        pattern: 'ads.example.com',
+        action: RuleAction.block,
+      );
+      await env.settings.setStrictIsolationEnabled(true);
+
+      await tester.pumpWidget(
+        env.app(
+          const Scaffold(
+            body: SettingsCard(child: SettingsRoutingTile()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Всё через VPN'), findsOneWidget);
+      expect(find.textContaining('Исключений: 1'), findsOneWidget);
+    });
   });
 }

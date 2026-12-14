@@ -2,21 +2,19 @@ package com.fetu.app.tunnel.singbox
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.DnsResolver
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
-import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
-import android.system.OsConstants
 import android.util.Log
+import com.fetu.app.tunnel.DefaultInterfaceState
+import com.fetu.app.tunnel.DefaultInterfaceTracker
 import com.fetu.app.tunnel.PhysicalNetworkSupport
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
 import io.nekohasekai.libbox.ConnectionOwner
-import io.nekohasekai.libbox.ExchangeContext
 import io.nekohasekai.libbox.InterfaceUpdateListener
 import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.LocalDNSTransport
@@ -30,16 +28,11 @@ import io.nekohasekai.libbox.ShellSession
 import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
-import java.net.Inet4Address
-import java.net.Inet6Address
-import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.RejectedExecutionException
 
 /** Мост PlatformInterface для libbox (sing-box) на Android. */
 class FetuPlatformBridge(
@@ -49,8 +42,15 @@ class FetuPlatformBridge(
 
     private val connectivityManager =
         vpnService.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    private val dnsExecutor: ExecutorService = Executors.newCachedThreadPool()
+    private val dnsExecutor: ExecutorService = Executors.newCachedThreadPool { runnable ->
+        Thread(runnable, "FetuLocalDns").apply { isDaemon = true }
+    }
+    private val monitorExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "FetuNetMonitor").apply { isDaemon = true }
+    }
     private val callbackLock = Any()
+    private val underlyingLock = Any()
+    private val interfaceTracker = DefaultInterfaceTracker<Network>()
 
     @Volatile
     private var defaultNetworkCallback: ConnectivityManager.NetworkCallback? = null
@@ -61,7 +61,8 @@ class FetuPlatformBridge(
     @Volatile
     private var isShutdown = false
 
-    override fun localDNSTransport(): LocalDNSTransport = AndroidLocalDnsTransport()
+    override fun localDNSTransport(): LocalDNSTransport =
+        AndroidLocalDnsTransport(::currentPhysicalNetwork, dnsExecutor)
 
     override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
 
@@ -86,11 +87,11 @@ class FetuPlatformBridge(
         ) ?: throw IllegalStateException("VpnService.Builder.establish() returned null")
         onTunOpened(pfd)
 
-        val currentNet = underlyingNetwork ?: findNonVpnNetwork()
-        if (currentNet != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
-            try {
-                vpnService.setUnderlyingNetworks(arrayOf(currentNet))
-            } catch (_: Exception) {
+        synchronized(underlyingLock) {
+            interfaceTracker.onTunEstablished()
+            val currentNet = currentPhysicalNetwork()
+            if (currentNet != null) {
+                applyUnderlyingNetworkLocked(currentNet)
             }
         }
 
@@ -130,75 +131,121 @@ class FetuPlatformBridge(
 
     override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
         if (isShutdown) return
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                if (isShutdown || defaultNetworkCallback !== this) return
-                if (!isPhysicalInternetNetwork(network)) return
-                val preferred = findNonVpnNetwork() ?: network
-                underlyingNetwork = preferred
-                notifyInterface(preferred, listener)
-            }
 
-            override fun onCapabilitiesChanged(
-                network: Network,
-                networkCapabilities: NetworkCapabilities,
-            ) {
-                if (isShutdown || defaultNetworkCallback !== this) return
-                if (!hasPhysicalInternetCapabilities(networkCapabilities)) return
-                val preferred = findNonVpnNetwork() ?: network
-                underlyingNetwork = preferred
-                notifyInterface(
-                    preferred,
-                    listener,
-                    if (preferred == network) networkCapabilities else null,
-                )
-            }
-
-            override fun onLost(network: Network) {
-                if (isShutdown || defaultNetworkCallback !== this) return
-                if (underlyingNetwork != null && underlyingNetwork != network) return
-                val fallback = findNonVpnNetwork(excluding = network)
-                underlyingNetwork = fallback
-                if (fallback != null) {
-                    notifyInterface(fallback, listener)
-                } else {
-                    safeUpdateDefaultInterface(listener, "", -1, false, false)
-                }
-            }
-        }
-
-        // L-8 (известное ограничение, не баг приложения): на Android 11+ SELinux запрещает
-        // обычным приложениям netlink_route_socket bind, поэтому в logcat каждые ~3-6 с
-        // появляется `avc: denied { bind } ... netlink_route_socket` от com.fetu.app.
-        // Ядро sing-box пытается слушать netlink сам; мы подменяем это мониторингом
-        // через ConnectivityManager (NetworkCallback ниже), так что функционал не страдает,
-        // а шум AVC на нашей стороне не устраним.
         // Следим только за физическими сетями (NOT_VPN): registerDefaultNetworkCallback
         // при старте туннеля присылает сам VPN-интерфейс (tun0/tun1) и создаёт петлю.
+        // Все коллбэки и стартовый снимок выполняются последовательно в monitorExecutor
+        // под токеном сессии, а повторные onCapabilitiesChanged (RSSI, оценка скорости)
+        // отсекает interfaceTracker — иначе setUnderlyingNetworks и updateDefaultInterface
+        // дёргаются каждые ~3-6 с и провоцируют лишние netlink-опросы ядра (L-8).
         val request = NetworkRequest.Builder()
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .build()
 
+        var monitorToken = 0L
         synchronized(callbackLock) {
             unregisterCallbackLocked()
             if (isShutdown) return
+            monitorToken = interfaceTracker.onMonitorStarted()
+            if (monitorToken == 0L) return
+
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    enqueueMonitorWork(monitorToken) {
+                        if (defaultNetworkCallback !== this) return@enqueueMonitorWork
+                        if (!isPhysicalInternetNetwork(network)) return@enqueueMonitorWork
+                        val preferred = findNonVpnNetwork() ?: network
+                        notifyInterface(preferred, listener, monitorToken)
+                    }
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities,
+                ) {
+                    enqueueMonitorWork(monitorToken) {
+                        if (defaultNetworkCallback !== this) return@enqueueMonitorWork
+                        if (!hasPhysicalInternetCapabilities(networkCapabilities)) {
+                            return@enqueueMonitorWork
+                        }
+                        val preferred = findNonVpnNetwork() ?: network
+                        notifyInterface(
+                            preferred,
+                            listener,
+                            monitorToken,
+                            if (preferred == network) networkCapabilities else null,
+                        )
+                    }
+                }
+
+                override fun onLost(network: Network) {
+                    enqueueMonitorWork(monitorToken) {
+                        if (defaultNetworkCallback !== this) return@enqueueMonitorWork
+                        handleNetworkLost(network, listener, monitorToken)
+                    }
+                }
+            }
+
+            defaultNetworkCallback = callback
             try {
                 connectivityManager.registerNetworkCallback(request, callback)
-                defaultNetworkCallback = callback
             } catch (e: Exception) {
                 // TooManyRequestsException / SecurityException не должны прорываться в Go JNI.
                 Log.w(TAG, "Failed to register network callback: ${e.javaClass.simpleName}")
                 defaultNetworkCallback = null
+                interfaceTracker.onMonitorClosed()
+                return
             }
         }
 
-        val initialNetwork = findNonVpnNetwork()
-        if (initialNetwork != null && !isShutdown) {
-            underlyingNetwork = initialNetwork
-            notifyInterface(initialNetwork, listener)
+        enqueueMonitorWork(monitorToken) {
+            val initialNetwork = findNonVpnNetwork() ?: return@enqueueMonitorWork
+            notifyInterface(initialNetwork, listener, monitorToken)
         }
     }
+
+    private fun enqueueMonitorWork(monitorToken: Long, task: () -> Unit) {
+        if (isShutdown || !interfaceTracker.isMonitorActive(monitorToken)) return
+        try {
+            monitorExecutor.execute {
+                if (isShutdown || !interfaceTracker.isMonitorActive(monitorToken)) return@execute
+                task()
+            }
+        } catch (_: RejectedExecutionException) {
+        }
+    }
+
+    private fun handleNetworkLost(
+        network: Network,
+        listener: InterfaceUpdateListener,
+        monitorToken: Long,
+    ) {
+        if (!interfaceTracker.isMonitorActive(monitorToken)) return
+        var fallback: Network? = null
+        var lostToken: Long? = null
+        synchronized(underlyingLock) {
+            if (!interfaceTracker.isMonitorActive(monitorToken)) return
+            val current = underlyingNetwork
+            if (current != null && current != network) return
+            fallback = findNonVpnNetwork(excluding = network)
+            underlyingNetwork = fallback
+            if (fallback == null) {
+                lostToken = interfaceTracker.beginNetworkLost(monitorToken)
+            }
+        }
+        val next = fallback
+        if (next != null) {
+            notifyInterface(next, listener, monitorToken)
+        } else if (lostToken != null &&
+            safeUpdateDefaultInterface(monitorToken, listener, "", -1, false, false)
+        ) {
+            interfaceTracker.commitInterfaceUpdate(DefaultInterfaceState.LOST, lostToken!!)
+        }
+    }
+
+    private fun currentPhysicalNetwork(): Network? =
+        underlyingNetwork?.takeIf(::isPhysicalInternetNetwork) ?: findNonVpnNetwork()
 
     private fun findNonVpnNetwork(excluding: Network? = null): Network? {
         val active = runCatching { connectivityManager.activeNetwork }.getOrNull()
@@ -245,9 +292,10 @@ class FetuPlatformBridge(
     private fun notifyInterface(
         network: Network,
         listener: InterfaceUpdateListener,
+        monitorToken: Long,
         capsOverride: NetworkCapabilities? = null,
     ) {
-        if (isShutdown) return
+        if (isShutdown || !interfaceTracker.isMonitorActive(monitorToken)) return
         val linkProps = runCatching { connectivityManager.getLinkProperties(network) }.getOrNull()
             ?: return
         val ifName = linkProps.interfaceName ?: return
@@ -260,39 +308,71 @@ class FetuPlatformBridge(
 
         val caps = capsOverride
             ?: runCatching { connectivityManager.getNetworkCapabilities(network) }.getOrNull()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
-            try {
-                vpnService.setUnderlyingNetworks(arrayOf(network))
-            } catch (_: Exception) {
-            }
+            ?: return
+
+        synchronized(underlyingLock) {
+            if (!interfaceTracker.isMonitorActive(monitorToken)) return
+            underlyingNetwork = network
+            applyUnderlyingNetworkLocked(network, monitorToken)
         }
-        val isExpensive = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false
+
+        val isExpensive = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
         val isConstrained = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_TEMPORARILY_NOT_METERED) == false && isExpensive
+            !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_TEMPORARILY_NOT_METERED) &&
+                isExpensive
         } else {
             false
         }
-        safeUpdateDefaultInterface(listener, ifName, ifIndex, isExpensive, isConstrained)
+        val nextState = DefaultInterfaceState(
+            ifName = ifName,
+            ifIndex = ifIndex,
+            isExpensive = isExpensive,
+            isConstrained = isConstrained,
+        )
+        val token = interfaceTracker.beginInterfaceUpdate(monitorToken, nextState) ?: return
+        if (safeUpdateDefaultInterface(monitorToken, listener, ifName, ifIndex, isExpensive, isConstrained)) {
+            interfaceTracker.commitInterfaceUpdate(nextState, token)
+        }
+    }
+
+    private fun applyUnderlyingNetworkLocked(
+        network: Network,
+        expectedMonitorToken: Long? = null,
+    ) {
+        if (isShutdown || Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP_MR1) return
+        val gen = interfaceTracker.beginUnderlyingUpdate(network, expectedMonitorToken) ?: return
+        try {
+            vpnService.setUnderlyingNetworks(arrayOf(network))
+            interfaceTracker.commitUnderlyingUpdate(network, gen, expectedMonitorToken)
+        } catch (_: Exception) {
+        }
     }
 
     private fun safeUpdateDefaultInterface(
+        monitorToken: Long,
         listener: InterfaceUpdateListener,
         ifName: String,
         ifIndex: Int,
         isExpensive: Boolean,
         isConstrained: Boolean,
-    ) {
-        if (isShutdown) return
-        try {
+    ): Boolean {
+        if (isShutdown || !interfaceTracker.isMonitorActive(monitorToken)) return false
+        return try {
             listener.updateDefaultInterface(ifName, ifIndex, isExpensive, isConstrained)
+            true
         } catch (e: Exception) {
             Log.w(TAG, "Interface listener update skipped: ${e.javaClass.simpleName}")
+            false
         }
     }
 
     override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
         synchronized(callbackLock) {
             unregisterCallbackLocked()
+            interfaceTracker.onMonitorClosed()
+        }
+        synchronized(underlyingLock) {
+            underlyingNetwork = null
         }
     }
 
@@ -409,109 +489,12 @@ class FetuPlatformBridge(
         synchronized(callbackLock) {
             isShutdown = true
             unregisterCallbackLocked()
+            interfaceTracker.onShutdown()
+            monitorExecutor.shutdownNow()
+            dnsExecutor.shutdownNow()
         }
-        underlyingNetwork = null
-        dnsExecutor.shutdownNow()
-    }
-
-    private inner class AndroidLocalDnsTransport : LocalDNSTransport {
-        override fun raw(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-
-        override fun lookup(ctx: ExchangeContext, network: String, domain: String) {
-            val cleanDomain = domain.trimEnd('.')
-            val physicalNetwork = underlyingNetwork ?: findNonVpnNetwork()
-            try {
-                val addrs = if (physicalNetwork != null) {
-                    physicalNetwork.getAllByName(cleanDomain)
-                } else {
-                    InetAddress.getAllByName(cleanDomain)
-                }
-                val filtered = addrs.filter { addr ->
-                    when (network) {
-                        "ip4" -> addr is Inet4Address
-                        "ip6" -> addr is Inet6Address
-                        else -> true
-                    }
-                }.mapNotNull { it.hostAddress }
-                ctx.success(filtered.joinToString("\n"))
-            } catch (_: Exception) {
-                ctx.errnoCode(OsConstants.EAI_FAIL)
-            }
-        }
-
-        override fun exchange(ctx: ExchangeContext, message: ByteArray) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                ctx.errnoCode(OsConstants.ENOSYS)
-                return
-            }
-            val physicalNetwork = underlyingNetwork ?: findNonVpnNetwork()
-            if (physicalNetwork == null) {
-                ctx.errnoCode(OsConstants.ENETUNREACH)
-                return
-            }
-            val signal = CancellationSignal()
-            val latch = CountDownLatch(1)
-            val completed = AtomicBoolean(false)
-            ctx.onCancel {
-                signal.cancel()
-                if (completed.compareAndSet(false, true)) {
-                    ctx.errnoCode(OsConstants.ECANCELED)
-                }
-                latch.countDown()
-            }
-            try {
-                DnsResolver.getInstance().rawQuery(
-                    physicalNetwork,
-                    message,
-                    DnsResolver.FLAG_EMPTY,
-                    dnsExecutor,
-                    signal,
-                    object : DnsResolver.Callback<ByteArray> {
-                        override fun onAnswer(answer: ByteArray, rcode: Int) {
-                            try {
-                                if (completed.compareAndSet(false, true)) {
-                                    if (rcode == 0) {
-                                        ctx.rawSuccess(answer)
-                                    } else {
-                                        ctx.errorCode(rcode)
-                                    }
-                                }
-                            } finally {
-                                latch.countDown()
-                            }
-                        }
-
-                        override fun onError(error: DnsResolver.DnsException) {
-                            try {
-                                if (completed.compareAndSet(false, true)) {
-                                    ctx.errnoCode(OsConstants.EIO)
-                                }
-                            } finally {
-                                latch.countDown()
-                            }
-                        }
-                    },
-                )
-            } catch (_: Exception) {
-                if (completed.compareAndSet(false, true)) {
-                    ctx.errnoCode(OsConstants.EIO)
-                }
-                latch.countDown()
-                return
-            }
-            try {
-                if (!latch.await(10, TimeUnit.SECONDS)) {
-                    signal.cancel()
-                    if (completed.compareAndSet(false, true)) {
-                        ctx.errnoCode(OsConstants.ETIMEDOUT)
-                    }
-                }
-            } catch (_: InterruptedException) {
-                signal.cancel()
-                if (completed.compareAndSet(false, true)) {
-                    ctx.errnoCode(OsConstants.EINTR)
-                }
-            }
+        synchronized(underlyingLock) {
+            underlyingNetwork = null
         }
     }
 

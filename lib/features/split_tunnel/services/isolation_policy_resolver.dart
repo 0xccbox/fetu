@@ -13,6 +13,27 @@ import '../models/split_rule.dart';
 
 /// Чистый резолвер строгой политики маршрутизации (AGENTS.md, правило 1).
 abstract final class IsolationPolicyResolver {
+  /// Возвращает фактический режим маршрутизации с учётом строгой изоляции.
+  static RoutingMode effectiveMode(
+    RoutingMode mode, {
+    required bool strictIsolation,
+  }) =>
+      strictIsolation ? RoutingMode.global : mode;
+
+  /// Возвращает правила из [rules], реально действующие в туннеле.
+  ///
+  /// В строгой изоляции действуют только включённые блокирующие правила.
+  static List<SplitRule> effectiveActiveRules(
+    List<SplitRule> rules, {
+    required bool strictIsolation,
+  }) =>
+      List<SplitRule>.unmodifiable([
+        for (final rule in rules)
+          if (rule.enabled &&
+              (!strictIsolation || rule.action == RuleAction.block))
+            rule,
+      ]);
+
   /// Накладывает [settings] поверх [base], возвращая итоговый снимок.
   static RoutingSnapshot apply(
     RoutingSnapshot base,
@@ -20,18 +41,14 @@ abstract final class IsolationPolicyResolver {
   ) {
     if (!settings.enabled) return base;
 
-    final blockUserRules = List<SplitRule>.unmodifiable([
-      for (final rule in base.userRules)
-        if (rule.enabled && rule.action == RuleAction.block) rule,
-    ]);
-    final blockPackRules = List<SplitRule>.unmodifiable([
-      for (final rule in base.packRules)
-        if (rule.enabled && rule.action == RuleAction.block) rule,
-    ]);
+    final blockUserRules =
+        effectiveActiveRules(base.userRules, strictIsolation: true);
+    final blockPackRules =
+        effectiveActiveRules(base.packRules, strictIsolation: true);
     final blockRuleSets = filterRuleSets(base.ruleSets, true);
 
     return base.copyWith(
-      mode: RoutingMode.global,
+      mode: effectiveMode(base.mode, strictIsolation: true),
       bypassLocalNetwork: !settings.blockLan,
       splitDnsEnabled: false,
       userRules: blockUserRules,

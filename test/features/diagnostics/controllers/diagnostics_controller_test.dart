@@ -1,9 +1,12 @@
+import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
+import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 DiagnosticSnapshot _snapshot({
@@ -86,6 +89,59 @@ void main() {
       expect(await controller.measureRealDelay(), isTrue);
       expect(controller.realDelayMs, isNull);
       expect(controller.lastProbeFailed, isTrue);
+    });
+
+    test(
+        'обновляет снимок при изменении зависимостей и журнала без повторного '
+        'запроса нативных логов', () async {
+      var mode = RoutingMode.selective;
+      var logCalls = 0;
+      final dep = ValueNotifier<int>(0);
+      addTearDown(dep.dispose);
+      CoreEventLog.instance.clear();
+      addTearDown(CoreEventLog.instance.clear);
+
+      final controller = DiagnosticsController(
+        builder: DiagnosticReportBuilder(
+          snapshotProvider: () => DiagnosticSnapshot(
+            uiMode: UiExperienceMode.advanced,
+            tunnelMode: 'mock',
+            connectionState: ConnectionState.connected,
+            activeSplitRules: 0,
+            totalSplitRules: 0,
+            routingMode: mode,
+          ),
+        ),
+        probe: RealDelayProbe(probeImpl: (_, __) async => null),
+        isTunnelActive: () => true,
+        eventLog: CoreEventLog.instance,
+        nativeCoreLogsProvider: () async {
+          logCalls++;
+          return const <String>[];
+        },
+        snapshotDependencies: [dep],
+      )..refresh();
+      await Future<void>.delayed(Duration.zero);
+      expect(logCalls, 1);
+      expect(controller.report!.snapshot.routingMode, RoutingMode.selective);
+
+      mode = RoutingMode.global;
+      dep.value = 1;
+      expect(controller.report!.snapshot.routingMode, RoutingMode.global);
+      expect(logCalls, 1);
+
+      mode = RoutingMode.smart;
+      CoreEventLog.instance.record(
+        'tunnel',
+        CoreLogLevel.info,
+        'state=connected',
+      );
+      expect(controller.report!.snapshot.routingMode, RoutingMode.smart);
+      expect(logCalls, 1);
+
+      controller.dispose();
+      dep.value = 2;
+      expect(controller.report!.snapshot.routingMode, RoutingMode.smart);
     });
   });
 }

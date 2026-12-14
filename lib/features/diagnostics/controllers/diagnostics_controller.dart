@@ -30,12 +30,19 @@ class DiagnosticsController extends ChangeNotifier {
     required bool Function() isTunnelActive,
     CoreEventLog? eventLog,
     NativeCoreLogsProvider? nativeCoreLogsProvider,
+    List<Listenable> snapshotDependencies = const <Listenable>[],
   })  : _builder = builder,
         _probe = probe,
         _isTunnelActive = isTunnelActive,
         _eventLog = eventLog,
-        _nativeCoreLogsProvider = nativeCoreLogsProvider {
+        _nativeCoreLogsProvider = nativeCoreLogsProvider,
+        _snapshotDependencies = List<Listenable>.unmodifiable(
+          snapshotDependencies,
+        ) {
     _eventLog?.addListener(_onEventLogChanged);
+    for (final dep in _snapshotDependencies) {
+      dep.addListener(_rebuildSnapshotOnly);
+    }
   }
 
   final DiagnosticReportBuilder _builder;
@@ -43,6 +50,7 @@ class DiagnosticsController extends ChangeNotifier {
   final bool Function() _isTunnelActive;
   final CoreEventLog? _eventLog;
   final NativeCoreLogsProvider? _nativeCoreLogsProvider;
+  final List<Listenable> _snapshotDependencies;
 
   DiagnosticReport? _report;
   int? _realDelayMs;
@@ -92,18 +100,21 @@ class DiagnosticsController extends ChangeNotifier {
         for (final line in _nativeCoreLogs) '[native] $line',
       ];
 
-  void _onEventLogChanged() {
-    _safeNotify();
-  }
+  void _onEventLogChanged() => _rebuildSnapshotOnly();
 
-  /// Пересобирает отчёт с текущим состоянием и обновляет нативный лог ядра.
-  void refresh() {
+  void _rebuildSnapshotOnly() {
     if (_disposed) return;
     if (!_isTunnelActive()) {
       _lastProbeFailed = false;
     }
     _report = _builder.build(realDelayMs: _realDelayMs);
     _safeNotify();
+  }
+
+  /// Пересобирает отчёт с текущим состоянием и обновляет нативный лог ядра.
+  void refresh() {
+    if (_disposed) return;
+    _rebuildSnapshotOnly();
     if (_nativeCoreLogsProvider != null) {
       unawaited(refreshCoreLogs());
     }
@@ -136,6 +147,9 @@ class DiagnosticsController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _eventLog?.removeListener(_onEventLogChanged);
+    for (final dep in _snapshotDependencies) {
+      dep.removeListener(_rebuildSnapshotOnly);
+    }
     super.dispose();
   }
 
