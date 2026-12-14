@@ -279,15 +279,12 @@ void main() {
       failing.dispose();
     });
 
-    test('правила, которых текущее подключение не принимает, — не сбой',
+    test('неподдерживаемое ядром правило сохраняется и показывает подсказку',
         () async {
-      // Как на Windows: сессия идёт на shoes, а пользователь включил «умный»
-      // режим. Правило сохранено и заработает после переподключения — это не
-      // «reload не удался», и пользователь должен понять, что делать.
       final blocked = SplitTunnelController(
         storage: storage,
         onRulesChanged: () async => throw const ConfigGenerationException(
-          'Shoes on desktop requires global routing.',
+          'Unsupported routing rule.',
           failure: ConfigGenerationFailure.unsupportedRouting,
         ),
       );
@@ -295,11 +292,9 @@ void main() {
       await blocked.setRoutingMode(RoutingMode.smart);
 
       expect(blocked.mode, RoutingMode.smart, reason: 'настройка сохранена');
-      expect(blocked.errorCode, SplitTunnelError.rulesAfterReconnect);
+      expect(blocked.errorCode, SplitTunnelError.rulesUnsupportedByCore);
       expect(blocked.errorCode!.isNotice, isTrue);
-      // Что именно не принял генератор, видно только в отладочном сообщении:
-      // пользователь получает перевод по коду, а не этот текст.
-      expect(blocked.errorMessage, contains('global routing'));
+      expect(blocked.errorMessage, contains('Unsupported routing rule'));
       blocked.dispose();
     });
 
@@ -308,7 +303,7 @@ void main() {
       final noticed = SplitTunnelController(
         storage: storage,
         onRulesChanged: () async => throw const ConfigGenerationException(
-          'Shoes on desktop requires global routing.',
+          'Unsupported routing rule.',
           failure: ConfigGenerationFailure.unsupportedRouting,
         ),
       );
@@ -325,7 +320,6 @@ void main() {
       expect(failed.errorCode, SplitTunnelError.reloadFailed);
       expect(failed.errorCode!.isNotice, isFalse);
 
-      // Переподключились: правила заработали, подсказка больше не нужна.
       noticed.clearNotice();
       failed.clearNotice();
 
@@ -333,26 +327,6 @@ void main() {
       expect(failed.errorCode, SplitTunnelError.reloadFailed);
       noticed.dispose();
       failed.dispose();
-    });
-
-    test('ядро, закреплённое вручную, не даст правилам заработать позже',
-        () async {
-      // Пользователь сам выбрал ядро: после переподключения оно останется тем же,
-      // и «заработает после переподключения» было бы ложью.
-      final pinned = SplitTunnelController(
-        storage: storage,
-        corePinnedByUser: () => true,
-        onRulesChanged: () async => throw const ConfigGenerationException(
-          'Shoes on desktop requires global routing.',
-          failure: ConfigGenerationFailure.unsupportedRouting,
-        ),
-      );
-
-      await pinned.setRoutingMode(RoutingMode.smart);
-
-      expect(pinned.mode, RoutingMode.smart, reason: 'настройка сохранена');
-      expect(pinned.errorCode, SplitTunnelError.rulesUnsupportedByCore);
-      pinned.dispose();
     });
 
     test('другой отказ генератора остаётся сбоем reload', () async {

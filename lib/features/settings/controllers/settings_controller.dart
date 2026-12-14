@@ -6,7 +6,6 @@ library;
 
 import 'package:flutter/foundation.dart';
 
-import '../../connection/models/tunnel_core.dart';
 import '../../subscription/models/subscription_dns.dart';
 import '../models/app_language_mode.dart';
 import '../models/dns_settings.dart';
@@ -27,15 +26,13 @@ class SettingsController extends ChangeNotifier {
         onStrictIsolationApplied,
     void Function(bool enabled)? onAutoConnectUntrustedWifiChanged,
     SubscriptionDnsConfig? Function()? subscriptionDnsProvider,
-    Future<bool?> Function()? checkTunnelCoreAvailability,
   })  : _service = service,
         _onKillSwitchApplied = onKillSwitchApplied,
         _onDnsApplied = onDnsApplied,
         _onIpv6Applied = onIpv6Applied,
         _onStrictIsolationApplied = onStrictIsolationApplied,
         _onAutoConnectUntrustedWifiChanged = onAutoConnectUntrustedWifiChanged,
-        _subscriptionDnsProvider = subscriptionDnsProvider,
-        _checkTunnelCoreAvailability = checkTunnelCoreAvailability;
+        _subscriptionDnsProvider = subscriptionDnsProvider;
 
   final SettingsService _service;
   final Future<void> Function(bool enabled)? _onKillSwitchApplied;
@@ -45,7 +42,6 @@ class SettingsController extends ChangeNotifier {
       _onStrictIsolationApplied;
   final void Function(bool enabled)? _onAutoConnectUntrustedWifiChanged;
   final SubscriptionDnsConfig? Function()? _subscriptionDnsProvider;
-  final Future<bool?> Function()? _checkTunnelCoreAvailability;
 
   /// Опциональный DNS активной VPN-подписки (для шторки DNS и разрешения конфликта).
   SubscriptionDnsConfig? get activeSubscriptionDns =>
@@ -66,9 +62,6 @@ class SettingsController extends ChangeNotifier {
   bool _ipv6Enabled = false;
   DnsSettings _dnsSettings = const DnsSettings();
   StrictIsolationSettings _strictIsolation = const StrictIsolationSettings();
-  TunnelCore? _tunnelCore;
-  bool _canSwitchTunnelCore = false;
-  bool _tunnelCoreAvailabilityUnknown = false;
   Future<void> _securityQueue = Future<void>.value();
 
   Future<void> _runSerializedSecurity(Future<void> Function() action) {
@@ -90,32 +83,7 @@ class SettingsController extends ChangeNotifier {
     _ipv6Enabled = await _service.loadIpv6Enabled();
     _dnsSettings = await _service.loadDnsSettings();
     _strictIsolation = await _service.loadStrictIsolationSettings();
-    _tunnelCore = await _service.loadTunnelCore();
-    await refreshTunnelCoreAvailability();
     _onAutoConnectUntrustedWifiChanged?.call(_autoConnectUntrustedWifi);
-    notifyListeners();
-  }
-
-  /// Перепроверяет, доступно ли второе ядро туннеля на этом устройстве.
-  ///
-  /// Ответ `null` (или сбой проверки) означает «узнать не удалось», а не
-  /// «ядра нет»: сохранённый выбор пользователя при этом не трогаем и не
-  /// откатываем молча, а проверку повторим при следующем возврате в
-  /// приложение. Уже известный ответ не сбрасывается из-за одной осечки.
-  Future<void> refreshTunnelCoreAvailability() async {
-    bool? available;
-    try {
-      available = await _checkTunnelCoreAvailability?.call();
-    } on Object {
-      available = null;
-    }
-    if (available == null) {
-      _tunnelCoreAvailabilityUnknown = true;
-      return;
-    }
-    _tunnelCoreAvailabilityUnknown = false;
-    if (available == _canSwitchTunnelCore) return;
-    _canSwitchTunnelCore = available;
     notifyListeners();
   }
 
@@ -158,36 +126,6 @@ class SettingsController extends ChangeNotifier {
 
   /// Настройки режима «Строгая изоляция» (Lockdown).
   StrictIsolationSettings get strictIsolationSettings => _strictIsolation;
-
-  /// Ядро туннеля, выбранное пользователем (`null` — умолчание платформы).
-  TunnelCore? get tunnelCore => _tunnelCore;
-
-  /// Доступен ли выбор второго ядра на этом устройстве.
-  bool get canSwitchTunnelCore => _canSwitchTunnelCore;
-
-  /// Удалось ли узнать доступность второго ядра (`false` — ответ получен).
-  ///
-  /// Пока `true`, пункт выбора может быть скрыт лишь временно: ответ придёт
-  /// при следующей проверке, и сохранённый выбор пользователя не потеряется.
-  bool get tunnelCoreAvailabilityUnknown => _tunnelCoreAvailabilityUnknown;
-
-  /// Выбор для следующего подключения с учётом доступности и умолчания.
-  TunnelCore get effectiveTunnelCore => canSwitchTunnelCore
-      ? _tunnelCore ?? TunnelCore.platformDefault
-      : TunnelCore.singBox;
-
-  /// Выбирает ядро туннеля (`null` — сбросить).
-  Future<void> setTunnelCore(TunnelCore? core) async {
-    _errorMessage = null;
-    _tunnelCore = core;
-    notifyListeners();
-    try {
-      await _service.saveTunnelCore(core);
-    } catch (e) {
-      _errorMessage = 'Не удалось сохранить ядро туннеля: $e';
-      notifyListeners();
-    }
-  }
 
   /// Активен ли режим «Строгая изоляция».
   bool get strictIsolationEnabled => _strictIsolation.enabled;

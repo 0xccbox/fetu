@@ -10,6 +10,8 @@ library;
 
 import 'dart:io' show Platform;
 
+import 'package:meta/meta.dart';
+
 import '../../../core/constants/strict_isolation_constants.dart';
 import '../../settings/models/dns_settings.dart';
 import '../../split_tunnel/models/routing_mode.dart';
@@ -24,6 +26,10 @@ import '../models/local_rule_set_ref.dart';
 /// Чистый построитель DNS и Route секций sing-box 1.12+.
 class SingBoxRoutingBuilder {
   const SingBoxRoutingBuilder._();
+
+  /// Подмена флага Android только для кросс-платформенных тестов правил `package_name`.
+  @visibleForTesting
+  static bool? isAndroidOverrideForTesting;
 
   static const String _primaryEvalTimeout = '3s';
 
@@ -407,7 +413,7 @@ class SingBoxRoutingBuilder {
   }
 
   static List<SplitRule> _platformSupportedRules(List<SplitRule> rules) =>
-      Platform.isAndroid
+      (isAndroidOverrideForTesting ?? Platform.isAndroid)
           ? rules
           : rules.where((rule) => rule.type != RuleType.app).toList();
 

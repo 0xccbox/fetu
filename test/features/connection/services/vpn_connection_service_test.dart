@@ -291,9 +291,6 @@ class _FailFirstConnectChannel extends MockVpnMethodChannel {
   Future<void> connect(
     String configJson, {
     bool? killSwitchEnabled,
-    String coreName = VpnMethodChannel.defaultCoreName,
-    List<String> includePackages = const <String>[],
-    List<String> excludePackages = const <String>[],
   }) async {
     connectConfigs.add(configJson);
     if (connectConfigs.length == failOnAttempt) {
@@ -302,7 +299,6 @@ class _FailFirstConnectChannel extends MockVpnMethodChannel {
     await super.connect(
       configJson,
       killSwitchEnabled: killSwitchEnabled,
-      coreName: coreName,
     );
   }
 
@@ -310,15 +306,11 @@ class _FailFirstConnectChannel extends MockVpnMethodChannel {
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
-    String coreName = VpnMethodChannel.defaultCoreName,
-    List<String> includePackages = const <String>[],
-    List<String> excludePackages = const <String>[],
   }) async {
     reloadedConfigs.add(configJson);
     await super.reloadConfig(
       configJson,
       killSwitchEnabled: killSwitchEnabled,
-      coreName: coreName,
     );
   }
 }

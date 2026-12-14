@@ -45,15 +45,11 @@ class _DelayedNativeChannel extends MockVpnMethodChannel {
   Future<void> connect(
     String configJson, {
     bool? killSwitchEnabled,
-    String coreName = VpnMethodChannel.defaultCoreName,
-    List<String> includePackages = const <String>[],
-    List<String> excludePackages = const <String>[],
   }) async {
     connectCalls++;
     await super.connect(
       configJson,
       killSwitchEnabled: killSwitchEnabled,
-      coreName: coreName,
     );
   }
 }

@@ -2186,78 +2186,6 @@ abstract class AppLocalizations {
   /// **'Платформа'**
   String get telemetryPlatform;
 
-  /// No description provided for @telemetryCoreChoices.
-  ///
-  /// In ru, this message translates to:
-  /// **'Выбор ядра'**
-  String get telemetryCoreChoices;
-
-  /// No description provided for @telemetryTunnelCoreValue.
-  ///
-  /// In ru, this message translates to:
-  /// **'{core} · {reason}'**
-  String telemetryTunnelCoreValue(String core, String reason);
-
-  /// No description provided for @telemetryTunnelCoreNext.
-  ///
-  /// In ru, this message translates to:
-  /// **'{core} · для следующего подключения'**
-  String telemetryTunnelCoreNext(String core);
-
-  /// No description provided for @coreReasonPreferred.
-  ///
-  /// In ru, this message translates to:
-  /// **'подходит для этого подключения'**
-  String get coreReasonPreferred;
-
-  /// No description provided for @coreReasonUserChoice.
-  ///
-  /// In ru, this message translates to:
-  /// **'выбран вручную'**
-  String get coreReasonUserChoice;
-
-  /// No description provided for @coreReasonPlatformDefault.
-  ///
-  /// In ru, this message translates to:
-  /// **'ядро по умолчанию на этой платформе'**
-  String get coreReasonPlatformDefault;
-
-  /// No description provided for @coreReasonShoesUnavailable.
-  ///
-  /// In ru, this message translates to:
-  /// **'shoes недоступен на этом устройстве'**
-  String get coreReasonShoesUnavailable;
-
-  /// No description provided for @coreReasonRealityCamouflage.
-  ///
-  /// In ru, this message translates to:
-  /// **'VLESS Reality: shoes не умеет нужную маскировку'**
-  String get coreReasonRealityCamouflage;
-
-  /// No description provided for @coreReasonUnsupportedProtocol.
-  ///
-  /// In ru, this message translates to:
-  /// **'протокол или транспорт не поддерживается shoes'**
-  String get coreReasonUnsupportedProtocol;
-
-  /// No description provided for @coreReasonUnsupportedRouting.
-  ///
-  /// In ru, this message translates to:
-  /// **'правила маршрутизации недоступны для shoes на этом устройстве'**
-  String get coreReasonUnsupportedRouting;
-
-  /// No description provided for @coreReasonUnsupportedDns.
-  ///
-  /// In ru, this message translates to:
-  /// **'адрес DNS не поддерживается shoes'**
-  String get coreReasonUnsupportedDns;
-
-  /// No description provided for @coreReasonOther.
-  ///
-  /// In ru, this message translates to:
-  /// **'shoes не смог собрать конфигурацию'**
-  String get coreReasonOther;
-
   /// No description provided for @telemetryNetwork.
   ///
   /// In ru, this message translates to:
@@ -3896,12 +3824,6 @@ abstract class AppLocalizations {
   /// **'Укажите валидный адрес https://, tls://, quic://, h3:// или IPv4/IPv6'**
   String get dnsCustomInvalidAddress;
 
-  /// No description provided for @dnsCustomUnsupportedByCore.
-  ///
-  /// In ru, this message translates to:
-  /// **'Текущее ядро поддерживает только адреса https://, tls:// или h3://'**
-  String get dnsCustomUnsupportedByCore;
-
   /// No description provided for @dnsCustomApply.
   ///
   /// In ru, this message translates to:
@@ -5131,48 +5053,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Лимит исчерпан'**
   String get cabinetQuotaExhausted;
-
-  /// No description provided for @settingsTunnelCoreTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ядро туннеля'**
-  String get settingsTunnelCoreTitle;
-
-  /// No description provided for @settingsTunnelCoreSubtitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Какой движок шифрует трафик. На Windows по умолчанию shoes, на Android — sing-box. Смена ядра применяется при следующем подключении.'**
-  String get settingsTunnelCoreSubtitle;
-
-  /// No description provided for @settingsTunnelCoreSingBox.
-  ///
-  /// In ru, this message translates to:
-  /// **'sing-box'**
-  String get settingsTunnelCoreSingBox;
-
-  /// No description provided for @settingsTunnelCoreShoes.
-  ///
-  /// In ru, this message translates to:
-  /// **'shoes'**
-  String get settingsTunnelCoreShoes;
-
-  /// No description provided for @settingsTunnelCoreShoesHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Часть протоколов недоступна, смена узла может прервать отдельные соединения'**
-  String get settingsTunnelCoreShoesHint;
-
-  /// No description provided for @settingsTunnelCoreShoesDesktopHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'На Windows shoes используется по умолчанию. Для узлов и правил, которые он не умеет, Fetu выберет sing-box; явный выбор shoes не заменяется.'**
-  String get settingsTunnelCoreShoesDesktopHint;
-
-  /// No description provided for @settingsTunnelCoreRestartNeeded.
-  ///
-  /// In ru, this message translates to:
-  /// **'Переподключитесь, чтобы сменить ядро'**
-  String get settingsTunnelCoreRestartNeeded;
 }
 
 class _AppLocalizationsDelegate

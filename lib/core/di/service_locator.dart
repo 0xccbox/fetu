@@ -15,9 +15,7 @@ import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/platform/desktop_shell_channel.dart';
-import 'package:fetu/core/platform/service/service_vpn_channel.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
-import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
@@ -26,9 +24,7 @@ import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
-import 'package:fetu/features/connection/models/tunnel_core.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
-import 'package:fetu/features/connection/services/tunnel_core_selector.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
@@ -42,7 +38,6 @@ import 'package:fetu/features/settings/controllers/app_update_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
-import 'package:fetu/features/split_tunnel/models/rule_action.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
@@ -80,14 +75,6 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<SerializedSecureStorage>(() => secureStorage);
   final settingsController = SettingsController(
     service: SettingsService(storage: sl<KeyValueStorage>()),
-    checkTunnelCoreAvailability: () async {
-      if (!TunnelCore.isSupportedPlatform) return false;
-      if (TunnelCore.isShoesDesktopPlatform) {
-        final channel = defaultVpnChannel();
-        return channel is ServiceVpnChannel && await channel.isShoesAvailable();
-      }
-      return VpnMethodChannel.isTunnelCoreAvailable(TunnelCore.shoes.name);
-    },
     onKillSwitchApplied: (enabled) => sl.isRegistered<VpnConnectionService>()
         ? sl<VpnConnectionService>().setKillSwitchEnabled(enabled)
         : Future<void>.value(),
@@ -208,7 +195,6 @@ Future<void> setupDependencies() async {
 
   final splitTunnelController = SplitTunnelController(
     storage: sl<KeyValueStorage>(),
-    corePinnedByUser: () => TunnelCoreSelector.pinsShoes,
     initialRegionCode: PlatformDispatcher.instance.locale.countryCode,
     onRulesChanged: () => sl<VpnConnectionService>().applySplitRules(),
   );
@@ -244,23 +230,7 @@ Future<void> setupDependencies() async {
   // 7.6. Статус системной блокировки Android (Always-on VPN) для настроек.
   if (!sl.isRegistered<SystemLockdownController>()) {
     sl.registerLazySingleton<SystemLockdownController>(
-      () => SystemLockdownController(
-        // Конфликт с правилами «приложение напрямую»: OS-фильтры мимо VPN
-        // применяет только ядро shoes, у sing-box они живут внутри туннеля.
-        appBypassConflict: () {
-          if (!sl.isRegistered<SplitTunnelController>() ||
-              !sl.isRegistered<SettingsController>()) {
-            return false;
-          }
-          final hasDirectAppRule = sl<SplitTunnelController>().appRules.any(
-                (rule) => rule.enabled && rule.action == RuleAction.direct,
-              );
-          final core = sl<SettingsController>().effectiveTunnelCore;
-          return hasDirectAppRule &&
-              core == TunnelCore.shoes &&
-              core.capabilities.supportsPerAppRules;
-        },
-      ),
+      SystemLockdownController.new,
       dispose: (c) => c.dispose(),
     );
   }

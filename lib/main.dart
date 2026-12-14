@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:fetu/app.dart';
-import 'package:fetu/core/app/shoes_license_notice.dart';
 import 'package:fetu/core/app/startup_recovery_app.dart';
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
@@ -24,8 +23,6 @@ void main() {
             .record('platform', CoreLogLevel.fatal, 'platform_error');
         return true;
       };
-      // Уведомления о лицензиях ядра shoes — лениво, при открытии страницы.
-      registerShoesLicenseNotices();
       unawaited(bootstrapFetuApp());
     },
     (_, __) {

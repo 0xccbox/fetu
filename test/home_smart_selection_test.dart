@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/connection/widgets/connection_status_panel.dart';
 import 'package:fetu/features/connection/widgets/smart_selection_button.dart';
@@ -616,9 +615,6 @@ class _HoldReloadChannel extends MockVpnMethodChannel {
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
-    String coreName = VpnMethodChannel.defaultCoreName,
-    List<String> includePackages = const <String>[],
-    List<String> excludePackages = const <String>[],
   }) async {
     final gate = Completer<void>();
     _pendingReload = gate;
@@ -626,7 +622,6 @@ class _HoldReloadChannel extends MockVpnMethodChannel {
     await super.reloadConfig(
       configJson,
       killSwitchEnabled: killSwitchEnabled,
-      coreName: coreName,
     );
   }
 

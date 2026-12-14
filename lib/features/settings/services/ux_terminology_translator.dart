@@ -169,8 +169,6 @@ abstract final class UxTerminologyTranslator {
         SplitTunnelError.invalidPackage => l10n.splitErrorInvalidPackage,
         SplitTunnelError.invalidCidr => l10n.splitErrorInvalidCidr,
         SplitTunnelError.reloadFailed => l10n.splitErrorReloadFailed,
-        SplitTunnelError.rulesAfterReconnect =>
-          l10n.splitErrorRulesAfterReconnect,
         SplitTunnelError.rulesUnsupportedByCore =>
           l10n.splitErrorRulesUnsupportedByCore,
       };

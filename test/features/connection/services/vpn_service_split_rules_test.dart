@@ -162,19 +162,18 @@ void main() {
       expect(service.currentNode?.protocol, ProtocolType.vlessReality);
     });
 
-    test('connect пропускает неподдерживаемый amneziaWg и берёт vlessReality',
+    test('connect пропускает неподдерживаемый mieru и берёт vlessReality',
         () async {
-      const awgNode = ServerNode(
+      const mieruNode = ServerNode(
         id: 'n2',
-        name: 'AWG',
+        name: 'Mieru',
         countryCode: 'DE',
         address: '1.2.3.4',
-        protocol: ProtocolType.amneziaWg,
+        protocol: ProtocolType.mieru,
         config: {
-          'port': 51820,
-          'private_key': 'p',
-          'peer_public_key': 'k',
-          'jc': 4,
+          'port': 8964,
+          'username': 'u',
+          'password': 'p',
         },
       );
       const realityNode = ServerNode(
@@ -191,8 +190,8 @@ void main() {
       );
 
       await service.connect(
-        awgNode,
-        fallbackNodes: const [awgNode, realityNode],
+        mieruNode,
+        fallbackNodes: const [mieruNode, realityNode],
       );
       await pumpEventQueue();
 

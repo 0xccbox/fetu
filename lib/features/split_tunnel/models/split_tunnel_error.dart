@@ -54,19 +54,9 @@ enum SplitTunnelError {
   /// Правила сохранены, но reload туннеля не удался.
   reloadFailed,
 
-  /// Правила сохранены и заработают после переподключения: текущее
-  /// подключение (его ядро) их не принимает.
-  rulesAfterReconnect,
-
-  /// Правила сохранены, но ядро выбрано вручную и этих правил не умеет:
-  /// переподключение не поможет, пока не изменятся ядро или правила.
+  /// Правила сохранены, но текущее ядро не может их применить.
   rulesUnsupportedByCore;
 
   /// Это не сбой, а подсказка: правило сохранено и объяснён следующий шаг.
-  ///
-  /// Показывается спокойным тоном, без красной ошибки, и снимается, когда
-  /// правило заработает.
-  bool get isNotice =>
-      this == SplitTunnelError.rulesAfterReconnect ||
-      this == SplitTunnelError.rulesUnsupportedByCore;
+  bool get isNotice => this == SplitTunnelError.rulesUnsupportedByCore;
 }

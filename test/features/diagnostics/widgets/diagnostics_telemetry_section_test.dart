@@ -1,7 +1,4 @@
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
-import 'package:fetu/features/connection/models/tunnel_core.dart';
-import 'package:fetu/features/connection/models/tunnel_core_choice.dart';
-import 'package:fetu/features/connection/models/tunnel_core_journal_summary.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
@@ -18,9 +15,6 @@ import 'package:provider/provider.dart';
 DiagnosticSnapshot _snapshot({
   String tunnelMode = 'real',
   vpn.ConnectionState connectionState = vpn.ConnectionState.connected,
-  TunnelCore? tunnelCore,
-  TunnelCoreChoiceReason? tunnelCoreReason,
-  TunnelCoreJournalSummary? coreJournal,
 }) =>
     DiagnosticSnapshot(
       uiMode: UiExperienceMode.advanced,
@@ -28,9 +22,6 @@ DiagnosticSnapshot _snapshot({
       connectionState: connectionState,
       activeSplitRules: 0,
       totalSplitRules: 0,
-      tunnelCore: tunnelCore,
-      tunnelCoreReason: tunnelCoreReason,
-      coreJournal: coreJournal,
     );
 
 Widget _host(DiagnosticSnapshot snapshot) => MaterialApp(
@@ -59,92 +50,18 @@ Widget _host(DiagnosticSnapshot snapshot) => MaterialApp(
 void main() {
   final ru = AppLocalizationsRu();
 
-  testWidgets('отказ shoes объяснён рядом с ядром сессии', (tester) async {
-    await tester.pumpWidget(
-      _host(
-        _snapshot(
-          tunnelCore: TunnelCore.singBox,
-          tunnelCoreReason: TunnelCoreChoiceReason.unsupportedRouting,
-        ),
-      ),
-    );
-
-    expect(
-      find.text(
-        ru.telemetryTunnelCoreValue(
-          'sing-box',
-          ru.coreReasonUnsupportedRouting,
-        ),
-      ),
-      findsOneWidget,
-    );
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('норма и выбор для следующего подключения идут без пояснений',
+  testWidgets('реальный режим отображает sing-box в строке ядра',
       (tester) async {
-    await tester.pumpWidget(
-      _host(
-        _snapshot(
-          tunnelCore: TunnelCore.shoes,
-          tunnelCoreReason: TunnelCoreChoiceReason.preferred,
-        ),
-      ),
-    );
-    expect(find.text('shoes'), findsOneWidget);
+    await tester.pumpWidget(_host(_snapshot()));
 
-    // Сессии нет: показано ядро следующего подключения, причина не выдумана.
-    // Экран пересоздаём целиком: иначе поставщик отдаст прежний контроллер.
-    await tester.pumpWidget(const SizedBox());
-    // Сессии нет: это ещё не факт, а выбор для следующего подключения.
-    await tester.pumpWidget(
-      _host(
-        _snapshot(
-          connectionState: vpn.ConnectionState.disconnected,
-          tunnelCore: TunnelCore.shoes,
-        ),
-      ),
-    );
-    expect(find.text(ru.telemetryTunnelCoreNext('shoes')), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('журнал появляется только после первого подключения',
-      (tester) async {
-    await tester.pumpWidget(_host(_snapshot(tunnelCore: TunnelCore.shoes)));
-    expect(find.text(ru.telemetryCoreChoices), findsNothing);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(
-      _host(
-        _snapshot(
-          tunnelCore: TunnelCore.shoes,
-          coreJournal: TunnelCoreJournalSummary(
-            counts: {
-              const TunnelCoreChoice(
-                TunnelCore.shoes,
-                TunnelCoreChoiceReason.preferred,
-              ): 3,
-              const TunnelCoreChoice.fallback(
-                TunnelCoreChoiceReason.unsupportedRouting,
-              ): 7,
-            },
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text(ru.telemetryCoreChoices), findsOneWidget);
-    expect(find.text('sing-box: 7 · shoes: 3'), findsOneWidget);
+    expect(find.text('sing-box'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('тестовый туннель не выдаётся за настоящее ядро', (tester) async {
-    await tester.pumpWidget(
-      _host(_snapshot(tunnelMode: 'mock', tunnelCore: TunnelCore.shoes)),
-    );
+    await tester.pumpWidget(_host(_snapshot(tunnelMode: 'mock')));
 
     expect(find.text(ru.tunnelModeMock), findsOneWidget);
-    expect(find.text('shoes'), findsNothing);
+    expect(find.text('sing-box'), findsNothing);
   });
 }

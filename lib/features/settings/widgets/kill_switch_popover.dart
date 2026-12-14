@@ -28,7 +28,6 @@ Future<void> showKillSwitchPopover(BuildContext anchor) {
   var tiles = 1; // тумблер блокировки
   if (lockdown != null) {
     tiles += 1; // системная блокировка Android
-    if (lockdown.breaksAppBypass) tiles += 1;
   }
   tiles += 1; // удержание строгой изоляцией / поддержка Kill Switch
   final estimatedHeight = PopoverMetrics.estimateHeight(
@@ -100,16 +99,6 @@ class _KillSwitchOptions extends StatelessWidget {
     final lockdownController = lockdown;
     if (lockdownController != null && system != null) {
       tiles.add(_systemTile(l10n, lockdownController, system, cascade++));
-    }
-    if (lockdownController != null && lockdownController.breaksAppBypass) {
-      tiles.add(
-        PopoverTile.info(
-          icon: Icons.warning_amber_outlined,
-          title: l10n.settingsKillSwitchSystemAppBypassTitle,
-          value: l10n.settingsKillSwitchSystemAppBypassValue,
-          cascadeIndex: cascade++,
-        ),
-      );
     }
     if (!ksSupported) {
       tiles.add(

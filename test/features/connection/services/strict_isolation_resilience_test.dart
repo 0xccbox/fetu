@@ -30,9 +30,6 @@ class _RecordingSpyChannel extends MockVpnMethodChannel {
   Future<void> connect(
     String configJson, {
     bool? killSwitchEnabled,
-    String coreName = VpnMethodChannel.defaultCoreName,
-    List<String> includePackages = const <String>[],
-    List<String> excludePackages = const <String>[],
   }) async {
     final code = throwCodeOnConnect;
     if (code != null) {
@@ -42,7 +39,6 @@ class _RecordingSpyChannel extends MockVpnMethodChannel {
     await super.connect(
       configJson,
       killSwitchEnabled: killSwitchEnabled,
-      coreName: coreName,
     );
   }
 
@@ -50,9 +46,6 @@ class _RecordingSpyChannel extends MockVpnMethodChannel {
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
-    String coreName = VpnMethodChannel.defaultCoreName,
-    List<String> includePackages = const <String>[],
-    List<String> excludePackages = const <String>[],
   }) async {
     reloadKillSwitchArgs.add(killSwitchEnabled);
     if (throwOnNextReload) {
@@ -62,7 +55,6 @@ class _RecordingSpyChannel extends MockVpnMethodChannel {
     await super.reloadConfig(
       configJson,
       killSwitchEnabled: killSwitchEnabled,
-      coreName: coreName,
     );
   }
 

@@ -1168,50 +1168,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get telemetryPlatform => 'Платформа';
 
   @override
-  String get telemetryCoreChoices => 'Выбор ядра';
-
-  @override
-  String telemetryTunnelCoreValue(String core, String reason) {
-    return '$core · $reason';
-  }
-
-  @override
-  String telemetryTunnelCoreNext(String core) {
-    return '$core · для следующего подключения';
-  }
-
-  @override
-  String get coreReasonPreferred => 'подходит для этого подключения';
-
-  @override
-  String get coreReasonUserChoice => 'выбран вручную';
-
-  @override
-  String get coreReasonPlatformDefault => 'ядро по умолчанию на этой платформе';
-
-  @override
-  String get coreReasonShoesUnavailable =>
-      'shoes недоступен на этом устройстве';
-
-  @override
-  String get coreReasonRealityCamouflage =>
-      'VLESS Reality: shoes не умеет нужную маскировку';
-
-  @override
-  String get coreReasonUnsupportedProtocol =>
-      'протокол или транспорт не поддерживается shoes';
-
-  @override
-  String get coreReasonUnsupportedRouting =>
-      'правила маршрутизации недоступны для shoes на этом устройстве';
-
-  @override
-  String get coreReasonUnsupportedDns => 'адрес DNS не поддерживается shoes';
-
-  @override
-  String get coreReasonOther => 'shoes не смог собрать конфигурацию';
-
-  @override
   String get telemetryNetwork => 'Сеть';
 
   @override
@@ -2210,10 +2166,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Укажите валидный адрес https://, tls://, quic://, h3:// или IPv4/IPv6';
 
   @override
-  String get dnsCustomUnsupportedByCore =>
-      'Текущее ядро поддерживает только адреса https://, tls:// или h3://';
-
-  @override
   String get dnsCustomApply => 'Применить';
 
   @override
@@ -2918,29 +2870,4 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cabinetQuotaExhausted => 'Лимит исчерпан';
-
-  @override
-  String get settingsTunnelCoreTitle => 'Ядро туннеля';
-
-  @override
-  String get settingsTunnelCoreSubtitle =>
-      'Какой движок шифрует трафик. На Windows по умолчанию shoes, на Android — sing-box. Смена ядра применяется при следующем подключении.';
-
-  @override
-  String get settingsTunnelCoreSingBox => 'sing-box';
-
-  @override
-  String get settingsTunnelCoreShoes => 'shoes';
-
-  @override
-  String get settingsTunnelCoreShoesHint =>
-      'Часть протоколов недоступна, смена узла может прервать отдельные соединения';
-
-  @override
-  String get settingsTunnelCoreShoesDesktopHint =>
-      'На Windows shoes используется по умолчанию. Для узлов и правил, которые он не умеет, Fetu выберет sing-box; явный выбор shoes не заменяется.';
-
-  @override
-  String get settingsTunnelCoreRestartNeeded =>
-      'Переподключитесь, чтобы сменить ядро';
 }

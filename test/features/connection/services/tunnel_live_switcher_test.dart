@@ -1,4 +1,3 @@
-import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/tunnel_live_switcher.dart';
@@ -184,9 +183,6 @@ class _FailingReloadChannel extends MockVpnMethodChannel {
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
-    String coreName = VpnMethodChannel.defaultCoreName,
-    List<String> includePackages = const <String>[],
-    List<String> excludePackages = const <String>[],
   }) {
     if (failAllReloads || failNextReload) {
       failNextReload = false;
@@ -195,7 +191,6 @@ class _FailingReloadChannel extends MockVpnMethodChannel {
     return super.reloadConfig(
       configJson,
       killSwitchEnabled: killSwitchEnabled,
-      coreName: coreName,
     );
   }
 }

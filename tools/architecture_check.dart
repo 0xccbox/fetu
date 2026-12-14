@@ -190,12 +190,12 @@ Future<List<String>> checkNoDirectHttpClient() async {
   return errors;
 }
 
-/// Проверка 5: Генераторы sing-box импортируют только они сами и маршрутизатор
-/// конфигов.
+/// Проверка 5: Генераторы sing-box импортируют только они сами и композер
+/// конфигураций.
 ///
-/// Так знание о sing-box не расползается по общему коду, и его удаление
-/// остаётся стиранием файлов, а не правкой всех фич. Упоминания в комментариях
-/// и строках не считаются: ловим только `import` и `export`.
+/// Так знание о схеме конфига sing-box не расползается по общему коду и UI.
+/// Упоминания в комментариях и строках не считаются: ловим только `import` и
+/// `export`.
 ///
 /// [libDir] подменяется в тестах; по умолчанию — `lib` текущего проекта.
 Future<List<String>> checkSingBoxImports({Directory? libDir}) async {
@@ -205,13 +205,13 @@ Future<List<String>> checkSingBoxImports({Directory? libDir}) async {
 
   bool isAllowed(String path) =>
       RegExp(r'/connection/services/singbox_[a-z_]+\.dart$').hasMatch(path) ||
-      path.endsWith('/connection/services/tunnel_config_router.dart');
+      path.endsWith('/connection/services/tunnel_config_composer.dart');
 
-  /// Четыре файла генератора: похожие имена (`singbox_like.dart`) не считаются.
+  /// Шесть файлов генератора: похожие имена (`singbox_like.dart`) не считаются.
   /// Путь необязателен: импорт соседа по папке пишется без него.
   final importRegex = RegExp(
     r'''^\s*(import|export)\s+['"](?:.*/)?singbox_'''
-    r'''(config_generator|extra_outbounds|routing_builder|transport_builder)'''
+    r'''(config_generator|extra_outbounds|routing_builder|tls_builder|transport_builder|wireguard_builder)'''
     r'''\.dart['"]''',
   );
 
@@ -229,7 +229,7 @@ Future<List<String>> checkSingBoxImports({Directory? libDir}) async {
       if (importRegex.hasMatch(lines[i])) {
         errors.add(
           '${file.path}:${i + 1} — прямой импорт генератора sing-box. '
-          'Собирайте конфиг через TunnelConfigRouter.',
+          'Собирайте конфиг через TunnelConfigComposer.',
         );
       }
     }

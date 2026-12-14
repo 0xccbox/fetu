@@ -1,5 +1,4 @@
 import 'package:fetu/features/connection/models/server_node.dart';
-import 'package:fetu/features/connection/models/tunnel_core.dart';
 import 'package:fetu/features/connection/services/tunnel_config_composer.dart';
 import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
@@ -17,11 +16,10 @@ const _node = ServerNode(
 );
 
 void main() {
-  test('смена правил «по приложениям» не считается неизменным конфигом', () {
+  test('смена правил маршрутизации меняет итоговый конфиг sing-box', () {
     var routing = const RoutingSnapshot();
     final composer = TunnelConfigComposer(
       routingSnapshotProvider: () => routing,
-      core: TunnelCore.shoes,
     );
 
     composer.sync();
@@ -30,26 +28,25 @@ void main() {
     composer.markApplied(config);
     expect(composer.isUnchanged(config), isTrue);
 
-    // YAML от app-правил не зависит (их применяет ОС), но фильтры меняются:
-    // live-reload обязан увидеть разницу и передать новые списки в ядро.
     routing = const RoutingSnapshot(
       userRules: [
         SplitRule(
-          id: 'app',
-          type: RuleType.app,
-          pattern: 'com.example.app',
+          id: 'dom',
+          type: RuleType.domainSuffix,
+          pattern: 'example.com',
           action: RuleAction.direct,
         ),
       ],
     );
     composer.sync();
-    expect(composer.generate(_node), config);
-    expect(composer.isUnchanged(config), isFalse);
+    final nextConfig = composer.generate(_node);
+    expect(nextConfig, isNot(config));
+    expect(composer.isUnchanged(nextConfig), isFalse);
 
-    composer.markApplied(config);
-    expect(composer.isUnchanged(config), isTrue);
+    composer.markApplied(nextConfig);
+    expect(composer.isUnchanged(nextConfig), isTrue);
 
     composer.resetApplied();
-    expect(composer.isUnchanged(config), isFalse);
+    expect(composer.isUnchanged(nextConfig), isFalse);
   });
 }

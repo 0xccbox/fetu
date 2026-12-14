@@ -6,7 +6,7 @@ import 'package:fetu/features/connection/services/tunnel_live_switcher.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _refusedRules = ConfigGenerationException(
-  'Shoes on desktop requires global routing.',
+  'Per-app routing is unavailable on this platform.',
   failure: ConfigGenerationFailure.unsupportedRouting,
 );
 

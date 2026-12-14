@@ -84,14 +84,6 @@ class _DnsSettingsSheetState extends State<DnsSettingsSheet> {
       final saved =
           DnsEndpoint.tryParse(settingsCtrl.dnsSettings.customAddress ?? '');
       if (saved == null) return;
-      if (!settingsCtrl.effectiveTunnelCore.capabilities
-          .supportsDnsScheme(saved.scheme)) {
-        setState(
-          () => _inputError =
-              AppLocalizations.of(context)!.dnsCustomUnsupportedByCore,
-        );
-        return;
-      }
     }
     var next = settingsCtrl.dnsSettings.copyWith(presetId: preset.id);
     // Когда пользователь выбирает конкретную плашечку DNS, явно переключаем
@@ -133,11 +125,6 @@ class _DnsSettingsSheetState extends State<DnsSettingsSheet> {
     final endpoint = DnsEndpoint.tryParse(addr);
     if (endpoint == null) {
       setState(() => _inputError = l10n.dnsCustomInvalidAddress);
-      return;
-    }
-    if (!settingsCtrl.effectiveTunnelCore.capabilities
-        .supportsDnsScheme(endpoint.scheme)) {
-      setState(() => _inputError = l10n.dnsCustomUnsupportedByCore);
       return;
     }
     setState(() {

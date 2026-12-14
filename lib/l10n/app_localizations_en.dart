@@ -1172,51 +1172,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get telemetryPlatform => 'Platform';
 
   @override
-  String get telemetryCoreChoices => 'Core choices';
-
-  @override
-  String telemetryTunnelCoreValue(String core, String reason) {
-    return '$core · $reason';
-  }
-
-  @override
-  String telemetryTunnelCoreNext(String core) {
-    return '$core · for the next connection';
-  }
-
-  @override
-  String get coreReasonPreferred => 'fits this connection';
-
-  @override
-  String get coreReasonUserChoice => 'chosen manually';
-
-  @override
-  String get coreReasonPlatformDefault => 'default core on this platform';
-
-  @override
-  String get coreReasonShoesUnavailable =>
-      'shoes is unavailable on this device';
-
-  @override
-  String get coreReasonRealityCamouflage =>
-      'VLESS Reality: shoes cannot apply the needed disguise';
-
-  @override
-  String get coreReasonUnsupportedProtocol =>
-      'protocol or transport is not supported by shoes';
-
-  @override
-  String get coreReasonUnsupportedRouting =>
-      'routing rules are not available to shoes on this device';
-
-  @override
-  String get coreReasonUnsupportedDns =>
-      'DNS address is not supported by shoes';
-
-  @override
-  String get coreReasonOther => 'shoes could not build the configuration';
-
-  @override
   String get telemetryNetwork => 'Network';
 
   @override
@@ -2203,10 +2158,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter a valid https://, tls://, quic://, h3:// URI or IPv4/IPv6 address';
 
   @override
-  String get dnsCustomUnsupportedByCore =>
-      'The current network engine supports only https://, tls:// or h3:// addresses';
-
-  @override
   String get dnsCustomApply => 'Apply';
 
   @override
@@ -2907,28 +2858,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cabinetQuotaExhausted => 'Limit reached';
-
-  @override
-  String get settingsTunnelCoreTitle => 'Tunnel core';
-
-  @override
-  String get settingsTunnelCoreSubtitle =>
-      'Which engine encrypts traffic. shoes is the default on Windows, sing-box on Android. The change applies on the next connection.';
-
-  @override
-  String get settingsTunnelCoreSingBox => 'sing-box';
-
-  @override
-  String get settingsTunnelCoreShoes => 'shoes';
-
-  @override
-  String get settingsTunnelCoreShoesHint =>
-      'Some protocols unavailable, switching nodes may drop some connections';
-
-  @override
-  String get settingsTunnelCoreShoesDesktopHint =>
-      'shoes is the default on Windows. For nodes and rules it cannot handle, Fetu chooses sing-box; an explicit shoes choice is never replaced.';
-
-  @override
-  String get settingsTunnelCoreRestartNeeded => 'Reconnect to switch the core';
 }

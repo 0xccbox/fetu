@@ -10,10 +10,7 @@ import '../../split_tunnel/models/split_rule.dart';
 import '../models/config_generation_exception.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
-import '../models/tun_app_filters.dart';
-import '../models/tunnel_core.dart';
-import 'tunnel_config_router.dart';
-import 'tunnel_core_selector.dart';
+import 'tunnel_config_composer.dart';
 
 /// План генерации конфигурации с выбранным выходным узлом и опциональным релеем.
 class RelayConnectionPlan {
@@ -21,9 +18,7 @@ class RelayConnectionPlan {
   const RelayConnectionPlan({
     required this.exitNode,
     required this.configJson,
-    this.core = TunnelCore.singBox,
     this.relayNode,
-    this.appFilters = const TunAppFilters(),
   });
 
   /// Выбранный выходной узел.
@@ -32,14 +27,8 @@ class RelayConnectionPlan {
   /// Входной каскадный узел (если используется).
   final ServerNode? relayNode;
 
-  /// Сгенерированная конфигурация для [core].
+  /// Сгенерированная JSON-конфигурация `sing-box`.
   final String configJson;
-
-  /// Ядро, которому нужно передать этот конфиг.
-  final TunnelCore core;
-
-  /// Фильтры приложений Android (`VpnService.Builder`) для этого плана.
-  final TunAppFilters appFilters;
 }
 
 /// Управляет кандидатами входных каскадов и историей отказавших релеев.
@@ -84,9 +73,6 @@ class CascadeRelayResolver {
 
   /// Подбирает первую валидную конфигурацию из кандидатов протоколов и релеев.
   ///
-  /// [allowCoreFallback] — при подключении разрешено уйти на запасной sing-box,
-  /// если shoes не собрал конфиг; живое переключение ядро не меняет.
-  ///
   /// Throws: [ConfigGenerationException] если ни одна пара не валидна.
   RelayConnectionPlan buildInitialPlan({
     required List<ServerNode> exitCandidates,
@@ -94,10 +80,7 @@ class CascadeRelayResolver {
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
     int? tunMtu,
-    TunnelCore? core,
-    bool allowCoreFallback = false,
   }) {
-    final selectedCore = core ?? TunnelCoreSelector.current;
     final relaysToTry = _relayCandidates.isEmpty
         ? const <ServerNode?>[null]
         : <ServerNode?>[..._relayCandidates];
@@ -106,10 +89,8 @@ class CascadeRelayResolver {
     for (final relay in relaysToTry) {
       for (final exitNode in exitCandidates) {
         try {
-          final generated = _generate(
+          final configJson = TunnelConfigComposer.generateConfig(
             exitNode,
-            core: selectedCore,
-            allowCoreFallback: allowCoreFallback,
             relayNode: relay,
             splitRules: splitRules,
             ruleSets: ruleSets,
@@ -119,13 +100,7 @@ class CascadeRelayResolver {
           return RelayConnectionPlan(
             exitNode: exitNode,
             relayNode: relay,
-            configJson: generated.configJson,
-            core: generated.core,
-            appFilters: TunnelConfigRouter.appFilters(
-              core: generated.core,
-              routing: routing,
-              splitRules: splitRules,
-            ),
+            configJson: configJson,
           );
         } on ConfigGenerationException catch (e) {
           lastError = e;
@@ -137,14 +112,14 @@ class CascadeRelayResolver {
   }
 
   /// Возвращает следующий резервный релей, способный сгенерировать конфиг.
-  ServerNode? nextBackupRelay({TunnelCore? core}) {
+  ServerNode? nextBackupRelay() {
     final current = _currentRelayNode;
     if (current == null || _relayCandidates.isEmpty) return null;
     final currentSig = signature(current);
     for (final candidate in _relayCandidates) {
       final sig = signature(candidate);
       if (sig == currentSig || _failedSignatures.contains(sig)) continue;
-      if (!TunnelConfigRouter.canGenerate(candidate, core: core)) continue;
+      if (!TunnelConfigComposer.canGenerate(candidate)) continue;
       return candidate;
     }
     return null;
@@ -157,18 +132,13 @@ class CascadeRelayResolver {
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
     int? tunMtu,
-    TunnelCore? core,
-    bool allowCoreFallback = false,
   }) {
-    final selectedCore = core ?? TunnelCoreSelector.current;
     while (true) {
-      final relay = nextBackupRelay(core: selectedCore);
+      final relay = nextBackupRelay();
       if (relay == null) return null;
       try {
-        final generated = _generate(
+        final configJson = TunnelConfigComposer.generateConfig(
           exitNode,
-          core: selectedCore,
-          allowCoreFallback: allowCoreFallback,
           relayNode: relay,
           splitRules: splitRules,
           ruleSets: ruleSets,
@@ -178,13 +148,7 @@ class CascadeRelayResolver {
         return RelayConnectionPlan(
           exitNode: exitNode,
           relayNode: relay,
-          configJson: generated.configJson,
-          core: generated.core,
-          appFilters: TunnelConfigRouter.appFilters(
-            core: generated.core,
-            routing: routing,
-            splitRules: splitRules,
-          ),
+          configJson: configJson,
         );
       } on ConfigGenerationException {
         markFailed(relay);
@@ -192,49 +156,11 @@ class CascadeRelayResolver {
     }
   }
 
-  /// Конфиг пары (узел, релей) на [core]; с [allowCoreFallback] — с запасным ядром.
-  static ({String configJson, TunnelCore core}) _generate(
-    ServerNode node, {
-    required TunnelCore core,
-    required bool allowCoreFallback,
-    required ServerNode? relayNode,
-    required List<SplitRule> splitRules,
-    required List<LocalRuleSetRef> ruleSets,
-    required RoutingSnapshot? routing,
-    required int? tunMtu,
-  }) =>
-      allowCoreFallback
-          ? TunnelConfigRouter.generateWithFallback(
-              node,
-              core: core,
-              splitRules: splitRules,
-              ruleSets: ruleSets,
-              routing: routing,
-              relayNode: relayNode,
-              tunMtu: tunMtu,
-            )
-          : (
-              configJson: TunnelConfigRouter.generate(
-                node,
-                core: core,
-                splitRules: splitRules,
-                ruleSets: ruleSets,
-                routing: routing,
-                relayNode: relayNode,
-                tunMtu: tunMtu,
-              ),
-              core: core,
-            );
-
   /// Уникальная сигнатура релея (id + адрес + протокол).
   static String signature(ServerNode relay) =>
       '${relay.id}:${relay.address}:${relay.protocol.name}';
 
   /// Собирает первичный план и подключается с автоматическим фолбэком релеев.
-  ///
-  /// Ядро сессии приходит уже выбранным ([core]): служба не принимает reload с
-  /// другим ядром, поэтому подключение — последняя точка, где ядро может
-  /// смениться на запасной sing-box.
   Future<ServerNode> connectCandidates({
     required VpnMethodChannel channel,
     required ServerNode node,
@@ -244,7 +170,6 @@ class CascadeRelayResolver {
     RoutingSnapshot? routing,
     int? tunMtu,
     bool? killSwitchEnabled,
-    TunnelCore? core,
   }) {
     final candidates = [
       node,
@@ -253,8 +178,6 @@ class CascadeRelayResolver {
     ];
     final plan = buildInitialPlan(
       exitCandidates: candidates,
-      core: core,
-      allowCoreFallback: true,
       splitRules: splitRules,
       ruleSets: ruleSets,
       routing: routing,
@@ -268,7 +191,6 @@ class CascadeRelayResolver {
       routing: routing,
       tunMtu: tunMtu,
       killSwitchEnabled: killSwitchEnabled,
-      allowCoreFallback: true,
     );
   }
 
@@ -281,16 +203,12 @@ class CascadeRelayResolver {
     RoutingSnapshot? routing,
     int? tunMtu,
     bool? killSwitchEnabled,
-    bool allowCoreFallback = false,
   }) async {
     setCurrent(plan.relayNode);
     try {
       await channel.connect(
         plan.configJson,
-        coreName: plan.core.name,
         killSwitchEnabled: killSwitchEnabled,
-        includePackages: plan.appFilters.includePackages,
-        excludePackages: plan.appFilters.excludePackages,
       );
       return plan.exitNode;
     } on VpnChannelException catch (e) {
@@ -301,8 +219,6 @@ class CascadeRelayResolver {
       while (true) {
         final next = buildBackupPlan(
           exitNode: plan.exitNode,
-          core: plan.core,
-          allowCoreFallback: allowCoreFallback,
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,
@@ -312,10 +228,7 @@ class CascadeRelayResolver {
         try {
           await channel.connect(
             next.configJson,
-            coreName: next.core.name,
             killSwitchEnabled: killSwitchEnabled,
-            includePackages: next.appFilters.includePackages,
-            excludePackages: next.appFilters.excludePackages,
           );
           setCurrent(next.relayNode);
           return next.exitNode;
@@ -346,15 +259,13 @@ class CascadeRelayResolver {
     RoutingSnapshot? routing,
     int? tunMtu,
     bool? killSwitchEnabled,
-    TunnelCore? core,
   }) async {
-    final selectedCore = core ?? TunnelCoreSelector.current;
     final currentRelay = _currentRelayNode;
     if (currentRelay == null) return false;
 
     markFailed(currentRelay);
     if (isMock) {
-      final nextRelay = nextBackupRelay(core: selectedCore);
+      final nextRelay = nextBackupRelay();
       if (nextRelay == null) return false;
       setCurrent(nextRelay);
       return true;
@@ -364,7 +275,6 @@ class CascadeRelayResolver {
     while (true) {
       final plan = buildBackupPlan(
         exitNode: exitNode,
-        core: selectedCore,
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
@@ -374,10 +284,7 @@ class CascadeRelayResolver {
       try {
         await channel.reloadConfig(
           plan.configJson,
-          coreName: plan.core.name,
           killSwitchEnabled: killSwitchEnabled,
-          includePackages: plan.appFilters.includePackages,
-          excludePackages: plan.appFilters.excludePackages,
         );
         setCurrent(plan.relayNode);
         return true;

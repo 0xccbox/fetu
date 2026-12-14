@@ -44,9 +44,9 @@ void main() {
     );
   });
 
-  test('разрешено: маршрутизатор и сами генераторы', () async {
+  test('разрешено: композер и сами генераторы', () async {
     write(
-      'features/connection/services/tunnel_config_router.dart',
+      'features/connection/services/tunnel_config_composer.dart',
       "import 'singbox_config_generator.dart';\n",
     );
     write(
@@ -103,7 +103,7 @@ void main() {
           '}\n',
     );
     write(
-      'features/connection/services/shoes/shoes_config_generator.dart',
+      'features/connection/services/other_service.dart',
       "import 'package:x/singbox_like.dart';\n",
     );
 

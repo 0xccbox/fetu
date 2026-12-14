@@ -313,9 +313,6 @@ class _RejectReloadAndHoldChannel extends _RejectKillSwitchHoldChannel {
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
-    String coreName = VpnMethodChannel.defaultCoreName,
-    List<String> includePackages = const <String>[],
-    List<String> excludePackages = const <String>[],
   }) async =>
       throw const VpnChannelException('reload failed', code: 'RELOAD_FAILED');
 }

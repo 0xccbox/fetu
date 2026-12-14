@@ -72,12 +72,6 @@ class DiagnosticsTelemetrySection extends StatelessWidget {
         label: l10n.telemetryTunnelMode,
         value: DiagnosticReportFormatter.coreLabel(l10n, snapshot),
       ),
-      if (DiagnosticReportFormatter.coreJournalLabel(snapshot)
-          case final coreChoices?)
-        TelemetryTile(
-          label: l10n.telemetryCoreChoices,
-          value: coreChoices,
-        ),
       if (metrics != null) ...[
         TelemetryTile(
           label: l10n.telemetryLatency,

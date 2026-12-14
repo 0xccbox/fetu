@@ -11,7 +11,7 @@ void main() {
     await tester.pumpWidget(
       _host(
         RoutingErrorBanner(
-          message: AppLocalizationsRu().splitErrorRulesAfterReconnect,
+          message: AppLocalizationsRu().splitErrorRulesUnsupportedByCore,
           isNotice: true,
         ),
       ),
@@ -20,7 +20,7 @@ void main() {
     expect(find.byIcon(Icons.info_outline), findsOneWidget);
     expect(find.byIcon(Icons.error_outline), findsNothing);
     expect(
-      find.text(AppLocalizationsRu().splitErrorRulesAfterReconnect),
+      find.text(AppLocalizationsRu().splitErrorRulesUnsupportedByCore),
       findsOneWidget,
     );
   });

@@ -12,13 +12,8 @@ import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
-import '../models/tun_app_filters.dart';
-import '../models/tunnel_core.dart';
 import 'cascade_relay_resolver.dart';
 import 'tunnel_config_composer.dart';
-import 'tunnel_config_router.dart';
-import 'tunnel_core_selector.dart';
-import 'tunnel_reload_with_filters.dart';
 
 /// Результат успешного live-переключения.
 typedef LiveSwitchResult = ({
@@ -80,9 +75,7 @@ class TunnelLiveSwitcher {
     required List<ServerNode> previousRelays,
     required ServerNode? previousRelay,
     bool? killSwitchEnabled,
-    TunnelCore? core,
   }) async {
-    final selectedCore = core ?? TunnelCoreSelector.current;
     final ordered = List<ServerNode>.unmodifiable(candidates);
     if (isMock || channel == null) {
       return (node: target, candidates: ordered);
@@ -92,18 +85,15 @@ class TunnelLiveSwitcher {
     try {
       final plan = relayResolver.buildInitialPlan(
         exitCandidates: ordered,
-        core: selectedCore,
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
         tunMtu: tunMtu,
       );
       reloadAttempted = true;
-      await channel.reloadWithFilters(
+      await channel.reloadConfig(
         plan.configJson,
-        coreName: plan.core.name,
         killSwitchEnabled: killSwitchEnabled,
-        appFilters: plan.appFilters,
       );
       relayResolver.setCurrent(plan.relayNode);
       return (node: plan.exitNode, candidates: ordered);
@@ -118,7 +108,6 @@ class TunnelLiveSwitcher {
         channel: channel,
         relayResolver: relayResolver,
         previousNode: previousNode,
-        core: selectedCore,
         previousRelays: previousRelays,
         previousRelay: previousRelay,
         splitRules: splitRules,
@@ -147,13 +136,10 @@ class TunnelLiveSwitcher {
     required int? tunMtu,
     bool forceReload = false,
     bool? killSwitchEnabled,
-    TunnelCore? core,
   }) async {
-    final selectedCore = core ?? TunnelCoreSelector.current;
     final target = _resolveTarget(
       protocol: protocol,
       candidates: candidates,
-      core: selectedCore,
     );
     if (target == null) {
       throw LiveSwitchFailure(
@@ -181,7 +167,6 @@ class TunnelLiveSwitcher {
     try {
       final config = _generateConfig(
         target,
-        core: selectedCore,
         relayNode: currentRelay,
         splitRules: splitRules,
         ruleSets: ruleSets,
@@ -189,11 +174,9 @@ class TunnelLiveSwitcher {
         tunMtu: tunMtu,
       );
       reloadAttempted = true;
-      await channel.reloadWithFilters(
+      await channel.reloadConfig(
         config,
-        coreName: selectedCore.name,
         killSwitchEnabled: killSwitchEnabled,
-        appFilters: _appFilters(selectedCore, routing, splitRules),
       );
     } catch (error) {
       if (!reloadAttempted) {
@@ -201,19 +184,16 @@ class TunnelLiveSwitcher {
       }
       var rolledBack = false;
       try {
-        await channel.reloadWithFilters(
+        await channel.reloadConfig(
           _generateConfig(
             current,
-            core: selectedCore,
             relayNode: currentRelay,
             splitRules: splitRules,
             ruleSets: ruleSets,
             routing: routing,
             tunMtu: tunMtu,
           ),
-          coreName: selectedCore.name,
           killSwitchEnabled: killSwitchEnabled,
-          appFilters: _appFilters(selectedCore, routing, splitRules),
         );
         rolledBack = true;
       } catch (_) {
@@ -235,13 +215,11 @@ class TunnelLiveSwitcher {
     required RoutingSnapshot? routing,
     required int? tunMtu,
     bool? killSwitchEnabled,
-    TunnelCore? core,
   }) =>
       relayResolver.switchToBackupRelay(
         channel: channel,
         isMock: isMock,
         exitNode: exitNode,
-        core: core,
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
@@ -260,13 +238,9 @@ class TunnelLiveSwitcher {
   static ServerNode? _resolveTarget({
     required ProtocolType? protocol,
     required List<ServerNode> candidates,
-    required TunnelCore core,
   }) {
-    final supported = candidates
-        .where(
-          (candidate) => TunnelConfigRouter.canGenerate(candidate, core: core),
-        )
-        .toList();
+    final supported =
+        candidates.where(TunnelConfigComposer.canGenerate).toList();
     if (supported.isEmpty) return null;
 
     if (protocol != null) {
@@ -285,7 +259,6 @@ class TunnelLiveSwitcher {
     required VpnMethodChannel channel,
     required CascadeRelayResolver relayResolver,
     required ServerNode? previousNode,
-    required TunnelCore core,
     required List<ServerNode> previousRelays,
     required ServerNode? previousRelay,
     required List<SplitRule> splitRules,
@@ -299,19 +272,16 @@ class TunnelLiveSwitcher {
     final node = previousNode;
     if (node == null) return false;
     try {
-      await channel.reloadWithFilters(
+      await channel.reloadConfig(
         _generateConfig(
           node,
-          core: core,
           relayNode: previousRelay,
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,
           tunMtu: tunMtu,
         ),
-        coreName: core.name,
         killSwitchEnabled: killSwitchEnabled,
-        appFilters: _appFilters(core, routing, splitRules),
       );
       return true;
     } catch (_) {
@@ -361,7 +331,6 @@ class TunnelLiveSwitcher {
       );
     }
 
-    final core = config.core;
     final configJson = config.generate(
       target,
       relayNode: nextRelay,
@@ -376,11 +345,9 @@ class TunnelLiveSwitcher {
       );
     }
 
-    await channel.reloadWithFilters(
+    await channel.reloadConfig(
       configJson,
-      coreName: core.name,
       killSwitchEnabled: killSwitchEnabled,
-      appFilters: config.appFilters,
     );
     config.markApplied(configJson);
     return (
@@ -408,7 +375,6 @@ class TunnelLiveSwitcher {
   }) async {
     if (isMock || node == null || channel == null) return false;
     config.sync();
-    final core = config.core;
     final configJson = config.generate(
       node,
       relayNode: relayNode,
@@ -418,11 +384,9 @@ class TunnelLiveSwitcher {
       if (resetConnectionsOnUnchanged) {
         final resetOk = await channel.resetConnections();
         if (!resetOk) {
-          await channel.reloadWithFilters(
+          await channel.reloadConfig(
             configJson,
-            coreName: core.name,
             killSwitchEnabled: killSwitchEnabled,
-            appFilters: config.appFilters,
           );
           config.markApplied(configJson);
           return true;
@@ -430,11 +394,9 @@ class TunnelLiveSwitcher {
       }
       return false;
     }
-    await channel.reloadWithFilters(
+    await channel.reloadConfig(
       configJson,
-      coreName: core.name,
       killSwitchEnabled: killSwitchEnabled,
-      appFilters: config.appFilters,
     );
     config.markApplied(configJson);
     return true;
@@ -460,33 +422,18 @@ class TunnelLiveSwitcher {
 
   static String _generateConfig(
     ServerNode node, {
-    required TunnelCore core,
     required ServerNode? relayNode,
     required List<SplitRule> splitRules,
     required List<LocalRuleSetRef> ruleSets,
     required RoutingSnapshot? routing,
     required int? tunMtu,
   }) =>
-      TunnelConfigRouter.generate(
+      TunnelConfigComposer.generateConfig(
         node,
-        core: core,
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
         relayNode: relayNode,
         tunMtu: tunMtu,
-      );
-
-  /// Фильтры приложений для reload на ядре [core] (в YAML shoes их нет —
-  /// применяет ОС, поэтому фильтры идут отдельно от конфига).
-  static TunAppFilters _appFilters(
-    TunnelCore core,
-    RoutingSnapshot? routing,
-    List<SplitRule> splitRules,
-  ) =>
-      TunnelConfigRouter.appFilters(
-        core: core,
-        routing: routing,
-        splitRules: splitRules,
       );
 }

@@ -10,7 +10,6 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../constants/protocol_constants.dart';
@@ -25,12 +24,9 @@ export 'vpn_lockdown_state.dart';
 /// Использует единственный канал 'com.fetu.app/method_channel' для всех операций.
 /// Регистрирует обработчик нативных событий через setMethodCallHandler.
 ///
-/// Получает конфигурацию и её ядро от сервиса подключения.
+/// Получает JSON-конфигурацию единого ядра sing-box.
 class VpnMethodChannel {
   static const _channel = MethodChannel('com.fetu.app/method_channel');
-
-  /// Имя ядра по умолчанию — sing-box.
-  static const String defaultCoreName = 'singBox';
 
   /// Stream контроллер для событий статуса VPN.
   final _statusController = StreamController<NativeVpnStatus>.broadcast();
@@ -126,12 +122,7 @@ class VpnMethodChannel {
     }
   }
 
-  /// Подключается к VPN с указанной конфигурацией ядра.
-  ///
-  /// [configJson] — JSON-строка sing-box (по умолчанию) или YAML-строка
-  /// ядра [coreName]. [includePackages]/[excludePackages] — фильтры
-  /// приложений Android для ядра shoes (их применяет ОС); для sing-box
-  /// не передаются.
+  /// Подключается к VPN с указанной JSON-конфигурацией sing-box.
   ///
   /// Ответ может включать ожидание системного диалога VPN-разрешения;
   /// таймаут страхует от потерянного результата диалога (иначе операция
@@ -141,19 +132,13 @@ class VpnMethodChannel {
   Future<void> connect(
     String configJson, {
     bool? killSwitchEnabled,
-    String coreName = defaultCoreName,
-    List<String> includePackages = const <String>[],
-    List<String> excludePackages = const <String>[],
   }) async {
     try {
-      _validateConfig(configJson, coreName);
+      _validateConfig(configJson);
 
       await _channel.invokeMethod<void>('connect', {
         'config': configJson,
-        'core': coreName,
         if (killSwitchEnabled != null) 'killSwitch': killSwitchEnabled,
-        if (includePackages.isNotEmpty) 'includePackages': includePackages,
-        if (excludePackages.isNotEmpty) 'excludePackages': excludePackages,
       }).timeout(ProtocolConstants.nativeConnectTimeout);
     } on TimeoutException {
       throw const VpnChannelException(
@@ -169,11 +154,8 @@ class VpnMethodChannel {
     }
   }
 
-  /// Проверяет конфиг до отправки: JSON — только для sing-box.
-  ///
-  /// У другого ядра свой формат (YAML), его проверяет само ядро.
-  static void _validateConfig(String config, String coreName) {
-    if (coreName != defaultCoreName) return;
+  /// Проверяет JSON-конфигурацию sing-box до отправки.
+  static void _validateConfig(String config) {
     try {
       jsonDecode(config);
     } on FormatException catch (e) {
@@ -211,27 +193,18 @@ class VpnMethodChannel {
   /// по реальному результату reload.
   ///
   /// [configJson] — JSON-строка с полной конфигурацией sing-box.
-  /// [includePackages]/[excludePackages] — фильтры приложений Android для
-  /// ядра shoes; передаются при каждом reload, чтобы смена правил «по
-  /// приложениям» переустанавливала TUN с новыми фильтрами.
   ///
   /// Throws: [VpnChannelException] если перезагрузка не удалась.
   Future<void> reloadConfig(
     String configJson, {
     bool? killSwitchEnabled,
-    String coreName = defaultCoreName,
-    List<String> includePackages = const <String>[],
-    List<String> excludePackages = const <String>[],
   }) async {
     try {
-      _validateConfig(configJson, coreName);
+      _validateConfig(configJson);
 
       await _channel.invokeMethod<void>('reloadConfig', {
         'config': configJson,
-        'core': coreName,
         if (killSwitchEnabled != null) 'killSwitch': killSwitchEnabled,
-        if (includePackages.isNotEmpty) 'includePackages': includePackages,
-        if (excludePackages.isNotEmpty) 'excludePackages': excludePackages,
       }).timeout(ProtocolConstants.liveReloadTimeout);
     } on TimeoutException {
       throw const VpnChannelException(
@@ -244,37 +217,6 @@ class VpnMethodChannel {
         code: e.code,
         details: e.details,
       );
-    }
-  }
-
-  /// Проверяет наличие второго ядра для архитектуры устройства.
-  ///
-  /// `null` — узнать не удалось (сбой канала, нет ответа за
-  /// [ProtocolConstants.coreAvailabilityTimeout]). Это не «ядра нет»:
-  /// вызывающий код обязан повторить проверку, а не прятать выбор молча.
-  static Future<bool?> isTunnelCoreAvailable(String coreName) async {
-    try {
-      return await _channel.invokeMethod<bool>('isTunnelCoreAvailable', {
-        'core': coreName,
-      }).timeout(ProtocolConstants.coreAvailabilityTimeout);
-    } on PlatformException {
-      return null;
-    } on MissingPluginException {
-      return null;
-    } on TimeoutException {
-      return null;
-    }
-  }
-
-  /// Возвращает ядро живой или восстанавливаемой сессии Android.
-  Future<String?> getActiveTunnelCore() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
-    try {
-      return await _channel.invokeMethod<String>('getActiveTunnelCore');
-    } on MissingPluginException {
-      return null;
-    } on PlatformException {
-      return null;
     }
   }
 

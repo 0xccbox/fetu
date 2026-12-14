@@ -8,34 +8,19 @@ import 'package:flutter/foundation.dart';
 /// Честный ответ на вопрос «переживает ли защита убийство приложения».
 ///
 /// Сама блокировка включается только пользователем в настройках Android —
-/// приложение читает статус, открывает нужный экран и предупреждает о
-/// конфликте с правилами «приложение напрямую».
+/// приложение читает статус и открывает нужный экран.
 class SystemLockdownController extends ChangeNotifier {
   /// Создаёт контроллер.
-  ///
-  /// [appBypassConflict] — конфликтуют ли правила «приложение напрямую»
-  /// с системной блокировкой на текущем ядре туннеля.
-  SystemLockdownController({
-    VpnMethodChannel? channel,
-    bool Function()? appBypassConflict,
-  })  : _channel = channel ?? defaultVpnChannel(),
-        _appBypassConflict = appBypassConflict ?? (() => false);
+  SystemLockdownController({VpnMethodChannel? channel})
+      : _channel = channel ?? defaultVpnChannel();
 
   final VpnMethodChannel? _channel;
-  final bool Function() _appBypassConflict;
 
   VpnLockdownState? _state;
 
   /// Последний прочитанный статус; `null` — платформа без такого понятия
   /// (настольные ОС) или статус ещё не читался ([refresh]).
   VpnLockdownState? get state => _state;
-
-  /// Конфликтует ли блокировка с правилами «приложение напрямую».
-  ///
-  /// На ядре shoes такие правила применяет ОС (приложение идёт мимо VPN),
-  /// и под блокировкой эти приложения теряют интернет; у sing-box правила
-  /// живут внутри туннеля и конфликтуют меньше.
-  bool get breaksAppBypass => _appBypassConflict();
 
   /// Перечитывает статус блокировки (меняется только в настройках Android).
   Future<void> refresh() async {

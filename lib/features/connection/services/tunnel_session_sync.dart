@@ -19,7 +19,6 @@ class TunnelSessionSync {
     required ConnectionState Function() currentState,
     required TunnelSessionRecord? Function() snapshotProvider,
     required Future<bool> Function() restoreSession,
-    void Function(String?)? restoreCore,
     required void Function(ConnectionState next) setState,
     required void Function(ConnectionState next) handleNativeState,
     required void Function() engageKillSwitch,
@@ -29,7 +28,6 @@ class TunnelSessionSync {
         _currentState = currentState,
         _snapshotProvider = snapshotProvider,
         _restoreSession = restoreSession,
-        _restoreCore = restoreCore,
         _setState = setState,
         _handleNativeState = handleNativeState,
         _engageKillSwitch = engageKillSwitch,
@@ -40,7 +38,6 @@ class TunnelSessionSync {
   final ConnectionState Function() _currentState;
   final TunnelSessionRecord? Function() _snapshotProvider;
   final Future<bool> Function() _restoreSession;
-  final void Function(String?)? _restoreCore;
   final void Function(ConnectionState next) _setState;
   final void Function(ConnectionState next) _handleNativeState;
   final void Function() _engageKillSwitch;
@@ -53,8 +50,7 @@ class TunnelSessionSync {
     try {
       final status = await channel.getStatus();
       if (_stateGeneration() != startGen ||
-          _currentState() != ConnectionState.disconnected ||
-          !await _syncCore(channel, status, startGen)) {
+          _currentState() != ConnectionState.disconnected) {
         final current = _currentState();
         if (current == ConnectionState.connected ||
             current == ConnectionState.connecting) {
@@ -92,7 +88,7 @@ class TunnelSessionSync {
     final startGen = _stateGeneration();
     try {
       final status = await channel.getStatus();
-      if (!await _syncCore(channel, status, startGen)) return false;
+      if (_stateGeneration() != startGen) return false;
       final mapped = ConnectionNativeEvents.mapNativeStatus(status);
       if (mapped == _currentState()) {
         if ((mapped == ConnectionState.connected ||
@@ -142,24 +138,6 @@ class TunnelSessionSync {
     } catch (_) {
       return false;
     }
-  }
-
-  Future<bool> _syncCore(
-    VpnMethodChannel channel,
-    NativeVpnStatus status,
-    int generation,
-  ) async {
-    if (_stateGeneration() != generation) return false;
-    final restore = _restoreCore;
-    if (restore != null &&
-        (status == NativeVpnStatus.connecting ||
-            status == NativeVpnStatus.connected ||
-            status == NativeVpnStatus.error)) {
-      final core = await channel.getActiveTunnelCore();
-      if (_stateGeneration() != generation) return false;
-      restore(core);
-    }
-    return true;
   }
 
   Future<bool> _tryRestoreKillSwitchHold(

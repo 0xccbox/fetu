@@ -1,11 +1,13 @@
-/// Интеграция app-правил Split Tunneling с ядром shoes: правило «по
-/// приложениям» должно дойти до туннеля как фильтр `VpnService.Builder`
-/// (exclude/include) и пережить перезапуск приложения через хранилище.
+/// Интеграция app-правил Split Tunneling с единым ядром sing-box: правила «по
+/// приложениям» должны попадать в JSON route.rules через reload и переживать
+/// перезапуск приложения в хранилище.
 library;
+
+import 'dart:convert';
 
 import 'package:fetu/core/constants/split_tunnel_constants.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
-import 'package:fetu/features/connection/models/tunnel_core.dart';
+import 'package:fetu/features/connection/services/singbox_routing_builder.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/settings/models/strict_isolation_settings.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
@@ -35,16 +37,14 @@ void main() {
   late TestStorage storage;
   var strictIsolation = const StrictIsolationSettings();
 
-  /// Провайдер снимка как в продакшене (`ProviderRouting`): правила
-  /// контроллера + политика строгой изоляции поверх них.
   setUp(() async {
+    SingBoxRoutingBuilder.isAndroidOverrideForTesting = true;
     channel = MockVpnMethodChannel();
     storage = TestStorage();
     strictIsolation = const StrictIsolationSettings();
     service = VpnConnectionService(
       mode: VpnServiceMode.real,
       channel: channel,
-      selectCore: () => TunnelCore.shoes,
       routingSnapshotProvider: () => IsolationPolicyResolver.apply(
         split.buildRoutingSnapshot(),
         strictIsolation,
@@ -59,37 +59,44 @@ void main() {
   });
 
   tearDown(() {
+    SingBoxRoutingBuilder.isAndroidOverrideForTesting = null;
     service.dispose();
     channel.dispose();
     split.dispose();
   });
 
-  test(
-      'Direct-правило приложения при живом shoes уходит exclude-фильтром в reload и сохраняется',
+  List<Map<String, dynamic>> routeRules() {
+    final decoded = jsonDecode(channel.currentConfig!) as Map<String, dynamic>;
+    final route = decoded['route'] as Map<String, dynamic>;
+    return (route['rules'] as List<dynamic>).cast<Map<String, dynamic>>();
+  }
+
+  test('Direct-правило приложения уходит в route.rules sing-box и сохраняется',
       () async {
     await service.connect(_node);
     await pumpEventQueue();
-
-    expect(channel.currentCore, 'shoes');
-    expect(channel.lastExcludePackages, isEmpty);
     expect(channel.reloadCalls, 0);
 
     final ok = await split.setAppRule('com.android.chrome', RuleAction.direct);
     expect(ok, isTrue);
     await pumpEventQueue();
 
-    // YAML от app-правил не меняется, но reload обязан произойти и донести
-    // фильтр до ОС (`VpnService.Builder.addDisallowedApplication`).
     expect(channel.reloadCalls, 1);
-    expect(channel.lastExcludePackages, ['com.android.chrome']);
-    expect(channel.lastIncludePackages, isEmpty);
+    expect(
+      routeRules().any(
+        (rule) =>
+            rule['outbound'] == 'direct' &&
+            rule['package_name'] is List &&
+            (rule['package_name'] as List).contains('com.android.chrome'),
+      ),
+      isTrue,
+    );
 
-    // Правило переживает перезапуск приложения.
     final persisted = await storage.read(key: SplitTunnelConstants.storageKey);
     expect(persisted, contains('com.android.chrome'));
   });
 
-  test('Proxy-правило в selective становится единственным include-фильтром',
+  test('Proxy-правило в selective попадает в route.rules sing-box с proxy',
       () async {
     await split.setRoutingMode(RoutingMode.selective);
     expect(
@@ -100,27 +107,18 @@ void main() {
     await service.connect(_node);
     await pumpEventQueue();
 
-    expect(channel.lastIncludePackages, ['com.example.chat']);
-    expect(channel.lastExcludePackages, isEmpty);
-  });
-
-  test(
-      'Direct-правило в selective не создаёт фильтр (прямой — действие по умолчанию)',
-      () async {
-    await split.setRoutingMode(RoutingMode.selective);
     expect(
-      await split.setAppRule('com.android.chrome', RuleAction.direct),
+      routeRules().any(
+        (rule) =>
+            rule['outbound'] == 'proxy' &&
+            rule['package_name'] is List &&
+            (rule['package_name'] as List).contains('com.example.chat'),
+      ),
       isTrue,
     );
-
-    await service.connect(_node);
-    await pumpEventQueue();
-
-    expect(channel.lastIncludePackages, isEmpty);
-    expect(channel.lastExcludePackages, isEmpty);
   });
 
-  test('строгая изоляция убирает прямые app-правила из фильтров', () async {
+  test('строгая изоляция убирает прямые app-правила из route.rules', () async {
     expect(
       await split.setAppRule('com.android.chrome', RuleAction.direct),
       isTrue,
@@ -130,7 +128,13 @@ void main() {
     await service.connect(_node);
     await pumpEventQueue();
 
-    expect(channel.lastIncludePackages, isEmpty);
-    expect(channel.lastExcludePackages, isEmpty);
+    expect(
+      routeRules().any(
+        (rule) =>
+            rule['package_name'] is List &&
+            (rule['package_name'] as List).contains('com.android.chrome'),
+      ),
+      isFalse,
+    );
   });
 }
