@@ -1,0 +1,175 @@
+/// Разбор URI-ссылок `wireguard://`, `wg://`, `awg://` и `amneziawg://`.
+library;
+
+import '../models/subscription_node.dart';
+import 'uri_extra_protocol_parsers.dart';
+import 'uri_node_merger.dart';
+import 'uri_parse_utils.dart';
+
+/// Разбор WireGuard и AmneziaWG 2.0 / 3.x URI-ссылок с поддержкой AWG CPS и диапазонов.
+class UriWireGuardParser {
+  const UriWireGuardParser._();
+
+  static const int _wireGuardPriority = 2;
+  static const int _amneziaWgPriority = 1;
+  static const int _defaultPort = 51820;
+  static const int _keyLength = 44;
+
+  static const List<String> _intKeys = [
+    'jc',
+    'jmin',
+    'jmax',
+    's1',
+    's2',
+    's3',
+    's4',
+    'listen_port',
+    'workers',
+  ];
+
+  static const List<String> _rangeKeys = [
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'content_padding_addition',
+    'rekey_after_time',
+    'rekey_timeout',
+    'reject_after_time',
+    'keepalive_timeout',
+    'max_handshake_attempts',
+  ];
+
+  static const List<String> _stringKeys = [
+    'i1',
+    'i2',
+    'i3',
+    'i4',
+    'i5',
+    'id',
+    'ip',
+    'ib',
+  ];
+
+  static const List<String> _boolKeys = [
+    'random_trailers',
+    'disable_cookies',
+  ];
+
+  /// Разбирает `wireguard://`, `wg://`, `awg://` и `amneziawg://` в [SubscriptionNode].
+  static SubscriptionNode? parse(String line) {
+    final lower = line.toLowerCase();
+    final isExplicitAwg =
+        lower.startsWith('awg://') || lower.startsWith('amneziawg://');
+    final schemeEnd = line.indexOf('://');
+    if (schemeEnd <= 0) return null;
+    var body = line.substring(schemeEnd + 3);
+    var fragment = '';
+    final hashIdx = body.indexOf('#');
+    if (hashIdx >= 0) {
+      fragment = UriParseUtils.safeDecode(body.substring(hashIdx + 1)).trim();
+      body = body.substring(0, hashIdx);
+    }
+    var query = '';
+    final queryIdx = body.indexOf('?');
+    if (queryIdx >= 0) {
+      query = body.substring(queryIdx + 1);
+      body = body.substring(0, queryIdx);
+    }
+    final at = body.lastIndexOf('@');
+    if (at <= 0) return null;
+
+    final privateKey = _fixKey(UriParseUtils.safeDecode(body.substring(0, at)));
+    var hostPort = body.substring(at + 1);
+    if (hostPort.endsWith('/')) {
+      hostPort = hostPort.substring(0, hostPort.length - 1);
+    }
+    final parsed = hostPort.contains(':')
+        ? UriParseUtils.splitHostPort(hostPort)
+        : (UriParseUtils.normalizeHost(hostPort), _defaultPort);
+    if (parsed == null || parsed.$1.isEmpty) return null;
+
+    final p = UriExtraProtocolParsers.parseQuery(query);
+    final publicKey = _fixKey(
+      p['publickey'] ?? p['public_key'] ?? p['peer_public_key'] ?? '',
+    );
+    if (!_looksLikeKey(privateKey) || !_looksLikeKey(publicKey)) return null;
+
+    final psk = _fixKey(
+      p['presharedkey'] ?? p['psk'] ?? p['pre_shared_key'] ?? '',
+    );
+    final addresses = [
+      for (final item in _splitList(p['address'] ?? p['ip_address'] ?? ''))
+        _withPrefix(item),
+    ];
+    final reserved = [
+      for (final item in _splitList(p['reserved'] ?? ''))
+        if (int.tryParse(item) case final value?) value,
+    ];
+    final mtu = int.tryParse(p['mtu'] ?? '');
+
+    final awgCredentials = <String, dynamic>{};
+    for (final key in _intKeys) {
+      final parsedInt = int.tryParse((p[key] ?? '').trim());
+      if (parsedInt != null && parsedInt > 0) awgCredentials[key] = parsedInt;
+    }
+    for (final key in _rangeKeys) {
+      final raw = (p[key] ?? '').trim();
+      if (raw.isNotEmpty) {
+        awgCredentials[key] = int.tryParse(raw) ?? raw;
+      }
+    }
+    for (final key in _stringKeys) {
+      final raw = (p[key] ?? '').trim();
+      if (raw.isNotEmpty) awgCredentials[key] = raw;
+    }
+    final hpk = _fixKey(p['header_protection_key'] ?? p['hpk'] ?? '');
+    if (hpk.isNotEmpty) awgCredentials['header_protection_key'] = hpk;
+    for (final key in _boolKeys) {
+      if (UriParseUtils.isTruthyFlag(p[key])) awgCredentials[key] = true;
+    }
+    final keepalive =
+        (p['persistent_keepalive_interval'] ?? p['keepalive'] ?? '').trim();
+
+    final hasAwgParams = awgCredentials.keys.any(
+      (k) => k != 'listen_port' && k != 'workers',
+    );
+    final type = (isExplicitAwg || hasAwgParams) ? 'amneziawg' : 'wireguard';
+    final host = parsed.$1;
+    final port = parsed.$2;
+    final name = UriNodeMerger.cleanNodeName(fragment);
+    return UriNodeMerger.buildSingleProtocolNode(
+      name: name.isEmpty ? '$host:$port' : name,
+      host: host,
+      type: type,
+      port: port,
+      priority: type == 'amneziawg' ? _amneziaWgPriority : _wireGuardPriority,
+      credentials: {
+        'private_key': privateKey,
+        'peer_public_key': publicKey,
+        if (psk.isNotEmpty) 'pre_shared_key': psk,
+        if (addresses.isNotEmpty) 'local_address': addresses,
+        if (reserved.length == 3) 'reserved': reserved,
+        if (mtu != null && mtu > 0) 'mtu': mtu,
+        if (keepalive.isNotEmpty)
+          'persistent_keepalive_interval': int.tryParse(keepalive) ?? keepalive,
+        ...awgCredentials,
+      },
+    );
+  }
+
+  static List<String> _splitList(String value) => [
+        for (final item in value.split(','))
+          if (item.trim().isNotEmpty) item.trim(),
+      ];
+
+  static String _withPrefix(String address) {
+    if (address.contains('/')) return address;
+    return address.contains(':') ? '$address/128' : '$address/32';
+  }
+
+  static String _fixKey(String key) => key.trim().replaceAll(' ', '+');
+
+  static bool _looksLikeKey(String key) =>
+      key.length == _keyLength && key.endsWith('=');
+}

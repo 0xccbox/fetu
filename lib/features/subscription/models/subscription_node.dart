@@ -277,6 +277,10 @@ class SubscriptionNode {
           final isRawTcp = rawTransport == null ||
               rawTransport == 'tcp' ||
               rawTransport == 'raw';
+          final encryption =
+              ProtocolValueNormalizer.nonEmptyString(c['encryption']);
+          final hasEncryption =
+              encryption != null && encryption.toLowerCase() != 'none';
           final explicitFp = ProtocolValueNormalizer.nonEmptyString(
             c['utls_fingerprint'] ?? c['fp'],
           );
@@ -291,30 +295,41 @@ class SubscriptionNode {
               ? (rawFlow != null && rawFlow.toLowerCase() != 'none'
                   ? rawFlow
                   : '')
-              : (protocol.reality.isNotEmpty ? 'xtls-rprx-vision' : null);
+              : (protocol.reality.isNotEmpty && isRawTcp
+                  ? 'xtls-rprx-vision'
+                  : null);
           final sni = ProtocolValueNormalizer.nonEmptyString(
             protocol.reality['server_name'] ??
                 c['tls_sni'] ??
                 c['sni'] ??
                 c['server_name'],
           );
+          final fragmentDelay = ProtocolValueNormalizer.duration(
+            c['fragment_fallback_delay'] ?? c['tls_fragment_fallback_delay'],
+          );
+          final recordFragment =
+              c['tls_record_fragment'] ?? c['record_fragment'];
           return <String, dynamic>{
             'port': protocol.port,
             'uuid': ProtocolValueNormalizer.nonEmptyString(c['uuid']) ?? '',
-            if (isRawTcp && effectiveFlow != null) 'flow': effectiveFlow,
+            if (hasEncryption) 'encryption': encryption,
+            if ((isRawTcp || hasEncryption) && effectiveFlow != null)
+              'flow': effectiveFlow,
             if (!isRawTcp) 'transport': c['transport'],
-            if (c['path'] != null) 'path': c['path'],
-            if (c['host'] != null) 'host': c['host'],
-            if (c['service_name'] != null) 'service_name': c['service_name'],
+            for (final key in ExtraProtocolConfig.transportExtraKeys)
+              if (c[key] case final val?) key: val,
             if (protocol.reality.isNotEmpty) 'reality': protocol.reality,
             if (sni != null) 'tls_sni': sni,
             if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
               'tls_insecure': ins,
             if (c['alpn'] case final alpn?) 'alpn': alpn,
             if (c['tls_fragment'] == true ||
+                c['fragment'] == true ||
                 (obfs['sni_fragmentation'] is Map &&
                     (obfs['sni_fragmentation'] as Map)['enabled'] == true))
               'tls_fragment': true,
+            if (fragmentDelay != null) 'fragment_fallback_delay': fragmentDelay,
+            if (recordFragment is bool) 'tls_record_fragment': recordFragment,
             if (fingerprint != null) 'utls_fingerprint': fingerprint,
           };
         }(),
@@ -365,12 +380,20 @@ class SubscriptionNode {
             'local_address': addr,
           if (c['mtu'] case final mtu?) 'mtu': mtu,
           if (c['reserved'] case final res?) 'reserved': res,
+          if (c['persistent_keepalive_interval'] ?? c['keepalive']
+              case final keepalive?)
+            'persistent_keepalive_interval': keepalive,
           for (final awgKey in const [
+            'listen_port',
+            'udp_timeout',
+            'workers',
             'jc',
             'jmin',
             'jmax',
             's1',
             's2',
+            's3',
+            's4',
             'h1',
             'h2',
             'h3',
@@ -380,6 +403,18 @@ class SubscriptionNode {
             'i3',
             'i4',
             'i5',
+            'id',
+            'ip',
+            'ib',
+            'header_protection_key',
+            'content_padding_addition',
+            'rekey_after_time',
+            'rekey_timeout',
+            'reject_after_time',
+            'keepalive_timeout',
+            'max_handshake_attempts',
+            'random_trailers',
+            'disable_cookies',
           ])
             if (c[awgKey] case final val?) awgKey: val,
         },
@@ -387,10 +422,30 @@ class SubscriptionNode {
           'port': protocol.port,
           if (c['username'] != null) 'username': c['username'],
           if (c['password'] != null) 'password': c['password'],
+          if (c['insecure_concurrency'] != null)
+            'insecure_concurrency': c['insecure_concurrency'],
+          if (c['quic'] != null) 'quic': c['quic'],
+          if (c['quic_congestion_control'] != null)
+            'quic_congestion_control': c['quic_congestion_control'],
           if (c['tls_sni'] ?? c['sni'] ?? c['server_name'] case final sni?)
             'tls_sni': sni,
           if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
             'tls_insecure': ins,
+          if (ProtocolValueNormalizer.nonEmptyString(
+            c['utls_fingerprint'] ?? c['fp'],
+          )
+              case final fp?)
+            'utls_fingerprint': fp,
+          if (c['tls_fragment'] == true || c['fragment'] == true)
+            'tls_fragment': true,
+          if (ProtocolValueNormalizer.duration(
+            c['fragment_fallback_delay'] ?? c['tls_fragment_fallback_delay'],
+          )
+              case final delay?)
+            'fragment_fallback_delay': delay,
+          if ((c['tls_record_fragment'] ?? c['record_fragment'])
+              case final bool rf)
+            'tls_record_fragment': rf,
         },
     };
   }

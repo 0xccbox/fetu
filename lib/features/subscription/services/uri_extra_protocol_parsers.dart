@@ -10,13 +10,21 @@ import 'dart:convert';
 import '../models/subscription_node.dart';
 import 'uri_node_merger.dart';
 import 'uri_parse_utils.dart';
+import 'uri_wireguard_parser.dart';
 
-/// Разбор ссылок `vmess://`, `tuic://`, `wireguard://` и ShadowTLS-плагина `ss://`.
+/// Разбор ссылок `vmess://`, `tuic://`, `wireguard://`, `awg://` и ShadowTLS-плагина `ss://`.
 class UriExtraProtocolParsers {
   const UriExtraProtocolParsers._();
 
   /// Схемы, обрабатываемые этим парсером.
-  static const List<String> schemes = ['vmess', 'tuic', 'wireguard', 'wg'];
+  static const List<String> schemes = [
+    'vmess',
+    'tuic',
+    'wireguard',
+    'wg',
+    'amneziawg',
+    'awg',
+  ];
 
   /// Приоритеты в списке протоколов узла (меньше = раньше).
   static const int tuicPriority = 2;
@@ -26,10 +34,6 @@ class UriExtraProtocolParsers {
 
   /// Порты по умолчанию.
   static const int defaultTlsPort = 443;
-  static const int defaultWireGuardPort = 51820;
-
-  /// Длина WireGuard-ключа в Base64 (32 байта).
-  static const int wireGuardKeyLength = 44;
 
   /// Транспорты VMess, которые sing-box не поддерживает как клиент.
   static const Set<String> _unsupportedVmessNetworks = {'kcp', 'mkcp', 'quic'};
@@ -39,7 +43,10 @@ class UriExtraProtocolParsers {
     final lower = line.toLowerCase();
     if (lower.startsWith('vmess://')) return parseVmess(line);
     if (lower.startsWith('tuic://')) return parseTuic(line);
-    if (lower.startsWith('wireguard://') || lower.startsWith('wg://')) {
+    if (lower.startsWith('wireguard://') ||
+        lower.startsWith('wg://') ||
+        lower.startsWith('awg://') ||
+        lower.startsWith('amneziawg://')) {
       return parseWireGuard(line);
     }
     return null;
@@ -98,6 +105,8 @@ class UriExtraProtocolParsers {
       fingerprint: fp,
       alpn: alpn,
       insecure: _truthy(json['allowInsecure']) || _truthy(json['insecure']),
+      mode: '${json['mode'] ?? ''}'.trim(),
+      extra: json['extra'],
     );
   }
 
@@ -128,6 +137,8 @@ class UriExtraProtocolParsers {
       alpn: p['alpn'] ?? '',
       insecure: UriParseUtils.isTruthyFlag(p['allowInsecure']) ||
           UriParseUtils.isTruthyFlag(p['insecure']),
+      mode: (p['mode'] ?? '').trim(),
+      extra: _tryDecodeExtraJson(p['extra']),
     );
   }
 
@@ -146,10 +157,13 @@ class UriExtraProtocolParsers {
     required String fingerprint,
     required String alpn,
     required bool insecure,
+    String mode = '',
+    Object? extra,
   }) {
     final transport = switch (network) {
       'tcp' || 'raw' || '' || 'none' => null,
       'h2' => 'http',
+      'splithttp' => 'xhttp',
       _ => network,
     };
     final effectiveSni = sni.isNotEmpty
@@ -172,6 +186,8 @@ class UriExtraProtocolParsers {
           'path': path,
         if (transport == 'grpc' && path.isNotEmpty) 'service_name': path,
         if (hostHeader.isNotEmpty) 'host': hostHeader,
+        if (mode.isNotEmpty) 'mode': mode,
+        if (extra != null) 'extra': extra,
         'tls_enabled': tlsEnabled,
         if (effectiveSni.isNotEmpty) 'tls_sni': effectiveSni,
         if (alpnList.isNotEmpty) 'alpn': alpnList,
@@ -230,78 +246,11 @@ class UriExtraProtocolParsers {
     );
   }
 
-  // ------------------------------------------------------------ WireGuard --
+  // --------------------------------------------------- WireGuard / AWG 2/3 --
 
-  /// `wireguard://PRIVATE_KEY@host:port?publickey=...&address=...#name`.
-  ///
-  /// Разбор ручной: Base64-ключи могут содержать `/` и `+`, которые ломают
-  /// стандартный [Uri.parse].
-  static SubscriptionNode? parseWireGuard(String line) {
-    final schemeEnd = line.indexOf('://');
-    var body = line.substring(schemeEnd + 3);
-    var fragment = '';
-    final hashIdx = body.indexOf('#');
-    if (hashIdx >= 0) {
-      fragment = UriParseUtils.safeDecode(body.substring(hashIdx + 1)).trim();
-      body = body.substring(0, hashIdx);
-    }
-    var query = '';
-    final queryIdx = body.indexOf('?');
-    if (queryIdx >= 0) {
-      query = body.substring(queryIdx + 1);
-      body = body.substring(0, queryIdx);
-    }
-    final at = body.lastIndexOf('@');
-    if (at <= 0) return null;
-
-    final privateKey = _fixKey(UriParseUtils.safeDecode(body.substring(0, at)));
-    var hostPort = body.substring(at + 1);
-    if (hostPort.endsWith('/')) {
-      hostPort = hostPort.substring(0, hostPort.length - 1);
-    }
-    final parsed = hostPort.contains(':')
-        ? UriParseUtils.splitHostPort(hostPort)
-        : (UriParseUtils.normalizeHost(hostPort), defaultWireGuardPort);
-    if (parsed == null || parsed.$1.isEmpty) return null;
-
-    final p = parseQuery(query);
-    final publicKey = _fixKey(
-      p['publickey'] ?? p['public_key'] ?? p['peer_public_key'] ?? '',
-    );
-    if (!_looksLikeKey(privateKey) || !_looksLikeKey(publicKey)) return null;
-
-    final psk = _fixKey(
-      p['presharedkey'] ?? p['psk'] ?? p['pre_shared_key'] ?? '',
-    );
-    final addresses = [
-      for (final item in _splitList(p['address'] ?? p['ip'] ?? ''))
-        _withPrefix(item),
-    ];
-    final reserved = [
-      for (final item in _splitList(p['reserved'] ?? ''))
-        if (int.tryParse(item) case final value?) value,
-    ];
-    final mtu = int.tryParse(p['mtu'] ?? '');
-
-    final host = parsed.$1;
-    final port = parsed.$2;
-    final name = UriNodeMerger.cleanNodeName(fragment);
-    return UriNodeMerger.buildSingleProtocolNode(
-      name: name.isEmpty ? '$host:$port' : name,
-      host: host,
-      type: 'wireguard',
-      port: port,
-      priority: wireGuardPriority,
-      credentials: {
-        'private_key': privateKey,
-        'peer_public_key': publicKey,
-        if (psk.isNotEmpty) 'pre_shared_key': psk,
-        if (addresses.isNotEmpty) 'local_address': addresses,
-        if (reserved.length == 3) 'reserved': reserved,
-        if (mtu != null && mtu > 0) 'mtu': mtu,
-      },
-    );
-  }
+  /// `wireguard://` / `wg://` / `awg://` / `amneziawg://`.
+  static SubscriptionNode? parseWireGuard(String line) =>
+      UriWireGuardParser.parse(line);
 
   // ------------------------------------------------------------- ShadowTLS --
 
@@ -412,16 +361,16 @@ class UriExtraProtocolParsers {
           if (item.trim().isNotEmpty) item.trim(),
       ];
 
-  static String _withPrefix(String address) {
-    if (address.contains('/')) return address;
-    return address.contains(':') ? '$address/128' : '$address/32';
+  static Object? _tryDecodeExtraJson(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(trimmed);
+      return decoded is Map ? decoded : null;
+    } catch (_) {
+      return null;
+    }
   }
-
-  /// Приводит ключ к Base64: пробел из `+` возвращаем обратно.
-  static String _fixKey(String key) => key.trim().replaceAll(' ', '+');
-
-  static bool _looksLikeKey(String key) =>
-      key.length == wireGuardKeyLength && key.endsWith('=');
 
   static int? _asInt(Object? value) {
     if (value is num) return value.toInt();

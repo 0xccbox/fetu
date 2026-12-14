@@ -12,7 +12,7 @@ class FailoverStrategy {
   });
 
   /// Порядок протоколов для failover (предпочтительный порядок, AGENTS.md правило 9)
-  /// По умолчанию: Hysteria2/AmneziaWG → VLESS Reality → AnyTLS → NaiveProxy → Mieru
+  /// По умолчанию: Hysteria2/AmneziaWG → VLESS Reality (TCP/XHTTP) → AnyTLS → NaiveProxy → (Mieru отклонён генератором)
   final List<ProtocolType> protocolOrder;
 
   /// Таймаут handshake (Hysteria2: 10s, Reality: 15s)

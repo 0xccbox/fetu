@@ -5,6 +5,8 @@
 /// [Subscription] контракта приложения.
 library;
 
+import 'dart:convert';
+
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/subscription.dart';
@@ -180,11 +182,25 @@ class UriSubscriptionParser {
             rawTransport == 'raw')
         ? null
         : params['type']!.trim();
+    final encryption = params['encryption']?.trim();
+    final hasEncryption = encryption != null &&
+        encryption.isNotEmpty &&
+        encryption.toLowerCase() != 'none';
     final path = params['path'];
     final hostHeader = params['host'];
     final serviceName = params['serviceName'];
+    final mode = params['mode']?.trim();
+    final extra = _tryDecodeExtra(params['extra']);
     final alpn = ProtocolValueNormalizer.stringList(params['alpn']);
     final fragment = UriParseUtils.isTruthyFlag(params['fragment']);
+    final recordFragment = params['record_fragment'] != null
+        ? UriParseUtils.isTruthyFlag(params['record_fragment'])
+        : null;
+    final fragmentDelay = ProtocolValueNormalizer.duration(
+      params['fragment_fallback_delay'],
+    );
+    final keyShare = params['key_share']?.trim();
+    final clientVersion = params['client_version']?.trim();
     final insecure = UriParseUtils.isTruthyFlag(params['insecure']) ||
         UriParseUtils.isTruthyFlag(params['allowInsecure']);
     final effectiveFp = (fp != null && fp.isNotEmpty)
@@ -202,19 +218,26 @@ class UriSubscriptionParser {
       priority: 3,
       credentials: {
         'uuid': uuid,
-        if (transport == null && flowDisabled)
+        if (hasEncryption) 'encryption': encryption,
+        if ((transport == null || hasEncryption) && flowDisabled)
           'flow': ''
-        else if (transport == null && rawFlow != null && rawFlow.isNotEmpty)
+        else if ((transport == null || hasEncryption) &&
+            rawFlow != null &&
+            rawFlow.isNotEmpty)
           'flow': rawFlow,
         if (transport != null) 'transport': transport,
         if (path != null && path.isNotEmpty) 'path': path,
         if (hostHeader != null && hostHeader.isNotEmpty) 'host': hostHeader,
         if (serviceName != null && serviceName.isNotEmpty)
           'service_name': serviceName,
+        if (mode != null && mode.isNotEmpty) 'mode': mode,
+        if (extra != null) 'extra': extra,
         if (sni != null && sni.isNotEmpty) 'tls_sni': sni,
         if (alpn.isNotEmpty) 'alpn': alpn,
         if (effectiveFp != null) 'utls_fingerprint': effectiveFp,
         if (fragment) 'tls_fragment': true,
+        if (fragmentDelay != null) 'fragment_fallback_delay': fragmentDelay,
+        if (recordFragment != null) 'tls_record_fragment': recordFragment,
         if (insecure) 'tls_insecure': true,
       },
       reality: security == 'reality' && pbk != null && pbk.isNotEmpty
@@ -222,6 +245,10 @@ class UriSubscriptionParser {
               'public_key': pbk,
               if (sid != null && sid.isNotEmpty) 'short_id': sid,
               if (sni != null && sni.isNotEmpty) 'server_name': sni,
+              if (keyShare != null && keyShare.isNotEmpty)
+                'key_share': keyShare,
+              if (clientVersion != null && clientVersion.isNotEmpty)
+                'client_version': clientVersion,
             }
           : const <String, dynamic>{},
       obfuscation: (fp != null && fp.isNotEmpty) || fragment
@@ -304,6 +331,10 @@ class UriSubscriptionParser {
     final sni = params['sni'] ?? params['peer'];
     final insecure = UriParseUtils.isTruthyFlag(params['insecure']) ||
         UriParseUtils.isTruthyFlag(params['allowInsecure']);
+    final fp = params['fp']?.trim();
+    final quic = UriParseUtils.isTruthyFlag(params['quic']);
+    final congestion = params['quic_congestion_control']?.trim();
+    final concurrency = int.tryParse(params['insecure_concurrency'] ?? '');
 
     final name = UriNodeMerger.cleanNodeName(
       UriParseUtils.extractName(uri, fallback: '$host:$port'),
@@ -319,8 +350,25 @@ class UriSubscriptionParser {
         'password': password,
         if (sni != null && sni.isNotEmpty) 'tls_sni': sni,
         if (insecure) 'tls_insecure': true,
+        if (fp != null && fp.isNotEmpty) 'utls_fingerprint': fp,
+        if (quic) 'quic': true,
+        if (congestion != null && congestion.isNotEmpty)
+          'quic_congestion_control': congestion,
+        if (concurrency != null && concurrency > 0)
+          'insecure_concurrency': concurrency,
       },
     );
+  }
+
+  static Object? _tryDecodeExtra(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(trimmed);
+      return decoded is Map ? decoded : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   static SubscriptionNode? _parseShadowsocks(String line) {

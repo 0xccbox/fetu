@@ -35,7 +35,12 @@ void main() {
       expect(config.containsKey('inbounds'), isTrue);
       expect(config.containsKey('outbounds'), isTrue);
       expect(config.containsKey('route'), isTrue);
-      expect(config.containsKey('experimental'), isTrue);
+      expect(
+        config.containsKey('experimental'),
+        isFalse,
+        reason:
+            'mobile libbox omits with_clash_api; desktop injects clash_api itself',
+      );
     });
 
     test(
@@ -193,7 +198,9 @@ void main() {
   });
 
   group('SingBoxConfigGenerator — протоколы и каскад', () {
-    test('naive outbound транслируется в http + tls для sing-box 1.12+', () {
+    test(
+        'naive outbound генерирует нативный type: naive без запрещённых Cronet TLS-полей',
+        () {
       const naiveNode = ServerNode(
         id: 'naive-1',
         name: 'Naive Node',
@@ -205,6 +212,14 @@ void main() {
           'username': 'user1',
           'password': 'pw',
           'tls_sni': 'cdn.example.com',
+          'utls_fingerprint': 'chrome_155',
+          'alpn': ['h2'],
+          'tls_fragment': true,
+          'tls_record_fragment': true,
+          'tls_insecure': true,
+          'quic': true,
+          'quic_congestion_control': 'bbr',
+          'insecure_concurrency': 2,
         },
       );
 
@@ -212,19 +227,23 @@ void main() {
       final proxy = (config['outbounds'] as List<dynamic>)
           .cast<Map<String, dynamic>>()
           .first;
+      final tls = proxy['tls'] as Map<String, dynamic>;
 
-      expect(proxy['type'], 'http');
+      expect(proxy['type'], 'naive');
       expect(proxy['server_port'], 8443);
       expect(proxy['username'], 'user1');
+      expect(proxy['password'], 'pw');
+      expect(proxy['quic'], isTrue);
+      expect(proxy['quic_congestion_control'], 'bbr');
+      expect(proxy['insecure_concurrency'], 2);
       expect(proxy['tag'], 'proxy');
-      expect((proxy['tls'] as Map<String, dynamic>)['enabled'], isTrue);
-      expect(
-        (proxy['tls'] as Map<String, dynamic>)['server_name'],
-        'cdn.example.com',
-      );
+      expect(tls, {
+        'enabled': true,
+        'server_name': 'cdn.example.com',
+      });
     });
 
-    test('mieru не поддерживается ядром 1.14.7 — генерация запрещена', () {
+    test('mieru не поддерживается ядром sing-box-lx — генерация запрещена', () {
       const mieruNode = ServerNode(
         id: 'mieru-1',
         name: 'Mieru Node',
@@ -237,7 +256,7 @@ void main() {
       expect(
         () => SingBoxConfigGenerator.generate(mieruNode),
         throwsA(isA<ConfigGenerationException>()),
-        reason: 'в libbox 1.14.7 нет outbound mieru — конфиг будет отвергнут',
+        reason: 'в sing-box-lx нет outbound mieru — канал пропускается',
       );
       expect(SingBoxConfigGenerator.canGenerate(mieruNode), isFalse);
     });
@@ -287,7 +306,8 @@ void main() {
       expect((tls['reality'] as Map<String, dynamic>)['enabled'], isTrue);
     });
 
-    test('XHTTP/SplitHTTP не поддерживается ядром — генерация запрещена', () {
+    test('XHTTP/SplitHTTP + VLESS Reality + XMUX поддерживаются sing-box-lx',
+        () {
       for (final transport in ['xhttp', 'splithttp', 'XHTTP']) {
         final xhttpNode = ServerNode(
           id: 'reality-xhttp',
@@ -299,36 +319,93 @@ void main() {
             'port': 443,
             'uuid': 'uuid-x',
             'transport': transport,
+            'mode': 'packet-up',
             'path': '/split',
             'host': 'cdn.example.com',
-            'reality': const {'public_key': 'PubKey', 'short_id': '6ba8'},
+            'x_padding_bytes': '100-300',
+            'no_grpc_header': true,
+            'headers': const {'X-Test': '1'},
+            'xmux': const {
+              'max_concurrency': {'from': 16, 'to': 32},
+              'max_connections': '2-4',
+              'h_max_request_times': '600-900',
+              'h_keep_alive_period': 30,
+            },
+            'tls_fragment': true,
+            'fragment_fallback_delay': '400ms',
+            'tls_record_fragment': true,
+            'reality': const {
+              'public_key': 'PubKey',
+              'short_id': '6ba8',
+              'key_share': 'hybrid',
+              'client_version': '26.3.27',
+            },
           },
         );
 
-        expect(
-          () => SingBoxConfigGenerator.generate(xhttpNode),
-          throwsA(isA<ConfigGenerationException>()),
-          reason: 'sing-box не имеет XHTTP; подмена на http ломает соединение',
-        );
-        expect(SingBoxConfigGenerator.canGenerate(xhttpNode), isFalse);
+        final config = decode(SingBoxConfigGenerator.generate(xhttpNode));
+        final proxy = (config['outbounds'] as List<dynamic>)
+            .cast<Map<String, dynamic>>()
+            .first;
+        final tr = proxy['transport'] as Map<String, dynamic>;
+        final tls = proxy['tls'] as Map<String, dynamic>;
+        final reality = tls['reality'] as Map<String, dynamic>;
+
+        expect(proxy.containsKey('flow'), isFalse);
+        expect(tr['type'], 'xhttp');
+        expect(tr['mode'], 'packet-up');
+        expect(tr['host'], 'cdn.example.com');
+        expect(tr['path'], '/split');
+        expect(tr['x_padding_bytes'], '100-300');
+        expect(tr['no_grpc_header'], isTrue);
+        expect(tr['headers'], {'X-Test': '1'});
+        expect(tr['xmux'], {
+          'max_concurrency': '16-32',
+          'h_max_request_times': '600-900',
+          'h_keep_alive_period': 30,
+        });
+        expect(tls['fragment'], isTrue);
+        expect(tls['fragment_fallback_delay'], '400ms');
+        expect(tls['record_fragment'], isTrue);
+        expect(reality['key_share'], 'hybrid');
+        expect(reality['client_version'], '26.3.27');
       }
     });
 
-    test('VMess с XHTTP тоже отвергается', () {
+    test('VMess с XHTTP и Xray extra JSON работает через sing-box-lx', () {
       const vmessNode = ServerNode(
         id: 'vmess-xhttp',
         name: 'VMess XHTTP',
         countryCode: 'DE',
         address: '1.2.3.9',
         protocol: ProtocolType.vmess,
-        config: {'port': 443, 'uuid': 'u', 'transport': 'xhttp'},
+        config: {
+          'port': 443,
+          'uuid': 'u',
+          'transport': 'xhttp',
+          'mode': 'stream-one',
+          'extra': {
+            'xPaddingBytes': '200-400',
+            'noGRPCHeader': true,
+            'xmux': {'maxConnections': '3-3'},
+          },
+        },
       );
 
-      expect(SingBoxConfigGenerator.canGenerate(vmessNode), isFalse);
+      final config = decode(SingBoxConfigGenerator.generate(vmessNode));
+      final proxy = (config['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      expect(proxy['transport'], {
+        'type': 'xhttp',
+        'mode': 'stream-one',
+        'no_grpc_header': true,
+        'x_padding_bytes': '200-400',
+        'xmux': {'max_connections': '3-3'},
+      });
     });
 
-    test('wireguard генерирует endpoint, а amneziaWg с CPS бросает исключение',
-        () {
+    test('wireguard и amneziaWg 2.0/3.x генерируют корректный endpoint', () {
       const wgNode = ServerNode(
         id: 'wg-1',
         name: 'WireGuard',
@@ -361,11 +438,110 @@ void main() {
           'private_key': 'priv',
           'peer_public_key': 'pub',
           'jc': 4,
+          'jmin': 40,
+          'jmax': 70,
+          's1': 15,
+          's2': 20,
+          's3': 16,
+          's4': 24,
+          'h1': 1024,
+          'h2': '2000-3000',
+          'i1': '<b 0x0102>',
+          'header_protection_key':
+              'AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=',
+          'content_padding_addition': '10-40',
+          'rekey_after_time': '90-150',
+          'random_trailers': true,
+          'disable_cookies': true,
+          'persistent_keepalive_interval': '15-25',
         },
       );
 
+      final awgConfig = decode(SingBoxConfigGenerator.generate(awgNode));
+      final awgEndpoint = (awgConfig['endpoints'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .single;
+      expect(awgEndpoint['type'], 'wireguard');
+      expect(awgEndpoint['jc'], 4);
+      expect(awgEndpoint['s3'], 16);
+      expect(awgEndpoint['s4'], 24);
+      expect(awgEndpoint['h1'], 1024);
+      expect(awgEndpoint['h2'], '2000-3000');
+      expect(awgEndpoint['i1'], '<b 0x0102>');
       expect(
-        () => SingBoxConfigGenerator.generate(awgNode),
+        awgEndpoint['header_protection_key'],
+        'AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=',
+      );
+      expect(awgEndpoint['content_padding_addition'], '10-40');
+      expect(awgEndpoint['rekey_after_time'], '90-150');
+      expect(awgEndpoint['random_trailers'], isTrue);
+      expect(awgEndpoint['disable_cookies'], isTrue);
+      final peer = (awgEndpoint['peers'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .single;
+      expect(peer['persistent_keepalive_interval'], '15-25');
+
+      const zeroHpkNode = ServerNode(
+        id: 'awg-zero-hpk',
+        name: 'AWG Zero HPK',
+        countryCode: 'DE',
+        address: '1.2.3.10',
+        protocol: ProtocolType.amneziaWg,
+        config: {
+          'port': 51820,
+          'private_key': 'priv',
+          'peer_public_key': 'pub',
+          'header_protection_key':
+              'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+        },
+      );
+      final zeroHpkEndpoint = ((decode(
+        SingBoxConfigGenerator.generate(zeroHpkNode),
+      )['endpoints']) as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .single;
+      expect(zeroHpkEndpoint.containsKey('header_protection_key'), isFalse);
+
+      const badHpkPadding = ServerNode(
+        id: 'awg-bad-hpk',
+        name: 'AWG Short S1',
+        countryCode: 'DE',
+        address: '1.2.3.11',
+        protocol: ProtocolType.amneziaWg,
+        config: {
+          'port': 51820,
+          'private_key': 'priv',
+          'peer_public_key': 'pub',
+          's1': 8,
+          's2': 15,
+          's3': 16,
+          's4': 20,
+          'header_protection_key':
+              'AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=',
+        },
+      );
+      expect(
+        () => SingBoxConfigGenerator.generate(badHpkPadding),
+        throwsA(isA<ConfigGenerationException>()),
+      );
+
+      const conflictingMasque = ServerNode(
+        id: 'awg-conflict',
+        name: 'AWG Masque + i1',
+        countryCode: 'DE',
+        address: '1.2.3.12',
+        protocol: ProtocolType.amneziaWg,
+        config: {
+          'port': 51820,
+          'private_key': 'priv',
+          'peer_public_key': 'pub',
+          'i1': '<b 0x01>',
+          'ip': 'quic',
+          'id': 'cdn.example.com',
+        },
+      );
+      expect(
+        () => SingBoxConfigGenerator.generate(conflictingMasque),
         throwsA(isA<ConfigGenerationException>()),
       );
     });

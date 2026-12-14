@@ -7,6 +7,7 @@ library;
 import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/config_generation_exception.dart';
 import '../models/server_node.dart';
+import 'singbox_tls_builder.dart';
 import 'singbox_transport_builder.dart';
 
 /// Генерация исходящих сторонних протоколов.
@@ -19,7 +20,7 @@ class SingBoxExtraOutbounds {
   /// Суффикс тега внутреннего исходящего ShadowTLS.
   static const String shadowTlsTagSuffix = '-shadowtls';
 
-  /// VMess: опциональный TLS, транспорт ws/grpc/http/httpupgrade.
+  /// VMess: опциональный TLS, транспорт ws/grpc/http/httpupgrade/xhttp.
   static Map<String, dynamic> vmess(ServerNode node, String tag) {
     final c = node.config;
     final port = c['port'];
@@ -27,12 +28,6 @@ class SingBoxExtraOutbounds {
     if (port is! int || port <= 0 || uuid == null) {
       throw const ConfigGenerationException(
         'VMess config missing required fields: port, uuid',
-        protocol: ProtocolType.vmess,
-      );
-    }
-    if (SingBoxTransportBuilder.isUnsupported(c)) {
-      throw const ConfigGenerationException(
-        'XHTTP transport is not supported by the sing-box 1.14.x core',
         protocol: ProtocolType.vmess,
       );
     }
@@ -141,20 +136,10 @@ class SingBoxExtraOutbounds {
     Map<String, dynamic> c, {
     List<String> defaultAlpn = const <String>[],
     String? defaultFingerprint,
-  }) {
-    final sni = ProtocolValueNormalizer.nonEmptyString(c['tls_sni']);
-    final alpn = ProtocolValueNormalizer.stringList(c['alpn']);
-    final effectiveAlpn = alpn.isNotEmpty ? alpn : defaultAlpn;
-    final fingerprint =
-        ProtocolValueNormalizer.nonEmptyString(c['utls_fingerprint']) ??
-            defaultFingerprint;
-    return {
-      'enabled': true,
-      'insecure': c['tls_insecure'] == true,
-      if (sni != null) 'server_name': sni,
-      if (effectiveAlpn.isNotEmpty) 'alpn': effectiveAlpn,
-      if (fingerprint != null)
-        'utls': {'enabled': true, 'fingerprint': fingerprint},
-    };
-  }
+  }) =>
+      SingBoxTlsBuilder.build(
+        c,
+        defaultAlpn: defaultAlpn,
+        defaultFingerprint: defaultFingerprint,
+      );
 }

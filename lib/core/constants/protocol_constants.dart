@@ -1,5 +1,28 @@
+import '../../features/connection/models/server_node.dart';
+
 /// Таймауты и пороги переключения протоколов в цепочке failover.
 abstract final class ProtocolConstants {
+  /// Отображаемое имя единого сетевого ядра.
+  static const String singBoxDisplayName = 'sing-box';
+
+  /// Закреплённая версия ядра `Leadaxe/sing-box-lx`.
+  static const String singBoxVersion = '1.14.9-lx.56';
+
+  /// Протоколы, поддерживаемые единым ядром `sing-box-lx`.
+  static const List<ProtocolType> supportedProtocols = [
+    ProtocolType.hysteria2,
+    ProtocolType.amneziaWg,
+    ProtocolType.vlessReality,
+    ProtocolType.anytls,
+    ProtocolType.naive,
+    ProtocolType.shadowsocks,
+    ProtocolType.wireguard,
+    ProtocolType.vless,
+    ProtocolType.tuic,
+    ProtocolType.vmess,
+    ProtocolType.shadowTls,
+  ];
+
   /// Таймаут рукопожатия для Hysteria 2 (UDP).
   static const Duration hysteria2HandshakeTimeout = Duration(seconds: 5);
 
@@ -41,11 +64,4 @@ abstract final class ProtocolConstants {
   /// бы до перезапуска приложения. Таймаут возвращает сервис в рабочее
   /// состояние честной ошибкой.
   static const Duration nativeConnectTimeout = Duration(seconds: 60);
-
-  /// Таймаут ответа нативного слоя на вопрос «есть ли второе ядро туннеля».
-  ///
-  /// Проверка идёт при старте настроек, поэтому ждать минуту нельзя: ответ
-  /// либо приходит сразу, либо считается «узнать не удалось» — и тогда
-  /// проверку повторяют, а не прячут выбор пользователя молча.
-  static const Duration coreAvailabilityTimeout = Duration(seconds: 5);
 }

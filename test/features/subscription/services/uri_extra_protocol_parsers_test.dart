@@ -148,6 +148,31 @@ void main() {
         throwsA(isA<SubscriptionParseException>()),
       );
     });
+
+    test('awg:// и wireguard с AWG 2.0/3.x параметрами → AmneziaWG endpoint',
+        () async {
+      final node = await _single(
+        'awg://$_key1@awg.example.com:51820'
+        '?publickey=${Uri.encodeComponent(_key2)}'
+        '&jc=4&jmin=40&jmax=70&s1=15&s2=20&s3=12&s4=18'
+        '&h1=100-200&h2=300&i1=${Uri.encodeComponent('<b 0x0102>')}'
+        '&random_trailers=1&disable_cookies=1&persistent_keepalive_interval=15-25#AWG',
+      );
+      expect(node.bestProtocol!.protocolType, ProtocolType.amneziaWg);
+
+      final config = _config(node);
+      final endpoint = (config['endpoints'] as List).single as Map;
+      expect(endpoint['type'], 'wireguard');
+      expect(endpoint['jc'], 4);
+      expect(endpoint['s3'], 12);
+      expect(endpoint['h1'], '100-200');
+      expect(endpoint['h2'], 300);
+      expect(endpoint['i1'], '<b 0x0102>');
+      expect(endpoint['random_trailers'], isTrue);
+      expect(endpoint['disable_cookies'], isTrue);
+      final peer = (endpoint['peers'] as List).single as Map;
+      expect(peer['persistent_keepalive_interval'], '15-25');
+    });
   });
 
   group('ShadowTLS', () {

@@ -26,6 +26,37 @@ class ExtraProtocolConfig {
   /// Режим UDP-релея TUIC по умолчанию.
   static const String defaultTuicUdpRelay = 'native';
 
+  /// Ключи XHTTP/транспортных настроек, пробрасываемые в [SingBoxTransportBuilder].
+  static const List<String> transportExtraKeys = [
+    'path',
+    'host',
+    'service_name',
+    'mode',
+    'headers',
+    'x_padding_bytes',
+    'no_grpc_header',
+    'xmux',
+    'extra',
+    'xhttp',
+    'session_placement',
+    'session_key',
+    'seq_placement',
+    'seq_key',
+    'session_table',
+    'session_length',
+    'uplink_data_placement',
+    'uplink_data_key',
+    'uplink_chunk_size',
+    'uplink_http_method',
+    'x_padding_obfs_mode',
+    'x_padding_key',
+    'x_padding_header',
+    'x_padding_placement',
+    'x_padding_method',
+    'sc_max_each_post_bytes',
+    'sc_min_posts_interval_ms',
+  ];
+
   /// Собирает карту параметров для [protocol] (`vmess`/`tuic`/`shadowtls`).
   static Map<String, dynamic> build(NodeProtocol protocol) {
     return switch (protocol.type) {
@@ -45,9 +76,8 @@ class ExtraProtocolConfig {
       'security': ProtocolValueNormalizer.nonEmptyString(c['security']) ??
           defaultVmessSecurity,
       if (c['transport'] != null) 'transport': c['transport'],
-      if (c['path'] != null) 'path': c['path'],
-      if (c['host'] != null) 'host': c['host'],
-      if (c['service_name'] != null) 'service_name': c['service_name'],
+      for (final key in transportExtraKeys)
+        if (c[key] case final val?) key: val,
       'tls_enabled': tlsEnabled,
       ..._tls(c),
     };
@@ -93,11 +123,19 @@ class ExtraProtocolConfig {
     final fingerprint = ProtocolValueNormalizer.nonEmptyString(
       c['utls_fingerprint'] ?? c['fp'],
     );
+    final delay = ProtocolValueNormalizer.duration(
+      c['fragment_fallback_delay'] ?? c['tls_fragment_fallback_delay'],
+    );
+    final recordFragment = c['tls_record_fragment'] ?? c['record_fragment'];
     return <String, dynamic>{
       if (sni != null) 'tls_sni': sni,
       if (c['tls_insecure'] ?? c['insecure'] case final bool insecure)
         'tls_insecure': insecure,
       if (c['alpn'] case final alpn?) 'alpn': alpn,
+      if (c['tls_fragment'] == true || c['fragment'] == true)
+        'tls_fragment': true,
+      if (delay != null) 'fragment_fallback_delay': delay,
+      if (recordFragment is bool) 'tls_record_fragment': recordFragment,
       if (fingerprint != null) 'utls_fingerprint': fingerprint,
     };
   }

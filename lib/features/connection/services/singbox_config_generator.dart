@@ -15,9 +15,11 @@ import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import 'singbox_extra_outbounds.dart';
 import 'singbox_routing_builder.dart';
+import 'singbox_tls_builder.dart';
 import 'singbox_transport_builder.dart';
+import 'singbox_wireguard_builder.dart';
 
-/// Генератор sing-box конфигурации (совместимость с ядром 1.12+).
+/// Генератор sing-box-lx конфигурации.
 class SingBoxConfigGenerator {
   /// Проверяет, может ли генератор построить валидный конфиг для узла [node].
   static bool canGenerate(ServerNode node, {ServerNode? relayNode}) {
@@ -83,8 +85,6 @@ class SingBoxConfigGenerator {
         splitRules: splitRules,
         ruleSets: ruleSets,
       ),
-      // Clash API в памяти позволяет CommandServer снимать реальные метрики трафика.
-      'experimental': const {'clash_api': <String, dynamic>{}},
     };
 
     try {
@@ -146,11 +146,10 @@ class SingBoxConfigGenerator {
       ProtocolType.vmess => SingBoxExtraOutbounds.vmess(node, tag),
       ProtocolType.tuic => SingBoxExtraOutbounds.tuic(node, tag),
       ProtocolType.shadowTls => throw StateError('unreachable'),
-      // Mieru отсутствует в ядре sing-box 1.14.7 (проверено по бинарнику
-      // libbox: 0 вхождений «mieru») — генерация запрещена, канал исключается
-      // из failover, узел остаётся в подписке (правило 9: ничего не навязываем).
+      // Mieru отсутствует в ядре sing-box-lx — генерация запрещена, канал
+      // исключается из failover, узел остаётся в подписке.
       ProtocolType.mieru => throw const ConfigGenerationException(
-          'Mieru is not supported by the sing-box 1.14.7 core',
+          'Mieru is not supported by the sing-box-lx core',
           protocol: ProtocolType.mieru,
         ),
       ProtocolType.wireguard ||
@@ -262,10 +261,8 @@ class SingBoxConfigGenerator {
       );
     }
 
-    final sni = ProtocolValueNormalizer.nonEmptyString(config['tls_sni']);
     final fingerprint =
         ProtocolValueNormalizer.nonEmptyString(config['utls_fingerprint']);
-    final alpn = ProtocolValueNormalizer.stringList(config['alpn']);
     final checkInterval = ProtocolValueNormalizer.duration(
       config['idle_session_check_interval'],
     );
@@ -283,24 +280,11 @@ class SingBoxConfigGenerator {
       if (checkInterval != null) 'idle_session_check_interval': checkInterval,
       if (idleTimeout != null) 'idle_session_timeout': idleTimeout,
       if (minIdle is int && minIdle >= 0) 'min_idle_session': minIdle,
-      'tls': {
-        'enabled': true,
-        'insecure': config['tls_insecure'] == true,
-        if (sni != null) 'server_name': sni,
-        if (alpn.isNotEmpty) 'alpn': alpn,
-        if (fingerprint != null)
-          'utls': {'enabled': true, 'fingerprint': fingerprint},
-      },
+      'tls': SingBoxTlsBuilder.build(config, defaultFingerprint: fingerprint),
     };
   }
 
-  /// Генерирует Naive outbound.
-  ///
-  /// Ядро sing-box 1.14.7 собирается без тега `with_naive_outbound` (cronet-go
-  /// не линкуется NDK r26), поэтому настоящий Naive-канал с padding-камуфляжем
-  /// недоступен. Используется совместимый транспорт `type: http` + TLS: он
-  /// работает с сервером Naive (Caddy forwardproxy), но трафик выглядит как
-  /// обычный HTTPS-прокси — это известное и задокументированное ограничение.
+  /// Генерирует полноценный Naive outbound (`type: "naive"`, Cronet) для всех платформ.
   static Map<String, dynamic> _generateNaiveOutbound(
     ServerNode node,
     String tag,
@@ -308,35 +292,33 @@ class SingBoxConfigGenerator {
     final config = node.config;
     final port = config['port'];
     final username = config['username'];
-    if (port is! int || username is! String) {
+    if (port is! int || port <= 0 || username is! String) {
       throw const ConfigGenerationException(
         'Naive config missing required fields: port, username',
         protocol: ProtocolType.naive,
       );
     }
-
+    final concurrency = config['insecure_concurrency'];
+    final quic = config['quic'] == true;
+    final congestion = ProtocolValueNormalizer.nonEmptyString(
+      config['quic_congestion_control'],
+    );
     return {
-      'type': 'http',
+      'type': 'naive',
       'tag': tag,
       'server': node.address,
       'server_port': port,
       'username': username,
       'password': config['password'] as String? ?? '',
-      'tls': {
-        'enabled': true,
-        'insecure': config['tls_insecure'] as bool? ?? false,
-        if (config['tls_sni'] is String)
-          'server_name': config['tls_sni'] as String,
-      },
+      if (concurrency is int && concurrency > 0)
+        'insecure_concurrency': concurrency,
+      if (quic) 'quic': true,
+      if (quic && congestion != null) 'quic_congestion_control': congestion,
+      'tls': SingBoxTlsBuilder.buildNaive(config),
     };
   }
 
-  /// Генерирует VLESS outbound (Vision + Reality + tls.fragment).
-  ///
-  /// XHTTP/SplitHTTP ядром sing-box не поддерживается — см. [SingBoxTransportBuilder.isUnsupported].
-  ///
-  /// `tls.fragment` подтверждён в ядре sing-box 1.14.7
-  /// (`OutboundTLSOptions.Fragment`, json `fragment`).
+  /// Генерирует VLESS outbound (Vision, Reality, XHTTP, Encryption, TLS fragment).
   static Map<String, dynamic> _generateVlessOutbound(
     ServerNode node,
     String tag,
@@ -351,16 +333,13 @@ class SingBoxConfigGenerator {
       );
     }
 
-    // XHTTP/SplitHTTP — транспорт Xray, в sing-box его нет. Не подменяем его
-    // на `http` (HTTP/2): сервер такой запрос не поймёт. Канал исключается из
-    // failover, как и Mieru.
-    if (SingBoxTransportBuilder.isUnsupported(config)) {
-      throw ConfigGenerationException(
-        'XHTTP transport is not supported by the sing-box 1.14.x core',
-        protocol: node.protocol,
-      );
-    }
     final transport = SingBoxTransportBuilder.build(config);
+    final rawEncryption =
+        ProtocolValueNormalizer.nonEmptyString(config['encryption']);
+    final encryption =
+        rawEncryption != null && rawEncryption.toLowerCase() != 'none'
+            ? rawEncryption
+            : null;
     final reality = config['reality'];
     final realityPubKey =
         reality is Map<String, dynamic> ? reality['public_key'] : null;
@@ -376,17 +355,17 @@ class SingBoxConfigGenerator {
     final rawFingerprint =
         ProtocolValueNormalizer.nonEmptyString(config['utls_fingerprint']);
     final fingerprint = rawFingerprint ?? (hasReality ? 'chrome' : null);
-    final alpn = ProtocolValueNormalizer.stringList(config['alpn']);
-    final sni = ProtocolValueNormalizer.nonEmptyString(config['tls_sni']);
     final rawFlow = ProtocolValueNormalizer.nonEmptyString(config['flow']);
     final hasExplicitFlow = config.containsKey('flow');
-    final effectiveFlow = transport != null
+    // Без VLESS encryption XTls-Vision несовместим с не-TCP транспортом (XHTTP/WS/gRPC).
+    final allowFlow = transport == null || encryption != null;
+    final effectiveFlow = !allowFlow
         ? null
         : (hasExplicitFlow
             ? (rawFlow != null && rawFlow.toLowerCase() != 'none'
                 ? rawFlow
                 : null)
-            : (hasReality ? 'xtls-rprx-vision' : null));
+            : (hasReality && transport == null ? 'xtls-rprx-vision' : null));
 
     return {
       'type': 'vless',
@@ -394,25 +373,19 @@ class SingBoxConfigGenerator {
       'server': node.address,
       'server_port': port,
       'uuid': uuid,
+      if (encryption != null) 'encryption': encryption,
       if (effectiveFlow != null) 'flow': effectiveFlow,
       if (transport != null) 'transport': transport,
-      'tls': {
-        'enabled': true,
-        'insecure': config['tls_insecure'] == true,
-        if (sni != null) 'server_name': sni,
-        if (config['tls_fragment'] == true) 'fragment': true,
-        if (!hasReality && alpn.isNotEmpty) 'alpn': alpn,
-        if (fingerprint != null)
-          'utls': {'enabled': true, 'fingerprint': fingerprint},
-        if (hasReality)
-          'reality': {
-            'enabled': true,
-            'public_key': realityPubKey,
-            'short_id':
-                ProtocolValueNormalizer.nonEmptyString(reality['short_id']) ??
-                    '',
-          },
-      },
+      'tls': SingBoxTlsBuilder.build(
+        config,
+        defaultFingerprint: fingerprint,
+        reality: hasReality
+            ? SingBoxTlsBuilder.buildReality(
+                reality,
+                publicKey: realityPubKey,
+              )
+            : null,
+      ),
     };
   }
 
@@ -420,53 +393,6 @@ class SingBoxConfigGenerator {
     ServerNode node, {
     required String tag,
     String? detour,
-  }) {
-    final config = node.config;
-    if (node.protocol == ProtocolType.amneziaWg) {
-      const awgKeys = ['jc', 'jmin', 'jmax', 's1', 's2', 'i1', 'i2', 'i3'];
-      if (awgKeys.any(config.containsKey)) {
-        throw const ConfigGenerationException(
-          'AmneziaWG CPS extensions require a custom sing-box fork',
-          protocol: ProtocolType.amneziaWg,
-        );
-      }
-    }
-
-    final port = config['port'] as int?;
-    final privateKey = config['private_key'] as String?;
-    final peerPublicKey = config['peer_public_key'] as String?;
-    if (port == null || privateKey == null || peerPublicKey == null) {
-      throw ConfigGenerationException(
-        'WireGuard config missing required fields: port, private_key, peer_public_key',
-        protocol: node.protocol,
-      );
-    }
-
-    final rawLocal = config['local_address'];
-    final localAddresses = switch (rawLocal) {
-      final List list => [for (final item in list) item.toString()],
-      final String s when s.isNotEmpty => [s],
-      _ => const ['10.0.0.2/32'],
-    };
-
-    return {
-      'type': 'wireguard',
-      'tag': tag,
-      if (config['mtu'] is int) 'mtu': config['mtu'] as int,
-      'address': localAddresses,
-      'private_key': privateKey,
-      if (detour != null) 'detour': detour,
-      'peers': [
-        {
-          'address': node.address,
-          'port': port,
-          'public_key': peerPublicKey,
-          if (config['pre_shared_key'] is String)
-            'pre_shared_key': config['pre_shared_key'] as String,
-          'allowed_ips': const ['0.0.0.0/0', '::/0'],
-          if (config['reserved'] is List) 'reserved': config['reserved'],
-        },
-      ],
-    };
-  }
+  }) =>
+      SingBoxWireGuardBuilder.buildEndpoint(node, tag: tag, detour: detour);
 }

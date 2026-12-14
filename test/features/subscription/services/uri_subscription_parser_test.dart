@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:fetu/features/connection/models/config_generation_exception.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/singbox_config_generator.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
@@ -71,19 +70,28 @@ void main() {
         {'enabled': true, 'fingerprint': 'chrome'},
       );
 
-      // XHTTP — транспорт Xray: узел парсится и сохраняется в подписке,
-      // но sing-box его не поддерживает, поэтому конфиг не генерируется
-      // (канал исключается из failover, остаётся Vision).
       final xhttpNode = sub.nodes[1].toServerNode();
       expect(xhttpNode.config['transport'], 'xhttp');
       expect(xhttpNode.config['path'], '/xhttp');
       expect(xhttpNode.config['utls_fingerprint'], 'safari');
       expect(xhttpNode.config['tls_fragment'], isTrue);
-      expect(SingBoxConfigGenerator.canGenerate(xhttpNode), isFalse);
+      expect(SingBoxConfigGenerator.canGenerate(xhttpNode), isTrue);
+      final xhttpConfig = jsonDecode(
+        SingBoxConfigGenerator.generate(xhttpNode),
+      ) as Map<String, dynamic>;
+      final xhttpProxy = (xhttpConfig['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      expect(xhttpProxy.containsKey('flow'), isFalse);
       expect(
-        () => SingBoxConfigGenerator.generate(xhttpNode),
-        throwsA(isA<ConfigGenerationException>()),
+        (xhttpProxy['transport'] as Map<String, dynamic>)['type'],
+        'xhttp',
       );
+      expect(
+        (xhttpProxy['transport'] as Map<String, dynamic>)['host'],
+        'cdn.example.com',
+      );
+      expect((xhttpProxy['tls'] as Map<String, dynamic>)['fragment'], isTrue);
     });
 
     test(
@@ -117,7 +125,7 @@ void main() {
       final naiveProxy = (naiveConfig['outbounds'] as List<dynamic>)
           .cast<Map<String, dynamic>>()
           .first;
-      expect(naiveProxy['type'], 'http');
+      expect(naiveProxy['type'], 'naive');
       expect(naiveProxy['username'], 'nuser');
       expect(naiveProxy['password'], 'npass');
     });
@@ -135,6 +143,58 @@ void main() {
 
       expect(proxy['username'], 'user:name');
       expect(proxy['password'], 'p@ss:1');
+    });
+
+    test(
+        'vless:// XHTTP с mode/extra/key_share/client_version/record_fragment и naive QUIC',
+        () {
+      final extra = Uri.encodeComponent(
+        jsonEncode({
+          'xPaddingBytes': '150-350',
+          'noGRPCHeader': true,
+          'xmux': {'maxConnections': '2-4'},
+        }),
+      );
+      final raw = [
+        'vless://11111111-1111-1111-1111-111111111111@xhttp.example.com:443'
+            '?type=xhttp&mode=packet-up&path=%2Fx&host=cdn.example.com'
+            '&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+            '&key_share=hybrid&client_version=26.3.27&record_fragment=1&extra=$extra#XHTTP2',
+        'naive+https://nu:np@naive.example.com:8443?sni=cdn.naive.example&fp=chrome_155&quic=1&insecure_concurrency=2#NaiveQ',
+      ].join('\n');
+
+      final sub = UriSubscriptionParser.tryParse(raw)!;
+      expect(sub.nodes, hasLength(2));
+
+      final xhttpCfg = jsonDecode(
+        SingBoxConfigGenerator.generate(sub.nodes[0].toServerNode()),
+      ) as Map<String, dynamic>;
+      final xhttpOut = (xhttpCfg['outbounds'] as List).first as Map;
+      final tr = xhttpOut['transport'] as Map;
+      expect(tr['type'], 'xhttp');
+      expect(tr['mode'], 'packet-up');
+      expect(tr['x_padding_bytes'], '150-350');
+      expect(tr['no_grpc_header'], isTrue);
+      expect(tr['xmux'], {'max_connections': '2-4'});
+      final tls = xhttpOut['tls'] as Map;
+      expect(tls['record_fragment'], isTrue);
+      expect((tls['reality'] as Map)['key_share'], 'hybrid');
+      expect((tls['reality'] as Map)['client_version'], '26.3.27');
+
+      final naiveServer = sub.nodes[1].toServerNode();
+      expect(naiveServer.config['utls_fingerprint'], 'chrome_155');
+
+      final naiveCfg = jsonDecode(
+        SingBoxConfigGenerator.generate(naiveServer),
+      ) as Map<String, dynamic>;
+      final naiveOut = (naiveCfg['outbounds'] as List).first as Map;
+      expect(naiveOut['type'], 'naive');
+      expect(naiveOut['quic'], isTrue);
+      expect(naiveOut['insecure_concurrency'], 2);
+      expect(naiveOut['tls'], {
+        'enabled': true,
+        'server_name': 'cdn.naive.example',
+      });
     });
 
     test('hy2: параметры, склеенные без &, не теряют obfs и obfs-password', () {
