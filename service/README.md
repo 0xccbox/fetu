@@ -1,6 +1,6 @@
 # Fetu system service
 
-The Go service runs `sing-box` with system privileges and exposes a token-protected HTTP API on `127.0.0.1`. The Flutter app reads the random port and token from the OS-specific `service.json` file. The service passes the VPN configuration to `sing-box` through stdin.
+The Go service runs **`Leadaxe/sing-box-lx` (`v1.14.9-lx.56`)** with system privileges and exposes a token-protected HTTP API on `127.0.0.1`. The Flutter app reads the random port and token from the OS-specific `service.json` file. The service passes the VPN configuration to `sing-box-lx` through stdin.
 
 ## Windows
 
@@ -10,11 +10,11 @@ The Go service runs `sing-box` with system privileges and exposes a token-protec
 
 Для ручной установки из ZIP используйте доверенную копию скрипта из исходников Fetu. Сначала запустите его без повышения прав с `-Source <каталог service> -VerifyOnly -PublisherThumbprint <доверенный SHA-256 сертификата>`. Получите ожидаемый отпечаток независимо от проверяемого ZIP. После успешной проверки повторите команду в 64-битном PowerShell администратора без `-VerifyOnly` и при необходимости добавьте `-User 'ДОМЕН\пользователь'`. Для локальной сборки из доверенных исходников доступен явный параметр `-AllowUnsignedDevelopmentBuild`.
 
-Kill Switch по умолчанию выключен. При ручном переключении служба применяет сетевые фильтры Windows к текущему туннелю. Sing-box применяет `strict_route` при создании нового интерфейса VPN. Фильтры активной блокировки действуют, пока работает служба Windows.
+Kill Switch по умолчанию выключен. При ручном переключении служба применяет сетевые фильтры Windows к текущему туннелю. `sing-box-lx` применяет `strict_route` при создании нового интерфейса VPN. Фильтры активной блокировки действуют, пока работает служба Windows.
 
 ## Linux Mint deployment
 
-The service and core must be installed together in a root-owned directory. The commands below target Linux Mint x86-64; use the matching Go architecture and `sing-box` release for a different guest architecture.
+The service and core must be installed together in a root-owned directory. The commands below target Linux Mint x86-64; use the matching Go architecture and `Leadaxe/sing-box-lx v1.14.9-lx.56` release for a different guest architecture.
 
 ### Build on Windows
 
@@ -24,7 +24,7 @@ From the repository root in PowerShell:
 .\tools\build_service.ps1 -Os linux -Arch amd64
 ```
 
-This creates `service/dist/linux-amd64/fetu-service`. The script does not download a Linux core. Put the official Linux x86-64 `sing-box` executable at `service/dist/linux-amd64/core/sing-box` before transferring the directory to Mint.
+This creates `service/dist/linux-amd64/fetu-service`. The script does not download a Linux core. Put the official Linux x86-64 `Leadaxe/sing-box-lx` (`v1.14.9-lx.56`) `sing-box` executable at `service/dist/linux-amd64/core/sing-box` before transferring the directory to Mint.
 
 To inspect the VM architecture on Mint:
 
@@ -90,4 +90,4 @@ The service chooses an ephemeral loopback port on each start. The generated `/va
 
 ## Verification status
 
-Cross-compilation only proves the service binary builds. A live Linux Mint test additionally requires installing the matching `sing-box` core, installing the service as root, and running the Flutter client inside the guest. Windows host integration does not validate Linux TUN privileges, systemd, routing, or DNS behavior.
+Cross-compilation only proves the service binary builds. A live Linux Mint test additionally requires installing the matching `sing-box-lx` core, installing the service as root, and running the Flutter client inside the guest. Windows host integration does not validate Linux TUN privileges, systemd, routing, or DNS behavior.
