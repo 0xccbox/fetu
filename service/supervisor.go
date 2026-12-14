@@ -61,26 +61,23 @@ type checkFunc func(corePath string, config []byte) error
 
 // supervisor управляет жизненным циклом ядра. Операции сериализуются (правило 8).
 type supervisor struct {
-	corePath      string
-	shoesFirewall shoesFirewall
-	shoesSession  *desktopShoesSession
-	start         startFunc
-	check         checkFunc
-	pickPort      func() (int, error)
-	ready         func(port int, secret string) bool
-	resetConns    func(port int, secret string) bool
-	timeout       time.Duration
-	killSwitch    killSwitchManager
-	prober        netProber
-	events        *eventHub
-	metrics       metricsCache
+	corePath   string
+	start      startFunc
+	check      checkFunc
+	pickPort   func() (int, error)
+	ready      func(port int, secret string) bool
+	resetConns func(port int, secret string) bool
+	timeout    time.Duration
+	killSwitch killSwitchManager
+	prober     netProber
+	events     *eventHub
+	metrics    metricsCache
 
 	opMu     sync.Mutex // сериализация connect/reload/disconnect/wake
 	stopping bool
 
 	stateMu           sync.Mutex
 	status            string
-	coreName          string
 	errCode           string
 	current           coreProcess
 	port              int
@@ -96,7 +93,7 @@ type supervisor struct {
 }
 
 func newSupervisor(corePath string) *supervisor {
-	sup := &supervisor{
+	return &supervisor{
 		corePath:   corePath,
 		start:      startExec,
 		check:      checkExec,
@@ -108,12 +105,9 @@ func newSupervisor(corePath string) *supervisor {
 		prober:     newPlatformProber(),
 		events:     newEventHub(),
 		status:     statusDisconnected,
-		coreName:   serviceSingBoxCore,
 		tunAlias:   defaultTunAlias,
 		allowLAN:   false,
 	}
-	sup.shoesFirewall = newShoesFirewall(sup.killSwitch)
-	return sup
 }
 
 func (s *supervisor) killSwitchSupported() bool {
@@ -164,8 +158,7 @@ func (s *supervisor) connectWithOptions(raw []byte, killSwitch *bool) error {
 		return errAlreadyConnected
 	}
 	s.stateMu.Lock()
-	leavingShoes := s.coreName == serviceShoesCore
-	enabled := s.killSwitchEnabled || leavingShoes
+	enabled := s.killSwitchEnabled
 	s.stateMu.Unlock()
 	if killSwitch != nil {
 		enabled = *killSwitch
@@ -174,14 +167,6 @@ func (s *supervisor) connectWithOptions(raw []byte, killSwitch *bool) error {
 	if err != nil {
 		return err
 	}
-	if leavingShoes {
-		if err := s.leaveShoesLocked(killSwitch); err != nil {
-			return err
-		}
-	}
-	s.stateMu.Lock()
-	s.coreName = serviceSingBoxCore
-	s.stateMu.Unlock()
 	if killSwitch != nil {
 		if *killSwitch && !s.killSwitchSupported() {
 			return errKillSwitchUnsupported
@@ -219,7 +204,7 @@ func (s *supervisor) reloadLocked(raw []byte, killSwitch *bool) error {
 	if s.stopping {
 		return errServiceStopping
 	}
-	if s.activeCoreName() == serviceShoesCore || !s.hasProcess() {
+	if !s.hasProcess() {
 		return errNotConnected
 	}
 	s.stateMu.Lock()
@@ -304,17 +289,8 @@ func (s *supervisor) handleWake() error {
 	port := s.port
 	secret := s.secret
 	lastCfg := append([]byte(nil), s.lastConfig...)
-	ksEnabled, alias, coreName := s.killSwitchEnabled, s.tunAlias, s.coreName
+	ksEnabled, alias := s.killSwitchEnabled, s.tunAlias
 	s.stateMu.Unlock()
-	if coreName == serviceShoesCore {
-		if len(lastCfg) == 0 {
-			return errNotConnected
-		}
-		if proc == nil {
-			return s.connectShoesLocked(lastCfg, nil)
-		}
-		return s.reloadShoesLocked(lastCfg, nil)
-	}
 
 	if proc == nil {
 		if len(lastCfg) == 0 {
@@ -345,9 +321,6 @@ func (s *supervisor) setKillSwitch(enabled bool) error {
 	defer s.opMu.Unlock()
 	if s.stopping {
 		return errServiceStopping
-	}
-	if s.activeCoreName() == serviceShoesCore {
-		return s.setShoesKillSwitchLocked(enabled)
 	}
 	if enabled && !s.killSwitchSupported() {
 		return errKillSwitchUnsupported
@@ -399,9 +372,6 @@ func (s *supervisor) holdKillSwitch() error {
 	if s.stopping {
 		return errServiceStopping
 	}
-	if s.activeCoreName() == serviceShoesCore {
-		return s.holdShoesLocked()
-	}
 	if !s.killSwitchSupported() {
 		return errKillSwitchUnsupported
 	}
@@ -434,9 +404,6 @@ func (s *supervisor) shutdown() error {
 }
 
 func (s *supervisor) disconnectLocked() error {
-	if s.activeCoreName() == serviceShoesCore {
-		return s.disconnectShoesLocked()
-	}
 	s.stopCore()
 	s.stateMu.Lock()
 	s.coreError = ""

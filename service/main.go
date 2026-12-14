@@ -66,7 +66,6 @@ func (p *program) Start(svc service.Service) error {
 		return err
 	}
 	p.sup = newSupervisor(p.core)
-	p.sup.recoverShoesProtection()
 	p.server = &http.Server{
 		Handler:           newAPI(p.sup, token, port),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -141,13 +140,6 @@ func main() {
 // install принимает имя пользователя, которому разрешено читать service.json.
 func runCommand(svc service.Service, prog *program, args []string) int {
 	switch args[0] {
-	case "verify-shoes":
-		return report(verifyShoesPackage(prog.core))
-	case "clear-shoes-protection":
-		if runtime.GOOS != "linux" || os.Geteuid() != 0 {
-			return report(errKillSwitchUnsupported)
-		}
-		return report(clearShoesProtection())
 	case "install":
 		if err := verifyCoreFiles(prog.core); err != nil {
 			return report(err)

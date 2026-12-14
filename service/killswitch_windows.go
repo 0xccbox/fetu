@@ -33,9 +33,6 @@ type wfpKillSwitch struct {
 	allowLAN    bool
 	armed       bool
 	filterIDs   []uint64
-	shoes       bool
-	shoesTun    []uint64
-	shoesPeers  []netip.Addr
 }
 
 func newPlatformKillSwitch() killSwitchManager {
@@ -57,7 +54,7 @@ func (k *wfpKillSwitch) Arm(corePath string, tunAlias string, allowLAN bool) err
 	k.mu.Lock()
 	defer k.mu.Unlock()
 
-	if k.armed && !k.shoes && k.engine.handle != 0 && k.corePath == corePath && k.allowLAN == allowLAN {
+	if k.armed && k.engine.handle != 0 && k.corePath == corePath && k.allowLAN == allowLAN {
 		if tunAlias != "" && tunAlias != k.tunAlias {
 			return k.refreshTunLocked(tunAlias)
 		}
@@ -90,9 +87,6 @@ func (k *wfpKillSwitch) Arm(corePath string, tunAlias string, allowLAN bool) err
 	k.allowLAN = allowLAN
 	k.armed = true
 	k.filterIDs = ids
-	k.shoes = false
-	k.shoesTun = nil
-	k.shoesPeers = nil
 	return nil
 }
 
@@ -142,9 +136,6 @@ func (k *wfpKillSwitch) refreshTunLocked(tunAlias string) error {
 	if !ok {
 		return fmt.Errorf("tunnel interface LUID not found")
 	}
-	if k.shoes {
-		return k.refreshShoesTun(tunAlias, luid)
-	}
 	r0, _, _ := procFwpmTransactionBegin0.Call(uintptr(k.engine.handle), 0)
 	if r0 != 0 {
 		return fmt.Errorf("FwpmTransactionBegin0: 0x%x", r0)
@@ -190,9 +181,6 @@ func (k *wfpKillSwitch) Disarm() error {
 	k.tunFilterV6 = 0
 	k.armed = false
 	k.filterIDs = nil
-	k.shoes = false
-	k.shoesTun = nil
-	k.shoesPeers = nil
 	return nil
 }
 

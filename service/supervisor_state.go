@@ -85,7 +85,6 @@ func (s *supervisor) logs() []string {
 // snapshot — состояние для клиента.
 type snapshot struct {
 	Status              string `json:"status"`
-	CoreName            string `json:"coreName"`
 	Error               string `json:"error,omitempty"`
 	DownloadBytes       int64  `json:"downloadBytes"`
 	UploadBytes         int64  `json:"uploadBytes"`
@@ -101,10 +100,6 @@ func (s *supervisor) snapshot() snapshot {
 	s.stateMu.Lock()
 	ksArmed := s.killSwitch != nil && s.killSwitch.IsArmed()
 	ksSupported := s.killSwitchSupported()
-	if s.coreName == serviceShoesCore && s.shoesFirewall != nil {
-		ksArmed = s.shoesFirewall.IsArmed()
-		ksSupported = s.shoesFirewall.Available()
-	}
 	var durationSec int64
 	if s.status == statusConnected && !s.connectedAt.IsZero() {
 		if sec := int64(time.Since(s.connectedAt).Seconds()); sec > 0 {
@@ -113,7 +108,6 @@ func (s *supervisor) snapshot() snapshot {
 	}
 	result := snapshot{
 		Status:              s.status,
-		CoreName:            s.coreName,
 		Error:               s.errCode,
 		DurationSeconds:     durationSec,
 		KillSwitchEnabled:   s.killSwitchEnabled,
@@ -125,9 +119,7 @@ func (s *supervisor) snapshot() snapshot {
 	process := s.current
 	port, secret := s.port, s.secret
 	s.stateMu.Unlock()
-	if shoes, ok := process.(*desktopShoesSession); ok {
-		result.DownloadBytes, result.UploadBytes = shoes.TrafficTotals()
-	} else if process != nil && port != 0 && ownsCoreListener(process, port) {
+	if process != nil && port != 0 && ownsCoreListener(process, port) {
 		if download, upload, ok := s.metrics.get(port, secret); ok {
 			result.DownloadBytes, result.UploadBytes = download, upload
 		}

@@ -308,8 +308,7 @@ func (s *supervisor) watch(process coreProcess) {
 	if s.current == process {
 		s.current = nil
 		code := errCodeCoreExited
-		shoesProtected := s.coreName == serviceShoesCore && s.shoesFirewall != nil && s.shoesFirewall.IsArmed()
-		if shoesProtected || (s.killSwitchEnabled && s.killSwitch != nil && s.killSwitch.IsArmed()) {
+		if s.killSwitchEnabled && s.killSwitch != nil && s.killSwitch.IsArmed() {
 			// Kill Switch намеренно остаётся взведённым, блокируя утечку трафика.
 			code = errCodeKillSwitch
 		}

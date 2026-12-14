@@ -13,11 +13,6 @@
 #ifndef OutputDir
   #define OutputDir "..\..\release-assets"
 #endif
-#ifdef IncludeShoes
-  #ifndef ShoesSourceDir
-    #define ShoesSourceDir SourceDir + "\service\core\shoes"
-  #endif
-#endif
 
 [Setup]
 AppId={{D9C3B4E2-8A17-4F29-B562-73D1E4F9A012}
@@ -76,22 +71,6 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\service\*"; Flags: ignor
 Source: "{#SourceDir}\service\fetu-service.exe"; DestDir: "{tmp}\fetu-service"; Flags: deleteafterinstall; Check: IsAdminInstallMode
 Source: "{#SourceDir}\service\core\sing-box.exe"; DestDir: "{tmp}\fetu-service\core"; Flags: deleteafterinstall; Check: IsAdminInstallMode
 Source: "{#SourceDir}\service\core\libcronet.dll"; DestDir: "{tmp}\fetu-service\core"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-#ifdef IncludeShoes
-Source: "{#ShoesSourceDir}\shoes.exe"; DestDir: "{tmp}\fetu-service\core\shoes"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\wintun.dll"; DestDir: "{tmp}\fetu-service\core\shoes"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\Wintun-LICENSE.txt"; DestDir: "{tmp}\fetu-service\core\shoes"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\LICENSE"; DestDir: "{tmp}\fetu-service\core\shoes"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\THIRD_PARTY_NOTICES.md"; DestDir: "{tmp}\fetu-service\core\shoes"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\SOURCE.txt"; DestDir: "{tmp}\fetu-service\core\shoes"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\0001-stdin.patch"; DestDir: "{tmp}\fetu-service\core\shoes"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\licenses\MPL-2.0.txt"; DestDir: "{tmp}\fetu-service\core\shoes\licenses"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\licenses\dependencies.txt"; DestDir: "{tmp}\fetu-service\core\shoes\licenses"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\licenses\gotatun-CLOUDFLARE.txt"; DestDir: "{tmp}\fetu-service\core\shoes\licenses"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\licenses\musl-1.2.5.txt"; DestDir: "{tmp}\fetu-service\core\shoes\licenses"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\licenses\rust-1.100.0-COPYRIGHT-library.html"; DestDir: "{tmp}\fetu-service\core\shoes\licenses"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\licenses\rust-1.100.0-compiler-builtins.txt"; DestDir: "{tmp}\fetu-service\core\shoes\licenses"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-Source: "{#ShoesSourceDir}\licenses\rust-1.100.0-sysroot-supplement.txt"; DestDir: "{tmp}\fetu-service\core\shoes\licenses"; Flags: deleteafterinstall; Check: IsAdminInstallMode
-#endif
 Source: "..\..\tools\install_service_windows.ps1"; DestDir: "{tmp}\fetu-service"; Flags: deleteafterinstall; Check: IsAdminInstallMode
 Source: "..\..\tools\uninstall_service_windows.ps1"; DestDir: "{tmp}\fetu-service"; Flags: deleteafterinstall; Check: IsAdminInstallMode
 #endif

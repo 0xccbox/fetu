@@ -15,7 +15,6 @@ import (
 type connectRequest struct {
 	Config     json.RawMessage `json:"config"`
 	KillSwitch *bool           `json:"killSwitch,omitempty"`
-	CoreName   string          `json:"coreName,omitempty"`
 }
 
 // killSwitchRequest — тело /v1/killswitch.
@@ -110,18 +109,9 @@ func (a *api) guard(next http.Handler) http.Handler {
 }
 
 func (a *api) ping(w http.ResponseWriter, _ *http.Request) {
-	corePresent := a.core()
-	cores := make([]string, 0, 2)
-	if corePresent {
-		cores = append(cores, serviceSingBoxCore)
-	}
-	if a.sup.shoesAvailable() {
-		cores = append(cores, serviceShoesCore)
-	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":             Version,
-		"core":                corePresent,
-		"cores":               cores,
+		"core":                a.core(),
 		"killSwitchSupported": a.sup.killSwitchSupported(),
 	})
 }
@@ -152,7 +142,7 @@ func (a *api) connect(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a.finish(w, a.sup.connectSelected(req))
+	a.finish(w, a.sup.connectWithOptions(req.Config, req.KillSwitch))
 }
 
 func (a *api) reload(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +150,7 @@ func (a *api) reload(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a.finish(w, a.sup.reloadSelected(req))
+	a.finish(w, a.sup.reloadWithOptions(req.Config, req.KillSwitch))
 }
 
 func (a *api) killSwitch(w http.ResponseWriter, r *http.Request) {
