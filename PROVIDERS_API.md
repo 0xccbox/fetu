@@ -258,19 +258,19 @@ Fetu понимает два формата подписки:
 | `type` | Транспорт | Роль в failover | Ключевые поля |
 |---|---|---|---|
 | `hysteria2` | UDP / QUIC | 1-й эшелон, скорость | `password`, `tls_sni`, `up_mbps`, `down_mbps`, `server_ports`, `hop_interval`, `alpn`, `tls_insecure`; обфускация: `"obfuscation": { "type": "salamander", "password": "…" }` |
-| `amneziawg` | UDP | 1-й эшелон | `client_private_key`, `server_public_key`, `local_address`, `jc`, `jmin`, `jmax`, `s1`, `s2`, `h1`–`h4`, `i1`–`i5` |
-| `vless` | TCP | 2-й эшелон, стелс | `uuid`, `flow`, `transport`, `path`, `host`, `service_name`, `tls_sni`, `utls_fingerprint`, `tls_fragment`; с блоком `reality` работает как **VLESS Reality** |
+| `amneziawg` | UDP | 1-й эшелон | `private_key`/`client_private_key`, `peer_public_key`/`server_public_key`, `local_address`, `jc`, `jmin`, `jmax`, `s1`–`s4`, `h1`–`h4`, `i1`–`i5`, `id`, `ip`, `ib`, `header_protection_key` |
+| `vless` | TCP | 2-й эшелон, стелс | `uuid`, `flow`, `transport` (`tcp`/`raw`/`ws`/`grpc`/`http`/`httpupgrade`/`xhttp`), `mode`, `xmux`, `x_padding_bytes`, `path`, `host`, `service_name`, `tls_sni`, `utls_fingerprint`, `tls_fragment`, `tls_record_fragment`; с блоком `reality` (`key_share`, `client_version`) работает как **VLESS Reality** |
 | `anytls` | TCP | Стелс | `password`, `tls_sni`, `idle_session_check_interval`, `idle_session_timeout`, `min_idle_session` |
-| `naive` | TCP (HTTPS-прокси / TLS) | 3-й эшелон | `username`, `password`, `tls_sni` (в текущем `libbox` работает как `type: http` + TLS без padding-камуфляжа) |
+| `naive` | TCP / QUIC (HTTP/2–3, Cronet) | 3-й эшелон | `username`, `password`, `tls_sni`, `quic`, `quic_congestion_control`, `insecure_concurrency` |
 | `mieru` | TCP | 4-й эшелон | `username`, `password`, `transport` |
 | `tuic` | UDP / QUIC | Скорость | `uuid`, `password`, `congestion_control`, `udp_relay_mode`, `zero_rtt_handshake` |
 | `shadowtls` | TCP | Стелс | `shadowtls_password`, `shadowtls_version`, `tls_sni` |
 | `shadowsocks` | TCP / UDP | Совместимость | `method`, `password`, `plugin`, `plugin_opts` |
-| `vmess` | TCP | Совместимость | `uuid`, `alter_id`, `security`, `transport`, `tls_enabled` |
+| `vmess` | TCP | Совместимость | `uuid`, `alter_id`, `security`, `transport` (включая `xhttp`), `tls_enabled` |
 | `wireguard` | UDP | Совместимость | `private_key`, `peer_public_key`, `pre_shared_key`, `local_address`, `mtu`, `reserved` |
 
 > [!NOTE]
-> Рекомендуемый порядок эшелонов: UDP (`hysteria2` / `amneziawg`) → `vless` Reality → `naive` → `mieru`. Если у узла несколько протоколов, пользователь выбирает нужный, а режим **«Авто»** делает failover по доступным. `mieru` и расширенные параметры AmneziaWG (CPS) описаны в контракте заранее: текущее ядро их безопасно пропускает.
+> Рекомендуемый порядок эшелонов: UDP (`hysteria2` / `amneziawg`) → `vless` Reality → `naive` → `mieru`. Если у узла несколько протоколов, пользователь выбирает нужный, а режим **«Авто»** делает failover по доступным. В текущем ядре `sing-box-lx v1.14.9-lx.56` поддержаны `amneziawg` 2.0/3.x, `xhttp` и нативный `naive` (Cronet); `mieru` заложен в контракт заранее и безопасно пропускается при генерации конфига.
 
 ---
 
@@ -837,13 +837,14 @@ sha256sum unblock.srs
 | Схема | Протокол |
 |---|---|
 | `hysteria2://`, `hy2://` | Hysteria 2 |
-| `vless://` | VLESS (в том числе Reality) |
+| `vless://` | VLESS (включая Reality и XHTTP) |
 | `anytls://` | AnyTLS |
 | `naive://`, `naive+https://` | NaiveProxy |
 | `ss://` | Shadowsocks |
 | `vmess://` | VMess |
 | `tuic://` | TUIC |
 | `wireguard://`, `wg://` | WireGuard |
+| `awg://`, `amneziawg://` | AmneziaWG (2.0 / 3.x) |
 
 Такой список даёт только серверы. Брендинг, `.srs`-пакеты, каскады и кабинет доступны в формате JSON v2.
 

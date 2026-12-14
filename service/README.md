@@ -12,17 +12,6 @@ The Go service runs `sing-box` with system privileges and exposes a token-protec
 
 Kill Switch по умолчанию выключен. При ручном переключении служба применяет сетевые фильтры Windows к текущему туннелю. Sing-box применяет `strict_route` при создании нового интерфейса VPN. Фильтры активной блокировки действуют, пока работает служба Windows.
 
-## Второе ядро shoes для Windows и Linux
-
-Системная служба может запускать отдельное ядро shoes. На Windows это ядро по умолчанию (решение владельца 2026-12-10), sing-box остаётся запасным для узлов и правил, которые shoes не умеет; на остальных платформах по умолчанию sing-box. Сборка shoes закреплена на v0.3.8 и принимает профиль по stdin. Служба разрешает запуск только бинарника с контрольной суммой, записанной при сборке.
-
-- **Windows 10 2004+ / Windows 11 x64.** Выполните `tools/build_windows_installer.ps1 -NoPrompt` — установщик сам возьмёт уже собранную пару «служба + shoes» или соберёт её через `tools/build_service.ps1 -Os windows -Arch amd64 -WithShoes`. В установщике выберите установку для всех пользователей. Пакет содержит официальную подписанную `wintun.dll` и её лицензию.
-- **Linux.** На Linux-хосте с Rust, Go и PowerShell запустите `pwsh -File tools/build_service.ps1 -Os linux -Arch amd64 -WithShoes`. Установщик `tools/install_service_linux.sh` принимает каталог `service/dist/linux-amd64` с готовой парой службы и shoes. Для shoes нужны `ip`, `nft` и `systemd-resolved` со стандартным локальным DNS-адресом `127.0.0.53`.
-- Ядро выбирается при подключении и не меняется до конца сессии: служба не умеет переключать ядро на лету. На Windows shoes применяется сам, если умеет все каналы узла и текущие правила; иначе вся сессия идёт на sing-box. Явный выбор в **Настройки → Для профи → Ядро туннеля** не подменяется. Для shoes нужен режим «Весь трафик» и отключённые правила раздельного туннелирования; защищённый DNS — только HTTPS или TLS, для собственного DNS с именем дополнительно нужен числовой IP подключения.
-- Публичный установщик Windows v1.1.2 содержит shoes и Wintun. Собственная сборка без второго ядра — `tools/build_windows_installer.ps1 -NoShoes` (файл получит суффикс `-noshoes`, Windows останется на sing-box). Служба сообщает о поддержке shoes через `/v1/ping` после проверки комплекта.
-
-Служба удерживает блокировку при падении процесса shoes. На Windows завершение всей системной службы снимает динамические правила. На Linux правила могут пережить её аварийную остановку. После рестарта службы приложение покажет состояние защиты. Штатное отключение в Fetu и удаление Linux-службы освобождают принадлежащие ей правила.
-
 ## Linux Mint deployment
 
 The service and core must be installed together in a root-owned directory. The commands below target Linux Mint x86-64; use the matching Go architecture and `sing-box` release for a different guest architecture.

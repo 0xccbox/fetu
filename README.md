@@ -168,36 +168,22 @@ For payments or access to VPN servers, contact your VPN provider.
 
 ## 🧩 Protocols
 
-Powered by **sing-box 1.14.7** and **[shoes](https://github.com/cfal/shoes) 0.3.8**. Fetu accepts any mix of protocols from your provider and falls back automatically.
+Powered by **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**. Fetu accepts any mix of protocols from your provider and falls back automatically.
 
 | Type | Protocols |
 |---|---|
-| ⚡ **Fast** (UDP) | `Hysteria 2` · `TUIC` · `AmneziaWG` |
-| 🥷 **Stealth** (TCP) | `VLESS Reality` (Vision, TLS Fragment; XHTTP is not supported by the sing-box core) · `AnyTLS` · `NaiveProxy` · `ShadowTLS` |
-| 🧱 **Classic** | `Shadowsocks` · `VMess` · `WireGuard` |
+| ⚡ **Fast** (UDP) | `Hysteria 2` · `TUIC` · `AmneziaWG` (2.0 / 3.x) |
+| 🥷 **Stealth** (TCP) | `VLESS Reality` (Vision, TLS Fragment, `XHTTP`) · `AnyTLS` · `NaiveProxy` · `ShadowTLS` |
+| 🧱 **Classic** | `Shadowsocks` · `VMess` (`XHTTP` supported) · `WireGuard` |
 
 <details>
 <summary>Compatibility notes</summary>
 
 <br />
 
-`AmneziaWG` runs in WireGuard-endpoint compatibility mode. `Mieru` and extended AmneziaWG CPS parameters are already modeled in the subscription / failover contract for future core support and are safely skipped at runtime on `sing-box 1.14.7`.
+`XHTTP` (`SplitHTTP`, including `VLESS + Reality + XHTTP`), `AmneziaWG 2.0 / 3.x` (`jc..i5`, `header_protection_key`), and native `NaiveProxy` (Cronet) work on both mobile and desktop via `sing-box-lx`. `Mieru` is modeled in the subscription / failover contract for future core support and is safely skipped at runtime.
 
 </details>
-
-<br />
-
-## 🧪 The shoes core (beta)
-
-Fetu ships two network engines. The goal is to keep only [shoes](https://github.com/cfal/shoes) v0.3.8; **sing-box 1.14.7** stays as the safety net until shoes catches up.
-
-- **Windows (installer):** shoes is the default where it can handle the connection. Fetu quietly uses sing-box for a VLESS Reality node, for any routing mode other than "all traffic through VPN", for routing rules, and for AmneziaWG and WireGuard nodes — so with the default "smart" routing sing-box still carries the session.
-- **Android:** sing-box is the default. To try shoes: **Settings → For pros → Tunnel core → shoes**, then reconnect. Switch back from the same menu.
-- **See for yourself:** Diagnostics shows the engine of the current connection and, when sing-box was used as the fallback, the reason — plus a count of connected sessions per engine. The same numbers are in the copied report; nothing is sent anywhere.
-- Limitations of shoes: no per-app blocking, no browser fingerprint emulation or TLS fragmentation, switching nodes may drop some connections on Android; AmneziaWG and WireGuard are unavailable on it. Mieru is not supported by Fetu yet.
-- The portable ZIP and the macOS and iOS builds use sing-box only. On Linux sing-box is the default; the shoes path exists but has not been tested live.
-
-If shoes misbehaves, please report it in [Issues](https://github.com/0xccbox/fetu/issues) and attach the diagnostics report — that helps make it stable.
 
 <br />
 
@@ -241,7 +227,7 @@ flutter test
 
 ## Forks and contributions
 
-A fork is your own version of the project. When you distribute it, [GPLv3](LICENSE#L208) requires you to keep copyright and license notices and to mark your changes and their date. If you publish an installer or app package, provide the corresponding source code as described in [GPLv3 section 6](LICENSE#L245). Third-party components have their own terms, including [sing-box](https://github.com/SagerNet/sing-box/blob/v1.14.7/LICENSE) and [shoes](assets/licenses/shoes/LICENSE).
+A fork is your own version of the project. When you distribute it, [GPLv3](LICENSE#L208) requires you to keep copyright and license notices and to mark your changes and their date. If you publish an installer or app package, provide the corresponding source code as described in [GPLv3 section 6](LICENSE#L245). Third-party components have their own terms, including [sing-box-lx](https://github.com/Leadaxe/sing-box-lx/blob/v1.14.9-lx.56/LICENSE).
 
 For an independent release, please use your own name and logo and credit its origin with wording such as “based on Fetu”. To share an improvement with all Fetu users, open a [pull request](https://github.com/0xccbox/fetu/pulls).
 

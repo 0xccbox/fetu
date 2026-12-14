@@ -119,7 +119,6 @@ lcov.info
 /docs/reference/*
 !/docs/reference/CABINET_API.md
 !/docs/reference/ФОРМАТ_КАБИНЕТА.md
-/tools/shoes_stage0/
 AGENTS.md
 CLAUDE.md
 GEMINI.md
@@ -184,6 +183,3 @@ release-assets/
 
 # Internal developer docs (not published)
 /ARCHITECTURE.md
-
-# Second tunnel core (shoes): build artifact, never committed
-android/app/libs/shoes/
