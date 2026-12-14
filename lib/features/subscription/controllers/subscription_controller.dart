@@ -106,6 +106,7 @@ class SubscriptionController extends ChangeNotifier {
   bool _restoreFailed = false;
   bool _sessionOnly = false;
   int _generation = 0;
+  int _ruleSetGeneration = 0;
   String? _errorMessage;
   SubscriptionError? _errorCode;
   ({bool inProgress, SubscriptionError? error})? _refreshStatus;
@@ -159,10 +160,7 @@ class SubscriptionController extends ChangeNotifier {
   List<String> get subscriptionHosts {
     final seen = <String>{};
     final hosts = <String>[];
-    for (final raw in [
-      _subscriptionUrl,
-      ..._fallbackUrls,
-    ]) {
+    for (final raw in [_subscriptionUrl, ..._fallbackUrls]) {
       if (raw == null || raw.isEmpty) continue;
       final host = SubscriptionUrlPolicy.parse(raw)?.host;
       if (host != null && host.isNotEmpty && seen.add(host)) {
@@ -174,10 +172,9 @@ class SubscriptionController extends ChangeNotifier {
 
   /// Домены, чьим ссылкам кабинета доверяют без вопросов: только адреса,
   /// по которым пользователь сам получил подписку (основной и резервные).
-  List<String> get trustedLinkHosts => CabinetApiClient.trustedHostsOf([
-        if (_subscriptionUrl != null) _subscriptionUrl!,
-        ..._fallbackUrls,
-      ]);
+  List<String> get trustedLinkHosts => CabinetApiClient.trustedHostsOf(
+        [if (_subscriptionUrl != null) _subscriptionUrl!, ..._fallbackUrls],
+      );
 
   /// Идёт ли загрузка/обновление.
   bool get isLoading => _isLoading;
@@ -293,13 +290,11 @@ class SubscriptionController extends ChangeNotifier {
   }
 
   /// Добавляет подписку из сырого JSON или списка ссылок (вставка/тесты).
-  Future<void> addFromRaw(String rawJson) {
-    return _load(
-      url: null,
-      rawProvider: () async =>
-          SubscriptionFetchResult(body: rawJson, resolvedUrl: ''),
-    );
-  }
+  Future<void> addFromRaw(String rawJson) => _load(
+        url: null,
+        rawProvider: () async =>
+            SubscriptionFetchResult(body: rawJson, resolvedUrl: ''),
+      );
 
   /// Обновляет подписку по сохранённому URL и публикует статус для UI.
   Future<void> refresh() => _refresh(showStatus: true);
@@ -458,10 +453,8 @@ class SubscriptionController extends ChangeNotifier {
   }
 
   Future<void> _clearStorage() async {
-    final storage = _storage;
-    if (storage == null) return;
     try {
-      await storage.delete(key: _storageKey);
+      await _storage?.delete(key: _storageKey);
     } catch (_) {}
   }
 
@@ -471,26 +464,33 @@ class SubscriptionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Сбрасывает кэш активных `.srs`-правил провайдера (после ручного удаления).
+  void clearCachedRuleSets() {
+    _ruleSetGeneration++;
+    final changed = _hasPendingRuleSetRetries ||
+        _ruleSetStatuses.isNotEmpty ||
+        _activeRuleSets.isNotEmpty;
+    _hasPendingRuleSetRetries = false;
+    _ruleSetStatuses = const <String, PackSyncStatus>{};
+    _activeRuleSets = const <LocalRuleSetRef>[];
+    if (changed) {
+      notifyListeners();
+      _onRuleSetsUpdated?.call();
+    }
+  }
+
   /// Синхронизирует внешние `.srs`-наборы подписки через [RuleSetSyncService] (правило 32).
   Future<void> syncRuleSets() async {
     final sync = _ruleSetSync;
     final descriptors = routingRuleSets;
     if (sync == null || descriptors.isEmpty) {
-      _hasPendingRuleSetRetries = false;
-      _ruleSetStatuses = const <String, PackSyncStatus>{};
-      if (_activeRuleSets.isNotEmpty) {
-        _activeRuleSets = const <LocalRuleSetRef>[];
-        notifyListeners();
-        _onRuleSetsUpdated?.call();
-      }
+      clearCachedRuleSets();
       return;
     }
-
-    // Подписка могла быть удалена или заменена, пока сети отвечали:
-    // устаревший результат не должен воскресить чужие rule-set'ы.
     final generation = _generation;
+    final ruleSetGen = _ruleSetGeneration;
     final outcome = await sync.syncAll(descriptors);
-    if (generation != _generation) return;
+    if (generation != _generation || ruleSetGen != _ruleSetGeneration) return;
     _hasPendingRuleSetRetries = outcome.hasPendingRetries;
     _ruleSetStatuses = outcome.statuses;
     _activeRuleSets = outcome.ruleSets;

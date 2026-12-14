@@ -137,4 +137,57 @@ void main() {
       isFalse,
     );
   });
+
+  test(
+      'два разных браузера в режиме «Всё, кроме местного» разделяют route и DNS',
+      () async {
+    await split.setRoutingMode(RoutingMode.smart);
+    await split.setAppRule('com.browser.direct', RuleAction.direct);
+    await split.setAppRule('com.browser.vpn', RuleAction.proxy);
+
+    await service.connect(_node);
+    await pumpEventQueue();
+
+    final decoded = jsonDecode(channel.currentConfig!) as Map<String, dynamic>;
+    final routes = routeRules();
+    final dns = decoded['dns'] as Map<String, dynamic>;
+    final dnsRules =
+        (dns['rules'] as List<dynamic>).cast<Map<String, dynamic>>();
+
+    expect(
+      routes.any(
+        (r) =>
+            r['outbound'] == 'direct' &&
+            (r['package_name'] as List?)?.contains('com.browser.direct') ==
+                true,
+      ),
+      isTrue,
+    );
+    expect(
+      routes.any(
+        (r) =>
+            r['outbound'] == 'proxy' &&
+            (r['package_name'] as List?)?.contains('com.browser.vpn') == true,
+      ),
+      isTrue,
+    );
+    expect(
+      dnsRules.any(
+        (r) =>
+            r['server'] == 'bootstrap-dns' &&
+            (r['package_name'] as List?)?.contains('com.browser.direct') ==
+                true,
+      ),
+      isTrue,
+    );
+    expect(
+      dnsRules.any(
+        (r) =>
+            (r['server'] == 'remote-dns' ||
+                r['server'] == 'remote-dns-fallback') &&
+            (r['package_name'] as List?)?.contains('com.browser.vpn') == true,
+      ),
+      isTrue,
+    );
+  });
 }

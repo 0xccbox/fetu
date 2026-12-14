@@ -1,14 +1,14 @@
 import 'dart:io' show Platform;
 
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../design_system/design_system.dart';
 import '../../settings/controllers/settings_controller.dart';
+import '../../settings/models/ui_experience_mode.dart';
 import '../../settings/services/ux_terminology_translator.dart';
-import '../../settings/widgets/settings_card.dart';
 import '../controllers/split_tunnel_controller.dart';
 import 'app_rules_section.dart';
 import 'routing_feedback.dart';
@@ -24,13 +24,8 @@ Future<void> openRoutingScreen(BuildContext context) =>
       MaterialPageRoute<void>(builder: (_) => const RoutingScreen()),
     );
 
-/// Единый экран маршрутизации: режим, исключения (приложения, сайты, списки)
-/// и обход домашней сети.
-///
-/// Всё, что раньше жило в трёх местах (мини-окно режимов, шторка списков и
-/// шторка приложений), собрано здесь. Тексты подсказок подстраиваются под
-/// режим: в «Только выбранное» отмечается то, что пойдёт через VPN, в
-/// остальных — то, что пойдёт мимо него.
+/// Единый экран маршрутизации: режим, исключения (приложения, сайты, списки),
+/// готовые геобазы и профили провайдеров.
 class RoutingScreen extends StatefulWidget {
   /// Создаёт экран; [showAppsOverride] подменяет проверку Android в тестах.
   const RoutingScreen({super.key, this.showAppsOverride});
@@ -59,12 +54,27 @@ class _RoutingScreenState extends State<RoutingScreen> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final controller = context.watch<SplitTunnelController>();
+    var strict = false;
+    var showPackageIds = false;
+    try {
+      final prefs =
+          context.select<SettingsController, ({bool strict, bool advanced})>(
+        (s) => (
+          strict: s.strictIsolationEnabled,
+          advanced: s.mode == UiExperienceMode.advanced,
+        ),
+      );
+      strict = prefs.strict;
+      showPackageIds = prefs.advanced;
+    } catch (_) {
+      // Контроллер настроек недоступен в изолированном тесте.
+    }
     final tabs = _tabs;
     final tab = tabs.contains(_tab) ? _tab! : tabs.first;
 
     final counts = {
       RoutingTab.apps: controller.appRules.length,
-      RoutingTab.sites: controller.userRules.length,
+      RoutingTab.sites: controller.siteRules.length,
     };
 
     return RouteEscapeScope(
@@ -103,10 +113,11 @@ class _RoutingScreenState extends State<RoutingScreen> {
                               ),
                               isNotice: code.isNotice,
                             ),
-                          const _StrictIsolationNote(),
+                          if (strict) const StrictIsolationRoutingBanner(),
                           RoutingSectionHeader(l10n.routingSectionMode),
                           RoutingModeSelector(
                             selected: controller.mode,
+                            lockedToGlobal: strict,
                             onSelected: (mode) => applyRoutingChange(
                               context,
                               controller,
@@ -123,30 +134,17 @@ class _RoutingScreenState extends State<RoutingScreen> {
                       ),
                     ),
                     switch (tab) {
-                      RoutingTab.apps => const AppRulesSection(),
-                      RoutingTab.sites =>
-                        const SliverToBoxAdapter(child: RoutingSitesTab()),
-                      RoutingTab.lists =>
-                        const SliverToBoxAdapter(child: RoutingListsTab()),
-                    },
-                    SliverToBoxAdapter(
-                      child: SettingsCard(
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: PopoverTile.toggle(
-                            icon: Icons.router_outlined,
-                            title: l10n.routingBypassLanTitle,
-                            hint: l10n.routingBypassLanDesc,
-                            value: controller.bypassLocalNetwork,
-                            onChanged: (v) => applyRoutingChange(
-                              context,
-                              controller,
-                              () => controller.setBypassLocalNetwork(v),
-                            ),
-                          ),
+                      RoutingTab.apps => AppRulesSection(
+                          strictIsolation: strict,
+                          showPackageIds: showPackageIds,
                         ),
-                      ),
-                    ),
+                      RoutingTab.sites => SliverToBoxAdapter(
+                          child: RoutingSitesTab(strictIsolation: strict),
+                        ),
+                      RoutingTab.lists => SliverToBoxAdapter(
+                          child: RoutingListsTab(strictIsolation: strict),
+                        ),
+                    },
                     const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
                   ],
                 ),
@@ -154,39 +152,6 @@ class _RoutingScreenState extends State<RoutingScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Пояснение: при включённой строгой изоляции режим всегда «Всё через VPN».
-class _StrictIsolationNote extends StatelessWidget {
-  const _StrictIsolationNote();
-
-  @override
-  Widget build(BuildContext context) {
-    var strict = false;
-    try {
-      strict = context.select<SettingsController, bool>(
-        (s) => s.strictIsolationEnabled,
-      );
-    } catch (_) {
-      // Контроллер настроек недоступен (например, в изолированном тесте).
-    }
-    if (!strict) return const SizedBox.shrink();
-    final l10n = AppLocalizations.of(context)!;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Row(
-        children: [
-          Icon(
-            Icons.verified_user_outlined,
-            size: 18,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 8),
-          Expanded(child: RoutingHint(l10n.routingStrictNote)),
-        ],
       ),
     );
   }

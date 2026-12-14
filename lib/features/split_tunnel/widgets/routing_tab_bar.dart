@@ -1,6 +1,8 @@
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../design_system/design_system.dart';
+
 /// Вкладки экрана маршрутизации.
 enum RoutingTab {
   /// Приложения (только Android).
@@ -9,14 +11,14 @@ enum RoutingTab {
   /// Свои сайты.
   sites,
 
-  /// Готовые списки.
+  /// Готовые списки и геобазы.
   lists,
 }
 
-/// Переключатель вкладок «Приложения · Сайты · Списки» в одну строку.
+/// Тонкий минималистичный переключатель вкладок «Приложения · Сайты · Списки».
 ///
-/// Рядом с названием показывается число правил, если они есть. Подписи
-/// сжимаются, а не режутся — на узком экране и при крупном шрифте.
+/// Без тяжёлой вложенной рамки («матрёшки»): лёгкая линия внизу, мягкая
+/// подсветка активного текста и отдельный микро-бейдж с числом правил.
 class RoutingTabBar extends StatelessWidget {
   /// Создаёт переключатель.
   const RoutingTabBar({
@@ -33,49 +35,154 @@ class RoutingTabBar extends StatelessWidget {
   /// Выбранная вкладка.
   final RoutingTab selected;
 
-  /// Число правил на вкладках (для вкладок без правил можно не указывать).
+  /// Число правил на вкладках.
   final Map<RoutingTab, int> counts;
 
   /// Обработчик выбора.
   final ValueChanged<RoutingTab> onSelected;
 
-  String _label(AppLocalizations l10n, RoutingTab tab) {
-    final name = switch (tab) {
-      RoutingTab.apps => l10n.routingTabApps,
-      RoutingTab.sites => l10n.routingTabSites,
-      RoutingTab.lists => l10n.routingTabLists,
-    };
-    final count = counts[tab] ?? 0;
-    return count > 0 ? '$name · $count' : name;
-  }
+  String _title(AppLocalizations l10n, RoutingTab tab) => switch (tab) {
+        RoutingTab.apps => l10n.routingTabApps,
+        RoutingTab.sites => l10n.routingTabSites,
+        RoutingTab.lists => l10n.routingTabLists,
+      };
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final brand = AppColors.brandFor(theme.brightness);
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: SizedBox(
-        width: double.infinity,
-        child: SegmentedButton<RoutingTab>(
-          showSelectedIcon: false,
-          style: const ButtonStyle(
-            visualDensity: VisualDensity.compact,
-            minimumSize: WidgetStatePropertyAll(Size(0, 44)),
-            padding:
-                WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: theme.dividerColor.withOpacity(0.28),
+            ),
           ),
-          segments: [
+        ),
+        child: Row(
+          children: [
             for (final tab in tabs)
-              ButtonSegment<RoutingTab>(
-                value: tab,
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(_label(l10n, tab), maxLines: 1),
+              Expanded(
+                child: _SlimTabButton(
+                  title: _title(l10n, tab),
+                  count: counts[tab] ?? 0,
+                  selected: tab == selected,
+                  brand: brand,
+                  onTap: () => onSelected(tab),
                 ),
               ),
           ],
-          selected: {selected},
-          onSelectionChanged: (set) => onSelected(set.first),
+        ),
+      ),
+    );
+  }
+}
+
+class _SlimTabButton extends StatelessWidget {
+  const _SlimTabButton({
+    required this.title,
+    required this.count,
+    required this.selected,
+    required this.brand,
+    required this.onTap,
+  });
+
+  final String title;
+  final int count;
+  final bool selected;
+  final Color brand;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semanticsLabel = count > 0 ? '$title ($count)' : title;
+
+    return FocusHighlightBox(
+      borderRadius: BorderRadius.circular(10),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: semanticsLabel,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 10,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          style: AppTypography.labelMedium.copyWith(
+                            color: selected
+                                ? brand
+                                : context.palette.textSecondary,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                        if (count > 0) ...[
+                          const SizedBox(width: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? brand.withOpacity(0.14)
+                                  : theme.colorScheme.onSurface
+                                      .withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '$count',
+                              style: AppTypography.caption.copyWith(
+                                fontSize: 11,
+                                color: selected
+                                    ? brand
+                                    : context.palette.textSecondary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                AnimatedContainer(
+                  duration: AppMotion.fast,
+                  curve: AppMotion.standardCurve,
+                  height: 2.5,
+                  width: selected ? 36 : 0,
+                  decoration: BoxDecoration(
+                    color: selected ? brand : AppColors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

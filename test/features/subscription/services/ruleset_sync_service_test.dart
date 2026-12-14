@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
+import 'package:fetu/features/split_tunnel/models/routing_pack.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
+import 'package:fetu/features/split_tunnel/models/rule_set_source_spec.dart';
 import 'package:fetu/features/subscription/models/subscription_split_tunnel.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
 import 'package:fetu/features/subscription/services/ruleset_sync_service.dart';
@@ -55,5 +57,41 @@ void main() {
     await manager.invalidate(first.id, url: first.url);
     expect((await service.syncAll([first])).ruleSets, isEmpty);
     expect((await service.syncAll([second])).ruleSets.single.path, next.path);
+  });
+
+  test('syncSpecs восстанавливает кэш cacheOnly, даже если сработало зеркало',
+      () async {
+    const spec = RuleSetSourceSpec(
+      id: 'cat_ru',
+      packId: 'pack:region:RU',
+      urls: [
+        'https://primary.example/ru.srs',
+        'https://mirror.example/ru.srs',
+      ],
+      action: RuleAction.direct,
+    );
+    final manager = RuleSetCacheManager(
+      storage: TestStorage(),
+      fetcher: (url, etag) async {
+        if (url.contains('primary.example')) return null;
+        return RuleSetDownload(
+          statusCode: 200,
+          bytes: Uint8List.fromList(List.filled(2048, 7)),
+          etag: 'm2',
+        );
+      },
+    );
+    final service = RuleSetSyncService(
+      manager: manager,
+      fileWriter: (key, _) async => '/cache/$key.srs',
+    );
+
+    final downloaded = await service.syncSpecs([spec]);
+    expect(downloaded.statuses['cat_ru'], PackSyncStatus.ready);
+    expect(downloaded.sizesKb['cat_ru'], 2);
+
+    final hydrated = await service.syncSpecs([spec], cacheOnly: true);
+    expect(hydrated.statuses['cat_ru'], PackSyncStatus.ready);
+    expect(hydrated.ruleSetRefs['cat_ru']?.path, isNotEmpty);
   });
 }

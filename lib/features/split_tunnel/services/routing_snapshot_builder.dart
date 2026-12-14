@@ -35,8 +35,9 @@ class RoutingSnapshotBuilder {
     RuleAction action,
   ) {
     final updated = List<SplitRule>.from(current);
-    var additions = 0;
+    final oldEnabled = updated.where((r) => r.enabled).length;
     for (final domain in service.domains) {
+      final targetId = 'user:svc:${service.id}:$domain';
       final idx = updated.indexWhere(
         (r) =>
             !r.builtin &&
@@ -44,13 +45,17 @@ class RoutingSnapshotBuilder {
             r.pattern == domain,
       );
       if (idx != -1) {
-        updated[idx] = updated[idx].copyWith(action: action, enabled: true);
+        updated[idx] = SplitRule(
+          id: targetId,
+          type: RuleType.domainSuffix,
+          pattern: domain,
+          action: action,
+        );
       } else {
-        additions++;
-        updated.insert(
-          0,
+        _insertDomainRespectingSpecificity(
+          updated,
           SplitRule(
-            id: 'user:svc:${service.id}:$domain',
+            id: targetId,
             type: RuleType.domainSuffix,
             pattern: domain,
             action: action,
@@ -58,9 +63,9 @@ class RoutingSnapshotBuilder {
         );
       }
     }
-    if (additions > 0 &&
-        updated.where((r) => r.enabled).length >
-            SplitTunnelConstants.maxInlineRules) {
+    final nextEnabled = updated.where((r) => r.enabled).length;
+    if (nextEnabled > oldEnabled &&
+        nextEnabled > SplitTunnelConstants.maxInlineRules) {
       return null;
     }
     return updated;
@@ -85,18 +90,44 @@ class RoutingSnapshotBuilder {
             current[i],
       ];
     }
-    return [
+    final updated = List<SplitRule>.from(current);
+    _insertDomainRespectingSpecificity(
+      updated,
       SplitRule(
         id: 'user:${DateTime.now().microsecondsSinceEpoch}',
         type: RuleType.domainSuffix,
         pattern: domain,
         action: action,
       ),
-      ...current,
-    ];
+    );
+    return updated;
+  }
+
+  /// Вставляет [rule] так, чтобы поддомены (`music.yandex.ru`) всегда шли
+  /// раньше родительских доменов (`yandex.ru`) и не перекрывались ими.
+  static void _insertDomainRespectingSpecificity(
+    List<SplitRule> list,
+    SplitRule rule,
+  ) {
+    final pat = rule.pattern.toLowerCase();
+    var insertAt = 0;
+    for (var i = 0; i < list.length; i++) {
+      final existing = list[i];
+      if (!existing.builtin && existing.type == RuleType.domainSuffix) {
+        final other = existing.pattern.toLowerCase();
+        if (other.endsWith('.$pat')) {
+          insertAt = i + 1;
+        }
+      }
+    }
+    list.insert(insertAt, rule);
   }
 
   /// Собирает [RoutingSnapshot] из личных правил, активных пакетов и `.srs`.
+  ///
+  /// Внутри Слоя 2 правила и `.srs` сортируются по приоритету:
+  /// `block` → `proxy` → `direct`, чтобы блокировка рекламы (например `adfox.ru`)
+  /// и точечные обходы не перекрывались широким региональным `direct`-набором.
   static RoutingSnapshot build({
     required RoutingMode mode,
     required bool bypassLocalNetwork,
@@ -105,6 +136,7 @@ class RoutingSnapshotBuilder {
     required List<RoutingPack> activePacks,
     required Map<String, LocalRuleSetRef> syncedRuleSets,
     required Set<String> disabledPackIds,
+    Set<String> knownPackIds = const <String>{},
     List<LocalRuleSetRef> fallbackRuleSets = const <LocalRuleSetRef>[],
     List<String> bypassDomains = const <String>[],
     List<String> captiveBypassDomains = const <String>[],
@@ -114,15 +146,18 @@ class RoutingSnapshotBuilder {
     bool ipv6Enabled = false,
   }) {
     final userActive = rules.where((r) => r.enabled).toList();
+    final orderedPacks = _orderByActionPriority(activePacks);
     final packInline = <SplitRule>[];
     final activeRefs = <LocalRuleSetRef>[];
     final seenTags = <String>{};
 
     final budget = SplitTunnelConstants.maxInlineRules - userActive.length;
-    for (final pack in activePacks) {
-      if (pack.hasRemoteRuleSet) {
-        final ref = syncedRuleSets[pack.id];
-        if (ref != null && seenTags.add(ref.tag)) activeRefs.add(ref);
+    for (final pack in orderedPacks) {
+      for (final source in pack.effectiveRuleSetSources) {
+        final ref = syncedRuleSets[source.id] ?? syncedRuleSets[pack.id];
+        if (ref != null && seenTags.add(ref.tag)) {
+          activeRefs.add(ref);
+        }
       }
       for (final rule in pack.inlineRules) {
         if (!rule.enabled) continue;
@@ -132,7 +167,12 @@ class RoutingSnapshotBuilder {
     }
 
     for (final ref in fallbackRuleSets) {
-      if (disabledPackIds.contains('provider:${ref.tag}')) continue;
+      final packId = 'provider:${ref.tag}';
+      if (disabledPackIds.contains(packId)) continue;
+      if (knownPackIds.contains(packId) &&
+          !orderedPacks.any((p) => p.id == packId)) {
+        continue;
+      }
       if (!isActionEffectiveInMode(ref.action, mode)) continue;
       if (seenTags.add(ref.tag)) activeRefs.add(ref);
     }
@@ -143,7 +183,7 @@ class RoutingSnapshotBuilder {
       splitDnsEnabled: splitDnsEnabled,
       userRules: List.unmodifiable(userActive),
       packRules: List.unmodifiable(packInline),
-      ruleSets: List.unmodifiable(activeRefs),
+      ruleSets: List.unmodifiable(_orderRefsByActionPriority(activeRefs)),
       bypassDomains: List.unmodifiable([
         for (final domain in bypassDomains)
           if (domain.trim().isNotEmpty) domain.trim().toLowerCase(),
@@ -158,4 +198,24 @@ class RoutingSnapshotBuilder {
       ipv6Enabled: ipv6Enabled,
     );
   }
+
+  static int _actionRank(RuleAction action) => switch (action) {
+        RuleAction.block => 0,
+        RuleAction.proxy => 1,
+        RuleAction.direct => 2,
+      };
+
+  static List<RoutingPack> _orderByActionPriority(List<RoutingPack> packs) =>
+      List<RoutingPack>.from(packs)
+        ..sort(
+          (a, b) => _actionRank(a.action).compareTo(_actionRank(b.action)),
+        );
+
+  static List<LocalRuleSetRef> _orderRefsByActionPriority(
+    List<LocalRuleSetRef> refs,
+  ) =>
+      List<LocalRuleSetRef>.from(refs)
+        ..sort(
+          (a, b) => _actionRank(a.action).compareTo(_actionRank(b.action)),
+        );
 }

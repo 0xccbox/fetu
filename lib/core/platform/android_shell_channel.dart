@@ -31,6 +31,17 @@ class InstalledAppInfo {
 
   /// Является ли приложение системным.
   final bool isSystem;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InstalledAppInfo &&
+          packageName == other.packageName &&
+          label == other.label &&
+          isSystem == other.isSystem;
+
+  @override
+  int get hashCode => Object.hash(packageName, label, isSystem);
 }
 
 /// Итог просьбы добавить плитку в быстрые настройки.

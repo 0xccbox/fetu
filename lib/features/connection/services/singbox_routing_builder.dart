@@ -64,12 +64,17 @@ class SingBoxRoutingBuilder {
   ];
 
   /// Строит секцию `dns` с основным и резервным резолвером и Split-DNS.
+  ///
+  /// На Android [RuleType.app] (`package_name`) также учитывается на этапе DNS
+  /// (работает для приложений с собственными сокетами; приложения на системном
+  /// `netd` на ряде сборок ОС атрибутируются UID 0).
   static Map<String, dynamic> buildDnsConfig({
     RoutingSnapshot? routing,
     List<SplitRule> splitRules = const <SplitRule>[],
     List<LocalRuleSetRef> ruleSets = const <LocalRuleSetRef>[],
   }) {
     final splitDns = routing?.splitDnsEnabled ?? false;
+    final strictIsolation = routing?.strictIsolation ?? false;
     final mode = routing?.mode ?? RoutingMode.global;
     final allRuleSets = _mergeRuleSets(routing, ruleSets);
     final bypassDomains = _normalizedBypassDomains(routing);
@@ -79,17 +84,42 @@ class SingBoxRoutingBuilder {
     final strategy =
         (routing?.ipv6Enabled ?? false) ? 'prefer_ipv4' : 'ipv4_only';
 
+    final userRules = _platformSupportedRules(
+      routing != null ? routing.userRules : splitRules,
+    );
+    final packRules = _platformSupportedRules(
+      routing != null ? routing.packRules : const <SplitRule>[],
+    );
+    final extraInline = routing != null && splitRules.isNotEmpty
+        ? _dedupeExtraRules(splitRules, userRules, packRules)
+        : const <SplitRule>[];
+    final effectiveExtra = strictIsolation
+        ? [
+            for (final r in extraInline)
+              if (r.action == RuleAction.block) r,
+          ]
+        : extraInline;
+
+    final layer2BlockRules = [
+      ...packRules,
+      ...effectiveExtra,
+    ].where((r) => _isDnsCandidate(r) && r.action == RuleAction.block).toList();
+
     if (!splitDns) {
       final dnsRules = <Map<String, dynamic>>[
+        for (final rule in userRules)
+          if (_isDnsCandidate(rule) && rule.action == RuleAction.block)
+            for (final matcher in _dnsMatchers(rule))
+              {...matcher, 'action': 'predefined', 'rcode': 'NXDOMAIN'},
+        for (final matcher in _dnsMatchersList(layer2BlockRules))
+          {...matcher, 'action': 'predefined', 'rcode': 'NXDOMAIN'},
+        for (final ref in allRuleSets)
+          if (ref.action == RuleAction.block && !_isIpOnlyRuleSet(ref))
+            {'rule_set': ref.tag, 'action': 'predefined', 'rcode': 'NXDOMAIN'},
         if (bypassDomains.isNotEmpty)
-          {
-            'domain_suffix': bypassDomains,
-            'server': 'bootstrap-dns',
-          },
+          {'domain_suffix': bypassDomains, 'server': 'bootstrap-dns'},
       ];
-      if (hasFallback) {
-        _appendDefaultFallbackTail(dnsRules);
-      }
+      if (hasFallback) _appendDefaultFallbackTail(dnsRules);
       return {
         'servers': servers,
         if (dnsRules.isNotEmpty) 'rules': dnsRules,
@@ -99,54 +129,16 @@ class SingBoxRoutingBuilder {
     }
 
     final isSelective = mode == RoutingMode.selective;
-    // В selective-режиме трафик по умолчанию direct → локальный DNS,
-    // а proxy-правила строго резолвятся через remote-dns (+ резерв) внутри туннеля.
-    // В smart/global-режиме по умолчанию remote-dns (+ резерв), а direct-правила → bootstrap-dns.
     final defaultServer = isSelective
         ? 'bootstrap-dns'
         : (hasFallback ? 'remote-dns-fallback' : 'remote-dns');
     final dnsRules = <Map<String, dynamic>>[];
     var evalSeq = 0;
 
-    // В selective-режиме сначала перехватываем заблокированные домены до обращения
-    // к локальному DNS, чтобы имена трекеров не утекали к провайдеру (правило 18).
-    if (isSelective) {
-      final blockDomainRules = [
-        ...(routing?.userRules ?? const <SplitRule>[]),
-        ...(routing?.packRules ?? const <SplitRule>[]),
-        ...splitRules,
-      ].where(
-        (r) =>
-            r.enabled && r.type.isDomainBased && r.action == RuleAction.block,
-      );
-      for (final rawRule
-          in RuleEngine.buildRouteRulesCapped(blockDomainRules.toList())) {
-        final matcher = Map<String, dynamic>.from(rawRule)
-          ..remove('outbound')
-          ..remove('action');
-        dnsRules.add({
-          ...matcher,
-          'action': 'predefined',
-          'rcode': 'NXDOMAIN',
-        });
-      }
-    }
-
-    // Сохраняем 3-слойный приоритет и в DNS: пользовательское proxy-исключение
-    // поверх direct-пакета обязано резолвиться через remote-dns без утечек.
-    final userDomainRules = (routing?.userRules ?? const <SplitRule>[])
-        .where(
-          (r) =>
-              r.enabled && r.type.isDomainBased && r.action != RuleAction.block,
-        )
-        .toList();
-    for (final rule in userDomainRules) {
-      final rawList = RuleEngine.buildRouteRulesCapped([rule]);
-      if (rawList.isEmpty) continue;
-      final matcher = Map<String, dynamic>.from(rawList.first)
-        ..remove('outbound')
-        ..remove('action');
-      if (rule.action == RuleAction.proxy) {
+    void addRoutedMatcher(Map<String, dynamic> matcher, RuleAction action) {
+      if (action == RuleAction.block) {
+        dnsRules.add({...matcher, 'action': 'predefined', 'rcode': 'NXDOMAIN'});
+      } else if (action == RuleAction.proxy) {
         if (hasFallback) {
           _appendScopedRemoteWithFallback(
             dnsRules,
@@ -158,63 +150,42 @@ class SingBoxRoutingBuilder {
         }
       } else {
         dnsRules.add({...matcher, 'server': 'bootstrap-dns'});
+      }
+    }
+
+    // Слой 1 (высший приоритет): пользовательские правила идут до любых пакетов.
+    for (final rule in userRules) {
+      if (!_isDnsCandidate(rule)) continue;
+      for (final matcher in _dnsMatchers(rule)) {
+        addRoutedMatcher(matcher, rule.action);
       }
     }
 
     if (bypassDomains.isNotEmpty) {
-      dnsRules.add({
-        'domain_suffix': bypassDomains,
-        'server': 'bootstrap-dns',
-      });
+      dnsRules.add({'domain_suffix': bypassDomains, 'server': 'bootstrap-dns'});
+    }
+
+    // Слой 2: блокировки (реклама/трекеры) обязаны гаситься NXDOMAIN до direct-баз.
+    for (final matcher in _dnsMatchersList(layer2BlockRules)) {
+      addRoutedMatcher(matcher, RuleAction.block);
+    }
+    for (final ref in allRuleSets) {
+      if (ref.action == RuleAction.block && !_isIpOnlyRuleSet(ref)) {
+        addRoutedMatcher({'rule_set': ref.tag}, RuleAction.block);
+      }
     }
 
     final targetAction = isSelective ? RuleAction.proxy : RuleAction.direct;
-    final packDomainRules = [
-      ...(routing?.packRules ?? const <SplitRule>[]),
-      ...splitRules,
-    ]
-        .where(
-          (r) => r.enabled && r.type.isDomainBased && r.action == targetAction,
-        )
-        .toList();
-    for (final rawRule in RuleEngine.buildRouteRulesCapped(packDomainRules)) {
-      final matcher = Map<String, dynamic>.from(rawRule)
-        ..remove('outbound')
-        ..remove('action');
-      if (isSelective) {
-        if (hasFallback) {
-          _appendScopedRemoteWithFallback(
-            dnsRules,
-            matcher,
-            'eval_${evalSeq++}',
-          );
-        } else {
-          dnsRules.add({...matcher, 'server': 'remote-dns'});
-        }
-      } else {
-        dnsRules.add({...matcher, 'server': 'bootstrap-dns'});
-      }
+    final layer2TargetRules = [
+      ...packRules,
+      ...effectiveExtra,
+    ].where((r) => _isDnsCandidate(r) && r.action == targetAction).toList();
+    for (final matcher in _dnsMatchersList(layer2TargetRules)) {
+      addRoutedMatcher(matcher, targetAction);
     }
-
     for (final ref in allRuleSets) {
-      if (ref.action != targetAction) continue;
-      // sing-box 1.14 при использовании evaluate/respond запрещает IP-only rule_set
-      // внутри dns.rules (`OptionLegacyDNSAddressFilter`).
-      if (_isIpOnlyRuleSet(ref)) continue;
-      final matcher = <String, dynamic>{'rule_set': ref.tag};
-      if (isSelective) {
-        if (hasFallback) {
-          _appendScopedRemoteWithFallback(
-            dnsRules,
-            matcher,
-            'eval_${evalSeq++}',
-          );
-        } else {
-          dnsRules.add({...matcher, 'server': 'remote-dns'});
-        }
-      } else {
-        dnsRules.add({...matcher, 'server': 'bootstrap-dns'});
-      }
+      if (ref.action != targetAction || _isIpOnlyRuleSet(ref)) continue;
+      addRoutedMatcher({'rule_set': ref.tag}, targetAction);
     }
 
     if (!isSelective && hasFallback) {
@@ -228,6 +199,19 @@ class SingBoxRoutingBuilder {
       'strategy': strategy,
     };
   }
+
+  static bool _isDnsCandidate(SplitRule r) =>
+      r.enabled && (r.type.isDomainBased || r.type == RuleType.app);
+
+  static Iterable<Map<String, dynamic>> _dnsMatchers(SplitRule rule) =>
+      _dnsMatchersList([rule]);
+
+  static List<Map<String, dynamic>> _dnsMatchersList(List<SplitRule> rules) => [
+        for (final rawRule in RuleEngine.buildRouteRulesCapped(rules))
+          Map<String, dynamic>.from(rawRule)
+            ..remove('outbound')
+            ..remove('action'),
+      ];
 
   static bool _isIpOnlyRuleSet(LocalRuleSetRef ref) {
     if (ref.isIpOnly) return true;

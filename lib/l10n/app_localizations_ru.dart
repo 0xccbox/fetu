@@ -666,7 +666,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ruleTypeAppHint => 'например: com.example.app';
 
   @override
-  String get ruleActionProxy => 'Через туннель';
+  String get ruleActionProxy => 'Через VPN';
 
   @override
   String get ruleActionDirect => 'Напрямую';
@@ -1365,15 +1365,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get routingAppsHintExcept =>
-      'Выберите приложения, которые пойдут напрямую или будут заблокированы. Остальные — по режиму.';
+      'Задайте правила для отдельных приложений — они работают поверх общего режима и списков.';
 
   @override
   String get routingAppsHintOnly =>
-      'Выберите приложения, которые пойдут через VPN. Остальные — напрямую.';
+      'Отметьте приложения, которые пойдут через VPN. Остальные работают напрямую.';
 
   @override
   String get routingSitesHintExcept =>
-      'Проверьте сайт и решите, как он пойдёт: напрямую, через VPN или заблокирован.';
+      'Проверьте сайт или добавьте своё правило поверх общего режима.';
 
   @override
   String get routingSitesHintOnly =>
@@ -1476,11 +1476,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String routingPackRegionTitle(String region) {
-    return 'Местные сервисы и банки ($region)';
+    return 'Сайты и банки ($region) — напрямую';
   }
 
   @override
-  String get routingPackRegionDesc => 'Работают напрямую и на полной скорости';
+  String get routingPackRegionDesc =>
+      'GitHub · RoscomVPN и SagerNet (банки, Госуслуги, .ru)';
 
   @override
   String get routingPackAdsTitle => 'Блокировка рекламы и трекеров';
@@ -1489,17 +1490,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routingPackAdsDesc => 'Убирает навязчивые баннеры и слежку';
 
   @override
-  String get routingPackAiTitle => 'AI-сервисы';
+  String get routingPackAiTitle => 'AI-сервисы — через VPN';
 
   @override
-  String get routingPackAiDesc => 'ChatGPT, Claude, Gemini — через VPN';
+  String get routingPackAiDesc => 'GitHub · SagerNet (ChatGPT, Claude, Gemini)';
 
   @override
-  String get routingPackStreamingTitle => 'Видео и соцсети';
+  String get routingPackStreamingTitle => 'Видео и соцсети — через VPN';
 
   @override
   String get routingPackStreamingDesc =>
-      'YouTube, Instagram, X, Discord, Netflix — через VPN';
+      'GitHub · SagerNet (YouTube, Instagram, Discord)';
 
   @override
   String get routingPackProviderInlineTitle => 'Правила провайдера';
@@ -1528,7 +1529,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routingPackStatusInline => 'встроенный';
 
   @override
-  String get routingQuickInputHint => 'Ссылка или название сайта';
+  String get routingQuickInputHint => 'Найти или добавить сайт (sber.ru, ютуб)';
 
   @override
   String routingCheckResultProxy(String domain) {
@@ -2566,7 +2567,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appsPickerTitle => 'Приложения (Android)';
 
   @override
-  String get appsPickerSearchHint => 'Поиск по названию или package ID…';
+  String get appsPickerSearchHint => 'Поиск приложения…';
 
   @override
   String get appsPickerShowSystem => 'Системные';
@@ -2576,12 +2577,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appsPickerEmpty => 'Ничего не найдено';
-
-  @override
-  String get appsPickerManualHint => 'ID пакета (например com.example.app)';
-
-  @override
-  String get appsPickerManualAdd => 'Добавить';
 
   @override
   String get appsPickerStateDefault => 'По режиму';
@@ -2870,4 +2865,253 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cabinetQuotaExhausted => 'Лимит исчерпан';
+
+  @override
+  String get routingStrictActiveTitle => 'Строгая защита активна';
+
+  @override
+  String get routingStrictActiveBody =>
+      'Весь трафик идёт только через VPN. Местные исключения временно на паузе — работает лишь блокировка рекламы.';
+
+  @override
+  String get routingSectionProviders => 'Правила сервисов';
+
+  @override
+  String get routingProviderAutoTitle => 'Авто (по активному VPN)';
+
+  @override
+  String routingProviderAutoDescActive(String name) {
+    return 'Сейчас работают правила: $name';
+  }
+
+  @override
+  String get routingProviderAutoDescEmpty =>
+      'Подхватывает правила того сервиса, к которому вы подключены';
+
+  @override
+  String get routingProviderBadgeActive => 'Активен';
+
+  @override
+  String get routingProviderBadgePinned => 'Выбран вручную';
+
+  @override
+  String get routingProviderPinAction => 'Выбрать';
+
+  @override
+  String routingProviderDetailsLabel(int count) {
+    return 'Что внутри ($count)';
+  }
+
+  @override
+  String get routingProviderNoRulesDesc =>
+      'Этот сервис не передаёт свои списки — работают готовые базы Fetu';
+
+  @override
+  String get routingProviderRefreshBtn => 'Обновить файлы';
+
+  @override
+  String get routingProviderSummaryReady => 'Список готов и используется';
+
+  @override
+  String get routingProviderSummaryInline => 'Правила сервиса активны';
+
+  @override
+  String get routingProviderSummaryPending => 'Загрузится при подключении VPN';
+
+  @override
+  String get routingProviderSummaryLkg => 'Работает сохранённый список';
+
+  @override
+  String get routingProviderSummaryFailed => 'Загрузится при подключении VPN';
+
+  @override
+  String get routingProviderSummaryDisabled => 'Список этого сервиса выключен';
+
+  @override
+  String get routingProviderRemoveTooltip => 'Удалить список';
+
+  @override
+  String get routingSectionGeoBases => 'Готовые геобазы · GitHub';
+
+  @override
+  String get routingGeoDownloadBtn => 'Скачать все';
+
+  @override
+  String get routingGeoUpdateBtn => 'Обновить все';
+
+  @override
+  String get routingGeoDownloadingBtn => 'Скачиваем...';
+
+  @override
+  String get routingGeoSingleDownloadBtn => 'Скачать';
+
+  @override
+  String get routingGeoNeedVpnNote => 'Подключите VPN, чтобы скачать базу';
+
+  @override
+  String routingGeoSummaryReady(int ready, int total) {
+    return '$ready из $total баз скачано с GitHub';
+  }
+
+  @override
+  String get routingGeoSummaryNeedDownload =>
+      'Нажмите «Скачать» на нужных списках, чтобы загрузить их с GitHub';
+
+  @override
+  String get routingGeoSummaryFailed => 'Подключите VPN, чтобы загрузить базы';
+
+  @override
+  String get routingGeoStatusReady => 'Скачано';
+
+  @override
+  String get routingGeoStatusFallback => 'Не скачано';
+
+  @override
+  String get routingGeoStatusLkg => 'Из кэша';
+
+  @override
+  String get routingGeoStatusRetry => 'При VPN';
+
+  @override
+  String get routingRegionSelectHint =>
+      'Выберите страну, чтобы банки и местные сайты шли напрямую';
+
+  @override
+  String get routingPackRknTitle => 'Обход блокировок РКН — через VPN';
+
+  @override
+  String get routingPackRknDesc =>
+      'GitHub · RunetFreedom (реестр заблокированных сайтов)';
+
+  @override
+  String get routingSectionBaseProtection => 'Базовая защита и сеть';
+
+  @override
+  String get routingSectionCustomLists => 'Свои списки (.srs)';
+
+  @override
+  String get routingCustomAddBtn => 'Добавить ссылку на .srs';
+
+  @override
+  String get routingCustomSheetTitle => 'Свой список правил (.srs)';
+
+  @override
+  String get routingCustomSheetHint =>
+      'Вставьте HTTPS-ссылку на файл .srs — например, из GitHub или от провайдера.';
+
+  @override
+  String get routingCustomUrlLabel => 'Ссылка https://.../*.srs';
+
+  @override
+  String get routingCustomNameLabel => 'Название (необязательно)';
+
+  @override
+  String get routingCustomNameHint => 'Например: Игры или Новости';
+
+  @override
+  String get routingCustomActionLabel => 'Что делать с адресами из списка?';
+
+  @override
+  String get routingCustomActionHint =>
+      'Файл .srs содержит только адреса — выберите, как открывать эти сайты:';
+
+  @override
+  String get routingCustomActionProxyDesc =>
+      'Для заблокированных сайтов, соцсетей и сервисов';
+
+  @override
+  String get routingCustomActionDirectDesc =>
+      'Для банков, российских сайтов и локальных сервисов';
+
+  @override
+  String get routingCustomActionBlockDesc =>
+      'Для списков рекламы, баннеров и трекеров';
+
+  @override
+  String get routingCustomStatusPending => 'Загрузится при VPN';
+
+  @override
+  String get routingCustomSubmitBtn => 'Скачать и добавить';
+
+  @override
+  String get routingCustomPasteBtn => 'Вставить и добавить';
+
+  @override
+  String get routingCustomErrEmpty => 'Введите HTTPS-ссылку на файл .srs';
+
+  @override
+  String get routingCustomErrHttps =>
+      'Разрешены только безопасные ссылки https://';
+
+  @override
+  String get routingCustomErrDuplicate => 'Эта ссылка уже добавлена';
+
+  @override
+  String get routingCustomErrLimit => 'Достигнут лимит своих списков';
+
+  @override
+  String routingCustomSizeKb(int kb) {
+    return '$kb КБ';
+  }
+
+  @override
+  String get routingCustomRefreshTooltip => 'Обновить файл';
+
+  @override
+  String get routingCustomDeleteTooltip => 'Удалить список';
+
+  @override
+  String get routingRuleAlreadyViaVpn => 'Сейчас и так через VPN';
+
+  @override
+  String get routingRuleAlreadyDirect => 'Сейчас и так напрямую';
+
+  @override
+  String get routingAppsConfiguredSection => 'Настроенные';
+
+  @override
+  String get routingAppsCatalogSection => 'Все приложения';
+
+  @override
+  String get routingAppsSystemSection => 'Системные компоненты';
+
+  @override
+  String get routingAppsSystemEmpty =>
+      'Скрытых системных компонентов с доступом в сеть нет';
+
+  @override
+  String get routingAppActionDefaultHint => 'Работает по выбранному режиму';
+
+  @override
+  String get routingAppActionDirectHint => 'Всегда в обход VPN';
+
+  @override
+  String get routingAppActionProxyHint => 'Всегда через VPN (даже местное)';
+
+  @override
+  String get routingAppActionBlockHint => 'Запретить доступ в интернет';
+
+  @override
+  String get routingSitesCatalogSection => 'Популярные сайты';
+
+  @override
+  String get routingSitesCustomSection => 'Новый сайт';
+
+  @override
+  String routingSitesCatalogFooter(int count) {
+    return 'В поиске ещё $count+ сайтов — введите название, домен или с опечаткой';
+  }
+
+  @override
+  String routingSiteGroupSub(String domain, int count) {
+    return '$domain · $count адр.';
+  }
+
+  @override
+  String get routingSiteActionDefaultHint =>
+      'По выбранному режиму (убрать правило)';
+
+  @override
+  String get routingSiteNoCatalogMatch =>
+      'В каталоге не найдено — введите домен целиком (например, site.ru)';
 }

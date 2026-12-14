@@ -1313,7 +1313,7 @@ abstract class AppLocalizations {
   /// No description provided for @ruleActionProxy.
   ///
   /// In ru, this message translates to:
-  /// **'Через туннель'**
+  /// **'Через VPN'**
   String get ruleActionProxy;
 
   /// No description provided for @ruleActionDirect.
@@ -2459,19 +2459,19 @@ abstract class AppLocalizations {
   /// No description provided for @routingAppsHintExcept.
   ///
   /// In ru, this message translates to:
-  /// **'Выберите приложения, которые пойдут напрямую или будут заблокированы. Остальные — по режиму.'**
+  /// **'Задайте правила для отдельных приложений — они работают поверх общего режима и списков.'**
   String get routingAppsHintExcept;
 
   /// No description provided for @routingAppsHintOnly.
   ///
   /// In ru, this message translates to:
-  /// **'Выберите приложения, которые пойдут через VPN. Остальные — напрямую.'**
+  /// **'Отметьте приложения, которые пойдут через VPN. Остальные работают напрямую.'**
   String get routingAppsHintOnly;
 
   /// No description provided for @routingSitesHintExcept.
   ///
   /// In ru, this message translates to:
-  /// **'Проверьте сайт и решите, как он пойдёт: напрямую, через VPN или заблокирован.'**
+  /// **'Проверьте сайт или добавьте своё правило поверх общего режима.'**
   String get routingSitesHintExcept;
 
   /// No description provided for @routingSitesHintOnly.
@@ -2663,13 +2663,13 @@ abstract class AppLocalizations {
   /// No description provided for @routingPackRegionTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Местные сервисы и банки ({region})'**
+  /// **'Сайты и банки ({region}) — напрямую'**
   String routingPackRegionTitle(String region);
 
   /// No description provided for @routingPackRegionDesc.
   ///
   /// In ru, this message translates to:
-  /// **'Работают напрямую и на полной скорости'**
+  /// **'GitHub · RoscomVPN и SagerNet (банки, Госуслуги, .ru)'**
   String get routingPackRegionDesc;
 
   /// No description provided for @routingPackAdsTitle.
@@ -2687,25 +2687,25 @@ abstract class AppLocalizations {
   /// No description provided for @routingPackAiTitle.
   ///
   /// In ru, this message translates to:
-  /// **'AI-сервисы'**
+  /// **'AI-сервисы — через VPN'**
   String get routingPackAiTitle;
 
   /// No description provided for @routingPackAiDesc.
   ///
   /// In ru, this message translates to:
-  /// **'ChatGPT, Claude, Gemini — через VPN'**
+  /// **'GitHub · SagerNet (ChatGPT, Claude, Gemini)'**
   String get routingPackAiDesc;
 
   /// No description provided for @routingPackStreamingTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Видео и соцсети'**
+  /// **'Видео и соцсети — через VPN'**
   String get routingPackStreamingTitle;
 
   /// No description provided for @routingPackStreamingDesc.
   ///
   /// In ru, this message translates to:
-  /// **'YouTube, Instagram, X, Discord, Netflix — через VPN'**
+  /// **'GitHub · SagerNet (YouTube, Instagram, Discord)'**
   String get routingPackStreamingDesc;
 
   /// No description provided for @routingPackProviderInlineTitle.
@@ -2759,7 +2759,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingQuickInputHint.
   ///
   /// In ru, this message translates to:
-  /// **'Ссылка или название сайта'**
+  /// **'Найти или добавить сайт (sber.ru, ютуб)'**
   String get routingQuickInputHint;
 
   /// No description provided for @routingCheckResultProxy.
@@ -4511,7 +4511,7 @@ abstract class AppLocalizations {
   /// No description provided for @appsPickerSearchHint.
   ///
   /// In ru, this message translates to:
-  /// **'Поиск по названию или package ID…'**
+  /// **'Поиск приложения…'**
   String get appsPickerSearchHint;
 
   /// No description provided for @appsPickerShowSystem.
@@ -4531,18 +4531,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Ничего не найдено'**
   String get appsPickerEmpty;
-
-  /// No description provided for @appsPickerManualHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'ID пакета (например com.example.app)'**
-  String get appsPickerManualHint;
-
-  /// No description provided for @appsPickerManualAdd.
-  ///
-  /// In ru, this message translates to:
-  /// **'Добавить'**
-  String get appsPickerManualAdd;
 
   /// No description provided for @appsPickerStateDefault.
   ///
@@ -5053,6 +5041,450 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Лимит исчерпан'**
   String get cabinetQuotaExhausted;
+
+  /// No description provided for @routingStrictActiveTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Строгая защита активна'**
+  String get routingStrictActiveTitle;
+
+  /// No description provided for @routingStrictActiveBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Весь трафик идёт только через VPN. Местные исключения временно на паузе — работает лишь блокировка рекламы.'**
+  String get routingStrictActiveBody;
+
+  /// No description provided for @routingSectionProviders.
+  ///
+  /// In ru, this message translates to:
+  /// **'Правила сервисов'**
+  String get routingSectionProviders;
+
+  /// No description provided for @routingProviderAutoTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Авто (по активному VPN)'**
+  String get routingProviderAutoTitle;
+
+  /// No description provided for @routingProviderAutoDescActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас работают правила: {name}'**
+  String routingProviderAutoDescActive(String name);
+
+  /// No description provided for @routingProviderAutoDescEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подхватывает правила того сервиса, к которому вы подключены'**
+  String get routingProviderAutoDescEmpty;
+
+  /// No description provided for @routingProviderBadgeActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Активен'**
+  String get routingProviderBadgeActive;
+
+  /// No description provided for @routingProviderBadgePinned.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбран вручную'**
+  String get routingProviderBadgePinned;
+
+  /// No description provided for @routingProviderPinAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать'**
+  String get routingProviderPinAction;
+
+  /// No description provided for @routingProviderDetailsLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что внутри ({count})'**
+  String routingProviderDetailsLabel(int count);
+
+  /// No description provided for @routingProviderNoRulesDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот сервис не передаёт свои списки — работают готовые базы Fetu'**
+  String get routingProviderNoRulesDesc;
+
+  /// No description provided for @routingProviderRefreshBtn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить файлы'**
+  String get routingProviderRefreshBtn;
+
+  /// No description provided for @routingProviderSummaryReady.
+  ///
+  /// In ru, this message translates to:
+  /// **'Список готов и используется'**
+  String get routingProviderSummaryReady;
+
+  /// No description provided for @routingProviderSummaryInline.
+  ///
+  /// In ru, this message translates to:
+  /// **'Правила сервиса активны'**
+  String get routingProviderSummaryInline;
+
+  /// No description provided for @routingProviderSummaryPending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузится при подключении VPN'**
+  String get routingProviderSummaryPending;
+
+  /// No description provided for @routingProviderSummaryLkg.
+  ///
+  /// In ru, this message translates to:
+  /// **'Работает сохранённый список'**
+  String get routingProviderSummaryLkg;
+
+  /// No description provided for @routingProviderSummaryFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузится при подключении VPN'**
+  String get routingProviderSummaryFailed;
+
+  /// No description provided for @routingProviderSummaryDisabled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Список этого сервиса выключен'**
+  String get routingProviderSummaryDisabled;
+
+  /// No description provided for @routingProviderRemoveTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить список'**
+  String get routingProviderRemoveTooltip;
+
+  /// No description provided for @routingSectionGeoBases.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готовые геобазы · GitHub'**
+  String get routingSectionGeoBases;
+
+  /// No description provided for @routingGeoDownloadBtn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачать все'**
+  String get routingGeoDownloadBtn;
+
+  /// No description provided for @routingGeoUpdateBtn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить все'**
+  String get routingGeoUpdateBtn;
+
+  /// No description provided for @routingGeoDownloadingBtn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачиваем...'**
+  String get routingGeoDownloadingBtn;
+
+  /// No description provided for @routingGeoSingleDownloadBtn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачать'**
+  String get routingGeoSingleDownloadBtn;
+
+  /// No description provided for @routingGeoNeedVpnNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключите VPN, чтобы скачать базу'**
+  String get routingGeoNeedVpnNote;
+
+  /// No description provided for @routingGeoSummaryReady.
+  ///
+  /// In ru, this message translates to:
+  /// **'{ready} из {total} баз скачано с GitHub'**
+  String routingGeoSummaryReady(int ready, int total);
+
+  /// No description provided for @routingGeoSummaryNeedDownload.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите «Скачать» на нужных списках, чтобы загрузить их с GitHub'**
+  String get routingGeoSummaryNeedDownload;
+
+  /// No description provided for @routingGeoSummaryFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключите VPN, чтобы загрузить базы'**
+  String get routingGeoSummaryFailed;
+
+  /// No description provided for @routingGeoStatusReady.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачано'**
+  String get routingGeoStatusReady;
+
+  /// No description provided for @routingGeoStatusFallback.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не скачано'**
+  String get routingGeoStatusFallback;
+
+  /// No description provided for @routingGeoStatusLkg.
+  ///
+  /// In ru, this message translates to:
+  /// **'Из кэша'**
+  String get routingGeoStatusLkg;
+
+  /// No description provided for @routingGeoStatusRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'При VPN'**
+  String get routingGeoStatusRetry;
+
+  /// No description provided for @routingRegionSelectHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите страну, чтобы банки и местные сайты шли напрямую'**
+  String get routingRegionSelectHint;
+
+  /// No description provided for @routingPackRknTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обход блокировок РКН — через VPN'**
+  String get routingPackRknTitle;
+
+  /// No description provided for @routingPackRknDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'GitHub · RunetFreedom (реестр заблокированных сайтов)'**
+  String get routingPackRknDesc;
+
+  /// No description provided for @routingSectionBaseProtection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Базовая защита и сеть'**
+  String get routingSectionBaseProtection;
+
+  /// No description provided for @routingSectionCustomLists.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свои списки (.srs)'**
+  String get routingSectionCustomLists;
+
+  /// No description provided for @routingCustomAddBtn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить ссылку на .srs'**
+  String get routingCustomAddBtn;
+
+  /// No description provided for @routingCustomSheetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свой список правил (.srs)'**
+  String get routingCustomSheetTitle;
+
+  /// No description provided for @routingCustomSheetHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставьте HTTPS-ссылку на файл .srs — например, из GitHub или от провайдера.'**
+  String get routingCustomSheetHint;
+
+  /// No description provided for @routingCustomUrlLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка https://.../*.srs'**
+  String get routingCustomUrlLabel;
+
+  /// No description provided for @routingCustomNameLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название (необязательно)'**
+  String get routingCustomNameLabel;
+
+  /// No description provided for @routingCustomNameHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Например: Игры или Новости'**
+  String get routingCustomNameHint;
+
+  /// No description provided for @routingCustomActionLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что делать с адресами из списка?'**
+  String get routingCustomActionLabel;
+
+  /// No description provided for @routingCustomActionHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл .srs содержит только адреса — выберите, как открывать эти сайты:'**
+  String get routingCustomActionHint;
+
+  /// No description provided for @routingCustomActionProxyDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для заблокированных сайтов, соцсетей и сервисов'**
+  String get routingCustomActionProxyDesc;
+
+  /// No description provided for @routingCustomActionDirectDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для банков, российских сайтов и локальных сервисов'**
+  String get routingCustomActionDirectDesc;
+
+  /// No description provided for @routingCustomActionBlockDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для списков рекламы, баннеров и трекеров'**
+  String get routingCustomActionBlockDesc;
+
+  /// No description provided for @routingCustomStatusPending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузится при VPN'**
+  String get routingCustomStatusPending;
+
+  /// No description provided for @routingCustomSubmitBtn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачать и добавить'**
+  String get routingCustomSubmitBtn;
+
+  /// No description provided for @routingCustomPasteBtn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставить и добавить'**
+  String get routingCustomPasteBtn;
+
+  /// No description provided for @routingCustomErrEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите HTTPS-ссылку на файл .srs'**
+  String get routingCustomErrEmpty;
+
+  /// No description provided for @routingCustomErrHttps.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разрешены только безопасные ссылки https://'**
+  String get routingCustomErrHttps;
+
+  /// No description provided for @routingCustomErrDuplicate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эта ссылка уже добавлена'**
+  String get routingCustomErrDuplicate;
+
+  /// No description provided for @routingCustomErrLimit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Достигнут лимит своих списков'**
+  String get routingCustomErrLimit;
+
+  /// No description provided for @routingCustomSizeKb.
+  ///
+  /// In ru, this message translates to:
+  /// **'{kb} КБ'**
+  String routingCustomSizeKb(int kb);
+
+  /// No description provided for @routingCustomRefreshTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить файл'**
+  String get routingCustomRefreshTooltip;
+
+  /// No description provided for @routingCustomDeleteTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить список'**
+  String get routingCustomDeleteTooltip;
+
+  /// No description provided for @routingRuleAlreadyViaVpn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас и так через VPN'**
+  String get routingRuleAlreadyViaVpn;
+
+  /// No description provided for @routingRuleAlreadyDirect.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас и так напрямую'**
+  String get routingRuleAlreadyDirect;
+
+  /// No description provided for @routingAppsConfiguredSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настроенные'**
+  String get routingAppsConfiguredSection;
+
+  /// No description provided for @routingAppsCatalogSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все приложения'**
+  String get routingAppsCatalogSection;
+
+  /// No description provided for @routingAppsSystemSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Системные компоненты'**
+  String get routingAppsSystemSection;
+
+  /// No description provided for @routingAppsSystemEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрытых системных компонентов с доступом в сеть нет'**
+  String get routingAppsSystemEmpty;
+
+  /// No description provided for @routingAppActionDefaultHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Работает по выбранному режиму'**
+  String get routingAppActionDefaultHint;
+
+  /// No description provided for @routingAppActionDirectHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всегда в обход VPN'**
+  String get routingAppActionDirectHint;
+
+  /// No description provided for @routingAppActionProxyHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всегда через VPN (даже местное)'**
+  String get routingAppActionProxyHint;
+
+  /// No description provided for @routingAppActionBlockHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запретить доступ в интернет'**
+  String get routingAppActionBlockHint;
+
+  /// No description provided for @routingSitesCatalogSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Популярные сайты'**
+  String get routingSitesCatalogSection;
+
+  /// No description provided for @routingSitesCustomSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новый сайт'**
+  String get routingSitesCustomSection;
+
+  /// No description provided for @routingSitesCatalogFooter.
+  ///
+  /// In ru, this message translates to:
+  /// **'В поиске ещё {count}+ сайтов — введите название, домен или с опечаткой'**
+  String routingSitesCatalogFooter(int count);
+
+  /// No description provided for @routingSiteGroupSub.
+  ///
+  /// In ru, this message translates to:
+  /// **'{domain} · {count} адр.'**
+  String routingSiteGroupSub(String domain, int count);
+
+  /// No description provided for @routingSiteActionDefaultHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'По выбранному режиму (убрать правило)'**
+  String get routingSiteActionDefaultHint;
+
+  /// No description provided for @routingSiteNoCatalogMatch.
+  ///
+  /// In ru, this message translates to:
+  /// **'В каталоге не найдено — введите домен целиком (например, site.ru)'**
+  String get routingSiteNoCatalogMatch;
 }
 
 class _AppLocalizationsDelegate

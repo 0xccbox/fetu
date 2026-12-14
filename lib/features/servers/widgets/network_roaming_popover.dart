@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../settings/controllers/settings_controller.dart';
+import '../../split_tunnel/controllers/split_tunnel_controller.dart';
 import '../controllers/network_roaming_controller.dart';
 import '../models/network_kind.dart';
 import '../models/network_snapshot.dart';
@@ -18,7 +19,7 @@ Future<void> showNetworkRoamingPopover(BuildContext anchor) {
   return showAnchoredPopover<void>(
     anchor,
     title: l10n.networkRoamingTitle,
-    estimatedHeight: PopoverMetrics.estimateHeight(5, extraHintLines: 5),
+    estimatedHeight: PopoverMetrics.estimateHeight(6, extraHintLines: 6),
     builder: (_) => const _RoamingOptions(),
   );
 }
@@ -94,6 +95,13 @@ class _RoamingOptions extends StatelessWidget {
     try {
       settings = context.watch<SettingsController>();
     } catch (_) {}
+    SplitTunnelController? split;
+    try {
+      split = context.watch<SplitTunnelController>();
+    } catch (_) {}
+    final strict = settings?.strictIsolationEnabled ?? false;
+    final strictBlockLan =
+        strict && (settings?.strictIsolationSettings.blockLan ?? true);
 
     final snapshot = controller.currentSnapshot;
     final hasNetwork =
@@ -134,6 +142,17 @@ class _RoamingOptions extends StatelessWidget {
             cascadeIndex: 2,
             onChanged: settings.setCaptiveAutoPause,
           ),
+        if (split != null)
+          PopoverTile.toggle(
+            icon: Icons.router_outlined,
+            title: l10n.routingBypassLanTitle,
+            hint: strict ? l10n.routingPackInactive : l10n.routingBypassLanDesc,
+            value: strict ? !strictBlockLan : split.bypassLocalNetwork,
+            cascadeIndex: 3,
+            onChanged: strict
+                ? null
+                : (v) => unawaited(split!.setBypassLocalNetwork(v)),
+          ),
         PopoverTile.toggle(
           icon: Icons.verified_user_outlined,
           title: l10n.networkRoamingTrustedTitle,
@@ -141,7 +160,7 @@ class _RoamingOptions extends StatelessWidget {
               ? l10n.networkRoamingTrustedHint(_networkLabel(l10n, snapshot))
               : l10n.networkRoamingNoNetwork,
           value: hasNetwork && controller.isCurrentNetworkTrusted,
-          cascadeIndex: 3,
+          cascadeIndex: 4,
           onChanged: hasNetwork
               ? (v) => controller.setTrusted(snapshot.fingerprint, v)
               : null,
@@ -150,7 +169,7 @@ class _RoamingOptions extends StatelessWidget {
           icon: Icons.settings_ethernet_rounded,
           title: '${l10n.networkRoamingMtuTitle}: $mtuLabel',
           hint: l10n.networkRoamingMtuHint,
-          cascadeIndex: 4,
+          cascadeIndex: 5,
           onTap: hasNetwork
               ? () => _pickMtu(
                     context,

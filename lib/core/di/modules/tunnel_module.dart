@@ -254,14 +254,22 @@ void registerTunnelServices() {
             );
             // Bootstrap-through-Tunnel: если .srs или автообновление провалились без VPN,
             // тихо докачиваем их после подключения (с учётом backoff в updater).
+            final splitTunnel = sl.isRegistered<SplitTunnelController>()
+                ? sl<SplitTunnelController>()
+                : null;
             for (final provider in ProviderRouting.allProviders()) {
-              if (provider.hasPendingRuleSetRetries) {
+              final needsMissing = splitTunnel != null &&
+                  splitTunnel.shouldSyncProviderRuleSets(provider.storageKey);
+              if (provider.hasPendingRuleSetRetries || needsMissing) {
                 unawaited(provider.syncRuleSets());
               }
               if (provider.updater?.status ==
                   SubscriptionUpdateStatus.fallbackLkg) {
                 unawaited(provider.checkAutoUpdateIfDue());
               }
+            }
+            if (sl.isRegistered<SplitTunnelController>()) {
+              unawaited(sl<SplitTunnelController>().retryPendingGeoRuleSets());
             }
           } else if (state == ConnectionState.disconnected ||
               (state == ConnectionState.error && service.isKillSwitchActive)) {

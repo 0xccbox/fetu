@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import '../../../core/constants/split_tunnel_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
+import '../models/custom_rule_set.dart';
 import '../models/routing_mode.dart';
 import '../models/split_rule.dart';
 import '../services/regional_pack_catalog.dart';
@@ -22,6 +23,8 @@ class StoredRoutingConfig {
     required this.hasUserConfig,
     required this.enabledPackIds,
     required this.disabledPackIds,
+    this.selectedProviderId,
+    this.customRuleSets = const <CustomRuleSet>[],
   });
 
   final RoutingMode mode;
@@ -31,6 +34,12 @@ class StoredRoutingConfig {
   final bool hasUserConfig;
   final Set<String> enabledPackIds;
   final Set<String> disabledPackIds;
+
+  /// Идентификатор вручную выбранного провайдера (`null` — авто по активному VPN).
+  final String? selectedProviderId;
+
+  /// Пользовательские `.srs`-источники по HTTPS-ссылке.
+  final List<CustomRuleSet> customRuleSets;
 }
 
 /// Чтение и запись правил и настроек Split Tunneling в [KeyValueStorage].
@@ -51,7 +60,7 @@ class SplitTunnelStorage {
     ].where((rule) => rule.id.isNotEmpty && rule.pattern.isNotEmpty).toList();
   }
 
-  /// Читает настройки режима, региона и тумблеров пакетов (ошибки не фатальны).
+  /// Читает настройки режима, региона, провайдера и пакетов (ошибки не фатальны).
   Future<StoredRoutingConfig?> loadConfig() async {
     try {
       final raw = await _storage.read(
@@ -60,6 +69,15 @@ class SplitTunnelStorage {
       if (raw == null || raw.isEmpty) return null;
       final decoded = jsonDecode(raw);
       if (decoded is! Map<String, dynamic>) return null;
+
+      final rawProvider = (decoded['selected_provider_id'] as String?)?.trim();
+      final customSets = <CustomRuleSet>[];
+      for (final item in (decoded['custom_rule_sets'] as List? ?? const [])) {
+        if (item is Map<String, dynamic>) {
+          final parsed = CustomRuleSet.fromJson(item);
+          if (parsed != null) customSets.add(parsed);
+        }
+      }
 
       return StoredRoutingConfig(
         mode: RoutingMode.fromName(decoded['mode'] as String?),
@@ -77,6 +95,9 @@ class SplitTunnelStorage {
           for (final item in (decoded['disabled_packs'] as List? ?? const []))
             if (item is String && item.isNotEmpty) item,
         },
+        selectedProviderId:
+            (rawProvider == null || rawProvider.isEmpty) ? null : rawProvider,
+        customRuleSets: List.unmodifiable(customSets),
       );
     } catch (_) {
       return null;
@@ -102,6 +123,12 @@ class SplitTunnelStorage {
         'has_user_config': config.hasUserConfig,
         'enabled_packs': config.enabledPackIds.toList(),
         'disabled_packs': config.disabledPackIds.toList(),
+        if (config.selectedProviderId != null)
+          'selected_provider_id': config.selectedProviderId,
+        if (config.customRuleSets.isNotEmpty)
+          'custom_rule_sets': [
+            for (final item in config.customRuleSets) item.toJson(),
+          ],
       }),
     );
   }

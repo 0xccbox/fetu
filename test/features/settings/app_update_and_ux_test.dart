@@ -327,13 +327,19 @@ void main() {
       split.dispose();
     });
 
-    testWidgets('NetworkRoamingPopover toggles trusted network and custom MTU',
+    testWidgets(
+        'NetworkRoamingPopover toggles trusted network, custom MTU, and LAN bypass',
         (tester) async {
       final storage = TestStorage();
       final settings = SettingsController(
         service: SettingsService(storage: storage),
       );
       await settings.initialize();
+      final split = SplitTunnelController(
+        storage: storage,
+        initialRegionCode: 'RU',
+      );
+      await split.initialize();
       final mem = NetworkProfileMemory(
         storage: storage,
         fingerprintProvider: () async => 'wifi:office',
@@ -370,6 +376,7 @@ void main() {
               value: roaming,
             ),
             ChangeNotifierProvider<SettingsController>.value(value: settings),
+            ChangeNotifierProvider<SplitTunnelController>.value(value: split),
           ],
         ),
       );
@@ -383,6 +390,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(roaming.isTrustedFingerprint('wifi:office'), isTrue);
 
+      final initialLan = split.bypassLocalNetwork;
+      await tester.ensureVisible(find.text(l10n.routingBypassLanTitle));
+      await tester.tap(find.text(l10n.routingBypassLanTitle));
+      await tester.pumpAndSettle();
+      expect(split.bypassLocalNetwork, !initialLan);
+
       await tester.tap(
         find.text(
           '${l10n.networkRoamingMtuTitle}: ${l10n.networkRoamingMtuAuto}',
@@ -395,6 +408,7 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       roaming.dispose();
+      split.dispose();
       settings.dispose();
     });
 
@@ -526,7 +540,8 @@ void main() {
       expect(settings.ipv6Enabled, !initialIpv6);
     });
 
-    testWidgets('экран маршрутизации: вкладка приложений и обход домашней сети',
+    testWidgets(
+        'экран маршрутизации: вкладки видны, а обход LAN убран в роуминг',
         (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1;
@@ -535,7 +550,10 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
       final storage = TestStorage();
-      final split = SplitTunnelController(storage: storage);
+      final split = SplitTunnelController(
+        storage: storage,
+        initialRegionCode: 'RU',
+      );
       await split.initialize();
       addTearDown(split.dispose);
 
@@ -556,10 +574,9 @@ void main() {
       expect(find.text(l10n.routingTabSites), findsOneWidget);
       expect(find.text(l10n.routingTabLists), findsOneWidget);
 
-      final initialLan = split.bypassLocalNetwork;
-      await tester.tap(find.text(l10n.routingBypassLanTitle));
+      await tester.tap(find.text(l10n.routingTabLists));
       await tester.pumpAndSettle();
-      expect(split.bypassLocalNetwork, !initialLan);
+      expect(find.text(l10n.routingBypassLanTitle), findsNothing);
     });
 
     test('AppPickerController ignores stale slower load after setIncludeSystem',
@@ -586,6 +603,7 @@ void main() {
       await f2;
       expect(picker.isLoading, isFalse);
       expect(picker.apps.single.packageName, 'com.android.system');
+      expect(picker.filteredApps.single.packageName, 'com.android.system');
 
       // Опоздавший ответ от первого вызова не должен перезаписать актуальный список.
       firstLoad.complete(const [

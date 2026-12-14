@@ -1,3 +1,4 @@
+import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/tunnel_config_composer.dart';
 import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
@@ -48,5 +49,24 @@ void main() {
 
     composer.resetApplied();
     expect(composer.isUnchanged(nextConfig), isFalse);
+  });
+
+  test(
+      'при активном RoutingSnapshot выключенный .srs из ruleSetsProvider игнорируется',
+      () {
+    final composer = TunnelConfigComposer(
+      routingSnapshotProvider: () => const RoutingSnapshot(),
+      ruleSetsProvider: () => const [
+        LocalRuleSetRef(
+          tag: 'disabled-pack',
+          path: '/tmp/disabled.srs',
+          action: RuleAction.direct,
+        ),
+      ],
+    );
+
+    composer.sync();
+    final config = composer.generate(_node);
+    expect(config, isNot(contains('disabled-pack')));
   });
 }

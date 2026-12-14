@@ -13,7 +13,9 @@ import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:fetu/features/subscription/controllers/subscription_routing.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
+import 'package:fetu/features/subscription/services/ruleset_sync_service.dart';
 import 'package:fetu/features/subscription/services/subscription_fetcher.dart';
 
 /// Регистрирует подписки: основной и дополнительные провайдеры и связь
@@ -113,27 +115,47 @@ Future<void> registerSubscriptionServices({
   sl.registerLazySingleton<ProvidersController>(() => providersController);
 
   // Связываем списки провайдера с SplitTunnelController: показываются и
-  // применяются списки того провайдера, чей сервер подключён (иначе —
-  // последнего активного либо основного).
-  // Подписка активного провайдера, правила которой уже применены к туннелю.
-  var syncedSubscription = ProviderRouting.resolve(null)?.subscription;
+  // применяются списки закреплённого провайдера или владельца узла.
+  var syncedOwnerSubscription = ProviderRouting.ownerOf(null)?.subscription;
+  var syncedActiveSubscription = ProviderRouting.resolve(null)?.subscription;
+  var syncedRoutingId = ProviderRouting.resolve(null)?.storageKey;
   var syncedHostsKey = ProviderRouting.allSubscriptionHosts().join('|');
-  // Пересчитывает активного провайдера по узлу [node], обновляет его списки
-  // в UI и, если подписка активного провайдера или список обходных доменов
-  // изменились, синхронизирует туннель без лишнего reload.
+
   void syncProviderRouting(ServerNode? node) {
     final active = ProviderRouting.resolve(node);
+    final nodeOwner = ProviderRouting.ownerOf(node);
     ProviderRouting.lastNode = node;
     ProviderRouting.syncPacks(active, splitTunnelController);
-    final currentSubscription = active?.subscription;
+
+    // Если закреплённый провайдер удалён/истёк, сбрасываем orphaned выбор в Авто.
+    final selectedId = splitTunnelController.selectedProviderId;
+    if (selectedId != null &&
+        !splitTunnelController.providerProfiles
+            .any((p) => p.id == selectedId)) {
+      unawaited(splitTunnelController.clearMissingSelectedProvider());
+    }
+
+    final currentOwnerSub = nodeOwner?.subscription;
+    final currentActiveSub = active?.subscription;
+    final currentRoutingId = active?.storageKey;
     final hostsKey = ProviderRouting.allSubscriptionHosts().join('|');
-    final subChanged = !identical(syncedSubscription, currentSubscription);
+    final ownerSubChanged =
+        !identical(syncedOwnerSubscription, currentOwnerSub);
+    final activeSubChanged =
+        !identical(syncedActiveSubscription, currentActiveSub);
+    final routingChanged = syncedRoutingId != currentRoutingId;
     final hostsChanged = hostsKey != syncedHostsKey;
-    if (subChanged || hostsChanged) {
-      syncedSubscription = currentSubscription;
+    if (ownerSubChanged || activeSubChanged || routingChanged || hostsChanged) {
+      syncedOwnerSubscription = currentOwnerSub;
+      syncedActiveSubscription = currentActiveSub;
+      syncedRoutingId = currentRoutingId;
       syncedHostsKey = hostsKey;
-      if (currentSubscription != null) {
-        ProviderRouting.syncSubscriptionWithTunnel(active);
+      if (ownerSubChanged && currentOwnerSub != null) {
+        ProviderRouting.syncSubscriptionWithTunnel(nodeOwner);
+      } else if ((activeSubChanged && currentActiveSub != null) ||
+          routingChanged ||
+          hostsChanged) {
+        ProviderRouting.syncSubscriptionWithTunnel(active ?? nodeOwner);
       }
     }
   }
@@ -141,7 +163,38 @@ Future<void> registerSubscriptionServices({
   // Хук вызывают сервис подключения (смена состояния) и контроллер
   // подключения (живая смена сервера): списки в UI следуют за узлом.
   ProviderRouting.uiSync = syncProviderRouting;
+  final ruleSetCache = sl<RuleSetCacheManager>();
+  final ruleSetSync = RuleSetSyncService(manager: ruleSetCache);
+  splitTunnelController.attachExternalHandlers(
+    onSyncGeoRuleSets: (specs, {bool cacheOnly = false}) =>
+        ruleSetSync.syncSpecs(specs, cacheOnly: cacheOnly),
+    onInvalidateGeoRuleSet: (sourceId, url) =>
+        ruleSetCache.invalidate(sourceId, url: url),
+    onProviderSelectionChanged: () =>
+        syncProviderRouting(ProviderRouting.lastNode),
+    onRefreshProviderRuleSets: (providerId) async {
+      for (final item in providersController.all) {
+        if (item.storageKey == providerId) {
+          await item.syncRuleSets();
+          break;
+        }
+      }
+    },
+    onRemoveProviderRuleSets: (providerId) async {
+      for (final item in providersController.all) {
+        if (item.storageKey == providerId) {
+          for (final rs in item.routingRuleSets) {
+            await ruleSetCache.invalidate(rs.id, url: rs.url);
+          }
+          item.clearCachedRuleSets();
+          syncProviderRouting(ProviderRouting.lastNode);
+          break;
+        }
+      }
+    },
+  );
   syncProviderRouting(null);
+  unawaited(splitTunnelController.hydrateCachedGeoRuleSets());
   // Любое изменение любого провайдера (обновление, добавление, удаление).
   providersController
       .addListener(() => syncProviderRouting(ProviderRouting.lastNode));

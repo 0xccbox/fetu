@@ -38,6 +38,7 @@ import 'package:fetu/features/settings/controllers/app_update_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/services/regional_pack_catalog.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
@@ -193,9 +194,13 @@ Future<void> setupDependencies() async {
   );
   registerTunnelServices();
 
+  final deviceLocale = PlatformDispatcher.instance.locale;
   final splitTunnelController = SplitTunnelController(
     storage: sl<KeyValueStorage>(),
-    initialRegionCode: PlatformDispatcher.instance.locale.countryCode,
+    initialRegionCode: RegionalPackCatalog.detectRegionFromLocale(
+      countryCode: deviceLocale.countryCode,
+      languageCode: deviceLocale.languageCode,
+    ),
     onRulesChanged: () => sl<VpnConnectionService>().applySplitRules(),
   );
   sl.registerLazySingleton<SplitTunnelController>(() => splitTunnelController);

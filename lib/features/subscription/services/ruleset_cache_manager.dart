@@ -257,20 +257,21 @@ class RuleSetCacheManager {
     return _lkgOrFailure(cached, lastError);
   }
 
-  /// Возвращает проверенный кэш указанного HTTPS-источника без сети.
+  /// Возвращает проверенный кэш указанного HTTPS-источника (или зеркала) без сети.
   Future<CachedRuleSet?> cachedSet(
     String id, {
     required String url,
+    List<String> backupUrls = const <String>[],
     String? expectedSha256,
     int? maxSizeKb,
   }) async {
-    final source = _parseSource(url);
-    if (source == null) return null;
+    final mirrors = _dedupeMirrors(url, backupUrls);
+    if (mirrors.isEmpty) return null;
     return _cache.read(
-      cacheKeyFor(id, source),
+      cacheKeyFor(id, mirrors.first.url),
       clampMaxSizeKb(maxSizeKb) * 1024,
       _normalizeHash(expectedSha256),
-      {_sourceHash(source)},
+      {for (final mirror in mirrors) _sourceHash(mirror.url)},
     );
   }
 

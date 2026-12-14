@@ -145,8 +145,49 @@ abstract final class SplitRuleEdits {
   ) {
     final updated =
         RoutingSnapshotBuilder.upsertServiceGroup(rules, service, action);
-    return updated == null
-        ? const RuleEdit.failed(SplitTunnelError.limitReached)
+    if (updated == null) {
+      return const RuleEdit.failed(SplitTunnelError.limitReached);
+    }
+    return _rulesEqual(rules, updated)
+        ? const RuleEdit.unchanged()
+        : RuleEdit.changed(updated);
+  }
+
+  /// Назначает [action] всей CDN-группе сервиса или сбрасывает её (`null`).
+  static RuleEdit setServiceGroupAction(
+    List<SplitRule> rules,
+    SmartService service,
+    RuleAction? action,
+  ) {
+    if (action != null) return applyServiceGroup(rules, service, action);
+    final prefix = 'user:svc:${service.id}:';
+    final next =
+        rules.where((r) => !r.id.startsWith(prefix)).toList(growable: false);
+    return next.length == rules.length
+        ? const RuleEdit.unchanged()
+        : RuleEdit.changed(next);
+  }
+
+  /// Назначает [action] конкретному доменному правилу или удаляет его (`null`).
+  static RuleEdit setSiteAction(
+    List<SplitRule> rules,
+    SplitRule target,
+    RuleAction? action,
+  ) {
+    if (action == null) return remove(rules, target.id);
+    if (!target.enabled &&
+        rules.where((r) => r.enabled).length >=
+            SplitTunnelConstants.maxInlineRules) {
+      return const RuleEdit.failed(SplitTunnelError.limitReached);
+    }
+    final updated = [
+      for (final rule in rules)
+        rule.id == target.id
+            ? rule.copyWith(action: action, enabled: true)
+            : rule,
+    ];
+    return _rulesEqual(rules, updated)
+        ? const RuleEdit.unchanged()
         : RuleEdit.changed(updated);
   }
 
@@ -155,26 +196,40 @@ abstract final class SplitRuleEdits {
     String domain,
     RuleAction action,
   ) {
-    final hasExisting = rules.any(
+    final existingIdx = rules.indexWhere(
       (r) =>
           !r.builtin && r.type == RuleType.domainSuffix && r.pattern == domain,
     );
-    if (!hasExisting) {
+    if (existingIdx == -1) {
       final error = SplitRuleValidator.validate(
         type: RuleType.domainSuffix,
         pattern: domain,
         existingRules: rules,
       );
       if (error != null) return RuleEdit.failed(error);
+    } else if (!rules[existingIdx].enabled &&
+        rules.where((r) => r.enabled).length >=
+            SplitTunnelConstants.maxInlineRules) {
+      return const RuleEdit.failed(SplitTunnelError.limitReached);
     }
-    return RuleEdit.changed(
-      RoutingSnapshotBuilder.upsertSingleDomain(rules, domain, action),
-    );
+    final updated =
+        RoutingSnapshotBuilder.upsertSingleDomain(rules, domain, action);
+    return _rulesEqual(rules, updated)
+        ? const RuleEdit.unchanged()
+        : RuleEdit.changed(updated);
+  }
+
+  static bool _rulesEqual(List<SplitRule> a, List<SplitRule> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   /// Назначает или удаляет личное правило для Android-пакета [packageName].
   ///
-  /// Передача `action == null` удаляет правило для указанного пакета.
+  /// Передача `action == null` удаляет правило (включая из мультипакетных правил).
   static RuleEdit setAppRule(
     List<SplitRule> rules,
     String packageName,
@@ -184,43 +239,60 @@ abstract final class SplitRuleEdits {
       RuleType.app,
       packageName,
     );
-    if (action == null) {
-      final filtered = rules
-          .where(
-            (r) =>
-                r.builtin || r.type != RuleType.app || r.pattern != normalized,
-          )
+    var changed = false;
+    final cleaned = <SplitRule>[];
+    SplitRule? exactRule;
+
+    for (final rule in rules) {
+      if (rule.builtin || rule.type != RuleType.app) {
+        cleaned.add(rule);
+        continue;
+      }
+      final pkgs = rule.pattern
+          .split(RegExp(r'[,\s]+'))
+          .where((p) => p.isNotEmpty)
           .toList();
-      return filtered.length == rules.length
-          ? const RuleEdit.unchanged()
-          : RuleEdit.changed(filtered);
+      if (!pkgs.contains(normalized)) {
+        cleaned.add(rule);
+        continue;
+      }
+      if (pkgs.length == 1 && exactRule == null && action != null) {
+        exactRule = rule;
+        cleaned.add(rule);
+        continue;
+      }
+      changed = true;
+      final remaining = pkgs.where((p) => p != normalized).toList();
+      if (remaining.isNotEmpty) {
+        cleaned.add(rule.copyWith(pattern: remaining.join(', ')));
+      }
     }
 
-    final existingIdx = rules.indexWhere(
-      (r) => !r.builtin && r.type == RuleType.app && r.pattern == normalized,
-    );
-    if (existingIdx >= 0) {
-      final existing = rules[existingIdx];
-      if (existing.action == action && existing.enabled) {
+    if (action == null) {
+      return changed ? RuleEdit.changed(cleaned) : const RuleEdit.unchanged();
+    }
+
+    if (exactRule != null) {
+      if (exactRule.action == action && exactRule.enabled && !changed) {
         return const RuleEdit.unchanged();
       }
       return RuleEdit.changed([
-        for (var i = 0; i < rules.length; i++)
-          i == existingIdx
-              ? existing.copyWith(action: action, enabled: true)
-              : rules[i],
+        for (final rule in cleaned)
+          identical(rule, exactRule)
+              ? rule.copyWith(action: action, enabled: true)
+              : rule,
       ]);
     }
 
     final error = SplitRuleValidator.validate(
       type: RuleType.app,
       pattern: normalized,
-      existingRules: rules,
+      existingRules: cleaned,
     );
     if (error != null) return RuleEdit.failed(error);
 
     return RuleEdit.changed([
-      ...rules,
+      ...cleaned,
       SplitRule(
         id: 'user:app:$normalized',
         type: RuleType.app,

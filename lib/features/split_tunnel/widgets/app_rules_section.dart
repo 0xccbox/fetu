@@ -1,31 +1,40 @@
 import 'dart:async';
 
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/di/sl.dart';
 import '../../../../core/platform/android_shell_channel.dart';
-import '../../../../design_system/design_system.dart';
 import '../controllers/app_picker_controller.dart';
 import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_mode.dart';
 import '../models/rule_action.dart';
+import '../services/smart_search_matcher.dart';
 import 'app_picker_tile.dart';
 import 'routing_feedback.dart';
 import 'routing_section_parts.dart';
 
-/// Вкладка «Приложения» (Android): как идёт трафик каждого приложения.
-///
-/// Это sliver-группа: встраивается в общий скролл экрана маршрутизации и
-/// лениво строит длинный список приложений. Без `QUERY_ALL_PACKAGES`
-/// (список — только приложения с выходом в сеть).
+/// Вкладка «Приложения» (Android): чистый поиск, раздельные обычные и системные
+/// компоненты, плюс секция «Настроенные» наверху без лишних рамок.
 class AppRulesSection extends StatefulWidget {
   /// Создаёт секцию; [pickerController] подменяется только в тестах.
-  const AppRulesSection({super.key, this.pickerController});
+  const AppRulesSection({
+    super.key,
+    this.pickerController,
+    this.strictIsolation,
+    this.showPackageIds,
+  });
 
   /// Опциональный контроллер загрузки приложений (для тестов).
   final AppPickerController? pickerController;
+
+  /// Активна ли строгая изоляция (приложения недоступны для редактирования).
+  final bool? strictIsolation;
+
+  /// Показывать ли технические ID пакетов (если null, определяется на строке).
+  final bool? showPackageIds;
 
   @override
   State<AppRulesSection> createState() => _AppRulesSectionState();
@@ -35,7 +44,8 @@ class _AppRulesSectionState extends State<AppRulesSection> {
   late final AppPickerController _picker;
   late final bool _ownsPicker;
   final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _manualController = TextEditingController();
+  AndroidShellChannel? _shell;
+  bool _warmedSystemMeta = false;
 
   @override
   void initState() {
@@ -44,19 +54,38 @@ class _AppRulesSectionState extends State<AppRulesSection> {
     if (widget.pickerController != null) {
       _picker = widget.pickerController!;
     } else {
-      final shell = sl.isRegistered<AndroidShellChannel>()
+      _shell = sl.isRegistered<AndroidShellChannel>()
           ? sl<AndroidShellChannel>()
           : null;
-      _picker = AppPickerController(shell: shell);
+      _picker = AppPickerController(shell: _shell);
     }
-    unawaited(_picker.load());
+    unawaited(_initialLoad());
+  }
+
+  Future<void> _initialLoad() async {
+    await _picker.load();
+    if (!mounted || _warmedSystemMeta || _shell == null) return;
+    final split = context.read<SplitTunnelController>();
+    final hasUnknown = split.appRules.any(
+      (rule) => rule.pattern
+          .split(RegExp(r'[,\s]+'))
+          .map((p) => p.trim())
+          .any((pkg) => pkg.isNotEmpty && _picker.appInfoFor(pkg) == null),
+    );
+    if (!hasUnknown) return;
+    _warmedSystemMeta = true;
+    try {
+      final all = await _shell!.getInstalledApps(includeSystem: true);
+      if (mounted) _picker.mergeKnownApps(all);
+    } on Object {
+      // Игнорируем ошибку подгрузки метаданных системных приложений.
+    }
   }
 
   @override
   void dispose() {
     if (_ownsPicker) _picker.dispose();
     _searchController.dispose();
-    _manualController.dispose();
     super.dispose();
   }
 
@@ -70,114 +99,85 @@ class _AppRulesSectionState extends State<AppRulesSection> {
     showRoutingErrorIfAny(context, split);
   }
 
-  Future<void> _addManualPackage(SplitTunnelController split) async {
-    final pkg = _manualController.text.trim();
-    if (pkg.isEmpty) return;
-    final ok = await split.setAppRule(pkg, RuleAction.direct);
-    if (!mounted) return;
-    if (ok) {
-      _manualController.clear();
-    } else {
-      showRoutingErrorIfAny(context, split);
-    }
-  }
+  /// Разделяет список на настроенные приложения (всегда сверху) и каталог
+  /// текущей вкладки («Обычные» либо «Системные»).
+  ({
+    List<InstalledAppInfo> configured,
+    List<InstalledAppInfo> catalog,
+  }) _partitionApps(SplitTunnelController split) {
+    final prepared = SmartSearchMatcher.prepare(_picker.searchQuery);
+    final configured = <InstalledAppInfo>[];
+    final configuredPackages = <String>{};
 
-  /// Список: правила для пакетов, которых нет в лаунчере, и установленные приложения.
-  List<InstalledAppInfo> _mergedApps(SplitTunnelController split) {
-    final launcher = _picker.filteredApps;
-    final knownPackages = {for (final app in launcher) app.packageName};
-    final q = _picker.searchQuery.trim().toLowerCase();
-    final extra = <InstalledAppInfo>[];
     for (final rule in split.appRules) {
       for (final raw in rule.pattern.split(RegExp(r'[,\s]+'))) {
         final pkg = raw.trim();
-        if (pkg.isEmpty || !knownPackages.add(pkg)) continue;
-        if (q.isNotEmpty && !pkg.toLowerCase().contains(q)) continue;
-        extra.add(
-          InstalledAppInfo(packageName: pkg, label: pkg, isSystem: false),
-        );
+        if (pkg.isEmpty || !configuredPackages.add(pkg)) continue;
+        final known = _picker.appInfoFor(pkg) ??
+            InstalledAppInfo(packageName: pkg, label: pkg, isSystem: false);
+        if (known.isSystem != _picker.includeSystem) continue;
+        if (!prepared.isEmpty &&
+            AppPickerController.scoreAppMatch(known, prepared) <= 0) {
+          continue;
+        }
+        configured.add(known);
       }
     }
-    return [...extra, ...launcher];
+
+    final catalog = [
+      for (final app in _picker.filteredApps)
+        if (!configuredPackages.contains(app.packageName)) app,
+    ];
+    return (configured: configured, catalog: catalog);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final split = context.watch<SplitTunnelController>();
-    final onlySelected = split.mode == RoutingMode.selective;
+    final theme = Theme.of(context);
+    final strict = widget.strictIsolation ?? false;
+    final effectiveMode = strict ? RoutingMode.global : split.mode;
+    final onlySelected = effectiveMode == RoutingMode.selective;
 
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              RoutingHint(
-                onlySelected
-                    ? l10n.routingAppsHintOnly
-                    : l10n.routingAppsHintExcept,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: _picker.setSearchQuery,
-                        decoration: InputDecoration(
-                          hintText: l10n.appsPickerSearchHint,
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          isDense: true,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ListenableBuilder(
+          child: Opacity(
+            opacity: strict ? 0.50 : 1.0,
+            child: ExcludeFocus(
+              excluding: strict,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  RoutingHint(
+                    onlySelected
+                        ? l10n.routingAppsHintOnly
+                        : l10n.routingAppsHintExcept,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: ListenableBuilder(
                       listenable: _picker,
-                      builder: (context, _) => FilterChip(
-                        label: Text(l10n.appsPickerShowSystem),
-                        selected: _picker.includeSystem,
-                        onSelected: (v) =>
-                            unawaited(_picker.setIncludeSystem(v)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _manualController,
-                        decoration: InputDecoration(
-                          hintText: l10n.appsPickerManualHint,
-                          isDense: true,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                      builder: (context, _) => _SearchAndSystemRow(
+                        controller: _searchController,
+                        hintText: l10n.appsPickerSearchHint,
+                        systemLabel: l10n.appsPickerShowSystem,
+                        includeSystem: _picker.includeSystem,
+                        enabled: !strict,
+                        onQueryChanged: _picker.setSearchQuery,
+                        onToggleSystem: () => unawaited(
+                          _picker.setIncludeSystem(!_picker.includeSystem),
                         ),
-                        onSubmitted: (_) => unawaited(_addManualPackage(split)),
+                        fillColor: theme.colorScheme.onSurface.withOpacity(
+                          0.05,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: () => unawaited(_addManualPackage(split)),
-                        child: Text(l10n.appsPickerManualAdd),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
         ListenableBuilder(
@@ -203,31 +203,198 @@ class _AppRulesSectionState extends State<AppRulesSection> {
                 ),
               );
             }
-            final items = _mergedApps(split);
-            if (items.isEmpty) {
+
+            final parts = _partitionApps(split);
+            if (parts.configured.isEmpty && parts.catalog.isEmpty) {
               return SliverToBoxAdapter(
-                child: RoutingEmptyHint(message: l10n.appsPickerEmpty),
+                child: RoutingEmptyHint(
+                  message: _picker.includeSystem && _picker.searchQuery.isEmpty
+                      ? l10n.routingAppsSystemEmpty
+                      : l10n.appsPickerEmpty,
+                ),
               );
             }
+
+            final rows = <Widget>[
+              if (parts.configured.isNotEmpty) ...[
+                RoutingSectionHeader(l10n.routingAppsConfiguredSection),
+                for (final app in parts.configured)
+                  _buildTile(app, split, effectiveMode, strict),
+              ],
+              if (parts.catalog.isNotEmpty) ...[
+                if (_picker.includeSystem || parts.configured.isNotEmpty)
+                  RoutingSectionHeader(
+                    _picker.includeSystem
+                        ? l10n.routingAppsSystemSection
+                        : l10n.routingAppsCatalogSection,
+                  ),
+                for (final app in parts.catalog)
+                  _buildTile(app, split, effectiveMode, strict),
+              ],
+            ];
+
             return SliverPadding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
               sliver: SliverList.builder(
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final app = items[index];
-                  return AppPickerTile(
-                    key: ValueKey<String>(app.packageName),
-                    app: app,
-                    action: split.actionForApp(app.packageName),
-                    loadIcon: _picker.iconFor,
-                    onSelected: (action) =>
-                        unawaited(_setAction(split, app.packageName, action)),
-                  );
-                },
+                itemCount: rows.length,
+                itemBuilder: (_, index) => rows[index],
               ),
             );
           },
         ),
+      ],
+    );
+  }
+
+  Widget _buildTile(
+    InstalledAppInfo app,
+    SplitTunnelController split,
+    RoutingMode effectiveMode,
+    bool strict,
+  ) =>
+      AppPickerTile(
+        key: ValueKey<String>(app.packageName),
+        app: app,
+        action: split.actionForApp(app.packageName),
+        routingMode: effectiveMode,
+        strictIsolation: strict,
+        loadIcon: _picker.iconFor,
+        enabled: !strict,
+        showPackageId: widget.showPackageIds,
+        onSelected: (action) =>
+            unawaited(_setAction(split, app.packageName, action)),
+      );
+}
+
+class _SearchAndSystemRow extends StatelessWidget {
+  const _SearchAndSystemRow({
+    required this.controller,
+    required this.hintText,
+    required this.systemLabel,
+    required this.includeSystem,
+    required this.enabled,
+    required this.onQueryChanged,
+    required this.onToggleSystem,
+    required this.fillColor,
+  });
+
+  final TextEditingController controller;
+  final String hintText;
+  final String systemLabel;
+  final bool includeSystem;
+  final bool enabled;
+  final ValueChanged<String> onQueryChanged;
+  final VoidCallback onToggleSystem;
+  final Color fillColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brand = AppColors.brandFor(theme.brightness);
+    final stackControls = MediaQuery.textScalerOf(context).scale(14) > 19;
+
+    final field = DpadSingleLineFieldScope(
+      controller: controller,
+      child: TextField(
+        controller: controller,
+        enabled: enabled,
+        onChanged: onQueryChanged,
+        decoration: InputDecoration(
+          hintText: hintText,
+          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+          isDense: true,
+          filled: true,
+          fillColor: fillColor,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+    );
+
+    final systemButton = FocusHighlightBox(
+      borderRadius: BorderRadius.circular(14),
+      child: Semantics(
+        button: true,
+        toggled: includeSystem,
+        enabled: enabled,
+        label: systemLabel,
+        excludeSemantics: true,
+        onTap: enabled ? onToggleSystem : null,
+        child: Material(
+          color: includeSystem ? brand.withOpacity(0.14) : fillColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: includeSystem
+                  ? brand.withOpacity(0.32)
+                  : AppColors.transparent,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: enabled ? onToggleSystem : null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.settings_applications_outlined,
+                      size: 18,
+                      color: includeSystem
+                          ? brand
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        systemLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.labelSmall.copyWith(
+                          color: includeSystem
+                              ? brand
+                              : theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (stackControls) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          field,
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: systemButton,
+          ),
+        ],
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(child: field),
+        const SizedBox(width: 8),
+        systemButton,
       ],
     );
   }

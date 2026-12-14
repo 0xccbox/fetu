@@ -8,6 +8,7 @@ library;
 import 'package:meta/meta.dart';
 
 import 'rule_action.dart';
+import 'rule_set_source_spec.dart';
 import 'split_rule.dart';
 
 /// Происхождение пакета маршрутизации.
@@ -17,6 +18,9 @@ enum RoutingPackSource {
 
   /// Пакет, переданный VPN-провайдером внутри подписки.
   provider,
+
+  /// Пользовательский `.srs`-источник по HTTPS-ссылке.
+  custom,
 }
 
 /// Категория пакета для группировки в UI.
@@ -34,7 +38,7 @@ enum RoutingPackCategory {
   privacyBlock,
 }
 
-/// Статус кэша `.srs` для пакета (для отображения в расширенном режиме).
+/// Статус кэша `.srs` для пакета (для отображения в интерфейсе).
 enum PackSyncStatus {
   /// Пакет не требует скачивания (только инлайн-правила).
   inlineOnly,
@@ -65,6 +69,7 @@ class RoutingPack {
     this.title,
     this.description,
     this.ruleSetUrls = const <String>[],
+    this.ruleSetSources = const <RuleSetSourceSpec>[],
     this.sha256,
     this.maxSizeKb,
     this.inlineRules = const <SplitRule>[],
@@ -81,7 +86,7 @@ class RoutingPack {
   /// Категория пакета.
   final RoutingPackCategory category;
 
-  /// Источник пакета (каталог Fetu или подписка провайдера).
+  /// Источник пакета (каталог Fetu, подписка провайдера или свой URL).
   final RoutingPackSource source;
 
   /// Код региона (`RU`, `TR`, `IR`, `CN`, `KZ`, `BY`, `AE` или `GLOBAL`).
@@ -93,8 +98,11 @@ class RoutingPack {
   /// Краткое описание от провайдера (если null — UI берёт из l10n по [id]).
   final String? description;
 
-  /// Упорядоченный список URL-зеркал для скачивания `.srs` (основной + backup_urls).
+  /// Упорядоченный список URL-зеркал для скачивания одного `.srs` (основной + backup_urls).
   final List<String> ruleSetUrls;
+
+  /// Список отдельных `.srs`-геофайлов, входящих в этот логический пакет.
+  final List<RuleSetSourceSpec> ruleSetSources;
 
   /// Ожидаемый sha256 для `.srs` (опционально).
   final String? sha256;
@@ -111,8 +119,25 @@ class RoutingPack {
   /// Можно ли безопасно запустить туннель без этого `.srs` при ошибке сети.
   final bool optional;
 
-  /// Использует ли пакет внешний бинарный `.srs`-набор.
-  bool get hasRemoteRuleSet => ruleSetUrls.isNotEmpty;
+  /// Все `.srs`-источники пакета (учитывает и [ruleSetSources], и одиночный [ruleSetUrls]).
+  List<RuleSetSourceSpec> get effectiveRuleSetSources {
+    if (ruleSetSources.isNotEmpty) return ruleSetSources;
+    if (ruleSetUrls.isEmpty) return const <RuleSetSourceSpec>[];
+    return [
+      RuleSetSourceSpec(
+        id: id,
+        packId: id,
+        urls: ruleSetUrls,
+        action: action,
+        sha256: sha256,
+        maxSizeKb: maxSizeKb,
+      ),
+    ];
+  }
+
+  /// Использует ли пакет хотя бы один внешний бинарный `.srs`-набор.
+  bool get hasRemoteRuleSet =>
+      ruleSetUrls.isNotEmpty || ruleSetSources.isNotEmpty;
 
   /// Является ли пакет привязанным к конкретной стране.
   bool get isRegional => regionCode != 'GLOBAL';

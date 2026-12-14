@@ -1,11 +1,24 @@
-// Тесты единого экрана «Маршрутизация» (RoutingScreen): режимы в 1 тап,
-// вкладки «Сайты / Списки», подсказки по режиму, страна, добавление сайта,
-// блок провайдера и обход домашней сети.
+// Тесты единого экрана «Маршрутизация» (RoutingScreen):
+// режимы, вкладки, честная строгая изоляция, единая карточка провайдера
+// (и авто/ручной выбор среди нескольких), готовые геобазы с кнопкой
+// скачивания, свои .srs-ссылки и обход домашней сети.
 
+import 'dart:typed_data';
+
+import 'package:fetu/core/platform/android_shell_channel.dart';
+import 'package:fetu/core/storage/key_value_storage.dart';
+import 'package:fetu/design_system/design_system.dart';
+import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
+import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/services/settings_service.dart';
+import 'package:fetu/features/split_tunnel/controllers/app_picker_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/models/provider_routing_profile.dart';
 import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
 import 'package:fetu/features/split_tunnel/models/routing_pack.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
+import 'package:fetu/features/split_tunnel/models/rule_set_source_spec.dart';
+import 'package:fetu/features/split_tunnel/widgets/app_rules_section.dart';
 import 'package:fetu/features/split_tunnel/widgets/routing_screen.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -21,13 +34,43 @@ const _providerPack = RoutingPack(
   category: RoutingPackCategory.regionalDirect,
   source: RoutingPackSource.provider,
   ruleSetUrls: ['https://example.org/ru.srs'],
+  enabledByDefault: true,
+);
+
+const _providerBPack = RoutingPack(
+  id: 'provider:x2-unblock',
+  title: 'Обход Б',
+  action: RuleAction.proxy,
+  category: RoutingPackCategory.unblockProxy,
+  source: RoutingPackSource.provider,
+  ruleSetUrls: ['https://example.org/b.srs'],
+  enabledByDefault: true,
 );
 
 void main() {
-  Future<SplitTunnelController> pumpScreen(WidgetTester tester) async {
+  Future<({SplitTunnelController split, SettingsController settings})>
+      pumpScreen(
+    WidgetTester tester, {
+    OnSyncGeoRuleSets? onSyncGeoRuleSets,
+    OnInvalidateGeoRuleSet? onInvalidateGeoRuleSet,
+    OnRefreshProviderRuleSets? onRefreshProviderRuleSets,
+    OnRemoveProviderRuleSets? onRemoveProviderRuleSets,
+    bool strictIsolation = false,
+  }) async {
+    final KeyValueStorage storage = TestStorage();
+    final settings =
+        SettingsController(service: SettingsService(storage: storage));
+    await settings.initialize();
+    if (strictIsolation) {
+      await settings.setStrictIsolationEnabled(true);
+    }
     final split = SplitTunnelController(
-      storage: TestStorage(),
+      storage: storage,
       initialRegionCode: 'RU',
+      onSyncGeoRuleSets: onSyncGeoRuleSets,
+      onInvalidateGeoRuleSet: onInvalidateGeoRuleSet,
+      onRefreshProviderRuleSets: onRefreshProviderRuleSets,
+      onRemoveProviderRuleSets: onRemoveProviderRuleSets,
     );
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
@@ -35,10 +78,14 @@ void main() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
       split.dispose();
+      settings.dispose();
     });
     await tester.pumpWidget(
-      ChangeNotifierProvider<SplitTunnelController>.value(
-        value: split,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SplitTunnelController>.value(value: split),
+          ChangeNotifierProvider<SettingsController>.value(value: settings),
+        ],
         child: const MaterialApp(
           locale: Locale('ru'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -48,7 +95,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    return split;
+    return (split: split, settings: settings);
   }
 
   Future<void> openLists(WidgetTester tester) async {
@@ -59,19 +106,34 @@ void main() {
   group('RoutingScreen — единый экран маршрутизации', () {
     testWidgets('режимы названы понятно и переключаются в 1 тап',
         (tester) async {
-      final split = await pumpScreen(tester);
+      final res = await pumpScreen(tester);
 
       expect(find.text('Что идёт через VPN?'.toUpperCase()), findsOneWidget);
       expect(find.text('Всё через VPN'), findsOneWidget);
       expect(find.text('Всё, кроме местного'), findsOneWidget);
       expect(find.text('Только выбранное'), findsOneWidget);
-      expect(find.text('Умный доступ'), findsNothing);
-      expect(find.text('РАСШИРЕННЫЕ ПРАВИЛА'), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
 
       await tester.tap(find.text('Только выбранное'));
       await tester.pumpAndSettle();
-      expect(split.mode, RoutingMode.selective);
+      expect(res.split.mode, RoutingMode.selective);
+    });
+
+    testWidgets('при строгой изоляции экран честно блокирует режимы и обходы',
+        (tester) async {
+      final res = await pumpScreen(tester, strictIsolation: true);
+
+      expect(find.text('Строгая защита активна'), findsOneWidget);
+      // Попытка тапнуть «Только выбранное» не меняет режим.
+      await tester.tap(find.text('Только выбранное'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(res.split.mode, RoutingMode.smart);
+
+      await openLists(tester);
+      // В режиме «Всё через VPN»/строгой изоляции обходные базы и домашняя сеть не показаны.
+      expect(find.text('Блокировка рекламы и трекеров'), findsNothing);
+      expect(find.text('Домашняя сеть напрямую'), findsNothing);
+      expect(find.text('Сайты и банки (Россия) — напрямую'), findsNothing);
     });
 
     testWidgets('вкладки без Android: только «Сайты» и «Списки»',
@@ -84,10 +146,13 @@ void main() {
     });
 
     testWidgets('подсказка вкладки «Сайты» зависит от режима', (tester) async {
-      final split = await pumpScreen(tester);
+      final res = await pumpScreen(tester);
 
-      expect(find.textContaining('Проверьте сайт и решите'), findsOneWidget);
-      await split.setRoutingMode(RoutingMode.selective);
+      expect(
+        find.textContaining('Проверьте сайт или добавьте своё правило'),
+        findsOneWidget,
+      );
+      await res.split.setRoutingMode(RoutingMode.selective);
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Добавьте сайты, которые должны идти через VPN'),
@@ -95,86 +160,186 @@ void main() {
       );
     });
 
-    testWidgets('«Списки» показывают только те, что действуют в режиме',
+    testWidgets(
+        '«Списки» показывают только актуальные GitHub-базы без рекламы и стран',
         (tester) async {
-      final split = await pumpScreen(tester);
+      final res = await pumpScreen(tester);
       await openLists(tester);
 
-      // Всё, кроме местного: местные сайты и реклама; AI и соцсети — не нужны.
-      expect(find.textContaining('Местные сервисы и банки'), findsOneWidget);
-      expect(find.text('Блокировка рекламы и трекеров'), findsOneWidget);
-      expect(find.text('AI-сервисы'), findsNothing);
-      expect(find.text('Видео и соцсети'), findsNothing);
+      // Страны и блокировка рекламы удалены из UI.
+      expect(find.text('Ваша страна'), findsNothing);
+      expect(find.text('Блокировка рекламы и трекеров'), findsNothing);
+      expect(find.text('Домашняя сеть напрямую'), findsNothing);
 
-      // Только выбранное: наоборот, нужны сервисы «через VPN».
-      await split.setRoutingMode(RoutingMode.selective);
-      await tester.pumpAndSettle();
-      expect(find.text('AI-сервисы'), findsOneWidget);
-      expect(find.text('Видео и соцсети'), findsOneWidget);
-      expect(find.textContaining('Местные сервисы и банки'), findsNothing);
+      // Всё, кроме местного: только местные сайты и банки России (GitHub · RoscomVPN).
+      expect(find.text('Сайты и банки (Россия) — напрямую'), findsOneWidget);
+      expect(find.textContaining('RoscomVPN'), findsOneWidget);
+      expect(find.text('Обход блокировок РКН — через VPN'), findsNothing);
+      expect(find.text('AI-сервисы — через VPN'), findsNothing);
+      expect(find.text('Видео и соцсети — через VPN'), findsNothing);
 
-      // Всё через VPN: только блокировка рекламы.
-      await split.setRoutingMode(RoutingMode.global);
+      // Только выбранное: сервисы «через VPN» (РКН/RunetFreedom, AI, видео).
+      await res.split.setRoutingMode(RoutingMode.selective);
       await tester.pumpAndSettle();
-      expect(find.text('Блокировка рекламы и трекеров'), findsOneWidget);
-      expect(find.text('AI-сервисы'), findsNothing);
+      expect(find.text('Обход блокировок РКН — через VPN'), findsOneWidget);
+      expect(find.textContaining('RunetFreedom'), findsOneWidget);
+      expect(find.text('AI-сервисы — через VPN'), findsOneWidget);
+      expect(find.text('Видео и соцсети — через VPN'), findsOneWidget);
+      expect(find.text('Сайты и банки (Россия) — напрямую'), findsNothing);
+
+      // Всё через VPN: блок готовых геобаз не мешается под руками.
+      await res.split.setRoutingMode(RoutingMode.global);
+      await tester.pumpAndSettle();
+      expect(find.text('ГОТОВЫЕ ГЕОБАЗЫ · GITHUB'), findsNothing);
+      expect(find.text('AI-сервисы — через VPN'), findsNothing);
     });
 
-    testWidgets('списки провайдера выделены блоком с его названием',
+    testWidgets(
+        'провайдер показан плоской карточкой с ручным обновлением и удалением',
         (tester) async {
-      final split = await pumpScreen(tester);
+      String? refreshedId;
+      String? removedId;
+      late SplitTunnelController split;
+      final res = await pumpScreen(
+        tester,
+        onRefreshProviderRuleSets: (id) async {
+          refreshedId = id;
+        },
+        onRemoveProviderRuleSets: (id) async {
+          removedId = id;
+          split.syncProviderState(
+            providerPacks: const [],
+            providerProfiles: const [],
+          );
+        },
+      );
+      split = res.split;
       await openLists(tester);
       split.syncProviderState(
         providerName: 'Демо-провайдер',
         providerPacks: const [_providerPack],
+        providerProfiles: const [
+          ProviderRoutingProfile(
+            id: 'sub_demo',
+            name: 'Демо-провайдер',
+            packs: [_providerPack],
+            isPrimary: true,
+            isActiveForRouting: true,
+          ),
+        ],
+        statuses: const {'provider:ru_direct': PackSyncStatus.ready},
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('СПИСКИ ДЕМО-ПРОВАЙДЕР'), findsOneWidget);
-      expect(find.text('Россия напрямую'), findsOneWidget);
+      expect(find.text('ПРАВИЛА СЕРВИСОВ'), findsOneWidget);
+      expect(find.text('Демо-провайдер'), findsOneWidget);
+      expect(find.text('Список готов и используется'), findsOneWidget);
+      // Аккордеон «Что внутри» полностью убран.
+      expect(find.textContaining('Что внутри'), findsNothing);
+      expect(find.text('Россия напрямую'), findsNothing);
+
+      await tester.tap(find.byTooltip('Обновить файлы'));
+      await tester.pumpAndSettle();
+      expect(refreshedId, 'sub_demo');
+
+      await tester.tap(find.byTooltip('Удалить список').first);
+      await tester.pumpAndSettle();
+      expect(removedId, 'sub_demo');
+      expect(find.text('Демо-провайдер'), findsNothing);
     });
 
-    testWidgets('список провайдера не пропадает, когда режим его не использует',
+    testWidgets('несколько провайдеров: режим Авто и ручной выбор провайдера',
         (tester) async {
-      final split = await pumpScreen(tester);
+      final res = await pumpScreen(tester);
       await openLists(tester);
-      split.syncProviderState(
-        providerName: 'Демо-провайдер',
+      res.split.syncProviderState(
+        providerName: 'Сервис А',
         providerPacks: const [_providerPack],
+        providerProfiles: const [
+          ProviderRoutingProfile(
+            id: 'sub_a',
+            name: 'Сервис А',
+            packs: [_providerPack],
+            isPrimary: true,
+            isConnectedOwner: true,
+            isActiveForRouting: true,
+          ),
+          ProviderRoutingProfile(
+            id: 'sub_b',
+            name: 'Сервис Б',
+            packs: [_providerBPack],
+          ),
+        ],
       );
-      await split.setRoutingMode(RoutingMode.selective);
       await tester.pumpAndSettle();
 
-      expect(find.text('Россия напрямую'), findsOneWidget);
-      expect(find.text('Не действует в этом режиме'), findsOneWidget);
+      expect(find.text('Авто (по активному VPN)'), findsOneWidget);
+      expect(find.text('Сейчас работают правила: Сервис А'), findsOneWidget);
+      expect(find.text('Выбрать'), findsOneWidget);
+
+      await tester.tap(find.text('Выбрать'));
+      await tester.pumpAndSettle();
+      expect(res.split.selectedProviderId, 'sub_b');
     });
 
-    testWidgets('если провайдер не передаёт списки, об этом сказано прямо',
+    testWidgets(
+        'геобаза скачивается кнопкой «Скачать», переключается и удаляется',
         (tester) async {
-      await pumpScreen(tester);
-      await openLists(tester);
-
-      expect(
-        find.textContaining('Провайдер не передаёт свои списки'),
-        findsOneWidget,
+      var calls = 0;
+      String? invalidatedId;
+      await pumpScreen(
+        tester,
+        onSyncGeoRuleSets: (specs, {cacheOnly = false}) async {
+          calls++;
+          return RuleSetBatchSyncResult(
+            ruleSetRefs: {
+              for (final s in specs)
+                s.id: LocalRuleSetRef(
+                  tag: s.id,
+                  path: '/tmp/${s.id}.srs',
+                  action: s.action,
+                  isIpOnly: s.isIpOnly,
+                ),
+            },
+            statuses: {for (final s in specs) s.id: PackSyncStatus.ready},
+            sizesKb: {for (final s in specs) s.id: 12},
+          );
+        },
+        onInvalidateGeoRuleSet: (id, _) async {
+          invalidatedId = id;
+        },
       );
-    });
-
-    testWidgets('страна выбирается в мини-окне', (tester) async {
-      final split = await pumpScreen(tester);
       await openLists(tester);
 
-      expect(find.text('Россия'), findsOneWidget);
-      await tester.tap(find.text('Ваша страна'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Турция'));
+      expect(find.text('Встроенный запас'), findsNothing);
+      expect(find.text('Геофайл готов'), findsNothing);
+      expect(find.text('Скачать'), findsOneWidget);
+      expect(find.text('Скачать все'), findsOneWidget);
+
+      await tester.tap(find.text('Скачать'));
       await tester.pumpAndSettle();
 
-      expect(split.regionCode, 'TR');
+      expect(calls, 1);
+      expect(find.text('Обновить все'), findsOneWidget);
+      expect(find.textContaining('Скачано · 48 КБ'), findsOneWidget);
+      expect(find.text('Скачать'), findsNothing);
+
+      // Удаление скачанной геобазы возвращает кнопку «Скачать» и чистит кэш.
+      await tester.tap(find.byTooltip('Удалить список').first);
+      await tester.pumpAndSettle();
+      expect(invalidatedId, isNotNull);
+      expect(find.text('Скачать'), findsOneWidget);
+      expect(find.textContaining('Скачано'), findsNothing);
     });
 
-    testWidgets('сайт проверяется и добавляется в 1 тап', (tester) async {
-      final split = await pumpScreen(tester);
+    testWidgets('сайт проверяется и настраивается через единое меню выбора',
+        (tester) async {
+      final res = await pumpScreen(tester);
+
+      // Без ввода поиска виден каталог популярных сайтов.
+      expect(find.text('ПОПУЛЯРНЫЕ САЙТЫ'), findsOneWidget);
+      expect(find.text('YouTube'), findsOneWidget);
+      expect(find.text('СберБанк'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'https://example.org/x');
       await tester.pumpAndSettle();
@@ -183,21 +348,126 @@ void main() {
         findsOneWidget,
       );
 
+      // Нажимаем на строку сайта → открывается единое меню как у приложений.
+      await tester.tap(find.text('example.org').first);
+      await tester.pumpAndSettle();
+      expect(find.text('По режиму'), findsWidgets);
+      expect(find.text('Блок'), findsWidgets);
+
       await tester.tap(find.text('Напрямую'));
       await tester.pumpAndSettle();
 
-      expect(split.userRules.any((r) => r.pattern == 'example.org'), isTrue);
+      expect(
+        res.split.userRules.any(
+          (r) => r.pattern == 'example.org' && r.action == RuleAction.direct,
+        ),
+        isTrue,
+      );
+      expect(find.text('НАСТРОЕННЫЕ'), findsOneWidget);
       expect(find.text('example.org'), findsOneWidget);
+
+      // Повторный тап позволяет сбросить через «По режиму».
+      await tester.tap(find.text('example.org').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('По режиму').first);
+      await tester.pumpAndSettle();
+      expect(
+        res.split.userRules.any((r) => r.pattern == 'example.org'),
+        isFalse,
+      );
     });
 
-    testWidgets('«Домашняя сеть напрямую» переключается на этом же экране',
+    testWidgets(
+        'каталог сайтов ищет по опечаткам (.туп), раскладке (c,th) и группирует CDN',
         (tester) async {
-      final split = await pumpScreen(tester);
+      final res = await pumpScreen(tester);
 
-      final before = split.bypassLocalNetwork;
-      await tester.tap(find.text('Домашняя сеть напрямую'));
+      // Мобильная опечатка «.туп» находит YouTube; сбитая раскладка «c,th» находит СберБанк.
+      await tester.enterText(find.byType(TextField), '.туп');
       await tester.pumpAndSettle();
-      expect(split.bypassLocalNetwork, !before);
+      expect(find.text('YouTube'), findsOneWidget);
+
+      await tester.tap(find.text('YouTube').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Через VPN'));
+      await tester.pumpAndSettle();
+
+      // В правилах добавлены все CDN-домены YouTube, а в UI показана одна карточка «YouTube».
+      expect(
+        res.split.userRules.any((r) => r.pattern == 'googlevideo.com'),
+        isTrue,
+      );
+      expect(find.text('НАСТРОЕННЫЕ'), findsOneWidget);
+      expect(find.text('YouTube'), findsOneWidget);
+
+      // Поиск по URL поддомена сохраняет настроенный сервис в «Настроенные».
+      await tester.enterText(
+        find.byType(TextField),
+        'https://m.youtube.com/watch?v=1',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('НАСТРОЕННЫЕ'), findsOneWidget);
+      expect(find.text('YouTube'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'c,th');
+      await tester.pumpAndSettle();
+      expect(find.text('СберБанк'), findsOneWidget);
+    });
+
+    testWidgets(
+        'в строгой изоляции блок-сайт не разрешает переключиться в Напрямую/Через VPN',
+        (tester) async {
+      final res = await pumpScreen(tester, strictIsolation: true);
+      await res.split.addQuickSite('ads.example.org', RuleAction.block);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('ads.example.org').first);
+      await tester.pumpAndSettle();
+      expect(find.text('По режиму'), findsWidgets);
+      expect(find.text('Блок'), findsWidgets);
+
+      // Тап по «Напрямую» заблокирован и не ломает rule в disabled non-block.
+      await tester.tap(find.text('Напрямую'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(
+        res.split.userRules.single.action,
+        RuleAction.block,
+      );
+    });
+
+    testWidgets('своя .srs-ссылка добавляется через шторку', (tester) async {
+      final res = await pumpScreen(
+        tester,
+        onSyncGeoRuleSets: (specs, {cacheOnly = false}) async =>
+            RuleSetBatchSyncResult(
+          ruleSetRefs: {
+            for (final s in specs)
+              s.id: LocalRuleSetRef(
+                tag: s.id,
+                path: '/tmp/${s.id}.srs',
+                action: s.action,
+              ),
+          },
+          statuses: {for (final s in specs) s.id: PackSyncStatus.ready},
+          sizesKb: {for (final s in specs) s.id: 42},
+        ),
+      );
+      await openLists(tester);
+
+      await tester.tap(find.text('Добавить ссылку на .srs'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Ссылка https://.../*.srs'),
+        'https://example.org/my-list.srs',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Скачать и добавить'));
+      await tester.pumpAndSettle();
+
+      expect(res.split.customRuleSets, hasLength(1));
+      expect(find.text('my-list'), findsOneWidget);
+      expect(find.textContaining('42 КБ'), findsOneWidget);
     });
 
     testWidgets('узкий экран 320dp и шрифт ×2: без overflow на всех вкладках',
@@ -233,9 +503,382 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Списки'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'шторка своей .srs-ссылки показывает 3 понятных выбора и авто-GeoIP',
+        (tester) async {
+      final res = await pumpScreen(
+        tester,
+        onSyncGeoRuleSets: (specs, {cacheOnly = false}) async =>
+            RuleSetBatchSyncResult.empty,
+      );
+      await openLists(tester);
+
+      await tester.tap(find.text('Добавить ссылку на .srs'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Только IP-адреса (GeoIP / CIDR)'), findsNothing);
+      expect(
+        find.text('Для банков, российских сайтов и локальных сервисов'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Ссылка https://.../*.srs'),
+        'https://example.org/geoip-test.srs',
+      );
+      await tester.tap(
+        find.text('Для банков, российских сайтов и локальных сервисов'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Скачать и добавить'));
+      await tester.pumpAndSettle();
+
+      expect(res.split.customRuleSets.first.isIpOnly, isTrue);
+      expect(res.split.customRuleSets.first.action, RuleAction.direct);
+    });
+
+    testWidgets(
+        'строгая изоляция выключает non-block свои .srs и вкладку «Приложения»',
+        (tester) async {
+      final res = await pumpScreen(
+        tester,
+        strictIsolation: true,
+        onSyncGeoRuleSets: (specs, {cacheOnly = false}) async =>
+            RuleSetBatchSyncResult.empty,
+      );
+      await res.split.addCustomRuleSet(
+        url: 'https://example.org/custom-direct.srs',
+        action: RuleAction.direct,
+        name: 'Прямой список',
+      );
+      await openLists(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Прямой список'), findsOneWidget);
+      await tester.tap(find.text('Прямой список'), warnIfMissed: false);
+      expect(res.split.customRuleSets.single.enabled, isTrue);
+
+      final customSwitch = tester.widget<AppSwitch>(
+        find.byType(AppSwitch).last,
+      );
+      expect(customSwitch.enabled, isFalse);
+
+      final picker = AppPickerController(
+        loadApps: ({bool includeSystem = false}) async => const [
+          InstalledAppInfo(
+            packageName: 'org.example.chrome',
+            label: 'Chrome',
+            isSystem: false,
+          ),
+          InstalledAppInfo(
+            packageName: 'org.mozilla.firefox',
+            label: 'Firefox',
+            isSystem: false,
+          ),
+          InstalledAppInfo(
+            packageName: 'com.android.system',
+            label: 'System UI',
+            isSystem: true,
+          ),
+        ],
+        loadIcon: (_) async => Uint8List(0),
+      );
+      addTearDown(picker.dispose);
+
+      // При строгой изоляции на вкладке «Приложения» поиск, Системные и тайлы отключены.
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SplitTunnelController>.value(
+              value: res.split,
+            ),
+            ChangeNotifierProvider<SettingsController>.value(
+              value: res.settings,
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ru'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: CustomScrollView(
+                slivers: [
+                  AppRulesSection(
+                    pickerController: picker,
+                    strictIsolation: true,
+                    showPackageIds: false,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Добавить по ID пакета'), findsNothing);
+      final searchField = tester.widget<TextField>(find.byType(TextField));
+      expect(searchField.enabled, isFalse);
+      await tester.tap(find.text('Системные'), warnIfMissed: false);
+      expect(picker.includeSystem, isFalse);
+
+      // Без строгой изоляции: системные компоненты отдельно, а дубликаты режима молча приглушаются.
+      await res.settings.setStrictIsolationEnabled(false);
+      await res.split.setRoutingMode(RoutingMode.smart);
+      await res.split.setAppRule('org.example.chrome', RuleAction.direct);
+      await res.split.setAppRule('org.mozilla.firefox', RuleAction.proxy);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SplitTunnelController>.value(
+              value: res.split,
+            ),
+            ChangeNotifierProvider<SettingsController>.value(
+              value: res.settings,
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ru'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: CustomScrollView(
+                slivers: [
+                  AppRulesSection(
+                    pickerController: picker,
+                    strictIsolation: false,
+                    showPackageIds: false,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // В простом режиме без advanced скрываем packageName под названием; настроенные вверху.
+      expect(find.text('НАСТРОЕННЫЕ'), findsOneWidget);
+      expect(find.text('Chrome'), findsOneWidget);
+      expect(find.text('Firefox'), findsOneWidget);
+      expect(find.text('org.example.chrome'), findsNothing);
+      expect(find.text('System UI'), findsNothing);
+
+      // Приложения НЕ попадают во вкладку «Сайты».
+      expect(res.split.siteRules, isEmpty);
+      expect(res.split.appRules, hasLength(2));
+
+      // Системные показываются отдельно, не смешиваясь с обычными.
+      await tester.tap(find.text('Системные'));
+      await tester.pumpAndSettle();
+      expect(find.text('СИСТЕМНЫЕ КОМПОНЕНТЫ'), findsOneWidget);
+      expect(find.text('System UI'), findsOneWidget);
+      expect(find.text('Chrome'), findsNothing);
+
+      await tester.tap(find.text('Системные'));
+      await tester.pumpAndSettle();
+
+      // Режим «Только выбранное» → правило «Напрямую» молча приглушается с пояснением.
+      await res.split.setRoutingMode(RoutingMode.selective);
+      await tester.pumpAndSettle();
+      expect(find.text('Сейчас и так напрямую'), findsOneWidget);
+      expect(find.text('Сейчас и так через VPN'), findsNothing);
+
+      // Режим «Всё через VPN» → правило «Через VPN» молча приглушается с пояснением.
+      await res.split.setRoutingMode(RoutingMode.global);
+      await tester.pumpAndSettle();
+      expect(find.text('Сейчас и так через VPN'), findsOneWidget);
+    });
+
+    testWidgets(
+        'узкий экран 320dp ×2 со списками провайдеров и своим .srs без overflow',
+        (tester) async {
+      final storage = TestStorage();
+      final split = SplitTunnelController(
+        storage: storage,
+        initialRegionCode: 'RU',
+        onSyncGeoRuleSets: (specs, {cacheOnly = false}) async =>
+            RuleSetBatchSyncResult.empty,
+      );
+      split.syncProviderState(
+        providerName: 'Сервис А',
+        providerPacks: const [_providerPack],
+        providerProfiles: const [
+          ProviderRoutingProfile(
+            id: 'sub_a',
+            name: 'Сервис А Очень Длинное Имя Провайдера',
+            packs: [_providerPack],
+            isPrimary: true,
+            isConnectedOwner: true,
+            isActiveForRouting: true,
+          ),
+          ProviderRoutingProfile(
+            id: 'sub_b',
+            name: 'Сервис Б',
+            packs: [_providerBPack],
+          ),
+        ],
+      );
+      await split.addCustomRuleSet(
+        url: 'https://example.org/custom-very-long-name-list.srs',
+        action: RuleAction.proxy,
+        name: 'Очень длинный пользовательский список правил',
+      );
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        split.dispose();
+      });
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SplitTunnelController>.value(
+          value: split,
+          child: const MediaQuery(
+            data: MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(2.0),
+            ),
+            child: MaterialApp(
+              locale: Locale('ru'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: RoutingScreen(showAppsOverride: false),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Списки'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Списки'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'вкладки разделяют приложения и сайты, сайты приглушают дубли на 320dp ×2',
+        (tester) async {
+      final split = SplitTunnelController(
+        storage: TestStorage(),
+        initialRegionCode: 'RU',
+      );
+      await split.setAppRule('org.browser.a', RuleAction.direct);
+      await split.setAppRule('org.browser.b', RuleAction.proxy);
+      await split.addQuickSite('https://example.org', RuleAction.proxy);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        split.dispose();
+      });
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SplitTunnelController>.value(
+          value: split,
+          child: const MediaQuery(
+            data: MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(2.0),
+            ),
+            child: MaterialApp(
+              locale: Locale('ru'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: RoutingScreen(showAppsOverride: true),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Сайты'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Сайты'));
+      await tester.pumpAndSettle();
+      expect(find.text('example.org'), findsOneWidget);
+      expect(find.text('org.browser.a'), findsNothing);
+
+      await split.setRoutingMode(RoutingMode.global);
+      await tester.pumpAndSettle();
+      expect(find.text('Сейчас и так через VPN'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'в «Приложениях» поиск находит программы по опечаткам и русским алиасам',
+        (tester) async {
+      final res = await pumpScreen(tester);
+      final picker = AppPickerController(
+        loadApps: ({bool includeSystem = false}) async => const [
+          InstalledAppInfo(
+            packageName: 'com.google.android.youtube',
+            label: 'YouTube',
+            isSystem: false,
+          ),
+          InstalledAppInfo(
+            packageName: 'ru.sberbankmobile',
+            label: 'SberBank',
+            isSystem: false,
+          ),
+        ],
+        loadIcon: (_) async => Uint8List(0),
+      );
+      addTearDown(picker.dispose);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SplitTunnelController>.value(
+              value: res.split,
+            ),
+            ChangeNotifierProvider<SettingsController>.value(
+              value: res.settings,
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ru'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: CustomScrollView(
+                slivers: [
+                  AppRulesSection(
+                    pickerController: picker,
+                    strictIsolation: false,
+                    showPackageIds: false,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), '.туп');
+      await tester.pumpAndSettle();
+      expect(find.text('YouTube'), findsOneWidget);
+      expect(find.text('SberBank'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'c,th');
+      await tester.pumpAndSettle();
+      expect(find.text('SberBank'), findsOneWidget);
     });
   });
 }

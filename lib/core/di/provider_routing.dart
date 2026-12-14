@@ -1,8 +1,8 @@
 /// Связка провайдеров подписок с маршрутизацией (DI-уровень).
 ///
-/// Выбирает провайдера, чьи списки действуют для подключённого сервера, и
-/// переносит его пакеты/`.srs` в [SplitTunnelController] перед сборкой
-/// конфига туннеля и для показа в UI.
+/// Выбирает провайдера, чьи списки действуют (вручную закреплённого
+/// пользователем или автоматически по подключённому серверу), и переносит
+/// профили провайдеров + `.srs` в [SplitTunnelController].
 library;
 
 import 'dart:async';
@@ -17,6 +17,7 @@ import 'package:fetu/features/settings/models/dns_settings.dart';
 import 'package:fetu/features/settings/models/strict_isolation_settings.dart';
 import 'package:fetu/features/settings/services/dns_resolution_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/models/provider_routing_profile.dart';
 import 'package:fetu/features/split_tunnel/models/routing_pack.dart';
 import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
 import 'package:fetu/features/split_tunnel/services/isolation_policy_resolver.dart';
@@ -53,10 +54,29 @@ abstract final class ProviderRouting {
         : const <SubscriptionController>[];
   }
 
+  /// Провайдер-владелец узла [node] (без учёта ручного закрепления маршрутов).
+  static SubscriptionController? ownerOf(ServerNode? node) =>
+      const RoutingProviderResolver(providers: allProviders).ownerOfNode(node);
+
   /// Провайдер, правила которого действуют для [node].
   ///
-  /// Владелец узла; без узла (отключено) — последний активный, иначе основной.
+  /// Если пользователь вручную закрепил провайдера в [SplitTunnelController]
+  /// и подписка действительна — используется он; иначе владелец узла,
+  /// последний активный или основной.
   static SubscriptionController? resolve(ServerNode? node) {
+    final manualId = _sl.isRegistered<SplitTunnelController>()
+        ? _sl<SplitTunnelController>().selectedProviderId
+        : null;
+    if (manualId != null) {
+      for (final provider in allProviders()) {
+        if (provider.storageKey == manualId &&
+            provider.subscription != null &&
+            !provider.isExpired) {
+          _lastOwner = provider;
+          return provider;
+        }
+      }
+    }
     const resolver = RoutingProviderResolver(providers: allProviders);
     final active = resolver.active(node, fallback: _lastOwner);
     _lastOwner = active;
@@ -71,22 +91,21 @@ abstract final class ProviderRouting {
     if (identical(active, provider)) unawaited(service.applySplitRules());
   }
 
-  /// Синхронизирует активный туннель с обновлённой подпиской [active].
+  /// Синхронизирует активный туннель с обновлённой подпиской владельца узла.
   ///
-  /// Если активный узел и маршрутизация не изменились — ядро не перезапускается.
-  /// Если узел удалён из подписки — сессия сохраняется без разрыва.
-  static void syncSubscriptionWithTunnel(SubscriptionController? active) {
+  /// Узел и реле обновляются строго из подписки **владельца** запущенного
+  /// сервера ([ownerOf]), чтобы ручной выбор маршрутов другого провайдера
+  /// никогда не подменял сам VPN-сервер.
+  static void syncSubscriptionWithTunnel(SubscriptionController? nodeOwner) {
     if (!_sl.isRegistered<VpnConnectionService>()) return;
     final service = _sl<VpnConnectionService>();
     final running = service.currentNode;
-    final subscription = active?.subscription;
+    final subscription = nodeOwner?.subscription;
     if (service.currentState != ConnectionState.connected ||
         running == null ||
         subscription == null) {
       unawaited(service.applySplitRules());
-      if (_sl.isRegistered<StrictIsolationCoordinator>()) {
-        _sl<StrictIsolationCoordinator>().onSubscriptionUpdated();
-      }
+      _notifyStrictCoordinator();
       return;
     }
 
@@ -146,10 +165,7 @@ abstract final class ProviderRouting {
     ];
   }
 
-  /// Собирает снимок маршрутизации для провайдера подключаемого узла.
-  ///
-  /// Перед сборкой списки провайдера загружаются в контроллер, чтобы активные
-  /// пакеты и `.srs` относились именно к нему (Zero-Drop при смене сервера).
+  /// Собирает снимок маршрутизации для активного провайдера.
   static RoutingSnapshot snapshotForActiveProvider() {
     final active = resolve(_sl<VpnConnectionService>().routingNode);
     final split = _sl<SplitTunnelController>();
@@ -177,8 +193,8 @@ abstract final class ProviderRouting {
     return IsolationPolicyResolver.apply(baseSnapshot, strictSettings);
   }
 
-  /// Загружает в [splitTunnelController] списки, `.srs` и подсказки провайдера
-  /// [provider] (null — очищает), чтобы UI и сборка конфига видели его правила.
+  /// Загружает в [splitTunnelController] профили всех провайдеров,
+  /// списки и `.srs` активного провайдера для UI и сборки конфига.
   static void syncPacks(
     SubscriptionController? provider,
     SplitTunnelController splitTunnelController,
@@ -189,15 +205,57 @@ abstract final class ProviderRouting {
       for (final ref in provider?.activeRuleSets ?? const <LocalRuleSetRef>[])
         'provider:${ref.tag}': ref,
     };
+
+    final all = allProviders();
+    final connectedOwner = ownerOf(lastNode);
+    final profiles = <ProviderRoutingProfile>[];
+    for (var i = 0; i < all.length; i++) {
+      final item = all[i];
+      final sub = item.subscription;
+      if (sub == null || item.isExpired) continue;
+      final label = _displayNameOf(item, i) ?? '';
+      profiles.add(
+        ProviderRoutingProfile(
+          id: item.storageKey,
+          name: label,
+          packs: item.routingPacks,
+          statuses: item.ruleSetStatuses,
+          isPrimary: i == 0,
+          isConnectedOwner: identical(item, connectedOwner),
+          isActiveForRouting: identical(item, provider),
+        ),
+      );
+    }
+
     splitTunnelController.syncProviderState(
       providerPacks: provider?.routingPacks ?? const <RoutingPack>[],
-      providerName: subscription?.branding?.appName ?? subscription?.name,
+      providerName: _displayNameOf(provider, 0),
       ruleSetRefs: refs,
       statuses: provider?.ruleSetStatuses ?? const <String, PackSyncStatus>{},
+      providerProfiles: profiles,
+      activeProviderId: provider?.storageKey,
+      connectedProviderId: connectedOwner?.storageKey,
       suggestedMode: splitBlock?.defaultMode,
       suggestedRegion: splitBlock?.regionCode,
       suggestedBypassLocal: splitBlock?.bypassLocalNetwork,
       suggestedSplitDns: splitBlock?.splitDnsEnabled,
     );
+  }
+
+  static String? _displayNameOf(
+    SubscriptionController? controller,
+    int index,
+  ) {
+    final sub = controller?.subscription;
+    if (sub == null) return null;
+    final brand = sub.branding?.appName?.trim();
+    if (brand != null && brand.isNotEmpty) return brand;
+    final title = sub.name.trim();
+    if (title.isNotEmpty && title.toLowerCase() != 'fetu subscription') {
+      return title;
+    }
+    final hosts = controller?.subscriptionHosts ?? const <String>[];
+    if (hosts.isNotEmpty) return hosts.first;
+    return index == 0 ? null : '#${index + 1}';
   }
 }

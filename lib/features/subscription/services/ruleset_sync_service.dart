@@ -1,4 +1,4 @@
-/// Сервис синхронизации внешних `.srs`-наборов подписки.
+/// Сервис синхронизации внешних `.srs`-наборов подписки и каталога геобаз.
 ///
 /// Выделен из [SubscriptionController] для соблюдения SRP (AGENTS.md #1).
 library;
@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../connection/models/local_rule_set_ref.dart';
 import '../../split_tunnel/models/routing_pack.dart';
+import '../../split_tunnel/models/rule_set_source_spec.dart';
 import '../models/subscription_split_tunnel.dart';
 import 'ruleset_cache_manager.dart';
 
@@ -57,7 +58,7 @@ class RuleSetSyncService {
   final RuleSetCacheManager _manager;
   final RuleSetFileWriter _fileWriter;
 
-  /// Загружает все [descriptors] с перебором зеркал и проверкой `sha256`.
+  /// Загружает все [descriptors] подписки с перебором зеркал и проверкой `sha256`.
   Future<RuleSetSyncOutcome> syncAll(
     List<SubscriptionRuleSet> descriptors,
   ) async {
@@ -76,23 +77,14 @@ class RuleSetSyncService {
         expectedSha256: d.sha256,
         maxSizeKb: d.maxSizeKb,
       );
-      statuses['provider:${d.id}'] = switch (res.status) {
-        RuleSetFetchStatus.updated ||
-        RuleSetFetchStatus.notModified =>
-          PackSyncStatus.ready,
-        RuleSetFetchStatus.lkgFallback => PackSyncStatus.lkgFallback,
-        RuleSetFetchStatus.failed => PackSyncStatus.failed,
-      };
+      statuses['provider:${d.id}'] = _mapStatus(res.status);
       if (res.status == RuleSetFetchStatus.failed ||
           res.status == RuleSetFetchStatus.lkgFallback) {
         needsRetry = true;
       }
       final cached = res.ruleSet;
       if (!res.isAvailable || cached == null) continue;
-      final existingPath = cached.filePath;
-      final path = (existingPath != null && existingPath.isNotEmpty)
-          ? existingPath
-          : await _fileWriter(cached.cacheKey, cached.bytes);
+      final path = await _ensureFilePath(cached);
       if (path != null && path.isNotEmpty) {
         resolved.add(
           LocalRuleSetRef(
@@ -111,6 +103,164 @@ class RuleSetSyncService {
       hasPendingRetries: needsRetry,
     );
   }
+
+  /// Загружает (или читает из локального кэша при [cacheOnly]) набор геобаз.
+  ///
+  /// При сетевой загрузке обрабатывает по [_batchSize] файлов за раз, чтобы
+  /// не держать десятки бинарных буферов в памяти одновременно (особенно на iOS).
+  static const int _batchSize = 3;
+
+  Future<RuleSetBatchSyncResult> syncSpecs(
+    List<RuleSetSourceSpec> specs, {
+    bool cacheOnly = false,
+  }) async {
+    if (specs.isEmpty) return RuleSetBatchSyncResult.empty;
+
+    final entries = <({
+      String id,
+      PackSyncStatus status,
+      LocalRuleSetRef? ref,
+      int? sizeKb,
+      bool needsRetry,
+    })?>[];
+    for (var i = 0; i < specs.length; i += _batchSize) {
+      final chunk = specs.sublist(
+        i,
+        i + _batchSize > specs.length ? specs.length : i + _batchSize,
+      );
+      entries.addAll(
+        await Future.wait([
+          for (final spec in chunk) _syncSingleSpec(spec, cacheOnly: cacheOnly),
+        ]),
+      );
+    }
+
+    final refs = <String, LocalRuleSetRef>{};
+    final statuses = <String, PackSyncStatus>{};
+    final sizesKb = <String, int>{};
+    var needsRetry = false;
+
+    for (final item in entries) {
+      if (item == null) continue;
+      statuses[item.id] = item.status;
+      if (item.ref != null) refs[item.id] = item.ref!;
+      if (item.sizeKb != null) sizesKb[item.id] = item.sizeKb!;
+      if (item.needsRetry) needsRetry = true;
+    }
+
+    return RuleSetBatchSyncResult(
+      ruleSetRefs: Map.unmodifiable(refs),
+      statuses: Map.unmodifiable(statuses),
+      sizesKb: Map.unmodifiable(sizesKb),
+      hasPendingRetries: needsRetry,
+    );
+  }
+
+  Future<
+      ({
+        String id,
+        PackSyncStatus status,
+        LocalRuleSetRef? ref,
+        int? sizeKb,
+        bool needsRetry,
+      })?> _syncSingleSpec(
+    RuleSetSourceSpec spec, {
+    required bool cacheOnly,
+  }) async {
+    if (spec.id.isEmpty || spec.primaryUrl.isEmpty) return null;
+
+    if (cacheOnly) {
+      final cached = await _manager.cachedSet(
+        spec.id,
+        url: spec.primaryUrl,
+        backupUrls: spec.backupUrls,
+        expectedSha256: spec.sha256,
+        maxSizeKb: spec.maxSizeKb,
+      );
+      if (cached == null) {
+        return (
+          id: spec.id,
+          status: PackSyncStatus.pending,
+          ref: null,
+          sizeKb: null,
+          needsRetry: false,
+        );
+      }
+      final path = await _ensureFilePath(cached);
+      if (path == null || path.isEmpty) {
+        return (
+          id: spec.id,
+          status: PackSyncStatus.pending,
+          ref: null,
+          sizeKb: null,
+          needsRetry: false,
+        );
+      }
+      return (
+        id: spec.id,
+        status: PackSyncStatus.ready,
+        ref: LocalRuleSetRef(
+          tag: spec.id,
+          path: path,
+          action: spec.action,
+          isIpOnly: spec.isIpOnly,
+        ),
+        sizeKb: cached.sizeKb,
+        needsRetry: false,
+      );
+    }
+
+    final res = await _manager.fetch(
+      id: spec.id,
+      url: spec.primaryUrl,
+      backupUrls: spec.backupUrls,
+      expectedSha256: spec.sha256,
+      maxSizeKb: spec.maxSizeKb,
+    );
+    final status = _mapStatus(res.status);
+    final needsRetry = res.status == RuleSetFetchStatus.failed ||
+        res.status == RuleSetFetchStatus.lkgFallback;
+    final cached = res.ruleSet;
+    if (!res.isAvailable || cached == null) {
+      return (
+        id: spec.id,
+        status: status,
+        ref: null,
+        sizeKb: null,
+        needsRetry: needsRetry,
+      );
+    }
+    final path = await _ensureFilePath(cached);
+    return (
+      id: spec.id,
+      status: status,
+      ref: (path != null && path.isNotEmpty)
+          ? LocalRuleSetRef(
+              tag: spec.id,
+              path: path,
+              action: spec.action,
+              isIpOnly: spec.isIpOnly,
+            )
+          : null,
+      sizeKb: cached.sizeKb,
+      needsRetry: needsRetry,
+    );
+  }
+
+  Future<String?> _ensureFilePath(CachedRuleSet cached) async {
+    final existingPath = cached.filePath;
+    if (existingPath != null && existingPath.isNotEmpty) return existingPath;
+    return _fileWriter(cached.cacheKey, cached.bytes);
+  }
+
+  static PackSyncStatus _mapStatus(RuleSetFetchStatus status) =>
+      switch (status) {
+        RuleSetFetchStatus.updated ||
+        RuleSetFetchStatus.notModified =>
+          PackSyncStatus.ready,
+        RuleSetFetchStatus.lkgFallback => PackSyncStatus.lkgFallback,
+        RuleSetFetchStatus.failed => PackSyncStatus.failed,
+      };
 
   /// Записывает `.srs` на диск в каталог поддержки приложения (fallback).
   static Future<String?> defaultFileWriter(

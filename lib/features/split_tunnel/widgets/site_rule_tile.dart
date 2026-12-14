@@ -2,73 +2,188 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../design_system/design_system.dart';
-import '../../settings/widgets/settings_card.dart';
-import '../../settings/widgets/settings_row.dart';
+import '../models/routing_mode.dart';
 import '../models/rule_action.dart';
-import '../models/split_rule.dart';
+import 'routing_section_parts.dart';
+import 'rule_action_chooser.dart';
 import 'rule_l10n.dart';
 
-/// Строка личного сайта: домен, «Через VPN / Напрямую», тумблер и удаление.
-///
-/// Тап по строке включает или выключает правило. Кнопка удаления вынесена
-/// рядом вне [SettingsRow], чтобы фокус D-pad/клавиатуры доходил до неё.
-class SiteRuleTile extends StatelessWidget {
+/// Единая строка сайта (настроенного, из каталога или нового) с выбором
+/// действия через общее всплывающее меню («По режиму», «Напрямую», «Через VPN», «Блок»).
+class SiteActionTile extends StatefulWidget {
   /// Создаёт строку сайта.
-  const SiteRuleTile({
+  const SiteActionTile({
     super.key,
-    required this.rule,
-    required this.onToggle,
-    required this.onDelete,
+    required this.title,
+    required this.action,
+    required this.onSelected,
+    this.subtitle,
+    this.icon = Icons.public_rounded,
+    this.routingMode = RoutingMode.smart,
+    this.strictIsolation = false,
+    this.enabled = true,
+    this.hasConfiguredRule = false,
   });
 
-  /// Отображаемое правило.
-  final SplitRule rule;
+  /// Название сервиса или домена.
+  final String title;
 
-  /// Включение или выключение правила.
-  final ValueChanged<bool> onToggle;
+  /// Короткий домен или подсказка под названием.
+  final String? subtitle;
 
-  /// Удаление правила.
-  final VoidCallback onDelete;
+  /// Иконка строки.
+  final IconData icon;
 
-  /// Иконка по действию правила.
-  static IconData _icon(RuleAction action) => switch (action) {
+  /// Назначенное действие (`null` — по правилам режима).
+  final RuleAction? action;
+
+  /// Текущий режим маршрутизации (для спокойного приглушения дублей).
+  final RoutingMode routingMode;
+
+  /// Включена ли строгая изоляция.
+  final bool strictIsolation;
+
+  /// Разрешено ли редактирование строки.
+  final bool enabled;
+
+  /// Есть ли уже сохранённое правило (позволяет удалить выключенную zombie-запись).
+  final bool hasConfiguredRule;
+
+  /// Колбэк выбора нового действия (`null` — сбросить к «По режиму»).
+  final ValueChanged<RuleAction?> onSelected;
+
+  @override
+  State<SiteActionTile> createState() => _SiteActionTileState();
+}
+
+class _SiteActionTileState extends State<SiteActionTile> {
+  final GlobalKey _pillKey = GlobalKey();
+
+  Future<void> _openChooser() async {
+    final anchor = _pillKey.currentContext ?? context;
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await showRuleActionPopover(
+      anchor,
+      title: widget.title,
+      currentAction: widget.action,
+      defaultHint: l10n.routingSiteActionDefaultHint,
+      strictIsolation: widget.strictIsolation,
+    );
+    if (!mounted || !widget.enabled) return;
+    if (picked == null) return;
+    if (picked.action != widget.action ||
+        (widget.hasConfiguredRule && picked.action == null)) {
+      widget.onSelected(picked.action);
+    }
+  }
+
+  static IconData _iconForAction(RuleAction? action, IconData fallback) =>
+      switch (action) {
         RuleAction.proxy => Icons.vpn_lock_outlined,
         RuleAction.direct => Icons.bolt_outlined,
         RuleAction.block => Icons.block_outlined,
+        null => fallback,
       };
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Row(
-      children: [
-        Expanded(
-          child: SettingsRow(
-            leading: SettingsIconBadge(icon: _icon(rule.action)),
-            title: rule.pattern,
-            subtitle: rule.action.label(l10n),
-            toggled: rule.enabled,
-            onTap: () => onToggle(!rule.enabled),
-            trailing: ExcludeFocus(
-              child: ExcludeSemantics(
-                child: AppSwitch(value: rule.enabled),
+    final redundantReason = widget.action?.inactiveReason(
+      l10n,
+      widget.routingMode,
+      strictIsolation: widget.strictIsolation,
+    );
+    final isRedundant = redundantReason != null;
+    final highlighted = widget.action != null && !isRedundant;
+    final subtitleText = redundantReason ?? widget.subtitle;
+    final pillActionLabel = switch (widget.action) {
+      null => l10n.appsPickerStateDefault,
+      RuleAction.direct => l10n.appsPickerActionDirect,
+      RuleAction.proxy => l10n.appsPickerActionProxy,
+      RuleAction.block => l10n.appsPickerActionBlock,
+    };
+
+    return Opacity(
+      opacity: !widget.enabled ? 0.45 : (isRedundant ? 0.62 : 1.0),
+      child: ExcludeFocus(
+        excluding: !widget.enabled,
+        child: FocusHighlightBox(
+          borderRadius: BorderRadius.circular(12),
+          child: Semantics(
+            button: true,
+            enabled: widget.enabled,
+            label: subtitleText == null
+                ? '${widget.title}, $pillActionLabel'
+                : '${widget.title}, $subtitleText, $pillActionLabel',
+            excludeSemantics: true,
+            onTap: widget.enabled ? _openChooser : null,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: widget.enabled ? _openChooser : null,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 54),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  child: Row(
+                    children: [
+                      RoutingIconBadge(
+                        icon: _iconForAction(widget.action, widget.icon),
+                        active: highlighted && widget.enabled,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              widget.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.labelMedium.copyWith(
+                                color: context.palette.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (subtitleText != null) ...[
+                              const SizedBox(height: 1),
+                              Text(
+                                subtitleText,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.caption.copyWith(
+                                  color: context.palette.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        flex: 0,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 140),
+                          child: KeyedSubtree(
+                            key: _pillKey,
+                            child: RuleActionPill(
+                              action: widget.action,
+                              highlighted: highlighted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(end: 6),
-          child: FocusHighlightBox(
-            borderRadius: BorderRadius.circular(24),
-            child: IconButton(
-              focusColor: AppColors.transparent,
-              icon: const Icon(Icons.delete_outline_rounded),
-              tooltip: l10n.splitTooltipDeleteRule,
-              onPressed: onDelete,
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -85,17 +200,20 @@ class SiteRuleList extends StatelessWidget {
   Widget build(BuildContext context) {
     final divider = Divider(
       height: 1,
-      indent: 62,
-      color: Theme.of(context).dividerColor.withOpacity(0.3),
+      indent: 58,
+      color: Theme.of(context).dividerColor.withOpacity(0.25),
     );
-    return SettingsCard(
-      child: Column(
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) divider,
-            children[i],
+    return RoutingSurfaceCard(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) divider,
+              children[i],
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

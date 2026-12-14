@@ -667,7 +667,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ruleTypeAppHint => 'e.g. com.example.app';
 
   @override
-  String get ruleActionProxy => 'Via tunnel';
+  String get ruleActionProxy => 'Via VPN';
 
   @override
   String get ruleActionDirect => 'Direct';
@@ -1365,15 +1365,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routingAppsHintExcept =>
-      'Pick apps that should go direct or be blocked. All others follow the mode.';
+      'Set exceptions for specific apps — they override your mode and lists.';
 
   @override
   String get routingAppsHintOnly =>
-      'Pick apps that should go through VPN. All others go direct.';
+      'Pick apps to send via VPN. All other apps connect directly.';
 
   @override
   String get routingSitesHintExcept =>
-      'Check a site and decide how it goes: direct, via VPN or blocked.';
+      'Check a site or add a custom rule that overrides your general mode.';
 
   @override
   String get routingSitesHintOnly =>
@@ -1475,11 +1475,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String routingPackRegionTitle(String region) {
-    return 'Local services & banks ($region)';
+    return 'Local sites & banks ($region) — direct';
   }
 
   @override
-  String get routingPackRegionDesc => 'Work directly at full speed';
+  String get routingPackRegionDesc =>
+      'GitHub · RoscomVPN & SagerNet (banks & local services)';
 
   @override
   String get routingPackAdsTitle => 'Ads & trackers blocker';
@@ -1488,17 +1489,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingPackAdsDesc => 'Blocks intrusive ads and tracking domains';
 
   @override
-  String get routingPackAiTitle => 'AI services';
+  String get routingPackAiTitle => 'AI services — via VPN';
 
   @override
-  String get routingPackAiDesc => 'ChatGPT, Claude, Gemini — via VPN';
+  String get routingPackAiDesc => 'GitHub · SagerNet (ChatGPT, Claude, Gemini)';
 
   @override
-  String get routingPackStreamingTitle => 'Video & social';
+  String get routingPackStreamingTitle => 'Video & social — via VPN';
 
   @override
   String get routingPackStreamingDesc =>
-      'YouTube, Instagram, X, Discord, Netflix — via VPN';
+      'GitHub · SagerNet (YouTube, Instagram, Discord)';
 
   @override
   String get routingPackProviderInlineTitle => 'Provider rules';
@@ -1527,7 +1528,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingPackStatusInline => 'built-in';
 
   @override
-  String get routingQuickInputHint => 'Link or site name';
+  String get routingQuickInputHint => 'Find or add site (sber.ru, youtube)';
 
   @override
   String routingCheckResultProxy(String domain) {
@@ -2556,22 +2557,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appsPickerTitle => 'Apps (Android)';
 
   @override
-  String get appsPickerSearchHint => 'Search by app name or package ID…';
+  String get appsPickerSearchHint => 'Search apps…';
 
   @override
-  String get appsPickerShowSystem => 'System apps';
+  String get appsPickerShowSystem => 'System';
 
   @override
   String get appsPickerLoading => 'Loading installed apps…';
 
   @override
   String get appsPickerEmpty => 'No matching apps found';
-
-  @override
-  String get appsPickerManualHint => 'Package ID (e.g. com.example.app)';
-
-  @override
-  String get appsPickerManualAdd => 'Add';
 
   @override
   String get appsPickerStateDefault => 'Follow mode';
@@ -2858,4 +2853,251 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cabinetQuotaExhausted => 'Limit reached';
+
+  @override
+  String get routingStrictActiveTitle => 'Strict protection is active';
+
+  @override
+  String get routingStrictActiveBody =>
+      'All traffic goes through VPN only. Local bypass rules are paused — only ad blocking stays active.';
+
+  @override
+  String get routingSectionProviders => 'Service rules';
+
+  @override
+  String get routingProviderAutoTitle => 'Auto (active VPN)';
+
+  @override
+  String routingProviderAutoDescActive(String name) {
+    return 'Active rules: $name';
+  }
+
+  @override
+  String get routingProviderAutoDescEmpty =>
+      'Uses rules from the VPN service you connect to';
+
+  @override
+  String get routingProviderBadgeActive => 'Active';
+
+  @override
+  String get routingProviderBadgePinned => 'Pinned';
+
+  @override
+  String get routingProviderPinAction => 'Use';
+
+  @override
+  String routingProviderDetailsLabel(int count) {
+    return 'Included ($count)';
+  }
+
+  @override
+  String get routingProviderNoRulesDesc =>
+      'This service has no custom lists — Fetu geo-bases are active';
+
+  @override
+  String get routingProviderRefreshBtn => 'Refresh files';
+
+  @override
+  String get routingProviderSummaryReady => 'List ready and active';
+
+  @override
+  String get routingProviderSummaryInline => 'Service rules active';
+
+  @override
+  String get routingProviderSummaryPending => 'Loads when VPN connects';
+
+  @override
+  String get routingProviderSummaryLkg => 'Using saved list';
+
+  @override
+  String get routingProviderSummaryFailed => 'Loads when VPN connects';
+
+  @override
+  String get routingProviderSummaryDisabled => 'Service list disabled';
+
+  @override
+  String get routingProviderRemoveTooltip => 'Remove list';
+
+  @override
+  String get routingSectionGeoBases => 'Ready geo-bases · GitHub';
+
+  @override
+  String get routingGeoDownloadBtn => 'Download all';
+
+  @override
+  String get routingGeoUpdateBtn => 'Update all';
+
+  @override
+  String get routingGeoDownloadingBtn => 'Downloading...';
+
+  @override
+  String get routingGeoSingleDownloadBtn => 'Download';
+
+  @override
+  String get routingGeoNeedVpnNote => 'Connect to VPN to download this list';
+
+  @override
+  String routingGeoSummaryReady(int ready, int total) {
+    return '$ready of $total lists downloaded from GitHub';
+  }
+
+  @override
+  String get routingGeoSummaryNeedDownload =>
+      'Tap Download on the lists you need to fetch from GitHub';
+
+  @override
+  String get routingGeoSummaryFailed =>
+      'Connect to VPN to download these lists';
+
+  @override
+  String get routingGeoStatusReady => 'Downloaded';
+
+  @override
+  String get routingGeoStatusFallback => 'Not downloaded';
+
+  @override
+  String get routingGeoStatusLkg => 'From cache';
+
+  @override
+  String get routingGeoStatusRetry => 'On VPN';
+
+  @override
+  String get routingRegionSelectHint =>
+      'Choose your country so local sites and banks go direct';
+
+  @override
+  String get routingPackRknTitle => 'RKN unblock list — via VPN';
+
+  @override
+  String get routingPackRknDesc =>
+      'GitHub · RunetFreedom (blocked domains & IPs)';
+
+  @override
+  String get routingSectionBaseProtection => 'Base protection & network';
+
+  @override
+  String get routingSectionCustomLists => 'Custom lists (.srs)';
+
+  @override
+  String get routingCustomAddBtn => 'Add .srs link';
+
+  @override
+  String get routingCustomSheetTitle => 'Custom rule list (.srs)';
+
+  @override
+  String get routingCustomSheetHint =>
+      'Paste an HTTPS link to an .srs list (for example from GitHub or a provider).';
+
+  @override
+  String get routingCustomUrlLabel => 'Link https://.../*.srs';
+
+  @override
+  String get routingCustomNameLabel => 'Name (optional)';
+
+  @override
+  String get routingCustomNameHint => 'For example: Games or News';
+
+  @override
+  String get routingCustomActionLabel => 'How to route sites in this list?';
+
+  @override
+  String get routingCustomActionHint =>
+      'An .srs file only holds addresses, so pick how to handle them:';
+
+  @override
+  String get routingCustomActionProxyDesc =>
+      'For blocked sites, social apps, and services';
+
+  @override
+  String get routingCustomActionDirectDesc =>
+      'For banks, local websites, and fast direct access';
+
+  @override
+  String get routingCustomActionBlockDesc =>
+      'For ad, banner, and tracker blocklists';
+
+  @override
+  String get routingCustomStatusPending => 'Loads on VPN';
+
+  @override
+  String get routingCustomSubmitBtn => 'Download & add';
+
+  @override
+  String get routingCustomPasteBtn => 'Paste & add';
+
+  @override
+  String get routingCustomErrEmpty => 'Enter an HTTPS link to an .srs file';
+
+  @override
+  String get routingCustomErrHttps => 'Only secure https:// links are allowed';
+
+  @override
+  String get routingCustomErrDuplicate => 'This link is already added';
+
+  @override
+  String get routingCustomErrLimit => 'Custom list limit reached';
+
+  @override
+  String routingCustomSizeKb(int kb) {
+    return '$kb KB';
+  }
+
+  @override
+  String get routingCustomRefreshTooltip => 'Refresh file';
+
+  @override
+  String get routingCustomDeleteTooltip => 'Remove list';
+
+  @override
+  String get routingRuleAlreadyViaVpn => 'Already via VPN';
+
+  @override
+  String get routingRuleAlreadyDirect => 'Already direct';
+
+  @override
+  String get routingAppsConfiguredSection => 'Configured';
+
+  @override
+  String get routingAppsCatalogSection => 'All apps';
+
+  @override
+  String get routingAppsSystemSection => 'System components';
+
+  @override
+  String get routingAppsSystemEmpty => 'No hidden system network apps found';
+
+  @override
+  String get routingAppActionDefaultHint => 'Follows the selected mode';
+
+  @override
+  String get routingAppActionDirectHint => 'Always bypass VPN';
+
+  @override
+  String get routingAppActionProxyHint => 'Always via VPN (even local)';
+
+  @override
+  String get routingAppActionBlockHint => 'Block internet access';
+
+  @override
+  String get routingSitesCatalogSection => 'Popular sites';
+
+  @override
+  String get routingSitesCustomSection => 'New site';
+
+  @override
+  String routingSitesCatalogFooter(int count) {
+    return 'Over $count more sites in search — type a name, domain, or alias';
+  }
+
+  @override
+  String routingSiteGroupSub(String domain, int count) {
+    return '$domain · $count domains';
+  }
+
+  @override
+  String get routingSiteActionDefaultHint => 'Follow mode rules (remove rule)';
+
+  @override
+  String get routingSiteNoCatalogMatch =>
+      'Not found in catalog — type full domain (e.g. site.org)';
 }

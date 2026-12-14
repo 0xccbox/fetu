@@ -238,5 +238,80 @@ void main() {
         ]),
       );
     });
+
+    test('smart DNS: Слой 1 и block NXDOMAIN опережают direct-базы', () {
+      final config = decodeWith(
+        const RoutingSnapshot(
+          mode: RoutingMode.smart,
+          splitDnsEnabled: true,
+          userRules: [
+            SplitRule(
+              id: 'u-allow',
+              type: RuleType.domainSuffix,
+              pattern: 'allow.tracker',
+              action: RuleAction.proxy,
+            ),
+          ],
+          packRules: [
+            SplitRule(
+              id: 'p-tracker',
+              type: RuleType.domainSuffix,
+              pattern: 'allow.tracker',
+              action: RuleAction.block,
+            ),
+            SplitRule(
+              id: 'p-ad',
+              type: RuleType.domainSuffix,
+              pattern: 'ad.ru',
+              action: RuleAction.block,
+            ),
+            SplitRule(
+              id: 'p-ru',
+              type: RuleType.domainSuffix,
+              pattern: 'ru',
+              action: RuleAction.direct,
+            ),
+          ],
+          ruleSets: [
+            LocalRuleSetRef(
+              tag: 'ads-block',
+              path: '/tmp/ads.srs',
+              action: RuleAction.block,
+            ),
+            LocalRuleSetRef(
+              tag: 'geo-ru',
+              path: '/tmp/ru.srs',
+              action: RuleAction.direct,
+            ),
+          ],
+        ),
+      );
+      final dnsRules =
+          ((config['dns'] as Map<String, dynamic>)['rules'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+
+      // Слой 1 (allow.tracker → evaluate/remote-dns) стоит раньше Layer 2 block.
+      final userEvalIdx = dnsRules.indexWhere(
+        (r) =>
+            (r['domain_suffix'] as List?)?.contains('allow.tracker') == true &&
+            r['action'] == 'evaluate',
+      );
+      final packBlockIdx = dnsRules.indexWhere(
+        (r) =>
+            (r['domain_suffix'] as List?)?.contains('ad.ru') == true &&
+            r['action'] == 'predefined',
+      );
+      final srsBlockIdx = dnsRules.indexWhere(
+        (r) => r['rule_set'] == 'ads-block' && r['action'] == 'predefined',
+      );
+      final ruDirectIdx = dnsRules.indexWhere(
+        (r) => r['rule_set'] == 'geo-ru' && r['server'] == 'bootstrap-dns',
+      );
+      expect(userEvalIdx, greaterThanOrEqualTo(0));
+      expect(packBlockIdx, greaterThan(userEvalIdx));
+      expect(srsBlockIdx, greaterThan(userEvalIdx));
+      expect(ruDirectIdx, greaterThan(packBlockIdx));
+      expect(ruDirectIdx, greaterThan(srsBlockIdx));
+    });
   });
 }

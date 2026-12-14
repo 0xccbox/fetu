@@ -1,13 +1,20 @@
 import 'dart:typed_data';
 
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/platform/android_shell_channel.dart';
-import '../../../../design_system/design_system.dart';
+import '../models/routing_mode.dart';
 import '../models/rule_action.dart';
+import 'rule_action_chooser.dart';
+import 'rule_l10n.dart';
 
 /// Строка выбора правила маршрутизации для одного Android-приложения.
+///
+/// Если выбранное правило дублирует общий режим (например, «Через VPN» при
+/// «Всё через VPN»), строка молча приглушается с короткой подписью, но rule
+/// сохраняется для переключения режимов.
 class AppPickerTile extends StatefulWidget {
   /// Создаёт строку приложения.
   const AppPickerTile({
@@ -16,6 +23,10 @@ class AppPickerTile extends StatefulWidget {
     required this.action,
     required this.loadIcon,
     required this.onSelected,
+    this.routingMode = RoutingMode.smart,
+    this.strictIsolation = false,
+    this.enabled = true,
+    this.showPackageId,
   });
 
   /// Метаданные приложения.
@@ -24,11 +35,23 @@ class AppPickerTile extends StatefulWidget {
   /// Текущее действие пользователя (`null` — по общим правилам).
   final RuleAction? action;
 
+  /// Текущий режим маршрутизации (для определения дублирующих правил).
+  final RoutingMode routingMode;
+
+  /// Включена ли строгая изоляция.
+  final bool strictIsolation;
+
   /// Загрузчик PNG-иконки пакета.
   final Future<Uint8List?> Function(String packageName) loadIcon;
 
   /// Колбэк выбора нового действия (`null` — сброс).
   final ValueChanged<RuleAction?> onSelected;
+
+  /// Доступна ли строка для изменения.
+  final bool enabled;
+
+  /// Показывать ли технический ID пакета (`null` — по настройке UX-режима).
+  final bool? showPackageId;
 
   @override
   State<AppPickerTile> createState() => _AppPickerTileState();
@@ -41,53 +64,12 @@ class _AppPickerTileState extends State<AppPickerTile> {
 
   Future<void> _openChooser() async {
     final anchor = _pillKey.currentContext ?? context;
-    final l10n = AppLocalizations.of(context)!;
-    final picked = await showAnchoredPopover<({RuleAction? action})>(
+    final picked = await showRuleActionPopover(
       anchor,
       title: widget.app.label,
-      estimatedHeight: PopoverMetrics.estimateHeight(4),
-      builder: (popoverContext) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PopoverTile.option(
-            icon: Icons.auto_awesome_outlined,
-            title: l10n.appsPickerStateDefault,
-            checked: widget.action == null,
-            autofocus: widget.action == null,
-            cascadeIndex: 0,
-            onTap: () => Navigator.of(popoverContext).pop((action: null)),
-          ),
-          PopoverTile.option(
-            icon: Icons.bolt_outlined,
-            title: l10n.appsPickerActionDirect,
-            checked: widget.action == RuleAction.direct,
-            autofocus: widget.action == RuleAction.direct,
-            cascadeIndex: 1,
-            onTap: () =>
-                Navigator.of(popoverContext).pop((action: RuleAction.direct)),
-          ),
-          PopoverTile.option(
-            icon: Icons.vpn_lock_outlined,
-            title: l10n.appsPickerActionProxy,
-            checked: widget.action == RuleAction.proxy,
-            autofocus: widget.action == RuleAction.proxy,
-            cascadeIndex: 2,
-            onTap: () =>
-                Navigator.of(popoverContext).pop((action: RuleAction.proxy)),
-          ),
-          PopoverTile.option(
-            icon: Icons.block_outlined,
-            title: l10n.appsPickerActionBlock,
-            checked: widget.action == RuleAction.block,
-            autofocus: widget.action == RuleAction.block,
-            cascadeIndex: 3,
-            onTap: () =>
-                Navigator.of(popoverContext).pop((action: RuleAction.block)),
-          ),
-        ],
-      ),
+      currentAction: widget.action,
     );
+    if (!mounted || !widget.enabled) return;
     if (picked != null && picked.action != widget.action) {
       widget.onSelected(picked.action);
     }
@@ -96,55 +78,83 @@ class _AppPickerTileState extends State<AppPickerTile> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final brand = AppColors.brandFor(theme.brightness);
-    final actionLabel = switch (widget.action) {
+    final redundantReason = widget.action?.inactiveReason(
+      l10n,
+      widget.routingMode,
+      strictIsolation: widget.strictIsolation,
+    );
+    final isRedundant = redundantReason != null;
+    final highlighted = widget.action != null && !isRedundant;
+
+    final showPackageId = widget.showPackageId ?? false;
+
+    final subtitleText = redundantReason ??
+        ((showPackageId || widget.app.label == widget.app.packageName)
+            ? widget.app.packageName
+            : null);
+
+    final pillActionLabel = switch (widget.action) {
       null => l10n.appsPickerStateDefault,
       RuleAction.direct => l10n.appsPickerActionDirect,
       RuleAction.proxy => l10n.appsPickerActionProxy,
       RuleAction.block => l10n.appsPickerActionBlock,
     };
-    final active = widget.action != null;
 
-    return FocusHighlightBox(
-      borderRadius: BorderRadius.circular(12),
-      child: ListTile(
-        onTap: _openChooser,
-        minTileHeight: 58,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        leading: _AppIconBox(future: _iconFuture),
-        title: Text(
-          widget.app.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.labelMedium.copyWith(
-            color: context.palette.textPrimary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        subtitle: Text(
-          widget.app.packageName,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.caption.copyWith(
-            color: context.palette.textSecondary,
-          ),
-        ),
-        trailing: Container(
-          key: _pillKey,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: active
-                ? brand.withOpacity(0.14)
-                : theme.colorScheme.onSurface.withOpacity(0.07),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            actionLabel,
-            style: AppTypography.caption.copyWith(
-              color: active ? brand : context.palette.textSecondary,
-              fontWeight: FontWeight.w600,
+    return Opacity(
+      opacity: !widget.enabled ? 0.45 : (isRedundant ? 0.62 : 1.0),
+      child: ExcludeFocus(
+        excluding: !widget.enabled,
+        child: FocusHighlightBox(
+          borderRadius: BorderRadius.circular(14),
+          child: Semantics(
+            button: true,
+            enabled: widget.enabled,
+            label: subtitleText == null
+                ? '${widget.app.label}, $pillActionLabel'
+                : '${widget.app.label}, $subtitleText, $pillActionLabel',
+            excludeSemantics: true,
+            onTap: widget.enabled ? _openChooser : null,
+            child: ListTile(
+              enabled: widget.enabled,
+              onTap: widget.enabled ? _openChooser : null,
+              minTileHeight: 54,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 3,
+              ),
+              leading: _AppIconBox(future: _iconFuture),
+              title: Text(
+                widget.app.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.labelMedium.copyWith(
+                  color: context.palette.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: subtitleText != null
+                  ? Text(
+                      subtitleText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption.copyWith(
+                        color: context.palette.textSecondary,
+                      ),
+                    )
+                  : null,
+              trailing: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
+                child: KeyedSubtree(
+                  key: _pillKey,
+                  child: RuleActionPill(
+                    action: widget.action,
+                    highlighted: highlighted,
+                  ),
+                ),
+              ),
             ),
           ),
         ),

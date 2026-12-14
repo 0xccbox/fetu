@@ -41,6 +41,24 @@ extension RuleActionL10n on RuleAction {
         RuleAction.direct => l10n.ruleActionDirect,
         RuleAction.block => l10n.ruleActionBlock,
       };
+
+  /// Причина, по которой правило сейчас ничего не меняет (или приостановлено).
+  String? inactiveReason(
+    AppLocalizations l10n,
+    RoutingMode mode, {
+    bool strictIsolation = false,
+  }) {
+    if (strictIsolation) {
+      return this == RuleAction.block ? null : l10n.routingPackInactive;
+    }
+    if (mode == RoutingMode.global && this == RuleAction.proxy) {
+      return l10n.routingRuleAlreadyViaVpn;
+    }
+    if (mode == RoutingMode.selective && this == RuleAction.direct) {
+      return l10n.routingRuleAlreadyDirect;
+    }
+    return null;
+  }
 }
 
 extension RoutingModeL10n on RoutingMode {
@@ -85,11 +103,14 @@ extension RoutingPackL10n on RoutingPack {
     if (id.startsWith(RegionalPackCatalog.regionalPrefix)) {
       return l10n.routingPackRegionTitle(regionCode.regionLabel(l10n));
     }
+    if (source == RoutingPackSource.provider && id.endsWith('inline_rules')) {
+      return l10n.routingPackProviderInlineTitle;
+    }
     return switch (id) {
       RegionalPackCatalog.adsBlockId => l10n.routingPackAdsTitle,
+      RegionalPackCatalog.rknUnblockId => l10n.routingPackRknTitle,
       RegionalPackCatalog.aiServicesId => l10n.routingPackAiTitle,
       RegionalPackCatalog.streamingMediaId => l10n.routingPackStreamingTitle,
-      'provider:inline_rules' => l10n.routingPackProviderInlineTitle,
       _ => id,
     };
   }
@@ -101,11 +122,14 @@ extension RoutingPackL10n on RoutingPack {
     if (id.startsWith(RegionalPackCatalog.regionalPrefix)) {
       return l10n.routingPackRegionDesc;
     }
+    if (source == RoutingPackSource.provider && id.endsWith('inline_rules')) {
+      return l10n.routingPackProviderInlineDesc;
+    }
     return switch (id) {
       RegionalPackCatalog.adsBlockId => l10n.routingPackAdsDesc,
+      RegionalPackCatalog.rknUnblockId => l10n.routingPackRknDesc,
       RegionalPackCatalog.aiServicesId => l10n.routingPackAiDesc,
       RegionalPackCatalog.streamingMediaId => l10n.routingPackStreamingDesc,
-      'provider:inline_rules' => l10n.routingPackProviderInlineDesc,
       _ => source == RoutingPackSource.provider
           ? l10n.routingPackProviderDefaultDesc
           : '',
