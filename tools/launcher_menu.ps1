@@ -15,7 +15,7 @@ if (-not [Console]::IsOutputRedirected) {
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $ProjectRoot
 
-# Проверка нативных ядер Android (sing-box + shoes) перед запуском и сборкой.
+# Проверка нативного ядра Android (libbox.aar) перед запуском и сборкой.
 . (Join-Path $PSScriptRoot 'android_cores.ps1')
 
 function Initialize-FetuEnvironment {

@@ -8,16 +8,16 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../constants/windows_core_constants.dart';
 
-// Windows amd64, sing-box 1.14.4. Keep in sync with fetch_singbox_desktop.ps1
-// (called by fetch_singbox_windows.ps1) and service/core_security_windows.go.
+// Windows amd64, Leadaxe/sing-box-lx v1.14.9-lx.56. Keep in sync with
+// fetch_singbox_desktop.ps1 (called by fetch_singbox_windows.ps1) and service/core_security_windows.go.
 const _coreSha256 =
-    '8f30682ee198855440d2a7fe070d5d3653793b2d01bb8c85eea88f93bbe7c8b9';
+    'c2885b15698de614373c0a9e5bef1c8db5190125e339f462950134a082a6d98c';
 const _cronetSha256 =
-    '3217c6260fbca5f16072e0b79735742f40109a63bb0ff88fd6b96dd6b54a2928';
+    '605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2';
 const _coreName = WindowsCoreConstants.coreExecutableName;
 const _cronetName = 'libcronet.dll';
 const _maxLaunchPath = 260; // CreateProcessW module name limit.
-// Reject oversized files before hashing (the pinned release is 79 and 10 MiB).
+// Reject oversized files before hashing (the pinned release is 71 and 10 MiB).
 const _maxCoreBytes = 128 * 1024 * 1024;
 const _maxCronetBytes = 32 * 1024 * 1024;
 

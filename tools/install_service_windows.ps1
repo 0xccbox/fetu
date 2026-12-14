@@ -25,38 +25,6 @@ foreach ($file in $files) {
     if (-not [IO.File]::Exists((Join-Path $sourceRoot $file))) { throw "Missing service package file: $file" }
 }
 
-$shoesSource = Join-Path $sourceRoot 'core\shoes'
-try {
-    $shoesModule = Get-Item -LiteralPath $shoesSource -Force -ErrorAction Stop
-} catch [System.Management.Automation.ItemNotFoundException] {
-    $shoesModule = $null
-}
-$shoesFiles = @(
-    'shoes.exe', 'wintun.dll', 'Wintun-LICENSE.txt', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'SOURCE.txt', '0001-stdin.patch',
-    'licenses\MPL-2.0.txt', 'licenses\dependencies.txt', 'licenses\gotatun-CLOUDFLARE.txt', 'licenses\musl-1.2.5.txt',
-    'licenses\rust-1.100.0-COPYRIGHT-library.html', 'licenses\rust-1.100.0-compiler-builtins.txt',
-    'licenses\rust-1.100.0-sysroot-supplement.txt'
-)
-
-function Assert-ShoesPackage([string]$Directory) {
-    foreach ($path in $Directory, (Join-Path $Directory 'licenses')) {
-        $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-        if ($null -eq $item -or -not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw "Invalid shoes module directory: $path"
-        }
-    }
-    foreach ($file in $shoesFiles) {
-        $item = Get-Item -LiteralPath (Join-Path $Directory $file) -Force -ErrorAction SilentlyContinue
-        if ($null -eq $item -or $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.Length -eq 0) {
-            throw "Missing or invalid shoes package file: core\shoes\$file"
-        }
-    }
-    $wintunHash = 'E5DA8447DC2C320EDC0FC52FA01885C103DE8C118481F683643CACC3220DAFCE'
-    if ((Get-FileHash -LiteralPath (Join-Path $Directory 'wintun.dll') -Algorithm SHA256).Hash -ne $wintunHash) {
-        throw 'The shoes package failed its SHA-256 check for official x64 wintun.dll.'
-    }
-}
-
 function Assert-ServicePublisher([string]$Path) {
     if ($FromInnoSetup -or $AllowUnsignedDevelopmentBuild) { return }
     if ($PublisherThumbprint -notmatch '\A[0-9A-Fa-f]{64}\z') {
@@ -124,8 +92,8 @@ function New-ProtectedDirectory([string]$Path, [bool]$AppFiles = $true) {
 
 function Assert-CoreHashes([string]$Package) {
     $hashes = @{
-        'core\sing-box.exe' = '8f30682ee198855440d2a7fe070d5d3653793b2d01bb8c85eea88f93bbe7c8b9'
-        'core\libcronet.dll' = '3217c6260fbca5f16072e0b79735742f40109a63bb0ff88fd6b96dd6b54a2928'
+        'core\sing-box.exe' = 'c2885b15698de614373c0a9e5bef1c8db5190125e339f462950134a082a6d98c'
+        'core\libcronet.dll' = '605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2'
     }
     foreach ($file in $hashes.Keys) {
         if ((Get-FileHash -LiteralPath (Join-Path $Package $file) -Algorithm SHA256).Hash -ne $hashes[$file]) {
@@ -135,10 +103,8 @@ function Assert-CoreHashes([string]$Package) {
 }
 
 Assert-CoreHashes $sourceRoot
-if ($null -ne $shoesModule) { Assert-ShoesPackage $shoesSource }
 if ($VerifyOnly) {
     Write-Host 'Fetu service publisher and core package files verified.'
-    if ($null -ne $shoesModule) { Write-Host 'The installed service checks the shoes executable hash before registration.' }
     return
 }
 if (-not $admin -or -not [Environment]::Is64BitProcess) { throw 'Run 64-bit PowerShell as administrator.' }
@@ -176,11 +142,6 @@ try {
 Assert-ProtectedDirectory $programFiles $true
 New-ProtectedDirectory $serviceDir
 New-ProtectedDirectory (Join-Path $serviceDir 'core')
-if ($null -ne $shoesModule) {
-    $shoesTarget = Join-Path $serviceDir 'core\shoes'
-    New-ProtectedDirectory $shoesTarget
-    New-ProtectedDirectory (Join-Path $shoesTarget 'licenses')
-}
 
 $sc = Join-Path ([Environment]::SystemDirectory) 'sc.exe'
 $existingService = Get-Service -Name FetuVpnService -ErrorAction SilentlyContinue
@@ -219,11 +180,6 @@ function Copy-ProtectedFile([string]$InputFile, [string]$Destination) {
 foreach ($file in $files) {
     Copy-ProtectedFile (Join-Path $sourceRoot $file) (Join-Path $serviceDir $file)
 }
-if ($null -ne $shoesModule) {
-    foreach ($file in $shoesFiles) {
-        Copy-ProtectedFile (Join-Path $shoesSource $file) (Join-Path $shoesTarget $file)
-    }
-}
 if ($FromInnoSetup) {
     Copy-ProtectedFile (Join-Path $PSScriptRoot 'uninstall_service_windows.ps1') (Join-Path $serviceDir 'uninstall_service_windows.ps1')
 }
@@ -231,10 +187,6 @@ if ($FromInnoSetup) {
 Assert-ServicePublisher (Join-Path $serviceDir 'fetu-service.exe')
 Assert-CoreHashes $serviceDir
 $exe = Join-Path $serviceDir 'fetu-service.exe'
-if ($null -ne $shoesModule) {
-    & $exe verify-shoes
-    if ($LASTEXITCODE -ne 0) { throw 'Installed shoes module verification failed. Use shoes and fetu-service.exe from the same build.' }
-}
 & $exe install $User
 if ($LASTEXITCODE -ne 0) { throw 'Could not register the VPN service. Check the service files and ProgramData permissions.' }
 try {

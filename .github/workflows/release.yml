@@ -58,49 +58,16 @@ jobs:
           go-version-file: 'service/go.mod'
           cache: false
 
-      # Build from pinned sources each run; no restored native binaries enter the release.
-      - name: Build libbox.aar (sing-box v1.14.7, 16 KB aligned)
+      # Fetch the pinned official Leadaxe/sing-box-lx release AAR and verify SHA-256.
+      - name: Fetch verified libbox.aar (sing-box-lx v1.14.9-lx.56, 16 KB aligned)
+        shell: pwsh
         run: |
-          SDKM=$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
-          yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platforms;android-34" "platforms;android-36" "build-tools;36.0.0" "ndk;26.3.11579264"
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264"
-          git clone https://github.com/SagerNet/sing-box.git /tmp/sing-box
-          git -C /tmp/sing-box checkout 36c518d82febfc36a2ce65ab5557ab14948e9afa
-          mkdir -p /tmp/gobin android/app/libs
-          cd /tmp/sing-box
-          go build -mod=readonly -trimpath -o /tmp/gobin/gomobile github.com/sagernet/gomobile/cmd/gomobile
-          GOBIND_DIR=$(go mod download -json github.com/sagernet/gomobile@v0.1.12 | jq -r '.Dir')
-          (cd "$GOBIND_DIR" && go build -mod=readonly -trimpath -o /tmp/gobin/gobind ./cmd/gobind)
-          export PATH="/tmp/gobin:$PATH"
-          LDFLAGS="-X github.com/sagernet/sing-box/constant.Version=1.14.7 -s -w -buildid= -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384,-z,common-page-size=16384"
-          TAGS="with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_low_memory,grpcnotrace,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird"
-          gomobile bind -o "$GITHUB_WORKSPACE/android/app/libs/libbox.aar" \
-            -target=android/arm64 \
-            -androidapi=24 \
-            -javapkg=io.nekohasekai \
-            -libname=box \
-            -trimpath \
-            -buildvcs=false \
-            -ldflags="$LDFLAGS" \
-            -tags="$TAGS" \
-            github.com/sagernet/sing-box/experimental/libbox
+          .\tools\fetch_android_libbox.ps1
+          .\tools\fetch_android_libbox.ps1 -VerifyOnly
 
-      - name: Setup Rust (shoes core)
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          toolchain: '1.100.0'
-          targets: aarch64-linux-android
-
-      - name: Install cargo-ndk
-        run: cargo install cargo-ndk --version '=4.1.2' --locked
-
-      - name: Build libshoes.so (shoes v0.3.8, arm64, 16 KB aligned)
+      - name: Record Android core checksum
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264"
-          tools/build_shoes_android.sh
-          sha256sum android/app/libs/libbox.aar android/app/libs/shoes/arm64-v8a/libshoes.so \
-            > "$RUNNER_TEMP/android-cores.sha256"
+          sha256sum android/app/libs/libbox.aar > "$RUNNER_TEMP/android-cores.sha256"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
@@ -123,7 +90,7 @@ jobs:
           KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: python3 .github/scripts/configure_android_signing.py
 
-      - name: Build signed Android APK and AAB (arm64-v8a, sing-box + shoes)
+      - name: Build signed Android APK and AAB (arm64-v8a, sing-box-lx)
         shell: bash
         env:
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
@@ -255,15 +222,9 @@ jobs:
             'required=true' >> $env:GITHUB_OUTPUT
           }
 
-      - name: Setup Rust (shoes core)
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          toolchain: '1.100.0'
-          targets: x86_64-pc-windows-msvc
-
-      - name: Build Windows VPN service with shoes and Wintun
+      - name: Build Windows VPN service
         shell: pwsh
-        run: .\tools\build_service.ps1 -Os windows -Arch amd64 -WithShoes
+        run: .\tools\build_service.ps1 -Os windows -Arch amd64 -SkipCore
 
       - name: Build Windows Release
         id: windows_bundle
@@ -277,6 +238,7 @@ jobs:
           $verifySigning = '.github/scripts/verify_windows_release.ps1'
           flutter pub get --enforce-lockfile
           if ($LASTEXITCODE -ne 0) { throw 'Dependency lockfile validation failed.' }
+          .\tools\fetch_singbox_windows.ps1
           .\tools\fetch_singbox_windows.ps1 -VerifyOnly
           flutter build windows --no-pub --release `
             --obfuscate `
@@ -297,21 +259,8 @@ jobs:
             Copy-Item -LiteralPath (Join-Path $bundleCore $file) -Destination $svcCore -Force
           }
           .\tools\fetch_singbox_windows.ps1 -VerifyOnly -OutDir $svcCore
-          Copy-Item -LiteralPath (Join-Path $serviceDist 'core\shoes') -Destination $svcCore -Recurse -Force
           Copy-Item 'tools\install_service_windows.ps1' $svcOut -Force
           Copy-Item 'tools\uninstall_service_windows.ps1' $svcOut -Force
-
-          $shoesDir = (Resolve-Path -LiteralPath (Join-Path $svcCore 'shoes')).Path
-          $shoesExe = Join-Path $shoesDir 'shoes.exe'
-          & $shoesExe --version
-          if ($LASTEXITCODE -ne 0) { throw 'The bundled shoes executable failed its version check.' }
-          $shoesSha = (Get-FileHash -LiteralPath $shoesExe -Algorithm SHA256).Hash.ToLowerInvariant()
-          # The service build embeds this digest with -X. Go's -trimpath omits the linker flags from build metadata.
-          $serviceExe = (Resolve-Path -LiteralPath (Join-Path $svcOut 'fetu-service.exe')).Path
-          $serviceBytes = [IO.File]::ReadAllBytes($serviceExe)
-          if (-not [Text.Encoding]::ASCII.GetString($serviceBytes).Contains($shoesSha)) {
-            throw 'The Windows VPN service is missing the SHA-256 of the bundled shoes executable.'
-          }
 
           if ($requireSigning) {
             # A signing provider must sign these two files before Inno embeds them.
@@ -328,7 +277,7 @@ jobs:
             (Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue).Source
           ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
           if (-not $iscc) { throw 'Inno Setup (ISCC.exe) is required to build the Windows installer.' }
-          $isccArgs = @('/DIncludeShoes=1', "/DAppVersion=$env:RELEASE_VERSION", "/DOutputBase=$setupBase")
+          $isccArgs = @("/DAppVersion=$env:RELEASE_VERSION", "/DOutputBase=$setupBase")
           if ($requireSigning) {
             # Inno uses this directory for the exact uninstaller whose signature it embeds.
             $uninstallerCache = Join-Path $env:RUNNER_TEMP 'fetu-signed-uninstaller'
@@ -350,19 +299,6 @@ jobs:
 
           $zipPath = "release-assets\Fetu-$env:RELEASE_TAG-windows-x64.zip"
           Compress-Archive -Path "$bundleDir\*" -DestinationPath $zipPath -Force
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $zipPath).Path)
-          try {
-            foreach ($file in Get-ChildItem -LiteralPath $shoesDir -Recurse -File) {
-              $relativePath = $file.FullName.Substring($shoesDir.Length + 1).Replace('\', '/')
-              $entry = $zip.Entries | Where-Object { $_.FullName.Replace('\', '/') -ceq "service/core/shoes/$relativePath" }
-              if ($null -eq $entry -or $entry.Length -eq 0 -or $entry.Length -ne $file.Length) {
-                throw "Missing or incomplete shoes module file in Windows ZIP: $relativePath."
-              }
-            }
-          } finally {
-            $zip.Dispose()
-          }
           $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $(Split-Path -Leaf $zipPath)`n" | Set-Content -LiteralPath "$zipPath.sha256" -Encoding ascii -NoNewline
           $signingStatus = if ($requireSigning) { 'signed' } else { 'unsigned' }
@@ -432,7 +368,7 @@ jobs:
           cat <<EOF > release-notes.md
           ## Fetu ${TAG}
 
-          Адаптивный VPN-клиент на базе **sing-box**: подключение по ссылке-подписке в один тап, автоматический failover протоколов, умная маршрутизация и простой/расширенный режимы. Приложение находится в **бета-тесте**.
+          Адаптивный VPN-клиент на базе единого сетевого ядра **sing-box-lx** (XHTTP, AmneziaWG 2.0/3.x, NaiveProxy, VLESS Reality): подключение по ссылке-подписке в один тап, автоматический failover протоколов, умная маршрутизация и простой/расширенный режимы. Приложение находится в **бета-тесте**.
 
           ### Что скачать?
 
@@ -441,16 +377,6 @@ jobs:
           | **Android** (телефоны и планшеты) | [Скачать ${APK_FILE}](${BASE_URL}/${APK_FILE}) | Android 7.0+ (большинство современных устройств, ARM64). Скачайте файл и установите. |
           | **Windows** (установщик) | [Скачать ${WIN_SETUP_FILE}](${BASE_URL}/${WIN_SETUP_FILE}) | **Рекомендуется.** Windows 10 / 11 (64-bit). Обычный мастер установки с ярлыками на рабочий стол и в меню Пуск. |
           | **Windows** (portable ZIP) | [Скачать ${WIN_ZIP_FILE}](${BASE_URL}/${WIN_ZIP_FILE}) | Распакуйте весь архив в папку и запустите \`fetu.exe\`. ZIP сам по себе не устанавливает службу VPN. |
-
-          ### Второе ядро shoes
-
-          Android и Windows включают второе сетевое ядро **shoes**.
-
-          - На Windows 10 версии 2004 и новее или Windows 11 (x64) shoes используется **по умолчанию**, если Fetu установлен для всех пользователей (мастер добавляет службу VPN). Для узлов и правил, которые shoes не умеет, приложение само переходит на sing-box на время сессии. В сборку входят драйвер Wintun и его лицензия.
-          - На Android откройте **Настройки → Для профи → Ядро туннеля**, выберите **shoes** и переподключитесь.
-          - Ограничения shoes: нет блокировки отдельного приложения, имитации браузерного отпечатка и TLS-фрагментации. Недоступны AmneziaWG, Mieru и WireGuard.
-
-          Нашли проблему с новым ядром — напишите в [Issues](https://github.com/0xccbox/fetu/issues).
 
           ### Быстрая установка
           - **Android:** при первой установке разрешите браузеру или проводнику установку приложений. На Xiaomi/Huawei/Samsung для стабильной работы в фоне откройте *Настройки → Фоновая работа*.
@@ -465,8 +391,8 @@ jobs:
           | \`${WIN_SETUP_FILE}\` | \`windows-amd64\` (Inno Setup installer) | \`${WIN_SETUP_SHA}\` |
           | \`${WIN_ZIP_FILE}\` | \`windows-amd64\` (portable bundle) | \`${WIN_ZIP_SHA}\` |
 
-          - **Ядра Android:** \`sing-box v1.14.7\` · \`shoes v0.3.8\`
-          - **Ядра Windows:** \`sing-box v1.14.4\` · \`shoes v0.3.8\` с \`Wintun 0.14.1\`
+          - **Ядро Android:** \`sing-box-lx v1.14.9-lx.56\` (\`libbox.aar\`, NaiveProxy/Cronet, XHTTP, AmneziaWG)
+          - **Ядро Windows:** \`sing-box-lx v1.14.9-lx.56\` + \`libcronet.dll\`
           - **Подпись Android:** APK и AAB подписаны одним ключом. SHA-256 сертификата — \`${ANDROID_CERT_SHA}\`.
           - **AAB для Google Play:** артефакт \`google-play-aab\` доступен на [странице сборки](${AAB_RUN_URL}).
 

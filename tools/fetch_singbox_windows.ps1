@@ -1,7 +1,7 @@
 ﻿# Скачивает sing-box.exe для Windows (amd64) в windows/core/ с проверкой SHA-256.
 # Тонкая обёртка над unified-скриптом fetch_singbox_desktop.ps1.
 param(
-    [string]$Version = '1.14.4',
+    [string]$Version = '1.14.9-lx.56',
     [string]$Sha256,
     [string]$OutDir,
     [switch]$VerifyOnly

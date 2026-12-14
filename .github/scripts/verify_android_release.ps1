@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)]
     [string]$Artifact
 )
@@ -25,10 +25,8 @@ if ($entries.Count -ne @($entries | Sort-Object -CaseSensitive -Unique).Count) {
 }
 
 $libPrefix = if ($isBundle) { 'base/lib' } else { 'lib' }
-foreach ($lib in 'libbox.so', 'libshoes.so') {
-    if ($entries -cnotcontains "$libPrefix/arm64-v8a/$lib") {
-        throw "В архиве Android нет $libPrefix/arm64-v8a/$lib."
-    }
+if ($entries -cnotcontains "$libPrefix/arm64-v8a/libbox.so") {
+    throw "В архиве Android нет $libPrefix/arm64-v8a/libbox.so."
 }
 if ($entries -cmatch '^(?:[^/]+/)?lib/(?!arm64-v8a/)[^/]+/.+\.so$') {
     throw 'Релиз Android содержит файлы для ABI, отличной от arm64-v8a.'
@@ -122,4 +120,4 @@ if ($isBundle) {
         throw 'APK не прошёл проверку защиты манифеста.'
     }
 }
-Write-Host 'Проверены подпись Android, настройки манифеста и наличие обоих ядер arm64-v8a.'
+Write-Host 'Проверены подпись Android, настройки манифеста и наличие ядра sing-box-lx arm64-v8a.'

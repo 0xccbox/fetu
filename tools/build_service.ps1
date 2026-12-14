@@ -1,14 +1,12 @@
-# Builds fetu-service and its selected modules into service/dist/<os>-<arch>/.
+# Builds fetu-service and sing-box into service/dist/<os>-<arch>/.
 # Examples: tools/build_service.ps1                         (Windows amd64)
 #           tools/build_service.ps1 -Os linux -Arch amd64
-#           tools/build_service.ps1 -Os windows -WithShoes
 param(
     [ValidateSet('windows', 'linux', 'darwin')]
     [string]$Os = 'windows',
     [ValidateSet('amd64', 'arm64')]
     [string]$Arch = 'amd64',
-    [switch]$SkipCore,
-    [switch]$WithShoes
+    [switch]$SkipCore
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,14 +17,6 @@ New-Item -ItemType Directory -Force $outCore | Out-Null
 
 $exeName = if ($Os -eq 'windows') { 'fetu-service.exe' } else { 'fetu-service' }
 $linkerFlags = '-s -w'
-if ($WithShoes) {
-    if ($Os -eq 'darwin') { throw 'The desktop shoes module currently targets Windows and Linux.' }
-    $shoesDir = Join-Path $outCore 'shoes'
-    & (Join-Path $PSScriptRoot 'build_shoes_desktop.ps1') -Os $Os -Arch $Arch -OutDir $shoesDir
-    $shoesExe = if ($Os -eq 'windows') { 'shoes.exe' } else { 'shoes' }
-    $shoesHash = (Get-FileHash -LiteralPath (Join-Path $shoesDir $shoesExe) -Algorithm SHA256).Hash.ToLowerInvariant()
-    $linkerFlags += " -X main.shoesCoreSHA256=$shoesHash"
-}
 
 Push-Location (Join-Path $root 'service')
 try {

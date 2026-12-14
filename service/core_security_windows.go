@@ -15,10 +15,10 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// SHA-256 файлов из проверенного архива sing-box 1.14.4 windows-amd64.
+// SHA-256 файлов из проверенного архива Leadaxe/sing-box-lx v1.14.9-lx.56 windows-amd64.
 const (
-	windowsCoreSHA256   = "8f30682ee198855440d2a7fe070d5d3653793b2d01bb8c85eea88f93bbe7c8b9"
-	windowsCronetSHA256 = "3217c6260fbca5f16072e0b79735742f40109a63bb0ff88fd6b96dd6b54a2928"
+	windowsCoreSHA256   = "c2885b15698de614373c0a9e5bef1c8db5190125e339f462950134a082a6d98c"
+	windowsCronetSHA256 = "605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2"
 )
 
 func verifyServiceLocation(corePath string) error {

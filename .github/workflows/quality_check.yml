@@ -27,8 +27,7 @@ jobs:
             ':(glob)**/.env' ':(glob)**/secrets.json' \
             ':(glob)**/keystore.properties' 'android/key.properties' \
             ':(glob)**/*.jks' ':(glob)**/*.keystore' ':(glob)**/*.p12' \
-            ':(glob)local-artifacts/**' 'tools/shoes_stage0/nodes.json' \
-            ':(glob)tools/shoes_stage0/filled/**')
+            ':(glob)local-artifacts/**')
           if [[ -n "$tracked_secrets" ]]; then
             echo 'A local secret or generated test configuration is tracked. Review the Git index.'
             exit 1

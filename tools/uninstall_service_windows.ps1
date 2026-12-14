@@ -78,17 +78,6 @@ if ([IO.Directory]::Exists($serviceDir)) {
     $coreDir = Join-Path $serviceDir 'core'
     if ([IO.Directory]::Exists($coreDir)) {
         Assert-SafeDirectory $coreDir
-        $shoesDir = Join-Path $coreDir 'shoes'
-        if ([IO.Directory]::Exists($shoesDir)) {
-            Assert-SafeDirectory $shoesDir
-            Remove-ServiceFiles (Join-Path $shoesDir 'licenses') @(
-                'MPL-2.0.txt', 'dependencies.txt', 'gotatun-CLOUDFLARE.txt', 'musl-1.2.5.txt',
-                'rust-1.100.0-COPYRIGHT-library.html', 'rust-1.100.0-compiler-builtins.txt',
-                'rust-1.100.0-sysroot-supplement.txt')
-            Remove-ServiceFiles $shoesDir @(
-                'shoes.exe', 'wintun.dll', 'Wintun-LICENSE.txt', 'LICENSE',
-                'THIRD_PARTY_NOTICES.md', 'SOURCE.txt', '0001-stdin.patch')
-        }
         Remove-ServiceFiles $coreDir @('sing-box.exe', 'libcronet.dll')
     }
     Remove-ServiceFiles $serviceDir @('fetu-service.exe', 'uninstall_service_windows.ps1')

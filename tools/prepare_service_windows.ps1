@@ -38,7 +38,7 @@ function Test-UnderRoot([string]$Path) {
 }
 
 # Anything still running from our own directories blocks the unpack.
-$names = @('fetu.exe', 'fetu-service.exe', 'sing-box.exe', 'shoes.exe')
+$names = @('fetu.exe', 'fetu-service.exe', 'sing-box.exe')
 $own = @(Get-CimInstance Win32_Process |
     Where-Object { $names -contains $_.Name -and $_.ExecutablePath -and (Test-UnderRoot $_.ExecutablePath) })
 foreach ($process in $own) {
@@ -66,8 +66,7 @@ function Test-Locked([string]$Path) {
 }
 
 $replaced = @(
-    'fetu.exe', 'fetu-service.exe', 'core\sing-box.exe', 'core\libcronet.dll',
-    'core\shoes\shoes.exe', 'core\shoes\wintun.dll'
+    'fetu.exe', 'fetu-service.exe', 'core\sing-box.exe', 'core\libcronet.dll'
 ) | ForEach-Object { Join-Path $appRoot $_ }
 $locked = @()
 for ($attempt = 0; $attempt -lt 20; $attempt++) {

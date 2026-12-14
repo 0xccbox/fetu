@@ -1,26 +1,23 @@
-﻿# Builds and verifies a candidate AAR without touching android/app/libs/.
-# SourceRepository must contain the upstream sing-box v1.14.7 commit.
+﻿# Builds and verifies a candidate AAR from Leadaxe/sing-box-lx sources without touching android/app/libs/.
+# Note: Official release binaries with prebuilt NaiveProxy (Cronet) are fetched via tools/fetch_android_libbox.ps1.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)] [string]$SourceRepository,
-    [string]$AndroidSdk = $env:ANDROID_HOME
+    [string]$AndroidSdk = $env:ANDROID_HOME,
+    [switch]$IncludeNaive
 )
 
 $ErrorActionPreference = 'Stop'
-# v1.14.7: REALITY-клиент больше не вырезает X25519MLKEM768 из ClientHello,
-# поэтому sing-box снова проходит handshake против xray-core >= v26.9.8
-# (без этого узлы VLESS Reality новых провайдеров падают с
-# "reality verification failed", см. SagerNet/sing-box#4520).
-$version = '1.14.7'
-$commit = '36c518d82febfc36a2ce65ab5557ab14948e9afa'
+$version = '1.14.9-lx.56'
+$commit = '8de4c89bf73c1eb997033e650b847a43beea4250'
 $ndkRevision = '26.3.11579264'
 $bindingGenerator = 'github.com/sagernet/gomobile@v0.1.12'
 $generatorChecksum = 'h1:XwzjZaclFF96deLqwAgK8gU3w0M2A8qxgDmhV+A0wjg='
-# with_conntrack удалён из апстрима (тег больше не существует). with_naive_outbound
-# НЕ включаем: sing-box 'naive' тянет cronet-go/libcronet.a, который NDK r26 линковать
-# не умеет; приложение реализует Naive через http-outbound (type: http + TLS + utls).
-# grpcnotrace и ts_omit_* отсекают неиспользуемую отладку gRPC и модули Tailscale.
-$tags = 'with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_low_memory,grpcnotrace,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird'
+# Client tags for Leadaxe/sing-box-lx without with_clash_api, with_lxd, or with_tailscale.
+$tags = 'with_xhttp,with_awg,with_lx_chain,with_gvisor,with_quic,with_wireguard,with_utls,with_low_memory,http2legacy,badlinkname,tfogo_checklinkname0,grpcnotrace,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird'
+if ($IncludeNaive) {
+    $tags = "with_naive_outbound,$tags"
+}
 
 function Invoke-BuildTool([string]$Executable, [string[]]$Arguments) {
     # Legacy PowerShell treats ordinary native stderr as an error when set to Stop.
@@ -98,13 +95,15 @@ try {
         $originalEnv[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
         [Environment]::SetEnvironmentVariable($name, $changedEnv[$name], 'Process')
     }
-    if ((Invoke-BuildTool $go @('version')) -ne 'go version go1.27.4 windows/amd64') {
-        throw 'Use Go 1.27.4 for Windows x64 to reproduce this build.'
+    $goVersion = Invoke-BuildTool $go @('version')
+    if ($goVersion -notmatch '^go version go1\.2[67]\.') {
+        throw "Use Go 1.26/1.27 for Windows x64 to build sing-box-lx (got: $goVersion)."
     }
 
-    # Export only the pinned source. gomobile writes generated files into its source tree.
-    Invoke-BuildTool $git @('-C', $upstream, 'archive', '--format=zip', "--output=$archive", $commit)
-    Expand-Archive -LiteralPath $archive -DestinationPath $source
+    # Clone pinned commit with submodules cleanly into an isolated temp workspace.
+    Invoke-BuildTool $git @('clone', '--no-checkout', '--recurse-submodules', $upstream, $source)
+    Invoke-BuildTool $git @('-C', $source, 'checkout', $commit)
+    Invoke-BuildTool $git @('-C', $source, 'submodule', 'update', '--init', '--recursive')
     $gomobile = Join-Path $bin 'gomobile.exe'
     Invoke-BuildTool $go @('-C', $source, 'build', '-mod=readonly', '-trimpath', '-o', $gomobile, 'github.com/sagernet/gomobile/cmd/gomobile')
     $gen = (Invoke-BuildTool $go @('-C', $source, 'mod', 'download', '-json', $bindingGenerator)) -join "`n" | ConvertFrom-Json

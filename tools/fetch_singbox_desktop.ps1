@@ -1,4 +1,4 @@
-﻿# Скачивает официальный бинарник sing-box для Windows, Linux или macOS с проверкой SHA-256.
+﻿# Скачивает официальный бинарник Leadaxe/sing-box-lx для Windows, Linux или macOS с проверкой SHA-256.
 # Пример: tools/fetch_singbox_desktop.ps1 -Os linux -Arch amd64
 param(
     [ValidateSet('windows', 'linux', 'darwin')]
@@ -6,7 +6,7 @@ param(
     [ValidateSet('amd64', 'arm64')]
     [string]$Arch = 'amd64',
     [ValidatePattern('\A[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?\z')]
-    [string]$Version = '1.14.4',
+    [string]$Version = '1.14.9-lx.56',
     [string]$OutDir = '',
     [ValidatePattern('\A[0-9A-Fa-f]{64}\z')]
     [string]$Sha256,
@@ -15,18 +15,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Официальные контрольные суммы релизов SagerNet/sing-box v1.14.4.
+# Официальные контрольные суммы релизов Leadaxe/sing-box-lx v1.14.9-lx.56.
 $knownHashes = @{
-    'windows-amd64' = '99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df'
-    'linux-amd64'   = '699a1b510aa4396b2176d32d1181920399ebf1e267835da6f3b598d0f7c24968'
-    'linux-arm64'   = '436441f76ee2f7fe21b5b2d426d3cb261a480455a704865789ad533e4273ec26'
-    'darwin-amd64'  = 'eae86b9b033bba50b7c44ab719e4bfac0aca05efd28483390ed3aa510f32db25'
-    'darwin-arm64'  = '0d8c7f5ed5d587b0f1a5e9772a708ec3bfa4ac4c9329604b01d8d9c2ba406838'
+    'windows-amd64' = '0ec19dc062623a3210bd8b57d7fc3fc1d9aa9510dcdd6f35be79393a72b9450a'
+    'windows-arm64' = '668f6f94d1a7b0c81cafe5d54a25f461c8e6096eb1fbb3383302893aed64482c'
+    'linux-amd64'   = 'e0d6e8b219337a278ccd546c2a8ef3470bac881ddfd0dffecadb6b85d3a6b715'
+    'linux-arm64'   = 'f4be0a4779e470dc2280718f785e5ba71c5ecd2100b335c061446d31e2cb6fda'
+    'darwin-amd64'  = '4e57a6482b5bca69c27dbb1ee320dd195ffca73973b9d8c1b0cda14cdc859a88'
+    'darwin-arm64'  = 'fbb5bded31128f7c8cb4e0351775311d3197fc677f2ad8a112ad12218fb9d62f'
 }
 
 $key = "$Os-$Arch"
 if (-not $Sha256) {
-    if ($Version -ne '1.14.4' -or -not $knownHashes.ContainsKey($key)) {
+    if ($Version -ne '1.14.9-lx.56' -or -not $knownHashes.ContainsKey($key)) {
         throw "Не задан -Sha256 для $key версии $Version."
     }
     $Sha256 = $knownHashes[$key]
@@ -40,11 +41,11 @@ if (-not $OutDir) {
 $binName = if ($Os -eq 'windows') { 'sing-box.exe' } else { 'sing-box' }
 $destBin = Join-Path $OutDir $binName
 
-# Windows amd64 v1.14.4, извлечено из архива с SHA-256 выше.
-$windowsFiles = if ($key -eq 'windows-amd64' -and $Version -eq '1.14.4' -and $Sha256 -eq $knownHashes[$key]) {
+# Windows amd64 v1.14.9-lx.56, извлечено из архива с SHA-256 выше.
+$windowsFiles = if ($key -eq 'windows-amd64' -and $Version -eq '1.14.9-lx.56' -and $Sha256 -eq $knownHashes[$key]) {
     @{
-        'sing-box.exe' = '8f30682ee198855440d2a7fe070d5d3653793b2d01bb8c85eea88f93bbe7c8b9'
-        'libcronet.dll' = '3217c6260fbca5f16072e0b79735742f40109a63bb0ff88fd6b96dd6b54a2928'
+        'sing-box.exe' = 'c2885b15698de614373c0a9e5bef1c8db5190125e339f462950134a082a6d98c'
+        'libcronet.dll' = '605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2'
     }
 }
 
@@ -69,7 +70,7 @@ if ($VerifyOnly) {
 
 $ext = if ($Os -eq 'windows') { 'zip' } else { 'tar.gz' }
 $name = "sing-box-$Version-$key"
-$url = "https://github.com/SagerNet/sing-box/releases/download/v$Version/$name.$ext"
+$url = "https://github.com/Leadaxe/sing-box-lx/releases/download/v$Version/$name.$ext"
 $tempDir = Join-Path ([IO.Path]::GetTempPath()) "fetu-singbox-$([Guid]::NewGuid())"
 New-Item -ItemType Directory -Path $tempDir | Out-Null
 try {
