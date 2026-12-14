@@ -1,6 +1,5 @@
 package com.fetu.app
 
-import com.fetu.app.tunnel.TunnelEngine
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.security.ProviderException
@@ -36,13 +35,27 @@ class TunnelConfigVaultTest {
         fun read(payload: String) = TunnelConfigVault.decode({ encrypt(payload) }, { key })
         assertEquals(VaultLoad.Ready(TunnelConfigRecord("{}", "old session")), read("{}\u0000old session"))
         assertEquals(VaultLoad.Ready(TunnelConfigRecord("{}", null)), read("{}\u0000"))
+        assertEquals(VaultLoad.Ready(TunnelConfigRecord("{}", null)), read("{}\u0000   "))
+        assertEquals(VaultLoad.Ready(TunnelConfigRecord("{}", "session")), read("{}\u0000singBox\u0000session"))
+        assertEquals(VaultLoad.Ready(TunnelConfigRecord("{}", null)), read("{}\u0000\u0000"))
+        assertSame(VaultLoad.Missing, read("{}\u0000shoes\u0000session"))
+        assertSame(VaultLoad.Missing, read("{}\u0000shoes\u0000\u0000a.b\u001fc.d\u0000e.f"))
+        assertSame(VaultLoad.Missing, read("listeners:\n  - {}\u0000singBox\u0000session"))
         assertEquals(
-            VaultLoad.Ready(TunnelConfigRecord("{}", "session", TunnelEngine.CORE_SHOES)),
-            read("{}\u0000shoes\u0000session"),
+            VaultLoad.Ready(TunnelConfigRecord("""{"dns":{},"outbounds":[]}""", "session")),
+            read("""{"dns":{},"experimental":{"clash_api":{}},"outbounds":[]}""" + "\u0000singBox\u0000session"),
         )
         assertEquals(
-            VaultLoad.Ready(TunnelConfigRecord("{}", null, TunnelEngine.CORE_SHOES, listOf("a.b", "c.d"), listOf("e.f"))),
-            read("{}\u0000shoes\u0000\u0000a.b\u001fc.d\u0000e.f"),
+            VaultLoad.Ready(TunnelConfigRecord("""{"dns":{}}""", null)),
+            read("""{"dns":{},"experimental":{"clash_api":{}}}""" + "\u0000"),
+        )
+        assertEquals(
+            VaultLoad.Ready(TunnelConfigRecord("""{"experimental":{"cache_file":{"enabled":true}},"dns":{}}""", "s")),
+            read("""{"experimental":{"clash_api":{},"cache_file":{"enabled":true}},"dns":{}}""" + "\u0000s"),
+        )
+        assertEquals(
+            """{"outbounds":[{"tag":"experimental"}]}""",
+            TunnelConfigVault.stripLegacyClashApi("""{"outbounds":[{"tag":"experimental"}]}"""),
         )
     }
 

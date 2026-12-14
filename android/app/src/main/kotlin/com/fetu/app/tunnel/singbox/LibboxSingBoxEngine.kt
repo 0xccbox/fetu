@@ -9,6 +9,7 @@ import io.nekohasekai.libbox.CommandClientOptions
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
 import io.nekohasekai.libbox.ConnectionEvents
+import io.nekohasekai.libbox.DnsQuery
 import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.LogIterator
 import io.nekohasekai.libbox.OutboundGroupIterator
@@ -134,6 +135,8 @@ internal class LibboxSingBoxEngine(
         override fun updateClashMode(newMode: String?) {}
 
         override fun writeConnectionEvents(message: ConnectionEvents?) {}
+
+        override fun writeDNSQuery(query: DnsQuery?) {}
 
         override fun writeGroups(message: OutboundGroupIterator?) {}
 

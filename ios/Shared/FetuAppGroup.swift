@@ -82,7 +82,30 @@ enum FetuAppGroup {
     else {
       return nil
     }
-    return String(data: data, encoding: .utf8)
+    return stripLegacyClashApi(from: data) ?? String(data: data, encoding: .utf8)
+  }
+
+  /// Удаляет устаревший `experimental.clash_api` из Keychain-конфигов прошлых версий (iOS libbox без `with_clash_api`).
+  private static func stripLegacyClashApi(from data: Data) -> String? {
+    guard
+      var root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+      var experimental = root["experimental"] as? [String: Any],
+      experimental.removeValue(forKey: "clash_api") != nil
+    else {
+      return nil
+    }
+    if experimental.isEmpty {
+      root.removeValue(forKey: "experimental")
+    } else {
+      root["experimental"] = experimental
+    }
+    guard
+      let sanitized = try? JSONSerialization.data(withJSONObject: root),
+      let text = String(data: sanitized, encoding: .utf8)
+    else {
+      return nil
+    }
+    return text
   }
 
   static func clearKeychainConfig() {

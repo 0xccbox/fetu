@@ -20,20 +20,17 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import com.fetu.app.notification.NotificationPermission
-import com.fetu.app.tunnel.TunnelCores
+import com.fetu.app.tunnel.singbox.SingBoxCore
 import com.fetu.app.tunnel.singbox.SingBoxEngineFactory
 
-/** Связывает Flutter Platform Channel с нативным VPN-сервисом и его ядрами. */
+/** Связывает Flutter Platform Channel с нативным VPN-сервисом sing-box. */
 class MainActivity : FlutterActivity() {
 
     private var channel: MethodChannel? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
     private data class ConnectRequest(
         val config: String,
-        val core: String?,
         val killSwitch: Boolean?,
-        val includePackages: List<String>,
-        val excludePackages: List<String>,
     )
 
     private var pendingConnect: ConnectRequest? = null
@@ -184,16 +181,7 @@ class MainActivity : FlutterActivity() {
 
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "isVpnAvailable" -> answerOffUiThread(result) { TunnelCores.anyAvailable() }
-                "isTunnelCoreAvailable" -> {
-                    val core = (call.arguments as? Map<*, *>)?.get("core") as? String
-                    if (core == null) {
-                        result.success(false)
-                    } else {
-                        answerOffUiThread(result) { isCoreAvailable(core) }
-                    }
-                }
-                "getActiveTunnelCore" -> result.success(FetuVpnService.currentTunnelCore)
+                "isVpnAvailable" -> answerOffUiThread(result) { SingBoxCore.isLoaded() }
 
                 "copySensitiveText" -> {
                     val text = call.arguments as? String
@@ -215,17 +203,14 @@ class MainActivity : FlutterActivity() {
                 "connect" -> {
                     val args = call.arguments as? Map<*, *>
                     val config = args?.get("config") as? String
-                    val core = args?.get("core") as? String
                     val killSwitch = args?.get("killSwitch") as? Boolean
-                    val includePackages = stringListArgument(args, "includePackages")
-                    val excludePackages = stringListArgument(args, "excludePackages")
                     if (config.isNullOrBlank()) {
                         result.error("INVALID_ARGUMENT", "VPN configuration is required", null)
-                    } else if (!isCoreAvailable(core)) {
-                        result.error("VPN_CORE_UNAVAILABLE", "selected tunnel core is unavailable", null)
+                    } else if (!SingBoxCore.isLoaded()) {
+                        result.error("VPN_CORE_UNAVAILABLE", "sing-box library is unavailable", null)
                     } else {
                         handleConnect(
-                            ConnectRequest(config, core, killSwitch, includePackages, excludePackages),
+                            ConnectRequest(config, killSwitch),
                             result,
                         )
                     }
@@ -234,23 +219,13 @@ class MainActivity : FlutterActivity() {
                 "reloadConfig" -> {
                     val args = call.arguments as? Map<*, *>
                     val config = args?.get("config") as? String
-                    val core = args?.get("core") as? String
                     val killSwitch = args?.get("killSwitch") as? Boolean
-                    val includePackages = stringListArgument(args, "includePackages")
-                    val excludePackages = stringListArgument(args, "excludePackages")
                     if (config.isNullOrBlank()) {
                         result.error("INVALID_ARGUMENT", "VPN configuration is required", null)
-                    } else if (!isCoreAvailable(core)) {
-                        result.error("VPN_CORE_UNAVAILABLE", "selected tunnel core is unavailable", null)
+                    } else if (!SingBoxCore.isLoaded()) {
+                        result.error("VPN_CORE_UNAVAILABLE", "sing-box library is unavailable", null)
                     } else {
-                        handleReload(
-                            config,
-                            core,
-                            killSwitch,
-                            includePackages,
-                            excludePackages,
-                            result,
-                        )
+                        handleReload(config, killSwitch, result)
                     }
                 }
 
@@ -415,10 +390,7 @@ class MainActivity : FlutterActivity() {
      */
     private fun handleReload(
         config: String,
-        core: String?,
         killSwitch: Boolean?,
-        includePackages: List<String> = emptyList(),
-        excludePackages: List<String> = emptyList(),
         result: MethodChannel.Result,
     ) {
         expireStalePendingResults()
@@ -434,9 +406,6 @@ class MainActivity : FlutterActivity() {
             action = FetuVpnService.ACTION_RELOAD,
             config = config,
             killSwitch = killSwitch,
-            core = core,
-            includePackages = includePackages,
-            excludePackages = excludePackages,
         )
         if (dispatched) {
             pendingReloadResult = result
@@ -455,12 +424,6 @@ class MainActivity : FlutterActivity() {
             pending.error("RELOAD_FAILED", error ?: "live reload failed", null)
         }
     }
-
-    /**
-     * Доступно ли выбранное ядро в этой сборке: sing-box — всегда (libbox.aar),
-     * shoes — если `libshoes.so` есть под архитектуру устройства и загрузилась.
-     */
-    private fun isCoreAvailable(core: String?): Boolean = TunnelCores.isAvailable(core)
 
     /**
      * Отвечает на запрос из фонового потока.
@@ -517,9 +480,6 @@ class MainActivity : FlutterActivity() {
             action = FetuVpnService.ACTION_CONNECT,
             config = request.config,
             killSwitch = request.killSwitch,
-            core = request.core,
-            includePackages = request.includePackages,
-            excludePackages = request.excludePackages,
         )
         if (dispatched) {
             result.success(null)
@@ -643,9 +603,6 @@ class MainActivity : FlutterActivity() {
         session: String? = null,
         live: String? = null,
         killSwitch: Boolean? = null,
-        core: String? = null,
-        includePackages: List<String> = emptyList(),
-        excludePackages: List<String> = emptyList(),
         killSwitchRequest: String? = null,
     ): Boolean {
         // Без разрешения на уведомления шторка VPN остаётся пустой (Android 13+).
@@ -671,15 +628,6 @@ class MainActivity : FlutterActivity() {
                 }
                 if (killSwitch != null) {
                     putExtra(FetuVpnService.EXTRA_KILL_SWITCH, killSwitch)
-                }
-                if (core != null) {
-                    putExtra(FetuVpnService.EXTRA_CORE, core)
-                }
-                if (includePackages.isNotEmpty()) {
-                    putStringArrayListExtra(FetuVpnService.EXTRA_TUN_INCLUDE, ArrayList(includePackages))
-                }
-                if (excludePackages.isNotEmpty()) {
-                    putStringArrayListExtra(FetuVpnService.EXTRA_TUN_EXCLUDE, ArrayList(excludePackages))
                 }
                 if (killSwitchRequest != null) {
                     putExtra(FetuVpnService.EXTRA_KILL_SWITCH_REQUEST, killSwitchRequest)
@@ -718,12 +666,6 @@ class MainActivity : FlutterActivity() {
         pendingConnect = null
         pendingReloadResult = null
         promptQueue.clear()
-    }
-
-    /** Читает аргумент метод-канала как список строк (битые значения отбрасываются). */
-    private fun stringListArgument(args: Map<*, *>?, key: String): List<String> {
-        val raw = args?.get(key) as? List<*> ?: return emptyList()
-        return raw.mapNotNull { it as? String }.filter { it.isNotBlank() }
     }
 
     override fun onDestroy() {

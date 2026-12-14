@@ -7,7 +7,7 @@ import android.os.ParcelFileDescriptor
 import java.io.File
 
 /**
- * Общие правила построения Android TUN-интерфейса для всех ядер.
+ * Общие правила построения Android TUN-интерфейса (sing-box и Kill Switch).
  *
  * Строит dual-stack (IPv4 + IPv6) конфигурацию по умолчанию для защиты от утечек
  * и автоматически откатывается на IPv4-only, если в ядре устройства отключён IPv6
@@ -65,12 +65,8 @@ internal object TunConfigurator {
     }
 
     /**
-     * Создаёт полный TUN для shoes или Kill Switch. Android установит маршрут
-     * только после успешного добавления адресов, DNS и маршрутов.
-     *
-     * [includePackages]/[excludePackages] — фильтры приложений ядра shoes
-     * (правила «по приложениям» применяет ОС). Пустые списки — TUN без
-     * фильтров, как у Kill Switch.
+     * Создаёт полный TUN для Kill Switch. Android установит маршрут только после
+     * успешного добавления адресов, DNS и маршрутов.
      *
      * При IPv4-only адреса, маршруты и DNS IPv6 полностью опущены. Android
      * блокирует такое семейство, пока явно не вызван `allowFamily`.
@@ -80,8 +76,6 @@ internal object TunConfigurator {
         mtu: Int,
         logWarn: (String) -> Unit,
         logError: (String, Exception) -> Unit,
-        includePackages: List<String> = emptyList(),
-        excludePackages: List<String> = emptyList(),
     ): ParcelFileDescriptor? = establishWithFallback(
         initialIncludeIpv6 = !isKernelIpv6Disabled(),
         logWarn = logWarn,
@@ -95,7 +89,6 @@ internal object TunConfigurator {
                 builder.addAddress(FALLBACK_INET6_ADDRESS, FALLBACK_INET6_PREFIX)
                 builder.addRoute("::", 0)
             }
-            applyPackageFilters(builder, vpnService, includePackages, excludePackages)
             builder.establish()
         } catch (e: Exception) {
             logError("Full TUN establish failed (ipv6=$includeIpv6)", e)

@@ -7,7 +7,6 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import android.util.Log
-import com.fetu.app.tunnel.TunnelEngine
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -31,6 +30,7 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
     internal fun load(): VaultLoad = synchronized(vaultLock) {
         removeLegacyTempLocked()
         if (!isUserUnlocked()) return@synchronized VaultLoad.Unavailable
+        val hadFile = file.exists() || backup.exists()
         val result = decode(
             read = {
                 try {
@@ -43,8 +43,15 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
             },
             readKey = { keyStore().getKey(VAULT_KEY_ALIAS, null) as? SecretKey },
         )
-        if (result == VaultLoad.Corrupt || result == VaultLoad.KeyLost) {
-            Log.w(TAG, if (result == VaultLoad.Corrupt) "VAULT_CORRUPT" else "VAULT_KEY_LOST")
+        if (result == VaultLoad.Corrupt || result == VaultLoad.KeyLost ||
+            (result == VaultLoad.Missing && hadFile)
+        ) {
+            when (result) {
+                VaultLoad.Corrupt -> Log.w(TAG, "VAULT_CORRUPT")
+                VaultLoad.KeyLost -> Log.w(TAG, "VAULT_KEY_LOST")
+                VaultLoad.Missing -> Log.i(TAG, "VAULT_OBSOLETE_CLEARED")
+                else -> {}
+            }
             clearLocked()
         }
         result
@@ -54,9 +61,6 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
     fun save(
         config: String,
         session: String?,
-        core: String = TunnelEngine.CORE_SING_BOX,
-        includePackages: List<String> = emptyList(),
-        excludePackages: List<String> = emptyList(),
     ): Boolean = synchronized(vaultLock) {
         removeLegacyTempLocked()
         try {
@@ -69,7 +73,7 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
             } catch (_: KeyPermanentlyInvalidatedException) {
                 cipher.init(Cipher.ENCRYPT_MODE, generateKey())
             }
-            val plain = encode(config, core, session, includePackages, excludePackages)
+            val plain = encode(config, session)
             val encrypted = try {
                 cipher.doFinal(plain)
             } finally {
@@ -145,7 +149,7 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
         private const val TAG_BITS = 128
         private const val KEY_BITS = 256
         private const val SEPARATOR: Byte = 0
-        private const val PACKAGE_SEPARATOR = '\u001f'
+        private const val LEGACY_SING_BOX_CORE = "singBox"
         private val vaultLock = Any()
 
         /** Removes the former staging files when upgrading an existing installation. */
@@ -169,7 +173,7 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
                 cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, bytes, 0, IV_LENGTH))
                 val plain = cipher.doFinal(bytes, IV_LENGTH, bytes.size - IV_LENGTH)
                 return try {
-                    parse(plain)?.let { VaultLoad.Ready(it) } ?: VaultLoad.Corrupt
+                    parse(plain)
                 } finally {
                     plain.fill(0)
                 }
@@ -182,20 +186,8 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
             }
         }
 
-        private fun encode(
-            config: String,
-            core: String,
-            session: String?,
-            include: List<String>,
-            exclude: List<String>,
-        ): ByteArray {
-            val fields = listOf(
-                config,
-                core,
-                session.orEmpty(),
-                include.joinToString("$PACKAGE_SEPARATOR"),
-                exclude.joinToString("$PACKAGE_SEPARATOR"),
-            ).map { it.toByteArray(Charsets.UTF_8) }
+        private fun encode(config: String, session: String?): ByteArray {
+            val fields = listOf(config, session.orEmpty()).map { it.toByteArray(Charsets.UTF_8) }
             val plain = ByteArray(fields.sumOf { it.size } + fields.size - 1)
             var offset = 0
             for (field in fields) {
@@ -206,32 +198,181 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
             return plain
         }
 
-        private fun parse(plain: ByteArray): TunnelConfigRecord? {
+        private fun parse(plain: ByteArray): VaultLoad {
             fun separator(start: Int): Int = (start until plain.size).firstOrNull { plain[it] == SEPARATOR }
                 ?: plain.size
             fun text(start: Int, end: Int): String = String(plain, start, end - start, Charsets.UTF_8)
-            fun packages(start: Int, end: Int): List<String> =
-                text(start, end).split(PACKAGE_SEPARATOR).filter { it.isNotBlank() }
 
             val configEnd = separator(0)
-            if (configEnd == plain.size) return null
-            val config = text(0, configEnd).takeUnless { it.isBlank() } ?: return null
+            if (configEnd == plain.size) return VaultLoad.Corrupt
+            val rawConfig = text(0, configEnd).takeUnless { it.isBlank() } ?: return VaultLoad.Corrupt
+            val isJsonConfig = rawConfig.trimStart().startsWith("{")
             val coreOrSessionStart = configEnd + 1
             val coreEnd = separator(coreOrSessionStart)
-            // Before multiple cores, the first separator was followed directly by the session.
+            // Current format (and pre-multi-core legacy): `config\0session`.
             if (coreEnd == plain.size) {
-                return TunnelConfigRecord(config, text(coreOrSessionStart, coreEnd).ifEmpty { null })
+                if (!isJsonConfig) return VaultLoad.Missing
+                return VaultLoad.Ready(
+                    TunnelConfigRecord(
+                        stripLegacyClashApi(rawConfig),
+                        text(coreOrSessionStart, coreEnd).ifBlank { null },
+                    ),
+                )
             }
-            val core = text(coreOrSessionStart, coreEnd).ifBlank { TunnelEngine.CORE_SING_BOX }
+            // Legacy multi-core format: `config\0core\0session[\0include\0exclude]`.
+            val core = text(coreOrSessionStart, coreEnd)
+            if (!isJsonConfig || (core.isNotEmpty() && core != LEGACY_SING_BOX_CORE)) {
+                return VaultLoad.Missing
+            }
             val sessionStart = coreEnd + 1
             val sessionEnd = separator(sessionStart)
             val session = text(sessionStart, sessionEnd).ifBlank { null }
-            if (sessionEnd == plain.size) return TunnelConfigRecord(config, session, core)
-            val includeStart = sessionEnd + 1
-            val includeEnd = separator(includeStart)
-            val include = packages(includeStart, includeEnd)
-            val exclude = if (includeEnd == plain.size) emptyList() else packages(includeEnd + 1, plain.size)
-            return TunnelConfigRecord(config, session, core, include, exclude)
+            return VaultLoad.Ready(TunnelConfigRecord(stripLegacyClashApi(rawConfig), session))
+        }
+
+        /**
+         * Удаляет `experimental.clash_api` из конфигов, сохранённых до перехода на `libbox` без `with_clash_api`.
+         *
+         * Без этого первый перезапуск после обновления (Always-on / BOOT_COMPLETED) падает в `Libbox.checkConfig`.
+         */
+        internal fun stripLegacyClashApi(configJson: String): String {
+            val exp = findObjectEntry(configJson, 0, configJson.length, "experimental") ?: return configJson
+            val valStart = skipWs(configJson, exp.valueStart, exp.valueEnd)
+            if (valStart >= exp.valueEnd || configJson[valStart] != '{') return configJson
+            val clash = findObjectEntry(configJson, valStart, exp.valueEnd, "clash_api") ?: return configJson
+            return if (hasOtherObjectEntries(configJson, valStart, exp.valueEnd, "clash_api")) {
+                removeObjectEntry(configJson, clash)
+            } else {
+                removeObjectEntry(configJson, exp)
+            }
+        }
+
+        private data class JsonObjectEntry(
+            val key: String,
+            val entryStart: Int,
+            val valueStart: Int,
+            val valueEnd: Int,
+            val prevCommaPos: Int,
+            val afterCommaPos: Int,
+        )
+
+        private fun skipWs(s: String, start: Int, end: Int): Int {
+            var i = start
+            while (i < end && s[i] in charArrayOf(' ', '\t', '\r', '\n')) i++
+            return i
+        }
+
+        private fun parseJsonString(s: String, start: Int, end: Int): Pair<String, Int>? {
+            if (start >= end || s[start] != '"') return null
+            val sb = StringBuilder()
+            var i = start + 1
+            while (i < end) {
+                val ch = s[i]
+                if (ch == '"') return sb.toString() to (i + 1)
+                if (ch == '\\') {
+                    i++
+                    if (i >= end) return null
+                    when (val esc = s[i]) {
+                        '"', '\\', '/' -> sb.append(esc)
+                        'b' -> sb.append('\b')
+                        'f' -> sb.append('\u000C')
+                        'n' -> sb.append('\n')
+                        'r' -> sb.append('\r')
+                        't' -> sb.append('\t')
+                        'u' -> {
+                            if (i + 4 >= end) return null
+                            val hex = s.substring(i + 1, i + 5).toIntOrNull(16) ?: return null
+                            sb.append(hex.toChar())
+                            i += 4
+                        }
+                        else -> sb.append(esc)
+                    }
+                } else {
+                    sb.append(ch)
+                }
+                i++
+            }
+            return null
+        }
+
+        private fun scanValueEnd(s: String, start: Int, end: Int): Int? {
+            var i = skipWs(s, start, end)
+            if (i >= end) return null
+            return when (s[i]) {
+                '"' -> parseJsonString(s, i, end)?.second
+                '{', '[' -> {
+                    var depth = 0
+                    var inStr = false
+                    while (i < end) {
+                        val c = s[i]
+                        if (inStr) {
+                            if (c == '\\') i++ else if (c == '"') inStr = false
+                        } else {
+                            when (c) {
+                                '"' -> inStr = true
+                                '{', '[' -> depth++
+                                '}', ']' -> {
+                                    depth--
+                                    if (depth == 0) return i + 1
+                                }
+                            }
+                        }
+                        i++
+                    }
+                    null
+                }
+                else -> {
+                    while (i < end && s[i] !in charArrayOf(',', '}', ']', ' ', '\t', '\r', '\n')) i++
+                    i
+                }
+            }
+        }
+
+        private fun scanObjectEntries(s: String, start: Int, end: Int): List<JsonObjectEntry>? {
+            var i = skipWs(s, start, end)
+            if (i >= end || s[i] != '{') return null
+            i = skipWs(s, i + 1, end)
+            if (i >= end) return null
+            if (s[i] == '}') return emptyList()
+
+            val entries = mutableListOf<JsonObjectEntry>()
+            var prevComma = -1
+            while (i < end) {
+                val entryStart = i
+                val (key, afterKey) = parseJsonString(s, i, end) ?: return null
+                val colon = skipWs(s, afterKey, end)
+                if (colon >= end || s[colon] != ':') return null
+                val valStart = skipWs(s, colon + 1, end)
+                val valEnd = scanValueEnd(s, valStart, end) ?: return null
+                val delim = skipWs(s, valEnd, end)
+                if (delim >= end) return null
+                val afterComma = if (s[delim] == ',') delim + 1 else -1
+                entries.add(JsonObjectEntry(key, entryStart, valStart, valEnd, prevComma, afterComma))
+                when (s[delim]) {
+                    ',' -> {
+                        prevComma = delim
+                        i = skipWs(s, delim + 1, end)
+                    }
+                    '}' -> return entries
+                    else -> return null
+                }
+            }
+            return null
+        }
+
+        private fun findObjectEntry(s: String, start: Int, end: Int, key: String): JsonObjectEntry? =
+            scanObjectEntries(s, start, end)?.firstOrNull { it.key == key }
+
+        private fun hasOtherObjectEntries(s: String, start: Int, end: Int, excludedKey: String): Boolean =
+            scanObjectEntries(s, start, end)?.any { it.key != excludedKey } == true
+
+        private fun removeObjectEntry(s: String, entry: JsonObjectEntry): String = when {
+            entry.afterCommaPos != -1 -> {
+                val nextStart = skipWs(s, entry.afterCommaPos, s.length)
+                s.substring(0, entry.entryStart) + s.substring(nextStart)
+            }
+            entry.prevCommaPos != -1 -> s.substring(0, entry.prevCommaPos) + s.substring(entry.valueEnd)
+            else -> s.substring(0, entry.entryStart) + s.substring(entry.valueEnd)
         }
     }
 }
@@ -245,11 +386,8 @@ internal sealed interface VaultLoad {
     data object KeyLost : VaultLoad
 }
 
-/** Конфиг ядра и данные восстановления уведомления и фильтров приложений. */
+/** Конфиг sing-box и данные восстановления уведомления. */
 data class TunnelConfigRecord(
     val configJson: String,
     val sessionJson: String?,
-    val core: String = TunnelEngine.CORE_SING_BOX,
-    val includePackages: List<String> = emptyList(),
-    val excludePackages: List<String> = emptyList(),
 )

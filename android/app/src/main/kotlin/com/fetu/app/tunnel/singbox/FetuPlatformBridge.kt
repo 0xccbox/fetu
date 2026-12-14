@@ -403,6 +403,8 @@ class FetuPlatformBridge(
 
     override fun tailscaleHostname(): String = "${Build.MANUFACTURER} ${Build.MODEL}"
 
+    override fun underAppStore(): Boolean = false
+
     fun shutdown() {
         synchronized(callbackLock) {
             isShutdown = true

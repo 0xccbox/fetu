@@ -2,7 +2,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.ZipFile
 
-// Проверка ELF64 и выравнивания LOAD-сегментов для обоих ядер и ABI.
+// Проверка ELF64 и выравнивания LOAD-сегментов (16 КБ) для libbox.
 ext.verifyTunnelElf = { stream, size, name, int machine, invalid ->
     final int elfHeaderSize = 64
     final int programHeaderSize = 56
@@ -45,11 +45,11 @@ ext.verifyTunnelElf = { stream, size, name, int machine, invalid ->
     if (!hasLoadSegment) invalid("${name}: ELF has no LOAD segments")
 }
 
-// Check the actual ARM64 binary inside the libbox AAR before a release is packaged.
+// Check the actual ARM64 binary inside the libbox AAR before it is packaged.
 ext.verifyArm64Libbox = { File archive ->
     final String libraryPath = 'jni/arm64-v8a/libbox.so'
     def invalid = { String detail ->
-        throw new GradleException("Invalid release libbox: ${detail}. Use a verified 16 KB AAR with FETU_ANDROID_LIBBOX (see README).")
+        throw new GradleException("Invalid libbox AAR: ${detail}. Use a verified 16 KB AAR via tools/android_cores.ps1 or FETU_ANDROID_LIBBOX.")
     }
     try {
         new ZipFile(archive).withCloseable { zip ->
@@ -62,35 +62,6 @@ ext.verifyArm64Libbox = { File archive ->
             }
         }
     } catch (IOException cause) {
-        throw new GradleException('Could not read the release libbox AAR. Check FETU_ANDROID_LIBBOX (see README).', cause)
-    }
-}
-
-// Check the native shoes library before it is packaged into any build.
-ext.verifyShoesElf = { File so, String abi, int machine ->
-    def invalid = { String detail ->
-        throw new GradleException("Invalid shoes library: ${detail}. Rebuild with tools/build_shoes_android.sh.")
-    }
-    try {
-        so.withInputStream { stream ->
-            verifyTunnelElf(stream, so.length(), "${abi}/libshoes.so", machine, invalid)
-        }
-        // Патч Fetu добавляет JNI validateConfig. Без него смена узла молча
-        // отклоняется, поэтому устаревшая непропатченная библиотека = брак сборки.
-        final String needle = 'Java_com_shoesproxy_ShoesNative_validateConfig'
-        final byte[] buffer = new byte[1 << 20]
-        String tail = ''
-        boolean found = false
-        so.withInputStream { stream ->
-            int read
-            while (!found && (read = stream.read(buffer)) > 0) {
-                String text = tail + new String(buffer, 0, read, 'US-ASCII')
-                found = text.contains(needle)
-                tail = text.substring(Math.max(0, text.length() - needle.length() + 1))
-            }
-        }
-        if (!found) invalid("${abi}/libshoes.so: no JNI validateConfig (Fetu patch)")
-    } catch (IOException cause) {
-        throw new GradleException("Could not read ${so.absolutePath}.", cause)
+        throw new GradleException('Could not read libbox AAR. Run tools/android_cores.ps1 or check FETU_ANDROID_LIBBOX.', cause)
     }
 }

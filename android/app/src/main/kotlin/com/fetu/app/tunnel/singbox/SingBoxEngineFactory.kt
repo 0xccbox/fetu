@@ -12,8 +12,7 @@ import java.io.IOException
 /**
  * Единственная точка, через которую приложение создаёт ядро sing-box.
  *
- * Здесь же — обязательная настройка libbox (рабочие каталоги ядра). Убрать
- * sing-box из сборки — значит заменить этот файл заглушкой.
+ * Здесь же — обязательная настройка libbox (рабочие каталоги ядра).
  */
 internal object SingBoxEngineFactory {
     private const val TAG = "SingBoxEngineFactory"
@@ -59,7 +58,7 @@ internal object LibboxConfigSnapshot {
     private val reportDirs = listOf("crash_reports", "oom_reports", "power_reports")
 
     fun reservePath(baseDir: File, workDir: File) {
-        // sing-box v1.14.7 log.go: saveConfigSnapshot ignores os.WriteFile errors.
+        // sing-box-lx v1.14.9 log.go: saveConfigSnapshot ignores os.WriteFile errors.
         // Its only reader is copyConfigSnapshot (report.go); the daemon uses the in-memory input.
         // A directory prevents even a transient plaintext write before startOrReloadService returns.
         val snapshot = File(baseDir, FILE_NAME)
