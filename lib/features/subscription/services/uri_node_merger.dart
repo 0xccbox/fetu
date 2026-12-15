@@ -101,7 +101,8 @@ class UriNodeMerger {
       ..mergeExactIds()
       ..mergeSameHostByName()
       ..mergeSameHostByStem()
-      ..mergeCrossHostVariants();
+      ..mergeCrossHostVariants()
+      ..mergeCrossHostByStem();
 
     final groups = graph.collectComponents();
     return List.unmodifiable([

@@ -13,6 +13,7 @@ class ParsedNodeName {
     required this.stemDisplay,
     required this.stemKey,
     required this.hadChannelMarker,
+    this.hasTrailingIndex = false,
   });
 
   /// Читаемое имя без пометок протокола/транспорта (флаг, `#N` и пунктуация сохранены).
@@ -32,6 +33,9 @@ class ParsedNodeName {
 
   /// Была ли в исходном имени явная пометка протокола/транспорта.
   final bool hadChannelMarker;
+
+  /// Заканчивается ли очищенное имя числовым суффиксом сервера (`#1`, `#2`...).
+  final bool hasTrailingIndex;
 }
 
 /// Утилиты очистки имён серверов и извлечения кода страны.
@@ -102,16 +106,21 @@ abstract final class UriNodeNameNormalizer {
     }
     final resolvedCountry = country ?? extractCountryCode(stripped);
     final key = _normalizeKey(stripped, country: resolvedCountry);
-    final stemDisplay = _stripTrailingServerIndex(stripped);
-    final stemKey = stemDisplay.isEmpty
-        ? key
-        : _normalizeKey(stemDisplay, country: resolvedCountry);
+    final indexMatch = _trailingIndex.firstMatch(stripped);
+    final rawStem = (indexMatch == null
+            ? stripped
+            : stripped.substring(0, indexMatch.start))
+        .replaceAll(_edgeSeparators, '')
+        .trim();
+    final stemDisplay = rawStem.isEmpty ? stripped : rawStem;
+    final stemKey = _normalizeKey(stemDisplay, country: resolvedCountry);
     return ParsedNodeName(
       clean: stripped,
       key: key,
-      stemDisplay: stemDisplay.isEmpty ? stripped : stemDisplay,
+      stemDisplay: stemDisplay,
       stemKey: stemKey,
       hadChannelMarker: hadMarker,
+      hasTrailingIndex: indexMatch != null && rawStem.isNotEmpty,
     );
   }
 
@@ -139,19 +148,22 @@ abstract final class UriNodeNameNormalizer {
     for (var i = 0; i < 3; i++) {
       marked = marked.replaceAll(_noiseBracketGroup, _sentinel);
     }
-    marked = marked.replaceAll(_aroundSentinel, ' ');
+    marked = marked
+        .replaceAll(_aroundSentinel, ' ')
+        .replaceAllMapped(_openBracketSeparator, (m) => m.group(1)!)
+        .replaceAllMapped(_closeBracketSeparator, (m) => m.group(1)!);
     return marked
         .replaceAll(RegExp(r'\s+'), ' ')
         .replaceAll(_edgeSeparators, '')
         .trim();
   }
 
-  static String _stripTrailingServerIndex(String clean) {
-    final match = _trailingIndex.firstMatch(clean);
-    if (match == null) return clean;
-    final prefix = clean.substring(0, match.start).trim();
-    return prefix.isEmpty ? clean : prefix;
-  }
+  static final RegExp _openBracketSeparator = RegExp(
+    r'([(\[{])[\s•·|/\\,;:\-–—+_]+',
+  );
+  static final RegExp _closeBracketSeparator = RegExp(
+    r'[\s•·|/\\,;:\-–—+_]+([)\]}])',
+  );
 
   static String _normalizeKey(String input, {String? country}) {
     final withoutFlags = String.fromCharCodes([

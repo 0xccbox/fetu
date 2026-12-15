@@ -19,6 +19,7 @@ class UriNodeMergeGraph {
     required this.compChannels,
     required this.compMinId,
     required this.compMinPriority,
+    required this.compCanonicalName,
   });
 
   /// Инициализирует граф по разобранному списку узлов.
@@ -49,6 +50,9 @@ class UriNodeMergeGraph {
       ],
       compMinId: [for (final node in nodes) node.id],
       compMinPriority: [for (final node in nodes) minPriority(node)],
+      compCanonicalName: [
+        for (var i = 0; i < n; i++) '${names[i].key}|${nodes[i].name}',
+      ],
     );
   }
 
@@ -78,6 +82,9 @@ class UriNodeMergeGraph {
 
   /// Минимальный приоритет протокола в компоненте.
   final List<int> compMinPriority;
+
+  /// Каноническое минимальное имя в компоненте (для тотального порядка корней).
+  final List<String> compCanonicalName;
 
   /// Ключ канала протокола.
   static String channelKeyOf(NodeProtocol p) =>
@@ -122,13 +129,21 @@ class UriNodeMergeGraph {
     if (compMinId[drop].compareTo(compMinId[keep]) < 0) {
       compMinId[keep] = compMinId[drop];
     }
+    if (compCanonicalName[drop].compareTo(compCanonicalName[keep]) < 0) {
+      compCanonicalName[keep] = compCanonicalName[drop];
+    }
     return true;
   }
 
   int _compareRoots(int a, int b) {
     final byPriority = compMinPriority[a].compareTo(compMinPriority[b]);
     if (byPriority != 0) return byPriority;
-    return compMinId[a].compareTo(compMinId[b]);
+    final byId = compMinId[a].compareTo(compMinId[b]);
+    if (byId != 0) return byId;
+    final byCountry =
+        (compCountry[a] ?? '~~').compareTo(compCountry[b] ?? '~~');
+    if (byCountry != 0) return byCountry;
+    return compCanonicalName[a].compareTo(compCanonicalName[b]);
   }
 
   /// Проход 0: объединяет записи с совпадающим `node.id` в каноническом порядке.
@@ -167,8 +182,8 @@ class UriNodeMergeGraph {
         buckets.putIfAbsent('$host|$key', () => <int>[]).add(r);
       }
     }
-    for (final bucket in buckets.values) {
-      _unionBucketPairwise(bucket, requireDisjointChannels: true);
+    for (final bucketKey in (buckets.keys.toList()..sort())) {
+      _unionBucketPairwise(buckets[bucketKey]!, requireDisjointChannels: true);
     }
   }
 
@@ -186,41 +201,107 @@ class UriNodeMergeGraph {
         stemBuckets.putIfAbsent('$host|$stem', () => <int>[]).add(r);
       }
     }
-    for (final bucket in stemBuckets.values) {
-      _unionBucketPairwise(bucket, requireDisjointChannels: true);
+    for (final bucketKey in (stemBuckets.keys.toList()..sort())) {
+      _unionBucketPairwise(
+        stemBuckets[bucketKey]!,
+        requireDisjointChannels: true,
+      );
     }
   }
 
   /// Проход 3 (Variant 2): консервативно объединяет каналы на разных хостах.
   ///
-  /// Требует: одинаковый очищенный ключ (с сохранением `#1`/`#2`), одинаковую
-  /// явную страну, непересекающиеся `channelKey` и хотя бы один явный маркер
-  /// канала/транспорта в исходном имени.
+  /// Требует: одинаковый очищенный ключ (с сохранением `#1`/`#2`), совместимую
+  /// точную страну (`ca == cb`), отсутствие пересечений `channelKey` во всей
+  /// группе и хотя бы один явный маркер канала/транспорта в исходном имени.
   void mergeCrossHostVariants() {
     final buckets = <String, List<int>>{};
     for (final r in _sortedRoots()) {
       final key = _uniformNameKeyOf(r);
       if (key == null) continue;
-      buckets.putIfAbsent(key, () => <int>[]).add(r);
+      final country = compCountry[r] ?? '';
+      buckets.putIfAbsent('$key|$country', () => <int>[]).add(r);
     }
-    for (final bucket in buckets.values) {
+    for (final bucketKey in (buckets.keys.toList()..sort())) {
+      final bucket = buckets[bucketKey]!;
       if (bucket.length < 2) continue;
-      for (var i = 0; i < bucket.length; i++) {
-        for (var j = i + 1; j < bucket.length; j++) {
-          final a = find(bucket[i]);
-          final b = find(bucket[j]);
-          if (a == b || !_canCrossHostMerge(a, b)) continue;
-          _union(a, b, requireDisjointChannels: true);
-        }
+      if (!_allDisjointChannels(bucket) || !_bucketHadChannelMarker(bucket)) {
+        continue;
+      }
+      for (var i = 1; i < bucket.length; i++) {
+        _union(bucket[0], bucket[i], requireDisjointChannels: true);
       }
     }
   }
 
-  bool _canCrossHostMerge(int ra, int rb) {
-    final ca = compCountry[ra];
-    final cb = compCountry[rb];
-    if (ca != cb) return false;
-    return _componentHadChannelMarker(ra) || _componentHadChannelMarker(rb);
+  /// Проход 4: объединяет пронумерованные/маркированные каналы одного
+  /// `country|stemKey` на разных хостах (например, CDN `VLESS · WS` и
+  /// прямой `Hysteria 2`), если во всей группе нет ни одного пересечения
+  /// по `channelKey`.
+  ///
+  /// Если хотя бы два узла в стране/корне используют одинаковый канал
+  /// (пул серверов вроде `Германия #1..#4`), вся группа остаётся раздельной.
+  void mergeCrossHostByStem() {
+    final buckets = <String, List<int>>{};
+    for (final r in _sortedRoots()) {
+      final country = compCountry[r];
+      final stem = _uniformStemKeyOf(r);
+      if (country == null || stem == null || stem.isEmpty) continue;
+      buckets.putIfAbsent('$country|$stem', () => <int>[]).add(r);
+    }
+    for (final bucketKey in (buckets.keys.toList()..sort())) {
+      final bucket = buckets[bucketKey]!;
+      if (bucket.length < 2) continue;
+      if (!_allDisjointChannels(bucket) || !_bucketHasStemSignal(bucket)) {
+        continue;
+      }
+      for (var i = 1; i < bucket.length; i++) {
+        _union(bucket[0], bucket[i], requireDisjointChannels: true);
+      }
+    }
+  }
+
+  bool _allDisjointChannels(List<int> bucket) {
+    final seenChannels = <String>{};
+    for (final r in bucket) {
+      final root = find(r);
+      for (final ch in compChannels[root]) {
+        if (!seenChannels.add(ch)) return false;
+      }
+    }
+    return true;
+  }
+
+  bool _bucketHadChannelMarker(List<int> bucket) {
+    for (final r in bucket) {
+      if (_componentHadChannelMarker(find(r))) return true;
+    }
+    return false;
+  }
+
+  bool _bucketHasStemSignal(List<int> bucket) {
+    for (final r in bucket) {
+      final root = find(r);
+      for (var i = 0; i < nodes.length; i++) {
+        if (find(i) == root &&
+            (names[i].hadChannelMarker || names[i].hasTrailingIndex)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  String? _uniformStemKeyOf(int root) {
+    String? stem;
+    for (var i = 0; i < nodes.length; i++) {
+      if (find(i) != root) continue;
+      final s = names[i].stemKey;
+      if (s.isEmpty) return null;
+      stem ??= s;
+      if (stem != s) return null;
+    }
+    return stem;
   }
 
   void _unionBucketPairwise(
