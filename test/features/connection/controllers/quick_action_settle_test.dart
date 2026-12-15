@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:fetu/core/constants/notification_constants.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
+import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/home_selection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/controllers/quick_action_coordinator.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
@@ -24,12 +26,17 @@ import '../../../mocks/mock_vpn_method_channel.dart';
 /// Имитирует Android MainActivity: `connect()` возвращает null сразу,
 /// а итоговый статус сервиса (`connected` / `error`) приходит асинхронно.
 class _AsyncStatusVpnChannel extends MockVpnMethodChannel {
-  _AsyncStatusVpnChannel({required this.outcome});
+  _AsyncStatusVpnChannel({
+    required this.outcome,
+    bool runningInitially = false,
+    this.statusGate,
+  }) : _running = runningInitially;
 
   final NativeVpnStatus outcome;
+  final Completer<void>? statusGate;
   final _statusController = StreamController<NativeVpnStatus>.broadcast();
   final _errorController = StreamController<String>.broadcast();
-  bool _running = false;
+  bool _running;
 
   @override
   Stream<NativeVpnStatus> get statusStream => _statusController.stream;
@@ -58,8 +65,11 @@ class _AsyncStatusVpnChannel extends MockVpnMethodChannel {
   }
 
   @override
-  Future<NativeVpnStatus> getStatus() async =>
-      _running ? NativeVpnStatus.connected : NativeVpnStatus.disconnected;
+  Future<NativeVpnStatus> getStatus() async {
+    final gate = statusGate;
+    if (gate != null && !gate.isCompleted) await gate.future;
+    return _running ? NativeVpnStatus.connected : NativeVpnStatus.disconnected;
+  }
 
   @override
   Future<void> reloadConfig(
@@ -212,6 +222,95 @@ void main() {
         '${NotificationConstants.quickActionProtocolPrefix}auto',
       );
       expect(h.home.protocolPreferences.preferenceFor(nodeId), isNull);
+    });
+
+    test('ждёт синхронизацию с живым туннелем перед сменой канала', () async {
+      await setupTestDependencies();
+      final sub = GetIt.instance<SubscriptionController>();
+      await sub.addFromRaw(asJson(minimalSubscription()));
+      final sessionMemory = TunnelSessionMemory(
+        storage: GetIt.instance<KeyValueStorage>(),
+      );
+
+      final firstChannel = _AsyncStatusVpnChannel(
+        outcome: NativeVpnStatus.connected,
+      );
+      final firstService = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: firstChannel,
+        sessionMemory: sessionMemory,
+      );
+      final firstConnection = ConnectionController(firstService);
+      final firstHome = HomeSelectionController(
+        providers: GetIt.instance<ProvidersController>(),
+        servers: GetIt.instance<ServerListController>(),
+        protocolPreferences: GetIt.instance<NodeProtocolPreferenceController>(),
+        connection: firstConnection,
+      );
+      final firstShell = _SpyShellChannel();
+      final firstCoordinator = QuickActionCoordinator(
+        shell: firstShell,
+        selection: firstHome,
+        providers: GetIt.instance<ProvidersController>(),
+      );
+      await firstCoordinator.handle(NotificationConstants.quickActionConnect);
+      expect(firstConnection.state, ConnectionState.connected);
+      final nodeId = firstHome.nodes.first.id;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await firstCoordinator.dispose();
+      firstShell.dispose();
+      firstHome.dispose();
+      firstConnection.dispose();
+      firstChannel.dispose();
+
+      // Имитируем пересоздание Activity: движок Flutter новый, VPN ещё жив.
+      final gate = Completer<void>();
+      final channel = _AsyncStatusVpnChannel(
+        outcome: NativeVpnStatus.connected,
+        runningInitially: true,
+        statusGate: gate,
+      );
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+        sessionMemory: sessionMemory,
+      );
+      final connection = ConnectionController(service);
+      final home = HomeSelectionController(
+        providers: GetIt.instance<ProvidersController>(),
+        servers: GetIt.instance<ServerListController>(),
+        protocolPreferences: GetIt.instance<NodeProtocolPreferenceController>(),
+        connection: connection,
+      );
+      final shell = _SpyShellChannel();
+      final coordinator = QuickActionCoordinator(
+        shell: shell,
+        selection: home,
+        providers: GetIt.instance<ProvidersController>(),
+      );
+      addTearDown(() async {
+        await coordinator.dispose();
+        shell.dispose();
+        home.dispose();
+        connection.dispose();
+        channel.dispose();
+      });
+
+      final pending = coordinator.handle(
+        '${NotificationConstants.quickActionProtocolPrefix}${ProtocolType.vlessReality.name}',
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(shell.finishCalls, 0);
+      expect(connection.state, ConnectionState.disconnected);
+
+      gate.complete();
+      await pending;
+      expect(shell.finishCalls, 1);
+      expect(
+        GetIt.instance<NodeProtocolPreferenceController>()
+            .preferenceFor(nodeId),
+        ProtocolType.vlessReality,
+      );
     });
   });
 }

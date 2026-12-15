@@ -76,25 +76,22 @@ class QuickActionCoordinator {
     }
   }
 
-  bool get _ready =>
-      !_providers.isLoading &&
-      _providers.all.any((c) => !c.isExpired && c.nodes.isNotEmpty);
-
-  /// Ждёт, пока загрузятся провайдеры и серверы (холодный старт из плитки).
+  /// Ждёт загрузку провайдеров и первичную синхронизацию с нативным сервисом.
+  ///
+  /// Синхронизация важна для действий из шторки при живом туннеле: без неё
+  /// неизвестны текущий узел и состояние подключения.
   Future<void> _waitUntilReady() async {
-    if (_ready) return;
-    final done = Completer<void>();
-    void listener() {
-      if (_ready && !done.isCompleted) done.complete();
-    }
+    await Future.wait([
+      _waitSafely(_providers.ready),
+      _waitSafely(_selection.connection.ensureInitialStateSynced()),
+    ]);
+  }
 
-    _providers.addListener(listener);
+  Future<void> _waitSafely(Future<void> future) async {
     try {
-      await done.future.timeout(_readyTimeout);
-    } on TimeoutException {
-      // Серверов нет или загрузка затянулась — пусть действие само решит.
-    } finally {
-      _providers.removeListener(listener);
+      await future.timeout(_readyTimeout);
+    } on Object {
+      // Серверов нет или синхронизация затянулась — пусть действие само решит.
     }
   }
 
