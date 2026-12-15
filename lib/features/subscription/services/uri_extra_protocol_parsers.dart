@@ -8,6 +8,7 @@ library;
 import 'dart:convert';
 
 import '../models/subscription_node.dart';
+import 'panel_protocol_helpers.dart';
 import 'uri_node_merger.dart';
 import 'uri_parse_utils.dart';
 import 'uri_wireguard_parser.dart';
@@ -160,12 +161,7 @@ class UriExtraProtocolParsers {
     String mode = '',
     Object? extra,
   }) {
-    final transport = switch (network) {
-      'tcp' || 'raw' || '' || 'none' => null,
-      'h2' => 'http',
-      'splithttp' => 'xhttp',
-      _ => network,
-    };
+    final transport = PanelProtocolHelpers.normalizeTransport(network);
     final effectiveSni = sni.isNotEmpty
         ? sni
         : (tlsEnabled && hostHeader.isNotEmpty ? hostHeader : '');

@@ -58,6 +58,7 @@ class ServerSelectionTile extends StatefulWidget {
     this.busy = false,
     this.displayName,
     this.trailing,
+    this.trailingLabel,
     this.position = ServerRowPosition.middle,
   });
 
@@ -73,7 +74,7 @@ class ServerSelectionTile extends StatefulWidget {
   /// Подключает или отключает узел; null при переходном состоянии туннеля.
   final VoidCallback? onTap;
 
-  /// Уточнение справа от названия (например, протокол одноканального узла).
+  /// Дополнительная подпись после названия узла.
   final String? subtitle;
 
   /// Опциональный фокус для перехода с панели статуса.
@@ -87,6 +88,9 @@ class ServerSelectionTile extends StatefulWidget {
 
   /// Хвостовой виджет строки (выбор канала, если есть из чего выбирать).
   final Widget? trailing;
+
+  /// Тихая правая подпись канала у одноканального узла (внутри кликабельной строки).
+  final String? trailingLabel;
 
   /// Положение строки в списке.
   final ServerRowPosition position;
@@ -215,8 +219,13 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                           final rowWidth = constraints.maxWidth.isFinite
                               ? constraints.maxWidth
                               : MediaQuery.sizeOf(context).width;
-                          final maxTrailing =
-                              (rowWidth * 0.36).clamp(72.0, 140.0);
+                          final maxTrailing = (rowWidth * 0.38).clamp(
+                            0.0,
+                            (rowWidth - 88.0).clamp(0.0, 152.0),
+                          );
+                          final rightLabel = widget.trailing == null
+                              ? widget.trailingLabel?.trim()
+                              : null;
                           return Row(
                             children: [
                               Expanded(
@@ -308,6 +317,34 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                                               ],
                                             ),
                                           ),
+                                          if (rightLabel != null &&
+                                              rightLabel.isNotEmpty)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsetsDirectional
+                                                      .fromSTEB(8, 0, 3, 0),
+                                              child: ConstrainedBox(
+                                                constraints: BoxConstraints(
+                                                  maxWidth: maxTrailing,
+                                                ),
+                                                child: Text(
+                                                  rightLabel,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  textAlign: TextAlign.end,
+                                                  style: AppTypography.caption
+                                                      .copyWith(
+                                                    color: widget.active
+                                                        ? brand
+                                                        : scheme
+                                                            .onSurfaceVariant
+                                                            .withOpacity(0.85),
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
                                         ],
                                       ),
                                     ),

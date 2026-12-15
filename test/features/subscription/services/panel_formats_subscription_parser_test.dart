@@ -407,7 +407,7 @@ proxies:
     const channel = NodeChannel(
       protocol: ProtocolType.vlessReality,
       key: 'vlessReality:xhttp',
-      label: 'VLESS Reality · XHTTP',
+      label: 'Reality XHTTP',
       transport: 'xhttp',
     );
     expect(
@@ -416,7 +416,7 @@ proxies:
         UiExperienceMode.simple,
         channel,
       ),
-      'VLESS Reality · XHTTP',
+      'Reality XHTTP',
     );
     expect(
       UxTerminologyTranslator.channelLabel(
@@ -424,7 +424,7 @@ proxies:
         UiExperienceMode.advanced,
         channel,
       ),
-      'VLESS Reality · XHTTP',
+      'Reality XHTTP',
     );
   });
 

@@ -4,6 +4,7 @@
 library;
 
 import '../../../core/utils/protocol_value_normalizer.dart';
+import '../../connection/models/node_channel.dart';
 import 'extra_protocol_config.dart';
 import 'node_protocol.dart';
 
@@ -15,7 +16,7 @@ abstract final class SubscriptionProtocolConfigBuilder {
   static Map<String, dynamic> build(NodeProtocol protocol) {
     final c = protocol.credentials;
     final obfs = protocol.obfuscation;
-    return switch (protocol.type) {
+    return switch (NodeProtocol.normalizeType(protocol.type)) {
       'shadowsocks' => {
           'server_port': protocol.port,
           'method': c['method'] as String? ?? '2022-blake3-aes-256-gcm',
@@ -76,10 +77,11 @@ abstract final class SubscriptionProtocolConfigBuilder {
     Map<String, dynamic> c,
     Map<String, dynamic> obfs,
   ) {
-    final rawTransport =
-        ProtocolValueNormalizer.nonEmptyString(c['transport'])?.toLowerCase();
+    final normalizedTransport = NodeChannelKey.normalizeTransport(
+      ProtocolValueNormalizer.nonEmptyString(c['transport']),
+    );
     final isRawTcp =
-        rawTransport == null || rawTransport == 'tcp' || rawTransport == 'raw';
+        normalizedTransport == null || normalizedTransport == 'tcp';
     final encryption = ProtocolValueNormalizer.nonEmptyString(c['encryption']);
     final hasEncryption =
         encryption != null && encryption.toLowerCase() != 'none';
@@ -112,7 +114,7 @@ abstract final class SubscriptionProtocolConfigBuilder {
       if (hasEncryption) 'encryption': encryption,
       if ((isRawTcp || hasEncryption) && effectiveFlow != null)
         'flow': effectiveFlow,
-      if (!isRawTcp) 'transport': c['transport'],
+      if (!isRawTcp) 'transport': normalizedTransport,
       for (final key in ExtraProtocolConfig.transportExtraKeys)
         if (c[key] case final val?) key: val,
       if (protocol.reality.isNotEmpty) 'reality': protocol.reality,

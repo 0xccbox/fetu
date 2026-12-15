@@ -1,8 +1,8 @@
 /// Канал подключения узла: протокол + транспорт.
 ///
 /// Один физический сервер может отдавать несколько каналов с одинаковым
-/// протоколом, но разным транспортом (`VLESS Reality · XHTTP` и
-/// `VLESS Reality · TCP`). Для пользователя это разные выбираемые каналы,
+/// протоколом, но разным транспортом (`Reality XHTTP` и
+/// `VLESS Reality`). Для пользователя это разные выбираемые каналы,
 /// поэтому идентичность строится по [key], а не только по [ProtocolType].
 library;
 
@@ -27,7 +27,7 @@ class NodeChannel {
   /// Стабильный ключ канала (хранится в настройках и сравнивается в failover).
   final String key;
 
-  /// Техническая метка канала (`VLESS Reality · XHTTP`).
+  /// Читаемая техническая метка канала (`Hysteria 2`, `VLESS Reality`, `Reality XHTTP`, `VLESS WS`).
   final String label;
 
   /// Нормализованный транспорт (`tcp`, `xhttp`, `ws`, `grpc`...) или null.
@@ -84,26 +84,36 @@ abstract final class NodeChannelKey {
     return null;
   }
 
-  /// Нормализует транспорт URI/контракта.
-  ///
-  /// `null`, пустая строка и `raw` означают обычный TCP. Неизвестное
-  /// значение сохраняется как есть, чтобы разные транспорты не слились.
-  static String? normalizeTransport(String? raw) {
-    final value = raw?.trim().toLowerCase();
-    if (value == null || value.isEmpty || value == 'none') return null;
-    return switch (value) {
-      'raw' || 'tcp' => 'tcp',
-      'splithttp' || 'split-http' => 'xhttp',
-      'websocket' => 'ws',
-      'http-upgrade' => 'httpupgrade',
-      _ => value,
-    };
-  }
+  static const Map<String, String> _transportDisplayNames = {
+    'xhttp': 'XHTTP',
+    'ws': 'WS',
+    'grpc': 'gRPC',
+    'http': 'H2',
+    'httpupgrade': 'HTTPUpgrade',
+    'kcp': 'mKCP',
+    'quic': 'QUIC',
+    'meek': 'Meek',
+  };
 
-  /// Техническая метка канала.
+  /// Нормализует транспорт URI/контракта (делегирует [ServerNode.normalizeChannelTransport]).
+  static String? normalizeTransport(String? raw) =>
+      ServerNode.normalizeChannelTransport(raw);
+
+  /// Систематическое короткое имя канала (`VLESS Reality`, `Reality XHTTP`, `VLESS WS`, `Hysteria 2`).
+  ///
+  /// Обычный TCP опускается у протоколов с TCP по умолчанию (`VLESS Reality`,
+  /// `VLESS`, `VMess`), а дополнительные транспорты отображаются без лишних
+  /// разделителей и с каноническим регистром (`gRPC`, `mKCP`, `H2`).
   static String label(ProtocolType protocol, String? transport) {
     final normalized = normalizeTransport(transport);
-    if (normalized == null) return protocol.displayName;
-    return '${protocol.displayName} · ${normalized.toUpperCase()}';
+    if (normalized == null || normalized == 'tcp') {
+      return protocol.displayName;
+    }
+    final transportLabel =
+        _transportDisplayNames[normalized] ?? normalized.toUpperCase();
+    final prefix = protocol == ProtocolType.vlessReality
+        ? 'Reality'
+        : protocol.displayName;
+    return '$prefix $transportLabel';
   }
 }

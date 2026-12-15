@@ -11,6 +11,7 @@ import '../../../core/constants/subscription_constants.dart';
 import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
+import 'panel_protocol_helpers.dart';
 import 'uri_extra_protocol_parsers.dart';
 import 'uri_node_merger.dart';
 import 'uri_parse_utils.dart';
@@ -180,14 +181,7 @@ class UriSubscriptionParser {
     final fp = params['fp']?.trim();
     final rawFlow = params['flow']?.trim();
     final flowDisabled = rawFlow != null && rawFlow.toLowerCase() == 'none';
-    final rawTransport = params['type']?.trim().toLowerCase();
-    final transport = switch (rawTransport) {
-      null || '' || 'tcp' || 'raw' => null,
-      'splithttp' => 'xhttp',
-      'websocket' => 'ws',
-      'h2' => 'http',
-      _ => rawTransport,
-    };
+    final transport = PanelProtocolHelpers.normalizeTransport(params['type']);
     final encryption = params['encryption']?.trim();
     final hasEncryption = encryption != null &&
         encryption.isNotEmpty &&

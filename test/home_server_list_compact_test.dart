@@ -4,6 +4,7 @@ import 'package:fetu/features/connection/widgets/smart_selection_button.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
+import 'package:fetu/features/subscription/widgets/server_entry.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
 import 'package:fetu/features/subscription/widgets/subscription_last_updated_text.dart';
 import 'package:fetu/l10n/app_localizations.dart';
@@ -403,5 +404,93 @@ void main() {
     expect(AppColors.statusConnecting, AppColors.brand);
     expect(StatusTone.progress.color(lightTheme), AppColors.brandOnLight);
     expect(StatusTone.progress.color(darkTheme), AppColors.brand);
+  });
+
+  testWidgets(
+      'узкий экран 320 dp при масштабе текста 2.0x не даёт переполнений у одноканальной и мультиканальной строк',
+      (tester) async {
+    final multi = SubscriptionNode.fromJson(const {
+      'id': 'multi',
+      'name': '🇩🇪 Очень длинное имя сервера',
+      'country': 'DE',
+      'domains': [
+        {'address': 'de.example', 'type': 'domain', 'status': 'active'},
+      ],
+      'protocols': [
+        {
+          'type': 'vless',
+          'port': 443,
+          'credentials': {'uuid': 'u1', 'transport': 'httpupgrade'},
+          'reality': {'public_key': 'k1'},
+        },
+        {
+          'type': 'hysteria2',
+          'port': 8443,
+          'credentials': {'password': 'pw'},
+        },
+      ],
+    });
+    final single = SubscriptionNode.fromJson(const {
+      'id': 'single',
+      'name': '🇳🇱 ОБХОД №99 Длинный',
+      'country': 'NL',
+      'domains': [
+        {'address': 'nl.example', 'type': 'domain', 'status': 'active'},
+      ],
+      'protocols': [
+        {
+          'type': 'vless',
+          'port': 443,
+          'credentials': {'uuid': 'u1', 'transport': 'httpupgrade'},
+          'reality': {'public_key': 'k1'},
+        },
+      ],
+    });
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(320, 640),
+          textScaler: TextScaler.linear(2.0),
+        ),
+        child: MaterialApp(
+          locale: const Locale('ru'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 288,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ServerEntry(
+                      node: multi,
+                      active: false,
+                      selected: false,
+                      channels: multi.channels,
+                      selectedChannel: multi.channels.last,
+                      onChannelSelected: (_) {},
+                      onTap: () {},
+                    ),
+                    ServerEntry(
+                      node: single,
+                      active: true,
+                      selected: true,
+                      channels: single.channels,
+                      onTap: () {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Reality HTTPUpgrade'), findsWidgets);
   });
 }

@@ -151,15 +151,29 @@ class ServerNode {
     final key = effectiveChannelKey;
     final index = key.indexOf(':');
     if (index < 0 || index == key.length - 1) return null;
-    final raw = key.substring(index + 1).trim().toLowerCase();
-    if (raw.isEmpty) return null;
-    return switch (raw) {
-      'raw' || 'tcp' => 'tcp',
-      'splithttp' || 'split-http' => 'xhttp',
-      'websocket' => 'ws',
-      'http-upgrade' => 'httpupgrade',
-      _ => raw,
-    };
+    return normalizeChannelTransport(key.substring(index + 1));
+  }
+
+  static const Map<String, String> _channelTransportAliases = {
+    'raw': 'tcp',
+    'tcp': 'tcp',
+    'splithttp': 'xhttp',
+    'split-http': 'xhttp',
+    'websocket': 'ws',
+    'http-upgrade': 'httpupgrade',
+    'h2': 'http',
+    'gun': 'grpc',
+    'mkcp': 'kcp',
+  };
+
+  /// Единая нормализация транспорта из URI, контракта v2 и ключей каналов.
+  ///
+  /// Возвращает `null` для пустых значений и `none`; псевдонимы приводятся
+  /// к каноническим именам ядра `sing-box-lx`.
+  static String? normalizeChannelTransport(String? raw) {
+    final value = raw?.trim().toLowerCase();
+    if (value == null || value.isEmpty || value == 'none') return null;
+    return _channelTransportAliases[value] ?? value;
   }
 
   factory ServerNode.fromJson(Map<String, dynamic> json) {

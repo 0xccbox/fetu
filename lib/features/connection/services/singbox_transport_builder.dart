@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 
 import '../../../core/utils/protocol_value_normalizer.dart';
+import '../models/node_channel.dart';
 
 /// Строит блок `transport` из config-карты узла (включая XHTTP / SplitHTTP).
 class SingBoxTransportBuilder {
@@ -77,14 +78,10 @@ class SingBoxTransportBuilder {
   ///
   /// Псевдонимы: `h2` → `http` (HTTP/2), `splithttp` → `xhttp` (sing-box-lx).
   static Map<String, dynamic>? build(Map<String, dynamic> config) {
-    final raw = ProtocolValueNormalizer.nonEmptyString(config['transport'])
-        ?.toLowerCase();
-    if (raw == null || raw == 'tcp' || raw == 'raw') return null;
-    final mapped = switch (raw) {
-      'h2' => 'http',
-      'splithttp' => 'xhttp',
-      _ => raw,
-    };
+    final mapped = NodeChannelKey.normalizeTransport(
+      ProtocolValueNormalizer.nonEmptyString(config['transport']),
+    );
+    if (mapped == null || mapped == 'tcp') return null;
     if (mapped == 'xhttp') return _buildXhttp(config);
 
     final path = ProtocolValueNormalizer.nonEmptyString(config['path']);

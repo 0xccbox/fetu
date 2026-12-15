@@ -7,6 +7,9 @@ import 'package:fetu/features/connection/services/singbox_config_generator.dart'
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
 import 'package:fetu/features/split_tunnel/models/rule_type.dart';
 import 'package:fetu/features/split_tunnel/models/split_rule.dart';
+import 'package:fetu/features/subscription/models/node_domain_entry.dart';
+import 'package:fetu/features/subscription/models/node_protocol.dart';
+import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -765,6 +768,104 @@ void main() {
         (vlessProxy['tls'] as Map<String, dynamic>)['utls'],
         {'enabled': true, 'fingerprint': 'chrome'},
       );
+    });
+
+    test(
+        'нормализует псевдонимы протоколов (hy2) и транспортов (none, websocket, split-http, http-upgrade, gun) при сборке конфига',
+        () {
+      const subNode = SubscriptionNode(
+        id: 'alias-node',
+        name: 'Alias Server',
+        domains: [NodeDomainEntry(address: '198.51.100.5', priority: 1)],
+        protocols: [
+          NodeProtocol(
+            type: 'hy2',
+            port: 8443,
+            credentials: {'password': 'pw'},
+          ),
+          NodeProtocol(
+            type: 'vless',
+            port: 443,
+            credentials: {'uuid': 'u1', 'transport': 'none'},
+            reality: {
+              'public_key': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+            },
+          ),
+          NodeProtocol(
+            type: 'vless',
+            port: 8444,
+            credentials: {
+              'uuid': 'u1',
+              'transport': 'split-http',
+              'mode': 'auto',
+            },
+          ),
+          NodeProtocol(
+            type: 'vmess',
+            port: 80,
+            credentials: {'uuid': 'u1', 'transport': 'websocket'},
+          ),
+          NodeProtocol(
+            type: 'vless',
+            port: 2053,
+            credentials: {
+              'uuid': 'u1',
+              'transport': 'gun',
+              'service_name': 'grpc-svc',
+            },
+          ),
+        ],
+      );
+
+      final hy2Out = (decode(
+        SingBoxConfigGenerator.generate(
+          subNode.toServerNode(channelKey: 'hysteria2'),
+        ),
+      )['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      expect(hy2Out['type'], 'hysteria2');
+      expect(hy2Out['server_port'], 8443);
+
+      final noneOut = (decode(
+        SingBoxConfigGenerator.generate(
+          subNode.toServerNode(channelKey: 'vlessReality:tcp'),
+        ),
+      )['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      expect(noneOut.containsKey('transport'), isFalse);
+      expect(noneOut['flow'], 'xtls-rprx-vision');
+
+      final splitOut = (decode(
+        SingBoxConfigGenerator.generate(
+          subNode.toServerNode(channelKey: 'vless:xhttp'),
+        ),
+      )['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      expect(splitOut['transport'], {'type': 'xhttp', 'mode': 'auto'});
+
+      final wsOut = (decode(
+        SingBoxConfigGenerator.generate(
+          subNode.toServerNode(channelKey: 'vmess:ws'),
+        ),
+      )['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      expect(wsOut['transport'], {'type': 'ws'});
+
+      final grpcOut = (decode(
+        SingBoxConfigGenerator.generate(
+          subNode.toServerNode(channelKey: 'vless:grpc'),
+        ),
+      )['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      expect(grpcOut['transport'], {
+        'type': 'grpc',
+        'service_name': 'grpc-svc',
+      });
     });
   });
 }

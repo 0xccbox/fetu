@@ -65,15 +65,6 @@ String _formatDisplayName(
   return '$base · ${id.length > 6 ? id.substring(id.length - 6) : id}';
 }
 
-/// Подпись advanced-строки: канал одноканального узла.
-///
-/// Город не дублируется (название уже содержит страну), а мульти-канальные
-/// узлы показывают канал в выборе `NodeProtocolMenu`.
-String? advancedNodeSubtitle(SubscriptionNode node) {
-  final channels = node.channels;
-  return channels.length == 1 ? channels.single.label : null;
-}
-
 /// Проверяет и нормализует двухбуквенный код страны.
 String? normalizeCountryCode(String? country) {
   final code = country?.trim().toUpperCase();

@@ -170,7 +170,6 @@ class HomeProviderSection extends StatelessWidget {
                   onAdd != null
               ? (url) => submitSubscriptionUrlFlow(context, url)
               : null,
-          subtitleForNode: isAdvancedMode ? advancedNodeSubtitle : null,
           mode: isAdvancedMode
               ? UiExperienceMode.advanced
               : UiExperienceMode.simple,

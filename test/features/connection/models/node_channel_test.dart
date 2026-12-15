@@ -20,6 +20,9 @@ void main() {
         'vlessReality:xhttp',
       );
       expect(NodeChannelKey.of(ProtocolType.vmess, 'websocket'), 'vmess:ws');
+      expect(NodeChannelKey.of(ProtocolType.vless, 'gun'), 'vless:grpc');
+      expect(NodeChannelKey.of(ProtocolType.vless, 'h2'), 'vless:http');
+      expect(NodeChannelKey.of(ProtocolType.vmess, 'mkcp'), 'vmess:kcp');
     });
 
     test('разбирает ключ на протокол и транспорт', () {
@@ -32,15 +35,68 @@ void main() {
       expect(NodeChannelKey.protocolOf('unknown'), isNull);
     });
 
-    test('строит человеческую и техническую метку', () {
+    test(
+        'строит систематичные короткие метки для всех протоколов и транспортов',
+        () {
+      expect(
+        NodeChannelKey.label(ProtocolType.vlessReality, 'tcp'),
+        'VLESS Reality',
+      );
+      expect(
+        NodeChannelKey.label(ProtocolType.vlessReality, 'raw'),
+        'VLESS Reality',
+      );
       expect(
         NodeChannelKey.label(ProtocolType.vlessReality, 'xhttp'),
-        'VLESS Reality · XHTTP',
+        'Reality XHTTP',
       );
       expect(
-        NodeChannelKey.label(ProtocolType.anytls, null),
-        ProtocolType.anytls.displayName,
+        NodeChannelKey.label(ProtocolType.vlessReality, 'ws'),
+        'Reality WS',
       );
+      expect(
+        NodeChannelKey.label(ProtocolType.vlessReality, 'grpc'),
+        'Reality gRPC',
+      );
+      expect(
+        NodeChannelKey.label(ProtocolType.vlessReality, 'h2'),
+        'Reality H2',
+      );
+      expect(
+        NodeChannelKey.label(ProtocolType.vlessReality, 'httpupgrade'),
+        'Reality HTTPUpgrade',
+      );
+      expect(
+        NodeChannelKey.label(ProtocolType.vlessReality, 'mkcp'),
+        'Reality mKCP',
+      );
+      expect(
+        NodeChannelKey.label(ProtocolType.vlessReality, 'quic'),
+        'Reality QUIC',
+      );
+      expect(NodeChannelKey.label(ProtocolType.vless, 'tcp'), 'VLESS');
+      expect(NodeChannelKey.label(ProtocolType.vless, 'ws'), 'VLESS WS');
+      expect(NodeChannelKey.label(ProtocolType.vless, 'xhttp'), 'VLESS XHTTP');
+      expect(NodeChannelKey.label(ProtocolType.vless, 'gun'), 'VLESS gRPC');
+      expect(NodeChannelKey.label(ProtocolType.vmess, null), 'VMess');
+      expect(NodeChannelKey.label(ProtocolType.vmess, 'ws'), 'VMess WS');
+      expect(
+        NodeChannelKey.label(ProtocolType.hysteria2, null),
+        'Hysteria 2',
+      );
+      expect(
+        NodeChannelKey.label(ProtocolType.amneziaWg, null),
+        'AmneziaWG',
+      );
+      expect(NodeChannelKey.label(ProtocolType.anytls, null), 'AnyTLS');
+      expect(NodeChannelKey.label(ProtocolType.naive, null), 'NaiveProxy');
+      expect(
+        NodeChannelKey.label(ProtocolType.shadowsocks, null),
+        'Shadowsocks',
+      );
+      expect(NodeChannelKey.label(ProtocolType.wireguard, null), 'WireGuard');
+      expect(NodeChannelKey.label(ProtocolType.tuic, null), 'TUIC');
+      expect(NodeChannelKey.label(ProtocolType.shadowTls, null), 'ShadowTLS');
     });
   });
 

@@ -55,7 +55,7 @@ abstract final class UxTerminologyTranslator {
   /// Отображаемое имя канала (протокол + транспорт).
   ///
   /// В простом режиме выбранный и выбираемые каналы показываются так же,
-  /// как в расширенном (`Hysteria 2`, `VLESS Reality · XHTTP`), чтобы
+  /// как в расширенном (`Hysteria 2`, `Reality XHTTP`), чтобы
   /// конкретные каналы не сливались в одинаковые длинные подписи.
   static String channelLabel(
     AppLocalizations l10n,

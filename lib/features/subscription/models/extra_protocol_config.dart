@@ -5,6 +5,7 @@
 library;
 
 import '../../../core/utils/protocol_value_normalizer.dart';
+import '../../connection/models/node_channel.dart';
 import 'node_protocol.dart';
 
 /// Строит карту параметров для генератора sing-box.
@@ -69,13 +70,17 @@ class ExtraProtocolConfig {
   static Map<String, dynamic> _vmess(NodeProtocol protocol) {
     final c = protocol.credentials;
     final tlsEnabled = _truthy(c['tls_enabled'] ?? c['tls']);
+    final normalizedTransport = NodeChannelKey.normalizeTransport(
+      ProtocolValueNormalizer.nonEmptyString(c['transport']),
+    );
     return <String, dynamic>{
       'port': protocol.port,
       'uuid': ProtocolValueNormalizer.nonEmptyString(c['uuid']) ?? '',
       'alter_id': _asInt(c['alter_id'] ?? c['aid']) ?? 0,
       'security': ProtocolValueNormalizer.nonEmptyString(c['security']) ??
           defaultVmessSecurity,
-      if (c['transport'] != null) 'transport': c['transport'],
+      if (normalizedTransport != null && normalizedTransport != 'tcp')
+        'transport': normalizedTransport,
       for (final key in transportExtraKeys)
         if (c[key] case final val?) key: val,
       'tls_enabled': tlsEnabled,

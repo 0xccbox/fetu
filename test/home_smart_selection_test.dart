@@ -395,6 +395,71 @@ void main() {
     );
   });
 
+  for (final mode in UiExperienceMode.values) {
+    testWidgets(
+        'одноканальный сервер показывает тихую подпись справа и подключается '
+        'при тапе по ней (${mode.name})', (tester) async {
+      final sub = {
+        ...minimalSubscription(
+          nodes: [
+            _node('berlin', 'Berlin', 'slow.example'),
+            {
+              'id': 'oslo',
+              'name': 'Oslo',
+              'country': 'NO',
+              'domains': [
+                {'address': _fastHost, 'type': 'domain', 'status': 'active'},
+              ],
+              'protocols': [
+                {
+                  'type': 'vless',
+                  'port': 443,
+                  'credentials': {
+                    'uuid': '11111111-1111-1111-1111-111111111111',
+                    'transport': 'ws',
+                  },
+                },
+              ],
+            },
+          ],
+        ),
+      };
+
+      await setUpHomeDependencies(tcpProbe: _probe);
+      await GetIt.instance<SettingsController>().setMode(mode);
+      final session = _mock();
+      await bootHome(tester, _window, subscription: sub, service: session);
+
+      await tester.scrollUntilVisible(
+        _tile('Oslo'),
+        120,
+        scrollable: verticalScrollable,
+      );
+      await tester.pumpAndSettle();
+
+      // Одноканальный узел показывает короткую подпись справа, без пилюли-меню.
+      final osloMenu = find.descendant(
+        of: _tile('Oslo'),
+        matching: find.byType(NodeProtocolMenu),
+      );
+      expect(osloMenu, findsNothing);
+      final wsLabel = find.descendant(
+        of: _tile('Oslo'),
+        matching: find.text('VLESS WS'),
+      );
+      expect(wsLabel, findsOneWidget);
+      expect(find.textContaining('· VLESS'), findsNothing);
+
+      // Тап по правой подписи протокола подключает сам сервер.
+      await tester.tap(wsLabel);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(session.currentNode?.name, 'Oslo');
+      await _finish(tester, session);
+    });
+  }
+
   testWidgets('узел-заглушка умного выбора скрыт из ручного списка', (
     tester,
   ) async {

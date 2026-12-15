@@ -48,7 +48,7 @@ class NodeProtocol {
 
   /// Восстанавливает протокол из JSON.
   factory NodeProtocol.fromJson(Map<String, dynamic> json) => NodeProtocol(
-        type: (json['type'] as String? ?? '').trim().toLowerCase(),
+        type: normalizeType(json['type'] as String? ?? ''),
         port: (json['port'] as num?)?.toInt() ?? 0,
         priority: (json['priority'] as num?)?.toInt() ?? 999,
         credentials: _asMap(json['credentials']) ??
@@ -58,6 +58,21 @@ class NodeProtocol {
         reality: _asMap(json['reality']) ?? const <String, dynamic>{},
         address: _nonEmptyAddress(json['address']),
       );
+
+  /// Приводит псевдоним типа протокола (`hy2`, `awg`, `ss`, `wg`) к каноническому.
+  static String normalizeType(String raw) {
+    final value = raw.trim().toLowerCase();
+    return switch (value) {
+      'hy2' => 'hysteria2',
+      'awg' || 'amnezia-wg' => 'amneziawg',
+      'wg' => 'wireguard',
+      'ss' => 'shadowsocks',
+      'naiveproxy' => 'naive',
+      'any-tls' => 'anytls',
+      'shadow-tls' => 'shadowtls',
+      _ => value,
+    };
+  }
 
   static String? _nonEmptyAddress(Object? raw) {
     if (raw is! String) return null;
@@ -239,20 +254,21 @@ class NodeProtocol {
   ///
   /// `null` — тип пока не поддерживается клиентом.
   ProtocolType? get protocolType {
-    if (type == 'vless') {
+    final normalized = normalizeType(type);
+    if (normalized == 'vless') {
       return hasReality ? ProtocolType.vlessReality : ProtocolType.vless;
     }
-    return switch (type) {
+    return switch (normalized) {
       'hysteria2' => ProtocolType.hysteria2,
-      'amneziawg' || 'amnezia-wg' => ProtocolType.amneziaWg,
-      'anytls' || 'any-tls' => ProtocolType.anytls,
+      'amneziawg' => ProtocolType.amneziaWg,
+      'anytls' => ProtocolType.anytls,
       'naive' => ProtocolType.naive,
       'mieru' => ProtocolType.mieru,
       'shadowsocks' => ProtocolType.shadowsocks,
       'wireguard' => ProtocolType.wireguard,
       'tuic' => ProtocolType.tuic,
       'vmess' => ProtocolType.vmess,
-      'shadowtls' || 'shadow-tls' => ProtocolType.shadowTls,
+      'shadowtls' => ProtocolType.shadowTls,
       _ => null,
     };
   }
@@ -263,7 +279,8 @@ class NodeProtocol {
   /// остальных протоколов транспорт встроен в сам протокол и не дублируется
   /// в подписи канала.
   String? get channelTransport {
-    if (type != 'vless' && type != 'vmess') return null;
+    final normalizedType = normalizeType(type);
+    if (normalizedType != 'vless' && normalizedType != 'vmess') return null;
     final raw = credentials['transport'];
     if (raw is! String) return 'tcp';
     return NodeChannelKey.normalizeTransport(raw) ?? 'tcp';

@@ -129,7 +129,7 @@ class FailoverChannelSelector {
     return resolvedKey;
   }
 
-  /// Выбирает следующий доступный канал (`VLESS Reality · XHTTP` → `… · TCP`
+  /// Выбирает следующий доступный канал (`Reality XHTTP` → `VLESS Reality`
   /// и далее по приоритету), либо откатывается на выбор по типу протокола.
   static ({ProtocolType protocol, String key})? selectNext({
     required ProtocolType fromProtocol,

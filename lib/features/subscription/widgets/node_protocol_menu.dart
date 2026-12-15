@@ -144,10 +144,13 @@ class _NodeProtocolMenuState extends State<NodeProtocolMenu> {
               onHover: _setHovered,
               onHighlightChanged: enabled ? _setPressed : null,
               borderRadius: pillRadius,
-              child: SizedBox(
-                height: 48,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
                 // Row(min) сжимает зону нажатия до ширины капсулы: иначе
-                // SizedBox занимал всю ширину трейлинга и центрировал капсулу,
+                // обёртка занимала всю ширину трейлинга и центрировала капсулу,
                 // оставляя пустое поле справа от неё.
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

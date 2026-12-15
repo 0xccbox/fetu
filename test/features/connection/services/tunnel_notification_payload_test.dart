@@ -166,7 +166,7 @@ void main() {
         ),
       ) as Map<String, dynamic>;
 
-      expect(payload['protocolLabel'], 'VLESS Reality · XHTTP');
+      expect(payload['protocolLabel'], 'Reality XHTTP');
       final options = (payload['protocolOptions'] as List<dynamic>)
           .cast<Map<String, dynamic>>();
       expect(
@@ -175,8 +175,8 @@ void main() {
       );
       expect(options[1]['active'], isFalse);
       expect(options[2]['active'], isTrue);
-      expect(options[1]['label'], 'VLESS Reality · TCP');
-      expect(options[2]['label'], 'VLESS Reality · XHTTP');
+      expect(options[1]['label'], 'VLESS Reality');
+      expect(options[2]['label'], 'Reality XHTTP');
     });
 
     test('не отдаёт protocolOptions, если у узла только один протокол', () {

@@ -1,18 +1,19 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'package:fetu/l10n/app_localizations.dart';
+import 'package:flutter/material.dart';
 
 import '../../connection/models/node_channel.dart';
 import '../../settings/models/ui_experience_mode.dart';
+import '../../settings/services/ux_terminology_translator.dart';
 import '../models/subscription_node.dart';
 import 'node_protocol_menu.dart';
 import 'server_location.dart' show serverDisplayName;
 import 'server_selection_tile.dart';
 
-/// Строка сервера с компактным бейджем выбора канала.
+/// Строка сервера: интерактивный выбор канала (2+) или тихая подпись (1 канал).
 ///
-/// Выбор канала показывается в обоих режимах у узлов с двумя и более
-/// каналами — когда есть из чего выбирать — и раскрывается компактным
-/// всплывающим окном рядом с бейджем. Канал — это протокол + транспорт,
-/// поэтому `VLESS Reality · XHTTP` и `VLESS Reality · TCP` видны отдельно.
+/// Отображается одинаково в простом и расширенном режимах. Канал — это
+/// протокол + транспорт, поэтому `Reality XHTTP` и `VLESS Reality` видны
+/// отдельно, а при одном канале имя канала выводится справа без ложной кнопки.
 class ServerEntry extends StatelessWidget {
   /// Создаёт карточку узла с опциональным выбором канала.
   const ServerEntry({
@@ -77,18 +78,28 @@ class ServerEntry extends StatelessWidget {
   final ServerRowPosition position;
 
   @override
-  Widget build(BuildContext context) => ServerSelectionTile(
-        node: node,
-        active: active,
-        selected: selected,
-        onTap: onTap,
-        subtitle: subtitle,
-        focusNode: focusNode,
-        busy: busy,
-        displayName: displayName,
-        trailing: _menuIfVisible,
-        position: position,
-      );
+  Widget build(BuildContext context) {
+    final singleLabel = channels.length == 1
+        ? UxTerminologyTranslator.channelLabel(
+            AppLocalizations.of(context)!,
+            mode,
+            channels.single,
+          )
+        : null;
+    return ServerSelectionTile(
+      node: node,
+      active: active,
+      selected: selected,
+      onTap: onTap,
+      subtitle: subtitle,
+      focusNode: focusNode,
+      busy: busy,
+      displayName: displayName,
+      trailing: _menuIfVisible,
+      trailingLabel: singleLabel,
+      position: position,
+    );
+  }
 
   /// Бейдж выбора канала для узлов с двумя и более каналами.
   Widget? get _menuIfVisible {

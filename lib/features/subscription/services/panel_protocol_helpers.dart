@@ -3,6 +3,7 @@ library;
 
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/utils/protocol_value_normalizer.dart';
+import '../../connection/models/node_channel.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
 import 'uri_node_merger.dart';
@@ -29,14 +30,10 @@ abstract final class PanelProtocolHelpers {
 
   /// Нормализует транспорт панели к ключу sing-box (`null` для обычного TCP).
   static String? normalizeTransport(Object? raw) {
-    final value = ProtocolValueNormalizer.nonEmptyString(raw)?.toLowerCase();
-    return switch (value) {
-      null || 'tcp' || 'raw' => null,
-      'splithttp' => 'xhttp',
-      'websocket' => 'ws',
-      'h2' => 'http',
-      _ => value,
-    };
+    final normalized = NodeChannelKey.normalizeTransport(
+      ProtocolValueNormalizer.nonEmptyString(raw),
+    );
+    return normalized == 'tcp' ? null : normalized;
   }
 
   /// Приводит диапазон портов Hy2 к формату sing-box (`20000:20010`).

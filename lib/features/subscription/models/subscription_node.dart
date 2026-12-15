@@ -190,8 +190,8 @@ class SubscriptionNode {
 
   /// Все каналы узла, поддерживаемые клиентом.
   ///
-  /// Канал — протокол + транспорт: `VLESS Reality · XHTTP` и
-  /// `VLESS Reality · TCP` остаются двумя отдельными каналами.
+  /// Канал — протокол + транспорт: `Reality XHTTP` и
+  /// `VLESS Reality` остаются двумя отдельными каналами.
   /// Порядок — по приоритету провайдера (failover-цепочка).
   List<NodeChannel> get channels {
     final seen = <String>{};
