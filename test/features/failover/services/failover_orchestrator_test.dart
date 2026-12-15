@@ -277,6 +277,133 @@ void main() {
     });
   });
 
+  group('FailoverOrchestrator — каналы одного протокола', () {
+    late ProtocolHealthMonitor monitor;
+
+    setUp(() {
+      monitor = ProtocolHealthMonitor(
+        healthProbe: (_) async => true,
+        canaryProbe: (_, __) async => true,
+      );
+    });
+
+    tearDown(() {
+      monitor.dispose();
+    });
+
+    test('переключает VLESS Reality XHTTP на TCP по списку каналов', () async {
+      final switchedChannels = <String>[];
+      final custom = FailoverOrchestrator(healthMonitor: monitor);
+      custom.bindChannelSwitchHandler(
+        (key) async => switchedChannels.add(key),
+      );
+      addTearDown(custom.dispose);
+
+      const xhttp = ServerNode(
+        id: 'channel-node',
+        name: 'Germany',
+        countryCode: 'DE',
+        address: '1.2.3.4',
+        protocol: ProtocolType.vlessReality,
+        config: {},
+        channelKey: 'vlessReality:xhttp',
+      );
+      final tcp = xhttp.copyWith(channelKey: 'vlessReality:tcp');
+
+      await custom.start(
+        xhttp,
+        ProtocolType.vlessReality,
+        availableProtocols: const [ProtocolType.vlessReality],
+        availableCandidates: [xhttp, tcp],
+      );
+      await custom.forceFailover();
+
+      expect(switchedChannels, ['vlessReality:tcp']);
+      expect(custom.currentChannelKey, 'vlessReality:tcp');
+      await custom.stop();
+    });
+
+    test('не зацикливается, когда оба канала одного протокола мертвы',
+        () async {
+      final switchedChannels = <String>[];
+      final custom = FailoverOrchestrator(healthMonitor: monitor);
+      custom.bindChannelSwitchHandler(
+        (key) async => switchedChannels.add(key),
+      );
+      addTearDown(custom.dispose);
+
+      const xhttp = ServerNode(
+        id: 'channel-node',
+        name: 'Germany',
+        countryCode: 'DE',
+        address: '1.2.3.4',
+        protocol: ProtocolType.vlessReality,
+        config: {},
+        channelKey: 'vlessReality:xhttp',
+      );
+      final tcp = xhttp.copyWith(channelKey: 'vlessReality:tcp');
+
+      await custom.start(
+        xhttp,
+        ProtocolType.vlessReality,
+        availableProtocols: const [ProtocolType.vlessReality],
+        availableCandidates: [xhttp, tcp],
+      );
+      await custom.forceFailover();
+      await custom.forceFailover();
+
+      expect(switchedChannels, ['vlessReality:tcp']);
+      expect(custom.currentChannelKey, 'vlessReality:tcp');
+      await custom.stop();
+    });
+
+    test(
+        'handleNetworkChange по preferredProtocol без channelKey сохраняет точный ключ канала',
+        () async {
+      final switchedChannels = <String>[];
+      final custom = FailoverOrchestrator(healthMonitor: monitor);
+      custom.bindChannelSwitchHandler(
+        (key) async => switchedChannels.add(key),
+      );
+      addTearDown(custom.dispose);
+
+      const hy2 = ServerNode(
+        id: 'channel-node',
+        name: 'Germany',
+        countryCode: 'DE',
+        address: '1.2.3.4',
+        protocol: ProtocolType.hysteria2,
+        config: {},
+        channelKey: 'hysteria2',
+      );
+      final xhttp = hy2.copyWith(
+        protocol: ProtocolType.vlessReality,
+        channelKey: 'vlessReality:xhttp',
+      );
+      final tcp = hy2.copyWith(
+        protocol: ProtocolType.vlessReality,
+        channelKey: 'vlessReality:tcp',
+      );
+
+      await custom.start(
+        hy2,
+        ProtocolType.hysteria2,
+        availableProtocols: const [
+          ProtocolType.hysteria2,
+          ProtocolType.vlessReality,
+        ],
+        availableCandidates: [hy2, xhttp, tcp],
+      );
+      await custom.handleNetworkChange(
+        preferredProtocol: ProtocolType.vlessReality,
+      );
+
+      expect(switchedChannels, ['vlessReality:xhttp']);
+      expect(custom.currentChannelKey, 'vlessReality:xhttp');
+      await custom.stop();
+    });
+  });
+
   group('ProtocolType', () {
     test('должен иметь правильный порядок приоритетов', () {
       expect(ProtocolType.hysteria2.priority, 1);

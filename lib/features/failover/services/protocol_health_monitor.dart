@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:dio/dio.dart';
 import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/constants/failover_constants.dart';
 import 'package:fetu/core/network/heavy_traffic_probe.dart';
-import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/failover/models/protocol_health.dart';
+import 'package:fetu/features/failover/services/protocol_health_probes.dart';
 import 'package:meta/meta.dart';
 
 /// Инъектируемая проверка доступности туннеля (для тестов и мок-режима).
@@ -49,7 +47,7 @@ class ProtocolHealthMonitor {
         _healthProbeOverride = healthProbe,
         _heavyProbe = heavyProbe,
         _heavyTrafficProbe = heavyProbe == null ? HeavyTrafficProbe() : null,
-        _canaryProbe = canaryProbe ?? _defaultCanaryTcpProbe;
+        _canaryProbe = canaryProbe ?? ProtocolHealthProbes.canaryTcp;
 
   /// Интервал периодической проверки здоровья.
   final Duration checkInterval;
@@ -76,6 +74,7 @@ class ProtocolHealthMonitor {
   Timer? _monitorTimer;
   ServerNode? _monitoredNode;
   int? _canaryTcpPort;
+  ServerNode? _canaryTarget;
   bool _isChecking = false;
   bool _paused = false;
   int _generation = 0;
@@ -101,11 +100,16 @@ class ProtocolHealthMonitor {
   bool get isPaused => _paused;
 
   /// Запускает периодический мониторинг узла.
-  void startMonitoring(ServerNode node, {int? canaryTcpPort}) {
+  void startMonitoring(
+    ServerNode node, {
+    int? canaryTcpPort,
+    ServerNode? canaryTarget,
+  }) {
     stopMonitoring();
 
     _monitoredNode = node;
     _canaryTcpPort = canaryTcpPort;
+    _canaryTarget = canaryTarget;
     _paused = false;
     _currentHealth = ProtocolHealth.unknown;
     _recentProbes.clear();
@@ -115,8 +119,42 @@ class ProtocolHealthMonitor {
     _checksSinceHeavyProbe = heavyProbeEveryNChecks;
 
     _monitorTimer = Timer.periodic(checkInterval, (_) {
-      if (!_paused) unawaited(_checkHealth(node));
+      final current = _monitoredNode;
+      if (!_paused && current != null) unawaited(_checkHealth(current));
     });
+  }
+
+  /// Готовит сессию мониторинга, запуская таймер только при [startTimer].
+  void prepareSession(
+    ServerNode node, {
+    int? canaryTcpPort,
+    ServerNode? canaryTarget,
+    required bool startTimer,
+  }) {
+    if (startTimer) {
+      startMonitoring(
+        node,
+        canaryTcpPort: canaryTcpPort,
+        canaryTarget: canaryTarget,
+      );
+      return;
+    }
+    reset();
+    _monitoredNode = node;
+    _canaryTcpPort = canaryTcpPort;
+    _canaryTarget = canaryTarget;
+  }
+
+  /// Запускает отложенный таймер для уже подготовленного узла.
+  void activateTimer(ServerNode node) => startMonitoring(
+        node,
+        canaryTcpPort: _canaryTcpPort,
+        canaryTarget: _canaryTarget,
+      );
+
+  /// Обновляет активный узел без перезапуска таймера после failover-переключения.
+  void updateMonitoredNode(ServerNode node) {
+    _monitoredNode = node;
   }
 
   /// Ставит периодические проверки на паузу при потере физической сети (`none`).
@@ -139,7 +177,8 @@ class ProtocolHealthMonitor {
     _currentHealth = ProtocolHealth.unknown;
     if (node == null || _monitorTimer != null) return;
     _monitorTimer = Timer.periodic(checkInterval, (_) {
-      if (!_paused) unawaited(_checkHealth(node));
+      final current = _monitoredNode;
+      if (!_paused && current != null) unawaited(_checkHealth(current));
     });
   }
 
@@ -148,6 +187,7 @@ class ProtocolHealthMonitor {
     _generation++;
     _paused = false;
     _monitoredNode = null;
+    _canaryTarget = null;
     _monitorTimer?.cancel();
     _monitorTimer = null;
   }
@@ -209,7 +249,7 @@ class ProtocolHealthMonitor {
           for (final raw in DiagnosticsConstants.connectivityProbeUrls)
             Uri.parse(raw),
         ];
-    return (ok: await _defaultMultiUrlProbe(urls), heavy: false);
+    return (ok: await ProtocolHealthProbes.multiUrl(urls), heavy: false);
   }
 
   /// Пора ли делать тяжёлую пробу вместо лёгкой.
@@ -258,59 +298,22 @@ class ProtocolHealthMonitor {
     return false;
   }
 
-  /// Проверяет сквозную доступность по гонке независимых URL (правило 3).
-  static Future<bool> _defaultMultiUrlProbe(List<Uri> urls) {
-    if (urls.isEmpty) return Future<bool>.value(false);
-    final completer = Completer<bool>();
-    var remaining = urls.length;
-    for (final url in urls) {
-      unawaited(
-        _probeSingleUrl(url)
-            .then((ok) {
-              if (ok && !completer.isCompleted) completer.complete(true);
-            })
-            .catchError((Object _) {})
-            .whenComplete(() {
-              remaining--;
-              if (remaining == 0 && !completer.isCompleted) {
-                completer.complete(false);
-              }
-            }),
-      );
-    }
-    return completer.future;
-  }
-
-  static Future<bool> _probeSingleUrl(Uri url) async {
-    try {
-      final response = await HttpConnectionPool.instance.client.getUri<void>(
-        url,
-        options: Options(
-          connectTimeout: DiagnosticsConstants.realDelayTimeout,
-          receiveTimeout: DiagnosticsConstants.realDelayTimeout,
-          sendTimeout: DiagnosticsConstants.realDelayTimeout,
-          persistentConnection: false,
-          headers: const {'Connection': 'close'},
-          validateStatus: (status) => status == 204 || status == 200,
-        ),
-      );
-      return response.statusCode == 204 || response.statusCode == 200;
-    } on DioException {
-      return false;
-    }
-  }
-
   /// Canary TCP-проверка: доступен ли узел по TCP в обход TUN, когда UDP деградирует.
-  Future<bool> checkCanaryTcp(ServerNode node, {int? tcpPort}) async {
+  Future<bool> checkCanaryTcp(
+    ServerNode node, {
+    int? tcpPort,
+    ServerNode? canaryTarget,
+  }) async {
     try {
-      final port = _resolveCanaryPort(node, tcpPort);
+      final probeNode = canaryTarget ?? _canaryTarget ?? node;
+      final port = _resolveCanaryPort(probeNode, tcpPort);
       final bypass = _bypassTcpProbe;
-      if (bypass != null && node.address.isNotEmpty && port > 0) {
+      if (bypass != null && probeNode.address.isNotEmpty && port > 0) {
         final nativeResult =
-            await bypass(node, port, FailoverConstants.bypassProbeTimeout);
+            await bypass(probeNode, port, FailoverConstants.bypassProbeTimeout);
         if (nativeResult != null) return nativeResult;
       }
-      return await _canaryProbe(node, port);
+      return await _canaryProbe(probeNode, port);
     } catch (_) {
       return false;
     }
@@ -320,13 +323,29 @@ class ProtocolHealthMonitor {
   ///
   /// В отличие от [checkCanaryTcp] не подменяет нативный обход сокетом
   /// внутри туннеля: `null` означает «обход недоступен, вывода нет».
-  Future<bool?> checkNodeBypassTcp(ServerNode node, {int? tcpPort}) async {
+  Future<bool?> checkNodeBypassTcp(
+    ServerNode node, {
+    int? tcpPort,
+    ServerNode? target,
+  }) async {
     final bypass = _bypassTcpProbe;
     if (bypass == null) return null;
-    final port = _resolveCanaryPort(node, tcpPort);
-    if (node.address.isEmpty || port <= 0) return null;
+    final probeNode =
+        target ?? (!node.protocol.isTcp ? _canaryTarget : null) ?? node;
+    final port = tcpPort ??
+        (probeNode.protocol.isTcp
+            ? ((probeNode.config['port'] as int?) ??
+                (probeNode.config['server_port'] as int?) ??
+                _canaryTcpPort)
+            : _canaryTcpPort) ??
+        _resolveCanaryPort(probeNode, null);
+    if (probeNode.address.isEmpty || port <= 0) return null;
     try {
-      return await bypass(node, port, FailoverConstants.bypassProbeTimeout);
+      return await bypass(
+        probeNode,
+        port,
+        FailoverConstants.bypassProbeTimeout,
+      );
     } catch (_) {
       return null;
     }
@@ -354,23 +373,6 @@ class ProtocolHealthMonitor {
       (node.config['port'] as int?) ??
       (node.config['server_port'] as int?) ??
       443;
-
-  static Future<bool> _defaultCanaryTcpProbe(ServerNode node, int port) async {
-    if (node.address.isEmpty || port <= 0) return false;
-    Socket? socket;
-    try {
-      socket = await Socket.connect(
-        node.address,
-        port,
-        timeout: FailoverConstants.bypassProbeTimeout,
-      );
-      return true;
-    } catch (_) {
-      return false;
-    } finally {
-      socket?.destroy();
-    }
-  }
 
   /// Передаёт сообщение об ошибке ядра и обновляет здоровье при совпадении.
   ///

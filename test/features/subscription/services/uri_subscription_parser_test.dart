@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/singbox_config_generator.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
+import 'package:fetu/features/subscription/services/uri_node_merger.dart';
 import 'package:fetu/features/subscription/services/uri_subscription_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -343,15 +344,263 @@ void main() {
       );
     });
 
-    test('не объединяет одноимённые узлы на разных адресах', () {
+    test('объединяет XHTTP и TCP одного Reality в два канала', () {
+      const uuid = '11111111-1111-1111-1111-111111111111';
+      final name = Uri.encodeComponent('🇩🇪 Germany');
+      final xhttpName = Uri.encodeComponent('🇩🇪 Germany XHTTP');
+      final xhttp = 'vless://$uuid@node-a.example:443'
+          '?type=xhttp&security=reality&pbk=test&sni=tls-a.example#$xhttpName';
+      final tcp = 'vless://$uuid@node-a.example:8443'
+          '?type=raw&security=reality&pbk=test&sni=tls-a.example#$name';
+
+      final sub = UriSubscriptionParser.tryParse('$xhttp\n$tcp');
+      expect(sub, isNotNull);
+      expect(sub!.nodes, hasLength(1));
+
+      final node = sub.nodes.single;
+      expect(node.name, '🇩🇪 Germany');
+      expect(
+        node.channels.map((channel) => channel.key),
+        unorderedEquals(['vlessReality:xhttp', 'vlessReality:tcp']),
+      );
+
+      final xhttpNode = node.toServerNode(channelKey: 'vlessReality:xhttp');
+      expect(xhttpNode.channelKey, 'vlessReality:xhttp');
+      expect(xhttpNode.config['transport'], 'xhttp');
+
+      final tcpNode = node.toServerNode(channelKey: 'vlessReality:tcp');
+      expect(tcpNode.channelKey, 'vlessReality:tcp');
+      expect(tcpNode.config.containsKey('transport'), isFalse);
+
+      final preferred = node.toProtocolCandidates(
+        preferredChannelKey: 'vlessReality:xhttp',
+      );
+      expect(preferred.first.effectiveChannelKey, 'vlessReality:xhttp');
+    });
+
+    test('сливает каналы, сохраняя значимые слова имени', () {
+      const uuid = '11111111-1111-1111-1111-111111111111';
+      String vless(String host, int port, String type, String name) {
+        final encoded = Uri.encodeComponent(name);
+        return 'vless://$uuid@$host:$port'
+            '?type=$type&security=reality&pbk=test&sni=tls-a.example#$encoded';
+      }
+
+      final romania = UriSubscriptionParser.tryParse(
+        [
+          vless('node-a.example', 443, 'xhttp', '🇷🇴 Romania Fast XHTTP'),
+          vless('node-a.example', 8443, 'raw', '🇷🇴 Romania Fast'),
+        ].join('\n'),
+      )!;
+      expect(romania.nodes, hasLength(1));
+      expect(romania.nodes.single.name, '🇷🇴 Romania Fast');
+      expect(romania.nodes.single.channels, hasLength(2));
+
+      final lithuania = UriSubscriptionParser.tryParse(
+        [
+          vless('node-b.example', 443, 'xhttp', '🇱🇹 Lithuania XHTTP via SE'),
+          vless('node-b.example', 8443, 'raw', '🇱🇹 Lithuania via SE'),
+        ].join('\n'),
+      )!;
+      expect(lithuania.nodes, hasLength(1));
+      expect(lithuania.nodes.single.name, '🇱🇹 Lithuania via SE');
+      expect(lithuania.nodes.single.channels, hasLength(2));
+    });
+
+    test('объединяет скобочные и составные пометки протокола на одном адресе',
+        () {
+      const uuid = '11111111-1111-1111-1111-111111111111';
+      String vless(int port, String query, String name) =>
+          'vless://$uuid@node-a.example:$port?$query'
+          '#${Uri.encodeComponent(name)}';
+
+      final sub = UriSubscriptionParser.tryParse(
+        [
+          vless(
+            443,
+            'type=xhttp&security=reality&pbk=test',
+            '🇩🇪 Germany [XHTTP]',
+          ),
+          vless(
+            8443,
+            'type=raw&security=reality&pbk=test',
+            '🇩🇪 Germany (VLESS + Reality XTLS Vision)',
+          ),
+          'hy2://pw@node-a.example:443#${Uri.encodeComponent('🇩🇪 Germany [HY2]')}',
+        ].join('\n'),
+      )!;
+      expect(sub.nodes, hasLength(1));
+      expect(sub.nodes.single.name, '🇩🇪 Germany');
+      expect(
+        sub.nodes.single.channels.map((c) => c.key),
+        unorderedEquals(
+          ['hysteria2', 'vlessReality:xhttp', 'vlessReality:tcp'],
+        ),
+      );
+    });
+
+    test('не сливает узлы, если от имени остались только метки канала', () {
+      const uuid = '11111111-1111-1111-1111-111111111111';
+      const xhttp = 'vless://$uuid@node-a.example:443'
+          '?type=xhttp&security=reality&pbk=test#XHTTP';
+      const tcp = 'vless://$uuid@node-a.example:8443'
+          '?type=raw&security=reality&pbk=test#TCP';
+
+      final nodes = UriSubscriptionParser.tryParse('$xhttp\n$tcp')!.nodes;
+      expect(nodes, hasLength(2));
+      expect(nodes.map((node) => node.name), ['XHTTP', 'TCP']);
+    });
+
+    test(
+        'склеивает одноимённые каналы на разных доменах при маркере и хранит хост канала',
+        () {
       final name = Uri.encodeComponent('🇨🇦 Узел А');
       final realityName = Uri.encodeComponent('🇨🇦 Узел А • REALITY');
       final hy2 = 'hy2://test@node-a.example:8443#$name';
       final vless = 'vless://11111111-1111-1111-1111-111111111111'
           '@node-b.example:443?security=reality&pbk=test#$realityName';
       final nodes = UriSubscriptionParser.tryParse('$hy2\n$vless')!.nodes;
+      expect(nodes, hasLength(1));
+      final node = nodes.single;
+      expect(node.name, '🇨🇦 Узел А');
+      expect(node.ownsAddress('node-a.example'), isTrue);
+      expect(node.ownsAddress('node-b.example'), isTrue);
+      expect(
+        node.toServerNode(channelKey: 'hysteria2').address,
+        'node-a.example',
+      );
+      expect(
+        node.toServerNode(channelKey: 'vlessReality:tcp').address,
+        'node-b.example',
+      );
+    });
+
+    test('не склеивает разные IP с одинаковым именем без маркера или с #1/#2',
+        () {
+      final a = Uri.encodeComponent('🇨🇦 Узел А');
+      final n1 = Uri.encodeComponent('🇩🇪 Германия #1 • XHTTP');
+      final n2 = Uri.encodeComponent('🇩🇪 Германия #2 • HY2');
+      final raw = [
+        'hy2://test@192.0.2.1:8443#$a',
+        'vless://11111111-1111-1111-1111-111111111111@192.0.2.2:443?security=reality&pbk=test#$a',
+        'vless://11111111-1111-1111-1111-111111111111@192.0.2.3:443?type=xhttp&security=reality&pbk=test#$n1',
+        'hy2://test@192.0.2.4:8443#$n2',
+      ].join('\n');
+      final nodes = UriSubscriptionParser.tryParse(raw)!.nodes;
+      expect(nodes, hasLength(4));
+    });
+
+    test('склеивает разные протоколы на одном IP даже с #1/#2 и разными тегами',
+        () {
+      const uuid = '11111111-1111-1111-1111-111111111111';
+      final l1 = Uri.encodeComponent('Литва #1');
+      final l2 = Uri.encodeComponent('Литва #2');
+      final raw = [
+        'vless://$uuid@198.51.100.10:443?security=reality&pbk=test#$l1',
+        'hy2://pass@198.51.100.10:8443?sni=lt.example.com#$l2',
+      ].join('\n');
+      final nodes = UriSubscriptionParser.tryParse(raw)!.nodes;
+      expect(nodes, hasLength(1));
+      final node = nodes.single;
+      expect(node.name, 'Литва');
+      expect(node.country, 'LT');
+      expect(
+        node.channels.map((c) => c.key),
+        ['hysteria2', 'vlessReality:tcp'],
+      );
+    });
+
+    test('не склеивает два канала одного channelKey на общем CDN IP', () {
+      const uuid1 = '11111111-1111-1111-1111-111111111111';
+      const uuid2 = '22222222-2222-2222-2222-222222222222';
+      final raw = [
+        'vless://$uuid1@104.21.10.20:443?type=ws&path=/a#Worker%20A',
+        'vless://$uuid2@104.21.10.20:8443?type=ws&path=/b#Worker%20B',
+      ].join('\n');
+      final nodes = UriSubscriptionParser.tryParse(raw)!.nodes;
       expect(nodes, hasLength(2));
-      expect(nodes.last.name, '🇨🇦 Узел А • REALITY');
+    });
+
+    test(
+      'не склеивает разные имена на одном Cloudflare IP или dynamic DNS без маркера',
+      () {
+        const uuid1 = '11111111-1111-1111-1111-111111111111';
+        const uuid2 = '22222222-2222-2222-2222-222222222222';
+        final cdn = [
+          'vless://$uuid1@104.21.10.20:443?type=ws#Worker%20A',
+          'vless://$uuid2@104.21.10.20:8443?type=xhttp#Worker%20B',
+          'vless://$uuid1@us1.duckdns.org:443?security=reality&pbk=t#Node',
+          'hy2://pw@us2.duckdns.org:8443#Node',
+        ].join('\n');
+        final nodes = UriSubscriptionParser.tryParse(cdn)!.nodes;
+        expect(nodes, hasLength(4));
+      },
+    );
+
+    test(
+        'сохраняет внутренние дефисы и запятые в имени при удалении тега канала',
+        () {
+      const uuid = '11111111-1111-1111-1111-111111111111';
+      final a = Uri.encodeComponent('Frankfurt-01, DE • XHTTP');
+      final b = Uri.encodeComponent('Frankfurt-01, DE (TCP)');
+      final raw = [
+        'vless://$uuid@de.example.com:443?type=xhttp&security=reality&pbk=t#$a',
+        'vless://$uuid@de.example.com:8443?type=raw&security=reality&pbk=t#$b',
+      ].join('\n');
+      final nodes = UriSubscriptionParser.tryParse(raw)!.nodes;
+      expect(nodes, hasLength(1));
+      expect(nodes.single.name, 'Frankfurt-01, DE');
+    });
+  });
+
+  group('UriSubscriptionParser — конфлюэнтность при смешанных странах', () {
+    test('конфлюэнтно при 3 записях с общим id и [null, DE, FR]', () {
+      const host = 'edge.example.com';
+      final list = [
+        UriNodeMerger.buildSingleProtocolNode(
+          name: 'Edge Plain',
+          host: host,
+          type: 'hysteria2',
+          port: 443,
+          credentials: {'password': 'p1'},
+        ),
+        UriNodeMerger.buildSingleProtocolNode(
+          name: '🇩🇪 Edge',
+          host: host,
+          type: 'hysteria2',
+          port: 443,
+          credentials: {'password': 'p2'},
+        ),
+        UriNodeMerger.buildSingleProtocolNode(
+          name: '🇫🇷 Edge',
+          host: host,
+          type: 'hysteria2',
+          port: 443,
+          credentials: {'password': 'p3'},
+        ),
+      ];
+      String keyOf(List<SubscriptionNode> nodes) {
+        final s = [
+          for (final n in nodes) '${n.id}:${n.country ?? "?"}:${n.name}',
+        ]..sort();
+        return s.join('|');
+      }
+
+      final permutations = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+      ];
+      final results = {
+        for (final p in permutations)
+          keyOf(
+            UriNodeMerger.mergeByIdentity([list[p[0]], list[p[1]], list[p[2]]]),
+          ),
+      };
+      expect(results, hasLength(1));
     });
   });
 

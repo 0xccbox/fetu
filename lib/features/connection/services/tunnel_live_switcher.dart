@@ -42,7 +42,7 @@ class TunnelLiveSwitcher {
   const TunnelLiveSwitcher();
 
   /// Собирает упорядоченный список каналов: [node] первым, затем резервные
-  /// без повторов (одинаковые узел и протокол).
+  /// без повторов (одинаковые узел и канал: протокол + транспорт).
   static List<ServerNode> mergeCandidates(
     ServerNode node,
     List<ServerNode> fallbackNodes,
@@ -50,7 +50,8 @@ class TunnelLiveSwitcher {
       List<ServerNode>.unmodifiable([
         node,
         for (final fallback in fallbackNodes)
-          if (!(fallback.id == node.id && fallback.protocol == node.protocol))
+          if (!(fallback.id == node.id &&
+              fallback.effectiveChannelKey == node.effectiveChannelKey))
             fallback,
       ]);
 
@@ -120,13 +121,17 @@ class TunnelLiveSwitcher {
     }
   }
 
-  /// Переключает протокол активного узла; null — автоматический порядок.
+  /// Переключает канал активного узла; null — автоматический порядок.
+  ///
+  /// [channelKey] — точный канал (протокол + транспорт); без него выбирается
+  /// первый канал запрошенного протокола.
   ///
   /// Throws: [LiveSwitchFailure] если переключение не удалось.
   Future<LiveSwitchResult> switchProtocol({
     required VpnMethodChannel? channel,
     required bool isMock,
     required ProtocolType? protocol,
+    String? channelKey,
     required ServerNode current,
     required List<ServerNode> candidates,
     required ServerNode? currentRelay,
@@ -139,6 +144,7 @@ class TunnelLiveSwitcher {
   }) async {
     final target = _resolveTarget(
       protocol: protocol,
+      channelKey: channelKey,
       candidates: candidates,
     );
     if (target == null) {
@@ -151,7 +157,7 @@ class TunnelLiveSwitcher {
       target,
       for (final candidate in candidates)
         if (!(candidate.id == target.id &&
-            candidate.protocol == target.protocol))
+            candidate.effectiveChannelKey == target.effectiveChannelKey))
           candidate,
     ]);
     if (isMock || channel == null) {
@@ -230,18 +236,28 @@ class TunnelLiveSwitcher {
   /// Совпадают ли узлы по каналу, адресу и параметрам подключения.
   static bool _isSameTunnel(ServerNode a, ServerNode b) =>
       a.id == b.id &&
+      a.effectiveChannelKey == b.effectiveChannelKey &&
       a.protocol == b.protocol &&
       a.address == b.address &&
       jsonEncode(a.config) == jsonEncode(b.config);
 
-  /// Выбирает протокол по явному запросу или порядку провайдера.
+  /// Выбирает точный канал по ключу, иначе протокол, иначе порядок провайдера.
   static ServerNode? _resolveTarget({
     required ProtocolType? protocol,
+    String? channelKey,
     required List<ServerNode> candidates,
   }) {
     final supported =
         candidates.where(TunnelConfigComposer.canGenerate).toList();
     if (supported.isEmpty) return null;
+
+    final wantedKey = channelKey?.trim();
+    if (wantedKey != null && wantedKey.isNotEmpty) {
+      for (final candidate in supported) {
+        if (candidate.effectiveChannelKey == wantedKey) return candidate;
+      }
+      return null;
+    }
 
     if (protocol != null) {
       for (final candidate in supported) {
@@ -316,8 +332,11 @@ class TunnelLiveSwitcher {
     final target = currentNode == null
         ? updatedNode
         : candidates.firstWhere(
-            (c) => c.protocol == currentNode.protocol,
-            orElse: () => updatedNode,
+            (c) => c.effectiveChannelKey == currentNode.effectiveChannelKey,
+            orElse: () => candidates.firstWhere(
+              (c) => c.protocol == currentNode.protocol,
+              orElse: () => updatedNode,
+            ),
           );
     final nextRelay = _matchRelay(currentRelay, updatedRelays);
     config.sync(target: target);
@@ -408,6 +427,12 @@ class TunnelLiveSwitcher {
   ) {
     if (updatedRelays.isEmpty) return null;
     if (current != null) {
+      for (final relay in updatedRelays) {
+        if (relay.id == current.id &&
+            relay.effectiveChannelKey == current.effectiveChannelKey) {
+          return relay;
+        }
+      }
       for (final relay in updatedRelays) {
         if (relay.id == current.id && relay.protocol == current.protocol) {
           return relay;

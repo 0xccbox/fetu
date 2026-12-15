@@ -67,7 +67,7 @@ class HomeProviderSection extends StatelessWidget {
         c.currentNodeOrigin,
         c.isCurrentNodeSmart,
         c.currentSmartReason,
-        c.currentNode?.protocol,
+        c.currentNode?.effectiveChannelKey,
       ),
     );
     final isAdvancedMode = context.select(
@@ -174,9 +174,14 @@ class HomeProviderSection extends StatelessWidget {
           mode: isAdvancedMode
               ? UiExperienceMode.advanced
               : UiExperienceMode.simple,
-          protocolForNode: selection.protocolForNode,
-          actualProtocolForNode: selection.actualProtocolForNode,
-          onProtocolSelected: canChoose ? selection.chooseProtocol : null,
+          channelForNode: selection.channelForNode,
+          // [current] уже найден один раз за сборку секции: не пересобираем
+          // список всех узлов на каждую строку списка серверов.
+          actualChannelForNode: (node) =>
+              current != null && identical(current, node)
+                  ? selection.channelForRunning(node)
+                  : null,
+          onChannelSelected: canChoose ? selection.chooseProtocol : null,
           busyNodeId: (isSmartActive || manualSwitchNode != null)
               ? null
               : context.read<ConnectionController>().switchingNodeId,

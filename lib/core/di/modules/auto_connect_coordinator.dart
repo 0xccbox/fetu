@@ -81,16 +81,17 @@ class AutoConnectCoordinator {
         'trigger=$reason',
       );
       final (source, node) = target;
-      final savedPref = _protocolPreferences.preferenceFor(node.id);
-      final validPref =
-          savedPref != null && node.supportedProtocolTypes.contains(savedPref)
-              ? savedPref
-              : null;
-      final preferred = validPref ??
+      final channel = node.resolveChannelPreference(
+        _protocolPreferences.channelPreferenceFor(node.id),
+      );
+      final preferred = channel?.protocol ??
           await _servers.autoProtocolFor(node, subscription: source);
       if (_isTunnelBusyOrActive()) return;
 
-      final candidates = node.toProtocolCandidates(preferred: preferred);
+      final candidates = node.toProtocolCandidates(
+        preferred: preferred,
+        preferredChannelKey: channel?.key,
+      );
       final primary =
           candidates.isNotEmpty ? candidates.first : node.toServerNode();
       final relays = HomeSmartSelection.relaysFor(source, node);

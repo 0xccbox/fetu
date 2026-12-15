@@ -1,168 +1,184 @@
-/// Группировка и слияние одноимённых URI-узлов с разными протоколами.
+/// Дедупликация, нормализация имён и группировка серверов из URI-подписок.
 ///
-/// Выделен из [UriSubscriptionParser] для соблюдения SRP и лимита строк (AGENTS.md #1).
+/// Склеивает разные каналы одного физического сервера (на одном IP/хосте
+/// с одинаковым корнем имени, а также на разных хостах при совпадении имени,
+/// страны и явного маркера канала), сохраняя собственный `address` канала.
 library;
 
 import '../models/node_domain_entry.dart';
 import '../models/node_protocol.dart';
 import '../models/subscription_node.dart';
+import 'uri_node_merge_graph.dart';
+import 'uri_node_name_normalizer.dart';
 
-/// Утилиты нормализации имён и объединения протоколов одного сервера.
+/// Инструменты группировки и идентификации URI-узлов.
 class UriNodeMerger {
   const UriNodeMerger._();
 
-  /// Убирает суффиксы протоколов (` • TCP`, ` • UDP`) из имени узла.
-  static String cleanNodeName(String name) {
-    var cleaned = name.trim();
-    for (final suffix in const [' • TCP', ' • tcp', ' • UDP', ' • udp']) {
-      if (cleaned.endsWith(suffix)) {
-        cleaned = cleaned.substring(0, cleaned.length - suffix.length).trim();
-      }
-    }
-    return cleaned;
-  }
+  /// Приводит имя одиночного узла к аккуратному виду.
+  static String cleanNodeName(String name) =>
+      UriNodeNameNormalizer.cleanNodeName(name);
 
-  // Reality убирается только при группировке: самостоятельный узел
-  // сохраняет исходное название провайдера.
-  static String _groupName(String name) => cleanNodeName(name)
-      .replaceFirst(RegExp(r' • (?:vless )?reality$', caseSensitive: false), '')
-      .trim();
-
-  /// Ключ группировки узлов одного сервера с разными протоколами.
+  /// Ключ группировки в формате `host|cleanKey` (для отладки и совместимости).
   static String groupKey(SubscriptionNode node) {
-    final host = (node.primaryAddress ?? '').trim().toLowerCase();
-    final baseName = _groupName(node.name).toLowerCase();
-    return '$host|$baseName';
+    final host = _normalizedHost(node.primaryAddress);
+    final parsed = UriNodeNameNormalizer.analyze(
+      node.name,
+      country: node.country,
+    );
+    return parsed.key.isEmpty ? '$host|#${node.id}' : '$host|${parsed.key}';
   }
 
-  /// Объединяет [base] и [incoming] в один [SubscriptionNode] без дублей протоколов.
+  /// Добавляет недостающие протоколы [incoming] в [base], сохраняя их хост.
   ///
-  /// Итоговый id канонический: берётся у узла с более приоритетным
-  /// протоколом (при равенстве — лексикографически меньший), поэтому
-  /// склеенный узел получает одинаковый id при любом порядке строк
-  /// в подписке.
+  /// Если хост канала отличается от `base.primaryAddress`, он записывается в
+  /// [NodeProtocol.address].
   static SubscriptionNode merge(
     SubscriptionNode base,
     SubscriptionNode incoming,
   ) {
-    final seenTypes = {
-      for (final protocol in base.protocols)
-        protocol.protocolType ?? protocol.type,
-    };
-    final combined = [
-      ...base.protocols,
-      for (final protocol in incoming.protocols)
-        if (seenTypes.add(protocol.protocolType ?? protocol.type)) protocol,
-    ]..sort((a, b) => a.priority.compareTo(b.priority));
-    final cleanBaseName =
-        combined.length > 1 ? _groupName(base.name) : cleanNodeName(base.name);
+    final baseHost = _normalizedHost(base.primaryAddress);
+    final incomingHost = _nonEmptyTrimmed(incoming.primaryAddress);
+    final protocolsByKey = <String, NodeProtocol>{};
+    void putProtocol(NodeProtocol p, String? ownerHost) {
+      final explicitHost = _nonEmptyTrimmed(p.address);
+      final host = explicitHost ?? ownerHost;
+      final normalized = host != null && host.toLowerCase() != baseHost
+          ? p.copyWith(address: host)
+          : p;
+      final key = UriNodeMergeGraph.channelKeyOf(normalized);
+      final current = protocolsByKey[key];
+      if (current == null || normalized.priority < current.priority) {
+        protocolsByKey[key] = normalized;
+      }
+    }
+
+    for (final p in base.protocols) {
+      putProtocol(p, _nonEmptyTrimmed(base.primaryAddress));
+    }
+    for (final p in incoming.protocols) {
+      putProtocol(p, incomingHost);
+    }
+
+    final combined = protocolsByKey.values.toList()
+      ..sort((a, b) => a.priority.compareTo(b.priority));
+    final resolvedCountry = base.country ??
+        incoming.country ??
+        extractCountryCode(base.name) ??
+        extractCountryCode(incoming.name);
+    final cleanedBase = cleanNodeName(base.name);
+
     return SubscriptionNode(
       id: canonicalNodeId(base, incoming),
-      name: cleanBaseName.isEmpty ? base.name : cleanBaseName,
-      country: base.country ?? incoming.country,
+      name: cleanedBase.isEmpty ? base.name : cleanedBase,
+      country: resolvedCountry,
       city: base.city ?? incoming.city,
       domains: base.domains,
+      entries: base.entries.isNotEmpty ? base.entries : incoming.entries,
       protocols: List.unmodifiable(combined),
       badges: base.badges.isNotEmpty ? base.badges : incoming.badges,
       domainRotation: base.domainRotation,
+      loadPercent: base.loadPercent ?? incoming.loadPercent,
+      weight: base.weight ?? incoming.weight,
+      ipType: base.ipType ?? incoming.ipType,
     );
   }
 
   /// Детерминированный id пары узлов: не зависит от порядка слияния.
   static String canonicalNodeId(SubscriptionNode a, SubscriptionNode b) {
-    final pa = _minPriority(a);
-    final pb = _minPriority(b);
+    final pa = UriNodeMergeGraph.minPriority(a);
+    final pb = UriNodeMergeGraph.minPriority(b);
     if (pa != pb) return pa < pb ? a.id : b.id;
     return a.id.compareTo(b.id) <= 0 ? a.id : b.id;
   }
 
-  /// Собирает итоговый список узлов, объединяя одинаковые серверы.
-  ///
-  /// Узлы сливаются в компоненты связности по двум ключам: одинаковый
-  /// стабильный id (тот же host:port:type) и одинаковый `host + имя`.
-  /// Компоненты строятся через union-find до сборки узлов, поэтому
-  /// результат — число узлов, id, набор протоколов — не зависит от
-  /// порядка строк подписки (конфлюэнтность).
+  /// Объединяет каналы одного физического сервера без зависимости от порядка строк.
   static List<SubscriptionNode> mergeByIdentity(
     List<SubscriptionNode> parsed,
   ) {
     if (parsed.length < 2) return List.of(parsed);
+    final graph = UriNodeMergeGraph.fromNodes(parsed)
+      ..mergeExactIds()
+      ..mergeSameHostByName()
+      ..mergeSameHostByStem()
+      ..mergeCrossHostVariants();
 
-    final parent = List<int>.generate(parsed.length, (i) => i);
-    int find(int i) {
-      while (parent[i] != i) {
-        parent[i] = parent[parent[i]];
-        i = parent[i];
-      }
-      return i;
-    }
-
-    void union(int a, int b) {
-      final ra = find(a);
-      final rb = find(b);
-      if (ra != rb) parent[ra] = rb;
-    }
-
-    final byId = <String, int>{};
-    final byGroup = <String, int>{};
-    for (var i = 0; i < parsed.length; i++) {
-      final node = parsed[i];
-      final idIndex = byId[node.id];
-      if (idIndex == null) {
-        byId[node.id] = i;
-      } else {
-        union(idIndex, i);
-      }
-      final groupIndex = byGroup[groupKey(node)];
-      if (groupIndex == null) {
-        byGroup[groupKey(node)] = i;
-      } else {
-        union(groupIndex, i);
-      }
-    }
-
-    // Компоненты в порядке первого появления — порядок списка стабилен.
-    final membersByRoot = <int, List<int>>{};
-    final rootOrder = <int>[];
-    for (var i = 0; i < parsed.length; i++) {
-      final root = find(i);
-      if (membersByRoot.containsKey(root)) {
-        membersByRoot[root]!.add(i);
-      } else {
-        membersByRoot[root] = [i];
-        rootOrder.add(root);
-      }
-    }
-
+    final groups = graph.collectComponents();
     return List.unmodifiable([
-      for (final root in rootOrder)
-        _mergeComponent(
-          [for (final i in membersByRoot[root]!) parsed[i]],
-        ),
+      for (final members in groups) _mergeComponent(members),
     ]);
   }
 
-  /// Сводит компонент к одному узлу, попарно применяя [merge].
   static SubscriptionNode _mergeComponent(List<SubscriptionNode> members) {
-    var node = members.first;
-    for (final member in members.skip(1)) {
-      node = merge(node, member);
+    if (members.length == 1) return members.single;
+    final ordered = List.of(members)
+      ..sort((a, b) {
+        final byPriority = UriNodeMergeGraph.minPriority(a)
+            .compareTo(UriNodeMergeGraph.minPriority(b));
+        if (byPriority != 0) return byPriority;
+        final byId = a.id.compareTo(b.id);
+        if (byId != 0) return byId;
+        final ca = UriNodeNameNormalizer.analyze(a.name).clean;
+        final cb = UriNodeNameNormalizer.analyze(b.name).clean;
+        final byClean = ca.compareTo(cb);
+        return byClean != 0 ? byClean : a.name.compareTo(b.name);
+      });
+
+    var merged = ordered.first;
+    for (var i = 1; i < ordered.length; i++) {
+      merged = merge(merged, ordered[i]);
     }
-    return node;
+    final displayName = _pickDisplayName(ordered);
+    if (displayName == merged.name) return merged;
+    return SubscriptionNode(
+      id: merged.id,
+      name: displayName,
+      country: merged.country,
+      city: merged.city,
+      domains: merged.domains,
+      entries: merged.entries,
+      protocols: merged.protocols,
+      badges: merged.badges,
+      domainRotation: merged.domainRotation,
+      loadPercent: merged.loadPercent,
+      weight: merged.weight,
+      ipType: merged.ipType,
+    );
   }
 
-  static int _minPriority(SubscriptionNode node) => node.protocols.fold(
-        1 << 30,
-        (min, protocol) => protocol.priority < min ? protocol.priority : min,
-      );
+  static String _pickDisplayName(List<SubscriptionNode> ordered) {
+    final analyses = [
+      for (final node in ordered)
+        UriNodeNameNormalizer.analyze(node.name, country: node.country),
+    ];
+    final nonEmptyKeys = {
+      for (final a in analyses)
+        if (a.key.isNotEmpty) a.key,
+    };
+    final nonEmptyStems = {
+      for (final a in analyses)
+        if (a.stemKey.isNotEmpty) a.stemKey,
+    };
+    if (nonEmptyStems.length == 1 && nonEmptyKeys.length > 1) {
+      for (final a in analyses) {
+        if (a.stemDisplay.isNotEmpty) return a.stemDisplay;
+      }
+    }
+    for (final a in analyses) {
+      if (a.clean.isNotEmpty) return a.clean;
+    }
+    return cleanNodeName(ordered.first.name);
+  }
 
-  /// Строит узел с одним протоколом и автоопределением кода страны по флагу.
-  ///
-  /// Идентификатор узла — стабильный `'$type-<hash>'` от `host:port`:
-  /// он не зависит от позиции строки в подписке и переживает обновления
-  /// (идентичность узла для `NodeLookup`, памяти серверов и закрепления
-  /// протокола). Адрес не попадает в id открытым текстом: id сохраняется
-  /// в обычном хранилище через preference (AGENTS.md, правило 16).
+  static String? _nonEmptyTrimmed(String? raw) {
+    final trimmed = raw?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+
+  static String _normalizedHost(String? raw) =>
+      (raw ?? '').trim().toLowerCase();
+
+  /// Строит узел подписки с одним протоколом и стабильным id.
   static SubscriptionNode buildSingleProtocolNode({
     required String name,
     required String host,
@@ -197,20 +213,12 @@ class UriNodeMerger {
     );
   }
 
-  /// Стабильный идентификатор URI-узла: `type` + 10 hex-символов
-  /// FNV-1a-хеша от `host:port`.
-  ///
-  /// Один и тот же сервер (host, порт, протокол) получает одинаковый id
-  /// при любом порядке строк подписки; смена учётных данных id не меняет.
+  /// Детерминированный id узла на основе `host:port:type` (FNV-1a).
   static String stableNodeId({
     required String host,
     required int port,
     required String type,
   }) {
-    // int на Dart VM — знаковый 64-битный с заворачиванием, поэтому
-    // умножение не переполняется. Обрезка до 48 бит гарантирует
-    // неотрицательное значение (toUnsigned(64) на VM знак не убирает),
-    // id всегда содержит ровно 10 hex-цифр без «минуса».
     var hash = 0xcbf29ce484222325;
     for (final code in '$host:$port'.codeUnits) {
       hash ^= code;
@@ -220,28 +228,13 @@ class UriNodeMerger {
         '${hash.toUnsigned(48).toRadixString(16).padLeft(12, '0').substring(0, 10)}';
   }
 
-  /// Извлекает двухбуквенный код страны из эмодзи-флага в названии.
-  static String? extractCountryCode(String name) {
-    final runes = name.runes.toList();
-    for (var i = 0; i + 1 < runes.length; i++) {
-      final first = runes[i];
-      final second = runes[i + 1];
-      if (_isRegionalIndicator(first) && _isRegionalIndicator(second)) {
-        final a = String.fromCharCode(0x41 + (first - 0x1F1E6));
-        final b = String.fromCharCode(0x41 + (second - 0x1F1E6));
-        return '$a$b';
-      }
-    }
-    return null;
-  }
-
-  static bool _isRegionalIndicator(int rune) =>
-      rune >= 0x1F1E6 && rune <= 0x1F1FF;
+  /// Извлекает двухбуквенный ISO-код страны из эмодзи-флага или названия.
+  static String? extractCountryCode(String name) =>
+      UriNodeNameNormalizer.extractCountryCode(name);
 
   /// Определяет тип записи адреса (IP или домен).
-  static NodeDomainType domainEntryType(String host) {
-    final isIpv4 = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host);
-    final isIpv6 = host.contains(':');
-    return (isIpv4 || isIpv6) ? NodeDomainType.ip : NodeDomainType.domain;
-  }
+  static NodeDomainType domainEntryType(String host) =>
+      UriNodeNameNormalizer.isIpAddress(host)
+          ? NodeDomainType.ip
+          : NodeDomainType.domain;
 }

@@ -84,7 +84,7 @@ void registerTunnelServices() {
                   null,
           // Простой режим: вместо названия протокола — человеческое описание.
           mode: sl<SettingsController>().mode,
-          availableProtocols: service.availableProtocols,
+          availableChannels: service.availableChannels,
         ),
         // Верификация реального трафика до показа «Подключено»: гонка нескольких
         // независимых endpoints (подписка + резервные), любой 204/200 = канал жив.
@@ -145,6 +145,7 @@ void registerTunnelServices() {
             .addListener(prefRefreshListener!);
       }
       failover.bindSwitchHandler(service.switchProtocol);
+      failover.bindChannelSwitchHandler(service.switchChannel);
       failover.bindRelaySwitchHandler(service.switchToBackupRelay);
       // «Тихая смерть сервера»: все каналы узла мертвы и подтверждены
       // канарейкой — честная ошибка вместо зелёного туннеля. Дальше
@@ -236,6 +237,7 @@ void registerTunnelServices() {
                   node,
                   node.protocol,
                   availableProtocols: service.availableProtocols,
+                  availableCandidates: service.availableChannels,
                   canaryTcpPort: service.canaryTcpPort,
                 ),
               );
@@ -382,13 +384,14 @@ void registerTunnelServices() {
         if (sl.isRegistered<FailoverOrchestrator>()) {
           final failover = sl<FailoverOrchestrator>();
           final sameSelection = failover.currentNode?.id == node.id &&
-              failover.currentProtocol == node.protocol;
+              failover.currentChannelKey == node.effectiveChannelKey;
           if (!failover.isFailoverInProgress && !sameSelection) {
             unawaited(
               failover.start(
                 node,
                 node.protocol,
                 availableProtocols: service.availableProtocols,
+                availableCandidates: service.availableChannels,
                 canaryTcpPort: service.canaryTcpPort,
               ),
             );

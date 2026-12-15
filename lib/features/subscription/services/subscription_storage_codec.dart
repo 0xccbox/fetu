@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
+import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import 'subscription_fetcher.dart';
 import 'subscription_parser.dart';
@@ -22,6 +23,7 @@ class StoredSubscriptionRecord {
     this.fallbackUrls = const <String>[],
     this.lastUpdatedAt,
     this.headerIntervalSeconds,
+    this.panelHeaders = const <String, String>{},
   });
 
   /// Основной URL обновления.
@@ -38,6 +40,9 @@ class StoredSubscriptionRecord {
 
   /// Интервал обновления из HTTP-заголовка (секунды), если задан.
   final int? headerIntervalSeconds;
+
+  /// Безопасные HTTP-заголовки панели (`profile-title`, `subscription-userinfo` и др.).
+  final Map<String, String> panelHeaders;
 }
 
 /// Утилиты хранения подписок, санитизации URL и маппинга ошибок.
@@ -70,6 +75,15 @@ class SubscriptionStorageCodec {
     final lastUpdatedAt =
         rawLastUpdated == null ? null : DateTime.tryParse(rawLastUpdated);
     final headerInterval = (record['header_interval_seconds'] as num?)?.toInt();
+    final rawHeaders = record['panel_headers'];
+    final panelHeaders = <String, String>{};
+    if (rawHeaders is Map) {
+      rawHeaders.forEach((k, v) {
+        if (k is String && v is String && k.isNotEmpty && v.isNotEmpty) {
+          panelHeaders[k] = v;
+        }
+      });
+    }
 
     return StoredSubscriptionRecord(
       url: url,
@@ -78,6 +92,7 @@ class SubscriptionStorageCodec {
       lastUpdatedAt: lastUpdatedAt,
       headerIntervalSeconds:
           headerInterval != null && headerInterval > 0 ? headerInterval : null,
+      panelHeaders: Map.unmodifiable(panelHeaders),
     );
   }
 
@@ -89,6 +104,7 @@ class SubscriptionStorageCodec {
     required String raw,
     DateTime? lastUpdatedAt,
     int? headerIntervalSeconds,
+    Map<String, String> panelHeaders = const <String, String>{},
     String key = SubscriptionConstants.storageKey,
   }) =>
       storage.write(
@@ -100,6 +116,7 @@ class SubscriptionStorageCodec {
             'last_updated_at': lastUpdatedAt.toIso8601String(),
           if (headerIntervalSeconds != null && headerIntervalSeconds > 0)
             'header_interval_seconds': headerIntervalSeconds,
+          if (panelHeaders.isNotEmpty) 'panel_headers': panelHeaders,
           'raw': raw,
         }),
       );
@@ -126,6 +143,57 @@ class SubscriptionStorageCodec {
       }
     }
     return List.unmodifiable(result);
+  }
+
+  /// Уникальные хосты из URL подписки и зеркал (в порядке приоритета).
+  static List<String> extractHosts(Iterable<String?> rawUrls) {
+    final seen = <String>{};
+    final hosts = <String>[];
+    for (final raw in rawUrls) {
+      if (raw == null || raw.isEmpty) continue;
+      final host = SubscriptionUrlPolicy.parse(raw)?.host;
+      if (host != null && host.isNotEmpty && seen.add(host)) {
+        hosts.add(host);
+      }
+    }
+    return List.unmodifiable(hosts);
+  }
+
+  /// Санитизирует URL подписки (срезает лишние пробелы/фрагменты).
+  static String sanitizeUpdateUrl(String raw) =>
+      VpnSubscriptionUrl.sanitizeUrl(raw);
+
+  /// Сохраняет загруженную подписку (или исходный payload панели).
+  static Future<void> saveSubscription(
+    KeyValueStorage storage, {
+    required Subscription subscription,
+    required String? url,
+    required List<String> fallbackUrls,
+    String? rawOverride,
+    DateTime? lastUpdatedAt,
+    int? headerIntervalSeconds,
+    Map<String, String> panelHeaders = const <String, String>{},
+    String key = SubscriptionConstants.storageKey,
+  }) =>
+      persistRecord(
+        storage,
+        key: key,
+        url: url,
+        fallbackUrls: fallbackUrls,
+        raw: rawOverride ?? jsonEncode(subscription.toJson()),
+        lastUpdatedAt: lastUpdatedAt,
+        headerIntervalSeconds: headerIntervalSeconds,
+        panelHeaders: panelHeaders,
+      );
+
+  /// Безопасно удаляет запись подписки из [storage].
+  static Future<void> deleteSafe(
+    KeyValueStorage? storage, {
+    String key = SubscriptionConstants.storageKey,
+  }) async {
+    try {
+      await storage?.delete(key: key);
+    } catch (_) {}
   }
 
   /// Мапит ошибку HTTP-загрузки в [SubscriptionError].

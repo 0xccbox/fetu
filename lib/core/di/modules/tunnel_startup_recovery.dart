@@ -50,6 +50,7 @@ class TunnelStartupRecovery {
           node,
           node.protocol,
           availableProtocols: _service.availableProtocols,
+          availableCandidates: _service.availableChannels,
           canaryTcpPort: _service.canaryTcpPort,
           startHealthTimer: false,
         );

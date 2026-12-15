@@ -10,6 +10,9 @@ import 'dart:isolate';
 import '../../../core/constants/subscription_constants.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
+import 'panel_json_subscription_parser.dart';
+import 'panel_yaml_subscription_parser.dart';
+import 'uri_parse_utils.dart';
 import 'uri_subscription_parser.dart';
 
 /// Классификация ошибки парсинга (для маппинга в UI-код).
@@ -64,17 +67,55 @@ class SubscriptionParser {
     }
 
     if (!raw.startsWith('{') && !raw.startsWith('[')) {
+      final yamlSubscription = PanelYamlSubscriptionParser.tryParse(raw);
+      if (yamlSubscription != null) {
+        return _requirePanelNodes(yamlSubscription);
+      }
       final uriSubscription = UriSubscriptionParser.tryParse(raw);
       if (uriSubscription != null) {
-        return uriSubscription;
+        return _validateNodeCaps(uriSubscription);
+      }
+      final decodedText = UriParseUtils.tryDecodeBase64Text(raw);
+      if (decodedText != null) {
+        final inner = decodedText.trim();
+        if (inner.startsWith('{') || inner.startsWith('[')) {
+          return _parseJsonText(inner);
+        }
+        final decodedYaml = PanelYamlSubscriptionParser.tryParse(inner);
+        if (decodedYaml != null) {
+          return _requirePanelNodes(decodedYaml);
+        }
       }
     }
 
+    return _parseJsonText(raw);
+  }
+
+  /// Определяет, является ли вход внешним форматом (URI, YAML, sing-box/Xray),
+  /// который нужно хранить в исходном виде вместе с `panel_headers`.
+  static bool isThirdPartyPayload(String rawJson) {
+    final raw = rawJson.trim();
+    if (!raw.startsWith('{')) return true;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return true;
+      return !(decoded.containsKey('version') && decoded.containsKey('nodes'));
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Subscription _parseJsonText(String raw) {
     final dynamic decoded;
     try {
       decoded = jsonDecode(raw);
     } on FormatException catch (e) {
       throw SubscriptionParseException('Некорректный JSON: ${e.message}');
+    }
+    if ((decoded is Map<String, dynamic> && !decoded.containsKey('nodes')) ||
+        decoded is List) {
+      final panel = PanelJsonSubscriptionParser.tryParseDecoded(decoded);
+      if (panel != null) return _requirePanelNodes(panel);
     }
     if (decoded is! Map<String, dynamic>) {
       throw const SubscriptionParseException('Ожидался JSON-объект');
@@ -82,6 +123,34 @@ class SubscriptionParser {
 
     final subscription = Subscription.fromJson(decoded);
     return _validate(subscription);
+  }
+
+  static Subscription _requirePanelNodes(Subscription panel) {
+    if (panel.nodes.isEmpty) {
+      throw const SubscriptionParseException(
+        'Нет доступных серверов',
+        SubscriptionParseErrorKind.noNodes,
+      );
+    }
+    return _validateNodeCaps(panel);
+  }
+
+  static Subscription _validateNodeCaps(Subscription subscription) {
+    if (subscription.nodes.length >
+        SubscriptionConstants.maxNodesPerSubscription) {
+      throw SubscriptionParseException(
+        'Слишком много узлов (${subscription.nodes.length} > '
+        '${SubscriptionConstants.maxNodesPerSubscription})',
+      );
+    }
+    for (final node in subscription.nodes) {
+      if (node.protocols.length > SubscriptionConstants.maxProtocolsPerNode) {
+        throw SubscriptionParseException(
+          'Слишком много протоколов у узла «${node.name}»',
+        );
+      }
+    }
+    return subscription;
   }
 
   /// Валидация бизнес-инвариантов подписки.

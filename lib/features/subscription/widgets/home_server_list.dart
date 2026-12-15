@@ -2,7 +2,7 @@ import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
-import '../../connection/models/server_node.dart' show ProtocolType;
+import '../../connection/models/node_channel.dart';
 import '../../settings/models/ui_experience_mode.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
@@ -15,11 +15,11 @@ import 'servers_empty_state.dart';
 import 'subscription_actions.dart' show subscriptionErrorMessage;
 import 'subscription_url_form.dart';
 
-/// Провайдер выбранного протокола узла (null — автоматический режим).
-typedef NodeProtocolPreference = ProtocolType? Function(SubscriptionNode node);
+/// Провайдер выбранного канала узла (null — автоматический режим).
+typedef NodeChannelPreference = NodeChannel? Function(SubscriptionNode node);
 
-/// Провайдер фактического протокола узла (null — узел не активен).
-typedef NodeActualProtocol = ProtocolType? Function(SubscriptionNode node);
+/// Провайдер фактического канала узла (null — узел не активен).
+typedef NodeActualChannel = NodeChannel? Function(SubscriptionNode node);
 
 /// Текст статуса обновления подписки для заголовка списка.
 ///
@@ -37,10 +37,10 @@ String? subscriptionUpdateStatusMessage(
         subscriptionErrorMessage(l10n, error),
     };
 
-/// Сохраняет выбор протокола для узла.
-typedef NodeProtocolChoice = void Function(
+/// Сохраняет выбор канала для узла.
+typedef NodeChannelChoice = void Function(
   SubscriptionNode node,
-  ProtocolType? protocol,
+  NodeChannel? channel,
 );
 
 /// Секция серверов главного экрана; строит карточки по мере скролла.
@@ -72,9 +72,9 @@ class HomeServerList extends StatelessWidget {
     this.connectHint,
     this.onSubmitUrl,
     this.subtitleForNode,
-    this.protocolForNode,
-    this.actualProtocolForNode,
-    this.onProtocolSelected,
+    this.channelForNode,
+    this.actualChannelForNode,
+    this.onChannelSelected,
     this.busyNodeId,
     this.mode = UiExperienceMode.simple,
   });
@@ -151,14 +151,14 @@ class HomeServerList extends StatelessWidget {
   /// Опциональный провайдер подписи под названием узла.
   final String? Function(SubscriptionNode node)? subtitleForNode;
 
-  /// Опциональный провайдер выбранного протокола узла.
-  final NodeProtocolPreference? protocolForNode;
+  /// Опциональный провайдер выбранного канала узла.
+  final NodeChannelPreference? channelForNode;
 
-  /// Опциональный провайдер фактического протокола активного узла.
-  final NodeActualProtocol? actualProtocolForNode;
+  /// Опциональный провайдер фактического канала активного узла.
+  final NodeActualChannel? actualChannelForNode;
 
-  /// Сохраняет выбор протокола узла.
-  final NodeProtocolChoice? onProtocolSelected;
+  /// Сохраняет выбор канала узла.
+  final NodeChannelChoice? onChannelSelected;
 
   /// Узел, который сейчас переключается (показывает индикатор).
   final String? busyNodeId;
@@ -344,7 +344,7 @@ class HomeServerList extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final node = nodes[index];
                     final pick = onSelected;
-                    final chooseProtocol = onProtocolSelected;
+                    final chooseChannel = onChannelSelected;
                     return ServerEntry(
                       key: rowKeys[index],
                       position: ServerRowPosition.of(index, nodes.length),
@@ -355,12 +355,12 @@ class HomeServerList extends StatelessWidget {
                       selected: identical(selectedNode, node),
                       displayName: displayNames[index],
                       subtitle: subtitleForNode?.call(node),
-                      protocols: node.supportedProtocolTypes,
-                      selectedProtocol: protocolForNode?.call(node),
-                      actualProtocol: actualProtocolForNode?.call(node),
-                      onProtocolSelected: chooseProtocol == null
+                      channels: node.channels,
+                      selectedChannel: channelForNode?.call(node),
+                      actualChannel: actualChannelForNode?.call(node),
+                      onChannelSelected: chooseChannel == null
                           ? null
-                          : (protocol) => chooseProtocol(node, protocol),
+                          : (channel) => chooseChannel(node, channel),
                       busy: busyNodeId == node.id,
                       mode: mode,
                       onTap: pick == null ? null : () => pick(node),

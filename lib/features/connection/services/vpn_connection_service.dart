@@ -185,6 +185,10 @@ class VpnConnectionService {
   List<ProtocolType> get availableProtocols =>
       TunnelChannelInfo.available(_protocolCandidates);
 
+  /// Кандидаты каналов (протокол + транспорт), которые умеет собрать ядро.
+  List<ServerNode> get availableChannels =>
+      TunnelChannelInfo.availableCandidates(_protocolCandidates);
+
   /// Порт первого доступного TCP-канала текущего узла (для canary-проверки).
   int? get canaryTcpPort =>
       TunnelChannelInfo.canaryTcpPort(_protocolCandidates);
@@ -208,21 +212,15 @@ class VpnConnectionService {
           : _operations.run(() => _status.syncWithNativeState(_channel));
 
   /// Снимок сессии для сохранения (правило 6: восстановление после рестарта).
-  TunnelSessionRecord? _sessionSnapshot() {
-    final node = _currentNode;
-    if (node == null) return null;
-    return TunnelSessionRecord(
-      node: node,
-      candidates: _protocolCandidates.isEmpty
-          ? <ServerNode>[node]
-          : _protocolCandidates,
-      relay: _relayResolver.currentRelayNode,
-      relayCandidates: _relayResolver.relayCandidates,
-      isSmart: _status.isSmartSession,
-      smartReason: _status.smartReason,
-      connectedAt: _status.connectionStart ?? DateTime.now(),
-    );
-  }
+  TunnelSessionRecord? _sessionSnapshot() => TunnelSessionRecord.capture(
+        node: _currentNode,
+        candidates: _protocolCandidates,
+        relay: _relayResolver.currentRelayNode,
+        relayCandidates: _relayResolver.relayCandidates,
+        isSmart: _status.isSmartSession,
+        smartReason: _status.smartReason,
+        connectedAt: _status.connectionStart,
+      );
 
   /// Повторно отправляет данные текущего узла в шторку (смена режима «Авто»).
   void refreshNotification() {
@@ -371,20 +369,27 @@ class VpnConnectionService {
         ),
       );
 
-  /// Переключает протокол активного узла; null — автоматический порядок.
+  /// Переключает канал активного узла; null — автоматический порядок.
   ///
-  /// [candidates] — актуальный упорядоченный список каналов узла (например,
-  /// после пересчёта «Авто»); без него берётся список текущего подключения.
+  /// [channelKey] — точный канал (протокол + транспорт). [candidates] —
+  /// актуальный упорядоченный список каналов узла (например, после пересчёта
+  /// «Авто»); без него берётся список текущего подключения.
   Future<void> switchProtocol(
     ProtocolType? protocol, {
+    String? channelKey,
     List<ServerNode>? candidates,
   }) =>
       _operations.run(
         () => _switchCoordinator.switchProtocol(
           protocol,
+          channelKey: channelKey,
           candidates: candidates,
         ),
       );
+
+  /// Переключает точный канал по ключу (failover одного протокола).
+  Future<void> switchChannel(String channelKey) =>
+      _operations.run(() => _switchCoordinator.switchChannel(channelKey));
 
   /// Переводит нативный слой в блокировку Kill Switch (`0.0.0.0/0` / WFP);
   /// если платформа/режим не поддерживает удержание — честно закрывает мёртвый туннель.

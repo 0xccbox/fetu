@@ -29,8 +29,7 @@ class RoutingProviderResolver {
     ];
     for (final c in providers) {
       final nodes = c.subscription!.nodes;
-      if (nodes
-          .any((n) => n.id == node.id && n.primaryAddress == node.address)) {
+      if (nodes.any((n) => n.id == node.id && n.ownsAddress(node.address))) {
         return c;
       }
     }

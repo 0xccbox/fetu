@@ -277,6 +277,57 @@ void main() {
       expect(realService.currentState, ConnectionState.connected);
       expect(realService.currentRelayNode?.id, 'relay-spb');
     });
+
+    test(
+        'connect сохраняет альтернативный транспорт того же протокола как fallback',
+        () async {
+      final channel = _FailFirstConnectChannel(failOnAttempt: -1);
+      final realService = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+      );
+      addTearDown(() {
+        realService.dispose();
+        channel.dispose();
+      });
+
+      const brokenXhttp = ServerNode(
+        id: 'exit-de',
+        name: 'DE Exit',
+        countryCode: 'DE',
+        address: 'de.example.com',
+        protocol: ProtocolType.vlessReality,
+        channelKey: 'vlessReality:xhttp',
+        // Пустой public_key провоцирует ConfigGenerationException на первичном канале.
+        config: {
+          'port': 443,
+          'uuid': 'uuid-valid',
+          'transport': 'xhttp',
+          'reality': {'public_key': ''},
+        },
+      );
+      const validTcp = ServerNode(
+        id: 'exit-de',
+        name: 'DE Exit',
+        countryCode: 'DE',
+        address: 'de.example.com',
+        protocol: ProtocolType.vlessReality,
+        channelKey: 'vlessReality:tcp',
+        config: {
+          'port': 8443,
+          'uuid': 'uuid-valid',
+          'reality': {'public_key': 'pub1', 'server_name': 'example.com'},
+        },
+      );
+
+      await realService.connect(
+        brokenXhttp,
+        fallbackNodes: const [brokenXhttp, validTcp],
+      );
+
+      expect(realService.currentNode?.effectiveChannelKey, 'vlessReality:tcp');
+      expect(channel.connectConfigs, hasLength(1));
+    });
   });
 }
 

@@ -3,6 +3,7 @@ library;
 
 import 'package:meta/meta.dart';
 
+import '../../connection/models/node_channel.dart';
 import '../../connection/models/server_node.dart';
 
 /// Иммутабельный протокол узла из подписки.
@@ -20,6 +21,7 @@ class NodeProtocol {
     this.credentials = const <String, dynamic>{},
     this.obfuscation = const <String, dynamic>{},
     this.reality = const <String, dynamic>{},
+    this.address,
   });
 
   /// Сырой тип протокола из контракта (`hysteria2`, `vless`, `naive`...).
@@ -40,6 +42,10 @@ class NodeProtocol {
   /// Блок Reality для VLESS (`public_key`, `short_id`, `server_name`).
   final Map<String, dynamic> reality;
 
+  /// Отдельный домен/IP для этого канала, если он отличается от основного
+  /// адреса узла (например, CDN-домен для XHTTP или отдельный поддомен).
+  final String? address;
+
   /// Восстанавливает протокол из JSON.
   factory NodeProtocol.fromJson(Map<String, dynamic> json) => NodeProtocol(
         type: (json['type'] as String? ?? '').trim().toLowerCase(),
@@ -50,7 +56,14 @@ class NodeProtocol {
             const <String, dynamic>{},
         obfuscation: _asMap(json['obfuscation']) ?? const <String, dynamic>{},
         reality: _asMap(json['reality']) ?? const <String, dynamic>{},
+        address: _nonEmptyAddress(json['address']),
       );
+
+  static String? _nonEmptyAddress(Object? raw) {
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
 
   /// Достаёт известные credential-поля из корня протокола
   /// (в контракте они лежат рядом с `type`/`port`).
@@ -193,10 +206,31 @@ class NodeProtocol {
         'type': type,
         'port': port,
         'priority': priority,
+        if (address != null && address!.isNotEmpty) 'address': address,
         ...credentials,
         if (obfuscation.isNotEmpty) 'obfuscation': obfuscation,
         if (reality.isNotEmpty) 'reality': reality,
       };
+
+  /// Копия протокола с изменёнными полями.
+  NodeProtocol copyWith({
+    String? type,
+    int? port,
+    int? priority,
+    Map<String, dynamic>? credentials,
+    Map<String, dynamic>? obfuscation,
+    Map<String, dynamic>? reality,
+    String? address,
+  }) =>
+      NodeProtocol(
+        type: type ?? this.type,
+        port: port ?? this.port,
+        priority: priority ?? this.priority,
+        credentials: credentials ?? this.credentials,
+        obfuscation: obfuscation ?? this.obfuscation,
+        reality: reality ?? this.reality,
+        address: address ?? this.address,
+      );
 
   /// Есть ли у протокола блок Reality.
   bool get hasReality => reality.isNotEmpty;
@@ -223,15 +257,48 @@ class NodeProtocol {
     };
   }
 
+  /// Транспорт, который различает каналы одного протокола.
+  ///
+  /// Для VLESS/VMess отсутствующий транспорт означает обычный TCP; для
+  /// остальных протоколов транспорт встроен в сам протокол и не дублируется
+  /// в подписи канала.
+  String? get channelTransport {
+    if (type != 'vless' && type != 'vmess') return null;
+    final raw = credentials['transport'];
+    if (raw is! String) return 'tcp';
+    return NodeChannelKey.normalizeTransport(raw) ?? 'tcp';
+  }
+
+  /// Стабильный ключ канала (`vlessReality:xhttp`, `anytls`, ...).
+  String? get channelKey {
+    final protocol = protocolType;
+    if (protocol == null) return null;
+    return NodeChannelKey.of(protocol, channelTransport);
+  }
+
+  /// Дескриптор канала для UI и выбора пользователя.
+  NodeChannel? get channel {
+    final protocol = protocolType;
+    final key = channelKey;
+    if (protocol == null || key == null) return null;
+    return NodeChannel(
+      protocol: protocol,
+      key: key,
+      label: NodeChannelKey.label(protocol, channelTransport),
+      transport: channelTransport,
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       other is NodeProtocol &&
       other.type == type &&
       other.port == port &&
-      other.priority == priority;
+      other.priority == priority &&
+      other.address == address;
 
   @override
-  int get hashCode => Object.hash(type, port, priority);
+  int get hashCode => Object.hash(type, port, priority, address);
 
   @override
   String toString() => 'NodeProtocol($type:$port, p$priority)';

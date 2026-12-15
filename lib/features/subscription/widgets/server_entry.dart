@@ -1,6 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 
-import '../../connection/models/server_node.dart' show ProtocolType;
+import '../../connection/models/node_channel.dart';
 import '../../settings/models/ui_experience_mode.dart';
 import '../models/subscription_node.dart';
 import 'node_protocol_menu.dart';
@@ -9,12 +9,12 @@ import 'server_selection_tile.dart';
 
 /// Строка сервера с компактным бейджем выбора канала.
 ///
-/// Выбор канала показывается только в расширенном режиме у узлов с двумя
-/// и более протоколами — когда есть из чего выбирать — и раскрывается
-/// компактным всплывающим окном рядом с бейджем. Простой режим — чистая
-/// строка без протокольного UI.
+/// Выбор канала показывается в обоих режимах у узлов с двумя и более
+/// каналами — когда есть из чего выбирать — и раскрывается компактным
+/// всплывающим окном рядом с бейджем. Канал — это протокол + транспорт,
+/// поэтому `VLESS Reality · XHTTP` и `VLESS Reality · TCP` видны отдельно.
 class ServerEntry extends StatelessWidget {
-  /// Создаёт карточку узла с опциональным выбором протокола.
+  /// Создаёт карточку узла с опциональным выбором канала.
   const ServerEntry({
     super.key,
     required this.node,
@@ -23,10 +23,10 @@ class ServerEntry extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.focusNode,
-    this.protocols = const <ProtocolType>[],
-    this.selectedProtocol,
-    this.actualProtocol,
-    this.onProtocolSelected,
+    this.channels = const <NodeChannel>[],
+    this.selectedChannel,
+    this.actualChannel,
+    this.onChannelSelected,
     this.busy = false,
     this.mode = UiExperienceMode.simple,
     this.displayName,
@@ -51,23 +51,23 @@ class ServerEntry extends StatelessWidget {
   /// Опциональный фокус первой карточки.
   final FocusNode? focusNode;
 
-  /// Поддерживаемые протоколы узла для выбора канала.
-  final List<ProtocolType> protocols;
+  /// Поддерживаемые каналы узла для выбора.
+  final List<NodeChannel> channels;
 
-  /// Выбранный протокол; null — автоматический режим.
-  final ProtocolType? selectedProtocol;
+  /// Выбранный канал; null — автоматический режим.
+  final NodeChannel? selectedChannel;
 
-  /// Протокол, которым узел фактически работает сейчас; null, если узел
+  /// Канал, которым узел фактически работает сейчас; null, если узел
   /// не активен. Показывается на «язычке» карточки.
-  final ProtocolType? actualProtocol;
+  final NodeChannel? actualChannel;
 
   /// Сохраняет выбор канала; null — выбор недоступен.
-  final ValueChanged<ProtocolType?>? onProtocolSelected;
+  final ValueChanged<NodeChannel?>? onChannelSelected;
 
   /// Идёт live-переключение этого узла.
   final bool busy;
 
-  /// Режим интерфейса: меню канала доступно только в расширенном.
+  /// Режим интерфейса для человеческих/технических названий каналов.
   final UiExperienceMode mode;
 
   /// Готовое отображаемое имя (различение одноимённых узлов).
@@ -90,15 +90,16 @@ class ServerEntry extends StatelessWidget {
         position: position,
       );
 
-  /// Бейдж выбора канала в расширенном режиме для мульти-протокольных узлов.
+  /// Бейдж выбора канала для узлов с двумя и более каналами.
   Widget? get _menuIfVisible {
-    if (mode != UiExperienceMode.advanced || protocols.length < 2) return null;
+    if (channels.length < 2) return null;
     return NodeProtocolMenu(
       nodeName: displayName ?? serverDisplayName(node),
-      protocols: protocols,
-      selected: selectedProtocol,
-      actual: actualProtocol,
-      onSelected: onProtocolSelected,
+      channels: channels,
+      selected: selectedChannel,
+      actual: actualChannel,
+      mode: mode,
+      onSelected: onChannelSelected,
     );
   }
 }

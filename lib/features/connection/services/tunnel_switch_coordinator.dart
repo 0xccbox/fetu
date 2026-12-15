@@ -149,9 +149,12 @@ class TunnelSwitchCoordinator {
     );
   }
 
-  /// Переключает протокол активного узла (`null` — автоматический порядок).
+  /// Переключает канал активного узла (`null` — автоматический порядок).
+  ///
+  /// [channelKey] — точный канал (протокол + транспорт).
   Future<void> switchProtocol(
     ProtocolType? protocol, {
+    String? channelKey,
     List<ServerNode>? candidates,
   }) async {
     final current = _currentNode();
@@ -165,6 +168,7 @@ class TunnelSwitchCoordinator {
         channel: _channel,
         isMock: _isMock,
         protocol: protocol,
+        channelKey: channelKey,
         current: current,
         candidates: (candidates != null && candidates.isNotEmpty)
             ? candidates
@@ -177,6 +181,31 @@ class TunnelSwitchCoordinator {
         forceReload: forceReload,
         killSwitchEnabled: _killSwitchEnabled(),
       ),
+    );
+  }
+
+  /// Переключает точный канал по ключу (используется failover-ом).
+  Future<void> switchChannel(String channelKey) async {
+    final current = _currentNode();
+    if (!canReloadTunnel || current == null) return;
+    final candidates = _protocolCandidates();
+    ServerNode? target;
+    for (final candidate in candidates) {
+      if (candidate.effectiveChannelKey == channelKey) {
+        target = candidate;
+        break;
+      }
+    }
+    if (target == null) {
+      throw LiveSwitchFailure(
+        StateError('channel_unavailable'),
+        rolledBack: true,
+      );
+    }
+    await switchProtocol(
+      target.protocol,
+      channelKey: target.effectiveChannelKey,
+      candidates: candidates,
     );
   }
 

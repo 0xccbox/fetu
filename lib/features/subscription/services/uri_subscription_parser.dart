@@ -55,7 +55,12 @@ class UriSubscriptionParser {
         break;
       }
       final node = _parseLine(line);
-      if (node != null) parsed.add(node);
+      if (node != null) {
+        parsed.add(node);
+        const maxRaw = SubscriptionConstants.maxNodesPerSubscription *
+            SubscriptionConstants.maxProtocolsPerNode;
+        if (parsed.length >= maxRaw) break;
+      }
     }
     if (parsed.isEmpty) return null;
 
@@ -176,12 +181,13 @@ class UriSubscriptionParser {
     final rawFlow = params['flow']?.trim();
     final flowDisabled = rawFlow != null && rawFlow.toLowerCase() == 'none';
     final rawTransport = params['type']?.trim().toLowerCase();
-    final transport = (rawTransport == null ||
-            rawTransport.isEmpty ||
-            rawTransport == 'tcp' ||
-            rawTransport == 'raw')
-        ? null
-        : params['type']!.trim();
+    final transport = switch (rawTransport) {
+      null || '' || 'tcp' || 'raw' => null,
+      'splithttp' => 'xhttp',
+      'websocket' => 'ws',
+      'h2' => 'http',
+      _ => rawTransport,
+    };
     final encryption = params['encryption']?.trim();
     final hasEncryption = encryption != null &&
         encryption.isNotEmpty &&
@@ -215,7 +221,8 @@ class UriSubscriptionParser {
       host: host,
       type: 'vless',
       port: port,
-      priority: 3,
+      priority:
+          (security == 'reality' && pbk != null && pbk.isNotEmpty) ? 3 : 5,
       credentials: {
         'uuid': uuid,
         if (hasEncryption) 'encryption': encryption,

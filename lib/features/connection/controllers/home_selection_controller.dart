@@ -9,8 +9,10 @@ import '../../subscription/models/subscription.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../../subscription/services/node_lookup.dart';
 import '../models/connection_state.dart' as vpn;
+import '../models/node_channel.dart';
 import '../models/server_node.dart' show ProtocolType, ServerNode;
 import 'connection_controller.dart';
+import 'home_channel_resolver.dart';
 import 'home_quick_actions.dart';
 import 'home_smart_selection.dart';
 import 'node_protocol_chooser.dart';
@@ -49,7 +51,15 @@ class HomeSelectionController extends ChangeNotifier {
     required this.servers,
     required this.protocolPreferences,
     required this.connection,
-  });
+  }) : _resolver = HomeChannelResolver(
+          connection: connection,
+          protocolPreferences: protocolPreferences,
+          autoProtocolFor: (node, sub) =>
+              servers.autoProtocolFor(node, subscription: sub),
+          defaultNodeFor: servers.defaultNode,
+        );
+
+  final HomeChannelResolver _resolver;
 
   /// Основной и дополнительные провайдеры.
   final ProvidersController providers;
@@ -92,7 +102,7 @@ class HomeSelectionController extends ChangeNotifier {
           if (!c.isExpired) ...c.nodes,
       ];
 
-  /// Нужно ли показывать активный узел (подключён или отключается).
+  /// Текущее состояние `HomeChannelResolver` — пока только для чтения.
   bool get showCurrent =>
       connection.state.isActive ||
       connection.state == vpn.ConnectionState.disconnecting;
@@ -130,9 +140,7 @@ class HomeSelectionController extends ChangeNotifier {
     if (activeNode != null) {
       return identical(sourceOf(activeNode), subscription);
     }
-    if (_selectedProviderKey != null) {
-      return _selectedProviderKey == storageKey;
-    }
+    if (_selectedProviderKey != null) return _selectedProviderKey == storageKey;
     final smartOwners = providers.all
         .where(
           (c) =>
@@ -154,15 +162,17 @@ class HomeSelectionController extends ChangeNotifier {
   }
 
   /// Подписка, которой принадлежит [node].
-  Subscription? sourceOf(SubscriptionNode node) {
-    for (final c in providers.all) {
-      if (c.isExpired) continue;
-      if (c.nodes.any((candidate) => identical(candidate, node))) {
-        return c.subscription;
-      }
-    }
-    return null;
-  }
+  Subscription? sourceOf(SubscriptionNode node) => HomeChannelResolver.sourceOf(
+        node,
+        [
+          for (final c in providers.all)
+            (
+              isExpired: c.isExpired,
+              nodes: c.nodes,
+              subscription: c.subscription,
+            ),
+        ],
+      );
 
   /// Можно ли сейчас менять выбор в [source].
   bool canSelect(Subscription source) {
@@ -175,33 +185,39 @@ class HomeSelectionController extends ChangeNotifier {
   }
 
   /// Канал узла, закреплённый пользователем (null — автоматический).
-  ProtocolType? protocolForNode(SubscriptionNode node) {
-    final preferred = protocolPreferences.preferenceFor(node.id);
-    return preferred != null && node.supportedProtocolTypes.contains(preferred)
-        ? preferred
-        : null;
-  }
+  ///
+  /// Новые записи хранят точный ключ (протокол + транспорт). Старые значения
+  /// (`anytls`, `vlessReality`) трактуются как первый канал этого типа.
+  NodeChannel? channelForNode(SubscriptionNode node) =>
+      _resolver.channelForNode(node);
+
+  /// Тип протокола закреплённого канала (legacy-представление).
+  ProtocolType? protocolForNode(SubscriptionNode node) =>
+      channelForNode(node)?.protocol;
 
   /// Фактический канал активного узла; null, если узел не активен.
-  ProtocolType? actualProtocolForNode(SubscriptionNode node) =>
-      showCurrent && identical(current, node)
-          ? connection.currentNode?.protocol
-          : null;
+  NodeChannel? actualChannelForNode(SubscriptionNode node) =>
+      showCurrent && identical(current, node) ? channelForRunning(node) : null;
+
+  /// Канал, которым [node] работает прямо сейчас, по ключу запущенного узла.
+  ///
+  /// Используется секцией провайдера, чтобы не пересчитывать `current` на
+  /// каждую строку списка.
+  NodeChannel? channelForRunning(SubscriptionNode node) =>
+      _resolver.channelForRunning(node);
 
   /// Кандидаты подключения узла в порядке применения.
-  ///
-  /// Приоритет: ручное закрепление → подсказка умного выбора → лучший канал
-  /// для текущей сети («Авто») → порядок провайдера.
-  Future<List<ServerNode>> candidatesFor(SubscriptionNode node) async {
+  Future<List<ServerNode>> candidatesFor(SubscriptionNode node) {
     final selection = _selection;
     final smartHint =
         selection != null && selection.smart && identical(selection.node, node)
             ? selection.protocol
             : null;
-    final preferred = protocolForNode(node) ??
-        smartHint ??
-        await servers.autoProtocolFor(node, subscription: sourceOf(node));
-    return node.toProtocolCandidates(preferred: preferred);
+    return _resolver.candidatesFor(
+      node,
+      source: sourceOf(node),
+      smartHint: smartHint,
+    );
   }
 
   /// Тап по серверу: подключить, переключить (с отменой) или отключить.
@@ -210,20 +226,17 @@ class HomeSelectionController extends ChangeNotifier {
     if (source == null) return;
     if (!connection.state.isActive) {
       unawaited(connectTo(node));
-      return;
-    }
-    if (identical(current, node) && !isSmartActive) {
+    } else if (identical(current, node) && !isSmartActive) {
       unawaited(connection.toggle());
-      return;
+    } else if (canSelect(source)) {
+      select(node);
     }
-    if (!canSelect(source)) return;
-    select(node);
   }
 
   /// Выбор канала узла: активному узлу — живое переключение.
   Future<void> chooseProtocol(
     SubscriptionNode node,
-    ProtocolType? protocol,
+    NodeChannel? channel,
   ) async {
     if (connection.switchingNodeId != null) return;
     final origin = connection.currentNodeOrigin;
@@ -233,7 +246,7 @@ class HomeSelectionController extends ChangeNotifier {
       preferences: protocolPreferences,
     ).choose(
       node: node,
-      protocol: protocol,
+      channel: channel,
       originIndex:
           origin is SubscriptionNode ? NodeLookup.indexOf(list, origin) : -1,
       nodeIndex: list.indexWhere((c) => identical(c, node)),
@@ -244,11 +257,6 @@ class HomeSelectionController extends ChangeNotifier {
   }
 
   /// Подключает последний выбранный сервер (плитка, ярлык, виджет).
-  ///
-  /// Берёт текущий выбор пользователя, иначе сервер по умолчанию первого
-  /// доступного провайдера (последний запущенный или первый в списке).
-  ///
-  /// Returns: `true`, если туннель перешёл в активное состояние.
   Future<bool> quickConnect({
     Future<bool> Function()? confirmConnection,
     Duration settleTimeout = NotificationConstants.quickActionConnectTimeout,
@@ -262,54 +270,34 @@ class HomeSelectionController extends ChangeNotifier {
       );
 
   /// Возвращает канал активного сервера в режим «Авто» (кнопка в шторке).
-  ///
-  /// Returns: `true`, если режим применён.
   Future<bool> quickSetAuto() =>
       HomeQuickActions(connection: connection).quickSetAuto(
         node: current ?? _runningNode(),
-        currentPreference: protocolForNode,
+        currentPreference: (n) =>
+            protocolPreferences.channelPreferenceFor(n.id),
         chooseProtocol: chooseProtocol,
       );
 
   /// Переключает канал активного сервера по быстрому действию из шторки.
-  ///
-  /// [protocolName] — `'auto'` (или `null`) для автовыбора, либо имя
-  /// значения [ProtocolType]. Returns: `true`, если выбор применён.
   Future<bool> quickSetProtocol(String? protocolName) =>
       HomeQuickActions(connection: connection).quickSetProtocol(
         protocolName: protocolName,
         node: current ?? _runningNode(),
-        currentPreference: protocolForNode,
+        currentPreference: (n) =>
+            protocolPreferences.channelPreferenceFor(n.id),
         chooseProtocol: chooseProtocol,
         setAuto: quickSetAuto,
       );
 
   /// Активный узел, найденный по id/имени/стране, когда карточка запуска
   /// неизвестна (например, после пересоздания Activity при живом туннеле).
-  SubscriptionNode? _runningNode([List<SubscriptionNode>? allNodes]) {
-    final running = connection.currentNode;
-    if (running == null || !showCurrent) return null;
-    SubscriptionNode? match;
-    for (final node in allNodes ?? nodes) {
-      if (node.id != running.id ||
-          node.name != running.name ||
-          (node.country ?? '??') != running.countryCode) {
-        continue;
-      }
-      if (match != null) return null;
-      match = node;
-    }
-    return match;
-  }
+  SubscriptionNode? _runningNode([List<SubscriptionNode>? allNodes]) =>
+      _resolver.runningNode(allNodes ?? nodes, showCurrent: showCurrent);
 
-  SubscriptionNode? _defaultNode() {
-    for (final c in providers.all) {
-      if (c.isExpired) continue;
-      final node = servers.defaultNode(c.subscription);
-      if (node != null) return node;
-    }
-    return null;
-  }
+  SubscriptionNode? _defaultNode() => _resolver.firstDefaultNode([
+        for (final c in providers.all)
+          if (!c.isExpired) c.subscription,
+      ]);
 
   /// Кнопка «Умный выбор»: отключает текущий умный выбор или подбирает сервер.
   Future<SmartSelectOutcome> smartSelect(Subscription source) {

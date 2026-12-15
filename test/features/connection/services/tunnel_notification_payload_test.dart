@@ -144,6 +144,41 @@ void main() {
       expect(payload['byteUnits'], 'B,KB,MB,GB');
     });
 
+    test('различает XHTTP и TCP одного Reality в чипах', () {
+      const xhttp = ServerNode(
+        id: 'node-1',
+        name: 'Германия',
+        countryCode: 'DE',
+        address: 'de.example.com',
+        protocol: ProtocolType.vlessReality,
+        config: <String, dynamic>{},
+        channelKey: 'vlessReality:xhttp',
+      );
+      final tcp = xhttp.copyWith(channelKey: 'vlessReality:tcp');
+
+      final payload = jsonDecode(
+        TunnelNotificationPayload.encode(
+          node: xhttp,
+          l10n: AppLocalizationsRu(),
+          languageTag: 'ru',
+          isAuto: false,
+          availableChannels: [xhttp, tcp],
+        ),
+      ) as Map<String, dynamic>;
+
+      expect(payload['protocolLabel'], 'VLESS Reality · XHTTP');
+      final options = (payload['protocolOptions'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      expect(
+        options.map((e) => e['id']),
+        ['auto', 'vlessReality:tcp', 'vlessReality:xhttp'],
+      );
+      expect(options[1]['active'], isFalse);
+      expect(options[2]['active'], isTrue);
+      expect(options[1]['label'], 'VLESS Reality · TCP');
+      expect(options[2]['label'], 'VLESS Reality · XHTTP');
+    });
+
     test('не отдаёт protocolOptions, если у узла только один протокол', () {
       final payload = jsonDecode(
         TunnelNotificationPayload.encode(
@@ -231,6 +266,110 @@ void main() {
       expect(options[0]['label'], 'Авто');
       expect(options[1]['label'], AppLocalizationsRu().uxTermSmartAccess);
       expect(options[2]['label'], AppLocalizationsRu().uxTermMaxStealth);
+    });
+
+    test(
+        'в простом режиме сохраняет active при совпадении подписи двух каналов',
+        () {
+      const anytls = ServerNode(
+        id: 'node-1',
+        name: 'Германия',
+        countryCode: 'DE',
+        address: 'de.example.com',
+        protocol: ProtocolType.anytls,
+        config: <String, dynamic>{},
+        channelKey: 'anytls',
+      );
+      final naive = anytls.copyWith(
+        protocol: ProtocolType.naive,
+        channelKey: 'naive',
+      );
+      final hy2 = anytls.copyWith(
+        protocol: ProtocolType.hysteria2,
+        channelKey: 'hysteria2',
+      );
+
+      final payload = jsonDecode(
+        TunnelNotificationPayload.encode(
+          node: naive,
+          l10n: AppLocalizationsRu(),
+          languageTag: 'ru',
+          isAuto: false,
+          mode: UiExperienceMode.simple,
+          availableChannels: [hy2, anytls, naive],
+        ),
+      ) as Map<String, dynamic>;
+
+      final options = (payload['protocolOptions'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      final naiveChip = options.firstWhere((e) => e['id'] == 'naive');
+      expect(naiveChip['label'], ProtocolType.naive.shortLabel);
+      expect(naiveChip['active'], isTrue);
+    });
+
+    test('не теряет чипы для legacy-кандидатов без channelKey', () {
+      const legacyHy2 = ServerNode(
+        id: 'node-1',
+        name: 'Германия',
+        countryCode: 'DE',
+        address: 'de.example.com',
+        protocol: ProtocolType.hysteria2,
+        config: <String, dynamic>{},
+      );
+      final legacyAnytls = legacyHy2.copyWith(protocol: ProtocolType.anytls);
+
+      final payload = jsonDecode(
+        TunnelNotificationPayload.encode(
+          node: legacyHy2,
+          l10n: AppLocalizationsRu(),
+          languageTag: 'ru',
+          isAuto: false,
+          availableChannels: [legacyHy2, legacyAnytls],
+        ),
+      ) as Map<String, dynamic>;
+
+      final options = (payload['protocolOptions'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      expect(options.map((e) => e['id']), ['auto', 'hysteria2', 'anytls']);
+      expect(options[1]['active'], isTrue);
+    });
+
+    test('сокращает метки при 3+ каналах в расширенном режиме', () {
+      const hy2 = ServerNode(
+        id: 'node-1',
+        name: 'Германия',
+        countryCode: 'DE',
+        address: 'de.example.com',
+        protocol: ProtocolType.hysteria2,
+        config: <String, dynamic>{},
+        channelKey: 'hysteria2',
+      );
+      final xhttp = hy2.copyWith(
+        protocol: ProtocolType.vlessReality,
+        channelKey: 'vlessReality:xhttp',
+      );
+      final tcp = hy2.copyWith(
+        protocol: ProtocolType.vlessReality,
+        channelKey: 'vlessReality:tcp',
+      );
+
+      final payload = jsonDecode(
+        TunnelNotificationPayload.encode(
+          node: xhttp,
+          l10n: AppLocalizationsRu(),
+          languageTag: 'ru',
+          isAuto: false,
+          mode: UiExperienceMode.advanced,
+          availableChannels: [hy2, xhttp, tcp],
+        ),
+      ) as Map<String, dynamic>;
+
+      final options = (payload['protocolOptions'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      expect(
+        options.map((e) => e['label']),
+        ['Авто', 'HY2', 'Reality · TCP', 'Reality · XHTTP'],
+      );
     });
 
     test('порядок чипов не меняется при перестановке кандидатов после switch',

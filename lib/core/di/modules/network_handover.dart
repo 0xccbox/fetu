@@ -72,7 +72,7 @@ Future<void> handleNetworkHandover(
       ? null
       : effectiveProtocol;
 
-  final protocolBefore = service?.currentNode?.protocol;
+  final channelBefore = service?.currentNode?.effectiveChannelKey;
   if (sl.isRegistered<FailoverOrchestrator>()) {
     await sl<FailoverOrchestrator>().handleNetworkChange(
       preferredProtocol: preferredProtocol,
@@ -81,9 +81,9 @@ Future<void> handleNetworkHandover(
   }
 
   if (service != null) {
-    final protocolSwitched = protocolBefore != null &&
-        service.currentNode?.protocol != protocolBefore;
-    if (!protocolSwitched &&
+    final channelSwitched = channelBefore != null &&
+        service.currentNode?.effectiveChannelKey != channelBefore;
+    if (!channelSwitched &&
         preferredProtocol != null &&
         preferredProtocol != service.currentNode?.protocol) {
       try {
@@ -95,7 +95,7 @@ Future<void> handleNetworkHandover(
           );
         }
       }
-    } else if (!protocolSwitched && mtuChanged) {
+    } else if (!channelSwitched && mtuChanged) {
       await service.applySplitRules();
     }
   }

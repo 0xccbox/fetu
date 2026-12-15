@@ -44,6 +44,10 @@ class RuleSetSyncOutcome {
 
   /// Есть ли наборы для фоновой докачки после подключения VPN.
   final bool hasPendingRetries;
+
+  /// Есть ли хотя бы один активный или синхронизируемый набор.
+  bool get hasData =>
+      hasPendingRetries || statuses.isNotEmpty || ruleSets.isNotEmpty;
 }
 
 /// Оркестратор загрузки `.srs`-наборов с поддержкой зеркал и LKG-fallback.
@@ -54,6 +58,15 @@ class RuleSetSyncService {
     RuleSetFileWriter? fileWriter,
   })  : _manager = manager,
         _fileWriter = fileWriter ?? defaultFileWriter;
+
+  /// Создаёт сервис только при наличии менеджера кэша.
+  static RuleSetSyncService? maybeCreate(
+    RuleSetCacheManager? manager, {
+    RuleSetFileWriter? fileWriter,
+  }) =>
+      manager == null
+          ? null
+          : RuleSetSyncService(manager: manager, fileWriter: fileWriter);
 
   final RuleSetCacheManager _manager;
   final RuleSetFileWriter _fileWriter;

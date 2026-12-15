@@ -31,6 +31,32 @@ void main() {
     );
   });
 
+  test('хранит точный канал и читает старые значения как тип протокола',
+      () async {
+    final storage = TestStorage();
+    await storage.write(
+      key: SettingsConstants.nodeProtocolChoiceStorageKey,
+      value: '{"node-legacy":"anytls","node-xhttp":"vlessReality:xhttp"}',
+    );
+
+    final controller = NodeProtocolPreferenceController(storage: storage);
+    await controller.initialize();
+
+    expect(controller.preferenceFor('node-legacy'), ProtocolType.anytls);
+    expect(controller.channelPreferenceFor('node-legacy'), 'anytls');
+    expect(controller.preferenceFor('node-xhttp'), ProtocolType.vlessReality);
+    expect(
+      controller.channelPreferenceFor('node-xhttp'),
+      'vlessReality:xhttp',
+    );
+
+    await controller.setChannelPreference('node-2', 'vlessReality:tcp');
+    final restored = NodeProtocolPreferenceController(storage: storage);
+    await restored.initialize();
+    expect(restored.channelPreferenceFor('node-2'), 'vlessReality:tcp');
+    expect(restored.preferenceFor('node-2'), ProtocolType.vlessReality);
+  });
+
   test('игнорирует неизвестные протоколы и битые записи', () async {
     final storage = TestStorage();
     await storage.write(
@@ -41,7 +67,10 @@ void main() {
     final controller = NodeProtocolPreferenceController(storage: storage);
     await controller.initialize();
 
+    // Ключ сохраняется как есть (вдруг его поймёт новая версия), но тип
+    // протокола из него не угадывается.
     expect(controller.preferenceFor('node-1'), isNull);
+    expect(controller.channelPreferenceFor('node-1'), 'unknown');
     expect(controller.preferenceFor('node-2'), ProtocolType.anytls);
   });
 }

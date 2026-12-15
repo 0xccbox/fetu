@@ -7,13 +7,16 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/settings_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
+import '../models/node_channel.dart';
 import '../models/server_node.dart';
 
 /// Хранит и публикует выбор пользователя «какой канал использовать».
 ///
-/// Ключ — стабильный `SubscriptionNode.id`, значение — [ProtocolType] или
-/// отсутствие записи (`null`), что означает автоматический выбор и failover.
-/// Хранятся только идентификаторы узлов и имена enum, без credentials.
+/// Ключ — стабильный `SubscriptionNode.id`, значение — ключ канала
+/// (протокол + транспорт) или отсутствие записи (`null`), что означает
+/// автоматический выбор и failover. Старые сохранённые значения — просто имя
+/// [ProtocolType] — по-прежнему читаются и трактуются как первый канал этого
+/// типа. Хранятся только идентификаторы узлов и ключи, без credentials.
 class NodeProtocolPreferenceController extends ChangeNotifier {
   /// Создаёт контроллер выбора протоколов.
   ///
@@ -22,7 +25,7 @@ class NodeProtocolPreferenceController extends ChangeNotifier {
       : _storage = storage;
 
   final KeyValueStorage? _storage;
-  final Map<String, ProtocolType> _choices = <String, ProtocolType>{};
+  final Map<String, String> _choices = <String, String>{};
   bool _initialized = false;
 
   /// Загружает сохранённые выборы из хранилища.
@@ -43,8 +46,8 @@ class NodeProtocolPreferenceController extends ChangeNotifier {
         final protocolName = entry.value;
         if (nodeId is! String || nodeId.trim().isEmpty) continue;
         if (protocolName is! String) continue;
-        final protocol = _protocolByName(protocolName);
-        if (protocol != null) _choices[nodeId] = protocol;
+        final key = protocolName.trim();
+        if (key.isNotEmpty) _choices[nodeId] = key;
       }
       notifyListeners();
     } catch (error) {
@@ -57,17 +60,39 @@ class NodeProtocolPreferenceController extends ChangeNotifier {
     }
   }
 
-  /// Выбранный протокол узла или null для автоматического режима.
-  ProtocolType? preferenceFor(String nodeId) => _choices[nodeId];
+  /// Ключ выбранного канала или null для автоматического режима.
+  String? channelPreferenceFor(String nodeId) => _choices[nodeId];
 
-  /// Сохраняет выбор протокола; null возвращает узел в автоматический режим.
-  Future<void> setPreference(String nodeId, ProtocolType? protocol) async {
-    if (nodeId.trim().isEmpty) return;
-    if (_choices[nodeId] == protocol) return;
-    if (protocol == null) {
-      _choices.remove(nodeId);
+  /// Есть ли закреплённый канал (включая legacy-значение).
+  bool hasPreference(String nodeId) => _choices.containsKey(nodeId);
+
+  /// Выбранный тип протокола (legacy-чтение для старых вызовов).
+  ProtocolType? preferenceFor(String nodeId) {
+    final key = _choices[nodeId];
+    if (key == null) return null;
+    final parsed = NodeChannelKey.protocolOf(key);
+    if (parsed != null) return parsed;
+    return _protocolByName(key);
+  }
+
+  /// Сохраняет выбор по типу протокола (legacy-путь).
+  Future<void> setPreference(String nodeId, ProtocolType? protocol) =>
+      setChannelPreference(nodeId, protocol?.name);
+
+  /// Сохраняет точный ключ канала; null возвращает узел в режим «Авто».
+  Future<void> setChannelPreference(
+    String nodeId,
+    String? channelKey,
+  ) async {
+    final id = nodeId.trim();
+    if (id.isEmpty) return;
+    final key = channelKey?.trim();
+    final normalized = key == null || key.isEmpty ? null : key;
+    if (_choices[id] == normalized) return;
+    if (normalized == null) {
+      _choices.remove(id);
     } else {
-      _choices[nodeId] = protocol;
+      _choices[id] = normalized;
     }
     notifyListeners();
     await _persist();
@@ -96,7 +121,7 @@ class NodeProtocolPreferenceController extends ChangeNotifier {
       await storage.write(
         key: SettingsConstants.nodeProtocolChoiceStorageKey,
         value: jsonEncode({
-          for (final entry in _choices.entries) entry.key: entry.value.name,
+          for (final entry in _choices.entries) entry.key: entry.value,
         }),
       );
     } catch (error) {

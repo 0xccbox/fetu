@@ -187,21 +187,24 @@ class DesktopTrayCoordinator with WidgetsBindingObserver {
       _connection.setPreparing(true);
       _pushTrayState();
 
-      final preferred = _protocolPreferences.preferenceFor(target.node.id);
-      final chosen = (preferred != null &&
-              target.node.supportedProtocolTypes.contains(preferred))
-          ? preferred
-          : await _servers.autoProtocolFor(
-              target.node,
-              subscription: target.subscription,
-            );
+      final channel = target.node.resolveChannelPreference(
+        _protocolPreferences.channelPreferenceFor(target.node.id),
+      );
+      final chosen = channel?.protocol ??
+          await _servers.autoProtocolFor(
+            target.node,
+            subscription: target.subscription,
+          );
       if (_disposed ||
           _quitting ||
           _connection.state.isActive ||
           _connection.state.isTransitioning) {
         return;
       }
-      final candidates = target.node.toProtocolCandidates(preferred: chosen);
+      final candidates = target.node.toProtocolCandidates(
+        preferred: chosen,
+        preferredChannelKey: channel?.key,
+      );
       if (candidates.isEmpty) {
         await _shell.showWindow();
         return;

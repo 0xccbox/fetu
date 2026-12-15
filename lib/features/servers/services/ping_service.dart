@@ -107,7 +107,7 @@ class PingService {
         (
           nodeId: node.id,
           host: node.primaryAddress,
-          ports: _tcpPorts(node).join(','),
+          ports: _endpointsKey(_tcpEndpoints(node)),
           realDelay: false,
         ),
       );
@@ -141,12 +141,12 @@ class PingService {
     bool Function()? shouldContinue,
   }) async {
     final host = node.primaryAddress;
-    final ports = _tcpPorts(node);
+    final endpoints = _tcpEndpoints(node);
     final realDelay = isTunnelActive && useRealDelayWhenConnected;
     final key = (
       nodeId: node.id,
       host: host,
-      ports: ports.join(','),
+      ports: _endpointsKey(endpoints),
       realDelay: realDelay,
     );
     final generation = _cacheGeneration;
@@ -162,11 +162,16 @@ class PingService {
     final probe = Object();
     _pendingProbes[key] = probe;
     try {
-      final elapsed = host == null || host.isEmpty
-          ? null
-          : realDelay
-              ? await probeRealDelay204()
-              : await _probeTcpPorts(host, ports, isCurrent);
+      final Duration? elapsed;
+      if (realDelay) {
+        elapsed = (host == null || host.isEmpty) && endpoints.isEmpty
+            ? null
+            : await probeRealDelay204();
+      } else {
+        elapsed = endpoints.isEmpty
+            ? null
+            : await _probeTcpEndpoints(endpoints, isCurrent);
+      }
       final sample = _sample(node, elapsed);
       // Только новейшая действующая проба может изменить кэш этого адреса.
       if (identical(_pendingProbes[key], probe) && isCurrent()) {
@@ -256,13 +261,31 @@ class PingService {
     return completer.future;
   }
 
-  static List<int> _tcpPorts(SubscriptionNode node) {
+  static List<({String host, int port})> _tcpEndpoints(SubscriptionNode node) {
+    final fallbackHost = _nonEmptyHost(node.primaryAddress);
     final tcp = node.protocols
         .where((p) => p.protocolType?.isTcp == true && p.port > 0)
         .toList()
       ..sort((a, b) => a.priority.compareTo(b.priority));
-    return {for (final protocol in tcp) protocol.port}.toList();
+    final seen = <String>{};
+    final result = <({String host, int port})>[];
+    for (final protocol in tcp) {
+      final host = _nonEmptyHost(protocol.address) ?? fallbackHost;
+      if (host == null) continue;
+      if (seen.add('$host:${protocol.port}')) {
+        result.add((host: host, port: protocol.port));
+      }
+    }
+    return result;
   }
+
+  static String? _nonEmptyHost(String? raw) {
+    final trimmed = raw?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+
+  static String _endpointsKey(List<({String host, int port})> endpoints) =>
+      [for (final e in endpoints) '${e.host}:${e.port}'].join(',');
 
   /// Есть ли у узла хотя бы один TCP-порт для handshake-зонда.
   static bool hasTcpPorts(SubscriptionNode node) =>
@@ -275,28 +298,39 @@ class PingService {
     SubscriptionNode node, {
     Duration timeout = ServerConstants.protocolProbeTimeout,
   }) async {
-    final host = node.primaryAddress;
-    if (host == null || host.isEmpty) return const <ProtocolType, int>{};
+    final fallbackHost = _nonEmptyHost(node.primaryAddress);
     final tcpProtocols = node.protocols
         .where((p) => p.protocolType?.isTcp == true && p.port > 0)
         .toList();
     if (tcpProtocols.isEmpty) return const <ProtocolType, int>{};
 
-    final distinctPorts = {for (final p in tcpProtocols) p.port};
-    final portRtts = <int, int>{};
+    final endpointsByKey = <String, ({String host, int port})>{};
+    for (final p in tcpProtocols) {
+      final host = _nonEmptyHost(p.address) ?? fallbackHost;
+      if (host == null) continue;
+      endpointsByKey.putIfAbsent(
+        '$host:${p.port}',
+        () => (host: host, port: p.port),
+      );
+    }
+    if (endpointsByKey.isEmpty) return const <ProtocolType, int>{};
+
+    final endpointRtts = <String, int>{};
     await Future.wait([
-      for (final port in distinctPorts)
-        _tcpProbe(host, port, timeout).then((elapsed) {
-          if (elapsed != null) portRtts[port] = elapsed.inMilliseconds;
+      for (final entry in endpointsByKey.entries)
+        _tcpProbe(entry.value.host, entry.value.port, timeout).then((elapsed) {
+          if (elapsed != null) endpointRtts[entry.key] = elapsed.inMilliseconds;
         }).catchError((Object _) {}),
     ]);
-    if (portRtts.isEmpty) return const <ProtocolType, int>{};
+    if (endpointRtts.isEmpty) return const <ProtocolType, int>{};
 
     final result = <ProtocolType, int>{};
     for (final p in tcpProtocols) {
       final type = p.protocolType;
-      final rtt = portRtts[p.port];
-      if (type != null && rtt != null) {
+      final host = _nonEmptyHost(p.address) ?? fallbackHost;
+      if (type == null || host == null) continue;
+      final rtt = endpointRtts['$host:${p.port}'];
+      if (rtt != null) {
         final prev = result[type];
         if (prev == null || rtt < prev) {
           result[type] = rtt;
@@ -333,18 +367,18 @@ class PingService {
     return results;
   }
 
-  Future<Duration?> _probeTcpPorts(
-    String host,
-    List<int> ports,
+  Future<Duration?> _probeTcpEndpoints(
+    List<({String host, int port})> endpoints,
     bool Function() isCurrent,
   ) async {
     final budget = Stopwatch()..start();
-    for (var i = 0; i < ports.length && isCurrent(); i++) {
+    for (var i = 0; i < endpoints.length && isCurrent(); i++) {
       // Все TCP-порты делят прежний бюджет одного узла.
       final remaining = ServerConstants.tcpPingTimeout - budget.elapsed;
-      final timeout = remaining ~/ (ports.length - i);
+      final timeout = remaining ~/ (endpoints.length - i);
       if (timeout <= Duration.zero) break;
-      final elapsed = await _tcpProbe(host, ports[i], timeout);
+      final endpoint = endpoints[i];
+      final elapsed = await _tcpProbe(endpoint.host, endpoint.port, timeout);
       if (elapsed != null) return elapsed;
     }
     return null;

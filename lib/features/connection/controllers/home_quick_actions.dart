@@ -6,6 +6,7 @@ import 'dart:async';
 
 import '../../../core/constants/notification_constants.dart';
 import '../../subscription/models/subscription_node.dart';
+import '../models/node_channel.dart';
 import '../models/server_node.dart' show ProtocolType;
 import 'connection_controller.dart';
 
@@ -79,10 +80,10 @@ class HomeQuickActions {
   /// Возвращает канал активного сервера в режим «Авто».
   Future<bool> quickSetAuto({
     required SubscriptionNode? node,
-    required ProtocolType? Function(SubscriptionNode node) currentPreference,
+    required String? Function(SubscriptionNode node) currentPreference,
     required Future<void> Function(
       SubscriptionNode node,
-      ProtocolType? protocol,
+      NodeChannel? channel,
     ) chooseProtocol,
   }) async {
     if (node == null || currentPreference(node) == null) return false;
@@ -91,29 +92,40 @@ class HomeQuickActions {
   }
 
   /// Переключает канал активного сервера по быстрому действию из шторки.
+  ///
+  /// [protocolName] — ключ канала из уведомления. Старые уведомления с именем
+  /// [ProtocolType] продолжают работать: выбирается первый канал этого типа.
   Future<bool> quickSetProtocol({
     required String? protocolName,
     required SubscriptionNode? node,
-    required ProtocolType? Function(SubscriptionNode node) currentPreference,
+    required String? Function(SubscriptionNode node) currentPreference,
     required Future<void> Function(
       SubscriptionNode node,
-      ProtocolType? protocol,
+      NodeChannel? channel,
     ) chooseProtocol,
     required Future<bool> Function() setAuto,
   }) async {
     if (node == null) return false;
-    final isAuto =
-        protocolName == null || protocolName.isEmpty || protocolName == 'auto';
+    final raw = protocolName?.trim();
+    final isAuto = raw == null || raw.isEmpty || raw == 'auto';
     if (isAuto) return currentPreference(node) == null || await setAuto();
-    final matches =
-        node.supportedProtocolTypes.where((p) => p.name == protocolName);
-    if (matches.isEmpty) return false;
-    final target = matches.first;
-    if (currentPreference(node) == target &&
-        connection.currentNode?.protocol == target) {
+    final target = _resolveChannel(node, raw);
+    if (target == null) return false;
+    if (currentPreference(node) == target.key &&
+        connection.currentNode?.effectiveChannelKey == target.key) {
       return true;
     }
     await chooseProtocol(node, target);
-    return currentPreference(node) == target;
+    return currentPreference(node) == target.key;
+  }
+
+  /// Точный канал по ключу; legacy-имя протокола → первый канал типа.
+  static NodeChannel? _resolveChannel(SubscriptionNode node, String key) {
+    final exact = node.channelForKey(key);
+    if (exact != null) return exact;
+    for (final type in ProtocolType.values) {
+      if (type.name == key) return node.firstChannelOf(type);
+    }
+    return null;
   }
 }

@@ -1,0 +1,255 @@
+/// Сборка config-карты протоколов узла в формате [SingBoxConfigGenerator].
+///
+/// Выделено из [SubscriptionNode] для соблюдения SRP и лимита строк (AGENTS.md #1).
+library;
+
+import '../../../core/utils/protocol_value_normalizer.dart';
+import 'extra_protocol_config.dart';
+import 'node_protocol.dart';
+
+/// Преобразует [NodeProtocol] подписки в карту параметров для ядра.
+abstract final class SubscriptionProtocolConfigBuilder {
+  const SubscriptionProtocolConfigBuilder._();
+
+  /// Собирает config-карту в формате [SingBoxConfigGenerator].
+  static Map<String, dynamic> build(NodeProtocol protocol) {
+    final c = protocol.credentials;
+    final obfs = protocol.obfuscation;
+    return switch (protocol.type) {
+      'shadowsocks' => {
+          'server_port': protocol.port,
+          'method': c['method'] as String? ?? '2022-blake3-aes-256-gcm',
+          'password': c['password'] as String? ?? '',
+          if (c['plugin'] != null) 'plugin': c['plugin'],
+          if (c['plugin_opts'] != null) 'plugin_opts': c['plugin_opts'],
+        },
+      'hysteria2' => _buildHysteria2(protocol, c, obfs),
+      'vless' => _buildVless(protocol, c, obfs),
+      'anytls' || 'any-tls' => _buildAnyTls(protocol, c, obfs),
+      'vmess' ||
+      'tuic' ||
+      'shadowtls' ||
+      'shadow-tls' =>
+        ExtraProtocolConfig.build(protocol),
+      'amneziawg' ||
+      'amnezia-wg' ||
+      'wireguard' =>
+        _buildWireGuard(protocol, c),
+      _ => _buildGeneric(protocol, c),
+    };
+  }
+
+  static Map<String, dynamic> _buildHysteria2(
+    NodeProtocol protocol,
+    Map<String, dynamic> c,
+    Map<String, dynamic> obfs,
+  ) {
+    final obfsPassword =
+        ProtocolValueNormalizer.nonEmptyString(obfs['password']);
+    final serverPorts = c['server_ports'] ?? c['ports'] ?? c['mport'];
+    final hopInterval = ProtocolValueNormalizer.duration(c['hop_interval']);
+    final sni = ProtocolValueNormalizer.nonEmptyString(
+      c['tls_sni'] ?? c['sni'] ?? c['server_name'],
+    );
+    return <String, dynamic>{
+      'port': protocol.port,
+      'password': ProtocolValueNormalizer.nonEmptyString(c['password']) ?? '',
+      if (c['up_mbps'] is int) 'up_mbps': c['up_mbps'],
+      if (c['down_mbps'] is int) 'down_mbps': c['down_mbps'],
+      if (serverPorts != null) 'server_ports': serverPorts,
+      if (hopInterval != null) 'hop_interval': hopInterval,
+      if (c['alpn'] case final alpn?) 'alpn': alpn,
+      if (sni != null) 'tls_sni': sni,
+      if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
+        'tls_insecure': ins,
+      if ((obfs['type'] == 'salamander' || obfs['type'] == 'obfs') &&
+          obfsPassword != null)
+        'obfs': {
+          'type': 'salamander',
+          'password': obfsPassword,
+        },
+    };
+  }
+
+  static Map<String, dynamic> _buildVless(
+    NodeProtocol protocol,
+    Map<String, dynamic> c,
+    Map<String, dynamic> obfs,
+  ) {
+    final rawTransport =
+        ProtocolValueNormalizer.nonEmptyString(c['transport'])?.toLowerCase();
+    final isRawTcp =
+        rawTransport == null || rawTransport == 'tcp' || rawTransport == 'raw';
+    final encryption = ProtocolValueNormalizer.nonEmptyString(c['encryption']);
+    final hasEncryption =
+        encryption != null && encryption.toLowerCase() != 'none';
+    final explicitFp = ProtocolValueNormalizer.nonEmptyString(
+      c['utls_fingerprint'] ?? c['fp'],
+    );
+    final fingerprint = explicitFp ??
+        ((obfs['randomize_tls_fingerprint'] == true ||
+                protocol.reality.isNotEmpty)
+            ? 'chrome'
+            : null);
+    final rawFlow = ProtocolValueNormalizer.nonEmptyString(c['flow']);
+    final hasExplicitFlow = c.containsKey('flow');
+    final effectiveFlow = hasExplicitFlow
+        ? (rawFlow != null && rawFlow.toLowerCase() != 'none' ? rawFlow : '')
+        : (protocol.reality.isNotEmpty && isRawTcp ? 'xtls-rprx-vision' : null);
+    final sni = ProtocolValueNormalizer.nonEmptyString(
+      protocol.reality['server_name'] ??
+          c['tls_sni'] ??
+          c['sni'] ??
+          c['server_name'],
+    );
+    final fragmentDelay = ProtocolValueNormalizer.duration(
+      c['fragment_fallback_delay'] ?? c['tls_fragment_fallback_delay'],
+    );
+    final recordFragment = c['tls_record_fragment'] ?? c['record_fragment'];
+    return <String, dynamic>{
+      'port': protocol.port,
+      'uuid': ProtocolValueNormalizer.nonEmptyString(c['uuid']) ?? '',
+      if (hasEncryption) 'encryption': encryption,
+      if ((isRawTcp || hasEncryption) && effectiveFlow != null)
+        'flow': effectiveFlow,
+      if (!isRawTcp) 'transport': c['transport'],
+      for (final key in ExtraProtocolConfig.transportExtraKeys)
+        if (c[key] case final val?) key: val,
+      if (protocol.reality.isNotEmpty) 'reality': protocol.reality,
+      if (sni != null) 'tls_sni': sni,
+      if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
+        'tls_insecure': ins,
+      if (c['alpn'] case final alpn?) 'alpn': alpn,
+      if (c['tls_fragment'] == true ||
+          c['fragment'] == true ||
+          (obfs['sni_fragmentation'] is Map &&
+              (obfs['sni_fragmentation'] as Map)['enabled'] == true))
+        'tls_fragment': true,
+      if (fragmentDelay != null) 'fragment_fallback_delay': fragmentDelay,
+      if (recordFragment is bool) 'tls_record_fragment': recordFragment,
+      if (fingerprint != null) 'utls_fingerprint': fingerprint,
+    };
+  }
+
+  static Map<String, dynamic> _buildAnyTls(
+    NodeProtocol protocol,
+    Map<String, dynamic> c,
+    Map<String, dynamic> obfs,
+  ) {
+    final explicitFp = ProtocolValueNormalizer.nonEmptyString(
+      c['utls_fingerprint'] ?? c['fp'],
+    );
+    final fingerprint = explicitFp ??
+        (obfs['randomize_tls_fingerprint'] == true ? 'chrome' : null);
+    final sni = ProtocolValueNormalizer.nonEmptyString(
+      c['tls_sni'] ?? c['sni'] ?? c['server_name'],
+    );
+    final checkInterval = ProtocolValueNormalizer.duration(
+      c['idle_session_check_interval'],
+    );
+    final idleTimeout = ProtocolValueNormalizer.duration(
+      c['idle_session_timeout'],
+    );
+    return <String, dynamic>{
+      'port': protocol.port,
+      'password': ProtocolValueNormalizer.nonEmptyString(c['password']) ?? '',
+      if (sni != null) 'tls_sni': sni,
+      if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
+        'tls_insecure': ins,
+      if (c['alpn'] case final alpn?) 'alpn': alpn,
+      if (fingerprint != null) 'utls_fingerprint': fingerprint,
+      if (checkInterval != null) 'idle_session_check_interval': checkInterval,
+      if (idleTimeout != null) 'idle_session_timeout': idleTimeout,
+      if (c['min_idle_session'] case final int minIdle)
+        'min_idle_session': minIdle,
+    };
+  }
+
+  static Map<String, dynamic> _buildWireGuard(
+    NodeProtocol protocol,
+    Map<String, dynamic> c,
+  ) =>
+      {
+        'port': protocol.port,
+        if (c['private_key'] ?? c['client_private_key'] case final pk?)
+          'private_key': pk,
+        if (c['peer_public_key'] ?? c['server_public_key'] case final pub?)
+          'peer_public_key': pub,
+        if (c['pre_shared_key'] case final psk?) 'pre_shared_key': psk,
+        if (c['local_address'] ?? c['local_addresses'] case final addr?)
+          'local_address': addr,
+        if (c['mtu'] case final mtu?) 'mtu': mtu,
+        if (c['reserved'] case final res?) 'reserved': res,
+        if (c['persistent_keepalive_interval'] ?? c['keepalive']
+            case final keepalive?)
+          'persistent_keepalive_interval': keepalive,
+        for (final awgKey in const [
+          'listen_port',
+          'udp_timeout',
+          'workers',
+          'jc',
+          'jmin',
+          'jmax',
+          's1',
+          's2',
+          's3',
+          's4',
+          'h1',
+          'h2',
+          'h3',
+          'h4',
+          'i1',
+          'i2',
+          'i3',
+          'i4',
+          'i5',
+          'id',
+          'ip',
+          'ib',
+          'header_protection_key',
+          'content_padding_addition',
+          'rekey_after_time',
+          'rekey_timeout',
+          'reject_after_time',
+          'keepalive_timeout',
+          'max_handshake_attempts',
+          'random_trailers',
+          'disable_cookies',
+        ])
+          if (c[awgKey] case final val?) awgKey: val,
+      };
+
+  static Map<String, dynamic> _buildGeneric(
+    NodeProtocol protocol,
+    Map<String, dynamic> c,
+  ) =>
+      {
+        'port': protocol.port,
+        if (c['username'] != null) 'username': c['username'],
+        if (c['password'] != null) 'password': c['password'],
+        if (c['insecure_concurrency'] != null)
+          'insecure_concurrency': c['insecure_concurrency'],
+        if (c['quic'] != null) 'quic': c['quic'],
+        if (c['quic_congestion_control'] != null)
+          'quic_congestion_control': c['quic_congestion_control'],
+        if (c['tls_sni'] ?? c['sni'] ?? c['server_name'] case final sni?)
+          'tls_sni': sni,
+        if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
+          'tls_insecure': ins,
+        if (ProtocolValueNormalizer.nonEmptyString(
+          c['utls_fingerprint'] ?? c['fp'],
+        )
+            case final fp?)
+          'utls_fingerprint': fp,
+        if (c['tls_fragment'] == true || c['fragment'] == true)
+          'tls_fragment': true,
+        if (ProtocolValueNormalizer.duration(
+          c['fragment_fallback_delay'] ?? c['tls_fragment_fallback_delay'],
+        )
+            case final delay?)
+          'fragment_fallback_delay': delay,
+        if ((c['tls_record_fragment'] ?? c['record_fragment'])
+            case final bool rf)
+          'tls_record_fragment': rf,
+      };
+}

@@ -4,7 +4,6 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -24,8 +23,6 @@ import '../services/subscription_load_pipeline.dart';
 import '../services/subscription_parser.dart';
 import '../services/subscription_storage_codec.dart';
 import '../services/subscription_updater.dart';
-import '../services/subscription_url_policy.dart';
-import '../services/vpn_subscription_url.dart';
 import 'subscription_routing.dart';
 
 export '../services/ruleset_sync_service.dart' show RuleSetFileWriter;
@@ -55,12 +52,10 @@ class SubscriptionController extends ChangeNotifier {
         _customFetcher = fetcher,
         _httpFetcher =
             fetcher == null ? (httpFetcher ?? SubscriptionHttpFetcher()) : null,
-        _ruleSetSync = ruleSetCacheManager == null
-            ? null
-            : RuleSetSyncService(
-                manager: ruleSetCacheManager,
-                fileWriter: ruleSetFileWriter,
-              ),
+        _ruleSetSync = RuleSetSyncService.maybeCreate(
+          ruleSetCacheManager,
+          fileWriter: ruleSetFileWriter,
+        ),
         _onRuleSetsUpdated = onRuleSetsUpdated,
         _autoUpdatePreference = autoUpdatePreference,
         _clock = clock ?? DateTime.now,
@@ -111,10 +106,7 @@ class SubscriptionController extends ChangeNotifier {
   SubscriptionError? _errorCode;
   ({bool inProgress, SubscriptionError? error})? _refreshStatus;
   Timer? _refreshStatusTimer;
-  List<LocalRuleSetRef> _activeRuleSets = const <LocalRuleSetRef>[];
-  Map<String, PackSyncStatus> _ruleSetStatuses =
-      const <String, PackSyncStatus>{};
-  bool _hasPendingRuleSetRetries = false;
+  RuleSetSyncOutcome _ruleSets = RuleSetSyncOutcome.empty;
 
   /// Ключ записи этой подписки в хранилище.
   String get storageKey => _storageKey;
@@ -157,18 +149,9 @@ class SubscriptionController extends ChangeNotifier {
   }
 
   /// Домены серверов подписки (основной + резервные) для прямого обхода туннеля.
-  List<String> get subscriptionHosts {
-    final seen = <String>{};
-    final hosts = <String>[];
-    for (final raw in [_subscriptionUrl, ..._fallbackUrls]) {
-      if (raw == null || raw.isEmpty) continue;
-      final host = SubscriptionUrlPolicy.parse(raw)?.host;
-      if (host != null && host.isNotEmpty && seen.add(host)) {
-        hosts.add(host);
-      }
-    }
-    return List.unmodifiable(hosts);
-  }
+  List<String> get subscriptionHosts => SubscriptionStorageCodec.extractHosts(
+        [_subscriptionUrl, ..._fallbackUrls],
+      );
 
   /// Домены, чьим ссылкам кабинета доверяют без вопросов: только адреса,
   /// по которым пользователь сам получил подписку (основной и резервные).
@@ -204,13 +187,13 @@ class SubscriptionController extends ChangeNotifier {
       _subscription?.selectableNodes ?? const <SubscriptionNode>[];
 
   /// Активные локальные `.srs`-наборы текущей подписки.
-  List<LocalRuleSetRef> get activeRuleSets => _activeRuleSets;
+  List<LocalRuleSetRef> get activeRuleSets => _ruleSets.ruleSets;
 
   /// Статусы загрузки `.srs`-наборов провайдера (ключ `provider:<id>`).
-  Map<String, PackSyncStatus> get ruleSetStatuses => _ruleSetStatuses;
+  Map<String, PackSyncStatus> get ruleSetStatuses => _ruleSets.statuses;
 
   /// Есть ли `.srs`-наборы, которые не удалось скачать (кандидаты на докачку через VPN).
-  bool get hasPendingRuleSetRetries => _hasPendingRuleSetRetries;
+  bool get hasPendingRuleSetRetries => _ruleSets.hasPendingRetries;
 
   /// Загружает сохранённую подписку из хранилища.
   Future<void> initialize() async {
@@ -238,18 +221,23 @@ class SubscriptionController extends ChangeNotifier {
       if (record == null) return;
 
       _subscriptionUrl = record.url;
-      final parsed = await SubscriptionParser.parse(record.raw);
-      _subscription = parsed;
-      _fallbackUrls = SubscriptionStorageCodec.sanitizeUrls(
-        [...record.fallbackUrls, ...?parsed.update?.fallbackUrls],
-        subscriptionUrl: _subscriptionUrl,
+      _fallbackUrls = record.fallbackUrls;
+      final parsed = SubscriptionLoadPipeline.applyPanelHeaders(
+        await SubscriptionParser.parse(record.raw),
+        record.panelHeaders,
       );
-      _lastUpdatedAt = record.lastUpdatedAt;
-      _headerIntervalSeconds = record.headerIntervalSeconds;
-      _sessionOnly = false;
-      _savedSubscriptionExpired = false;
+      _applyLoadedSubscription(
+        parsed,
+        subscriptionUrl: record.url,
+        fallbackUrls: SubscriptionStorageCodec.sanitizeUrls(
+          [...record.fallbackUrls, ...?parsed.update?.fallbackUrls],
+          subscriptionUrl: record.url,
+        ),
+        lastUpdatedAt: record.lastUpdatedAt,
+        headerIntervalSeconds: record.headerIntervalSeconds,
+        sessionOnly: false,
+      );
       loadedFromStorage = true;
-      unawaited(syncRuleSets());
     } on SubscriptionParseException catch (e) {
       _errorMessage = e.message;
       _errorCode = SubscriptionStorageCodec.mapParseError(e.kind);
@@ -260,7 +248,7 @@ class SubscriptionController extends ChangeNotifier {
       if (kDebugMode) {
         debugPrint('[SubscriptionController] broken record: ${e.runtimeType}');
       }
-      await _clearStorage();
+      await SubscriptionStorageCodec.deleteSafe(_storage, key: _storageKey);
     } finally {
       _isLoading = false;
       if (loadedFromStorage) {
@@ -277,23 +265,26 @@ class SubscriptionController extends ChangeNotifier {
   Future<void> addForSession(String url) => _addFromUrl(url, persist: false);
 
   Future<void> _addFromUrl(String url, {required bool persist}) async {
-    final trimmed = VpnSubscriptionUrl.sanitizeUrl(url);
+    final trimmed = SubscriptionStorageCodec.sanitizeUpdateUrl(url);
     if (trimmed.isEmpty) {
       return _setError('Введите URL подписки', SubscriptionError.enterUrl);
     }
 
     await _load(
       url: trimmed,
-      rawProvider: () => _fetchWithFallbacks(trimmed),
+      rawProvider: () => SubscriptionLoadPipeline.fetchRaw(
+        primaryUrl: trimmed,
+        customFetcher: _customFetcher,
+        httpFetcher: _httpFetcher,
+      ),
       persist: persist,
     );
   }
 
-  /// Добавляет подписку из сырого JSON или списка ссылок (вставка/тесты).
+  /// Читает сохранённую подписку или готовит загрузку по URL.
   Future<void> addFromRaw(String rawJson) => _load(
         url: null,
-        rawProvider: () async =>
-            SubscriptionFetchResult(body: rawJson, resolvedUrl: ''),
+        rawProvider: () async => SubscriptionLoadPipeline.rawResult(rawJson),
       );
 
   /// Обновляет подписку по сохранённому URL и публикует статус для UI.
@@ -302,7 +293,9 @@ class SubscriptionController extends ChangeNotifier {
   Future<void> _refresh({required bool showStatus}) async {
     if (_isLoading || (_restoreFailed && !_sessionOnly)) return;
     final rawUrl = _subscriptionUrl ?? _subscription?.update?.url;
-    final url = rawUrl == null ? null : VpnSubscriptionUrl.sanitizeUrl(rawUrl);
+    final url = rawUrl == null
+        ? null
+        : SubscriptionStorageCodec.sanitizeUpdateUrl(rawUrl);
     if (url == null || url.isEmpty) {
       _refreshStatus = showStatus
           ? (inProgress: false, error: SubscriptionError.noUpdateUrl)
@@ -320,7 +313,12 @@ class SubscriptionController extends ChangeNotifier {
     );
     await _load(
       url: url,
-      rawProvider: () => _fetchWithFallbacks(url, fallbackUrls: fallbacks),
+      rawProvider: () => SubscriptionLoadPipeline.fetchRaw(
+        primaryUrl: url,
+        fallbackUrls: fallbacks,
+        customFetcher: _customFetcher,
+        httpFetcher: _httpFetcher,
+      ),
       persist: !_sessionOnly,
       showRefreshStatus: showStatus,
     );
@@ -337,13 +335,15 @@ class SubscriptionController extends ChangeNotifier {
     _headerIntervalSeconds = null;
     _sessionOnly = false;
     _savedSubscriptionExpired = false;
-    _activeRuleSets = const <LocalRuleSetRef>[];
+    _ruleSets = RuleSetSyncOutcome.empty;
     _errorMessage = null;
     _errorCode = null;
     _refreshStatusTimer?.cancel();
     _refreshStatus = null;
     _updater?.stop();
-    if (removeSaved) await _clearStorage();
+    if (removeSaved) {
+      await SubscriptionStorageCodec.deleteSafe(_storage, key: _storageKey);
+    }
     notifyListeners();
   }
 
@@ -352,18 +352,6 @@ class SubscriptionController extends ChangeNotifier {
     _refreshStatusTimer?.cancel();
     _updater?.dispose();
     super.dispose();
-  }
-
-  Future<SubscriptionFetchResult> _fetchWithFallbacks(
-    String primaryUrl, {
-    List<String> fallbackUrls = const <String>[],
-  }) async {
-    final custom = _customFetcher;
-    if (custom != null) {
-      final body = await custom(primaryUrl);
-      return SubscriptionFetchResult(body: body, resolvedUrl: primaryUrl);
-    }
-    return _httpFetcher!.fetch(primaryUrl, fallbackUrls: fallbackUrls);
   }
 
   void _scheduleRefreshStatusReset() {
@@ -400,20 +388,18 @@ class SubscriptionController extends ChangeNotifier {
       );
       if (opGeneration != _generation) return;
 
-      _subscription = loaded.subscription;
-      _savedSubscriptionExpired = false;
-      _sessionOnly = !persist;
-      _subscriptionUrl = loaded.subscriptionUrl;
-      _fallbackUrls = loaded.fallbackUrls;
-      _lastUpdatedAt = _clock();
-      _headerIntervalSeconds = loaded.headerIntervalSeconds;
+      _applyLoadedSubscription(
+        loaded.subscription,
+        subscriptionUrl: loaded.subscriptionUrl,
+        fallbackUrls: loaded.fallbackUrls,
+        lastUpdatedAt: _clock(),
+        headerIntervalSeconds: loaded.headerIntervalSeconds,
+        sessionOnly: !persist,
+      );
 
-      if (persist) {
-        await _persist(rawOverride: loaded.isRawUriList ? loaded.raw : null);
-      }
+      if (persist) await _persist(loaded);
       if (opGeneration != _generation) return;
       loadSucceeded = true;
-      unawaited(syncRuleSets());
     } catch (e) {
       if (opGeneration != _generation) return;
       final info = SubscriptionLoadPipeline.describeError(e);
@@ -432,30 +418,43 @@ class SubscriptionController extends ChangeNotifier {
     }
   }
 
-  Future<void> _persist({String? rawOverride}) async {
+  void _applyLoadedSubscription(
+    Subscription subscription, {
+    required String? subscriptionUrl,
+    required List<String> fallbackUrls,
+    required DateTime? lastUpdatedAt,
+    required int? headerIntervalSeconds,
+    required bool sessionOnly,
+  }) {
+    _subscription = subscription;
+    _savedSubscriptionExpired = false;
+    _sessionOnly = sessionOnly;
+    _subscriptionUrl = subscriptionUrl;
+    _fallbackUrls = fallbackUrls;
+    _lastUpdatedAt = lastUpdatedAt;
+    _headerIntervalSeconds = headerIntervalSeconds;
+    unawaited(syncRuleSets());
+  }
+
+  Future<void> _persist(ParsedSubscriptionLoad loaded) async {
     final storage = _storage;
-    final subscription = _subscription;
-    if (storage == null || subscription == null) return;
+    if (storage == null) return;
     try {
-      await SubscriptionStorageCodec.persistRecord(
+      await SubscriptionStorageCodec.saveSubscription(
         storage,
         key: _storageKey,
+        subscription: loaded.subscription,
         url: _subscriptionUrl,
         fallbackUrls: _fallbackUrls,
-        raw: rawOverride ?? jsonEncode(subscription.toJson()),
+        rawOverride: loaded.isRawUriList ? loaded.raw : null,
         lastUpdatedAt: _lastUpdatedAt,
         headerIntervalSeconds: _headerIntervalSeconds,
+        panelHeaders: loaded.panelHeaders,
       );
     } catch (_) {
       _errorMessage = 'Не удалось сохранить подписку';
       _errorCode = SubscriptionError.saveFailed;
     }
-  }
-
-  Future<void> _clearStorage() async {
-    try {
-      await _storage?.delete(key: _storageKey);
-    } catch (_) {}
   }
 
   void _setError(String message, SubscriptionError code) {
@@ -467,12 +466,8 @@ class SubscriptionController extends ChangeNotifier {
   /// Сбрасывает кэш активных `.srs`-правил провайдера (после ручного удаления).
   void clearCachedRuleSets() {
     _ruleSetGeneration++;
-    final changed = _hasPendingRuleSetRetries ||
-        _ruleSetStatuses.isNotEmpty ||
-        _activeRuleSets.isNotEmpty;
-    _hasPendingRuleSetRetries = false;
-    _ruleSetStatuses = const <String, PackSyncStatus>{};
-    _activeRuleSets = const <LocalRuleSetRef>[];
+    final changed = _ruleSets.hasData;
+    _ruleSets = RuleSetSyncOutcome.empty;
     if (changed) {
       notifyListeners();
       _onRuleSetsUpdated?.call();
@@ -491,9 +486,7 @@ class SubscriptionController extends ChangeNotifier {
     final ruleSetGen = _ruleSetGeneration;
     final outcome = await sync.syncAll(descriptors);
     if (generation != _generation || ruleSetGen != _ruleSetGeneration) return;
-    _hasPendingRuleSetRetries = outcome.hasPendingRetries;
-    _ruleSetStatuses = outcome.statuses;
-    _activeRuleSets = outcome.ruleSets;
+    _ruleSets = outcome;
     notifyListeners();
     _onRuleSetsUpdated?.call();
   }

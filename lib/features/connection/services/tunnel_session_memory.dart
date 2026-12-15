@@ -49,6 +49,28 @@ class TunnelSessionRecord {
   /// Момент перехода туннеля в «Подключено» (для сохранения таймера сессии).
   final DateTime? connectedAt;
 
+  /// Снимок текущей сессии, или `null`, если узел не выбран.
+  static TunnelSessionRecord? capture({
+    required ServerNode? node,
+    required List<ServerNode> candidates,
+    ServerNode? relay,
+    List<ServerNode> relayCandidates = const <ServerNode>[],
+    bool isSmart = false,
+    String? smartReason,
+    DateTime? connectedAt,
+  }) {
+    if (node == null) return null;
+    return TunnelSessionRecord(
+      node: node,
+      candidates: candidates.isEmpty ? <ServerNode>[node] : candidates,
+      relay: relay,
+      relayCandidates: relayCandidates,
+      isSmart: isSmart,
+      smartReason: smartReason,
+      connectedAt: connectedAt ?? DateTime.now(),
+    );
+  }
+
   Map<String, dynamic> _encode() => {
         'node': node.toJson(),
         'candidates': [for (final c in candidates) c.toJson()],

@@ -4,11 +4,12 @@ library;
 import 'package:meta/meta.dart';
 
 import '../../../core/utils/protocol_value_normalizer.dart';
+import '../../connection/models/node_channel.dart';
 import '../../connection/models/server_node.dart';
-import 'extra_protocol_config.dart';
 import 'node_domain_entry.dart';
 import 'node_entry.dart';
 import 'node_protocol.dart';
+import 'subscription_protocol_config_builder.dart';
 
 /// Иммутабельный узел VPN из подписки.
 @immutable
@@ -129,15 +130,38 @@ class SubscriptionNode {
   /// Лучший (приоритетный) адрес узла.
   ///
   /// Порядок: active → backup → fallback, внутри — по priority.
+  /// Если список доменов пуст, берёт адрес первого канала с собственным хостом.
   String? get primaryAddress {
-    if (domains.isEmpty) return null;
-    return domains
-        .reduce((a, b) => _domainRank(a) <= _domainRank(b) ? a : b)
-        .address;
+    if (domains.isNotEmpty) {
+      return domains
+          .reduce((a, b) => _domainRank(a) <= _domainRank(b) ? a : b)
+          .address;
+    }
+    for (final protocol in protocols) {
+      final host = protocol.address?.trim();
+      if (host != null && host.isNotEmpty) return host;
+    }
+    return null;
   }
 
   static int _domainRank(NodeDomainEntry entry) =>
       entry.status.index * 1000 + entry.priority;
+
+  /// Принадлежит ли [address] узлу (основной хост, зеркала или хост канала).
+  bool ownsAddress(String address) {
+    final normalized = _normalizeHost(address);
+    if (normalized.isEmpty) return false;
+    for (final domain in domains) {
+      if (_normalizeHost(domain.address) == normalized) return true;
+    }
+    for (final protocol in protocols) {
+      final host = protocol.address;
+      if (host != null && _normalizeHost(host) == normalized) return true;
+    }
+    return false;
+  }
+
+  static String _normalizeHost(String raw) => raw.trim().toLowerCase();
 
   /// Типобезопасно извлекает map-блок (битые блоки → пустой map).
   static Map<String, dynamic> _safeMap(Object? value) {
@@ -153,8 +177,63 @@ class SubscriptionNode {
   NodeProtocol? get bestProtocol {
     final supported = protocols.where((p) => p.protocolType != null).toList();
     if (supported.isEmpty) return null;
-    supported.sort((a, b) => a.priority.compareTo(b.priority));
+    supported.sort(_compareByPriority);
     return supported.first;
+  }
+
+  /// Порядок каналов: приоритет провайдера, затем стабильный ключ канала.
+  static int _compareByPriority(NodeProtocol a, NodeProtocol b) {
+    final byPriority = a.priority.compareTo(b.priority);
+    if (byPriority != 0) return byPriority;
+    return (a.channelKey ?? a.type).compareTo(b.channelKey ?? b.type);
+  }
+
+  /// Все каналы узла, поддерживаемые клиентом.
+  ///
+  /// Канал — протокол + транспорт: `VLESS Reality · XHTTP` и
+  /// `VLESS Reality · TCP` остаются двумя отдельными каналами.
+  /// Порядок — по приоритету провайдера (failover-цепочка).
+  List<NodeChannel> get channels {
+    final seen = <String>{};
+    final supported = protocols.where((p) => p.protocolType != null).toList()
+      ..sort(_compareByPriority);
+    return List.unmodifiable([
+      for (final protocol in supported)
+        if (protocol.channel case final channel?)
+          if (seen.add(channel.key)) channel,
+    ]);
+  }
+
+  /// Канал по стабильному ключу; null, если такого канала нет.
+  NodeChannel? channelForKey(String? key) {
+    final wanted = key?.trim();
+    if (wanted == null || wanted.isEmpty) return null;
+    for (final channel in channels) {
+      if (channel.key == wanted) return channel;
+    }
+    return null;
+  }
+
+  /// Первый канал указанного протокола (legacy-выбор по типу).
+  NodeChannel? firstChannelOf(ProtocolType type) {
+    for (final channel in channels) {
+      if (channel.protocol == type) return channel;
+    }
+    return null;
+  }
+
+  /// Разрешает сохранённое предпочтение [key] в канал узла.
+  ///
+  /// Сначала ищет точный ключ канала (`vlessReality:xhttp`), затем
+  /// откатывается на первый канал того же типа протокола (совместимость со
+  /// старыми сохранёнными значениями без транспорта).
+  NodeChannel? resolveChannelPreference(String? key) {
+    final exact = channelForKey(key);
+    if (exact != null) return exact;
+    final trimmed = key?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    final protocol = NodeChannelKey.protocolOf(trimmed);
+    return protocol == null ? null : firstChannelOf(protocol);
   }
 
   /// Уникальные протоколы узла, поддерживаемые клиентом.
@@ -162,26 +241,32 @@ class SubscriptionNode {
   /// Порядок — по приоритету провайдера (failover-цепочка).
   List<ProtocolType> get supportedProtocolTypes {
     final seen = <ProtocolType>{};
-    final supported = protocols.where((p) => p.protocolType != null).toList()
-      ..sort((a, b) => a.priority.compareTo(b.priority));
     return List.unmodifiable([
-      for (final protocol in supported)
-        if (seen.add(protocol.protocolType!)) protocol.protocolType!,
+      for (final channel in channels)
+        if (seen.add(channel.protocol)) channel.protocol,
     ]);
   }
 
   /// Конвертирует узел в [ServerNode] для подключения.
   ///
   /// [protocol] — протокол узла (по умолчанию приоритетный).
+  /// [channelKey] — точный канал (протокол + транспорт); имеет приоритет над
+  /// [protocol], чтобы XHTTP и TCP одного Reality не путались.
   ///
   /// Throws: [StateError] если у узла нет адреса или поддерживаемого
   /// протокола.
-  ServerNode toServerNode({NodeProtocol? protocol}) {
-    final address = primaryAddress;
-    if (address == null || address.isEmpty) {
+  ServerNode toServerNode({NodeProtocol? protocol, String? channelKey}) {
+    final fallbackAddress = primaryAddress;
+    final selected = _resolveProtocol(
+          protocol: protocol,
+          channelKey: channelKey,
+        ) ??
+        bestProtocol;
+    final targetAddress =
+        _nonEmptyAddress(selected?.address) ?? fallbackAddress;
+    if (targetAddress == null || targetAddress.isEmpty) {
       throw StateError('Узел $id не имеет адреса');
     }
-    final selected = protocol ?? bestProtocol;
     final type = selected?.protocolType;
     if (selected == null || type == null) {
       throw StateError(
@@ -193,262 +278,78 @@ class SubscriptionNode {
       id: id,
       name: name,
       countryCode: country ?? '??',
-      address: address,
+      address: targetAddress,
       protocol: type,
       config: buildProtocolConfig(selected),
+      channelKey: selected.channelKey,
     );
   }
 
-  /// Возвращает все поддерживаемые протоколы узла в порядке приоритета failover.
+  /// Возвращает все поддерживаемые каналы узла в порядке приоритета failover.
   ///
-  /// [preferred] — протокол, выбранный пользователем: он ставится первым,
-  /// остальные сохраняют приоритет провайдера и остаются резервными целями.
-  List<ServerNode> toProtocolCandidates({ProtocolType? preferred}) {
-    final address = primaryAddress;
-    if (address == null || address.isEmpty) return const <ServerNode>[];
+  /// [preferred] — протокол, выбранный пользователем (legacy-путь).
+  /// [preferredChannelKey] — точный канал (протокол + транспорт); он ставится
+  /// первым, остальные сохраняют приоритет провайдера.
+  List<ServerNode> toProtocolCandidates({
+    ProtocolType? preferred,
+    String? preferredChannelKey,
+  }) {
+    final fallbackAddress = primaryAddress;
     final supported = protocols.where((p) => p.protocolType != null).toList()
-      ..sort((a, b) => a.priority.compareTo(b.priority));
-    if (preferred != null) {
-      final index = supported.indexWhere(
+      ..sort(_compareByPriority);
+    final wantedKey = preferredChannelKey?.trim();
+    var index = wantedKey == null || wantedKey.isEmpty
+        ? -1
+        : supported.indexWhere((protocol) => protocol.channelKey == wantedKey);
+    if (index < 0 && preferred != null) {
+      index = supported.indexWhere(
         (protocol) => protocol.protocolType == preferred,
       );
-      if (index > 0) {
-        supported.insert(0, supported.removeAt(index));
-      }
     }
-    return [
-      for (final p in supported)
+    if (index > 0) {
+      supported.insert(0, supported.removeAt(index));
+    }
+    final result = <ServerNode>[];
+    for (final p in supported) {
+      final targetAddress = _nonEmptyAddress(p.address) ?? fallbackAddress;
+      if (targetAddress == null || targetAddress.isEmpty) continue;
+      result.add(
         ServerNode(
           id: id,
           name: name,
           countryCode: country ?? '??',
-          address: address,
+          address: targetAddress,
           protocol: p.protocolType!,
           config: buildProtocolConfig(p),
+          channelKey: p.channelKey,
         ),
-    ];
+      );
+    }
+    return result;
+  }
+
+  static String? _nonEmptyAddress(String? raw) {
+    final trimmed = raw?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+
+  /// Находит точный протокол по ключу канала либо по типу.
+  NodeProtocol? _resolveProtocol({
+    NodeProtocol? protocol,
+    String? channelKey,
+  }) {
+    final wanted = channelKey?.trim();
+    if (wanted != null && wanted.isNotEmpty) {
+      for (final candidate in protocols) {
+        if (candidate.channelKey == wanted) return candidate;
+      }
+    }
+    return protocol;
   }
 
   /// Собирает config-карту в формате [SingBoxConfigGenerator].
-  static Map<String, dynamic> buildProtocolConfig(NodeProtocol protocol) {
-    final c = protocol.credentials;
-    final obfs = protocol.obfuscation;
-    return switch (protocol.type) {
-      'shadowsocks' => {
-          'server_port': protocol.port,
-          'method': c['method'] as String? ?? '2022-blake3-aes-256-gcm',
-          'password': c['password'] as String? ?? '',
-          if (c['plugin'] != null) 'plugin': c['plugin'],
-          if (c['plugin_opts'] != null) 'plugin_opts': c['plugin_opts'],
-        },
-      'hysteria2' => () {
-          final obfsPassword =
-              ProtocolValueNormalizer.nonEmptyString(obfs['password']);
-          final serverPorts = c['server_ports'] ?? c['ports'] ?? c['mport'];
-          final hopInterval =
-              ProtocolValueNormalizer.duration(c['hop_interval']);
-          final sni = ProtocolValueNormalizer.nonEmptyString(
-            c['tls_sni'] ?? c['sni'] ?? c['server_name'],
-          );
-          return <String, dynamic>{
-            'port': protocol.port,
-            'password':
-                ProtocolValueNormalizer.nonEmptyString(c['password']) ?? '',
-            if (c['up_mbps'] is int) 'up_mbps': c['up_mbps'],
-            if (c['down_mbps'] is int) 'down_mbps': c['down_mbps'],
-            if (serverPorts != null) 'server_ports': serverPorts,
-            if (hopInterval != null) 'hop_interval': hopInterval,
-            if (c['alpn'] case final alpn?) 'alpn': alpn,
-            if (sni != null) 'tls_sni': sni,
-            if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
-              'tls_insecure': ins,
-            if ((obfs['type'] == 'salamander' || obfs['type'] == 'obfs') &&
-                obfsPassword != null)
-              'obfs': {
-                'type': 'salamander',
-                'password': obfsPassword,
-              },
-          };
-        }(),
-      'vless' => () {
-          final rawTransport =
-              ProtocolValueNormalizer.nonEmptyString(c['transport'])
-                  ?.toLowerCase();
-          final isRawTcp = rawTransport == null ||
-              rawTransport == 'tcp' ||
-              rawTransport == 'raw';
-          final encryption =
-              ProtocolValueNormalizer.nonEmptyString(c['encryption']);
-          final hasEncryption =
-              encryption != null && encryption.toLowerCase() != 'none';
-          final explicitFp = ProtocolValueNormalizer.nonEmptyString(
-            c['utls_fingerprint'] ?? c['fp'],
-          );
-          final fingerprint = explicitFp ??
-              ((obfs['randomize_tls_fingerprint'] == true ||
-                      protocol.reality.isNotEmpty)
-                  ? 'chrome'
-                  : null);
-          final rawFlow = ProtocolValueNormalizer.nonEmptyString(c['flow']);
-          final hasExplicitFlow = c.containsKey('flow');
-          final effectiveFlow = hasExplicitFlow
-              ? (rawFlow != null && rawFlow.toLowerCase() != 'none'
-                  ? rawFlow
-                  : '')
-              : (protocol.reality.isNotEmpty && isRawTcp
-                  ? 'xtls-rprx-vision'
-                  : null);
-          final sni = ProtocolValueNormalizer.nonEmptyString(
-            protocol.reality['server_name'] ??
-                c['tls_sni'] ??
-                c['sni'] ??
-                c['server_name'],
-          );
-          final fragmentDelay = ProtocolValueNormalizer.duration(
-            c['fragment_fallback_delay'] ?? c['tls_fragment_fallback_delay'],
-          );
-          final recordFragment =
-              c['tls_record_fragment'] ?? c['record_fragment'];
-          return <String, dynamic>{
-            'port': protocol.port,
-            'uuid': ProtocolValueNormalizer.nonEmptyString(c['uuid']) ?? '',
-            if (hasEncryption) 'encryption': encryption,
-            if ((isRawTcp || hasEncryption) && effectiveFlow != null)
-              'flow': effectiveFlow,
-            if (!isRawTcp) 'transport': c['transport'],
-            for (final key in ExtraProtocolConfig.transportExtraKeys)
-              if (c[key] case final val?) key: val,
-            if (protocol.reality.isNotEmpty) 'reality': protocol.reality,
-            if (sni != null) 'tls_sni': sni,
-            if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
-              'tls_insecure': ins,
-            if (c['alpn'] case final alpn?) 'alpn': alpn,
-            if (c['tls_fragment'] == true ||
-                c['fragment'] == true ||
-                (obfs['sni_fragmentation'] is Map &&
-                    (obfs['sni_fragmentation'] as Map)['enabled'] == true))
-              'tls_fragment': true,
-            if (fragmentDelay != null) 'fragment_fallback_delay': fragmentDelay,
-            if (recordFragment is bool) 'tls_record_fragment': recordFragment,
-            if (fingerprint != null) 'utls_fingerprint': fingerprint,
-          };
-        }(),
-      'anytls' || 'any-tls' => () {
-          final explicitFp = ProtocolValueNormalizer.nonEmptyString(
-            c['utls_fingerprint'] ?? c['fp'],
-          );
-          final fingerprint = explicitFp ??
-              (obfs['randomize_tls_fingerprint'] == true ? 'chrome' : null);
-          final sni = ProtocolValueNormalizer.nonEmptyString(
-            c['tls_sni'] ?? c['sni'] ?? c['server_name'],
-          );
-          final checkInterval = ProtocolValueNormalizer.duration(
-            c['idle_session_check_interval'],
-          );
-          final idleTimeout = ProtocolValueNormalizer.duration(
-            c['idle_session_timeout'],
-          );
-          return <String, dynamic>{
-            'port': protocol.port,
-            'password':
-                ProtocolValueNormalizer.nonEmptyString(c['password']) ?? '',
-            if (sni != null) 'tls_sni': sni,
-            if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
-              'tls_insecure': ins,
-            if (c['alpn'] case final alpn?) 'alpn': alpn,
-            if (fingerprint != null) 'utls_fingerprint': fingerprint,
-            if (checkInterval != null)
-              'idle_session_check_interval': checkInterval,
-            if (idleTimeout != null) 'idle_session_timeout': idleTimeout,
-            if (c['min_idle_session'] case final int minIdle)
-              'min_idle_session': minIdle,
-          };
-        }(),
-      'vmess' ||
-      'tuic' ||
-      'shadowtls' ||
-      'shadow-tls' =>
-        ExtraProtocolConfig.build(protocol),
-      'amneziawg' || 'amnezia-wg' || 'wireguard' => {
-          'port': protocol.port,
-          if (c['private_key'] ?? c['client_private_key'] case final pk?)
-            'private_key': pk,
-          if (c['peer_public_key'] ?? c['server_public_key'] case final pub?)
-            'peer_public_key': pub,
-          if (c['pre_shared_key'] case final psk?) 'pre_shared_key': psk,
-          if (c['local_address'] ?? c['local_addresses'] case final addr?)
-            'local_address': addr,
-          if (c['mtu'] case final mtu?) 'mtu': mtu,
-          if (c['reserved'] case final res?) 'reserved': res,
-          if (c['persistent_keepalive_interval'] ?? c['keepalive']
-              case final keepalive?)
-            'persistent_keepalive_interval': keepalive,
-          for (final awgKey in const [
-            'listen_port',
-            'udp_timeout',
-            'workers',
-            'jc',
-            'jmin',
-            'jmax',
-            's1',
-            's2',
-            's3',
-            's4',
-            'h1',
-            'h2',
-            'h3',
-            'h4',
-            'i1',
-            'i2',
-            'i3',
-            'i4',
-            'i5',
-            'id',
-            'ip',
-            'ib',
-            'header_protection_key',
-            'content_padding_addition',
-            'rekey_after_time',
-            'rekey_timeout',
-            'reject_after_time',
-            'keepalive_timeout',
-            'max_handshake_attempts',
-            'random_trailers',
-            'disable_cookies',
-          ])
-            if (c[awgKey] case final val?) awgKey: val,
-        },
-      _ => {
-          'port': protocol.port,
-          if (c['username'] != null) 'username': c['username'],
-          if (c['password'] != null) 'password': c['password'],
-          if (c['insecure_concurrency'] != null)
-            'insecure_concurrency': c['insecure_concurrency'],
-          if (c['quic'] != null) 'quic': c['quic'],
-          if (c['quic_congestion_control'] != null)
-            'quic_congestion_control': c['quic_congestion_control'],
-          if (c['tls_sni'] ?? c['sni'] ?? c['server_name'] case final sni?)
-            'tls_sni': sni,
-          if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
-            'tls_insecure': ins,
-          if (ProtocolValueNormalizer.nonEmptyString(
-            c['utls_fingerprint'] ?? c['fp'],
-          )
-              case final fp?)
-            'utls_fingerprint': fp,
-          if (c['tls_fragment'] == true || c['fragment'] == true)
-            'tls_fragment': true,
-          if (ProtocolValueNormalizer.duration(
-            c['fragment_fallback_delay'] ?? c['tls_fragment_fallback_delay'],
-          )
-              case final delay?)
-            'fragment_fallback_delay': delay,
-          if ((c['tls_record_fragment'] ?? c['record_fragment'])
-              case final bool rf)
-            'tls_record_fragment': rf,
-        },
-    };
-  }
+  static Map<String, dynamic> buildProtocolConfig(NodeProtocol protocol) =>
+      SubscriptionProtocolConfigBuilder.build(protocol);
 
   @override
   bool operator ==(Object other) =>

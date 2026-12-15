@@ -15,12 +15,30 @@ abstract final class TunnelChannelInfo {
           if (TunnelConfigComposer.canGenerate(node)) node.protocol,
       ];
 
+  /// Кандидаты каналов без повторов (протокол + транспорт).
+  static List<ServerNode> availableCandidates(List<ServerNode> candidates) {
+    final seen = <String>{};
+    return [
+      for (final node in candidates)
+        if (TunnelConfigComposer.canGenerate(node) &&
+            seen.add(node.effectiveChannelKey))
+          node,
+    ];
+  }
+
   /// Порт первого доступного TCP-канала (для canary-проверки) или `null`.
   static int? canaryTcpPort(List<ServerNode> candidates) {
+    final target = canaryTcpTarget(candidates);
+    final port = target?.config['port'] ?? target?.config['server_port'];
+    return port is int && port > 0 ? port : null;
+  }
+
+  /// Первый доступный TCP-кандидат (хост и порт) для canary-проверки.
+  static ServerNode? canaryTcpTarget(List<ServerNode> candidates) {
     for (final node in candidates) {
       if (node.protocol.isTcp && TunnelConfigComposer.canGenerate(node)) {
         final port = node.config['port'] ?? node.config['server_port'];
-        if (port is int && port > 0) return port;
+        if (port is int && port > 0 && node.address.isNotEmpty) return node;
       }
     }
     return null;

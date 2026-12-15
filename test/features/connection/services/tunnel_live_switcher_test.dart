@@ -160,6 +160,45 @@ void main() {
     expect(service.currentNode?.protocol, ProtocolType.hysteria2);
   });
 
+  test('switchProtocol различает XHTTP и TCP одного Reality', () async {
+    const xhttp = ServerNode(
+      id: 'node-x',
+      name: 'X',
+      countryCode: 'DE',
+      address: '127.0.0.3',
+      protocol: ProtocolType.vlessReality,
+      config: {
+        'port': 443,
+        'uuid': '550e8400-e29b-41d4-a716-446655440000',
+        'transport': 'xhttp',
+        'path': '/x',
+        'reality': {'public_key': 'pub', 'short_id': '12'},
+      },
+      channelKey: 'vlessReality:xhttp',
+    );
+    final tcp = xhttp.copyWith(
+      config: {
+        'port': 443,
+        'uuid': '550e8400-e29b-41d4-a716-446655440000',
+        'reality': {'public_key': 'pub', 'short_id': '12'},
+      },
+      channelKey: 'vlessReality:tcp',
+    );
+
+    await service.connect(xhttp, fallbackNodes: [xhttp, tcp]);
+    await pumpEventQueue();
+
+    await service.switchProtocol(
+      ProtocolType.vlessReality,
+      channelKey: 'vlessReality:tcp',
+      candidates: [xhttp, tcp],
+    );
+
+    expect(channel.reloadCalls, 1);
+    expect(channel.disconnectCalls, 0);
+    expect(service.currentNode?.effectiveChannelKey, 'vlessReality:tcp');
+  });
+
   test('если не удалось вернуть конфиг — состояние error', () async {
     await service.connect(_firstNode);
     await pumpEventQueue();

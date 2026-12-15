@@ -13,6 +13,7 @@ import 'package:fetu/l10n/app_localizations.dart';
 import '../../../core/constants/split_tunnel_constants.dart';
 import '../../connection/models/connection_error.dart';
 import '../../connection/models/connection_state.dart';
+import '../../connection/models/node_channel.dart';
 import '../../connection/models/server_node.dart';
 import '../../failover/models/failover_event.dart';
 import '../../split_tunnel/models/split_tunnel_error.dart';
@@ -50,6 +51,18 @@ abstract final class UxTerminologyTranslator {
           },
         UiExperienceMode.advanced => protocol.displayName,
       };
+
+  /// Отображаемое имя канала (протокол + транспорт).
+  ///
+  /// В простом режиме выбранный и выбираемые каналы показываются так же,
+  /// как в расширенном (`Hysteria 2`, `VLESS Reality · XHTTP`), чтобы
+  /// конкретные каналы не сливались в одинаковые длинные подписи.
+  static String channelLabel(
+    AppLocalizations l10n,
+    UiExperienceMode mode,
+    NodeChannel channel,
+  ) =>
+      channel.label;
 
   /// Метка состояния подключения.
   static String connectionStateLabel(

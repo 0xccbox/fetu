@@ -361,13 +361,33 @@ void main() {
     expect(find.text('Hysteria 2'), findsOneWidget);
   });
 
-  testWidgets('в простом режиме на карточках нет протокольного UI', (
+  testWidgets('в простом режиме каналы показываются так же, как в расширенном',
+      (
     tester,
   ) async {
     await setUpHomeDependencies(tcpProbe: _probe);
     await bootHome(tester, _window, subscription: _fixture());
 
-    expect(find.byType(NodeProtocolMenu), findsNothing);
+    final menu = find.descendant(
+      of: find.byType(ServerEntry),
+      matching: find.byType(NodeProtocolMenu),
+    );
+    expect(menu, findsWidgets);
+    await tester.scrollUntilVisible(
+      menu.first,
+      120,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(menu.first);
+    await tester.pumpAndSettle();
+
+    // В простом режиме каналы отображаются точными названиями, без абстракций.
+    expect(find.text('Auto'), findsWidgets);
+    expect(find.text('Hysteria 2'), findsOneWidget);
+    expect(find.text('Smart access'), findsNothing);
+    expect(find.text('Maximum stealth'), findsNothing);
+
     // Строки остались кликабельными: тап подключает сервер.
     expect(
       tester.widget<ServerSelectionTile>(_tile('Berlin')).onTap,

@@ -222,10 +222,14 @@ class Subscription {
     'best server',
   ];
 
-  /// Копия подписки с другим кабинетом (остальные блоки не меняются).
-  Subscription withCabinet(ProviderCabinet? value) => Subscription(
+  /// Копия подписки с другим кабинетом и при необходимости уточнённым именем.
+  Subscription withCabinet(
+    ProviderCabinet? value, {
+    String? name,
+  }) =>
+      Subscription(
         version: version,
-        name: name,
+        name: name ?? this.name,
         nodes: nodes,
         description: description,
         expireAt: expireAt,

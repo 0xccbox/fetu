@@ -6,6 +6,7 @@
 library;
 
 import '../../subscription/models/subscription_node.dart';
+import '../models/node_channel.dart';
 import '../models/server_node.dart' show ProtocolType;
 import 'connection_controller.dart';
 import 'node_protocol_preference_controller.dart';
@@ -24,7 +25,7 @@ class NodeProtocolChooser {
   /// Хранилище закреплённых каналов узлов.
   final NodeProtocolPreferenceController preferences;
 
-  /// Применяет выбор [protocol] для [node]; `null` — «Авто».
+  /// Применяет выбор [channel] для [node]; `null` — «Авто».
   ///
   /// Неактивный узел: выбор только сохраняется. Активный: переключение на
   /// лету. Для «Авто» канал пересчитывается через [autoProtocol] (подбор под
@@ -35,25 +36,36 @@ class NodeProtocolChooser {
   /// закрыт или уже идёт другое переключение.
   Future<void> choose({
     required SubscriptionNode node,
-    required ProtocolType? protocol,
+    required NodeChannel? channel,
     required int originIndex,
     required int nodeIndex,
     required Future<ProtocolType?> Function() autoProtocol,
     required bool Function() isStale,
   }) async {
     if (!_isActive(node, originIndex, nodeIndex)) {
-      await preferences.setPreference(node.id, protocol);
+      await preferences.setChannelPreference(node.id, channel?.key);
       return;
     }
-    final preferred = protocol ?? await autoProtocol();
+    final preferred = channel?.protocol ?? await autoProtocol();
     if (isStale()) return;
-    final order = node.toProtocolCandidates(preferred: preferred);
-    final target = protocol ?? (order.isEmpty ? null : order.first.protocol);
+    final order = node.toProtocolCandidates(
+      preferred: preferred,
+      preferredChannelKey: channel?.key,
+    );
+    final target = channel != null
+        ? order
+            .where((candidate) => candidate.channelKey == channel.key)
+            .firstOrNull
+        : order.firstOrNull;
+    if (target == null) return;
     final switched = await connection.switchProtocol(
-      target,
+      target.protocol,
+      channelKey: target.effectiveChannelKey,
       candidates: order,
     );
-    if (switched) await preferences.setPreference(node.id, protocol);
+    if (switched) {
+      await preferences.setChannelPreference(node.id, channel?.key);
+    }
   }
 
   /// Активен ли [node]: совпал источник запуска, а если он неизвестен —
@@ -64,6 +76,6 @@ class NodeProtocolChooser {
     final running = connection.currentNode;
     return running != null &&
         running.id == node.id &&
-        running.address == node.primaryAddress;
+        node.ownsAddress(running.address);
   }
 }

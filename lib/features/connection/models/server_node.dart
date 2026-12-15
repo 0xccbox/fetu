@@ -124,6 +124,12 @@ class ServerNode {
   final ProtocolType protocol;
   final Map<String, dynamic> config;
 
+  /// Стабильный ключ канала (протокол + транспорт).
+  ///
+  /// `null` у старых сохранённых сессий и узлов без явного канала: тогда
+  /// идентичность канала совпадает с [protocol].
+  final String? channelKey;
+
   const ServerNode({
     required this.id,
     required this.name,
@@ -131,7 +137,30 @@ class ServerNode {
     required this.address,
     required this.protocol,
     required this.config,
+    this.channelKey,
   });
+
+  /// Ключ канала с обратной совместимостью: без явного ключа — имя протокола.
+  String get effectiveChannelKey {
+    final key = channelKey?.trim();
+    return key == null || key.isEmpty ? protocol.name : key;
+  }
+
+  /// Нормализованный транспорт из ключа канала (`tcp`, `xhttp`, ...).
+  String? get channelTransport {
+    final key = effectiveChannelKey;
+    final index = key.indexOf(':');
+    if (index < 0 || index == key.length - 1) return null;
+    final raw = key.substring(index + 1).trim().toLowerCase();
+    if (raw.isEmpty) return null;
+    return switch (raw) {
+      'raw' || 'tcp' => 'tcp',
+      'splithttp' || 'split-http' => 'xhttp',
+      'websocket' => 'ws',
+      'http-upgrade' => 'httpupgrade',
+      _ => raw,
+    };
+  }
 
   factory ServerNode.fromJson(Map<String, dynamic> json) {
     return ServerNode(
@@ -144,6 +173,7 @@ class ServerNode {
         orElse: () => ProtocolType.shadowsocks,
       ),
       config: json['config'] as Map<String, dynamic>,
+      channelKey: json['channel_key'] as String?,
     );
   }
 
@@ -154,6 +184,7 @@ class ServerNode {
       'country_code': countryCode,
       'address': address,
       'protocol': protocol.name,
+      if (channelKey != null) 'channel_key': channelKey,
       'config': config,
     };
   }
@@ -165,6 +196,7 @@ class ServerNode {
     String? address,
     ProtocolType? protocol,
     Map<String, dynamic>? config,
+    String? channelKey,
   }) {
     return ServerNode(
       id: id ?? this.id,
@@ -173,6 +205,7 @@ class ServerNode {
       address: address ?? this.address,
       protocol: protocol ?? this.protocol,
       config: config ?? this.config,
+      channelKey: channelKey ?? this.channelKey,
     );
   }
 

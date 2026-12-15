@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/connected_selection.dart';
 import '../models/connection_error.dart';
 import '../models/connection_metrics.dart';
 import '../models/connection_state.dart';
@@ -26,12 +27,7 @@ class ConnectionController extends ChangeNotifier {
   bool _preparing = false;
   bool _switching = false;
   String? _switchingNodeId;
-  ({
-    ServerNode node,
-    Object? origin,
-    bool isSmart,
-    String? smartReason
-  })? _lastConnectedSelection;
+  ConnectedSelection? _lastConnectedSelection;
   final _nodeChangeController = StreamController<ServerNode>.broadcast();
 
   /// Создаёт контроллер для сервиса подключения.
@@ -68,35 +64,34 @@ class ConnectionController extends ChangeNotifier {
   /// Текущий входной каскадный узел (если используется мульти-каскад).
   ServerNode? get currentRelayNode => _service.currentRelayNode;
 
+  void _saveSelection(
+    ServerNode node,
+    Object? origin, {
+    required bool isSmart,
+    String? smartReason,
+  }) =>
+      _lastConnectedSelection = ConnectedSelection(
+        node: node,
+        origin: origin,
+        isSmart: isSmart,
+        smartReason: smartReason,
+      );
+
+  bool _isSelectedNode(ServerNode? node) =>
+      _lastConnectedSelection?.matches(node) ?? false;
+
   /// Подключен ли текущий узел через умный выбор сервера.
-  bool get isCurrentNodeSmart {
-    final node = currentNode;
-    if (node == null) return false;
-    final selection = _lastConnectedSelection;
-    if (selection != null) {
-      // Failover может заменить объект узла, сохранив id и адрес.
-      final sameNode = identical(node, selection.node) ||
-          (node.id == selection.node.id &&
-              node.address == selection.node.address);
-      if (sameNode) return selection.isSmart;
-    }
-    return _service.isSmartSession;
-  }
+  bool get isCurrentNodeSmart => _isSelectedNode(currentNode)
+      ? _lastConnectedSelection!.isSmart
+      : _service.isSmartSession;
 
   /// Причина выбора сервера в активном умном режиме (если сохранена).
   String? get currentSmartReason {
     if (!isCurrentNodeSmart) return null;
-    final selection = _lastConnectedSelection;
-    final node = currentNode;
-    if (selection != null && node != null) {
-      final sameNode = identical(node, selection.node) ||
-          (node.id == selection.node.id &&
-              node.address == selection.node.address);
-      if (sameNode && selection.smartReason != null) {
-        return selection.smartReason;
-      }
-    }
-    return _service.smartReason;
+    return (_isSelectedNode(currentNode)
+            ? _lastConnectedSelection?.smartReason
+            : null) ??
+        _service.smartReason;
   }
 
   /// Пересинхронизирует состояние туннеля с нативным сервисом после фона.
@@ -107,16 +102,8 @@ class ConnectionController extends ChangeNotifier {
   }
 
   /// Строка подписки, из которой запущен текущий узел, если известна.
-  Object? get currentNodeOrigin {
-    final selection = _lastConnectedSelection;
-    final node = currentNode;
-    if (selection == null || node == null) return null;
-    // Failover может заменить объект узла, сохранив id и адрес.
-    final sameNode = identical(node, selection.node) ||
-        (node.id == selection.node.id &&
-            node.address == selection.node.address);
-    return sameNode ? selection.origin : null;
-  }
+  Object? get currentNodeOrigin =>
+      _isSelectedNode(currentNode) ? _lastConnectedSelection!.origin : null;
 
   /// Сообщение об ошибке (debug-текст, не для UI)
   String? get errorMessage => _errorMessage;
@@ -222,12 +209,7 @@ class ConnectionController extends ChangeNotifier {
     _errorMessage = null;
     _errorCode = null;
     final previousSelection = _lastConnectedSelection;
-    _lastConnectedSelection = (
-      node: node,
-      origin: origin,
-      isSmart: isSmart,
-      smartReason: smartReason,
-    );
+    _saveSelection(node, origin, isSmart: isSmart, smartReason: smartReason);
     notifyListeners();
 
     try {
@@ -238,9 +220,9 @@ class ConnectionController extends ChangeNotifier {
         isSmart: isSmart,
         smartReason: smartReason,
       );
-      _lastConnectedSelection = (
-        node: _service.currentNode ?? node,
-        origin: origin,
+      _saveSelection(
+        _service.currentNode ?? node,
+        origin,
         isSmart: isSmart,
         smartReason: smartReason,
       );
@@ -320,15 +302,16 @@ class ConnectionController extends ChangeNotifier {
           smartReason: smartReason,
         );
         final active = _service.currentNode;
-        if (active == null ||
-            !_service.currentState.isActive ||
-            active.id != node.id ||
-            active.address != node.address) {
+        final matchedTarget = active != null &&
+            _service.currentState.isActive &&
+            (_matchesChannelTarget(active, node) ||
+                fallbackNodes.any((c) => _matchesChannelTarget(active, c)));
+        if (!matchedTarget) {
           return false;
         }
-        _lastConnectedSelection = (
-          node: active,
-          origin: origin,
+        _saveSelection(
+          active,
+          origin,
           isSmart: isSmart,
           smartReason: smartReason,
         );
@@ -338,13 +321,21 @@ class ConnectionController extends ChangeNotifier {
     );
   }
 
-  /// Переключает протокол активного узла; null — автоматический порядок.
+  static bool _matchesChannelTarget(ServerNode active, ServerNode candidate) =>
+      active.id == candidate.id &&
+      active.address == candidate.address &&
+      active.effectiveChannelKey == candidate.effectiveChannelKey;
+
+  /// Переключает канал активного узла; null — автоматический порядок.
   ///
-  /// [candidates] — актуальный упорядоченный список каналов узла.
+  /// [channelKey] — точный канал (протокол + транспорт), чтобы XHTTP и TCP
+  /// одного Reality не путались. [candidates] — актуальный упорядоченный
+  /// список каналов узла.
   ///
-  /// Returns: true, если протокол применился.
+  /// Returns: true, если канал применился.
   Future<bool> switchProtocol(
     ProtocolType? protocol, {
+    String? channelKey,
     List<ServerNode>? candidates,
   }) async {
     final node = _service.currentNode;
@@ -354,12 +345,26 @@ class ConnectionController extends ChangeNotifier {
       'Не удалось переключить протокол',
       'switch protocol failed',
       () async {
-        await _service.switchProtocol(protocol, candidates: candidates);
+        final expectedKey =
+            channelKey == null || channelKey.isEmpty ? null : channelKey;
+        await _service.switchProtocol(
+          protocol,
+          channelKey: channelKey,
+          candidates: candidates,
+        );
         final active = _service.currentNode;
         if (active == null || !_service.currentState.isActive) return false;
-        _lastConnectedSelection = (
-          node: active,
-          origin: _lastConnectedSelection?.origin,
+        if (expectedKey != null && active.effectiveChannelKey != expectedKey) {
+          return false;
+        }
+        if (expectedKey == null &&
+            protocol != null &&
+            active.protocol != protocol) {
+          return false;
+        }
+        _saveSelection(
+          active,
+          _lastConnectedSelection?.origin,
           isSmart: _lastConnectedSelection?.isSmart ?? _service.isSmartSession,
           smartReason:
               _lastConnectedSelection?.smartReason ?? _service.smartReason,

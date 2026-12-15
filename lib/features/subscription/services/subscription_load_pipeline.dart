@@ -27,6 +27,7 @@ class ParsedSubscriptionLoad {
     required this.fallbackUrls,
     required this.isRawUriList,
     required this.raw,
+    this.panelHeaders = const <String, String>{},
     this.headerIntervalSeconds,
   });
 
@@ -36,14 +37,17 @@ class ParsedSubscriptionLoad {
   /// Адрес для будущих обновлений.
   final String? subscriptionUrl;
 
-  /// Резервные адреса обновления без дублей и без основного.
+  /// Санитизированные резервные адреса обновления без дублей и без основного.
   final List<String> fallbackUrls;
 
-  /// Ответ — сырой список URI (не JSON и не ваучер): хранится как есть.
+  /// Ответ является сторонним форматом (URI, YAML, sing-box/Xray JSON).
   final bool isRawUriList;
 
   /// Исходное тело ответа.
   final String raw;
+
+  /// Безопасные HTTP-заголовки панели (`profile-title`, `subscription-userinfo`, ссылки).
+  final Map<String, String> panelHeaders;
 
   /// Интервал обновления из HTTP-заголовка `Profile-Update-Interval` (секунды).
   final int? headerIntervalSeconds;
@@ -57,13 +61,33 @@ abstract final class SubscriptionLoadPipeline {
   /// Разбирает [fetched]: JSON или список URI. [url] — адрес, по
   /// которому подписку запрашивали.
   ///
+  /// Оборачивает сырую строку в [SubscriptionFetchResult] без сети.
+  static SubscriptionFetchResult rawResult(String body) =>
+      SubscriptionFetchResult(body: body, resolvedUrl: '');
+
+  /// Скачивает сырую подписку через пользовательский провайдер или HTTP.
+  static Future<SubscriptionFetchResult> fetchRaw({
+    required String primaryUrl,
+    List<String> fallbackUrls = const <String>[],
+    Future<String> Function(String url)? customFetcher,
+    SubscriptionHttpFetcher? httpFetcher,
+  }) async {
+    if (customFetcher != null) {
+      return SubscriptionFetchResult(
+        body: await customFetcher(primaryUrl),
+        resolvedUrl: primaryUrl,
+      );
+    }
+    return httpFetcher!.fetch(primaryUrl, fallbackUrls: fallbackUrls);
+  }
+
   /// Throws: `SubscriptionParseException`.
   static Future<ParsedSubscriptionLoad> parse(
     SubscriptionFetchResult fetched, {
     required String? url,
   }) async {
     final raw = fetched.body;
-    final parsed = _withPanelDashboard(
+    final parsed = applyPanelHeaders(
       await SubscriptionParser.parse(raw),
       fetched.panelHeaders,
     );
@@ -91,26 +115,35 @@ abstract final class SubscriptionLoadPipeline {
       subscription: parsed,
       subscriptionUrl: subscriptionUrl,
       fallbackUrls: fallbackUrls,
-      isRawUriList: !raw.trimLeft().startsWith('{'),
+      isRawUriList: SubscriptionParser.isThirdPartyPayload(raw),
       raw: raw,
+      panelHeaders: fetched.panelHeaders,
       headerIntervalSeconds: fetched.profileUpdateIntervalSeconds,
     );
   }
 
-  /// Дополняет подписку дашбордом из заголовков панели, если провайдер
-  /// не прислал ни блок `cabinet`, ни старый `account`.
-  static Subscription _withPanelDashboard(
+  /// Дополняет подписку дашбордом и именем из заголовков панели (`profile-title`),
+  /// если провайдер не прислал ни блок `cabinet`, ни старый `account`.
+  static Subscription applyPanelHeaders(
     Subscription subscription,
     Map<String, String> headers,
   ) {
+    if (headers.isEmpty) return subscription;
     final cabinet = subscription.cabinet;
     if (cabinet?.dashboard != null || cabinet?.account != null) {
       return subscription;
     }
     final dashboard = PanelHeadersMapper.dashboardFrom(headers);
     if (dashboard == null) return subscription;
+    final panelTitle = dashboard.title?.resolve('').trim();
+    final resolvedName = subscription.name.trim().isEmpty &&
+            panelTitle != null &&
+            panelTitle.isNotEmpty
+        ? panelTitle
+        : null;
     return subscription.withCabinet(
       (cabinet ?? const ProviderCabinet()).withDashboard(dashboard),
+      name: resolvedName,
     );
   }
 

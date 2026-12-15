@@ -212,6 +212,7 @@ class CascadeRelay {
           address: address,
           protocol: p.protocolType!,
           config: SubscriptionNode.buildProtocolConfig(p),
+          channelKey: p.channelKey,
         ),
     ];
   }

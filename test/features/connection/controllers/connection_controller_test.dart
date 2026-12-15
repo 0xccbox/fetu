@@ -99,6 +99,33 @@ void main() {
     expect(controller.state, ConnectionState.error);
     expect(controller.errorCode, ConnectionError.killSwitchActive);
   });
+
+  test('switchNode подтверждает успех, если применился fallback-канал узла',
+      () async {
+    final base = SubscriptionNode.fromJson(validNode()).toServerNode();
+    final primary = base.copyWith(
+      protocol: ProtocolType.vlessReality,
+      channelKey: 'vlessReality:xhttp',
+    );
+    final fallback = base.copyWith(
+      protocol: ProtocolType.vlessReality,
+      channelKey: 'vlessReality:tcp',
+    );
+    final session = _FallbackSwitchSession(fallback);
+    final controller = ConnectionController(session);
+    addTearDown(controller.dispose);
+
+    await controller.connect(
+      base.copyWith(id: 'prev', address: 'prev.example.com'),
+    );
+    final switched = await controller.switchNode(
+      primary,
+      fallbackNodes: [fallback],
+    );
+
+    expect(switched, isTrue);
+    expect(controller.currentNode?.effectiveChannelKey, 'vlessReality:tcp');
+  });
 }
 
 class _StateChangingSession extends VpnConnectionService {
@@ -160,4 +187,40 @@ class _OriginSession extends VpnConnectionService {
   }
 
   void replaceNode(ServerNode node) => _node = node;
+}
+
+class _FallbackSwitchSession extends VpnConnectionService {
+  _FallbackSwitchSession(this._applied) : super(mode: VpnServiceMode.mock);
+
+  final ServerNode _applied;
+  ServerNode? _node;
+
+  @override
+  ServerNode? get currentNode => _node;
+
+  @override
+  ConnectionState get currentState =>
+      _node == null ? ConnectionState.disconnected : ConnectionState.connected;
+
+  @override
+  Future<void> connect(
+    ServerNode node, {
+    List<ServerNode> fallbackNodes = const <ServerNode>[],
+    List<ServerNode> relayCandidates = const <ServerNode>[],
+    bool isSmart = false,
+    String? smartReason,
+  }) async {
+    _node = node;
+  }
+
+  @override
+  Future<void> switchNode(
+    ServerNode node, {
+    List<ServerNode> fallbackNodes = const <ServerNode>[],
+    List<ServerNode> relayCandidates = const <ServerNode>[],
+    bool isSmart = false,
+    String? smartReason,
+  }) async {
+    _node = _applied;
+  }
 }

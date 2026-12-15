@@ -117,6 +117,7 @@ abstract final class ProviderRouting {
     }
     final candidates = refreshed.toProtocolCandidates(
       preferred: running.protocol,
+      preferredChannelKey: running.effectiveChannelKey,
     );
     if (candidates.isEmpty) {
       unawaited(service.applySplitRules());
