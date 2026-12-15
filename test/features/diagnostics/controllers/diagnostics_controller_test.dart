@@ -143,5 +143,42 @@ void main() {
       dep.value = 2;
       expect(controller.report!.snapshot.routingMode, RoutingMode.smart);
     });
+
+    test('без слушателей отчёт не пересобирается до чтения', () {
+      var builds = 0;
+      var mode = RoutingMode.selective;
+      final dep = ValueNotifier<int>(0);
+      addTearDown(dep.dispose);
+
+      final controller = DiagnosticsController(
+        builder: DiagnosticReportBuilder(
+          snapshotProvider: () {
+            builds++;
+            return DiagnosticSnapshot(
+              uiMode: UiExperienceMode.advanced,
+              tunnelMode: 'mock',
+              connectionState: ConnectionState.connected,
+              activeSplitRules: 0,
+              totalSplitRules: 0,
+              routingMode: mode,
+            );
+          },
+        ),
+        probe: RealDelayProbe(probeImpl: (_, __) async => null),
+        isTunnelActive: () => true,
+        snapshotDependencies: [dep],
+      );
+
+      // Экран диагностики закрыт: тики зависимостей только помечают отчёт.
+      mode = RoutingMode.global;
+      dep.value = 1;
+      dep.value = 2;
+      expect(builds, 0);
+
+      // Первое чтение собирает актуальный снимок.
+      expect(controller.report!.snapshot.routingMode, RoutingMode.global);
+      expect(builds, 1);
+      controller.dispose();
+    });
   });
 }

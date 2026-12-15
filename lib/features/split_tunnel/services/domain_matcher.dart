@@ -13,11 +13,13 @@ import '../models/rule_type.dart';
 class DomainMatcher {
   const DomainMatcher._();
 
+  static final RegExp _edgeDots = RegExp(r'^\.+|\.+$');
+
   /// Приводит домен к каноническому виду:
   /// нижний регистр, без пробелов и точек по краям.
   static String normalize(String domain) {
     final trimmed = domain.trim().toLowerCase();
-    return trimmed.replaceAll(RegExp(r'^\.+|\.+$'), '');
+    return trimmed.replaceAll(_edgeDots, '');
   }
 
   /// Точное совпадение домена с паттерном.

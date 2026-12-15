@@ -35,12 +35,23 @@ class SplitRule {
   /// Паттерн (домен, CIDR, regex, GeoIP-код или пакет приложения).
   final String pattern;
 
+  /// Разделитель многозначного [pattern] (запятые и пробелы).
+  ///
+  /// Один скомпилированный RegExp на всё приложение: список правил
+  /// разбирается в горячих путях (сборка конфига, экраны правил).
+  static final RegExp _valueSeparator = RegExp(r'[,\s]+');
+
+  /// Разбивает многозначный [pattern] на значения без пустых элементов.
+  static List<String> splitPattern(String pattern) => pattern
+      .split(_valueSeparator)
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .toList(growable: false);
+
   /// Содержит ли устаревшие коды стран, которые ядро пропускает.
   bool get hasLegacyGeoIpCountries =>
       type == RuleType.geoip &&
-      pattern.split(RegExp(r'[,\s]+')).any(
-            (code) => code.isNotEmpty && code.toLowerCase() != 'private',
-          );
+      splitPattern(pattern).any((code) => code.toLowerCase() != 'private');
 
   /// Действие над совпавшим трафиком.
   final RuleAction action;

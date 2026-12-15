@@ -176,7 +176,7 @@ class SplitTunnelController extends ChangeNotifier {
     final target = packageName.trim();
     for (final rule in _rules) {
       if (rule.builtin || !rule.enabled || rule.type != RuleType.app) continue;
-      if (rule.pattern.split(RegExp(r'[,\s]+')).contains(target)) {
+      if (SplitRule.splitPattern(rule.pattern).contains(target)) {
         return rule.action;
       }
     }

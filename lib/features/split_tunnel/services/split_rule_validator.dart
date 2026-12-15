@@ -110,7 +110,7 @@ class SplitRuleValidator {
       RegExp(r'^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$');
 
   static List<String> _splitValues(String pattern) =>
-      pattern.split(RegExp(r'[,\s]+')).where((v) => v.isNotEmpty).toList();
+      SplitRule.splitPattern(pattern);
 
   static SplitTunnelError? _validateByType(RuleType type, String value) {
     switch (type) {

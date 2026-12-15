@@ -128,8 +128,10 @@ class CascadeRelay {
     );
   }
 
+  static final RegExp _ipv4Pattern = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
+
   static NodeDomainType _inferDomainType(String host) {
-    final isIpv4 = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host);
+    final isIpv4 = _ipv4Pattern.hasMatch(host);
     final isIpv6 = host.contains(':');
     return (isIpv4 || isIpv6) ? NodeDomainType.ip : NodeDomainType.domain;
   }

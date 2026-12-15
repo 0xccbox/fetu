@@ -4,76 +4,98 @@
 /// Используется Material Design 3 (useMaterial3: true).
 library;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import '../motion/app_motion.dart';
 import 'app_colors.dart';
 import 'app_component_themes.dart';
 
+final Map<TargetPlatform, ThemeData> _darkThemes =
+    <TargetPlatform, ThemeData>{};
+final Map<TargetPlatform, ThemeData> _lightThemes =
+    <TargetPlatform, ThemeData>{};
+
 /// Основная тема приложения (тёмная).
 ///
 /// Базируется на глубоком slate (#0B0E14) с холодными акцентами.
-ThemeData get darkTheme => _buildTheme(
-      brightness: Brightness.dark,
-      colorScheme: const ColorScheme.dark(
-        primary: AppColors.accentCool,
-        onPrimary: AppColors.darkBackground,
-        primaryContainer: AppColors.brandContainerDark,
-        onPrimaryContainer: AppColors.accentCool,
-        secondary: AppColors.accentCoolAlt,
-        onSecondary: AppColors.darkBackground,
-        secondaryContainer: AppColors.brandContainerDark,
-        onSecondaryContainer: AppColors.accentCool,
-        tertiary: AppColors.accentWarm,
-        surface: AppColors.darkSurface,
-        onSurface: AppColors.darkTextPrimary,
-        onSurfaceVariant: AppColors.darkTextSecondary,
-        error: AppColors.statusError,
-        onError: AppColors.darkTextPrimary,
-        outline: AppColors.darkBorder,
-        outlineVariant: AppColors.darkSurfaceVariant,
-      ),
-      scaffoldBg: AppColors.darkBackground,
-      cardBg: AppColors.darkSurface,
-      borderColor: AppColors.darkBorder,
-      textPrimary: AppColors.darkTextPrimary,
-      textSecondary: AppColors.darkTextSecondary,
-      inputFill: AppColors.darkSurfaceVariant,
-      focusColor: AppColors.brand.withOpacity(0.18),
-    );
+/// Собирается один раз на платформу: [MaterialApp] перестраивается на каждое
+/// изменение языка/режима, а построение [ThemeData] — заметная работа.
+ThemeData get darkTheme {
+  final platform = defaultTargetPlatform;
+  final cached = _darkThemes[platform];
+  if (cached != null) return cached;
+  return _darkThemes[platform] = _buildTheme(
+    platform: platform,
+    brightness: Brightness.dark,
+    colorScheme: const ColorScheme.dark(
+      primary: AppColors.accentCool,
+      onPrimary: AppColors.darkBackground,
+      primaryContainer: AppColors.brandContainerDark,
+      onPrimaryContainer: AppColors.accentCool,
+      secondary: AppColors.accentCoolAlt,
+      onSecondary: AppColors.darkBackground,
+      secondaryContainer: AppColors.brandContainerDark,
+      onSecondaryContainer: AppColors.accentCool,
+      tertiary: AppColors.accentWarm,
+      surface: AppColors.darkSurface,
+      onSurface: AppColors.darkTextPrimary,
+      onSurfaceVariant: AppColors.darkTextSecondary,
+      error: AppColors.statusError,
+      onError: AppColors.darkTextPrimary,
+      outline: AppColors.darkBorder,
+      outlineVariant: AppColors.darkSurfaceVariant,
+    ),
+    scaffoldBg: AppColors.darkBackground,
+    cardBg: AppColors.darkSurface,
+    borderColor: AppColors.darkBorder,
+    textPrimary: AppColors.darkTextPrimary,
+    textSecondary: AppColors.darkTextSecondary,
+    inputFill: AppColors.darkSurfaceVariant,
+    focusColor: AppColors.brand.withOpacity(0.18),
+  );
+}
 
 /// Светлая тема (опциональная).
 ///
-/// Инверсия тёмной темы для дневного использования.
-ThemeData get lightTheme => _buildTheme(
-      brightness: Brightness.light,
-      colorScheme: const ColorScheme.light(
-        primary: AppColors.brandOnLight,
-        onPrimary: AppColors.white,
-        primaryContainer: AppColors.brandContainerLight,
-        onPrimaryContainer: AppColors.brandOnLight,
-        secondary: AppColors.brandOnLight,
-        onSecondary: AppColors.white,
-        secondaryContainer: AppColors.brandContainerLight,
-        onSecondaryContainer: AppColors.brandOnLight,
-        tertiary: AppColors.accentWarm,
-        surface: AppColors.lightSurface,
-        onSurface: AppColors.lightTextPrimary,
-        onSurfaceVariant: AppColors.lightTextSecondary,
-        error: AppColors.lightErrorText,
-        onError: Colors.white,
-        outline: AppColors.lightBorder,
-        outlineVariant: AppColors.lightSurfaceVariant,
-      ),
-      scaffoldBg: AppColors.lightBackground,
-      cardBg: AppColors.lightSurface,
-      borderColor: AppColors.lightBorder,
-      textPrimary: AppColors.lightTextPrimary,
-      textSecondary: AppColors.lightTextSecondary,
-      inputFill: AppColors.lightSurfaceVariant,
-      focusColor: AppColors.brandOnLight.withOpacity(0.14),
-    );
+/// Инверсия тёмной темы для дневного использования. Собирается один раз на
+/// платформу.
+ThemeData get lightTheme {
+  final platform = defaultTargetPlatform;
+  final cached = _lightThemes[platform];
+  if (cached != null) return cached;
+  return _lightThemes[platform] = _buildTheme(
+    platform: platform,
+    brightness: Brightness.light,
+    colorScheme: const ColorScheme.light(
+      primary: AppColors.brandOnLight,
+      onPrimary: AppColors.white,
+      primaryContainer: AppColors.brandContainerLight,
+      onPrimaryContainer: AppColors.brandOnLight,
+      secondary: AppColors.brandOnLight,
+      onSecondary: AppColors.white,
+      secondaryContainer: AppColors.brandContainerLight,
+      onSecondaryContainer: AppColors.brandOnLight,
+      tertiary: AppColors.accentWarm,
+      surface: AppColors.lightSurface,
+      onSurface: AppColors.lightTextPrimary,
+      onSurfaceVariant: AppColors.lightTextSecondary,
+      error: AppColors.lightErrorText,
+      onError: Colors.white,
+      outline: AppColors.lightBorder,
+      outlineVariant: AppColors.lightSurfaceVariant,
+    ),
+    scaffoldBg: AppColors.lightBackground,
+    cardBg: AppColors.lightSurface,
+    borderColor: AppColors.lightBorder,
+    textPrimary: AppColors.lightTextPrimary,
+    textSecondary: AppColors.lightTextSecondary,
+    inputFill: AppColors.lightSurfaceVariant,
+    focusColor: AppColors.brandOnLight.withOpacity(0.14),
+  );
+}
 
 ThemeData _buildTheme({
+  required TargetPlatform platform,
   required Brightness brightness,
   required ColorScheme colorScheme,
   required Color scaffoldBg,
@@ -86,6 +108,7 @@ ThemeData _buildTheme({
 }) {
   return ThemeData(
     useMaterial3: true,
+    platform: platform,
     brightness: brightness,
     pageTransitionsTheme: appPageTransitions,
     colorScheme: colorScheme,

@@ -101,6 +101,11 @@ class PingService {
   final _cache = <_ProbeKey, PingSample>{};
   final _pendingProbes = <_ProbeKey, Object>{};
   int _cacheGeneration = 0;
+  DateTime? _lastCachePruneAt;
+
+  /// Число живых записей кэша (для тестов гигиены памяти).
+  @visibleForTesting
+  int get cachedEntryCount => _cache.length;
 
   /// Возвращает успешный TCP-замер, если он не старше TTL (5 минут).
   PingSample? getCached(SubscriptionNode node) => _cached(
@@ -126,6 +131,18 @@ class PingService {
     _cacheGeneration++;
     _cache.clear();
     _pendingProbes.clear();
+    _lastCachePruneAt = null;
+  }
+
+  /// Удаляет просроченные записи, чтобы кэш не копил старые узлы и адреса
+  /// после смены подписки. Не чаще раза в TTL.
+  void _pruneExpired(DateTime now) {
+    final last = _lastCachePruneAt;
+    if (last != null && now.difference(last) < _cacheTtl) return;
+    _lastCachePruneAt = now;
+    _cache.removeWhere(
+      (_, entry) => now.difference(entry.measuredAt) >= _cacheTtl,
+    );
   }
 
   /// Измеряет задержку узла, повторно используя только успешные замеры.
@@ -176,6 +193,7 @@ class PingService {
       // Только новейшая действующая проба может изменить кэш этого адреса.
       if (identical(_pendingProbes[key], probe) && isCurrent()) {
         if (sample.isReachable) {
+          _pruneExpired(sample.measuredAt);
           _cache[key] = sample;
         } else {
           // Следующее явное нажатие должно повторить неудавшийся замер.

@@ -53,6 +53,7 @@ class DiagnosticsController extends ChangeNotifier {
   final List<Listenable> _snapshotDependencies;
 
   DiagnosticReport? _report;
+  bool _reportStale = false;
   int? _realDelayMs;
   bool _isProbing = false;
   bool _lastProbeFailed = false;
@@ -66,7 +67,13 @@ class DiagnosticsController extends ChangeNotifier {
   }
 
   /// Последний собранный отчёт (null — ещё не собирали).
-  DiagnosticReport? get report => _report;
+  ///
+  /// Отчёт собирается лениво: пока экран диагностики закрыт, тики метрик
+  /// подключения только помечают его устаревшим.
+  DiagnosticReport? get report {
+    if (_reportStale && !_disposed) _buildReport();
+    return _report;
+  }
 
   /// Последний результат зонда Real-Delay (null — не измерялся).
   int? get realDelayMs => _realDelayMs;
@@ -102,12 +109,24 @@ class DiagnosticsController extends ChangeNotifier {
 
   void _onEventLogChanged() => _rebuildSnapshotOnly();
 
-  void _rebuildSnapshotOnly() {
-    if (_disposed) return;
+  void _buildReport() {
     if (!_isTunnelActive()) {
       _lastProbeFailed = false;
     }
     _report = _builder.build(realDelayMs: _realDelayMs);
+    _reportStale = false;
+  }
+
+  void _rebuildSnapshotOnly() {
+    if (_disposed) return;
+    // Без слушателей (экран диагностики закрыт) не собираем отчёт на каждый
+    // тик метрик подключения (1 Гц): помечаем устаревшим и соберём при чтении.
+    if (!hasListeners) {
+      if (!_isTunnelActive()) _lastProbeFailed = false;
+      _reportStale = true;
+      return;
+    }
+    _buildReport();
     _safeNotify();
   }
 

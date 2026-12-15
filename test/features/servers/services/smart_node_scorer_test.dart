@@ -80,6 +80,24 @@ void main() {
       expect(service.getCached(node)?.latencyMs, 20);
     });
 
+    test('просроченные записи удаляются из кэша при новой записи', () async {
+      var now = DateTime(2026, 11, 23, 9, 0);
+      final service = PingService(
+        clock: () => now,
+        tcpProbe: (_, __, ___) async => const Duration(milliseconds: 25),
+      );
+      final first = SubscriptionNode.fromJson(validNode(id: 'a'));
+      final second = SubscriptionNode.fromJson(validNode(id: 'b'));
+
+      await service.measureNode(first);
+      expect(service.cachedEntryCount, 1);
+
+      now = now.add(const Duration(minutes: 6));
+      await service.measureNode(second);
+      expect(service.cachedEntryCount, 1);
+      expect(service.getCached(first), isNull);
+    });
+
     test('замер, начатый до очистки, не наполняет кэш заново', () async {
       final probe = Completer<Duration?>();
       final service = PingService(tcpProbe: (_, __, ___) => probe.future);

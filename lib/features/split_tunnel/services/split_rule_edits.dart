@@ -248,10 +248,7 @@ abstract final class SplitRuleEdits {
         cleaned.add(rule);
         continue;
       }
-      final pkgs = rule.pattern
-          .split(RegExp(r'[,\s]+'))
-          .where((p) => p.isNotEmpty)
-          .toList();
+      final pkgs = SplitRule.splitPattern(rule.pattern);
       if (!pkgs.contains(normalized)) {
         cleaned.add(rule);
         continue;

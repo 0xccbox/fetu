@@ -11,6 +11,7 @@ import '../controllers/app_picker_controller.dart';
 import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_mode.dart';
 import '../models/rule_action.dart';
+import '../models/split_rule.dart';
 import '../services/smart_search_matcher.dart';
 import 'app_picker_tile.dart';
 import 'routing_feedback.dart';
@@ -67,10 +68,8 @@ class _AppRulesSectionState extends State<AppRulesSection> {
     if (!mounted || _warmedSystemMeta || _shell == null) return;
     final split = context.read<SplitTunnelController>();
     final hasUnknown = split.appRules.any(
-      (rule) => rule.pattern
-          .split(RegExp(r'[,\s]+'))
-          .map((p) => p.trim())
-          .any((pkg) => pkg.isNotEmpty && _picker.appInfoFor(pkg) == null),
+      (rule) => SplitRule.splitPattern(rule.pattern)
+          .any((pkg) => _picker.appInfoFor(pkg) == null),
     );
     if (!hasUnknown) return;
     _warmedSystemMeta = true;
@@ -110,9 +109,8 @@ class _AppRulesSectionState extends State<AppRulesSection> {
     final configuredPackages = <String>{};
 
     for (final rule in split.appRules) {
-      for (final raw in rule.pattern.split(RegExp(r'[,\s]+'))) {
-        final pkg = raw.trim();
-        if (pkg.isEmpty || !configuredPackages.add(pkg)) continue;
+      for (final pkg in SplitRule.splitPattern(rule.pattern)) {
+        if (!configuredPackages.add(pkg)) continue;
         final known = _picker.appInfoFor(pkg) ??
             InstalledAppInfo(packageName: pkg, label: pkg, isSystem: false);
         if (known.isSystem != _picker.includeSystem) continue;

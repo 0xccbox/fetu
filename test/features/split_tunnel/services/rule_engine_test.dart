@@ -169,5 +169,13 @@ void main() {
         throwsA(isA<SplitRuleLimitException>()),
       );
     });
+
+    test('splitPattern разбивает многозначный паттерн без пустых частей', () {
+      expect(
+        SplitRule.splitPattern(' 192.168.1.0/24, 10.0.0.0/8  172.16.0.0/12 '),
+        ['192.168.1.0/24', '10.0.0.0/8', '172.16.0.0/12'],
+      );
+      expect(SplitRule.splitPattern('  ,  '), isEmpty);
+    });
   });
 }

@@ -65,10 +65,12 @@ String _formatDisplayName(
   return '$base · ${id.length > 6 ? id.substring(id.length - 6) : id}';
 }
 
+final RegExp _countryCodePattern = RegExp(r'^[A-Z]{2}$');
+
 /// Проверяет и нормализует двухбуквенный код страны.
 String? normalizeCountryCode(String? country) {
   final code = country?.trim().toUpperCase();
-  if (code == null || !RegExp(r'^[A-Z]{2}$').hasMatch(code)) return null;
+  if (code == null || !_countryCodePattern.hasMatch(code)) return null;
   return code;
 }
 

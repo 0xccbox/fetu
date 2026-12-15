@@ -84,8 +84,8 @@ class RuleEngine {
   static Map<String, dynamic>? _ruleToJson(SplitRule rule) {
     final values = rule.type.isMultiValue
         ? [
-            for (final v in rule.pattern.split(RegExp(r'[,\s]+')))
-              if (v.isNotEmpty) _normalizeMultiValue(rule.type, v),
+            for (final v in SplitRule.splitPattern(rule.pattern))
+              _normalizeMultiValue(rule.type, v),
           ]
         : [_patternValue(rule)];
     final isLegacyGeoIp = rule.type == RuleType.geoip;

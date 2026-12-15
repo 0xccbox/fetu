@@ -34,6 +34,8 @@ class DeviceIdentity {
   final String? _osName;
   final String? _osVersion;
   String? _cachedId;
+  Map<String, String>? _cachedStaticHeaders;
+  static final RegExp _nonPrintable = RegExp(r'[^\x20-\x7E]');
 
   /// Возвращает сохранённый ID установки или создаёт новый.
   Future<String> installId() async {
@@ -70,11 +72,21 @@ class DeviceIdentity {
   }
 
   /// HWID-заголовки для запроса подписки.
+  ///
+  /// Постоянная часть (ОС, версия, модель) считается один раз за сессию:
+  /// заголовки запрашиваются на каждую попытку загрузки подписки.
   Future<Map<String, String>> headers() async {
+    final fixed = _cachedStaticHeaders ??= _buildStaticHeaders();
+    return <String, String>{
+      SubscriptionConstants.hwidHeader: await installId(),
+      ...fixed,
+    };
+  }
+
+  Map<String, String> _buildStaticHeaders() {
     final version = (_osVersion ?? Platform.operatingSystemVersion).trim();
     const limit = SubscriptionConstants.osVersionMaxLength;
     return <String, String>{
-      SubscriptionConstants.hwidHeader: await installId(),
       SubscriptionConstants.deviceOsHeader: _osLabel(),
       if (version.isNotEmpty)
         SubscriptionConstants.osVersionHeader: _headerSafe(
@@ -99,7 +111,7 @@ class DeviceIdentity {
 
   /// Оставляет только печатный ASCII: HTTP-заголовки не принимают прочее.
   static String _headerSafe(String value) =>
-      value.replaceAll(RegExp(r'[^\x20-\x7E]'), '?');
+      value.replaceAll(_nonPrintable, '?');
 
   String _generate() {
     final bytes = List<int>.generate(
