@@ -85,6 +85,21 @@ void main() {
     expect(restored.extras.single.subscription?.name, 'Provider B');
   });
 
+  test('all кэшируется до изменения состава провайдеров', () async {
+    final controller = providers();
+    addTearDown(controller.dispose);
+    await controller.addFromUrl(_urlA);
+    await controller.addFromUrl(_urlB);
+
+    final first = controller.all;
+    expect(identical(first, controller.all), isTrue);
+    expect(first, hasLength(2));
+
+    await controller.remove(controller.extras.single);
+    expect(identical(first, controller.all), isFalse);
+    expect(controller.all, hasLength(1));
+  });
+
   test('повторный адрес обновляет провайдера, а не дублирует его', () async {
     final controller = providers();
     addTearDown(controller.dispose);

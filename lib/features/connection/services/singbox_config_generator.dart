@@ -22,9 +22,21 @@ import 'singbox_wireguard_builder.dart';
 /// Генератор sing-box-lx конфигурации.
 class SingBoxConfigGenerator {
   /// Проверяет, может ли генератор построить валидный конфиг для узла [node].
+  ///
+  /// Собирает только исходящие узла и релея: `ConfigGenerationException`
+  /// возникает именно здесь, а DNS, маршруты и JSON-кодирование на ответ не
+  /// влияют. Вызывается для каждого кандидата при переключении и failover.
   static bool canGenerate(ServerNode node, {ServerNode? relayNode}) {
     try {
-      generate(node, relayNode: relayNode);
+      if (relayNode != null) {
+        _buildProxyOutbounds(relayNode, tag: 'relay');
+      }
+      final detourTag = relayNode != null ? 'relay' : null;
+      if (_isEndpointProtocol(node.protocol)) {
+        _generateWireGuardEndpoint(node, tag: 'proxy', detour: detourTag);
+      } else {
+        _buildProxyOutbounds(node, tag: 'proxy', detour: detourTag);
+      }
       return true;
     } on ConfigGenerationException {
       return false;

@@ -261,6 +261,38 @@ void main() {
       expect(SingBoxConfigGenerator.canGenerate(mieruNode), isFalse);
     });
 
+    test('canGenerate проверяет узел и релей без полной сборки конфига', () {
+      expect(SingBoxConfigGenerator.canGenerate(node), isTrue);
+
+      const broken = ServerNode(
+        id: 'broken-ss',
+        name: 'Broken',
+        countryCode: 'US',
+        address: '1.2.3.5',
+        protocol: ProtocolType.shadowsocks,
+        config: {'server_port': 8388},
+      );
+      expect(SingBoxConfigGenerator.canGenerate(broken), isFalse);
+
+      // WireGuard/AmneziaWG нельзя использовать релеем-исходящим.
+      const endpointRelay = ServerNode(
+        id: 'wg-relay',
+        name: 'WG',
+        countryCode: 'US',
+        address: '1.2.3.6',
+        protocol: ProtocolType.wireguard,
+        config: {},
+      );
+      expect(
+        SingBoxConfigGenerator.canGenerate(node, relayNode: endpointRelay),
+        isFalse,
+      );
+      expect(
+        SingBoxConfigGenerator.canGenerate(node, relayNode: node),
+        isTrue,
+      );
+    });
+
     test('TUN получает IPv4 и IPv6-адрес (no IPv6 leak)', () {
       final config = decode(SingBoxConfigGenerator.generate(node));
       final tun = (config['inbounds'] as List<dynamic>)

@@ -52,13 +52,17 @@ class ProvidersController extends ChangeNotifier {
   final List<SubscriptionController> _extras = <SubscriptionController>[];
   SubscriptionAutoUpdateInterval _autoUpdatePreference =
       SubscriptionAutoUpdateInterval.auto;
+  List<SubscriptionController>? _allCache;
 
   /// Дополнительные провайдеры в порядке добавления.
   List<SubscriptionController> get extras => List.unmodifiable(_extras);
 
   /// Все провайдеры: основной первым.
+  ///
+  /// Список кэшируется до изменения состава: главный экран читает его
+  /// многократно за кадр, а провайдеры меняются редко.
   List<SubscriptionController> get all =>
-      List.unmodifiable([primary, ..._extras]);
+      _allCache ??= List.unmodifiable([primary, ..._extras]);
 
   /// Идёт загрузка у любого из провайдеров.
   bool get isLoading => all.any((c) => c.isLoading);
@@ -122,6 +126,7 @@ class ProvidersController extends ChangeNotifier {
       controller.setAutoUpdatePreference(_autoUpdatePreference);
       controller.addListener(notifyListeners);
       _extras.add(controller);
+      _allCache = null;
     }
     if (changed) await _saveIndex();
     notifyListeners();
@@ -157,6 +162,7 @@ class ProvidersController extends ChangeNotifier {
     }
     controller.addListener(notifyListeners);
     _extras.add(controller);
+    _allCache = null;
     await _saveIndex();
     notifyListeners();
     return null;
@@ -169,6 +175,7 @@ class ProvidersController extends ChangeNotifier {
       return;
     }
     if (!_extras.remove(controller)) return;
+    _allCache = null;
     controller.removeListener(notifyListeners);
     await controller.remove();
     controller.dispose();
@@ -180,6 +187,7 @@ class ProvidersController extends ChangeNotifier {
   Future<void> clearAll() async {
     final snapshot = List<SubscriptionController>.from(_extras);
     _extras.clear();
+    _allCache = null;
     for (final controller in snapshot) {
       controller.removeListener(notifyListeners);
       await controller.remove();
