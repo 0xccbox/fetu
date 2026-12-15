@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import '../models/provider_cabinet.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
+import 'panel_body_metadata.dart';
 import 'panel_headers_mapper.dart';
 import 'subscription_fetcher.dart';
 import 'subscription_parser.dart';
@@ -87,9 +88,14 @@ abstract final class SubscriptionLoadPipeline {
     required String? url,
   }) async {
     final raw = fetched.body;
+    // Разбор, `#`-директивы и признак стороннего формата считаются одним
+    // проходом в isolate: UI-тред не декодирует большое тело повторно.
+    final detailed = await SubscriptionParser.parseDetailed(raw);
+    final bodyHeaders = detailed.bodyHeaders;
     final parsed = applyPanelHeaders(
-      await SubscriptionParser.parse(raw),
+      detailed.subscription,
       fetched.panelHeaders,
+      preExtractedBodyHeaders: bodyHeaders,
     );
 
     final source = SubscriptionUrlPolicy.parse(url ?? fetched.resolvedUrl);
@@ -115,25 +121,47 @@ abstract final class SubscriptionLoadPipeline {
       subscription: parsed,
       subscriptionUrl: subscriptionUrl,
       fallbackUrls: fallbackUrls,
-      isRawUriList: SubscriptionParser.isThirdPartyPayload(raw),
+      isRawUriList: detailed.isThirdParty,
       raw: raw,
       panelHeaders: fetched.panelHeaders,
-      headerIntervalSeconds: fetched.profileUpdateIntervalSeconds,
+      headerIntervalSeconds: fetched.profileUpdateIntervalSeconds ??
+          PanelBodyMetadata.parseUpdateIntervalSeconds(
+            bodyHeaders['profile-update-interval'],
+          ),
     );
   }
 
-  /// Дополняет подписку дашбордом и именем из заголовков панели (`profile-title`),
-  /// если провайдер не прислал ни блок `cabinet`, ни старый `account`.
+  /// Дополняет подписку дашбордом и именем из заголовков панели (`profile-title`)
+  /// или `#`-директив тела, если провайдер не прислал ни `cabinet`/`account`,
+  /// ни legacy-блоки `announcements`/`branding.links`.
   static Subscription applyPanelHeaders(
     Subscription subscription,
-    Map<String, String> headers,
-  ) {
-    if (headers.isEmpty) return subscription;
+    Map<String, String> headers, {
+    String? rawPayload,
+    Map<String, String>? preExtractedBodyHeaders,
+  }) {
+    final bodyHeaders = preExtractedBodyHeaders ??
+        (rawPayload == null
+            ? const <String, String>{}
+            : PanelBodyMetadata.extract(rawPayload));
+    final merged = PanelBodyMetadata.mergeHeaders(headers, bodyHeaders);
+    if (merged.isEmpty) return subscription;
     final cabinet = subscription.cabinet;
-    if (cabinet?.dashboard != null || cabinet?.account != null) {
+    final branding = subscription.branding;
+    final hasBrandingLinks = branding != null &&
+        (branding.websiteUrl != null ||
+            branding.botUrl != null ||
+            branding.supportUrl != null ||
+            branding.telegramUrl != null ||
+            branding.buyUrl != null ||
+            branding.customLinks.isNotEmpty);
+    if (cabinet?.dashboard != null ||
+        cabinet?.account != null ||
+        (cabinet?.announcements.isNotEmpty ?? false) ||
+        hasBrandingLinks) {
       return subscription;
     }
-    final dashboard = PanelHeadersMapper.dashboardFrom(headers);
+    final dashboard = PanelHeadersMapper.dashboardFrom(merged);
     if (dashboard == null) return subscription;
     final panelTitle = dashboard.title?.resolve('').trim();
     final resolvedName = subscription.name.trim().isEmpty &&

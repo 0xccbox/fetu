@@ -412,4 +412,35 @@ void main() {
     expect(find.text('Лимит исчерпан'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('под датой окончания показываются оставшиеся дни или истечение',
+      (tester) async {
+    final future = DateTime.now().add(const Duration(days: 10, hours: 2));
+    final activeDash = CabinetDashboard.fromJson({
+      'expire_at': future.toUtc().toIso8601String(),
+    })!;
+    await _pump(
+      tester,
+      DashboardSummaryCard(
+        dashboard: activeDash,
+        fallbackTitle: 'T',
+        onCopy: (_) {},
+      ),
+    );
+    expect(find.textContaining('осталось'), findsOneWidget);
+
+    final expiredDash = CabinetDashboard.fromJson({
+      'expire_at': '2020-01-01T00:00:00Z',
+    })!;
+    await _pump(
+      tester,
+      DashboardSummaryCard(
+        dashboard: expiredDash,
+        fallbackTitle: 'T',
+        onCopy: (_) {},
+      ),
+    );
+    expect(find.text('истекла'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

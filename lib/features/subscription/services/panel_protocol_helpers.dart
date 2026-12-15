@@ -184,6 +184,58 @@ abstract final class PanelProtocolHelpers {
     if (resolvedExtra != null) target['extra'] = resolvedExtra;
   }
 
+  static const Set<String> _placeholderHosts = {
+    '127.0.0.1',
+    '0.0.0.0',
+    '::1',
+    'localhost',
+  };
+
+  static const List<String> _infoEmojiPrefixes = [
+    '⏳',
+    '📅',
+    '📊',
+    '⚠️',
+    '❗',
+    '👤',
+    '🔄',
+    '📡',
+    'ℹ️',
+    '📌',
+  ];
+
+  static final RegExp _infoNodeKeywordPattern = RegExp(
+    r'(?:^|[^\p{L}\p{N}_])'
+    r'(?:трафик|осталось|истекает|подписка|тариф|баланс|'
+    r'traffic|expire[sd]?|remaining|balance|status|days?\s+left)'
+    r'(?=$|[^\p{L}\p{N}_])',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  /// Убирает служебные «узлы-заглушки» панелей (`127.0.0.1` / `0.0.0.0` со сроком
+  /// или трафиком), но только если остаётся хотя бы один реальный сервер.
+  static List<SubscriptionNode> stripDummyInfoNodes(
+    List<SubscriptionNode> nodes,
+  ) {
+    if (nodes.length < 2) return nodes;
+    final filtered = <SubscriptionNode>[];
+    for (final node in nodes) {
+      if (_isDummyInfoNode(node)) continue;
+      filtered.add(node);
+    }
+    return filtered.isEmpty ? nodes : filtered;
+  }
+
+  static bool _isDummyInfoNode(SubscriptionNode node) {
+    final host = node.primaryAddress?.trim().toLowerCase();
+    if (host == null || !_placeholderHosts.contains(host)) return false;
+    if (host == '0.0.0.0') return true;
+    final trimmedName = node.name.trim();
+    return _infoEmojiPrefixes.any(trimmedName.startsWith) ||
+        _infoNodeKeywordPattern.hasMatch(trimmedName);
+  }
+
   /// Собирает [Subscription] из узлов панели и склеивает каналы одного сервера.
   ///
   /// При `allowEmpty: true` возвращает пустую подписку (если формат панели
@@ -194,14 +246,16 @@ abstract final class PanelProtocolHelpers {
     String name = '',
     bool allowEmpty = false,
   }) {
-    if (nodes.isEmpty) {
+    final realNodes = stripDummyInfoNodes(nodes);
+    if (realNodes.isEmpty) {
       return allowEmpty
           ? Subscription(version: 2, name: name, nodes: const [])
           : null;
     }
     const maxRaw = SubscriptionConstants.maxNodesPerSubscription *
         SubscriptionConstants.maxProtocolsPerNode;
-    final bounded = nodes.length > maxRaw ? nodes.sublist(0, maxRaw) : nodes;
+    final bounded =
+        realNodes.length > maxRaw ? realNodes.sublist(0, maxRaw) : realNodes;
     final merged = UriNodeMerger.mergeByIdentity(bounded);
     if (merged.isEmpty) {
       return allowEmpty

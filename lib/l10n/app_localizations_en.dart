@@ -2987,6 +2987,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cabinetQuotaExhausted => 'Limit reached';
 
   @override
+  String cabinetDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days left',
+      one: '$days day left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cabinetExpiresToday => 'expires today';
+
+  @override
+  String get cabinetExpiredNote => 'expired';
+
+  @override
   String get routingStrictActiveTitle => 'Strict protection is active';
 
   @override

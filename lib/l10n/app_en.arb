@@ -1009,6 +1009,9 @@
   "cabinetDeviceReplace": "Replace",
   "cabinetTrafficLeft": "{amount} left",
   "cabinetQuotaExhausted": "Limit reached",
+  "cabinetDaysLeft": "{days, plural, one{{days} day left} other{{days} days left}}",
+  "cabinetExpiresToday": "expires today",
+  "cabinetExpiredNote": "expired",
 
   "routingStrictActiveTitle": "Strict protection is active",
   "routingStrictActiveBody": "All traffic goes through VPN only. Local bypass rules are paused — only ad blocking stays active.",

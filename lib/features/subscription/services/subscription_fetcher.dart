@@ -13,6 +13,7 @@ import '../../../core/constants/network_constants.dart';
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/network/bounded_body_reader.dart';
 import '../../../core/network/http_connection_pool.dart';
+import '../services/panel_body_metadata.dart';
 import '../services/panel_headers_mapper.dart';
 import 'subscription_url_policy.dart';
 import 'vpn_subscription_url.dart';
@@ -116,8 +117,11 @@ class SubscriptionHttpFetcher {
     }
 
     SubscriptionFetchException? lastError;
+    // Заголовки устройства нужны один раз на загрузку (все попытки и зеркала
+    // используют один снимок), а не на каждый адрес и повтор.
+    final extraHeaders = await _loadHeaders();
     for (final url in candidates) {
-      final outcome = await _fetchSingleUrlWithRetries(url);
+      final outcome = await _fetchSingleUrlWithRetries(url, extraHeaders);
       if (outcome.result != null) {
         return outcome.result!;
       }
@@ -145,9 +149,11 @@ class SubscriptionHttpFetcher {
   }
 
   Future<({SubscriptionFetchResult? result, SubscriptionFetchException? error})>
-      _fetchSingleUrlWithRetries(String url) async {
+      _fetchSingleUrlWithRetries(
+    String url,
+    Map<String, String>? extraHeaders,
+  ) async {
     SubscriptionFetchException? lastError;
-    final extraHeaders = await _loadHeaders();
     final options = Options(
       headers: extraHeaders,
       responseType: ResponseType.plain,
@@ -258,7 +264,7 @@ class SubscriptionHttpFetcher {
         fallback != null && fallback.origin == source?.origin
             ? fallback.toString()
             : null;
-    final profileUpdateSeconds = _parseProfileUpdateInterval(
+    final profileUpdateSeconds = PanelBodyMetadata.parseUpdateIntervalSeconds(
       headers.value('profile-update-interval'),
     );
     return SubscriptionFetchResult(
@@ -275,27 +281,13 @@ class SubscriptionHttpFetcher {
   /// Берёт только известные заголовки панели и ограничивает их длину.
   static Map<String, String> _panelHeaders(Headers headers) {
     final result = <String, String>{};
-    for (final name in PanelHeadersMapper.knownHeaders) {
+    for (final name in PanelHeadersMapper.capturedHeaders) {
       final value = headers.value(name);
       if (value != null && value.isNotEmpty && value.length <= 4096) {
         result[name] = value;
       }
     }
     return Map.unmodifiable(result);
-  }
-
-  /// Разбирает стандартный заголовок `Profile-Update-Interval` (часы → секунды).
-  static int? _parseProfileUpdateInterval(String? raw) {
-    final trimmed = raw?.trim();
-    if (trimmed == null || trimmed.isEmpty) return null;
-    final hours = num.tryParse(trimmed);
-    if (hours == null || !hours.isFinite || hours <= 0) return null;
-    final clampedHours =
-        hours > SubscriptionConstants.maxHeaderUpdateIntervalHours
-            ? SubscriptionConstants.maxHeaderUpdateIntervalHours
-            : hours;
-    final seconds = (clampedHours * 3600).round();
-    return seconds > 0 ? seconds : null;
   }
 
   static List<String> _buildCandidateUrls(

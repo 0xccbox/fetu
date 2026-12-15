@@ -78,7 +78,15 @@ class DashboardSummaryCard extends StatelessWidget {
     final palette = context.palette;
     final locale = Localizations.localeOf(context).toLanguageTag();
 
-    final status = dashboard.status;
+    final expiredByDate = dashboard.expireAt != null &&
+        !dashboard.expireAt!.isAfter(DateTime.now());
+    final rawStatus = dashboard.status;
+    final status = expiredByDate &&
+            rawStatus != null &&
+            !const {'expired', 'disabled', 'blocked', 'suspended', 'banned'}
+                .contains(rawStatus.code)
+        ? const CabinetStatus(code: 'expired', tone: CabinetTone.danger)
+        : rawStatus;
     final statusText =
         status == null ? '' : _statusLabel(context, l10n, status);
     final tone = status?.tone ?? CabinetTone.neutral;

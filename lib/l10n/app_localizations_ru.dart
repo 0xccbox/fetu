@@ -2996,6 +2996,25 @@ class AppLocalizationsRu extends AppLocalizations {
   String get cabinetQuotaExhausted => 'Лимит исчерпан';
 
   @override
+  String cabinetDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'осталось $days дн.',
+      many: 'осталось $days дней',
+      few: 'осталось $days дня',
+      one: 'остался $days день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cabinetExpiresToday => 'истекает сегодня';
+
+  @override
+  String get cabinetExpiredNote => 'истекла';
+
+  @override
   String get routingStrictActiveTitle => 'Строгая защита активна';
 
   @override

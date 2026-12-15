@@ -89,10 +89,12 @@ class HomeProviderSection extends StatelessWidget {
         final isSmartActive = selection.isSmartActive;
         final canChoose =
             subscription != null && selection.canSelect(subscription);
-        final providerMessage = subscription?.providerMessageFor(
-          Localizations.localeOf(context).languageCode,
+        final languageCode = Localizations.localeOf(context).languageCode;
+        final providerMessage = subscription?.providerMessageFor(languageCode);
+        final links = ProviderLinksBar.forSubscription(
+          subscription,
+          languageCode: languageCode,
         );
-        final links = ProviderLinksBar.forBranding(subscription?.branding);
         final isSmartSource =
             selection.isSmartOwner(c.storageKey, subscription) ||
                 ((state == vpn.ConnectionState.connecting || preparing) &&
@@ -136,7 +138,11 @@ class HomeProviderSection extends StatelessWidget {
 
         return HomeServerList(
           providerInfo: (providerMessage != null || links.isNotEmpty)
-              ? ProviderLinksBar(message: providerMessage, links: links)
+              ? ProviderLinksBar(
+                  message: providerMessage,
+                  links: links,
+                  trustedHosts: c.trustedLinkHosts,
+                )
               : null,
           updateStatus: subscriptionUpdateStatusMessage(l10n, c.refreshStatus),
           hasUpdateError: c.refreshStatus?.error != null,

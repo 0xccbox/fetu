@@ -5252,6 +5252,24 @@ abstract class AppLocalizations {
   /// **'Лимит исчерпан'**
   String get cabinetQuotaExhausted;
 
+  /// No description provided for @cabinetDaysLeft.
+  ///
+  /// In ru, this message translates to:
+  /// **'{days, plural, one{остался {days} день} few{осталось {days} дня} many{осталось {days} дней} other{осталось {days} дн.}}'**
+  String cabinetDaysLeft(int days);
+
+  /// No description provided for @cabinetExpiresToday.
+  ///
+  /// In ru, this message translates to:
+  /// **'истекает сегодня'**
+  String get cabinetExpiresToday;
+
+  /// No description provided for @cabinetExpiredNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'истекла'**
+  String get cabinetExpiredNote;
+
   /// No description provided for @routingStrictActiveTitle.
   ///
   /// In ru, this message translates to:

@@ -14,6 +14,7 @@ class ProviderQuickLinks extends StatelessWidget {
     super.key,
     required this.links,
     this.alignment = MainAxisAlignment.start,
+    this.trustedHosts = const <String>[],
   });
 
   /// Максимум видимых ссылок, остальные уходят в меню «Ещё».
@@ -24,6 +25,9 @@ class ProviderQuickLinks extends StatelessWidget {
 
   /// Выравнивание ряда ссылок.
   final MainAxisAlignment alignment;
+
+  /// Доверенные домены подписки (открываются без подтверждения).
+  final Iterable<String> trustedHosts;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +44,11 @@ class ProviderQuickLinks extends StatelessWidget {
                 Icons.more_horiz_rounded,
                 color: scheme.onSurfaceVariant,
               ),
-              onSelected: (link) => openProviderLink(context, link.uri),
+              onSelected: (link) => openProviderLink(
+                context,
+                link.uri,
+                trustedHosts: trustedHosts,
+              ),
               itemBuilder: (_) => [
                 for (final link in links.skip(visibleCount))
                   PopupMenuItem(
@@ -113,7 +121,11 @@ class ProviderQuickLinks extends StatelessWidget {
         icon: link.icon,
         label: link.label(l10n),
         stretch: stretch,
-        onTap: () => openProviderLink(context, link.uri),
+        onTap: () => openProviderLink(
+          context,
+          link.uri,
+          trustedHosts: trustedHosts,
+        ),
       );
 }
 

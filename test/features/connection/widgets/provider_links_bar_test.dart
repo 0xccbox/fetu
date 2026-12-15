@@ -1,5 +1,9 @@
 import 'package:fetu/features/connection/widgets/provider_links_bar.dart';
+import 'package:fetu/features/subscription/models/provider_cabinet.dart';
+import 'package:fetu/features/subscription/models/subscription.dart';
 import 'package:fetu/features/subscription/models/subscription_branding.dart';
+import 'package:fetu/features/subscription/services/panel_headers_mapper.dart';
+import 'package:fetu/l10n/app_localizations_ru.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -64,6 +68,55 @@ void main() {
 
       final links = ProviderLinksBar.forBranding(branding);
       expect(links.length, 3);
+    });
+  });
+
+  group('ProviderLinksBar.forSubscription', () {
+    test(
+        'показывает ссылки из заголовков панели в порядке Сайт → Бот → Поддержка',
+        () {
+      final dashboard = PanelHeadersMapper.dashboardFrom({
+        'support-url': 'https://t.me/panel_support',
+        'profile-web-page-url': 'https://panel.example/cabinet',
+        'announce': 'Новости сервиса',
+        'announce-url': 'https://t.me/panel_bot',
+      })!;
+      final sub = Subscription(
+        version: 2,
+        name: 'Panel VPN',
+        nodes: const [],
+        cabinet: const ProviderCabinet().withDashboard(dashboard),
+      );
+
+      final l10n = AppLocalizationsRu();
+      final links = ProviderLinksBar.forSubscription(sub, languageCode: 'ru');
+      expect(links.map((l) => l.label(l10n)), ['Сайт', 'Бот', 'Поддержка']);
+      expect(links.map((l) => l.uri.toString()), [
+        'https://panel.example/cabinet',
+        'https://t.me/panel_bot',
+        'https://t.me/panel_support',
+      ]);
+    });
+
+    test('не дублирует ссылки между branding и cabinet.dashboard', () {
+      final dashboard = PanelHeadersMapper.dashboardFrom({
+        'profile-web-page-url': 'https://provider.example/family/',
+        'support-url': 'https://t.me/provider_support',
+      })!;
+      final sub = Subscription(
+        version: 2,
+        name: 'Fetu Provider',
+        nodes: const [],
+        branding: const SubscriptionBranding(
+          websiteUrl: 'https://provider.example/family',
+          botUrl: 'https://t.me/provider_bot',
+        ),
+        cabinet: const ProviderCabinet().withDashboard(dashboard),
+      );
+
+      final l10n = AppLocalizationsRu();
+      final links = ProviderLinksBar.forSubscription(sub, languageCode: 'ru');
+      expect(links.map((l) => l.label(l10n)), ['Сайт', 'Бот', 'Поддержка']);
     });
   });
 }

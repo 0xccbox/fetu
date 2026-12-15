@@ -17,6 +17,22 @@ void main() {
       expect(subscription.nodes, hasLength(1));
     });
 
+    test('parseDetailed возвращает метаданные тела за один проход', () async {
+      final jsonV2 = await SubscriptionParser.parseDetailed(
+        asJson(minimalSubscription()),
+      );
+      expect(jsonV2.subscription.name, 'Test VPN');
+      expect(jsonV2.isThirdParty, isFalse);
+      expect(jsonV2.bodyHeaders, isEmpty);
+
+      final uriList = await SubscriptionParser.parseDetailed(
+        '#profile-title: My VPN\n'
+        'hysteria2://pass@example.com:8447#Node',
+      );
+      expect(uriList.isThirdParty, isTrue);
+      expect(uriList.bodyHeaders['profile-title'], 'My VPN');
+    });
+
     test('отклоняет пустую строку', () async {
       await expectLater(
         SubscriptionParser.parse('   '),

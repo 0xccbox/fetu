@@ -4,19 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/security/safe_link_policy.dart';
+import '../../subscription/models/cabinet_content.dart';
+import '../../subscription/models/subscription.dart';
 import '../../subscription/models/subscription_branding.dart';
 import 'provider_quick_links.dart';
 
 /// Сообщение провайдера над списком серверов и ссылки провайдера.
 ///
-/// Всё содержимое задаёт провайдер в подписке: нет текста — показываются
-/// только ссылки, нет ссылок — только текст, нет ничего — блок скрыт.
-class ProviderLinksBar extends StatefulWidget {
+/// Всё содержимое задаёт провайдер (в `branding`, `cabinet` или заголовках
+/// панели): нет текста — показываются только ссылки, нет ссылок — только
+/// текст, нет ничего — блок скрыт. Текст выводится целиком без обрезки.
+class ProviderLinksBar extends StatelessWidget {
   /// Создаёт карточку с сообщением провайдера и его ссылками.
   const ProviderLinksBar({
     super.key,
     this.message,
     this.links = const [],
+    this.trustedHosts = const <String>[],
   });
 
   /// Текст от VPN-сервиса; null, если провайдер его не задал.
@@ -24,6 +28,44 @@ class ProviderLinksBar extends StatefulWidget {
 
   /// Ссылки провайдера (сайт, бот, поддержка).
   final List<ProviderLink> links;
+
+  /// Доверенные домены подписки (открываются без подтверждения).
+  final Iterable<String> trustedHosts;
+
+  /// Извлекает ссылки из всей подписки (`branding` + `cabinet.dashboard.links`).
+  ///
+  /// Сохраняет приоритет «Золотой триады» (Сайт → Бот → Поддержка → Telegram)
+  /// и убирает дубликаты адресов даже при сторонних панелях (Remnawave, 3x-UI, S-UI).
+  static List<ProviderLink> forSubscription(
+    Subscription? subscription, {
+    String languageCode = '',
+  }) {
+    if (subscription == null) return const [];
+    final seen = <String>{};
+    final result = <ProviderLink>[];
+
+    void addIfUnique(ProviderLink link) {
+      if (seen.add(_urlKey(link.uri))) {
+        result.add(link);
+      }
+    }
+
+    for (final link in forBranding(subscription.branding)) {
+      addIfUnique(link);
+    }
+
+    final cabinetLinks =
+        subscription.cabinet?.dashboard?.links ?? const <CabinetLink>[];
+    if (cabinetLinks.isEmpty) return List.unmodifiable(result);
+
+    final ordered = [...cabinetLinks]
+      ..sort((a, b) => _cabinetLinkRank(a).compareTo(_cabinetLinkRank(b)));
+    for (final link in ordered) {
+      final mapped = _fromCabinetLink(link, languageCode: languageCode);
+      if (mapped != null) addIfUnique(mapped);
+    }
+    return List.unmodifiable(result);
+  }
 
   /// Извлекает ссылки из брендинга; отсекает дубликаты и небезопасные адреса.
   /// Приоритет «Золотой триады»: Сайт/Кабинет → Бот → Поддержка → Кастомные.
@@ -39,9 +81,7 @@ class ProviderLinksBar extends StatefulWidget {
       String? customLabel,
     ]) {
       if (uri == null) return;
-      final normalized =
-          uri.toString().toLowerCase().replaceAll(RegExp(r'/+$'), '');
-      if (seen.add(normalized)) {
+      if (seen.add(_urlKey(uri))) {
         result.add(ProviderLink._(uri, icon, kind, customLabel));
       }
     }
@@ -94,24 +134,97 @@ class ProviderLinksBar extends StatefulWidget {
     return List.unmodifiable(result);
   }
 
+  static final RegExp _trailingSlashes = RegExp(r'/+$');
+
+  static String _urlKey(Uri uri) =>
+      uri.toString().toLowerCase().replaceAll(_trailingSlashes, '');
+
+  static int _cabinetLinkRank(CabinetLink link) {
+    final icon = link.icon?.toLowerCase() ?? '';
+    if (const {'site', 'website', 'cabinet', 'account'}.contains(icon)) {
+      return 0;
+    }
+    if (icon == 'bot') return 1;
+    if (link.group == 'support' ||
+        const {'support', 'chat', 'faq', 'mail', 'phone'}.contains(icon)) {
+      return 2;
+    }
+    if (icon == 'telegram') return 3;
+    return 4;
+  }
+
+  static ProviderLink? _fromCabinetLink(
+    CabinetLink link, {
+    required String languageCode,
+  }) {
+    final uri = _webUri(link.url);
+    if (uri == null) return null;
+    final icon = link.icon?.toLowerCase() ?? '';
+    final resolvedLabel = link.label.resolve(languageCode).trim();
+    final englishLabel = link.label.values['en']?.trim();
+
+    if (const {'site', 'website', 'cabinet', 'account'}.contains(icon)) {
+      final useDefault = englishLabel == 'Account' || resolvedLabel.isEmpty;
+      return ProviderLink._(
+        uri,
+        Icons.language_rounded,
+        _LinkKind.website,
+        useDefault ? null : resolvedLabel,
+      );
+    }
+    if (icon == 'bot') {
+      final useDefault = englishLabel == 'Bot' || resolvedLabel.isEmpty;
+      return ProviderLink._(
+        uri,
+        Icons.smart_toy_outlined,
+        _LinkKind.bot,
+        useDefault ? null : resolvedLabel,
+      );
+    }
+    if (link.group == 'support' ||
+        const {'support', 'chat', 'faq', 'mail', 'phone'}.contains(icon)) {
+      final useDefault = (icon == 'support' && englishLabel == 'Support') ||
+          resolvedLabel.isEmpty;
+      return ProviderLink._(
+        uri,
+        Icons.headset_mic_outlined,
+        _LinkKind.support,
+        useDefault ? null : resolvedLabel,
+      );
+    }
+    if (icon == 'telegram') {
+      final useDefault = englishLabel == 'Telegram' || resolvedLabel.isEmpty;
+      return ProviderLink._(
+        uri,
+        Icons.send_rounded,
+        _LinkKind.telegram,
+        useDefault ? null : resolvedLabel,
+      );
+    }
+    if (const {'card', 'pay', 'wallet', 'renew'}.contains(icon)) {
+      return ProviderLink._(
+        uri,
+        Icons.shopping_bag_outlined,
+        _LinkKind.custom,
+        resolvedLabel.isEmpty ? null : resolvedLabel,
+      );
+    }
+    return ProviderLink._(
+      uri,
+      Icons.link,
+      _LinkKind.custom,
+      resolvedLabel.isEmpty ? null : resolvedLabel,
+    );
+  }
+
   static Uri? _webUri(String? raw) => SafeLinkPolicy.evaluate(raw)?.uri;
-
-  @override
-  State<ProviderLinksBar> createState() => _ProviderLinksBarState();
-}
-
-class _ProviderLinksBarState extends State<ProviderLinksBar> {
-  /// Строк сообщения в свёрнутом виде; остальное раскрывается тапом.
-  static const _collapsedLines = 3;
-
-  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final text = widget.message?.trim();
+    final text = message?.trim();
     final hasText = text != null && text.isNotEmpty;
-    final hasLinks = widget.links.isNotEmpty;
+    final hasLinks = links.isNotEmpty;
     if (!hasText && !hasLinks) return const SizedBox.shrink();
 
     // Без плашки и рамки: сообщение и ссылки лежат прямо на фоне экрана,
@@ -122,81 +235,25 @@ class _ProviderLinksBarState extends State<ProviderLinksBar> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (hasText)
-            _ProviderMessage(
-              text: text,
-              expanded: _expanded,
-              maxLines: _collapsedLines,
-              style: AppTypography.bodySmall.copyWith(
-                fontSize: 12.5,
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.4,
+            Padding(
+              padding: EdgeInsets.only(bottom: hasLinks ? 2 : 0),
+              child: Text(
+                text,
+                style: AppTypography.bodySmall.copyWith(
+                  fontSize: 12.5,
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
               ),
-              onToggle: () => setState(() => _expanded = !_expanded),
             ),
           if (hasLinks)
             ProviderQuickLinks(
-              links: widget.links,
+              links: links,
               alignment: MainAxisAlignment.start,
+              trustedHosts: trustedHosts,
             ),
         ],
       ),
-    );
-  }
-}
-
-/// Сообщение провайдера: свёрнуто до [maxLines] строк, длинное раскрывается тапом.
-///
-/// Скринридер всегда получает полный текст.
-class _ProviderMessage extends StatelessWidget {
-  const _ProviderMessage({
-    required this.text,
-    required this.expanded,
-    required this.maxLines,
-    required this.style,
-    required this.onToggle,
-  });
-
-  final String text;
-  final bool expanded;
-  final int maxLines;
-  final TextStyle style;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
-          maxLines: maxLines,
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: constraints.maxWidth);
-        final overflows = painter.didExceedMaxLines;
-        painter.dispose();
-        final body = AnimatedSize(
-          duration: AppMotion.medium,
-          alignment: Alignment.topCenter,
-          child: Text(
-            text,
-            maxLines: expanded ? null : maxLines,
-            overflow: expanded ? TextOverflow.visible : TextOverflow.ellipsis,
-            style: style,
-          ),
-        );
-        if (!overflows) return body;
-        return Semantics(
-          label: text,
-          button: true,
-          excludeSemantics: true,
-          onTap: onToggle,
-          child: InkWell(
-            onTap: onToggle,
-            borderRadius: BorderRadius.circular(8),
-            child: body,
-          ),
-        );
-      },
     );
   }
 }
@@ -205,8 +262,15 @@ class _ProviderMessage extends StatelessWidget {
 ///
 /// При неудаче показывает локализованное сообщение без адреса в тексте
 /// и без логирования (AGENTS.md правило 16).
-Future<void> openProviderLink(BuildContext context, Uri uri) async {
-  final link = SafeLinkPolicy.evaluate(uri.toString());
+Future<void> openProviderLink(
+  BuildContext context,
+  Uri uri, {
+  Iterable<String> trustedHosts = const <String>[],
+}) async {
+  final link = SafeLinkPolicy.evaluate(
+    uri.toString(),
+    trustedHosts: trustedHosts,
+  );
   if (link == null) return;
   if (link.needsConfirmation) {
     final l10n = AppLocalizations.of(context)!;
@@ -214,7 +278,24 @@ Future<void> openProviderLink(BuildContext context, Uri uri) async {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(l10n.cabinetLinkConfirmTitle),
-        content: Text(l10n.cabinetLinkConfirmBody(link.uri.origin)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(
+              link.displayHost,
+              style: AppTypography.labelMedium.copyWith(
+                color: dialogContext.palette.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(l10n.cabinetLinkConfirmBody(link.displayHost)),
+            if (link.isInternational) ...[
+              const SizedBox(height: 8),
+              Text(l10n.cabinetLinkConfirmIdn),
+            ],
+          ],
+        ),
         actions: [
           TextButton(
             autofocus: true,
@@ -257,14 +338,15 @@ class ProviderLink {
   final String? _customLabel;
 
   /// Локализованная подпись, если провайдер не указал свою.
-  String label(AppLocalizations l10n) => switch (_kind) {
-        _LinkKind.telegram => l10n.homeProviderTelegram,
-        _LinkKind.bot => l10n.homeProviderBot,
-        _LinkKind.website => l10n.homeProviderWebsite,
-        _LinkKind.support => l10n.homeProviderSupport,
-        _LinkKind.custom => switch (_customLabel) {
-            final label? when label.isNotEmpty => label,
-            _ => l10n.homeProviderLink,
-          },
-      };
+  String label(AppLocalizations l10n) {
+    final custom = _customLabel;
+    if (custom != null && custom.isNotEmpty) return custom;
+    return switch (_kind) {
+      _LinkKind.telegram => l10n.homeProviderTelegram,
+      _LinkKind.bot => l10n.homeProviderBot,
+      _LinkKind.website => l10n.homeProviderWebsite,
+      _LinkKind.support => l10n.homeProviderSupport,
+      _LinkKind.custom => l10n.homeProviderLink,
+    };
+  }
 }

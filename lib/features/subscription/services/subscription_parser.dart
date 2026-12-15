@@ -10,6 +10,7 @@ import 'dart:isolate';
 import '../../../core/constants/subscription_constants.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
+import 'panel_body_metadata.dart';
 import 'panel_json_subscription_parser.dart';
 import 'panel_yaml_subscription_parser.dart';
 import 'uri_parse_utils.dart';
@@ -47,6 +48,29 @@ class SubscriptionParseException implements Exception {
   String toString() => 'SubscriptionParseException: $message';
 }
 
+/// Результат разбора подписки в фоновом Isolate.
+///
+/// Возвращается одним проходом: признак стороннего формата и `#`-директивы
+/// тела считаются там же, поэтому UI-тред не декодирует большое тело повторно.
+class ParsedSubscriptionPayload {
+  /// Создаёт результат разбора.
+  const ParsedSubscriptionPayload({
+    required this.subscription,
+    required this.isThirdParty,
+    required this.bodyHeaders,
+  });
+
+  /// Разобранная и проверенная модель подписки.
+  final Subscription subscription;
+
+  /// Ответ является сторонним форматом (URI, YAML, sing-box/Xray JSON),
+  /// который хранится в исходном виде вместе с `panel_headers`.
+  final bool isThirdParty;
+
+  /// Директивы `#key: value` из тела подписки.
+  final Map<String, String> bodyHeaders;
+}
+
 /// Парсер подписок контракта v2.
 class SubscriptionParser {
   const SubscriptionParser();
@@ -55,74 +79,82 @@ class SubscriptionParser {
   ///
   /// Returns: готовая [Subscription].
   /// Throws: [SubscriptionParseException] при некорректных данных.
-  static Future<Subscription> parse(String rawJson) {
-    return Isolate.run(() => _parseSync(rawJson));
-  }
+  static Future<Subscription> parse(String rawJson) async =>
+      (await parseDetailed(rawJson)).subscription;
 
-  /// Синхронный парсинг (выполняется внутри Isolate).
-  static Subscription _parseSync(String rawJson) {
+  /// Парсит подписку и метаданные тела за один проход в фоновом Isolate.
+  ///
+  /// Returns: модель, признак стороннего формата и директивы тела.
+  /// Throws: [SubscriptionParseException] при некорректных данных.
+  static Future<ParsedSubscriptionPayload> parseDetailed(String rawJson) =>
+      Isolate.run(() => _parseDetailedSync(rawJson));
+
+  /// Синхронный разбор (выполняется внутри Isolate).
+  static ParsedSubscriptionPayload _parseDetailedSync(String rawJson) {
     final raw = rawJson.trim();
     if (raw.isEmpty) {
       throw const SubscriptionParseException('Пустая подписка');
     }
+    final bodyHeaders = PanelBodyMetadata.extract(rawJson);
+    final (subscription, isThirdParty) = _parseAndClassify(raw);
+    return ParsedSubscriptionPayload(
+      subscription: subscription,
+      isThirdParty: isThirdParty,
+      bodyHeaders: bodyHeaders,
+    );
+  }
 
+  /// Возвращает модель и признак стороннего формата исходного ответа.
+  ///
+  /// Сторонним считается всё, что не является JSON-объектом контракта v2
+  /// (`version` + `nodes`): URI-список, YAML, Base64, панельный/чужой JSON.
+  static (Subscription, bool) _parseAndClassify(String raw) {
     if (!raw.startsWith('{') && !raw.startsWith('[')) {
       final yamlSubscription = PanelYamlSubscriptionParser.tryParse(raw);
       if (yamlSubscription != null) {
-        return _requirePanelNodes(yamlSubscription);
+        return (_requirePanelNodes(yamlSubscription), true);
       }
       final uriSubscription = UriSubscriptionParser.tryParse(raw);
       if (uriSubscription != null) {
-        return _validateNodeCaps(uriSubscription);
+        return (_validateNodeCaps(uriSubscription), true);
       }
       final decodedText = UriParseUtils.tryDecodeBase64Text(raw);
       if (decodedText != null) {
         final inner = decodedText.trim();
         if (inner.startsWith('{') || inner.startsWith('[')) {
-          return _parseJsonText(inner);
+          return (_parseJsonTextDetailed(inner).$1, true);
         }
         final decodedYaml = PanelYamlSubscriptionParser.tryParse(inner);
         if (decodedYaml != null) {
-          return _requirePanelNodes(decodedYaml);
+          return (_requirePanelNodes(decodedYaml), true);
         }
       }
     }
 
-    return _parseJsonText(raw);
+    return _parseJsonTextDetailed(raw);
   }
 
-  /// Определяет, является ли вход внешним форматом (URI, YAML, sing-box/Xray),
-  /// который нужно хранить в исходном виде вместе с `panel_headers`.
-  static bool isThirdPartyPayload(String rawJson) {
-    final raw = rawJson.trim();
-    if (!raw.startsWith('{')) return true;
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) return true;
-      return !(decoded.containsKey('version') && decoded.containsKey('nodes'));
-    } catch (_) {
-      return true;
-    }
-  }
-
-  static Subscription _parseJsonText(String raw) {
+  static (Subscription, bool) _parseJsonTextDetailed(String raw) {
     final dynamic decoded;
     try {
       decoded = jsonDecode(raw);
     } on FormatException catch (e) {
       throw SubscriptionParseException('Некорректный JSON: ${e.message}');
     }
+    final isThirdParty = !(decoded is Map<String, dynamic> &&
+        decoded.containsKey('version') &&
+        decoded.containsKey('nodes'));
     if ((decoded is Map<String, dynamic> && !decoded.containsKey('nodes')) ||
         decoded is List) {
       final panel = PanelJsonSubscriptionParser.tryParseDecoded(decoded);
-      if (panel != null) return _requirePanelNodes(panel);
+      if (panel != null) return (_requirePanelNodes(panel), isThirdParty);
     }
     if (decoded is! Map<String, dynamic>) {
       throw const SubscriptionParseException('Ожидался JSON-объект');
     }
 
     final subscription = Subscription.fromJson(decoded);
-    return _validate(subscription);
+    return (_validate(subscription), isThirdParty);
   }
 
   static Subscription _requirePanelNodes(Subscription panel) {

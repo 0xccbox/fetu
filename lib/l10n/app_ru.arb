@@ -1082,6 +1082,10 @@
   "cabinetTrafficLeft": "Осталось {amount}",
   "@cabinetTrafficLeft": { "placeholders": { "amount": { "type": "String" } } },
   "cabinetQuotaExhausted": "Лимит исчерпан",
+  "cabinetDaysLeft": "{days, plural, one{остался {days} день} few{осталось {days} дня} many{осталось {days} дней} other{осталось {days} дн.}}",
+  "@cabinetDaysLeft": { "placeholders": { "days": { "type": "int" } } },
+  "cabinetExpiresToday": "истекает сегодня",
+  "cabinetExpiredNote": "истекла",
 
   "routingStrictActiveTitle": "Строгая защита активна",
   "routingStrictActiveBody": "Весь трафик идёт только через VPN. Местные исключения временно на паузе — работает лишь блокировка рекламы.",

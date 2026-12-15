@@ -127,9 +127,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     final subscription = controller.subscription;
     final textPrimary = context.palette.textPrimary;
 
-    final providerName = subscription?.branding?.appName ??
-        subscription?.name ??
-        l10n.subDefaultTitle;
+    final langCode = Localizations.localeOf(context).languageCode;
+    final providerName = _firstNonEmpty(
+      [
+        subscription?.branding?.appName,
+        subscription?.name,
+        subscription?.cabinet?.dashboard?.title?.resolve(langCode),
+      ],
+      fallback: l10n.subDefaultTitle,
+    );
     final cards = subscription?.cabinet?.customCards ?? const <ProviderCard>[];
 
     return RouteEscapeScope(
@@ -269,5 +275,16 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       ),
       const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
     ];
+  }
+
+  static String _firstNonEmpty(
+    List<String?> candidates, {
+    required String fallback,
+  }) {
+    for (final raw in candidates) {
+      final trimmed = raw?.trim();
+      if (trimmed != null && trimmed.isNotEmpty) return trimmed;
+    }
+    return fallback;
   }
 }

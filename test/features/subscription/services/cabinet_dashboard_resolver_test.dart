@@ -50,6 +50,51 @@ void main() {
       })!;
       expect(d.expireAt, isNull);
       expect(d.metrics.single.limit, 0);
+      expect(d.status?.code, 'active');
+    });
+
+    test(
+        'боты, announce-url, миллисекунды, статус expired/limited и ссылки в announce',
+        () {
+      final expired = PanelHeadersMapper.dashboardFrom({
+        'profile-title': 'My%20Panel%20VPN',
+        'subscription-userinfo':
+            'upload=0; download=0; total=0; expire=1577836800000',
+        'profile-web-page-url': 'https://t.me/my_panel_bot?start=1',
+        'announce':
+            'Новости сервиса\\nЧат: https://t.me/my_panel_chat и https://example.com/pay?text=Hello%20World',
+        'announce-url': 'https://myvpn.example/cabinet',
+      })!;
+      expect(expired.title!.resolve('ru'), 'My Panel VPN');
+      expect(expired.expireAt!.toUtc().year, 2020);
+      expect(expired.status?.code, 'expired');
+      expect(expired.metrics.single.used, 0);
+      expect(
+        expired.links.map((l) => l.id),
+        ['bot', 'site', 'telegram', 'announce-inline-3'],
+      );
+      expect(
+        expired.links.last.url,
+        'https://example.com/pay?text=Hello%20World',
+      );
+      expect(
+        expired.messages.single.text!.resolve('ru'),
+        'Новости сервиса\nЧат: https://t.me/my_panel_chat и https://example.com/pay?text=Hello%20World',
+      );
+      expect(
+        expired.messages.single.action?.url,
+        'https://myvpn.example/cabinet',
+      );
+
+      final limited = PanelHeadersMapper.dashboardFrom({
+        'subscription-userinfo': 'upload=600; download=500; total=1000',
+      })!;
+      expect(limited.status?.code, 'limited');
+
+      final huge = PanelHeadersMapper.dashboardFrom({
+        'subscription-userinfo': 'upload=1e30; download=100; total=1000',
+      })!;
+      expect(huge.metrics.single.used, 100);
     });
   });
 
@@ -134,6 +179,20 @@ void main() {
           'account': {
             'plan_name': 'Pro',
             'status': 'active',
+            'expire_at': '2000-01-01T00:00:00Z',
+          },
+        }),
+      );
+      final d = CabinetDashboardResolver.resolve(s);
+      expect(d.status!.code, 'expired');
+      expect(d.status!.tone, CabinetTone.danger);
+    });
+
+    test('истёкший expire_at переводит активный cabinet.status в expired', () {
+      final s = Subscription.fromJson(
+        _base({
+          'cabinet': {
+            'status': {'code': 'active', 'tone': 'success'},
             'expire_at': '2000-01-01T00:00:00Z',
           },
         }),

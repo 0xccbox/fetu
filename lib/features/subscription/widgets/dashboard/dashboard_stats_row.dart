@@ -97,11 +97,29 @@ class DashboardStatsRow extends StatelessWidget {
     CabinetMetric metric,
   ) {
     final custom = context.cabinetText(metric.label);
+    final localExpire = metric.date!.toLocal();
+    final now = DateTime.now();
+    final todayUtc = DateTime.utc(now.year, now.month, now.day);
+    final expireDayUtc = DateTime.utc(
+      localExpire.year,
+      localExpire.month,
+      localExpire.day,
+    );
+    final daysLeft = expireDayUtc.difference(todayUtc).inDays;
+    final expired = !localExpire.isAfter(now);
+    final note = expired
+        ? l10n.cabinetExpiredNote
+        : daysLeft <= 0
+            ? l10n.cabinetExpiresToday
+            : l10n.cabinetDaysLeft(daysLeft);
     return _StatColumn(
       icon: cabinetIcon(metric.icon, fallback: Icons.event_outlined),
       label: custom.isEmpty ? l10n.cabinetMetricExpires : custom,
-      value: DateFormat.yMd(locale).format(metric.date!.toLocal()),
-      tone: metric.tone,
+      value: DateFormat.yMd(locale).format(localExpire),
+      note: note,
+      tone: expired && metric.tone == CabinetTone.neutral
+          ? CabinetTone.danger
+          : metric.tone,
     );
   }
 }

@@ -110,20 +110,14 @@ void main() {
     for (final label in ['Website', 'Bot', 'Support']) {
       expect(find.text(label).hitTestable(), findsOneWidget);
     }
-    // Сообщение провайдера компактно: три строки, длинный текст раскрывается тапом.
+    // Сообщение провайдера показывается полностью без обрезки по строкам.
     final notice = find.text(_message);
-    expect(tester.widget<Text>(notice).maxLines, 3);
+    expect(tester.widget<Text>(notice).maxLines, isNull);
     // Ссылки находятся под текстом сообщения.
     expect(
       tester.getTopLeft(find.text('Support')).dy,
       greaterThan(tester.getTopLeft(notice).dy),
     );
-    await tester.tap(notice);
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(notice).maxLines, isNull);
-    await tester.tap(notice);
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(notice).maxLines, 3);
     expect(_tileFlag(tester, 'Berlin-01').country, 'DE');
 
     final scroll = tester.state<ScrollableState>(verticalScrollable).position;
@@ -204,12 +198,17 @@ void main() {
             matching: find.byType(CountryFlag),
           )
           .first;
+      // Распакованные PNG флагов кешируются между тестами файла: в этом случае
+      // Image.memory уже на экране и FutureBuilder ждать не нужно.
       final loader = find.descendant(
         of: flag,
         matching: find.byWidgetPredicate((widget) => widget is FutureBuilder),
       );
-      await tester.runAsync(() => tester.widget<FutureBuilder>(loader).future!);
-      await tester.pumpAndSettle();
+      if (loader.evaluate().isNotEmpty) {
+        await tester
+            .runAsync(() => tester.widget<FutureBuilder>(loader).future!);
+        await tester.pumpAndSettle();
+      }
       final image = find.descendant(of: flag, matching: find.byType(Image));
       await tester.runAsync(
         () => precacheImage(
@@ -521,6 +520,65 @@ void main() {
 
     await tester.runAsync(session.disconnect);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'подписка из заголовков панели (Remnawave/3x-UI): текст без обрезки и кнопки Сайт/Бот/Поддержка',
+      (tester) async {
+    final panelSub = minimalSubscription(
+      nodes: [
+        {
+          ...validNode(id: 'berlin'),
+          'name': 'Berlin-01',
+          'country': 'DE',
+        },
+      ],
+    );
+    panelSub['name'] = 'Capybara VPN';
+    panelSub['cabinet'] = {
+      'schema': 1,
+      'title': 'Capybara VPN',
+      'messages': [
+        {
+          'id': 'panel-announce',
+          'placement': ['home', 'profile'],
+          'text': _message,
+        },
+      ],
+      'links': [
+        {
+          'id': 'site',
+          'icon': 'site',
+          'label': {'ru': 'Личный кабинет', 'en': 'Account'},
+          'url': 'https://panel.example/cabinet',
+        },
+        {
+          'id': 'bot',
+          'icon': 'bot',
+          'label': {'ru': 'Бот', 'en': 'Bot'},
+          'url': 'https://t.me/panel_bot',
+        },
+        {
+          'id': 'support',
+          'icon': 'support',
+          'label': {'ru': 'Поддержка', 'en': 'Support'},
+          'url': 'https://t.me/panel_support',
+        },
+      ],
+    };
+    await bootHome(
+      tester,
+      const Size(430, 800),
+      locale: const Locale('ru'),
+      subscription: panelSub,
+    );
+    final notice = find.text(_message);
+    expect(notice, findsOneWidget);
+    expect(tester.widget<Text>(notice).maxLines, isNull);
+    for (final label in ['Сайт', 'Бот', 'Поддержка']) {
+      expect(find.text(label).hitTestable(), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
   });
 }
 

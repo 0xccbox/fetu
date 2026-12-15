@@ -1,4 +1,4 @@
-﻿/// Сборка дашборда профиля из того, что прислал провайдер.
+/// Сборка дашборда профиля из того, что прислал провайдер.
 ///
 /// Приоритет источников:
 ///  1. явный блок `cabinet` (schema 1) — основной формат;
@@ -48,11 +48,20 @@ abstract final class CabinetDashboardResolver {
       // Срок: из блока cabinet, иначе из самой подписки (expire_at).
       final expireAt = explicit.expireAt ?? subscription.expireAt;
       final needsLinks = explicit.links.isEmpty && brandingLinks.isNotEmpty;
-      if (!needsLinks && expireAt == explicit.expireAt) return explicit;
+      final expiredNow = expireAt != null && !expireAt.isAfter(DateTime.now());
+      final currentCode = explicit.status?.code ?? '';
+      final needsExpiredStatus = expiredNow &&
+          !const {'expired', 'disabled', 'blocked', 'suspended', 'banned'}
+              .contains(currentCode);
+      if (!needsLinks && expireAt == explicit.expireAt && !needsExpiredStatus) {
+        return explicit;
+      }
       return CabinetDashboard(
         schema: explicit.schema,
         title: explicit.title,
-        status: explicit.status,
+        status: needsExpiredStatus
+            ? const CabinetStatus(code: 'expired', tone: CabinetTone.danger)
+            : explicit.status,
         expireAt: expireAt,
         metrics: explicit.metrics,
         messages: explicit.messages,

@@ -67,7 +67,8 @@ class UriSubscriptionParser {
 
     // Слияние одинаковых серверов (id и host+имя) до сборки списка:
     // результат не зависит от порядка строк подписки.
-    final nodes = UriNodeMerger.mergeByIdentity(parsed);
+    final realNodes = PanelProtocolHelpers.stripDummyInfoNodes(parsed);
+    final nodes = UriNodeMerger.mergeByIdentity(realNodes);
 
     return Subscription(
       version: 2,
