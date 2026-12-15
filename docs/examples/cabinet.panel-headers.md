@@ -20,7 +20,7 @@ Announce: base64:0J/Qu9Cw0L3QvtCy0YvQtSDRgNCw0LHQvtGC0YsgMTAg0LTQtdC60LDQsdGA0Y8
 
 | Заголовок | Результат |
 |---|---|
-| `Profile-Title: base64:TXlWUE4gUHJv` | заголовок плашки профиля: **MyVPN Pro** |
+| `Profile-Title: base64:TXlWUE4gUHJv` | заголовок плашки профиля (а также имя подписки в списке серверов, если формат не задаёт `name` в теле ответа): **MyVPN Pro** |
 | `Subscription-Userinfo: upload=1073741824; download=5368709120; total=107374182400; expire=1893456000` | плитка трафика: использовано 6 ГБ из 100 ГБ; срок до 01.01.2030 |
 | `Profile-Web-Page-Url` | ярлык «Личный кабинет» (группа «Кабинет») |
 | `Support-Url` | ярлык «Поддержка» (группа «Поддержка») |

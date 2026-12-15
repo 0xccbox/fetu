@@ -199,7 +199,7 @@ Powered by **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56
 
 ## 🏢 For VPN providers & developers
 
-Fetu works out of the box with standard links (`vless://`, `hysteria2://`, `ss://`, Base64) — and unlocks server-driven features through **[Fetu Subscription JSON v2](PROVIDERS_API.md)**:
+Fetu works out of the box with panel subscriptions (URI lists, `sing-box` JSON, `Xray` JSON, `Clash/Mihomo` YAML, Base64 — automatically grouping a server's channels under one row) and unlocks server-driven features through **[Fetu Subscription JSON v2](PROVIDERS_API.md)**:
 
 - 🆓 **Free client for your service** — your server lists, rules and branding, no app to build or maintain.
 - 🎯 **Smart-selection hints** — `smart_selection`, `network_hints`, `health_check_urls` blended with on-device real-delay probes.
