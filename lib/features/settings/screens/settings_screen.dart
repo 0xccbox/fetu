@@ -23,6 +23,7 @@ import '../widgets/settings_connection_group.dart';
 import '../widgets/settings_group.dart';
 import '../widgets/settings_popover_row.dart';
 import '../widgets/settings_protection_group.dart';
+import '../widgets/settings_reset_section.dart';
 import '../widgets/settings_routing_tile.dart';
 import '../widgets/settings_row.dart';
 import '../widgets/settings_value_pill.dart';
@@ -210,6 +211,9 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+
+                  // 8. Полный сброс до состояния чистой установки.
+                  const SettingsResetSection(),
                 ],
               ),
             ),

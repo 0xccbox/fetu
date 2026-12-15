@@ -96,4 +96,37 @@ extension SplitTunnelRuleOps on SplitTunnelController {
       _applyEdit(SplitRuleEdits.applyProviderRules(_rules, rules));
 
   Future<void> clearAll() => _applyEdit(SplitRuleEdits.clear());
+
+  /// Сбрасывает все правила, геобазы и пакеты провайдера к состоянию первого запуска.
+  void resetToDefaults({String? initialRegionCode}) {
+    _geoSyncEpoch++;
+    _rules = <SplitRule>[];
+    _mode = RoutingMode.smart;
+    _regionCode = RegionalPackCatalog.detectRegion(initialRegionCode);
+    _bypassLocalNetwork = true;
+    _splitDnsEnabled = true;
+    _hasUserConfig = false;
+    _enabledPackIds = <String>{};
+    _disabledPackIds = <String>{};
+    _selectedProviderId = null;
+    _customRuleSets = const <CustomRuleSet>[];
+    _providerPacks = const <RoutingPack>[];
+    _providerProfiles = const <ProviderRoutingProfile>[];
+    _providerName = null;
+    _activeProviderId = null;
+    _connectedProviderId = null;
+    _syncedRuleSets = const <String, LocalRuleSetRef>{};
+    _packStatuses = const <String, PackSyncStatus>{};
+    _catalogRuleSets = const <String, LocalRuleSetRef>{};
+    _catalogStatuses = const <String, PackSyncStatus>{};
+    _catalogSizesKb = const <String, int>{};
+    _isSyncingGeoBases = false;
+    _syncingGeoPackId = null;
+    _refreshingProviderId = null;
+    _refreshingCustomRuleSetId = null;
+    _lastHydratedRegion = null;
+    _errorMessage = null;
+    _errorCode = null;
+    _notifySafe();
+  }
 }

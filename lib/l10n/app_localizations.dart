@@ -860,6 +860,48 @@ abstract class AppLocalizations {
   /// **'Версия {version}'**
   String settingsVersion(String version);
 
+  /// No description provided for @settingsResetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Полный сброс приложения'**
+  String get settingsResetTitle;
+
+  /// No description provided for @settingsResetSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить подписки, настройки, кэш правил и начать с нуля'**
+  String get settingsResetSubtitle;
+
+  /// No description provided for @settingsResetButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить'**
+  String get settingsResetButton;
+
+  /// No description provided for @settingsResetConfirmTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить Fetu к начальному виду?'**
+  String get settingsResetConfirmTitle;
+
+  /// No description provided for @settingsResetConfirmBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Будут отключены VPN и автозапуск, а также удалены все подписки, правила маршрутизации, кэши и настройки. Отменить это действие нельзя.'**
+  String get settingsResetConfirmBody;
+
+  /// No description provided for @settingsResetConfirmAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить всё'**
+  String get settingsResetConfirmAction;
+
+  /// No description provided for @settingsResetFailedMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось полностью сбросить данные. Попробуйте ещё раз.'**
+  String get settingsResetFailedMessage;
+
   /// No description provided for @uxTermSmartAccess.
   ///
   /// In ru, this message translates to:
@@ -3443,14 +3485,38 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchSubtitleSimple.
   ///
   /// In ru, this message translates to:
-  /// **'Отключит интернет, если VPN упадёт'**
+  /// **'Перекроет интернет, если VPN внезапно упадёт'**
   String get settingsKillSwitchSubtitleSimple;
 
   /// No description provided for @settingsKillSwitchSubtitleAdvanced.
   ///
   /// In ru, this message translates to:
-  /// **'Блокирует весь трафик при сбое VPN'**
+  /// **'Блокирует трафик вне туннеля при сбое ядра или обрыве'**
   String get settingsKillSwitchSubtitleAdvanced;
+
+  /// No description provided for @settingsKillSwitchNeedsService.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нужна системная служба (переустановите Fetu «Для всех пользователей»)'**
+  String get settingsKillSwitchNeedsService;
+
+  /// No description provided for @settingsKillSwitchServiceUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Системная служба VPN не отвечает — перезапустите её в службах Windows'**
+  String get settingsKillSwitchServiceUnavailable;
+
+  /// No description provided for @settingsKillSwitchUnsupportedPlatform.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не поддерживается на этой системе'**
+  String get settingsKillSwitchUnsupportedPlatform;
+
+  /// No description provided for @settingsKillSwitchForcedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включено автоматически строгой изоляцией'**
+  String get settingsKillSwitchForcedHint;
 
   /// No description provided for @settingsKillSwitchToggleTitle.
   ///
@@ -3487,6 +3553,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Системная блокировка Android'**
   String get settingsKillSwitchSystemTitle;
+
+  /// No description provided for @settingsKillSwitchSystemShortLocked.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вкл'**
+  String get settingsKillSwitchSystemShortLocked;
+
+  /// No description provided for @settingsKillSwitchSystemShortPartial.
+  ///
+  /// In ru, this message translates to:
+  /// **'Частично'**
+  String get settingsKillSwitchSystemShortPartial;
+
+  /// No description provided for @settingsKillSwitchSystemShortOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выкл'**
+  String get settingsKillSwitchSystemShortOff;
 
   /// No description provided for @settingsKillSwitchSystemHintLocked.
   ///
@@ -4379,20 +4463,26 @@ abstract class AppLocalizations {
   /// No description provided for @settingsIpv6Title.
   ///
   /// In ru, this message translates to:
-  /// **'IPv6'**
+  /// **'Поддержка IPv6'**
   String get settingsIpv6Title;
 
   /// No description provided for @settingsIpv6SubtitleSimple.
   ///
   /// In ru, this message translates to:
-  /// **'Включайте, если IPv6 есть у провайдера'**
+  /// **'Выключено от утечек. Включайте, если сайт требует IPv6'**
   String get settingsIpv6SubtitleSimple;
 
   /// No description provided for @settingsIpv6SubtitleAdvanced.
   ///
   /// In ru, this message translates to:
-  /// **'Выкл — только IPv4, без утечек IPv6'**
+  /// **'Выкл — только IPv4 · Вкл — через защищённый IPv6-туннель'**
   String get settingsIpv6SubtitleAdvanced;
+
+  /// No description provided for @settingsIpv6LockedStrict.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отключено строгой изоляцией (защита от утечек)'**
+  String get settingsIpv6LockedStrict;
 
   /// No description provided for @settingsAutoConnectTitle.
   ///
@@ -4571,7 +4661,7 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationTooltip.
   ///
   /// In ru, this message translates to:
-  /// **'Строгая изоляция'**
+  /// **'Защита и приватность'**
   String get strictIsolationTooltip;
 
   /// No description provided for @settingsStrictIsolationTitle.
@@ -4583,13 +4673,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsStrictIsolationSubtitleSimple.
   ///
   /// In ru, this message translates to:
-  /// **'Максимум защиты: ничего мимо VPN'**
+  /// **'Весь трафик только через VPN — без исключений и скрытых утечек'**
   String get settingsStrictIsolationSubtitleSimple;
 
   /// No description provided for @settingsStrictIsolationSubtitleAdvanced.
   ///
   /// In ru, this message translates to:
-  /// **'Весь трафик через VPN, без исключений'**
+  /// **'Режим Global без исключений и IPv6, блок WebRTC/STUN и смены сервера'**
   String get settingsStrictIsolationSubtitleAdvanced;
 
   /// No description provided for @strictIsolationStatusActive.
@@ -4601,13 +4691,13 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationStatusOff.
   ///
   /// In ru, this message translates to:
-  /// **'Выкл.'**
+  /// **'Выкл'**
   String get strictIsolationStatusOff;
 
   /// No description provided for @strictIsolationToggleTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Только через VPN'**
+  /// **'Строгая изоляция'**
   String get strictIsolationToggleTitle;
 
   /// No description provided for @strictIsolationToggleHint.
@@ -4625,7 +4715,7 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationBlockLanHint.
   ///
   /// In ru, this message translates to:
-  /// **'Приложения не увидят роутер и устройства в Wi-Fi'**
+  /// **'Скрыть роутер, принтеры и устройства в Wi-Fi'**
   String get strictIsolationBlockLanHint;
 
   /// No description provided for @strictIsolationPinIpTitle.
@@ -4637,31 +4727,169 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationPinIpHint.
   ///
   /// In ru, this message translates to:
-  /// **'Если адрес VPN неожиданно сменится, интернет остановится'**
+  /// **'Остановит интернет, если выходной IP или страна сменятся'**
   String get strictIsolationPinIpHint;
 
   /// No description provided for @strictIsolationStatusOffTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Изоляция выключена'**
+  /// **'Обычная защита'**
   String get strictIsolationStatusOffTitle;
 
   /// No description provided for @strictIsolationStatusOffHint.
   ///
   /// In ru, this message translates to:
-  /// **'Включите, чтобы защита заработала'**
+  /// **'Работают ваши правила маршрутизации и домашняя сеть'**
   String get strictIsolationStatusOffHint;
+
+  /// No description provided for @protectionStatusKillSwitchTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Kill Switch включён'**
+  String get protectionStatusKillSwitchTitle;
+
+  /// No description provided for @protectionStatusKillSwitchHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Если VPN упадёт, интернет будет сразу остановлен'**
+  String get protectionStatusKillSwitchHint;
+
+  /// No description provided for @protectionStatusKillSwitchHoldTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть заблокирована Kill Switch'**
+  String get protectionStatusKillSwitchHoldTitle;
+
+  /// No description provided for @protectionStatusKillSwitchHoldHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переподключитесь к серверу или отключите защиту ниже'**
+  String get protectionStatusKillSwitchHoldHint;
+
+  /// No description provided for @protectionSummaryNormal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обычный режим'**
+  String get protectionSummaryNormal;
+
+  /// No description provided for @protectionSummaryStrict.
+  ///
+  /// In ru, this message translates to:
+  /// **'Строгая изоляция'**
+  String get protectionSummaryStrict;
+
+  /// No description provided for @protectionSummaryKillSwitch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Kill Switch'**
+  String get protectionSummaryKillSwitch;
+
+  /// No description provided for @protectionSummaryIpv6Off.
+  ///
+  /// In ru, this message translates to:
+  /// **'IPv6 выкл'**
+  String get protectionSummaryIpv6Off;
+
+  /// No description provided for @protectionSummaryIpv6On.
+  ///
+  /// In ru, this message translates to:
+  /// **'IPv6 вкл'**
+  String get protectionSummaryIpv6On;
+
+  /// No description provided for @protectionEnvExitTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выход и окружение'**
+  String get protectionEnvExitTitle;
+
+  /// No description provided for @protectionEnvDisconnectedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключитесь к VPN, чтобы проверить внешний IP и окружение'**
+  String get protectionEnvDisconnectedHint;
+
+  /// No description provided for @protectionEnvConnectedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тип IP, часовой пояс и язык устройства — нажмите для проверки'**
+  String get protectionEnvConnectedHint;
+
+  /// No description provided for @protectionEnvExitCheck.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить'**
+  String get protectionEnvExitCheck;
+
+  /// No description provided for @protectionEnvIpPinned.
+  ///
+  /// In ru, this message translates to:
+  /// **'IP закреплён'**
+  String get protectionEnvIpPinned;
+
+  /// No description provided for @protectionEnvIpResidential.
+  ///
+  /// In ru, this message translates to:
+  /// **'Домашний IP'**
+  String get protectionEnvIpResidential;
+
+  /// No description provided for @protectionEnvIpIsp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Провайдерский IP'**
+  String get protectionEnvIpIsp;
+
+  /// No description provided for @protectionEnvIpDatacenter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Дата-центр'**
+  String get protectionEnvIpDatacenter;
+
+  /// No description provided for @protectionEnvIpUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тип IP не указан'**
+  String get protectionEnvIpUnknown;
+
+  /// No description provided for @protectionEnvTzMatch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пояс {offset} ✓'**
+  String protectionEnvTzMatch(String offset);
+
+  /// No description provided for @protectionEnvTzMismatch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пояс {offset} ≠ {country}'**
+  String protectionEnvTzMismatch(String offset, String country);
+
+  /// No description provided for @protectionEnvLangMatch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Язык {lang} ✓'**
+  String protectionEnvLangMatch(String lang);
+
+  /// No description provided for @protectionEnvLangMismatch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Язык {lang} ≠ {country}'**
+  String protectionEnvLangMismatch(String lang, String country);
+
+  /// No description provided for @routingBypassLanStrictHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Управляется в разделе «Строгая изоляция»'**
+  String get routingBypassLanStrictHint;
 
   /// No description provided for @strictIsolationStatusWaitingTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Ждём подключения'**
+  /// **'Строгая изоляция готова'**
   String get strictIsolationStatusWaitingTitle;
 
   /// No description provided for @strictIsolationStatusWaitingHint.
   ///
   /// In ru, this message translates to:
-  /// **'Подключитесь к VPN — защита включится сама'**
+  /// **'Подключитесь к VPN — строгая защита включится сама'**
   String get strictIsolationStatusWaitingHint;
 
   /// No description provided for @strictIsolationStatusCheckingTitle.
@@ -4679,43 +4907,43 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationStatusOkTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Всё работает'**
+  /// **'Строгая изоляция активна'**
   String get strictIsolationStatusOkTitle;
 
   /// No description provided for @strictIsolationStatusOkHint.
   ///
   /// In ru, this message translates to:
-  /// **'Ваш адрес скрыт · {exit}'**
+  /// **'Весь трафик через VPN · {exit}'**
   String strictIsolationStatusOkHint(String exit);
 
   /// No description provided for @strictIsolationStatusWarnTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Работает, но есть нюанс'**
+  /// **'Защита работает · заметки по маскировке'**
   String get strictIsolationStatusWarnTitle;
 
   /// No description provided for @strictIsolationStatusWarnDeviceHint.
   ///
   /// In ru, this message translates to:
-  /// **'Время или язык телефона не совпадают со страной VPN'**
+  /// **'Часовой пояс или язык устройства не совпадают со страной VPN'**
   String get strictIsolationStatusWarnDeviceHint;
 
   /// No description provided for @strictIsolationStatusWarnDatacenterHint.
   ///
   /// In ru, this message translates to:
-  /// **'Адрес VPN принадлежит дата-центру, а не дому'**
+  /// **'Сервер в дата-центре — сайты могут чаще проверять вход'**
   String get strictIsolationStatusWarnDatacenterHint;
 
   /// No description provided for @strictIsolationStatusUnverifiedTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Не удалось проверить'**
+  /// **'Строгая изоляция активна'**
   String get strictIsolationStatusUnverifiedTitle;
 
   /// No description provided for @strictIsolationStatusUnverifiedHint.
   ///
   /// In ru, this message translates to:
-  /// **'Нажмите, чтобы проверить ещё раз'**
+  /// **'Нажмите, чтобы проверить выходной адрес'**
   String get strictIsolationStatusUnverifiedHint;
 
   /// No description provided for @strictIsolationStatusMismatchTitle.
@@ -4730,35 +4958,17 @@ abstract class AppLocalizations {
   /// **'Интернет остановлен — подтвердите новый адрес'**
   String get strictIsolationStatusMismatchHint;
 
+  /// No description provided for @strictIsolationStatusMismatchDisconnectedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Туннель остановлен — подтвердите новый адрес'**
+  String get strictIsolationStatusMismatchDisconnectedHint;
+
   /// No description provided for @strictIsolationVerifyNow.
   ///
   /// In ru, this message translates to:
   /// **'Проверить ещё раз'**
   String get strictIsolationVerifyNow;
-
-  /// No description provided for @strictIsolationNoKillSwitchTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Системный Kill Switch'**
-  String get strictIsolationNoKillSwitchTitle;
-
-  /// No description provided for @strictIsolationNoKillSwitchValue.
-  ///
-  /// In ru, this message translates to:
-  /// **'Нужна системная служба'**
-  String get strictIsolationNoKillSwitchValue;
-
-  /// No description provided for @settingsKillSwitchForcedTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Удерживается строгой изоляцией'**
-  String get settingsKillSwitchForcedTitle;
-
-  /// No description provided for @settingsKillSwitchForcedValue.
-  ///
-  /// In ru, this message translates to:
-  /// **'Активен'**
-  String get settingsKillSwitchForcedValue;
 
   /// No description provided for @strictIsolationMismatchTitle.
   ///

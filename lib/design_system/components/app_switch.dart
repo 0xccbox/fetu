@@ -3,12 +3,11 @@ import 'package:flutter/material.dart';
 import '../motion/app_motion.dart';
 import '../theme/app_colors.dart';
 
-/// Единый современный индикатор-переключатель в стиле галочек приложения.
+/// Единый современный ползунок-переключатель в стиле приложения.
 ///
-/// Заменяет громоздкий ползунок Material Switch на компактный 20×20 скруглённый
-/// чек-индикатор в едином визуальном языке с галочками выбора (`PopoverTile.option`):
-/// зелёная заливка с белой галочкой во включённом состоянии и тонкий серый контур
-/// в выключенном.
+/// Заменяет громоздкий стандартный Material Switch на компактный 38×22 тумблер:
+/// зелёный трек с белым кругом во включённом состоянии и спокойный серый трек
+/// с приглушённым кругом в выключенном. Отличим от чекбоксов и радиокнопок.
 class AppSwitch extends StatelessWidget {
   /// Создаёт единый переключатель.
   const AppSwitch({
@@ -28,46 +27,70 @@ class AppSwitch extends StatelessWidget {
   /// Активен ли переключатель (при `false` визуально приглушён).
   final bool enabled;
 
-  static const double _size = 20;
-  static const double _radius = 6.5;
-  static const double _borderWidth = 1.6;
-  static const double _checkSize = 14;
+  static const double _trackWidth = 38;
+  static const double _trackHeight = 22;
+  static const double _thumbSize = 16;
+  static const double _trackPadding = 3;
+  static const double _borderWidth = 1.2;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final brand = AppColors.brandFor(theme.brightness);
-    final borderColor = scheme.onSurfaceVariant.withOpacity(0.5);
+    final offTrack = scheme.onSurface.withOpacity(isDark ? 0.14 : 0.10);
+    final offBorder = scheme.onSurfaceVariant.withOpacity(0.32);
+    final offThumb = isDark
+        ? scheme.onSurfaceVariant
+        : scheme.onSurfaceVariant.withOpacity(0.85);
 
-    final box = Opacity(
-      opacity: enabled ? 1.0 : 0.45,
+    final track = Opacity(
+      opacity: enabled ? 1.0 : 0.42,
       child: AnimatedContainer(
         duration: AppMotion.standard,
         curve: AppMotion.standardCurve,
-        width: _size,
-        height: _size,
+        width: _trackWidth,
+        height: _trackHeight,
+        padding: const EdgeInsets.all(_trackPadding - _borderWidth),
         decoration: BoxDecoration(
-          color: value ? brand : AppColors.transparent,
-          borderRadius: BorderRadius.circular(_radius),
+          color: value ? brand : offTrack,
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: value ? brand : borderColor,
+            color: value ? brand : offBorder,
             width: _borderWidth,
           ),
         ),
-        child: AnimatedOpacity(
-          duration: AppMotion.fast,
-          opacity: value ? 1.0 : 0.0,
-          child: const Icon(
-            Icons.check_rounded,
-            size: _checkSize,
-            color: AppColors.white,
+        child: AnimatedAlign(
+          duration: AppMotion.standard,
+          curve: AppMotion.standardCurve,
+          alignment: value
+              ? AlignmentDirectional.centerEnd
+              : AlignmentDirectional.centerStart,
+          child: AnimatedContainer(
+            duration: AppMotion.standard,
+            curve: AppMotion.standardCurve,
+            width: _thumbSize,
+            height: _thumbSize,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: value ? AppColors.white : offThumb,
+              boxShadow: value
+                  ? [
+                      BoxShadow(
+                        color: AppColors.black.withOpacity(0.18),
+                        blurRadius: 3,
+                        offset: const Offset(0, 1),
+                      ),
+                    ]
+                  : null,
+            ),
           ),
         ),
       ),
     );
 
-    if (onChanged == null) return box;
+    if (onChanged == null) return track;
 
     return Semantics(
       toggled: value,
@@ -77,7 +100,7 @@ class AppSwitch extends StatelessWidget {
         child: InkResponse(
           onTap: enabled ? () => onChanged!(!value) : null,
           radius: 24,
-          child: Center(child: box),
+          child: Center(child: track),
         ),
       ),
     );

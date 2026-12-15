@@ -105,8 +105,18 @@ class StrictIsolationCoordinator extends ChangeNotifier {
   /// Активен ли сейчас VPN-туннель (для UI без кросс-импорта контроллера).
   bool get isTunnelConnected => _vpnService.currentState.isActive;
 
+  /// Удерживает ли сейчас Kill Switch блокировку сети после сбоя.
+  bool get isKillSwitchHold => _vpnService.isKillSwitchActive;
+
   /// Поддерживается ли системный post-crash Kill Switch на текущей платформе.
   bool get isKillSwitchSupported => _vpnService.isKillSwitchSupported;
+
+  /// Статус доступности системного Kill Switch и причина при отказе.
+  KillSwitchAvailability get killSwitchAvailability =>
+      _vpnService.killSwitchAvailability;
+
+  /// Активен ли Kill Switch с учётом строгой изоляции и платформы.
+  bool get effectiveKillSwitchEnabled => _settings.effectiveKillSwitchEnabled;
 
   /// Идёт ли сейчас проверка внешнего IP через туннель.
   bool get isCheckingExit => _isCheckingExit;
@@ -114,6 +124,7 @@ class StrictIsolationCoordinator extends ChangeNotifier {
   /// Запускает наблюдение за состоянием туннеля и событиями failover.
   void start() {
     _failover.setStrictSameExitOnly(isEnabled);
+    if (_stateSub == null) _settings.addListener(_safeNotify);
     _stateSub ??= _vpnService.stateStream.listen(_handleTunnelState);
     _failoverSub ??= _failover.failoverEvents.listen(_handleFailover);
     _nodeSub ??= _connection.nodeChanges.listen(_handleNodeChange);
@@ -247,11 +258,7 @@ class StrictIsolationCoordinator extends ChangeNotifier {
       final previous = _pinnedExit;
       if (previous == null) {
         _pinnedExit = exit;
-        CoreEventLog.instance.record(
-          'strict_isolation',
-          CoreLogLevel.info,
-          'exit_pinned country=${exit.countryCode}',
-        );
+        _log('exit_pinned country=${exit.countryCode}');
       } else if (!previous.matches(exit)) {
         await _engageIpMismatchHold(previous: previous, current: exit);
         return;
@@ -279,11 +286,7 @@ class StrictIsolationCoordinator extends ChangeNotifier {
     _pinnedExit = null;
     _lastExit = null;
     _pinnedNodeId = node.id;
-    CoreEventLog.instance.record(
-      'strict_isolation',
-      CoreLogLevel.info,
-      'exit_confirmed country=${mismatch.current.countryCode}',
-    );
+    _log('exit_confirmed country=${mismatch.current.countryCode}');
     _rebuildReadiness();
 
     try {
@@ -333,13 +336,14 @@ class StrictIsolationCoordinator extends ChangeNotifier {
 
   void _handleTunnelState(ConnectionState state) {
     if (_disposed) return;
+    _settings.refreshCapabilities();
     if (state == ConnectionState.connected) {
       final node = _vpnService.currentNode;
-      if (node != null && _pinnedNodeId != null && _pinnedNodeId != node.id) {
-        _pinnedExit = null;
-        _lastExit = null;
-      }
       if (node != null) {
+        if (_pinnedNodeId != null && _pinnedNodeId != node.id) {
+          _pinnedExit = null;
+          _lastExit = null;
+        }
         _pinnedNodeId = node.id;
       }
       _ipMismatch = null;
@@ -377,18 +381,16 @@ class StrictIsolationCoordinator extends ChangeNotifier {
   }
 
   void _handleFailover(FailoverEvent _) {
-    if (_disposed || !isEnabled) return;
-    if (_vpnService.currentState != ConnectionState.connected) return;
+    if (_disposed ||
+        !isEnabled ||
+        _vpnService.currentState != ConnectionState.connected) {
+      return;
+    }
     final gen = _probeGeneration;
-    unawaited(
-      Future<void>.delayed(
-        StrictIsolationConstants.exitPostSwitchVerifyDelay,
-        () async {
-          if (_disposed || gen != _probeGeneration) return;
-          await verifyExitIp();
-        },
-      ),
-    );
+    Future<void>.delayed(StrictIsolationConstants.exitPostSwitchVerifyDelay,
+        () {
+      if (!_disposed && gen == _probeGeneration) unawaited(verifyExitIp());
+    });
   }
 
   Future<void> _engageIpMismatchHold({
@@ -402,10 +404,9 @@ class StrictIsolationCoordinator extends ChangeNotifier {
       current: current,
       detectedAt: DateTime.now(),
     );
-    CoreEventLog.instance.record(
-      'strict_isolation',
-      CoreLogLevel.warn,
+    _log(
       'exit_changed ${previous.countryCode}->${current.countryCode}',
+      CoreLogLevel.warn,
     );
     _rebuildReadiness();
     await _failover.stop();
@@ -416,10 +417,8 @@ class StrictIsolationCoordinator extends ChangeNotifier {
     final node = _vpnService.currentNode;
     if (node == null) return;
     _heldNode = node;
-    _heldCandidates = List<ServerNode>.unmodifiable(
-      _vpnService.protocolCandidates,
-    );
-    _heldRelays = List<ServerNode>.unmodifiable(_vpnService.relayCandidates);
+    _heldCandidates = List.unmodifiable(_vpnService.protocolCandidates);
+    _heldRelays = List.unmodifiable(_vpnService.relayCandidates);
     _heldIsSmart = _vpnService.isSmartSession;
     _heldSmartReason = _vpnService.smartReason;
   }
@@ -465,13 +464,18 @@ class StrictIsolationCoordinator extends ChangeNotifier {
 
   Future<void> _syncInitialReadiness() async {
     await _vpnService.ensureInitialStateSynced();
-    if (!_disposed) _rebuildReadiness();
+    if (_disposed) return;
+    _settings.refreshCapabilities();
+    _rebuildReadiness();
   }
 
   void _rebuildReadiness() {
     _readiness = _evaluateReadiness();
     _safeNotify();
   }
+
+  void _log(String message, [CoreLogLevel level = CoreLogLevel.info]) =>
+      CoreEventLog.instance.record('strict_isolation', level, message);
 
   void _safeNotify() {
     if (!_disposed) notifyListeners();
@@ -481,6 +485,7 @@ class StrictIsolationCoordinator extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _settings.removeListener(_safeNotify);
     _stopRecheckTimer();
     unawaited(_stateSub?.cancel());
     unawaited(_failoverSub?.cancel());

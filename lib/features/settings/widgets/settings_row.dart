@@ -81,7 +81,7 @@ class SettingsRow extends StatelessWidget {
                 ? null
                 : Text(
                     subtitle!,
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style:
                         AppTypography.bodySmall.copyWith(color: textSecondary),

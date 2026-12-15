@@ -197,8 +197,10 @@ void main() {
       expect(find.text('Система'), findsOneWidget);
       expect(find.text('Тёмная'), findsOneWidget);
       expect(find.text('От сервиса'), findsOneWidget);
-      // Все капсулы одного вида (тема, язык, режим, сплит, DNS, Kill Switch, строгая изоляция, автоподключение, роуминг, автообновление, версия).
-      expect(find.byType(SettingsValuePill), findsNWidgets(11));
+      // Капсулы только там, где есть выбор или переход (тема, язык, режим, сплит, DNS, автоподключение, роуминг, автообновление, версия),
+      // а переключатели защиты — в единых тумблерах AppSwitch.
+      expect(find.byType(SettingsValuePill), findsNWidgets(9));
+      expect(find.byType(AppSwitch), findsNWidgets(3));
       expect(find.byIcon(Icons.help_outline_rounded), findsNothing);
       expect(
         tester

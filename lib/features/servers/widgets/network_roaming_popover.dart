@@ -146,7 +146,9 @@ class _RoamingOptions extends StatelessWidget {
           PopoverTile.toggle(
             icon: Icons.router_outlined,
             title: l10n.routingBypassLanTitle,
-            hint: strict ? l10n.routingPackInactive : l10n.routingBypassLanDesc,
+            hint: strict
+                ? l10n.routingBypassLanStrictHint
+                : l10n.routingBypassLanDesc,
             value: strict ? !strictBlockLan : split.bypassLocalNetwork,
             cascadeIndex: 3,
             onChanged: strict

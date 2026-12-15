@@ -3,23 +3,42 @@ import 'package:flutter/services.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../connection/models/exit_network_identity.dart';
 import '../models/strict_isolation_status.dart';
+import 'protection_environment_chips.dart';
 
-/// Одна понятная карточка статуса строгой изоляции вверху мини-окна.
+/// Единая карточка статуса защиты вверху панели «Защита и приватность».
 ///
-/// Вместо «выход туннеля» и «окружение» показывает простой итог: всё работает,
-/// есть нюанс или нужно подключиться. Нажатие запускает повторную проверку.
+/// Показывает общий итог: блокировку Kill Switch, активную строгую изоляцию,
+/// активный Kill Switch или спокойный обычный режим. В расширенном режиме
+/// дополнительно выводит детали окружения (тип IP, пояс, язык).
 class StrictIsolationStatusCard extends StatelessWidget {
   /// Создаёт карточку для [status]; [onVerify] — запуск проверки по нажатию.
   const StrictIsolationStatusCard({
     super.key,
     required this.status,
     required this.onVerify,
+    this.killSwitchActive = false,
+    this.killSwitchHold = false,
+    this.readiness,
+    this.showEnvironmentChips = false,
     this.cascadeIndex = 0,
   });
 
-  /// Текущий статус защиты.
+  /// Текущий статус строгой изоляции.
   final StrictIsolationStatus status;
+
+  /// Включён ли Kill Switch (учитывается, когда строгая изоляция выключена).
+  final bool killSwitchActive;
+
+  /// Заблокирована ли сейчас сеть удержанием Kill Switch.
+  final bool killSwitchHold;
+
+  /// Детальная сводка окружения (для расширенного режима).
+  final EnvironmentReadiness? readiness;
+
+  /// Показывать ли бейджи типа IP, пояса и языка (только в расширенном режиме).
+  final bool showEnvironmentChips;
 
   /// Запуск проверки (null — карточка не нажимается).
   final VoidCallback? onVerify;
@@ -32,15 +51,30 @@ class StrictIsolationStatusCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final tone = _toneFor(status.kind, theme.brightness, scheme);
-    final texts = _textsFor(l10n, status);
-    final tappable = status.canVerify && onVerify != null;
+    final view = _resolveView(
+      l10n: l10n,
+      brightness: theme.brightness,
+      scheme: scheme,
+    );
+    final tappable = status.kind != StrictIsolationStatusKind.off &&
+        status.canVerify &&
+        onVerify != null;
+    final chips = showEnvironmentChips &&
+            status.kind != StrictIsolationStatusKind.off &&
+            status.kind != StrictIsolationStatusKind.mismatch &&
+            readiness != null
+        ? readiness
+        : null;
+
+    final envLabels = chips == null
+        ? const <String>[]
+        : ProtectionEnvironmentChips.labelsFor(l10n, chips);
 
     final card = Semantics(
       container: true,
       button: tappable,
       liveRegion: true,
-      label: '${texts.title}. ${texts.hint}',
+      label: [view.title, view.hint, ...envLabels].join('. '),
       onTapHint: tappable ? l10n.strictIsolationVerifyNow : null,
       excludeSemantics: true,
       child: Padding(
@@ -49,9 +83,9 @@ class StrictIsolationStatusCard extends StatelessWidget {
           duration: AppMotion.standard,
           curve: AppMotion.standardCurve,
           decoration: BoxDecoration(
-            color: tone.color.withOpacity(0.10),
+            color: view.tone.color.withOpacity(0.10),
             borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: tone.color.withOpacity(0.28)),
+            border: Border.all(color: view.tone.color.withOpacity(0.28)),
           ),
           child: FocusHighlightBox(
             borderRadius: BorderRadius.circular(13),
@@ -76,43 +110,50 @@ class StrictIsolationStatusCard extends StatelessWidget {
                       horizontal: 10,
                       vertical: 8,
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _StatusBadge(tone: tone),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                texts.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.labelMedium.copyWith(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                        Row(
+                          children: [
+                            _StatusBadge(tone: view.tone),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    view.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.labelMedium.copyWith(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    view.hint,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.bodySmall.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 1),
-                              Text(
-                                texts.hint,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.bodySmall.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
+                            ),
+                            if (tappable) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.refresh_rounded,
+                                size: 20,
+                                color: scheme.onSurfaceVariant,
                               ),
                             ],
-                          ),
+                          ],
                         ),
-                        if (tappable) ...[
-                          const SizedBox(width: 6),
-                          Icon(
-                            Icons.refresh_rounded,
-                            size: 20,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ],
+                        if (chips != null)
+                          ProtectionEnvironmentChips(readiness: chips),
                       ],
                     ),
                   ),
@@ -124,6 +165,39 @@ class StrictIsolationStatusCard extends StatelessWidget {
       ),
     );
     return PopoverCascade(index: cascadeIndex, child: card);
+  }
+
+  ({String title, String hint, _Tone tone}) _resolveView({
+    required AppLocalizations l10n,
+    required Brightness brightness,
+    required ColorScheme scheme,
+  }) {
+    if (killSwitchHold && status.kind != StrictIsolationStatusKind.mismatch) {
+      return (
+        title: l10n.protectionStatusKillSwitchHoldTitle,
+        hint: l10n.protectionStatusKillSwitchHoldHint,
+        tone: _Tone(
+          AppColors.errorFor(brightness),
+          Icons.gpp_maybe_rounded,
+        ),
+      );
+    }
+    if (status.kind == StrictIsolationStatusKind.off && killSwitchActive) {
+      return (
+        title: l10n.protectionStatusKillSwitchTitle,
+        hint: l10n.protectionStatusKillSwitchHint,
+        tone: _Tone(
+          AppColors.brandFor(brightness),
+          Icons.gpp_good_rounded,
+        ),
+      );
+    }
+    final texts = _textsFor(l10n, status, killSwitchHold: killSwitchHold);
+    return (
+      title: texts.title,
+      hint: texts.hint,
+      tone: _toneFor(status.kind, brightness, scheme),
+    );
   }
 
   static _Tone _toneFor(
@@ -144,8 +218,8 @@ class StrictIsolationStatusCard extends StatelessWidget {
         );
       case StrictIsolationStatusKind.unverified:
         return _Tone(
-          AppColors.warningFor(brightness),
-          Icons.help_outline_rounded,
+          AppColors.brandFor(brightness),
+          Icons.verified_user_rounded,
         );
       case StrictIsolationStatusKind.mismatch:
         return _Tone(
@@ -167,8 +241,9 @@ class StrictIsolationStatusCard extends StatelessWidget {
 
   static ({String title, String hint}) _textsFor(
     AppLocalizations l10n,
-    StrictIsolationStatus status,
-  ) {
+    StrictIsolationStatus status, {
+    required bool killSwitchHold,
+  }) {
     switch (status.kind) {
       case StrictIsolationStatusKind.off:
         return (
@@ -205,7 +280,9 @@ class StrictIsolationStatusCard extends StatelessWidget {
       case StrictIsolationStatusKind.mismatch:
         return (
           title: l10n.strictIsolationStatusMismatchTitle,
-          hint: l10n.strictIsolationStatusMismatchHint,
+          hint: killSwitchHold
+              ? l10n.strictIsolationStatusMismatchHint
+              : l10n.strictIsolationStatusMismatchDisconnectedHint,
         );
     }
   }

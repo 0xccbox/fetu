@@ -142,6 +142,33 @@ void main() {
       expect(controller.killSwitchChangeInProgress, isFalse);
     });
 
+    test('без поддержки службы Kill Switch заблокирован и не показывает Вкл',
+        () async {
+      final storage = TestStorage();
+      final service = SettingsService(storage: storage);
+      await service.saveKillSwitch(true);
+
+      final controller = SettingsController(
+        service: service,
+        killSwitchSupported: () => false,
+      );
+      addTearDown(controller.dispose);
+      await controller.initialize();
+
+      expect(controller.isKillSwitchSupported, isFalse);
+      expect(controller.killSwitchEnabled, isFalse);
+      expect(controller.effectiveKillSwitchEnabled, isFalse);
+
+      await controller.setKillSwitch(true);
+      expect(controller.killSwitchEnabled, isFalse);
+      expect(controller.killSwitchChangeFailed, isTrue);
+
+      await controller.setStrictIsolationEnabled(true);
+      expect(controller.strictIsolationEnabled, isTrue);
+      expect(controller.effectiveKillSwitchEnabled, isFalse);
+      expect(controller.killSwitchChangeFailed, isFalse);
+    });
+
     test('DNS: сбой применения не отменяет сохранённую настройку', () async {
       final storage = TestStorage();
       final controller = SettingsController(

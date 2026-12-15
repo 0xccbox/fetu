@@ -76,6 +76,13 @@ class NodeProtocolPreferenceController extends ChangeNotifier {
   /// Забывает сохранённый выбор для узла.
   Future<void> forget(String nodeId) => setPreference(nodeId, null);
 
+  /// Сбрасывает все выборы протоколов в памяти (после очистки хранилища).
+  void resetToDefaults() {
+    _choices.clear();
+    _initialized = false;
+    notifyListeners();
+  }
+
   Future<void> _persist() async {
     final storage = _storage;
     if (storage == null) return;

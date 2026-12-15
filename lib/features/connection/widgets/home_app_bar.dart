@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../settings/screens/settings_screen.dart';
-import '../../settings/widgets/strict_isolation_popover.dart';
+import '../../settings/widgets/protection_popover.dart';
 
 /// Верхняя панель главного экрана: без заголовка, только действия.
 ///
@@ -27,6 +27,8 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     final brightness = Theme.of(context).brightness;
     var strictActive = false;
     var hasMismatch = false;
+    var killSwitchActive = false;
+    var killSwitchHold = false;
     try {
       strictActive = context.select<StrictIsolationCoordinator, bool>(
         (c) => c.isEnabled,
@@ -34,15 +36,28 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       hasMismatch = context.select<StrictIsolationCoordinator, bool>(
         (c) => c.ipMismatch != null,
       );
+      killSwitchActive = context.select<StrictIsolationCoordinator, bool>(
+        (c) => c.effectiveKillSwitchEnabled,
+      );
+      killSwitchHold = context.select<StrictIsolationCoordinator, bool>(
+        (c) => c.isKillSwitchHold,
+      );
     } catch (_) {}
 
     final Color? shieldColor;
-    if (hasMismatch) {
+    final IconData shieldIcon;
+    if (hasMismatch || killSwitchHold) {
       shieldColor = AppColors.errorFor(brightness);
+      shieldIcon = Icons.gpp_maybe_rounded;
     } else if (strictActive) {
       shieldColor = AppColors.brandFor(brightness);
+      shieldIcon = Icons.verified_user_rounded;
+    } else if (killSwitchActive) {
+      shieldColor = AppColors.brandFor(brightness);
+      shieldIcon = Icons.shield_rounded;
     } else {
       shieldColor = null;
+      shieldIcon = Icons.shield_outlined;
     }
 
     void openSettings() => Navigator.of(context).push(
@@ -66,14 +81,9 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                 ),
               Builder(
                 builder: (btnContext) => IconButton(
-                  icon: Icon(
-                    strictActive || hasMismatch
-                        ? Icons.verified_user_rounded
-                        : Icons.verified_user_outlined,
-                    color: shieldColor,
-                  ),
+                  icon: Icon(shieldIcon, color: shieldColor),
                   tooltip: l10n.strictIsolationTooltip,
-                  onPressed: () => showStrictIsolationPopover(btnContext),
+                  onPressed: () => showProtectionPopover(btnContext),
                 ),
               ),
               IconButton(

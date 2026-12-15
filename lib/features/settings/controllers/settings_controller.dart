@@ -26,13 +26,15 @@ class SettingsController extends ChangeNotifier {
         onStrictIsolationApplied,
     void Function(bool enabled)? onAutoConnectUntrustedWifiChanged,
     SubscriptionDnsConfig? Function()? subscriptionDnsProvider,
+    bool Function()? killSwitchSupported,
   })  : _service = service,
         _onKillSwitchApplied = onKillSwitchApplied,
         _onDnsApplied = onDnsApplied,
         _onIpv6Applied = onIpv6Applied,
         _onStrictIsolationApplied = onStrictIsolationApplied,
         _onAutoConnectUntrustedWifiChanged = onAutoConnectUntrustedWifiChanged,
-        _subscriptionDnsProvider = subscriptionDnsProvider;
+        _subscriptionDnsProvider = subscriptionDnsProvider,
+        _killSwitchSupported = killSwitchSupported ?? (() => true);
 
   final SettingsService _service;
   final Future<void> Function(bool enabled)? _onKillSwitchApplied;
@@ -42,6 +44,7 @@ class SettingsController extends ChangeNotifier {
       _onStrictIsolationApplied;
   final void Function(bool enabled)? _onAutoConnectUntrustedWifiChanged;
   final SubscriptionDnsConfig? Function()? _subscriptionDnsProvider;
+  final bool Function() _killSwitchSupported;
 
   /// Опциональный DNS активной VPN-подписки (для шторки DNS и разрешения конфликта).
   SubscriptionDnsConfig? get activeSubscriptionDns =>
@@ -100,8 +103,14 @@ class SettingsController extends ChangeNotifier {
   /// Показана ли подсказка «нажмите на сервер, чтобы подключиться».
   bool get connectHintSeen => _connectHintSeen;
 
+  /// Поддерживается ли системный Kill Switch на текущей платформе/режиме.
+  bool get isKillSwitchSupported => _killSwitchSupported();
+
   /// Включён ли Kill Switch (блокировка сети при аварийном сбое туннеля).
-  bool get killSwitchEnabled => _killSwitchEnabled;
+  ///
+  /// На платформах без поддержки службы всегда возвращает `false`, чтобы UI
+  /// не показывал фиктивную защиту от прежних запусков.
+  bool get killSwitchEnabled => isKillSwitchSupported && _killSwitchEnabled;
 
   /// Подтверждает ли сейчас системная служба изменение Kill Switch.
   bool get killSwitchChangeInProgress => _killSwitchChangeInProgress;
@@ -132,7 +141,10 @@ class SettingsController extends ChangeNotifier {
 
   /// Итоговый статус Kill Switch с учётом принудительной строгой изоляции.
   bool get effectiveKillSwitchEnabled =>
-      _killSwitchEnabled || _strictIsolation.enabled;
+      isKillSwitchSupported && (_killSwitchEnabled || _strictIsolation.enabled);
+
+  /// Перечитывает доступность платформенных возможностей после старта ядра.
+  void refreshCapabilities() => notifyListeners();
 
   /// Выбирал ли пользователь режим (false — показать экран выбора).
   bool get isModeSelected => _mode != null;
@@ -194,13 +206,21 @@ class SettingsController extends ChangeNotifier {
   /// Включает или выключает Kill Switch и применяет состояние к активному туннелю.
   Future<void> setKillSwitch(bool enabled) => _runSerializedSecurity(() async {
         _errorMessage = null;
+        if (enabled && !isKillSwitchSupported) {
+          _killSwitchChangeFailed = true;
+          _errorMessage = 'Kill Switch требует системную службу';
+          notifyListeners();
+          return;
+        }
         final previous = _killSwitchEnabled;
         _killSwitchChangeInProgress = true;
         _killSwitchChangeFailed = false;
         notifyListeners();
         try {
           await _service.saveKillSwitch(enabled);
-          await _onKillSwitchApplied?.call(enabled || _strictIsolation.enabled);
+          await _onKillSwitchApplied?.call(
+            isKillSwitchSupported && (enabled || _strictIsolation.enabled),
+          );
           _killSwitchEnabled = enabled;
         } catch (_) {
           try {
@@ -294,6 +314,7 @@ class SettingsController extends ChangeNotifier {
   ) =>
       _runSerializedSecurity(() async {
         _errorMessage = null;
+        _killSwitchChangeFailed = false;
         final previous = _strictIsolation;
         _strictIsolation = settings;
         notifyListeners();
@@ -313,4 +334,26 @@ class SettingsController extends ChangeNotifier {
   /// Быстрое включение/выключение строгой изоляции.
   Future<void> setStrictIsolationEnabled(bool enabled) =>
       setStrictIsolationSettings(_strictIsolation.copyWith(enabled: enabled));
+
+  /// Сбрасывает все настройки в памяти и возвращает приложение к первому запуску.
+  Future<void> resetToDefaults() => _runSerializedSecurity(() async {
+        _mode = null;
+        _language = AppLanguageMode.system;
+        _subscriptionAutoUpdate = SubscriptionAutoUpdateInterval.auto;
+        _errorMessage = null;
+        _connectHintSeen = false;
+        _killSwitchEnabled = false;
+        _killSwitchChangeInProgress = false;
+        _killSwitchChangeFailed = false;
+        _captiveAutoPauseEnabled = true;
+        _autoConnectOnLaunch = false;
+        _autoConnectUntrustedWifi = false;
+        _ipv6Enabled = false;
+        _dnsSettings = const DnsSettings();
+        _strictIsolation = const StrictIsolationSettings();
+        _onAutoConnectUntrustedWifiChanged?.call(false);
+        await _onKillSwitchApplied?.call(false);
+        await _onStrictIsolationApplied?.call(const StrictIsolationSettings());
+        notifyListeners();
+      });
 }

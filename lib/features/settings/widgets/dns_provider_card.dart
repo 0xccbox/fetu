@@ -103,7 +103,17 @@ class DnsProviderCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         _JurisdictionPill(code: preset.jurisdiction),
                         const SizedBox(width: 8),
-                        ExcludeSemantics(child: AppSwitch(value: selected)),
+                        ExcludeSemantics(
+                          child: Icon(
+                            selected
+                                ? Icons.check_circle_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                            size: 20,
+                            color: selected
+                                ? brand
+                                : scheme.onSurfaceVariant.withOpacity(0.5),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),

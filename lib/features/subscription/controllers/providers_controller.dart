@@ -176,6 +176,20 @@ class ProvidersController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Удаляет основную и все дополнительные подписки (при полном сбросе приложения).
+  Future<void> clearAll() async {
+    final snapshot = List<SubscriptionController>.from(_extras);
+    _extras.clear();
+    for (final controller in snapshot) {
+      controller.removeListener(notifyListeners);
+      await controller.remove();
+      controller.dispose();
+    }
+    await primary.remove();
+    await _storage?.delete(key: SubscriptionConstants.extraIndexKey);
+    notifyListeners();
+  }
+
   /// Провайдер, которому принадлежит [subscription], или null.
   SubscriptionController? ownerOf(Object? subscription) {
     if (subscription == null) return null;

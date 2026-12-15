@@ -108,4 +108,7 @@ class DeviceIdentity {
     );
     return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
+
+  /// Сбрасывает кэшированный идентификатор установки для перегенерации после сброса.
+  void reset() => _cachedId = null;
 }

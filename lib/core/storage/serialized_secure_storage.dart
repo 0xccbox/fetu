@@ -48,4 +48,7 @@ final class SerializedSecureStorage implements KeyValueStorage {
   @override
   Future<void> delete({required String key}) =>
       run((storage) => storage.delete(key: key));
+
+  /// Удаляет все записи из защищённого хранилища (при полном сбросе приложения).
+  Future<void> deleteAll() => run((storage) => storage.deleteAll());
 }

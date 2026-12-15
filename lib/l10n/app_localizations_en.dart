@@ -410,6 +410,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsResetTitle => 'Full app reset';
+
+  @override
+  String get settingsResetSubtitle =>
+      'Delete subscriptions, settings, rule cache, and start fresh';
+
+  @override
+  String get settingsResetButton => 'Reset';
+
+  @override
+  String get settingsResetConfirmTitle => 'Reset Fetu to a fresh install?';
+
+  @override
+  String get settingsResetConfirmBody =>
+      'VPN and autostart will turn off, and all subscriptions, routing rules, caches, and settings will be permanently erased.';
+
+  @override
+  String get settingsResetConfirmAction => 'Erase everything';
+
+  @override
+  String get settingsResetFailedMessage =>
+      'Could not reset all data. Try again.';
+
+  @override
   String get uxTermSmartAccess => 'Smart access';
 
   @override
@@ -1939,11 +1963,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsKillSwitchTitle => 'Kill Switch';
 
   @override
-  String get settingsKillSwitchSubtitleSimple => 'Cuts internet if VPN drops';
+  String get settingsKillSwitchSubtitleSimple =>
+      'Blocks internet if the VPN drops unexpectedly';
 
   @override
   String get settingsKillSwitchSubtitleAdvanced =>
-      'Blocks all traffic if VPN fails';
+      'Blocks non-tunnel traffic if the core fails or drops';
+
+  @override
+  String get settingsKillSwitchNeedsService =>
+      'Needs system service (reinstall Fetu “For all users”)';
+
+  @override
+  String get settingsKillSwitchServiceUnavailable =>
+      'VPN system service is not responding — restart it in Windows Services';
+
+  @override
+  String get settingsKillSwitchUnsupportedPlatform =>
+      'Not supported on this platform';
+
+  @override
+  String get settingsKillSwitchForcedHint =>
+      'Enabled automatically by Strict Isolation';
 
   @override
   String get settingsKillSwitchToggleTitle => 'Block network without VPN';
@@ -1965,6 +2006,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSystemTitle => 'Android system lockdown';
+
+  @override
+  String get settingsKillSwitchSystemShortLocked => 'On';
+
+  @override
+  String get settingsKillSwitchSystemShortPartial => 'Partial';
+
+  @override
+  String get settingsKillSwitchSystemShortOff => 'Off';
 
   @override
   String get settingsKillSwitchSystemHintLocked =>
@@ -2482,13 +2532,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLanBypassSubtitle => 'Router and printer — direct, no VPN';
 
   @override
-  String get settingsIpv6Title => 'IPv6';
+  String get settingsIpv6Title => 'IPv6 support';
 
   @override
-  String get settingsIpv6SubtitleSimple => 'Enable if your ISP supports IPv6';
+  String get settingsIpv6SubtitleSimple =>
+      'Off to prevent leaks. Turn on only if a site needs IPv6';
 
   @override
-  String get settingsIpv6SubtitleAdvanced => 'Off — IPv4 only, no IPv6 leaks';
+  String get settingsIpv6SubtitleAdvanced =>
+      'Off — IPv4 only · On — tunnel IPv6 via ULA';
+
+  @override
+  String get settingsIpv6LockedStrict =>
+      'Disabled by Strict Isolation (leak protection)';
 
   @override
   String get settingsAutoConnectTitle => 'Auto-connect';
@@ -2588,18 +2644,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shows installed apps with network access (Google Play compliant).';
 
   @override
-  String get strictIsolationTooltip => 'Strict Isolation';
+  String get strictIsolationTooltip => 'Protection & privacy';
 
   @override
   String get settingsStrictIsolationTitle => 'Strict Isolation';
 
   @override
   String get settingsStrictIsolationSubtitleSimple =>
-      'Maximum protection: nothing bypasses VPN';
+      'All traffic via VPN only — no bypasses or hidden leaks';
 
   @override
   String get settingsStrictIsolationSubtitleAdvanced =>
-      'All traffic via VPN, no exceptions';
+      'Global mode, no bypasses/IPv6, WebRTC/STUN block, same exit';
 
   @override
   String get strictIsolationStatusActive => 'Active';
@@ -2608,7 +2664,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get strictIsolationStatusOff => 'Off';
 
   @override
-  String get strictIsolationToggleTitle => 'VPN only';
+  String get strictIsolationToggleTitle => 'Strict Isolation';
 
   @override
   String get strictIsolationToggleHint =>
@@ -2619,27 +2675,110 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get strictIsolationBlockLanHint =>
-      'Apps can\'t see your router or Wi-Fi devices';
+      'Hide router, printers, and Wi-Fi devices';
 
   @override
   String get strictIsolationPinIpTitle => 'Watch your address';
 
   @override
   String get strictIsolationPinIpHint =>
-      'If the VPN address suddenly changes, internet stops';
+      'Stops internet if exit IP or country changes';
 
   @override
-  String get strictIsolationStatusOffTitle => 'Isolation is off';
+  String get strictIsolationStatusOffTitle => 'Standard protection';
 
   @override
-  String get strictIsolationStatusOffHint => 'Turn it on to start protection';
+  String get strictIsolationStatusOffHint =>
+      'Your routing rules and home network work normally';
 
   @override
-  String get strictIsolationStatusWaitingTitle => 'Waiting for connection';
+  String get protectionStatusKillSwitchTitle => 'Kill Switch active';
+
+  @override
+  String get protectionStatusKillSwitchHint =>
+      'If VPN drops, internet will stop immediately';
+
+  @override
+  String get protectionStatusKillSwitchHoldTitle =>
+      'Network blocked by Kill Switch';
+
+  @override
+  String get protectionStatusKillSwitchHoldHint =>
+      'Reconnect to a server or disable protection below';
+
+  @override
+  String get protectionSummaryNormal => 'Standard';
+
+  @override
+  String get protectionSummaryStrict => 'Strict Isolation';
+
+  @override
+  String get protectionSummaryKillSwitch => 'Kill Switch';
+
+  @override
+  String get protectionSummaryIpv6Off => 'IPv6 off';
+
+  @override
+  String get protectionSummaryIpv6On => 'IPv6 on';
+
+  @override
+  String get protectionEnvExitTitle => 'Exit & environment';
+
+  @override
+  String get protectionEnvDisconnectedHint =>
+      'Connect to VPN to inspect exit IP and environment';
+
+  @override
+  String get protectionEnvConnectedHint =>
+      'IP type, time zone, and device language — tap to inspect';
+
+  @override
+  String get protectionEnvExitCheck => 'Check';
+
+  @override
+  String get protectionEnvIpPinned => 'IP pinned';
+
+  @override
+  String get protectionEnvIpResidential => 'Residential IP';
+
+  @override
+  String get protectionEnvIpIsp => 'ISP IP';
+
+  @override
+  String get protectionEnvIpDatacenter => 'Data center';
+
+  @override
+  String get protectionEnvIpUnknown => 'IP type unknown';
+
+  @override
+  String protectionEnvTzMatch(String offset) {
+    return 'TZ $offset ✓';
+  }
+
+  @override
+  String protectionEnvTzMismatch(String offset, String country) {
+    return 'TZ $offset ≠ $country';
+  }
+
+  @override
+  String protectionEnvLangMatch(String lang) {
+    return 'Lang $lang ✓';
+  }
+
+  @override
+  String protectionEnvLangMismatch(String lang, String country) {
+    return 'Lang $lang ≠ $country';
+  }
+
+  @override
+  String get routingBypassLanStrictHint => 'Managed under Strict Isolation';
+
+  @override
+  String get strictIsolationStatusWaitingTitle => 'Strict Isolation ready';
 
   @override
   String get strictIsolationStatusWaitingHint =>
-      'Connect to the VPN — protection starts automatically';
+      'Connect to VPN — strict protection starts automatically';
 
   @override
   String get strictIsolationStatusCheckingTitle => 'Checking protection…';
@@ -2648,29 +2787,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get strictIsolationStatusCheckingHint => 'This takes a few seconds';
 
   @override
-  String get strictIsolationStatusOkTitle => 'All good';
+  String get strictIsolationStatusOkTitle => 'Strict Isolation active';
 
   @override
   String strictIsolationStatusOkHint(String exit) {
-    return 'Your address is hidden · $exit';
+    return 'All traffic via VPN · $exit';
   }
 
   @override
-  String get strictIsolationStatusWarnTitle => 'Working, with a note';
+  String get strictIsolationStatusWarnTitle => 'Protected · stealth notes';
 
   @override
   String get strictIsolationStatusWarnDeviceHint =>
-      'Phone time or language doesn\'t match the VPN country';
+      'Device time zone or language doesn\'t match the VPN country';
 
   @override
   String get strictIsolationStatusWarnDatacenterHint =>
-      'The VPN address belongs to a data center, not a home';
+      'Server uses a data center IP — sites may ask for extra checks';
 
   @override
-  String get strictIsolationStatusUnverifiedTitle => 'Couldn\'t verify';
+  String get strictIsolationStatusUnverifiedTitle => 'Strict Isolation active';
 
   @override
-  String get strictIsolationStatusUnverifiedHint => 'Tap to check again';
+  String get strictIsolationStatusUnverifiedHint =>
+      'Tap to verify your exit address';
 
   @override
   String get strictIsolationStatusMismatchTitle => 'Address changed';
@@ -2680,19 +2820,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Internet is stopped — confirm the new address';
 
   @override
+  String get strictIsolationStatusMismatchDisconnectedHint =>
+      'Tunnel stopped — confirm the new address';
+
+  @override
   String get strictIsolationVerifyNow => 'Check again';
-
-  @override
-  String get strictIsolationNoKillSwitchTitle => 'System Kill Switch';
-
-  @override
-  String get strictIsolationNoKillSwitchValue => 'Needs system service';
-
-  @override
-  String get settingsKillSwitchForcedTitle => 'Enforced by Strict Isolation';
-
-  @override
-  String get settingsKillSwitchForcedValue => 'Active';
 
   @override
   String get strictIsolationMismatchTitle => 'Exit IP or country changed';

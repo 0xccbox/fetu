@@ -41,4 +41,12 @@ class LastServerMemory {
       // Запись необязательна: выбор останется в памяти до перезапуска.
     }
   }
+
+  /// Очищает память последнего сервера в RAM и хранилище.
+  Future<void> clear() async {
+    _nodeId = null;
+    try {
+      await _storage?.delete(key: ServerConstants.lastServerStorageKey);
+    } catch (_) {}
+  }
 }

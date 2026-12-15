@@ -468,6 +468,18 @@ class ServerListController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Сбрасывает список серверов, фильтры и кэш задержек после полной очистки.
+  Future<void> resetToDefaults() async {
+    _pingService.clearCache();
+    await _lastServer?.clear();
+    _countryFilter = null;
+    _protocolFilter = null;
+    _searchQuery = '';
+    _sortOrder = ServerSortOrder.providerDefault;
+    _replaceSubscription(null);
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _disposed = true;

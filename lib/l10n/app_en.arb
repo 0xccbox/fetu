@@ -132,6 +132,13 @@
   "settingsGroupSystemHint": "Notifications, tile, battery saver",
   "settingsGroupSystemDesktopHint": "Launch at login",
   "settingsVersion": "Version {version}",
+  "settingsResetTitle": "Full app reset",
+  "settingsResetSubtitle": "Delete subscriptions, settings, rule cache, and start fresh",
+  "settingsResetButton": "Reset",
+  "settingsResetConfirmTitle": "Reset Fetu to a fresh install?",
+  "settingsResetConfirmBody": "VPN and autostart will turn off, and all subscriptions, routing rules, caches, and settings will be permanently erased.",
+  "settingsResetConfirmAction": "Erase everything",
+  "settingsResetFailedMessage": "Could not reset all data. Try again.",
 
   "uxTermSmartAccess": "Smart access",
   "uxTermMaxStealth": "Maximum stealth",
@@ -594,14 +601,21 @@
   "killSwitchBannerSubtitle": "Internet is cut after a VPN failure so your real IP never leaks. Reconnect or turn protection off.",
   "killSwitchBannerUnlockAction": "Disconnect & unlock network",
   "settingsKillSwitchTitle": "Kill Switch",
-  "settingsKillSwitchSubtitleSimple": "Cuts internet if VPN drops",
-  "settingsKillSwitchSubtitleAdvanced": "Blocks all traffic if VPN fails",
+  "settingsKillSwitchSubtitleSimple": "Blocks internet if the VPN drops unexpectedly",
+  "settingsKillSwitchSubtitleAdvanced": "Blocks non-tunnel traffic if the core fails or drops",
+  "settingsKillSwitchNeedsService": "Needs system service (reinstall Fetu “For all users”)",
+  "settingsKillSwitchServiceUnavailable": "VPN system service is not responding — restart it in Windows Services",
+  "settingsKillSwitchUnsupportedPlatform": "Not supported on this platform",
+  "settingsKillSwitchForcedHint": "Enabled automatically by Strict Isolation",
   "settingsKillSwitchToggleTitle": "Block network without VPN",
   "settingsKillSwitchToggleHintSimple": "If the VPN fails, Fetu blocks internet access while the VPN service is running.",
   "settingsKillSwitchToggleHintAdvanced": "If the VPN core fails, Fetu holds the block while the VPN service is running. Protection between restarts depends on your system settings.",
   "settingsKillSwitchChangePending": "Applying setting…",
   "settingsKillSwitchChangeFailed": "Could not change the network block. Try again.",
   "settingsKillSwitchSystemTitle": "Android system lockdown",
+  "settingsKillSwitchSystemShortLocked": "On",
+  "settingsKillSwitchSystemShortPartial": "Partial",
+  "settingsKillSwitchSystemShortOff": "Off",
   "settingsKillSwitchSystemHintLocked": "On: Android blocks all traffic without VPN, even if the app is killed. Fetu will restore the tunnel as soon as it can.",
   "settingsKillSwitchSystemHintAlwaysOn": "Partial: the system restarts Fetu, but without “Block connections without VPN” traffic may bypass the tunnel during a failure. Turn it on in Android settings.",
   "settingsKillSwitchSystemHintOff": "Off: protection works only while the app is running. Enable “Always-on VPN” and “Block connections without VPN” in Android settings.",
@@ -779,9 +793,10 @@
   "subOpenLinkFailed": "Could not open link",
   "settingsLanBypassTitle": "Local network",
   "settingsLanBypassSubtitle": "Router and printer — direct, no VPN",
-  "settingsIpv6Title": "IPv6",
-  "settingsIpv6SubtitleSimple": "Enable if your ISP supports IPv6",
-  "settingsIpv6SubtitleAdvanced": "Off — IPv4 only, no IPv6 leaks",
+  "settingsIpv6Title": "IPv6 support",
+  "settingsIpv6SubtitleSimple": "Off to prevent leaks. Turn on only if a site needs IPv6",
+  "settingsIpv6SubtitleAdvanced": "Off — IPv4 only · On — tunnel IPv6 via ULA",
+  "settingsIpv6LockedStrict": "Disabled by Strict Isolation (leak protection)",
   "settingsAutoConnectTitle": "Auto-connect",
   "settingsAutoConnectSubtitle": "Connect VPN automatically",
   "settingsAutoConnectOff": "Manual",
@@ -834,26 +849,83 @@
   "appsPickerActionBlock": "Block",
   "appsPickerActionDefault": "Reset",
   "appsPickerGooglePlayNote": "Shows installed apps with network access (Google Play compliant).",
-  "strictIsolationTooltip": "Strict Isolation",
+  "strictIsolationTooltip": "Protection & privacy",
   "settingsStrictIsolationTitle": "Strict Isolation",
-  "settingsStrictIsolationSubtitleSimple": "Maximum protection: nothing bypasses VPN",
-  "settingsStrictIsolationSubtitleAdvanced": "All traffic via VPN, no exceptions",
+  "settingsStrictIsolationSubtitleSimple": "All traffic via VPN only — no bypasses or hidden leaks",
+  "settingsStrictIsolationSubtitleAdvanced": "Global mode, no bypasses/IPv6, WebRTC/STUN block, same exit",
   "strictIsolationStatusActive": "Active",
   "strictIsolationStatusOff": "Off",
-  "strictIsolationToggleTitle": "VPN only",
+  "strictIsolationToggleTitle": "Strict Isolation",
   "strictIsolationToggleHint": "All internet goes through the VPN, no exceptions",
   "strictIsolationBlockLanTitle": "Close home network",
-  "strictIsolationBlockLanHint": "Apps can't see your router or Wi-Fi devices",
+  "strictIsolationBlockLanHint": "Hide router, printers, and Wi-Fi devices",
   "strictIsolationPinIpTitle": "Watch your address",
-  "strictIsolationPinIpHint": "If the VPN address suddenly changes, internet stops",
-  "strictIsolationStatusOffTitle": "Isolation is off",
-  "strictIsolationStatusOffHint": "Turn it on to start protection",
-  "strictIsolationStatusWaitingTitle": "Waiting for connection",
-  "strictIsolationStatusWaitingHint": "Connect to the VPN — protection starts automatically",
+  "strictIsolationPinIpHint": "Stops internet if exit IP or country changes",
+  "strictIsolationStatusOffTitle": "Standard protection",
+  "strictIsolationStatusOffHint": "Your routing rules and home network work normally",
+  "protectionStatusKillSwitchTitle": "Kill Switch active",
+  "protectionStatusKillSwitchHint": "If VPN drops, internet will stop immediately",
+  "protectionStatusKillSwitchHoldTitle": "Network blocked by Kill Switch",
+  "protectionStatusKillSwitchHoldHint": "Reconnect to a server or disable protection below",
+  "protectionSummaryNormal": "Standard",
+  "protectionSummaryStrict": "Strict Isolation",
+  "protectionSummaryKillSwitch": "Kill Switch",
+  "protectionSummaryIpv6Off": "IPv6 off",
+  "protectionSummaryIpv6On": "IPv6 on",
+  "protectionEnvExitTitle": "Exit & environment",
+  "protectionEnvDisconnectedHint": "Connect to VPN to inspect exit IP and environment",
+  "protectionEnvConnectedHint": "IP type, time zone, and device language — tap to inspect",
+  "protectionEnvExitCheck": "Check",
+  "protectionEnvIpPinned": "IP pinned",
+  "protectionEnvIpResidential": "Residential IP",
+  "protectionEnvIpIsp": "ISP IP",
+  "protectionEnvIpDatacenter": "Data center",
+  "protectionEnvIpUnknown": "IP type unknown",
+  "protectionEnvTzMatch": "TZ {offset} ✓",
+  "@protectionEnvTzMatch": {
+    "placeholders": {
+      "offset": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionEnvTzMismatch": "TZ {offset} ≠ {country}",
+  "@protectionEnvTzMismatch": {
+    "placeholders": {
+      "offset": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionEnvLangMatch": "Lang {lang} ✓",
+  "@protectionEnvLangMatch": {
+    "placeholders": {
+      "lang": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionEnvLangMismatch": "Lang {lang} ≠ {country}",
+  "@protectionEnvLangMismatch": {
+    "placeholders": {
+      "lang": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "routingBypassLanStrictHint": "Managed under Strict Isolation",
+  "strictIsolationStatusWaitingTitle": "Strict Isolation ready",
+  "strictIsolationStatusWaitingHint": "Connect to VPN — strict protection starts automatically",
   "strictIsolationStatusCheckingTitle": "Checking protection…",
   "strictIsolationStatusCheckingHint": "This takes a few seconds",
-  "strictIsolationStatusOkTitle": "All good",
-  "strictIsolationStatusOkHint": "Your address is hidden · {exit}",
+  "strictIsolationStatusOkTitle": "Strict Isolation active",
+  "strictIsolationStatusOkHint": "All traffic via VPN · {exit}",
   "@strictIsolationStatusOkHint": {
     "placeholders": {
       "exit": {
@@ -861,18 +933,15 @@
       }
     }
   },
-  "strictIsolationStatusWarnTitle": "Working, with a note",
-  "strictIsolationStatusWarnDeviceHint": "Phone time or language doesn't match the VPN country",
-  "strictIsolationStatusWarnDatacenterHint": "The VPN address belongs to a data center, not a home",
-  "strictIsolationStatusUnverifiedTitle": "Couldn't verify",
-  "strictIsolationStatusUnverifiedHint": "Tap to check again",
+  "strictIsolationStatusWarnTitle": "Protected · stealth notes",
+  "strictIsolationStatusWarnDeviceHint": "Device time zone or language doesn't match the VPN country",
+  "strictIsolationStatusWarnDatacenterHint": "Server uses a data center IP — sites may ask for extra checks",
+  "strictIsolationStatusUnverifiedTitle": "Strict Isolation active",
+  "strictIsolationStatusUnverifiedHint": "Tap to verify your exit address",
   "strictIsolationStatusMismatchTitle": "Address changed",
   "strictIsolationStatusMismatchHint": "Internet is stopped — confirm the new address",
+  "strictIsolationStatusMismatchDisconnectedHint": "Tunnel stopped — confirm the new address",
   "strictIsolationVerifyNow": "Check again",
-  "strictIsolationNoKillSwitchTitle": "System Kill Switch",
-  "strictIsolationNoKillSwitchValue": "Needs system service",
-  "settingsKillSwitchForcedTitle": "Enforced by Strict Isolation",
-  "settingsKillSwitchForcedValue": "Active",
   "strictIsolationMismatchTitle": "Exit IP or country changed",
   "strictIsolationDismissBanner": "Dismiss notice",
   "strictIsolationMismatchSubtitle": "Changed from {prev} to {next}. Strict Isolation is holding traffic until confirmed.",

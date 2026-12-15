@@ -134,6 +134,13 @@
   "settingsGroupSystemDesktopHint": "Автозапуск при входе",
   "settingsVersion": "Версия {version}",
   "@settingsVersion": { "placeholders": { "version": { "type": "String" } } },
+  "settingsResetTitle": "Полный сброс приложения",
+  "settingsResetSubtitle": "Удалить подписки, настройки, кэш правил и начать с нуля",
+  "settingsResetButton": "Сбросить",
+  "settingsResetConfirmTitle": "Сбросить Fetu к начальному виду?",
+  "settingsResetConfirmBody": "Будут отключены VPN и автозапуск, а также удалены все подписки, правила маршрутизации, кэши и настройки. Отменить это действие нельзя.",
+  "settingsResetConfirmAction": "Сбросить всё",
+  "settingsResetFailedMessage": "Не удалось полностью сбросить данные. Попробуйте ещё раз.",
 
   "uxTermSmartAccess": "Умный доступ",
   "uxTermMaxStealth": "Максимальная скрытность",
@@ -659,14 +666,21 @@
   "killSwitchBannerSubtitle": "Интернет отключён после сбоя VPN, чтобы не утёк реальный IP. Переподключитесь или отключите защиту.",
   "killSwitchBannerUnlockAction": "Отключиться и открыть сеть",
   "settingsKillSwitchTitle": "Kill Switch",
-  "settingsKillSwitchSubtitleSimple": "Отключит интернет, если VPN упадёт",
-  "settingsKillSwitchSubtitleAdvanced": "Блокирует весь трафик при сбое VPN",
+  "settingsKillSwitchSubtitleSimple": "Перекроет интернет, если VPN внезапно упадёт",
+  "settingsKillSwitchSubtitleAdvanced": "Блокирует трафик вне туннеля при сбое ядра или обрыве",
+  "settingsKillSwitchNeedsService": "Нужна системная служба (переустановите Fetu «Для всех пользователей»)",
+  "settingsKillSwitchServiceUnavailable": "Системная служба VPN не отвечает — перезапустите её в службах Windows",
+  "settingsKillSwitchUnsupportedPlatform": "Не поддерживается на этой системе",
+  "settingsKillSwitchForcedHint": "Включено автоматически строгой изоляцией",
   "settingsKillSwitchToggleTitle": "Блокировка сети без VPN",
   "settingsKillSwitchToggleHintSimple": "При сбое VPN Fetu блокирует интернет, пока работает служба VPN.",
   "settingsKillSwitchToggleHintAdvanced": "При сбое ядра Fetu удерживает блокировку, пока работает служба VPN. Защита между перезапусками зависит от настроек системы.",
   "settingsKillSwitchChangePending": "Применяем настройку…",
   "settingsKillSwitchChangeFailed": "Не удалось изменить блокировку. Попробуйте ещё раз.",
   "settingsKillSwitchSystemTitle": "Системная блокировка Android",
+  "settingsKillSwitchSystemShortLocked": "Вкл",
+  "settingsKillSwitchSystemShortPartial": "Частично",
+  "settingsKillSwitchSystemShortOff": "Выкл",
   "settingsKillSwitchSystemHintLocked": "Включена: Android не выпускает трафик без VPN, даже если приложение закрыто. Fetu сам восстановит туннель, когда сможет.",
   "settingsKillSwitchSystemHintAlwaysOn": "Частично: система перезапустит Fetu, но без «Блокировки подключений без VPN» трафик при сбое может пойти мимо туннеля. Включите её в настройках Android.",
   "settingsKillSwitchSystemHintOff": "Выключена: защита работает, только пока приложение запущено. Включите «Постоянный VPN» и «Блокировку подключений без VPN» в настройках Android.",
@@ -848,9 +862,10 @@
   "subOpenLinkFailed": "Не удалось открыть ссылку",
   "settingsLanBypassTitle": "Локальная сеть",
   "settingsLanBypassSubtitle": "Роутер и принтер — напрямую, без VPN",
-  "settingsIpv6Title": "IPv6",
-  "settingsIpv6SubtitleSimple": "Включайте, если IPv6 есть у провайдера",
-  "settingsIpv6SubtitleAdvanced": "Выкл — только IPv4, без утечек IPv6",
+  "settingsIpv6Title": "Поддержка IPv6",
+  "settingsIpv6SubtitleSimple": "Выключено от утечек. Включайте, если сайт требует IPv6",
+  "settingsIpv6SubtitleAdvanced": "Выкл — только IPv4 · Вкл — через защищённый IPv6-туннель",
+  "settingsIpv6LockedStrict": "Отключено строгой изоляцией (защита от утечек)",
   "settingsAutoConnectTitle": "Автоподключение",
   "settingsAutoConnectSubtitle": "Включать VPN автоматически",
   "settingsAutoConnectOff": "Вручную",
@@ -903,26 +918,83 @@
   "appsPickerActionBlock": "Блок",
   "appsPickerActionDefault": "Сброс",
   "appsPickerGooglePlayNote": "Показаны приложения с выходом в сеть (совместимо с Google Play).",
-  "strictIsolationTooltip": "Строгая изоляция",
+  "strictIsolationTooltip": "Защита и приватность",
   "settingsStrictIsolationTitle": "Строгая изоляция",
-  "settingsStrictIsolationSubtitleSimple": "Максимум защиты: ничего мимо VPN",
-  "settingsStrictIsolationSubtitleAdvanced": "Весь трафик через VPN, без исключений",
+  "settingsStrictIsolationSubtitleSimple": "Весь трафик только через VPN — без исключений и скрытых утечек",
+  "settingsStrictIsolationSubtitleAdvanced": "Режим Global без исключений и IPv6, блок WebRTC/STUN и смены сервера",
   "strictIsolationStatusActive": "Активна",
-  "strictIsolationStatusOff": "Выкл.",
-  "strictIsolationToggleTitle": "Только через VPN",
+  "strictIsolationStatusOff": "Выкл",
+  "strictIsolationToggleTitle": "Строгая изоляция",
   "strictIsolationToggleHint": "Весь интернет идёт через VPN, без исключений",
   "strictIsolationBlockLanTitle": "Закрыть домашнюю сеть",
-  "strictIsolationBlockLanHint": "Приложения не увидят роутер и устройства в Wi-Fi",
+  "strictIsolationBlockLanHint": "Скрыть роутер, принтеры и устройства в Wi-Fi",
   "strictIsolationPinIpTitle": "Следить за адресом",
-  "strictIsolationPinIpHint": "Если адрес VPN неожиданно сменится, интернет остановится",
-  "strictIsolationStatusOffTitle": "Изоляция выключена",
-  "strictIsolationStatusOffHint": "Включите, чтобы защита заработала",
-  "strictIsolationStatusWaitingTitle": "Ждём подключения",
-  "strictIsolationStatusWaitingHint": "Подключитесь к VPN — защита включится сама",
+  "strictIsolationPinIpHint": "Остановит интернет, если выходной IP или страна сменятся",
+  "strictIsolationStatusOffTitle": "Обычная защита",
+  "strictIsolationStatusOffHint": "Работают ваши правила маршрутизации и домашняя сеть",
+  "protectionStatusKillSwitchTitle": "Kill Switch включён",
+  "protectionStatusKillSwitchHint": "Если VPN упадёт, интернет будет сразу остановлен",
+  "protectionStatusKillSwitchHoldTitle": "Сеть заблокирована Kill Switch",
+  "protectionStatusKillSwitchHoldHint": "Переподключитесь к серверу или отключите защиту ниже",
+  "protectionSummaryNormal": "Обычный режим",
+  "protectionSummaryStrict": "Строгая изоляция",
+  "protectionSummaryKillSwitch": "Kill Switch",
+  "protectionSummaryIpv6Off": "IPv6 выкл",
+  "protectionSummaryIpv6On": "IPv6 вкл",
+  "protectionEnvExitTitle": "Выход и окружение",
+  "protectionEnvDisconnectedHint": "Подключитесь к VPN, чтобы проверить внешний IP и окружение",
+  "protectionEnvConnectedHint": "Тип IP, часовой пояс и язык устройства — нажмите для проверки",
+  "protectionEnvExitCheck": "Проверить",
+  "protectionEnvIpPinned": "IP закреплён",
+  "protectionEnvIpResidential": "Домашний IP",
+  "protectionEnvIpIsp": "Провайдерский IP",
+  "protectionEnvIpDatacenter": "Дата-центр",
+  "protectionEnvIpUnknown": "Тип IP не указан",
+  "protectionEnvTzMatch": "Пояс {offset} ✓",
+  "@protectionEnvTzMatch": {
+    "placeholders": {
+      "offset": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionEnvTzMismatch": "Пояс {offset} ≠ {country}",
+  "@protectionEnvTzMismatch": {
+    "placeholders": {
+      "offset": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionEnvLangMatch": "Язык {lang} ✓",
+  "@protectionEnvLangMatch": {
+    "placeholders": {
+      "lang": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionEnvLangMismatch": "Язык {lang} ≠ {country}",
+  "@protectionEnvLangMismatch": {
+    "placeholders": {
+      "lang": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "routingBypassLanStrictHint": "Управляется в разделе «Строгая изоляция»",
+  "strictIsolationStatusWaitingTitle": "Строгая изоляция готова",
+  "strictIsolationStatusWaitingHint": "Подключитесь к VPN — строгая защита включится сама",
   "strictIsolationStatusCheckingTitle": "Проверяем защиту…",
   "strictIsolationStatusCheckingHint": "Это займёт пару секунд",
-  "strictIsolationStatusOkTitle": "Всё работает",
-  "strictIsolationStatusOkHint": "Ваш адрес скрыт · {exit}",
+  "strictIsolationStatusOkTitle": "Строгая изоляция активна",
+  "strictIsolationStatusOkHint": "Весь трафик через VPN · {exit}",
   "@strictIsolationStatusOkHint": {
     "placeholders": {
       "exit": {
@@ -930,18 +1002,15 @@
       }
     }
   },
-  "strictIsolationStatusWarnTitle": "Работает, но есть нюанс",
-  "strictIsolationStatusWarnDeviceHint": "Время или язык телефона не совпадают со страной VPN",
-  "strictIsolationStatusWarnDatacenterHint": "Адрес VPN принадлежит дата-центру, а не дому",
-  "strictIsolationStatusUnverifiedTitle": "Не удалось проверить",
-  "strictIsolationStatusUnverifiedHint": "Нажмите, чтобы проверить ещё раз",
+  "strictIsolationStatusWarnTitle": "Защита работает · заметки по маскировке",
+  "strictIsolationStatusWarnDeviceHint": "Часовой пояс или язык устройства не совпадают со страной VPN",
+  "strictIsolationStatusWarnDatacenterHint": "Сервер в дата-центре — сайты могут чаще проверять вход",
+  "strictIsolationStatusUnverifiedTitle": "Строгая изоляция активна",
+  "strictIsolationStatusUnverifiedHint": "Нажмите, чтобы проверить выходной адрес",
   "strictIsolationStatusMismatchTitle": "Адрес изменился",
   "strictIsolationStatusMismatchHint": "Интернет остановлен — подтвердите новый адрес",
+  "strictIsolationStatusMismatchDisconnectedHint": "Туннель остановлен — подтвердите новый адрес",
   "strictIsolationVerifyNow": "Проверить ещё раз",
-  "strictIsolationNoKillSwitchTitle": "Системный Kill Switch",
-  "strictIsolationNoKillSwitchValue": "Нужна системная служба",
-  "settingsKillSwitchForcedTitle": "Удерживается строгой изоляцией",
-  "settingsKillSwitchForcedValue": "Активен",
   "strictIsolationMismatchTitle": "Выходной адрес изменился",
   "strictIsolationDismissBanner": "Закрыть уведомление",
   "strictIsolationMismatchSubtitle": "Было: {prev}, стало: {next}. Строгая изоляция удерживает трафик до подтверждения.",

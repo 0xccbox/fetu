@@ -84,6 +84,9 @@ class ServiceVpnChannel implements VpnMethodChannel {
   bool get supportsPostCrashKillSwitch =>
       _serviceReachable && _killSwitchSupported;
 
+  /// Ответила ли системная служба на последнюю проверку доступности.
+  bool get isServiceReachable => _serviceReachable;
+
   /// Установлена ли и отвечает ли служба.
   @override
   Future<bool> isVpnAvailable() async {

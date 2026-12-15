@@ -111,4 +111,11 @@ class ThemeController extends ChangeNotifier {
     }
     return _themeMode == AppThemeMode.dark;
   }
+
+  /// Сбрасывает тему в памяти к значению по умолчанию (тёмная тема).
+  void resetToDefaults() {
+    if (_themeMode == AppThemeMode.dark) return;
+    _themeMode = AppThemeMode.dark;
+    notifyListeners();
+  }
 }

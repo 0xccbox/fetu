@@ -34,6 +34,10 @@ if ($controller) {
         throw 'The VPN service is still registered. Restart Windows and run the uninstaller again.'
     }
 }
+$eventLogKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\FetuVpnService'
+if (Test-Path -LiteralPath $eventLogKey) {
+    Remove-Item -LiteralPath $eventLogKey -Force -ErrorAction SilentlyContinue
+}
 
 function Assert-SafeDirectory([string]$Path, [bool]$SystemDirectory = $false, [bool]$CanHaveSiblings = $false) {
     $item = Get-Item -LiteralPath $Path -Force

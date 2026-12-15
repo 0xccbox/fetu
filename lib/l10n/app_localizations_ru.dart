@@ -409,6 +409,30 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get settingsResetTitle => 'Полный сброс приложения';
+
+  @override
+  String get settingsResetSubtitle =>
+      'Удалить подписки, настройки, кэш правил и начать с нуля';
+
+  @override
+  String get settingsResetButton => 'Сбросить';
+
+  @override
+  String get settingsResetConfirmTitle => 'Сбросить Fetu к начальному виду?';
+
+  @override
+  String get settingsResetConfirmBody =>
+      'Будут отключены VPN и автозапуск, а также удалены все подписки, правила маршрутизации, кэши и настройки. Отменить это действие нельзя.';
+
+  @override
+  String get settingsResetConfirmAction => 'Сбросить всё';
+
+  @override
+  String get settingsResetFailedMessage =>
+      'Не удалось полностью сбросить данные. Попробуйте ещё раз.';
+
+  @override
   String get uxTermSmartAccess => 'Умный доступ';
 
   @override
@@ -1946,11 +1970,27 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSubtitleSimple =>
-      'Отключит интернет, если VPN упадёт';
+      'Перекроет интернет, если VPN внезапно упадёт';
 
   @override
   String get settingsKillSwitchSubtitleAdvanced =>
-      'Блокирует весь трафик при сбое VPN';
+      'Блокирует трафик вне туннеля при сбое ядра или обрыве';
+
+  @override
+  String get settingsKillSwitchNeedsService =>
+      'Нужна системная служба (переустановите Fetu «Для всех пользователей»)';
+
+  @override
+  String get settingsKillSwitchServiceUnavailable =>
+      'Системная служба VPN не отвечает — перезапустите её в службах Windows';
+
+  @override
+  String get settingsKillSwitchUnsupportedPlatform =>
+      'Не поддерживается на этой системе';
+
+  @override
+  String get settingsKillSwitchForcedHint =>
+      'Включено автоматически строгой изоляцией';
 
   @override
   String get settingsKillSwitchToggleTitle => 'Блокировка сети без VPN';
@@ -1972,6 +2012,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSystemTitle => 'Системная блокировка Android';
+
+  @override
+  String get settingsKillSwitchSystemShortLocked => 'Вкл';
+
+  @override
+  String get settingsKillSwitchSystemShortPartial => 'Частично';
+
+  @override
+  String get settingsKillSwitchSystemShortOff => 'Выкл';
 
   @override
   String get settingsKillSwitchSystemHintLocked =>
@@ -2490,15 +2539,19 @@ class AppLocalizationsRu extends AppLocalizations {
       'Роутер и принтер — напрямую, без VPN';
 
   @override
-  String get settingsIpv6Title => 'IPv6';
+  String get settingsIpv6Title => 'Поддержка IPv6';
 
   @override
   String get settingsIpv6SubtitleSimple =>
-      'Включайте, если IPv6 есть у провайдера';
+      'Выключено от утечек. Включайте, если сайт требует IPv6';
 
   @override
   String get settingsIpv6SubtitleAdvanced =>
-      'Выкл — только IPv4, без утечек IPv6';
+      'Выкл — только IPv4 · Вкл — через защищённый IPv6-туннель';
+
+  @override
+  String get settingsIpv6LockedStrict =>
+      'Отключено строгой изоляцией (защита от утечек)';
 
   @override
   String get settingsAutoConnectTitle => 'Автоподключение';
@@ -2598,27 +2651,27 @@ class AppLocalizationsRu extends AppLocalizations {
       'Показаны приложения с выходом в сеть (совместимо с Google Play).';
 
   @override
-  String get strictIsolationTooltip => 'Строгая изоляция';
+  String get strictIsolationTooltip => 'Защита и приватность';
 
   @override
   String get settingsStrictIsolationTitle => 'Строгая изоляция';
 
   @override
   String get settingsStrictIsolationSubtitleSimple =>
-      'Максимум защиты: ничего мимо VPN';
+      'Весь трафик только через VPN — без исключений и скрытых утечек';
 
   @override
   String get settingsStrictIsolationSubtitleAdvanced =>
-      'Весь трафик через VPN, без исключений';
+      'Режим Global без исключений и IPv6, блок WebRTC/STUN и смены сервера';
 
   @override
   String get strictIsolationStatusActive => 'Активна';
 
   @override
-  String get strictIsolationStatusOff => 'Выкл.';
+  String get strictIsolationStatusOff => 'Выкл';
 
   @override
-  String get strictIsolationToggleTitle => 'Только через VPN';
+  String get strictIsolationToggleTitle => 'Строгая изоляция';
 
   @override
   String get strictIsolationToggleHint =>
@@ -2629,28 +2682,111 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get strictIsolationBlockLanHint =>
-      'Приложения не увидят роутер и устройства в Wi-Fi';
+      'Скрыть роутер, принтеры и устройства в Wi-Fi';
 
   @override
   String get strictIsolationPinIpTitle => 'Следить за адресом';
 
   @override
   String get strictIsolationPinIpHint =>
-      'Если адрес VPN неожиданно сменится, интернет остановится';
+      'Остановит интернет, если выходной IP или страна сменятся';
 
   @override
-  String get strictIsolationStatusOffTitle => 'Изоляция выключена';
+  String get strictIsolationStatusOffTitle => 'Обычная защита';
 
   @override
   String get strictIsolationStatusOffHint =>
-      'Включите, чтобы защита заработала';
+      'Работают ваши правила маршрутизации и домашняя сеть';
 
   @override
-  String get strictIsolationStatusWaitingTitle => 'Ждём подключения';
+  String get protectionStatusKillSwitchTitle => 'Kill Switch включён';
+
+  @override
+  String get protectionStatusKillSwitchHint =>
+      'Если VPN упадёт, интернет будет сразу остановлен';
+
+  @override
+  String get protectionStatusKillSwitchHoldTitle =>
+      'Сеть заблокирована Kill Switch';
+
+  @override
+  String get protectionStatusKillSwitchHoldHint =>
+      'Переподключитесь к серверу или отключите защиту ниже';
+
+  @override
+  String get protectionSummaryNormal => 'Обычный режим';
+
+  @override
+  String get protectionSummaryStrict => 'Строгая изоляция';
+
+  @override
+  String get protectionSummaryKillSwitch => 'Kill Switch';
+
+  @override
+  String get protectionSummaryIpv6Off => 'IPv6 выкл';
+
+  @override
+  String get protectionSummaryIpv6On => 'IPv6 вкл';
+
+  @override
+  String get protectionEnvExitTitle => 'Выход и окружение';
+
+  @override
+  String get protectionEnvDisconnectedHint =>
+      'Подключитесь к VPN, чтобы проверить внешний IP и окружение';
+
+  @override
+  String get protectionEnvConnectedHint =>
+      'Тип IP, часовой пояс и язык устройства — нажмите для проверки';
+
+  @override
+  String get protectionEnvExitCheck => 'Проверить';
+
+  @override
+  String get protectionEnvIpPinned => 'IP закреплён';
+
+  @override
+  String get protectionEnvIpResidential => 'Домашний IP';
+
+  @override
+  String get protectionEnvIpIsp => 'Провайдерский IP';
+
+  @override
+  String get protectionEnvIpDatacenter => 'Дата-центр';
+
+  @override
+  String get protectionEnvIpUnknown => 'Тип IP не указан';
+
+  @override
+  String protectionEnvTzMatch(String offset) {
+    return 'Пояс $offset ✓';
+  }
+
+  @override
+  String protectionEnvTzMismatch(String offset, String country) {
+    return 'Пояс $offset ≠ $country';
+  }
+
+  @override
+  String protectionEnvLangMatch(String lang) {
+    return 'Язык $lang ✓';
+  }
+
+  @override
+  String protectionEnvLangMismatch(String lang, String country) {
+    return 'Язык $lang ≠ $country';
+  }
+
+  @override
+  String get routingBypassLanStrictHint =>
+      'Управляется в разделе «Строгая изоляция»';
+
+  @override
+  String get strictIsolationStatusWaitingTitle => 'Строгая изоляция готова';
 
   @override
   String get strictIsolationStatusWaitingHint =>
-      'Подключитесь к VPN — защита включится сама';
+      'Подключитесь к VPN — строгая защита включится сама';
 
   @override
   String get strictIsolationStatusCheckingTitle => 'Проверяем защиту…';
@@ -2659,30 +2795,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get strictIsolationStatusCheckingHint => 'Это займёт пару секунд';
 
   @override
-  String get strictIsolationStatusOkTitle => 'Всё работает';
+  String get strictIsolationStatusOkTitle => 'Строгая изоляция активна';
 
   @override
   String strictIsolationStatusOkHint(String exit) {
-    return 'Ваш адрес скрыт · $exit';
+    return 'Весь трафик через VPN · $exit';
   }
 
   @override
-  String get strictIsolationStatusWarnTitle => 'Работает, но есть нюанс';
+  String get strictIsolationStatusWarnTitle =>
+      'Защита работает · заметки по маскировке';
 
   @override
   String get strictIsolationStatusWarnDeviceHint =>
-      'Время или язык телефона не совпадают со страной VPN';
+      'Часовой пояс или язык устройства не совпадают со страной VPN';
 
   @override
   String get strictIsolationStatusWarnDatacenterHint =>
-      'Адрес VPN принадлежит дата-центру, а не дому';
+      'Сервер в дата-центре — сайты могут чаще проверять вход';
 
   @override
-  String get strictIsolationStatusUnverifiedTitle => 'Не удалось проверить';
+  String get strictIsolationStatusUnverifiedTitle => 'Строгая изоляция активна';
 
   @override
   String get strictIsolationStatusUnverifiedHint =>
-      'Нажмите, чтобы проверить ещё раз';
+      'Нажмите, чтобы проверить выходной адрес';
 
   @override
   String get strictIsolationStatusMismatchTitle => 'Адрес изменился';
@@ -2692,19 +2829,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Интернет остановлен — подтвердите новый адрес';
 
   @override
+  String get strictIsolationStatusMismatchDisconnectedHint =>
+      'Туннель остановлен — подтвердите новый адрес';
+
+  @override
   String get strictIsolationVerifyNow => 'Проверить ещё раз';
-
-  @override
-  String get strictIsolationNoKillSwitchTitle => 'Системный Kill Switch';
-
-  @override
-  String get strictIsolationNoKillSwitchValue => 'Нужна системная служба';
-
-  @override
-  String get settingsKillSwitchForcedTitle => 'Удерживается строгой изоляцией';
-
-  @override
-  String get settingsKillSwitchForcedValue => 'Активен';
 
   @override
   String get strictIsolationMismatchTitle => 'Выходной адрес изменился';

@@ -154,6 +154,10 @@ class VpnConnectionService {
   /// Поддерживается ли системный post-crash Kill Switch на текущей платформе/канале.
   bool get isKillSwitchSupported => _platformBridge.isKillSwitchSupported;
 
+  /// Детальная доступность Kill Switch (отличает отсутствие службы от сбоя связи).
+  KillSwitchAvailability get killSwitchAvailability =>
+      _platformBridge.killSwitchAvailability;
+
   /// Получить текущие метрики (длительность всегда синхронизируется с живой сессией).
   ConnectionMetrics get currentMetrics => _status.currentMetrics;
 

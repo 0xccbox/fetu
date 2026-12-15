@@ -189,7 +189,7 @@ void main() {
 
   group('SettingsScreen Kill Switch & HomeProtectionBanner', () {
     testWidgets(
-        'Kill Switch открывается в мини-окне без отдельной кнопки «?» и DNS-капсула зелёная',
+        'Kill Switch переключается тумблером на месте и DNS-капсула зелёная',
         (tester) async {
       final storage = TestStorage();
       final theme = ThemeController(storage);
@@ -236,25 +236,10 @@ void main() {
       );
       expect(dnsPill.active, isTrue);
 
-      final ksOffPill = tester.widget<SettingsValuePill>(
-        find.widgetWithText(SettingsValuePill, 'Выкл'),
-      );
-      expect(ksOffPill.active, isFalse);
-
       await tester.tap(find.text('Kill Switch'));
-      await tester.pumpAndSettle();
-      expect(find.text('Блокировка сети без VPN'), findsOneWidget);
-      expect(find.textContaining('пока работает служба VPN'), findsOneWidget);
-
-      await tester.tap(find.text('Блокировка сети без VPN'));
       await tester.pumpAndSettle();
       expect(settings.killSwitchEnabled, isTrue);
       expect(lastApplied, isTrue);
-      expect(find.widgetWithText(SettingsValuePill, 'Выкл'), findsNothing);
-      final ksOnPill = tester.widget<SettingsValuePill>(
-        find.widgetWithText(SettingsValuePill, 'Вкл').first,
-      );
-      expect(ksOnPill.active, isTrue);
     });
 
     testWidgets('HomeProtectionBanner показывает Kill Switch и Captive Portal',

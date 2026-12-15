@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import '../../../core/constants/diagnostics_constants.dart';
+import '../../../core/platform/service/service_vpn_channel.dart';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../../core/platform/windows/windows_vpn_channel.dart';
 import '../models/config_generation_exception.dart';
@@ -43,6 +46,20 @@ class TunnelPlatformBridge {
   /// Поддерживает ли текущий канал нативное удержание Kill Switch.
   bool get isKillSwitchSupported =>
       _isMock || (_channel?.supportsPostCrashKillSwitch ?? true);
+
+  /// Итоговая доступность Kill Switch с указанием причины при отсутствии поддержки.
+  KillSwitchAvailability get killSwitchAvailability {
+    if (isKillSwitchSupported) return KillSwitchAvailability.supported;
+    if (usesStandaloneCore) return KillSwitchAvailability.needsServiceInstall;
+    final channel = _channel;
+    if (!_isMock &&
+        channel is ServiceVpnChannel &&
+        !channel.isServiceReachable &&
+        Platform.isWindows) {
+      return KillSwitchAvailability.serviceUnavailable;
+    }
+    return KillSwitchAvailability.unsupportedPlatform;
+  }
 
   /// Уведомляет платформенный канал об уходе ОС в сон.
   Future<void> notifySystemSuspend() =>

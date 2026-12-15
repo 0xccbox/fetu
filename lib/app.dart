@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/di/modules/app_reset_coordinator.dart';
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
@@ -173,6 +174,10 @@ class _FetuAppState extends State<FetuApp> {
         if (sl.isRegistered<AppUpdateController>())
           ChangeNotifierProvider<AppUpdateController>.value(
             value: sl<AppUpdateController>(),
+          ),
+        if (sl.isRegistered<AppResetCoordinator>())
+          ChangeNotifierProvider<AppResetCoordinator>.value(
+            value: sl<AppResetCoordinator>(),
           ),
       ],
       child: Builder(

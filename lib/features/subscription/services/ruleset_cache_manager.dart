@@ -281,6 +281,9 @@ class RuleSetCacheManager {
     if (source != null) await _cache.invalidate(cacheKeyFor(id, source));
   }
 
+  /// Удаляет все кэшированные `.srs`-файлы и временные каталоги на диске.
+  Future<void> clearDirectory() => _cache.clearDirectory();
+
   /// Вычисляет верхнюю границу `.srs` в КБ с учётом лимита памяти iOS NetworkExtension.
   @visibleForTesting
   static int clampMaxSizeKb(int? requested, {bool? isIosOverride}) {

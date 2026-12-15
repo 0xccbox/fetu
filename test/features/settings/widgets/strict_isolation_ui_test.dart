@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
+import 'package:fetu/core/di/modules/system_lockdown_controller.dart';
+import 'package:fetu/core/platform/vpn_method_channel.dart';
+import 'package:fetu/core/platform/windows/windows_vpn_channel.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart'
@@ -18,10 +21,12 @@ import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/models/strict_isolation_status.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
-import 'package:fetu/features/settings/widgets/settings_value_pill.dart';
+import 'package:fetu/features/settings/widgets/protection_environment_chips.dart';
+import 'package:fetu/features/settings/widgets/strict_isolation_status_card.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -49,13 +54,13 @@ void main() {
         StrictIsolationCoordinator strict,
         ConnectionController connection,
         VpnConnectionService vpn,
-        MockVpnMethodChannel channel,
+        VpnMethodChannel channel,
         ThemeController theme,
         SplitTunnelController split,
         DiagnosticsController diag,
       })> createEnv({
     String traceBody = 'ip=203.0.113.42\nloc=DE\n',
-    MockVpnMethodChannel? mockChannel,
+    VpnMethodChannel? mockChannel,
   }) async {
     final storage = TestStorage();
     final theme = ThemeController(storage);
@@ -63,11 +68,13 @@ void main() {
     final channel = mockChannel ?? MockVpnMethodChannel();
     late VpnConnectionService vpn;
     late StrictIsolationCoordinator strict;
+    late SettingsController settings;
 
-    final settings = SettingsController(
+    settings = SettingsController(
       service: SettingsService(storage: storage),
       onKillSwitchApplied: (v) => vpn.setKillSwitchEnabled(v),
       onStrictIsolationApplied: (s) => strict.applySettings(s),
+      killSwitchSupported: () => vpn.isKillSwitchSupported,
     );
     await settings.initialize();
 
@@ -132,6 +139,7 @@ void main() {
     required ThemeController theme,
     required SplitTunnelController split,
     required DiagnosticsController diag,
+    SystemLockdownController? lockdown,
     PreferredSizeWidget? appBar,
     required Widget body,
   }) =>
@@ -141,6 +149,10 @@ void main() {
           ChangeNotifierProvider<StrictIsolationCoordinator>.value(
             value: strict,
           ),
+          if (lockdown != null)
+            ChangeNotifierProvider<SystemLockdownController>.value(
+              value: lockdown,
+            ),
           ChangeNotifierProvider<ConnectionController>.value(value: connection),
           ChangeNotifierProvider<ThemeController>.value(value: theme),
           ChangeNotifierProvider<SplitTunnelController>.value(value: split),
@@ -160,7 +172,7 @@ void main() {
       );
 
   testWidgets(
-      'HomeAppBar открывает поповер строгой изоляции без Text внутри AppBar',
+      'HomeAppBar открывает единое окно защиты без Text в AppBar и раскрывает подпункты по режиму',
       (tester) async {
     final env = await createEnv();
     addTearDown(env.channel.dispose);
@@ -184,23 +196,79 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.byTooltip('Строгая изоляция'));
+    await tester.tap(find.byTooltip('Защита и приватность'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Изоляция выключена'), findsOneWidget);
-    expect(find.text('Только через VPN'), findsOneWidget);
-    expect(find.text('Закрыть домашнюю сеть'), findsOneWidget);
-    expect(find.text('Следить за адресом'), findsOneWidget);
+    // В простом режиме при выключенной изоляции лишние подпункты скрыты.
+    expect(find.text('Обычная защита'), findsOneWidget);
+    expect(find.text('Kill Switch'), findsOneWidget);
+    expect(find.text('Строгая изоляция'), findsOneWidget);
+    expect(find.text('Закрыть домашнюю сеть'), findsNothing);
+    expect(find.text('Следить за адресом'), findsNothing);
 
-    await tester.tap(find.text('Только через VPN'));
+    await tester.tap(find.text('Строгая изоляция'));
     await tester.pumpAndSettle();
     expect(env.settings.strictIsolationEnabled, isTrue);
+    expect(find.text('Закрыть домашнюю сеть'), findsOneWidget);
+    expect(find.text('Следить за адресом'), findsNothing);
+    expect(find.byType(ProtectionEnvironmentChips), findsNothing);
+
+    // В расширенном режиме появляются контроль IP и диагностика окружения.
+    await env.settings.setMode(UiExperienceMode.advanced);
+    unawaited(env.connection.connect(deNode, fallbackNodes: const [deNode]));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Следить за адресом'), findsOneWidget);
+    expect(find.byType(ProtectionEnvironmentChips), findsOneWidget);
+    expect(find.text('IP закреплён'), findsOneWidget);
+
     await tester.pumpWidget(const SizedBox.shrink());
     env.strict.dispose();
     env.connection.dispose();
   });
 
-  testWidgets('SettingsScreen отображает Строгую изоляцию и обновляет капсулу',
+  testWidgets(
+      'Windows без службы честно просит установку «Для всех пользователей»',
+      (tester) async {
+    final standaloneChannel = WindowsVpnChannel(
+      locateCore: () => null,
+      isElevated: () => false,
+    );
+    final env = await createEnv(mockChannel: standaloneChannel);
+    addTearDown(env.channel.dispose);
+
+    await tester.pumpWidget(
+      wrapRu(
+        settings: env.settings,
+        strict: env.strict,
+        connection: env.connection,
+        theme: env.theme,
+        split: env.split,
+        diag: env.diag,
+        appBar: const HomeAppBar(),
+        body: const SizedBox.shrink(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Защита и приватность'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Нужна системная служба (переустановите Fetu «Для всех пользователей»)',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    env.strict.dispose();
+    env.connection.dispose();
+  });
+
+  testWidgets(
+      'SettingsScreen показывает единые тумблеры защиты, блокирует IPv6 и удерживает Kill Switch при изоляции',
       (tester) async {
     final env = await createEnv();
     addTearDown(env.channel.dispose);
@@ -228,38 +296,41 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Строгая изоляция'), findsOneWidget);
-    expect(
-      find.widgetWithText(SettingsValuePill, 'Выкл.'),
-      findsOneWidget,
-    );
+    expect(find.text('Kill Switch'), findsOneWidget);
+    expect(find.text('Поддержка IPv6'), findsOneWidget);
+    expect(find.text('Закрыть домашнюю сеть'), findsNothing);
 
     await tester.tap(find.text('Строгая изоляция'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Только через VPN'));
-    await tester.pumpAndSettle();
 
+    expect(env.settings.strictIsolationEnabled, isTrue);
+    expect(find.text('Закрыть домашнюю сеть'), findsOneWidget);
     expect(
-      find.widgetWithText(SettingsValuePill, 'Активна'),
+      find.text('Включено автоматически строгой изоляцией'),
       findsOneWidget,
     );
-    expect(find.widgetWithText(SettingsValuePill, 'Выкл'), findsNothing);
-    expect(find.widgetWithText(SettingsValuePill, 'Вкл'), findsOneWidget);
+    expect(
+      find.text('Отключено строгой изоляцией (защита от утечек)'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Строгая изоляция · Kill Switch'),
+      findsOneWidget,
+    );
 
-    await tester.tapAt(const Offset(5, 5));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Kill Switch'));
-    await tester.pumpAndSettle();
-    expect(find.text('Удерживается строгой изоляцией'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     env.strict.dispose();
     env.connection.dispose();
   });
 
   testWidgets(
-      'StrictIsolationPopover честно предупреждает когда системный Kill Switch недоступен',
+      'Kill Switch заблокирован и честно объясняет причину без системной службы',
       (tester) async {
     final env = await createEnv(mockChannel: _UnsupportedKsChannel());
+    await env.settings.setKillSwitch(true); // Попытка включить без службы
     addTearDown(env.channel.dispose);
+
+    expect(env.settings.killSwitchEnabled, isFalse);
 
     await tester.pumpWidget(
       wrapRu(
@@ -275,11 +346,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Строгая изоляция'));
+    await tester.tap(find.byTooltip('Защита и приватность'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Системный Kill Switch'), findsOneWidget);
-    expect(find.text('Нужна системная служба'), findsOneWidget);
+    expect(find.text('Не поддерживается на этой системе'), findsOneWidget);
+    await tester.tap(find.text('Kill Switch'));
+    await tester.pumpAndSettle();
+    expect(env.settings.killSwitchEnabled, isFalse);
 
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
@@ -297,13 +370,107 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Защита и приватность'));
     await tester.pumpAndSettle();
+
+    expect(find.text('Не поддерживается на этой системе'), findsOneWidget);
     await tester.tap(find.text('Kill Switch'));
     await tester.pumpAndSettle();
-    expect(find.text('Нужна системная служба'), findsOneWidget);
+    expect(env.settings.killSwitchEnabled, isFalse);
 
     await tester.pumpWidget(const SizedBox.shrink());
     env.strict.dispose();
     env.connection.dispose();
+  });
+
+  testWidgets(
+      'Windows без службы и Android Always-on корректно отображаются в защите',
+      (tester) async {
+    final standalone = WindowsVpnChannel(
+      locateCore: () => null,
+      isElevated: () => false,
+    );
+    final winEnv = await createEnv(mockChannel: standalone);
+    addTearDown(winEnv.channel.dispose);
+
+    await tester.pumpWidget(
+      wrapRu(
+        settings: winEnv.settings,
+        strict: winEnv.strict,
+        connection: winEnv.connection,
+        theme: winEnv.theme,
+        split: winEnv.split,
+        diag: winEnv.diag,
+        appBar: const HomeAppBar(),
+        body: const SizedBox.shrink(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Защита и приватность'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Нужна системная служба (переустановите Fetu «Для всех пользователей»)',
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    winEnv.strict.dispose();
+    winEnv.connection.dispose();
+
+    // Android с системной блокировкой Always-on отображает строку Android в обоих местах.
+    final androidChannel = MockVpnMethodChannel()
+      ..systemVpnLockdown = const VpnLockdownState(
+        alwaysOn: true,
+        lockdown: true,
+      );
+    final androidEnv = await createEnv(mockChannel: androidChannel);
+    final lockdown = SystemLockdownController(channel: androidChannel);
+    await lockdown.refresh();
+    addTearDown(() {
+      lockdown.dispose();
+      androidEnv.channel.dispose();
+    });
+
+    await tester.pumpWidget(
+      wrapRu(
+        settings: androidEnv.settings,
+        strict: androidEnv.strict,
+        connection: androidEnv.connection,
+        theme: androidEnv.theme,
+        split: androidEnv.split,
+        diag: androidEnv.diag,
+        lockdown: lockdown,
+        appBar: const HomeAppBar(),
+        body: const SizedBox.shrink(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Защита и приватность'));
+    await tester.pumpAndSettle();
+    expect(find.text('Системная блокировка Android'), findsOneWidget);
+
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      wrapRu(
+        settings: androidEnv.settings,
+        strict: androidEnv.strict,
+        connection: androidEnv.connection,
+        theme: androidEnv.theme,
+        split: androidEnv.split,
+        diag: androidEnv.diag,
+        lockdown: lockdown,
+        body: const SettingsScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Защита и приватность'));
+    await tester.pumpAndSettle();
+    expect(find.text('Системная блокировка Android'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    androidEnv.strict.dispose();
+    androidEnv.connection.dispose();
   });
 
   testWidgets(
@@ -316,11 +483,13 @@ void main() {
     final channel = MockVpnMethodChannel();
     late VpnConnectionService vpn;
     late StrictIsolationCoordinator strict;
+    late SettingsController settings;
 
-    final settings = SettingsController(
+    settings = SettingsController(
       service: SettingsService(storage: storage),
       onKillSwitchApplied: (v) => vpn.setKillSwitchEnabled(v),
       onStrictIsolationApplied: (s) => strict.applySettings(s),
+      killSwitchSupported: () => vpn.isKillSwitchSupported,
     );
     await settings.initialize();
     vpn = VpnConnectionService(
@@ -418,6 +587,143 @@ void main() {
     expect(vpn.currentState, vpn_state.ConnectionState.disconnected);
     expect(strict.ipMismatch, isNull);
     await tester.pump();
+  });
+
+  testWidgets(
+      'HomeAppBar работает без SettingsController и обновляет иконку при Kill Switch',
+      (tester) async {
+    final env = await createEnv();
+    addTearDown(env.channel.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<StrictIsolationCoordinator>.value(
+        value: env.strict,
+        child: const MaterialApp(
+          locale: Locale('ru'),
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(appBar: HomeAppBar(), body: SizedBox.shrink()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
+
+    await env.settings.setKillSwitch(true);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.shield_rounded), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    env.strict.dispose();
+    env.connection.dispose();
+  });
+
+  testWidgets(
+      'StrictIsolationStatusCard приоритетно показывает Kill Switch Hold, честный текст mismatch без Kill Switch и Semantics бейджей',
+      (tester) async {
+    final env = await createEnv();
+    addTearDown(env.channel.dispose);
+
+    await env.settings.setMode(UiExperienceMode.advanced);
+    await env.settings.setStrictIsolationEnabled(true);
+    unawaited(env.connection.connect(deNode, fallbackNodes: const [deNode]));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+
+    // 1. Семантика карточки включает текст бейджей окружения.
+    await tester.pumpWidget(
+      wrapRu(
+        settings: env.settings,
+        strict: env.strict,
+        connection: env.connection,
+        theme: env.theme,
+        split: env.split,
+        diag: env.diag,
+        body: StrictIsolationStatusCard(
+          status: StrictIsolationStatus.resolve(
+            enabled: true,
+            isTunnelConnected: true,
+            isChecking: false,
+            hasMismatch: false,
+            readiness: env.strict.readiness,
+            includeEnvironmentWarnings: true,
+          ),
+          readiness: env.strict.readiness,
+          showEnvironmentChips: true,
+          onVerify: null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final semanticsHandle = tester.ensureSemantics();
+    final label =
+        tester.getSemantics(find.byType(StrictIsolationStatusCard)).label;
+    expect(label, contains('IP закреплён'));
+    semanticsHandle.dispose();
+
+    // 2. При включённой изоляции удержание Kill Switch не прячется за спокойным статусом.
+    await tester.pumpWidget(
+      wrapRu(
+        settings: env.settings,
+        strict: env.strict,
+        connection: env.connection,
+        theme: env.theme,
+        split: env.split,
+        diag: env.diag,
+        body: StrictIsolationStatusCard(
+          status: StrictIsolationStatus.resolve(
+            enabled: true,
+            isTunnelConnected: false,
+            isChecking: false,
+            hasMismatch: false,
+            readiness: null,
+          ),
+          killSwitchHold: true,
+          onVerify: null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Сеть заблокирована Kill Switch'), findsOneWidget);
+
+    // 3. Mismatch без системного удержания честно сообщает об остановке туннеля.
+    await tester.pumpWidget(
+      wrapRu(
+        settings: env.settings,
+        strict: env.strict,
+        connection: env.connection,
+        theme: env.theme,
+        split: env.split,
+        diag: env.diag,
+        body: StrictIsolationStatusCard(
+          status: StrictIsolationStatus.resolve(
+            enabled: true,
+            isTunnelConnected: false,
+            isChecking: false,
+            hasMismatch: true,
+            readiness: null,
+          ),
+          killSwitchHold: false,
+          onVerify: null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Туннель остановлен — подтвердите новый адрес'),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    env.strict.dispose();
+    env.connection.dispose();
   });
 }
 

@@ -173,7 +173,7 @@ class PopoverTile extends StatelessWidget {
       inMutuallyExclusiveGroup: _kind == _TileKind.option,
       checked: _kind == _TileKind.option ? active : null,
       toggled: _kind == _TileKind.toggle ? active : null,
-      button: _kind != _TileKind.info,
+      button: _kind == _TileKind.option || _kind == _TileKind.action,
       enabled: enabled,
       child: Padding(
         padding: const EdgeInsets.only(top: 2),
@@ -203,7 +203,7 @@ class PopoverTile extends StatelessWidget {
                       },
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
-                    minHeight: PopoverMetrics.tileHeight - 2,
+                    minHeight: PopoverMetrics.tileHeight,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -366,14 +366,14 @@ class _Trailing extends StatelessWidget {
               );
       case _TileKind.info:
         return ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 152),
+          constraints: const BoxConstraints(maxWidth: 112),
           child: Text(
             tile.value ?? '',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
             style: AppTypography.labelMedium.copyWith(
-              fontSize: 14,
+              fontSize: 13.5,
               color: tile.active ? brand : scheme.onSurface,
               fontWeight: FontWeight.w700,
             ),

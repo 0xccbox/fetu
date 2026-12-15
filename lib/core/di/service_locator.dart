@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fetu/core/di/modules/app_reset_coordinator.dart';
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/desktop_tray_coordinator.dart';
 import 'package:fetu/core/di/modules/diagnostics_module.dart';
@@ -13,6 +14,7 @@ import 'package:fetu/core/di/modules/tunnel_module.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
+import 'package:fetu/core/network/device_identity.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/platform/desktop_shell_channel.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
@@ -27,6 +29,7 @@ import 'package:fetu/features/connection/controllers/node_protocol_preference_co
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/physical_connectivity_probe.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
@@ -94,6 +97,9 @@ Future<void> setupDependencies() async {
         sl<NetworkChangeWatcher>().setWatchWhenDisconnected(enabled);
       }
     },
+    killSwitchSupported: () => sl.isRegistered<VpnConnectionService>()
+        ? sl<VpnConnectionService>().isKillSwitchSupported
+        : true,
     subscriptionDnsProvider: () {
       final activeNode = sl.isRegistered<VpnConnectionService>()
           ? sl<VpnConnectionService>().routingNode
@@ -280,6 +286,58 @@ Future<void> setupDependencies() async {
 
   // 8. Диагностика (ФАЗА 10).
   registerDiagnosticsServices();
+
+  // 8.5. Координатор полного сброса приложения до начального состояния.
+  if (!sl.isRegistered<AppResetCoordinator>()) {
+    sl.registerLazySingleton<AppResetCoordinator>(
+      () => AppResetCoordinator(
+        settings: sl<SettingsController>(),
+        theme: sl<ThemeController>(),
+        connection: sl.isRegistered<ConnectionController>()
+            ? sl<ConnectionController>()
+            : null,
+        vpnService: sl.isRegistered<VpnConnectionService>()
+            ? sl<VpnConnectionService>()
+            : null,
+        providers: sl.isRegistered<ProvidersController>()
+            ? sl<ProvidersController>()
+            : null,
+        ruleSetCache: sl.isRegistered<RuleSetCacheManager>()
+            ? sl<RuleSetCacheManager>()
+            : null,
+        secureStorage: sl.isRegistered<SerializedSecureStorage>()
+            ? sl<SerializedSecureStorage>()
+            : null,
+        keyValueStorage:
+            sl.isRegistered<KeyValueStorage>() ? sl<KeyValueStorage>() : null,
+        dataDisclosures: sl.isRegistered<DataDisclosurePreferences>()
+            ? sl<DataDisclosurePreferences>()
+            : null,
+        deviceIdentity:
+            sl.isRegistered<DeviceIdentity>() ? sl<DeviceIdentity>() : null,
+        protocolPreferences: sl.isRegistered<NodeProtocolPreferenceController>()
+            ? sl<NodeProtocolPreferenceController>()
+            : null,
+        splitTunnel: sl.isRegistered<SplitTunnelController>()
+            ? sl<SplitTunnelController>()
+            : null,
+        roaming: sl.isRegistered<NetworkRoamingController>()
+            ? sl<NetworkRoamingController>()
+            : null,
+        servers: sl.isRegistered<ServerListController>()
+            ? sl<ServerListController>()
+            : null,
+        diagnostics: sl.isRegistered<DiagnosticsController>()
+            ? sl<DiagnosticsController>()
+            : null,
+        desktopShell: sl.isRegistered<DesktopShellChannel>()
+            ? sl<DesktopShellChannel>()
+            : null,
+        eventLog: CoreEventLog.instance,
+      ),
+      dispose: (c) => c.dispose(),
+    );
+  }
 
   // 9. Системный трей и действия оболочки для настольных ОС.
   if (DesktopShellChannel.isDesktopPlatform &&

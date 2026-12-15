@@ -42,12 +42,17 @@ class StrictIsolationStatus {
   const StrictIsolationStatus({required this.kind, this.warning, this.exit});
 
   /// Выводит статус из состояния режима, туннеля и результатов проверок.
+  ///
+  /// При [includeEnvironmentWarnings] == `false` (простой режим) технические
+  /// заметки о часовом поясе, языке и дата-центре не переводят статус в жёлтый,
+  /// чтобы не пугать обычного пользователя.
   factory StrictIsolationStatus.resolve({
     required bool enabled,
     required bool isTunnelConnected,
     required bool isChecking,
     required bool hasMismatch,
     required EnvironmentReadiness? readiness,
+    bool includeEnvironmentWarnings = true,
   }) {
     if (!enabled) {
       return const StrictIsolationStatus(kind: StrictIsolationStatusKind.off);
@@ -73,15 +78,17 @@ class StrictIsolationStatus {
         kind: StrictIsolationStatusKind.unverified,
       );
     }
-    if (readiness!.timezoneMatches == false ||
-        readiness.languageMatches == false) {
+    if (includeEnvironmentWarnings &&
+        (readiness!.timezoneMatches == false ||
+            readiness.languageMatches == false)) {
       return StrictIsolationStatus(
         kind: StrictIsolationStatusKind.warning,
         warning: StrictIsolationWarning.device,
         exit: exit,
       );
     }
-    if (readiness.nodeIpKind == NodeIpKind.datacenter) {
+    if (includeEnvironmentWarnings &&
+        readiness!.nodeIpKind == NodeIpKind.datacenter) {
       return StrictIsolationStatus(
         kind: StrictIsolationStatusKind.warning,
         warning: StrictIsolationWarning.datacenter,

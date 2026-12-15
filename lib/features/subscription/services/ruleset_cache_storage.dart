@@ -129,6 +129,18 @@ final class _RuleSetCacheStorage {
     }
   }
 
+  Future<void> clearDirectory() async {
+    final directory = await _directory();
+    if (directory == null) return;
+    try {
+      await for (final entity in directory.list(followLinks: false)) {
+        await entity.delete(recursive: true);
+      }
+    } on Object {
+      // Отсутствующий или занятый кэш не должен срывать полный сброс.
+    }
+  }
+
   Future<Map<String, dynamic>?> _readMetadata(String cacheKey) async {
     final raw =
         await _storage?.read(key: RuleSetCacheManager.storageKeyFor(cacheKey));

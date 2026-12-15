@@ -187,6 +187,16 @@ class NetworkRoamingController with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Сбрасывает настройки роуминга и профили сетей к состоянию первого запуска.
+  Future<void> resetToDefaults() async {
+    _snapshotGeneration++;
+    _isSmartRoamingEnabled = true;
+    _forceCellularStealth = true;
+    _profiles = const <NetworkProfile>[];
+    await _memory.clear();
+    notifyListeners();
+  }
+
   Future<void> _loadConfig() async {
     final storage = _storage;
     if (storage == null) return;

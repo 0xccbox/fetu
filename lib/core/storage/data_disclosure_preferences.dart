@@ -53,4 +53,7 @@ final class DataDisclosurePreferences {
       );
     }
   }
+
+  /// Сбрасывает сохранённые подтверждения в памяти (при полном сбросе).
+  void reset() => _accepted.clear();
 }
