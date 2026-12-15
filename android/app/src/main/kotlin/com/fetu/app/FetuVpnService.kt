@@ -1023,6 +1023,7 @@ class FetuVpnService : VpnService() {
         }
 
         private fun updateStatus(status: String) {
+            QuickActions.clearPendingConnect()
             statusRef.set(status)
             if (status == "disconnected") activeNodeName = ""
             onStatusChanged?.invoke(status)

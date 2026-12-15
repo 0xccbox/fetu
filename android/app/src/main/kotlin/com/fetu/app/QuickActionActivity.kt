@@ -28,31 +28,37 @@ class QuickActionActivity : Activity() {
             QuickActions.ACTION_TOGGLE ->
                 if (QuickActions.isTunnelOn()) {
                     QuickActions.stopTunnel(this)
-                } else {
-                    QuickActions.openApp(this, QuickActions.QUICK_CONNECT)
+                } else if (QuickActions.beginPendingConnect(this)) {
+                    quickConnect()
                 }
 
             QuickActions.ACTION_CONNECT ->
-                if (!QuickActions.isTunnelOn()) {
-                    QuickActions.openApp(this, QuickActions.QUICK_CONNECT)
+                if (!QuickActions.isTunnelOn() && QuickActions.beginPendingConnect(this)) {
+                    quickConnect()
                 }
 
             QuickActions.ACTION_DISCONNECT -> QuickActions.stopTunnel(this)
 
             QuickActions.ACTION_AUTO ->
                 if (QuickActions.isTunnelOn()) {
-                    QuickActions.openApp(this, QuickActions.QUICK_AUTO)
+                    runQuick(QuickActions.QUICK_AUTO)
                 }
 
             QuickActions.ACTION_PROTOCOL -> {
                 val protocol = intent?.getStringExtra(QuickActions.EXTRA_PROTOCOL)?.trim()
                 if (!protocol.isNullOrEmpty() && QuickActions.isTunnelOn()) {
-                    val quick = QuickActions.QUICK_PROTOCOL_PREFIX + protocol
-                    if (!ShellChannelHandler.dispatchAttachedQuickAction(quick)) {
-                        QuickActions.openApp(this, quick)
-                    }
+                    runQuick(QuickActions.QUICK_PROTOCOL_PREFIX + protocol)
                 }
             }
+        }
+    }
+
+    private fun quickConnect() = runQuick(QuickActions.QUICK_CONNECT)
+
+    /** Передаёт действие живому Flutter-движку, иначе поднимает скрытый хост. */
+    private fun runQuick(quick: String) {
+        if (!ShellChannelHandler.dispatchAttachedQuickAction(quick)) {
+            QuickActions.openApp(this, quick)
         }
     }
 

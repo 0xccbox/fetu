@@ -89,7 +89,7 @@ class FetuTileService : TileService() {
         val tile = qsTile ?: return
         val status = FetuVpnService.currentStatus
         val on = status == "connected"
-        val connecting = status == "connecting"
+        val connecting = status == "connecting" || QuickActions.isPendingConnect()
         tile.state = if (on || connecting) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = getString(R.string.tile_label)
         tile.icon = Icon.createWithResource(this, R.drawable.ic_stat_vpn)

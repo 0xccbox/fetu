@@ -99,9 +99,11 @@ class AndroidShellChannel {
   Future<String?> consumePendingQuickAction() =>
       _invoke<String>('consumePendingQuickAction');
 
-  /// Сообщает, что быстрое действие выполнено: приложение, разбуженное
-  /// плиткой или виджетом, сворачивается обратно.
-  Future<void> finishQuickAction() => _invoke<void>('finishQuickAction');
+  /// Сообщает итог быстрого действия: при успехе приложение, разбуженное
+  /// плиткой или виджетом, сворачивается; при ошибке скрытый хост
+  /// показывает обычный экран.
+  Future<void> finishQuickAction({bool success = true}) =>
+      _invoke<void>('finishQuickAction', {'success': success});
 
   /// Передаёт уведомлению качество канала, задержку и сообщение (JSON).
   Future<void> updateTunnelLive(String json) =>

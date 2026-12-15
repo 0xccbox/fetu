@@ -72,7 +72,7 @@ class QuickActionCoordinator {
         success = await _selection.quickSetProtocol(protocol);
       }
     } finally {
-      if (success && !_disposed) await _shell.finishQuickAction();
+      if (!_disposed) await _shell.finishQuickAction(success: success);
     }
   }
 

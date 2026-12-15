@@ -48,6 +48,34 @@ object QuickActions {
     private const val REQUEST_TOGGLE = 4200
     private const val REQUEST_PROTOCOL_BASE = 4300
 
+    /** Сколько ждём подъёма VPN после быстрого «Подключить», прежде чем снять индикацию. */
+    private const val PENDING_CONNECT_TIMEOUT_MS = 20_000L
+
+    @Volatile
+    private var pendingConnectAt = 0L
+
+    /** Помечает быстрое подключение как начатое и сразу перерисовывает плитку/виджет. */
+    fun beginPendingConnect(context: Context): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (isPendingConnect(now)) return false
+        pendingConnectAt = now
+        QuickAccess.onStateChanged(context)
+        return true
+    }
+
+    /** Идёт ли сейчас быстрое подключение (включая холодный старт Flutter). */
+    fun isPendingConnect(now: Long = SystemClock.elapsedRealtime()): Boolean {
+        val startedAt = pendingConnectAt
+        if (startedAt == 0L) return false
+        val elapsed = now - startedAt
+        return elapsed in 0 until PENDING_CONNECT_TIMEOUT_MS
+    }
+
+    /** Снимает индикацию быстрого подключения. */
+    fun clearPendingConnect() {
+        pendingConnectAt = 0L
+    }
+
     /** Интент в [QuickActionActivity] для действия [action]. */
     fun intent(context: Context, action: String): Intent =
         Intent(context, QuickActionActivity::class.java).apply {
@@ -93,6 +121,7 @@ object QuickActions {
 
     /** Делегирует отключение Android при системной блокировке. */
     fun stopTunnel(context: Context) {
+        clearPendingConnect()
         try {
             if (FetuVpnService.isSystemLockdownActive(context)) {
                 val settings = Intent(Settings.ACTION_VPN_SETTINGS)
@@ -109,9 +138,9 @@ object QuickActions {
         }
     }
 
-    /** Будит приложение для [quick] (`connect` / `auto` / `protocol:<id>`). */
+    /** Запускает скрытый Flutter-хост для [quick] (`connect` / `auto` / `protocol:<id>`). */
     fun openApp(context: Context, quick: String) {
-        val intent = Intent(context, MainActivity::class.java).apply {
+        val intent = Intent(context, QuickConnectActivity::class.java).apply {
             action = ACTION_OPEN_QUICK
             putExtra(EXTRA_QUICK_TICKET, handoff.issue(quick))
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

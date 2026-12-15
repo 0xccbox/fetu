@@ -73,6 +73,17 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- Невидимый Flutter-хост быстрых действий: поднимает VPN без окна. -->
+        <activity
+            android:name=".QuickConnectActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/QuickActionTheme"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true" />
+
         <!-- Прозрачная точка входа быстрых действий (плитка, ярлыки, виджет, «Авто»). -->
         <activity
             android:name=".QuickActionActivity"

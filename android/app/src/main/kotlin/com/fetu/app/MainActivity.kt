@@ -24,7 +24,10 @@ import com.fetu.app.tunnel.singbox.SingBoxCore
 import com.fetu.app.tunnel.singbox.SingBoxEngineFactory
 
 /** Связывает Flutter Platform Channel с нативным VPN-сервисом sing-box. */
-class MainActivity : FlutterActivity() {
+open class MainActivity : FlutterActivity() {
+
+    /** Скрытый хост быстрого действия: окно не показывается на экране. */
+    internal open val silentQuickHost: Boolean get() = false
 
     private var channel: MethodChannel? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
@@ -69,6 +72,7 @@ class MainActivity : FlutterActivity() {
         val quick = QuickActions.consumeFrom(incoming)
         setIntent(Intent(Intent.ACTION_MAIN))
         super.onCreate(savedInstanceState)
+        if (silentQuickHost) hideSilentWindow()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setRecentsScreenshotEnabled(false)
         }
@@ -81,6 +85,15 @@ class MainActivity : FlutterActivity() {
         // The exported activity accepts links, but Flutter must not interpret caller extras.
         super.onNewIntent(Intent(Intent.ACTION_MAIN))
         deliverLaunch(intent, quick)
+    }
+
+    /** Делает окно скрытого хоста невидимым и не перехватывающим касания. */
+    private fun hideSilentWindow() {
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        val attrs = window.attributes
+        attrs.alpha = 0f
+        window.attributes = attrs
+        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
     }
 
     private fun deliverLaunch(incoming: Intent?, quick: String?) {

@@ -70,11 +70,26 @@ internal class ShellChannelHandler(
                 }
 
                 "finishQuickAction" -> {
-                    if (launchedByQuickAction) {
+                    val success = (call.arguments as? Map<*, *>)?.get("success") as? Boolean ?: true
+                    val silent = (activity as? MainActivity)?.silentQuickHost == true
+                    QuickActions.clearPendingConnect()
+                    var minimize = false
+                    var reveal = false
+                    if (success) {
+                        if (launchedByQuickAction) {
+                            launchedByQuickAction = false
+                            minimize = true
+                        }
+                    } else {
                         launchedByQuickAction = false
-                        activity.moveTaskToBack(true)
+                        QuickAccess.onStateChanged(activity)
+                        reveal = silent
                     }
                     result.success(null)
+                    if (minimize) {
+                        if (silent) activity.finishAndRemoveTask() else activity.moveTaskToBack(true)
+                    }
+                    if (reveal) revealMainUi()
                 }
 
                 "updateTunnelLive" -> {
@@ -139,6 +154,25 @@ internal class ShellChannelHandler(
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** При ошибке скрытого быстрого действия показывает обычный экран приложения. */
+    private fun revealMainUi() {
+        val intent = Intent(activity, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            )
+        }
+        try {
+            activity.startActivity(intent)
+        } catch (e: Exception) {
+            Log.w(TAG, "Quick action reveal failed: ${e.javaClass.simpleName}")
+        }
+        activity.finishAndRemoveTask()
     }
 
     /** Отключает обработчик (активность уничтожена). */

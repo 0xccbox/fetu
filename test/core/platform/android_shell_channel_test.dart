@@ -85,6 +85,14 @@ void main() {
     }
   });
 
+  test('передаёт итог быстрого действия нативно', () async {
+    final shell = AndroidShellChannel(channel: channel);
+    await shell.finishQuickAction(success: false);
+
+    expect(calls.single.method, 'finishQuickAction');
+    expect(calls.single.arguments, {'success': false});
+  });
+
   test('ошибка платформы не пробрасывается', () async {
     handler = (_) => throw PlatformException(code: 'X');
     final shell = AndroidShellChannel(channel: channel);

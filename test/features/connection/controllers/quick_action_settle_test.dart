@@ -95,13 +95,15 @@ class _AsyncStatusVpnChannel extends MockVpnMethodChannel {
 
 class _SpyShellChannel extends AndroidShellChannel {
   int finishCalls = 0;
+  bool? lastFinishSuccess;
 
   @override
   Future<String?> consumePendingQuickAction() async => null;
 
   @override
-  Future<void> finishQuickAction() async {
+  Future<void> finishQuickAction({bool success = true}) async {
     finishCalls++;
+    lastFinishSuccess = success;
   }
 }
 
@@ -184,7 +186,8 @@ void main() {
       await h.coordinator.handle(NotificationConstants.quickActionConnect);
 
       expect(h.home.connection.state, ConnectionState.error);
-      expect(h.shell.finishCalls, 0);
+      expect(h.shell.finishCalls, 1);
+      expect(h.shell.lastFinishSuccess, isFalse);
     });
 
     test('current находит активный узел по id после пересоздания UI', () async {
