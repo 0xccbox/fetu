@@ -2,6 +2,7 @@ package com.fetu.app
 
 import android.content.Context
 import android.os.UserManager
+import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
@@ -25,6 +26,10 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
     private val backup = File(file.path + ".bak")
     private val pending = File(file.path + ".new")
     private val atomicFile = AtomicFile(file)
+    private val usesBootMeta = fileName == VAULT_FILE
+    private val metaPrefs by lazy {
+        context.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
+    }
 
     /** Читает предыдущую запись, сохраняя её при временном отказе ОС или хранилища. */
     internal fun load(): VaultLoad = synchronized(vaultLock) {
@@ -94,6 +99,7 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
             atomicFile.finishWrite(output)
             // finishWrite has no result and may log a rename/delete failure without throwing.
             if (!file.isFile || pending.exists() || backup.exists()) throw IOException()
+            if (usesBootMeta) writeCurrentBootLocked()
             true
         } catch (e: Exception) {
             Log.w(TAG, "VAULT_SAVE_FAILED ${e.javaClass.simpleName}")
@@ -114,11 +120,42 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
     private fun clearLocked() {
         atomicFile.delete()
         removeLegacyTempLocked()
+        if (usesBootMeta && metaPrefs.getInt(KEY_BOOT_COUNT, -1) != -1) {
+            metaPrefs.edit().remove(KEY_BOOT_COUNT).commit()
+        }
         if (file.exists() || backup.exists() || pending.exists()) Log.w(TAG, "VAULT_CLEAR_FAILED")
     }
 
     /** Проверяет наличие завершённой записи, включая резервный файл старого Android. */
     fun isPresent(): Boolean = synchronized(vaultLock) { file.isFile || backup.isFile }
+
+    /** Номер загрузки устройства, при которой была сохранена запись (-1, если неизвестен). */
+    fun savedBootCount(): Int = synchronized(vaultLock) {
+        if (!usesBootMeta) return@synchronized -1
+        metaPrefs.getInt(KEY_BOOT_COUNT, -1)
+    }
+
+    /** Отмечает уже сохранённый конфиг как используемый в текущей загрузке (после восстановления). */
+    fun markCurrentBoot() = synchronized(vaultLock) {
+        if (usesBootMeta && isPresent()) writeCurrentBootLocked()
+    }
+
+    private fun writeCurrentBootLocked() {
+        val bootCount = currentBootCount()
+        if (bootCount < 0 || metaPrefs.getInt(KEY_BOOT_COUNT, -1) == bootCount) return
+        metaPrefs.edit().putInt(KEY_BOOT_COUNT, bootCount).commit()
+    }
+
+    /** Сохранена ли запись в текущей загрузке устройства (а не до перезагрузки). */
+    fun savedInCurrentBoot(context: Context): Boolean {
+        val saved = savedBootCount()
+        val current = currentBootCount(context)
+        return saved >= 0 && current >= 0 && saved == current
+    }
+
+    private fun currentBootCount(context: Context = this.context): Int = runCatching {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+    }.getOrDefault(-1)
 
     private fun isUserUnlocked(): Boolean = runCatching {
         context.getSystemService(UserManager::class.java)?.isUserUnlocked == true
@@ -143,6 +180,8 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
         private const val VAULT_FILE = "tunnel-config.bin"
         private const val STAGING_FILE = "tunnel-config.staged.bin"
         private const val VAULT_KEY_ALIAS = "fetu_tunnel_config_key"
+        private const val META_PREFS = "fetu_vault_meta"
+        private const val KEY_BOOT_COUNT = "boot_count"
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_LENGTH = 12

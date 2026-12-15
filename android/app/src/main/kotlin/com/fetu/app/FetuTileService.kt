@@ -18,6 +18,12 @@ import androidx.annotation.RequiresApi
 @RequiresApi(Build.VERSION_CODES.N)
 class FetuTileService : TileService() {
 
+    /** Плитка сейчас слушает панель быстрых настроек. */
+    private var listening = false
+
+    /** Нажатие до готовности панели: запускаем, как только придёт onStartListening. */
+    private var pendingAction: String? = null
+
     override fun onTileAdded() {
         super.onTileAdded()
         markTileAdded(this, true)
@@ -25,23 +31,41 @@ class FetuTileService : TileService() {
 
     override fun onTileRemoved() {
         super.onTileRemoved()
+        pendingAction = null
         markTileAdded(this, false)
     }
 
     override fun onStartListening() {
         super.onStartListening()
+        listening = true
         markTileAdded(this, true)
+        pendingAction?.let { action ->
+            pendingAction = null
+            openAction(action)
+        }
         refreshTile()
+    }
+
+    override fun onStopListening() {
+        listening = false
+        super.onStopListening()
     }
 
     override fun onClick() {
         super.onClick()
         val active = QuickActions.isTunnelOn()
         if (active && !FetuVpnService.isSystemLockdownActive(this)) {
+            pendingAction = null
             QuickActions.stopTunnel(this)
             refreshTile()
         } else {
-            openAction(if (active) QuickActions.ACTION_DISCONNECT else QuickActions.ACTION_CONNECT)
+            val action = if (active) QuickActions.ACTION_DISCONNECT else QuickActions.ACTION_CONNECT
+            if (listening) {
+                openAction(action)
+            } else {
+                // На холодном старте SystemUI может вызвать onClick до onStartListening.
+                pendingAction = action
+            }
         }
     }
 

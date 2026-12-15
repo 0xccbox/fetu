@@ -10,7 +10,17 @@ import android.util.Log
 class TunnelBootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (!shouldStartServiceOnBoot(intent.action) { TunnelConfigVault(context).isPresent() }) return
+        val vault = TunnelConfigVault(context)
+        val hasConfig = { vault.isPresent() }
+        val savedInCurrentBoot = { vault.savedInCurrentBoot(context) }
+        // После force-stop Android может повторно прислать BOOT_COMPLETED в той же
+        // загрузке; конфиг, сохранённый в текущей загрузке, не повод включать VPN
+        // (и не должен всплыть при следующей перезагрузке).
+        if (isDelayedBootReplay(intent.action, hasConfig, savedInCurrentBoot)) {
+            vault.clear()
+            return
+        }
+        if (!shouldStartServiceOnBoot(intent.action, hasConfig, savedInCurrentBoot)) return
         val serviceIntent = Intent(context, FetuVpnService::class.java).apply {
             action = FetuVpnService.ACTION_RESTART
         }
@@ -31,7 +41,22 @@ class TunnelBootReceiver : BroadcastReceiver() {
     internal companion object {
         private const val TAG = "TunnelBootReceiver"
 
-        internal fun shouldStartServiceOnBoot(action: String?, hasPersistedConfig: () -> Boolean): Boolean =
-            action == Intent.ACTION_BOOT_COMPLETED && hasPersistedConfig()
+        internal fun shouldStartServiceOnBoot(
+            action: String?,
+            savedInCurrentBoot: () -> Boolean = { false },
+            hasPersistedConfig: () -> Boolean,
+        ): Boolean =
+            action == Intent.ACTION_BOOT_COMPLETED &&
+                hasPersistedConfig() &&
+                !savedInCurrentBoot()
+
+        internal fun isDelayedBootReplay(
+            action: String?,
+            hasPersistedConfig: () -> Boolean,
+            savedInCurrentBoot: () -> Boolean,
+        ): Boolean =
+            action == Intent.ACTION_BOOT_COMPLETED &&
+                hasPersistedConfig() &&
+                savedInCurrentBoot()
     }
 }

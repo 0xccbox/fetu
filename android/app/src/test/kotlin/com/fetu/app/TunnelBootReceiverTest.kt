@@ -15,4 +15,36 @@ class TunnelBootReceiverTest {
         })
         assertFalse(TunnelBootReceiver.shouldStartServiceOnBoot(null) { error("Unexpected broadcast") })
     }
+
+    @Test
+    fun skipsDelayedBootReplayForVaultSavedInCurrentBoot() {
+        assertFalse(
+            TunnelBootReceiver.shouldStartServiceOnBoot(
+                Intent.ACTION_BOOT_COMPLETED,
+                hasPersistedConfig = { true },
+                savedInCurrentBoot = { true },
+            ),
+        )
+        assertTrue(
+            TunnelBootReceiver.shouldStartServiceOnBoot(
+                Intent.ACTION_BOOT_COMPLETED,
+                hasPersistedConfig = { true },
+                savedInCurrentBoot = { false },
+            ),
+        )
+        assertTrue(
+            TunnelBootReceiver.isDelayedBootReplay(
+                Intent.ACTION_BOOT_COMPLETED,
+                hasPersistedConfig = { true },
+                savedInCurrentBoot = { true },
+            ),
+        )
+        assertFalse(
+            TunnelBootReceiver.isDelayedBootReplay(
+                Intent.ACTION_BOOT_COMPLETED,
+                hasPersistedConfig = { true },
+                savedInCurrentBoot = { false },
+            ),
+        )
+    }
 }

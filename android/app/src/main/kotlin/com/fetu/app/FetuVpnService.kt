@@ -461,7 +461,11 @@ class FetuVpnService : VpnService() {
                 return false
             }
             lastGoodConfig = configJson
-            if (persist) persistConfigLocked(configJson)
+            if (persist) {
+                persistConfigLocked(configJson)
+            } else {
+                vault()?.markCurrentBoot()
+            }
 
             connectedAtElapsedMs = SystemClock.elapsedRealtime()
             updateStatus("connected")
