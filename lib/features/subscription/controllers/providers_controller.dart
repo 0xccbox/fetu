@@ -53,6 +53,23 @@ class ProvidersController extends ChangeNotifier {
   SubscriptionAutoUpdateInterval _autoUpdatePreference =
       SubscriptionAutoUpdateInterval.auto;
   List<SubscriptionController>? _allCache;
+  Future<void>? _initialLoad;
+  bool _initialized = false;
+
+  /// Завершение первичной загрузки основного и дополнительных провайдеров.
+  ///
+  /// Старт приложения не ждёт защищённое хранилище; координаторы, которым
+  /// нужен готовый список (автоподключение), ждут этот Future.
+  Future<void> get ready async {
+    final pending = _initialLoad;
+    await Future.wait<void>([
+      primary.ready,
+      if (pending != null) pending,
+    ]);
+  }
+
+  /// Первичная загрузка дополнительных провайдеров завершилась.
+  bool get isInitialized => _initialized;
 
   /// Дополнительные провайдеры в порядке добавления.
   List<SubscriptionController> get extras => List.unmodifiable(_extras);
@@ -93,7 +110,13 @@ class ProvidersController extends ChangeNotifier {
   }
 
   /// Читает сохранённые дополнительные записи.
-  Future<void> initialize() async {
+  Future<void> initialize() {
+    final load = _initialize().whenComplete(() => _initialized = true);
+    _initialLoad ??= load;
+    return load;
+  }
+
+  Future<void> _initialize() async {
     final storage = _storage;
     if (storage == null) return;
     final String? raw;

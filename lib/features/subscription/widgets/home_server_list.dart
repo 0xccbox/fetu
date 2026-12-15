@@ -290,7 +290,7 @@ class HomeServerList extends StatelessWidget {
               ],
             ),
           ),
-          if (nodes.isEmpty)
+          if (nodes.isEmpty && !(bareEmpty && loading))
             SliverToBoxAdapter(
               child: restoreFailed
                   ? ServersEmptyState(
@@ -328,7 +328,7 @@ class HomeServerList extends StatelessWidget {
                                 ),
                         ),
             )
-          else ...[
+          else if (nodes.isNotEmpty) ...[
             Builder(
               builder: (context) {
                 final displayNames = serverDisplayNamesIn(nodes);

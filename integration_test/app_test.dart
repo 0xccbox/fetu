@@ -2,13 +2,18 @@
 import 'dart:ui' as ui;
 
 import 'package:fetu/app.dart';
+import 'package:fetu/core/constants/subscription_constants.dart';
+import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
+import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/secure_subscription_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
+import 'package:fetu/features/connection/screens/home_screen.dart';
 import 'package:fetu/features/connection/widgets/connection_status_panel.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/ui_experience_mode.dart';
+import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
 import 'package:flutter/material.dart';
@@ -74,18 +79,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Серверы'), findsOneWidget);
-    await tester.tap(find.text('Нет доступных серверов').hitTestable());
-    await tester.pumpAndSettle();
+    // Пустой экран сразу показывает встроенную форму добавления подписки.
+    expect(find.text('Добавьте первую подписку'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
-    await tester.tapAt(const Offset(12, 12));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
     await _capture(frame, 'home-empty');
 
-    await tester.tap(find.text('Нет доступных серверов').hitTestable());
-    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), _fixtureUrl);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Загрузить'));
     await tester.pumpAndSettle();
     expect(services<SubscriptionController>().nodes, hasLength(5));
@@ -130,6 +130,64 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Android: окно показывается сразу, сохранённая подписка догружается в фоне',
+    (tester) async {
+      await GetIt.instance.reset();
+      // Сохраняем подписку в реальное защищённое хранилище (как после прошлого запуска).
+      final hive = HiveStorage();
+      await hive.init();
+      final secure = SerializedSecureStorage(
+        const FlutterSecureStorage(
+          aOptions: AndroidOptions(encryptedSharedPreferences: true),
+        ),
+      );
+      final seedStorage = SecureSubscriptionStorage(
+        secure: secure,
+        legacy: hive,
+        compactLegacy: hive.compact,
+      );
+      final savedFixture = {
+        ...minimalSubscription(
+          nodes: [_node('berlin', 'Berlin-01', 'DE', 'Берлин')],
+        ),
+        'name': 'Saved Provider',
+      };
+      final seed = SubscriptionController(
+        storage: seedStorage,
+        fetcher: (_) async => asJson(savedFixture),
+      );
+      await seed.addFromRaw(asJson(savedFixture));
+      seed.dispose();
+      await hive.close();
+
+      // Реальная сборка DI, как в main(): старт не ждёт чтения подписки.
+      await setupDependencies();
+      final services = GetIt.instance;
+      addTearDown(() async {
+        await services.reset(dispose: true);
+        final cleanup = HiveStorage();
+        await cleanup.init();
+        await cleanup.clear();
+        await cleanup.close();
+        await secure.delete(key: SubscriptionConstants.storageKey);
+        await secure.delete(key: SubscriptionConstants.extraIndexKey);
+      });
+      await services<SettingsController>().setMode(UiExperienceMode.simple);
+      final providers = services<ProvidersController>();
+
+      await tester.pumpWidget(const FetuApp());
+      await tester.pump();
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      await providers.ready;
+      await tester.pumpAndSettle();
+      expect(find.text('Berlin-01'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    skip: !Platform.isAndroid,
+  );
 }
 
 Future<void> _capture(GlobalKey frame, String name) async {

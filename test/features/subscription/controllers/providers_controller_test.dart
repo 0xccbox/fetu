@@ -1,4 +1,6 @@
-﻿import 'package:fetu/features/settings/models/subscription_auto_update_interval.dart';
+import 'dart:async';
+
+import 'package:fetu/features/settings/models/subscription_auto_update_interval.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/models/subscription_error.dart';
@@ -6,6 +8,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/subscription_fixtures.dart';
 import '../../../helpers/test_storage.dart';
+
+class _DelayedReadStorage extends TestStorage {
+  Completer<void>? gate;
+
+  @override
+  Future<String?> read({required String key}) async {
+    final pending = gate;
+    if (pending != null) await pending.future;
+    return super.read(key: key);
+  }
+}
 
 const _urlA = 'https://a.example/sub';
 const _urlB = 'https://b.example/sub';
@@ -81,6 +94,51 @@ void main() {
     await restored.primary.initialize();
     await restored.initialize();
 
+    expect(restored.primary.subscription?.name, 'Provider A');
+    expect(restored.extras.single.subscription?.name, 'Provider B');
+  });
+
+  test('ready ждёт фоновую загрузку основного и дополнительных', () async {
+    final delayed = _DelayedReadStorage();
+    SubscriptionController buildDelayed([String? key]) =>
+        SubscriptionController(
+          storage: delayed,
+          fetcher: (url) async => responses[url] ?? 'broken',
+          enableAutoUpdate: true,
+          storageKey: key ?? 'subscription.active.v1',
+        );
+    final first = ProvidersController(
+      primary: buildDelayed(),
+      storage: delayed,
+      createExtra: buildDelayed,
+      clock: () => DateTime.fromMicrosecondsSinceEpoch(++tick),
+    );
+    await first.addFromUrl(_urlA);
+    await first.addFromUrl(_urlB);
+    first.dispose();
+
+    final restored = ProvidersController(
+      primary: buildDelayed(),
+      storage: delayed,
+      createExtra: buildDelayed,
+    );
+    addTearDown(restored.dispose);
+    delayed.gate = Completer<void>();
+    final loading = Future.wait<void>([
+      restored.primary.initialize(),
+      restored.initialize(),
+    ]);
+    var readyCompleted = false;
+    unawaited(restored.ready.then((_) => readyCompleted = true));
+    await Future<void>.delayed(Duration.zero);
+    expect(readyCompleted, isFalse);
+    expect(restored.primary.isLoading, isTrue);
+
+    delayed.gate!.complete();
+    await loading;
+    await restored.ready;
+    expect(readyCompleted, isTrue);
+    expect(restored.primary.isInitialized, isTrue);
     expect(restored.primary.subscription?.name, 'Provider A');
     expect(restored.extras.single.subscription?.name, 'Provider B');
   });

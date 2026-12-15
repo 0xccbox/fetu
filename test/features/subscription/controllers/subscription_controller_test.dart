@@ -29,6 +29,37 @@ void main() {
   });
 
   group('SubscriptionController', () {
+    test('initialize запускает загрузку сразу, ready ждёт завершения',
+        () async {
+      fetchedResponse = asJson(minimalSubscription());
+      final first = controller();
+      await first.addFromUrl('https://provider/sub');
+      first.dispose();
+
+      final second = controller();
+      addTearDown(second.dispose);
+      final loading = second.initialize();
+      expect(second.isLoading, isTrue);
+      expect(second.isInitialized, isFalse);
+
+      await second.ready;
+      await loading;
+      expect(second.isInitialized, isTrue);
+      expect(second.isLoading, isFalse);
+      expect(second.subscription?.name, 'Test VPN');
+
+      // Повторный вызов — реальная попытка перечитать запись (например, retry).
+      fetchedResponse = asJson({
+        ...minimalSubscription(),
+        'name': 'Reloaded VPN',
+      });
+      final other = controller();
+      await other.addFromRaw(fetchedResponse);
+      other.dispose();
+      await second.initialize();
+      expect(second.subscription?.name, 'Reloaded VPN');
+    });
+
     test('initialize без записи — пустое состояние', () async {
       final controller_ = controller();
       await controller_.initialize();

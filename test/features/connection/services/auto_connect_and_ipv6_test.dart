@@ -32,6 +32,17 @@ import '../../../helpers/subscription_fixtures.dart';
 import '../../../helpers/test_storage.dart';
 import '../../../mocks/mock_vpn_method_channel.dart';
 
+class _DelayedReadStorage extends TestStorage {
+  Completer<void>? gate;
+
+  @override
+  Future<String?> read({required String key}) async {
+    final pending = gate;
+    if (pending != null) await pending.future;
+    return super.read(key: key);
+  }
+}
+
 class _DelayedNativeChannel extends MockVpnMethodChannel {
   _DelayedNativeChannel(this._statusCompleter);
 
@@ -383,6 +394,80 @@ void main() {
       await future;
 
       expect(channel.connectCalls, 0);
+      expect(connection.state, vpn.ConnectionState.connected);
+    });
+
+    test('auto-connect ждёт фоновую загрузку сохранённой подписки', () async {
+      final storage = _DelayedReadStorage();
+      final settings = SettingsController(
+        service: SettingsService(storage: storage),
+      );
+      await settings.initialize();
+      await settings.setAutoConnectOnLaunch(true);
+
+      final seed = SubscriptionController(
+        storage: storage,
+        fetcher: (_) async => asJson(minimalSubscription()),
+      );
+      await seed.addFromRaw(asJson(minimalSubscription()));
+      seed.dispose();
+
+      final vpnService = VpnConnectionService(mode: VpnServiceMode.mock);
+      final connection = ConnectionController(vpnService);
+      final subCtrl = SubscriptionController(
+        storage: storage,
+        fetcher: (_) async => asJson(minimalSubscription()),
+      );
+      final providers = ProvidersController(
+        primary: subCtrl,
+        storage: storage,
+        createExtra: (_) => SubscriptionController(storage: storage),
+      );
+      final ping = PingService(
+        tcpProbe: (_, __, ___) async => const Duration(milliseconds: 25),
+      );
+      final memory = NetworkProfileMemory(storage: storage);
+      final roaming =
+          NetworkRoamingController(memory: memory, storage: storage);
+      final servers = ServerListController(
+        pingService: ping,
+        scorer: SmartNodeScorer(pingService: ping, networkMemory: memory),
+        networkMemory: memory,
+        roamingController: roaming,
+        subscriptionProvider: () => subCtrl.subscription,
+      );
+      final prefs = NodeProtocolPreferenceController(storage: storage);
+      final coordinator = AutoConnectCoordinator(
+        connection: connection,
+        providers: providers,
+        servers: servers,
+        protocolPreferences: prefs,
+        roaming: roaming,
+        settings: settings,
+      );
+
+      addTearDown(() {
+        connection.dispose();
+        vpnService.dispose();
+        servers.dispose();
+        roaming.dispose();
+        settings.dispose();
+        subCtrl.dispose();
+        providers.dispose();
+      });
+
+      storage.gate = Completer<void>();
+      final loading = Future.wait<void>([
+        subCtrl.initialize(),
+        providers.initialize(),
+      ]);
+      final future = coordinator.runOnLaunchIfNeeded();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(connection.state, vpn.ConnectionState.disconnected);
+
+      storage.gate!.complete();
+      await loading;
+      await future;
       expect(connection.state, vpn.ConnectionState.connected);
     });
   });

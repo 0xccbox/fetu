@@ -229,7 +229,8 @@ Future<void> setupDependencies() async {
   ]);
 
   // 7. Подписки и дополнительные провайдеры (modules/subscription_module).
-  await registerSubscriptionServices(
+  //    Чтение сохранённой подписки стартует в фоне: окно показывается сразу.
+  registerSubscriptionServices(
     secureStorage: secureStorage,
     hiveStorage: hiveStorage,
     splitTunnelController: splitTunnelController,

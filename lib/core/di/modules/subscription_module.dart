@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
+import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/network/device_identity.dart';
 import 'package:fetu/core/platform/deep_link_channel.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
@@ -17,17 +18,18 @@ import 'package:fetu/features/subscription/controllers/subscription_routing.dart
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
 import 'package:fetu/features/subscription/services/ruleset_sync_service.dart';
 import 'package:fetu/features/subscription/services/subscription_fetcher.dart';
+import 'package:flutter/foundation.dart';
 
 /// Регистрирует подписки: основной и дополнительные провайдеры и связь
 /// их списков маршрутизации с [SplitTunnelController].
 ///
 /// [secureStorage] и [hiveStorage] — хранилища записей подписок;
 /// [splitTunnelController] получает списки активного провайдера.
-Future<void> registerSubscriptionServices({
+void registerSubscriptionServices({
   required SerializedSecureStorage secureStorage,
   required HiveStorage hiveStorage,
   required SplitTunnelController splitTunnelController,
-}) async {
+}) {
   // 7. Регистрируем контроллер подписок (ФАЗА 9) и автообновление.
   //    Загрузчик по умолчанию — общий HTTP-пул (правило 3) и передаёт
   //    анонимный ID установки (HWID): панели с лимитом устройств без него
@@ -100,10 +102,6 @@ Future<void> registerSubscriptionServices({
       return self;
     },
   );
-  await Future.wait<void>([
-    subscriptionController.initialize(),
-    providersController.initialize(),
-  ]);
   providersController.applyAutoUpdatePreference(
     settingsController.subscriptionAutoUpdate,
   );
@@ -128,8 +126,12 @@ Future<void> registerSubscriptionServices({
     ProviderRouting.syncPacks(active, splitTunnelController);
 
     // Если закреплённый провайдер удалён/истёк, сбрасываем orphaned выбор в Авто.
+    // Пока провайдеры ещё грузятся в фоне, список неполный — выбор не трогаем.
     final selectedId = splitTunnelController.selectedProviderId;
-    if (selectedId != null &&
+    final providersLoaded = providersController.isInitialized &&
+        providersController.all.every((p) => p.isInitialized);
+    if (providersLoaded &&
+        selectedId != null &&
         !splitTunnelController.providerProfiles
             .any((p) => p.id == selectedId)) {
       unawaited(splitTunnelController.clearMissingSelectedProvider());
@@ -198,4 +200,28 @@ Future<void> registerSubscriptionServices({
   // Любое изменение любого провайдера (обновление, добавление, удаление).
   providersController
       .addListener(() => syncProviderRouting(ProviderRouting.lastNode));
+
+  // Тяжёлое чтение защищённого хранилища и разбор сохранённой подписки идут
+  // после показа окна: первый кадр не ждёт Keystore и isolate.
+  unawaited(
+    _loadProvidersInBackground(subscriptionController, providersController),
+  );
+}
+
+/// Запускает первичную загрузку подписок в фоне и не теряет ошибки.
+Future<void> _loadProvidersInBackground(
+  SubscriptionController primary,
+  ProvidersController providers,
+) async {
+  try {
+    await Future.wait<void>([
+      primary.initialize(),
+      providers.initialize(),
+    ]);
+  } on Object catch (error) {
+    CoreEventLog.instance.recordInitFailure('subscriptions', error);
+    if (kDebugMode) {
+      debugPrint('[DI] subscriptions init failed: ${error.runtimeType}');
+    }
+  }
 }

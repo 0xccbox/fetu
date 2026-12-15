@@ -27,6 +27,8 @@ import 'subscription_routing.dart';
 
 export '../services/ruleset_sync_service.dart' show RuleSetFileWriter;
 
+part 'subscription_controller_lifecycle.dart';
+
 /// Инъектируемый HTTP-загрузчик подписки (для тестов).
 typedef SubscriptionFetcher = Future<String> Function(String url);
 
@@ -102,11 +104,15 @@ class SubscriptionController extends ChangeNotifier {
   bool _sessionOnly = false;
   int _generation = 0;
   int _ruleSetGeneration = 0;
+  Future<void>? _initialLoad;
+  bool _initialized = false;
   String? _errorMessage;
   SubscriptionError? _errorCode;
   ({bool inProgress, SubscriptionError? error})? _refreshStatus;
   Timer? _refreshStatusTimer;
   RuleSetSyncOutcome _ruleSets = RuleSetSyncOutcome.empty;
+
+  void _notify() => notifyListeners();
 
   /// Ключ записи этой подписки в хранилище.
   String get storageKey => _storageKey;
@@ -186,6 +192,23 @@ class SubscriptionController extends ChangeNotifier {
   List<SubscriptionNode> get nodes =>
       _subscription?.selectableNodes ?? const <SubscriptionNode>[];
 
+  /// Завершение первичной загрузки сохранённой подписки.
+  ///
+  /// Пока запись читается из защищённого хранилища и разбирается в фоне,
+  /// экран уже показан; автоподключение и быстрые действия ждут этот Future.
+  Future<void> get ready => _initialLoad ?? Future<void>.value();
+
+  /// Первичная загрузка подписки из хранилища уже завершилась.
+  bool get isInitialized => _initialized;
+
+  /// Загружает сохранённую подписку (повторный вызов — попытка после сбоя).
+  Future<void> initialize() {
+    final load =
+        _initializeSubscription(this).whenComplete(() => _initialized = true);
+    _initialLoad ??= load;
+    return load;
+  }
+
   /// Активные локальные `.srs`-наборы текущей подписки.
   List<LocalRuleSetRef> get activeRuleSets => _ruleSets.ruleSets;
 
@@ -194,69 +217,6 @@ class SubscriptionController extends ChangeNotifier {
 
   /// Есть ли `.srs`-наборы, которые не удалось скачать (кандидаты на докачку через VPN).
   bool get hasPendingRuleSetRetries => _ruleSets.hasPendingRetries;
-
-  /// Загружает сохранённую подписку из хранилища.
-  Future<void> initialize() async {
-    final storage = _storage;
-    if (storage == null || _isLoading) return;
-    _isLoading = true;
-    _refreshStatusTimer?.cancel();
-    _refreshStatus = null;
-    notifyListeners();
-    var loadedFromStorage = false;
-    try {
-      final String? raw;
-      try {
-        raw = await storage.read(key: _storageKey);
-      } catch (_) {
-        _restoreFailed = true;
-        _errorMessage = 'Не удалось прочитать подписку';
-        _errorCode = SubscriptionError.loadFailed;
-        return;
-      }
-      _restoreFailed = false;
-      _errorMessage = null;
-      _errorCode = null;
-      final record = SubscriptionStorageCodec.decodeRecord(raw);
-      if (record == null) return;
-
-      _subscriptionUrl = record.url;
-      _fallbackUrls = record.fallbackUrls;
-      final parsed = SubscriptionLoadPipeline.applyPanelHeaders(
-        await SubscriptionParser.parse(record.raw),
-        record.panelHeaders,
-      );
-      _applyLoadedSubscription(
-        parsed,
-        subscriptionUrl: record.url,
-        fallbackUrls: SubscriptionStorageCodec.sanitizeUrls(
-          [...record.fallbackUrls, ...?parsed.update?.fallbackUrls],
-          subscriptionUrl: record.url,
-        ),
-        lastUpdatedAt: record.lastUpdatedAt,
-        headerIntervalSeconds: record.headerIntervalSeconds,
-        sessionOnly: false,
-      );
-      loadedFromStorage = true;
-    } on SubscriptionParseException catch (e) {
-      _errorMessage = e.message;
-      _errorCode = SubscriptionStorageCodec.mapParseError(e.kind);
-      _savedSubscriptionExpired = e.kind == SubscriptionParseErrorKind.expired;
-    } catch (e) {
-      _errorMessage = 'Сохранённая подписка повреждена';
-      _errorCode = SubscriptionError.broken;
-      if (kDebugMode) {
-        debugPrint('[SubscriptionController] broken record: ${e.runtimeType}');
-      }
-      await SubscriptionStorageCodec.deleteSafe(_storage, key: _storageKey);
-    } finally {
-      _isLoading = false;
-      if (loadedFromStorage) {
-        _configureUpdater();
-      }
-      notifyListeners();
-    }
-  }
 
   /// Добавляет подписку по URL (`https://`).
   Future<void> addFromUrl(String url) => _addFromUrl(url, persist: true);

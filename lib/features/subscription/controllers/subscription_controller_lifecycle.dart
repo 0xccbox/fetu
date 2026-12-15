@@ -1,0 +1,73 @@
+part of 'subscription_controller.dart';
+
+/// Первичная загрузка сохранённой подписки из хранилища (тело [initialize]).
+///
+/// Вынесена из [SubscriptionController] отдельным файлом (лимит строк SRP):
+/// загрузка идёт в фоне после первого кадра и не блокирует показ окна.
+Future<void> _initializeSubscription(SubscriptionController controller) async {
+  final storage = controller._storage;
+  if (storage == null || controller._isLoading) return;
+  controller._isLoading = true;
+  controller._refreshStatusTimer?.cancel();
+  controller._refreshStatus = null;
+  controller._notify();
+  var loadedFromStorage = false;
+  try {
+    final String? raw;
+    try {
+      raw = await storage.read(key: controller._storageKey);
+    } catch (_) {
+      controller._restoreFailed = true;
+      controller._errorMessage = 'Не удалось прочитать подписку';
+      controller._errorCode = SubscriptionError.loadFailed;
+      return;
+    }
+    controller._restoreFailed = false;
+    controller._errorMessage = null;
+    controller._errorCode = null;
+    final record = SubscriptionStorageCodec.decodeRecord(raw);
+    if (record == null) return;
+
+    controller._subscriptionUrl = record.url;
+    controller._fallbackUrls = record.fallbackUrls;
+    final detailed = await SubscriptionParser.parseDetailed(record.raw);
+    final parsed = SubscriptionLoadPipeline.applyPanelHeaders(
+      detailed.subscription,
+      record.panelHeaders,
+      preExtractedBodyHeaders: detailed.bodyHeaders,
+    );
+    controller._applyLoadedSubscription(
+      parsed,
+      subscriptionUrl: record.url,
+      fallbackUrls: SubscriptionStorageCodec.sanitizeUrls(
+        [...record.fallbackUrls, ...?parsed.update?.fallbackUrls],
+        subscriptionUrl: record.url,
+      ),
+      lastUpdatedAt: record.lastUpdatedAt,
+      headerIntervalSeconds: record.headerIntervalSeconds,
+      sessionOnly: false,
+    );
+    loadedFromStorage = true;
+  } on SubscriptionParseException catch (e) {
+    controller._errorMessage = e.message;
+    controller._errorCode = SubscriptionStorageCodec.mapParseError(e.kind);
+    controller._savedSubscriptionExpired =
+        e.kind == SubscriptionParseErrorKind.expired;
+  } catch (e) {
+    controller._errorMessage = 'Сохранённая подписка повреждена';
+    controller._errorCode = SubscriptionError.broken;
+    if (kDebugMode) {
+      debugPrint('[SubscriptionController] broken record: ${e.runtimeType}');
+    }
+    await SubscriptionStorageCodec.deleteSafe(
+      controller._storage,
+      key: controller._storageKey,
+    );
+  } finally {
+    controller._isLoading = false;
+    if (loadedFromStorage) {
+      controller._configureUpdater();
+    }
+    controller._notify();
+  }
+}

@@ -70,6 +70,9 @@ class AutoConnectCoordinator {
     if (_inFlight || _canStart?.call() == false) return;
     _inFlight = true;
     try {
+      // Сохранённая подписка догружается уже после первого кадра: без ожидания
+      // автоподключение увидело бы пустой список серверов и не сработало.
+      await _providers.ready;
       await _connection.ensureInitialStateSynced();
       if (_isTunnelBusyOrActive()) return;
       final target = _pickDefaultNode();
