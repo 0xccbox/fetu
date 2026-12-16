@@ -1,0 +1,2 @@
+Fetu 1.4.4
+• Fixed release publishing for Android and Windows

@@ -14,6 +14,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Версии, для которых владелец разрешил выпускать Windows-сборку без
+  # подписи. Единый список для сборки и публикации, чтобы они не разошлись.
+  UNSIGNED_WINDOWS_TAGS: "v1.1.2 v1.1.3 v1.3.0 v1.4.0 v1.4.1 v1.4.2 v1.4.3 v1.4.4"
+
 jobs:
   build_android:
     name: Build Signed Android APK and AAB
@@ -213,7 +218,7 @@ jobs:
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
           # The owner approved unsigned Windows builds for these exact versions.
-          if ($env:RELEASE_TAG -ceq 'v1.1.2' -or $env:RELEASE_TAG -ceq 'v1.1.3' -or $env:RELEASE_TAG -ceq 'v1.3.0' -or $env:RELEASE_TAG -ceq 'v1.4.0' -or $env:RELEASE_TAG -ceq 'v1.4.1' -or $env:RELEASE_TAG -ceq 'v1.4.2' -or $env:RELEASE_TAG -ceq 'v1.4.3') {
+          if (($env:UNSIGNED_WINDOWS_TAGS -split '\s+') -ccontains $env:RELEASE_TAG) {
             'required=false' >> $env:GITHUB_OUTPUT
           } else {
             if ($env:WINDOWS_SIGNING_CERT_SHA256 -cnotmatch '\A[0-9A-Fa-f]{64}\z') {
@@ -348,7 +353,10 @@ jobs:
           case "$WINDOWS_SIGNING_STATUS" in
             signed) WINDOWS_SIGNING_NOTE='Цифровая подпись Authenticode проверена для приложения, службы, установщика и программы удаления.' ;;
             unsigned)
-              [[ "$TAG" == v1.1.2 || "$TAG" == v1.1.3 || "$TAG" == v1.3.0 || "$TAG" == v1.4.0 || "$TAG" == v1.4.1 || "$TAG" == v1.4.2 ]] || { echo '::error::Unsigned Windows assets are allowed only for v1.1.2, v1.1.3, v1.3.0, v1.4.0, v1.4.1, and v1.4.2.'; exit 1; }
+              case " $UNSIGNED_WINDOWS_TAGS " in
+                *" $TAG "*) ;;
+                *) echo "::error::Unsigned Windows assets are allowed only for: ${UNSIGNED_WINDOWS_TAGS}."; exit 1 ;;
+              esac
               WINDOWS_SIGNING_NOTE='Файлы Fetu для Windows выпущены без цифровой подписи Authenticode. Windows может предупредить о неизвестном издателе.'
               ;;
             *) echo '::error::Missing Windows signing status.'; exit 1 ;;
