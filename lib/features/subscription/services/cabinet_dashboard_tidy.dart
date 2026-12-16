@@ -63,10 +63,12 @@ abstract final class CabinetDashboardTidy {
     };
     final messages = [
       for (final message in dashboard.messages)
-        message.action != null &&
-                coveredSites.contains(_siteKey(message.action!.url))
-            ? _withoutAction(message)
-            : message,
+        _cleanedMessage(
+          message.action != null &&
+                  coveredSites.contains(_siteKey(message.action!.url))
+              ? _withoutAction(message)
+              : message,
+        ),
     ];
 
     return CabinetDashboard(
@@ -203,6 +205,21 @@ abstract final class CabinetDashboardTidy {
         placements: m.placements,
         dismissible: m.dismissible,
         expiresAt: m.expiresAt,
+      );
+
+  /// Убирает из текста сообщения техническую сводку профиля панели.
+  ///
+  /// Старые сохранённые подписки могли получить её до чистки при импорте,
+  /// поэтому чистим и при показе.
+  static CabinetMessage _cleanedMessage(CabinetMessage m) => CabinetMessage(
+        id: m.id,
+        title: m.title,
+        text: m.text?.withoutAccountMetaLines(),
+        tone: m.tone,
+        placements: m.placements,
+        dismissible: m.dismissible,
+        expiresAt: m.expiresAt,
+        action: m.action,
       );
 
   /// Страница: хост + путь без завершающих слэшей.

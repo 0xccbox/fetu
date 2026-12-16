@@ -3,6 +3,8 @@
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/models/provider_routing_profile.dart';
+import 'package:fetu/features/split_tunnel/services/regional_pack_catalog.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,8 +72,10 @@ void main() {
     final nodeB =
         providers.extras.single.subscription!.nodes.single.toServerNode();
 
-    // Авто-режим: при подключении к B активен Beta.
+    // Авто-режим: при подключении к B активен Beta и его списки.
     expect(ProviderRouting.resolve(nodeB), same(providers.extras.single));
+    ProviderRouting.syncPacks(ProviderRouting.resolve(nodeB), split);
+    expect(split.providerPacks.single.title, 'Список Beta');
 
     // Вручную закрепляем Alpha: даже при узле B возвращается Alpha.
     await split.setSelectedProviderId(providers.primary.storageKey);
@@ -85,6 +89,7 @@ void main() {
     expect(split.providerProfiles[0].isActiveForRouting, isTrue);
     expect(split.providerProfiles[1].name, 'Beta');
     expect(split.providerProfiles[1].isConnectedOwner, isTrue);
+    expect(split.providerPacks.single.title, 'Список Alpha');
 
     // Даже при закреплённом Alpha владелец узла B по-прежнему Beta.
     expect(ProviderRouting.ownerOf(nodeB), same(providers.extras.single));
@@ -94,10 +99,40 @@ void main() {
     await split.setSelectedProviderId(null);
     expect(ProviderRouting.resolve(nodeB), same(providers.extras.single));
     expect(ProviderRouting.resolve(nodeA), same(providers.primary));
+    ProviderRouting.syncPacks(ProviderRouting.resolve(nodeB), split);
+    expect(split.providerPacks.single.title, 'Список Beta');
 
     // Удаление/сброс осиротевшего selectedProviderId возвращает Авто.
     await split.setSelectedProviderId('deleted_provider_key');
     await split.clearMissingSelectedProvider();
     expect(split.selectedProviderId, isNull);
+  });
+
+  test('провайдер без своих списков оставляет готовые списки Fetu', () {
+    final split = SplitTunnelController(
+      storage: TestStorage(),
+      initialRegionCode: 'RU',
+    );
+    addTearDown(split.dispose);
+
+    split.syncProviderState(
+      providerPacks: const [],
+      providerName: 'Пустой',
+      providerProfiles: const [
+        ProviderRoutingProfile(
+          id: 'empty',
+          name: 'Пустой',
+          isPrimary: true,
+          isActiveForRouting: true,
+        ),
+      ],
+    );
+
+    final ruPack = RegionalPackCatalog.regionalPackFor('RU')!;
+    expect(
+      split.activePacks.any((pack) => pack.id == ruPack.id),
+      isTrue,
+      reason: 'если у провайдера нет правил, работают списки Fetu',
+    );
   });
 }

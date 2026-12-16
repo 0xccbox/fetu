@@ -60,6 +60,7 @@ abstract final class IsolationPolicyResolver {
       blockStunPorts: true,
       strictIsolation: true,
       ipv6Enabled: false,
+      excludePackages: const <String>[],
     );
   }
 

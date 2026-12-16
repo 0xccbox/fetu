@@ -526,7 +526,9 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(SettingsProtectionGroup)),
       )!;
-      // Группа свёрнута: пока заголовок не нажат, строк внутри нет.
+      // В простом режиме IPv6 скрыт; в расширенном — доступен.
+      await settings.setMode(UiExperienceMode.advanced);
+      await tester.pumpAndSettle();
       expect(find.text(l10n.settingsIpv6Title), findsNothing);
       await tester.tap(find.text(l10n.settingsGroupProtection));
       await tester.pumpAndSettle();

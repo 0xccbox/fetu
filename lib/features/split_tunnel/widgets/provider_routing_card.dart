@@ -8,6 +8,8 @@ import '../models/provider_routing_profile.dart';
 import '../models/routing_mode.dart';
 import '../models/routing_pack.dart';
 import '../models/rule_action.dart';
+import '../models/rule_set_source_spec.dart';
+import 'pack_sources_summary.dart';
 import 'routing_action_widgets.dart';
 import 'routing_feedback.dart';
 import 'routing_section_parts.dart';
@@ -161,6 +163,28 @@ class _MonolithicProviderCard extends StatelessWidget {
 
     final showPinButton = showSelector && !isActive;
     final largeTextScale = MediaQuery.textScalerOf(context).scale(14) > 18;
+    final profileSources = <RuleSetSourceSpec>[
+      for (final pack in profile.packs) ...pack.effectiveRuleSetSources,
+    ];
+    final actionsMenu = profile.hasRules
+        ? RoutingCardActionsMenu(
+            busy: refreshing,
+            enabled: !strictIsolation,
+            actionsTooltip: l10n.routingPackActionsTooltip,
+            refreshLabel: l10n.routingPackRefreshAction,
+            deleteLabel: l10n.routingProviderRemoveTooltip,
+            onRefresh: profile.hasRemoteRuleSets
+                ? () => unawaited(
+                      controller.refreshProviderRuleSets(profile.id),
+                    )
+                : null,
+            onDelete: () => applyRoutingChange(
+              context,
+              controller,
+              () => controller.removeProviderRuleSets(profile.id),
+            ),
+          )
+        : null;
 
     return RoutingSurfaceCard(
       borderColor: isActive && enabled && isEffectiveMode
@@ -198,6 +222,7 @@ class _MonolithicProviderCard extends StatelessWidget {
                             title: title,
                             subtitle: subtitle,
                             badge: badge,
+                            sources: profileSources,
                             active: isActive &&
                                 profile.hasRules &&
                                 enabled &&
@@ -209,10 +234,11 @@ class _MonolithicProviderCard extends StatelessWidget {
                           ),
                         ),
                         if (showPinButton && !stackPinAction) ...[
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 4),
                           pinButton,
+                          if (actionsMenu != null) actionsMenu,
                         ] else if (!showPinButton && profile.hasRules) ...[
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 4),
                           ExcludeSemantics(
                             child: AppSwitch(
                               value: enabled,
@@ -230,7 +256,9 @@ class _MonolithicProviderCard extends StatelessWidget {
                                   : null,
                             ),
                           ),
-                        ],
+                          if (actionsMenu != null) actionsMenu,
+                        ] else if (actionsMenu != null)
+                          actionsMenu,
                       ],
                     ),
                     if (stackPinAction)
@@ -243,14 +271,6 @@ class _MonolithicProviderCard extends StatelessWidget {
               );
             },
           ),
-          if (profile.hasRules)
-            _ProviderActionBar(
-              l10n: l10n,
-              controller: controller,
-              profile: profile,
-              strictIsolation: strictIsolation,
-              refreshing: refreshing,
-            ),
         ],
       ),
     );
@@ -302,6 +322,7 @@ class _ProviderHeaderTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.badge,
+    required this.sources,
     required this.active,
     required this.toggled,
     required this.onTap,
@@ -310,6 +331,7 @@ class _ProviderHeaderTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget? badge;
+  final List<RuleSetSourceSpec> sources;
   final bool active;
   final bool? toggled;
   final VoidCallback? onTap;
@@ -370,6 +392,7 @@ class _ProviderHeaderTile extends StatelessWidget {
                             color: context.palette.textSecondary,
                           ),
                         ),
+                        PackSourcesSummary(sources: sources),
                       ],
                     ),
                   ),
@@ -379,56 +402,6 @@ class _ProviderHeaderTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ProviderActionBar extends StatelessWidget {
-  const _ProviderActionBar({
-    required this.l10n,
-    required this.controller,
-    required this.profile,
-    required this.strictIsolation,
-    required this.refreshing,
-  });
-
-  final AppLocalizations l10n;
-  final SplitTunnelController controller;
-  final ProviderRoutingProfile profile;
-  final bool strictIsolation;
-  final bool refreshing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Divider(
-          height: 1,
-          indent: 14,
-          endIndent: 14,
-          color: theme.dividerColor.withOpacity(0.25),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          child: RoutingCardActionBar(
-            busy: refreshing,
-            enabled: !strictIsolation,
-            refreshTooltip: l10n.routingProviderRefreshBtn,
-            onRefresh: profile.hasRemoteRuleSets
-                ? () =>
-                    unawaited(controller.refreshProviderRuleSets(profile.id))
-                : null,
-            deleteTooltip: l10n.routingProviderRemoveTooltip,
-            onDelete: () => applyRoutingChange(
-              context,
-              controller,
-              () => controller.removeProviderRuleSets(profile.id),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

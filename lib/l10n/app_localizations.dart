@@ -839,7 +839,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsGroupProtectionHint.
   ///
   /// In ru, this message translates to:
-  /// **'Блокировка сети, полная защита, IPv6'**
+  /// **'Защита от утечек и полная защита'**
   String get settingsGroupProtectionHint;
 
   /// No description provided for @settingsGroupRouting.
@@ -2024,6 +2024,12 @@ abstract class AppLocalizations {
   /// **'Б'**
   String get unitBytes;
 
+  /// No description provided for @unitKilobytes.
+  ///
+  /// In ru, this message translates to:
+  /// **'КБ'**
+  String get unitKilobytes;
+
   /// No description provided for @unitMegabytes.
   ///
   /// In ru, this message translates to:
@@ -2719,6 +2725,60 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Ускоряет местные сайты и банки, сохраняя защиту остальных запросов'**
   String get routingSplitDnsDesc;
+
+  /// No description provided for @routingRegionalDirectTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'{region} — открывать напрямую'**
+  String routingRegionalDirectTitle(String region);
+
+  /// No description provided for @routingRegionalDirectDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Местные сайты и сервисы работают без VPN. Остальное — через VPN.'**
+  String get routingRegionalDirectDesc;
+
+  /// No description provided for @routingRegionalDirectDescApps.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сайты и приложения работают без VPN. Остальное — через VPN.'**
+  String get routingRegionalDirectDescApps;
+
+  /// No description provided for @routingRegionalDirectReady.
+  ///
+  /// In ru, this message translates to:
+  /// **'Полные списки загружены'**
+  String get routingRegionalDirectReady;
+
+  /// No description provided for @routingRegionalDirectPending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Списки докачаются сами после подключения VPN'**
+  String get routingRegionalDirectPending;
+
+  /// No description provided for @routingRegionalDirectDownloading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загружаем списки…'**
+  String get routingRegionalDirectDownloading;
+
+  /// No description provided for @routingRegionalDirectFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Списки докачаются при следующем подключении VPN'**
+  String get routingRegionalDirectFailed;
+
+  /// No description provided for @routingRegionalDirectOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключено: весь трафик идёт через VPN'**
+  String get routingRegionalDirectOff;
+
+  /// No description provided for @routingPackFilesTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файлы:'**
+  String get routingPackFilesTitle;
 
   /// No description provided for @routingPackRegionTitle.
   ///
@@ -5390,11 +5450,29 @@ abstract class AppLocalizations {
   /// **'Этот сервис не передаёт свои списки — работают готовые базы Fetu'**
   String get routingProviderNoRulesDesc;
 
-  /// No description provided for @routingProviderRefreshBtn.
+  /// No description provided for @routingPackDownloadAction.
   ///
   /// In ru, this message translates to:
-  /// **'Обновить файлы'**
-  String get routingProviderRefreshBtn;
+  /// **'Скачать'**
+  String get routingPackDownloadAction;
+
+  /// No description provided for @routingPackRefreshAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить'**
+  String get routingPackRefreshAction;
+
+  /// No description provided for @routingPackDeleteAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get routingPackDeleteAction;
+
+  /// No description provided for @routingPackActionsTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Действия'**
+  String get routingPackActionsTooltip;
 
   /// No description provided for @routingProviderSummaryReady.
   ///
@@ -5441,32 +5519,8 @@ abstract class AppLocalizations {
   /// No description provided for @routingSectionGeoBases.
   ///
   /// In ru, this message translates to:
-  /// **'Готовые геобазы · GitHub'**
+  /// **'Готовые списки · GitHub'**
   String get routingSectionGeoBases;
-
-  /// No description provided for @routingGeoDownloadBtn.
-  ///
-  /// In ru, this message translates to:
-  /// **'Скачать все'**
-  String get routingGeoDownloadBtn;
-
-  /// No description provided for @routingGeoUpdateBtn.
-  ///
-  /// In ru, this message translates to:
-  /// **'Обновить все'**
-  String get routingGeoUpdateBtn;
-
-  /// No description provided for @routingGeoDownloadingBtn.
-  ///
-  /// In ru, this message translates to:
-  /// **'Скачиваем...'**
-  String get routingGeoDownloadingBtn;
-
-  /// No description provided for @routingGeoSingleDownloadBtn.
-  ///
-  /// In ru, this message translates to:
-  /// **'Скачать'**
-  String get routingGeoSingleDownloadBtn;
 
   /// No description provided for @routingGeoNeedVpnNote.
   ///
@@ -5477,13 +5531,13 @@ abstract class AppLocalizations {
   /// No description provided for @routingGeoSummaryReady.
   ///
   /// In ru, this message translates to:
-  /// **'{ready} из {total} баз скачано с GitHub'**
+  /// **'Скачано с GitHub: {ready} из {total}'**
   String routingGeoSummaryReady(int ready, int total);
 
   /// No description provided for @routingGeoSummaryNeedDownload.
   ///
   /// In ru, this message translates to:
-  /// **'Нажмите «Скачать» на нужных списках, чтобы загрузить их с GitHub'**
+  /// **'Загрузятся сами после подключения VPN'**
   String get routingGeoSummaryNeedDownload;
 
   /// No description provided for @routingGeoSummaryFailed.
@@ -5498,23 +5552,11 @@ abstract class AppLocalizations {
   /// **'Скачано'**
   String get routingGeoStatusReady;
 
-  /// No description provided for @routingGeoStatusFallback.
-  ///
-  /// In ru, this message translates to:
-  /// **'Не скачано'**
-  String get routingGeoStatusFallback;
-
   /// No description provided for @routingGeoStatusLkg.
   ///
   /// In ru, this message translates to:
   /// **'Из кэша'**
   String get routingGeoStatusLkg;
-
-  /// No description provided for @routingGeoStatusRetry.
-  ///
-  /// In ru, this message translates to:
-  /// **'При VPN'**
-  String get routingGeoStatusRetry;
 
   /// No description provided for @routingRegionSelectHint.
   ///

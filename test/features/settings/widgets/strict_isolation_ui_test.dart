@@ -199,18 +199,12 @@ void main() {
     await tester.tap(find.byTooltip('Защита и приватность'));
     await tester.pumpAndSettle();
 
-    // В простом режиме при выключенной изоляции лишние подпункты скрыты,
-    // но набор строк совпадает с группой в настройках (включая IPv6).
-    expect(find.text('Обычная защита'), findsOneWidget);
+    // В простом режиме только две понятные строки, без IPv6 и настроек Android.
+    expect(find.text('Обычная защита'), findsNothing);
     expect(find.text('Защита от утечек'), findsOneWidget);
     expect(find.text('Полная защита'), findsOneWidget);
-    expect(find.text('Новые адреса (IPv6)'), findsOneWidget);
-    expect(
-      find.text(
-        'Обычно не нужен. Включайте, только если сайт не открывается',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Новые адреса (IPv6)'), findsNothing);
+    expect(find.text('Системная защита Android'), findsNothing);
     expect(find.text('Закрыть домашнюю сеть'), findsNothing);
     expect(find.text('Следить за адресом'), findsNothing);
 
@@ -228,6 +222,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Следить за адресом'), findsOneWidget);
+    expect(find.text('Новые адреса (IPv6)'), findsOneWidget);
     expect(find.byType(ProtectionEnvironmentChips), findsOneWidget);
     expect(find.text('IP закреплён'), findsOneWidget);
 
@@ -305,7 +300,7 @@ void main() {
 
     expect(find.text('Полная защита'), findsOneWidget);
     expect(find.text('Защита от утечек'), findsOneWidget);
-    expect(find.text('Новые адреса (IPv6)'), findsOneWidget);
+    expect(find.text('Новые адреса (IPv6)'), findsNothing);
     expect(find.text('Закрыть домашнюю сеть'), findsNothing);
 
     await tester.tap(find.text('Полная защита'));
@@ -317,13 +312,15 @@ void main() {
       find.text('Включено автоматически полной защитой'),
       findsOneWidget,
     );
+    expect(find.textContaining('Полная защита'), findsWidgets);
+
+    // Технические строки остаются доступны в расширенном режиме.
+    await env.settings.setMode(UiExperienceMode.advanced);
+    await tester.pumpAndSettle();
+    expect(find.text('Новые адреса (IPv6)'), findsOneWidget);
     expect(
       find.text('Выключено полной защитой — так нет утечек'),
       findsOneWidget,
-    );
-    expect(
-      find.textContaining('Полная защита'),
-      findsWidgets,
     );
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -439,6 +436,8 @@ void main() {
       androidEnv.channel.dispose();
     });
 
+    // Строка Android показывается в расширенном режиме (в простом скрыта).
+    await androidEnv.settings.setMode(UiExperienceMode.advanced);
     await tester.pumpWidget(
       wrapRu(
         settings: androidEnv.settings,

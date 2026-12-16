@@ -378,6 +378,32 @@ void main() {
       );
     });
 
+    test('на сотовой со стелсом даже успешный Hysteria 2 уступает TCP',
+        () async {
+      await roaming.updateSnapshot(
+        NetworkSnapshot(
+          kind: NetworkKind.cellular,
+          fingerprint: 'cell:mts',
+          timestamp: DateTime.now(),
+        ),
+      );
+      // В памяти сети был успешный UDP-канал без свежих сбоев: раньше
+      // «Авто» выбирал его по базовому приоритету и мог попасть под глушение.
+      await memory.recordSuccess(
+        protocol: ProtocolType.hysteria2,
+        fingerprint: 'cell:mts',
+      );
+      final sub = multiNode();
+
+      expect(
+        await controller.autoProtocolFor(
+          sub.nodes.single,
+          subscription: sub,
+        ),
+        ProtocolType.vless,
+      );
+    });
+
     test('память сети побеждает при отсутствии подсказки', () async {
       await roaming.updateSnapshot(
         NetworkSnapshot(

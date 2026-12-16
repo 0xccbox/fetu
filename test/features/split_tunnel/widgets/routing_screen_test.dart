@@ -161,36 +161,41 @@ void main() {
     });
 
     testWidgets(
-        '«Списки» показывают только актуальные GitHub-базы без рекламы и стран',
+        '«Списки» без дублей показывают файлы и источники GitHub-списков',
         (tester) async {
       final res = await pumpScreen(tester);
       await openLists(tester);
 
-      // Страны и блокировка рекламы удалены из UI.
+      // Страны, реклама и дублирующая карточка региона удалены из UI.
       expect(find.text('Ваша страна'), findsNothing);
       expect(find.text('Блокировка рекламы и трекеров'), findsNothing);
       expect(find.text('Домашняя сеть напрямую'), findsNothing);
-
-      // Всё, кроме местного: только местные сайты и банки России (GitHub · RoscomVPN).
-      expect(find.text('Сайты и банки (Россия) — напрямую'), findsOneWidget);
-      expect(find.textContaining('RoscomVPN'), findsOneWidget);
+      expect(find.text('Сайты и банки (Россия) — напрямую'), findsNothing);
+      // В умном режиме регионом управляет единый переключатель вверху,
+      // поэтому второго списка геобаз нет.
+      expect(find.text('ГОТОВЫЕ СПИСКИ · GITHUB'), findsNothing);
       expect(find.text('Обход блокировок РКН — через VPN'), findsNothing);
       expect(find.text('AI-сервисы — через VPN'), findsNothing);
       expect(find.text('Видео и соцсети — через VPN'), findsNothing);
 
-      // Только выбранное: сервисы «через VPN» (РКН/RunetFreedom, AI, видео).
+      // Только выбранное: сервисы «через VPN» и конкретные имена файлов.
       await res.split.setRoutingMode(RoutingMode.selective);
       await tester.pumpAndSettle();
+      expect(find.text('ГОТОВЫЕ СПИСКИ · GITHUB'), findsOneWidget);
       expect(find.text('Обход блокировок РКН — через VPN'), findsOneWidget);
-      expect(find.textContaining('RunetFreedom'), findsOneWidget);
+      expect(find.textContaining('geosite-ru-blocked.srs'), findsOneWidget);
+      expect(
+        find.textContaining('runetfreedom/russia-v2ray-rules-dat'),
+        findsOneWidget,
+      );
       expect(find.text('AI-сервисы — через VPN'), findsOneWidget);
       expect(find.text('Видео и соцсети — через VPN'), findsOneWidget);
       expect(find.text('Сайты и банки (Россия) — напрямую'), findsNothing);
 
-      // Всё через VPN: блок готовых геобаз не мешается под руками.
+      // Всё через VPN: блок готовых списков не мешается под руками.
       await res.split.setRoutingMode(RoutingMode.global);
       await tester.pumpAndSettle();
-      expect(find.text('ГОТОВЫЕ ГЕОБАЗЫ · GITHUB'), findsNothing);
+      expect(find.text('ГОТОВЫЕ СПИСКИ · GITHUB'), findsNothing);
       expect(find.text('AI-сервисы — через VPN'), findsNothing);
     });
 
@@ -238,11 +243,15 @@ void main() {
       expect(find.textContaining('Что внутри'), findsNothing);
       expect(find.text('Россия напрямую'), findsNothing);
 
-      await tester.tap(find.byTooltip('Обновить файлы'));
+      await tester.tap(find.byTooltip('Действия').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Обновить'));
       await tester.pumpAndSettle();
       expect(refreshedId, 'sub_demo');
 
-      await tester.tap(find.byTooltip('Удалить список').first);
+      await tester.tap(find.byTooltip('Действия').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Удалить список'));
       await tester.pumpAndSettle();
       expect(removedId, 'sub_demo');
       expect(find.text('Демо-провайдер'), findsNothing);
@@ -283,13 +292,14 @@ void main() {
     });
 
     testWidgets(
-        'геобаза скачивается кнопкой «Скачать», переключается и удаляется',
+        'готовый список скачивается компактно, переключается и удаляется из меню',
         (tester) async {
       var calls = 0;
       String? invalidatedId;
-      await pumpScreen(
+      final res = await pumpScreen(
         tester,
         onSyncGeoRuleSets: (specs, {cacheOnly = false}) async {
+          if (cacheOnly) return RuleSetBatchSyncResult.empty;
           calls++;
           return RuleSetBatchSyncResult(
             ruleSetRefs: {
@@ -309,26 +319,31 @@ void main() {
           invalidatedId = id;
         },
       );
+      await res.split.setRoutingMode(RoutingMode.selective);
       await openLists(tester);
 
       expect(find.text('Встроенный запас'), findsNothing);
       expect(find.text('Геофайл готов'), findsNothing);
-      expect(find.text('Скачать'), findsOneWidget);
-      expect(find.text('Скачать все'), findsOneWidget);
+      // Больших кнопок «Скачать все» / «Обновить все» больше нет.
+      expect(find.text('Скачать все'), findsNothing);
+      expect(find.text('Обновить все'), findsNothing);
+      expect(find.text('ГОТОВЫЕ СПИСКИ · GITHUB'), findsOneWidget);
+      expect(find.text('Обход блокировок РКН — через VPN'), findsOneWidget);
+      expect(find.byIcon(Icons.download_rounded), findsWidgets);
 
-      await tester.tap(find.text('Скачать'));
+      await tester.tap(find.byTooltip('Скачать').first);
       await tester.pumpAndSettle();
 
       expect(calls, 1);
-      expect(find.text('Обновить все'), findsOneWidget);
-      expect(find.textContaining('Скачано · 48 КБ'), findsOneWidget);
-      expect(find.text('Скачать'), findsNothing);
+      expect(find.textContaining('Скачано · 24 КБ'), findsOneWidget);
 
-      // Удаление скачанной геобазы возвращает кнопку «Скачать» и чистит кэш.
-      await tester.tap(find.byTooltip('Удалить список').first);
+      // Удаление скачанного списка через компактное меню чистит кэш.
+      await tester.tap(find.byTooltip('Действия').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Удалить'));
       await tester.pumpAndSettle();
       expect(invalidatedId, isNotNull);
-      expect(find.text('Скачать'), findsOneWidget);
+      expect(find.byIcon(Icons.download_rounded), findsWidgets);
       expect(find.textContaining('Скачано'), findsNothing);
     });
 
@@ -503,7 +518,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+      await tester.ensureVisible(find.text('Списки'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Списки'));
       await tester.pumpAndSettle();

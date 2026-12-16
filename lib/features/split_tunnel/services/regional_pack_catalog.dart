@@ -15,6 +15,7 @@ import '../models/rule_action.dart';
 import '../models/rule_set_source_spec.dart';
 import '../models/rule_type.dart';
 import '../models/split_rule.dart';
+import 'ru_direct_mini_core.dart';
 
 /// Каталог встроенных региональных и глобальных пакетов Fetu.
 class RegionalPackCatalog {
@@ -35,8 +36,13 @@ class RegionalPackCatalog {
   /// Идентификатор глобального пакета стриминга и соцсетей.
   static const String streamingMediaId = 'pack:global:streaming_media';
 
+  /// Зеркала одного файла на разных CDN: если один недоступен из страны
+  /// пользователя, загрузчик молча пробует следующее зеркало.
   static List<String> _ghMirrors(String repoAndRef, String path) => [
         'https://cdn.jsdelivr.net/gh/$repoAndRef/$path',
+        'https://fastly.jsdelivr.net/gh/$repoAndRef/$path',
+        'https://gcore.jsdelivr.net/gh/$repoAndRef/$path',
+        'https://testingcf.jsdelivr.net/gh/$repoAndRef/$path',
         'https://raw.githubusercontent.com/${repoAndRef.replaceFirst('@', '/')}/$path',
       ];
 
@@ -377,23 +383,12 @@ class RegionalPackCatalog {
   }
 
   /// Компактные стартовые домены по регионам (работают мгновенно офлайн).
+  ///
+  /// Для RU используется мини-ядро из [ruDirectMiniCoreDomains] без широких
+  /// зон `.ru`/`.su`, чтобы заблокированные внутри страны ресурсы не уходили
+  /// напрямую; полный охват даёт `.srs`-список, докачиваемый через VPN.
   static const Map<String, List<String>> _regionalDomains = {
-    'RU': [
-      'ru',
-      'xn--p1ai', // .рф
-      'su',
-      'vk.com',
-      'vk.me',
-      'userapi.com',
-      'ok.ru',
-      'ozon.ru',
-      'wildberries.ru',
-      'sberbank.ru',
-      'tbank.ru',
-      'tinkoff.ru',
-      'gosuslugi.ru',
-      'yandex.com',
-    ],
+    'RU': ruDirectMiniCoreDomains,
     'TR': [
       'tr',
       'turkiye.gov.tr',

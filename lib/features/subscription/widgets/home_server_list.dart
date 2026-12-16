@@ -77,6 +77,7 @@ class HomeServerList extends StatelessWidget {
     this.onChannelSelected,
     this.busyNodeId,
     this.mode = UiExperienceMode.simple,
+    this.showSectionDivider = false,
   });
 
   /// Подписка, из которой берутся узлы, или null до импорта.
@@ -97,7 +98,7 @@ class HomeServerList extends StatelessWidget {
   /// Якорь строки действий для перехода к серверам.
   final Key sectionAnchor;
 
-  /// Карточка провайдера, размещаемая над названием подписки.
+  /// Сообщение и ссылки провайдера под названием подписки.
   final Widget? providerInfo;
 
   /// Идёт импорт или обновление подписки.
@@ -166,6 +167,10 @@ class HomeServerList extends StatelessWidget {
   /// Режим интерфейса для названий протоколов и подписей.
   final UiExperienceMode mode;
 
+  /// Показывать ли разделитель перед секцией (для второго и следующих
+  /// провайдеров, чтобы границы между сервисами были явными).
+  final bool showSectionDivider;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -183,20 +188,31 @@ class HomeServerList extends StatelessWidget {
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(
         16,
-        providerInfo != null ? 8 : (bareEmpty ? 10 : 16),
+        showSectionDivider
+            ? 4
+            : providerInfo != null
+                ? 8
+                : (bareEmpty ? 10 : 16),
         16,
         16,
       ),
       sliver: SliverMainAxisGroup(
         slivers: [
+          if (showSectionDivider)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 12),
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: theme.colorScheme.outlineVariant.withOpacity(0.7),
+                ),
+              ),
+            ),
           SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (providerInfo != null) ...[
-                  providerInfo!,
-                  const SizedBox(height: 8),
-                ],
                 // Без подписки заголовок «Серверы» и + дублируют кнопку
                 // приглашения, поэтому остаётся только якорь секции.
                 if (bareEmpty)
@@ -215,6 +231,12 @@ class HomeServerList extends StatelessWidget {
                     onRefresh: onRefresh,
                     onRemove: onRemove,
                   ),
+                // Название провайдера всегда сверху: сообщение и ссылки
+                // относятся именно к нему, а не к предыдущей секции.
+                if (providerInfo != null) ...[
+                  const SizedBox(height: 8),
+                  providerInfo!,
+                ],
                 if (bannerStatus != null) ...[
                   const SizedBox(height: 6),
                   if (bareEmpty && loading) ...[

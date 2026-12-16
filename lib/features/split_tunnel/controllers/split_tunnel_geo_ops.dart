@@ -54,25 +54,47 @@ extension SplitTunnelGeoOps on SplitTunnelController {
       _disabledPackIds = {..._disabledPackIds, packId};
     }
     await _commit();
+    if (enabled && _hasPendingCatalogPack(packId)) {
+      unawaited(retryPendingGeoRuleSets());
+    }
   }
 
-  /// Есть ли среди видимых геобаз или включённых своих списков наборы
-  /// с ошибкой/LKG, которые стоит докачать после подключения VPN.
+  bool _hasPendingCatalogPack(String packId) {
+    for (final pack in activePacks) {
+      if (pack.id == packId &&
+          pack.source == RoutingPackSource.catalog &&
+          pack.hasRemoteRuleSet) {
+        final status = _catalogStatuses[pack.effectiveRuleSetSources.first.id];
+        return status == null || status == PackSyncStatus.pending;
+      }
+    }
+    return false;
+  }
+
+  /// Есть ли среди активных геобаз каталога или включённых своих списков
+  /// файлы, которые ещё не скачаны или скачались с ошибкой.
+  ///
+  /// Такие списки тихо докачиваются после подключения VPN (Bootstrap-through-Tunnel).
   bool get hasPendingCatalogRetries {
-    final sources = RuleSetCatalogHelper.collectCatalogAndCustomSources(
-      regionCode: _regionCode,
-      mode: _mode,
-      customRuleSets: _customRuleSets.where((c) => c.enabled).toList(),
-    );
-    for (final s in sources) {
+    for (final s in _activeCatalogSources()) {
       final status = _catalogStatuses[s.id];
-      if (status == PackSyncStatus.failed ||
+      if (status == null ||
+          status == PackSyncStatus.pending ||
+          status == PackSyncStatus.failed ||
           status == PackSyncStatus.lkgFallback) {
         return true;
       }
     }
     return false;
   }
+
+  /// `.srs`-источники только активных пакетов (без правил провайдера — их
+  /// докачивает синхронизация подписки).
+  List<RuleSetSourceSpec> _activeCatalogSources() => [
+        for (final pack in activePacks)
+          if (pack.source != RoutingPackSource.provider)
+            ...pack.effectiveRuleSetSources,
+      ];
 
   /// Размер скачанных `.srs`-файлов пакета каталога в КБ (если известен).
   int? geoBasePackSizeKb(RoutingPack pack) =>
@@ -180,10 +202,27 @@ extension SplitTunnelGeoOps on SplitTunnelController {
     await _reloadTunnelOnly();
   }
 
-  /// Докачивает нескачанные геобазы после подключения VPN (Bootstrap-through-Tunnel).
+  /// Докачивает нескачанные геобазы активных пакетов после подключения VPN
+  /// (Bootstrap-through-Tunnel): первое подключение само приносит полные списки.
   Future<void> retryPendingGeoRuleSets() async {
     if (!hasPendingCatalogRetries || _isSyncingGeoBases) return;
-    await downloadGeoBases();
+    final sync = _onSyncGeoRuleSets;
+    if (sync == null) return;
+    final sources = _activeCatalogSources();
+    if (sources.isEmpty) return;
+    final epoch = _geoSyncEpoch;
+    _isSyncingGeoBases = true;
+    _notifySafe();
+    try {
+      final outcome = await sync(sources, cacheOnly: false);
+      if (_disposed || epoch != _geoSyncEpoch) return;
+      _applyGeoOutcome(outcome, isCacheOnly: false);
+    } finally {
+      _isSyncingGeoBases = false;
+      _notifySafe();
+    }
+    if (_disposed || epoch != _geoSyncEpoch) return;
+    await _reloadTunnelOnly();
   }
 
   /// Переключает источник правил провайдеров: `null` = авто, иначе id провайдера.

@@ -397,7 +397,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsGroupProtectionHint =>
-      'Network lock, full protection, IPv6';
+      'Leak protection and full protection';
 
   @override
   String get settingsGroupRouting => 'Routes';
@@ -1087,6 +1087,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unitBytes => 'B';
 
   @override
+  String get unitKilobytes => 'KB';
+
+  @override
   String get unitMegabytes => 'MB';
 
   @override
@@ -1506,6 +1509,39 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get routingSplitDnsDesc =>
       'Speeds up local sites and banks while keeping protected queries encrypted';
+
+  @override
+  String routingRegionalDirectTitle(String region) {
+    return '$region — open directly';
+  }
+
+  @override
+  String get routingRegionalDirectDesc =>
+      'Local sites and services work without VPN. Everything else goes through VPN.';
+
+  @override
+  String get routingRegionalDirectDescApps =>
+      'Sites and apps work without VPN. Everything else goes through VPN.';
+
+  @override
+  String get routingRegionalDirectReady => 'Full lists are downloaded';
+
+  @override
+  String get routingRegionalDirectPending =>
+      'Lists download automatically after VPN connects';
+
+  @override
+  String get routingRegionalDirectDownloading => 'Downloading lists…';
+
+  @override
+  String get routingRegionalDirectFailed =>
+      'Lists will download on the next VPN connection';
+
+  @override
+  String get routingRegionalDirectOff => 'Off: all traffic goes through VPN';
+
+  @override
+  String get routingPackFilesTitle => 'Files:';
 
   @override
   String routingPackRegionTitle(String region) {
@@ -3070,7 +3106,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'This service has no custom lists — Fetu geo-bases are active';
 
   @override
-  String get routingProviderRefreshBtn => 'Refresh files';
+  String get routingPackDownloadAction => 'Download';
+
+  @override
+  String get routingPackRefreshAction => 'Refresh';
+
+  @override
+  String get routingPackDeleteAction => 'Delete';
+
+  @override
+  String get routingPackActionsTooltip => 'Actions';
 
   @override
   String get routingProviderSummaryReady => 'List ready and active';
@@ -3094,31 +3139,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingProviderRemoveTooltip => 'Remove list';
 
   @override
-  String get routingSectionGeoBases => 'Ready geo-bases · GitHub';
-
-  @override
-  String get routingGeoDownloadBtn => 'Download all';
-
-  @override
-  String get routingGeoUpdateBtn => 'Update all';
-
-  @override
-  String get routingGeoDownloadingBtn => 'Downloading...';
-
-  @override
-  String get routingGeoSingleDownloadBtn => 'Download';
+  String get routingSectionGeoBases => 'Ready-made lists · GitHub';
 
   @override
   String get routingGeoNeedVpnNote => 'Connect to VPN to download this list';
 
   @override
   String routingGeoSummaryReady(int ready, int total) {
-    return '$ready of $total lists downloaded from GitHub';
+    return 'Downloaded from GitHub: $ready of $total';
   }
 
   @override
   String get routingGeoSummaryNeedDownload =>
-      'Tap Download on the lists you need to fetch from GitHub';
+      'Download automatically after VPN connects';
 
   @override
   String get routingGeoSummaryFailed =>
@@ -3128,13 +3161,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingGeoStatusReady => 'Downloaded';
 
   @override
-  String get routingGeoStatusFallback => 'Not downloaded';
-
-  @override
   String get routingGeoStatusLkg => 'From cache';
-
-  @override
-  String get routingGeoStatusRetry => 'On VPN';
 
   @override
   String get routingRegionSelectHint =>

@@ -29,6 +29,12 @@ extension SplitTunnelCommitOps on SplitTunnelController {
         fallbackDns: fallbackDns,
         ipv6Enabled: ipv6Enabled,
         blockStun: blockStun,
+        excludePackages: RussianAppsBypass.resolve(
+          enabled: bypassRussianApps,
+          mode: _mode,
+          isAndroid: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+          rules: _rules,
+        ),
       );
 
   Future<bool> _applyEdit(RuleEdit edit) async {

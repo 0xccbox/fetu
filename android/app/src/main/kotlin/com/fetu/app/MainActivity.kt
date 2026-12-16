@@ -73,9 +73,6 @@ open class MainActivity : FlutterActivity() {
         setIntent(Intent(Intent.ACTION_MAIN))
         super.onCreate(savedInstanceState)
         if (silentQuickHost) hideSilentWindow()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            setRecentsScreenshotEnabled(false)
-        }
         FetuVpnService.appContext = applicationContext
         deliverLaunch(incoming, quick)
     }

@@ -90,6 +90,30 @@ void main() {
     );
   });
 
+  test('сводка профиля из объявления панели убирается, текст остаётся',
+      () async {
+    final body = [
+      '#announce: ⏳ 0 дн. | 👤 8275336760 | 📄 ch7zuqq5\\n'
+          '❗ ОБХОДЫ ВНИЗУ\\n⚠️ Обнови подписку',
+      _node,
+    ].join('\n');
+    final encoded = base64.encode(utf8.encode(body));
+    final parsed = await SubscriptionLoadPipeline.parse(
+      SubscriptionLoadPipeline.rawResult(encoded),
+      url: 'https://capy.example/sub/token12345',
+    );
+
+    final dashboard = parsed.subscription.cabinet!.dashboard!;
+    expect(
+      dashboard.messages.single.text!.resolve('ru'),
+      '❗ ОБХОДЫ ВНИЗУ\n⚠️ Обнови подписку',
+    );
+    expect(
+      parsed.subscription.providerMessageFor('ru'),
+      '❗ ОБХОДЫ ВНИЗУ\n⚠️ Обнови подписку',
+    );
+  });
+
   test('HTTP-заголовки приоритетнее #-директив в теле', () async {
     const body = '#profile-title: FromBody\n'
         '#support-url: https://t.me/from_body\n'

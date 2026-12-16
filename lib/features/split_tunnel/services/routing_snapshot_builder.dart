@@ -144,6 +144,7 @@ class RoutingSnapshotBuilder {
     DnsEndpoint? fallbackDns,
     bool blockStun = true,
     bool ipv6Enabled = false,
+    List<String> excludePackages = const <String>[],
   }) {
     final userActive = rules.where((r) => r.enabled).toList();
     final orderedPacks = _orderByActionPriority(activePacks);
@@ -196,6 +197,7 @@ class RoutingSnapshotBuilder {
       fallbackDns: fallbackDns,
       blockStun: blockStun,
       ipv6Enabled: ipv6Enabled,
+      excludePackages: List.unmodifiable(excludePackages),
     );
   }
 

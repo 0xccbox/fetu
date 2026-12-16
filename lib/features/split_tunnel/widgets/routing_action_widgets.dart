@@ -89,16 +89,20 @@ class RoutingActionPill extends StatelessWidget {
   }
 }
 
-/// Единая компактная панель действий карточки правила (Обновить / Удалить).
-class RoutingCardActionBar extends StatelessWidget {
-  /// Создаёт панель действий.
-  const RoutingCardActionBar({
+/// Компактное меню действий списка (Обновить / Удалить) в одной кнопке.
+///
+/// Заменяет широкую нижнюю панель с крупными кнопками: карточки списков
+/// остаются плотными, а действия доступны с того же тач-таргета 48×48.
+class RoutingCardActionsMenu extends StatelessWidget {
+  /// Создаёт меню действий.
+  const RoutingCardActionsMenu({
     super.key,
     required this.busy,
     required this.enabled,
-    this.refreshTooltip,
+    required this.actionsTooltip,
+    required this.refreshLabel,
+    required this.deleteLabel,
     this.onRefresh,
-    required this.deleteTooltip,
     required this.onDelete,
   });
 
@@ -108,54 +112,101 @@ class RoutingCardActionBar extends StatelessWidget {
   /// Доступны ли действия (отключаются при строгой изоляции).
   final bool enabled;
 
-  /// Подсказка кнопки обновления.
-  final String? refreshTooltip;
+  /// Подсказка кнопки меню.
+  final String actionsTooltip;
 
-  /// Колбэк ручного обновления (null — кнопка скрыта).
+  /// Пункт «Обновить».
+  final String refreshLabel;
+
+  /// Пункт «Удалить».
+  final String deleteLabel;
+
+  /// Колбэк ручного обновления (null — пункт скрыт).
   final VoidCallback? onRefresh;
-
-  /// Подсказка кнопки удаления.
-  final String deleteTooltip;
 
   /// Колбэк удаления списка/кэша.
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (onRefresh != null)
-            FocusHighlightBox(
-              borderRadius: BorderRadius.circular(24),
-              child: IconButton(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: busy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh_rounded, size: 19),
-                tooltip: refreshTooltip,
-                onPressed: (!enabled || busy) ? null : onRefresh,
-              ),
+    final theme = Theme.of(context);
+    final canOpen = enabled && !busy;
+    final muted = context.palette.textSecondary;
+    return PopupMenuButton<_CardMenuAction>(
+      tooltip: actionsTooltip,
+      enabled: canOpen,
+      padding: EdgeInsets.zero,
+      iconSize: 20,
+      icon: busy
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(
+              Icons.more_vert_rounded,
+              size: 20,
+              color: enabled ? muted : muted.withOpacity(0.4),
             ),
-          FocusHighlightBox(
-            borderRadius: BorderRadius.circular(24),
-            child: IconButton(
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: const Icon(Icons.delete_outline_rounded, size: 19),
-              tooltip: deleteTooltip,
-              onPressed: (enabled && !busy) ? onDelete : null,
+      color: theme.colorScheme.surface,
+      surfaceTintColor: AppColors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: theme.dividerColor.withOpacity(0.35)),
+      ),
+      onSelected: (action) {
+        switch (action) {
+          case _CardMenuAction.refresh:
+            onRefresh?.call();
+          case _CardMenuAction.delete:
+            onDelete();
+        }
+      },
+      itemBuilder: (_) => [
+        if (onRefresh != null)
+          PopupMenuItem<_CardMenuAction>(
+            value: _CardMenuAction.refresh,
+            height: 48,
+            child: Row(
+              children: [
+                Icon(Icons.refresh_rounded, size: 18, color: muted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    refreshLabel,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: context.palette.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        PopupMenuItem<_CardMenuAction>(
+          value: _CardMenuAction.delete,
+          height: 48,
+          child: Row(
+            children: [
+              Icon(
+                Icons.delete_outline_rounded,
+                size: 18,
+                color: AppColors.errorFor(theme.brightness),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  deleteLabel,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.errorFor(theme.brightness),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
+
+enum _CardMenuAction { refresh, delete }

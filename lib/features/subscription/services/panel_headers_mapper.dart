@@ -150,10 +150,16 @@ abstract final class PanelHeadersMapper {
       );
     }
 
-    final announce = PanelBodyMetadata.decodeTextHeader(
+    final rawAnnounce = PanelBodyMetadata.decodeTextHeader(
       headers['announce'],
       multiline: true,
     );
+    final cleanedAnnounce = rawAnnounce == null
+        ? null
+        : CabinetTextSanitizer.stripAccountMetaLines(rawAnnounce);
+    final announce = cleanedAnnounce == null || cleanedAnnounce.isEmpty
+        ? null
+        : cleanedAnnounce;
     if (announce != null) {
       _extractInlineLinks(
         announce,

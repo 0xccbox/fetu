@@ -8,6 +8,7 @@ import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../models/provider_cabinet.dart';
 import '../models/subscription.dart';
+import 'dashboard/cabinet_ui_support.dart';
 
 /// Карточка аккаунта из кабинета провайдера: тариф, трафик, устройства.
 class SubscriptionCard extends StatelessWidget {
@@ -27,17 +28,8 @@ class SubscriptionCard extends StatelessWidget {
         '${_formatBytes(l10n, account.traffic.limitBytes)}';
   }
 
-  static String _formatBytes(AppLocalizations l10n, int bytes) {
-    const gb = 1024 * 1024 * 1024;
-    const mb = 1024 * 1024;
-    if (bytes >= gb) {
-      return '${(bytes / gb).toStringAsFixed(1)} ${l10n.unitGigabytes}';
-    }
-    if (bytes >= mb) {
-      return '${(bytes / mb).toStringAsFixed(0)} ${l10n.unitMegabytes}';
-    }
-    return '$bytes ${l10n.unitBytes}';
-  }
+  static String _formatBytes(AppLocalizations l10n, int bytes) =>
+      formatCabinetBytes(l10n, bytes);
 
   @override
   Widget build(BuildContext context) {

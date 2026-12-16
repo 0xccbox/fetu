@@ -3,21 +3,27 @@ import 'dart:async';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+
 import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_mode.dart';
 import '../models/routing_pack.dart';
 import '../models/rule_action.dart';
+import '../models/rule_set_source_spec.dart';
 import '../services/regional_pack_catalog.dart';
 import '../services/ruleset_catalog_helper.dart';
+import 'pack_sources_summary.dart';
 import 'routing_action_widgets.dart';
 import 'routing_feedback.dart';
 import 'routing_section_parts.dart';
 import 'rule_l10n.dart';
 
-/// Блок «Готовые геобазы · GitHub»: скачивание по одной кнопке, включение
-/// скачанных списков и ручное обновление / удаление без выбора стран.
+/// Блок «Готовые списки · GitHub»: остальные (не региональные) `.srs`-пакеты
+/// с конкретными файлами, компактным скачиванием и меню действий.
+///
+/// Региональный прямой список не дублируется здесь: им управляет единая
+/// карточка региона вверху экрана маршрутизации.
 class GeoBasesSection extends StatelessWidget {
-  /// Создаёт секцию готовых геобаз.
+  /// Создаёт секцию готовых списков.
   const GeoBasesSection({
     super.key,
     required this.controller,
@@ -39,10 +45,11 @@ class GeoBasesSection extends StatelessWidget {
       for (final pack in RegionalPackCatalog.packsForRegion(
         RuleSetCatalogHelper.effectiveCatalogRegion(controller.regionCode),
       ))
-        if (RuleSetCatalogHelper.isCatalogPackVisibleInMode(
-          pack,
-          effectiveMode,
-        ))
+        if (pack.category != RoutingPackCategory.regionalDirect &&
+            RuleSetCatalogHelper.isCatalogPackVisibleInMode(
+              pack,
+              effectiveMode,
+            ))
           pack,
     ];
     if (catalogPacks.isEmpty) return const SizedBox.shrink();
@@ -51,39 +58,31 @@ class GeoBasesSection extends StatelessWidget {
     final summaryText = summary.allReady
         ? l10n.routingGeoSummaryReady(summary.readyCount, summary.totalCount)
         : l10n.routingGeoSummaryNeedDownload;
-    final isSyncing = controller.isSyncingGeoBases;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RoutingSectionHeader(
-          l10n.routingSectionGeoBases,
-          trailing: RoutingActionPill(
-            label: isSyncing
-                ? l10n.routingGeoDownloadingBtn
-                : (summary.allReady
-                    ? l10n.routingGeoUpdateBtn
-                    : l10n.routingGeoDownloadBtn),
-            icon: summary.allReady
-                ? Icons.sync_rounded
-                : Icons.cloud_download_outlined,
-            busy: isSyncing,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            onPressed: () => unawaited(controller.downloadGeoBases()),
-          ),
-        ),
+        RoutingSectionHeader(l10n.routingSectionGeoBases),
         RoutingHint(summaryText),
         RoutingSurfaceCard(
           child: Padding(
             padding: const EdgeInsets.all(6),
             child: Column(
               children: [
-                for (final pack in catalogPacks)
+                for (var i = 0; i < catalogPacks.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      indent: 12,
+                      endIndent: 12,
+                      color: Theme.of(context).dividerColor.withOpacity(0.25),
+                    ),
                   _GeoBaseTile(
                     controller: controller,
-                    pack: pack,
+                    pack: catalogPacks[i],
                     strictIsolation: strictIsolation,
                   ),
+                ],
               ],
             ),
           ),
@@ -114,17 +113,8 @@ class _GeoBaseTile extends StatelessWidget {
     final isBusy =
         controller.isSyncingGeoBases || controller.syncingGeoPackId == pack.id;
     final title = pack.localizedTitle(l10n);
-    final description = pack.localizedDescription(l10n);
     final statusPill = _statusPill(l10n, downloaded, status, sizeKb);
-
-    final downloadPill = RoutingActionPill(
-      label: isBusy
-          ? l10n.routingGeoDownloadingBtn
-          : l10n.routingGeoSingleDownloadBtn,
-      icon: Icons.cloud_download_outlined,
-      busy: isBusy,
-      onPressed: () => unawaited(controller.downloadGeoBasePack(pack.id)),
-    );
+    final sources = pack.effectiveRuleSetSources;
 
     final icon = switch (pack.action) {
       RuleAction.block => Icons.gpp_good_rounded,
@@ -132,95 +122,104 @@ class _GeoBaseTile extends StatelessWidget {
       RuleAction.proxy => Icons.public_rounded,
     };
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
-        final stackDownload =
-            !downloaded && (largeText || constraints.maxWidth < 260);
-        final VoidCallback? rowTap = strictIsolation
-            ? null
-            : (downloaded
-                ? () => applyRoutingChange(
-                      context,
-                      controller,
-                      () => controller.setPackEnabled(pack.id, !enabled),
-                    )
-                : (isBusy
-                    ? null
-                    : () =>
-                        unawaited(controller.downloadGeoBasePack(pack.id))));
+    final VoidCallback? rowTap = strictIsolation
+        ? null
+        : (downloaded
+            ? () => applyRoutingChange(
+                  context,
+                  controller,
+                  () => controller.setPackEnabled(pack.id, !enabled),
+                )
+            : (isBusy
+                ? null
+                : () => unawaited(controller.downloadGeoBasePack(pack.id))));
 
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _GeoBaseRowBody(
-                      icon: icon,
-                      active: downloaded && enabled && !strictIsolation,
-                      title: title,
-                      description: description,
-                      needVpnNote:
-                          !downloaded && status == PackSyncStatus.failed
-                              ? l10n.routingGeoNeedVpnNote
-                              : null,
-                      statusPill: statusPill,
-                      downloaded: downloaded,
-                      enabled: enabled,
-                      onTap: rowTap,
-                    ),
-                  ),
-                  if (!downloaded && !stackDownload) ...[
-                    const SizedBox(width: 6),
-                    downloadPill,
-                  ] else if (downloaded) ...[
-                    const SizedBox(width: 6),
-                    ExcludeFocus(
-                      excluding: strictIsolation,
-                      child: ExcludeSemantics(
-                        child: AppSwitch(
-                          value: enabled,
-                          enabled: !strictIsolation,
-                          onChanged: strictIsolation
-                              ? null
-                              : (v) => applyRoutingChange(
-                                    context,
-                                    controller,
-                                    () => controller.setPackEnabled(pack.id, v),
-                                  ),
-                        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _GeoBaseRowBody(
+              icon: icon,
+              active: downloaded && enabled && !strictIsolation,
+              title: title,
+              sources: sources,
+              needVpnNote: !downloaded && status == PackSyncStatus.failed
+                  ? l10n.routingGeoNeedVpnNote
+                  : null,
+              statusPill: statusPill,
+              downloaded: downloaded,
+              enabled: enabled,
+              onTap: rowTap,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (downloaded)
+                  ExcludeFocus(
+                    excluding: strictIsolation,
+                    child: ExcludeSemantics(
+                      child: AppSwitch(
+                        value: enabled,
+                        enabled: !strictIsolation,
+                        onChanged: strictIsolation
+                            ? null
+                            : (v) => applyRoutingChange(
+                                  context,
+                                  controller,
+                                  () => controller.setPackEnabled(pack.id, v),
+                                ),
                       ),
                     ),
-                  ],
-                ],
-              ),
-              if (stackDownload)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: downloadPill,
-                ),
-              if (downloaded)
-                RoutingCardActionBar(
-                  busy: isBusy,
-                  enabled: !strictIsolation,
-                  refreshTooltip: l10n.routingCustomRefreshTooltip,
-                  onRefresh: () =>
-                      unawaited(controller.downloadGeoBasePack(pack.id)),
-                  deleteTooltip: l10n.routingCustomDeleteTooltip,
-                  onDelete: () => applyRoutingChange(
-                    context,
-                    controller,
-                    () => controller.removeGeoBasePack(pack.id),
+                  )
+                else
+                  FocusHighlightBox(
+                    borderRadius: BorderRadius.circular(24),
+                    child: IconButton(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      tooltip: l10n.routingPackDownloadAction,
+                      icon: isBusy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.download_rounded, size: 20),
+                      onPressed: isBusy
+                          ? null
+                          : () => unawaited(
+                                controller.downloadGeoBasePack(pack.id),
+                              ),
+                    ),
                   ),
-                ),
-            ],
+                if (downloaded)
+                  RoutingCardActionsMenu(
+                    busy: isBusy,
+                    enabled: !strictIsolation,
+                    actionsTooltip: l10n.routingPackActionsTooltip,
+                    refreshLabel: l10n.routingPackRefreshAction,
+                    deleteLabel: l10n.routingPackDeleteAction,
+                    onRefresh: () =>
+                        unawaited(controller.downloadGeoBasePack(pack.id)),
+                    onDelete: () => applyRoutingChange(
+                      context,
+                      controller,
+                      () => controller.removeGeoBasePack(pack.id),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 
@@ -254,7 +253,7 @@ class _GeoBaseRowBody extends StatelessWidget {
     required this.icon,
     required this.active,
     required this.title,
-    required this.description,
+    required this.sources,
     required this.needVpnNote,
     required this.statusPill,
     required this.downloaded,
@@ -265,7 +264,7 @@ class _GeoBaseRowBody extends StatelessWidget {
   final IconData icon;
   final bool active;
   final String title;
-  final String description;
+  final List<RuleSetSourceSpec> sources;
   final String? needVpnNote;
   final Widget? statusPill;
   final bool downloaded;
@@ -274,13 +273,15 @@ class _GeoBaseRowBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sourceLabels =
+        sources.map(RuleSetCatalogHelper.sourceFileLabel).join(', ');
     return FocusHighlightBox(
       borderRadius: BorderRadius.circular(12),
       child: Semantics(
-        button: !downloaded,
+        button: true,
         toggled: downloaded ? enabled : null,
         enabled: onTap != null,
-        label: '$title. $description',
+        label: '$title. $sourceLabels',
         excludeSemantics: true,
         onTap: onTap,
         child: InkWell(
@@ -312,17 +313,7 @@ class _GeoBaseRowBody extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        if (description.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            description,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.caption.copyWith(
-                              color: context.palette.textSecondary,
-                            ),
-                          ),
-                        ],
+                        PackSourcesSummary(sources: sources),
                         if (needVpnNote != null) ...[
                           const SizedBox(height: 4),
                           Text(

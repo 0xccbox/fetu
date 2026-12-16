@@ -29,6 +29,7 @@ import '../services/regional_pack_catalog.dart';
 import '../services/route_checker.dart';
 import '../services/routing_snapshot_builder.dart';
 import '../services/ruleset_catalog_helper.dart';
+import '../services/russian_apps_bypass.dart';
 import '../services/smart_service_catalog.dart';
 import '../services/split_rule_edits.dart';
 import '../services/split_rule_validator.dart';
@@ -189,6 +190,19 @@ class SplitTunnelController extends ChangeNotifier {
   String get regionCode => _regionCode;
   bool get bypassLocalNetwork => _bypassLocalNetwork;
   bool get splitDnsEnabled => _splitDnsEnabled;
+
+  /// Исключены ли российские приложения из VPN-туннеля на уровне Android.
+  ///
+  /// Это не отдельная настройка: тем же переключателем управляет региональный
+  /// прямой набор RU, чтобы в UI не было двух галочек про одно и то же.
+  bool get bypassRussianApps {
+    if (RuleSetCatalogHelper.effectiveCatalogRegion(_regionCode) != 'RU') {
+      return false;
+    }
+    final pack = RegionalPackCatalog.regionalPackFor('RU');
+    return pack != null && isPackEnabled(pack);
+  }
+
   String? get selectedProviderId => _selectedProviderId;
   List<RoutingPack> get providerPacks => _providerPacks;
   List<ProviderRoutingProfile> get providerProfiles => _providerProfiles;

@@ -214,7 +214,8 @@ void main() {
       // Капсулы только там, где есть выбор или переход (тема, язык, режим, сплит, DNS, автоподключение, роуминг, автообновление),
       // а переключатели защиты — в единых тумблерах AppSwitch.
       expect(find.byType(SettingsValuePill), findsNWidgets(8));
-      expect(find.byType(AppSwitch), findsNWidgets(3));
+      // В простом режиме в защите только два тумблера: утечки и полная защита.
+      expect(find.byType(AppSwitch), findsNWidgets(2));
       expect(find.byIcon(Icons.help_outline_rounded), findsNothing);
       expect(
         tester

@@ -7,6 +7,7 @@ import 'package:meta/meta.dart';
 
 import '../../connection/models/server_node.dart';
 import '../services/subscription_url_policy.dart';
+import 'cabinet_text.dart';
 import 'provider_cabinet.dart';
 import 'subscription_branding.dart';
 import 'subscription_cascade.dart';
@@ -256,13 +257,17 @@ class Subscription {
   String? providerMessageFor(String languageCode) {
     final homeMessage = cabinet?.dashboard?.messagesFor('home').firstOrNull;
     if (homeMessage != null) {
-      final text = homeMessage.text ?? homeMessage.title;
+      final text =
+          (homeMessage.text ?? homeMessage.title)?.withoutAccountMetaLines();
       if (text != null) return text.resolve(languageCode);
     }
     final announcement = cabinet?.activeAnnouncements.firstOrNull;
-    final announceText = announcement?.message ?? announcement?.title;
-    if (announceText != null && announceText.trim().isNotEmpty) {
-      return announceText.trim();
+    final announceRaw = announcement?.message ?? announcement?.title;
+    final announceText = announceRaw == null
+        ? null
+        : CabinetTextSanitizer.stripAccountMetaLines(announceRaw);
+    if (announceText != null && announceText.isNotEmpty) {
+      return announceText;
     }
     if (branding?.message != null && branding!.message!.trim().isNotEmpty) {
       return branding!.message!.trim();

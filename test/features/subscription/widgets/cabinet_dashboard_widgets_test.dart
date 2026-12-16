@@ -3,6 +3,7 @@ import 'package:fetu/features/subscription/models/cabinet_shortcut.dart';
 import 'package:fetu/features/subscription/services/cabinet_dashboard_tidy.dart';
 import 'package:fetu/features/subscription/services/cabinet_link_opener.dart';
 import 'package:fetu/features/subscription/widgets/dashboard/cabinet_link_flow.dart';
+import 'package:fetu/features/subscription/widgets/dashboard/cabinet_ui_support.dart';
 import 'package:fetu/features/subscription/widgets/dashboard/dashboard_message_card.dart';
 import 'package:fetu/features/subscription/widgets/dashboard/dashboard_summary_card.dart';
 import 'package:fetu/l10n/app_localizations.dart';
@@ -72,6 +73,16 @@ CabinetDashboard _dashboard() => CabinetDashboard.fromJson({
     })!;
 
 void main() {
+  test('трафик форматируется в КБ/МБ/ГБ, а не в сырых байтах', () {
+    final l10n = lookupAppLocalizations(const Locale('ru'));
+    expect(formatCabinetBytes(l10n, 300), '300 Б');
+    expect(formatCabinetBytes(l10n, 1024), '1.0 КБ');
+    expect(formatCabinetBytes(l10n, 1536), '1.5 КБ');
+    expect(formatCabinetBytes(l10n, 95998), '94 КБ');
+    expect(formatCabinetBytes(l10n, 20 * 1024 * 1024), '20 МБ');
+    expect(formatCabinetBytes(l10n, 3 * 1024 * 1024 * 1024), '3.0 ГБ');
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('плашка профиля: ${brightness.name}', (tester) async {
       final tapped = <CabinetShortcutKind>[];

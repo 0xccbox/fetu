@@ -193,6 +193,7 @@ class HomeProviderSection extends StatelessWidget {
           busyNodeId: (isSmartActive || manualSwitchNode != null)
               ? null
               : context.read<ConnectionController>().switchingNodeId,
+          showSectionDivider: index > 0,
           onSelected: canChoose
               ? (node) async {
                   if (!selection.connection.state.isActive &&

@@ -101,6 +101,31 @@ abstract final class RuleSetCatalogHelper {
     return !catalogProxy || mode == RoutingMode.selective;
   }
 
+  /// Короткое описание одного `.srs`-источника для пользователя:
+  /// имя файла и репозиторий, откуда он скачивается.
+  static String sourceFileLabel(RuleSetSourceSpec source) {
+    final url = source.primaryUrl;
+    final uri = Uri.tryParse(url);
+    final file =
+        uri == null || uri.pathSegments.isEmpty ? url : uri.pathSegments.last;
+    final repo = _sourceRepoLabel(uri);
+    return repo.isEmpty ? file : '$file · $repo';
+  }
+
+  static String _sourceRepoLabel(Uri? uri) {
+    if (uri == null) return '';
+    final segments = uri.pathSegments;
+    final gh = segments.indexOf('gh');
+    if (gh >= 0 && segments.length > gh + 2) {
+      final repo = segments[gh + 2].split('@').first;
+      return '${segments[gh + 1]}/$repo';
+    }
+    if (uri.host.contains('githubusercontent') && segments.length >= 2) {
+      return '${segments[0]}/${segments[1]}';
+    }
+    return uri.host;
+  }
+
   /// Суммарный размер скачанных `.srs`-файлов пакета [pack] в КБ (или null).
   static int? packTotalSizeKb(RoutingPack pack, Map<String, int> sizesKb) {
     var total = 0;

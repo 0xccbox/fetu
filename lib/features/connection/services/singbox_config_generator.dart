@@ -89,7 +89,10 @@ class SingBoxConfigGenerator {
         splitRules: splitRules,
         ruleSets: ruleSets,
       ),
-      'inbounds': _generateInbounds(tunMtu: tunMtu),
+      'inbounds': _generateInbounds(
+        tunMtu: tunMtu,
+        excludePackages: routing?.excludePackages ?? const <String>[],
+      ),
       if (endpoints.isNotEmpty) 'endpoints': endpoints,
       'outbounds': outbounds,
       'route': SingBoxRoutingBuilder.buildRouteConfig(
@@ -123,7 +126,10 @@ class SingBoxConfigGenerator {
     'fdfe:dcba:9876::1/126',
   ];
 
-  static List<Map<String, dynamic>> _generateInbounds({int? tunMtu}) {
+  static List<Map<String, dynamic>> _generateInbounds({
+    int? tunMtu,
+    List<String> excludePackages = const <String>[],
+  }) {
     final validMtu = NetworkProfile.normalizeMtu(tunMtu);
     return [
       {
@@ -134,6 +140,7 @@ class SingBoxConfigGenerator {
         'strict_route': true,
         'stack': 'gvisor',
         if (validMtu != null) 'mtu': validMtu,
+        if (excludePackages.isNotEmpty) 'exclude_package': excludePackages,
       },
     ];
   }

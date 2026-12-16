@@ -136,7 +136,7 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
                   )
               : null,
         ),
-        if (lockdown != null && systemLockdown != null)
+        if (advanced && lockdown != null && systemLockdown != null)
           _androidLockdownRow(
             l10n,
             lockdown,
@@ -243,29 +243,30 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
             ),
           ],
         ],
-        SettingsRow(
-          leading: SettingsIconBadge(
-            icon: Icons.hub_outlined,
-            active: effectiveIpv6,
-          ),
-          title: l10n.settingsIpv6Title,
-          subtitle: state.ipv6Hint(l10n),
-          toggled: effectiveIpv6,
-          enabled: !state.ipv6Locked,
-          trailing: ExcludeFocus(
-            child: ExcludeSemantics(
-              child: AppSwitch(
-                value: effectiveIpv6,
-                enabled: !state.ipv6Locked,
+        if (advanced)
+          SettingsRow(
+            leading: SettingsIconBadge(
+              icon: Icons.hub_outlined,
+              active: effectiveIpv6,
+            ),
+            title: l10n.settingsIpv6Title,
+            subtitle: state.ipv6Hint(l10n),
+            toggled: effectiveIpv6,
+            enabled: !state.ipv6Locked,
+            trailing: ExcludeFocus(
+              child: ExcludeSemantics(
+                child: AppSwitch(
+                  value: effectiveIpv6,
+                  enabled: !state.ipv6Locked,
+                ),
               ),
             ),
+            onTap: state.ipv6Locked
+                ? null
+                : () => unawaited(
+                      settingsCtrl.setIpv6Enabled(!settingsCtrl.ipv6Enabled),
+                    ),
           ),
-          onTap: state.ipv6Locked
-              ? null
-              : () => unawaited(
-                    settingsCtrl.setIpv6Enabled(!settingsCtrl.ipv6Enabled),
-                  ),
-        ),
       ],
     );
   }
@@ -313,12 +314,16 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
   }) {
     // Полная защита уже включает блокировку сети — не дублируем её в сводке.
     if (strictOn) return l10n.protectionSummaryStrict;
+    if (killSwitchOn) {
+      final title = UxTerminologyTranslator.killSwitchTitle(l10n, mode);
+      if (mode != UiExperienceMode.advanced) return title;
+      final ipv6Label =
+          ipv6On ? l10n.protectionSummaryIpv6On : l10n.protectionSummaryIpv6Off;
+      return '$title · $ipv6Label';
+    }
+    if (mode != UiExperienceMode.advanced) return l10n.protectionSummaryNormal;
     final ipv6Label =
         ipv6On ? l10n.protectionSummaryIpv6On : l10n.protectionSummaryIpv6Off;
-    if (killSwitchOn) {
-      return '${UxTerminologyTranslator.killSwitchTitle(l10n, mode)} · '
-          '$ipv6Label';
-    }
     return '${l10n.protectionSummaryNormal} · $ipv6Label';
   }
 }

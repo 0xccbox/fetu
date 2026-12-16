@@ -10,7 +10,9 @@ import '../../settings/controllers/settings_controller.dart';
 import '../../settings/models/ui_experience_mode.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../controllers/split_tunnel_controller.dart';
+import '../models/routing_mode.dart';
 import 'app_rules_section.dart';
+import 'regional_direct_card.dart';
 import 'routing_feedback.dart';
 import 'routing_lists_tab.dart';
 import 'routing_mode_selector.dart';
@@ -124,6 +126,11 @@ class _RoutingScreenState extends State<RoutingScreen> {
                               () => controller.setRoutingMode(mode),
                             ),
                           ),
+                          if (!strict && controller.mode == RoutingMode.smart)
+                            RegionalDirectCard(
+                              controller: controller,
+                              strictIsolation: strict,
+                            ),
                           RoutingTabBar(
                             tabs: tabs,
                             selected: tab,

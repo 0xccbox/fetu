@@ -395,8 +395,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsGroupProtection => 'Защита и приватность';
 
   @override
-  String get settingsGroupProtectionHint =>
-      'Блокировка сети, полная защита, IPv6';
+  String get settingsGroupProtectionHint => 'Защита от утечек и полная защита';
 
   @override
   String get settingsGroupRouting => 'Маршруты';
@@ -1083,6 +1082,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get unitBytes => 'Б';
 
   @override
+  String get unitKilobytes => 'КБ';
+
+  @override
   String get unitMegabytes => 'МБ';
 
   @override
@@ -1507,6 +1509,40 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get routingSplitDnsDesc =>
       'Ускоряет местные сайты и банки, сохраняя защиту остальных запросов';
+
+  @override
+  String routingRegionalDirectTitle(String region) {
+    return '$region — открывать напрямую';
+  }
+
+  @override
+  String get routingRegionalDirectDesc =>
+      'Местные сайты и сервисы работают без VPN. Остальное — через VPN.';
+
+  @override
+  String get routingRegionalDirectDescApps =>
+      'Сайты и приложения работают без VPN. Остальное — через VPN.';
+
+  @override
+  String get routingRegionalDirectReady => 'Полные списки загружены';
+
+  @override
+  String get routingRegionalDirectPending =>
+      'Списки докачаются сами после подключения VPN';
+
+  @override
+  String get routingRegionalDirectDownloading => 'Загружаем списки…';
+
+  @override
+  String get routingRegionalDirectFailed =>
+      'Списки докачаются при следующем подключении VPN';
+
+  @override
+  String get routingRegionalDirectOff =>
+      'Выключено: весь трафик идёт через VPN';
+
+  @override
+  String get routingPackFilesTitle => 'Файлы:';
 
   @override
   String routingPackRegionTitle(String region) {
@@ -3083,7 +3119,16 @@ class AppLocalizationsRu extends AppLocalizations {
       'Этот сервис не передаёт свои списки — работают готовые базы Fetu';
 
   @override
-  String get routingProviderRefreshBtn => 'Обновить файлы';
+  String get routingPackDownloadAction => 'Скачать';
+
+  @override
+  String get routingPackRefreshAction => 'Обновить';
+
+  @override
+  String get routingPackDeleteAction => 'Удалить';
+
+  @override
+  String get routingPackActionsTooltip => 'Действия';
 
   @override
   String get routingProviderSummaryReady => 'Список готов и используется';
@@ -3107,31 +3152,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routingProviderRemoveTooltip => 'Удалить список';
 
   @override
-  String get routingSectionGeoBases => 'Готовые геобазы · GitHub';
-
-  @override
-  String get routingGeoDownloadBtn => 'Скачать все';
-
-  @override
-  String get routingGeoUpdateBtn => 'Обновить все';
-
-  @override
-  String get routingGeoDownloadingBtn => 'Скачиваем...';
-
-  @override
-  String get routingGeoSingleDownloadBtn => 'Скачать';
+  String get routingSectionGeoBases => 'Готовые списки · GitHub';
 
   @override
   String get routingGeoNeedVpnNote => 'Подключите VPN, чтобы скачать базу';
 
   @override
   String routingGeoSummaryReady(int ready, int total) {
-    return '$ready из $total баз скачано с GitHub';
+    return 'Скачано с GitHub: $ready из $total';
   }
 
   @override
   String get routingGeoSummaryNeedDownload =>
-      'Нажмите «Скачать» на нужных списках, чтобы загрузить их с GitHub';
+      'Загрузятся сами после подключения VPN';
 
   @override
   String get routingGeoSummaryFailed => 'Подключите VPN, чтобы загрузить базы';
@@ -3140,13 +3173,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routingGeoStatusReady => 'Скачано';
 
   @override
-  String get routingGeoStatusFallback => 'Не скачано';
-
-  @override
   String get routingGeoStatusLkg => 'Из кэша';
-
-  @override
-  String get routingGeoStatusRetry => 'При VPN';
 
   @override
   String get routingRegionSelectHint =>

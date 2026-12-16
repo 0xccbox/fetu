@@ -312,14 +312,11 @@ class ServerListController extends ChangeNotifier {
     return nodes.first;
   }
 
-  /// Лучший канал узла для текущей сети при автоматическом режиме.
+  /// Лучший канал узла для текущей сети в режиме «Авто».
   ///
-  /// Порядок: подсказка провайдера (`network_hints` под текущий снимок
-  /// сети, кроме UDP-подсказки на сотовой при включённом стелсе) →
-  /// профиль сети (история успехов/сбоев протоколов; на сотовой без
-  /// истории — TCP-стелс). null — оставить порядок провайдера.
-  ///
-  /// Возвращает null, если у узла меньше двух каналов.
+  /// Порядок: подсказка провайдера (кроме UDP-подсказки на сотовой при
+  /// стелсе) → на сотовой со стелсом всегда TCP (UDP глушат волнами) →
+  /// профиль сети → порядок провайдера. null — если каналов меньше двух.
   Future<ProtocolType?> autoProtocolFor(
     SubscriptionNode node, {
     Subscription? subscription,
@@ -331,6 +328,8 @@ class ServerListController extends ChangeNotifier {
     if (memory == null) return null;
 
     final snapshot = _roamingController?.currentSnapshot;
+    final stealth = _roamingController?.forceCellularStealth ?? true;
+    final cellularStealth = stealth && (snapshot?.kind.isCellular ?? false);
     final hint = subscription == null || snapshot == null
         ? null
         : subscription.networkHints
@@ -338,7 +337,6 @@ class ServerListController extends ChangeNotifier {
             ?.recommendedProtocol;
     if (hint != null && supported.contains(hint)) {
       final cellular = snapshot!.kind.isCellular;
-      final stealth = _roamingController?.forceCellularStealth ?? true;
       if (!(cellular && hint.isUdp && stealth)) return hint;
     }
 
@@ -348,6 +346,15 @@ class ServerListController extends ChangeNotifier {
       fingerprint: snapshot?.fingerprint,
     );
     final tcpRtts = await _pingService.measureProtocols(node);
+    if (cellularStealth) {
+      final tcp = _pickBestReachableTcp(
+            supported,
+            tcpRtts,
+            requireSignificantlyFaster: false,
+          ) ??
+          supported.where((protocol) => protocol.isTcp).firstOrNull;
+      if (tcp != null) return tcp;
+    }
     if (profile != null) {
       final best = profile.selectBestProtocol(supported);
       if (best.isTcp && tcpRtts.isNotEmpty && !tcpRtts.containsKey(best)) {

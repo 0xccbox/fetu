@@ -17,8 +17,9 @@ import 'strict_isolation_status_card.dart';
 
 /// Открывает единое мини-окно «Защита и приватность» рядом с [anchor].
 ///
-/// Набор строк совпадает с группой в настройках: Kill Switch, системная
-/// защита Android (если доступна), полная защита с подпунктами и IPv6.
+/// В простом режиме это быстрый доступ к двум понятным вещам: «Защита от
+/// утечек» и «Полная защита». Технические строки (системная защита Android,
+/// IPv6, слежение за адресом) показываются только в расширенном режиме.
 Future<void> showProtectionPopover(BuildContext anchor) {
   final l10n = AppLocalizations.of(anchor)!;
   SettingsController? settings;
@@ -33,8 +34,8 @@ Future<void> showProtectionPopover(BuildContext anchor) {
 
   final strictOn = settings?.strictIsolationEnabled ?? false;
   final advanced = settings?.mode == UiExperienceMode.advanced;
-  var tiles = 4; // карточка статуса + Kill Switch + защита + IPv6
-  if (lockdown?.state != null) tiles += 1;
+  var tiles = advanced ? 5 : 2; // в простом — только 2 главные строки
+  if (advanced && lockdown?.state != null) tiles += 1;
   if (strictOn) tiles += advanced ? 2 : 1;
 
   return showAnchoredPopover<void>(
@@ -83,7 +84,15 @@ class _ProtectionOptions extends StatelessWidget {
       includeEnvironmentWarnings: state.isAdvanced,
     );
 
-    var cascade = 1;
+    // В простом режиме спокойная карточка «Обычная защита» только занимает
+    // место. Оставляем её для расширенного режима и реальных тревожных
+    // состояний (полная защита, удержание Kill Switch, смена выхода).
+    final showStatusCard = state.isAdvanced ||
+        iso.enabled ||
+        (coordinator?.isKillSwitchHold ?? false) ||
+        coordinator?.ipMismatch != null;
+
+    var cascade = showStatusCard ? 1 : 0;
     final ksCascade = cascade++;
     final lockdownCascade = cascade++;
     final strictCascade = cascade++;
@@ -95,19 +104,20 @@ class _ProtectionOptions extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        StrictIsolationStatusCard(
-          status: status,
-          killSwitchActive: state.killSwitchOn,
-          killSwitchHold: coordinator?.isKillSwitchHold ?? false,
-          readiness: coordinator?.readiness,
-          showEnvironmentChips: state.isAdvanced &&
-              iso.enabled &&
-              (coordinator?.isTunnelConnected ?? false),
-          cascadeIndex: 0,
-          onVerify: coordinator == null
-              ? null
-              : () => unawaited(coordinator!.verifyExitIp()),
-        ),
+        if (showStatusCard)
+          StrictIsolationStatusCard(
+            status: status,
+            killSwitchActive: state.killSwitchOn,
+            killSwitchHold: coordinator?.isKillSwitchHold ?? false,
+            readiness: coordinator?.readiness,
+            showEnvironmentChips: state.isAdvanced &&
+                iso.enabled &&
+                (coordinator?.isTunnelConnected ?? false),
+            cascadeIndex: 0,
+            onVerify: coordinator == null
+                ? null
+                : () => unawaited(coordinator!.verifyExitIp()),
+          ),
         PopoverTile.toggle(
           icon: Icons.gpp_good_outlined,
           title: UxTerminologyTranslator.killSwitchTitle(l10n, ctrl.mode),
@@ -117,20 +127,21 @@ class _ProtectionOptions extends StatelessWidget {
           cascadeIndex: ksCascade,
           onChanged: state.canToggleKillSwitch ? ctrl.setKillSwitch : null,
         ),
-        AnimatedSize(
-          duration: AppMotion.medium,
-          curve: AppMotion.emphasizedCurve,
-          alignment: Alignment.topCenter,
-          child: lockdown != null && system != null
-              ? _androidLockdownTile(
-                  l10n,
-                  lockdown,
-                  state,
-                  system,
-                  cascade: lockdownCascade,
-                )
-              : const SizedBox.shrink(),
-        ),
+        if (state.isAdvanced)
+          AnimatedSize(
+            duration: AppMotion.medium,
+            curve: AppMotion.emphasizedCurve,
+            alignment: Alignment.topCenter,
+            child: lockdown != null && system != null
+                ? _androidLockdownTile(
+                    l10n,
+                    lockdown,
+                    state,
+                    system,
+                    cascade: lockdownCascade,
+                  )
+                : const SizedBox.shrink(),
+          ),
         PopoverTile.toggle(
           icon: Icons.verified_user_outlined,
           title: l10n.settingsStrictIsolationTitle,
@@ -200,14 +211,15 @@ class _ProtectionOptions extends StatelessWidget {
                 )
               : const SizedBox.shrink(),
         ),
-        PopoverTile.toggle(
-          icon: Icons.hub_outlined,
-          title: l10n.settingsIpv6Title,
-          hint: state.ipv6Hint(l10n),
-          value: state.effectiveIpv6,
-          cascadeIndex: ipv6Cascade,
-          onChanged: state.ipv6Locked ? null : ctrl.setIpv6Enabled,
-        ),
+        if (state.isAdvanced)
+          PopoverTile.toggle(
+            icon: Icons.hub_outlined,
+            title: l10n.settingsIpv6Title,
+            hint: state.ipv6Hint(l10n),
+            value: state.effectiveIpv6,
+            cascadeIndex: ipv6Cascade,
+            onChanged: state.ipv6Locked ? null : ctrl.setIpv6Enabled,
+          ),
       ],
     );
   }

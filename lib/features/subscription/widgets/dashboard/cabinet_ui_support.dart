@@ -50,15 +50,23 @@ IconData cabinetIcon(String? name, {IconData fallback = Icons.link_rounded}) =>
       _ => fallback,
     };
 
-/// Размер в байтах в человекочитаемом виде («1.5 ГБ», «20 МБ»).
+/// Размер в байтах в человекочитаемом виде («1.5 ГБ», «20 МБ», «94 КБ»).
 String formatCabinetBytes(AppLocalizations l10n, int bytes) {
-  const gb = 1024 * 1024 * 1024;
+  const kb = 1024;
   const mb = 1024 * 1024;
+  const gb = 1024 * 1024 * 1024;
   if (bytes >= gb) {
     return '${(bytes / gb).toStringAsFixed(1)} ${l10n.unitGigabytes}';
   }
   if (bytes >= mb) {
-    return '${(bytes / mb).toStringAsFixed(0)} ${l10n.unitMegabytes}';
+    final value = bytes / mb;
+    final digits = value >= 10 ? 0 : 1;
+    return '${value.toStringAsFixed(digits)} ${l10n.unitMegabytes}';
+  }
+  if (bytes >= kb) {
+    final value = bytes / kb;
+    final digits = value >= 10 ? 0 : 1;
+    return '${value.toStringAsFixed(digits)} ${l10n.unitKilobytes}';
   }
   return '$bytes ${l10n.unitBytes}';
 }

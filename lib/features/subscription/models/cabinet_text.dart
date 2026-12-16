@@ -16,6 +16,12 @@ abstract final class CabinetTextSanitizer {
   );
   static final RegExp _spaces = RegExp(r'[ \t]+');
   static final RegExp _manyBreaks = RegExp(r'\n{3,}');
+  static final RegExp _longIdDigits = RegExp(r'\d{6,}');
+  static final RegExp _accountMetaMarker = RegExp(
+    r'(?:дн\.|дней|день|дня|days?|day\b|осталось|истека|expire)',
+    caseSensitive: false,
+  );
+  static final RegExp _metaSeparators = RegExp(r'[|·•]');
 
   /// Возвращает очищенную строку или `null`, если [raw] — не строка/пусто.
   ///
@@ -35,6 +41,31 @@ abstract final class CabinetTextSanitizer {
       text = '${text.substring(0, maxLength - 1).trimRight()}…';
     }
     return text;
+  }
+
+  /// Убирает из текста объявления строки со сводкой профиля панели.
+  ///
+  /// Панели Remnawave, 3x-UI и S-UI подставляют в `announce` строку вроде
+  /// «⏳ 0 дн. | 👤 8275336760 | 📄 ch7zuqq5». Это данные аккаунта, а не
+  /// объявление: на главном экране они лишние, а в кабинете уже показаны.
+  static String stripAccountMetaLines(String text) {
+    final lines = text.split('\n');
+    final kept = <String>[];
+    for (final line in lines) {
+      if (!_isAccountMetaLine(line)) kept.add(line);
+    }
+    return kept.join('\n').replaceAll(_manyBreaks, '\n\n').trim();
+  }
+
+  static bool _isAccountMetaLine(String line) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty || !_longIdDigits.hasMatch(trimmed)) return false;
+    final parts = trimmed
+        .split(_metaSeparators)
+        .where((part) => part.trim().isNotEmpty)
+        .length;
+    if (parts < 2) return false;
+    return _accountMetaMarker.hasMatch(trimmed) || parts >= 3;
   }
 
   /// Дата ISO 8601 или `null` (любой не-строковый ввод безопасен).
@@ -106,6 +137,16 @@ class LocalizedText {
       if (text != null) result[lang == 'default' ? anyLanguage : lang] = text;
     }
     return result.isEmpty ? null : LocalizedText(Map.unmodifiable(result));
+  }
+
+  /// Копия без строк со сводкой профиля; `null`, если не осталось текста.
+  LocalizedText? withoutAccountMetaLines() {
+    final cleaned = <String, String>{};
+    for (final entry in values.entries) {
+      final text = CabinetTextSanitizer.stripAccountMetaLines(entry.value);
+      if (text.isNotEmpty) cleaned[entry.key] = text;
+    }
+    return cleaned.isEmpty ? null : LocalizedText(Map.unmodifiable(cleaned));
   }
 
   /// Текст для языка [languageTag] (`ru`, `en`, `pt-BR`).

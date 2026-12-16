@@ -4,6 +4,7 @@ import 'package:fetu/features/subscription/models/cabinet_metric.dart';
 import 'package:fetu/features/subscription/models/provider_cabinet.dart';
 import 'package:fetu/features/subscription/models/subscription.dart';
 import 'package:fetu/features/subscription/services/cabinet_dashboard_resolver.dart';
+import 'package:fetu/features/subscription/services/cabinet_dashboard_tidy.dart';
 import 'package:fetu/features/subscription/services/panel_headers_mapper.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -234,6 +235,26 @@ void main() {
         }),
       );
       expect(s.providerMessageFor('ru'), 'Главная');
+    });
+
+    test('сводка профиля из сохранённого объявления не показывается', () {
+      final s = Subscription.fromJson(
+        _base({
+          'cabinet': {
+            'messages': [
+              {
+                'id': 'panel-announce',
+                'text': '⏳ 0 дн. | 👤 8275336760 | 📄 ch7zuqq5\n❗ Обходы',
+              },
+            ],
+          },
+        }),
+      );
+      expect(s.providerMessageFor('ru'), '❗ Обходы');
+      final cleaned = CabinetDashboardTidy.forProfile(
+        CabinetDashboardResolver.resolve(s),
+      );
+      expect(cleaned.messages.single.text!.resolve('ru'), '❗ Обходы');
     });
 
     test('toJson → fromJson сохраняет cabinet', () {

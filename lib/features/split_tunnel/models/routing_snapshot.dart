@@ -32,6 +32,7 @@ class RoutingSnapshot {
     this.blockStunPorts = false,
     this.strictIsolation = false,
     this.ipv6Enabled = false,
+    this.excludePackages = const <String>[],
   });
 
   /// Выбранный пользователем режим маршрутизации.
@@ -81,6 +82,10 @@ class RoutingSnapshot {
   /// Разрешено ли туннелирование IPv6 (`prefer_ipv4` вместо `ipv4_only`).
   final bool ipv6Enabled;
 
+  /// Пакеты Android-приложений, полностью исключённые из VPN-туннеля
+  /// (`tun.exclude_package`): их трафик идёт мимо VPN.
+  final List<String> excludePackages;
+
   /// Возвращает копию снимка с указанными переопределениями.
   RoutingSnapshot copyWith({
     RoutingMode? mode,
@@ -97,6 +102,7 @@ class RoutingSnapshot {
     bool? blockStunPorts,
     bool? strictIsolation,
     bool? ipv6Enabled,
+    List<String>? excludePackages,
   }) =>
       RoutingSnapshot(
         mode: mode ?? this.mode,
@@ -113,6 +119,7 @@ class RoutingSnapshot {
         blockStunPorts: blockStunPorts ?? this.blockStunPorts,
         strictIsolation: strictIsolation ?? this.strictIsolation,
         ipv6Enabled: ipv6Enabled ?? this.ipv6Enabled,
+        excludePackages: excludePackages ?? this.excludePackages,
       );
 
   /// Итоговый упорядоченный список активных инлайн-правил (Слой 1 → Слой 2).

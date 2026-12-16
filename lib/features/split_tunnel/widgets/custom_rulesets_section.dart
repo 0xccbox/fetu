@@ -195,7 +195,7 @@ class _CustomRuleSetTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
                   ExcludeFocus(
                     excluding: !effective,
                     child: AppSwitch(
@@ -211,20 +211,21 @@ class _CustomRuleSetTile extends StatelessWidget {
                           : null,
                     ),
                   ),
+                  RoutingCardActionsMenu(
+                    busy: isRefreshing,
+                    enabled: !strictBlocked,
+                    actionsTooltip: l10n.routingPackActionsTooltip,
+                    refreshLabel: l10n.routingCustomRefreshTooltip,
+                    deleteLabel: l10n.routingCustomDeleteTooltip,
+                    onRefresh: () =>
+                        unawaited(controller.refreshCustomRuleSet(item.id)),
+                    onDelete: () => applyRoutingChange(
+                      context,
+                      controller,
+                      () => controller.removeCustomRuleSet(item.id),
+                    ),
+                  ),
                 ],
-              ),
-              RoutingCardActionBar(
-                busy: isRefreshing,
-                enabled: !strictBlocked,
-                refreshTooltip: l10n.routingCustomRefreshTooltip,
-                onRefresh: () =>
-                    unawaited(controller.refreshCustomRuleSet(item.id)),
-                deleteTooltip: l10n.routingCustomDeleteTooltip,
-                onDelete: () => applyRoutingChange(
-                  context,
-                  controller,
-                  () => controller.removeCustomRuleSet(item.id),
-                ),
               ),
             ],
           ),
