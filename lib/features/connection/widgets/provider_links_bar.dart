@@ -56,15 +56,27 @@ class ProviderLinksBar extends StatelessWidget {
 
     final cabinetLinks =
         subscription.cabinet?.dashboard?.links ?? const <CabinetLink>[];
-    if (cabinetLinks.isEmpty) return List.unmodifiable(result);
-
-    final ordered = [...cabinetLinks]
-      ..sort((a, b) => _cabinetLinkRank(a).compareTo(_cabinetLinkRank(b)));
-    for (final link in ordered) {
-      final mapped = _fromCabinetLink(link, languageCode: languageCode);
-      if (mapped != null) addIfUnique(mapped);
+    if (cabinetLinks.isNotEmpty) {
+      final ordered = [...cabinetLinks]
+        ..sort((a, b) => _cabinetLinkRank(a).compareTo(_cabinetLinkRank(b)));
+      for (final link in ordered) {
+        final mapped = _fromCabinetLink(link, languageCode: languageCode);
+        if (mapped != null) addIfUnique(mapped);
+      }
     }
-    return List.unmodifiable(result);
+    return List.unmodifiable(_sortedByPriority(result));
+  }
+
+  /// Стабильная сортировка по «Золотой триаде»: Сайт → Бот → Поддержка →
+  /// Telegram → прочие. Нужна, когда ссылки пришли из двух источников
+  /// (`branding` и `cabinet.dashboard`): иначе кастомная ссылка из branding
+  /// могла бы вытеснить поддержку из кабинета из первых трёх на главном экране.
+  static List<ProviderLink> _sortedByPriority(List<ProviderLink> links) {
+    final buckets = List.generate(5, (_) => <ProviderLink>[]);
+    for (final link in links) {
+      buckets[link._priority].add(link);
+    }
+    return [for (final bucket in buckets) ...bucket];
   }
 
   /// Извлекает ссылки из брендинга; отсекает дубликаты и небезопасные адреса.
@@ -249,7 +261,6 @@ class ProviderLinksBar extends StatelessWidget {
           if (hasLinks)
             ProviderQuickLinks(
               links: links,
-              alignment: MainAxisAlignment.start,
               trustedHosts: trustedHosts,
             ),
         ],
@@ -336,6 +347,15 @@ class ProviderLink {
   final IconData icon;
   final _LinkKind _kind;
   final String? _customLabel;
+
+  /// Приоритет ссылки для «Золотой триады» (меньше — важнее).
+  int get _priority => switch (_kind) {
+        _LinkKind.website => 0,
+        _LinkKind.bot => 1,
+        _LinkKind.support => 2,
+        _LinkKind.telegram => 3,
+        _LinkKind.custom => 4,
+      };
 
   /// Локализованная подпись, если провайдер не указал свою.
   String label(AppLocalizations l10n) {

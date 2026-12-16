@@ -249,9 +249,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeProviderLink => 'Link';
 
   @override
-  String get homeMoreLinks => 'More links';
-
-  @override
   String get homeLinkFailed => 'Could not open the link';
 
   @override

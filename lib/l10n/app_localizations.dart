@@ -554,12 +554,6 @@ abstract class AppLocalizations {
   /// **'Ссылка'**
   String get homeProviderLink;
 
-  /// No description provided for @homeMoreLinks.
-  ///
-  /// In ru, this message translates to:
-  /// **'Другие ссылки'**
-  String get homeMoreLinks;
-
   /// No description provided for @homeLinkFailed.
   ///
   /// In ru, this message translates to:

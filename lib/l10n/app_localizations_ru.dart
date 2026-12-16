@@ -248,9 +248,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeProviderLink => 'Ссылка';
 
   @override
-  String get homeMoreLinks => 'Другие ссылки';
-
-  @override
   String get homeLinkFailed => 'Не удалось открыть ссылку';
 
   @override

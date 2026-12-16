@@ -131,8 +131,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('320 dp и текст 200%: нет overflow, дополнительные ссылки в меню',
-      (
+  testWidgets('320 dp и текст 200%: нет overflow, только три главные ссылки', (
     tester,
   ) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2.0;
@@ -145,14 +144,13 @@ void main() {
     );
     expect(tester.takeException(), isNull, reason: 'развёрнутая шапка');
 
-    final more = find.byTooltip('Другие ссылки').first;
-    await tester.ensureVisible(more);
-    await tester.pumpAndSettle();
-    await tester.tap(more.hitTestable());
-    await tester.pumpAndSettle();
-    expect(find.text('Extra provider link 1'), findsOneWidget);
-    await tester.tapAt(const Offset(4, 4));
-    await tester.pumpAndSettle();
+    // Меню «Другие ссылки» убрано: лишние ссылки провайдера не показываются.
+    expect(find.byTooltip('Другие ссылки'), findsNothing);
+    expect(find.byIcon(Icons.more_horiz_rounded), findsNothing);
+    expect(find.text('Extra provider link 1'), findsNothing);
+    for (final label in ['Сайт', 'Бот', 'Поддержка']) {
+      expect(find.text(label), findsOneWidget);
+    }
 
     final scroll = tester.state<ScrollableState>(verticalScrollable).position;
     scroll.jumpTo(scroll.maxScrollExtent);

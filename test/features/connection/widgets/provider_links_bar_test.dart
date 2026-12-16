@@ -118,5 +118,38 @@ void main() {
       final links = ProviderLinksBar.forSubscription(sub, languageCode: 'ru');
       expect(links.map((l) => l.label(l10n)), ['Сайт', 'Бот', 'Поддержка']);
     });
+
+    test(
+        'кастомная ссылка из branding не вытесняет бота и поддержку из кабинета',
+        () {
+      final dashboard = PanelHeadersMapper.dashboardFrom({
+        'support-url': 'https://t.me/provider_support',
+        'announce': 'Новости сервиса',
+        'announce-url': 'https://t.me/provider_bot',
+      })!;
+      final sub = Subscription(
+        version: 2,
+        name: 'Mixed Provider',
+        nodes: const [],
+        branding: const SubscriptionBranding(
+          websiteUrl: 'https://provider.example/site',
+          customLinks: [
+            BrandLink(
+              icon: 'link',
+              label: 'Правила',
+              url: 'https://provider.example/rules',
+            ),
+          ],
+        ),
+        cabinet: const ProviderCabinet().withDashboard(dashboard),
+      );
+
+      final l10n = AppLocalizationsRu();
+      final links = ProviderLinksBar.forSubscription(sub, languageCode: 'ru');
+      expect(
+        links.map((l) => l.label(l10n)),
+        ['Сайт', 'Бот', 'Поддержка', 'Правила'],
+      );
+    });
   });
 }
