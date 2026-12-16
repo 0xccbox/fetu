@@ -9,8 +9,8 @@ Free, open-source VPN client for Android, Android TV & Windows.
 
 <br />
 
-[![Download for Android](https://img.shields.io/badge/Download-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-android-arm64.apk)&nbsp;
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-windows-x64-setup.exe)
+[![Download for Android](https://img.shields.io/badge/Download-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.4.4/Fetu-v1.4.4-android-arm64.apk)&nbsp;
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.4.4/Fetu-v1.4.4-windows-x64-setup.exe)
 
 [![Release](https://img.shields.io/github/v/release/0xccbox/fetu?label=latest&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/0xccbox/fetu/total?color=0F766E)](https://github.com/0xccbox/fetu/releases)
@@ -28,16 +28,16 @@ Free, open-source VPN client for Android, Android TV & Windows.
 <table width="100%">
   <tr>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-android-arm64.apk"><img src="assets/brand/btn-android-en.svg" width="100%" alt="Download Fetu for Android (APK)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.4/Fetu-v1.4.4-android-arm64.apk"><img src="assets/brand/btn-android-en.svg" width="100%" alt="Download Fetu for Android (APK)" /></a>
     </td>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-windows-x64-setup.exe"><img src="assets/brand/btn-windows-en.svg" width="100%" alt="Download Fetu for Windows (installer)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.4/Fetu-v1.4.4-windows-x64-setup.exe"><img src="assets/brand/btn-windows-en.svg" width="100%" alt="Download Fetu for Windows (installer)" /></a>
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-windows-x64.zip"><img src="assets/brand/btn-portable-en.svg" width="100%" alt="Windows without installation — download portable ZIP" /></a>
+  <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.4/Fetu-v1.4.4-windows-x64.zip"><img src="assets/brand/btn-portable-en.svg" width="100%" alt="Windows without installation — download portable ZIP" /></a>
 </p>
 
 > **Click a button and the download starts right away.** Android 7.0+ (phone, tablet, Android TV) · Windows 10 / 11 (64-bit).
