@@ -344,6 +344,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsModeLabel => 'Режим';
 
   @override
+  String get settingsThemeSubtitle => 'Светлая, тёмная или как в системе';
+
+  @override
+  String get settingsLanguageSubtitle => 'Язык интерфейса приложения';
+
+  @override
+  String get settingsModeSubtitle => 'Простой или расширенный интерфейс';
+
+  @override
   String get themeModeLight => 'Светлая';
 
   @override
@@ -400,6 +409,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsGroupSystemDesktopHint => 'Автозапуск при входе';
+
+  @override
+  String get settingsGroupSystemResetHint => 'Сброс данных приложения';
 
   @override
   String settingsVersion(String version) {

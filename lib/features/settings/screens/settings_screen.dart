@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/di/modules/app_reset_coordinator.dart';
 import '../../../../core/platform/desktop_shell_channel.dart';
 import '../../../../core/utils/app_version.dart';
 import '../../../../design_system/design_system.dart';
@@ -23,7 +24,7 @@ import '../widgets/settings_connection_group.dart';
 import '../widgets/settings_group.dart';
 import '../widgets/settings_popover_row.dart';
 import '../widgets/settings_protection_group.dart';
-import '../widgets/settings_reset_section.dart';
+import '../widgets/settings_reset_row.dart';
 import '../widgets/settings_routing_tile.dart';
 import '../widgets/settings_row.dart';
 import '../widgets/settings_value_pill.dart';
@@ -33,11 +34,13 @@ import '../widgets/theme_popover.dart';
 /// Экран настроек: список свёрнутых групп.
 ///
 /// Группы по смыслу, как в большинстве VPN-приложений: внешний вид, сеть и
-/// подключение, защита и приватность, маршрутизация, система, для профи,
-/// о приложении. Каждая группа раскрывается независимо и при открытии экрана
-/// всегда свёрнута. Быстрые значения (тема, язык, режим, маршрутизация)
-/// выбираются мини-окном рядом с капсулой; подробности (DNS, приложения,
-/// диагностика, «О приложении») открываются шторками.
+/// подключение, защита и приватность, маршрутизация, система, для профи.
+/// Каждая группа раскрывается независимо и при открытии экрана всегда свёрнута.
+/// Быстрые значения (тема, язык, режим, маршрутизация) выбираются мини-окном
+/// рядом с капсулой; подробности (DNS, приложения, диагностика) открываются
+/// шторками. «О приложении» — одна строка-переход: шторка открывается сразу,
+/// без промежуточного раскрытия. Полный сброс живёт внутри группы «Система»,
+/// а не отдельной карточкой внизу.
 class SettingsScreen extends StatelessWidget {
   /// Создаёт экран настроек.
   const SettingsScreen({super.key});
@@ -70,11 +73,36 @@ class SettingsScreen extends StatelessWidget {
     final isAndroid = !kIsWeb && Platform.isAndroid;
     final isDesktop = !isAndroid && DesktopShellChannel.isDesktopPlatform;
 
+    AppResetCoordinator? resetCoordinator;
+    try {
+      resetCoordinator = context.watch<AppResetCoordinator>();
+    } catch (_) {}
+
     final divider = Divider(
       height: 1,
       indent: 62,
       color: theme.dividerColor.withOpacity(0.3),
     );
+
+    final systemRows = <Widget>[
+      if (isAndroid) ...[
+        ShellAccessRows(divider: divider),
+        BackgroundProtectionRows(divider: divider),
+      ] else if (isDesktop)
+        const DesktopIntegrationRows(),
+      if (resetCoordinator != null)
+        SettingsResetRow(coordinator: resetCoordinator),
+    ];
+    final systemSummary = isAndroid
+        ? l10n.settingsGroupSystemHint
+        : isDesktop
+            ? l10n.settingsGroupSystemDesktopHint
+            : l10n.settingsGroupSystemResetHint;
+    final systemIcon = isAndroid
+        ? Icons.phone_android_rounded
+        : isDesktop
+            ? Icons.desktop_windows_outlined
+            : Icons.phone_iphone_rounded;
 
     return RouteEscapeScope(
       child: Scaffold(
@@ -108,21 +136,27 @@ class SettingsScreen extends StatelessWidget {
                     divider: divider,
                     rows: [
                       SettingsPopoverRow(
-                        icon: Icons.palette_outlined,
+                        icon: Icons.brightness_6_outlined,
                         title: l10n.settingsThemeLabel,
+                        subtitle: l10n.settingsThemeSubtitle,
                         valueLabel: themeLabel,
+                        active: true,
                         onOpen: showThemePopover,
                       ),
                       SettingsPopoverRow(
                         icon: Icons.language_rounded,
                         title: l10n.settingsLanguageLabel,
+                        subtitle: l10n.settingsLanguageSubtitle,
                         valueLabel: languageLabel,
+                        active: true,
                         onOpen: showLanguagePopover,
                       ),
                       SettingsPopoverRow(
                         icon: Icons.tune_rounded,
                         title: l10n.settingsModeLabel,
+                        subtitle: l10n.settingsModeSubtitle,
                         valueLabel: modeLabel,
+                        active: true,
                         onOpen: showModePopover,
                       ),
                     ],
@@ -133,25 +167,15 @@ class SettingsScreen extends StatelessWidget {
                   SettingsProtectionGroup(divider: divider),
                   const SettingsRoutingTile(),
 
-                  // 5. Система: Android — уведомления и фон; ПК — автозапуск.
-                  if (isAndroid)
+                  // 5. Система: Android — уведомления и фон; ПК — автозапуск;
+                  // в конце — полный сброс (раньше висел отдельной карточкой).
+                  if (systemRows.isNotEmpty)
                     SettingsGroup(
-                      icon: Icons.phone_android_rounded,
+                      icon: systemIcon,
                       title: l10n.settingsGroupSystem,
-                      summary: l10n.settingsGroupSystemHint,
+                      summary: systemSummary,
                       divider: divider,
-                      rows: [
-                        ShellAccessRows(divider: divider),
-                        BackgroundProtectionRows(divider: divider),
-                      ],
-                    )
-                  else if (isDesktop)
-                    SettingsGroup(
-                      icon: Icons.desktop_windows_outlined,
-                      title: l10n.settingsGroupSystem,
-                      summary: l10n.settingsGroupSystemDesktopHint,
-                      divider: divider,
-                      rows: const [DesktopIntegrationRows()],
+                      rows: systemRows,
                     ),
 
                   // 6. Для профи: диагностика.
@@ -184,36 +208,19 @@ class SettingsScreen extends StatelessWidget {
                       ],
                     ),
 
-                  // 7. О приложении.
-                  SettingsGroup(
-                    icon: Icons.info_outline_rounded,
-                    title: l10n.settingsSectionAbout,
-                    summary: 'Fetu · v$version', // l10n:ignore: бренд и версия
-                    divider: divider,
-                    rows: [
-                      SettingsRow(
-                        leading: const SettingsIconBadge(
-                          icon: Icons.info_outline_rounded,
-                        ),
-                        title: 'Fetu', // l10n:ignore: название бренда
-                        subtitle: l10n.settingsVersion(
-                          AppVersionResolver.fullVersion,
-                        ),
-                        trailing: ExcludeFocus(
-                          child: ExcludeSemantics(
-                            child: SettingsValuePill(
-                              label: 'v$version',
-                              icon: Icons.chevron_right_rounded,
-                            ),
-                          ),
-                        ),
-                        onTap: () => showAboutAppSheet(context),
+                  // 7. О приложении: одна строка-переход, шторка открывается
+                  // сразу по тапу — без промежуточного раскрытия группы.
+                  SettingsCard(
+                    child: SettingsRow(
+                      leading: const SettingsIconBadge(
+                        icon: Icons.info_outline_rounded,
                       ),
-                    ],
+                      title: l10n.settingsSectionAbout,
+                      subtitle:
+                          'Fetu · v$version', // l10n:ignore: бренд и версия
+                      onTap: () => showAboutAppSheet(context),
+                    ),
                   ),
-
-                  // 8. Полный сброс до состояния чистой установки.
-                  const SettingsResetSection(),
                 ],
               ),
             ),

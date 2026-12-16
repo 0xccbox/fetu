@@ -220,19 +220,19 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text(group));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(group));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      if (group == 'Внешний вид') {
+        // Капсула на 320dp не должна занимать половину экрана (<= 120dp).
+        final pillSize = tester.getSize(
+          find.widgetWithText(SettingsValuePill, 'Тёмная'),
+        );
+        expect(pillSize.width, lessThanOrEqualTo(120));
+      }
     }
-    await tester.scrollUntilVisible(
-      find.text('Тема'),
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
-
-    // Капсула на 320dp не должна занимать половину экрана (ограничена <= 115dp).
-    final pillSize = tester.getSize(find.byType(SettingsValuePill).first);
-    expect(pillSize.width, lessThanOrEqualTo(120));
 
     // PopoverTile с длинным тегом в узком мини-окне.
     await tester.pumpWidget(

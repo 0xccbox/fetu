@@ -178,7 +178,6 @@ void main() {
         'Внешний вид',
         'Сеть и подключение',
         'Защита и приватность',
-        'О приложении',
       ]);
 
       // Короткие названия рядов и значения-капсулы.
@@ -197,9 +196,24 @@ void main() {
       expect(find.text('Система'), findsOneWidget);
       expect(find.text('Тёмная'), findsOneWidget);
       expect(find.text('От сервиса'), findsOneWidget);
-      // Капсулы только там, где есть выбор или переход (тема, язык, режим, сплит, DNS, автоподключение, роуминг, автообновление, версия),
+      // У строк «Внешнего вида» есть пояснения, а выбранные значения
+      // подсвечены брендом — сразу видно, что выбрано сейчас.
+      expect(find.text('Светлая, тёмная или как в системе'), findsOneWidget);
+      expect(find.text('Язык интерфейса приложения'), findsOneWidget);
+      expect(find.text('Простой или расширенный интерфейс'), findsOneWidget);
+      for (final value in ['Тёмная', 'Система', 'Простой']) {
+        expect(
+          tester
+              .widget<SettingsValuePill>(
+                find.widgetWithText(SettingsValuePill, value),
+              )
+              .active,
+          isTrue,
+        );
+      }
+      // Капсулы только там, где есть выбор или переход (тема, язык, режим, сплит, DNS, автоподключение, роуминг, автообновление),
       // а переключатели защиты — в единых тумблерах AppSwitch.
-      expect(find.byType(SettingsValuePill), findsNWidgets(9));
+      expect(find.byType(SettingsValuePill), findsNWidgets(8));
       expect(find.byType(AppSwitch), findsNWidgets(3));
       expect(find.byIcon(Icons.help_outline_rounded), findsNothing);
       expect(
@@ -210,6 +224,22 @@ void main() {
             .active,
         isTrue,
       );
+    });
+
+    testWidgets('«О приложении» открывает шторку в один тап, без раскрытия',
+        (tester) async {
+      await _pumpSettings(tester);
+
+      // Это не раскрывающаяся группа, а обычная строка-переход.
+      expect(find.text('О приложении'), findsOneWidget);
+      expect(find.textContaining('Fetu · v'), findsOneWidget);
+
+      await tester.tap(find.text('О приложении'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Условия использования'), findsOneWidget);
+      expect(find.text('Политика конфиденциальности'), findsOneWidget);
+      expect(find.text('Проверить обновления'), findsOneWidget);
     });
 
     testWidgets('тема переключается в мини-окне', (tester) async {

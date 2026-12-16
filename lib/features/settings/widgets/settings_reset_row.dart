@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../../../core/di/modules/app_reset_coordinator.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
-import 'settings_card.dart';
 import 'settings_row.dart';
 
-/// Кнопка полного сброса приложения до состояния новой установки внизу настроек.
-class SettingsResetSection extends StatelessWidget {
-  /// Создаёт секцию сброса (скрыта, если [AppResetCoordinator] не зарегистрирован).
-  const SettingsResetSection({super.key});
+/// Строка «Полный сброс приложения» внутри группы «Система».
+///
+/// Отдельной карточки в самом низу настроек больше нет: сброс — системная
+/// операция и живёт среди остальных системных пунктов. Красный бейдж и капсула
+/// «Сбросить» сохраняют предупреждающий вид, а подтверждение — обязательное.
+class SettingsResetRow extends StatelessWidget {
+  /// Создаёт строку сброса поверх [coordinator].
+  const SettingsResetRow({super.key, required this.coordinator});
 
-  Future<void> _confirmAndReset(
-    BuildContext context,
-    AppResetCoordinator coordinator,
-  ) async {
+  /// Координатор полного сброса приложения.
+  final AppResetCoordinator coordinator;
+
+  Future<void> _confirmAndReset(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final dangerColor = AppColors.errorFor(brightness);
@@ -55,22 +57,15 @@ class SettingsResetSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    AppResetCoordinator? coordinator;
-    try {
-      coordinator = context.watch<AppResetCoordinator>();
-    } catch (_) {}
-    if (coordinator == null) return const SizedBox.shrink();
-
-    final resetCtrl = coordinator;
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final danger = AppColors.errorFor(theme.brightness);
-    final busy = resetCtrl.isResetting;
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: SettingsCard(
-        child: SettingsRow(
+    return ListenableBuilder(
+      listenable: coordinator,
+      builder: (context, _) {
+        final busy = coordinator.isResetting;
+        return SettingsRow(
           leading: Container(
             width: 34,
             height: 34,
@@ -115,9 +110,9 @@ class SettingsResetSection extends StatelessWidget {
                     ),
             ),
           ),
-          onTap: busy ? null : () => _confirmAndReset(context, resetCtrl),
-        ),
-      ),
+          onTap: busy ? null : () => _confirmAndReset(context),
+        );
+      },
     );
   }
 }

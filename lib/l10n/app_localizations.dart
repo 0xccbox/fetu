@@ -734,6 +734,24 @@ abstract class AppLocalizations {
   /// **'Режим'**
   String get settingsModeLabel;
 
+  /// No description provided for @settingsThemeSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Светлая, тёмная или как в системе'**
+  String get settingsThemeSubtitle;
+
+  /// No description provided for @settingsLanguageSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Язык интерфейса приложения'**
+  String get settingsLanguageSubtitle;
+
+  /// No description provided for @settingsModeSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Простой или расширенный интерфейс'**
+  String get settingsModeSubtitle;
+
   /// No description provided for @themeModeLight.
   ///
   /// In ru, this message translates to:
@@ -847,6 +865,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Автозапуск при входе'**
   String get settingsGroupSystemDesktopHint;
+
+  /// No description provided for @settingsGroupSystemResetHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сброс данных приложения'**
+  String get settingsGroupSystemResetHint;
 
   /// No description provided for @settingsVersion.
   ///

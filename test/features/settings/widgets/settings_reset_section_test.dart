@@ -124,12 +124,25 @@ void main() {
     await tester.tap(find.text('OPEN_SETTINGS'));
     await tester.pumpAndSettle();
 
+    // Отдельной карточки сброса внизу нет: сброс живёт внутри «Системы».
+    expect(find.text('Полный сброс приложения'), findsNothing);
     final list = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Система'),
+      250,
+      scrollable: list,
+    );
+    await tester.ensureVisible(find.text('Система'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Система'));
+    await tester.pumpAndSettle();
+
     await tester.scrollUntilVisible(
       find.text('Полный сброс приложения'),
       250,
       scrollable: list,
     );
+    await tester.ensureVisible(find.text('Полный сброс приложения'));
     await tester.pumpAndSettle();
 
     // Отмена в диалоге не сбрасывает данные.
@@ -192,10 +205,20 @@ void main() {
 
     final list = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
+      find.text('Система'),
+      250,
+      scrollable: list,
+    );
+    await tester.ensureVisible(find.text('Система'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Система'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
       find.text('Полный сброс приложения'),
       250,
       scrollable: list,
     );
+    await tester.ensureVisible(find.text('Полный сброс приложения'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Полный сброс приложения'));
     await tester.pumpAndSettle();

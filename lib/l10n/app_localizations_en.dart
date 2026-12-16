@@ -344,6 +344,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsModeLabel => 'Mode';
 
   @override
+  String get settingsThemeSubtitle => 'Light, dark, or match the system';
+
+  @override
+  String get settingsLanguageSubtitle => 'App interface language';
+
+  @override
+  String get settingsModeSubtitle => 'Simple or advanced interface';
+
+  @override
   String get themeModeLight => 'Light';
 
   @override
@@ -401,6 +410,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsGroupSystemDesktopHint => 'Launch at login';
+
+  @override
+  String get settingsGroupSystemResetHint => 'Reset app data';
 
   @override
   String settingsVersion(String version) {
