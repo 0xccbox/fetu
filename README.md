@@ -35,7 +35,7 @@ Free, open-source VPN client for Android, Android TV & Windows.
     <td width="50%" valign="top">
       <b>If a build is not official</b><br />
       Share a link in <a href="https://github.com/0xccbox/fetu/issues">Issues</a>.<br />
-      Checksums and the Android signing fingerprint are in the Download section below.
+      Checksums and the Android signature are in the Download section below.
     </td>
   </tr>
 </table>
@@ -56,7 +56,7 @@ Free, open-source VPN client for Android, Android TV & Windows.
       <h3>📺 Android TV</h3>
       <b>Android TV · Google TV</b><br />
       <code>same APK</code><br /><br />
-      Install it as on a phone. You can send the subscription by QR code.
+      Install it as on a phone. You can send the subscription by QR‑code.
     </td>
     <td align="center" width="33%" valign="top">
       <h3>💻 Windows</h3>
@@ -146,7 +146,7 @@ For payments or access to VPN servers, contact your VPN provider.
   <tr>
     <td width="50%" valign="top">
       <h4>🧘 Calm by design</h4>
-      <b>Simple mode</b> hides terms, <b>advanced</b> shows telemetry. Dark & light themes, RU / EN.
+      <b>Simple mode</b> hides terms, <b>advanced</b> shows telemetry. Dark/light themes, RU/EN.
     </td>
     <td width="50%" valign="top">
       <h4>⚡ Automatic best server</h4>
@@ -210,7 +210,9 @@ Powered by **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56
 
 ## 🖥️ Platforms
 
-**✅ Available now** — 📱 Android 7.0+ · 📺 Android TV (Google TV) · 💻 Windows 10 / 11 (x64): installer and portable version
+**✅ Available now**<br />
+📱 Android 7.0+ · 📺 Android TV (Google TV)<br />
+💻 Windows 10 / 11 (x64) — installer and portable version
 
 **🚧 In development** — 🐧 Linux · 🍎 macOS · iOS
 
@@ -241,13 +243,13 @@ Fetu works out of the box with panel subscriptions (URI lists, `sing-box` JSON, 
 ```text
 Your subscription page in a browser
    └─ The «Fetu» card — first in the list:
-        [ Download Fetu ] → installs the app
-        [ Open in Fetu ]  → adds the subscription in one tap
+        ├─ «Download Fetu» — installs the app
+        └─ «Open in Fetu» — adds the subscription in one tap
 
 The Fetu app after adding the subscription
    ├─ Service name — yours, e.g. «My VPN»
    ├─ Servers: Germany · Auto (one server's channels grouped together)
-   ├─ Buttons: [ Website / Bot ]  [ Support ]
+   ├─ Buttons: «Website / Bot» and «Support»
    └─ Your announcement with a «Learn more» button
 ```
 
@@ -284,7 +286,7 @@ Running it again is safe: the script does not create duplicates and does not ove
     <td valign="top">Adds the «Fetu» card, the rule for the app and your branding. Your servers, nodes, users, other apps and any Fetu card on iOS/macOS/Linux stay untouched.</td>
   </tr>
   <tr>
-    <td width="250" valign="top"><b>🔍 Check before applying</b></td>
+    <td width="250" valign="top"><b>🔍 Check beforehand</b></td>
     <td valign="top">Add <code>--dry-run</code> at the end of the command — the script prints the plan and saves nothing.</td>
   </tr>
   <tr>
@@ -304,7 +306,8 @@ Running it again is safe: the script does not create duplicates and does not ove
 **Undo if you change your mind:**
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh) --remove
+bash <(curl -fsSL \
+  https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh) --remove
 ```
 
 📖 **Full step-by-step guide, including the manual way:** [PROVIDERS_REMNAWAVE.md](PROVIDERS_REMNAWAVE.md) · **Another panel?** 3x-UI, S-UI and Marzban work with Fetu out of the box — see [PROVIDERS_API.md](PROVIDERS_API.md).
