@@ -563,6 +563,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeStatusSwitching => 'Switching server';
 
   @override
+  String get connectionStagePreparing => 'Preparing connection';
+
+  @override
+  String get connectionStageSecuring => 'Securing connection';
+
+  @override
+  String get connectionStageHint => 'This usually takes a few seconds';
+
+  @override
   String homeSwitchedTo(String name) {
     return 'Switched to $name';
   }

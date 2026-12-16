@@ -1,5 +1,6 @@
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/features/subscription/widgets/home_server_list.dart';
+import 'package:fetu/features/subscription/widgets/server_list_skeleton.dart';
 import 'package:fetu/features/subscription/widgets/servers_empty_state.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +50,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text(l10n.homeLoadingSubscription), findsOneWidget);
+    expect(find.byType(ServerListSkeleton), findsOneWidget);
     expect(find.byType(ServersEmptyState), findsNothing);
     expect(find.text(l10n.homeEmptyTitle), findsNothing);
 
@@ -56,6 +58,7 @@ void main() {
       _host(loading: false, focusNode: focus, onSelected: (_) {}),
     );
     await tester.pumpAndSettle();
+    expect(find.byType(ServerListSkeleton), findsNothing);
     expect(find.byType(ServersEmptyState), findsOneWidget);
     expect(find.text(l10n.homeEmptyTitle), findsOneWidget);
   });

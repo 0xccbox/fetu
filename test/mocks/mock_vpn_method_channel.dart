@@ -20,6 +20,13 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   /// Сколько раз вызывался disconnect (для Zero-Drop проверок).
   int disconnectCalls = 0;
 
+  bool _failNextConnect = false;
+
+  /// Заставляет следующий вызов [connect] упасть с ошибкой ядра.
+  void failNextConnect() {
+    _failNextConnect = true;
+  }
+
   final _statusController = StreamController<NativeVpnStatus>.broadcast();
   final _metricsController = StreamController<NativeVpnMetrics>.broadcast();
   final _errorController = StreamController<String>.broadcast();
@@ -53,6 +60,13 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     String configJson, {
     bool? killSwitchEnabled,
   }) async {
+    if (_failNextConnect) {
+      _failNextConnect = false;
+      throw PlatformException(
+        code: 'CONNECT_FAILED',
+        message: 'simulated connect failure',
+      );
+    }
     if (_isConnected) {
       throw PlatformException(
         code: 'ALREADY_CONNECTED',

@@ -1,6 +1,7 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/subscription_node.dart';
 import 'server_location.dart';
@@ -192,179 +193,195 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            FocusHighlightBox(
-              borderRadius: radius,
-              observedFocusNode: _rowFocusNode,
-              child: MouseRegion(
-                cursor: enabled
-                    ? SystemMouseCursors.click
-                    : SystemMouseCursors.basic,
-                onEnter: (_) => _setHovered(true),
-                onExit: (_) => _setHovered(false),
-                child: AnimatedContainer(
-                  duration: AppMotion.fast,
-                  curve: AppMotion.standardCurve,
-                  decoration: BoxDecoration(
-                    color: rowFill,
-                    borderRadius: radius,
-                  ),
-                  child: Material(
-                    color: AppColors.transparent,
-                    borderRadius: radius,
-                    clipBehavior: Clip.antiAlias,
-                    child: MediaQuery(
-                      data: directionalMedia,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final rowWidth = constraints.maxWidth.isFinite
-                              ? constraints.maxWidth
-                              : MediaQuery.sizeOf(context).width;
-                          final maxTrailing = (rowWidth * 0.38).clamp(
-                            0.0,
-                            (rowWidth - 88.0).clamp(0.0, 152.0),
-                          );
-                          final rightLabel = widget.trailing == null
-                              ? widget.trailingLabel?.trim()
-                              : null;
-                          return Row(
-                            children: [
-                              Expanded(
-                                child: InkWell(
-                                  focusNode: _rowFocusNode,
-                                  focusColor: AppColors.transparent,
-                                  hoverColor: AppColors.transparent,
-                                  highlightColor: AppColors.transparent,
-                                  splashColor: AppColors.transparent,
-                                  splashFactory: NoSplash.splashFactory,
-                                  borderRadius: radius,
-                                  onTap: widget.onTap,
-                                  onHighlightChanged:
-                                      enabled ? _setPressed : null,
-                                  child: ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(minHeight: 50),
-                                    child: Padding(
-                                      padding:
-                                          const EdgeInsetsDirectional.fromSTEB(
-                                        10,
-                                        4,
-                                        8,
-                                        4,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          _FlagTile(
-                                            country: widget.node.country,
-                                            loading: widget.busy || connecting,
-                                            loadingColor: brand,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text.rich(
-                                                  TextSpan(
-                                                    text: name,
-                                                    children: [
-                                                      if (detail != null &&
-                                                          detail.isNotEmpty)
-                                                        TextSpan(
-                                                          text: '  ·  $detail',
-                                                          style: AppTypography
-                                                              .bodySmall
-                                                              .copyWith(
-                                                            color: scheme
-                                                                .onSurfaceVariant,
-                                                            fontWeight:
-                                                                FontWeight.w400,
+            AppPressScale(
+              enabled: enabled,
+              scale: 0.985,
+              child: FocusHighlightBox(
+                borderRadius: radius,
+                observedFocusNode: _rowFocusNode,
+                child: MouseRegion(
+                  cursor: enabled
+                      ? SystemMouseCursors.click
+                      : SystemMouseCursors.basic,
+                  onEnter: (_) => _setHovered(true),
+                  onExit: (_) => _setHovered(false),
+                  child: AnimatedContainer(
+                    duration: AppMotion.fast,
+                    curve: AppMotion.standardCurve,
+                    decoration: BoxDecoration(
+                      color: rowFill,
+                      borderRadius: radius,
+                    ),
+                    child: Material(
+                      color: AppColors.transparent,
+                      borderRadius: radius,
+                      clipBehavior: Clip.antiAlias,
+                      child: MediaQuery(
+                        data: directionalMedia,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final rowWidth = constraints.maxWidth.isFinite
+                                ? constraints.maxWidth
+                                : MediaQuery.sizeOf(context).width;
+                            final maxTrailing = (rowWidth * 0.38).clamp(
+                              0.0,
+                              (rowWidth - 88.0).clamp(0.0, 152.0),
+                            );
+                            final rightLabel = widget.trailing == null
+                                ? widget.trailingLabel?.trim()
+                                : null;
+                            return Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    focusNode: _rowFocusNode,
+                                    focusColor: AppColors.transparent,
+                                    hoverColor: AppColors.transparent,
+                                    highlightColor: AppColors.transparent,
+                                    splashColor: AppColors.transparent,
+                                    splashFactory: NoSplash.splashFactory,
+                                    borderRadius: radius,
+                                    onTap: widget.onTap == null
+                                        ? null
+                                        : () {
+                                            HapticFeedback.selectionClick();
+                                            widget.onTap!();
+                                          },
+                                    onHighlightChanged:
+                                        enabled ? _setPressed : null,
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(minHeight: 50),
+                                      child: Padding(
+                                        padding: const EdgeInsetsDirectional
+                                            .fromSTEB(
+                                          10,
+                                          4,
+                                          8,
+                                          4,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            _FlagTile(
+                                              country: widget.node.country,
+                                              loading:
+                                                  widget.busy || connecting,
+                                              loadingColor: brand,
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text.rich(
+                                                    TextSpan(
+                                                      text: name,
+                                                      children: [
+                                                        if (detail != null &&
+                                                            detail.isNotEmpty)
+                                                          TextSpan(
+                                                            text:
+                                                                '  ·  $detail',
+                                                            style: AppTypography
+                                                                .bodySmall
+                                                                .copyWith(
+                                                              color: scheme
+                                                                  .onSurfaceVariant,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w400,
+                                                            ),
                                                           ),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: AppTypography
-                                                      .labelMedium
-                                                      .copyWith(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                                if (status != null)
-                                                  Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                      top: 2,
+                                                      ],
                                                     ),
-                                                    child: Text(
-                                                      status,
-                                                      maxLines: 2,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: AppTypography
-                                                          .caption
-                                                          .copyWith(
-                                                        color: brand,
-                                                        fontWeight:
-                                                            FontWeight.w600,
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: AppTypography
+                                                        .labelMedium
+                                                        .copyWith(
+                                                      fontSize: 15,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                  if (status != null)
+                                                    Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                        top: 2,
+                                                      ),
+                                                      child: Text(
+                                                        status,
+                                                        maxLines: 2,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: AppTypography
+                                                            .caption
+                                                            .copyWith(
+                                                          color: brand,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
                                                       ),
                                                     ),
-                                                  ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
-                                          ),
-                                          if (rightLabel != null &&
-                                              rightLabel.isNotEmpty)
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsetsDirectional
-                                                      .fromSTEB(8, 0, 3, 0),
-                                              child: ConstrainedBox(
-                                                constraints: BoxConstraints(
-                                                  maxWidth: maxTrailing,
-                                                ),
-                                                child: Text(
-                                                  rightLabel,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  textAlign: TextAlign.end,
-                                                  style: AppTypography.caption
-                                                      .copyWith(
-                                                    color: widget.active
-                                                        ? brand
-                                                        : scheme
-                                                            .onSurfaceVariant
-                                                            .withOpacity(0.85),
-                                                    fontWeight: FontWeight.w500,
+                                            if (rightLabel != null &&
+                                                rightLabel.isNotEmpty)
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsetsDirectional
+                                                        .fromSTEB(8, 0, 3, 0),
+                                                child: ConstrainedBox(
+                                                  constraints: BoxConstraints(
+                                                    maxWidth: maxTrailing,
+                                                  ),
+                                                  child: Text(
+                                                    rightLabel,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    textAlign: TextAlign.end,
+                                                    style: AppTypography.caption
+                                                        .copyWith(
+                                                      color: widget.active
+                                                          ? brand
+                                                          : scheme
+                                                              .onSurfaceVariant
+                                                              .withOpacity(
+                                                              0.85,
+                                                            ),
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
-                                            ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              if (widget.trailing != null)
-                                Padding(
-                                  padding: const EdgeInsetsDirectional.only(
-                                    end: 6,
+                                if (widget.trailing != null)
+                                  Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 6,
+                                    ),
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          BoxConstraints(maxWidth: maxTrailing),
+                                      child: widget.trailing!,
+                                    ),
                                   ),
-                                  child: ConstrainedBox(
-                                    constraints:
-                                        BoxConstraints(maxWidth: maxTrailing),
-                                    child: widget.trailing!,
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
+                              ],
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ),

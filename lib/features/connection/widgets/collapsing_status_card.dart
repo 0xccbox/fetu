@@ -100,7 +100,7 @@ class CollapsingStatusCard extends StatelessWidget {
                             child: Center(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
-                                child: Text(
+                                child: AppAnimatedText(
                                   timeValue,
                                   maxLines: 1,
                                   style: AppTypography.tabularNums.copyWith(

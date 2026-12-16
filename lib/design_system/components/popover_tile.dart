@@ -5,6 +5,7 @@ import '../motion/app_motion.dart';
 import '../theme/app_colors.dart';
 import '../typography/app_typography.dart';
 import 'anchored_popover.dart';
+import 'app_press_scale.dart';
 import 'app_switch.dart';
 import 'focus_highlight_box.dart';
 
@@ -227,7 +228,14 @@ class PopoverTile extends StatelessWidget {
         ),
       ),
     );
-    return PopoverCascade(index: cascadeIndex, child: tile);
+    return PopoverCascade(
+      index: cascadeIndex,
+      child: AppPressScale(
+        enabled: onTap != null,
+        scale: 0.985,
+        child: tile,
+      ),
+    );
   }
 }
 

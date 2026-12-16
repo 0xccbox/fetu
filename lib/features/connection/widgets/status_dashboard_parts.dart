@@ -27,6 +27,9 @@ class _TrafficPill extends StatelessWidget {
 }
 
 /// Единый компактный ярлычок-капсула, врезанный в верхнюю или нижнюю грань карточки.
+///
+/// Цвет, иконка и подпись меняются плавно: статус «Защищаем соединение»
+/// перетекает в «Защищено» с мягким «доводом» галочки, а не рывком.
 class _NotchPill extends StatelessWidget {
   const _NotchPill({
     required this.icon,
@@ -51,6 +54,13 @@ class _NotchPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final textStyle =
+        (tabular ? AppTypography.tabularNums : AppTypography.caption).copyWith(
+      fontSize: 11,
+      fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+      color: textColor,
+      letterSpacing: 0.1,
+    );
     return Material(
       color: theme.scaffoldBackgroundColor,
       shape: const StadiumBorder(),
@@ -58,35 +68,51 @@ class _NotchPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 22),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            decoration: BoxDecoration(
-              color: fillColor,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: borderColor, width: 0.9),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 11.5, color: iconColor),
-                const SizedBox(width: 4.5),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: (tabular
-                            ? AppTypography.tabularNums
-                            : AppTypography.caption)
-                        .copyWith(
-                      fontSize: 11,
-                      fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
-                      color: textColor,
-                      letterSpacing: 0.1,
+          child: AnimatedSize(
+            duration: AppMotion.resolve(context, AppMotion.medium),
+            curve: AppMotion.emphasizedCurve,
+            alignment: Alignment.center,
+            child: AnimatedContainer(
+              duration: AppMotion.resolve(context, AppMotion.standard),
+              curve: AppMotion.standardCurve,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: fillColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: borderColor, width: 0.9),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedSwitcher(
+                    duration: AppMotion.resolve(context, AppMotion.medium),
+                    switchInCurve: AppMotion.popoverCurve,
+                    switchOutCurve: AppMotion.exitCurve,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(
+                        scale: Tween<double>(begin: 0.55, end: 1)
+                            .animate(animation),
+                        child: child,
+                      ),
+                    ),
+                    child: Icon(
+                      icon,
+                      key: ValueKey<IconData>(icon),
+                      size: 11.5,
+                      color: iconColor,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 4.5),
+                  Flexible(
+                    child: AppAnimatedText(
+                      label,
+                      maxLines: 1,
+                      style: textStyle,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -164,7 +190,7 @@ class _TimerColumn extends StatelessWidget {
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(
+          child: AppAnimatedText(
             value,
             maxLines: 1,
             style: AppTypography.tabularNums.copyWith(
@@ -226,7 +252,7 @@ class _StatColumn extends StatelessWidget {
           const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
+            child: AppAnimatedText(
               value,
               maxLines: 1,
               style: AppTypography.tabularNums.copyWith(

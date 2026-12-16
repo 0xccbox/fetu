@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../subscription/controllers/providers_controller.dart';
+import '../controllers/connection_controller.dart';
 import '../models/connection_metrics.dart';
 import 'connection_status_view.dart';
 import 'status_dashboard_card.dart';
@@ -105,11 +108,16 @@ class ConnectionStatusPanel extends StatelessWidget {
       (ProvidersController p) =>
           !p.all.any((c) => !c.isExpired && c.nodes.isNotEmpty),
     );
+    final connection = context.read<ConnectionController>();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
       child: StatusDashboardCard(
         view: view,
         needsSubscription: needsSubscription,
+        onRetry: connection.canRetryLastConnection
+            ? () => unawaited(connection.retryLastConnection())
+            : null,
+        onDismissError: connection.clearError,
       ),
     );
   }
@@ -154,10 +162,9 @@ class CompactStatusBar extends StatelessWidget {
       StatusTone.off => scheme.outlineVariant.withOpacity(0.45),
     };
 
-    final title = Text(
+    final title = AppAnimatedText(
       view.title(l10n),
       maxLines: 1,
-      overflow: TextOverflow.ellipsis,
       style: AppTypography.labelMedium.copyWith(
         fontWeight: FontWeight.w700,
         color: failed ? scheme.error : scheme.onSurface,
@@ -191,11 +198,10 @@ class CompactStatusBar extends StatelessWidget {
                           Flexible(child: title),
                         ],
                       ),
-                      Text(
+                      AppAnimatedText(
                         view.subtitle(l10n, withSpeed: false) ?? '',
                         maxLines: 2,
                         textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
                         style: AppTypography.bodySmall.copyWith(
                           color: scheme.error,
                         ),
@@ -216,7 +222,7 @@ class CompactStatusBar extends StatelessWidget {
                           color: scheme.onSurface.withOpacity(0.18),
                         ),
                         const SizedBox(width: 10),
-                        Text(
+                        AppAnimatedText(
                           ConnectionMetrics.formatDurationCompact(
                             view.duration,
                           ),

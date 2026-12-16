@@ -114,13 +114,16 @@ class ConnectionStatusView {
     return error != null ? StatusTone.error : StatusTone.off;
   }
 
-  /// Крупная строка статуса.
+  /// Крупная строка статуса: спокойные этапы подключения вместо рывка
+  /// «Не защищено» → «Защищено».
   String title(AppLocalizations l10n) {
     if (state.isActive) return l10n.homeStatusProtected;
     if (switching) return l10n.homeStatusSwitching;
-    if (preparing && !state.isTransitioning) return l10n.statusConnecting;
+    if (preparing && !state.isTransitioning) {
+      return l10n.connectionStagePreparing;
+    }
     return switch (state) {
-      vpn.ConnectionState.connecting => l10n.statusConnecting,
+      vpn.ConnectionState.connecting => l10n.connectionStageSecuring,
       vpn.ConnectionState.disconnecting => l10n.statusDisconnecting,
       vpn.ConnectionState.connected => l10n.homeStatusProtected,
       vpn.ConnectionState.error => l10n.statusError,

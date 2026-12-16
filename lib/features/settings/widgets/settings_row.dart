@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../../design_system/components/app_press_scale.dart';
 import '../../../../design_system/components/focus_highlight_box.dart';
 import '../../../../design_system/theme/app_colors.dart';
 import '../../../../design_system/theme/app_palette.dart';
@@ -56,45 +58,54 @@ class SettingsRow extends StatelessWidget {
         enabled: enabled && (onTap != null || toggled != null),
         child: FocusHighlightBox(
           borderRadius: BorderRadius.circular(12),
-          child: ListTile(
-            autofocus: autofocus,
-            enabled: enabled,
-            onTap: onTap,
-            focusColor: AppColors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            leading: leading,
-            // Единая компактная высота всех рядов настроек (с описанием и без).
-            minTileHeight: 58,
-            title: Text(
-              title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.labelMedium.copyWith(
-                fontSize: 15,
-                color: textPrimary,
-                fontWeight: FontWeight.w600,
+          child: AppPressScale(
+            enabled: enabled && onTap != null,
+            scale: 0.985,
+            child: ListTile(
+              autofocus: autofocus,
+              enabled: enabled,
+              onTap: onTap == null
+                  ? null
+                  : () {
+                      HapticFeedback.selectionClick();
+                      onTap!();
+                    },
+              focusColor: AppColors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
+              leading: leading,
+              // Единая компактная высота всех рядов настроек (с описанием и без).
+              minTileHeight: 58,
+              title: Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.labelMedium.copyWith(
+                  fontSize: 15,
+                  color: textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: subtitle == null
+                  ? null
+                  : Text(
+                      subtitle!,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodySmall
+                          .copyWith(color: textSecondary),
+                    ),
+              trailing: onTap != null && trailing == null
+                  ? Icon(
+                      Icons.chevron_right_rounded,
+                      color: textSecondary,
+                      size: 20,
+                    )
+                  : trailing,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
             ),
-            subtitle: subtitle == null
-                ? null
-                : Text(
-                    subtitle!,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        AppTypography.bodySmall.copyWith(color: textSecondary),
-                  ),
-            trailing: onTap != null && trailing == null
-                ? Icon(
-                    Icons.chevron_right_rounded,
-                    color: textSecondary,
-                    size: 20,
-                  )
-                : trailing,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
           ),
         ),
       ),

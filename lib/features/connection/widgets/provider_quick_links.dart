@@ -139,40 +139,48 @@ class _LinkPillState extends State<_LinkPill> {
               constraints: const BoxConstraints(minHeight: 48),
               child: Center(
                 widthFactor: 1,
-                child: AnimatedContainer(
+                child: AnimatedScale(
+                  scale: pressed &&
+                          MediaQuery.maybeDisableAnimationsOf(context) != true
+                      ? 0.95
+                      : 1.0,
                   duration: AppMotion.resolve(context, AppMotion.fast),
-                  curve: AppMotion.standardCurve,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  decoration: ShapeDecoration(
-                    color: fill,
-                    shape: const StadiumBorder(),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        widget.icon,
-                        size: 14,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.labelMedium.copyWith(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.onSurface,
+                  curve: AppMotion.emphasizedCurve,
+                  child: AnimatedContainer(
+                    duration: AppMotion.resolve(context, AppMotion.fast),
+                    curve: AppMotion.standardCurve,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: fill,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          widget.icon,
+                          size: 14,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelMedium.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

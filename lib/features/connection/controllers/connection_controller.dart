@@ -5,11 +5,14 @@ import 'package:flutter/foundation.dart';
 import '../models/connected_selection.dart';
 import '../models/connection_error.dart';
 import '../models/connection_metrics.dart';
+import '../models/connection_retry_attempt.dart';
 import '../models/connection_state.dart';
 import '../models/server_node.dart';
 import '../services/connection_error_mapper.dart';
 import '../services/vpn_connection_service.dart';
 import 'connection_metrics_ticker.dart';
+
+part 'connection_controller_retry.dart';
 
 /// Контроллер управления VPN-подключением для UI.
 ///
@@ -28,6 +31,9 @@ class ConnectionController extends ChangeNotifier {
   bool _preparing = false;
   bool _switching = false;
   String? _switchingNodeId;
+
+  /// Последняя попытка подключения — для одной кнопки «Повторить» в ошибке.
+  ConnectionRetryAttempt? _lastConnectAttempt;
   ConnectedSelection? _lastConnectedSelection;
   bool _disposed = false;
   final _nodeChangeController = StreamController<ServerNode>.broadcast();
@@ -61,6 +67,8 @@ class ConnectionController extends ChangeNotifier {
   /// Дожидается первичной синхронизации состояния с нативным/системным ядром.
   Future<void> ensureInitialStateSynced() =>
       _service.ensureInitialStateSynced();
+
+  void _notifyRetryChanged() => notifyListeners();
 
   /// Идёт ли сейчас фоновый опрос метрик (для тестов гигиены таймеров).
   @visibleForTesting
@@ -134,21 +142,6 @@ class ConnectionController extends ChangeNotifier {
   /// Код ошибки последней операции (для локализации в UI).
   ConnectionError? get errorCode => _errorCode;
 
-  /// Сбрасывает ошибку последнего подключения (кроме активного Kill Switch).
-  void clearError() {
-    if (_errorCode == ConnectionError.killSwitchActive ||
-        _service.isKillSwitchActive) {
-      return;
-    }
-    _service.clearError();
-    if (_errorCode != null || _errorMessage != null) {
-      _errorCode = null;
-      _errorMessage = null;
-      _pendingCoreErrorCode = null;
-      notifyListeners();
-    }
-  }
-
   /// Идёт подбор маршрута до вызова нативного `connect()`.
   bool get isPreparing => _preparing;
 
@@ -204,6 +197,7 @@ class ConnectionController extends ChangeNotifier {
         _errorMessage = null;
         _pendingCoreErrorCode = null;
         _lastConnectedSelection = null;
+        _lastConnectAttempt = null;
         _metricsTicker.sync();
       case ConnectionState.disconnecting:
         break;
@@ -232,6 +226,14 @@ class ConnectionController extends ChangeNotifier {
     _errorMessage = null;
     _errorCode = null;
     final previousSelection = _lastConnectedSelection;
+    _lastConnectAttempt = ConnectionRetryAttempt(
+      node,
+      fallbackNodes,
+      relayCandidates,
+      origin,
+      isSmart,
+      smartReason,
+    );
     _saveSelection(node, origin, isSmart: isSmart, smartReason: smartReason);
     notifyListeners();
 

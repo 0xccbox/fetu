@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../motion/app_motion.dart';
 import '../theme/app_colors.dart';
@@ -8,7 +9,8 @@ import '../theme/app_colors.dart';
 /// Заменяет громоздкий стандартный Material Switch на компактный 38×22 тумблер:
 /// зелёный трек с белым кругом во включённом состоянии и спокойный серый трек
 /// с приглушённым кругом в выключенном. Отличим от чекбоксов и радиокнопок.
-class AppSwitch extends StatelessWidget {
+/// При нажатии слегка пружинит и прожимается, как системный переключатель iOS.
+class AppSwitch extends StatefulWidget {
   /// Создаёт единый переключатель.
   const AppSwitch({
     super.key,
@@ -27,11 +29,23 @@ class AppSwitch extends StatelessWidget {
   /// Активен ли переключатель (при `false` визуально приглушён).
   final bool enabled;
 
+  @override
+  State<AppSwitch> createState() => _AppSwitchState();
+}
+
+class _AppSwitchState extends State<AppSwitch> {
   static const double _trackWidth = 38;
   static const double _trackHeight = 22;
   static const double _thumbSize = 16;
   static const double _trackPadding = 3;
   static const double _borderWidth = 1.2;
+
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (!widget.enabled || _pressed == value) return;
+    setState(() => _pressed = value);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,61 +58,76 @@ class AppSwitch extends StatelessWidget {
     final offThumb = isDark
         ? scheme.onSurfaceVariant
         : scheme.onSurfaceVariant.withOpacity(0.85);
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) == true;
 
     final track = Opacity(
-      opacity: enabled ? 1.0 : 0.42,
-      child: AnimatedContainer(
-        duration: AppMotion.standard,
-        curve: AppMotion.standardCurve,
-        width: _trackWidth,
-        height: _trackHeight,
-        padding: const EdgeInsets.all(_trackPadding - _borderWidth),
-        decoration: BoxDecoration(
-          color: value ? brand : offTrack,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: value ? brand : offBorder,
-            width: _borderWidth,
-          ),
-        ),
-        child: AnimatedAlign(
-          duration: AppMotion.standard,
+      opacity: widget.enabled ? 1.0 : 0.42,
+      child: AnimatedScale(
+        scale: _pressed && !reduceMotion ? 0.92 : 1.0,
+        duration: AppMotion.resolve(context, AppMotion.fast),
+        curve: AppMotion.emphasizedCurve,
+        child: AnimatedContainer(
+          duration: AppMotion.resolve(context, AppMotion.standard),
           curve: AppMotion.standardCurve,
-          alignment: value
-              ? AlignmentDirectional.centerEnd
-              : AlignmentDirectional.centerStart,
-          child: AnimatedContainer(
-            duration: AppMotion.standard,
-            curve: AppMotion.standardCurve,
-            width: _thumbSize,
-            height: _thumbSize,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: value ? AppColors.white : offThumb,
-              boxShadow: value
-                  ? [
-                      BoxShadow(
-                        color: AppColors.black.withOpacity(0.18),
-                        blurRadius: 3,
-                        offset: const Offset(0, 1),
-                      ),
-                    ]
-                  : null,
+          width: _trackWidth,
+          height: _trackHeight,
+          padding: const EdgeInsets.all(_trackPadding - _borderWidth),
+          decoration: BoxDecoration(
+            color: widget.value ? brand : offTrack,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: widget.value ? brand : offBorder,
+              width: _borderWidth,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: AnimatedAlign(
+              duration: AppMotion.resolve(context, AppMotion.standard),
+              curve: AppMotion.springCurve,
+              alignment: widget.value
+                  ? AlignmentDirectional.centerEnd
+                  : AlignmentDirectional.centerStart,
+              child: AnimatedContainer(
+                duration: AppMotion.resolve(context, AppMotion.standard),
+                curve: AppMotion.standardCurve,
+                width: _thumbSize,
+                height: _thumbSize,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.value ? AppColors.white : offThumb,
+                  boxShadow: widget.value
+                      ? [
+                          BoxShadow(
+                            color: AppColors.black.withOpacity(0.18),
+                            blurRadius: 3,
+                            offset: const Offset(0, 1),
+                          ),
+                        ]
+                      : null,
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
 
-    if (onChanged == null) return track;
+    if (widget.onChanged == null) return track;
 
     return Semantics(
-      toggled: value,
-      enabled: enabled,
+      toggled: widget.value,
+      enabled: widget.enabled,
       child: SizedBox.square(
         dimension: 48,
         child: InkResponse(
-          onTap: enabled ? () => onChanged!(!value) : null,
+          onTap: widget.enabled
+              ? () {
+                  HapticFeedback.selectionClick();
+                  widget.onChanged!(!widget.value);
+                }
+              : null,
+          onHighlightChanged: _setPressed,
           radius: 24,
           child: Center(child: track),
         ),

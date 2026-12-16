@@ -1,6 +1,8 @@
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../design_system/components/app_press_scale.dart';
 import '../../../design_system/components/focus_highlight_box.dart';
 import '../../../design_system/theme/app_colors.dart';
 import '../../../design_system/typography/app_typography.dart';
@@ -65,6 +67,12 @@ class SmartSelectionButton extends StatelessWidget {
       subtitle = l10n.smartSelectionSubtitle;
     }
 
+    final handleTap = busy || onTap == null
+        ? null
+        : () {
+            HapticFeedback.lightImpact();
+            onTap!();
+          };
     return Semantics(
       button: true,
       enabled: !busy && onTap != null,
@@ -72,80 +80,85 @@ class SmartSelectionButton extends StatelessWidget {
       // Статус и причина выбора от провайдера должны быть видны screen reader'у.
       label: '${l10n.smartSelectionTitle}. $subtitle',
       excludeSemantics: true,
-      onTap: busy ? null : onTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: isSelected
-              ? brand.withOpacity(isDark ? 0.14 : 0.10)
-              : connecting
-                  ? brand.withOpacity(0.07)
-                  : scheme.onSurface.withOpacity(0.03),
-          borderRadius: shape,
-          border: Border.all(
+      onTap: handleTap,
+      child: AppPressScale(
+        enabled: !busy && onTap != null,
+        scale: 0.985,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
             color: isSelected
-                ? brand.withOpacity(isDark ? 0.70 : 0.78)
+                ? brand.withOpacity(isDark ? 0.14 : 0.10)
                 : connecting
-                    ? brand.withOpacity(0.50)
-                    : scheme.outlineVariant.withOpacity(0.4),
-            width: (isSelected || connecting) ? 1.2 : 1.0,
-          ),
-        ),
-        child: MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            navigationMode: NavigationMode.directional,
-          ),
-          child: FocusHighlightBox(
+                    ? brand.withOpacity(0.07)
+                    : scheme.onSurface.withOpacity(0.03),
             borderRadius: shape,
-            child: Material(
-              color: AppColors.transparent,
+            border: Border.all(
+              color: isSelected
+                  ? brand.withOpacity(isDark ? 0.70 : 0.78)
+                  : connecting
+                      ? brand.withOpacity(0.50)
+                      : scheme.outlineVariant.withOpacity(0.4),
+              width: (isSelected || connecting) ? 1.2 : 1.0,
+            ),
+          ),
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              navigationMode: NavigationMode.directional,
+            ),
+            child: FocusHighlightBox(
               borderRadius: shape,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                focusColor: AppColors.transparent,
-                onTap: busy ? null : onTap,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 54),
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 14, 8),
-                    child: Row(
-                      children: [
-                        _SparkBadge(
-                          loading: busy,
-                          selected: isSelected,
-                          brand: accent,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.smartSelectionTitle,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.labelMedium.copyWith(
-                                  fontSize: 15,
-                                  color: (isSelected || connecting)
-                                      ? accent
-                                      : scheme.onSurface,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 1),
-                              Text(
-                                subtitle,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.bodySmall.copyWith(
-                                  color: (isSelected || connecting)
-                                      ? accent.withOpacity(0.85)
-                                      : scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+              child: Material(
+                color: AppColors.transparent,
+                borderRadius: shape,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  focusColor: AppColors.transparent,
+                  onTap: handleTap,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 54),
+                    child: Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(12, 8, 14, 8),
+                      child: Row(
+                        children: [
+                          _SparkBadge(
+                            loading: busy,
+                            selected: isSelected,
+                            brand: accent,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.smartSelectionTitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.labelMedium.copyWith(
+                                    fontSize: 15,
+                                    color: (isSelected || connecting)
+                                        ? accent
+                                        : scheme.onSurface,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  subtitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.bodySmall.copyWith(
+                                    color: (isSelected || connecting)
+                                        ? accent.withOpacity(0.85)
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

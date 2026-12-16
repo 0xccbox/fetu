@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Пустое состояние списка серверов: приветственная карточка с призывом
 /// к действию и «призрачные» строки-заглушки под ней.
@@ -135,14 +136,23 @@ class ServersEmptyState extends StatelessWidget {
                       else if (actionLabel != null)
                         SizedBox(
                           width: double.infinity,
-                          child: FilledButton.icon(
-                            autofocus: autofocusAction,
-                            onPressed: onAction,
-                            icon: Icon(actionIcon, size: 20),
-                            label: Text(actionLabel!),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(48),
-                              shape: const StadiumBorder(),
+                          child: AppPressScale(
+                            enabled: onAction != null,
+                            scale: 0.98,
+                            child: FilledButton.icon(
+                              autofocus: autofocusAction,
+                              onPressed: onAction == null
+                                  ? null
+                                  : () {
+                                      HapticFeedback.lightImpact();
+                                      onAction!();
+                                    },
+                              icon: Icon(actionIcon, size: 20),
+                              label: Text(actionLabel!),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                                shape: const StadiumBorder(),
+                              ),
                             ),
                           ),
                         ),

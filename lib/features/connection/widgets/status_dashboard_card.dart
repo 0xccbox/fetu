@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../models/connection_error.dart';
 import '../models/connection_metrics.dart';
+import '../models/connection_state.dart' as vpn;
 import 'connection_status_view.dart';
 import 'home_header_geometry.dart';
 
@@ -14,15 +18,20 @@ part 'status_dashboard_parts.dart';
 
 /// Единый дашборд сессии: аккуратный верхний бейдж-статус и 3 показателя.
 ///
-/// Обрамление карточки подсвечивается при активном VPN.
+/// Обрамление карточки подсвечивается при активном VPN и мягко «дышит» пару
+/// циклов после успешного подключения (конечная анимация — не тратит батарею).
 /// Сверху по центру верхней границы расположен компактный ярлычок статуса
-/// («Защищено» / «Отключено»). Внутри — отдача слева, время по центру, загрузка справа.
-class StatusDashboardCard extends StatelessWidget {
+/// («Защищено» / «Защищаем соединение» / «Отключено»). Внутри — отдача слева,
+/// время по центру, загрузка справа. Ошибка показывается плавно и сразу
+/// предлагает одно понятное действие: «Повторить» или «Понятно».
+class StatusDashboardCard extends StatefulWidget {
   /// Создаёт дашборд по снимку состояния.
   const StatusDashboardCard({
     super.key,
     required this.view,
     this.needsSubscription = false,
+    this.onRetry,
+    this.onDismissError,
   });
 
   /// Снимок состояния туннеля.
@@ -31,11 +40,93 @@ class StatusDashboardCard extends StatelessWidget {
   /// Нет ни одного сервера: вместо «нажмите на сервер» зовём добавить подписку.
   final bool needsSubscription;
 
+  /// Повтор последнего подключения (для ошибок, которые можно повторить).
+  final VoidCallback? onRetry;
+
+  /// Закрыть понятную ошибку (для ошибок-подсказок, где повтор не поможет).
+  final VoidCallback? onDismissError;
+
+  @override
+  State<StatusDashboardCard> createState() => _StatusDashboardCardState();
+}
+
+class _StatusDashboardCardState extends State<StatusDashboardCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _glow;
+  bool _glowRunning = false;
+  bool _reduceMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _glow = AnimationController(
+      vsync: this,
+      duration: AppMotion.pulse,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) == true;
+    if (_reduceMotion) _stopGlow();
+  }
+
+  @override
+  void didUpdateWidget(covariant StatusDashboardCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldTone = oldWidget.view.tone;
+    final tone = widget.view.tone;
+    if (oldTone == tone) return;
+    if (tone == StatusTone.on) {
+      if (oldTone == StatusTone.progress) {
+        HapticFeedback.mediumImpact();
+      }
+      _playGlow();
+    } else {
+      if (tone == StatusTone.error && oldTone == StatusTone.progress) {
+        HapticFeedback.heavyImpact();
+      }
+      _stopGlow();
+    }
+  }
+
+  void _playGlow() {
+    if (_reduceMotion || !mounted) return;
+    _glowRunning = true;
+    unawaited(_runGlow());
+  }
+
+  Future<void> _runGlow() async {
+    for (var cycle = 0; cycle < 2; cycle++) {
+      if (!mounted || !_glowRunning) return;
+      await _glow.forward(from: 0);
+      if (!mounted || !_glowRunning) return;
+      await _glow.reverse();
+    }
+    if (mounted && _glowRunning) _glow.value = 0;
+    _glowRunning = false;
+  }
+
+  void _stopGlow() {
+    _glowRunning = false;
+    _glow.stop();
+    _glow.value = 0;
+  }
+
+  @override
+  void dispose() {
+    _glowRunning = false;
+    _glow.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final view = widget.view;
     final tone = view.tone;
     final active = view.active;
     final isDark = theme.brightness == Brightness.dark;
@@ -60,20 +151,116 @@ class StatusDashboardCard extends StatelessWidget {
         : '00:00';
     final trafficText = ConnectionMetrics.formatTrafficMbGb(view.totalTraffic);
 
-    // Подсказка выключенного состояния; ошибка и переходы остаются как есть.
-    final promptAdd = needsSubscription && tone == StatusTone.off;
+    // Подсказка выключенного состояния; ошибка и этапы подключения — как есть.
+    final promptAdd = widget.needsSubscription && tone == StatusTone.off;
     final hintText = promptAdd
         ? l10n.homeStatusEmptyHint
-        : (view.subtitle(l10n) ?? l10n.homeStatusOffHint);
+        : tone == StatusTone.progress
+            ? l10n.connectionStageHint
+            : (view.subtitle(l10n) ?? l10n.homeStatusOffHint);
 
-    final statusText = switch (tone) {
-      StatusTone.on => l10n.homeStatusProtected,
-      StatusTone.progress => l10n.statusConnecting,
-      StatusTone.error => l10n.statusError,
-      // Без серверов защищать нечего: пассивный статус без ложной кнопки.
-      StatusTone.off =>
-        promptAdd ? l10n.statusDisconnected : l10n.homeStatusOff,
-    };
+    final statusText = tone == StatusTone.off && promptAdd
+        ? l10n.statusDisconnected
+        : view.title(l10n);
+
+    final error = view.error ??
+        (view.state == vpn.ConnectionState.error
+            ? ConnectionError.connectFailed
+            : null);
+    final retryable = error == ConnectionError.connectFailed ||
+        error == ConnectionError.channelsExhausted ||
+        error == ConnectionError.killSwitchUnavailable;
+    final showRetry = retryable && widget.onRetry != null;
+    final showDismiss = error != null &&
+        error != ConnectionError.killSwitchActive &&
+        !showRetry &&
+        widget.onDismissError != null;
+    final VoidCallback? errorAction = showRetry
+        ? widget.onRetry
+        : (showDismiss ? widget.onDismissError : null);
+    final errorActionLabel =
+        showRetry ? l10n.homeRetry : l10n.homeConnectHintGotIt;
+
+    final card = AnimatedContainer(
+      duration: AppMotion.resolve(context, AppMotion.medium),
+      curve: AppMotion.emphasizedCurve,
+      constraints: const BoxConstraints(minHeight: 72),
+      decoration: BoxDecoration(
+        color: fillColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: borderColor,
+          width: active ? 1.3 : 1.0,
+        ),
+      ),
+      child: AnimatedSwitcher(
+        duration: AppMotion.resolve(context, AppMotion.medium),
+        reverseDuration: AppMotion.resolve(context, AppMotion.fast),
+        switchInCurve: AppMotion.emphasizedCurve,
+        switchOutCurve: AppMotion.exitCurve,
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
+        ),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.97, end: 1).animate(animation),
+            child: child,
+          ),
+        ),
+        child: active
+            ? KeyedSubtree(
+                key: const ValueKey<String>('active'),
+                child: _buildActiveBody(
+                  context,
+                  l10n: l10n,
+                  view: view,
+                  timeValue: timeValue,
+                ),
+              )
+            : KeyedSubtree(
+                key: ValueKey<String>(
+                  'idle-${tone.name}-${errorAction != null}',
+                ),
+                child: _buildIdleBody(
+                  context,
+                  l10n: l10n,
+                  scheme: scheme,
+                  tone: tone,
+                  promptAdd: promptAdd,
+                  hintText: hintText,
+                  errorAction: errorAction,
+                  errorActionLabel: errorActionLabel,
+                ),
+              ),
+      ),
+    );
+
+    final glowingCard = active
+        ? AnimatedBuilder(
+            animation: _glow,
+            builder: (context, child) => DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: _glow.value <= 0
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: brand.withOpacity(0.10 + 0.16 * _glow.value),
+                          blurRadius: 14 + 12 * _glow.value,
+                          spreadRadius: -2 + 2 * _glow.value,
+                        ),
+                      ],
+              ),
+              child: child,
+            ),
+            child: card,
+          )
+        : card;
 
     return Semantics(
       container: true,
@@ -94,103 +281,7 @@ class StatusDashboardCard extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 12, bottom: 12),
-              child: AnimatedContainer(
-                duration: AppMotion.medium,
-                constraints: const BoxConstraints(minHeight: 72),
-                decoration: BoxDecoration(
-                  color: fillColor,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: borderColor,
-                    width: active ? 1.3 : 1.0,
-                  ),
-                ),
-                child: active
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 15, 8, 16),
-                        child: IntrinsicHeight(
-                          child: Row(
-                            children: [
-                              // 1. Слева: Отдача
-                              Expanded(
-                                child: _StatColumn(
-                                  icon: Icons.north_rounded,
-                                  label: l10n.telemetryUpload,
-                                  value: ConnectionMetrics.formatSpeed(
-                                    view.upload,
-                                  ),
-                                ),
-                              ),
-                              VerticalDivider(
-                                width: 1,
-                                thickness: 1,
-                                indent: 4,
-                                endIndent: 4,
-                                color: scheme.onSurface.withOpacity(0.08),
-                              ),
-                              // 2. По центру: Время без лишней подписи
-                              Expanded(
-                                child: _TimerColumn(value: timeValue),
-                              ),
-                              VerticalDivider(
-                                width: 1,
-                                thickness: 1,
-                                indent: 4,
-                                endIndent: 4,
-                                color: scheme.onSurface.withOpacity(0.08),
-                              ),
-                              // 3. Справа: Загрузка
-                              Expanded(
-                                child: _StatColumn(
-                                  icon: Icons.south_rounded,
-                                  label: l10n.telemetryDownload,
-                                  value: ConnectionMetrics.formatSpeed(
-                                    view.download,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 15,
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                tone == StatusTone.error
-                                    ? Icons.error_outline_rounded
-                                    : promptAdd
-                                        ? Icons.dns_outlined
-                                        : Icons.touch_app_outlined,
-                                size: 15,
-                                color: tone == StatusTone.error
-                                    ? scheme.error
-                                    : scheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  hintText,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.bodySmall.copyWith(
-                                    color: tone == StatusTone.error
-                                        ? scheme.error
-                                        : scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-              ),
+              child: glowingCard,
             ),
             // Маленький аккуратный бейдж статуса сверху по центру.
             Positioned(
@@ -215,6 +306,128 @@ class StatusDashboardCard extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildActiveBody(
+    BuildContext context, {
+    required AppLocalizations l10n,
+    required ConnectionStatusView view,
+    required String timeValue,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 15, 8, 16),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            // 1. Слева: Отдача
+            Expanded(
+              child: _StatColumn(
+                icon: Icons.north_rounded,
+                label: l10n.telemetryUpload,
+                value: ConnectionMetrics.formatSpeed(view.upload),
+              ),
+            ),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              indent: 4,
+              endIndent: 4,
+              color: colorScheme.onSurface.withOpacity(0.08),
+            ),
+            // 2. По центру: Время без лишней подписи
+            Expanded(
+              child: _TimerColumn(value: timeValue),
+            ),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              indent: 4,
+              endIndent: 4,
+              color: colorScheme.onSurface.withOpacity(0.08),
+            ),
+            // 3. Справа: Загрузка
+            Expanded(
+              child: _StatColumn(
+                icon: Icons.south_rounded,
+                label: l10n.telemetryDownload,
+                value: ConnectionMetrics.formatSpeed(view.download),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIdleBody(
+    BuildContext context, {
+    required AppLocalizations l10n,
+    required ColorScheme scheme,
+    required StatusTone tone,
+    required bool promptAdd,
+    required String hintText,
+    required VoidCallback? errorAction,
+    required String errorActionLabel,
+  }) {
+    final icon = tone == StatusTone.error
+        ? Icons.error_outline_rounded
+        : promptAdd
+            ? Icons.dns_outlined
+            : tone == StatusTone.progress
+                ? Icons.lock_clock_outlined
+                : Icons.touch_app_outlined;
+    final iconColor =
+        tone == StatusTone.error ? scheme.error : scheme.onSurfaceVariant;
+    final textColor =
+        tone == StatusTone.error ? scheme.error : scheme.onSurfaceVariant;
+    final text = AppAnimatedText(
+      hintText,
+      maxLines: 2,
+      style: AppTypography.bodySmall.copyWith(color: textColor),
+    );
+
+    if (errorAction == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15, color: iconColor),
+              const SizedBox(width: 8),
+              Flexible(child: text),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: iconColor),
+          const SizedBox(width: 8),
+          Expanded(child: text),
+          const SizedBox(width: 4),
+          AppPressScale(
+            scale: 0.95,
+            child: TextButton(
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                errorAction();
+              },
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              child: Text(errorActionLabel),
+            ),
+          ),
+        ],
       ),
     );
   }

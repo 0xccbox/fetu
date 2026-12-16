@@ -9,6 +9,7 @@ import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
 import 'home_server_list_header.dart';
 import 'server_entry.dart';
+import 'server_list_skeleton.dart';
 import 'server_location.dart' show serverDisplayNamesIn;
 import 'server_selection_tile.dart' show ServerRowPosition;
 import 'servers_empty_state.dart';
@@ -239,14 +240,11 @@ class HomeServerList extends StatelessWidget {
                 ],
                 if (bannerStatus != null) ...[
                   const SizedBox(height: 6),
-                  if (bareEmpty && loading) ...[
-                    const LinearProgressIndicator(),
-                    const SizedBox(height: 4),
-                  ],
                   Semantics(
                     liveRegion: true,
-                    child: Text(
+                    child: AppAnimatedText(
                       bannerStatus,
+                      maxLines: 2,
                       style: AppTypography.bodySmall.copyWith(
                         color: hasUpdateError ? theme.colorScheme.error : null,
                       ),
@@ -312,7 +310,9 @@ class HomeServerList extends StatelessWidget {
               ],
             ),
           ),
-          if (nodes.isEmpty && !(bareEmpty && loading))
+          if (nodes.isEmpty && bareEmpty && loading)
+            const SliverToBoxAdapter(child: ServerListSkeleton())
+          else if (nodes.isEmpty)
             SliverToBoxAdapter(
               child: restoreFailed
                   ? ServersEmptyState(

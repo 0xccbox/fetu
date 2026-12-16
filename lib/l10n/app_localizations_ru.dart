@@ -561,6 +561,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeStatusSwitching => 'Переключаем сервер';
 
   @override
+  String get connectionStagePreparing => 'Готовим подключение';
+
+  @override
+  String get connectionStageSecuring => 'Защищаем соединение';
+
+  @override
+  String get connectionStageHint => 'Обычно это занимает пару секунд';
+
+  @override
   String homeSwitchedTo(String name) {
     return 'Переключено на $name';
   }

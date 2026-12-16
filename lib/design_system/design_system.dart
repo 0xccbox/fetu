@@ -11,7 +11,9 @@ library design_system;
 // COMPONENTS
 // ============================================================================
 export 'components/anchored_popover.dart';
+export 'components/app_animated_text.dart';
 export 'components/app_collapse.dart';
+export 'components/app_press_scale.dart';
 export 'components/app_sheet.dart';
 export 'components/app_switch.dart';
 export 'components/fetu_logo.dart';

@@ -1112,6 +1112,24 @@ abstract class AppLocalizations {
   /// **'Переключаем сервер'**
   String get homeStatusSwitching;
 
+  /// No description provided for @connectionStagePreparing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готовим подключение'**
+  String get connectionStagePreparing;
+
+  /// No description provided for @connectionStageSecuring.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защищаем соединение'**
+  String get connectionStageSecuring;
+
+  /// No description provided for @connectionStageHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обычно это занимает пару секунд'**
+  String get connectionStageHint;
+
   /// No description provided for @homeSwitchedTo.
   ///
   /// In ru, this message translates to:

@@ -33,6 +33,9 @@ abstract final class AppMotion {
   /// Шаг каскадного появления строк списка.
   static const Duration stagger = Duration(milliseconds: 32);
 
+  /// Один мягкий блик по строкам-скелетонам загрузки.
+  static const Duration shimmer = Duration(milliseconds: 1100);
+
   /// Период «дыхания» индикатора подключения.
   static const Duration pulse = Duration(milliseconds: 1100);
 
@@ -55,6 +58,9 @@ abstract final class AppMotion {
   /// Раскрытие и сворачивание блоков: пружинистое, но без перелёта,
   /// как раскрытие групп в настройках iOS.
   static const Curve emphasizedCurve = Cubic(0.32, 0.72, 0.0, 1.0);
+
+  /// Пружинистый довод для переключателей и «живых» элементов.
+  static const Curve springCurve = Cubic(0.30, 1.14, 0.50, 1.0);
 
   /// Появление элементов: мягкий вход без рывка.
   static const Curve enterCurve = Cubic(0.25, 0.46, 0.45, 0.94);

@@ -89,6 +89,61 @@ void main() {
       expect(controller.errorCode, isNull);
     });
 
+    test('повтор последней ошибки переподключает тот же узел без ошибки',
+        () async {
+      channel.failNextConnect();
+      await expectLater(controller.connect(testNode), throwsA(anything));
+      await pumpEventQueue();
+
+      expect(controller.state, ConnectionState.error);
+      expect(controller.errorCode, ConnectionError.connectFailed);
+      expect(controller.canRetryLastConnection, isTrue);
+
+      await controller.retryLastConnection();
+      await pumpEventQueue();
+
+      expect(controller.state, ConnectionState.connected);
+      expect(controller.errorCode, isNull);
+      expect(controller.currentNode?.id, testNode.id);
+      expect(controller.canRetryLastConnection, isFalse);
+    });
+
+    test('Kill Switch ошибка не предлагает повтор последнего подключения',
+        () async {
+      await controller.connect(testNode);
+      channel.simulateError('kill_switch_active');
+      await pumpEventQueue();
+
+      expect(controller.errorCode, ConnectionError.killSwitchActive);
+      expect(controller.canRetryLastConnection, isFalse);
+    });
+
+    test('ConnectionStatusView показывает этапы подготовки и защиты', () {
+      final l10n = AppLocalizationsRu();
+      const preparing = ConnectionStatusView(
+        state: ConnectionState.disconnected,
+        error: null,
+        switching: false,
+        preparing: true,
+        duration: 0,
+        download: 0,
+        upload: 0,
+        ping: null,
+      );
+      const securing = ConnectionStatusView(
+        state: ConnectionState.connecting,
+        error: null,
+        switching: false,
+        duration: 0,
+        download: 0,
+        upload: 0,
+        ping: null,
+      );
+
+      expect(preparing.title(l10n), l10n.connectionStagePreparing);
+      expect(securing.title(l10n), l10n.connectionStageSecuring);
+    });
+
     test('ConnectionStatusView при state=error показывает статус ошибки', () {
       final l10n = AppLocalizationsRu();
       const view = ConnectionStatusView(
