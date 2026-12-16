@@ -152,8 +152,8 @@ For payments or access to VPN servers, contact your VPN provider.
 Core — **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**. Fetu accepts any mix of protocols from your provider.
 
 <p align="center">
-  <code>VLESS Reality</code> · <code>VMess</code> · <code>Shadowsocks</code> · <code>Hysteria 2</code> · <code>TUIC</code> · <code>AmneziaWG</code> · <code>AnyTLS</code> · <code>NaiveProxy</code> · <code>ShadowTLS</code> · <code>WireGuard</code><br />
-  <sub>plus XHTTP, TLS Fragment and Vision</sub>
+  <code>VLESS Reality</code>&nbsp; <code>VMess</code>&nbsp; <code>Shadowsocks</code>&nbsp; <code>Hysteria 2</code>&nbsp; <code>TUIC</code>&nbsp; <code>AmneziaWG</code><br />
+  <code>AnyTLS</code>&nbsp; <code>NaiveProxy</code>&nbsp; <code>ShadowTLS</code>&nbsp; <code>WireGuard</code>&nbsp; <code>XHTTP</code>&nbsp; <code>Vision</code>&nbsp; <code>TLS Fragment</code>
 </p>
 
 <br />
