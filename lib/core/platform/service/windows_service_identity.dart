@@ -5,6 +5,28 @@ import 'dart:ffi' as ffi;
 
 import 'package:ffi/ffi.dart';
 
+/// FOLDERID_ProgramData ({62AB5D82-FDC1-4DC3-A9DD-070D1D495D97}) в том виде,
+/// в каком его принимает `SHGetKnownFolderPath`: поля Data1..Data3 хранятся
+/// в little-endian. Ошибка в одном байте ломает поиск службы на Windows.
+const List<int> folderIdProgramDataBytes = <int>[
+  0x82,
+  0x5d,
+  0xab,
+  0x62,
+  0xc1,
+  0xfd,
+  0xc3,
+  0x4d,
+  0xa9,
+  0xdd,
+  0x07,
+  0x0d,
+  0x1d,
+  0x49,
+  0x5d,
+  0x97,
+];
+
 /// Системный ProgramData из Windows Known Folders, независимо от окружения.
 String? windowsProgramDataDirectory() {
   final shell32 = ffi.DynamicLibrary.open('shell32.dll');
@@ -26,25 +48,7 @@ String? windowsProgramDataDirectory() {
       void Function(ffi.Pointer<ffi.Void>)>('CoTaskMemFree');
   final folder = calloc<ffi.Uint8>(16);
   final result = calloc<ffi.Pointer<Utf16>>();
-  // FOLDERID_ProgramData (GUID хранится с Windows little-endian полями).
-  folder.asTypedList(16).setAll(0, const [
-    0xb2,
-    0x5d,
-    0xab,
-    0x62,
-    0xc1,
-    0xfd,
-    0xc3,
-    0x4d,
-    0xa9,
-    0xdd,
-    0x07,
-    0x0d,
-    0x1d,
-    0x49,
-    0x5d,
-    0x97,
-  ]);
+  folder.asTypedList(16).setAll(0, folderIdProgramDataBytes);
   try {
     return folderPath(folder, 0, 0, result) == 0 && result.value != ffi.nullptr
         ? result.value.toDartString()

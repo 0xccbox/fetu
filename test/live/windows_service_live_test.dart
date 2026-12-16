@@ -68,7 +68,7 @@ void main() {
 
         // Чужой клиент без токена не должен управлять службой.
         final raw = File(
-          '${Platform.environment['ProgramData']}\\Fetu\\service.json',
+          '${Platform.environment['ProgramData']}\\FetuVpnService\\service.json',
         ).readAsStringSync();
         final port = (jsonDecode(raw) as Map<String, dynamic>)['port'];
         final anonymous = await Dio().get<String>(
