@@ -213,7 +213,7 @@ jobs:
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
           # The owner approved unsigned Windows builds for these exact versions.
-          if ($env:RELEASE_TAG -ceq 'v1.1.2' -or $env:RELEASE_TAG -ceq 'v1.1.3' -or $env:RELEASE_TAG -ceq 'v1.3.0' -or $env:RELEASE_TAG -ceq 'v1.4.0') {
+          if ($env:RELEASE_TAG -ceq 'v1.1.2' -or $env:RELEASE_TAG -ceq 'v1.1.3' -or $env:RELEASE_TAG -ceq 'v1.3.0' -or $env:RELEASE_TAG -ceq 'v1.4.0' -or $env:RELEASE_TAG -ceq 'v1.4.1') {
             'required=false' >> $env:GITHUB_OUTPUT
           } else {
             if ($env:WINDOWS_SIGNING_CERT_SHA256 -cnotmatch '\A[0-9A-Fa-f]{64}\z') {
@@ -348,7 +348,7 @@ jobs:
           case "$WINDOWS_SIGNING_STATUS" in
             signed) WINDOWS_SIGNING_NOTE='Цифровая подпись Authenticode проверена для приложения, службы, установщика и программы удаления.' ;;
             unsigned)
-              [[ "$TAG" == v1.1.2 || "$TAG" == v1.1.3 || "$TAG" == v1.3.0 || "$TAG" == v1.4.0 ]] || { echo '::error::Unsigned Windows assets are allowed only for v1.1.2, v1.1.3, v1.3.0, and v1.4.0.'; exit 1; }
+              [[ "$TAG" == v1.1.2 || "$TAG" == v1.1.3 || "$TAG" == v1.3.0 || "$TAG" == v1.4.0 || "$TAG" == v1.4.1 ]] || { echo '::error::Unsigned Windows assets are allowed only for v1.1.2, v1.1.3, v1.3.0, v1.4.0, and v1.4.1.'; exit 1; }
               WINDOWS_SIGNING_NOTE='Файлы Fetu для Windows выпущены без цифровой подписи Authenticode. Windows может предупредить о неизвестном издателе.'
               ;;
             *) echo '::error::Missing Windows signing status.'; exit 1 ;;
