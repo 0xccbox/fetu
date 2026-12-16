@@ -1,0 +1,3 @@
+Fetu 1.4.3
+• Open-source QR scanner (ZXing): the proprietary Google ML Kit dependency is gone
+• Smaller APK, F-Droid-ready build

@@ -1,9 +1,3 @@
-gradle.beforeProject { proj ->
-    if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('bundle') }) {
-        proj.ext.set('dev.steenbakker.mobile_scanner.useUnbundled', 'true')
-    }
-}
-
 allprojects {
     repositories {
         google()

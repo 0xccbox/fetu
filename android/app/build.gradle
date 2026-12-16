@@ -36,6 +36,12 @@ if (releaseSigningFile.isFile()) {
     }
 }
 
+// F-Droid собирает APK из исходников на своём buildserver без нашего ключа:
+// в этом режиме release подписывается debug-ключом (F-Droid всё равно
+// переподписывает готовый APK своим ключом). Обычные release-сборки
+// по-прежнему требуют android/key.properties.
+def fdroiddBuild = System.getenv('FETU_FDROID_BUILD') == '1'
+
 // A candidate AAR can be used without replacing the locally installed core.
 // Resolve relative paths from the Flutter project root, not android/app/.
 def libboxOverride = providers.environmentVariable('FETU_ANDROID_LIBBOX').orNull?.trim()
@@ -56,6 +62,15 @@ android {
     namespace "com.fetu.app"
     compileSdk 36
     buildToolsVersion '36.0.0'
+    // Требуется плагином flutter_zxing (ZXing-C++ собирается из исходников).
+    ndkVersion '27.0.12077973'
+
+    // F-Droid `check apk` отвергает DEPENDENCY METADATA в APK Signing Block
+    // («Found extra signing block»). В AAB блок остаётся как раньше.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = true
+    }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -101,7 +116,9 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig = signingConfigs.release
+            signingConfig = (releaseStoreFile != null || !fdroiddBuild)
+                    ? signingConfigs.release
+                    : signingConfigs.debug
         }
     }
 
@@ -143,24 +160,26 @@ gradle.taskGraph.whenReady { graph ->
         verifyArm64Libbox(libboxFile)
     }
     if (!graph.allTasks.any { it.project == project && it.name == 'preReleaseBuild' }) return
-    if (!releaseSigningFile.isFile()) {
+    if (!releaseSigningFile.isFile() && !fdroiddBuild) {
         throw new GradleException('Android release requires android/key.properties (see README).')
     }
-    if (releaseSigningUnreadable) {
-        throw new GradleException('Cannot read android/key.properties. Check its syntax and permissions.')
-    }
-    def missing = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].findAll {
-        !releaseSigning.getProperty(it)?.trim()
-    }
-    if (!missing.isEmpty()) {
-        throw new GradleException("Incomplete android/key.properties: ${missing.join(', ')}.")
-    }
-    if (!releaseStoreFile.isFile()) {
-        throw new GradleException('The keystore configured in android/key.properties does not exist.')
-    }
-    if (releaseStoreFile.name.equalsIgnoreCase('debug.keystore') ||
-            releaseSigning.getProperty('keyAlias').trim().equalsIgnoreCase('androiddebugkey')) {
-        throw new GradleException('Android release cannot use a debug signing key.')
+    if (releaseSigningFile.isFile()) {
+        if (releaseSigningUnreadable) {
+            throw new GradleException('Cannot read android/key.properties. Check its syntax and permissions.')
+        }
+        def missing = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].findAll {
+            !releaseSigning.getProperty(it)?.trim()
+        }
+        if (!missing.isEmpty()) {
+            throw new GradleException("Incomplete android/key.properties: ${missing.join(', ')}.")
+        }
+        if (!releaseStoreFile.isFile()) {
+            throw new GradleException('The keystore configured in android/key.properties does not exist.')
+        }
+        if (releaseStoreFile.name.equalsIgnoreCase('debug.keystore') ||
+                releaseSigning.getProperty('keyAlias').trim().equalsIgnoreCase('androiddebugkey')) {
+            throw new GradleException('Android release cannot use a debug signing key.')
+        }
     }
 }
 

@@ -1,0 +1,32 @@
+Fetu is a calm, open-source VPN client for Android and Android TV. Open the app, tap a server — and you are protected.
+
+No clutter. No ads. No account. Just a fast, reliable connection to the VPN servers from your subscription.
+
+WHY FETU
+• One-tap start. Add your subscription link or scan a QR code, then connect in seconds.
+• Smart server selection. Fetu measures real latency and link quality, not just ping, and picks the best server for your Wi-Fi or mobile network.
+• Seamless failover. One server can run several protocols at once: if a channel stops working, Fetu switches to a working one without dropping your session.
+• Leak protection. Kill Switch, WebRTC/STUN blocking and encrypted DNS (DoH, DoT, DoQ).
+• Simple and advanced modes. A clean interface for everyone, plus deep routing and split-tunneling controls for power users.
+• Android TV ready. A full TV interface and instant subscription transfer from your phone via QR code.
+• Provider branding. Service name, website and support buttons, announcements and your provider's logo — right inside the app.
+
+PROTOCOLS
+VLESS Reality · VMess · Shadowsocks · Hysteria 2 · TUIC · AmneziaWG · AnyTLS · NaiveProxy · ShadowTLS · WireGuard · XHTTP · Vision · TLS Fragment.
+Powered by sing-box-lx.
+
+SUBSCRIPTIONS
+Works with popular panels: URI lists, sing-box JSON, Xray JSON, Clash/Mihomo YAML, Base64 — automatically grouping channels of the same server into one card. Supports Fetu Subscription JSON v2 for provider hints, health checks and failover cascades.
+
+PRIVACY
+• No ads, no analytics, no account.
+• Settings, subscriptions and keys stay on your device.
+• Transparent privacy policy: https://github.com/0xccbox/fetu/blob/main/PRIVACY.md
+
+IMPORTANT
+Fetu ships no VPN servers of its own. Access and payment are provided by your VPN provider.
+Requires Android 7.0+ (ARM64) and the system VPN permission.
+
+OPEN SOURCE
+Source code: https://github.com/0xccbox/fetu — GPLv3.
+Website: https://0xccbox.github.io/fetu/

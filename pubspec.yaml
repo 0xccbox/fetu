@@ -1,7 +1,7 @@
 name: fetu
 description: Adaptive multi-protocol network client powered by Flutter and sing-box.
 publish_to: 'none'
-version: 1.4.2+24
+version: 1.4.3+25
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -52,7 +52,9 @@ dependencies:
   # UI & Typography
   ffi: ^2.1.3
   qr_flutter: ^4.1.0
-  mobile_scanner: ^6.0.11
+  # FOSS QR-сканер (ZXing-C++ через FFI). Прежний mobile_scanner тянул
+  # проприетарный Google ML Kit и блокировал включение в F-Droid.
+  flutter_zxing: 2.2.1
 
 dev_dependencies:
   flutter_test:
