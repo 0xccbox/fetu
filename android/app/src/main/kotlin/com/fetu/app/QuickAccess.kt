@@ -17,6 +17,7 @@ object QuickAccess {
         val app = context.applicationContext
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             try {
+                FetuTileService.refreshActiveTile()
                 TileService.requestListeningState(
                     app,
                     ComponentName(app, FetuTileService::class.java),

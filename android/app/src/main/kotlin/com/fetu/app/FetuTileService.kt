@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.annotation.RequiresApi
@@ -38,6 +40,7 @@ class FetuTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         listening = true
+        activeTile = this
         markTileAdded(this, true)
         pendingAction?.let { action ->
             pendingAction = null
@@ -48,6 +51,7 @@ class FetuTileService : TileService() {
 
     override fun onStopListening() {
         listening = false
+        if (activeTile === this) activeTile = null
         super.onStopListening()
     }
 
@@ -90,6 +94,7 @@ class FetuTileService : TileService() {
         val status = FetuVpnService.currentStatus
         val on = status == "connected"
         val connecting = status == "connecting" || QuickActions.isPendingConnect()
+        if (!listening) return
         tile.state = if (on || connecting) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = getString(R.string.tile_label)
         tile.icon = Icon.createWithResource(this, R.drawable.ic_stat_vpn)
@@ -106,6 +111,18 @@ class FetuTileService : TileService() {
     companion object {
         private const val PREFS = "fetu_shell_prefs"
         private const val KEY_TILE_ADDED = "quick_tile_added"
+
+        @Volatile
+        private var activeTile: FetuTileService? = null
+        private val mainHandler = Handler(Looper.getMainLooper())
+
+        /** Обновляет уже видимую плитку: requestListeningState не будит слушающую плитку. */
+        fun refreshActiveTile() {
+            if (activeTile == null) return
+            mainHandler.post {
+                activeTile?.takeIf { it.listening }?.refreshTile()
+            }
+        }
 
         /** Была ли плитка добавлена в быстрые настройки. */
         fun isTileAdded(context: Context): Boolean {
