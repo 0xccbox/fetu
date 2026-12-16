@@ -6,13 +6,12 @@
 /// end-to-end задержку, а не ICMP-ping.
 library;
 
-import 'dart:async';
-
 import 'package:dio/dio.dart';
 import 'package:meta/meta.dart';
 
 import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/network/http_connection_pool.dart';
+import '../../../core/network/probe_race.dart';
 
 /// Инъектируемая реализация зонда (для тестов, без реальной сети).
 typedef RealDelayProbeImpl = Future<Duration?> Function(
@@ -33,9 +32,11 @@ class RealDelayProbe {
     @visibleForTesting RealDelayProbeImpl? probeImpl,
     ProbeUrlsProvider? urlsProvider,
   })  : _probeImpl = probeImpl ?? _probeViaConnectionPool,
+        _cancellableTransport = probeImpl == null,
         _urlsProvider = urlsProvider ?? defaultUrls;
 
   final RealDelayProbeImpl _probeImpl;
+  final bool _cancellableTransport;
   final ProbeUrlsProvider _urlsProvider;
 
   /// Независимые конечные точки проверки по умолчанию.
@@ -59,6 +60,10 @@ class RealDelayProbe {
 
   /// Гонка по всем URL из [urlsProvider]: возвращает задержку первого
   /// успешного ответа или `null`, если не ответил ни один хост.
+  ///
+  /// Кандидаты стартуют по очереди ([probeRaceStagger]), а проигравшие
+  /// отменяются после первого ответа — лишние TLS-рукопожатия не остаются
+  /// висеть в фоне после каждого замера.
   Future<Duration?> probeAny([Duration? timeout]) {
     final urls = _urlsProvider();
     final effectiveTimeout = timeout ?? DiagnosticsConstants.realDelayTimeout;
@@ -69,28 +74,62 @@ class RealDelayProbe {
       );
     }
     if (urls.length == 1) {
-      return _probeImpl(urls.first, effectiveTimeout);
+      return _probeCandidate(urls.first, effectiveTimeout, ProbeAttempt());
     }
-    final completer = Completer<Duration?>();
-    var remaining = urls.length;
-    for (final candidate in urls) {
-      unawaited(
-        Future<Duration?>(() => _probeImpl(candidate, effectiveTimeout))
-            .then((elapsed) {
-              if (elapsed != null && !completer.isCompleted) {
-                completer.complete(elapsed);
-              }
-            })
-            .catchError((Object _) {})
-            .whenComplete(() {
-              remaining--;
-              if (remaining == 0 && !completer.isCompleted) {
-                completer.complete(null);
-              }
-            }),
+    return raceProbes<Duration>(
+      candidates: urls.length,
+      stagger: probeRaceStagger,
+      launch: (index, attempt) =>
+          _probeCandidate(urls[index], effectiveTimeout, attempt),
+      isSuccess: (value) => value != null,
+    );
+  }
+
+  Future<Duration?> _probeCandidate(
+    Uri url,
+    Duration timeout,
+    ProbeAttempt attempt,
+  ) =>
+      _cancellableTransport
+          ? _probeViaConnectionPoolCancellable(url, timeout, attempt)
+          : _probeImpl(url, timeout);
+
+  /// Транспорт через общий пул (правило 3: никаких HttpClient()).
+  ///
+  /// Отменяемый вариант для гонки [probeAny]: [attempt] обрывает запрос
+  /// `CancelToken`, когда другой URL уже ответил.
+  static Future<Duration?> _probeViaConnectionPoolCancellable(
+    Uri url,
+    Duration timeout,
+    ProbeAttempt attempt,
+  ) async {
+    final stopwatch = Stopwatch()..start();
+    final cancel = CancelToken();
+    attempt.onCancel(cancel.cancel);
+    if (attempt.isCancelled) return null;
+    try {
+      await HttpConnectionPool.instance.client.getUri<ResponseBody>(
+        url,
+        cancelToken: cancel,
+        options: Options(
+          followRedirects: false,
+          responseType: ResponseType.stream,
+          connectTimeout: timeout,
+          receiveTimeout: timeout,
+          sendTimeout: timeout,
+          // Зонд не должен переиспользовать старые keep-alive сокеты после переподключения VPN.
+          persistentConnection: false,
+          headers: const {'Connection': 'close'},
+          // Real-Delay-канон: успешным считается ответ 204 No Content.
+          validateStatus: (status) => status == 204 || status == 200,
+        ),
       );
+      return stopwatch.elapsed;
+    } on DioException {
+      return null;
+    } finally {
+      if (!cancel.isCancelled) cancel.cancel();
     }
-    return completer.future;
   }
 
   /// Транспорт через общий пул (правило 3: никаких HttpClient()).

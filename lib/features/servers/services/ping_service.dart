@@ -11,8 +11,12 @@ import 'package:meta/meta.dart';
 import '../../../core/constants/diagnostics_constants.dart';
 import '../../../core/constants/server_constants.dart';
 import '../../../core/network/http_connection_pool.dart';
+import '../../../core/network/probe_race.dart';
 import '../../connection/models/server_node.dart' show ProtocolType;
 import '../../subscription/models/subscription_node.dart';
+import 'endpoint_rtt_cache.dart';
+
+part 'ping_service_probes.dart';
 
 /// Результат замера одного узла.
 @immutable
@@ -85,13 +89,17 @@ class PingService {
         _probeUrlsProvider = probeUrlsProvider ?? _defaultProbeUrls,
         _tcpProbe = tcpProbe ?? _defaultTcpProbe,
         _realDelayProbe = realDelayProbe ?? _defaultRealDelay204Probe,
-        _clock = clock ?? DateTime.now;
+        _cancellableRealDelay = realDelayProbe == null,
+        _clock = clock ?? DateTime.now,
+        _endpointRtt = EndpointRttCache(clock: clock ?? DateTime.now);
 
   final Duration _cacheTtl;
   final List<Uri> Function() _probeUrlsProvider;
   final TcpPingProbe _tcpProbe;
   final RealDelay204Probe _realDelayProbe;
+  final bool _cancellableRealDelay;
   final ClockProvider _clock;
+  final EndpointRttCache _endpointRtt;
 
   static List<Uri> _defaultProbeUrls() => [
         for (final raw in DiagnosticsConstants.connectivityProbeUrls)
@@ -131,6 +139,7 @@ class PingService {
     _cacheGeneration++;
     _cache.clear();
     _pendingProbes.clear();
+    _endpointRtt.clear();
     _lastCachePruneAt = null;
   }
 
@@ -187,7 +196,12 @@ class PingService {
       } else {
         elapsed = endpoints.isEmpty
             ? null
-            : await _probeTcpEndpoints(endpoints, isCurrent);
+            : await _probeTcpEndpoints(
+                endpoints,
+                isCurrent,
+                forceRefresh: forceRefresh,
+                generation: generation,
+              );
       }
       final sample = _sample(node, elapsed);
       // Только новейшая действующая проба может изменить кэш этого адреса.
@@ -244,39 +258,35 @@ class PingService {
   }
 
   /// Выполняет сквозной HTTP 204 зонд по независимым check-URL через пул соединений.
+  ///
+  /// Кандидаты стартуют по очереди ([probeRaceStagger]), а проигравшие
+  /// отменяются после первого ответа: гонка не оставляет лишних соединений.
   Future<Duration?> probeRealDelay204() {
     final urls = _probeUrlsProvider();
     if (urls.isEmpty) {
-      return _realDelayProbe(
+      return _runRealDelayCandidate(
         Uri.parse(DiagnosticsConstants.realDelayProbeUrl),
         ServerConstants.realDelayTimeout,
+        ProbeAttempt(),
       );
     }
     if (urls.length == 1) {
-      return _realDelayProbe(urls.first, ServerConstants.realDelayTimeout);
-    }
-    final completer = Completer<Duration?>();
-    var remaining = urls.length;
-    for (final url in urls) {
-      unawaited(
-        Future<Duration?>(
-          () => _realDelayProbe(url, ServerConstants.realDelayTimeout),
-        )
-            .then((elapsed) {
-              if (elapsed != null && !completer.isCompleted) {
-                completer.complete(elapsed);
-              }
-            })
-            .catchError((Object _) {})
-            .whenComplete(() {
-              remaining--;
-              if (remaining == 0 && !completer.isCompleted) {
-                completer.complete(null);
-              }
-            }),
+      return _runRealDelayCandidate(
+        urls.first,
+        ServerConstants.realDelayTimeout,
+        ProbeAttempt(),
       );
     }
-    return completer.future;
+    return raceProbes<Duration>(
+      candidates: urls.length,
+      stagger: probeRaceStagger,
+      launch: (index, attempt) => _runRealDelayCandidate(
+        urls[index],
+        ServerConstants.realDelayTimeout,
+        attempt,
+      ),
+      isSuccess: (value) => value != null,
+    );
   }
 
   static List<({String host, int port})> _tcpEndpoints(SubscriptionNode node) {
@@ -315,6 +325,7 @@ class PingService {
   Future<Map<ProtocolType, int>> measureProtocols(
     SubscriptionNode node, {
     Duration timeout = ServerConstants.protocolProbeTimeout,
+    bool forceRefresh = false,
   }) async {
     final fallbackHost = _nonEmptyHost(node.primaryAddress);
     final tcpProtocols = node.protocols
@@ -333,10 +344,17 @@ class PingService {
     }
     if (endpointsByKey.isEmpty) return const <ProtocolType, int>{};
 
+    final generation = _cacheGeneration;
     final endpointRtts = <String, int>{};
     await Future.wait([
       for (final entry in endpointsByKey.entries)
-        _tcpProbe(entry.value.host, entry.value.port, timeout).then((elapsed) {
+        _probeTcpEndpoint(
+          entry.value.host,
+          entry.value.port,
+          timeout,
+          forceRefresh: forceRefresh,
+          generation: generation,
+        ).then((elapsed) {
           if (elapsed != null) endpointRtts[entry.key] = elapsed.inMilliseconds;
         }).catchError((Object _) {}),
     ]);
@@ -362,6 +380,7 @@ class PingService {
   Future<List<Map<ProtocolType, int>>> measureProtocolsAll(
     List<SubscriptionNode> nodes, {
     Duration timeout = ServerConstants.protocolProbeTimeout,
+    bool forceRefresh = false,
   }) async {
     final results = List<Map<ProtocolType, int>>.filled(
       nodes.length,
@@ -376,30 +395,16 @@ class PingService {
       while (true) {
         final i = nextIndex++;
         if (i >= nodes.length) return;
-        results[i] = await measureProtocols(nodes[i], timeout: timeout)
-            .catchError((Object _) => const <ProtocolType, int>{});
+        results[i] = await measureProtocols(
+          nodes[i],
+          timeout: timeout,
+          forceRefresh: forceRefresh,
+        ).catchError((Object _) => const <ProtocolType, int>{});
       }
     }
 
     await Future.wait([for (var i = 0; i < workers; i++) worker()]);
     return results;
-  }
-
-  Future<Duration?> _probeTcpEndpoints(
-    List<({String host, int port})> endpoints,
-    bool Function() isCurrent,
-  ) async {
-    final budget = Stopwatch()..start();
-    for (var i = 0; i < endpoints.length && isCurrent(); i++) {
-      // Все TCP-порты делят прежний бюджет одного узла.
-      final remaining = ServerConstants.tcpPingTimeout - budget.elapsed;
-      final timeout = remaining ~/ (endpoints.length - i);
-      if (timeout <= Duration.zero) break;
-      final endpoint = endpoints[i];
-      final elapsed = await _tcpProbe(endpoint.host, endpoint.port, timeout);
-      if (elapsed != null) return elapsed;
-    }
-    return null;
   }
 
   PingSample _sample(SubscriptionNode node, Duration? elapsed) => PingSample(
@@ -410,43 +415,4 @@ class PingService {
         payloadProbePassed: elapsed != null,
         measuredAt: _clock(),
       );
-
-  static Future<Duration?> _defaultTcpProbe(
-    String host,
-    int port,
-    Duration timeout,
-  ) async {
-    final stopwatch = Stopwatch()..start();
-    Socket? socket;
-    try {
-      socket = await Socket.connect(host, port, timeout: timeout);
-      return stopwatch.elapsed;
-    } catch (_) {
-      return null;
-    } finally {
-      try {
-        await socket?.close();
-      } catch (_) {}
-    }
-  }
-
-  static Future<Duration?> _defaultRealDelay204Probe(
-    Uri url,
-    Duration timeout,
-  ) async {
-    final stopwatch = Stopwatch()..start();
-    try {
-      await HttpConnectionPool.instance.client.getUri<dynamic>(
-        url,
-        options: Options(
-          receiveTimeout: timeout,
-          sendTimeout: timeout,
-          validateStatus: (status) => status == 204 || status == 200,
-        ),
-      );
-      return stopwatch.elapsed;
-    } on DioException {
-      return null;
-    }
-  }
 }

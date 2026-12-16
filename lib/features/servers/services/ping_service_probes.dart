@@ -1,0 +1,130 @@
+part of 'ping_service.dart';
+
+/// Сетевые примитивы [PingService]: TCP-рукопожатия и Real-Delay зонды.
+extension _PingServiceProbes on PingService {
+  /// Короткоживущий кэш TCP-рукопожатия до `host:port`.
+  Future<Duration?> _probeTcpEndpoint(
+    String host,
+    int port,
+    Duration timeout, {
+    required bool forceRefresh,
+    required int generation,
+  }) async {
+    final key = '$host:$port';
+    if (!forceRefresh) {
+      final cached = _endpointRtt.get(key);
+      if (cached != null) return cached;
+    }
+    final elapsed = await _tcpProbe(host, port, timeout);
+    if (elapsed != null) {
+      if (generation == _cacheGeneration) {
+        _endpointRtt.put(key, elapsed);
+      }
+    } else {
+      // Неудачное рукопожатие не должно маскироваться старым успехом.
+      _endpointRtt.remove(key);
+    }
+    return elapsed;
+  }
+
+  Future<Duration?> _probeTcpEndpoints(
+    List<({String host, int port})> endpoints,
+    bool Function() isCurrent, {
+    required bool forceRefresh,
+    required int generation,
+  }) async {
+    final budget = Stopwatch()..start();
+    for (var i = 0; i < endpoints.length && isCurrent(); i++) {
+      // Все TCP-порты делят прежний бюджет одного узла.
+      final remaining = ServerConstants.tcpPingTimeout - budget.elapsed;
+      final timeout = remaining ~/ (endpoints.length - i);
+      if (timeout <= Duration.zero) break;
+      final endpoint = endpoints[i];
+      final elapsed = await _probeTcpEndpoint(
+        endpoint.host,
+        endpoint.port,
+        timeout,
+        forceRefresh: forceRefresh,
+        generation: generation,
+      );
+      if (elapsed != null) return elapsed;
+    }
+    return null;
+  }
+
+  /// Запускает кандидата Real-Delay зонда с поддержкой отмены.
+  Future<Duration?> _runRealDelayCandidate(
+    Uri url,
+    Duration timeout,
+    ProbeAttempt attempt,
+  ) =>
+      _cancellableRealDelay
+          ? _realDelay204Cancellable(url, timeout, attempt)
+          : _realDelayProbe(url, timeout);
+}
+
+Future<Duration?> _defaultTcpProbe(
+  String host,
+  int port,
+  Duration timeout,
+) async {
+  final stopwatch = Stopwatch()..start();
+  Socket? socket;
+  try {
+    socket = await Socket.connect(host, port, timeout: timeout);
+    return stopwatch.elapsed;
+  } catch (_) {
+    return null;
+  } finally {
+    try {
+      await socket?.close();
+    } catch (_) {}
+  }
+}
+
+Future<Duration?> _defaultRealDelay204Probe(
+  Uri url,
+  Duration timeout,
+) async {
+  final stopwatch = Stopwatch()..start();
+  try {
+    await HttpConnectionPool.instance.client.getUri<dynamic>(
+      url,
+      options: Options(
+        receiveTimeout: timeout,
+        sendTimeout: timeout,
+        validateStatus: (status) => status == 204 || status == 200,
+      ),
+    );
+    return stopwatch.elapsed;
+  } on DioException {
+    return null;
+  }
+}
+
+/// Отменяемый вариант зонда для гонки [PingService.probeRealDelay204]:
+/// проигравший запрос обрывается `CancelToken`, не дожидаясь таймаута.
+Future<Duration?> _realDelay204Cancellable(
+  Uri url,
+  Duration timeout,
+  ProbeAttempt attempt,
+) async {
+  final stopwatch = Stopwatch()..start();
+  final cancel = CancelToken();
+  attempt.onCancel(cancel.cancel);
+  if (attempt.isCancelled) return null;
+  try {
+    await HttpConnectionPool.instance.client.getUri<dynamic>(
+      url,
+      cancelToken: cancel,
+      options: Options(
+        receiveTimeout: timeout,
+        sendTimeout: timeout,
+        validateStatus: (status) => status == 204 || status == 200,
+      ),
+    );
+    return stopwatch.elapsed;
+  } on DioException {
+    return null;
+  }
+}

@@ -8,7 +8,9 @@ import '../../servers/controllers/server_list_controller.dart';
 import '../../settings/controllers/settings_controller.dart';
 import '../../settings/models/ui_experience_mode.dart';
 import '../../subscription/controllers/providers_controller.dart';
+import '../../subscription/controllers/subscription_controller.dart';
 import '../../subscription/models/subscription.dart';
+import '../../subscription/models/subscription_error.dart';
 import '../../subscription/screens/subscription_screen.dart';
 import '../../subscription/services/node_lookup.dart';
 import '../../subscription/widgets/home_server_list.dart';
@@ -53,8 +55,14 @@ class HomeProviderSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final providers = context.watch<ProvidersController>();
-    final servers = context.watch<ServerListController>();
+    // Секция слушает только снимок своего провайдера: уведомления других
+    // провайдеров и метрики скорости её не перестраивают.
+    final snapshot = context.select<ProvidersController, _SectionSnapshot>(
+      (providers) => _SectionSnapshot.from(providers, index),
+    );
+    final isMeasuring = context.select<ServerListController, bool>(
+      (servers) => servers.isMeasuring,
+    );
     // Подписка нужна, чтобы закреплённый канал сразу отражался в карточке.
     context.watch<NodeProtocolPreferenceController>();
     final (state, preparing) = context.select(
@@ -77,13 +85,12 @@ class HomeProviderSection extends StatelessWidget {
     return ListenableBuilder(
       listenable: selection,
       builder: (context, _) {
-        final all = providers.all;
-        if (index >= all.length) {
+        final c = snapshot.controller;
+        if (c == null) {
           return const SliverToBoxAdapter(child: SizedBox.shrink());
         }
-        final c = all[index];
-        final subscription = c.subscription;
-        final expired = c.isExpired;
+        final subscription = snapshot.subscription;
+        final expired = snapshot.expired;
         final current = selection.current;
         final chosen = selection.selection;
         final isSmartActive = selection.isSmartActive;
@@ -104,7 +111,7 @@ class HomeProviderSection extends StatelessWidget {
             (state == vpn.ConnectionState.connecting ||
                 preparing ||
                 selection.isSwitchingToSmart ||
-                (isSmartActive && servers.isMeasuring));
+                (isSmartActive && isMeasuring));
         final isSmartConnected = state == vpn.ConnectionState.connected &&
             isSmartSource &&
             !isSmartTransition;
@@ -115,7 +122,7 @@ class HomeProviderSection extends StatelessWidget {
             ? SmartSelectionButton(
                 isSelected: isSmartConnected,
                 isConnecting: isSmartConnecting,
-                isLoading: servers.isMeasuring,
+                isLoading: isMeasuring,
                 statusText:
                     isSmartConnected ? selection.activeSmartReason : null,
                 activeServerName: isSmartConnected && current != null
@@ -126,15 +133,10 @@ class HomeProviderSection extends StatelessWidget {
                     : null,
               )
             : null;
-        final onAdd = providers.primary.restoreFailed
+        final onAdd = snapshot.primaryRestoreFailed
             ? null
             : () => addSubscriptionFlow(context);
-        final firstWithServers = all.indexWhere(
-          (p) =>
-              !p.isExpired &&
-              (p.subscription?.selectableNodes.isNotEmpty ?? false),
-        );
-        final showHintHere = firstWithServers == index;
+        final showHintHere = snapshot.firstWithServers == index;
 
         return HomeServerList(
           providerInfo: (providerMessage != null || links.isNotEmpty)
@@ -144,9 +146,10 @@ class HomeProviderSection extends StatelessWidget {
                   trustedHosts: c.trustedLinkHosts,
                 )
               : null,
-          updateStatus: subscriptionUpdateStatusMessage(l10n, c.refreshStatus),
-          hasUpdateError: c.refreshStatus?.error != null,
-          lastUpdatedAt: c.lastUpdatedAt,
+          updateStatus:
+              subscriptionUpdateStatusMessage(l10n, snapshot.refreshStatus),
+          hasUpdateError: snapshot.refreshStatus?.error != null,
+          lastUpdatedAt: snapshot.lastUpdatedAt,
           subscription: subscription,
           activeNode:
               (isSmartActive || manualSwitchNode != null) ? null : current,
@@ -157,12 +160,12 @@ class HomeProviderSection extends StatelessWidget {
                   ? chosen?.node
                   : null),
           firstServerFocus: firstServerFocus,
-          attachFocus: firstWithServers == index,
+          attachFocus: snapshot.firstWithServers == index,
           sectionAnchor: sectionAnchor,
-          loading: c.isLoading,
+          loading: snapshot.loading,
           expired: expired,
-          restoreFailed: c.restoreFailed,
-          sessionOnly: c.sessionOnly,
+          restoreFailed: snapshot.restoreFailed,
+          sessionOnly: snapshot.sessionOnly,
           smartSelectionWidget: smartButton,
           connectHint: showHintHere
               ? ConnectHintBanner(
@@ -172,7 +175,7 @@ class HomeProviderSection extends StatelessWidget {
               : null,
           onSubmitUrl: subscription == null &&
                   !expired &&
-                  !c.restoreFailed &&
+                  !snapshot.restoreFailed &&
                   onAdd != null
               ? (url) => submitSubscriptionUrlFlow(context, url)
               : null,
@@ -196,22 +199,25 @@ class HomeProviderSection extends StatelessWidget {
                       !await confirmAndroidVpnDisclosure(context)) {
                     return;
                   }
-                  if (!context.mounted || !providers.all.contains(c)) return;
+                  if (!context.mounted ||
+                      !context.read<ProvidersController>().all.contains(c)) {
+                    return;
+                  }
                   final nodes = c.nodes;
                   final index = NodeLookup.indexOf(nodes, node);
                   if (index >= 0) selection.onServerTap(nodes[index]);
                 }
               : null,
           onAdd: onAdd,
-          onRetry: c.restoreFailed ? c.initialize : null,
-          onRefresh:
-              c.subscriptionUrl == null || (c.restoreFailed && !c.sessionOnly)
-                  ? null
-                  : () => refreshSubscriptionFlow(
-                        context,
-                        target: c,
-                        showError: false,
-                      ),
+          onRetry: snapshot.restoreFailed ? c.initialize : null,
+          onRefresh: snapshot.subscriptionUrl == null ||
+                  (snapshot.restoreFailed && !snapshot.sessionOnly)
+              ? null
+              : () => refreshSubscriptionFlow(
+                    context,
+                    target: c,
+                    showError: false,
+                  ),
           onRemove: subscription == null
               ? null
               : () => removeSubscriptionFlow(context, target: c),
@@ -253,4 +259,114 @@ class HomeProviderSection extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(unavailableText)));
   }
+}
+
+/// Снимок данных секции провайдера для точечной пересборки.
+///
+/// Сравнивает подписку по идентичности: её `operator ==` учитывает только
+/// часть полей, а обновление любого другого поля должно перестроить секцию.
+@immutable
+class _SectionSnapshot {
+  const _SectionSnapshot({
+    required this.controller,
+    required this.subscription,
+    required this.expired,
+    required this.loading,
+    required this.restoreFailed,
+    required this.sessionOnly,
+    required this.refreshStatus,
+    required this.lastUpdatedAt,
+    required this.subscriptionUrl,
+    required this.urlSignature,
+    required this.firstWithServers,
+    required this.primaryRestoreFailed,
+  });
+
+  factory _SectionSnapshot.from(ProvidersController providers, int index) {
+    final all = providers.all;
+    final primaryRestoreFailed = providers.primary.restoreFailed;
+    if (index >= all.length) {
+      return _SectionSnapshot(
+        controller: null,
+        subscription: null,
+        expired: false,
+        loading: false,
+        restoreFailed: false,
+        sessionOnly: false,
+        refreshStatus: null,
+        lastUpdatedAt: null,
+        subscriptionUrl: null,
+        urlSignature: '',
+        firstWithServers: -1,
+        primaryRestoreFailed: primaryRestoreFailed,
+      );
+    }
+    final c = all[index];
+    final firstWithServers = all.indexWhere(
+      (p) =>
+          !p.isExpired && (p.subscription?.selectableNodes.isNotEmpty ?? false),
+    );
+    return _SectionSnapshot(
+      controller: c,
+      subscription: c.subscription,
+      expired: c.isExpired,
+      loading: c.isLoading,
+      restoreFailed: c.restoreFailed,
+      sessionOnly: c.sessionOnly,
+      refreshStatus: c.refreshStatus,
+      lastUpdatedAt: c.lastUpdatedAt,
+      subscriptionUrl: c.subscriptionUrl,
+      urlSignature: _urlSignature(c),
+      firstWithServers: firstWithServers,
+      primaryRestoreFailed: primaryRestoreFailed,
+    );
+  }
+
+  static String _urlSignature(SubscriptionController c) =>
+      '${c.subscriptionUrl ?? ''}|${c.fallbackUrls.join('|')}';
+
+  final SubscriptionController? controller;
+  final Subscription? subscription;
+  final bool expired;
+  final bool loading;
+  final bool restoreFailed;
+  final bool sessionOnly;
+  final ({bool inProgress, SubscriptionError? error})? refreshStatus;
+  final DateTime? lastUpdatedAt;
+  final String? subscriptionUrl;
+  final String urlSignature;
+  final int firstWithServers;
+  final bool primaryRestoreFailed;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _SectionSnapshot &&
+      identical(other.controller, controller) &&
+      identical(other.subscription, subscription) &&
+      other.expired == expired &&
+      other.loading == loading &&
+      other.restoreFailed == restoreFailed &&
+      other.sessionOnly == sessionOnly &&
+      other.refreshStatus == refreshStatus &&
+      other.lastUpdatedAt == lastUpdatedAt &&
+      other.subscriptionUrl == subscriptionUrl &&
+      other.urlSignature == urlSignature &&
+      other.firstWithServers == firstWithServers &&
+      other.primaryRestoreFailed == primaryRestoreFailed;
+
+  @override
+  int get hashCode => Object.hash(
+        identityHashCode(controller),
+        identityHashCode(subscription),
+        expired,
+        loading,
+        restoreFailed,
+        sessionOnly,
+        refreshStatus,
+        lastUpdatedAt,
+        subscriptionUrl,
+        urlSignature,
+        firstWithServers,
+        primaryRestoreFailed,
+      );
 }

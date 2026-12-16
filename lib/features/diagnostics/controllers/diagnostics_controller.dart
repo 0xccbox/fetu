@@ -40,9 +40,6 @@ class DiagnosticsController extends ChangeNotifier {
           snapshotDependencies,
         ) {
     _eventLog?.addListener(_onEventLogChanged);
-    for (final dep in _snapshotDependencies) {
-      dep.addListener(_rebuildSnapshotOnly);
-    }
   }
 
   final DiagnosticReportBuilder _builder;
@@ -51,6 +48,7 @@ class DiagnosticsController extends ChangeNotifier {
   final CoreEventLog? _eventLog;
   final NativeCoreLogsProvider? _nativeCoreLogsProvider;
   final List<Listenable> _snapshotDependencies;
+  bool _dependenciesAttached = false;
 
   DiagnosticReport? _report;
   bool _reportStale = false;
@@ -71,7 +69,7 @@ class DiagnosticsController extends ChangeNotifier {
   /// Отчёт собирается лениво: пока экран диагностики закрыт, тики метрик
   /// подключения только помечают его устаревшим.
   DiagnosticReport? get report {
-    if (_reportStale && !_disposed) _buildReport();
+    if ((_reportStale || _report == null) && !_disposed) _buildReport();
     return _report;
   }
 
@@ -109,7 +107,40 @@ class DiagnosticsController extends ChangeNotifier {
 
   void _onEventLogChanged() => _rebuildSnapshotOnly();
 
+  /// Подключает зависимости снимка только пока отчёт кому-то нужен.
+  ///
+  /// Пока экран диагностики закрыт, контроллер не слушает тики метрик
+  /// подключения (1 Гц) и другие контроллеры — они не будят лишнюю работу.
+  void _attachDependencies() {
+    if (_dependenciesAttached || _disposed) return;
+    _dependenciesAttached = true;
+    for (final dep in _snapshotDependencies) {
+      dep.addListener(_rebuildSnapshotOnly);
+    }
+  }
+
+  void _detachDependencies() {
+    if (!_dependenciesAttached) return;
+    _dependenciesAttached = false;
+    for (final dep in _snapshotDependencies) {
+      dep.removeListener(_rebuildSnapshotOnly);
+    }
+  }
+
+  @override
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
+    _attachDependencies();
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!_disposed && !hasListeners) _detachDependencies();
+  }
+
   void _buildReport() {
+    _attachDependencies();
     if (!_isTunnelActive()) {
       _lastProbeFailed = false;
     }
@@ -166,9 +197,7 @@ class DiagnosticsController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _eventLog?.removeListener(_onEventLogChanged);
-    for (final dep in _snapshotDependencies) {
-      dep.removeListener(_rebuildSnapshotOnly);
-    }
+    _detachDependencies();
     super.dispose();
   }
 

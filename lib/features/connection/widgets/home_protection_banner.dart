@@ -7,6 +7,7 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../controllers/connection_controller.dart';
 import '../models/connection_error.dart';
+import '../models/exit_network_identity.dart';
 
 /// Информационный и управляющий баннер безопасности на главном экране.
 ///
@@ -25,20 +26,36 @@ class HomeProtectionBanner extends StatelessWidget {
     final isKillSwitchHold = context.select<ConnectionController, bool>(
       (c) => c.errorCode == ConnectionError.killSwitchActive,
     );
+    // Баннер перестраивается только при смене значимых полей координаторов,
+    // а не на каждое их уведомление.
     StrictIsolationCoordinator? strict;
+    ExitIpMismatch? mismatch;
     try {
-      strict = context.watch<StrictIsolationCoordinator>();
+      strict = context.read<StrictIsolationCoordinator>();
+      mismatch = context.select<StrictIsolationCoordinator, ExitIpMismatch?>(
+        (s) => s.ipMismatch,
+      );
     } catch (_) {}
     CaptivePortalCoordinator? captive;
+    _CaptiveSnapshot? captiveState;
     try {
-      captive = context.watch<CaptivePortalCoordinator>();
+      captive = context.read<CaptivePortalCoordinator>();
+      captiveState =
+          context.select<CaptivePortalCoordinator, _CaptiveSnapshot?>(
+        (c) => (!c.isPortalDetected && !c.isPausedForLogin)
+            ? null
+            : _CaptiveSnapshot(
+                paused: c.isPausedForLogin,
+                ssid: c.portalSsid,
+                systemLockdown: c.systemLockdownBlocksLogin,
+                requiresConsent: c.requiresExplicitConsent,
+              ),
+      );
     } catch (_) {}
 
-    final mismatch = strict?.ipMismatch;
     final showMismatch = mismatch != null;
     final showGenericKillSwitch = isKillSwitchHold && !showMismatch;
-    final showCaptive = captive != null &&
-        (captive.isPortalDetected || captive.isPausedForLogin);
+    final showCaptive = captiveState != null && captive != null;
 
     if (!showMismatch && !showGenericKillSwitch && !showCaptive) {
       return const SizedBox.shrink();
@@ -81,7 +98,8 @@ class HomeProtectionBanner extends StatelessWidget {
             ),
           if ((showMismatch || showGenericKillSwitch) && showCaptive)
             const SizedBox(height: 8),
-          if (showCaptive) _buildCaptiveCard(context, l10n, captive),
+          if (showCaptive)
+            _buildCaptiveCard(context, l10n, captive, captiveState),
         ],
       ),
     );
@@ -91,14 +109,15 @@ class HomeProtectionBanner extends StatelessWidget {
     BuildContext context,
     AppLocalizations l10n,
     CaptivePortalCoordinator captive,
+    _CaptiveSnapshot state,
   ) {
     final warningTint = AppColors.warningFor(Theme.of(context).brightness);
-    final ssid = captive.portalSsid;
+    final ssid = state.ssid;
     final title = ssid != null && ssid.isNotEmpty
         ? l10n.captiveBannerNamedTitle(ssid)
         : l10n.captiveBannerTitle;
 
-    if (captive.isPausedForLogin) {
+    if (state.paused) {
       return _AlertCard(
         icon: Icons.wifi_lock_rounded,
         tint: warningTint,
@@ -115,12 +134,12 @@ class HomeProtectionBanner extends StatelessWidget {
       icon: Icons.login_rounded,
       tint: warningTint,
       title: title,
-      subtitle: captive.systemLockdownBlocksLogin
+      subtitle: state.systemLockdown
           ? l10n.captiveBannerSubtitleSystemLockdown
-          : captive.requiresExplicitConsent
+          : state.requiresConsent
               ? l10n.captiveBannerSubtitleKillSwitch
               : l10n.captiveBannerSubtitleNeedPause,
-      actionLabel: captive.systemLockdownBlocksLogin
+      actionLabel: state.systemLockdown
           ? l10n.captiveBannerActionVpnSettings
           : l10n.captiveBannerActionPause,
       onAction: () => captive.pauseVpnForLogin(),
@@ -128,6 +147,34 @@ class HomeProtectionBanner extends StatelessWidget {
       onSecondary: captive.dismiss,
     );
   }
+}
+
+/// Значимые для баннера поля [CaptivePortalCoordinator].
+@immutable
+class _CaptiveSnapshot {
+  const _CaptiveSnapshot({
+    required this.paused,
+    required this.ssid,
+    required this.systemLockdown,
+    required this.requiresConsent,
+  });
+
+  final bool paused;
+  final String? ssid;
+  final bool systemLockdown;
+  final bool requiresConsent;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _CaptiveSnapshot &&
+      other.paused == paused &&
+      other.ssid == ssid &&
+      other.systemLockdown == systemLockdown &&
+      other.requiresConsent == requiresConsent;
+
+  @override
+  int get hashCode =>
+      Object.hash(paused, ssid, systemLockdown, requiresConsent);
 }
 
 class _AlertCard extends StatelessWidget {

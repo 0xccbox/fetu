@@ -46,5 +46,49 @@ void main() {
       // недоступна, вызов probe() здесь не выполняется.
       expect(() => RealDelayProbe(), returnsNormally);
     });
+
+    test('гонка не запускает резервные URL, если первый ответил сразу',
+        () async {
+      final probed = <String>[];
+      final probe = RealDelayProbe(
+        urlsProvider: () => [
+          Uri.parse('https://a.example/generate_204'),
+          Uri.parse('https://b.example/generate_204'),
+          Uri.parse('https://c.example/generate_204'),
+        ],
+        probeImpl: (url, timeout) async {
+          probed.add(url.host);
+          return const Duration(milliseconds: 10);
+        },
+      );
+
+      final delay = await probe.probe();
+
+      expect(delay, const Duration(milliseconds: 10));
+      expect(probed, ['a.example']);
+    });
+
+    test('быстрый отказ первого URL сразу запускает следующий и побеждает',
+        () async {
+      final probed = <String>[];
+      final probe = RealDelayProbe(
+        urlsProvider: () => [
+          Uri.parse('https://a.example/generate_204'),
+          Uri.parse('https://b.example/generate_204'),
+          Uri.parse('https://c.example/generate_204'),
+        ],
+        probeImpl: (url, timeout) async {
+          probed.add(url.host);
+          return url.host == 'a.example'
+              ? null
+              : const Duration(milliseconds: 33);
+        },
+      );
+
+      final delay = await probe.probe();
+
+      expect(delay, const Duration(milliseconds: 33));
+      expect(probed, ['a.example', 'b.example']);
+    });
   });
 }

@@ -100,6 +100,33 @@ void main() {
     expect(controller.errorCode, ConnectionError.killSwitchActive);
   });
 
+  testWidgets('таймер метрик идёт только при слушателе и активной сессии',
+      (tester) async {
+    final session = _StateChangingSession();
+    final controller = ConnectionController(session);
+    addTearDown(controller.dispose);
+    await controller.connect(
+      SubscriptionNode.fromJson(validNode()).toServerNode(),
+    );
+    expect(controller.state, ConnectionState.connected);
+    expect(controller.isMetricsTickerRunning, isFalse);
+
+    var notifications = 0;
+    void listener() => notifications++;
+    controller.addListener(listener);
+    expect(controller.isMetricsTickerRunning, isTrue);
+
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(notifications, greaterThanOrEqualTo(1));
+
+    controller.removeListener(listener);
+    expect(controller.isMetricsTickerRunning, isFalse);
+
+    final afterRemove = notifications;
+    await tester.pump(const Duration(seconds: 2));
+    expect(notifications, afterRemove);
+  });
+
   test('switchNode подтверждает успех, если применился fallback-канал узла',
       () async {
     final base = SubscriptionNode.fromJson(validNode()).toServerNode();

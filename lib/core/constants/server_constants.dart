@@ -6,6 +6,12 @@ abstract final class ServerConstants {
   /// Таймаут TCP-зонда до входного порта узла.
   static const Duration tcpPingTimeout = Duration(seconds: 3);
 
+  /// Время жизни кэша TCP-рукопожатия до конкретного `host:port`.
+  ///
+  /// Позволяет переиспользовать замер между пингом узла и выбором канала
+  /// («Авто»/умный выбор): один и тот же порт не пробуется дважды подряд.
+  static const Duration endpointRttCacheTtl = Duration(seconds: 5);
+
   /// Таймаут быстрой параллельной проверки TCP-протоколов при «Авто».
   static const Duration protocolProbeTimeout = Duration(milliseconds: 900);
 

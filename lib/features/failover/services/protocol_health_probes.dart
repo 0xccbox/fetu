@@ -1,13 +1,13 @@
 /// Сетевые зонды доступности по умолчанию для [ProtocolHealthMonitor].
 library;
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/constants/failover_constants.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
+import 'package:fetu/core/network/probe_race.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 
 /// Стандартные HTTP- и TCP-зонды для проверки канала и canary.
@@ -15,33 +15,38 @@ abstract final class ProtocolHealthProbes {
   const ProtocolHealthProbes._();
 
   /// Проверяет сквозную доступность по гонке независимых URL.
-  static Future<bool> multiUrl(List<Uri> urls) {
-    if (urls.isEmpty) return Future<bool>.value(false);
-    final completer = Completer<bool>();
-    var remaining = urls.length;
-    for (final url in urls) {
-      unawaited(
-        singleUrl(url)
-            .then((ok) {
-              if (ok && !completer.isCompleted) completer.complete(true);
-            })
-            .catchError((Object _) {})
-            .whenComplete(() {
-              remaining--;
-              if (remaining == 0 && !completer.isCompleted) {
-                completer.complete(false);
-              }
-            }),
-      );
-    }
-    return completer.future;
+  ///
+  /// Первый успешный ответ побеждает, остальные запросы отменяются, а ещё не
+  /// запущенные — не стартуют: монитор здоровья (раз в 5 с) не копит лишние
+  /// TLS-соединения в фоне.
+  static Future<bool> multiUrl(List<Uri> urls) async {
+    if (urls.isEmpty) return false;
+    if (urls.length == 1) return singleUrl(urls.first);
+    final result = await raceProbes<bool>(
+      candidates: urls.length,
+      stagger: probeRaceStagger,
+      launch: (index, attempt) => _singleUrlCancellable(urls[index], attempt),
+      isSuccess: (value) => value == true,
+    );
+    return result ?? false;
   }
 
   /// Одиночный HTTP 200/204 зонд без keep-alive, чтобы не цепляться за мёртвый сокет.
-  static Future<bool> singleUrl(Uri url) async {
+  static Future<bool> singleUrl(Uri url) =>
+      _singleUrlCancellable(url, ProbeAttempt());
+
+  /// Отменяемый HTTP-зонд: [attempt] обрывает запрос, когда гонка уже выиграна.
+  static Future<bool> _singleUrlCancellable(
+    Uri url,
+    ProbeAttempt attempt,
+  ) async {
+    final cancel = CancelToken();
+    attempt.onCancel(cancel.cancel);
+    if (attempt.isCancelled) return false;
     try {
       final response = await HttpConnectionPool.instance.client.getUri<void>(
         url,
+        cancelToken: cancel,
         options: Options(
           connectTimeout: DiagnosticsConstants.realDelayTimeout,
           receiveTimeout: DiagnosticsConstants.realDelayTimeout,

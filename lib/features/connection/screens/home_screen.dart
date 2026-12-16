@@ -12,6 +12,7 @@ import '../../../design_system/layout/app_breakpoints.dart';
 import '../../servers/controllers/server_list_controller.dart';
 import '../../settings/screens/settings_screen.dart';
 import '../../subscription/controllers/providers_controller.dart';
+import '../../subscription/controllers/subscription_controller.dart';
 import '../../subscription/widgets/subscription_actions.dart';
 import '../controllers/connection_controller.dart';
 import '../controllers/home_selection_controller.dart';
@@ -111,11 +112,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final providers = context.watch<ProvidersController>();
-    final controllers = providers.all;
-    final hasServers = controllers.any(
-      (c) =>
-          !c.isExpired && (c.subscription?.selectableNodes.isNotEmpty ?? false),
+    // Состав провайдеров меняется редко — берём кэшированный список по
+    // идентичности, а не слушаем все уведомления провайдеров целиком.
+    final controllers =
+        context.select<ProvidersController, List<SubscriptionController>>(
+      (providers) => providers.all,
+    );
+    final hasServers = context.select<ProvidersController, bool>(
+      (providers) => providers.all.any(
+        (c) =>
+            !c.isExpired &&
+            (c.subscription?.selectableNodes.isNotEmpty ?? false),
+      ),
+    );
+    final isLoading = context.select<ProvidersController, bool>(
+      (providers) => providers.isLoading,
+    );
+    final primaryRestoreFailed = context.select<ProvidersController, bool>(
+      (providers) => providers.primary.restoreFailed,
     );
     if (hasServers && !_hadServers) {
       _hadServers = true;
@@ -131,9 +145,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final hasError = context.select(
       (ConnectionController c) => c.errorCode != null,
     );
-    final onAdd = providers.primary.restoreFailed
-        ? null
-        : () => addSubscriptionFlow(context);
+    final onAdd =
+        primaryRestoreFailed ? null : () => addSubscriptionFlow(context);
 
     final keyboardInset =
         hasServers ? 0.0 : MediaQuery.viewInsetsOf(context).bottom;
@@ -167,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _RefreshHomeIntent: CallbackAction<_RefreshHomeIntent>(
             onInvoke: (_) {
               if (ModalRoute.of(context)?.isCurrent != true) return null;
-              unawaited(_refreshProviders(providers));
+              unawaited(_refreshProviders(context.read<ProvidersController>()));
               return null;
             },
           ),
@@ -182,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Scaffold(
           resizeToAvoidBottomInset: false,
           appBar: HomeAppBar(
-            onAddSubscription: providers.isLoading ? null : onAdd,
+            onAddSubscription: isLoading ? null : onAdd,
           ),
           body: FocusTraversalGroup(
             policy: ReadingOrderTraversalPolicy(),

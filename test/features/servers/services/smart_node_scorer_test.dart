@@ -168,6 +168,106 @@ void main() {
       expect(nodes.map(service.getCached), everyElement(isNull));
     });
 
+    test('TCP-рукопожатие переиспользуется между пингом и выбором протокола',
+        () async {
+      var now = DateTime(2026, 11, 23, 9, 0);
+      var calls = 0;
+      final service = PingService(
+        clock: () => now,
+        tcpProbe: (_, __, ___) async {
+          calls++;
+          return const Duration(milliseconds: 40);
+        },
+      );
+      final node = SubscriptionNode.fromJson({
+        ...validNode(),
+        'protocols': const [
+          {'type': 'vless', 'port': 443, 'priority': 1},
+        ],
+      });
+
+      expect((await service.measureNode(node)).latencyMs, 40);
+      expect(calls, 1);
+
+      // В пределах TTL тот же host:port не пробуется повторно.
+      final rtts = await service.measureProtocols(node);
+      expect(rtts[ProtocolType.vless], 40);
+      expect(calls, 1);
+
+      // После истечения короткого TTL рукопожатие выполняется заново.
+      now = now.add(ServerConstants.endpointRttCacheTtl);
+      await service.measureProtocols(node);
+      expect(calls, 2);
+    });
+
+    test('forceRefresh игнорирует кэш TCP-рукопожатий', () async {
+      var calls = 0;
+      final service = PingService(
+        clock: () => DateTime(2026, 11, 23, 9, 0),
+        tcpProbe: (_, __, ___) async {
+          calls++;
+          return const Duration(milliseconds: 30);
+        },
+      );
+      final node = SubscriptionNode.fromJson({
+        ...validNode(),
+        'protocols': const [
+          {'type': 'vless', 'port': 443, 'priority': 1},
+        ],
+      });
+
+      await service.measureNode(node);
+      await service.measureNode(node, forceRefresh: true);
+      expect(calls, 2);
+    });
+
+    test('clearCache сбрасывает кэш TCP-рукопожатий', () async {
+      var calls = 0;
+      final service = PingService(
+        tcpProbe: (_, __, ___) async {
+          calls++;
+          return const Duration(milliseconds: 30);
+        },
+      );
+      final node = SubscriptionNode.fromJson({
+        ...validNode(),
+        'protocols': const [
+          {'type': 'vless', 'port': 443, 'priority': 1},
+        ],
+      });
+
+      await service.measureNode(node);
+      expect(calls, 1);
+      service.clearCache();
+      await service.measureProtocols(node);
+      expect(calls, 2);
+    });
+
+    test('рукопожатие, начатое до очистки, не наполняет кэш заново', () async {
+      final probe = Completer<Duration?>();
+      var calls = 0;
+      final service = PingService(
+        tcpProbe: (_, __, ___) {
+          calls++;
+          return probe.future;
+        },
+      );
+      final node = SubscriptionNode.fromJson({
+        ...validNode(),
+        'protocols': const [
+          {'type': 'vless', 'port': 443, 'priority': 1},
+        ],
+      });
+
+      final pending = service.measureProtocols(node);
+      service.clearCache();
+      probe.complete(const Duration(milliseconds: 30));
+      await pending;
+
+      await service.measureProtocols(node);
+      expect(calls, 2);
+    });
+
     test('probeRealDelay204 использует переданный HTTP-204 зонд', () async {
       final service = PingService(
         realDelayProbe: (_, __) async => const Duration(milliseconds: 77),

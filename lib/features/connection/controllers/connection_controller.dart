@@ -9,6 +9,7 @@ import '../models/connection_state.dart';
 import '../models/server_node.dart';
 import '../services/connection_error_mapper.dart';
 import '../services/vpn_connection_service.dart';
+import 'connection_metrics_ticker.dart';
 
 /// Контроллер управления VPN-подключением для UI.
 ///
@@ -17,7 +18,7 @@ import '../services/vpn_connection_service.dart';
 class ConnectionController extends ChangeNotifier {
   final VpnConnectionService _service;
   final Future<bool> Function()? _handleLockedDisconnect;
-  Timer? _metricsPollingTimer;
+  late final ConnectionMetricsTicker _metricsTicker;
   StreamSubscription<ConnectionState>? _stateSubscription;
   StreamSubscription<String>? _coreErrorSubscription;
   String? _errorMessage;
@@ -28,6 +29,7 @@ class ConnectionController extends ChangeNotifier {
   bool _switching = false;
   String? _switchingNodeId;
   ConnectedSelection? _lastConnectedSelection;
+  bool _disposed = false;
   final _nodeChangeController = StreamController<ServerNode>.broadcast();
 
   /// Создаёт контроллер для сервиса подключения.
@@ -35,6 +37,11 @@ class ConnectionController extends ChangeNotifier {
     this._service, {
     Future<bool> Function()? handleLockedDisconnect,
   }) : _handleLockedDisconnect = handleLockedDisconnect {
+    _metricsTicker = ConnectionMetricsTicker(
+      isActive: () => state.isActive,
+      hasListeners: () => !_disposed && hasListeners,
+      onTick: notifyListeners,
+    );
     _stateSubscription = _service.stateStream.listen(_handleServiceState);
     _coreErrorSubscription = _service.coreErrorStream.listen(_handleCoreError);
     if (_service.currentState == ConnectionState.error) {
@@ -42,7 +49,7 @@ class ConnectionController extends ChangeNotifier {
           ? ConnectionError.killSwitchActive
           : ConnectionError.connectFailed;
     }
-    _startPollingMetrics();
+    _metricsTicker.sync();
   }
 
   /// Текущее состояние подключения
@@ -54,6 +61,22 @@ class ConnectionController extends ChangeNotifier {
   /// Дожидается первичной синхронизации состояния с нативным/системным ядром.
   Future<void> ensureInitialStateSynced() =>
       _service.ensureInitialStateSynced();
+
+  /// Идёт ли сейчас фоновый опрос метрик (для тестов гигиены таймеров).
+  @visibleForTesting
+  bool get isMetricsTickerRunning => _metricsTicker.isRunning;
+
+  @override
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
+    if (!_disposed) _metricsTicker.sync();
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!_disposed) _metricsTicker.sync();
+  }
 
   /// Текущие метрики подключения
   ConnectionMetrics get metrics => _service.currentMetrics;
@@ -167,7 +190,7 @@ class ConnectionController extends ChangeNotifier {
         _errorMessage = null;
         _errorCode = null;
         _pendingCoreErrorCode = null;
-        _startPollingMetrics();
+        _metricsTicker.sync();
       case ConnectionState.error:
         // Асинхронный сбой ядра или верификации приходит через stateStream/errorStream
         // уже после возврата connect(): без этого UI остаётся в «Не защищено».
@@ -175,13 +198,13 @@ class ConnectionController extends ChangeNotifier {
         _errorMessage ??= 'Не удалось подключиться';
         _pendingCoreErrorCode = null;
         _lastConnectedSelection = null;
-        _stopPollingMetrics();
+        _metricsTicker.sync();
       case ConnectionState.disconnected:
         _errorCode = null;
         _errorMessage = null;
         _pendingCoreErrorCode = null;
         _lastConnectedSelection = null;
-        _stopPollingMetrics();
+        _metricsTicker.sync();
       case ConnectionState.disconnecting:
         break;
     }
@@ -461,31 +484,12 @@ class ConnectionController extends ChangeNotifier {
     }
   }
 
-  /// Запустить polling метрик (только пока туннель активен, раз в секунду).
-  void _startPollingMetrics() {
-    if (_metricsPollingTimer != null) return;
-    _metricsPollingTimer = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) {
-        if (state.isActive) {
-          notifyListeners();
-        } else {
-          _stopPollingMetrics();
-        }
-      },
-    );
-  }
-
-  void _stopPollingMetrics() {
-    _metricsPollingTimer?.cancel();
-    _metricsPollingTimer = null;
-  }
-
   @override
   void dispose() {
+    _disposed = true;
     _stateSubscription?.cancel();
     _coreErrorSubscription?.cancel();
-    _metricsPollingTimer?.cancel();
+    _metricsTicker.stop();
     _nodeChangeController.close();
     _service.dispose();
     super.dispose();
