@@ -1,3 +1,4 @@
+import 'package:fetu/design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
 import 'settings_card.dart';
@@ -47,10 +48,18 @@ class SettingsGroup extends StatelessWidget {
         subtitle: summary,
         autofocus: autofocus,
         children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) divider,
-            rows[i],
-          ],
+          for (var i = 0; i < rows.length; i++)
+            AppStaggeredReveal(
+              index: i,
+              offset: const Offset(0, 0.06),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (i > 0) divider,
+                  rows[i],
+                ],
+              ),
+            ),
         ],
       ),
     );

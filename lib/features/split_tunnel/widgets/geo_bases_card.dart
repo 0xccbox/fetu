@@ -69,20 +69,30 @@ class GeoBasesSection extends StatelessWidget {
             padding: const EdgeInsets.all(6),
             child: Column(
               children: [
-                for (var i = 0; i < catalogPacks.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      indent: 12,
-                      endIndent: 12,
-                      color: Theme.of(context).dividerColor.withOpacity(0.25),
+                for (var i = 0; i < catalogPacks.length; i++)
+                  AppStaggeredReveal(
+                    index: i,
+                    offset: const Offset(0, 0.05),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (i > 0)
+                          Divider(
+                            height: 1,
+                            indent: 12,
+                            endIndent: 12,
+                            color: Theme.of(context)
+                                .dividerColor
+                                .withOpacity(0.25),
+                          ),
+                        _GeoBaseTile(
+                          controller: controller,
+                          pack: catalogPacks[i],
+                          strictIsolation: strictIsolation,
+                        ),
+                      ],
                     ),
-                  _GeoBaseTile(
-                    controller: controller,
-                    pack: catalogPacks[i],
-                    strictIsolation: strictIsolation,
                   ),
-                ],
               ],
             ),
           ),

@@ -9,15 +9,11 @@ import 'diagnostics_body.dart';
 /// Открывает нижнюю шторку диагностики сети.
 Future<void> showDiagnosticsSheet(BuildContext context) {
   context.read<DiagnosticsController>().refresh();
-  return showModalBottomSheet<void>(
-    context: context,
+  return showAppSheet<void>(
+    context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
     builder: (_) => const DiagnosticsSheet(),
   );
 }

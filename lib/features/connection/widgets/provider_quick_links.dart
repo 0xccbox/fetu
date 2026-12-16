@@ -44,14 +44,18 @@ class ProviderQuickLinks extends StatelessWidget {
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          for (final link in visible)
-            _LinkPill(
-              icon: link.icon,
-              label: link.label(l10n),
-              onTap: () => openProviderLink(
-                context,
-                link.uri,
-                trustedHosts: trustedHosts,
+          for (final (index, link) in visible.indexed)
+            AppStaggeredReveal(
+              index: index,
+              offset: const Offset(0, 0.10),
+              child: _LinkPill(
+                icon: link.icon,
+                label: link.label(l10n),
+                onTap: () => openProviderLink(
+                  context,
+                  link.uri,
+                  trustedHosts: trustedHosts,
+                ),
               ),
             ),
         ],

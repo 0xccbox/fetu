@@ -82,13 +82,17 @@ class ProviderRoutingSection extends StatelessWidget {
                   ),
                 ),
               ),
-            for (final profile in profiles)
-              _MonolithicProviderCard(
-                controller: controller,
-                profile: profile,
-                showSelector: hasMultiple,
-                isManuallyPinned: effectiveSelectedId == profile.id,
-                strictIsolation: strictIsolation,
+            for (final (index, profile) in profiles.indexed)
+              AppStaggeredReveal(
+                index: index,
+                offset: const Offset(0, 0.04),
+                child: _MonolithicProviderCard(
+                  controller: controller,
+                  profile: profile,
+                  showSelector: hasMultiple,
+                  isManuallyPinned: effectiveSelectedId == profile.id,
+                  strictIsolation: strictIsolation,
+                ),
               ),
           ],
         ),

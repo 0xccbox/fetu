@@ -25,11 +25,10 @@ Future<bool> showTvSendSubscriptionSheet(
   TvUrlSenderFn? sender,
   DeviceKeyIssuer? issuer,
 }) async {
-  final sent = await showModalBottomSheet<bool>(
-    context: context,
+  final sent = await showAppSheet<bool>(
+    context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
     builder: (_) => SensitiveContent(
       child: TvSendSubscriptionSheet(
         endpoint: endpoint,

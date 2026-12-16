@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constants/cabinet_constants.dart';
+import '../../../../design_system/components/app_sheet.dart';
 import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../../controllers/cabinet_devices_controller.dart';
@@ -18,8 +19,8 @@ Future<void> showCabinetDevicesSheet(
   required CabinetApiClient client,
   required CabinetApiConfig config,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
+  return showAppSheet<void>(
+    context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: context.palette.surface,

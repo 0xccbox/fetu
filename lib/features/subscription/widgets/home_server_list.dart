@@ -367,25 +367,29 @@ class HomeServerList extends StatelessWidget {
                     final node = nodes[index];
                     final pick = onSelected;
                     final chooseChannel = onChannelSelected;
-                    return ServerEntry(
-                      key: rowKeys[index],
-                      position: ServerRowPosition.of(index, nodes.length),
-                      node: node,
-                      focusNode:
-                          attachFocus && index == 0 ? firstServerFocus : null,
-                      active: identical(activeNode, node),
-                      selected: identical(selectedNode, node),
-                      displayName: displayNames[index],
-                      subtitle: subtitleForNode?.call(node),
-                      channels: node.channels,
-                      selectedChannel: channelForNode?.call(node),
-                      actualChannel: actualChannelForNode?.call(node),
-                      onChannelSelected: chooseChannel == null
-                          ? null
-                          : (channel) => chooseChannel(node, channel),
-                      busy: busyNodeId == node.id,
-                      mode: mode,
-                      onTap: pick == null ? null : () => pick(node),
+                    return AppStaggeredReveal(
+                      index: index,
+                      offset: const Offset(0, 0.10),
+                      child: ServerEntry(
+                        key: rowKeys[index],
+                        position: ServerRowPosition.of(index, nodes.length),
+                        node: node,
+                        focusNode:
+                            attachFocus && index == 0 ? firstServerFocus : null,
+                        active: identical(activeNode, node),
+                        selected: identical(selectedNode, node),
+                        displayName: displayNames[index],
+                        subtitle: subtitleForNode?.call(node),
+                        channels: node.channels,
+                        selectedChannel: channelForNode?.call(node),
+                        actualChannel: actualChannelForNode?.call(node),
+                        onChannelSelected: chooseChannel == null
+                            ? null
+                            : (channel) => chooseChannel(node, channel),
+                        busy: busyNodeId == node.id,
+                        mode: mode,
+                        onTap: pick == null ? null : () => pick(node),
+                      ),
                     );
                   },
                 );

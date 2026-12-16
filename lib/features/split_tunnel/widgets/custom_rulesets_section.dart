@@ -45,11 +45,15 @@ class CustomRuleSetsSection extends StatelessWidget {
             padding: const EdgeInsets.all(6),
             child: Column(
               children: [
-                for (final item in items)
-                  _CustomRuleSetTile(
-                    controller: controller,
-                    item: item,
-                    strictIsolation: strictIsolation,
+                for (final (index, item) in items.indexed)
+                  AppStaggeredReveal(
+                    index: index,
+                    offset: const Offset(0, 0.05),
+                    child: _CustomRuleSetTile(
+                      controller: controller,
+                      item: item,
+                      strictIsolation: strictIsolation,
+                    ),
                   ),
                 FocusHighlightBox(
                   borderRadius: BorderRadius.circular(12),

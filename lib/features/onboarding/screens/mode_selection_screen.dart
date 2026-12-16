@@ -3,6 +3,7 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../design_system/components/app_collapse.dart';
 import '../../../design_system/components/fetu_logo.dart';
 import '../../../design_system/components/focus_highlight_box.dart';
 import '../../../design_system/layout/app_breakpoints.dart';
@@ -69,20 +70,28 @@ class ModeSelectionScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      ModeOptionCard(
-                        mode: UiExperienceMode.simple,
-                        selected: false,
-                        autofocus: true,
-                        onTap: () => context
-                            .read<SettingsController>()
-                            .setMode(UiExperienceMode.simple),
+                      AppStaggeredReveal(
+                        index: 0,
+                        offset: const Offset(0, 0.06),
+                        child: ModeOptionCard(
+                          mode: UiExperienceMode.simple,
+                          selected: false,
+                          autofocus: true,
+                          onTap: () => context
+                              .read<SettingsController>()
+                              .setMode(UiExperienceMode.simple),
+                        ),
                       ),
-                      ModeOptionCard(
-                        mode: UiExperienceMode.advanced,
-                        selected: false,
-                        onTap: () => context
-                            .read<SettingsController>()
-                            .setMode(UiExperienceMode.advanced),
+                      AppStaggeredReveal(
+                        index: 1,
+                        offset: const Offset(0, 0.06),
+                        child: ModeOptionCard(
+                          mode: UiExperienceMode.advanced,
+                          selected: false,
+                          onTap: () => context
+                              .read<SettingsController>()
+                              .setMode(UiExperienceMode.advanced),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Padding(

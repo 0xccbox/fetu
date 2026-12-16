@@ -148,8 +148,10 @@ ThemeData _buildTheme({
       backgroundColor: cardBg,
       modalBackgroundColor: cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
+      dragHandleColor: colorScheme.onSurfaceVariant.withOpacity(0.35),
+      dragHandleSize: const Size(36, 4),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

@@ -3,6 +3,8 @@
 /// Все анимации (переходы экранов, мини-окна, переключатели, пульсация
 /// статуса) берут значения только отсюда — на Android, Windows и TV движение
 /// одинаковое (правила 12 и 23 AGENTS.md: никаких разбросанных `Duration`).
+/// Кривые подобраны по ощущению системных анимаций Apple: быстрый мягкий
+/// разгон, длинное плавное затухание и почти незаметный «довод» в конце.
 library;
 
 import 'package:flutter/material.dart';
@@ -17,13 +19,19 @@ abstract final class AppMotion {
   static const Duration fast = Duration(milliseconds: 160);
 
   /// Типовое состояние: наведение, выбор, переключатель, плашка.
-  static const Duration standard = Duration(milliseconds: 200);
+  static const Duration standard = Duration(milliseconds: 220);
 
-  /// Раскрытие блоков, появление мини-окна.
-  static const Duration medium = Duration(milliseconds: 260);
+  /// Раскрытие блоков, появление мини-окна, смена вкладок.
+  static const Duration medium = Duration(milliseconds: 300);
 
   /// Крупные переходы: шапка статуса, смена экранов.
-  static const Duration slow = Duration(milliseconds: 300);
+  static const Duration slow = Duration(milliseconds: 360);
+
+  /// Мягкий подъём нижней шторки.
+  static const Duration sheet = Duration(milliseconds: 340);
+
+  /// Шаг каскадного появления строк списка.
+  static const Duration stagger = Duration(milliseconds: 32);
 
   /// Период «дыхания» индикатора подключения.
   static const Duration pulse = Duration(milliseconds: 1100);
@@ -41,23 +49,27 @@ abstract final class AppMotion {
   // Кривые
   // --------------------------------------------------------------------------
 
-  /// Основная кривая состояний.
-  static const Curve standardCurve = Curves.easeOutCubic;
+  /// Основная кривая состояний: быстро стартует и мягко останавливается.
+  static const Curve standardCurve = Cubic(0.2, 0.0, 0.0, 1.0);
 
-  /// Раскрытие и сворачивание блоков.
-  static const Curve emphasizedCurve = Curves.easeInOutCubic;
+  /// Раскрытие и сворачивание блоков: пружинистое, но без перелёта,
+  /// как раскрытие групп в настройках iOS.
+  static const Curve emphasizedCurve = Cubic(0.32, 0.72, 0.0, 1.0);
 
-  /// Появление элементов.
-  static const Curve enterCurve = Curves.easeOut;
+  /// Появление элементов: мягкий вход без рывка.
+  static const Curve enterCurve = Cubic(0.25, 0.46, 0.45, 0.94);
 
-  /// Исчезновение элементов.
-  static const Curve exitCurve = Curves.easeInCubic;
+  /// Исчезновение элементов: спокойное затухание.
+  static const Curve exitCurve = Cubic(0.4, 0.0, 1.0, 1.0);
 
-  /// Мини-окно: «вырастание» с лёгким перелётом.
-  static const Curve popoverCurve = Curves.easeOutBack;
+  /// Мини-окно: «вырастание» с едва заметным доводом.
+  static const Curve popoverCurve = Cubic(0.2, 1.12, 0.32, 1.0);
+
+  /// Подъём нижней шторки.
+  static const Curve sheetCurve = Cubic(0.32, 0.72, 0.0, 1.0);
 
   // --------------------------------------------------------------------------
-  // Доступность
+  // Доступность и каскад
   // --------------------------------------------------------------------------
 
   /// Длительность [base] с учётом системной настройки «убрать анимации».
@@ -65,19 +77,35 @@ abstract final class AppMotion {
       MediaQuery.maybeDisableAnimationsOf(context) == true
           ? Duration.zero
           : base;
+
+  /// Задержка появления строки с номером [index] (не больше 6 шагов).
+  static Duration staggerDelay(int index) {
+    final clamped = index < 0 ? 0 : (index > 6 ? 6 : index);
+    return stagger * clamped;
+  }
 }
 
-/// Единый переход между экранами для всех платформ: fade + лёгкий сдвиг.
-///
-/// Заменяет разные системные переходы (Zoom на Android, Cupertino на iOS,
-/// отсутствие анимации на desktop) одним и тем же движением.
+/// Единый переход между экранами для всех платформ: мягкий сдвиг вправо-влево
+/// с проявлением; предыдущий экран слегка отходит и приглушается, как в
+/// навигации iOS. Заменяет разные системные переходы (Zoom на Android,
+/// Cupertino на iOS, отсутствие анимации на desktop) одним и тем же движением.
 class AppPageTransitionsBuilder extends PageTransitionsBuilder {
   /// Создаёт единый переход.
   const AppPageTransitionsBuilder();
 
-  static final Animatable<Offset> _slide = Tween<Offset>(
-    begin: const Offset(0, 0.04),
+  static final Animatable<Offset> _enterSlide = Tween<Offset>(
+    begin: const Offset(0.055, 0),
     end: Offset.zero,
+  ).chain(CurveTween(curve: AppMotion.standardCurve));
+
+  static final Animatable<Offset> _exitSlide = Tween<Offset>(
+    begin: Offset.zero,
+    end: const Offset(-0.028, 0),
+  ).chain(CurveTween(curve: AppMotion.standardCurve));
+
+  static final Animatable<double> _exitDim = Tween<double>(
+    begin: 1,
+    end: 0.88,
   ).chain(CurveTween(curve: AppMotion.standardCurve));
 
   @override
@@ -88,9 +116,22 @@ class AppPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) return child;
+    final incoming = FadeTransition(
+      opacity: animation.drive(
+        CurveTween(curve: AppMotion.enterCurve),
+      ),
+      child: SlideTransition(
+        position: animation.drive(_enterSlide),
+        child: child,
+      ),
+    );
     return FadeTransition(
-      opacity: CurvedAnimation(parent: animation, curve: AppMotion.enterCurve),
-      child: SlideTransition(position: animation.drive(_slide), child: child),
+      opacity: secondaryAnimation.drive(_exitDim),
+      child: SlideTransition(
+        position: secondaryAnimation.drive(_exitSlide),
+        child: incoming,
+      ),
     );
   }
 }

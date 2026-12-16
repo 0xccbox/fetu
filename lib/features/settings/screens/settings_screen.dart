@@ -127,100 +127,28 @@ class SettingsScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.only(top: 8, bottom: 32),
                 children: [
-                  // 1. Внешний вид: тема, язык, режим интерфейса.
-                  SettingsGroup(
-                    icon: Icons.palette_outlined,
-                    title: l10n.settingsGroupAppearance,
-                    summary: '$themeLabel · $languageLabel · $modeLabel',
-                    autofocus: true,
+                  for (final (index, item) in _screenSections(
+                    context: context,
+                    l10n: l10n,
+                    settingsView: settingsView,
+                    modeLabel: modeLabel,
+                    themeLabel: themeLabel,
+                    languageLabel: languageLabel,
+                    diagLabel: diagLabel,
+                    realDelay: realDelay,
+                    version: version,
+                    isAndroid: isAndroid,
+                    isDesktop: isDesktop,
+                    systemRows: systemRows,
+                    systemSummary: systemSummary,
+                    systemIcon: systemIcon,
                     divider: divider,
-                    rows: [
-                      SettingsPopoverRow(
-                        icon: Icons.brightness_6_outlined,
-                        title: l10n.settingsThemeLabel,
-                        subtitle: l10n.settingsThemeSubtitle,
-                        valueLabel: themeLabel,
-                        active: true,
-                        onOpen: showThemePopover,
-                      ),
-                      SettingsPopoverRow(
-                        icon: Icons.language_rounded,
-                        title: l10n.settingsLanguageLabel,
-                        subtitle: l10n.settingsLanguageSubtitle,
-                        valueLabel: languageLabel,
-                        active: true,
-                        onOpen: showLanguagePopover,
-                      ),
-                      SettingsPopoverRow(
-                        icon: Icons.tune_rounded,
-                        title: l10n.settingsModeLabel,
-                        subtitle: l10n.settingsModeSubtitle,
-                        valueLabel: modeLabel,
-                        active: true,
-                        onOpen: showModePopover,
-                      ),
-                    ],
-                  ),
-
-                  // 2–4. Сеть, защита и отдельный экран маршрутизации.
-                  SettingsConnectionGroup(divider: divider),
-                  SettingsProtectionGroup(divider: divider),
-                  const SettingsRoutingTile(),
-
-                  // 5. Система: Android — уведомления и фон; ПК — автозапуск;
-                  // в конце — полный сброс (раньше висел отдельной карточкой).
-                  if (systemRows.isNotEmpty)
-                    SettingsGroup(
-                      icon: systemIcon,
-                      title: l10n.settingsGroupSystem,
-                      summary: systemSummary,
-                      divider: divider,
-                      rows: systemRows,
+                  ).indexed)
+                    AppStaggeredReveal(
+                      index: index,
+                      offset: const Offset(0, 0.05),
+                      child: item,
                     ),
-
-                  // 6. Для профи: диагностика.
-                  if (settingsView.mode == UiExperienceMode.advanced)
-                    SettingsGroup(
-                      icon: Icons.science_outlined,
-                      title: l10n.settingsSectionAdvanced,
-                      summary: l10n.settingsDiagnosticsSubtitle,
-                      divider: divider,
-                      rows: [
-                        SettingsRow(
-                          leading: const SettingsIconBadge(
-                            icon: Icons.monitor_heart_outlined,
-                          ),
-                          title: l10n.settingsDiagnosticsTitle,
-                          subtitle: l10n.settingsDiagnosticsSubtitle,
-                          trailing: ExcludeFocus(
-                            child: ExcludeSemantics(
-                              child: SettingsValuePill(
-                                label: diagLabel,
-                                icon: realDelay == null
-                                    ? Icons.chevron_right_rounded
-                                    : null,
-                                active: realDelay != null,
-                              ),
-                            ),
-                          ),
-                          onTap: () => showDiagnosticsSheet(context),
-                        ),
-                      ],
-                    ),
-
-                  // 7. О приложении: одна строка-переход, шторка открывается
-                  // сразу по тапу — без промежуточного раскрытия группы.
-                  SettingsCard(
-                    child: SettingsRow(
-                      leading: const SettingsIconBadge(
-                        icon: Icons.info_outline_rounded,
-                      ),
-                      title: l10n.settingsSectionAbout,
-                      subtitle:
-                          'Fetu · v$version', // l10n:ignore: бренд и версия
-                      onTap: () => showAboutAppSheet(context),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -229,4 +157,116 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+List<Widget> _screenSections({
+  required BuildContext context,
+  required AppLocalizations l10n,
+  required ({UiExperienceMode mode, AppLanguageMode language}) settingsView,
+  required String modeLabel,
+  required String themeLabel,
+  required String languageLabel,
+  required String diagLabel,
+  required int? realDelay,
+  required String version,
+  required bool isAndroid,
+  required bool isDesktop,
+  required List<Widget> systemRows,
+  required String systemSummary,
+  required IconData systemIcon,
+  required Divider divider,
+}) {
+  return [
+    // 1. Внешний вид: тема, язык, режим интерфейса.
+    SettingsGroup(
+      icon: Icons.palette_outlined,
+      title: l10n.settingsGroupAppearance,
+      summary: '$themeLabel · $languageLabel · $modeLabel',
+      autofocus: true,
+      divider: divider,
+      rows: [
+        SettingsPopoverRow(
+          icon: Icons.brightness_6_outlined,
+          title: l10n.settingsThemeLabel,
+          subtitle: l10n.settingsThemeSubtitle,
+          valueLabel: themeLabel,
+          active: true,
+          onOpen: showThemePopover,
+        ),
+        SettingsPopoverRow(
+          icon: Icons.language_rounded,
+          title: l10n.settingsLanguageLabel,
+          subtitle: l10n.settingsLanguageSubtitle,
+          valueLabel: languageLabel,
+          active: true,
+          onOpen: showLanguagePopover,
+        ),
+        SettingsPopoverRow(
+          icon: Icons.tune_rounded,
+          title: l10n.settingsModeLabel,
+          subtitle: l10n.settingsModeSubtitle,
+          valueLabel: modeLabel,
+          active: true,
+          onOpen: showModePopover,
+        ),
+      ],
+    ),
+
+    // 2–4. Сеть, защита и отдельный экран маршрутизации.
+    SettingsConnectionGroup(divider: divider),
+    SettingsProtectionGroup(divider: divider),
+    const SettingsRoutingTile(),
+
+    // 5. Система: Android — уведомления и фон; ПК — автозапуск;
+    // в конце — полный сброс (раньше висел отдельной карточкой).
+    if (systemRows.isNotEmpty)
+      SettingsGroup(
+        icon: systemIcon,
+        title: l10n.settingsGroupSystem,
+        summary: systemSummary,
+        divider: divider,
+        rows: systemRows,
+      ),
+
+    // 6. Для профи: диагностика.
+    if (settingsView.mode == UiExperienceMode.advanced)
+      SettingsGroup(
+        icon: Icons.science_outlined,
+        title: l10n.settingsSectionAdvanced,
+        summary: l10n.settingsDiagnosticsSubtitle,
+        divider: divider,
+        rows: [
+          SettingsRow(
+            leading: const SettingsIconBadge(
+              icon: Icons.monitor_heart_outlined,
+            ),
+            title: l10n.settingsDiagnosticsTitle,
+            subtitle: l10n.settingsDiagnosticsSubtitle,
+            trailing: ExcludeFocus(
+              child: ExcludeSemantics(
+                child: SettingsValuePill(
+                  label: diagLabel,
+                  icon: realDelay == null ? Icons.chevron_right_rounded : null,
+                  active: realDelay != null,
+                ),
+              ),
+            ),
+            onTap: () => showDiagnosticsSheet(context),
+          ),
+        ],
+      ),
+
+    // 7. О приложении: одна строка-переход, шторка открывается
+    // сразу по тапу — без промежуточного раскрытия группы.
+    SettingsCard(
+      child: SettingsRow(
+        leading: const SettingsIconBadge(
+          icon: Icons.info_outline_rounded,
+        ),
+        title: l10n.settingsSectionAbout,
+        subtitle: 'Fetu · v$version', // l10n:ignore: бренд и версия
+        onTap: () => showAboutAppSheet(context),
+      ),
+    ),
+  ];
 }

@@ -11,11 +11,10 @@ import 'subscription_url_form.dart';
 ///
 /// Шторка прижата к низу экрана: ссылку обычно вставляют, а не набирают.
 Future<String?> showAddSubscriptionSheet(BuildContext context) =>
-    showModalBottomSheet<String>(
-      context: context,
+    showAppSheet<String>(
+      context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
       builder: (_) => const SensitiveContent(child: AddSubscriptionSheet()),
     );
 

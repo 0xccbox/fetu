@@ -208,10 +208,18 @@ class SiteRuleList extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Column(
           children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) divider,
-              children[i],
-            ],
+            for (var i = 0; i < children.length; i++)
+              AppStaggeredReveal(
+                index: i,
+                offset: const Offset(0, 0.04),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (i > 0) divider,
+                    children[i],
+                  ],
+                ),
+              ),
           ],
         ),
       ),

@@ -16,15 +16,11 @@ import 'about_update_section.dart';
 
 /// Открывает нижнюю шторку с информацией о приложении.
 Future<void> showAboutAppSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
+  return showAppSheet<void>(
+    context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
     backgroundColor: Theme.of(context).colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
     builder: (_) => const AboutAppSheet(),
   );
 }

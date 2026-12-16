@@ -3,6 +3,7 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../design_system/components/app_collapse.dart';
 import '../../../design_system/components/focus_highlight_box.dart';
 import '../../../design_system/layout/adaptive_body.dart';
 import '../../../design_system/theme/app_palette.dart';
@@ -269,7 +270,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     return [
       SliverList(
         delegate: SliverChildBuilderDelegate(
-          (context, index) => items[index],
+          (context, index) => AppStaggeredReveal(
+            index: index,
+            offset: const Offset(0, 0.05),
+            child: items[index],
+          ),
           childCount: items.length,
         ),
       ),

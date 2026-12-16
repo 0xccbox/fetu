@@ -7,8 +7,8 @@ import 'package:flutter/material.dart';
 /// * Мышь, тачпад, стилус и тач одинаково перетаскивают списки (на Windows
 ///   по умолчанию мышью список не «тянется»).
 /// * На desktop показывается полоса прокрутки; на мобильных — без неё.
-/// * Одна физика (clamping) везде — одинаковый «ход» списков на Android,
-///   Windows и TV.
+/// * Одна мягкая физика (bouncing, как в iOS) везде — список плавно
+///   «пружинит» на краях на Android, Windows и TV.
 class AppScrollBehavior extends MaterialScrollBehavior {
   /// Создаёт поведение прокрутки приложения.
   const AppScrollBehavior();
@@ -30,7 +30,7 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) =>
-      const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 
   @override
   Widget buildScrollbar(

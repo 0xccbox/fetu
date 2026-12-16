@@ -41,6 +41,7 @@ class RoutingScreen extends StatefulWidget {
 
 class _RoutingScreenState extends State<RoutingScreen> {
   RoutingTab? _tab;
+  int _tabDirection = 1;
 
   bool get _showApps =>
       widget.showAppsOverride ?? (!kIsWeb && Platform.isAndroid);
@@ -135,21 +136,41 @@ class _RoutingScreenState extends State<RoutingScreen> {
                             tabs: tabs,
                             selected: tab,
                             counts: counts,
-                            onSelected: (next) => setState(() => _tab = next),
+                            onSelected: (next) {
+                              if (next == tab) return;
+                              setState(() {
+                                _tabDirection =
+                                    tabs.indexOf(next) >= tabs.indexOf(tab)
+                                        ? 1
+                                        : -1;
+                                _tab = next;
+                              });
+                            },
                           ),
                         ],
                       ),
                     ),
                     switch (tab) {
-                      RoutingTab.apps => AppRulesSection(
-                          strictIsolation: strict,
-                          showPackageIds: showPackageIds,
+                      RoutingTab.apps => _SliverTabReveal(
+                          key: ValueKey<RoutingTab>(tab),
+                          child: AppRulesSection(
+                            strictIsolation: strict,
+                            showPackageIds: showPackageIds,
+                          ),
                         ),
                       RoutingTab.sites => SliverToBoxAdapter(
-                          child: RoutingSitesTab(strictIsolation: strict),
+                          child: _TabContentReveal(
+                            key: ValueKey<RoutingTab>(tab),
+                            direction: _tabDirection,
+                            child: RoutingSitesTab(strictIsolation: strict),
+                          ),
                         ),
                       RoutingTab.lists => SliverToBoxAdapter(
-                          child: RoutingListsTab(strictIsolation: strict),
+                          child: _TabContentReveal(
+                            key: ValueKey<RoutingTab>(tab),
+                            direction: _tabDirection,
+                            child: RoutingListsTab(strictIsolation: strict),
+                          ),
                         ),
                     },
                     const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
@@ -160,6 +181,113 @@ class _RoutingScreenState extends State<RoutingScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Мягкое появление содержимого вкладки: проявление и лёгкий сдвиг в сторону
+/// выбранной вкладки. Новый ключ на каждую вкладку запускает анимацию один раз.
+class _TabContentReveal extends StatefulWidget {
+  const _TabContentReveal({
+    super.key,
+    required this.direction,
+    required this.child,
+  });
+
+  final int direction;
+  final Widget child;
+
+  @override
+  State<_TabContentReveal> createState() => _TabContentRevealState();
+}
+
+class _TabContentRevealState extends State<_TabContentReveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppMotion.medium,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slide =
+        _controller.drive(CurveTween(curve: AppMotion.standardCurve)).drive(
+              Tween<Offset>(
+                begin: Offset(0.035 * widget.direction, 0.012),
+                end: Offset.zero,
+              ),
+            );
+    return FadeTransition(
+      opacity: _controller.drive(
+        CurveTween(curve: AppMotion.enterCurve),
+      ),
+      child: SlideTransition(position: slide, child: widget.child),
+    );
+  }
+}
+
+/// Вариант для sliver-вкладки «Приложения»: мягкое проявление без сдвига.
+class _SliverTabReveal extends StatefulWidget {
+  const _SliverTabReveal({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SliverTabReveal> createState() => _SliverTabRevealState();
+}
+
+class _SliverTabRevealState extends State<_SliverTabReveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppMotion.medium,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverFadeTransition(
+      opacity: _controller.drive(
+        CurveTween(curve: AppMotion.enterCurve),
+      ),
+      sliver: widget.child,
     );
   }
 }

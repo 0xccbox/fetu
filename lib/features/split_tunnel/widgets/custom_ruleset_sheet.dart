@@ -14,11 +14,10 @@ Future<void> showAddCustomRuleSetSheet(
   BuildContext context,
   SplitTunnelController controller,
 ) =>
-    showModalBottomSheet<void>(
-      context: context,
+    showAppSheet<void>(
+      context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
       builder: (_) => _CustomRuleSetSheet(controller: controller),
     );
 

@@ -17,15 +17,11 @@ import 'dns_provider_card.dart';
 
 /// Открывает нижнюю шторку выбора DNS с каталогом AdGuard DNS KB и резервом.
 Future<void> showDnsSettingsSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
+  return showAppSheet<void>(
+    context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
     backgroundColor: Theme.of(context).colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-    ),
     builder: (_) => const DnsSettingsSheet(),
   );
 }

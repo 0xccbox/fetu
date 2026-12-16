@@ -124,25 +124,21 @@ class _SettingsExpandableTileState extends State<SettingsExpandableTile>
             ),
           ),
         ),
-        AnimatedSize(
-          duration: AppMotion.medium,
-          curve: AppMotion.emphasizedCurve,
-          alignment: Alignment.topCenter,
-          child: _isExpanded
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Divider(
-                      height: 1,
-                      indent: 16,
-                      endIndent: 16,
-                      color: theme.dividerColor.withOpacity(0.3),
-                    ),
-                    ...widget.children,
-                    const SizedBox(height: 6),
-                  ],
-                )
-              : const SizedBox.shrink(),
+        AppCollapse(
+          expanded: _isExpanded,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: theme.dividerColor.withOpacity(0.3),
+              ),
+              ...widget.children,
+              const SizedBox(height: 6),
+            ],
+          ),
         ),
       ],
     );

@@ -128,10 +128,8 @@ class _ProtectionOptions extends StatelessWidget {
           onChanged: state.canToggleKillSwitch ? ctrl.setKillSwitch : null,
         ),
         if (state.isAdvanced)
-          AnimatedSize(
-            duration: AppMotion.medium,
-            curve: AppMotion.emphasizedCurve,
-            alignment: Alignment.topCenter,
+          AppCollapse(
+            expanded: lockdown != null && system != null,
             child: lockdown != null && system != null
                 ? _androidLockdownTile(
                     l10n,
@@ -158,10 +156,8 @@ class _ProtectionOptions extends StatelessWidget {
             }
           },
         ),
-        AnimatedSize(
-          duration: AppMotion.medium,
-          curve: AppMotion.emphasizedCurve,
-          alignment: Alignment.topCenter,
+        AppCollapse(
+          expanded: iso.enabled,
           child: iso.enabled
               ? Padding(
                   padding: const EdgeInsetsDirectional.only(start: 10),

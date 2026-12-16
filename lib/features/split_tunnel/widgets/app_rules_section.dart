@@ -235,7 +235,11 @@ class _AppRulesSectionState extends State<AppRulesSection> {
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
               sliver: SliverList.builder(
                 itemCount: rows.length,
-                itemBuilder: (_, index) => rows[index],
+                itemBuilder: (_, index) => AppStaggeredReveal(
+                  index: index,
+                  offset: const Offset(0, 0.05),
+                  child: rows[index],
+                ),
               ),
             );
           },
