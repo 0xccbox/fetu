@@ -27,14 +27,15 @@
 
 <table width="100%">
   <tr>
-    <td width="46%" valign="top">
+    <td width="50%" valign="top">
       <b>Каналы проекта</b><br />
       <a href="https://github.com/0xccbox/fetu">Репозиторий</a> · <a href="https://github.com/0xccbox/fetu/releases/latest">Релизы</a> · <a href="https://0xccbox.github.io/fetu/">Сайт</a><br />
-      <a href="TERMS.md">Условия использования</a> · <a href="PRIVACY.md">Политика конфиденциальности</a>
+      <a href="TERMS.md">Условия использования</a> · <a href="PRIVACY.md">Конфиденциальность</a>
     </td>
-    <td width="54%" valign="top">
-      <b>Если сторонняя сборка выдаёт себя за Fetu</b><br />
-      Пришлите ссылку в <a href="https://github.com/0xccbox/fetu/issues">Issues</a>. Контрольные суммы файлов и отпечаток подписи Android указаны в разделе «Скачать» ниже.
+    <td width="50%" valign="top">
+      <b>Если сборка не официальная</b><br />
+      Пришлите ссылку в <a href="https://github.com/0xccbox/fetu/issues">Issues</a>.<br />
+      Контрольные суммы и отпечаток подписи Android — в разделе «Скачать» ниже.
     </td>
   </tr>
 </table>
@@ -54,8 +55,8 @@
     <td align="center" width="33%" valign="top">
       <h3>📺 Android TV</h3>
       <b>Android TV · Google TV</b><br />
-      <b>Тот же APK, что для телефона</b><br /><br />
-      Установите как обычно. Подписку можно передать с телефона по QR-коду.
+      <code>тот же APK</code><br /><br />
+      Установите как на телефоне. Подписку можно передать по QR-коду.
     </td>
     <td align="center" width="33%" valign="top">
       <h3>💻 Windows</h3>
@@ -105,7 +106,7 @@
     </td>
     <td width="50%" valign="top">
       <b>🐞 Сообщить об ошибке</b><br />
-      <a href="https://github.com/0xccbox/fetu/issues/new/choose">Issues</a> — укажите версию Fetu, устройство и шаги, на которых возникает ошибка. Не публикуйте ссылки подписок и ключи доступа.
+      <a href="https://github.com/0xccbox/fetu/issues/new/choose">Issues</a> — версия Fetu, устройство и шаги ошибки. Ссылки подписок и ключи не публикуйте.
     </td>
   </tr>
 </table>
@@ -118,19 +119,21 @@
 
 <table width="100%">
   <tr>
-    <td width="300" valign="top" align="center">
-      <img src="assets/screenshots/first-launch.png" width="280" alt="Главный экран Fetu до добавления подписки" /><br />
+    <td width="290" valign="top" align="center">
+      <img src="assets/screenshots/first-launch.png" width="240" alt="Главный экран Fetu до добавления подписки" /><br />
       <sub>Главный экран до добавления подписки</sub>
     </td>
     <td valign="top">
       <b>🟢 Статус защиты</b><br />
       Состояние защиты, таймер, скорость и трафик — на одном экране.<br /><br />
       <b>🔗 Кнопки провайдера</b><br />
-      Сайт, бот и поддержка — в одно касание, плюс объявления сервиса.<br /><br />
+      Сайт, бот и поддержка — в одно касание. Объявления сервиса видны прямо на главном экране.<br /><br />
       <b>🎯 Умный выбор сервера</b><br />
-      Подбирает лучший сервер под вашу текущую сеть.<br /><br />
+      Подбирает лучший сервер под вашу текущую сеть — Wi-Fi или мобильную.<br /><br />
       <b>🌍 Список серверов</b><br />
-      Нажмите, чтобы подключиться. У каждого сервера виден протокол (Авто, Hysteria 2, AnyTLS…).
+      Нажмите, чтобы подключиться. У каждого сервера виден протокол: Авто, Hysteria 2, AnyTLS…<br /><br />
+      <b>🎨 Оформление сервиса</b><br />
+      Название, ссылки и объявления от вашего провайдера — как в фирменном приложении.
     </td>
   </tr>
 </table>
@@ -143,11 +146,11 @@
   <tr>
     <td width="50%" valign="top">
       <h4>🧘 Спокойный интерфейс</h4>
-      <b>Простой режим</b> прячет технические термины. <b>Расширенный</b> открывает полную телеметрию. Тёмная и светлая темы, RU / EN.
+      <b>Простой режим</b> прячет термины, <b>расширенный</b> — открывает телеметрию. Тёмная и светлая темы, RU / EN.
     </td>
     <td width="50%" valign="top">
       <h4>⚡ Автоподбор лучшего сервера</h4>
-      Замеряет реальную задержку и выбирает самый быстрый узел и протокол для Wi-Fi или мобильной сети.
+      Замеряет реальную задержку и выбирает быстрый узел и протокол под Wi-Fi или мобильную сеть.
     </td>
   </tr>
   <tr>
@@ -188,20 +191,11 @@
 
 Работает на **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**. Fetu принимает любой набор протоколов от вашего провайдера и сам переключается между ними.
 
-<table width="100%">
-  <tr>
-    <td width="24%" valign="top"><b>⚡ Быстрые (UDP)</b></td>
-    <td valign="top"><code>Hysteria 2</code> · <code>TUIC</code> · <code>AmneziaWG 2.0 / 3.x</code></td>
-  </tr>
-  <tr>
-    <td width="24%" valign="top"><b>🥷 Скрытные (TCP)</b></td>
-    <td valign="top"><code>VLESS Reality</code> (Vision · TLS Fragment · XHTTP) · <code>AnyTLS</code> · <code>NaiveProxy</code> · <code>ShadowTLS</code></td>
-  </tr>
-  <tr>
-    <td width="24%" valign="top"><b>🧱 Классика</b></td>
-    <td valign="top"><code>Shadowsocks</code> · <code>VMess</code> (XHTTP) · <code>WireGuard</code></td>
-  </tr>
-</table>
+⚡ **Быстрые (UDP)** — `Hysteria 2` · `TUIC` · `AmneziaWG 2.0 / 3.x`
+
+🥷 **Скрытные (TCP)** — `VLESS Reality` (Vision · TLS Fragment · XHTTP) · `AnyTLS` · `NaiveProxy` · `ShadowTLS`
+
+🧱 **Классика** — `Shadowsocks` · `VMess` (XHTTP) · `WireGuard`
 
 <details>
 <summary>Примечания по совместимости</summary>
@@ -216,19 +210,9 @@
 
 ## 🖥️ Платформы
 
-<table width="100%">
-  <tr>
-    <td width="66%" valign="top">
-      <b>✅ Уже доступно</b><br />
-      📱 Android 7.0+ · 📺 Android TV (Google TV)<br />
-      💻 Windows 10 / 11 (x64) — установщик и portable-версия
-    </td>
-    <td width="34%" valign="top">
-      <b>🚧 В разработке</b><br />
-      🐧 Linux · 🍎 macOS · iOS
-    </td>
-  </tr>
-</table>
+**✅ Уже доступно** — 📱 Android 7.0+ · 📺 Android TV (Google TV) · 💻 Windows 10 / 11 (x64): установщик и portable-версия
+
+**🚧 В разработке** — 🐧 Linux · 🍎 macOS · iOS
 
 <br />
 
@@ -252,7 +236,7 @@ Fetu сразу работает с подписками готовых пане
 >
 > **Зачем:** пользователи ставят Fetu в один тап с вашей страницы подписки, а приложение показывает название вашего сервиса, кнопки и объявление. Бесплатно и без разработки приложения.
 
-**Что увидит пользователь:**
+### 👀 Что увидит пользователь
 
 ```text
 Страница подписки в браузере
@@ -292,27 +276,27 @@ Fetu сразу работает с подписками готовых пане
 
 <table width="100%">
   <tr>
-    <td width="220" valign="top"><b>📖 Открытый код</b></td>
+    <td width="250" valign="top"><b>📖 Открытый код</b></td>
     <td valign="top">Скрипт лежит в репозитории: <a href="tools/remnawave/setup_fetu.sh"><code>tools/remnawave/setup_fetu.sh</code></a>. Его можно прочитать или показать знакомому/ИИ до запуска.</td>
   </tr>
   <tr>
-    <td width="220" valign="top"><b>🎯 Только своё</b></td>
+    <td width="250" valign="top"><b>🎯 Только своё</b></td>
     <td valign="top">Добавляет карточку «Fetu», правило для приложения и оформление. Ваши серверы, ноды, пользователи, чужие приложения и карточка Fetu на iOS/macOS/Linux не трогаются.</td>
   </tr>
   <tr>
-    <td width="220" valign="top"><b>🔍 Можно проверить заранее</b></td>
+    <td width="250" valign="top"><b>🔍 Можно проверить заранее</b></td>
     <td valign="top">Добавьте <code>--dry-run</code> в конец команды — скрипт покажет план и ничего не сохранит.</td>
   </tr>
   <tr>
-    <td width="220" valign="top"><b>↩️ Резервная копия и откат</b></td>
+    <td width="250" valign="top"><b>↩️ Резервная копия и откат</b></td>
     <td valign="top">Перед изменениями сохраняет копию настроек. Команда с <code>--remove</code> убирает правило и карточку Fetu, оформление при этом остаётся.</td>
   </tr>
   <tr>
-    <td width="220" valign="top"><b>⏱️ Без простоя</b></td>
+    <td width="250" valign="top"><b>⏱️ Без простоя</b></td>
     <td valign="top">Перезапускается только страница подписки — несколько секунд. Панель, ноды и активные VPN-подключения не перезапускаются.</td>
   </tr>
   <tr>
-    <td width="220" valign="top"><b>🔐 Пароль не сохраняется</b></td>
+    <td width="250" valign="top"><b>🔐 Пароль не сохраняется</b></td>
     <td valign="top">Он нужен один раз для входа в вашу панель на вашем сервере.</td>
   </tr>
 </table>

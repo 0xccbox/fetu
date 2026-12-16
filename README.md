@@ -27,14 +27,15 @@ Free, open-source VPN client for Android, Android TV & Windows.
 
 <table width="100%">
   <tr>
-    <td width="46%" valign="top">
+    <td width="50%" valign="top">
       <b>Project channels</b><br />
       <a href="https://github.com/0xccbox/fetu">Repository</a> · <a href="https://github.com/0xccbox/fetu/releases/latest">Releases</a> · <a href="https://0xccbox.github.io/fetu/">Website</a><br />
-      <a href="TERMS.md">Terms of Use</a> · <a href="PRIVACY.md">Privacy Policy</a>
+      <a href="TERMS.md">Terms of Use</a> · <a href="PRIVACY.md">Privacy</a>
     </td>
-    <td width="54%" valign="top">
-      <b>If a third-party build claims to be Fetu</b><br />
-      Share a link in <a href="https://github.com/0xccbox/fetu/issues">Issues</a>. File checksums and the Android signing fingerprint are listed in the Download section below.
+    <td width="50%" valign="top">
+      <b>If a build is not official</b><br />
+      Share a link in <a href="https://github.com/0xccbox/fetu/issues">Issues</a>.<br />
+      Checksums and the Android signing fingerprint are in the Download section below.
     </td>
   </tr>
 </table>
@@ -54,8 +55,8 @@ Free, open-source VPN client for Android, Android TV & Windows.
     <td align="center" width="33%" valign="top">
       <h3>📺 Android TV</h3>
       <b>Android TV · Google TV</b><br />
-      <b>Same APK as on a phone</b><br /><br />
-      Install it as usual. You can send the subscription from your phone by QR code.
+      <code>same APK</code><br /><br />
+      Install it as on a phone. You can send the subscription by QR code.
     </td>
     <td align="center" width="33%" valign="top">
       <h3>💻 Windows</h3>
@@ -105,7 +106,7 @@ Free, open-source VPN client for Android, Android TV & Windows.
     </td>
     <td width="50%" valign="top">
       <b>🐞 Report a bug</b><br />
-      <a href="https://github.com/0xccbox/fetu/issues/new/choose">Issues</a> — include your Fetu version, device and the steps to reproduce it. Keep subscription URLs and access keys out of public posts.
+      <a href="https://github.com/0xccbox/fetu/issues/new/choose">Issues</a> — Fetu version, device and steps. Keep subscription URLs and keys private.
     </td>
   </tr>
 </table>
@@ -118,19 +119,21 @@ For payments or access to VPN servers, contact your VPN provider.
 
 <table width="100%">
   <tr>
-    <td width="300" valign="top" align="center">
-      <img src="assets/screenshots/first-launch.png" width="280" alt="Fetu home screen before adding a subscription" /><br />
+    <td width="290" valign="top" align="center">
+      <img src="assets/screenshots/first-launch.png" width="240" alt="Fetu home screen before adding a subscription" /><br />
       <sub>Home screen before adding a subscription</sub>
     </td>
     <td valign="top">
       <b>🟢 Protection status</b><br />
       Protection state, timer, speed and traffic at a glance.<br /><br />
       <b>🔗 Provider buttons</b><br />
-      Website, bot and support — one tap away, plus announcements.<br /><br />
+      Website, bot and support — one tap away. Service announcements are shown right on the home screen.<br /><br />
       <b>🎯 Smart server selection</b><br />
-      Picks the best server for your current network.<br /><br />
+      Picks the best server for your current network — Wi-Fi or mobile.<br /><br />
       <b>🌍 Server list</b><br />
-      Tap to connect. Each server shows its protocol (Auto, Hysteria 2, AnyTLS…).
+      Tap to connect. Each server shows its protocol: Auto, Hysteria 2, AnyTLS…<br /><br />
+      <b>🎨 Service branding</b><br />
+      Your provider's name, links and announcements — like a branded app.
     </td>
   </tr>
 </table>
@@ -143,11 +146,11 @@ For payments or access to VPN servers, contact your VPN provider.
   <tr>
     <td width="50%" valign="top">
       <h4>🧘 Calm by design</h4>
-      <b>Simple mode</b> hides technical terms. <b>Advanced mode</b> opens full telemetry. Dark & light themes, RU / EN.
+      <b>Simple mode</b> hides terms, <b>advanced</b> shows telemetry. Dark & light themes, RU / EN.
     </td>
     <td width="50%" valign="top">
       <h4>⚡ Automatic best server</h4>
-      Measures real latency and picks the fastest node and protocol for Wi-Fi or mobile data.
+      Measures real latency and picks the fastest node and protocol for your network.
     </td>
   </tr>
   <tr>
@@ -188,20 +191,11 @@ For payments or access to VPN servers, contact your VPN provider.
 
 Powered by **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**. Fetu accepts any mix of protocols from your provider and falls back automatically.
 
-<table width="100%">
-  <tr>
-    <td width="24%" valign="top"><b>⚡ Fast (UDP)</b></td>
-    <td valign="top"><code>Hysteria 2</code> · <code>TUIC</code> · <code>AmneziaWG 2.0 / 3.x</code></td>
-  </tr>
-  <tr>
-    <td width="24%" valign="top"><b>🥷 Stealth (TCP)</b></td>
-    <td valign="top"><code>VLESS Reality</code> (Vision · TLS Fragment · XHTTP) · <code>AnyTLS</code> · <code>NaiveProxy</code> · <code>ShadowTLS</code></td>
-  </tr>
-  <tr>
-    <td width="24%" valign="top"><b>🧱 Classic</b></td>
-    <td valign="top"><code>Shadowsocks</code> · <code>VMess</code> (XHTTP) · <code>WireGuard</code></td>
-  </tr>
-</table>
+⚡ **Fast (UDP)** — `Hysteria 2` · `TUIC` · `AmneziaWG 2.0 / 3.x`
+
+🥷 **Stealth (TCP)** — `VLESS Reality` (Vision · TLS Fragment · XHTTP) · `AnyTLS` · `NaiveProxy` · `ShadowTLS`
+
+🧱 **Classic** — `Shadowsocks` · `VMess` (XHTTP) · `WireGuard`
 
 <details>
 <summary>Compatibility notes</summary>
@@ -216,19 +210,9 @@ Powered by **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56
 
 ## 🖥️ Platforms
 
-<table width="100%">
-  <tr>
-    <td width="66%" valign="top">
-      <b>✅ Available now</b><br />
-      📱 Android 7.0+ · 📺 Android TV (Google TV)<br />
-      💻 Windows 10 / 11 (x64) — installer and portable version
-    </td>
-    <td width="34%" valign="top">
-      <b>🚧 In development</b><br />
-      🐧 Linux · 🍎 macOS · iOS
-    </td>
-  </tr>
-</table>
+**✅ Available now** — 📱 Android 7.0+ · 📺 Android TV (Google TV) · 💻 Windows 10 / 11 (x64): installer and portable version
+
+**🚧 In development** — 🐧 Linux · 🍎 macOS · iOS
 
 <br />
 
@@ -252,7 +236,7 @@ Fetu works out of the box with panel subscriptions (URI lists, `sing-box` JSON, 
 >
 > **Why:** users install Fetu in one tap from your subscription page, while the app shows your service name, buttons and announcement. Free, with no app to build.
 
-**What users will see:**
+### 👀 What users will see
 
 ```text
 Your subscription page in a browser
@@ -292,27 +276,27 @@ Running it again is safe: the script does not create duplicates and does not ove
 
 <table width="100%">
   <tr>
-    <td width="220" valign="top"><b>📖 Open source</b></td>
+    <td width="250" valign="top"><b>📖 Open source</b></td>
     <td valign="top">The script lives in this repo: <a href="tools/remnawave/setup_fetu.sh"><code>tools/remnawave/setup_fetu.sh</code></a>. Read it or show it to a friend/AI before running.</td>
   </tr>
   <tr>
-    <td width="220" valign="top"><b>🎯 Only its own changes</b></td>
+    <td width="250" valign="top"><b>🎯 Only its own changes</b></td>
     <td valign="top">Adds the «Fetu» card, the rule for the app and your branding. Your servers, nodes, users, other apps and any Fetu card on iOS/macOS/Linux stay untouched.</td>
   </tr>
   <tr>
-    <td width="220" valign="top"><b>🔍 Check before applying</b></td>
+    <td width="250" valign="top"><b>🔍 Check before applying</b></td>
     <td valign="top">Add <code>--dry-run</code> at the end of the command — the script prints the plan and saves nothing.</td>
   </tr>
   <tr>
-    <td width="220" valign="top"><b>↩️ Backup and rollback</b></td>
+    <td width="250" valign="top"><b>↩️ Backup and rollback</b></td>
     <td valign="top">Saves a backup of the previous settings before any changes. The command with <code>--remove</code> deletes the Fetu rule and card; your branding stays.</td>
   </tr>
   <tr>
-    <td width="220" valign="top"><b>⏱️ No downtime</b></td>
+    <td width="250" valign="top"><b>⏱️ No downtime</b></td>
     <td valign="top">Only the subscription page restarts — a few seconds. The panel, nodes and active VPN connections are not restarted.</td>
   </tr>
   <tr>
-    <td width="220" valign="top"><b>🔐 Password is not stored</b></td>
+    <td width="250" valign="top"><b>🔐 Password is not stored</b></td>
     <td valign="top">It is used once to sign in to your own panel on your own server.</td>
   </tr>
 </table>
