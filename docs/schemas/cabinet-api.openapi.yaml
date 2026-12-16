@@ -5,7 +5,8 @@ info:
   description: |
     Необязательный слой управления устройствами для провайдеров Fetu.
     Адрес (`base_url`) объявляется в блоке `cabinet.api` подписки и обязан
-    находиться на домене подписки. Подробнее: docs/reference/CABINET_API.md.
+    быть строго на том же origin (схема, хост и порт), что и ссылка подписки.
+    Подробнее: docs/reference/CABINET_API.md.
 servers:
   - url: https://sub.myvpn.example/cabinet/v1
 security:
@@ -89,7 +90,7 @@ paths:
                   description: Какое устройство вытеснить, если нет свободного места.
       responses:
         "200":
-          description: Ссылка подписки нового устройства (на домене подписки)
+          description: Ссылка подписки нового устройства (строго тот же origin, что и основная подписка)
           content:
             application/json:
               schema:

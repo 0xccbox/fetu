@@ -53,7 +53,7 @@
       "items": { "$ref": "#/$defs/Action" }
     },
     "api": {
-      "description": "Объявление необязательного Cabinet API (управление устройствами). Адрес обязан быть на домене подписки.",
+      "description": "Объявление необязательного Cabinet API (управление устройствами). Адрес обязан быть строго на том же origin (схема, хост и порт), что и ссылка подписки.",
       "$ref": "#/$defs/Api"
     }
   },
@@ -274,9 +274,9 @@
         "style": { "description": "primary — акцентная кнопка; иначе обычная.", "type": "string", "enum": ["primary", "default"] },
         "url": { "description": "Адрес для open_url (безопасная ссылка).", "$ref": "#/$defs/SafeUrl" },
         "capability": {
-          "description": "Возможность Cabinet API для типа api.",
+          "description": "Возможность Cabinet API для типа api. Сейчас поддерживается только devices.list (открывает экран устройств).",
           "type": "string",
-          "enum": ["devices.list", "devices.rename", "devices.remove", "devices.issue"]
+          "enum": ["devices.list"]
         }
       },
       "oneOf": [
@@ -289,7 +289,7 @@
       "required": ["base_url", "capabilities"],
       "properties": {
         "base_url": {
-          "description": "Базовый адрес Cabinet API: https, домен той же площадки, что и ссылка подписки, без ?query и #fragment, без IP и не-ASCII доменов.",
+          "description": "Базовый адрес Cabinet API: https, строго тот же origin (схема, хост и порт), что и ссылка подписки, без ?query и #fragment, без IP и не-ASCII доменов.",
           "type": "string",
           "maxLength": 2048,
           "pattern": "^https://[^\\s/@?#]+(/[^\\s?#]*)?$"
