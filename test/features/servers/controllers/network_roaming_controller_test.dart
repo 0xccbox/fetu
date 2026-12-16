@@ -17,39 +17,20 @@ void main() {
         storage: storage,
         fingerprintProvider: () async => 'wifi:home_123',
       );
-      controller = NetworkRoamingController(
-        memory: memory,
-        storage: storage,
-      );
+      controller = NetworkRoamingController(memory: memory);
     });
 
     tearDown(() {
       controller.dispose();
     });
 
-    test('initialize загружает снимок сети и дефолтные тумблеры', () async {
+    test('initialize загружает снимок сети, умный роуминг всегда включён',
+        () async {
       await controller.initialize();
 
       expect(controller.isSmartRoamingEnabled, isTrue);
       expect(controller.forceCellularStealth, isTrue);
       expect(controller.isLoading, isFalse);
-    });
-
-    test('переключение тумблеров сохраняется в хранилище', () async {
-      await controller.initialize();
-      await controller.setSmartRoamingEnabled(false);
-      await controller.setForceCellularStealth(false);
-
-      expect(controller.isSmartRoamingEnabled, isFalse);
-      expect(controller.forceCellularStealth, isFalse);
-
-      final restored =
-          NetworkRoamingController(memory: memory, storage: storage);
-      await restored.initialize();
-
-      expect(restored.isSmartRoamingEnabled, isFalse);
-      expect(restored.forceCellularStealth, isFalse);
-      restored.dispose();
     });
 
     test('доверенная сеть: пометка сохраняется в профиле', () async {

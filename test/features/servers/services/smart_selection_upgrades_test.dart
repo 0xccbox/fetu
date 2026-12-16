@@ -281,8 +281,7 @@ void main() {
         storage: storage,
         fingerprintProvider: () async => 'wifi:home',
       );
-      final roaming =
-          NetworkRoamingController(memory: memory, storage: storage);
+      final roaming = NetworkRoamingController(memory: memory);
       await roaming.updateSnapshot(
         NetworkSnapshot(
           kind: NetworkKind.wifi,
@@ -336,8 +335,7 @@ void main() {
         storage: storage,
         fingerprintProvider: () async => 'wifi:home',
       );
-      final roaming =
-          NetworkRoamingController(memory: memory, storage: storage);
+      final roaming = NetworkRoamingController(memory: memory);
       final ping = PingService(
         tcpProbe: (_, __, ___) async => const Duration(milliseconds: 25),
       );

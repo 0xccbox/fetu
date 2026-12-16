@@ -24,10 +24,6 @@ abstract final class SettingsConstants {
   /// Ключ хранения пользовательских настроек DNS (каталог и приоритет).
   static const String dnsSettingsStorageKey = 'fetu.settings.dns_settings';
 
-  /// Ключ авто-паузы VPN при обнаружении Captive Portal (отельный/кафе Wi-Fi).
-  static const String captiveAutoPauseStorageKey =
-      'fetu.settings.captive_auto_pause';
-
   /// Ключ автоподключения VPN при запуске приложения.
   static const String autoConnectOnLaunchStorageKey =
       'fetu.settings.auto_connect_on_launch';

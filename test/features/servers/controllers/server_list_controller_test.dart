@@ -288,7 +288,7 @@ void main() {
         storage: storage,
         fingerprintProvider: () async => 'wifi:home',
       );
-      roaming = NetworkRoamingController(memory: memory, storage: storage);
+      roaming = NetworkRoamingController(memory: memory);
       controller = ServerListController(
         pingService: PingService(
           tcpProbe: (_, __, ___) async => _firstLatency,

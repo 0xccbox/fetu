@@ -2,40 +2,31 @@
 ///
 /// Управляет:
 /// - статусом текущей сети (Wi-Fi, сотовая связь, оператор, MTU);
-/// - умным переключением при смене Wi-Fi ↔ LTE;
-/// - списком сохранённых профилей, их статистикой и кастомными настройками (MTU, доверенные сети).
+/// - умным переключением при смене Wi-Fi ↔ LTE (всегда включено);
+/// - списком сохранённых профилей и доверенных сетей.
+///
+/// Умная смена сети, защита от мобильных блокировок и MTU работают
+/// автоматически — пользовательских тумблеров для них нет.
 library;
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/storage/key_value_storage.dart';
 import '../../connection/models/server_node.dart';
 import '../services/network_profile_memory.dart';
 
 /// Контроллер сетевых профилей для UI.
 class NetworkRoamingController with ChangeNotifier {
   /// Создаёт контроллер.
-  NetworkRoamingController({
-    required NetworkProfileMemory memory,
-    KeyValueStorage? storage,
-    Future<void> Function(int? mtu)? onMtuChanged,
-  })  : _memory = memory,
-        _storage = storage,
-        _onMtuChanged = onMtuChanged;
+  NetworkRoamingController({required NetworkProfileMemory memory})
+      : _memory = memory;
 
+  /// Хранилище профилей сетей.
   final NetworkProfileMemory _memory;
-  final KeyValueStorage? _storage;
-  final Future<void> Function(int? mtu)? _onMtuChanged;
-
-  static const String _configKey = 'fetu.network_roaming.config.v1';
 
   NetworkSnapshot _currentSnapshot = NetworkSnapshot.disconnected();
   List<NetworkProfile> _profiles = const <NetworkProfile>[];
-  bool _isSmartRoamingEnabled = true;
-  bool _forceCellularStealth = true;
   bool _isLoading = false;
   bool _disposed = false;
   int _snapshotGeneration = 0;
@@ -43,11 +34,11 @@ class NetworkRoamingController with ChangeNotifier {
   /// Текущий снимок активной сети.
   NetworkSnapshot get currentSnapshot => _currentSnapshot;
 
-  /// Включена ли умная адаптация сети (Wi-Fi ↔ Сотовая связь).
-  bool get isSmartRoamingEnabled => _isSmartRoamingEnabled;
+  /// Умная смена сети (Wi-Fi ↔ сотовая) работает всегда.
+  bool get isSmartRoamingEnabled => true;
 
-  /// Принудительно ли уходить на TCP-стелс на сотовых сетях для защиты от блокировок UDP.
-  bool get forceCellularStealth => _forceCellularStealth;
+  /// Защита от блокировок UDP в сотовой сети работает всегда.
+  bool get forceCellularStealth => true;
 
   /// Все сохранённые профили сетей.
   List<NetworkProfile> get profiles => _profiles;
@@ -63,18 +54,10 @@ class NetworkRoamingController with ChangeNotifier {
           ?.isTrusted ??
       false;
 
-  /// Индивидуальный MTU для [fingerprint] (null — автоматический подбор).
-  int? customMtuFor(String fingerprint) => _profiles
-      .where((p) => p.fingerprint == fingerprint)
-      .firstOrNull
-      ?.customMtu;
-
-  /// Эффективный MTU для текущей сети (пользовательский либо авто).
-  int? get effectiveCurrentMtu =>
-      currentProfile?.customMtu ??
-      (_currentSnapshot.kind == NetworkKind.none
-          ? null
-          : _currentSnapshot.suggestedMtu);
+  /// Эффективный MTU для текущей сети: автоматический подбор по типу сети.
+  int? get effectiveCurrentMtu => _currentSnapshot.kind == NetworkKind.none
+      ? null
+      : _currentSnapshot.suggestedMtu;
 
   /// Помечена ли текущая сеть как доверенная.
   bool get isCurrentNetworkTrusted =>
@@ -91,7 +74,6 @@ class NetworkRoamingController with ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    await _loadConfig();
     await _memory.initialize();
     _currentSnapshot = await _memory.currentSnapshot(checkCaptive: false);
     _profiles = await _memory.getAllProfiles();
@@ -130,40 +112,11 @@ class NetworkRoamingController with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Переключает тумблер умной смены сети.
-  Future<void> setSmartRoamingEnabled(bool enabled) async {
-    if (_isSmartRoamingEnabled == enabled) return;
-    _isSmartRoamingEnabled = enabled;
-    notifyListeners();
-    await _persistConfig();
-  }
-
-  /// Переключает защиту от мобильных блокировок (переход на TCP на Cellular).
-  Future<void> setForceCellularStealth(bool enabled) async {
-    if (_forceCellularStealth == enabled) return;
-    _forceCellularStealth = enabled;
-    notifyListeners();
-    await _persistConfig();
-  }
-
   /// Помечает сеть как доверенную (например, домашний Wi-Fi).
   Future<void> setTrusted(String fingerprint, bool isTrusted) async {
     await _memory.setTrusted(fingerprint, isTrusted);
     _profiles = await _memory.getAllProfiles();
     notifyListeners();
-  }
-
-  /// Задаёт кастомный размер MTU для конкретной сети.
-  Future<void> setCustomMtu(String fingerprint, int? mtu) async {
-    if (mtu != null && NetworkProfile.normalizeMtu(mtu) == null) return;
-    await _memory.setCustomMtu(fingerprint, mtu);
-    if (_disposed) return;
-    _profiles = await _memory.getAllProfiles();
-    if (_disposed) return;
-    notifyListeners();
-    if (fingerprint == _currentSnapshot.fingerprint) {
-      await _onMtuChanged?.call(effectiveCurrentMtu);
-    }
   }
 
   /// Принудительно закрепляет протокол за сетью.
@@ -187,38 +140,11 @@ class NetworkRoamingController with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Сбрасывает настройки роуминга и профили сетей к состоянию первого запуска.
+  /// Сбрасывает профили сетей к состоянию первого запуска.
   Future<void> resetToDefaults() async {
     _snapshotGeneration++;
-    _isSmartRoamingEnabled = true;
-    _forceCellularStealth = true;
     _profiles = const <NetworkProfile>[];
     await _memory.clear();
     notifyListeners();
-  }
-
-  Future<void> _loadConfig() async {
-    final storage = _storage;
-    if (storage == null) return;
-    try {
-      final raw = await storage.read(key: _configKey);
-      if (raw == null || raw.isEmpty) return;
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) return;
-      _isSmartRoamingEnabled = decoded['smart_roaming'] as bool? ?? true;
-      _forceCellularStealth = decoded['cellular_stealth'] as bool? ?? true;
-    } catch (_) {}
-  }
-
-  Future<void> _persistConfig() async {
-    final storage = _storage;
-    if (storage == null) return;
-    try {
-      final payload = jsonEncode({
-        'smart_roaming': _isSmartRoamingEnabled,
-        'cellular_stealth': _forceCellularStealth,
-      });
-      await storage.write(key: _configKey, value: payload);
-    } catch (_) {}
   }
 }

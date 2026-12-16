@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../servers/controllers/network_roaming_controller.dart';
+import '../../servers/models/network_kind.dart';
 import '../../servers/widgets/network_roaming_popover.dart';
 import '../../subscription/models/subscription_dns.dart';
 import '../controllers/settings_controller.dart';
@@ -50,12 +51,19 @@ class SettingsConnectionGroup extends StatelessWidget {
       ),
     );
 
-    var roamingOn = true;
+    var networkKind = NetworkKind.none;
     try {
-      roamingOn = context.select<NetworkRoamingController, bool>(
-        (r) => r.isSmartRoamingEnabled,
+      networkKind = context.select<NetworkRoamingController, NetworkKind>(
+        (r) => r.currentSnapshot.kind,
       );
     } catch (_) {}
+    final networkPillLabel = switch (networkKind) {
+      NetworkKind.wifi => l10n.networkKindShortWifi,
+      NetworkKind.cellular => l10n.networkKindShortCellular,
+      NetworkKind.ethernet => l10n.networkKindShortEthernet,
+      NetworkKind.other => l10n.networkKindShortOther,
+      NetworkKind.none => l10n.networkKindShortNone,
+    };
 
     final resolvedDns = DnsResolutionService.resolve(
       settings: view.dns,
@@ -81,10 +89,8 @@ class SettingsConnectionGroup extends StatelessWidget {
           icon: Icons.wifi_protected_setup_rounded,
           title: l10n.networkRoamingTitle,
           subtitle: l10n.networkRoamingSubtitle,
-          valueLabel: roamingOn
-              ? l10n.networkRoamingStatusActive
-              : l10n.networkRoamingStatusOff,
-          active: roamingOn,
+          valueLabel: networkPillLabel,
+          active: networkKind != NetworkKind.none,
           onOpen: showNetworkRoamingPopover,
         ),
         SettingsRow(

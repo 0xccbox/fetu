@@ -8,7 +8,6 @@ import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
-import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
@@ -33,18 +32,8 @@ Future<void> registerServerServices() async {
   final subscriptionController = sl<SubscriptionController>();
 
   // 7.5–7.7. Роуминг сетей и память последнего сервера инициализируются параллельно.
-  final roamingController = NetworkRoamingController(
-    memory: sl<NetworkProfileMemory>(),
-    storage: sl<KeyValueStorage>(),
-    onMtuChanged: (mtu) async {
-      if (!sl.isRegistered<VpnConnectionService>()) return;
-      final vpn = sl<VpnConnectionService>();
-      vpn.setTunMtu(mtu);
-      if (vpn.currentState == ConnectionState.connected) {
-        await vpn.applySplitRules();
-      }
-    },
-  );
+  final roamingController =
+      NetworkRoamingController(memory: sl<NetworkProfileMemory>());
   final lastServerMemory = LastServerMemory(storage: sl<KeyValueStorage>());
   await Future.wait<void>([
     () async {

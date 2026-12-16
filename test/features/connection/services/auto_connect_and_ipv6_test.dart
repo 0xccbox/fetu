@@ -166,12 +166,7 @@ void main() {
       final probe = NetworkProbeService();
       final memory =
           NetworkProfileMemory(storage: storage, probeService: probe);
-      int? appliedMtu;
-      final roaming = NetworkRoamingController(
-        memory: memory,
-        storage: storage,
-        onMtuChanged: (mtu) async => appliedMtu = mtu,
-      );
+      final roaming = NetworkRoamingController(memory: memory);
       await roaming.initialize();
 
       final subCtrl = SubscriptionController(
@@ -207,7 +202,6 @@ void main() {
       );
 
       addTearDown(() {
-        expect(appliedMtu, anyOf(isNull, isA<int>()));
         connection.dispose();
         vpnService.dispose();
         servers.dispose();
@@ -223,7 +217,7 @@ void main() {
       );
     }
 
-    test('customMtu sets and clears properly to null', () async {
+    test('MTU подбирается автоматически по типу сети', () async {
       final h = await buildHarness();
       final wifi = NetworkSnapshot(
         kind: NetworkKind.wifi,
@@ -233,13 +227,9 @@ void main() {
         timestamp: DateTime.now(),
       );
       await h.roaming.updateSnapshot(wifi);
-      await h.roaming.setCustomMtu('wifi:cafe', 1280);
-      expect(h.roaming.customMtuFor('wifi:cafe'), 1280);
-      expect(h.roaming.effectiveCurrentMtu, 1280);
-
-      await h.roaming.setCustomMtu('wifi:cafe', null);
-      expect(h.roaming.customMtuFor('wifi:cafe'), isNull);
       expect(h.roaming.effectiveCurrentMtu, 1400);
+      expect(h.roaming.isSmartRoamingEnabled, isTrue);
+      expect(h.roaming.forceCellularStealth, isTrue);
     });
 
     test('auto-connect at launch connects once when enabled', () async {
@@ -277,8 +267,7 @@ void main() {
       expect(h.connection.state, vpn.ConnectionState.connected);
     });
 
-    test(
-        'MTU validation rejects out-of-range values and handover resets stale MTU',
+    test('MTU validation и авто-смена MTU при переходе на другую сеть',
         () async {
       await sl.reset(dispose: true);
       addTearDown(() => sl.reset(dispose: true));
@@ -289,36 +278,32 @@ void main() {
       expect(NetworkProfile.normalizeMtu(9500), isNull);
       expect(NetworkProfile.normalizeMtu(1280), 1280);
 
-      await h.roaming.setCustomMtu('wifi:cafe', 500);
-      expect(h.roaming.customMtuFor('wifi:cafe'), isNull);
-
       final service = VpnConnectionService(mode: VpnServiceMode.mock);
       sl.registerSingleton<NetworkRoamingController>(h.roaming);
       sl.registerSingleton<VpnConnectionService>(service);
 
-      await h.roaming.setCustomMtu('wifi:cafe', 1280);
       await handleNetworkHandover(
         NetworkSnapshot(
           kind: NetworkKind.wifi,
           fingerprint: 'wifi:cafe',
           ssid: 'Cafe',
+          suggestedMtu: 1280,
           timestamp: DateTime.now(),
         ),
       );
       expect(service.currentTunMtu, 1280);
 
-      // Отключаем умный роуминг и уходим на другую сеть без кастомного MTU —
-      // старый MTU 1280 не должен прилипнуть к новой сети.
-      await h.roaming.setSmartRoamingEnabled(false);
+      // На другой сети старый MTU не прилипает — берётся её авто-значение.
       await handleNetworkHandover(
         NetworkSnapshot(
           kind: NetworkKind.wifi,
           fingerprint: 'wifi:other',
           ssid: 'Other',
+          suggestedMtu: 1500,
           timestamp: DateTime.now(),
         ),
       );
-      expect(service.currentTunMtu, isNull);
+      expect(service.currentTunMtu, 1500);
       service.dispose();
     });
 
@@ -355,10 +340,7 @@ void main() {
         tcpProbe: (_, __, ___) async => const Duration(milliseconds: 25),
       );
       final memory = NetworkProfileMemory(storage: storage);
-      final roaming = NetworkRoamingController(
-        memory: memory,
-        storage: storage,
-      );
+      final roaming = NetworkRoamingController(memory: memory);
       final servers = ServerListController(
         pingService: ping,
         scorer: SmartNodeScorer(pingService: ping, networkMemory: memory),
@@ -427,8 +409,7 @@ void main() {
         tcpProbe: (_, __, ___) async => const Duration(milliseconds: 25),
       );
       final memory = NetworkProfileMemory(storage: storage);
-      final roaming =
-          NetworkRoamingController(memory: memory, storage: storage);
+      final roaming = NetworkRoamingController(memory: memory);
       final servers = ServerListController(
         pingService: ping,
         scorer: SmartNodeScorer(pingService: ping, networkMemory: memory),

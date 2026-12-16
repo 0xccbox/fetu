@@ -95,10 +95,7 @@ void main() {
     final split = SplitTunnelController(storage: storage);
     await split.initialize();
     final networkMemory = NetworkProfileMemory(storage: storage);
-    final roaming = NetworkRoamingController(
-      memory: networkMemory,
-      storage: storage,
-    );
+    final roaming = NetworkRoamingController(memory: networkMemory);
     await roaming.initialize();
     final lastServer = LastServerMemory(storage: storage);
     await lastServer.initialize();
@@ -172,7 +169,6 @@ void main() {
       pattern: 'example.org',
       action: RuleAction.direct,
     );
-    await roaming.setSmartRoamingEnabled(false);
     await lastServer.save('srv-1');
     await primarySub.addFromUrl('https://example.com/sub');
     servers.syncWithSubscription(primarySub.subscription);

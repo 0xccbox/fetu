@@ -139,16 +139,6 @@ class SettingsService {
   Future<void> saveKillSwitch(bool enabled) =>
       _saveBool(SettingsConstants.killSwitchStorageKey, enabled);
 
-  /// Загружает авто-паузу при обнаружении Captive Portal (по умолчанию `true`).
-  Future<bool> loadCaptiveAutoPause() => _loadBool(
-        SettingsConstants.captiveAutoPauseStorageKey,
-        defaultValue: true,
-      );
-
-  /// Сохраняет настройку авто-паузы при Captive Portal.
-  Future<void> saveCaptiveAutoPause(bool enabled) =>
-      _saveBool(SettingsConstants.captiveAutoPauseStorageKey, enabled);
-
   /// Загружает автоподключение при запуске приложения (по умолчанию `false`).
   Future<bool> loadAutoConnectOnLaunch() => _loadBool(
         SettingsConstants.autoConnectOnLaunchStorageKey,

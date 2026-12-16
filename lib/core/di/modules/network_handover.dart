@@ -26,14 +26,10 @@ Future<void> handleNetworkHandover(
     unawaited(sl<ProvidersController>().checkAutoUpdatesIfDue());
   }
 
-  int? customMtu;
-  var roamingEnabled = true;
   var forceCellular = false;
   if (sl.isRegistered<NetworkRoamingController>()) {
     final roaming = sl<NetworkRoamingController>();
     await roaming.updateSnapshot(snapshot);
-    customMtu = roaming.customMtuFor(snapshot.fingerprint);
-    roamingEnabled = roaming.isSmartRoamingEnabled;
     forceCellular = roaming.forceCellularStealth && snapshot.kind.isCellular;
   }
 
@@ -46,10 +42,10 @@ Future<void> handleNetworkHandover(
               ? sl<SubscriptionController>().subscription
               : null);
   final hints = activeSub?.networkHints;
-  final matchedHint = roamingEnabled ? hints?.findBestHint(snapshot) : null;
+  final matchedHint = hints?.findBestHint(snapshot);
   final effectiveProtocol = matchedHint?.recommendedProtocol ?? targetProtocol;
   final effectiveMtu = NetworkProfile.normalizeMtu(
-    customMtu ?? matchedHint?.mtu ?? suggestedMtu,
+    matchedHint?.mtu ?? suggestedMtu ?? snapshot.suggestedMtu,
   );
 
   // Сначала обновляем MTU (в т.ч. сброс к default/null даже при выключенном роуминге),
@@ -60,13 +56,6 @@ Future<void> handleNetworkHandover(
     mtuChanged = effectiveMtu != service.currentTunMtu;
     service.setTunMtu(effectiveMtu);
   }
-  if (!roamingEnabled) {
-    if (mtuChanged && service != null && service.currentState.isActive) {
-      await service.applySplitRules();
-    }
-    return;
-  }
-
   // На сотовой сети UDP-подсказка не должна обходить принудительный TCP.
   final preferredProtocol = forceCellular && (effectiveProtocol?.isUdp ?? false)
       ? null

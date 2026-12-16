@@ -350,7 +350,7 @@ void main() {
           nativeCaptiveCheck: () async => false,
         ),
       );
-      final roaming = NetworkRoamingController(memory: mem, storage: storage);
+      final roaming = NetworkRoamingController(memory: mem);
       await roaming.initialize();
       await roaming.updateSnapshot(
         NetworkSnapshot(
@@ -396,15 +396,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(split.bypassLocalNetwork, !initialLan);
 
-      await tester.tap(
-        find.text(
-          '${l10n.networkRoamingMtuTitle}: ${l10n.networkRoamingMtuAuto}',
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.networkRoamingMtuValue(1420)));
-      await tester.pumpAndSettle();
-      expect(roaming.customMtuFor('wifi:office'), 1420);
+      // Авто-функции не показываются тумблерами — Fetu делает их сам.
+      expect(find.text(l10n.networkRoamingSmartTitle), findsNothing);
+      expect(find.text(l10n.networkRoamingCellularStealthTitle), findsNothing);
+      expect(find.text(l10n.networkRoamingCaptiveAutoPauseTitle), findsNothing);
+      expect(find.text(l10n.networkRoamingMtuTitle), findsNothing);
+      expect(find.text(l10n.networkRoamingAutoNote), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       roaming.dispose();

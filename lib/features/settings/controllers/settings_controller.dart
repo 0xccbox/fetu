@@ -59,7 +59,6 @@ class SettingsController extends ChangeNotifier {
   bool _killSwitchEnabled = false;
   bool _killSwitchChangeInProgress = false;
   bool _killSwitchChangeFailed = false;
-  bool _captiveAutoPauseEnabled = true;
   bool _autoConnectOnLaunch = false;
   bool _autoConnectUntrustedWifi = false;
   bool _ipv6Enabled = false;
@@ -80,7 +79,6 @@ class SettingsController extends ChangeNotifier {
     _subscriptionAutoUpdate = await _service.loadSubscriptionAutoUpdate();
     _connectHintSeen = await _service.loadConnectHintSeen();
     _killSwitchEnabled = await _service.loadKillSwitch();
-    _captiveAutoPauseEnabled = await _service.loadCaptiveAutoPause();
     _autoConnectOnLaunch = await _service.loadAutoConnectOnLaunch();
     _autoConnectUntrustedWifi = await _service.loadAutoConnectUntrustedWifi();
     _ipv6Enabled = await _service.loadIpv6Enabled();
@@ -118,8 +116,8 @@ class SettingsController extends ChangeNotifier {
   /// Не удалось применить последний ручной выбор защиты.
   bool get killSwitchChangeFailed => _killSwitchChangeFailed;
 
-  /// Разрешена ли авто-пауза VPN при обнаружении Captive Portal.
-  bool get captiveAutoPauseEnabled => _captiveAutoPauseEnabled;
+  /// Авто-пауза VPN при обнаружении Captive Portal работает всегда.
+  bool get captiveAutoPauseEnabled => true;
 
   /// Включено ли автоподключение VPN при запуске приложения.
   bool get autoConnectOnLaunch => _autoConnectOnLaunch;
@@ -234,19 +232,6 @@ class SettingsController extends ChangeNotifier {
         }
       });
 
-  /// Включает или выключает авто-паузу при Captive Portal.
-  Future<void> setCaptiveAutoPause(bool enabled) async {
-    _errorMessage = null;
-    _captiveAutoPauseEnabled = enabled;
-    notifyListeners();
-    try {
-      await _service.saveCaptiveAutoPause(enabled);
-    } catch (e) {
-      _errorMessage = 'Не удалось сохранить Captive Portal: $e';
-      notifyListeners();
-    }
-  }
-
   /// Включает или выключает автоподключение при запуске приложения.
   Future<void> setAutoConnectOnLaunch(bool enabled) async {
     _errorMessage = null;
@@ -345,7 +330,6 @@ class SettingsController extends ChangeNotifier {
         _killSwitchEnabled = false;
         _killSwitchChangeInProgress = false;
         _killSwitchChangeFailed = false;
-        _captiveAutoPauseEnabled = true;
         _autoConnectOnLaunch = false;
         _autoConnectUntrustedWifi = false;
         _ipv6Enabled = false;

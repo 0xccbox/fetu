@@ -154,10 +154,7 @@ Future<void> setupTestDependencies({
     storage: testStorage,
     fingerprintProvider: () async => 'test:default',
   );
-  final roamingController = NetworkRoamingController(
-    memory: networkMemory,
-    storage: testStorage,
-  );
+  final roamingController = NetworkRoamingController(memory: networkMemory);
   final scorer = SmartNodeScorer(
     pingService: pingService,
     networkMemory: networkMemory,
