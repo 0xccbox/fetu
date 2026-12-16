@@ -9,8 +9,8 @@
 
 <br />
 
-[![Скачать для Android](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/latest)&nbsp;
-[![Скачать для Windows](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/latest)
+[![Скачать для Android](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-android-arm64.apk)&nbsp;
+[![Скачать для Windows](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-windows-x64-setup.exe)
 
 [![Релиз](https://img.shields.io/github/v/release/0xccbox/fetu?label=%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D1%8F%D1%8F&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
 [![Загрузки](https://img.shields.io/github/downloads/0xccbox/fetu/total?label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8&color=0F766E)](https://github.com/0xccbox/fetu/releases)
@@ -23,65 +23,36 @@
 
 <br />
 
-## 🛡️ Официальные источники
-
-<table width="100%">
-  <tr>
-    <td width="50%" valign="top">
-      <b>Каналы проекта</b><br />
-      <a href="https://github.com/0xccbox/fetu">Репозиторий</a> · <a href="https://github.com/0xccbox/fetu/releases/latest">Релизы</a> · <a href="https://0xccbox.github.io/fetu/">Сайт</a><br />
-      <a href="TERMS.md">Условия использования</a> · <a href="PRIVACY.md">Конфиденциальность</a>
-    </td>
-    <td width="50%" valign="top">
-      <b>Если сборка не официальная</b><br />
-      Пришлите ссылку в <a href="https://github.com/0xccbox/fetu/issues">Issues</a>. Контрольные суммы и подпись Android — в разделе «Скачать» ниже.
-    </td>
-  </tr>
-</table>
-
 ## 📥 Скачать
 
-> **Какой файл нужен?** Телефон, планшет или ТВ — **Android**. Компьютер — **Windows**.
-
 <table width="100%">
   <tr>
-    <td align="center" width="33%" valign="top">
-      <h3>📱 Телефон и планшет</h3>
-      <b>Android 7.0+</b><br />
-      <code>Fetu-v…-android-arm64.apk</code><br /><br />
-      Скачайте файл и нажмите <b>«Установить»</b>.
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-android-arm64.apk"><img src="assets/brand/btn-android-ru.svg" width="100%" alt="Скачать Fetu для Android (APK)" /></a>
     </td>
-    <td align="center" width="33%" valign="top">
-      <h3>📺 Android TV</h3>
-      <b>Android TV · Google TV</b><br />
-      <code>тот же APK</code><br /><br />
-      Установите как на телефоне. Подписку можно передать по QR‑коду.
-    </td>
-    <td align="center" width="33%" valign="top">
-      <h3>💻 Windows</h3>
-      <b>Windows 10 / 11 · 64-bit</b><br />
-      <code>Fetu-v…-windows-x64-setup.exe</code><br /><br />
-      Запустите установщик и следуйте подсказкам. <i>Рекомендуется.</i>
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-windows-x64-setup.exe"><img src="assets/brand/btn-windows-ru.svg" width="100%" alt="Скачать Fetu для Windows (установщик)" /></a>
     </td>
   </tr>
 </table>
 
-### Как скачать с GitHub — 3 шага
+<p align="center">
+  <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-windows-x64.zip"><img src="assets/brand/btn-portable-ru.svg" width="100%" alt="Windows без установки — скачать portable ZIP" /></a>
+</p>
 
-1. Откройте **[последний релиз](https://github.com/0xccbox/fetu/releases/latest)**.
-2. Пролистайте страницу вниз до блока **Assets**.
-3. Нажмите на файл для вашего устройства — загрузка начнётся сразу.
+> **Нажмите на кнопку — файл скачается сразу.** Android 7.0+ (телефон, планшет, Android TV) · Windows 10 / 11 (64-bit).
 
 <details>
-<summary><b>💡 Полезные советы и другие способы установки</b></summary>
+<summary><b>💡 Полезные советы и способы установки</b></summary>
 
 <br />
 
 - **Android спрашивает про «неизвестные приложения»?** Это нормально для установки не из Google Play. Разрешите браузеру или файловому менеджеру устанавливать приложения и откройте файл ещё раз.
-- **Windows без установки:** скачайте `Fetu-v…-windows-x64.zip`, **распакуйте архив целиком** и запустите `fetu.exe`.
+- **Windows без установки:** скачайте portable ZIP кнопкой выше, **распакуйте архив целиком** и запустите `fetu.exe`.
 - **Автообновления на Android:** добавьте приложение в **[Obtainium](https://github.com/ImranR98/Obtainium)** (`https://github.com/0xccbox/fetu`) или **[Komi Store](https://github.com/komi-store/komi-store)** (поиск `0xccbox/fetu`).
-- **Проверка подлинности:** к каждому файлу релиза приложена контрольная сумма `.sha256`. Android-сборки подписаны постоянным ключом — SHA-256 сертификата:<br />
+- **Проверка подлинности:** в каждом релизе рядом с файлами лежит контрольная сумма `.sha256`. Android-сборки подписаны постоянным ключом — SHA-256 сертификата:<br />
   `50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38`
+- **Все версии и контрольные суммы:** в разделе **[релизов](https://github.com/0xccbox/fetu/releases/latest)**.
 
 </details>
 
@@ -144,42 +115,32 @@
 <table width="100%">
   <tr>
     <td width="50%" valign="top">
+      <h4>🔁 Переключение без обрыва</h4>
+      Один сервер — несколько протоколов. Если канал перестал работать, Fetu на лету переходит на рабочий и не рвёт соединение.
+    </td>
+    <td width="50%" valign="top">
+      <h4>🎯 Умный выбор сервера</h4>
+      Проверяет реальную задержку и качество канала, а не просто пинг, и выбирает лучший сервер для вашей сети.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>🛡️ Защита без утечек</h4>
+      <b>Kill Switch</b>, блокировка WebRTC/STUN и шифрованный DNS (DoH / DoT / DoQ).
+    </td>
+    <td width="50%" valign="top">
+      <h4>🏷️ Фирменный вид вашего сервиса</h4>
+      Название, кнопки сайта и поддержки, объявления и логотип провайдера — прямо в приложении.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
       <h4>🧘 Спокойный интерфейс</h4>
-      <b>Простой режим</b> прячет термины, <b>расширенный</b> — открывает телеметрию. Тёмная/светлая темы, RU/EN.
+      Простой режим — для всех, расширенный — для гиков. Тёмная и светлая темы, RU / EN.
     </td>
     <td width="50%" valign="top">
-      <h4>⚡ Автоподбор лучшего сервера</h4>
-      Замеряет реальную задержку и выбирает быстрый узел и протокол под Wi-Fi или мобильную сеть.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🔁 Не обрывается молча</h4>
-      Если один канал заблокировали, Fetu на лету переключит протокол — без разрыва сессии.
-    </td>
-    <td width="50%" valign="top">
-      <h4>🛡️ Защита от утечек</h4>
-      <b>Kill Switch</b>, блокировка WebRTC/STUN и шифрованный DNS (DoH / DoT / DoQ). Ни реального IP, ни открытых DNS-запросов.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🔀 Раздельное туннелирование</h4>
-      Режимы <i>«Умный»</i>, <i>«Весь трафик»</i> и <i>«Только выбранные»</i>. Домашняя сеть (принтер, роутер) продолжает работать.
-    </td>
-    <td width="50%" valign="top">
-      <h4>📶 Роуминг и публичный Wi-Fi</h4>
-      Плавная смена Wi-Fi ↔ мобильная сеть. Аккуратная пауза на страницах входа в отелях и кафе, затем защита возвращается сама.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🌐 35 DNS-пресетов</h4>
-      AdGuard, Cloudflare, Quad9, Mullvad, NextDNS или свой — с автоматическим резервированием.
-    </td>
-    <td width="50%" valign="top">
-      <h4>📺 Создан и для ТВ</h4>
-      Полноценный интерфейс Android TV и мгновенная защищённая передача подписки по QR-коду.
+      <h4>📺 Android TV и передача по QR</h4>
+      Полноценный интерфейс для телевизора и быстрая передача подписки с телефона по QR-коду.
     </td>
   </tr>
 </table>
@@ -188,22 +149,12 @@
 
 ## 🧩 Протоколы
 
-Работает на **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**. Fetu принимает любой набор протоколов от вашего провайдера и сам переключается между ними.
+Ядро — **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**. Fetu принимает любой набор протоколов от вашего провайдера.
 
-⚡ **Быстрые (UDP)** — `Hysteria 2` · `TUIC` · `AmneziaWG 2.0 / 3.x`
-
-🥷 **Скрытные (TCP)** — `VLESS Reality` (Vision · TLS Fragment · XHTTP) · `AnyTLS` · `NaiveProxy` · `ShadowTLS`
-
-🧱 **Классика** — `Shadowsocks` · `VMess` (XHTTP) · `WireGuard`
-
-<details>
-<summary>Примечания по совместимости</summary>
-
-<br />
-
-`XHTTP` (`SplitHTTP`, включая `VLESS + Reality + XHTTP`), `AmneziaWG 2.0 / 3.x` (`jc..i5`, `header_protection_key`) и нативный `NaiveProxy` (Cronet) работают на мобильных устройствах и на компьютере через `sing-box-lx`. `Mieru` заложен в контракт подписок и логику failover на будущее и безопасно пропускается в текущем ядре.
-
-</details>
+<p align="center">
+  <code>VLESS Reality</code> · <code>VMess</code> · <code>Shadowsocks</code> · <code>Hysteria 2</code> · <code>TUIC</code> · <code>AmneziaWG</code> · <code>AnyTLS</code> · <code>NaiveProxy</code> · <code>ShadowTLS</code> · <code>WireGuard</code><br />
+  <sub>а также XHTTP, TLS Fragment и Vision</sub>
+</p>
 
 <br />
 
@@ -220,6 +171,10 @@
 ## 🏢 Для VPN-сервисов и разработчиков
 
 Fetu сразу работает с подписками готовых панелей (URI-списки, `sing-box` JSON, `Xray` JSON, `Clash/Mihomo` YAML, Base64 — автоматически группируя каналы одного сервера в общую карточку) и раскрывает серверные возможности через контракт **[Fetu Subscription JSON v2](PROVIDERS_API.md)**:
+
+<p align="center">
+  <img src="assets/brand/providers-preview-ru.svg" width="100%" alt="Пример оформления сервиса в Fetu: название, кнопки, объявления и оформление" />
+</p>
 
 - 🆓 **Бесплатный клиент для вашего сервиса** — свои списки серверов, правила и брендинг, без разработки собственного приложения.
 - 🎯 **Подсказки для автоподбора** — `smart_selection`, `network_hints`, `health_check_urls` в сочетании с замерами на устройстве.
@@ -340,6 +295,6 @@ flutter test
 
 **[⬇️ Скачать](https://github.com/0xccbox/fetu/releases/latest)** · **[🌐 Сайт](https://0xccbox.github.io/fetu/)** · **[🐞 Сообщить об ошибке](https://github.com/0xccbox/fetu/issues/new/choose)**
 
-<sub>Лицензия GPLv3 · см. [LICENSE](LICENSE)</sub>
+<sub>Лицензия GPLv3 · см. [LICENSE](LICENSE) · [Условия использования](TERMS.md) · [Конфиденциальность](PRIVACY.md)</sub>
 
 </div>

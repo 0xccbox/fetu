@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 310" width="860" height="310" fill="none" role="img" aria-label="How service branding looks in Fetu">
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="860" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#121926"/>
+      <stop offset="100%" stop-color="#0B0E14"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="100%" stop-color="#1FCFA3"/>
+    </linearGradient>
+  </defs>
+
+  <!-- left: subscription page -->
+  <rect x="1.5" y="1.5" width="857" height="307" rx="22" fill="url(#panel)" stroke="#1E293B" stroke-width="1.5"/>
+  <rect x="20" y="16" width="392" height="250" rx="18" fill="#0E151F" stroke="#243044" stroke-width="1.2"/>
+  <circle cx="40" cy="38" r="4" fill="#243044"/>
+  <circle cx="54" cy="38" r="4" fill="#243044"/>
+  <circle cx="68" cy="38" r="4" fill="#243044"/>
+  <text x="84" y="42" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#94A3B8">Subscription page</text>
+
+  <text x="44" y="88" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="23" font-weight="700" fill="#F8FAFC">My VPN</text>
+  <text x="44" y="108" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#94A3B8">your name and branding</text>
+
+  <rect x="40" y="122" width="352" height="124" rx="16" fill="#1FCFA3" fill-opacity="0.05" stroke="#1FCFA3" stroke-opacity="0.5" stroke-width="1.2"/>
+  <rect x="56" y="138" width="42" height="42" rx="12" fill="#1FCFA3" fill-opacity="0.14" stroke="#1FCFA3" stroke-opacity="0.45" stroke-width="1.2"/>
+  <text x="77" y="166" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="22" font-weight="700" fill="#5EEAD4">F</text>
+  <text x="110" y="158" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="18" font-weight="700" fill="#F8FAFC">Fetu</text>
+  <text x="110" y="176" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11" fill="#94A3B8">Download or open the subscription</text>
+
+  <rect x="56" y="198" width="146" height="32" rx="10" fill="url(#accent)"/>
+  <text x="129" y="219" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#06251A">Download Fetu</text>
+  <rect x="212" y="198" width="164" height="32" rx="10" fill="#1FCFA3" fill-opacity="0.12" stroke="#1FCFA3" stroke-opacity="0.45" stroke-width="1.2"/>
+  <text x="294" y="219" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#5EEAD4">Open in Fetu</text>
+
+  <!-- right: app screen -->
+  <rect x="448" y="16" width="392" height="250" rx="18" fill="#0E151F" stroke="#243044" stroke-width="1.2"/>
+  <text x="470" y="42" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#94A3B8">Fetu app</text>
+
+  <text x="470" y="88" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="23" font-weight="700" fill="#F8FAFC">My VPN</text>
+  <rect x="716" y="64" width="102" height="26" rx="13" fill="#1FCFA3" fill-opacity="0.14" stroke="#1FCFA3" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="733" cy="77" r="4" fill="#3DDC84"/>
+  <text x="744" y="81" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#5EEAD4">Protected</text>
+
+  <rect x="470" y="102" width="348" height="34" rx="10" fill="#121926" stroke="#243044" stroke-width="1"/>
+  <circle cx="488" cy="119" r="4" fill="#3DDC84"/>
+  <text x="502" y="124" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13" font-weight="600" fill="#F8FAFC">Germany · Auto</text>
+  <text x="804" y="124" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="10.5" fill="#94A3B8">best channel</text>
+
+  <rect x="470" y="142" width="348" height="34" rx="10" fill="#121926" stroke="#243044" stroke-width="1"/>
+  <circle cx="488" cy="159" r="4" fill="#60A5FA"/>
+  <text x="502" y="164" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13" font-weight="600" fill="#F8FAFC">Netherlands · Hysteria 2</text>
+  <text x="804" y="164" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="10.5" fill="#94A3B8">backup</text>
+
+  <rect x="470" y="186" width="76" height="28" rx="9" fill="#1FCFA3" fill-opacity="0.12" stroke="#1FCFA3" stroke-opacity="0.35" stroke-width="1"/>
+  <text x="508" y="204" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#5EEAD4">Website</text>
+  <rect x="554" y="186" width="100" height="28" rx="9" fill="#1FCFA3" fill-opacity="0.12" stroke="#1FCFA3" stroke-opacity="0.35" stroke-width="1"/>
+  <text x="604" y="204" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#5EEAD4">Support</text>
+  <rect x="662" y="186" width="68" height="28" rx="9" fill="#1FCFA3" fill-opacity="0.12" stroke="#1FCFA3" stroke-opacity="0.35" stroke-width="1"/>
+  <text x="696" y="204" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#5EEAD4">Bot</text>
+
+  <rect x="470" y="224" width="348" height="32" rx="10" fill="#5EEAD4" fill-opacity="0.07" stroke="#5EEAD4" stroke-opacity="0.25" stroke-width="1"/>
+  <rect x="470" y="230" width="3" height="20" rx="1.5" fill="#5EEAD4"/>
+  <text x="486" y="244" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11" fill="#CBD5E1">Announcement: 20% off until Sunday</text>
+  <text x="804" y="244" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11" font-weight="600" fill="#5EEAD4">Learn more</text>
+
+  <text x="430" y="292" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#94A3B8">Your name, buttons, announcement and branding. Set up in a minute.</text>
+</svg>

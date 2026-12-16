@@ -405,3 +405,55 @@ jobs:
           body_path: release-notes.md
           generate_release_notes: true
           files: release-assets/*
+
+      - name: Check out default branch to refresh README links
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Refresh direct download links in README
+        shell: bash
+        env:
+          TAG: ${{ needs.build_android.outputs.version_tag }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          tag = os.environ["TAG"].strip()
+          if not re.fullmatch(r"v[0-9A-Za-z._-]+", tag):
+              raise SystemExit(f"Unexpected tag: {tag!r}")
+
+          asset_by_kind = {
+              "android-arm64.apk": f"Fetu-{tag}-android-arm64.apk",
+              "windows-x64-setup.exe": f"Fetu-{tag}-windows-x64-setup.exe",
+              "windows-x64.zip": f"Fetu-{tag}-windows-x64.zip",
+          }
+          base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}"
+          pattern = re.compile(
+              r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/v[^/\s)\"']+/Fetu-v[^/\s)\"']+-(?P<kind>android-arm64\.apk|windows-x64-setup\.exe|windows-x64\.zip)"
+          )
+
+          def replace(match):
+              return f"{base}/{asset_by_kind[match.group('kind')]}"
+
+          for name in ("README.md", "README.ru.md"):
+              path = Path(name)
+              if not path.exists():
+                  continue
+              old = path.read_text(encoding="utf-8")
+              new, count = pattern.subn(replace, old)
+              if new != old:
+                  path.write_text(new, encoding="utf-8", newline="\n")
+              print(f"{name}: {count} download link(s) updated")
+          PY
+          if git diff --quiet -- README.md README.ru.md; then
+            echo "README download links are already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md README.ru.md
+          git commit -m "docs(readme): refresh download links for ${TAG}"
+          git push origin HEAD:${{ github.event.repository.default_branch }}

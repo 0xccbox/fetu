@@ -9,8 +9,8 @@ Free, open-source VPN client for Android, Android TV & Windows.
 
 <br />
 
-[![Download for Android](https://img.shields.io/badge/Download-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/latest)&nbsp;
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/latest)
+[![Download for Android](https://img.shields.io/badge/Download-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-android-arm64.apk)&nbsp;
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-windows-x64-setup.exe)
 
 [![Release](https://img.shields.io/github/v/release/0xccbox/fetu?label=latest&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/0xccbox/fetu/total?color=0F766E)](https://github.com/0xccbox/fetu/releases)
@@ -23,54 +23,24 @@ Free, open-source VPN client for Android, Android TV & Windows.
 
 <br />
 
-## 🛡️ Official sources
-
-<table width="100%">
-  <tr>
-    <td width="50%" valign="top">
-      <b>Project channels</b><br />
-      <a href="https://github.com/0xccbox/fetu">Repository</a> · <a href="https://github.com/0xccbox/fetu/releases/latest">Releases</a> · <a href="https://0xccbox.github.io/fetu/">Website</a><br />
-      <a href="TERMS.md">Terms of Use</a> · <a href="PRIVACY.md">Privacy</a>
-    </td>
-    <td width="50%" valign="top">
-      <b>If a build is not official</b><br />
-      Share a link in <a href="https://github.com/0xccbox/fetu/issues">Issues</a>. Checksums and the Android signing fingerprint are in the Download section below.
-    </td>
-  </tr>
-</table>
-
 ## 📥 Download
 
-> **Which file do I need?** Phone, tablet or TV — **Android**. Computer — **Windows**.
-
 <table width="100%">
   <tr>
-    <td align="center" width="33%" valign="top">
-      <h3>📱 Phone & Tablet</h3>
-      <b>Android 7.0+</b><br />
-      <code>Fetu-v…-android-arm64.apk</code><br /><br />
-      Open the file and tap <b>Install</b>.
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-android-arm64.apk"><img src="assets/brand/btn-android-en.svg" width="100%" alt="Download Fetu for Android (APK)" /></a>
     </td>
-    <td align="center" width="33%" valign="top">
-      <h3>📺 Android TV</h3>
-      <b>Android TV · Google TV</b><br />
-      <code>same APK</code><br /><br />
-      Install it as on a phone. You can send the subscription by QR‑code.
-    </td>
-    <td align="center" width="33%" valign="top">
-      <h3>💻 Windows</h3>
-      <b>Windows 10 / 11 · 64-bit</b><br />
-      <code>Fetu-v…-windows-x64-setup.exe</code><br /><br />
-      Run the installer and follow the steps. <i>Recommended.</i>
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-windows-x64-setup.exe"><img src="assets/brand/btn-windows-en.svg" width="100%" alt="Download Fetu for Windows (installer)" /></a>
     </td>
   </tr>
 </table>
 
-### How to download from GitHub — 3 steps
+<p align="center">
+  <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.2/Fetu-v1.4.2-windows-x64.zip"><img src="assets/brand/btn-portable-en.svg" width="100%" alt="Windows without installation — download portable ZIP" /></a>
+</p>
 
-1. Open the **[latest release](https://github.com/0xccbox/fetu/releases/latest)**.
-2. Scroll down to the **Assets** section.
-3. Click the file for your device — the download starts right away.
+> **Click a button and the download starts right away.** Android 7.0+ (phone, tablet, Android TV) · Windows 10 / 11 (64-bit).
 
 <details>
 <summary><b>💡 Tips & other ways to install</b></summary>
@@ -78,10 +48,11 @@ Free, open-source VPN client for Android, Android TV & Windows.
 <br />
 
 - **Android asks about "unknown apps"?** This is normal for apps installed outside Google Play. Allow your browser or file manager to install apps, then open the file again.
-- **Windows without installation:** download `Fetu-v…-windows-x64.zip`, **extract the whole archive**, then run `fetu.exe`.
+- **Windows without installation:** download the portable ZIP above, **extract the whole archive**, then run `fetu.exe`.
 - **Auto-updates on Android:** add the app to **[Obtainium](https://github.com/ImranR98/Obtainium)** (`https://github.com/0xccbox/fetu`) or **[Komi Store](https://github.com/komi-store/komi-store)** (search `0xccbox/fetu`).
-- **Check the file is genuine:** every release file has a matching `.sha256` checksum. Android builds are signed with a permanent key — certificate SHA-256:<br />
+- **Check the file is genuine:** every release asset has a matching `.sha256` checksum. Android builds are signed with a permanent key — certificate SHA-256:<br />
   `50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38`
+- **All versions and checksums:** in **[Releases](https://github.com/0xccbox/fetu/releases/latest)**.
 
 </details>
 
@@ -144,42 +115,32 @@ For payments or access to VPN servers, contact your VPN provider.
 <table width="100%">
   <tr>
     <td width="50%" valign="top">
-      <h4>🧘 Calm by design</h4>
-      <b>Simple mode</b> hides terms, <b>advanced</b> shows telemetry. Dark/light themes, RU/EN.
+      <h4>🔁 Switch without dropping</h4>
+      One server, several protocols. If a channel stops working, Fetu moves to a working one on the fly and keeps your session alive.
     </td>
     <td width="50%" valign="top">
-      <h4>⚡ Automatic best server</h4>
-      Measures real latency and picks the fastest node and protocol for your network.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🔁 Never drops quietly</h4>
-      If one channel is blocked, Fetu switches protocol on the fly — without breaking your session.
-    </td>
-    <td width="50%" valign="top">
-      <h4>🛡️ Real leak protection</h4>
-      <b>Kill Switch</b>, WebRTC/STUN blocking and encrypted DNS (DoH / DoT / DoQ). No real IP, no plain lookups.
+      <h4>🎯 Smart server choice</h4>
+      Checks real latency and channel quality — not just ping — and picks the best server for your network.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h4>🔀 Split tunneling</h4>
-      <i>Smart</i>, <i>All traffic</i> or <i>Selected apps only</i>. Local network (printer, router) keeps working.
+      <h4>🛡️ Leak protection</h4>
+      <b>Kill Switch</b>, WebRTC/STUN blocking and encrypted DNS (DoH / DoT / DoQ).
     </td>
     <td width="50%" valign="top">
-      <h4>📶 Roaming & public Wi-Fi</h4>
-      Seamless Wi-Fi ↔ mobile switching. Pauses politely on hotel and café sign-in pages, then protects again.
+      <h4>🏷️ Your service, your brand</h4>
+      Your name, website and support buttons, announcements and logo — right inside the app.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h4>🌐 35 DNS presets</h4>
-      AdGuard, Cloudflare, Quad9, Mullvad, NextDNS or your own — with automatic fallback.
+      <h4>🧘 Calm interface</h4>
+      Simple mode for everyone, advanced mode for geeks. Dark and light themes, RU / EN.
     </td>
     <td width="50%" valign="top">
-      <h4>📺 Built for TV too</h4>
-      Native Android TV interface and instant, encrypted QR transfer of your subscription.
+      <h4>📺 Android TV and QR transfer</h4>
+      A full TV interface and quick subscription transfer from your phone by QR code.
     </td>
   </tr>
 </table>
@@ -188,22 +149,12 @@ For payments or access to VPN servers, contact your VPN provider.
 
 ## 🧩 Protocols
 
-Powered by **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**. Fetu accepts any mix of protocols from your provider and falls back automatically.
+Core — **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**. Fetu accepts any mix of protocols from your provider.
 
-⚡ **Fast (UDP)** — `Hysteria 2` · `TUIC` · `AmneziaWG 2.0 / 3.x`
-
-🥷 **Stealth (TCP)** — `VLESS Reality` (Vision · TLS Fragment · XHTTP) · `AnyTLS` · `NaiveProxy` · `ShadowTLS`
-
-🧱 **Classic** — `Shadowsocks` · `VMess` (XHTTP) · `WireGuard`
-
-<details>
-<summary>Compatibility notes</summary>
-
-<br />
-
-`XHTTP` (`SplitHTTP`, including `VLESS + Reality + XHTTP`), `AmneziaWG 2.0 / 3.x` (`jc..i5`, `header_protection_key`), and native `NaiveProxy` (Cronet) work on both mobile and desktop via `sing-box-lx`. `Mieru` is modeled in the subscription / failover contract for future core support and is safely skipped at runtime.
-
-</details>
+<p align="center">
+  <code>VLESS Reality</code> · <code>VMess</code> · <code>Shadowsocks</code> · <code>Hysteria 2</code> · <code>TUIC</code> · <code>AmneziaWG</code> · <code>AnyTLS</code> · <code>NaiveProxy</code> · <code>ShadowTLS</code> · <code>WireGuard</code><br />
+  <sub>plus XHTTP, TLS Fragment and Vision</sub>
+</p>
 
 <br />
 
@@ -220,6 +171,10 @@ Powered by **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56
 ## 🏢 For VPN providers & developers
 
 Fetu works out of the box with panel subscriptions (URI lists, `sing-box` JSON, `Xray` JSON, `Clash/Mihomo` YAML, Base64 — automatically grouping a server's channels under one row) and unlocks server-driven features through **[Fetu Subscription JSON v2](PROVIDERS_API.md)**:
+
+<p align="center">
+  <img src="assets/brand/providers-preview-en.svg" width="100%" alt="Example of service branding in Fetu: name, buttons, announcements and styling" />
+</p>
 
 - 🆓 **Free client for your service** — your server lists, rules and branding, no app to build or maintain.
 - 🎯 **Smart-selection hints** — `smart_selection`, `network_hints`, `health_check_urls` blended with on-device real-delay probes.
@@ -340,6 +295,6 @@ For an independent release, please use your own name and logo and credit its ori
 
 **[⬇️ Download](https://github.com/0xccbox/fetu/releases/latest)** · **[🌐 Website](https://0xccbox.github.io/fetu/)** · **[🐞 Report a bug](https://github.com/0xccbox/fetu/issues/new/choose)**
 
-<sub>Licensed under GPLv3 · see [LICENSE](LICENSE)</sub>
+<sub>Licensed under GPLv3 · see [LICENSE](LICENSE) · [Terms of Use](TERMS.md) · [Privacy](PRIVACY.md)</sub>
 
 </div>
