@@ -183,3 +183,6 @@ release-assets/
 
 # Internal developer docs (not published)
 /ARCHITECTURE.md
+
+# Локальные заметки рабочего агента
+.workbuddy-ai/
