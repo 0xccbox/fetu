@@ -8,16 +8,17 @@ import '../../../../core/di/modules/system_lockdown_controller.dart';
 import '../../../../core/platform/vpn_lockdown_state.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../connection/models/connection_state.dart';
 import '../controllers/settings_controller.dart';
 import '../models/strict_isolation_status.dart';
 import '../models/ui_experience_mode.dart';
+import '../services/ux_terminology_translator.dart';
+import 'protection_state.dart';
 import 'strict_isolation_status_card.dart';
 
 /// Открывает единое мини-окно «Защита и приватность» рядом с [anchor].
 ///
-/// Объединяет Kill Switch, системную блокировку Android (если доступна),
-/// строгую изоляцию и её зависимые опции в одном месте.
+/// Набор строк совпадает с группой в настройках: Kill Switch, системная
+/// защита Android (если доступна), полная защита с подпунктами и IPv6.
 Future<void> showProtectionPopover(BuildContext anchor) {
   final l10n = AppLocalizations.of(anchor)!;
   SettingsController? settings;
@@ -32,44 +33,16 @@ Future<void> showProtectionPopover(BuildContext anchor) {
 
   final strictOn = settings?.strictIsolationEnabled ?? false;
   final advanced = settings?.mode == UiExperienceMode.advanced;
-  var tiles = 3; // карточка статуса + Kill Switch + Строгая изоляция
+  var tiles = 4; // карточка статуса + Kill Switch + защита + IPv6
   if (lockdown?.state != null) tiles += 1;
   if (strictOn) tiles += advanced ? 2 : 1;
 
   return showAnchoredPopover<void>(
     anchor,
     title: l10n.settingsGroupProtection,
-    estimatedHeight: PopoverMetrics.estimateHeight(tiles, extraHintLines: 7),
+    estimatedHeight: PopoverMetrics.estimateHeight(tiles, extraHintLines: 4),
     builder: (_) => const _ProtectionOptions(),
   );
-}
-
-/// Возвращает понятное объяснение состояния Kill Switch для поповера и настроек.
-String killSwitchStatusHint(
-  AppLocalizations l10n, {
-  required KillSwitchAvailability ksAvailability,
-  required bool pending,
-  required bool failed,
-  required bool strictEnabled,
-  required bool isAdvanced,
-}) {
-  if (ksAvailability != KillSwitchAvailability.supported) {
-    return switch (ksAvailability) {
-      KillSwitchAvailability.needsServiceInstall =>
-        l10n.settingsKillSwitchNeedsService,
-      KillSwitchAvailability.serviceUnavailable =>
-        l10n.settingsKillSwitchServiceUnavailable,
-      KillSwitchAvailability.unsupportedPlatform ||
-      KillSwitchAvailability.supported =>
-        l10n.settingsKillSwitchUnsupportedPlatform,
-    };
-  }
-  if (pending) return l10n.settingsKillSwitchChangePending;
-  if (strictEnabled) return l10n.settingsKillSwitchForcedHint;
-  if (failed) return l10n.settingsKillSwitchChangeFailed;
-  return isAdvanced
-      ? l10n.settingsKillSwitchSubtitleAdvanced
-      : l10n.settingsKillSwitchSubtitleSimple;
 }
 
 class _ProtectionOptions extends StatelessWidget {
@@ -93,16 +66,13 @@ class _ProtectionOptions extends StatelessWidget {
       lockdown = context.watch<SystemLockdownController>();
     } catch (_) {}
 
-    final isAdvanced = ctrl.mode == UiExperienceMode.advanced;
-    final iso = ctrl.strictIsolationSettings;
-    final ksSupported =
-        coordinator?.isKillSwitchSupported ?? ctrl.isKillSwitchSupported;
-    final ksAvailability = coordinator?.killSwitchAvailability ??
-        (ksSupported
-            ? KillSwitchAvailability.supported
-            : KillSwitchAvailability.unsupportedPlatform);
-    final ksEffective = ksSupported && ctrl.effectiveKillSwitchEnabled;
-    final ksHold = coordinator?.isKillSwitchHold ?? false;
+    final state = ProtectionState.resolve(
+      settings: ctrl,
+      strict: coordinator,
+      lockdown: lockdown,
+    );
+    final iso = state.iso;
+    final system = state.system;
 
     final status = StrictIsolationStatus.resolve(
       enabled: iso.enabled,
@@ -110,10 +80,16 @@ class _ProtectionOptions extends StatelessWidget {
       isChecking: coordinator?.isCheckingExit ?? false,
       hasMismatch: coordinator?.ipMismatch != null,
       readiness: coordinator?.readiness,
-      includeEnvironmentWarnings: isAdvanced,
+      includeEnvironmentWarnings: state.isAdvanced,
     );
 
-    final system = lockdown?.state;
+    var cascade = 1;
+    final ksCascade = cascade++;
+    final lockdownCascade = cascade++;
+    final strictCascade = cascade++;
+    final blockLanCascade = cascade++;
+    final pinIpCascade = cascade++;
+    final ipv6Cascade = cascade++;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -121,10 +97,10 @@ class _ProtectionOptions extends StatelessWidget {
       children: [
         StrictIsolationStatusCard(
           status: status,
-          killSwitchActive: ksEffective,
-          killSwitchHold: ksHold,
+          killSwitchActive: state.killSwitchOn,
+          killSwitchHold: coordinator?.isKillSwitchHold ?? false,
           readiness: coordinator?.readiness,
-          showEnvironmentChips: isAdvanced &&
+          showEnvironmentChips: state.isAdvanced &&
               iso.enabled &&
               (coordinator?.isTunnelConnected ?? false),
           cascadeIndex: 0,
@@ -134,39 +110,35 @@ class _ProtectionOptions extends StatelessWidget {
         ),
         PopoverTile.toggle(
           icon: Icons.gpp_good_outlined,
-          title: l10n.settingsKillSwitchTitle,
-          hint: killSwitchStatusHint(
-            l10n,
-            ksAvailability: ksAvailability,
-            pending: ctrl.killSwitchChangeInProgress,
-            failed: ctrl.killSwitchChangeFailed,
-            strictEnabled: iso.enabled,
-            isAdvanced: isAdvanced,
-          ),
-          value: ksEffective,
+          title: UxTerminologyTranslator.killSwitchTitle(l10n, ctrl.mode),
+          hint: state.killSwitchHint(l10n),
+          value: state.killSwitchOn,
           autofocus: true,
-          cascadeIndex: 1,
-          onChanged:
-              !ksSupported || iso.enabled || ctrl.killSwitchChangeInProgress
-                  ? null
-                  : ctrl.setKillSwitch,
+          cascadeIndex: ksCascade,
+          onChanged: state.canToggleKillSwitch ? ctrl.setKillSwitch : null,
         ),
         AnimatedSize(
           duration: AppMotion.medium,
           curve: AppMotion.emphasizedCurve,
           alignment: Alignment.topCenter,
           child: lockdown != null && system != null
-              ? _androidLockdownTile(l10n, lockdown, system, cascade: 2)
+              ? _androidLockdownTile(
+                  l10n,
+                  lockdown,
+                  state,
+                  system,
+                  cascade: lockdownCascade,
+                )
               : const SizedBox.shrink(),
         ),
         PopoverTile.toggle(
           icon: Icons.verified_user_outlined,
           title: l10n.settingsStrictIsolationTitle,
-          hint: isAdvanced
+          hint: state.isAdvanced
               ? l10n.settingsStrictIsolationSubtitleAdvanced
               : l10n.settingsStrictIsolationSubtitleSimple,
           value: iso.enabled,
-          cascadeIndex: system != null ? 3 : 2,
+          cascadeIndex: strictCascade,
           onChanged: (value) {
             if (coordinator != null) {
               unawaited(coordinator.setEnabled(value));
@@ -191,7 +163,7 @@ class _ProtectionOptions extends StatelessWidget {
                         title: l10n.strictIsolationBlockLanTitle,
                         hint: l10n.strictIsolationBlockLanHint,
                         value: iso.blockLan,
-                        cascadeIndex: system != null ? 4 : 3,
+                        cascadeIndex: blockLanCascade,
                         onChanged: (value) {
                           if (coordinator != null) {
                             unawaited(coordinator.setBlockLan(value));
@@ -204,13 +176,13 @@ class _ProtectionOptions extends StatelessWidget {
                           }
                         },
                       ),
-                      if (isAdvanced)
+                      if (state.isAdvanced)
                         PopoverTile.toggle(
                           icon: Icons.push_pin_outlined,
                           title: l10n.strictIsolationPinIpTitle,
                           hint: l10n.strictIsolationPinIpHint,
                           value: iso.pinExitIp,
-                          cascadeIndex: system != null ? 5 : 4,
+                          cascadeIndex: pinIpCascade,
                           onChanged: (value) {
                             if (coordinator != null) {
                               unawaited(coordinator.setPinExitIp(value));
@@ -228,6 +200,14 @@ class _ProtectionOptions extends StatelessWidget {
                 )
               : const SizedBox.shrink(),
         ),
+        PopoverTile.toggle(
+          icon: Icons.hub_outlined,
+          title: l10n.settingsIpv6Title,
+          hint: state.ipv6Hint(l10n),
+          value: state.effectiveIpv6,
+          cascadeIndex: ipv6Cascade,
+          onChanged: state.ipv6Locked ? null : ctrl.setIpv6Enabled,
+        ),
       ],
     );
   }
@@ -235,6 +215,7 @@ class _ProtectionOptions extends StatelessWidget {
   static Widget _androidLockdownTile(
     AppLocalizations l10n,
     SystemLockdownController lockdown,
+    ProtectionState state,
     VpnLockdownState system, {
     required int cascade,
   }) =>
@@ -243,11 +224,7 @@ class _ProtectionOptions extends StatelessWidget {
             ? Icons.admin_panel_settings_outlined
             : Icons.phone_android_outlined,
         title: l10n.settingsKillSwitchSystemTitle,
-        hint: system.lockdown
-            ? l10n.settingsKillSwitchSystemHintLocked
-            : system.alwaysOn
-                ? l10n.settingsKillSwitchSystemHintAlwaysOn
-                : l10n.settingsKillSwitchSystemHintOff,
+        hint: state.lockdownHint(l10n, system),
         cascadeIndex: cascade,
         onTap: () => unawaited(lockdown.openSettings()),
       );

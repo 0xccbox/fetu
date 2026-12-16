@@ -28,8 +28,9 @@ class DnsActiveBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final brand = AppColors.brandFor(theme.brightness);
-    final warningText = AppColors.warningFor(theme.brightness);
+    final brightness = theme.brightness;
+    final brand = AppColors.brandFor(brightness);
+    final warningText = AppColors.warningFor(brightness);
     final scheme = theme.colorScheme;
     final primaryName = DnsL10n.activeShortLabel(l10n, resolved);
     final sourceLabel = switch (resolved.source) {
@@ -39,62 +40,76 @@ class DnsActiveBanner extends StatelessWidget {
         l10n.dnsSourceCustom,
       DnsEffectiveSource.userPreset => l10n.dnsSourceUser,
     };
-
-    final width = MediaQuery.sizeOf(context).width;
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final stackedPills = AppBreakpoints.isCompact(width) || textScale >= 1.3;
-
-    final userFirstPill = _PriorityOptionPill(
-      label: l10n.dnsConflictAlwaysUser,
-      hint: l10n.dnsConflictAlwaysUserHint,
-      selected: settings.preferenceMode == DnsPreferenceMode.alwaysSelected,
-      onTap: () => onModeChanged(DnsPreferenceMode.alwaysSelected),
-    );
-    final subFirstPill = _PriorityOptionPill(
-      label: l10n.dnsConflictSubscriptionFirst,
-      hint: l10n.dnsConflictSubscriptionFirstHint,
-      selected: settings.preferenceMode == DnsPreferenceMode.subscriptionFirst,
-      onTap: () => onModeChanged(DnsPreferenceMode.subscriptionFirst),
-    );
+    final fallback = resolved.fallback;
+    final metaLine = fallback == null
+        ? sourceLabel
+        : '$sourceLabel · '
+            '${l10n.dnsFallbackSummary(DnsL10n.endpointName(l10n, fallback))}';
+    final userSelected =
+        settings.preferenceMode == DnsPreferenceMode.alwaysSelected;
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: brand.withOpacity(
-          theme.brightness == Brightness.dark ? 0.12 : 0.08,
-        ),
+        color: brand.withOpacity(brightness == Brightness.dark ? 0.12 : 0.07),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: brand.withOpacity(0.45)),
+        border: Border.all(color: brand.withOpacity(0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.verified_user_outlined, size: 18, color: brand),
-              const SizedBox(width: 8),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: brand.withOpacity(0.16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.verified_user_outlined,
+                  size: 18,
+                  color: brand,
+                ),
+              ),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  '${l10n.dnsActiveCardLabel}: $primaryName',
-                  style: AppTypography.labelMedium.copyWith(
-                    color: context.palette.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.dnsActiveCardLabel,
+                      style: AppTypography.caption.copyWith(
+                        fontSize: 11.5,
+                        color: context.palette.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      primaryName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.labelMedium.copyWith(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: context.palette.textPrimary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           Text(
-            resolved.fallback != null
-                ? '$sourceLabel · ${l10n.dnsFallbackSummary(resolved.fallback!.displayHost)}'
-                : sourceLabel,
+            metaLine,
             style: AppTypography.caption.copyWith(
               color: context.palette.textSecondary,
             ),
           ),
           if (resolved.subscriptionHasDns) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               resolved.isOverridingSubscription
                   ? l10n.dnsSubscriptionPresentOverridden(
@@ -106,10 +121,11 @@ class DnsActiveBanner extends StatelessWidget {
               style: AppTypography.caption.copyWith(
                 color: resolved.isOverridingSubscription ? warningText : brand,
                 fontWeight: FontWeight.w600,
+                height: 1.3,
               ),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Text(
             l10n.dnsConflictTitle,
             style: AppTypography.caption.copyWith(
@@ -118,26 +134,42 @@ class DnsActiveBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          if (stackedPills)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: scheme.surface.withOpacity(
+                brightness == Brightness.dark ? 0.35 : 0.92,
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: scheme.outlineVariant.withOpacity(0.55),
+              ),
+            ),
+            child: Row(
               children: [
-                userFirstPill,
-                const SizedBox(height: 8),
-                subFirstPill,
-              ],
-            )
-          else
-            Row(
-              children: [
-                Expanded(child: userFirstPill),
-                const SizedBox(width: 8),
-                Expanded(child: subFirstPill),
+                Expanded(
+                  child: _PrioritySegment(
+                    label: l10n.dnsConflictAlwaysUser,
+                    selected: userSelected,
+                    onTap: () =>
+                        onModeChanged(DnsPreferenceMode.alwaysSelected),
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Expanded(
+                  child: _PrioritySegment(
+                    label: l10n.dnsConflictSubscriptionFirst,
+                    selected: !userSelected,
+                    onTap: () =>
+                        onModeChanged(DnsPreferenceMode.subscriptionFirst),
+                  ),
+                ),
               ],
             ),
+          ),
           const SizedBox(height: 6),
           Text(
-            settings.preferenceMode == DnsPreferenceMode.alwaysSelected
+            userSelected
                 ? l10n.dnsConflictAlwaysUserHint
                 : l10n.dnsConflictSubscriptionFirstHint,
             style: AppTypography.caption.copyWith(
@@ -151,28 +183,26 @@ class DnsActiveBanner extends StatelessWidget {
   }
 }
 
-class _PriorityOptionPill extends StatelessWidget {
-  const _PriorityOptionPill({
+/// Половина переключателя приоритета DNS: выбранная половина — брендовая.
+class _PrioritySegment extends StatelessWidget {
+  const _PrioritySegment({
     required this.label,
-    required this.hint,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
-  final String hint;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final brand = AppColors.brandFor(theme.brightness);
-    final radius = BorderRadius.circular(10);
+    final brightness = theme.brightness;
+    final radius = BorderRadius.circular(9);
     return Semantics(
       button: true,
       selected: selected,
-      hint: hint,
       child: FocusHighlightBox(
         borderRadius: radius,
         child: Material(
@@ -182,14 +212,9 @@ class _PriorityOptionPill extends StatelessWidget {
           child: Ink(
             decoration: BoxDecoration(
               color: selected
-                  ? brand
-                  : theme.colorScheme.surface.withOpacity(0.65),
+                  ? AppColors.brandFor(brightness)
+                  : AppColors.transparent,
               borderRadius: radius,
-              border: Border.all(
-                color: selected
-                    ? brand
-                    : theme.colorScheme.outlineVariant.withOpacity(0.4),
-              ),
             ),
             child: InkWell(
               focusColor: AppColors.transparent,
@@ -197,20 +222,22 @@ class _PriorityOptionPill extends StatelessWidget {
               onTap: onTap,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  child: Center(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
                     child: Text(
                       label,
                       maxLines: 2,
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.caption.copyWith(
-                        color: selected
-                            ? AppColors.onBrandFor(theme.brightness)
-                            : context.palette.textPrimary,
                         fontWeight: FontWeight.w700,
+                        color: selected
+                            ? AppColors.onBrandFor(brightness)
+                            : context.palette.textPrimary,
                       ),
                     ),
                   ),

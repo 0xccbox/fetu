@@ -8,11 +8,11 @@ import '../../../../core/di/modules/system_lockdown_controller.dart';
 import '../../../../core/platform/vpn_lockdown_state.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../connection/models/connection_state.dart';
 import '../controllers/settings_controller.dart';
-import '../models/strict_isolation_settings.dart';
 import '../models/ui_experience_mode.dart';
+import '../services/ux_terminology_translator.dart';
 import 'protection_popover.dart';
+import 'protection_state.dart';
 import 'settings_card.dart';
 import 'settings_group.dart';
 import 'settings_popover_row.dart';
@@ -72,30 +72,7 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final settingsCtrl = context.read<SettingsController>();
-    final view = context.select<
-        SettingsController,
-        ({
-          UiExperienceMode mode,
-          bool killSwitch,
-          bool effectiveKillSwitch,
-          bool killSwitchPending,
-          bool killSwitchFailed,
-          bool killSwitchSupported,
-          StrictIsolationSettings iso,
-          bool ipv6,
-        })>(
-      (s) => (
-        mode: s.mode,
-        killSwitch: s.killSwitchEnabled,
-        effectiveKillSwitch: s.effectiveKillSwitchEnabled,
-        killSwitchPending: s.killSwitchChangeInProgress,
-        killSwitchFailed: s.killSwitchChangeFailed,
-        killSwitchSupported: s.isKillSwitchSupported,
-        iso: s.strictIsolationSettings,
-        ipv6: s.ipv6Enabled,
-      ),
-    );
+    final settingsCtrl = context.watch<SettingsController>();
 
     StrictIsolationCoordinator? strict;
     try {
@@ -106,24 +83,22 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
       lockdown = context.watch<SystemLockdownController>();
     } catch (_) {}
 
-    final advanced = view.mode == UiExperienceMode.advanced;
-    final ksSupported =
-        strict?.isKillSwitchSupported ?? view.killSwitchSupported;
-    final ksAvailability = strict?.killSwitchAvailability ??
-        (ksSupported
-            ? KillSwitchAvailability.supported
-            : KillSwitchAvailability.unsupportedPlatform);
-    final strictOn = view.iso.enabled;
-    final displayKillSwitch = ksSupported && view.effectiveKillSwitch;
-    final canToggleKillSwitch =
-        ksSupported && !strictOn && !view.killSwitchPending;
-    final effectiveIpv6 = view.ipv6 && !strictOn;
-    final systemLockdown = lockdown?.state;
+    final state = ProtectionState.resolve(
+      settings: settingsCtrl,
+      strict: strict,
+      lockdown: lockdown,
+    );
+    final advanced = state.isAdvanced;
+    final strictOn = state.strictOn;
+    final iso = state.iso;
+    final systemLockdown = state.system;
+    final effectiveIpv6 = state.effectiveIpv6;
 
     final summary = _groupSummary(
       l10n,
+      mode: state.mode,
       strictOn: strictOn,
-      killSwitchOn: displayKillSwitch,
+      killSwitchOn: state.killSwitchOn,
       ipv6On: effectiveIpv6,
     );
 
@@ -141,33 +116,33 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
         SettingsRow(
           leading: SettingsIconBadge(
             icon: Icons.gpp_good_outlined,
-            active: displayKillSwitch,
+            active: state.killSwitchOn,
           ),
-          title: l10n.settingsKillSwitchTitle,
-          subtitle: killSwitchStatusHint(
-            l10n,
-            ksAvailability: ksAvailability,
-            pending: view.killSwitchPending,
-            failed: view.killSwitchFailed,
-            strictEnabled: strictOn,
-            isAdvanced: advanced,
-          ),
-          toggled: displayKillSwitch,
-          enabled: canToggleKillSwitch,
+          title: UxTerminologyTranslator.killSwitchTitle(l10n, state.mode),
+          subtitle: state.killSwitchHint(l10n),
+          toggled: state.killSwitchOn,
+          enabled: state.canToggleKillSwitch,
           trailing: ExcludeFocus(
             child: ExcludeSemantics(
               child: AppSwitch(
-                value: displayKillSwitch,
-                enabled: canToggleKillSwitch,
+                value: state.killSwitchOn,
+                enabled: state.canToggleKillSwitch,
               ),
             ),
           ),
-          onTap: canToggleKillSwitch
-              ? () => unawaited(settingsCtrl.setKillSwitch(!view.killSwitch))
+          onTap: state.canToggleKillSwitch
+              ? () => unawaited(
+                    settingsCtrl.setKillSwitch(!settingsCtrl.killSwitchEnabled),
+                  )
               : null,
         ),
         if (lockdown != null && systemLockdown != null)
-          _androidLockdownRow(l10n, lockdown, systemLockdown),
+          _androidLockdownRow(
+            l10n,
+            lockdown,
+            state,
+            systemLockdown,
+          ),
         SettingsRow(
           leading: SettingsIconBadge(
             icon: Icons.verified_user_outlined,
@@ -197,24 +172,24 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
             child: SettingsRow(
               leading: SettingsIconBadge(
                 icon: Icons.router_outlined,
-                active: view.iso.blockLan,
+                active: iso.blockLan,
               ),
               title: l10n.strictIsolationBlockLanTitle,
               subtitle: l10n.strictIsolationBlockLanHint,
-              toggled: view.iso.blockLan,
+              toggled: iso.blockLan,
               trailing: ExcludeFocus(
                 child: ExcludeSemantics(
-                  child: AppSwitch(value: view.iso.blockLan),
+                  child: AppSwitch(value: iso.blockLan),
                 ),
               ),
               onTap: () {
-                final next = !view.iso.blockLan;
+                final next = !iso.blockLan;
                 if (strict != null) {
                   unawaited(strict.setBlockLan(next));
                 } else {
                   unawaited(
                     settingsCtrl.setStrictIsolationSettings(
-                      view.iso.copyWith(blockLan: next),
+                      iso.copyWith(blockLan: next),
                     ),
                   );
                 }
@@ -227,24 +202,24 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
               child: SettingsRow(
                 leading: SettingsIconBadge(
                   icon: Icons.push_pin_outlined,
-                  active: view.iso.pinExitIp,
+                  active: iso.pinExitIp,
                 ),
                 title: l10n.strictIsolationPinIpTitle,
                 subtitle: l10n.strictIsolationPinIpHint,
-                toggled: view.iso.pinExitIp,
+                toggled: iso.pinExitIp,
                 trailing: ExcludeFocus(
                   child: ExcludeSemantics(
-                    child: AppSwitch(value: view.iso.pinExitIp),
+                    child: AppSwitch(value: iso.pinExitIp),
                   ),
                 ),
                 onTap: () {
-                  final next = !view.iso.pinExitIp;
+                  final next = !iso.pinExitIp;
                   if (strict != null) {
                     unawaited(strict.setPinExitIp(next));
                   } else {
                     unawaited(
                       settingsCtrl.setStrictIsolationSettings(
-                        view.iso.copyWith(pinExitIp: next),
+                        iso.copyWith(pinExitIp: next),
                       ),
                     );
                   }
@@ -274,21 +249,22 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
             active: effectiveIpv6,
           ),
           title: l10n.settingsIpv6Title,
-          subtitle: strictOn
-              ? l10n.settingsIpv6LockedStrict
-              : (advanced
-                  ? l10n.settingsIpv6SubtitleAdvanced
-                  : l10n.settingsIpv6SubtitleSimple),
+          subtitle: state.ipv6Hint(l10n),
           toggled: effectiveIpv6,
-          enabled: !strictOn,
+          enabled: !state.ipv6Locked,
           trailing: ExcludeFocus(
             child: ExcludeSemantics(
-              child: AppSwitch(value: effectiveIpv6, enabled: !strictOn),
+              child: AppSwitch(
+                value: effectiveIpv6,
+                enabled: !state.ipv6Locked,
+              ),
             ),
           ),
-          onTap: strictOn
+          onTap: state.ipv6Locked
               ? null
-              : () => unawaited(settingsCtrl.setIpv6Enabled(!view.ipv6)),
+              : () => unawaited(
+                    settingsCtrl.setIpv6Enabled(!settingsCtrl.ipv6Enabled),
+                  ),
         ),
       ],
     );
@@ -297,6 +273,7 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
   static Widget _androidLockdownRow(
     AppLocalizations l10n,
     SystemLockdownController lockdown,
+    ProtectionState state,
     VpnLockdownState system,
   ) {
     final pillLabel = system.lockdown
@@ -304,11 +281,6 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
         : system.alwaysOn
             ? l10n.settingsKillSwitchSystemShortPartial
             : l10n.settingsKillSwitchSystemShortOff;
-    final subtitle = system.lockdown
-        ? l10n.settingsKillSwitchSystemHintLocked
-        : system.alwaysOn
-            ? l10n.settingsKillSwitchSystemHintAlwaysOn
-            : l10n.settingsKillSwitchSystemHintOff;
 
     return SettingsRow(
       leading: SettingsIconBadge(
@@ -318,7 +290,7 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
         active: system.lockdown,
       ),
       title: l10n.settingsKillSwitchSystemTitle,
-      subtitle: subtitle,
+      subtitle: state.lockdownHint(l10n, system),
       trailing: ExcludeFocus(
         child: ExcludeSemantics(
           child: SettingsValuePill(
@@ -334,19 +306,18 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
 
   static String _groupSummary(
     AppLocalizations l10n, {
+    required UiExperienceMode mode,
     required bool strictOn,
     required bool killSwitchOn,
     required bool ipv6On,
   }) {
+    // Полная защита уже включает блокировку сети — не дублируем её в сводке.
+    if (strictOn) return l10n.protectionSummaryStrict;
     final ipv6Label =
         ipv6On ? l10n.protectionSummaryIpv6On : l10n.protectionSummaryIpv6Off;
-    if (strictOn) {
-      return killSwitchOn
-          ? '${l10n.protectionSummaryStrict} · ${l10n.protectionSummaryKillSwitch}'
-          : '${l10n.protectionSummaryStrict} · $ipv6Label';
-    }
     if (killSwitchOn) {
-      return '${l10n.protectionSummaryKillSwitch} · $ipv6Label';
+      return '${UxTerminologyTranslator.killSwitchTitle(l10n, mode)} · '
+          '$ipv6Label';
     }
     return '${l10n.protectionSummaryNormal} · $ipv6Label';
   }

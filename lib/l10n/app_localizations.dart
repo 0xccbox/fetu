@@ -827,7 +827,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsGroupProtectionHint.
   ///
   /// In ru, this message translates to:
-  /// **'Kill Switch, изоляция, IPv6'**
+  /// **'Блокировка сети, полная защита, IPv6'**
   String get settingsGroupProtectionHint;
 
   /// No description provided for @settingsGroupRouting.
@@ -2531,7 +2531,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingStrictNote.
   ///
   /// In ru, this message translates to:
-  /// **'Строгая изоляция включена: весь трафик идёт через VPN независимо от режима.'**
+  /// **'Включена полная защита: весь интернет идёт через VPN при любом режиме.'**
   String get routingStrictNote;
 
   /// No description provided for @routingModeGlobalTitle.
@@ -2885,8 +2885,44 @@ abstract class AppLocalizations {
   /// No description provided for @networkRoamingSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Смена Wi-Fi и мобильной сети'**
+  /// **'Умная смена сети и доверенные Wi-Fi'**
   String get networkRoamingSubtitle;
+
+  /// No description provided for @networkRoamingAutoNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбор сети, канала и MTU Fetu делает сам'**
+  String get networkRoamingAutoNote;
+
+  /// No description provided for @networkKindShortWifi.
+  ///
+  /// In ru, this message translates to:
+  /// **'Wi-Fi'**
+  String get networkKindShortWifi;
+
+  /// No description provided for @networkKindShortCellular.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мобильная'**
+  String get networkKindShortCellular;
+
+  /// No description provided for @networkKindShortEthernet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кабель'**
+  String get networkKindShortEthernet;
+
+  /// No description provided for @networkKindShortOther.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть'**
+  String get networkKindShortOther;
+
+  /// No description provided for @networkKindShortNone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет сети'**
+  String get networkKindShortNone;
 
   /// No description provided for @settingsBackgroundProtectionTitle.
   ///
@@ -3443,13 +3479,13 @@ abstract class AppLocalizations {
   /// No description provided for @connectionErrorKillSwitchActive.
   ///
   /// In ru, this message translates to:
-  /// **'Kill Switch заблокировал выход в сеть для защиты от утечки IP'**
+  /// **'Интернет остановлен для защиты: VPN оборвался, чтобы ваш IP не утёк'**
   String get connectionErrorKillSwitchActive;
 
   /// No description provided for @connectionErrorKillSwitchUnavailable.
   ///
   /// In ru, this message translates to:
-  /// **'Fetu не смог подтвердить блокировку трафика. Переподключитесь или проверьте системные настройки VPN.'**
+  /// **'Не получилось включить блокировку сети. Переподключитесь или проверьте настройки VPN в системе.'**
   String get connectionErrorKillSwitchUnavailable;
 
   /// No description provided for @connectionErrorChannelsExhausted.
@@ -3461,13 +3497,13 @@ abstract class AppLocalizations {
   /// No description provided for @killSwitchBannerTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Сеть заблокирована Kill Switch'**
+  /// **'Интернет остановлен для защиты'**
   String get killSwitchBannerTitle;
 
   /// No description provided for @killSwitchBannerSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Интернет отключён после сбоя VPN, чтобы не утёк реальный IP. Переподключитесь или отключите защиту.'**
+  /// **'VPN неожиданно оборвался, поэтому интернет выключен — ваш настоящий IP не утечёт. Переподключитесь или отключите защиту.'**
   String get killSwitchBannerSubtitle;
 
   /// No description provided for @killSwitchBannerUnlockAction.
@@ -3482,6 +3518,12 @@ abstract class AppLocalizations {
   /// **'Kill Switch'**
   String get settingsKillSwitchTitle;
 
+  /// No description provided for @settingsKillSwitchTitleSimple.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита от утечек'**
+  String get settingsKillSwitchTitleSimple;
+
   /// No description provided for @settingsKillSwitchSubtitleSimple.
   ///
   /// In ru, this message translates to:
@@ -3491,19 +3533,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchSubtitleAdvanced.
   ///
   /// In ru, this message translates to:
-  /// **'Блокирует трафик вне туннеля при сбое ядра или обрыве'**
+  /// **'Если VPN оборвётся, интернет сразу остановится — данные не утекут'**
   String get settingsKillSwitchSubtitleAdvanced;
 
   /// No description provided for @settingsKillSwitchNeedsService.
   ///
   /// In ru, this message translates to:
-  /// **'Нужна системная служба (переустановите Fetu «Для всех пользователей»)'**
+  /// **'Нужна установка «Для всех пользователей» — запустите установщик Fetu ещё раз'**
   String get settingsKillSwitchNeedsService;
 
   /// No description provided for @settingsKillSwitchServiceUnavailable.
   ///
   /// In ru, this message translates to:
-  /// **'Системная служба VPN не отвечает — перезапустите её в службах Windows'**
+  /// **'Служба Fetu не отвечает. Перезапустите программу или компьютер'**
   String get settingsKillSwitchServiceUnavailable;
 
   /// No description provided for @settingsKillSwitchUnsupportedPlatform.
@@ -3515,7 +3557,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchForcedHint.
   ///
   /// In ru, this message translates to:
-  /// **'Включено автоматически строгой изоляцией'**
+  /// **'Включено автоматически полной защитой'**
   String get settingsKillSwitchForcedHint;
 
   /// No description provided for @settingsKillSwitchToggleTitle.
@@ -3551,7 +3593,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchSystemTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Системная блокировка Android'**
+  /// **'Системная защита Android'**
   String get settingsKillSwitchSystemTitle;
 
   /// No description provided for @settingsKillSwitchSystemShortLocked.
@@ -3575,19 +3617,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchSystemHintLocked.
   ///
   /// In ru, this message translates to:
-  /// **'Включена: Android не выпускает трафик без VPN, даже если приложение закрыто. Fetu сам восстановит туннель, когда сможет.'**
+  /// **'Включена: Android не пустит в интернет без VPN, даже если Fetu закрыт. Fetu сам восстановит подключение, когда сможет.'**
   String get settingsKillSwitchSystemHintLocked;
 
   /// No description provided for @settingsKillSwitchSystemHintAlwaysOn.
   ///
   /// In ru, this message translates to:
-  /// **'Частично: система перезапустит Fetu, но без «Блокировки подключений без VPN» трафик при сбое может пойти мимо туннеля. Включите её в настройках Android.'**
+  /// **'Включена частично: Android перезапустит Fetu, но без «Блокировки подключений без VPN» интернет может пройти мимо. Включите её в настройках Android.'**
   String get settingsKillSwitchSystemHintAlwaysOn;
 
   /// No description provided for @settingsKillSwitchSystemHintOff.
   ///
   /// In ru, this message translates to:
-  /// **'Выключена: защита работает, только пока приложение запущено. Включите «Постоянный VPN» и «Блокировку подключений без VPN» в настройках Android.'**
+  /// **'Выключена: защита работает, только пока Fetu запущен. Включите «Постоянный VPN» и «Блокировку подключений без VPN» в настройках Android.'**
   String get settingsKillSwitchSystemHintOff;
 
   /// No description provided for @settingsKillSwitchSystemAppBypassTitle.
@@ -3695,7 +3737,7 @@ abstract class AppLocalizations {
   /// No description provided for @dnsSheetSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Зашифрованный DoH-туннель с автоматическим резервным сервером'**
+  /// **'Защищает адреса сайтов от провайдера и чужих Wi-Fi'**
   String get dnsSheetSubtitle;
 
   /// No description provided for @dnsActiveCardLabel.
@@ -3707,67 +3749,67 @@ abstract class AppLocalizations {
   /// No description provided for @dnsFallbackSummary.
   ///
   /// In ru, this message translates to:
-  /// **'Резерв: {name}'**
+  /// **'Запасной: {name}'**
   String dnsFallbackSummary(String name);
 
   /// No description provided for @dnsSourceSubscription.
   ///
   /// In ru, this message translates to:
-  /// **'Источник: активная подписка'**
+  /// **'Работает DNS из подписки'**
   String get dnsSourceSubscription;
 
   /// No description provided for @dnsSourceUser.
   ///
   /// In ru, this message translates to:
-  /// **'Источник: ваш выбор'**
+  /// **'Ваш выбор'**
   String get dnsSourceUser;
 
   /// No description provided for @dnsSourceCustom.
   ///
   /// In ru, this message translates to:
-  /// **'Источник: ваш адрес'**
+  /// **'Ваш адрес'**
   String get dnsSourceCustom;
 
   /// No description provided for @dnsSubscriptionPresentOverridden.
   ///
   /// In ru, this message translates to:
-  /// **'Подписка передала свой DNS ({name}), но сейчас принудительно действует ваш выбор.'**
+  /// **'В подписке есть свой DNS ({name}), но сейчас используется ваш выбор.'**
   String dnsSubscriptionPresentOverridden(String name);
 
   /// No description provided for @dnsSubscriptionPresentActive.
   ///
   /// In ru, this message translates to:
-  /// **'Работает DNS от активной подписки ({name}). При желании переключите режим выше на «Мой выбор».'**
+  /// **'Сейчас используется DNS из подписки ({name}). Переключите режим выше, чтобы выбрать свой.'**
   String dnsSubscriptionPresentActive(String name);
 
   /// No description provided for @dnsConflictTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Приоритет с DNS из подписок'**
+  /// **'Чей DNS главнее'**
   String get dnsConflictTitle;
 
   /// No description provided for @dnsConflictAlwaysUser.
   ///
   /// In ru, this message translates to:
-  /// **'Всегда мой DNS'**
+  /// **'Мой выбор'**
   String get dnsConflictAlwaysUser;
 
   /// No description provided for @dnsConflictAlwaysUserHint.
   ///
   /// In ru, this message translates to:
-  /// **'Перекрывает DNS любой подписки, чтобы провайдер не подменил ваш выбор незаметно'**
+  /// **'Всегда используется сервер, выбранный ниже'**
   String get dnsConflictAlwaysUserHint;
 
   /// No description provided for @dnsConflictSubscriptionFirst.
   ///
   /// In ru, this message translates to:
-  /// **'От подписки (если есть)'**
+  /// **'Из подписки'**
   String get dnsConflictSubscriptionFirst;
 
   /// No description provided for @dnsConflictSubscriptionFirstHint.
   ///
   /// In ru, this message translates to:
-  /// **'Берёт DNS подписки (для SmartDNS или локальных ресурсов сервиса), иначе работает ваш выбор'**
+  /// **'Если подписка даёт свой DNS — используется он, иначе выбранный ниже'**
   String get dnsConflictSubscriptionFirstHint;
 
   /// No description provided for @dnsCategoryAll.
@@ -3845,7 +3887,7 @@ abstract class AppLocalizations {
   /// No description provided for @dnsBadgeDnssec.
   ///
   /// In ru, this message translates to:
-  /// **'DNSSEC'**
+  /// **'Защита от подмены'**
   String get dnsBadgeDnssec;
 
   /// No description provided for @dnsBadgeCensorFree.
@@ -3857,19 +3899,19 @@ abstract class AppLocalizations {
   /// No description provided for @dnsFallbackSectionTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Резервный DNS (при сбое основного)'**
+  /// **'Запасной DNS'**
   String get dnsFallbackSectionTitle;
 
   /// No description provided for @dnsFallbackAutoOption.
   ///
   /// In ru, this message translates to:
-  /// **'Авто (независимый провайдер)'**
+  /// **'Авто (другой провайдер)'**
   String get dnsFallbackAutoOption;
 
   /// No description provided for @dnsFallbackAutoHint.
   ///
   /// In ru, this message translates to:
-  /// **'Подбирает запасной DoH от другого провайдера — защита от падения или блокировки основного'**
+  /// **'Если основной сервер перестанет отвечать, Fetu сам переключится на запасной'**
   String get dnsFallbackAutoHint;
 
   /// No description provided for @dnsNextDnsIdLabel.
@@ -3971,7 +4013,7 @@ abstract class AppLocalizations {
   /// No description provided for @dnsVariantEcs.
   ///
   /// In ru, this message translates to:
-  /// **'Быстрый (с ECS)'**
+  /// **'Быстрый рядом с вами'**
   String get dnsVariantEcs;
 
   /// No description provided for @dnsVariantHome.
@@ -4013,211 +4055,211 @@ abstract class AppLocalizations {
   /// No description provided for @dnsDescCloudflareStandard.
   ///
   /// In ru, this message translates to:
-  /// **'Один из самых быстрых публичных DNS в мире без какой-либо блокировки доменов.'**
+  /// **'Один из самых быстрых DNS в мире. Ничего не блокирует.'**
   String get dnsDescCloudflareStandard;
 
   /// No description provided for @dnsDescAdguardUnfiltered.
   ///
   /// In ru, this message translates to:
-  /// **'Шифрованный DNS от AdGuard без блокировки рекламы и фильтрации контента.'**
+  /// **'DNS от AdGuard без блокировки рекламы. Просто быстрый и защищённый.'**
   String get dnsDescAdguardUnfiltered;
 
   /// No description provided for @dnsDescGoogleDns.
   ///
   /// In ru, this message translates to:
-  /// **'Высоконагруженный публичный резолвер Google с проверкой DNSSEC.'**
+  /// **'Быстрый DNS от Google. Проверяет, что адреса сайтов не подменены.'**
   String get dnsDescGoogleDns;
 
   /// No description provided for @dnsDescQuad9Unsecured.
   ///
   /// In ru, this message translates to:
-  /// **'Швейцарский некоммерческий DNS без блокировки доменов и без журналов запросов.'**
+  /// **'Швейцарский некоммерческий DNS. Ничего не блокирует и не хранит историю.'**
   String get dnsDescQuad9Unsecured;
 
   /// No description provided for @dnsDescControlDP0.
   ///
   /// In ru, this message translates to:
-  /// **'Чистый бесплатный резолвер от Control D (Windscribe) без фильтрации и логов.'**
+  /// **'Бесплатный DNS от Control D (Windscribe). Без фильтров и истории.'**
   String get dnsDescControlDP0;
 
   /// No description provided for @dnsDescDns4EuUnfiltered.
   ///
   /// In ru, this message translates to:
-  /// **'Официальный европейский суверенный DNS без модификации ответов.'**
+  /// **'Европейский независимый DNS. Отвечает как есть, ничего не меняет.'**
   String get dnsDescDns4EuUnfiltered;
 
   /// No description provided for @dnsDescAdguardDefault.
   ///
   /// In ru, this message translates to:
-  /// **'Блокирует рекламу, аналитику, трекеры и известные фишинговые сайты во всех приложениях.'**
+  /// **'Убирает рекламу, счётчики слежки и сайты-обманки во всех приложениях.'**
   String get dnsDescAdguardDefault;
 
   /// No description provided for @dnsDescControlDP2.
   ///
   /// In ru, this message translates to:
-  /// **'Режет рекламу, трекеры слежки и вредоносные домены без регистрации.'**
+  /// **'Убирает рекламу, слежку и опасные сайты. Без регистрации.'**
   String get dnsDescControlDP2;
 
   /// No description provided for @dnsDescLibreDnsNoads.
   ///
   /// In ru, this message translates to:
-  /// **'Независимый open-source резолвер в Европе, фильтрующий рекламу и трекеры.'**
+  /// **'Независимый открытый DNS из Европы. Убирает рекламу и слежку.'**
   String get dnsDescLibreDnsNoads;
 
   /// No description provided for @dnsDescDns4EuNoads.
   ///
   /// In ru, this message translates to:
-  /// **'Европейский DNS с защитой от вредоносных сайтов и блокировкой рекламы.'**
+  /// **'Европейский DNS. Защищает от опасных сайтов и убирает рекламу.'**
   String get dnsDescDns4EuNoads;
 
   /// No description provided for @dnsDescRethinkDns.
   ///
   /// In ru, this message translates to:
-  /// **'Приватный DNS-фильтр с открытым исходным кодом и минимальной задержкой.'**
+  /// **'Приватный DNS с открытым кодом. Убирает лишнее и отвечает быстро.'**
   String get dnsDescRethinkDns;
 
   /// No description provided for @dnsDescQuad9Secured.
   ///
   /// In ru, this message translates to:
-  /// **'Рекомендуемый швейцарский DNS: блокирует вредоносные сайты и фишинг с DNSSEC, без логов.'**
+  /// **'Швейцарский DNS, который советуют эксперты: блокирует вирусы и обманки, историю не хранит.'**
   String get dnsDescQuad9Secured;
 
   /// No description provided for @dnsDescQuad9Ecs.
   ///
   /// In ru, this message translates to:
-  /// **'То же самое, что Quad9 Secured, но с EDNS Client Subnet для более близких CDN-серверов.'**
+  /// **'То же, что Quad9 «Защищённый», но выбирает серверы поближе к вам.'**
   String get dnsDescQuad9Ecs;
 
   /// No description provided for @dnsDescCloudflareSecurity.
   ///
   /// In ru, this message translates to:
-  /// **'1.1.1.2: сверхбыстрый резолвер с автоматической блокировкой вирусов и фишинга.'**
+  /// **'Очень быстрый DNS. Сам блокирует вирусы и сайты-обманки.'**
   String get dnsDescCloudflareSecurity;
 
   /// No description provided for @dnsDescControlDP1.
   ///
   /// In ru, this message translates to:
-  /// **'Бесплатный DNS от Control D, отсекающий только опасные и заражённые домены.'**
+  /// **'Бесплатный DNS от Control D. Закрывает только опасные и заражённые сайты.'**
   String get dnsDescControlDP1;
 
   /// No description provided for @dnsDescOpenDnsHome.
   ///
   /// In ru, this message translates to:
-  /// **'Крупнейший проверенный временем DNS от Cisco с защитой от фишинга.'**
+  /// **'DNS от Cisco, проверенный годами. Защищает от сайтов-обманок.'**
   String get dnsDescOpenDnsHome;
 
   /// No description provided for @dnsDescCleanBrowsingSecurity.
   ///
   /// In ru, this message translates to:
-  /// **'Специализированный DNS для блокировки вредоносных ресурсов, криптомайнеров и фишинга.'**
+  /// **'DNS для безопасности: блокирует вирусы, майнеры и сайты-обманки.'**
   String get dnsDescCleanBrowsingSecurity;
 
   /// No description provided for @dnsDescDns4EuProtective.
   ///
   /// In ru, this message translates to:
-  /// **'Европейский резолвер с киберзащитой на основе сертификационной базы ЕС.'**
+  /// **'Европейский DNS с защитой от киберугроз.'**
   String get dnsDescDns4EuProtective;
 
   /// No description provided for @dnsDescYandexSafe.
   ///
   /// In ru, this message translates to:
-  /// **'Оперативный DNS для СНГ/РФ с защитой от фишинга и опасных поддельных сайтов.'**
+  /// **'Быстрый DNS для России и СНГ. Защищает от обманок и поддельных сайтов.'**
   String get dnsDescYandexSafe;
 
   /// No description provided for @dnsDescAdguardFamily.
   ///
   /// In ru, this message translates to:
-  /// **'Блокирует рекламу, сайты 18+ и включает безопасный поиск (SafeSearch) для детей.'**
+  /// **'Убирает рекламу и сайты 18+, включает безопасный поиск для детей.'**
   String get dnsDescAdguardFamily;
 
   /// No description provided for @dnsDescCloudflareFamily.
   ///
   /// In ru, this message translates to:
-  /// **'1.1.1.3: блокирует вредоносные ресурсы и контент для взрослых на уровне сети.'**
+  /// **'Блокирует опасные сайты и контент для взрослых.'**
   String get dnsDescCloudflareFamily;
 
   /// No description provided for @dnsDescCleanBrowsingFamily.
   ///
   /// In ru, this message translates to:
-  /// **'Жёсткий семейный фильтр: закрывает сайты 18+, обходные прокси и включает SafeSearch.'**
+  /// **'Строгий семейный фильтр: закрывает сайты 18+ и обходные прокси, включает безопасный поиск.'**
   String get dnsDescCleanBrowsingFamily;
 
   /// No description provided for @dnsDescCleanBrowsingAdult.
   ///
   /// In ru, this message translates to:
-  /// **'Блокирует сайты для взрослых и угрозы безопасности без лишних ограничений.'**
+  /// **'Закрывает сайты для взрослых и защищает от опасных сайтов.'**
   String get dnsDescCleanBrowsingAdult;
 
   /// No description provided for @dnsDescControlDFamily.
   ///
   /// In ru, this message translates to:
-  /// **'Комплексный фильтр Control D: антивирус, блокировка рекламы и контента 18+.'**
+  /// **'Убирает рекламу, вирусы и сайты 18+.'**
   String get dnsDescControlDFamily;
 
   /// No description provided for @dnsDescOpenDnsFamily.
   ///
   /// In ru, this message translates to:
-  /// **'Преднастроенный Cisco FamilyShield с фильтрацией сайтов 18+ и фишинга.'**
+  /// **'Семейный DNS от Cisco: закрывает сайты 18+ и сайты-обманки.'**
   String get dnsDescOpenDnsFamily;
 
   /// No description provided for @dnsDescYandexFamily.
   ///
   /// In ru, this message translates to:
-  /// **'Фильтрация рекламы для взрослых, угроз и включение безопасного поиска.'**
+  /// **'Убирает рекламу и сайты для взрослых, включает безопасный поиск.'**
   String get dnsDescYandexFamily;
 
   /// No description provided for @dnsDescDigitaleGesellschaft.
   ///
   /// In ru, this message translates to:
-  /// **'Некоммерческая швейцарская ассоциация цифровых прав: строгий No-Logs и без цензуры.'**
+  /// **'Швейцарская некоммерческая организация: не хранит историю и ничего не блокирует.'**
   String get dnsDescDigitaleGesellschaft;
 
   /// No description provided for @dnsDescAppliedPrivacy.
   ///
   /// In ru, this message translates to:
-  /// **'Австрийский независимый DoH-резолвер без фильтрации и сбора метаданных.'**
+  /// **'Австрийский независимый DNS. Не фильтрует и не собирает данные.'**
   String get dnsDescAppliedPrivacy;
 
   /// No description provided for @dnsDescUncensoredDns.
   ///
   /// In ru, this message translates to:
-  /// **'Старейший датский публичный DNS без цензуры и логирования обращений.'**
+  /// **'Старейший датский DNS. Без цензуры и без истории запросов.'**
   String get dnsDescUncensoredDns;
 
   /// No description provided for @dnsDescDnsSb.
   ///
   /// In ru, this message translates to:
-  /// **'Независимый privacy-проект: чистый DoH без журналов и вмешательства.'**
+  /// **'Независимый проект: чистый DNS без истории и вмешательства.'**
   String get dnsDescDnsSb;
 
   /// No description provided for @dnsDescLibreDnsStandard.
   ///
   /// In ru, this message translates to:
-  /// **'Европейский общественный DNS с акцентом на свободу сети и приватность.'**
+  /// **'Европейский общественный DNS. Свобода сети и приватность.'**
   String get dnsDescLibreDnsStandard;
 
   /// No description provided for @dnsDescYandexBasic.
   ///
   /// In ru, this message translates to:
-  /// **'Быстрый региональный DNS без фильтрации с минимальным пингом в РФ и СНГ.'**
+  /// **'Быстрый DNS для России и СНГ. Ничего не фильтрует.'**
   String get dnsDescYandexBasic;
 
   /// No description provided for @dnsDescComssOne.
   ///
   /// In ru, this message translates to:
-  /// **'Региональный DNS-сервис с фильтрацией рекламы и угроз для стабильной работы сервисов.'**
+  /// **'Региональный DNS. Убирает рекламу и угрозы, чтобы сервисы работали стабильно.'**
   String get dnsDescComssOne;
 
   /// No description provided for @dnsDescNextDns.
   ///
   /// In ru, this message translates to:
-  /// **'Персональный облачный брандмауэр: подключите собственный ID профиля со своими чёрными списками.'**
+  /// **'Личный DNS в облаке: вставьте свой ID из my.nextdns.io и настройте свои списки.'**
   String get dnsDescNextDns;
 
   /// No description provided for @dnsDescCustom.
   ///
   /// In ru, this message translates to:
-  /// **'Укажите любой собственный DoH, DoT, DoQ сервер или прямой IP-адрес резолвера.'**
+  /// **'Свой сервер: адрес защищённого DNS (DoH, DoT, DoQ) или IP.'**
   String get dnsDescCustom;
 
   /// No description provided for @commonClose.
@@ -4463,25 +4505,25 @@ abstract class AppLocalizations {
   /// No description provided for @settingsIpv6Title.
   ///
   /// In ru, this message translates to:
-  /// **'Поддержка IPv6'**
+  /// **'Новые адреса (IPv6)'**
   String get settingsIpv6Title;
 
   /// No description provided for @settingsIpv6SubtitleSimple.
   ///
   /// In ru, this message translates to:
-  /// **'Выключено от утечек. Включайте, если сайт требует IPv6'**
+  /// **'Обычно не нужен. Включайте, только если сайт не открывается'**
   String get settingsIpv6SubtitleSimple;
 
   /// No description provided for @settingsIpv6SubtitleAdvanced.
   ///
   /// In ru, this message translates to:
-  /// **'Выкл — только IPv4 · Вкл — через защищённый IPv6-туннель'**
+  /// **'Выкл — обычные адреса (IPv4) · Вкл — IPv6 тоже через VPN'**
   String get settingsIpv6SubtitleAdvanced;
 
   /// No description provided for @settingsIpv6LockedStrict.
   ///
   /// In ru, this message translates to:
-  /// **'Отключено строгой изоляцией (защита от утечек)'**
+  /// **'Выключено полной защитой — так нет утечек'**
   String get settingsIpv6LockedStrict;
 
   /// No description provided for @settingsAutoConnectTitle.
@@ -4667,19 +4709,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsStrictIsolationTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Строгая изоляция'**
+  /// **'Полная защита'**
   String get settingsStrictIsolationTitle;
 
   /// No description provided for @settingsStrictIsolationSubtitleSimple.
   ///
   /// In ru, this message translates to:
-  /// **'Весь трафик только через VPN — без исключений и скрытых утечек'**
+  /// **'Весь интернет — только через VPN. Без исключений и утечек'**
   String get settingsStrictIsolationSubtitleSimple;
 
   /// No description provided for @settingsStrictIsolationSubtitleAdvanced.
   ///
   /// In ru, this message translates to:
-  /// **'Режим Global без исключений и IPv6, блок WebRTC/STUN и смены сервера'**
+  /// **'Весь интернет через VPN, без исключений. Утечки через IPv6 и браузер закрыты'**
   String get settingsStrictIsolationSubtitleAdvanced;
 
   /// No description provided for @strictIsolationStatusActive.
@@ -4697,7 +4739,7 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationToggleTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Строгая изоляция'**
+  /// **'Полная защита'**
   String get strictIsolationToggleTitle;
 
   /// No description provided for @strictIsolationToggleHint.
@@ -4715,7 +4757,7 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationBlockLanHint.
   ///
   /// In ru, this message translates to:
-  /// **'Скрыть роутер, принтеры и устройства в Wi-Fi'**
+  /// **'Роутер, принтеры и другие устройства в Wi-Fi станут не видны'**
   String get strictIsolationBlockLanHint;
 
   /// No description provided for @strictIsolationPinIpTitle.
@@ -4727,7 +4769,7 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationPinIpHint.
   ///
   /// In ru, this message translates to:
-  /// **'Остановит интернет, если выходной IP или страна сменятся'**
+  /// **'Остановит интернет, если сайты увидят другой адрес или страну'**
   String get strictIsolationPinIpHint;
 
   /// No description provided for @strictIsolationStatusOffTitle.
@@ -4739,31 +4781,31 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationStatusOffHint.
   ///
   /// In ru, this message translates to:
-  /// **'Работают ваши правила маршрутизации и домашняя сеть'**
+  /// **'Домашняя сеть и ваши правила работают как обычно'**
   String get strictIsolationStatusOffHint;
 
   /// No description provided for @protectionStatusKillSwitchTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Kill Switch включён'**
+  /// **'Блокировка сети включена'**
   String get protectionStatusKillSwitchTitle;
 
   /// No description provided for @protectionStatusKillSwitchHint.
   ///
   /// In ru, this message translates to:
-  /// **'Если VPN упадёт, интернет будет сразу остановлен'**
+  /// **'Если VPN упадёт, интернет сразу остановится'**
   String get protectionStatusKillSwitchHint;
 
   /// No description provided for @protectionStatusKillSwitchHoldTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Сеть заблокирована Kill Switch'**
+  /// **'Интернет остановлен для защиты'**
   String get protectionStatusKillSwitchHoldTitle;
 
   /// No description provided for @protectionStatusKillSwitchHoldHint.
   ///
   /// In ru, this message translates to:
-  /// **'Переподключитесь к серверу или отключите защиту ниже'**
+  /// **'VPN оборвался. Переподключитесь к серверу или отключите защиту ниже'**
   String get protectionStatusKillSwitchHoldHint;
 
   /// No description provided for @protectionSummaryNormal.
@@ -4775,14 +4817,8 @@ abstract class AppLocalizations {
   /// No description provided for @protectionSummaryStrict.
   ///
   /// In ru, this message translates to:
-  /// **'Строгая изоляция'**
+  /// **'Полная защита'**
   String get protectionSummaryStrict;
-
-  /// No description provided for @protectionSummaryKillSwitch.
-  ///
-  /// In ru, this message translates to:
-  /// **'Kill Switch'**
-  String get protectionSummaryKillSwitch;
 
   /// No description provided for @protectionSummaryIpv6Off.
   ///
@@ -4877,19 +4913,19 @@ abstract class AppLocalizations {
   /// No description provided for @routingBypassLanStrictHint.
   ///
   /// In ru, this message translates to:
-  /// **'Управляется в разделе «Строгая изоляция»'**
+  /// **'Управляется в разделе «Полная защита»'**
   String get routingBypassLanStrictHint;
 
   /// No description provided for @strictIsolationStatusWaitingTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Строгая изоляция готова'**
+  /// **'Полная защита готова'**
   String get strictIsolationStatusWaitingTitle;
 
   /// No description provided for @strictIsolationStatusWaitingHint.
   ///
   /// In ru, this message translates to:
-  /// **'Подключитесь к VPN — строгая защита включится сама'**
+  /// **'Подключитесь к VPN — защита включится сама'**
   String get strictIsolationStatusWaitingHint;
 
   /// No description provided for @strictIsolationStatusCheckingTitle.
@@ -4907,7 +4943,7 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationStatusOkTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Строгая изоляция активна'**
+  /// **'Полная защита включена'**
   String get strictIsolationStatusOkTitle;
 
   /// No description provided for @strictIsolationStatusOkHint.
@@ -4919,7 +4955,7 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationStatusWarnTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Защита работает · заметки по маскировке'**
+  /// **'Защита работает, но есть замечания'**
   String get strictIsolationStatusWarnTitle;
 
   /// No description provided for @strictIsolationStatusWarnDeviceHint.
@@ -4931,19 +4967,19 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationStatusWarnDatacenterHint.
   ///
   /// In ru, this message translates to:
-  /// **'Сервер в дата-центре — сайты могут чаще проверять вход'**
+  /// **'Этот сервер стоит в дата-центре — сайты могут чаще просить подтвердить вход'**
   String get strictIsolationStatusWarnDatacenterHint;
 
   /// No description provided for @strictIsolationStatusUnverifiedTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Строгая изоляция активна'**
+  /// **'Полная защита включена'**
   String get strictIsolationStatusUnverifiedTitle;
 
   /// No description provided for @strictIsolationStatusUnverifiedHint.
   ///
   /// In ru, this message translates to:
-  /// **'Нажмите, чтобы проверить выходной адрес'**
+  /// **'Нажмите, чтобы проверить ваш адрес в интернете'**
   String get strictIsolationStatusUnverifiedHint;
 
   /// No description provided for @strictIsolationStatusMismatchTitle.
@@ -4973,7 +5009,7 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationMismatchTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Выходной адрес изменился'**
+  /// **'Ваш адрес в интернете изменился'**
   String get strictIsolationMismatchTitle;
 
   /// No description provided for @strictIsolationDismissBanner.
@@ -4985,13 +5021,13 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationMismatchSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Было: {prev}, стало: {next}. Строгая изоляция удерживает трафик до подтверждения.'**
+  /// **'Было: {prev}, стало: {next}. Полная защита держит интернет на паузе, пока вы не подтвердите новый адрес.'**
   String strictIsolationMismatchSubtitle(String prev, String next);
 
   /// No description provided for @strictIsolationMismatchDisconnectedSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Было: {prev}, стало: {next}. Туннель остановлен из-за смены выхода — подтвердите новый адрес.'**
+  /// **'Было: {prev}, стало: {next}. Адрес изменился, поэтому VPN остановлен — подтвердите новый адрес.'**
   String strictIsolationMismatchDisconnectedSubtitle(String prev, String next);
 
   /// No description provided for @strictIsolationConfirmNewExit.

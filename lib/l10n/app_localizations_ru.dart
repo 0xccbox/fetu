@@ -389,7 +389,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsGroupProtection => 'Защита и приватность';
 
   @override
-  String get settingsGroupProtectionHint => 'Kill Switch, изоляция, IPv6';
+  String get settingsGroupProtectionHint =>
+      'Блокировка сети, полная защита, IPv6';
 
   @override
   String get settingsGroupRouting => 'Маршруты';
@@ -1410,7 +1411,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get routingStrictNote =>
-      'Строгая изоляция включена: весь трафик идёт через VPN независимо от режима.';
+      'Включена полная защита: весь интернет идёт через VPN при любом режиме.';
 
   @override
   String get routingModeGlobalTitle => 'Всё через VPN';
@@ -1607,7 +1608,26 @@ class AppLocalizationsRu extends AppLocalizations {
   String get networkRoamingTitle => 'Сети и роуминг';
 
   @override
-  String get networkRoamingSubtitle => 'Смена Wi-Fi и мобильной сети';
+  String get networkRoamingSubtitle => 'Умная смена сети и доверенные Wi-Fi';
+
+  @override
+  String get networkRoamingAutoNote =>
+      'Выбор сети, канала и MTU Fetu делает сам';
+
+  @override
+  String get networkKindShortWifi => 'Wi-Fi';
+
+  @override
+  String get networkKindShortCellular => 'Мобильная';
+
+  @override
+  String get networkKindShortEthernet => 'Кабель';
+
+  @override
+  String get networkKindShortOther => 'Сеть';
+
+  @override
+  String get networkKindShortNone => 'Нет сети';
 
   @override
   String get settingsBackgroundProtectionTitle => 'Фоновая работа';
@@ -1945,22 +1965,22 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get connectionErrorKillSwitchActive =>
-      'Kill Switch заблокировал выход в сеть для защиты от утечки IP';
+      'Интернет остановлен для защиты: VPN оборвался, чтобы ваш IP не утёк';
 
   @override
   String get connectionErrorKillSwitchUnavailable =>
-      'Fetu не смог подтвердить блокировку трафика. Переподключитесь или проверьте системные настройки VPN.';
+      'Не получилось включить блокировку сети. Переподключитесь или проверьте настройки VPN в системе.';
 
   @override
   String get connectionErrorChannelsExhausted =>
       'Все каналы сервера перестали отвечать. Переподключитесь или выберите другой сервер.';
 
   @override
-  String get killSwitchBannerTitle => 'Сеть заблокирована Kill Switch';
+  String get killSwitchBannerTitle => 'Интернет остановлен для защиты';
 
   @override
   String get killSwitchBannerSubtitle =>
-      'Интернет отключён после сбоя VPN, чтобы не утёк реальный IP. Переподключитесь или отключите защиту.';
+      'VPN неожиданно оборвался, поэтому интернет выключен — ваш настоящий IP не утечёт. Переподключитесь или отключите защиту.';
 
   @override
   String get killSwitchBannerUnlockAction => 'Отключиться и открыть сеть';
@@ -1969,20 +1989,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsKillSwitchTitle => 'Kill Switch';
 
   @override
+  String get settingsKillSwitchTitleSimple => 'Защита от утечек';
+
+  @override
   String get settingsKillSwitchSubtitleSimple =>
       'Перекроет интернет, если VPN внезапно упадёт';
 
   @override
   String get settingsKillSwitchSubtitleAdvanced =>
-      'Блокирует трафик вне туннеля при сбое ядра или обрыве';
+      'Если VPN оборвётся, интернет сразу остановится — данные не утекут';
 
   @override
   String get settingsKillSwitchNeedsService =>
-      'Нужна системная служба (переустановите Fetu «Для всех пользователей»)';
+      'Нужна установка «Для всех пользователей» — запустите установщик Fetu ещё раз';
 
   @override
   String get settingsKillSwitchServiceUnavailable =>
-      'Системная служба VPN не отвечает — перезапустите её в службах Windows';
+      'Служба Fetu не отвечает. Перезапустите программу или компьютер';
 
   @override
   String get settingsKillSwitchUnsupportedPlatform =>
@@ -1990,7 +2013,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsKillSwitchForcedHint =>
-      'Включено автоматически строгой изоляцией';
+      'Включено автоматически полной защитой';
 
   @override
   String get settingsKillSwitchToggleTitle => 'Блокировка сети без VPN';
@@ -2011,7 +2034,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось изменить блокировку. Попробуйте ещё раз.';
 
   @override
-  String get settingsKillSwitchSystemTitle => 'Системная блокировка Android';
+  String get settingsKillSwitchSystemTitle => 'Системная защита Android';
 
   @override
   String get settingsKillSwitchSystemShortLocked => 'Вкл';
@@ -2024,15 +2047,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSystemHintLocked =>
-      'Включена: Android не выпускает трафик без VPN, даже если приложение закрыто. Fetu сам восстановит туннель, когда сможет.';
+      'Включена: Android не пустит в интернет без VPN, даже если Fetu закрыт. Fetu сам восстановит подключение, когда сможет.';
 
   @override
   String get settingsKillSwitchSystemHintAlwaysOn =>
-      'Частично: система перезапустит Fetu, но без «Блокировки подключений без VPN» трафик при сбое может пойти мимо туннеля. Включите её в настройках Android.';
+      'Включена частично: Android перезапустит Fetu, но без «Блокировки подключений без VPN» интернет может пройти мимо. Включите её в настройках Android.';
 
   @override
   String get settingsKillSwitchSystemHintOff =>
-      'Выключена: защита работает, только пока приложение запущено. Включите «Постоянный VPN» и «Блокировку подключений без VPN» в настройках Android.';
+      'Выключена: защита работает, только пока Fetu запущен. Включите «Постоянный VPN» и «Блокировку подключений без VPN» в настройках Android.';
 
   @override
   String get settingsKillSwitchSystemAppBypassTitle => 'Приложения напрямую';
@@ -2095,51 +2118,51 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dnsSheetSubtitle =>
-      'Зашифрованный DoH-туннель с автоматическим резервным сервером';
+      'Защищает адреса сайтов от провайдера и чужих Wi-Fi';
 
   @override
   String get dnsActiveCardLabel => 'Сейчас работает';
 
   @override
   String dnsFallbackSummary(String name) {
-    return 'Резерв: $name';
+    return 'Запасной: $name';
   }
 
   @override
-  String get dnsSourceSubscription => 'Источник: активная подписка';
+  String get dnsSourceSubscription => 'Работает DNS из подписки';
 
   @override
-  String get dnsSourceUser => 'Источник: ваш выбор';
+  String get dnsSourceUser => 'Ваш выбор';
 
   @override
-  String get dnsSourceCustom => 'Источник: ваш адрес';
+  String get dnsSourceCustom => 'Ваш адрес';
 
   @override
   String dnsSubscriptionPresentOverridden(String name) {
-    return 'Подписка передала свой DNS ($name), но сейчас принудительно действует ваш выбор.';
+    return 'В подписке есть свой DNS ($name), но сейчас используется ваш выбор.';
   }
 
   @override
   String dnsSubscriptionPresentActive(String name) {
-    return 'Работает DNS от активной подписки ($name). При желании переключите режим выше на «Мой выбор».';
+    return 'Сейчас используется DNS из подписки ($name). Переключите режим выше, чтобы выбрать свой.';
   }
 
   @override
-  String get dnsConflictTitle => 'Приоритет с DNS из подписок';
+  String get dnsConflictTitle => 'Чей DNS главнее';
 
   @override
-  String get dnsConflictAlwaysUser => 'Всегда мой DNS';
+  String get dnsConflictAlwaysUser => 'Мой выбор';
 
   @override
   String get dnsConflictAlwaysUserHint =>
-      'Перекрывает DNS любой подписки, чтобы провайдер не подменил ваш выбор незаметно';
+      'Всегда используется сервер, выбранный ниже';
 
   @override
-  String get dnsConflictSubscriptionFirst => 'От подписки (если есть)';
+  String get dnsConflictSubscriptionFirst => 'Из подписки';
 
   @override
   String get dnsConflictSubscriptionFirstHint =>
-      'Берёт DNS подписки (для SmartDNS или локальных ресурсов сервиса), иначе работает ваш выбор';
+      'Если подписка даёт свой DNS — используется он, иначе выбранный ниже';
 
   @override
   String get dnsCategoryAll => 'Все';
@@ -2178,20 +2201,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get dnsBadgeFast => 'Быстрый';
 
   @override
-  String get dnsBadgeDnssec => 'DNSSEC';
+  String get dnsBadgeDnssec => 'Защита от подмены';
 
   @override
   String get dnsBadgeCensorFree => 'Без цензуры';
 
   @override
-  String get dnsFallbackSectionTitle => 'Резервный DNS (при сбое основного)';
+  String get dnsFallbackSectionTitle => 'Запасной DNS';
 
   @override
-  String get dnsFallbackAutoOption => 'Авто (независимый провайдер)';
+  String get dnsFallbackAutoOption => 'Авто (другой провайдер)';
 
   @override
   String get dnsFallbackAutoHint =>
-      'Подбирает запасной DoH от другого провайдера — защита от падения или блокировки основного';
+      'Если основной сервер перестанет отвечать, Fetu сам переключится на запасной';
 
   @override
   String get dnsNextDnsIdLabel => 'ID профиля NextDNS';
@@ -2246,7 +2269,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get dnsVariantSecured => 'Защищённый';
 
   @override
-  String get dnsVariantEcs => 'Быстрый (с ECS)';
+  String get dnsVariantEcs => 'Быстрый рядом с вами';
 
   @override
   String get dnsVariantHome => 'Домашний';
@@ -2268,143 +2291,142 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dnsDescCloudflareStandard =>
-      'Один из самых быстрых публичных DNS в мире без какой-либо блокировки доменов.';
+      'Один из самых быстрых DNS в мире. Ничего не блокирует.';
 
   @override
   String get dnsDescAdguardUnfiltered =>
-      'Шифрованный DNS от AdGuard без блокировки рекламы и фильтрации контента.';
+      'DNS от AdGuard без блокировки рекламы. Просто быстрый и защищённый.';
 
   @override
   String get dnsDescGoogleDns =>
-      'Высоконагруженный публичный резолвер Google с проверкой DNSSEC.';
+      'Быстрый DNS от Google. Проверяет, что адреса сайтов не подменены.';
 
   @override
   String get dnsDescQuad9Unsecured =>
-      'Швейцарский некоммерческий DNS без блокировки доменов и без журналов запросов.';
+      'Швейцарский некоммерческий DNS. Ничего не блокирует и не хранит историю.';
 
   @override
   String get dnsDescControlDP0 =>
-      'Чистый бесплатный резолвер от Control D (Windscribe) без фильтрации и логов.';
+      'Бесплатный DNS от Control D (Windscribe). Без фильтров и истории.';
 
   @override
   String get dnsDescDns4EuUnfiltered =>
-      'Официальный европейский суверенный DNS без модификации ответов.';
+      'Европейский независимый DNS. Отвечает как есть, ничего не меняет.';
 
   @override
   String get dnsDescAdguardDefault =>
-      'Блокирует рекламу, аналитику, трекеры и известные фишинговые сайты во всех приложениях.';
+      'Убирает рекламу, счётчики слежки и сайты-обманки во всех приложениях.';
 
   @override
   String get dnsDescControlDP2 =>
-      'Режет рекламу, трекеры слежки и вредоносные домены без регистрации.';
+      'Убирает рекламу, слежку и опасные сайты. Без регистрации.';
 
   @override
   String get dnsDescLibreDnsNoads =>
-      'Независимый open-source резолвер в Европе, фильтрующий рекламу и трекеры.';
+      'Независимый открытый DNS из Европы. Убирает рекламу и слежку.';
 
   @override
   String get dnsDescDns4EuNoads =>
-      'Европейский DNS с защитой от вредоносных сайтов и блокировкой рекламы.';
+      'Европейский DNS. Защищает от опасных сайтов и убирает рекламу.';
 
   @override
   String get dnsDescRethinkDns =>
-      'Приватный DNS-фильтр с открытым исходным кодом и минимальной задержкой.';
+      'Приватный DNS с открытым кодом. Убирает лишнее и отвечает быстро.';
 
   @override
   String get dnsDescQuad9Secured =>
-      'Рекомендуемый швейцарский DNS: блокирует вредоносные сайты и фишинг с DNSSEC, без логов.';
+      'Швейцарский DNS, который советуют эксперты: блокирует вирусы и обманки, историю не хранит.';
 
   @override
   String get dnsDescQuad9Ecs =>
-      'То же самое, что Quad9 Secured, но с EDNS Client Subnet для более близких CDN-серверов.';
+      'То же, что Quad9 «Защищённый», но выбирает серверы поближе к вам.';
 
   @override
   String get dnsDescCloudflareSecurity =>
-      '1.1.1.2: сверхбыстрый резолвер с автоматической блокировкой вирусов и фишинга.';
+      'Очень быстрый DNS. Сам блокирует вирусы и сайты-обманки.';
 
   @override
   String get dnsDescControlDP1 =>
-      'Бесплатный DNS от Control D, отсекающий только опасные и заражённые домены.';
+      'Бесплатный DNS от Control D. Закрывает только опасные и заражённые сайты.';
 
   @override
   String get dnsDescOpenDnsHome =>
-      'Крупнейший проверенный временем DNS от Cisco с защитой от фишинга.';
+      'DNS от Cisco, проверенный годами. Защищает от сайтов-обманок.';
 
   @override
   String get dnsDescCleanBrowsingSecurity =>
-      'Специализированный DNS для блокировки вредоносных ресурсов, криптомайнеров и фишинга.';
+      'DNS для безопасности: блокирует вирусы, майнеры и сайты-обманки.';
 
   @override
   String get dnsDescDns4EuProtective =>
-      'Европейский резолвер с киберзащитой на основе сертификационной базы ЕС.';
+      'Европейский DNS с защитой от киберугроз.';
 
   @override
   String get dnsDescYandexSafe =>
-      'Оперативный DNS для СНГ/РФ с защитой от фишинга и опасных поддельных сайтов.';
+      'Быстрый DNS для России и СНГ. Защищает от обманок и поддельных сайтов.';
 
   @override
   String get dnsDescAdguardFamily =>
-      'Блокирует рекламу, сайты 18+ и включает безопасный поиск (SafeSearch) для детей.';
+      'Убирает рекламу и сайты 18+, включает безопасный поиск для детей.';
 
   @override
   String get dnsDescCloudflareFamily =>
-      '1.1.1.3: блокирует вредоносные ресурсы и контент для взрослых на уровне сети.';
+      'Блокирует опасные сайты и контент для взрослых.';
 
   @override
   String get dnsDescCleanBrowsingFamily =>
-      'Жёсткий семейный фильтр: закрывает сайты 18+, обходные прокси и включает SafeSearch.';
+      'Строгий семейный фильтр: закрывает сайты 18+ и обходные прокси, включает безопасный поиск.';
 
   @override
   String get dnsDescCleanBrowsingAdult =>
-      'Блокирует сайты для взрослых и угрозы безопасности без лишних ограничений.';
+      'Закрывает сайты для взрослых и защищает от опасных сайтов.';
 
   @override
-  String get dnsDescControlDFamily =>
-      'Комплексный фильтр Control D: антивирус, блокировка рекламы и контента 18+.';
+  String get dnsDescControlDFamily => 'Убирает рекламу, вирусы и сайты 18+.';
 
   @override
   String get dnsDescOpenDnsFamily =>
-      'Преднастроенный Cisco FamilyShield с фильтрацией сайтов 18+ и фишинга.';
+      'Семейный DNS от Cisco: закрывает сайты 18+ и сайты-обманки.';
 
   @override
   String get dnsDescYandexFamily =>
-      'Фильтрация рекламы для взрослых, угроз и включение безопасного поиска.';
+      'Убирает рекламу и сайты для взрослых, включает безопасный поиск.';
 
   @override
   String get dnsDescDigitaleGesellschaft =>
-      'Некоммерческая швейцарская ассоциация цифровых прав: строгий No-Logs и без цензуры.';
+      'Швейцарская некоммерческая организация: не хранит историю и ничего не блокирует.';
 
   @override
   String get dnsDescAppliedPrivacy =>
-      'Австрийский независимый DoH-резолвер без фильтрации и сбора метаданных.';
+      'Австрийский независимый DNS. Не фильтрует и не собирает данные.';
 
   @override
   String get dnsDescUncensoredDns =>
-      'Старейший датский публичный DNS без цензуры и логирования обращений.';
+      'Старейший датский DNS. Без цензуры и без истории запросов.';
 
   @override
   String get dnsDescDnsSb =>
-      'Независимый privacy-проект: чистый DoH без журналов и вмешательства.';
+      'Независимый проект: чистый DNS без истории и вмешательства.';
 
   @override
   String get dnsDescLibreDnsStandard =>
-      'Европейский общественный DNS с акцентом на свободу сети и приватность.';
+      'Европейский общественный DNS. Свобода сети и приватность.';
 
   @override
   String get dnsDescYandexBasic =>
-      'Быстрый региональный DNS без фильтрации с минимальным пингом в РФ и СНГ.';
+      'Быстрый DNS для России и СНГ. Ничего не фильтрует.';
 
   @override
   String get dnsDescComssOne =>
-      'Региональный DNS-сервис с фильтрацией рекламы и угроз для стабильной работы сервисов.';
+      'Региональный DNS. Убирает рекламу и угрозы, чтобы сервисы работали стабильно.';
 
   @override
   String get dnsDescNextDns =>
-      'Персональный облачный брандмауэр: подключите собственный ID профиля со своими чёрными списками.';
+      'Личный DNS в облаке: вставьте свой ID из my.nextdns.io и настройте свои списки.';
 
   @override
   String get dnsDescCustom =>
-      'Укажите любой собственный DoH, DoT, DoQ сервер или прямой IP-адрес резолвера.';
+      'Свой сервер: адрес защищённого DNS (DoH, DoT, DoQ) или IP.';
 
   @override
   String get commonClose => 'Закрыть';
@@ -2539,19 +2561,19 @@ class AppLocalizationsRu extends AppLocalizations {
       'Роутер и принтер — напрямую, без VPN';
 
   @override
-  String get settingsIpv6Title => 'Поддержка IPv6';
+  String get settingsIpv6Title => 'Новые адреса (IPv6)';
 
   @override
   String get settingsIpv6SubtitleSimple =>
-      'Выключено от утечек. Включайте, если сайт требует IPv6';
+      'Обычно не нужен. Включайте, только если сайт не открывается';
 
   @override
   String get settingsIpv6SubtitleAdvanced =>
-      'Выкл — только IPv4 · Вкл — через защищённый IPv6-туннель';
+      'Выкл — обычные адреса (IPv4) · Вкл — IPv6 тоже через VPN';
 
   @override
   String get settingsIpv6LockedStrict =>
-      'Отключено строгой изоляцией (защита от утечек)';
+      'Выключено полной защитой — так нет утечек';
 
   @override
   String get settingsAutoConnectTitle => 'Автоподключение';
@@ -2654,15 +2676,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get strictIsolationTooltip => 'Защита и приватность';
 
   @override
-  String get settingsStrictIsolationTitle => 'Строгая изоляция';
+  String get settingsStrictIsolationTitle => 'Полная защита';
 
   @override
   String get settingsStrictIsolationSubtitleSimple =>
-      'Весь трафик только через VPN — без исключений и скрытых утечек';
+      'Весь интернет — только через VPN. Без исключений и утечек';
 
   @override
   String get settingsStrictIsolationSubtitleAdvanced =>
-      'Режим Global без исключений и IPv6, блок WebRTC/STUN и смены сервера';
+      'Весь интернет через VPN, без исключений. Утечки через IPv6 и браузер закрыты';
 
   @override
   String get strictIsolationStatusActive => 'Активна';
@@ -2671,7 +2693,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get strictIsolationStatusOff => 'Выкл';
 
   @override
-  String get strictIsolationToggleTitle => 'Строгая изоляция';
+  String get strictIsolationToggleTitle => 'Полная защита';
 
   @override
   String get strictIsolationToggleHint =>
@@ -2682,45 +2704,42 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get strictIsolationBlockLanHint =>
-      'Скрыть роутер, принтеры и устройства в Wi-Fi';
+      'Роутер, принтеры и другие устройства в Wi-Fi станут не видны';
 
   @override
   String get strictIsolationPinIpTitle => 'Следить за адресом';
 
   @override
   String get strictIsolationPinIpHint =>
-      'Остановит интернет, если выходной IP или страна сменятся';
+      'Остановит интернет, если сайты увидят другой адрес или страну';
 
   @override
   String get strictIsolationStatusOffTitle => 'Обычная защита';
 
   @override
   String get strictIsolationStatusOffHint =>
-      'Работают ваши правила маршрутизации и домашняя сеть';
+      'Домашняя сеть и ваши правила работают как обычно';
 
   @override
-  String get protectionStatusKillSwitchTitle => 'Kill Switch включён';
+  String get protectionStatusKillSwitchTitle => 'Блокировка сети включена';
 
   @override
   String get protectionStatusKillSwitchHint =>
-      'Если VPN упадёт, интернет будет сразу остановлен';
+      'Если VPN упадёт, интернет сразу остановится';
 
   @override
   String get protectionStatusKillSwitchHoldTitle =>
-      'Сеть заблокирована Kill Switch';
+      'Интернет остановлен для защиты';
 
   @override
   String get protectionStatusKillSwitchHoldHint =>
-      'Переподключитесь к серверу или отключите защиту ниже';
+      'VPN оборвался. Переподключитесь к серверу или отключите защиту ниже';
 
   @override
   String get protectionSummaryNormal => 'Обычный режим';
 
   @override
-  String get protectionSummaryStrict => 'Строгая изоляция';
-
-  @override
-  String get protectionSummaryKillSwitch => 'Kill Switch';
+  String get protectionSummaryStrict => 'Полная защита';
 
   @override
   String get protectionSummaryIpv6Off => 'IPv6 выкл';
@@ -2779,14 +2798,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get routingBypassLanStrictHint =>
-      'Управляется в разделе «Строгая изоляция»';
+      'Управляется в разделе «Полная защита»';
 
   @override
-  String get strictIsolationStatusWaitingTitle => 'Строгая изоляция готова';
+  String get strictIsolationStatusWaitingTitle => 'Полная защита готова';
 
   @override
   String get strictIsolationStatusWaitingHint =>
-      'Подключитесь к VPN — строгая защита включится сама';
+      'Подключитесь к VPN — защита включится сама';
 
   @override
   String get strictIsolationStatusCheckingTitle => 'Проверяем защиту…';
@@ -2795,7 +2814,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get strictIsolationStatusCheckingHint => 'Это займёт пару секунд';
 
   @override
-  String get strictIsolationStatusOkTitle => 'Строгая изоляция активна';
+  String get strictIsolationStatusOkTitle => 'Полная защита включена';
 
   @override
   String strictIsolationStatusOkHint(String exit) {
@@ -2804,7 +2823,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get strictIsolationStatusWarnTitle =>
-      'Защита работает · заметки по маскировке';
+      'Защита работает, но есть замечания';
 
   @override
   String get strictIsolationStatusWarnDeviceHint =>
@@ -2812,14 +2831,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get strictIsolationStatusWarnDatacenterHint =>
-      'Сервер в дата-центре — сайты могут чаще проверять вход';
+      'Этот сервер стоит в дата-центре — сайты могут чаще просить подтвердить вход';
 
   @override
-  String get strictIsolationStatusUnverifiedTitle => 'Строгая изоляция активна';
+  String get strictIsolationStatusUnverifiedTitle => 'Полная защита включена';
 
   @override
   String get strictIsolationStatusUnverifiedHint =>
-      'Нажмите, чтобы проверить выходной адрес';
+      'Нажмите, чтобы проверить ваш адрес в интернете';
 
   @override
   String get strictIsolationStatusMismatchTitle => 'Адрес изменился';
@@ -2836,19 +2855,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get strictIsolationVerifyNow => 'Проверить ещё раз';
 
   @override
-  String get strictIsolationMismatchTitle => 'Выходной адрес изменился';
+  String get strictIsolationMismatchTitle => 'Ваш адрес в интернете изменился';
 
   @override
   String get strictIsolationDismissBanner => 'Закрыть уведомление';
 
   @override
   String strictIsolationMismatchSubtitle(String prev, String next) {
-    return 'Было: $prev, стало: $next. Строгая изоляция удерживает трафик до подтверждения.';
+    return 'Было: $prev, стало: $next. Полная защита держит интернет на паузе, пока вы не подтвердите новый адрес.';
   }
 
   @override
   String strictIsolationMismatchDisconnectedSubtitle(String prev, String next) {
-    return 'Было: $prev, стало: $next. Туннель остановлен из-за смены выхода — подтвердите новый адрес.';
+    return 'Было: $prev, стало: $next. Адрес изменился, поэтому VPN остановлен — подтвердите новый адрес.';
   }
 
   @override

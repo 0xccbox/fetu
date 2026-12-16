@@ -199,14 +199,22 @@ void main() {
     await tester.tap(find.byTooltip('Защита и приватность'));
     await tester.pumpAndSettle();
 
-    // В простом режиме при выключенной изоляции лишние подпункты скрыты.
+    // В простом режиме при выключенной изоляции лишние подпункты скрыты,
+    // но набор строк совпадает с группой в настройках (включая IPv6).
     expect(find.text('Обычная защита'), findsOneWidget);
-    expect(find.text('Kill Switch'), findsOneWidget);
-    expect(find.text('Строгая изоляция'), findsOneWidget);
+    expect(find.text('Защита от утечек'), findsOneWidget);
+    expect(find.text('Полная защита'), findsOneWidget);
+    expect(find.text('Новые адреса (IPv6)'), findsOneWidget);
+    expect(
+      find.text(
+        'Обычно не нужен. Включайте, только если сайт не открывается',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Закрыть домашнюю сеть'), findsNothing);
     expect(find.text('Следить за адресом'), findsNothing);
 
-    await tester.tap(find.text('Строгая изоляция'));
+    await tester.tap(find.text('Полная защита'));
     await tester.pumpAndSettle();
     expect(env.settings.strictIsolationEnabled, isTrue);
     expect(find.text('Закрыть домашнюю сеть'), findsOneWidget);
@@ -257,7 +265,7 @@ void main() {
 
     expect(
       find.text(
-        'Нужна системная служба (переустановите Fetu «Для всех пользователей»)',
+        'Нужна установка «Для всех пользователей» — запустите установщик Fetu ещё раз',
       ),
       findsOneWidget,
     );
@@ -295,27 +303,27 @@ void main() {
     await tester.tap(find.text('Защита и приватность'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Строгая изоляция'), findsOneWidget);
-    expect(find.text('Kill Switch'), findsOneWidget);
-    expect(find.text('Поддержка IPv6'), findsOneWidget);
+    expect(find.text('Полная защита'), findsOneWidget);
+    expect(find.text('Защита от утечек'), findsOneWidget);
+    expect(find.text('Новые адреса (IPv6)'), findsOneWidget);
     expect(find.text('Закрыть домашнюю сеть'), findsNothing);
 
-    await tester.tap(find.text('Строгая изоляция'));
+    await tester.tap(find.text('Полная защита'));
     await tester.pumpAndSettle();
 
     expect(env.settings.strictIsolationEnabled, isTrue);
     expect(find.text('Закрыть домашнюю сеть'), findsOneWidget);
     expect(
-      find.text('Включено автоматически строгой изоляцией'),
+      find.text('Включено автоматически полной защитой'),
       findsOneWidget,
     );
     expect(
-      find.text('Отключено строгой изоляцией (защита от утечек)'),
+      find.text('Выключено полной защитой — так нет утечек'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('Строгая изоляция · Kill Switch'),
-      findsOneWidget,
+      find.textContaining('Полная защита'),
+      findsWidgets,
     );
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -350,7 +358,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Не поддерживается на этой системе'), findsOneWidget);
-    await tester.tap(find.text('Kill Switch'));
+    await tester.tap(find.text('Защита от утечек'));
     await tester.pumpAndSettle();
     expect(env.settings.killSwitchEnabled, isFalse);
 
@@ -372,7 +380,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Не поддерживается на этой системе'), findsOneWidget);
-    await tester.tap(find.text('Kill Switch'));
+    await tester.tap(find.text('Защита от утечек'));
     await tester.pumpAndSettle();
     expect(env.settings.killSwitchEnabled, isFalse);
 
@@ -409,7 +417,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Нужна системная служба (переустановите Fetu «Для всех пользователей»)',
+        'Нужна установка «Для всех пользователей» — запустите установщик Fetu ещё раз',
       ),
       findsOneWidget,
     );
@@ -447,7 +455,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Защита и приватность'));
     await tester.pumpAndSettle();
-    expect(find.text('Системная блокировка Android'), findsOneWidget);
+    expect(find.text('Системная защита Android'), findsOneWidget);
 
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
@@ -466,7 +474,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Защита и приватность'));
     await tester.pumpAndSettle();
-    expect(find.text('Системная блокировка Android'), findsOneWidget);
+    expect(find.text('Системная защита Android'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     androidEnv.strict.dispose();
@@ -560,7 +568,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Выходной адрес изменился'), findsOneWidget);
+    expect(find.text('Ваш адрес в интернете изменился'), findsOneWidget);
     expect(find.textContaining('DE (203.0.•.10)'), findsOneWidget);
     expect(find.textContaining('NL (198.51.•.55)'), findsOneWidget);
     expect(find.text('Подтвердить новый адрес'), findsOneWidget);
@@ -570,7 +578,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(strict.ipMismatch, isNull);
-    expect(find.text('Выходной адрес изменился'), findsNothing);
+    expect(find.text('Ваш адрес в интернете изменился'), findsNothing);
     expect(vpn.currentState, vpn_state.ConnectionState.connected);
     expect(strict.pinnedExit?.countryCode, 'NL');
 
@@ -579,7 +587,7 @@ void main() {
     unawaited(strict.verifyExitIp());
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pumpAndSettle();
-    expect(find.text('Выходной адрес изменился'), findsOneWidget);
+    expect(find.text('Ваш адрес в интернете изменился'), findsOneWidget);
 
     await tester.tap(find.text('Отключиться и открыть сеть'));
     await tester.pump(const Duration(milliseconds: 150));
@@ -691,7 +699,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Сеть заблокирована Kill Switch'), findsOneWidget);
+    expect(find.text('Интернет остановлен для защиты'), findsOneWidget);
 
     // 3. Mismatch без системного удержания честно сообщает об остановке туннеля.
     await tester.pumpWidget(

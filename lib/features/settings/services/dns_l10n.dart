@@ -1,5 +1,6 @@
 import '../../../l10n/app_localizations.dart';
 import '../models/dns_settings.dart';
+import 'dns_catalog.dart';
 
 /// Локализация каталога DNS-провайдеров, категорий и бейджей.
 abstract final class DnsL10n {
@@ -83,6 +84,17 @@ abstract final class DnsL10n {
         DnsEffectiveSource.userNextDns => 'NextDNS', // l10n:ignore: бренд
         DnsEffectiveSource.userPreset => resolved.activePreset.providerBrand,
       };
+
+  /// Понятное имя DNS-сервера для UI: бренд провайдера вместо сырого хоста.
+  static String endpointName(AppLocalizations l10n, DnsEndpoint endpoint) {
+    final host = endpoint.displayHost.toLowerCase();
+    for (final preset in DnsCatalog.presets) {
+      if (preset.primary.displayHost.toLowerCase() == host) {
+        return preset.providerBrand;
+      }
+    }
+    return endpoint.displayHost;
+  }
 
   /// Человеческое объяснение конкретного пресета из каталога AdGuard KB.
   static String presetDescription(AppLocalizations l10n, String presetId) =>

@@ -390,7 +390,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGroupProtection => 'Protection & privacy';
 
   @override
-  String get settingsGroupProtectionHint => 'Kill Switch, isolation, IPv6';
+  String get settingsGroupProtectionHint =>
+      'Network lock, full protection, IPv6';
 
   @override
   String get settingsGroupRouting => 'Routes';
@@ -1410,7 +1411,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routingStrictNote =>
-      'Strict isolation is on: all traffic goes through VPN regardless of the mode.';
+      'Full protection is on: all internet goes through the VPN in any mode.';
 
   @override
   String get routingModeGlobalTitle => 'Everything via VPN';
@@ -1606,7 +1607,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get networkRoamingTitle => 'Networks & roaming';
 
   @override
-  String get networkRoamingSubtitle => 'Switching between Wi-Fi and mobile';
+  String get networkRoamingSubtitle => 'Smart switching and trusted Wi-Fi';
+
+  @override
+  String get networkRoamingAutoNote =>
+      'Fetu picks the network, channel and MTU on its own';
+
+  @override
+  String get networkKindShortWifi => 'Wi-Fi';
+
+  @override
+  String get networkKindShortCellular => 'Mobile';
+
+  @override
+  String get networkKindShortEthernet => 'Ethernet';
+
+  @override
+  String get networkKindShortOther => 'Network';
+
+  @override
+  String get networkKindShortNone => 'Offline';
 
   @override
   String get settingsBackgroundProtectionTitle => 'Background work';
@@ -1939,22 +1959,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionErrorKillSwitchActive =>
-      'Kill Switch blocked network access to prevent IP leaks';
+      'Internet stopped for your safety: the VPN dropped, so your IP won\'t leak';
 
   @override
   String get connectionErrorKillSwitchUnavailable =>
-      'Fetu could not confirm that traffic is blocked. Reconnect or check your system VPN settings.';
+      'Could not turn on network blocking. Reconnect or check the system VPN settings.';
 
   @override
   String get connectionErrorChannelsExhausted =>
       'All channels of this server stopped responding. Reconnect or pick another server.';
 
   @override
-  String get killSwitchBannerTitle => 'Network locked by Kill Switch';
+  String get killSwitchBannerTitle => 'Internet stopped for your safety';
 
   @override
   String get killSwitchBannerSubtitle =>
-      'Internet is cut after a VPN failure so your real IP never leaks. Reconnect or turn protection off.';
+      'The VPN dropped unexpectedly, so internet is off — your real IP won\'t leak. Reconnect or turn protection off.';
 
   @override
   String get killSwitchBannerUnlockAction => 'Disconnect & unlock network';
@@ -1963,20 +1983,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsKillSwitchTitle => 'Kill Switch';
 
   @override
+  String get settingsKillSwitchTitleSimple => 'Leak protection';
+
+  @override
   String get settingsKillSwitchSubtitleSimple =>
       'Blocks internet if the VPN drops unexpectedly';
 
   @override
   String get settingsKillSwitchSubtitleAdvanced =>
-      'Blocks non-tunnel traffic if the core fails or drops';
+      'If the VPN drops, internet stops at once — nothing leaks';
 
   @override
   String get settingsKillSwitchNeedsService =>
-      'Needs system service (reinstall Fetu “For all users”)';
+      'Needs the “For all users” install — run the Fetu installer again';
 
   @override
   String get settingsKillSwitchServiceUnavailable =>
-      'VPN system service is not responding — restart it in Windows Services';
+      'Fetu service is not responding. Restart the app or the computer';
 
   @override
   String get settingsKillSwitchUnsupportedPlatform =>
@@ -1984,7 +2007,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKillSwitchForcedHint =>
-      'Enabled automatically by Strict Isolation';
+      'Enabled automatically by Full protection';
 
   @override
   String get settingsKillSwitchToggleTitle => 'Block network without VPN';
@@ -2005,7 +2028,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not change the network block. Try again.';
 
   @override
-  String get settingsKillSwitchSystemTitle => 'Android system lockdown';
+  String get settingsKillSwitchSystemTitle => 'Android system protection';
 
   @override
   String get settingsKillSwitchSystemShortLocked => 'On';
@@ -2018,15 +2041,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSystemHintLocked =>
-      'On: Android blocks all traffic without VPN, even if the app is killed. Fetu will restore the tunnel as soon as it can.';
+      'On: Android blocks internet without VPN even when Fetu is closed. Fetu will restore the connection as soon as it can.';
 
   @override
   String get settingsKillSwitchSystemHintAlwaysOn =>
-      'Partial: the system restarts Fetu, but without “Block connections without VPN” traffic may bypass the tunnel during a failure. Turn it on in Android settings.';
+      'Partial: Android restarts Fetu, but without “Block connections without VPN” internet may bypass it. Turn it on in Android settings.';
 
   @override
   String get settingsKillSwitchSystemHintOff =>
-      'Off: protection works only while the app is running. Enable “Always-on VPN” and “Block connections without VPN” in Android settings.';
+      'Off: protection works only while Fetu is running. Enable “Always-on VPN” and “Block connections without VPN” in Android settings.';
 
   @override
   String get settingsKillSwitchSystemAppBypassTitle => 'Direct apps';
@@ -2088,7 +2111,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dnsSheetSubtitle =>
-      'Encrypted DoH routing inside VPN with automatic fallback';
+      'Hides the sites you visit from your provider and foreign Wi-Fi';
 
   @override
   String get dnsActiveCardLabel => 'Currently active';
@@ -2099,40 +2122,39 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dnsSourceSubscription => 'Source: active subscription';
+  String get dnsSourceSubscription => 'Using subscription DNS';
 
   @override
-  String get dnsSourceUser => 'Source: your choice';
+  String get dnsSourceUser => 'Your choice';
 
   @override
-  String get dnsSourceCustom => 'Source: custom address';
+  String get dnsSourceCustom => 'Your address';
 
   @override
   String dnsSubscriptionPresentOverridden(String name) {
-    return 'The subscription specifies its own DNS ($name), currently overridden by your choice.';
+    return 'The subscription has its own DNS ($name), but your choice is used now.';
   }
 
   @override
   String dnsSubscriptionPresentActive(String name) {
-    return 'Using DNS provided by the active subscription ($name). Switch above to \"Always my DNS\" to override it.';
+    return 'Using the subscription\'s DNS ($name). Switch the mode above to use your own.';
   }
 
   @override
-  String get dnsConflictTitle => 'Priority with subscription DNS';
+  String get dnsConflictTitle => 'Which DNS wins';
 
   @override
-  String get dnsConflictAlwaysUser => 'Always my DNS';
+  String get dnsConflictAlwaysUser => 'My choice';
 
   @override
-  String get dnsConflictAlwaysUserHint =>
-      'Overrides DNS from any subscription so a provider never quietly replaces your setting';
+  String get dnsConflictAlwaysUserHint => 'Always use the server picked below';
 
   @override
-  String get dnsConflictSubscriptionFirst => 'From subscription (if set)';
+  String get dnsConflictSubscriptionFirst => 'From subscription';
 
   @override
   String get dnsConflictSubscriptionFirstHint =>
-      'Uses the provider\'s DNS when supplied (useful for SmartDNS/internal domains); otherwise uses your pick';
+      'Use the subscription\'s DNS when it has one, otherwise the one picked below';
 
   @override
   String get dnsCategoryAll => 'All';
@@ -2171,20 +2193,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dnsBadgeFast => 'Fast';
 
   @override
-  String get dnsBadgeDnssec => 'DNSSEC';
+  String get dnsBadgeDnssec => 'Anti-spoofing';
 
   @override
   String get dnsBadgeCensorFree => 'Unfiltered';
 
   @override
-  String get dnsFallbackSectionTitle => 'Backup DNS (if primary fails)';
+  String get dnsFallbackSectionTitle => 'Backup DNS';
 
   @override
-  String get dnsFallbackAutoOption => 'Auto (independent provider)';
+  String get dnsFallbackAutoOption => 'Auto (another provider)';
 
   @override
   String get dnsFallbackAutoHint =>
-      'Automatically pairs a different DNS provider so a single outage or block won\'t break resolution';
+      'If the main server stops answering, Fetu switches to the backup automatically';
 
   @override
   String get dnsNextDnsIdLabel => 'NextDNS Profile ID';
@@ -2239,7 +2261,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dnsVariantSecured => 'Secured';
 
   @override
-  String get dnsVariantEcs => 'Secured + ECS';
+  String get dnsVariantEcs => 'Fast near you';
 
   @override
   String get dnsVariantHome => 'Home';
@@ -2261,143 +2283,141 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dnsDescCloudflareStandard =>
-      'One of the fastest global public anycast resolvers with zero filtering.';
+      'One of the fastest DNS servers worldwide. Blocks nothing.';
 
   @override
   String get dnsDescAdguardUnfiltered =>
-      'Encrypted AdGuard DNS resolver without ad-blocking or content filters.';
+      'AdGuard DNS without ad blocking. Fast and encrypted.';
 
   @override
   String get dnsDescGoogleDns =>
-      'High-availability Google Public DNS with full DNSSEC validation.';
+      'Fast Google DNS. Checks that site addresses are not faked.';
 
   @override
   String get dnsDescQuad9Unsecured =>
-      'Swiss non-profit resolver with no content blocking and strict zero-logging.';
+      'Swiss non-profit DNS. Blocks nothing and keeps no history.';
 
   @override
   String get dnsDescControlDP0 =>
-      'Free unfiltered Control D resolver (by Windscribe) with no query logs.';
+      'Free DNS by Control D (Windscribe). No filters, no history.';
 
   @override
   String get dnsDescDns4EuUnfiltered =>
-      'Sovereign European Union public DNS without response modification.';
+      'Independent European DNS. Answers as is, changes nothing.';
 
   @override
   String get dnsDescAdguardDefault =>
-      'Blocks ads, telemetry trackers, and known phishing domains across every app.';
+      'Removes ads, tracking counters and scam sites in every app.';
 
   @override
   String get dnsDescControlDP2 =>
-      'Blocks ads, trackers, and malware domains free of charge without registration.';
+      'Removes ads, tracking and dangerous sites. No sign-up.';
 
   @override
   String get dnsDescLibreDnsNoads =>
-      'Independent European open-source DNS blocking ads and tracking networks.';
+      'Independent open-source DNS from Europe. Removes ads and tracking.';
 
   @override
   String get dnsDescDns4EuNoads =>
-      'European Union resolver combining malware defense and ad/tracker blocking.';
+      'European DNS. Blocks dangerous sites and removes ads.';
 
   @override
   String get dnsDescRethinkDns =>
-      'Open-source privacy resolver with fast edge routing and tracker protection.';
+      'Private open-source DNS. Strips clutter and answers fast.';
 
   @override
   String get dnsDescQuad9Secured =>
-      'Recommended Swiss resolver: blocks malware & phishing via threat feeds with DNSSEC and zero logs.';
+      'Expert-recommended Swiss DNS: blocks malware and scams, keeps no history.';
 
   @override
   String get dnsDescQuad9Ecs =>
-      'Same threat protection as Quad9 Secured, plus EDNS Client Subnet for closer CDNs.';
+      'Same as Quad9 Secured, but picks servers closer to you.';
 
   @override
   String get dnsDescCloudflareSecurity =>
-      '1.1.1.2: ultra-fast resolver automatically blocking malware and phishing sites.';
+      'Very fast DNS. Blocks malware and scam sites automatically.';
 
   @override
   String get dnsDescControlDP1 =>
-      'Free Control D filter blocking only malicious and compromised domains.';
+      'Free DNS by Control D. Blocks only dangerous and infected sites.';
 
   @override
   String get dnsDescOpenDnsHome =>
-      'Long-standing Cisco DNS protecting households against phishing and scams.';
+      'Long-proven DNS by Cisco. Protects from scam sites.';
 
   @override
   String get dnsDescCleanBrowsingSecurity =>
-      'Security-focused DNS blocking malware distribution, cryptojacking, and phishing.';
+      'Security DNS: blocks malware, miners and scam sites.';
 
   @override
   String get dnsDescDns4EuProtective =>
-      'European public DNS enriched with EU CERT cyber-threat blocking feeds.';
+      'European DNS with cyber-threat protection.';
 
   @override
   String get dnsDescYandexSafe =>
-      'Fast regional CIS resolver guarding against fraud, phishing, and infected sites.';
+      'Fast DNS for Russia and CIS. Protects from scams and fake sites.';
 
   @override
   String get dnsDescAdguardFamily =>
-      'Blocks ads, adult content, and enforces SafeSearch automatically for families.';
+      'Removes ads and adult sites, turns on safe search for kids.';
 
   @override
   String get dnsDescCloudflareFamily =>
-      '1.1.1.3: fast network-level blocking for both malware and adult websites.';
+      'Blocks dangerous sites and adult content.';
 
   @override
   String get dnsDescCleanBrowsingFamily =>
-      'Strict child-safe filter blocking adult sites, proxies, and enforcing SafeSearch.';
+      'Strict family filter: blocks adult sites and bypass proxies, turns on safe search.';
 
   @override
   String get dnsDescCleanBrowsingAdult =>
-      'Blocks explicit adult content and security threats without heavy restrictions.';
+      'Blocks adult sites and protects from dangerous sites.';
 
   @override
-  String get dnsDescControlDFamily =>
-      'Control D family shield blocking malware, ads/trackers, and adult content.';
+  String get dnsDescControlDFamily => 'Removes ads, malware and adult sites.';
 
   @override
   String get dnsDescOpenDnsFamily =>
-      'Pre-configured Cisco FamilyShield filtering adult domains and phishing.';
+      'Family DNS by Cisco: blocks adult sites and scam sites.';
 
   @override
   String get dnsDescYandexFamily =>
-      'Blocks adult domains and malicious websites with SafeSearch enforcement.';
+      'Removes ads and adult sites, turns on safe search.';
 
   @override
   String get dnsDescDigitaleGesellschaft =>
-      'Swiss non-profit digital rights association running strict no-log encrypted DNS.';
+      'Swiss non-profit: keeps no history and blocks nothing.';
 
   @override
   String get dnsDescAppliedPrivacy =>
-      'Austrian non-profit privacy resolver with zero logging and zero censorship.';
+      'Independent Austrian DNS. No filtering, no data collection.';
 
   @override
   String get dnsDescUncensoredDns =>
-      'Independent Danish anycast resolver operated censorship-free with zero logs.';
+      'Denmark\'s oldest public DNS. No censorship, no query history.';
 
   @override
   String get dnsDescDnsSb =>
-      'Privacy-focused non-profit DoH service with zero logging or filtering.';
+      'Independent project: clean DNS, no history, no meddling.';
 
   @override
   String get dnsDescLibreDnsStandard =>
-      'Open-source Greek/EU resolver prioritizing internet freedom and privacy.';
+      'European community DNS. Network freedom and privacy.';
 
   @override
-  String get dnsDescYandexBasic =>
-      'Fast low-latency regional DNS without filtering.';
+  String get dnsDescYandexBasic => 'Fast DNS for Russia and CIS. No filtering.';
 
   @override
   String get dnsDescComssOne =>
-      'Regional resolver offering ad/threat protection and broad service compatibility.';
+      'Regional DNS. Removes ads and threats so services run smoothly.';
 
   @override
   String get dnsDescNextDns =>
-      'Personal cloud DNS firewall: connect your own NextDNS profile ID and custom blocklists.';
+      'Personal cloud DNS: paste your ID from my.nextdns.io and set your own block lists.';
 
   @override
   String get dnsDescCustom =>
-      'Specify your own DoH (https://), DoT (tls://), DoQ (quic://), or raw IP resolver.';
+      'Your own server: a secure DNS address (DoH, DoT, DoQ) or IP.';
 
   @override
   String get commonClose => 'Close';
@@ -2532,19 +2552,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLanBypassSubtitle => 'Router and printer — direct, no VPN';
 
   @override
-  String get settingsIpv6Title => 'IPv6 support';
+  String get settingsIpv6Title => 'Modern addresses (IPv6)';
 
   @override
   String get settingsIpv6SubtitleSimple =>
-      'Off to prevent leaks. Turn on only if a site needs IPv6';
+      'Usually unnecessary. Turn on only if a site won\'t open';
 
   @override
   String get settingsIpv6SubtitleAdvanced =>
-      'Off — IPv4 only · On — tunnel IPv6 via ULA';
+      'Off — regular addresses (IPv4) · On — IPv6 also through VPN';
 
   @override
   String get settingsIpv6LockedStrict =>
-      'Disabled by Strict Isolation (leak protection)';
+      'Disabled by Full protection to prevent leaks';
 
   @override
   String get settingsAutoConnectTitle => 'Auto-connect';
@@ -2647,15 +2667,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get strictIsolationTooltip => 'Protection & privacy';
 
   @override
-  String get settingsStrictIsolationTitle => 'Strict Isolation';
+  String get settingsStrictIsolationTitle => 'Full protection';
 
   @override
   String get settingsStrictIsolationSubtitleSimple =>
-      'All traffic via VPN only — no bypasses or hidden leaks';
+      'All internet goes through the VPN only. No exceptions, no leaks';
 
   @override
   String get settingsStrictIsolationSubtitleAdvanced =>
-      'Global mode, no bypasses/IPv6, WebRTC/STUN block, same exit';
+      'All internet goes through the VPN, no exceptions. IPv6 and browser leaks are blocked';
 
   @override
   String get strictIsolationStatusActive => 'Active';
@@ -2664,7 +2684,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get strictIsolationStatusOff => 'Off';
 
   @override
-  String get strictIsolationToggleTitle => 'Strict Isolation';
+  String get strictIsolationToggleTitle => 'Full protection';
 
   @override
   String get strictIsolationToggleHint =>
@@ -2675,45 +2695,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get strictIsolationBlockLanHint =>
-      'Hide router, printers, and Wi-Fi devices';
+      'Hides your router, printers and other Wi-Fi devices';
 
   @override
   String get strictIsolationPinIpTitle => 'Watch your address';
 
   @override
   String get strictIsolationPinIpHint =>
-      'Stops internet if exit IP or country changes';
+      'Stops internet if sites see a different address or country';
 
   @override
   String get strictIsolationStatusOffTitle => 'Standard protection';
 
   @override
   String get strictIsolationStatusOffHint =>
-      'Your routing rules and home network work normally';
+      'Your home network and rules work as usual';
 
   @override
-  String get protectionStatusKillSwitchTitle => 'Kill Switch active';
+  String get protectionStatusKillSwitchTitle => 'Network blocking is on';
 
   @override
   String get protectionStatusKillSwitchHint =>
-      'If VPN drops, internet will stop immediately';
+      'If the VPN drops, internet stops at once';
 
   @override
   String get protectionStatusKillSwitchHoldTitle =>
-      'Network blocked by Kill Switch';
+      'Internet stopped for your safety';
 
   @override
   String get protectionStatusKillSwitchHoldHint =>
-      'Reconnect to a server or disable protection below';
+      'The VPN dropped. Reconnect to a server or turn protection off below';
 
   @override
   String get protectionSummaryNormal => 'Standard';
 
   @override
-  String get protectionSummaryStrict => 'Strict Isolation';
-
-  @override
-  String get protectionSummaryKillSwitch => 'Kill Switch';
+  String get protectionSummaryStrict => 'Full protection';
 
   @override
   String get protectionSummaryIpv6Off => 'IPv6 off';
@@ -2771,14 +2788,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get routingBypassLanStrictHint => 'Managed under Strict Isolation';
+  String get routingBypassLanStrictHint => 'Controlled in “Full protection”';
 
   @override
-  String get strictIsolationStatusWaitingTitle => 'Strict Isolation ready';
+  String get strictIsolationStatusWaitingTitle => 'Full protection ready';
 
   @override
   String get strictIsolationStatusWaitingHint =>
-      'Connect to VPN — strict protection starts automatically';
+      'Connect to the VPN — protection starts automatically';
 
   @override
   String get strictIsolationStatusCheckingTitle => 'Checking protection…';
@@ -2787,7 +2804,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get strictIsolationStatusCheckingHint => 'This takes a few seconds';
 
   @override
-  String get strictIsolationStatusOkTitle => 'Strict Isolation active';
+  String get strictIsolationStatusOkTitle => 'Full protection is on';
 
   @override
   String strictIsolationStatusOkHint(String exit) {
@@ -2795,7 +2812,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get strictIsolationStatusWarnTitle => 'Protected · stealth notes';
+  String get strictIsolationStatusWarnTitle => 'Protected, with a few notes';
 
   @override
   String get strictIsolationStatusWarnDeviceHint =>
@@ -2803,14 +2820,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get strictIsolationStatusWarnDatacenterHint =>
-      'Server uses a data center IP — sites may ask for extra checks';
+      'This server is in a data center — sites may ask for extra checks';
 
   @override
-  String get strictIsolationStatusUnverifiedTitle => 'Strict Isolation active';
+  String get strictIsolationStatusUnverifiedTitle => 'Full protection is on';
 
   @override
   String get strictIsolationStatusUnverifiedHint =>
-      'Tap to verify your exit address';
+      'Tap to check your address on the internet';
 
   @override
   String get strictIsolationStatusMismatchTitle => 'Address changed';
@@ -2827,19 +2844,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get strictIsolationVerifyNow => 'Check again';
 
   @override
-  String get strictIsolationMismatchTitle => 'Exit IP or country changed';
+  String get strictIsolationMismatchTitle => 'Your internet address changed';
 
   @override
   String get strictIsolationDismissBanner => 'Dismiss notice';
 
   @override
   String strictIsolationMismatchSubtitle(String prev, String next) {
-    return 'Changed from $prev to $next. Strict Isolation is holding traffic until confirmed.';
+    return 'Was: $prev, now: $next. Full protection holds the internet until you confirm the new address.';
   }
 
   @override
   String strictIsolationMismatchDisconnectedSubtitle(String prev, String next) {
-    return 'Changed from $prev to $next. Tunnel stopped on unexpected exit change — confirm before reconnecting.';
+    return 'Was: $prev, now: $next. The address changed, so the VPN stopped — confirm the new address.';
   }
 
   @override

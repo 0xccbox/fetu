@@ -236,7 +236,7 @@ void main() {
       );
       expect(dnsPill.active, isTrue);
 
-      await tester.tap(find.text('Kill Switch'));
+      await tester.tap(find.text('Защита от утечек'));
       await tester.pumpAndSettle();
       expect(settings.killSwitchEnabled, isTrue);
       expect(lastApplied, isTrue);
@@ -293,7 +293,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Сеть заблокирована Kill Switch'), findsOneWidget);
+      expect(find.text('Интернет остановлен для защиты'), findsOneWidget);
       expect(find.text('Отключиться и открыть сеть'), findsOneWidget);
       expect(find.text('Wi-Fi «Airport_Free» требует входа'), findsOneWidget);
       expect(find.text('Пауза VPN и войти'), findsOneWidget);

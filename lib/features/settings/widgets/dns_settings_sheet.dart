@@ -12,6 +12,7 @@ import '../services/dns_l10n.dart';
 import '../services/dns_resolution_service.dart';
 import 'dns_active_banner.dart';
 import 'dns_custom_controls.dart';
+import 'dns_filter_chip.dart';
 import 'dns_provider_card.dart';
 
 /// Открывает нижнюю шторку выбора DNS с каталогом AdGuard DNS KB и резервом.
@@ -333,26 +334,18 @@ class _CategoryTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final brand = AppColors.brandFor(theme.brightness);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
           for (final cat in _tabs)
             Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
+              padding: const EdgeInsets.only(right: 6),
+              child: DnsFilterChip(
                 autofocus: selected == cat,
-                label: Text(DnsL10n.categoryLabel(l10n, cat)),
+                label: DnsL10n.categoryLabel(l10n, cat),
                 selected: selected == cat,
-                selectedColor: brand.withOpacity(0.18),
-                side: BorderSide(
-                  color: selected == cat
-                      ? brand
-                      : theme.colorScheme.outlineVariant.withOpacity(0.4),
-                ),
-                onSelected: (_) => onSelect(cat),
+                onTap: () => onSelect(cat),
               ),
             ),
         ],

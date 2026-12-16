@@ -172,6 +172,25 @@ void main() {
       }
     });
 
+    test('заголовок Kill Switch: простой — «Защита от утечек», профи — термин',
+        () {
+      expect(
+        UxTerminologyTranslator.killSwitchTitle(ru, UiExperienceMode.simple),
+        ru.settingsKillSwitchTitleSimple,
+      );
+      expect(
+        UxTerminologyTranslator.killSwitchTitle(
+          ru,
+          UiExperienceMode.advanced,
+        ),
+        ru.settingsKillSwitchTitle,
+      );
+      expect(
+        UxTerminologyTranslator.killSwitchTitle(en, UiExperienceMode.simple),
+        en.settingsKillSwitchTitleSimple,
+      );
+    });
+
     test('все коды ошибок Split Tunneling локализованы', () {
       for (final code in SplitTunnelError.values) {
         expect(

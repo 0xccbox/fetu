@@ -4,7 +4,7 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../models/dns_settings.dart';
 import '../services/dns_catalog.dart';
-import '../services/dns_l10n.dart';
+import 'dns_filter_chip.dart';
 
 /// Поле ввода для NextDNS Profile ID или собственного URL резолвера.
 class DnsCustomInputBox extends StatelessWidget {
@@ -141,22 +141,20 @@ class DnsFallbackSelectorCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 6,
+            runSpacing: 2,
             children: [
-              ChoiceChip(
-                label: Text(l10n.dnsFallbackAutoOption),
+              DnsFilterChip(
+                label: l10n.dnsFallbackAutoOption,
                 selected: settings.fallbackPresetId == null,
-                onSelected: (_) => onChanged(null),
+                onTap: () => onChanged(null),
               ),
               for (final id in _fallbackCandidates)
                 if (id != settings.presetId)
-                  ChoiceChip(
-                    label: Text(
-                      DnsL10n.presetFullTitle(l10n, DnsCatalog.byId(id)),
-                    ),
+                  DnsFilterChip(
+                    label: DnsCatalog.byId(id).providerBrand,
                     selected: settings.fallbackPresetId == id,
-                    onSelected: (_) => onChanged(id),
+                    onTap: () => onChanged(id),
                   ),
             ],
           ),

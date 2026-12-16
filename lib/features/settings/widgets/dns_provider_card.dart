@@ -76,12 +76,12 @@ class DnsProviderCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               onTap: onTap,
               child: Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         _CategoryIcon(
                           category: preset.category,
@@ -100,8 +100,10 @@ class DnsProviderCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        _JurisdictionPill(code: preset.jurisdiction),
+                        if (isAdvancedMode) ...[
+                          const SizedBox(width: 8),
+                          _JurisdictionPill(code: preset.jurisdiction),
+                        ],
                         const SizedBox(width: 8),
                         ExcludeSemantics(
                           child: Icon(
@@ -111,21 +113,23 @@ class DnsProviderCard extends StatelessWidget {
                             size: 20,
                             color: selected
                                 ? brand
-                                : scheme.onSurfaceVariant.withOpacity(0.5),
+                                : scheme.onSurfaceVariant.withOpacity(0.6),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
                       description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.bodySmall.copyWith(
                         color: context.palette.textSecondary,
-                        height: 1.35,
+                        height: 1.3,
                       ),
                     ),
                     if (preset.badges.isNotEmpty) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
@@ -139,15 +143,14 @@ class DnsProviderCard extends StatelessWidget {
                       ),
                     ],
                     if (isAdvancedMode) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       Text(
                         techLine,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.monoSmall.copyWith(
-                          fontSize: 11,
-                          color:
-                              context.palette.textSecondary.withOpacity(0.85),
+                          fontSize: 10.5,
+                          color: context.palette.textSecondary.withOpacity(0.8),
                         ),
                       ),
                     ],
@@ -234,18 +237,25 @@ class _BadgePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brand = AppColors.brandFor(theme.brightness);
+    // Цветом выделяем только фильтры контента, остальное — спокойный серый,
+    // чтобы карточки не рябили разноцветными пилюлями.
     final tint = switch (badge) {
       DnsBadge.adBlock || DnsBadge.security => brand,
       DnsBadge.familySafe => AppColors.warningFor(theme.brightness),
-      DnsBadge.fast || DnsBadge.dnssec => AppColors.infoFor(theme.brightness),
+      DnsBadge.fast ||
+      DnsBadge.dnssec ||
       DnsBadge.noLogs ||
       DnsBadge.censorFree =>
         theme.colorScheme.onSurfaceVariant,
     };
+    final neutral = badge == DnsBadge.fast ||
+        badge == DnsBadge.dnssec ||
+        badge == DnsBadge.noLogs ||
+        badge == DnsBadge.censorFree;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: tint.withOpacity(0.12),
+        color: tint.withOpacity(neutral ? 0.08 : 0.12),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -253,7 +263,7 @@ class _BadgePill extends StatelessWidget {
         style: AppTypography.caption.copyWith(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: tint,
+          color: neutral ? theme.colorScheme.onSurfaceVariant : tint,
         ),
       ),
     );

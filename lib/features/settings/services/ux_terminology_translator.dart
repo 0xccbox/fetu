@@ -64,6 +64,19 @@ abstract final class UxTerminologyTranslator {
   ) =>
       channel.label;
 
+  /// Заголовок настройки блокировки сети при сбое VPN.
+  ///
+  /// simple — человеческое «Защита от утечек», advanced — привычное
+  /// техническое «Kill Switch».
+  static String killSwitchTitle(
+    AppLocalizations l10n,
+    UiExperienceMode mode,
+  ) =>
+      switch (mode) {
+        UiExperienceMode.simple => l10n.settingsKillSwitchTitleSimple,
+        UiExperienceMode.advanced => l10n.settingsKillSwitchTitle,
+      };
+
   /// Метка состояния подключения.
   static String connectionStateLabel(
     AppLocalizations l10n,

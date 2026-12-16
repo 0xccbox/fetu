@@ -170,7 +170,7 @@ void main() {
       expect(find.text('Маршрутизация'), findsOneWidget);
       expect(find.text('Всё, кроме местного'), findsOneWidget);
       expect(find.text('Тема'), findsNothing);
-      expect(find.text('Kill Switch'), findsNothing);
+      expect(find.text('Защита от утечек'), findsNothing);
       // Единственная видимая капсула — режим маршрутизации.
       expect(find.byType(SettingsValuePill), findsOneWidget);
 
@@ -188,7 +188,7 @@ void main() {
         'Режим',
         'Маршрутизация',
         'DNS и фильтрация',
-        'Kill Switch',
+        'Защита от утечек',
         'Обновление подписок',
       ]) {
         expect(find.text(label), findsOneWidget);
