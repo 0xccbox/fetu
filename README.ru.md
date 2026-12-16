@@ -34,8 +34,7 @@
     </td>
     <td width="50%" valign="top">
       <b>Если сборка не официальная</b><br />
-      Пришлите ссылку в <a href="https://github.com/0xccbox/fetu/issues">Issues</a>.<br />
-      Контрольные суммы и подпись Android — в разделе «Скачать» ниже.
+      Пришлите ссылку в <a href="https://github.com/0xccbox/fetu/issues">Issues</a>. Контрольные суммы и подпись Android — в разделе «Скачать» ниже.
     </td>
   </tr>
 </table>
@@ -259,7 +258,8 @@ Fetu сразу работает с подписками готовых пане
 2. **Вставьте команду** и нажмите Enter:
 
    ```bash
-   bash <(curl -fsSL https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh)
+   bash <(curl -fsSL \
+     https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh)
    ```
 
 3. **Введите логин и пароль администратора панели** — те же, что для входа в Remnawave. Скрипт всё проверит и настроит. На вопросы про название сервиса, сайт или бота, поддержку и объявление можно ответить или просто нажать Enter, чтобы пропустить.

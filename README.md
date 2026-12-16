@@ -34,8 +34,7 @@ Free, open-source VPN client for Android, Android TV & Windows.
     </td>
     <td width="50%" valign="top">
       <b>If a build is not official</b><br />
-      Share a link in <a href="https://github.com/0xccbox/fetu/issues">Issues</a>.<br />
-      Checksums and the Android signature are in the Download section below.
+      Share a link in <a href="https://github.com/0xccbox/fetu/issues">Issues</a>. Checksums and the Android signing fingerprint are in the Download section below.
     </td>
   </tr>
 </table>
@@ -259,7 +258,8 @@ The Fetu app after adding the subscription
 2. **Paste one command** and press Enter:
 
    ```bash
-   bash <(curl -fsSL https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh)
+   bash <(curl -fsSL \
+     https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh)
    ```
 
 3. **Enter the panel administrator login and password** — the same you use to sign in to Remnawave. The script checks everything and configures it. If it asks for a service name, website or bot, support link or announcement — answer or just press Enter to skip.
