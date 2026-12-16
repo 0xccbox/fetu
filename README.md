@@ -207,7 +207,69 @@ Fetu works out of the box with panel subscriptions (URI lists, `sing-box` JSON, 
 - 📦 **Safe rule packs** — binary `.srs` with `ETag` + `SHA-256` checks, mirrors, RAM caps and last-known-good fallback.
 - 🏷️ **White-label** — service name, support links, plan, remaining traffic and announcements inside the app.
 
-→ **[Read the Providers API](PROVIDERS_API.md)** · **[Discuss an integration](https://github.com/0xccbox/fetu/discussions)**
+→ **[Read the Providers API](PROVIDERS_API.md)** · **[Remnawave: one-command setup](PROVIDERS_REMNAWAVE.md)** · **[Discuss an integration](https://github.com/0xccbox/fetu/discussions)**
+
+<br />
+
+---
+
+## 🚀 Remnawave: connect Fetu with one command
+
+> **Who it is for:** owners of a **Remnawave 3.x** panel — standard install, manual setup or an auto-installer like eGames (the script finds it).
+> **Why:** users install Fetu in one tap from your subscription page, while the app shows your service name, buttons and announcement. Free, with no app to build.
+
+**What users will see:**
+
+```text
+📄 Your subscription page (link in a browser)
+   └─ ⭐ The «Fetu» card — first in the list:
+        [ Download Fetu ] → installs the app
+        [ Open in Fetu ]  → adds the subscription in one tap
+
+📱 The Fetu app after adding the subscription
+   ├─ Service name — yours («My VPN»)
+   ├─ Servers: 🇩🇪 Germany · Auto (one server's channels grouped together)
+   ├─ Buttons: [ Website / Bot ]  [ Support ]
+   └─ 📣 Your announcement with a “Learn more” button
+```
+
+### ⚡ Three steps — about two minutes
+
+1. **Open your server's SSH console** where Remnawave is installed (you sign in as `root` — the same console you used for the panel or got from the installer such as eGames).
+2. **Paste one command** and press Enter:
+
+   ```bash
+   bash <(curl -fsSL https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh)
+   ```
+
+3. **Enter the panel administrator login and password** (the same you use to sign in to Remnawave). The script finds your panel, configures everything and verifies the result. If it asks for a service name, website/bot, support link or announcement — answer or just press Enter to skip.
+
+### 🤖 What the script does for you
+
+- 🔎 **Finds your installation** of Remnawave — standard, manual, eGames, with custom container names and ports.
+- ⚙️ **Adds Fetu support:** a response rule returning `sing-box` JSON to the app and a «Fetu» card on the subscription page (Android, Android TV, Windows). Other clients keep getting exactly what they got before.
+- 🏷️ **Fills in your branding:** service name (up to 60 characters), website or Telegram bot, support link, announcement (up to 600 characters; panel variables like `{{USERNAME}}` and `{{DAYS_LEFT}}` work), update interval and logo. Values already set in the panel are kept; missing ones are asked or taken from flags (`--help`).
+- 💾 **Saves a backup** of the previous settings to `/root/fetu-remnawave-backup-<date>.json`.
+- ✅ **Verifies the result**, restarts only the subscription page (VPN sessions stay up) and checks HTTPS on your subscription domain.
+
+### 🛡️ Why it is safe
+
+| | What exactly |
+|---|---|
+| 📖 **Open source** | The whole script lives in this repo: [`tools/remnawave/setup_fetu.sh`](tools/remnawave/setup_fetu.sh) — read it or show it to a friend/AI before running. |
+| 🎯 **Only its own changes** | Touches only the `Fetu` rule, the `Fetu` card and default branding placeholders. Your servers, nodes, users, other apps and any Fetu card on iOS/macOS/Linux stay untouched. |
+| 🔍 **Try before applying** | Add `--dry-run` — it prints the plan and saves nothing. |
+| ↩️ **One-command rollback** | `--remove` deletes the Fetu rule and card (branding stays). A backup is made before any changes. |
+| ⏱️ **No downtime** | Only the subscription page restarts — a few seconds; the panel, nodes and active VPN connections are not restarted. |
+| 🔐 **Password is not stored** | It is used once to sign in to your own panel's API on your own server. |
+
+**Undo if you change your mind:**
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh) --remove
+```
+
+📖 **Full step-by-step guide, including the manual way:** [PROVIDERS_REMNAWAVE.md](PROVIDERS_REMNAWAVE.md) · **Another panel?** 3x-UI, S-UI and Marzban work with Fetu out of the box — see [PROVIDERS_API.md](PROVIDERS_API.md).
 
 <br />
 
