@@ -61,6 +61,7 @@ class HomeServerList extends StatelessWidget {
     required this.onSelected,
     required this.onAdd,
     this.onRetry,
+    this.onResetProtectedStorage,
     this.providerInfo,
     this.updateStatus,
     this.hasUpdateError = false,
@@ -120,6 +121,9 @@ class HomeServerList extends StatelessWidget {
 
   /// Повтор чтения сохранённой подписки, если оно не удалось.
   final VoidCallback? onRetry;
+
+  /// Сброс повреждённого защищённого хранилища при ошибке восстановления.
+  final VoidCallback? onResetProtectedStorage;
 
   /// Обновление подписки; null, если ссылка обновления неизвестна.
   final VoidCallback? onRefresh;
@@ -318,6 +322,10 @@ class HomeServerList extends StatelessWidget {
                       actionIcon: Icons.refresh_rounded,
                       autofocusAction: true,
                       onAction: onRetry,
+                      secondaryLabel: onResetProtectedStorage == null
+                          ? null
+                          : l10n.subProtectedResetAction,
+                      onSecondary: onResetProtectedStorage,
                     )
                   : expired
                       ? ServersEmptyState(

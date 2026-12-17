@@ -14,6 +14,7 @@ class StartupRecoveryApp extends StatefulWidget {
     required this.error,
     required this.onRetry,
     required this.onResetAndRetry,
+    required this.onResetSecureStorageAndRetry,
   });
 
   /// Перехваченная ошибка инициализации до первого кадра.
@@ -24,6 +25,9 @@ class StartupRecoveryApp extends StatefulWidget {
 
   /// Сброс локального кеша настроек Hive без удаления защищённых подписок.
   final Future<void> Function() onResetAndRetry;
+
+  /// Сброс повреждённого защищённого хранилища и повторный запуск.
+  final Future<void> Function() onResetSecureStorageAndRetry;
 
   @override
   State<StartupRecoveryApp> createState() => _StartupRecoveryAppState();
@@ -40,6 +44,35 @@ class _StartupRecoveryAppState extends State<StartupRecoveryApp> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _confirmResetSecureStorage(
+    BuildContext context,
+    AppLocalizations l10n,
+    Color errorColor,
+  ) async {
+    if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.subProtectedResetTitle),
+        content: Text(l10n.subProtectedResetBody),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.actionCancel),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: errorColor),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.subProtectedResetConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runAction(widget.onResetSecureStorageAndRetry);
   }
 
   @override
@@ -154,6 +187,21 @@ class _StartupRecoveryAppState extends State<StartupRecoveryApp> {
                           textAlign: TextAlign.center,
                           style: AppTypography.caption.copyWith(
                             color: context.palette.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            onPressed: _busy
+                                ? null
+                                : () => _confirmResetSecureStorage(
+                                      context,
+                                      l10n,
+                                      errorColor,
+                                    ),
+                            icon: const Icon(Icons.restart_alt_rounded),
+                            label: Text(l10n.subProtectedResetAction),
                           ),
                         ),
                       ],

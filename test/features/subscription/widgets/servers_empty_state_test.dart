@@ -52,6 +52,35 @@ void main() {
     expect(added, 1);
   });
 
+  testWidgets('вторичное действие показывается и вызывается', (tester) async {
+    var secondary = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ServersEmptyState(
+              icon: Icons.lock_outline_rounded,
+              title: 'Title',
+              subtitle: 'Subtitle',
+              actionLabel: 'Retry',
+              onAction: () {},
+              secondaryLabel: 'Reset storage',
+              onSecondary: () => secondary++,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Reset storage'));
+    expect(secondary, 1);
+  });
+
   testWidgets('призрачные строки скрыты от доступности и не нажимаются',
       (tester) async {
     var added = 0;

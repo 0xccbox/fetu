@@ -195,6 +195,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                   sessionOnly: true,
                                 )
                             : null,
+                    onResetProtectedStorage:
+                        controller.restoreFailed && !controller.isLoading
+                            ? () => resetProtectedStorageFlow(context)
+                            : null,
                     onSubmitUrl:
                         !controller.isExpired && !controller.restoreFailed
                             ? (url) => submitSubscriptionUrlFlow(context, url)

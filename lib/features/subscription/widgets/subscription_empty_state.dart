@@ -15,6 +15,7 @@ class SubscriptionEmptyState extends StatelessWidget {
     required this.onAction,
     this.loading = false,
     this.onSessionImport,
+    this.onResetProtectedStorage,
     this.onSubmitUrl,
   });
 
@@ -32,6 +33,9 @@ class SubscriptionEmptyState extends StatelessWidget {
 
   /// Импорт только на текущую сессию при сбое хранилища.
   final VoidCallback? onSessionImport;
+
+  /// Сброс повреждённого защищённого хранилища.
+  final VoidCallback? onResetProtectedStorage;
 
   /// Прямой ввод URL подписки.
   final Future<String?> Function(String url)? onSubmitUrl;
@@ -97,6 +101,11 @@ class SubscriptionEmptyState extends StatelessWidget {
                 TextButton(
                   onPressed: onSessionImport,
                   child: Text(l10n.homeUseForSession),
+                ),
+              if (onResetProtectedStorage != null)
+                TextButton(
+                  onPressed: onResetProtectedStorage,
+                  child: Text(l10n.subProtectedResetAction),
                 ),
             ],
           ),

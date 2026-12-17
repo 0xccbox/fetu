@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/di/modules/protected_storage_recovery.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
@@ -85,7 +86,8 @@ void registerSubscriptionServices({
     legacy: hiveStorage,
     compactLegacy: hiveStorage.compact,
   );
-  final providersController = ProvidersController(
+  late final ProvidersController providersController;
+  providersController = ProvidersController(
     primary: subscriptionController,
     storage: extraStorage,
     createExtra: (key) {
@@ -124,6 +126,14 @@ void registerSubscriptionServices({
         await sl<TunnelSessionMemory>().clearIfMatches(removed);
       }
     },
+    onResetProtectedStorage: () => ProtectedStorageRecovery(
+      secureStorage: secureStorage,
+      providers: providersController,
+      deviceIdentity: deviceIdentity,
+      sessionMemory: sl.isRegistered<TunnelSessionMemory>()
+          ? sl<TunnelSessionMemory>()
+          : null,
+    ).reset(),
   );
   providersController.applyAutoUpdatePreference(
     settingsController.subscriptionAutoUpdate,

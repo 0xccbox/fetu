@@ -41,6 +41,38 @@ void _toast(BuildContext context, String message) {
     ..showSnackBar(SnackBar(content: Text(message)));
 }
 
+/// Сбрасывает повреждённое защищённое хранилище после подтверждения.
+Future<void> resetProtectedStorageFlow(BuildContext context) async {
+  final l10n = AppLocalizations.of(context)!;
+  final errorColor = Theme.of(context).colorScheme.error;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(l10n.subProtectedResetTitle),
+      content: Text(l10n.subProtectedResetBody),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: Text(l10n.actionCancel),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: errorColor),
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: Text(l10n.subProtectedResetConfirm),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  final ok = await context.read<ProvidersController>().resetProtectedStorage();
+  if (!context.mounted) return;
+  _toast(
+    context,
+    ok ? l10n.subProtectedResetDone : l10n.subProtectedResetFailed,
+  );
+}
+
 void _toastError(BuildContext context, SubscriptionController controller) {
   final code = controller.errorCode;
   if (code == null) return;

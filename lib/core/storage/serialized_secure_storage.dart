@@ -8,13 +8,19 @@ import 'key_value_storage.dart';
 /// На Windows плагин перезаписывает общий файл даже при изменении одного ключа.
 final class SerializedSecureStorage implements KeyValueStorage {
   /// Принимает платформенное хранилище с общими параметрами для всех ключей.
+  ///
+  /// [platformReset] — нативный сброс хранилища (Android), если плагин не
+  /// может прочитать повреждённый ключ Keystore.
   SerializedSecureStorage(
     this._storage, {
     Duration operationTimeout = const Duration(seconds: 5),
-  }) : _operationTimeout = operationTimeout;
+    Future<bool> Function()? platformReset,
+  })  : _operationTimeout = operationTimeout,
+        _platformReset = platformReset;
 
   final FlutterSecureStorage _storage;
   final Duration _operationTimeout;
+  final Future<bool> Function()? _platformReset;
   Future<void> _tail = Future<void>.value();
 
   /// Выполняет группу операций без параллельного доступа к платформенному файлу.
@@ -50,5 +56,15 @@ final class SerializedSecureStorage implements KeyValueStorage {
       run((storage) => storage.delete(key: key));
 
   /// Удаляет все записи из защищённого хранилища (при полном сбросе приложения).
-  Future<void> deleteAll() => run((storage) => storage.deleteAll());
+  Future<void> deleteAll() => run((storage) async {
+        final reset = _platformReset;
+        if (reset != null) {
+          try {
+            if (await reset()) return;
+          } on Object {
+            // Падение нативного сброса — пробуем штатный путь плагина.
+          }
+        }
+        await storage.deleteAll();
+      });
 }

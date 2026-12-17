@@ -123,4 +123,16 @@ class DeviceIdentity {
 
   /// Сбрасывает кэшированный идентификатор установки для перегенерации после сброса.
   void reset() => _cachedId = null;
+
+  /// Забывает сохранённый ID и удаляет его из хранилища.
+  Future<void> clearStored() async {
+    _cachedId = null;
+    final storage = _storage;
+    if (storage == null) return;
+    try {
+      await storage.delete(key: SubscriptionConstants.deviceIdStorageKey);
+    } catch (_) {
+      // Новый ID будет создан при следующем запросе.
+    }
+  }
 }

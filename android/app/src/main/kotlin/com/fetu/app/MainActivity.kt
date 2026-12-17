@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
@@ -16,6 +17,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.MotionEvent
 import android.view.WindowManager
+import java.security.KeyStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -206,6 +208,10 @@ open class MainActivity : FlutterActivity() {
                 "setSensitiveContent" -> {
                     setSensitiveContent(call.arguments == true)
                     result.success(null)
+                }
+
+                "resetSecureStorage" -> answerOffUiThread(result) {
+                    resetSecureStorage()
                 }
 
                 "requestVpnPermission" -> handleRequestPermission(result)
@@ -447,6 +453,26 @@ open class MainActivity : FlutterActivity() {
             runOnUiThread { result.success(value) }
         }.start()
     }
+
+    /**
+     * Стирает файлы flutter_secure_storage и повреждённые ключи Keystore,
+     * чтобы приложение могло заново создать защищённое хранилище.
+     */
+    private fun resetSecureStorage(): Boolean = runCatching {
+        val cleared = getSharedPreferences(SECURE_STORAGE_PREFS, Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        getSharedPreferences(SECURE_STORAGE_KEY_PREFS, Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val aliases = listOf(
+            SECURE_STORAGE_MASTER_KEY_ALIAS,
+            packageName + ".FlutterSecureStoragePluginKey",
+        )
+        for (alias in aliases) {
+            runCatching { if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias) }
+        }
+        cleared
+    }.getOrDefault(false)
 
     private fun handleRequestPermission(result: MethodChannel.Result) {
         expireStalePendingResults()
@@ -715,6 +741,10 @@ open class MainActivity : FlutterActivity() {
         const val CHANNEL = "com.fetu.app/method_channel"
         const val BACKGROUND_METRICS_MS = 5_000L
         const val REQUEST_VPN_PERMISSION = 4101
+        const val SECURE_STORAGE_PREFS = "FlutterSecureStorage"
+        const val SECURE_STORAGE_KEY_PREFS = "FlutterSecureKeyStorage"
+        const val SECURE_STORAGE_MASTER_KEY_ALIAS = "_androidx_security_master_key_"
+        const val ANDROID_KEYSTORE = "AndroidKeyStore"
 
         /** Отложенный ответ диалога VPN живёт не дольше минуты. */
         const val PENDING_RESULT_TTL_MS = 60_000L

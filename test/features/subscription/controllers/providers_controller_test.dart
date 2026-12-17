@@ -278,6 +278,31 @@ void main() {
     expect(calls.last.remaining, isEmpty);
   });
 
+  test('resetProtectedStorage делегирует колбэку и не роняет ошибки', () async {
+    var calls = 0;
+    final ok = ProvidersController(
+      primary: build(),
+      storage: storage,
+      createExtra: build,
+      onResetProtectedStorage: () async {
+        calls++;
+        return true;
+      },
+    );
+    addTearDown(ok.dispose);
+    expect(await ok.resetProtectedStorage(), isTrue);
+    expect(calls, 1);
+
+    final failing = ProvidersController(
+      primary: build(),
+      storage: storage,
+      createExtra: build,
+      onResetProtectedStorage: () async => throw StateError('secure reset'),
+    );
+    addTearDown(failing.dispose);
+    expect(await failing.resetProtectedStorage(), isFalse);
+  });
+
   test('checkAutoUpdatesIfDue обновляет просроченных провайдеров', () async {
     var now = DateTime(2026, 12, 6, 10, 0);
     var hitsA = 0;

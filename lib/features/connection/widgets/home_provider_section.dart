@@ -203,6 +203,9 @@ class HomeProviderSection extends StatelessWidget {
               : null,
           onAdd: onAdd,
           onRetry: snapshot.restoreFailed ? c.initialize : null,
+          onResetProtectedStorage: snapshot.restoreFailed && !snapshot.loading
+              ? () => resetProtectedStorageFlow(context)
+              : null,
           onRefresh: snapshot.subscriptionUrl == null ||
                   (snapshot.restoreFailed && !snapshot.sessionOnly)
               ? null

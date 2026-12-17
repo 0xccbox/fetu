@@ -476,6 +476,42 @@ abstract class AppLocalizations {
   /// **'Добавить на этот сеанс'**
   String get homeUseForSession;
 
+  /// No description provided for @subProtectedResetAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить защищённое хранилище'**
+  String get subProtectedResetAction;
+
+  /// No description provided for @subProtectedResetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить защищённое хранилище?'**
+  String get subProtectedResetTitle;
+
+  /// No description provided for @subProtectedResetBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранённые подписки и ключи будут удалены, их нужно будет добавить заново. Настройки, правила маршрутизации и память сетей сохранятся.'**
+  String get subProtectedResetBody;
+
+  /// No description provided for @subProtectedResetConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить хранилище'**
+  String get subProtectedResetConfirm;
+
+  /// No description provided for @subProtectedResetDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защищённое хранилище очищено. Добавьте подписку заново.'**
+  String get subProtectedResetDone;
+
+  /// No description provided for @subProtectedResetFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось очистить защищённое хранилище. Попробуйте ещё раз.'**
+  String get subProtectedResetFailed;
+
   /// No description provided for @homeSessionOnly.
   ///
   /// In ru, this message translates to:

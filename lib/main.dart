@@ -6,6 +6,7 @@ import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
+import 'package:fetu/core/storage/secure_storage_setup.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -36,6 +37,7 @@ void main() {
 Future<void> bootstrapFetuApp({
   Future<void> Function()? setup,
   Future<void> Function()? resetStorage,
+  Future<bool> Function()? resetSecureStorage,
   Widget Function(bool isTelevision)? appBuilder,
   void Function(Widget app)? runAppFn,
 }) async {
@@ -71,6 +73,7 @@ Future<void> bootstrapFetuApp({
         onRetry: () => bootstrapFetuApp(
           setup: setup,
           resetStorage: resetStorage,
+          resetSecureStorage: resetSecureStorage,
           appBuilder: appBuilder,
           runAppFn: runAppFn,
         ),
@@ -80,6 +83,18 @@ Future<void> bootstrapFetuApp({
           await bootstrapFetuApp(
             setup: setup,
             resetStorage: resetStorage,
+            resetSecureStorage: resetSecureStorage,
+            appBuilder: appBuilder,
+            runAppFn: runAppFn,
+          );
+        },
+        onResetSecureStorageAndRetry: () async {
+          await _safeResetDependencies();
+          await (resetSecureStorage ?? resetProtectedStorageOnStartup)();
+          await bootstrapFetuApp(
+            setup: setup,
+            resetStorage: resetStorage,
+            resetSecureStorage: resetSecureStorage,
             appBuilder: appBuilder,
             runAppFn: runAppFn,
           );

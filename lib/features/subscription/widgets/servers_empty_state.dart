@@ -21,6 +21,8 @@ class ServersEmptyState extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.actionIcon = Icons.add_link_rounded,
+    this.secondaryLabel,
+    this.onSecondary,
     this.inlineForm,
     this.autofocusAction = false,
   });
@@ -45,6 +47,12 @@ class ServersEmptyState extends StatelessWidget {
 
   /// Иконка главной кнопки.
   final IconData actionIcon;
+
+  /// Подпись вторичного действия (например, сброса хранилища).
+  final String? secondaryLabel;
+
+  /// Вторичное действие; показывается только вместе с [secondaryLabel].
+  final VoidCallback? onSecondary;
 
   /// Встроенная форма ввода ссылки вместо кнопки открытия шторки.
   final Widget? inlineForm;
@@ -156,6 +164,20 @@ class ServersEmptyState extends StatelessWidget {
                             ),
                           ),
                         ),
+                      if (secondaryLabel != null && onSecondary != null) ...[
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: TextButton.icon(
+                            onPressed: onSecondary,
+                            icon: const Icon(
+                              Icons.cleaning_services_outlined,
+                              size: 18,
+                            ),
+                            label: Text(secondaryLabel!),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

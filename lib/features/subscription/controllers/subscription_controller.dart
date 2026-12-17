@@ -298,6 +298,7 @@ class SubscriptionController extends ChangeNotifier {
     _headerIntervalSeconds = null;
     _sessionOnly = false;
     _savedSubscriptionExpired = false;
+    _restoreFailed = false;
     _ruleSets = RuleSetSyncOutcome.empty;
     _errorMessage = null;
     _errorCode = null;

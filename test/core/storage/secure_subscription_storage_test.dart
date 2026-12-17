@@ -126,6 +126,55 @@ void main() {
     expect(await queue.read(key: key), isNull);
   });
 
+  test('deleteAll использует нативный сброс и не трогает плагин', () async {
+    final backend = FakeSecureStorage();
+    await backend.write(key: key, value: old);
+    var nativeCalls = 0;
+    final queue = SerializedSecureStorage(
+      backend,
+      platformReset: () async {
+        nativeCalls++;
+        await backend.delete(key: key);
+        return true;
+      },
+    );
+
+    await queue.deleteAll();
+
+    expect(nativeCalls, 1);
+    expect(backend.deleteAllCalls, 0);
+    expect(await queue.read(key: key), isNull);
+  });
+
+  test('deleteAll откатывается к плагину, если нативный сброс недоступен',
+      () async {
+    final backend = FakeSecureStorage();
+    await backend.write(key: key, value: old);
+    final queue = SerializedSecureStorage(
+      backend,
+      platformReset: () async => false,
+    );
+
+    await queue.deleteAll();
+
+    expect(backend.deleteAllCalls, 1);
+    expect(await queue.read(key: key), isNull);
+  });
+
+  test('deleteAll откатывается к плагину, если нативный сброс упал', () async {
+    final backend = FakeSecureStorage();
+    await backend.write(key: key, value: old);
+    final queue = SerializedSecureStorage(
+      backend,
+      platformReset: () async => throw StateError('channel failed'),
+    );
+
+    await queue.deleteAll();
+
+    expect(backend.deleteAllCalls, 1);
+    expect(await queue.read(key: key), isNull);
+  });
+
   test('SerializedSecureStorage не зависает бесконечно при таймауте плагина',
       () async {
     final queue = SerializedSecureStorage(

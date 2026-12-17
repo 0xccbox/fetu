@@ -208,6 +208,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeUseForSession => 'Add for this session';
 
   @override
+  String get subProtectedResetAction => 'Reset secure storage';
+
+  @override
+  String get subProtectedResetTitle => 'Reset secure storage?';
+
+  @override
+  String get subProtectedResetBody =>
+      'Saved subscriptions and keys will be deleted and must be added again. Settings, routing rules and network memory will be kept.';
+
+  @override
+  String get subProtectedResetConfirm => 'Reset storage';
+
+  @override
+  String get subProtectedResetDone =>
+      'Secure storage cleared. Add your subscription again.';
+
+  @override
+  String get subProtectedResetFailed =>
+      'Could not clear secure storage. Try again.';
+
+  @override
   String get homeSessionOnly =>
       'This subscription won\'t be saved after restart.';
 

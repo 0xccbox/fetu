@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// (нативный плагин Keychain недоступен в unit-тестах).
 class FakeSecureStorage extends FlutterSecureStorage {
   final Map<String, String> _storage = {};
+  int deleteAllCalls = 0;
 
   @override
   Future<String?> read({
@@ -48,6 +49,19 @@ class FakeSecureStorage extends FlutterSecureStorage {
     _storage.remove(key);
   }
 
+  @override
+  Future<void> deleteAll({
+    IOSOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    MacOsOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    deleteAllCalls++;
+    _storage.clear();
+  }
+
   /// Число записей (для ассертов).
   int get length => _storage.length;
 
@@ -55,8 +69,10 @@ class FakeSecureStorage extends FlutterSecureStorage {
   bool contains(String key) => _storage.containsKey(key);
 }
 
-/// Фейк, падающий на любом чтении (эмуляция сбоя Keychain).
+/// Фейк, падающий на чтении (эмуляция сбоя Keychain/Keystore).
 class ThrowingSecureStorage extends FakeSecureStorage {
+  bool failReads = true;
+
   @override
   Future<String?> read({
     required String key,
@@ -66,6 +82,36 @@ class ThrowingSecureStorage extends FakeSecureStorage {
     WebOptions? webOptions,
     MacOsOptions? mOptions,
     WindowsOptions? wOptions,
-  }) async =>
-      throw StateError('Keychain unavailable');
+  }) async {
+    if (failReads) throw StateError('Keychain unavailable');
+    return super.read(
+      key: key,
+      iOptions: iOptions,
+      aOptions: aOptions,
+      lOptions: lOptions,
+      webOptions: webOptions,
+      mOptions: mOptions,
+      wOptions: wOptions,
+    );
+  }
+
+  @override
+  Future<void> deleteAll({
+    IOSOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    MacOsOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    failReads = false;
+    await super.deleteAll(
+      iOptions: iOptions,
+      aOptions: aOptions,
+      lOptions: lOptions,
+      webOptions: webOptions,
+      mOptions: mOptions,
+      wOptions: wOptions,
+    );
+  }
 }

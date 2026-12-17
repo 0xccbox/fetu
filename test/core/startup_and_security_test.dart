@@ -170,5 +170,58 @@ void main() {
       expect(setupCalls, 2);
       expect(launchedApp, isNot(isA<StartupRecoveryApp>()));
     });
+
+    testWidgets(
+        'сброс защищённого хранилища требует подтверждения и повторяет запуск',
+        (tester) async {
+      Widget? launchedApp;
+      var setupCalls = 0;
+      var secureResetCalls = 0;
+
+      await bootstrapFetuApp(
+        setup: () async {
+          setupCalls++;
+          if (setupCalls == 1) {
+            throw StateError('Keystore invalidated');
+          }
+        },
+        resetStorage: () async {},
+        resetSecureStorage: () async {
+          secureResetCalls++;
+          return true;
+        },
+        appBuilder: (_) => const MaterialApp(home: Text('READY')),
+        runAppFn: (app) => launchedApp = app,
+      );
+
+      expect(launchedApp, isA<StartupRecoveryApp>());
+      await tester.pumpWidget(launchedApp!);
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(Scaffold));
+      final l10n = AppLocalizations.of(context)!;
+      expect(find.text(l10n.subProtectedResetAction), findsOneWidget);
+
+      await tester.ensureVisible(find.text(l10n.subProtectedResetAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.subProtectedResetAction));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.subProtectedResetTitle), findsOneWidget);
+      await tester.tap(find.text(l10n.actionCancel));
+      await tester.pumpAndSettle();
+      expect(secureResetCalls, 0);
+      expect(setupCalls, 1);
+
+      await tester.ensureVisible(find.text(l10n.subProtectedResetAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.subProtectedResetAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.subProtectedResetConfirm));
+      await tester.pumpAndSettle();
+
+      expect(secureResetCalls, 1);
+      expect(setupCalls, 2);
+      expect(launchedApp, isNot(isA<StartupRecoveryApp>()));
+    });
   });
 }

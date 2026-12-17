@@ -17,10 +17,12 @@ import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/network/device_identity.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/platform/desktop_shell_channel.dart';
+import 'package:fetu/core/platform/secure_storage_channel.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
+import 'package:fetu/core/storage/secure_storage_setup.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
@@ -46,7 +48,6 @@ import 'package:fetu/features/subscription/controllers/providers_controller.dart
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/services/ruleset_cache_manager.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
 export 'package:fetu/core/di/sl.dart' show sl;
@@ -72,12 +73,8 @@ Future<void> setupDependencies() async {
   );
   final themeController = ThemeController(sl<KeyValueStorage>());
   final secureStorage = SerializedSecureStorage(
-    const FlutterSecureStorage(
-      aOptions: AndroidOptions(encryptedSharedPreferences: true),
-      iOptions: IOSOptions(
-        accessibility: KeychainAccessibility.first_unlock_this_device,
-      ),
-    ),
+    fetuSecureStorage,
+    platformReset: resetAndroidSecureStorage,
   );
   sl.registerLazySingleton<SerializedSecureStorage>(() => secureStorage);
   final settingsController = SettingsController(

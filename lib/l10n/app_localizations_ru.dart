@@ -208,6 +208,27 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeUseForSession => 'Добавить на этот сеанс';
 
   @override
+  String get subProtectedResetAction => 'Сбросить защищённое хранилище';
+
+  @override
+  String get subProtectedResetTitle => 'Сбросить защищённое хранилище?';
+
+  @override
+  String get subProtectedResetBody =>
+      'Сохранённые подписки и ключи будут удалены, их нужно будет добавить заново. Настройки, правила маршрутизации и память сетей сохранятся.';
+
+  @override
+  String get subProtectedResetConfirm => 'Сбросить хранилище';
+
+  @override
+  String get subProtectedResetDone =>
+      'Защищённое хранилище очищено. Добавьте подписку заново.';
+
+  @override
+  String get subProtectedResetFailed =>
+      'Не удалось очистить защищённое хранилище. Попробуйте ещё раз.';
+
+  @override
   String get homeSessionOnly => 'Подписка не сохранится после перезапуска.';
 
   @override

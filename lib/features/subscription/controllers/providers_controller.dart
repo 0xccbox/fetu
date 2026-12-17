@@ -30,6 +30,9 @@ typedef ProviderRemovedCallback = Future<void> Function({
   required Set<String> remainingNodeIds,
 });
 
+/// Сброс защищённого хранилища после сбоя чтения.
+typedef ProviderResetCallback = Future<bool> Function();
+
 /// Список провайдеров для главного экрана.
 class ProvidersController extends ChangeNotifier {
   /// Создаёт контроллер поверх основной подписки [primary].
@@ -42,10 +45,12 @@ class ProvidersController extends ChangeNotifier {
     KeyValueStorage? storage,
     DateTime Function()? clock,
     ProviderRemovedCallback? onProviderRemoved,
+    ProviderResetCallback? onResetProtectedStorage,
   })  : _createExtra = createExtra,
         _storage = storage,
         _clock = clock ?? DateTime.now,
-        _onProviderRemoved = onProviderRemoved {
+        _onProviderRemoved = onProviderRemoved,
+        _onResetProtectedStorage = onResetProtectedStorage {
     primary.addListener(notifyListeners);
   }
 
@@ -58,6 +63,7 @@ class ProvidersController extends ChangeNotifier {
   final ExtraProviderFactory _createExtra;
   final KeyValueStorage? _storage;
   final ProviderRemovedCallback? _onProviderRemoved;
+  final ProviderResetCallback? _onResetProtectedStorage;
   final List<SubscriptionController> _extras = <SubscriptionController>[];
   SubscriptionAutoUpdateInterval _autoUpdatePreference =
       SubscriptionAutoUpdateInterval.auto;
@@ -238,6 +244,54 @@ class ProvidersController extends ChangeNotifier {
     } catch (_) {
       // Очистка вторичных данных не должна срывать удаление провайдера.
     }
+  }
+
+  /// Сбрасывает защищённое хранилище и связанные данные после сбоя чтения.
+  Future<bool> resetProtectedStorage() async {
+    final handler = _onResetProtectedStorage;
+    if (handler == null) return false;
+    try {
+      return await handler();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Стирает сохранённые записи провайдеров (включая повреждённые) и очищает
+  /// контроллеры в памяти, не трогая настройки и правила в Hive.
+  Future<void> clearStoredProviders() async {
+    final storage = _storage;
+    final keys = <String>{
+      primary.storageKey,
+      for (final controller in _extras) controller.storageKey,
+    };
+    if (storage != null) {
+      try {
+        final raw =
+            await storage.read(key: SubscriptionConstants.extraIndexKey);
+        keys.addAll(SubscriptionIndexCodec.decode(raw));
+      } catch (_) {
+        // Индекс мог быть повреждён — чистим то, что знаем.
+      }
+      for (final key in keys) {
+        try {
+          await storage.delete(key: key);
+        } catch (_) {}
+      }
+      try {
+        await storage.delete(key: SubscriptionConstants.extraIndexKey);
+      } catch (_) {}
+    }
+    final extras = List<SubscriptionController>.from(_extras);
+    _extras.clear();
+    _allCache = null;
+    for (final controller in extras) {
+      controller.removeListener(notifyListeners);
+      await controller.remove();
+      controller.dispose();
+    }
+    await primary.remove();
+    notifyListeners();
   }
 
   /// Удаляет основную и все дополнительные подписки (при полном сбросе приложения).
