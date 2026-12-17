@@ -1,0 +1,3 @@
+Fetu 1.5.1
+• Fixed VPN connection startup in the Windows service (core readiness check)
+• Removed the "Get started in 3 taps" section from the README
