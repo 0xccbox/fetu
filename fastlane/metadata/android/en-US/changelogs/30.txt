@@ -1,0 +1,4 @@
+Fetu 1.5.2
+• One clear interface: no more simple/advanced mode choice
+• Technical protection rows (IPv6, Android system protection, IP pinning) moved under “Advanced”
+• Diagnostics is always available in Settings under “Help & diagnostics”
