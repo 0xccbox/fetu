@@ -307,7 +307,9 @@ void main() {
 
       final l10n =
           AppLocalizations.of(tester.element(find.byType(HomeServerList)))!;
-      await tester.tap(find.byTooltip(l10n.subTooltipCabinet));
+      await tester.tap(find.byTooltip(l10n.subTooltipMoreActions));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.subTooltipCabinet));
       await tester.pumpAndSettle();
 
       expect(find.byType(SubscriptionScreen), findsOneWidget);

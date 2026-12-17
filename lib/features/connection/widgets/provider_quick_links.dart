@@ -40,8 +40,8 @@ class ProviderQuickLinks extends StatelessWidget {
     return Center(
       child: Wrap(
         alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 4,
+        spacing: 12,
+        runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final (index, link) in visible.indexed)
@@ -150,8 +150,8 @@ class _LinkPillState extends State<_LinkPill> {
                     duration: AppMotion.resolve(context, AppMotion.fast),
                     curve: AppMotion.standardCurve,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
+                      horizontal: 12,
+                      vertical: 8,
                     ),
                     decoration: ShapeDecoration(
                       color: fill,
@@ -163,10 +163,10 @@ class _LinkPillState extends State<_LinkPill> {
                       children: [
                         Icon(
                           widget.icon,
-                          size: 14,
+                          size: 15,
                           color: scheme.onSurfaceVariant,
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 6),
                         Flexible(
                           child: Text(
                             widget.label,

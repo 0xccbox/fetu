@@ -39,7 +39,7 @@ class SmartSelectionButton extends StatelessWidget {
   /// Имя активного выбранного узла («Франция»); null, если узел не выбран.
   final String? activeServerName;
 
-  static const _radius = 15.0;
+  static const _radius = 16.0;
 
   @override
   Widget build(BuildContext context) {
@@ -73,12 +73,16 @@ class SmartSelectionButton extends StatelessWidget {
             HapticFeedback.lightImpact();
             onTap!();
           };
+    final disconnecting = isSelected && !busy;
+    final semanticsLabel = disconnecting
+        ? '${l10n.smartSelectionTitle}. $subtitle. ${l10n.homeDisconnect}'
+        : '${l10n.smartSelectionTitle}. $subtitle';
     return Semantics(
       button: true,
       enabled: !busy && onTap != null,
       selected: isSelected,
-      // Статус и причина выбора от провайдера должны быть видны screen reader'у.
-      label: '${l10n.smartSelectionTitle}. $subtitle',
+      // Статус, причина выбора от провайдера и действие «Отключить» — для screen reader.
+      label: semanticsLabel,
       excludeSemantics: true,
       onTap: handleTap,
       child: AppPressScale(
@@ -94,10 +98,10 @@ class SmartSelectionButton extends StatelessWidget {
             borderRadius: shape,
             border: Border.all(
               color: isSelected
-                  ? brand.withOpacity(isDark ? 0.70 : 0.78)
+                  ? brand.withOpacity(isDark ? 0.55 : 0.60)
                   : connecting
-                      ? brand.withOpacity(0.50)
-                      : scheme.outlineVariant.withOpacity(0.4),
+                      ? brand.withOpacity(0.45)
+                      : scheme.onSurface.withOpacity(0.12),
               width: (isSelected || connecting) ? 1.2 : 1.0,
             ),
           ),
@@ -157,6 +161,24 @@ class SmartSelectionButton extends StatelessWidget {
                               ],
                             ),
                           ),
+                          if (disconnecting) ...[
+                            const SizedBox(width: 8),
+                            ExcludeSemantics(
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: scheme.onSurface.withOpacity(0.06),
+                                ),
+                                child: Icon(
+                                  Icons.power_settings_new_rounded,
+                                  size: 17,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -189,8 +211,8 @@ class _SparkBadge extends StatelessWidget {
     final scheme = theme.colorScheme;
     final solid = selected && !loading;
     return Container(
-      width: 36,
-      height: 36,
+      width: 32,
+      height: 32,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: solid
@@ -201,7 +223,7 @@ class _SparkBadge extends StatelessWidget {
       ),
       child: loading
           ? Padding(
-              padding: const EdgeInsets.all(9),
+              padding: const EdgeInsets.all(8),
               child: CircularProgressIndicator(
                 strokeWidth: 2.2,
                 color: brand,
@@ -212,7 +234,7 @@ class _SparkBadge extends StatelessWidget {
               color: solid
                   ? AppColors.onBrandFor(theme.brightness)
                   : scheme.onSurfaceVariant,
-              size: 18,
+              size: 17,
             ),
     );
   }

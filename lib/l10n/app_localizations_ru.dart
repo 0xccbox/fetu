@@ -270,6 +270,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeProviderLink => 'Ссылка';
 
   @override
+  String get homeProviderMessageMore => 'Ещё';
+
+  @override
+  String get homeProviderMessageLess => 'Свернуть';
+
+  @override
   String get homeLinkFailed => 'Не удалось открыть ссылку';
 
   @override
@@ -548,6 +554,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeServerActiveNoPing => 'Подключено';
+
+  @override
+  String get homeServerCurrent => 'Текущий';
 
   @override
   String get homeSubscriptionMenu => 'Действия с подпиской';
@@ -1014,6 +1023,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subTooltipRemoveShort => 'Удалить';
+
+  @override
+  String get subTooltipMoreActions => 'Ещё действия';
+
+  @override
+  String get subActionRemove => 'Удалить подписку';
 
   @override
   String get subTooltipAddShort => 'Добавить';
@@ -1626,7 +1641,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get networkRoamingTitle => 'Сети и роуминг';
 
   @override
-  String get networkRoamingSubtitle => 'Умная смена сети и доверенные Wi-Fi';
+  String get networkRoamingSubtitle => 'Умная смена сети и Wi-Fi';
 
   @override
   String get networkRoamingAutoNote =>
@@ -1835,7 +1850,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSubAutoUpdateTitle => 'Обновление подписок';
 
   @override
-  String get settingsSubAutoUpdateSubtitle => 'Список серверов обновляется сам';
+  String get settingsSubAutoUpdateSubtitle => 'Список обновляется сам';
 
   @override
   String get subAutoUpdateAutoShort => 'От сервиса';
@@ -2102,7 +2117,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsDnsTitle => 'DNS и фильтрация';
 
   @override
-  String get settingsDnsSubtitle => 'Защита от слежки и рекламы';
+  String get settingsDnsSubtitle => 'Фильтр рекламы и слежки';
 
   @override
   String get dnsSheetTitle => 'DNS-серверы и защита';
@@ -2566,7 +2581,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsAutoConnectTitle => 'Автоподключение';
 
   @override
-  String get settingsAutoConnectSubtitle => 'Включать VPN автоматически';
+  String get settingsAutoConnectSubtitle => 'Подключать VPN сразу';
 
   @override
   String get settingsAutoConnectOff => 'Вручную';

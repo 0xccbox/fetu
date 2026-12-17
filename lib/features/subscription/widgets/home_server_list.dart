@@ -70,6 +70,7 @@ class HomeServerList extends StatelessWidget {
     this.onRemove,
     this.onManage,
     this.smartSelectionWidget,
+    this.currentSmartNode,
     this.connectHint,
     this.onSubmitUrl,
     this.subtitleForNode,
@@ -145,6 +146,10 @@ class HomeServerList extends StatelessWidget {
 
   /// Опциональная кнопка «Умный выбор сервера» над списком.
   final Widget? smartSelectionWidget;
+
+  /// Узел, который сейчас использует умный выбор: в списке он получает
+  /// тихую метку «Текущий» без активной подсветки и без смены тапа.
+  final SubscriptionNode? currentSmartNode;
 
   /// Одноразовая подсказка, размещаемая непосредственно перед списком серверов.
   final Widget? connectHint;
@@ -381,6 +386,7 @@ class HomeServerList extends StatelessWidget {
                             attachFocus && index == 0 ? firstServerFocus : null,
                         active: identical(activeNode, node),
                         selected: identical(selectedNode, node),
+                        current: identical(currentSmartNode, node),
                         displayName: displayNames[index],
                         subtitle: subtitleForNode?.call(node),
                         channels: node.channels,

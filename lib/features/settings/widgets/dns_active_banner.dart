@@ -81,7 +81,6 @@ class DnsActiveBanner extends StatelessWidget {
                     Text(
                       l10n.dnsActiveCardLabel,
                       style: AppTypography.caption.copyWith(
-                        fontSize: 11.5,
                         color: context.palette.textSecondary,
                       ),
                     ),

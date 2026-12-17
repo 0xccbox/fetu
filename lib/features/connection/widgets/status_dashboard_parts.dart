@@ -1,32 +1,6 @@
 part of 'status_dashboard_card.dart';
 
-/// Матовая нижняя капсула трафика.
-class _TrafficPill extends StatelessWidget {
-  const _TrafficPill({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final scheme = theme.colorScheme;
-    final brand = AppColors.brandFor(theme.brightness);
-    return _NotchPill(
-      icon: Icons.swap_vert_rounded,
-      label: label,
-      fillColor:
-          isDark ? AppColors.brandContainerDark : AppColors.brandContainerLight,
-      borderColor: brand.withOpacity(isDark ? 0.65 : 0.72),
-      iconColor: scheme.onSurfaceVariant,
-      textColor: scheme.onSurface,
-      bold: true,
-      tabular: true,
-    );
-  }
-}
-
-/// Единый компактный ярлычок-капсула, врезанный в верхнюю или нижнюю грань карточки.
+/// Единый компактный ярлычок-капсула, врезанный в верхнюю грань карточки.
 ///
 /// Цвет, иконка и подпись меняются плавно: статус «Защищаем соединение»
 /// перетекает в «Защищено» с мягким «доводом» галочки, а не рывком.
@@ -39,7 +13,6 @@ class _NotchPill extends StatelessWidget {
     required this.iconColor,
     required this.textColor,
     required this.bold,
-    this.tabular = false,
   });
 
   final IconData icon;
@@ -49,14 +22,12 @@ class _NotchPill extends StatelessWidget {
   final Color iconColor;
   final Color textColor;
   final bool bold;
-  final bool tabular;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final textStyle =
-        (tabular ? AppTypography.tabularNums : AppTypography.caption).copyWith(
-      fontSize: 11,
+    final textStyle = AppTypography.caption.copyWith(
+      fontSize: 12,
       fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
       color: textColor,
       letterSpacing: 0.1,
@@ -67,7 +38,7 @@ class _NotchPill extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 22),
+          constraints: const BoxConstraints(minHeight: 24),
           child: AnimatedSize(
             duration: AppMotion.resolve(context, AppMotion.medium),
             curve: AppMotion.emphasizedCurve,
@@ -78,7 +49,7 @@ class _NotchPill extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               decoration: BoxDecoration(
                 color: fillColor,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: borderColor, width: 0.9),
               ),
               child: Row(
@@ -99,7 +70,7 @@ class _NotchPill extends StatelessWidget {
                     child: Icon(
                       icon,
                       key: ValueKey<IconData>(icon),
-                      size: 11.5,
+                      size: 12.5,
                       color: iconColor,
                     ),
                   ),
@@ -162,44 +133,139 @@ class _NotchBadge extends StatelessWidget {
       StatusTone.on => color,
       StatusTone.progress => color.withOpacity(0.14),
       StatusTone.error => color.withOpacity(0.14),
-      StatusTone.off => scheme.surfaceContainerHighest.withOpacity(0.9),
+      StatusTone.off => scheme.surfaceContainerHighest,
     };
 
     return _NotchPill(
       icon: icon,
       label: label,
       fillColor: bgColor,
-      borderColor: scheme.outlineVariant.withOpacity(0.3),
+      borderColor: scheme.onSurface.withOpacity(0.14),
       iconColor: color,
-      textColor: color,
+      textColor: tone == StatusTone.off ? scheme.onSurface : color,
       bold: false,
     );
   }
 }
 
+/// Значение телеметрии без анимации и без «прыжков» размера.
+///
+/// Цифры табличные, а ширину слота задаёт расчётная ширина образца
+/// максимальной длины: при смене секунд и скоростей масштаб текста и колонок
+/// не меняется (даже на узком экране с крупным шрифтом).
+class _StableNumberText extends StatelessWidget {
+  const _StableNumberText(
+    this.text, {
+    required this.style,
+    this.reserveText,
+  });
+
+  /// Показываемое значение.
+  final String text;
+
+  /// Стиль цифр.
+  final TextStyle style;
+
+  /// Образец максимальной ширины; null — ширина по самому значению
+  /// (для таймера, где табличные цифры уже дают постоянную ширину).
+  final String? reserveText;
+
+  @override
+  Widget build(BuildContext context) {
+    final resolved = style.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final reserve = reserveText;
+    if (reserve == null) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          text,
+          maxLines: 1,
+          softWrap: false,
+          style: resolved,
+        ),
+      );
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: reserve, style: resolved),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final slotWidth = painter.width;
+    painter.dispose();
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        width: slotWidth,
+        child: Text(
+          text,
+          maxLines: 1,
+          softWrap: false,
+          textAlign: TextAlign.center,
+          style: resolved,
+        ),
+      ),
+    );
+  }
+}
+
+/// Центральная колонка: время и общий трафик внутри карточки.
 class _TimerColumn extends StatelessWidget {
-  const _TimerColumn({required this.value});
+  const _TimerColumn({
+    required this.value,
+    this.traffic,
+  });
 
   final String value;
+  final String? traffic;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final trafficLabel = traffic?.trim();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: AppAnimatedText(
-            value,
-            maxLines: 1,
-            style: AppTypography.tabularNums.copyWith(
-              fontSize: 21,
-              fontWeight: FontWeight.w700,
-              color: scheme.onSurface,
-              letterSpacing: 0.3,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _StableNumberText(
+              value,
+              style: AppTypography.tabularNums.copyWith(
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurface,
+                letterSpacing: 0.3,
+              ),
             ),
-          ),
+            if (trafficLabel != null && trafficLabel.isNotEmpty) ...[
+              const SizedBox(height: 1),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.swap_vert_rounded,
+                      size: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 3),
+                    _StableNumberText(
+                      trafficLabel,
+                      reserveText: '8888.8 MB',
+                      style: AppTypography.caption.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -234,7 +300,7 @@ class _StatColumn extends StatelessWidget {
               children: [
                 Icon(
                   icon,
-                  size: 11.5,
+                  size: 12.5,
                   color: scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 2.5),
@@ -242,7 +308,7 @@ class _StatColumn extends StatelessWidget {
                   label,
                   maxLines: 1,
                   style: AppTypography.caption.copyWith(
-                    fontSize: 11,
+                    fontSize: 12,
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
@@ -250,16 +316,13 @@ class _StatColumn extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: AppAnimatedText(
-              value,
-              maxLines: 1,
-              style: AppTypography.tabularNums.copyWith(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
+          _StableNumberText(
+            value,
+            reserveText: '8888.8 KB/s',
+            style: AppTypography.tabularNums.copyWith(
+              fontSize: 17.5,
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
             ),
           ),
         ],

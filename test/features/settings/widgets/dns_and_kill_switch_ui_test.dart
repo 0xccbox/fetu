@@ -188,7 +188,7 @@ void main() {
 
   group('SettingsScreen Kill Switch & HomeProtectionBanner', () {
     testWidgets(
-        'Kill Switch переключается тумблером на месте и DNS-капсула зелёная',
+        'Kill Switch переключается тумблером на месте, DNS-капсула нейтральна',
         (tester) async {
       final storage = TestStorage();
       final theme = ThemeController(storage);
@@ -232,7 +232,9 @@ void main() {
       final dnsPill = tester.widget<SettingsValuePill>(
         find.widgetWithText(SettingsValuePill, 'Cloudflare'),
       );
-      expect(dnsPill.active, isTrue);
+      // Выбранное значение — не защитное состояние: зелёный только у
+      // реально включённых настроек/защиты.
+      expect(dnsPill.active, isFalse);
 
       await tester.tap(find.text('Защита от утечек'));
       await tester.pumpAndSettle();

@@ -108,8 +108,9 @@ class AppStaggeredReveal extends StatefulWidget {
   /// Включена ли анимация (false — элемент показан сразу).
   final bool enabled;
 
-  /// Максимальный индекс, который ещё получает каскадную задержку.
-  static const int maxStaggeredIndex = 12;
+  /// Максимальный индекс, который ещё получает каскадную задержку
+  /// (дальние строки появляются сразу — длинный список не «сыпется»).
+  static const int maxStaggeredIndex = 8;
 
   @override
   State<AppStaggeredReveal> createState() => _AppStaggeredRevealState();

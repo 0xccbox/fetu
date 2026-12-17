@@ -1,7 +1,9 @@
 // Тесты карточки статуса: этапы подключения, кнопка «Повторить» для
 // исправимых ошибок и «Понятно» для ошибок-подсказок.
 
+import 'package:fetu/design_system/components/app_animated_text.dart';
 import 'package:fetu/features/connection/models/connection_error.dart';
+import 'package:fetu/features/connection/models/connection_metrics.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
 import 'package:fetu/features/connection/widgets/connection_status_view.dart';
 import 'package:fetu/features/connection/widgets/status_dashboard_card.dart';
@@ -9,16 +11,28 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Widget _host(StatusDashboardCard card) => MaterialApp(
+Widget _host(
+  StatusDashboardCard card, {
+  double width = 390,
+  double textScale = 1,
+}) =>
+    MaterialApp(
       locale: const Locale('ru'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: SizedBox(
-          width: 390,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: card,
+        body: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: SizedBox(
+              width: width,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: card,
+              ),
+            ),
           ),
         ),
       ),
@@ -40,7 +54,124 @@ ConnectionStatusView _view({
       ping: null,
     );
 
+ConnectionStatusView _activeView({
+  int duration = 45,
+  int download = 4096,
+  int upload = 2048,
+  int totalTraffic = 0,
+}) =>
+    ConnectionStatusView(
+      state: vpn.ConnectionState.connected,
+      error: null,
+      switching: false,
+      duration: duration,
+      download: download,
+      upload: upload,
+      totalTraffic: totalTraffic,
+      ping: null,
+    );
+
 void main() {
+  testWidgets('тик таймера и скоростей обновляет значения сразу, без затухания',
+      (tester) async {
+    await tester.pumpWidget(
+      _host(
+        StatusDashboardCard(
+          view: _activeView(duration: 45, upload: 2048, download: 4096),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final oldTimer = ConnectionMetrics.formatDurationCompact(45);
+    final oldUpload = ConnectionMetrics.formatSpeed(2048);
+    final oldDownload = ConnectionMetrics.formatSpeed(4096);
+    expect(find.text(oldTimer), findsOneWidget);
+    // Значения телеметрии — обычный текст без кроссфейда: секундный тик
+    // не должен мигать и «прыгать».
+    for (final value in [oldTimer, oldUpload, oldDownload]) {
+      expect(
+        find.ancestor(
+          of: find.text(value),
+          matching: find.byType(AppAnimatedText),
+        ),
+        findsNothing,
+      );
+    }
+
+    await tester.pumpWidget(
+      _host(
+        StatusDashboardCard(
+          view: _activeView(
+            duration: 46,
+            upload: 512 * 1024,
+            download: 12 * 1024 * 1024,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Старые значения исчезают в первом же кадре, новые видны сразу.
+    expect(find.text(oldTimer), findsNothing);
+    expect(find.text(oldUpload), findsNothing);
+    expect(find.text(oldDownload), findsNothing);
+    expect(
+      find.text(ConnectionMetrics.formatDurationCompact(46)),
+      findsOneWidget,
+    );
+    expect(
+      find.text(ConnectionMetrics.formatSpeed(512 * 1024)),
+      findsOneWidget,
+    );
+    expect(
+      find.text(ConnectionMetrics.formatSpeed(12 * 1024 * 1024)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'смена скоростей на узком экране не меняет размер и положение цифр',
+      (tester) async {
+    const narrowWidth = 320.0;
+    await tester.pumpWidget(
+      _host(
+        StatusDashboardCard(
+          view: _activeView(upload: 0, download: 0),
+        ),
+        width: narrowWidth,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final zero = ConnectionMetrics.formatSpeed(0);
+    final slow = ConnectionMetrics.formatSpeed(500 * 1024);
+    final fast = ConnectionMetrics.formatSpeed(999 * 1024 * 1024);
+    expect(find.text(zero), findsNWidgets(2));
+    final zeroRects = [
+      for (var i = 0; i < 2; i++) tester.getRect(find.text(zero).at(i)),
+    ];
+
+    await tester.pumpWidget(
+      _host(
+        StatusDashboardCard(
+          view: _activeView(upload: 500 * 1024, download: 999 * 1024 * 1024),
+        ),
+        width: narrowWidth,
+      ),
+    );
+    await tester.pump();
+
+    final slowRect = tester.getRect(find.text(slow));
+    final fastRect = tester.getRect(find.text(fast));
+    // Масштаб слота стабилен: высота и центр значения не зависят от длины
+    // числа, поэтому смена скорости не «прыгает».
+    expect(slowRect.height, closeTo(zeroRects[0].height, 0.01));
+    expect(fastRect.height, closeTo(zeroRects[1].height, 0.01));
+    expect(slowRect.center.dx, closeTo(zeroRects[0].center.dx, 0.01));
+    expect(fastRect.center.dx, closeTo(zeroRects[1].center.dx, 0.01));
+  });
+
   testWidgets('ошибка подключения показывает «Повторить» и вызывает retry',
       (tester) async {
     var retried = 0;

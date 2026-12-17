@@ -67,7 +67,7 @@ class RoutingIconBadge extends StatelessWidget {
     final theme = Theme.of(context);
     final brand = AppColors.brandFor(theme.brightness);
     return AnimatedContainer(
-      duration: AppMotion.standard,
+      duration: AppMotion.resolve(context, AppMotion.standard),
       width: 34,
       height: 34,
       alignment: Alignment.center,

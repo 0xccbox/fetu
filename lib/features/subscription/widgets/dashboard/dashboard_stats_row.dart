@@ -174,7 +174,6 @@ class _StatColumn extends StatelessWidget {
                     label,
                     maxLines: 1,
                     style: AppTypography.caption.copyWith(
-                      fontSize: 11,
                       color: palette.textSecondary,
                     ),
                   ),
@@ -202,7 +201,6 @@ class _StatColumn extends StatelessWidget {
                   note!,
                   maxLines: 1,
                   style: AppTypography.caption.copyWith(
-                    fontSize: 11,
                     color: palette.textSecondary,
                   ),
                 ),

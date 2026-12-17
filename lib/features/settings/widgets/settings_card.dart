@@ -15,13 +15,13 @@ class SettingsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Material(
         color: theme.colorScheme.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: theme.dividerColor.withOpacity(0.35),
+            color: theme.colorScheme.onSurface.withOpacity(0.10),
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -59,14 +59,14 @@ class SettingsIconBadge extends StatelessWidget {
     final scheme = theme.colorScheme;
     final brand = AppColors.brandFor(theme.brightness);
     return AnimatedContainer(
-      duration: AppMotion.standard,
+      duration: AppMotion.resolve(context, AppMotion.standard),
       width: 34,
       height: 34,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: active
-            ? brand.withOpacity(0.14)
-            : scheme.onSurface.withOpacity(0.06),
+            ? brand.withOpacity(0.12)
+            : scheme.onSurface.withOpacity(0.08),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Icon(

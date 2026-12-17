@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../motion/app_motion.dart';
 
 /// Текст, который плавно меняется при смене значения (таймер, скорость,
-/// подписи статуса): старое значение мягко уходит вверх, новое проявляется.
+/// подписи статуса): старое значение мягко растворяется, новое проявляется.
 ///
+/// Только затухание без сдвига — строка не «дёргается» по вертикали.
 /// Для чисел используйте шрифт с табличными цифрами — тогда ширина не прыгает.
 class AppAnimatedText extends StatelessWidget {
   /// Создаёт плавно меняющийся текст.
@@ -62,13 +63,7 @@ class AppAnimatedText extends StatelessWidget {
       ),
       transitionBuilder: (child, animation) => FadeTransition(
         opacity: animation,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.14),
-            end: Offset.zero,
-          ).animate(animation),
-          child: child,
-        ),
+        child: child,
       ),
       child: Text(
         text,

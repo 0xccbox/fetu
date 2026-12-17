@@ -9,14 +9,16 @@ import '../../../../design_system/typography/app_typography.dart';
 /// Капсула текущего значения для строки настроек.
 ///
 /// Тот же вид, что у бейджа выбора канала на главном экране: матовая серая
-/// капсула с «раскрывающей» иконкой; зелёная, если [active]. Если задан [onTap],
+/// капсула высотой 28 dp с иконкой по смыслу — вниз для выбора из списка,
+/// вправо для перехода (без иконки для некликабельного значения). Зелёная
+/// только когда [active] (защита или включённая настройка). Если задан [onTap],
 /// область нажатия расширяется до 48×48 dp по требованиям A11y.
 class SettingsValuePill extends StatelessWidget {
   /// Создаёт капсулу значения.
   const SettingsValuePill({
     super.key,
     required this.label,
-    this.icon = Icons.unfold_more_rounded,
+    this.icon = Icons.expand_more_rounded,
     this.active = false,
     this.onTap,
   });
@@ -24,14 +26,16 @@ class SettingsValuePill extends StatelessWidget {
   /// Отображаемый текст значения.
   final String label;
 
-  /// Иконка раскрытия.
+  /// Иконка действия (вниз — выбор, вправо — переход; null — без иконки).
   final IconData? icon;
 
-  /// Подсвечивать ли значение зелёным (настройка включена).
+  /// Подсвечивать ли значение зелёным (защита/включённая настройка).
   final bool active;
 
   /// Обработчик нажатия; null — декоративный индикатор внутри строки.
   final VoidCallback? onTap;
+
+  static const _radius = 12.0;
 
   @override
   Widget build(BuildContext context) {
@@ -53,13 +57,15 @@ class SettingsValuePill extends StatelessWidget {
         maxWidth: maxPillWidth,
       ),
       child: AnimatedContainer(
-        duration: AppMotion.standard,
-        padding: const EdgeInsetsDirectional.fromSTEB(9, 4, 5, 4),
+        duration: AppMotion.resolve(context, AppMotion.standard),
+        constraints: const BoxConstraints(minHeight: 28),
+        padding:
+            EdgeInsetsDirectional.fromSTEB(10, 4, icon == null ? 10 : 5, 4),
         decoration: BoxDecoration(
           color: active
-              ? tint.withOpacity(0.10)
-              : scheme.onSurface.withOpacity(0.07),
-          borderRadius: BorderRadius.circular(10),
+              ? tint.withOpacity(0.12)
+              : scheme.onSurface.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(_radius),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -76,7 +82,7 @@ class SettingsValuePill extends StatelessWidget {
                 ),
               ),
             ),
-            if (icon != null) Icon(icon, size: 15, color: tint),
+            if (icon != null) Icon(icon, size: 16, color: tint),
           ],
         ),
       ),
@@ -99,7 +105,7 @@ class SettingsValuePill extends StatelessWidget {
             HapticFeedback.selectionClick();
             onTap!();
           },
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(_radius),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             child: Center(

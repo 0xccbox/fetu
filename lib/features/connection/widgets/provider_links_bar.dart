@@ -13,8 +13,9 @@ import 'provider_quick_links.dart';
 ///
 /// Всё содержимое задаёт провайдер (в `branding`, `cabinet` или заголовках
 /// панели): нет текста — показываются только ссылки, нет ссылок — только
-/// текст, нет ничего — блок скрыт. Текст выводится целиком без обрезки.
-class ProviderLinksBar extends StatelessWidget {
+/// текст, нет ничего — блок скрыт. Длинное сообщение показывается тремя
+/// строками с кнопкой «Ещё», чтобы не отодвигать список серверов.
+class ProviderLinksBar extends StatefulWidget {
   /// Создаёт карточку с сообщением провайдера и его ссылками.
   const ProviderLinksBar({
     super.key,
@@ -232,36 +233,96 @@ class ProviderLinksBar extends StatelessWidget {
   static Uri? _webUri(String? raw) => SafeLinkPolicy.evaluate(raw)?.uri;
 
   @override
+  State<ProviderLinksBar> createState() => _ProviderLinksBarState();
+}
+
+class _ProviderLinksBarState extends State<ProviderLinksBar> {
+  static const int _collapsedLines = 3;
+  bool _expanded = false;
+
+  @override
+  void didUpdateWidget(covariant ProviderLinksBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message != widget.message) _expanded = false;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final text = message?.trim();
+    final l10n = AppLocalizations.of(context)!;
+    final text = widget.message?.trim();
     final hasText = text != null && text.isNotEmpty;
-    final hasLinks = links.isNotEmpty;
+    final hasLinks = widget.links.isNotEmpty;
     if (!hasText && !hasLinks) return const SizedBox.shrink();
+
+    final messageStyle = AppTypography.bodySmall.copyWith(
+      fontSize: 13,
+      color: theme.colorScheme.onSurfaceVariant,
+      height: 1.45,
+    );
 
     // Без плашки и рамки: сообщение и ссылки лежат прямо на фоне экрана,
     // чтобы не конкурировать со списком серверов.
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (hasText)
             Padding(
-              padding: EdgeInsets.only(bottom: hasLinks ? 2 : 0),
-              child: Text(
-                text,
-                style: AppTypography.bodySmall.copyWith(
-                  fontSize: 12.5,
-                  color: theme.colorScheme.onSurfaceVariant,
-                  height: 1.4,
-                ),
+              padding: EdgeInsets.only(bottom: hasLinks ? 12 : 0),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final painter = TextPainter(
+                    text: TextSpan(text: text, style: messageStyle),
+                    maxLines: _collapsedLines,
+                    textDirection: Directionality.of(context),
+                    textScaler: MediaQuery.textScalerOf(context),
+                    locale: Localizations.maybeLocaleOf(context),
+                  )..layout(maxWidth: constraints.maxWidth);
+                  final overflows = painter.didExceedMaxLines;
+                  painter.dispose();
+                  if (!overflows) {
+                    return Text(text, style: messageStyle);
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        text,
+                        style: messageStyle,
+                        maxLines: _expanded ? null : _collapsedLines,
+                        overflow: _expanded
+                            ? TextOverflow.visible
+                            : TextOverflow.ellipsis,
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() => _expanded = !_expanded),
+                        style: TextButton.styleFrom(
+                          foregroundColor: theme.colorScheme.onSurfaceVariant,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                        ),
+                        child: Text(
+                          _expanded
+                              ? l10n.homeProviderMessageLess
+                              : l10n.homeProviderMessageMore,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           if (hasLinks)
             ProviderQuickLinks(
-              links: links,
-              trustedHosts: trustedHosts,
+              links: widget.links,
+              trustedHosts: widget.trustedHosts,
             ),
         ],
       ),

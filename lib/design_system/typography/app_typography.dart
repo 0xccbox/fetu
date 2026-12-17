@@ -188,16 +188,16 @@ class AppTypography {
         letterSpacing: 0.5,
       );
 
-  /// Стиль для подписей (caption) — 11px, regular
+  /// Стиль для подписей (caption) — 12px, regular (минимум для читаемости).
   static TextStyle get caption => _baseTextStyle.copyWith(
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: FontWeight.w400,
         height: 1.3,
       );
 
-  /// Стиль для overline (мелкий uppercase текст) — 10px, medium
+  /// Стиль для overline (мелкий uppercase текст) — 12px, medium.
   static TextStyle get overline => _baseTextStyle.copyWith(
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: FontWeight.w500,
         height: 1.2,
         letterSpacing: 0.5,

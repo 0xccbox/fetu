@@ -82,7 +82,7 @@ class SettingsOptionTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 AnimatedContainer(
-                  duration: AppMotion.standard,
+                  duration: AppMotion.resolve(context, AppMotion.standard),
                   width: 22,
                   height: 22,
                   decoration: BoxDecoration(

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show FontFeature, lerpDouble;
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
@@ -133,10 +133,10 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
     final brand = AppColors.brandFor(theme.brightness);
 
     final borderColor = switch (tone) {
-      StatusTone.on => brand.withOpacity(isDark ? 0.70 : 0.78),
-      StatusTone.progress => brand.withOpacity(0.50),
+      StatusTone.on => brand.withOpacity(isDark ? 0.55 : 0.60),
+      StatusTone.progress => brand.withOpacity(0.45),
       StatusTone.error => scheme.error.withOpacity(0.55),
-      StatusTone.off => scheme.outlineVariant.withOpacity(0.35),
+      StatusTone.off => scheme.onSurface.withOpacity(0.12),
     };
 
     final fillColor = switch (tone) {
@@ -187,10 +187,10 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
       constraints: const BoxConstraints(minHeight: 72),
       decoration: BoxDecoration(
         color: fillColor,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: borderColor,
-          width: active ? 1.3 : 1.0,
+          width: active ? 1.2 : 1.0,
         ),
       ),
       child: AnimatedSwitcher(
@@ -220,6 +220,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
                   l10n: l10n,
                   view: view,
                   timeValue: timeValue,
+                  trafficText: trafficText,
                 ),
               )
             : KeyedSubtree(
@@ -245,7 +246,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
             animation: _glow,
             builder: (context, child) => DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(20),
                 boxShadow: _glow.value <= 0
                     ? null
                     : [
@@ -295,15 +296,6 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
                 ),
               ),
             ),
-            if (active)
-              Positioned(
-                bottom: 0,
-                left: 16,
-                right: 16,
-                child: Center(
-                  child: _TrafficPill(label: trafficText),
-                ),
-              ),
           ],
         ),
       ),
@@ -315,14 +307,15 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
     required AppLocalizations l10n,
     required ConnectionStatusView view,
     required String timeValue,
+    required String trafficText,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 15, 8, 16),
+      padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
       child: IntrinsicHeight(
         child: Row(
           children: [
-            // 1. Слева: Отдача
+            // 3. Слева: Отдача
             Expanded(
               child: _StatColumn(
                 icon: Icons.north_rounded,
@@ -333,20 +326,23 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
             VerticalDivider(
               width: 1,
               thickness: 1,
-              indent: 4,
-              endIndent: 4,
-              color: colorScheme.onSurface.withOpacity(0.08),
+              indent: 6,
+              endIndent: 6,
+              color: colorScheme.onSurface.withOpacity(0.10),
             ),
-            // 2. По центру: Время без лишней подписи
+            // 2. По центру: время и общий трафик внутри карточки.
             Expanded(
-              child: _TimerColumn(value: timeValue),
+              child: _TimerColumn(
+                value: timeValue,
+                traffic: trafficText,
+              ),
             ),
             VerticalDivider(
               width: 1,
               thickness: 1,
-              indent: 4,
-              endIndent: 4,
-              color: colorScheme.onSurface.withOpacity(0.08),
+              indent: 6,
+              endIndent: 6,
+              color: colorScheme.onSurface.withOpacity(0.10),
             ),
             // 3. Справа: Загрузка
             Expanded(

@@ -166,9 +166,8 @@ abstract final class AppComponentThemes {
       return base?.side?.resolve(states);
     });
     final overlay = WidgetStateProperty.resolveWith<Color?>((states) {
-      if (states.contains(WidgetState.focused)) {
-        return brand.withOpacity(0.16);
-      }
+      // Фокус показывает только рамка 2 px — без цветной заливки поверхности.
+      if (states.contains(WidgetState.focused)) return AppColors.transparent;
       return base?.overlayColor?.resolve(states);
     });
     return (base ?? const ButtonStyle()).copyWith(

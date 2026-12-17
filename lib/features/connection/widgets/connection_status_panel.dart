@@ -73,7 +73,7 @@ class _StatusOrbState extends State<StatusOrb>
       child: AnimatedBuilder(
         animation: _pulse,
         builder: (context, _) => AnimatedContainer(
-          duration: AppMotion.slow,
+          duration: AppMotion.resolve(context, AppMotion.slow),
           width: widget.size,
           height: widget.size,
           decoration: BoxDecoration(
@@ -175,7 +175,7 @@ class CompactStatusBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: AnimatedContainer(
-          duration: AppMotion.medium,
+          duration: AppMotion.resolve(context, AppMotion.medium),
           constraints: const BoxConstraints(minHeight: 32),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
           decoration: BoxDecoration(

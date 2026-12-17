@@ -51,7 +51,8 @@ ThemeData get darkTheme {
     textPrimary: AppColors.darkTextPrimary,
     textSecondary: AppColors.darkTextSecondary,
     inputFill: AppColors.darkSurfaceVariant,
-    focusColor: AppColors.brand.withOpacity(0.18),
+    // Фокус — только рамка 2 px (FocusHighlightBox/кнопки), без зелёной заливки.
+    focusColor: AppColors.transparent,
   );
 }
 
@@ -90,7 +91,7 @@ ThemeData get lightTheme {
     textPrimary: AppColors.lightTextPrimary,
     textSecondary: AppColors.lightTextSecondary,
     inputFill: AppColors.lightSurfaceVariant,
-    focusColor: AppColors.brandOnLight.withOpacity(0.14),
+    focusColor: AppColors.transparent,
   );
 }
 

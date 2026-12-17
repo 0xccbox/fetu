@@ -76,7 +76,7 @@ class SettingsScreen extends StatelessWidget {
     final divider = Divider(
       height: 1,
       indent: 62,
-      color: theme.dividerColor.withOpacity(0.3),
+      color: theme.colorScheme.onSurface.withOpacity(0.10),
     );
 
     final systemRows = <Widget>[
@@ -183,7 +183,6 @@ List<Widget> _screenSections({
           title: l10n.settingsThemeLabel,
           subtitle: l10n.settingsThemeSubtitle,
           valueLabel: themeLabel,
-          active: true,
           onOpen: showThemePopover,
         ),
         SettingsPopoverRow(
@@ -191,7 +190,6 @@ List<Widget> _screenSections({
           title: l10n.settingsLanguageLabel,
           subtitle: l10n.settingsLanguageSubtitle,
           valueLabel: languageLabel,
-          active: true,
           onOpen: showLanguagePopover,
         ),
       ],

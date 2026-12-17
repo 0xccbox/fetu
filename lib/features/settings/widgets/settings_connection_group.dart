@@ -102,7 +102,6 @@ class SettingsConnectionGroup extends StatelessWidget {
               child: SettingsValuePill(
                 label: dnsLabel,
                 icon: Icons.chevron_right_rounded,
-                active: true,
               ),
             ),
           ),

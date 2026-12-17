@@ -1,4 +1,4 @@
-﻿import 'package:fetu/design_system/design_system.dart';
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -71,9 +71,10 @@ class HomeServerListActionsRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.labelMedium.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -0.2,
+                    height: 1.2,
                   ),
                 ),
               ),
@@ -109,9 +110,13 @@ class HomeServerListActionsRow extends StatelessWidget {
   }
 }
 
-/// Кнопки действий шапки серверов: кабинет, обновить и удалить подписку.
+/// Действие подписки, скрытое в меню «Ещё».
+enum _SubscriptionAction { manage, remove }
+
+/// Кнопки действий шапки серверов: обновить всегда на виду, остальное — в «⋯».
 ///
 /// Общие для главного экрана и экрана профиля: одинаковые иконки, размер и цвет.
+/// У каждой кнопки зона нажатия 48×48 dp — требование A11y.
 class SubscriptionActionsCapsule extends StatelessWidget {
   /// Создаёт блок кнопок; кнопка без колбэка не показывается.
   const SubscriptionActionsCapsule({
@@ -131,43 +136,85 @@ class SubscriptionActionsCapsule extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final scheme = Theme.of(context).colorScheme;
-    final actions = [
-      if (onManage != null)
-        (
-          icon: Icons.person_outline_rounded,
-          tooltip: l10n.subTooltipCabinet,
-          onTap: onManage!,
-        ),
-      if (onRefresh != null)
-        (
-          icon: Icons.refresh_rounded,
-          tooltip: l10n.subTooltipRefreshShort,
-          onTap: onRefresh!,
-        ),
-      if (onRemove != null)
-        (
-          icon: Icons.delete_outline_rounded,
-          tooltip: l10n.subTooltipRemoveShort,
-          onTap: onRemove!,
-        ),
+    final overflow = <_SubscriptionAction>[
+      if (onManage != null) _SubscriptionAction.manage,
+      if (onRemove != null) _SubscriptionAction.remove,
     ];
-    if (actions.isEmpty) return const SizedBox.shrink();
+    if (onRefresh == null && overflow.isEmpty) return const SizedBox.shrink();
+    const hitStyle = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+      maximumSize: WidgetStatePropertyAll(Size(48, 48)),
+      padding: WidgetStatePropertyAll(EdgeInsets.zero),
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final action in actions)
+        if (onRefresh != null)
           IconButton(
             iconSize: 20,
-            style: IconButton.styleFrom(
-              minimumSize: const Size(36, 36),
-              maximumSize: const Size(36, 36),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.padded,
-            ),
+            style: hitStyle,
             color: scheme.onSurfaceVariant,
-            onPressed: enabled ? action.onTap : null,
-            tooltip: action.tooltip,
-            icon: Icon(action.icon),
+            onPressed: enabled ? onRefresh : null,
+            tooltip: l10n.subTooltipRefreshShort,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        if (overflow.isNotEmpty)
+          FocusHighlightBox(
+            borderRadius: BorderRadius.circular(12),
+            child: PopupMenuButton<_SubscriptionAction>(
+              enabled: enabled,
+              tooltip: l10n.subTooltipMoreActions,
+              color: scheme.surface,
+              position: PopupMenuPosition.under,
+              onSelected: (action) => switch (action) {
+                _SubscriptionAction.manage => onManage?.call(),
+                _SubscriptionAction.remove => onRemove?.call(),
+              },
+              itemBuilder: (context) => [
+                for (final action in overflow)
+                  PopupMenuItem<_SubscriptionAction>(
+                    value: action,
+                    child: Row(
+                      children: [
+                        Icon(
+                          action == _SubscriptionAction.manage
+                              ? Icons.person_outline_rounded
+                              : Icons.delete_outline_rounded,
+                          size: 20,
+                          color: action == _SubscriptionAction.remove
+                              ? scheme.error
+                              : scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Text(
+                            action == _SubscriptionAction.manage
+                                ? l10n.subTooltipCabinet
+                                : l10n.subActionRemove,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodyMedium.copyWith(
+                              fontSize: 14,
+                              color: action == _SubscriptionAction.remove
+                                  ? scheme.error
+                                  : scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Icon(
+                  Icons.more_horiz_rounded,
+                  size: 20,
+                  color: enabled ? scheme.onSurfaceVariant : scheme.outline,
+                ),
+              ),
+            ),
           ),
       ],
     );

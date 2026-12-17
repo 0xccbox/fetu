@@ -161,7 +161,7 @@ void main() {
       }
       // Маршрутизация — не группа, а переход на отдельный экран со сводкой.
       expect(find.text('Маршрутизация'), findsOneWidget);
-      expect(find.text('Всё, кроме местного'), findsOneWidget);
+      expect(find.text('Кроме местного'), findsOneWidget);
       expect(find.text('Тема'), findsNothing);
       expect(find.text('Защита от утечек'), findsNothing);
       // Единственная видимая капсула — режим маршрутизации.
@@ -188,7 +188,8 @@ void main() {
       expect(find.text('Тёмная'), findsOneWidget);
       expect(find.text('От сервиса'), findsOneWidget);
       // У строк «Внешнего вида» есть пояснения, а выбранные значения
-      // подсвечены брендом — сразу видно, что выбрано сейчас.
+      // нейтральные: зелёный цвет остаётся только для защиты/включённых
+      // настроек, а не для любого выбора.
       expect(find.text('Светлая, тёмная или как в системе'), findsOneWidget);
       expect(find.text('Язык интерфейса приложения'), findsOneWidget);
       for (final value in ['Тёмная', 'Система']) {
@@ -198,7 +199,7 @@ void main() {
                 find.widgetWithText(SettingsValuePill, value),
               )
               .active,
-          isTrue,
+          isFalse,
         );
       }
       // Капсулы только там, где есть выбор или переход (тема, язык, сплит, DNS, автоподключение, роуминг, автообновление),
@@ -214,7 +215,7 @@ void main() {
               find.widgetWithText(SettingsValuePill, 'Cloudflare'),
             )
             .active,
-        isTrue,
+        isFalse,
       );
     });
 
@@ -287,10 +288,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(env.split.mode, RoutingMode.global);
 
-      // Назад в настройки: сводка и капсула показывают новый режим.
+      // Назад в настройки: капсула показывает новый режим, без дубля в тексте.
       Navigator.of(tester.element(find.byType(RoutingScreen))).pop();
       await tester.pumpAndSettle();
-      expect(find.text('Всё через VPN'), findsOneWidget);
+      final pill = tester.widget<SettingsValuePill>(
+        find.widgetWithText(SettingsValuePill, 'Всё'),
+      );
+      expect(pill.label, 'Всё');
+      expect(pill.active, isFalse);
+      expect(find.text('Всё через VPN'), findsNothing);
     });
 
     testWidgets('интервал автообновления подписок выбирается и сохраняется',
@@ -468,7 +474,7 @@ void main() {
 
   group('SettingsRoutingTile', () {
     testWidgets(
-        'считает исключения по одному разу (app-правила уже в userRules)',
+        'показывает общий подзаголовок и режим в нейтральной капсуле без дубля',
         (tester) async {
       final env = await _Env.create();
       addTearDown(() => env.split.dispose());
@@ -489,12 +495,21 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Исключений: 2'), findsOneWidget);
+      expect(
+        find.text('Что идёт через VPN, а что напрямую'),
+        findsOneWidget,
+      );
+      final pill = tester.widget<SettingsValuePill>(
+        find.byType(SettingsValuePill),
+      );
+      expect(pill.label, 'Кроме местного');
+      expect(pill.active, isFalse);
+      expect(find.textContaining('Исключений:'), findsNothing);
+      expect(find.textContaining('Кроме местного ·'), findsNothing);
     });
 
-    testWidgets(
-        'при строгой изоляции показывает Всё через VPN и считает только '
-        'включённые block-правила', (tester) async {
+    testWidgets('при строгой изоляции показывает режим Всё и зелёную капсулу',
+        (tester) async {
       final env = await _Env.create();
       addTearDown(() => env.split.dispose());
       await env.split.initialize();
@@ -520,8 +535,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Всё через VPN'), findsOneWidget);
-      expect(find.textContaining('Исключений: 1'), findsOneWidget);
+      final pill = tester.widget<SettingsValuePill>(
+        find.byType(SettingsValuePill),
+      );
+      expect(pill.label, 'Всё');
+      expect(pill.active, isTrue);
+      expect(find.text('Выбранное'), findsNothing);
+      expect(find.textContaining('Исключений:'), findsNothing);
     });
   });
 }

@@ -128,7 +128,7 @@ class _BackgroundProtectionRowsState extends State<BackgroundProtectionRows>
                         ? l10n.settingsBatteryProtectionOn
                         : l10n.settingsBatteryProtectionEnable,
                     icon: batteryIgnored
-                        ? Icons.unfold_more_rounded
+                        ? Icons.expand_more_rounded
                         : Icons.chevron_right_rounded,
                     active: batteryIgnored,
                   ),

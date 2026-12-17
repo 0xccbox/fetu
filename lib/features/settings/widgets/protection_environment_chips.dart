@@ -142,7 +142,6 @@ class _EnvChip extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.caption.copyWith(
-                fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),

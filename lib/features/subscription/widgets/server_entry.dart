@@ -28,6 +28,7 @@ class ServerEntry extends StatelessWidget {
     this.onChannelSelected,
     this.busy = false,
     this.displayName,
+    this.current = false,
     this.position = ServerRowPosition.middle,
   });
 
@@ -68,6 +69,9 @@ class ServerEntry extends StatelessWidget {
   /// Готовое отображаемое имя (различение одноимённых узлов).
   final String? displayName;
 
+  /// Узел сейчас используется умным выбором (тихая метка в строке).
+  final bool current;
+
   /// Положение строки в группе серверов.
   final ServerRowPosition position;
 
@@ -87,6 +91,7 @@ class ServerEntry extends StatelessWidget {
       displayName: displayName,
       trailing: _menuIfVisible,
       trailingLabel: singleLabel,
+      current: current,
       position: position,
     );
   }

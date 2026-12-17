@@ -220,7 +220,6 @@ class _FocusHighlightBoxState extends State<FocusHighlightBox> {
           color: brand,
           width: widget.borderWidth,
         ),
-        color: brand.withOpacity(0.08),
       );
     } else {
       decoration = const BoxDecoration();

@@ -148,6 +148,7 @@ class HomeProviderSection extends StatelessWidget {
           subscription: subscription,
           activeNode:
               (isSmartActive || manualSwitchNode != null) ? null : current,
+          currentSmartNode: isSmartActive ? current : null,
           selectedNode: manualSwitchNode ??
               ((state == vpn.ConnectionState.connecting &&
                       !isSmartActive &&

@@ -3,7 +3,10 @@ import 'package:fetu/features/subscription/models/provider_cabinet.dart';
 import 'package:fetu/features/subscription/models/subscription.dart';
 import 'package:fetu/features/subscription/models/subscription_branding.dart';
 import 'package:fetu/features/subscription/services/panel_headers_mapper.dart';
+import 'package:fetu/l10n/app_localizations.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -150,6 +153,92 @@ void main() {
         links.map((l) => l.label(l10n)),
         ['Сайт', 'Бот', 'Поддержка', 'Правила'],
       );
+    });
+  });
+
+  group('ProviderLinksBar widget', () {
+    Widget host(Widget child) => MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: child),
+        );
+
+    const longMessage =
+        'Service is in beta. We regularly improve VPN stability and check '
+        'connection quality. If you have any issue, message us through the '
+        'support button so we can help you and investigate what happened '
+        'with your connection as quickly as possible. Thank you for staying '
+        'with us and helping make the service better every day.';
+
+    testWidgets('длинное сообщение свёрнуто до 3 строк и раскрывается «More»',
+        (tester) async {
+      await tester
+          .pumpWidget(host(const ProviderLinksBar(message: longMessage)));
+      await tester.pumpAndSettle();
+
+      final message = find.text(longMessage);
+      expect(message, findsOneWidget);
+      expect(tester.widget<Text>(message).maxLines, 3);
+      expect(find.text('More'), findsOneWidget);
+      expect(find.text('Show less'), findsNothing);
+
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(message).maxLines, isNull);
+      expect(find.text('Show less'), findsOneWidget);
+
+      await tester.tap(find.text('Show less'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(message).maxLines, 3);
+      expect(find.text('More'), findsOneWidget);
+    });
+
+    testWidgets('короткое сообщение показывается целиком без кнопки',
+        (tester) async {
+      await tester.pumpWidget(
+        host(const ProviderLinksBar(message: 'Короткое сообщение')),
+      );
+      await tester.pumpAndSettle();
+
+      final message = find.text('Короткое сообщение');
+      expect(message, findsOneWidget);
+      expect(tester.widget<Text>(message).maxLines, isNull);
+      expect(find.text('More'), findsNothing);
+    });
+
+    testWidgets('смена сообщения провайдера сбрасывает раскрытие',
+        (tester) async {
+      var message = longMessage;
+      late StateSetter setState;
+      await tester.pumpWidget(
+        host(
+          StatefulBuilder(
+            builder: (context, set) {
+              setState = set;
+              return ProviderLinksBar(message: message);
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Show less'), findsOneWidget);
+
+      setState(() => message = '$longMessage Updated.');
+      await tester.pumpAndSettle();
+
+      expect(find.text('More'), findsOneWidget);
+      expect(find.text('Show less'), findsNothing);
+      final updated = find.text('$longMessage Updated.');
+      expect(tester.widget<Text>(updated).maxLines, 3);
     });
   });
 }

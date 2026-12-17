@@ -130,7 +130,10 @@ class _SlimTabButton extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         AnimatedDefaultTextStyle(
-                          duration: AppMotion.standard,
+                          duration: AppMotion.resolve(
+                            context,
+                            AppMotion.standard,
+                          ),
                           curve: AppMotion.standardCurve,
                           style: AppTypography.labelMedium.copyWith(
                             color: selected
@@ -144,7 +147,10 @@ class _SlimTabButton extends StatelessWidget {
                         if (count > 0) ...[
                           const SizedBox(width: 5),
                           AnimatedContainer(
-                            duration: AppMotion.standard,
+                            duration: AppMotion.resolve(
+                              context,
+                              AppMotion.standard,
+                            ),
                             curve: AppMotion.standardCurve,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
@@ -158,10 +164,12 @@ class _SlimTabButton extends StatelessWidget {
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: AnimatedDefaultTextStyle(
-                              duration: AppMotion.standard,
+                              duration: AppMotion.resolve(
+                                context,
+                                AppMotion.standard,
+                              ),
                               curve: AppMotion.standardCurve,
                               style: AppTypography.caption.copyWith(
-                                fontSize: 11,
                                 color: selected
                                     ? brand
                                     : context.palette.textSecondary,
@@ -176,7 +184,7 @@ class _SlimTabButton extends StatelessWidget {
                   ),
                 ),
                 AnimatedContainer(
-                  duration: AppMotion.medium,
+                  duration: AppMotion.resolve(context, AppMotion.medium),
                   curve: AppMotion.emphasizedCurve,
                   height: 2.5,
                   width: selected ? 36 : 0,

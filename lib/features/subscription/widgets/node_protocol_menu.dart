@@ -110,7 +110,7 @@ class _NodeProtocolMenuState extends State<NodeProtocolMenu> {
             : _hovered
                 ? 0.12
                 : 0.07;
-    const pillRadius = BorderRadius.all(Radius.circular(10));
+    const pillRadius = BorderRadius.all(Radius.circular(12));
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxPillWidth =
@@ -151,10 +151,11 @@ class _NodeProtocolMenuState extends State<NodeProtocolMenu> {
                         borderRadius: pillRadius,
                         observedFocusNode: _focusNode,
                         child: AnimatedContainer(
-                          duration: AppMotion.fast,
+                          duration: AppMotion.resolve(context, AppMotion.fast),
                           curve: AppMotion.standardCurve,
+                          height: 28,
                           padding:
-                              const EdgeInsetsDirectional.fromSTEB(9, 3, 5, 3),
+                              const EdgeInsetsDirectional.fromSTEB(9, 0, 5, 0),
                           decoration: BoxDecoration(
                             color: scheme.onSurface.withOpacity(pillAlpha),
                             borderRadius: pillRadius,
@@ -173,9 +174,10 @@ class _NodeProtocolMenuState extends State<NodeProtocolMenu> {
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 1),
                               Icon(
-                                Icons.unfold_more_rounded,
-                                size: 15,
+                                Icons.expand_more_rounded,
+                                size: 16,
                                 color: tint,
                               ),
                             ],

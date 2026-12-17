@@ -71,6 +71,7 @@ class _SettingsExpandableTileState extends State<SettingsExpandableTile>
           onTap: _toggle,
           child: InkWell(
             autofocus: widget.autofocus,
+            focusColor: AppColors.transparent,
             onTap: _toggle,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 56),
@@ -110,7 +111,7 @@ class _SettingsExpandableTileState extends State<SettingsExpandableTile>
                     const SizedBox(width: 8),
                     AnimatedRotation(
                       turns: _isExpanded ? 0.5 : 0.0,
-                      duration: AppMotion.medium,
+                      duration: AppMotion.resolve(context, AppMotion.medium),
                       curve: AppMotion.emphasizedCurve,
                       child: Icon(
                         Icons.keyboard_arrow_down_rounded,
@@ -133,7 +134,7 @@ class _SettingsExpandableTileState extends State<SettingsExpandableTile>
                 height: 1,
                 indent: 16,
                 endIndent: 16,
-                color: theme.dividerColor.withOpacity(0.3),
+                color: theme.colorScheme.onSurface.withOpacity(0.10),
               ),
               ...widget.children,
               const SizedBox(height: 6),

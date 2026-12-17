@@ -142,7 +142,6 @@ class DnsProviderCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.monoSmall.copyWith(
-                        fontSize: 10.5,
                         color: context.palette.textSecondary.withOpacity(0.8),
                       ),
                     ),
@@ -210,7 +209,6 @@ class _JurisdictionPill extends StatelessWidget {
       child: Text(
         code,
         style: AppTypography.caption.copyWith(
-          fontSize: 10.5,
           fontWeight: FontWeight.w700,
           color: scheme.onSurfaceVariant,
         ),
@@ -253,7 +251,6 @@ class _BadgePill extends StatelessWidget {
       child: Text(
         label,
         style: AppTypography.caption.copyWith(
-          fontSize: 11,
           fontWeight: FontWeight.w600,
           color: neutral ? theme.colorScheme.onSurfaceVariant : tint,
         ),

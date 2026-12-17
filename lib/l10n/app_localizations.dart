@@ -590,6 +590,18 @@ abstract class AppLocalizations {
   /// **'Ссылка'**
   String get homeProviderLink;
 
+  /// No description provided for @homeProviderMessageMore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ещё'**
+  String get homeProviderMessageMore;
+
+  /// No description provided for @homeProviderMessageLess.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свернуть'**
+  String get homeProviderMessageLess;
+
   /// No description provided for @homeLinkFailed.
   ///
   /// In ru, this message translates to:
@@ -1105,6 +1117,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Подключено'**
   String get homeServerActiveNoPing;
+
+  /// No description provided for @homeServerCurrent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текущий'**
+  String get homeServerCurrent;
 
   /// No description provided for @homeSubscriptionMenu.
   ///
@@ -1927,6 +1945,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Удалить'**
   String get subTooltipRemoveShort;
+
+  /// No description provided for @subTooltipMoreActions.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ещё действия'**
+  String get subTooltipMoreActions;
+
+  /// No description provided for @subActionRemove.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить подписку'**
+  String get subActionRemove;
 
   /// No description provided for @subTooltipAddShort.
   ///
@@ -2933,7 +2963,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkRoamingSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Умная смена сети и доверенные Wi-Fi'**
+  /// **'Умная смена сети и Wi-Fi'**
   String get networkRoamingSubtitle;
 
   /// No description provided for @networkRoamingAutoNote.
@@ -3311,7 +3341,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSubAutoUpdateSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Список серверов обновляется сам'**
+  /// **'Список обновляется сам'**
   String get settingsSubAutoUpdateSubtitle;
 
   /// No description provided for @subAutoUpdateAutoShort.
@@ -3725,7 +3755,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDnsSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Защита от слежки и рекламы'**
+  /// **'Фильтр рекламы и слежки'**
   String get settingsDnsSubtitle;
 
   /// No description provided for @dnsSheetTitle.
@@ -4529,7 +4559,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAutoConnectSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Включать VPN автоматически'**
+  /// **'Подключать VPN сразу'**
   String get settingsAutoConnectSubtitle;
 
   /// No description provided for @settingsAutoConnectOff.

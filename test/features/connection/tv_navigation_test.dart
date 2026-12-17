@@ -178,6 +178,11 @@ void main() {
     );
     final decoration = box.decoration as BoxDecoration;
     expect(decoration.border, isNotNull);
+    // Фокус — только рамка 2 px, без цветной заливки.
+    expect(decoration.color, isNull);
+    final border = decoration.border as Border;
+    expect(border.top.width, 2);
+    expect(border.top.color, AppColors.brandFor(Brightness.dark));
   });
 
   testWidgets(

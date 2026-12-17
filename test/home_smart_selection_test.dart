@@ -102,12 +102,11 @@ void main() {
       final refresh = find.byWidgetPredicate(
         (widget) => widget is IconButton && widget.tooltip == 'Refresh',
       );
-      final actions = [
-        refresh,
-        find.byWidgetPredicate(
-          (widget) => widget is IconButton && widget.tooltip == 'Remove',
-        ),
-      ];
+      final more = find.byWidgetPredicate(
+        (widget) =>
+            widget is PopupMenuButton && widget.tooltip == 'More actions',
+      );
+      final actions = [refresh, more];
       final scroll = tester.state<ScrollableState>(verticalScrollable).position;
       scroll.jumpTo(scroll.maxScrollExtent);
       await tester.pumpAndSettle();
@@ -135,10 +134,12 @@ void main() {
           expect(action.hitTestable(), findsOneWidget);
           expect(tester.getCenter(action), positions[i]);
         }
-        // Пока идёт обновление, все три действия отключены.
-        for (final action in actions) {
-          expect(tester.widget<IconButton>(action).onPressed, isNull);
-        }
+        // Пока идёт обновление, действия шапки отключены.
+        expect(tester.widget<IconButton>(refresh).onPressed, isNull);
+        expect(
+          tester.widget<PopupMenuButton<Object?>>(more).enabled,
+          isFalse,
+        );
         void expectStatusAboveSmart(String text, {bool isError = false}) {
           final status = find.text(text);
           expect(status.hitTestable(), findsOneWidget);
@@ -188,6 +189,7 @@ void main() {
           isError: !succeeds,
         );
         expect(tester.widget<IconButton>(refresh).onPressed, isNotNull);
+        expect(tester.widget<PopupMenuButton<Object?>>(more).enabled, isTrue);
         if (succeeds) {
           expect(subscriptions.subscription?.name, 'Updated VPN');
         } else {
@@ -559,12 +561,29 @@ void main() {
     expect(whileConnected.isSelected, isTrue);
     expect(whileConnected.isConnecting, isFalse);
 
+    // Активный узел получает только тихую метку «Current»: без зелёной
+    // подсветки и без выбора строки, тап по нему остаётся обычным.
+    final smartTokyo = tester.widget<ServerSelectionTile>(_tile('Tokyo'));
+    expect(smartTokyo.current, isTrue);
+    expect(smartTokyo.active, isFalse);
+    expect(smartTokyo.selected, isFalse);
+    expect(
+      find.descendant(of: _tile('Tokyo'), matching: find.text('Current')),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<ServerSelectionTile>(_tile('Berlin')).current,
+      isFalse,
+    );
+
     await _finish(tester, session);
 
     // После отключения умный выбор не остаётся «Подключено» при «Не защищено».
     final afterDisconnect = tester.widget<SmartSelectionButton>(_smartButton);
     expect(afterDisconnect.isSelected, isFalse);
     expect(afterDisconnect.isConnecting, isFalse);
+    expect(tester.widget<ServerSelectionTile>(_tile('Tokyo')).current, isFalse);
+    expect(find.text('Current'), findsNothing);
     expect(find.text('Not protected'), findsOneWidget);
   });
 

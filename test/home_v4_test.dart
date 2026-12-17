@@ -6,6 +6,7 @@ import 'package:fetu/features/connection/models/connection_metrics.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/connection/widgets/provider_links_bar.dart';
 import 'package:fetu/features/connection/widgets/status_dashboard_card.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
@@ -64,7 +65,9 @@ void main() {
     expect(find.text('Ошибка'), findsOneWidget);
     expect(find.text('В этой сборке отсутствует сетевое ядро'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Удалить').hitTestable());
+    await tester.tap(find.byTooltip('Ещё действия').hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Удалить подписку'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Удалить').last);
     await tester.pumpAndSettle();
@@ -110,9 +113,15 @@ void main() {
     for (final label in ['Website', 'Bot', 'Support']) {
       expect(find.text(label).hitTestable(), findsOneWidget);
     }
-    // Сообщение провайдера показывается полностью без обрезки по строкам.
+    // Длинное сообщение провайдера свёрнуто до трёх строк с кнопкой «More»,
+    // чтобы не отодвигать список серверов; раскрывается по нажатию.
     final notice = find.text(_message);
+    expect(tester.widget<Text>(notice).maxLines, 3);
+    expect(find.text('More'), findsOneWidget);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
     expect(tester.widget<Text>(notice).maxLines, isNull);
+    expect(find.text('Show less'), findsOneWidget);
     // Ссылки находятся под текстом сообщения.
     expect(
       tester.getTopLeft(find.text('Support')).dy,
@@ -146,7 +155,13 @@ void main() {
 
     // Меню «Другие ссылки» убрано: лишние ссылки провайдера не показываются.
     expect(find.byTooltip('Другие ссылки'), findsNothing);
-    expect(find.byIcon(Icons.more_horiz_rounded), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ProviderLinksBar),
+        matching: find.byIcon(Icons.more_horiz_rounded),
+      ),
+      findsNothing,
+    );
     expect(find.text('Extra provider link 1'), findsNothing);
     for (final label in ['Сайт', 'Бот', 'Поддержка']) {
       expect(find.text(label), findsOneWidget);
@@ -572,7 +587,12 @@ void main() {
     );
     final notice = find.text(_message);
     expect(notice, findsOneWidget);
+    expect(tester.widget<Text>(notice).maxLines, 3);
+    expect(find.text('Ещё'), findsOneWidget);
+    await tester.tap(find.text('Ещё'));
+    await tester.pumpAndSettle();
     expect(tester.widget<Text>(notice).maxLines, isNull);
+    expect(find.text('Свернуть'), findsOneWidget);
     for (final label in ['Сайт', 'Бот', 'Поддержка']) {
       expect(find.text(label).hitTestable(), findsOneWidget);
     }

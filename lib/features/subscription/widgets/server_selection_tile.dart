@@ -60,6 +60,7 @@ class ServerSelectionTile extends StatefulWidget {
     this.displayName,
     this.trailing,
     this.trailingLabel,
+    this.current = false,
     this.position = ServerRowPosition.middle,
   });
 
@@ -92,6 +93,10 @@ class ServerSelectionTile extends StatefulWidget {
 
   /// Тихая правая подпись канала у одноканального узла (внутри кликабельной строки).
   final String? trailingLabel;
+
+  /// Узел сейчас используется умным выбором: тихая метка «Текущий» без
+  /// активной подсветки и без смены действия тапа.
+  final bool current;
 
   /// Положение строки в списке.
   final ServerRowPosition position;
@@ -178,7 +183,9 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
         ? l10n.homeServerActiveNoPing
         : connecting
             ? l10n.statusConnecting
-            : null;
+            : widget.current
+                ? l10n.homeServerCurrent
+                : null;
     final radius = BorderRadius.circular(ServerRowPosition.radius);
     final directionalMedia = MediaQuery.of(context).copyWith(
       navigationMode: NavigationMode.directional,
@@ -206,7 +213,7 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                   onEnter: (_) => _setHovered(true),
                   onExit: (_) => _setHovered(false),
                   child: AnimatedContainer(
-                    duration: AppMotion.fast,
+                    duration: AppMotion.resolve(context, AppMotion.fast),
                     curve: AppMotion.standardCurve,
                     decoration: BoxDecoration(
                       color: rowFill,
@@ -321,9 +328,16 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                                                         style: AppTypography
                                                             .caption
                                                             .copyWith(
-                                                          color: brand,
+                                                          color: highlighted
+                                                              ? brand
+                                                              : scheme
+                                                                  .onSurfaceVariant,
                                                           fontWeight:
-                                                              FontWeight.w600,
+                                                              highlighted
+                                                                  ? FontWeight
+                                                                      .w600
+                                                                  : FontWeight
+                                                                      .w500,
                                                         ),
                                                       ),
                                                     ),
@@ -335,28 +349,45 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                                               Padding(
                                                 padding:
                                                     const EdgeInsetsDirectional
-                                                        .fromSTEB(8, 0, 3, 0),
+                                                        .fromSTEB(8, 0, 2, 0),
                                                 child: ConstrainedBox(
                                                   constraints: BoxConstraints(
                                                     maxWidth: maxTrailing,
                                                   ),
-                                                  child: Text(
-                                                    rightLabel,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    textAlign: TextAlign.end,
-                                                    style: AppTypography.caption
-                                                        .copyWith(
-                                                      color: widget.active
-                                                          ? brand
-                                                          : scheme
-                                                              .onSurfaceVariant
-                                                              .withOpacity(
-                                                              0.85,
-                                                            ),
-                                                      fontWeight:
-                                                          FontWeight.w500,
+                                                  child: Container(
+                                                    height: 28,
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 10,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: scheme.onSurface
+                                                          .withOpacity(0.06),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        12,
+                                                      ),
+                                                    ),
+                                                    child: Align(
+                                                      alignment:
+                                                          Alignment.center,
+                                                      widthFactor: 1,
+                                                      child: Text(
+                                                        rightLabel,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: AppTypography
+                                                            .caption
+                                                            .copyWith(
+                                                          color: widget.active
+                                                              ? brand
+                                                              : scheme
+                                                                  .onSurfaceVariant,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
@@ -394,7 +425,7 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                 child: Divider(
                   height: 1,
                   thickness: 1,
-                  color: scheme.onSurface.withOpacity(0.06),
+                  color: scheme.onSurface.withOpacity(0.10),
                 ),
               )
             else if (widget.position.hasDivider)
@@ -425,7 +456,7 @@ class _FlagTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final flag = CountryFlag(country: country, size: 19);
     return AnimatedContainer(
-      duration: AppMotion.medium,
+      duration: AppMotion.resolve(context, AppMotion.medium),
       width: 36,
       height: 36,
       decoration: BoxDecoration(

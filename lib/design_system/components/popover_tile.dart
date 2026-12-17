@@ -179,7 +179,7 @@ class PopoverTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(top: 2),
         child: AnimatedContainer(
-          duration: AppMotion.standard,
+          duration: AppMotion.resolve(context, AppMotion.standard),
           curve: AppMotion.standardCurve,
           decoration: BoxDecoration(
             color: rowHighlighted
@@ -252,7 +252,7 @@ class _Badge extends StatelessWidget {
     final scheme = theme.colorScheme;
     final brand = AppColors.brandFor(theme.brightness);
     return AnimatedContainer(
-      duration: AppMotion.standard,
+      duration: AppMotion.resolve(context, AppMotion.standard),
       width: 32,
       height: 32,
       decoration: BoxDecoration(

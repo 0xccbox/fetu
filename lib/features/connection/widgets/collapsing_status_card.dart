@@ -55,7 +55,7 @@ class CollapsingStatusCard extends StatelessWidget {
           final hPad = lerpDouble(16, (width - miniWidth) / 2, e)!;
           final innerWidth = math.max(0.0, width - 2 * hPad - 2.6);
           final sideWidth = math.max(0.0, (innerWidth - 2) / 3 * (1 - e));
-          final dividerColor = scheme.onSurface.withOpacity(0.08 * fade);
+          final dividerColor = scheme.onSurface.withOpacity(0.10 * fade);
 
           return SizedBox(
             width: width,
@@ -72,19 +72,19 @@ class CollapsingStatusCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: brand.withOpacity(isDark ? 0.12 : 0.08),
                       borderRadius: BorderRadius.circular(
-                        lerpDouble(18, 14, e)!,
+                        lerpDouble(20, 16, e)!,
                       ),
                       border: Border.all(
-                        color: brand.withOpacity(isDark ? 0.70 : 0.78),
-                        width: lerpDouble(1.3, 1.2, e)!,
+                        color: brand.withOpacity(isDark ? 0.55 : 0.60),
+                        width: lerpDouble(1.2, 1.1, e)!,
                       ),
                     ),
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
                         lerpDouble(8, 0, e)!,
-                        lerpDouble(10, 9, e)!,
+                        lerpDouble(12, 9, e)!,
                         lerpDouble(8, 0, e)!,
-                        lerpDouble(4, 1, e)!,
+                        lerpDouble(8, 1, e)!,
                       ),
                       child: Row(
                         children: [
@@ -98,18 +98,48 @@ class CollapsingStatusCard extends StatelessWidget {
                           _divider(dividerColor, fade),
                           Expanded(
                             child: Center(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: AppAnimatedText(
-                                  timeValue,
-                                  maxLines: 1,
-                                  style: AppTypography.tabularNums.copyWith(
-                                    fontSize: lerpDouble(21, 17, e),
-                                    fontWeight: FontWeight.w700,
-                                    color: scheme.onSurface,
-                                    letterSpacing: 0.3,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _StableNumberText(
+                                    timeValue,
+                                    style: AppTypography.tabularNums.copyWith(
+                                      fontSize: lerpDouble(26, 18, e),
+                                      fontWeight: FontWeight.w700,
+                                      color: scheme.onSurface,
+                                      letterSpacing: 0.3,
+                                    ),
                                   ),
-                                ),
+                                  if (fade > 0) ...[
+                                    const SizedBox(height: 1),
+                                    Opacity(
+                                      opacity: fade,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.swap_vert_rounded,
+                                              size: 12,
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                            const SizedBox(width: 3),
+                                            _StableNumberText(
+                                              trafficText,
+                                              reserveText: '8888.8 MB',
+                                              style: AppTypography.caption
+                                                  .copyWith(
+                                                color: scheme.onSurfaceVariant,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ),
@@ -141,16 +171,6 @@ class CollapsingStatusCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (fade > 0)
-                  Positioned(
-                    top: cardTop + cardHeight - 10,
-                    left: 16,
-                    right: 16,
-                    child: Opacity(
-                      opacity: fade,
-                      child: Center(child: _TrafficPill(label: trafficText)),
-                    ),
-                  ),
               ],
             ),
           );

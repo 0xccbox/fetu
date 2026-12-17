@@ -117,5 +117,36 @@ void main() {
       expect(find.text('Далёкая строка'), findsOneWidget);
       expect(find.byType(FadeTransition), findsNothing);
     });
+
+    testWidgets('граница лимита: индекс 7 анимируется, 8 — сразу',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                AppStaggeredReveal(index: 7, child: Text('Седьмая')),
+                AppStaggeredReveal(index: 8, child: Text('Восьмая')),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.ancestor(
+          of: find.text('Седьмая'),
+          matching: find.byType(FadeTransition),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(
+          of: find.text('Восьмая'),
+          matching: find.byType(FadeTransition),
+        ),
+        findsNothing,
+      );
+    });
   });
 }

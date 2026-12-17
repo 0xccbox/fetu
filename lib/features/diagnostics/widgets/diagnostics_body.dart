@@ -115,7 +115,7 @@ class _ConnectionCheckCard extends StatelessWidget {
             Row(
               children: [
                 AnimatedContainer(
-                  duration: AppMotion.standard,
+                  duration: AppMotion.resolve(context, AppMotion.standard),
                   width: 40,
                   height: 40,
                   alignment: Alignment.center,

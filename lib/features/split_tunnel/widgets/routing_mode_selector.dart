@@ -108,7 +108,7 @@ class _ModeOptionRow extends StatelessWidget {
         excludeSemantics: true,
         onTap: onTap,
         child: AnimatedContainer(
-          duration: AppMotion.standard,
+          duration: AppMotion.resolve(context, AppMotion.standard),
           curve: AppMotion.standardCurve,
           margin: const EdgeInsets.symmetric(vertical: 2),
           decoration: BoxDecoration(

@@ -271,6 +271,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeProviderLink => 'Link';
 
   @override
+  String get homeProviderMessageMore => 'More';
+
+  @override
+  String get homeProviderMessageLess => 'Show less';
+
+  @override
   String get homeLinkFailed => 'Could not open the link';
 
   @override
@@ -554,6 +560,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeServerActiveNoPing => 'Connected';
+
+  @override
+  String get homeServerCurrent => 'Current';
 
   @override
   String get homeSubscriptionMenu => 'Subscription actions';
@@ -1023,6 +1032,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subTooltipRemoveShort => 'Remove';
+
+  @override
+  String get subTooltipMoreActions => 'More actions';
+
+  @override
+  String get subActionRemove => 'Remove subscription';
 
   @override
   String get subTooltipAddShort => 'Add';
@@ -1629,7 +1644,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get networkRoamingTitle => 'Networks & roaming';
 
   @override
-  String get networkRoamingSubtitle => 'Smart switching and trusted Wi-Fi';
+  String get networkRoamingSubtitle => 'Smart network switching';
 
   @override
   String get networkRoamingAutoNote =>
@@ -1839,7 +1854,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSubAutoUpdateTitle => 'Subscription updates';
 
   @override
-  String get settingsSubAutoUpdateSubtitle => 'Server list updates itself';
+  String get settingsSubAutoUpdateSubtitle => 'Updates servers itself';
 
   @override
   String get subAutoUpdateAutoShort => 'Provider';
@@ -2099,7 +2114,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDnsTitle => 'DNS & filtering';
 
   @override
-  String get settingsDnsSubtitle => 'Protection from tracking and ads';
+  String get settingsDnsSubtitle => 'Ads and tracking filter';
 
   @override
   String get dnsSheetTitle => 'DNS Servers & Protection';
@@ -2561,7 +2576,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAutoConnectTitle => 'Auto-connect';
 
   @override
-  String get settingsAutoConnectSubtitle => 'Connect VPN automatically';
+  String get settingsAutoConnectSubtitle => 'Connect VPN on launch';
 
   @override
   String get settingsAutoConnectOff => 'Manual';

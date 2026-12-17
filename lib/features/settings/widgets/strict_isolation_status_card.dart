@@ -80,7 +80,7 @@ class StrictIsolationStatusCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(top: 2, bottom: 4),
         child: AnimatedContainer(
-          duration: AppMotion.standard,
+          duration: AppMotion.resolve(context, AppMotion.standard),
           curve: AppMotion.standardCurve,
           decoration: BoxDecoration(
             color: view.tone.color.withOpacity(0.10),
@@ -306,7 +306,7 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: AppMotion.standard,
+      duration: AppMotion.resolve(context, AppMotion.standard),
       width: 36,
       height: 36,
       decoration: BoxDecoration(
