@@ -15,7 +15,6 @@ import '../../connection/models/connection_metrics.dart';
 import '../../connection/models/connection_state.dart';
 import '../../connection/models/server_node.dart';
 import '../../servers/models/network_kind.dart';
-import '../../settings/models/ui_experience_mode.dart';
 import '../../split_tunnel/models/routing_mode.dart';
 
 /// Снимок состояния для отчёта (собирается в DI-корне).
@@ -23,7 +22,6 @@ import '../../split_tunnel/models/routing_mode.dart';
 class DiagnosticSnapshot {
   /// Создаёт снимок.
   const DiagnosticSnapshot({
-    required this.uiMode,
     required this.tunnelMode,
     required this.connectionState,
     required this.activeSplitRules,
@@ -40,9 +38,6 @@ class DiagnosticSnapshot {
     this.subscriptionNodeCount,
     this.startupWarnings = const <String>[],
   });
-
-  /// Текущий режим интерфейса.
-  final UiExperienceMode uiMode;
 
   /// Режим VPN-ядра: 'real' (настоящий туннель) или 'mock' (разработка).
   final String tunnelMode;

@@ -2,8 +2,6 @@ import 'package:fetu/features/connection/controllers/node_protocol_preference_co
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
-import 'package:fetu/features/settings/controllers/settings_controller.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/widgets/node_protocol_menu.dart';
 import 'package:fetu/features/subscription/widgets/server_entry.dart';
@@ -68,8 +66,6 @@ void main() {
   testWidgets('выбор AnyTLS в шторке канала сохраняется и применяется', (
     tester,
   ) async {
-    await GetIt.instance<SettingsController>()
-        .setMode(UiExperienceMode.advanced);
     final session = _RecordingSession();
     await bootHome(
       tester,
@@ -97,8 +93,6 @@ void main() {
   testWidgets('после обновления подписки меню переключает активный протокол', (
     tester,
   ) async {
-    await GetIt.instance<SettingsController>()
-        .setMode(UiExperienceMode.advanced);
     final session = VpnConnectionService(mode: VpnServiceMode.mock);
     await bootHome(
       tester,
@@ -138,8 +132,6 @@ void main() {
   testWidgets('меню канала переключает протокол активного узла на лету', (
     tester,
   ) async {
-    await GetIt.instance<SettingsController>()
-        .setMode(UiExperienceMode.advanced);
     final session = VpnConnectionService(mode: VpnServiceMode.mock);
     await bootHome(
       tester,
@@ -199,8 +191,6 @@ void main() {
   testWidgets('«Авто» при включённом VPN возвращает лучший канал на лету', (
     tester,
   ) async {
-    await GetIt.instance<SettingsController>()
-        .setMode(UiExperienceMode.advanced);
     final session = VpnConnectionService(mode: VpnServiceMode.mock);
     await bootHome(
       tester,

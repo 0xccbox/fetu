@@ -4,7 +4,6 @@ import 'package:dio/dio.dart';
 import 'package:fetu/features/connection/models/node_channel.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/singbox_config_generator.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/services/ux_terminology_translator.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/models/node_domain_entry.dart';
@@ -14,7 +13,6 @@ import 'package:fetu/features/subscription/services/routing_provider_resolver.da
 import 'package:fetu/features/subscription/services/subscription_fetcher.dart';
 import 'package:fetu/features/subscription/services/subscription_load_pipeline.dart';
 import 'package:fetu/features/subscription/services/subscription_parser.dart';
-import 'package:fetu/l10n/app_localizations_ru.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/test_storage.dart';
@@ -402,30 +400,14 @@ proxies:
     expect(resolver.ownerOfNode(cdnNode), same(b));
   });
 
-  test('UxTerminologyTranslator.channelLabel одинаков в simple и advanced', () {
-    final l10n = AppLocalizationsRu();
+  test('UxTerminologyTranslator.channelLabel отдаёт точное имя канала', () {
     const channel = NodeChannel(
       protocol: ProtocolType.vlessReality,
       key: 'vlessReality:xhttp',
       label: 'Reality XHTTP',
       transport: 'xhttp',
     );
-    expect(
-      UxTerminologyTranslator.channelLabel(
-        l10n,
-        UiExperienceMode.simple,
-        channel,
-      ),
-      'Reality XHTTP',
-    );
-    expect(
-      UxTerminologyTranslator.channelLabel(
-        l10n,
-        UiExperienceMode.advanced,
-        channel,
-      ),
-      'Reality XHTTP',
-    );
+    expect(UxTerminologyTranslator.channelLabel(channel), 'Reality XHTTP');
   });
 
   test(

@@ -632,48 +632,6 @@ abstract class AppLocalizations {
   /// **'Режим защиты: {mode}'**
   String homeProtectionMode(String mode);
 
-  /// No description provided for @modeSelectionTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Выберите режим'**
-  String get modeSelectionTitle;
-
-  /// No description provided for @modeSelectionSubtitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Как вам удобнее пользоваться приложением?'**
-  String get modeSelectionSubtitle;
-
-  /// No description provided for @modeSimpleTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Простой режим'**
-  String get modeSimpleTitle;
-
-  /// No description provided for @modeSimpleDescription.
-  ///
-  /// In ru, this message translates to:
-  /// **'Умный доступ, максимальная скрытность и двойная защита маршрута включаются автоматически. Сетевые термины переведены на человеческий язык.'**
-  String get modeSimpleDescription;
-
-  /// No description provided for @modeAdvancedTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Расширенный режим'**
-  String get modeAdvancedTitle;
-
-  /// No description provided for @modeAdvancedDescription.
-  ///
-  /// In ru, this message translates to:
-  /// **'Полная телеметрия: протоколы, Real-Delay 204, статусы .srs-правил и developer_meta провайдера.'**
-  String get modeAdvancedDescription;
-
-  /// No description provided for @modeSelectionHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Режим можно изменить в настройках в любой момент.'**
-  String get modeSelectionHint;
-
   /// No description provided for @settingsTitle.
   ///
   /// In ru, this message translates to:
@@ -728,12 +686,6 @@ abstract class AppLocalizations {
   /// **'Английский'**
   String get languageEnglish;
 
-  /// No description provided for @settingsModeLabel.
-  ///
-  /// In ru, this message translates to:
-  /// **'Режим'**
-  String get settingsModeLabel;
-
   /// No description provided for @settingsThemeSubtitle.
   ///
   /// In ru, this message translates to:
@@ -745,12 +697,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Язык интерфейса приложения'**
   String get settingsLanguageSubtitle;
-
-  /// No description provided for @settingsModeSubtitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Простой или расширенный интерфейс'**
-  String get settingsModeSubtitle;
 
   /// No description provided for @themeModeLight.
   ///
@@ -782,11 +728,23 @@ abstract class AppLocalizations {
   /// **'Что идёт через VPN, а что напрямую'**
   String get settingsSplitSubtitle;
 
-  /// No description provided for @settingsSectionAdvanced.
+  /// No description provided for @settingsSectionHelp.
   ///
   /// In ru, this message translates to:
-  /// **'Для профи'**
-  String get settingsSectionAdvanced;
+  /// **'Помощь и диагностика'**
+  String get settingsSectionHelp;
+
+  /// No description provided for @settingsAdvancedDisclosure.
+  ///
+  /// In ru, this message translates to:
+  /// **'Дополнительно'**
+  String get settingsAdvancedDisclosure;
+
+  /// No description provided for @settingsAdvancedDisclosureSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'IPv6, системная защита, закрепление адреса'**
+  String get settingsAdvancedDisclosureSubtitle;
 
   /// No description provided for @settingsDiagnosticsTitle.
   ///
@@ -944,71 +902,35 @@ abstract class AppLocalizations {
   /// **'Двойная защита маршрута'**
   String get uxTermCascade;
 
-  /// No description provided for @uiModeSimpleLabel.
-  ///
-  /// In ru, this message translates to:
-  /// **'простой'**
-  String get uiModeSimpleLabel;
-
-  /// No description provided for @uiModeAdvancedLabel.
-  ///
-  /// In ru, this message translates to:
-  /// **'расширенный'**
-  String get uiModeAdvancedLabel;
-
   /// No description provided for @failoverTitle.
   ///
   /// In ru, this message translates to:
   /// **'Переключение протокола'**
   String get failoverTitle;
 
-  /// No description provided for @failoverReasonTimeoutSimple.
+  /// No description provided for @failoverReasonTimeout.
   ///
   /// In ru, this message translates to:
   /// **'Канал не отвечает — включили запасной'**
-  String get failoverReasonTimeoutSimple;
+  String get failoverReasonTimeout;
 
-  /// No description provided for @failoverReasonTimeoutAdvanced.
-  ///
-  /// In ru, this message translates to:
-  /// **'Таймаут подключения {protocol}'**
-  String failoverReasonTimeoutAdvanced(String protocol);
-
-  /// No description provided for @failoverReasonPacketLossSimple.
+  /// No description provided for @failoverReasonPacketLoss.
   ///
   /// In ru, this message translates to:
   /// **'Связь стала нестабильной — включили запасной канал'**
-  String get failoverReasonPacketLossSimple;
+  String get failoverReasonPacketLoss;
 
-  /// No description provided for @failoverReasonPacketLossAdvanced.
-  ///
-  /// In ru, this message translates to:
-  /// **'Потеря пакетов на {protocol}'**
-  String failoverReasonPacketLossAdvanced(String protocol);
-
-  /// No description provided for @failoverReasonBlockedSimple.
+  /// No description provided for @failoverReasonBlocked.
   ///
   /// In ru, this message translates to:
   /// **'Канал заблокирован — включили скрытый'**
-  String get failoverReasonBlockedSimple;
+  String get failoverReasonBlocked;
 
-  /// No description provided for @failoverReasonBlockedAdvanced.
-  ///
-  /// In ru, this message translates to:
-  /// **'{protocol} заблокирован'**
-  String failoverReasonBlockedAdvanced(String protocol);
-
-  /// No description provided for @failoverReasonHandshakeSimple.
+  /// No description provided for @failoverReasonHandshake.
   ///
   /// In ru, this message translates to:
   /// **'Канал не установился — пробуем другой'**
-  String get failoverReasonHandshakeSimple;
-
-  /// No description provided for @failoverReasonHandshakeAdvanced.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ошибка handshake {protocol}'**
-  String failoverReasonHandshakeAdvanced(String protocol);
+  String get failoverReasonHandshake;
 
   /// No description provided for @failoverReasonManual.
   ///
@@ -1016,17 +938,11 @@ abstract class AppLocalizations {
   /// **'Ручное переключение'**
   String get failoverReasonManual;
 
-  /// No description provided for @failoverReasonNetworkChangeSimple.
+  /// No description provided for @failoverReasonNetworkChange.
   ///
   /// In ru, this message translates to:
   /// **'Сеть сменилась — адаптировали канал под нового оператора'**
-  String get failoverReasonNetworkChangeSimple;
-
-  /// No description provided for @failoverReasonNetworkChangeAdvanced.
-  ///
-  /// In ru, this message translates to:
-  /// **'Смена сети: переход на {protocol}'**
-  String failoverReasonNetworkChangeAdvanced(String protocol);
+  String get failoverReasonNetworkChange;
 
   /// No description provided for @failoverSwitchedTo.
   ///
@@ -2411,8 +2327,8 @@ abstract class AppLocalizations {
   /// No description provided for @reportLineApp.
   ///
   /// In ru, this message translates to:
-  /// **'Приложение: Fetu {version} (режим: {mode})'**
-  String reportLineApp(String version, String mode);
+  /// **'Приложение: Fetu {version}'**
+  String reportLineApp(String version);
 
   /// No description provided for @reportLinePlatform.
   ///
@@ -3296,35 +3212,11 @@ abstract class AppLocalizations {
   /// **'Текущая сеть и история'**
   String get popoverMoreNetworks;
 
-  /// No description provided for @modeSimpleHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Всё включается само, без сложных терминов'**
-  String get modeSimpleHint;
-
-  /// No description provided for @modeAdvancedHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Протоколы, задержка и подробная статистика'**
-  String get modeAdvancedHint;
-
   /// No description provided for @settingsSplitTitle.
   ///
   /// In ru, this message translates to:
   /// **'Маршрутизация'**
   String get settingsSplitTitle;
-
-  /// No description provided for @modeSimpleShort.
-  ///
-  /// In ru, this message translates to:
-  /// **'Простой'**
-  String get modeSimpleShort;
-
-  /// No description provided for @modeAdvancedShort.
-  ///
-  /// In ru, this message translates to:
-  /// **'Расширенный'**
-  String get modeAdvancedShort;
 
   /// No description provided for @routingSectionLists.
   ///
@@ -3611,26 +3503,14 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Kill Switch'**
+  /// **'Защита от утечек'**
   String get settingsKillSwitchTitle;
 
-  /// No description provided for @settingsKillSwitchTitleSimple.
-  ///
-  /// In ru, this message translates to:
-  /// **'Защита от утечек'**
-  String get settingsKillSwitchTitleSimple;
-
-  /// No description provided for @settingsKillSwitchSubtitleSimple.
+  /// No description provided for @settingsKillSwitchSubtitle.
   ///
   /// In ru, this message translates to:
   /// **'Перекроет интернет, если VPN внезапно упадёт'**
-  String get settingsKillSwitchSubtitleSimple;
-
-  /// No description provided for @settingsKillSwitchSubtitleAdvanced.
-  ///
-  /// In ru, this message translates to:
-  /// **'Если VPN оборвётся, интернет сразу остановится — данные не утекут'**
-  String get settingsKillSwitchSubtitleAdvanced;
+  String get settingsKillSwitchSubtitle;
 
   /// No description provided for @settingsKillSwitchNeedsService.
   ///
@@ -3661,18 +3541,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Блокировка сети без VPN'**
   String get settingsKillSwitchToggleTitle;
-
-  /// No description provided for @settingsKillSwitchToggleHintSimple.
-  ///
-  /// In ru, this message translates to:
-  /// **'При сбое VPN Fetu блокирует интернет, пока работает служба VPN.'**
-  String get settingsKillSwitchToggleHintSimple;
-
-  /// No description provided for @settingsKillSwitchToggleHintAdvanced.
-  ///
-  /// In ru, this message translates to:
-  /// **'При сбое ядра Fetu удерживает блокировку, пока работает служба VPN. Защита между перезапусками зависит от настроек системы.'**
-  String get settingsKillSwitchToggleHintAdvanced;
 
   /// No description provided for @settingsKillSwitchChangePending.
   ///
@@ -4604,17 +4472,11 @@ abstract class AppLocalizations {
   /// **'Новые адреса (IPv6)'**
   String get settingsIpv6Title;
 
-  /// No description provided for @settingsIpv6SubtitleSimple.
+  /// No description provided for @settingsIpv6Subtitle.
   ///
   /// In ru, this message translates to:
   /// **'Обычно не нужен. Включайте, только если сайт не открывается'**
-  String get settingsIpv6SubtitleSimple;
-
-  /// No description provided for @settingsIpv6SubtitleAdvanced.
-  ///
-  /// In ru, this message translates to:
-  /// **'Выкл — обычные адреса (IPv4) · Вкл — IPv6 тоже через VPN'**
-  String get settingsIpv6SubtitleAdvanced;
+  String get settingsIpv6Subtitle;
 
   /// No description provided for @settingsIpv6LockedStrict.
   ///
@@ -4808,17 +4670,11 @@ abstract class AppLocalizations {
   /// **'Полная защита'**
   String get settingsStrictIsolationTitle;
 
-  /// No description provided for @settingsStrictIsolationSubtitleSimple.
+  /// No description provided for @settingsStrictIsolationSubtitle.
   ///
   /// In ru, this message translates to:
   /// **'Весь интернет — только через VPN. Без исключений и утечек'**
-  String get settingsStrictIsolationSubtitleSimple;
-
-  /// No description provided for @settingsStrictIsolationSubtitleAdvanced.
-  ///
-  /// In ru, this message translates to:
-  /// **'Весь интернет через VPN, без исключений. Утечки через IPv6 и браузер закрыты'**
-  String get settingsStrictIsolationSubtitleAdvanced;
+  String get settingsStrictIsolationSubtitle;
 
   /// No description provided for @strictIsolationStatusActive.
   ///

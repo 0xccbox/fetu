@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../settings/controllers/settings_controller.dart';
-import '../../settings/models/ui_experience_mode.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_mode.dart';
@@ -58,20 +57,16 @@ class _RoutingScreenState extends State<RoutingScreen> {
     final theme = Theme.of(context);
     final controller = context.watch<SplitTunnelController>();
     var strict = false;
-    var showPackageIds = false;
     try {
-      final prefs =
-          context.select<SettingsController, ({bool strict, bool advanced})>(
-        (s) => (
-          strict: s.strictIsolationEnabled,
-          advanced: s.mode == UiExperienceMode.advanced,
-        ),
+      strict = context.select<SettingsController, bool>(
+        (s) => s.strictIsolationEnabled,
       );
-      strict = prefs.strict;
-      showPackageIds = prefs.advanced;
     } catch (_) {
       // Контроллер настроек недоступен в изолированном тесте.
     }
+    // Технические имена пакетов — вторичная подпись рядом с названием
+    // приложения, доступна всегда.
+    const showPackageIds = true;
     final tabs = _tabs;
     final tab = tabs.contains(_tab) ? _tab! : tabs.first;
 

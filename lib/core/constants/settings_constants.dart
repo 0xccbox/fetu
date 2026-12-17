@@ -1,8 +1,5 @@
 /// Константы фичи настроек (AGENTS.md, правило 12: без magic numbers).
 abstract final class SettingsConstants {
-  /// Ключ хранения выбранного режима интерфейса.
-  static const String uiModeStorageKey = 'fetu.settings.ui_experience_mode';
-
   /// Ключ флага «подсказка про тап по серверу уже показана».
   static const String connectHintSeenStorageKey =
       'fetu.settings.connect_hint_seen';
@@ -38,10 +35,4 @@ abstract final class SettingsConstants {
   /// Ключ хранения настроек режима «Строгая изоляция» (Lockdown).
   static const String strictIsolationStorageKey =
       'fetu.settings.strict_isolation';
-
-  /// Значение режима «простой» в хранилище.
-  static const String simpleModeValue = 'simple';
-
-  /// Значение режима «расширенный» в хранилище.
-  static const String advancedModeValue = 'advanced';
 }

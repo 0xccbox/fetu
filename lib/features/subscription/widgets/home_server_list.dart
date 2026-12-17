@@ -3,7 +3,6 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../connection/models/node_channel.dart';
-import '../../settings/models/ui_experience_mode.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
@@ -77,7 +76,6 @@ class HomeServerList extends StatelessWidget {
     this.actualChannelForNode,
     this.onChannelSelected,
     this.busyNodeId,
-    this.mode = UiExperienceMode.simple,
     this.showSectionDivider = false,
   });
 
@@ -164,9 +162,6 @@ class HomeServerList extends StatelessWidget {
 
   /// Узел, который сейчас переключается (показывает индикатор).
   final String? busyNodeId;
-
-  /// Режим интерфейса для названий протоколов и подписей.
-  final UiExperienceMode mode;
 
   /// Показывать ли разделитель перед секцией (для второго и следующих
   /// провайдеров, чтобы границы между сервисами были явными).
@@ -387,7 +382,6 @@ class HomeServerList extends StatelessWidget {
                             ? null
                             : (channel) => chooseChannel(node, channel),
                         busy: busyNodeId == node.id,
-                        mode: mode,
                         onTap: pick == null ? null : () => pick(node),
                       ),
                     );

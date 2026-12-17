@@ -70,7 +70,6 @@ DiagnosticSnapshot buildDiagnosticSnapshot() {
   final strictIsolation = settings.strictIsolationEnabled;
 
   return DiagnosticSnapshot(
-    uiMode: settings.mode,
     tunnelMode: service.mode.name,
     connectionState: connection.state,
     platformLabel: _currentPlatformLabel(),

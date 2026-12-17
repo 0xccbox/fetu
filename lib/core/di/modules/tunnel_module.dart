@@ -82,8 +82,6 @@ void registerTunnelServices() {
           isAuto: !sl.isRegistered<NodeProtocolPreferenceController>() ||
               sl<NodeProtocolPreferenceController>().preferenceFor(node.id) ==
                   null,
-          // Простой режим: вместо названия протокола — человеческое описание.
-          mode: sl<SettingsController>().mode,
           availableChannels: service.availableChannels,
         ),
         // Верификация реального трафика до показа «Подключено»: гонка нескольких
@@ -116,7 +114,7 @@ void registerTunnelServices() {
         ),
       );
       final failover = sl<FailoverOrchestrator>();
-      // Смена режима интерфейса меняет подпись канала в шторке.
+      // Смена языка интерфейса меняет подпись канала в шторке.
       settingsRefreshListener = service.refreshNotification;
       sl<SettingsController>().addListener(settingsRefreshListener!);
       // Качество канала (цвет таймера, задержка) и сообщения о failover в шторке.
@@ -129,7 +127,6 @@ void registerTunnelServices() {
           failovers: failover.failoverEvents,
           noticeText: (event) => UxTerminologyTranslator.failoverSwitchMessage(
             activeLocalizations(),
-            sl<SettingsController>().mode,
             event,
           ),
         )..start();

@@ -1,8 +1,7 @@
 import 'package:fetu/app.dart';
-import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
+import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -40,14 +39,7 @@ void main() {
     await tester.pumpWidget(const FetuApp());
     await tester.pumpAndSettle();
 
-    // До выбора режима показан экран выбора (правило 33).
-    expect(find.text('Выберите режим'), findsOneWidget);
-
-    // Выбираем простой режим.
-    await tester.tap(find.text('Простой режим'));
-    await tester.pumpAndSettle();
-
-    // После выбора открывается главный экран.
+    // Один интерфейс: приложение сразу открывает главный экран.
     // В шапке нет названия, до подключения нет «нулевой» телеметрии.
     expect(find.text('Fetu'), findsNothing);
     expect(find.text('Отключено'), findsOneWidget);
@@ -55,14 +47,9 @@ void main() {
     expect(find.textContaining('B/s'), findsNothing);
     expect(GetIt.instance<ConnectionController>().state.name, 'disconnected');
 
-    // Режим сохранён в контроллере и хранилище.
-    final settings = GetIt.instance<SettingsController>();
-    expect(settings.isModeSelected, isTrue);
-    expect(settings.mode, UiExperienceMode.simple);
     expect(
-      await GetIt.instance<KeyValueStorage>()
-          .read(key: 'fetu.settings.ui_experience_mode'),
-      'simple',
+      GetIt.instance<SettingsController>().language,
+      AppLanguageMode.system,
     );
 
     const channel = MethodChannel('com.fetu.app/method_channel');

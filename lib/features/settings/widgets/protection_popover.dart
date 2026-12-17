@@ -10,16 +10,16 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../controllers/settings_controller.dart';
 import '../models/strict_isolation_status.dart';
-import '../models/ui_experience_mode.dart';
 import '../services/ux_terminology_translator.dart';
 import 'protection_state.dart';
 import 'strict_isolation_status_card.dart';
 
 /// Открывает единое мини-окно «Защита и приватность» рядом с [anchor].
 ///
-/// В простом режиме это быстрый доступ к двум понятным вещам: «Защита от
-/// утечек» и «Полная защита». Технические строки (системная защита Android,
-/// IPv6, слежение за адресом) показываются только в расширенном режиме.
+/// Сверху — две понятные вещи: «Защита от утечек» и «Полная защита».
+/// Технические строки (системная защита Android, IPv6, закрепление выходного
+/// IP) спрятаны в раскрывающийся блок «Дополнительно» — не мешают, но всегда
+/// доступны в один тап без смены режима.
 Future<void> showProtectionPopover(BuildContext anchor) {
   final l10n = AppLocalizations.of(anchor)!;
   SettingsController? settings;
@@ -33,10 +33,9 @@ Future<void> showProtectionPopover(BuildContext anchor) {
   unawaited(lockdown?.refresh());
 
   final strictOn = settings?.strictIsolationEnabled ?? false;
-  final advanced = settings?.mode == UiExperienceMode.advanced;
-  var tiles = advanced ? 5 : 2; // в простом — только 2 главные строки
-  if (advanced && lockdown?.state != null) tiles += 1;
-  if (strictOn) tiles += advanced ? 2 : 1;
+  // Две главные строки + «Дополнительно» + вложенная строка полной защиты.
+  var tiles = 3;
+  if (strictOn) tiles += 1;
 
   return showAnchoredPopover<void>(
     anchor,
@@ -46,8 +45,15 @@ Future<void> showProtectionPopover(BuildContext anchor) {
   );
 }
 
-class _ProtectionOptions extends StatelessWidget {
+class _ProtectionOptions extends StatefulWidget {
   const _ProtectionOptions();
+
+  @override
+  State<_ProtectionOptions> createState() => _ProtectionOptionsState();
+}
+
+class _ProtectionOptionsState extends State<_ProtectionOptions> {
+  bool _showMore = false;
 
   @override
   Widget build(BuildContext context) {
@@ -81,22 +87,20 @@ class _ProtectionOptions extends StatelessWidget {
       isChecking: coordinator?.isCheckingExit ?? false,
       hasMismatch: coordinator?.ipMismatch != null,
       readiness: coordinator?.readiness,
-      includeEnvironmentWarnings: state.isAdvanced,
     );
 
-    // В простом режиме спокойная карточка «Обычная защита» только занимает
-    // место. Оставляем её для расширенного режима и реальных тревожных
-    // состояний (полная защита, удержание Kill Switch, смена выхода).
-    final showStatusCard = state.isAdvanced ||
-        iso.enabled ||
+    // Спокойная карточка «Обычная защита» не занимает место: показываем её
+    // только при полной защите или реальных тревожных состояниях.
+    final showStatusCard = iso.enabled ||
         (coordinator?.isKillSwitchHold ?? false) ||
         coordinator?.ipMismatch != null;
 
     var cascade = showStatusCard ? 1 : 0;
     final ksCascade = cascade++;
-    final lockdownCascade = cascade++;
     final strictCascade = cascade++;
     final blockLanCascade = cascade++;
+    final moreCascade = cascade++;
+    final lockdownCascade = cascade++;
     final pinIpCascade = cascade++;
     final ipv6Cascade = cascade++;
 
@@ -110,9 +114,8 @@ class _ProtectionOptions extends StatelessWidget {
             killSwitchActive: state.killSwitchOn,
             killSwitchHold: coordinator?.isKillSwitchHold ?? false,
             readiness: coordinator?.readiness,
-            showEnvironmentChips: state.isAdvanced &&
-                iso.enabled &&
-                (coordinator?.isTunnelConnected ?? false),
+            showEnvironmentChips:
+                iso.enabled && (coordinator?.isTunnelConnected ?? false),
             cascadeIndex: 0,
             onVerify: coordinator == null
                 ? null
@@ -120,32 +123,17 @@ class _ProtectionOptions extends StatelessWidget {
           ),
         PopoverTile.toggle(
           icon: Icons.gpp_good_outlined,
-          title: UxTerminologyTranslator.killSwitchTitle(l10n, ctrl.mode),
+          title: UxTerminologyTranslator.killSwitchTitle(l10n),
           hint: state.killSwitchHint(l10n),
           value: state.killSwitchOn,
           autofocus: true,
           cascadeIndex: ksCascade,
           onChanged: state.canToggleKillSwitch ? ctrl.setKillSwitch : null,
         ),
-        if (state.isAdvanced)
-          AppCollapse(
-            expanded: lockdown != null && system != null,
-            child: lockdown != null && system != null
-                ? _androidLockdownTile(
-                    l10n,
-                    lockdown,
-                    state,
-                    system,
-                    cascade: lockdownCascade,
-                  )
-                : const SizedBox.shrink(),
-          ),
         PopoverTile.toggle(
           icon: Icons.verified_user_outlined,
           title: l10n.settingsStrictIsolationTitle,
-          hint: state.isAdvanced
-              ? l10n.settingsStrictIsolationSubtitleAdvanced
-              : l10n.settingsStrictIsolationSubtitleSimple,
+          hint: l10n.settingsStrictIsolationSubtitle,
           value: iso.enabled,
           cascadeIndex: strictCascade,
           onChanged: (value) {
@@ -161,61 +149,81 @@ class _ProtectionOptions extends StatelessWidget {
           child: iso.enabled
               ? Padding(
                   padding: const EdgeInsetsDirectional.only(start: 10),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      PopoverTile.toggle(
-                        icon: Icons.router_outlined,
-                        title: l10n.strictIsolationBlockLanTitle,
-                        hint: l10n.strictIsolationBlockLanHint,
-                        value: iso.blockLan,
-                        cascadeIndex: blockLanCascade,
-                        onChanged: (value) {
-                          if (coordinator != null) {
-                            unawaited(coordinator.setBlockLan(value));
-                          } else {
-                            unawaited(
-                              ctrl.setStrictIsolationSettings(
-                                iso.copyWith(blockLan: value),
-                              ),
-                            );
-                          }
-                        },
-                      ),
-                      if (state.isAdvanced)
-                        PopoverTile.toggle(
-                          icon: Icons.push_pin_outlined,
-                          title: l10n.strictIsolationPinIpTitle,
-                          hint: l10n.strictIsolationPinIpHint,
-                          value: iso.pinExitIp,
-                          cascadeIndex: pinIpCascade,
-                          onChanged: (value) {
-                            if (coordinator != null) {
-                              unawaited(coordinator.setPinExitIp(value));
-                            } else {
-                              unawaited(
-                                ctrl.setStrictIsolationSettings(
-                                  iso.copyWith(pinExitIp: value),
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                    ],
+                  child: PopoverTile.toggle(
+                    icon: Icons.router_outlined,
+                    title: l10n.strictIsolationBlockLanTitle,
+                    hint: l10n.strictIsolationBlockLanHint,
+                    value: iso.blockLan,
+                    cascadeIndex: blockLanCascade,
+                    onChanged: (value) {
+                      if (coordinator != null) {
+                        unawaited(coordinator.setBlockLan(value));
+                      } else {
+                        unawaited(
+                          ctrl.setStrictIsolationSettings(
+                            iso.copyWith(blockLan: value),
+                          ),
+                        );
+                      }
+                    },
                   ),
                 )
               : const SizedBox.shrink(),
         ),
-        if (state.isAdvanced)
-          PopoverTile.toggle(
-            icon: Icons.hub_outlined,
-            title: l10n.settingsIpv6Title,
-            hint: state.ipv6Hint(l10n),
-            value: state.effectiveIpv6,
-            cascadeIndex: ipv6Cascade,
-            onChanged: state.ipv6Locked ? null : ctrl.setIpv6Enabled,
+        PopoverTile.action(
+          icon: Icons.tune_rounded,
+          title: l10n.settingsAdvancedDisclosure,
+          hint: l10n.settingsAdvancedDisclosureSubtitle,
+          cascadeIndex: moreCascade,
+          onTap: () => setState(() => _showMore = !_showMore),
+        ),
+        AppCollapse(
+          expanded: _showMore,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (lockdown != null && system != null)
+                  _androidLockdownTile(
+                    l10n,
+                    lockdown,
+                    state,
+                    system,
+                    cascade: lockdownCascade,
+                  ),
+                if (iso.enabled)
+                  PopoverTile.toggle(
+                    icon: Icons.push_pin_outlined,
+                    title: l10n.strictIsolationPinIpTitle,
+                    hint: l10n.strictIsolationPinIpHint,
+                    value: iso.pinExitIp,
+                    cascadeIndex: pinIpCascade,
+                    onChanged: (value) {
+                      if (coordinator != null) {
+                        unawaited(coordinator.setPinExitIp(value));
+                      } else {
+                        unawaited(
+                          ctrl.setStrictIsolationSettings(
+                            iso.copyWith(pinExitIp: value),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                PopoverTile.toggle(
+                  icon: Icons.hub_outlined,
+                  title: l10n.settingsIpv6Title,
+                  hint: state.ipv6Hint(l10n),
+                  value: state.effectiveIpv6,
+                  cascadeIndex: ipv6Cascade,
+                  onChanged: state.ipv6Locked ? null : ctrl.setIpv6Enabled,
+                ),
+              ],
+            ),
           ),
+        ),
       ],
     );
   }

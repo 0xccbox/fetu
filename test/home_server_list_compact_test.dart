@@ -1,8 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/widgets/connection_status_view.dart';
 import 'package:fetu/features/connection/widgets/smart_selection_button.dart';
-import 'package:fetu/features/settings/controllers/settings_controller.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/features/subscription/widgets/server_entry.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
@@ -10,7 +8,6 @@ import 'package:fetu/features/subscription/widgets/subscription_last_updated_tex
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get_it/get_it.dart';
 
 import 'helpers/home_test_harness.dart';
 import 'helpers/subscription_fixtures.dart';
@@ -275,8 +272,6 @@ void main() {
       'компактный список, малый зазор под умным выбором и время обновления под именем подписки',
       (tester) async {
     await setUpHomeDependencies();
-    await GetIt.instance<SettingsController>()
-        .setMode(UiExperienceMode.advanced);
     await bootHome(
       tester,
       const Size(390, 820),

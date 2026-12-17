@@ -7,7 +7,6 @@ import 'package:fetu/features/connection/widgets/connection_status_panel.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
 import 'package:fetu/features/servers/services/smart_select_api_client.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +32,6 @@ Future<void> setUpHomeDependencies({
     smartSelectHandler: smartSelectHandler,
   );
   final settings = GetIt.instance<SettingsController>();
-  await settings.setMode(UiExperienceMode.simple);
   // Одноразовая подсказка сдвигает список: в тестах раскладки она скрыта.
   if (!showConnectHint) await settings.markConnectHintSeen();
 }

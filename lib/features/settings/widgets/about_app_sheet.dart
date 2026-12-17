@@ -9,8 +9,6 @@ import '../../../../design_system/design_system.dart';
 import '../../../../features/connection/models/server_node.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../controllers/app_update_controller.dart';
-import '../controllers/settings_controller.dart';
-import '../models/ui_experience_mode.dart';
 import 'about_link_launcher.dart';
 import 'about_update_section.dart';
 
@@ -26,7 +24,7 @@ Future<void> showAboutAppSheet(BuildContext context) {
 }
 
 /// Содержимое шторки «О приложении»: название и версия, обновления,
-/// юридические документы; технические сведения — только в расширенном режиме.
+/// юридические документы и краткие технические сведения о ядре и протоколах.
 class AboutAppSheet extends StatefulWidget {
   /// Создаёт шторку.
   const AboutAppSheet({super.key});
@@ -44,15 +42,6 @@ class _AboutAppSheetState extends State<AboutAppSheet> {
       return context.watch<AppUpdateController>();
     } catch (_) {
       return _ownedUpdateController ??= AppUpdateController();
-    }
-  }
-
-  bool _isAdvancedMode(BuildContext context) {
-    try {
-      return context.watch<SettingsController>().mode ==
-          UiExperienceMode.advanced;
-    } catch (_) {
-      return false;
     }
   }
 
@@ -90,7 +79,6 @@ class _AboutAppSheetState extends State<AboutAppSheet> {
     final textPrimary = context.palette.textPrimary;
     final textSecondary = context.palette.textSecondary;
     final updateController = _resolveUpdateController(context);
-    final advanced = _isAdvancedMode(context);
 
     return SafeArea(
       child: Focus(
@@ -176,24 +164,22 @@ class _AboutAppSheetState extends State<AboutAppSheet> {
                   ],
                 ),
               ),
-              if (advanced) ...[
-                const SizedBox(height: 4),
-                _InfoRow(
-                  title: l10n.settingsAboutCoreTitle,
-                  value:
-                      '${ProtocolConstants.singBoxDisplayName} ${ProtocolConstants.singBoxVersion}',
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                ),
-                _InfoRow(
-                  title: l10n.settingsAboutProtocolsTitle,
-                  value: ProtocolConstants.supportedProtocols
-                      .map((protocol) => protocol.shortLabel)
-                      .join(' · '),
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                ),
-              ],
+              const SizedBox(height: 4),
+              _InfoRow(
+                title: l10n.settingsAboutCoreTitle,
+                value:
+                    '${ProtocolConstants.singBoxDisplayName} ${ProtocolConstants.singBoxVersion}',
+                textPrimary: textPrimary,
+                textSecondary: textSecondary,
+              ),
+              _InfoRow(
+                title: l10n.settingsAboutProtocolsTitle,
+                value: ProtocolConstants.supportedProtocols
+                    .map((protocol) => protocol.shortLabel)
+                    .join(' · '),
+                textPrimary: textPrimary,
+                textSecondary: textSecondary,
+              ),
             ],
           ),
         ),

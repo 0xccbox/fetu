@@ -26,7 +26,6 @@ import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/settings/models/dns_settings.dart';
 import 'package:fetu/features/settings/models/strict_isolation_settings.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
@@ -130,7 +129,6 @@ void main() {
       probe: RealDelayProbe(),
       builder: DiagnosticReportBuilder(
         snapshotProvider: () => DiagnosticSnapshot(
-          uiMode: settings.mode,
           tunnelMode: 'mock',
           connectionState: connection.state,
           activeSplitRules: 0,
@@ -153,7 +151,6 @@ void main() {
     });
 
     // Насыщаем все контроллеры пользовательскими настройками и активной сессией.
-    await settings.setMode(UiExperienceMode.advanced);
     await settings.setLanguage(AppLanguageMode.en);
     await settings.setKillSwitch(true);
     await settings.setDnsSettings(const DnsSettings(presetId: 'adguard'));
@@ -218,7 +215,6 @@ void main() {
     expect(autostartDisabled, isTrue);
     expect(await cachedFile.exists(), isFalse);
     expect(vpn.currentState, vpn_state.ConnectionState.disconnected);
-    expect(settings.isModeSelected, isFalse);
     expect(settings.language, AppLanguageMode.system);
     expect(settings.killSwitchEnabled, isFalse);
     expect(settings.strictIsolationSettings, const StrictIsolationSettings());

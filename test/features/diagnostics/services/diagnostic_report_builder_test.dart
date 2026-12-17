@@ -6,7 +6,6 @@ import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_formatter.dart';
 import 'package:fetu/features/servers/models/network_kind.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
 import 'package:fetu/l10n/app_localizations_en.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
@@ -14,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   DiagnosticSnapshot snapshot({
-    UiExperienceMode mode = UiExperienceMode.advanced,
     String? providerName = 'Test VPN Pro',
     int? subscriptionNodeCount = 3,
     ConnectionError? connectionError,
@@ -24,7 +22,6 @@ void main() {
     ConnectionState connectionState = ConnectionState.connected,
   }) =>
       DiagnosticSnapshot(
-        uiMode: mode,
         tunnelMode: tunnelMode,
         connectionState: connectionState,
         platformLabel: 'Windows',

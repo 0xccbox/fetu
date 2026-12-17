@@ -6,7 +6,6 @@ import '../../../../l10n/app_localizations.dart';
 import '../../subscription/models/subscription_dns.dart';
 import '../controllers/settings_controller.dart';
 import '../models/dns_settings.dart';
-import '../models/ui_experience_mode.dart';
 import '../services/dns_catalog.dart';
 import '../services/dns_l10n.dart';
 import '../services/dns_resolution_service.dart';
@@ -148,7 +147,6 @@ class _DnsSettingsSheetState extends State<DnsSettingsSheet> {
       settings: dnsSettings,
       subscriptionDns: subDns,
     );
-    final isAdvanced = settingsCtrl.mode == UiExperienceMode.advanced;
     final filtered = _selectedCategory == null
         ? DnsCatalog.presets
         : DnsCatalog.forCategory(_selectedCategory!);
@@ -242,7 +240,6 @@ class _DnsSettingsSheetState extends State<DnsSettingsSheet> {
                         preset: preset,
                         selected: dnsSettings.presetId == preset.id ||
                             _editingPresetId == preset.id,
-                        isAdvancedMode: isAdvanced,
                         customEndpointOverride:
                             preset.id == DnsSettings.nextDnsPresetId
                                 ? DnsCatalog.nextDnsEndpoint(

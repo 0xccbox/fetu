@@ -290,30 +290,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get modeSelectionTitle => 'Choose a mode';
-
-  @override
-  String get modeSelectionSubtitle => 'How do you prefer to use the app?';
-
-  @override
-  String get modeSimpleTitle => 'Simple mode';
-
-  @override
-  String get modeSimpleDescription =>
-      'Smart access, maximum stealth and dual route protection are enabled automatically. Network terms are translated into plain language.';
-
-  @override
-  String get modeAdvancedTitle => 'Advanced mode';
-
-  @override
-  String get modeAdvancedDescription =>
-      'Full telemetry: protocols, Real-Delay 204, .srs rule-set statuses and provider developer_meta.';
-
-  @override
-  String get modeSelectionHint =>
-      'You can change the mode in Settings at any time.';
-
-  @override
   String get settingsTitle => 'Settings';
 
   @override
@@ -341,16 +317,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageEnglish => 'English';
 
   @override
-  String get settingsModeLabel => 'Mode';
-
-  @override
   String get settingsThemeSubtitle => 'Light, dark, or match the system';
 
   @override
   String get settingsLanguageSubtitle => 'App interface language';
-
-  @override
-  String get settingsModeSubtitle => 'Simple or advanced interface';
 
   @override
   String get themeModeLight => 'Light';
@@ -369,7 +339,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'What goes through VPN and what stays direct';
 
   @override
-  String get settingsSectionAdvanced => 'For pros';
+  String get settingsSectionHelp => 'Help & diagnostics';
+
+  @override
+  String get settingsAdvancedDisclosure => 'Advanced';
+
+  @override
+  String get settingsAdvancedDisclosureSubtitle =>
+      'IPv6, system protection, IP pinning';
 
   @override
   String get settingsDiagnosticsTitle => 'Diagnostics';
@@ -456,61 +433,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uxTermCascade => 'Dual route protection';
 
   @override
-  String get uiModeSimpleLabel => 'simple';
-
-  @override
-  String get uiModeAdvancedLabel => 'advanced';
-
-  @override
   String get failoverTitle => 'Protocol switch';
 
   @override
-  String get failoverReasonTimeoutSimple =>
+  String get failoverReasonTimeout =>
       'The channel stopped responding — switched to a backup';
 
   @override
-  String failoverReasonTimeoutAdvanced(String protocol) {
-    return '$protocol connection timeout';
-  }
-
-  @override
-  String get failoverReasonPacketLossSimple =>
+  String get failoverReasonPacketLoss =>
       'The connection became unstable — switched to a backup channel';
 
   @override
-  String failoverReasonPacketLossAdvanced(String protocol) {
-    return 'Packet loss on $protocol';
-  }
-
-  @override
-  String get failoverReasonBlockedSimple =>
+  String get failoverReasonBlocked =>
       'The channel was blocked — switched to stealth';
 
   @override
-  String failoverReasonBlockedAdvanced(String protocol) {
-    return '$protocol is blocked';
-  }
-
-  @override
-  String get failoverReasonHandshakeSimple =>
+  String get failoverReasonHandshake =>
       'The channel could not be established — trying another';
-
-  @override
-  String failoverReasonHandshakeAdvanced(String protocol) {
-    return '$protocol handshake failed';
-  }
 
   @override
   String get failoverReasonManual => 'Manual switch';
 
   @override
-  String get failoverReasonNetworkChangeSimple =>
+  String get failoverReasonNetworkChange =>
       'Network changed — adapted connection to carrier';
-
-  @override
-  String failoverReasonNetworkChangeAdvanced(String protocol) {
-    return 'Network change: switched to $protocol';
-  }
 
   @override
   String failoverSwitchedTo(String protocol) {
@@ -1312,8 +1258,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String reportLineApp(String version, String mode) {
-    return 'App: Fetu $version (mode: $mode)';
+  String reportLineApp(String version) {
+    return 'App: Fetu $version';
   }
 
   @override
@@ -1835,19 +1781,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get popoverMoreNetworks => 'Current network and history';
 
   @override
-  String get modeSimpleHint => 'Everything is automatic, no technical terms';
-
-  @override
-  String get modeAdvancedHint => 'Protocols, latency and detailed stats';
-
-  @override
   String get settingsSplitTitle => 'Split tunneling';
-
-  @override
-  String get modeSimpleShort => 'Simple';
-
-  @override
-  String get modeAdvancedShort => 'Advanced';
 
   @override
   String get routingSectionLists => 'Ready-made lists';
@@ -2034,18 +1968,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get killSwitchBannerUnlockAction => 'Disconnect & unlock network';
 
   @override
-  String get settingsKillSwitchTitle => 'Kill Switch';
+  String get settingsKillSwitchTitle => 'Leak protection';
 
   @override
-  String get settingsKillSwitchTitleSimple => 'Leak protection';
-
-  @override
-  String get settingsKillSwitchSubtitleSimple =>
+  String get settingsKillSwitchSubtitle =>
       'Blocks internet if the VPN drops unexpectedly';
-
-  @override
-  String get settingsKillSwitchSubtitleAdvanced =>
-      'If the VPN drops, internet stops at once — nothing leaks';
 
   @override
   String get settingsKillSwitchNeedsService =>
@@ -2065,14 +1992,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKillSwitchToggleTitle => 'Block network without VPN';
-
-  @override
-  String get settingsKillSwitchToggleHintSimple =>
-      'If the VPN fails, Fetu blocks internet access while the VPN service is running.';
-
-  @override
-  String get settingsKillSwitchToggleHintAdvanced =>
-      'If the VPN core fails, Fetu holds the block while the VPN service is running. Protection between restarts depends on your system settings.';
 
   @override
   String get settingsKillSwitchChangePending => 'Applying setting…';
@@ -2609,12 +2528,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsIpv6Title => 'Modern addresses (IPv6)';
 
   @override
-  String get settingsIpv6SubtitleSimple =>
+  String get settingsIpv6Subtitle =>
       'Usually unnecessary. Turn on only if a site won\'t open';
-
-  @override
-  String get settingsIpv6SubtitleAdvanced =>
-      'Off — regular addresses (IPv4) · On — IPv6 also through VPN';
 
   @override
   String get settingsIpv6LockedStrict =>
@@ -2724,12 +2639,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsStrictIsolationTitle => 'Full protection';
 
   @override
-  String get settingsStrictIsolationSubtitleSimple =>
+  String get settingsStrictIsolationSubtitle =>
       'All internet goes through the VPN only. No exceptions, no leaks';
-
-  @override
-  String get settingsStrictIsolationSubtitleAdvanced =>
-      'All internet goes through the VPN, no exceptions. IPv6 and browser leaks are blocked';
 
   @override
   String get strictIsolationStatusActive => 'Active';

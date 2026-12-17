@@ -3,7 +3,6 @@ import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/failover/models/failover_event.dart';
 import 'package:fetu/features/failover/models/protocol_health.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/services/ux_terminology_translator.dart';
 import 'package:fetu/features/split_tunnel/models/split_tunnel_error.dart';
 import 'package:fetu/l10n/app_localizations_en.dart';
@@ -16,77 +15,74 @@ void main() {
   final en = AppLocalizationsEn();
 
   group('UxTerminologyTranslator.protocolLabel', () {
-    test('простой режим: UDP → «Умный доступ»', () {
+    test('UDP → «Умный доступ»', () {
       for (final protocol in [
         ProtocolType.hysteria2,
         ProtocolType.amneziaWg,
         ProtocolType.wireguard,
+        ProtocolType.tuic,
       ]) {
         expect(
-          UxTerminologyTranslator.protocolLabel(
-            ru,
-            UiExperienceMode.simple,
-            protocol,
-          ),
+          UxTerminologyTranslator.protocolLabel(ru, protocol),
           ru.uxTermSmartAccess,
         );
         expect(
-          UxTerminologyTranslator.protocolLabel(
-            en,
-            UiExperienceMode.simple,
-            protocol,
-          ),
+          UxTerminologyTranslator.protocolLabel(en, protocol),
           en.uxTermSmartAccess,
         );
       }
     });
 
-    test('простой режим: TCP-стелс → «Максимальная скрытность»', () {
+    test('TCP-стелс → «Максимальная скрытность»', () {
       for (final protocol in [
         ProtocolType.vlessReality,
         ProtocolType.anytls,
         ProtocolType.naive,
         ProtocolType.mieru,
         ProtocolType.vless,
+        ProtocolType.shadowTls,
       ]) {
         expect(
-          UxTerminologyTranslator.protocolLabel(
-            ru,
-            UiExperienceMode.simple,
-            protocol,
-          ),
+          UxTerminologyTranslator.protocolLabel(ru, protocol),
           ru.uxTermMaxStealth,
         );
       }
     });
 
-    test('простой режим: Shadowsocks → «Классическая защита»', () {
+    test('Shadowsocks и VMess → «Классическая защита»', () {
       expect(
-        UxTerminologyTranslator.protocolLabel(
-          ru,
-          UiExperienceMode.simple,
-          ProtocolType.shadowsocks,
-        ),
+        UxTerminologyTranslator.protocolLabel(ru, ProtocolType.shadowsocks),
+        ru.uxTermClassicProtection,
+      );
+      expect(
+        UxTerminologyTranslator.protocolLabel(ru, ProtocolType.vmess),
         ru.uxTermClassicProtection,
       );
     });
 
-    test('расширенный режим: технические имена протоколов', () {
+    test('в human-подписи нет технических имён', () {
+      for (final protocol in ProtocolType.values) {
+        final label = UxTerminologyTranslator.protocolLabel(ru, protocol);
+        expect(label, isNot(contains('Reality')));
+        expect(label, isNot(contains('Hysteria')));
+        expect(label, isNot(contains('Shadowsocks')));
+      }
+    });
+
+    test('protocolLabelWithTech добавляет техническое имя рядом', () {
       expect(
-        UxTerminologyTranslator.protocolLabel(
+        UxTerminologyTranslator.protocolLabelWithTech(
           ru,
-          UiExperienceMode.advanced,
           ProtocolType.hysteria2,
         ),
-        'Hysteria 2',
+        '${ru.uxTermSmartAccess} · Hysteria 2',
       );
       expect(
-        UxTerminologyTranslator.protocolLabel(
+        UxTerminologyTranslator.protocolLabelWithTech(
           ru,
-          UiExperienceMode.advanced,
           ProtocolType.vlessReality,
         ),
-        'VLESS Reality',
+        '${ru.uxTermMaxStealth} · VLESS Reality',
       );
     });
   });
@@ -129,29 +125,49 @@ void main() {
           health: ProtocolHealth.degraded,
         );
 
-    test('простой режим: без технических имён протоколов', () {
-      final label = UxTerminologyTranslator.failoverReasonLabel(
-        ru,
-        UiExperienceMode.simple,
-        event(FailoverReason.timeout),
+    test('причины failover — человеческие, без технических имён', () {
+      final labels = {
+        FailoverReason.timeout: UxTerminologyTranslator.failoverReasonLabel(
+          ru,
+          event(FailoverReason.timeout),
+        ),
+        FailoverReason.packetLoss: UxTerminologyTranslator.failoverReasonLabel(
+          ru,
+          event(FailoverReason.packetLoss),
+        ),
+        FailoverReason.blocked: UxTerminologyTranslator.failoverReasonLabel(
+          ru,
+          event(FailoverReason.blocked),
+        ),
+        FailoverReason.handshakeFailed:
+            UxTerminologyTranslator.failoverReasonLabel(
+          ru,
+          event(FailoverReason.handshakeFailed),
+        ),
+        FailoverReason.manual: UxTerminologyTranslator.failoverReasonLabel(
+          ru,
+          event(FailoverReason.manual),
+        ),
+        FailoverReason.networkChange:
+            UxTerminologyTranslator.failoverReasonLabel(
+          ru,
+          event(FailoverReason.networkChange),
+        ),
+      };
+      for (final label in labels.values) {
+        expect(label, isNotEmpty);
+        expect(label.contains('Hysteria'), isFalse);
+        expect(label.contains('Reality'), isFalse);
+      }
+      expect(
+        labels[FailoverReason.timeout],
+        ru.failoverReasonTimeout,
       );
-      expect(label, ru.failoverReasonTimeoutSimple);
-      expect(label.contains('Hysteria'), isFalse);
     });
 
-    test('расширенный режим: с именем протокола', () {
-      final label = UxTerminologyTranslator.failoverReasonLabel(
-        ru,
-        UiExperienceMode.advanced,
-        event(FailoverReason.timeout),
-      );
-      expect(label, ru.failoverReasonTimeoutAdvanced('Hysteria 2'));
-    });
-
-    test('сообщение о переключении: простое имя в simple', () {
+    test('сообщение о переключении — с человеческим именем протокола', () {
       final message = UxTerminologyTranslator.failoverSwitchMessage(
         ru,
-        UiExperienceMode.simple,
         event(FailoverReason.blocked),
       );
       expect(message, ru.failoverSwitchedTo(ru.uxTermMaxStealth));
@@ -172,23 +188,16 @@ void main() {
       }
     });
 
-    test('заголовок Kill Switch: простой — «Защита от утечек», профи — термин',
-        () {
+    test('заголовок защиты от утечек — человеческий в RU и EN', () {
       expect(
-        UxTerminologyTranslator.killSwitchTitle(ru, UiExperienceMode.simple),
-        ru.settingsKillSwitchTitleSimple,
-      );
-      expect(
-        UxTerminologyTranslator.killSwitchTitle(
-          ru,
-          UiExperienceMode.advanced,
-        ),
+        UxTerminologyTranslator.killSwitchTitle(ru),
         ru.settingsKillSwitchTitle,
       );
       expect(
-        UxTerminologyTranslator.killSwitchTitle(en, UiExperienceMode.simple),
-        en.settingsKillSwitchTitleSimple,
+        UxTerminologyTranslator.killSwitchTitle(en),
+        en.settingsKillSwitchTitle,
       );
+      expect(UxTerminologyTranslator.killSwitchTitle(ru), 'Защита от утечек');
     });
 
     test('все коды ошибок Split Tunneling локализованы', () {

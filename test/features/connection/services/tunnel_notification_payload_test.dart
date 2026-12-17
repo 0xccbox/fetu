@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/tunnel_notification_payload.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:fetu/l10n/app_localizations_en.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
@@ -37,11 +36,14 @@ void main() {
       ) as Map<String, dynamic>;
 
   group('TunnelNotificationPayload', () {
-    test('передаёт имя узла и подпись протокола', () {
+    test('передаёт имя узла и человеческую подпись протокола', () {
       final payload = encode();
 
       expect(payload['nodeName'], 'Амстердам-1');
-      expect(payload['protocolLabel'], 'Hysteria 2');
+      expect(
+        payload['protocolLabel'],
+        AppLocalizationsRu().uxTermSmartAccess,
+      );
       expect(payload['languageTag'], 'ru');
     });
 
@@ -66,7 +68,10 @@ void main() {
         target: node(protocol: ProtocolType.vlessReality),
       );
 
-      expect(payload['protocolLabel'], 'VLESS Reality');
+      expect(
+        payload['protocolLabel'],
+        AppLocalizationsRu().uxTermMaxStealth,
+      );
     });
 
     test('локализует подписи на русский', () {
@@ -107,13 +112,12 @@ void main() {
       expect(payload['countryCode'], '');
     });
 
-    test('простой режим заменяет название протокола человеческим', () {
+    test('заменяет название протокола человеческим', () {
       final payload = jsonDecode(
         TunnelNotificationPayload.encode(
           node: node(),
           l10n: AppLocalizationsRu(),
           languageTag: 'ru',
-          mode: UiExperienceMode.simple,
         ),
       ) as Map<String, dynamic>;
 
@@ -210,17 +214,27 @@ void main() {
 
       final options = (payload['protocolOptions'] as List<dynamic>)
           .cast<Map<String, dynamic>>();
-      expect(options.length, 4);
+      expect(options.length, 3);
       expect(options[0], {'id': 'auto', 'label': 'Авто', 'active': false});
-      expect(options[1], {'id': 'hysteria2', 'label': 'HY2', 'active': false});
+      expect(
+        options[1],
+        {
+          'id': 'hysteria2',
+          'label': AppLocalizationsRu().uxTermSmartAccess,
+          'active': false,
+        },
+      );
       expect(
         options[2],
-        {'id': 'vlessReality', 'label': 'Reality', 'active': false},
+        {
+          'id': 'vlessReality',
+          'label': AppLocalizationsRu().uxTermMaxStealth,
+          'active': true,
+        },
       );
-      expect(options[3], {'id': 'anytls', 'label': 'AnyTLS', 'active': true});
     });
 
-    test('гарантирует присутствие активного протокола при >3 доступных', () {
+    test('активный протокол отмечен в сгруппированных категориях', () {
       final payload = jsonDecode(
         TunnelNotificationPayload.encode(
           node: node(protocol: ProtocolType.naive),
@@ -238,20 +252,20 @@ void main() {
 
       final options = (payload['protocolOptions'] as List<dynamic>)
           .cast<Map<String, dynamic>>();
+      // naive и anytls — одна категория «Максимальная скрытность».
       expect(
         options.map((e) => e['id']),
-        ['auto', 'hysteria2', 'vlessReality', 'naive'],
+        ['auto', 'hysteria2', 'vlessReality'],
       );
       expect(options.last['active'], isTrue);
     });
 
-    test('в простом режиме группирует протоколы по понятным категориям', () {
+    test('группирует протоколы по понятным категориям', () {
       final payload = jsonDecode(
         TunnelNotificationPayload.encode(
           node: node(protocol: ProtocolType.anytls),
           l10n: AppLocalizationsRu(),
           languageTag: 'ru',
-          mode: UiExperienceMode.simple,
           availableProtocols: const [
             ProtocolType.hysteria2,
             ProtocolType.vlessReality,
@@ -268,9 +282,7 @@ void main() {
       expect(options[2]['label'], AppLocalizationsRu().uxTermMaxStealth);
     });
 
-    test(
-        'в простом режиме сохраняет active при совпадении подписи двух каналов',
-        () {
+    test('сохраняет active при совпадении подписи двух каналов', () {
       const anytls = ServerNode(
         id: 'node-1',
         name: 'Германия',
@@ -295,7 +307,6 @@ void main() {
           l10n: AppLocalizationsRu(),
           languageTag: 'ru',
           isAuto: false,
-          mode: UiExperienceMode.simple,
           availableChannels: [hy2, anytls, naive],
         ),
       ) as Map<String, dynamic>;
@@ -334,7 +345,7 @@ void main() {
       expect(options[1]['active'], isTrue);
     });
 
-    test('сокращает метки при 3+ каналах в расширенном режиме', () {
+    test('сокращает метки при 3+ каналах', () {
       const hy2 = ServerNode(
         id: 'node-1',
         name: 'Германия',
@@ -359,7 +370,6 @@ void main() {
           l10n: AppLocalizationsRu(),
           languageTag: 'ru',
           isAuto: false,
-          mode: UiExperienceMode.advanced,
           availableChannels: [hy2, xhttp, tcp],
         ),
       ) as Map<String, dynamic>;

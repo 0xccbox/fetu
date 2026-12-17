@@ -13,7 +13,6 @@ import 'package:fetu/features/connection/controllers/connection_controller.dart'
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/screens/home_screen.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
-import 'package:fetu/features/onboarding/screens/mode_selection_screen.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/settings/controllers/app_update_controller.dart';
@@ -69,7 +68,6 @@ class _FetuAppState extends State<FetuApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (sl.isRegistered<SettingsController>() &&
-          sl<SettingsController>().isModeSelected &&
           sl.isRegistered<AutoConnectCoordinator>()) {
         unawaited(sl<AutoConnectCoordinator>().runOnLaunchIfNeeded());
       }
@@ -121,7 +119,7 @@ class _FetuAppState extends State<FetuApp> {
         ChangeNotifierProvider<ThemeController>.value(
           value: sl<ThemeController>(),
         ),
-        // SettingsController: режим интерфейса + ключи подписки (ФАЗА 10)
+        // SettingsController: язык, защита и ключи подписки (ФАЗА 10)
         ChangeNotifierProvider<SettingsController>.value(
           value: sl<SettingsController>(),
         ),
@@ -185,9 +183,9 @@ class _FetuAppState extends State<FetuApp> {
           final themeMode = context.select<ThemeController, ThemeMode>(
             (t) => t.flutterThemeMode,
           );
-          final appSettings = context.select<SettingsController,
-              ({AppLanguageMode language, bool isModeSelected})>(
-            (s) => (language: s.language, isModeSelected: s.isModeSelected),
+          final appSettings =
+              context.select<SettingsController, ({AppLanguageMode language})>(
+            (s) => (language: s.language),
           );
 
           return MaterialApp(
@@ -233,10 +231,8 @@ class _FetuAppState extends State<FetuApp> {
                 ),
               );
             },
-            // Первый запуск: экран выбора режима (правило 33).
-            home: appSettings.isModeSelected
-                ? const HomeScreen()
-                : const ModeSelectionScreen(),
+            // Один интерфейс для всех: приложение сразу открывает главный экран.
+            home: const HomeScreen(),
           );
         },
       ),

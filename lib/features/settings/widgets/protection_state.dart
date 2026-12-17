@@ -5,7 +5,6 @@ import '../../../../l10n/app_localizations.dart';
 import '../../connection/models/connection_state.dart';
 import '../controllers/settings_controller.dart';
 import '../models/strict_isolation_settings.dart';
-import '../models/ui_experience_mode.dart';
 
 /// Единый снимок состояния «Защиты и приватности» для поповера на главной
 /// и группы в настройках.
@@ -15,7 +14,6 @@ import '../models/ui_experience_mode.dart';
 /// строки и тексты.
 class ProtectionState {
   const ProtectionState._({
-    required this.mode,
     required this.iso,
     required this.ksSupported,
     required this.ksAvailability,
@@ -39,7 +37,6 @@ class ProtectionState {
             ? KillSwitchAvailability.supported
             : KillSwitchAvailability.unsupportedPlatform);
     return ProtectionState._(
-      mode: settings.mode,
       iso: settings.strictIsolationSettings,
       ksSupported: ksSupported,
       ksAvailability: ksAvailability,
@@ -50,9 +47,6 @@ class ProtectionState {
       system: lockdown?.state,
     );
   }
-
-  /// Текущий режим интерфейса (простой или для профи).
-  final UiExperienceMode mode;
 
   /// Настройки полной защиты (вкл, домашняя сеть, слежение за адресом).
   final StrictIsolationSettings iso;
@@ -77,9 +71,6 @@ class ProtectionState {
 
   /// Состояние системной защиты Android (если доступна).
   final VpnLockdownState? system;
-
-  /// Расширенный режим интерфейса.
-  bool get isAdvanced => mode == UiExperienceMode.advanced;
 
   /// Включена ли полная защита.
   bool get strictOn => iso.enabled;
@@ -110,9 +101,7 @@ class ProtectionState {
     if (killSwitchPending) return l10n.settingsKillSwitchChangePending;
     if (iso.enabled) return l10n.settingsKillSwitchForcedHint;
     if (killSwitchFailed) return l10n.settingsKillSwitchChangeFailed;
-    return isAdvanced
-        ? l10n.settingsKillSwitchSubtitleAdvanced
-        : l10n.settingsKillSwitchSubtitleSimple;
+    return l10n.settingsKillSwitchSubtitle;
   }
 
   /// Объяснение для системной защиты Android по её состоянию [system].
@@ -126,8 +115,6 @@ class ProtectionState {
   /// Объяснение строки «Новые адреса (IPv6)».
   String ipv6Hint(AppLocalizations l10n) {
     if (ipv6Locked) return l10n.settingsIpv6LockedStrict;
-    return isAdvanced
-        ? l10n.settingsIpv6SubtitleAdvanced
-        : l10n.settingsIpv6SubtitleSimple;
+    return l10n.settingsIpv6Subtitle;
   }
 }

@@ -20,7 +20,6 @@ import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/servers/widgets/network_roaming_popover.dart';
 import 'package:fetu/features/settings/controllers/app_update_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/services/app_update_checker.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/settings/widgets/about_app_sheet.dart';
@@ -205,7 +204,6 @@ void main() {
         probe: RealDelayProbe(),
         builder: DiagnosticReportBuilder(
           snapshotProvider: () => DiagnosticSnapshot(
-            uiMode: UiExperienceMode.advanced,
             tunnelMode: 'mock',
             connectionState: vpn.ConnectionState.disconnected,
             activeSplitRules: 0,
@@ -526,11 +524,16 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(SettingsProtectionGroup)),
       )!;
-      // В простом режиме IPv6 скрыт; в расширенном — доступен.
-      await settings.setMode(UiExperienceMode.advanced);
-      await tester.pumpAndSettle();
+      // IPv6 — в локальном блоке «Дополнительно» внутри группы защиты.
       expect(find.text(l10n.settingsIpv6Title), findsNothing);
       await tester.tap(find.text(l10n.settingsGroupProtection));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.settingsIpv6Title), findsNothing);
+
+      await tester.ensureVisible(find.text(l10n.settingsAdvancedDisclosure));
+      await tester.tap(find.text(l10n.settingsAdvancedDisclosure));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(l10n.settingsIpv6Title));
       await tester.pumpAndSettle();
 
       final initialIpv6 = settings.ipv6Enabled;

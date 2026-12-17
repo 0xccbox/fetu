@@ -4,7 +4,6 @@ import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/diagnostics/widgets/diagnostics_telemetry_section.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
 import 'package:flutter/material.dart';
@@ -17,7 +16,6 @@ DiagnosticSnapshot _snapshot({
   vpn.ConnectionState connectionState = vpn.ConnectionState.connected,
 }) =>
     DiagnosticSnapshot(
-      uiMode: UiExperienceMode.advanced,
       tunnelMode: tunnelMode,
       connectionState: connectionState,
       activeSplitRules: 0,

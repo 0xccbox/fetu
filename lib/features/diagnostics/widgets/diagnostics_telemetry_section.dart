@@ -39,9 +39,8 @@ class DiagnosticsTelemetrySection extends StatelessWidget {
 
     final protocolLabel = snapshot.protocol == null
         ? l10n.telemetryNoValue
-        : UxTerminologyTranslator.protocolLabel(
+        : UxTerminologyTranslator.protocolLabelWithTech(
             l10n,
-            snapshot.uiMode,
             snapshot.protocol!,
           );
     final networkText = DiagnosticReportFormatter.networkLabel(l10n, snapshot);

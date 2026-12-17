@@ -1,9 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
-import 'package:fetu/features/onboarding/screens/mode_selection_screen.dart';
-import 'package:fetu/features/settings/controllers/settings_controller.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/widgets/node_protocol_menu.dart';
@@ -17,7 +14,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
-import 'package:provider/provider.dart';
 
 import '../../helpers/home_test_harness.dart';
 import '../../helpers/subscription_fixtures.dart';
@@ -114,33 +110,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets(
-      'экран выбора режима и ТВ-форма поддерживают D-pad autofocus и select',
-      (tester) async {
-    final settings = GetIt.instance<SettingsController>();
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SettingsController>.value(
-        value: settings,
-        child: const MaterialApp(
-          localizationsDelegates: [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: [Locale('ru'), Locale('en')],
-          locale: Locale('ru'),
-          home: ModeSelectionScreen(),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(settings.isModeSelected, isTrue);
-    expect(settings.mode, UiExperienceMode.simple);
-
+  testWidgets('ТВ-форма поддерживает D-pad autofocus и select', (tester) async {
     var qrTriggered = false;
     await tester.pumpWidget(
       MaterialApp(
@@ -215,9 +185,6 @@ void main() {
       (tester) async {
     await GetIt.instance.reset();
     await setUpHomeDependencies();
-    await GetIt.instance<SettingsController>()
-        .setMode(UiExperienceMode.advanced);
-
     final session = VpnConnectionService(mode: VpnServiceMode.mock);
     final sub = minimalSubscription(
       nodes: [
@@ -304,9 +271,6 @@ void main() {
       (tester) async {
     await GetIt.instance.reset();
     await setUpHomeDependencies();
-    await GetIt.instance<SettingsController>()
-        .setMode(UiExperienceMode.advanced);
-
     final session = VpnConnectionService(mode: VpnServiceMode.mock);
     final sub = minimalSubscription(
       nodes: [

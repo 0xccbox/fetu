@@ -1,8 +1,8 @@
-/// Переводчик сетевой терминологии на язык пользователя (правило 33).
+/// Переводчик сетевой терминологии на язык пользователя.
 ///
-/// В простом режиме ([UiExperienceMode.simple]) протоколы, причины
-/// failover и ошибки переведены на человеческий язык; в расширенном
-/// ([UiExperienceMode.advanced]) показываются технические названия.
+/// Интерфейс у приложения один: протоколы, причины failover и ошибки
+/// показываются человеческими словами, а техническое имя протокола остаётся
+/// вторичной подписью (`protocolLabelWithTech`) или в диагностике.
 ///
 /// Чистые статические функции: только маппинг enum → строка
 /// из [AppLocalizations], без состояния и побочных эффектов.
@@ -17,65 +17,50 @@ import '../../connection/models/node_channel.dart';
 import '../../connection/models/server_node.dart';
 import '../../failover/models/failover_event.dart';
 import '../../split_tunnel/models/split_tunnel_error.dart';
-import '../models/ui_experience_mode.dart';
 
-/// Переводчик терминов между простым и расширенным режимами.
+/// Переводчик сетевой терминологии на человеческий язык.
 abstract final class UxTerminologyTranslator {
   /// Отображаемое имя протокола.
   ///
-  /// simple: «Умный доступ» (UDP-рельсы HY2/AWG), «Максимальная
-  /// скрытность» (TCP-стелс Reality/Naive/Mieru), «Классическая
-  /// защита» (Shadowsocks); advanced: техническое имя протокола.
+  /// «Умный доступ» (UDP-рельсы HY2/AWG), «Максимальная скрытность»
+  /// (TCP-стелс Reality/Naive/Mieru), «Классическая защита» (Shadowsocks).
   static String protocolLabel(
     AppLocalizations l10n,
-    UiExperienceMode mode,
     ProtocolType protocol,
   ) =>
-      switch (mode) {
-        UiExperienceMode.simple => switch (protocol) {
-            ProtocolType.hysteria2 ||
-            ProtocolType.amneziaWg ||
-            ProtocolType.wireguard ||
-            ProtocolType.tuic =>
-              l10n.uxTermSmartAccess,
-            ProtocolType.vlessReality ||
-            ProtocolType.anytls ||
-            ProtocolType.naive ||
-            ProtocolType.mieru ||
-            ProtocolType.vless ||
-            ProtocolType.shadowTls =>
-              l10n.uxTermMaxStealth,
-            ProtocolType.shadowsocks ||
-            ProtocolType.vmess =>
-              l10n.uxTermClassicProtection,
-          },
-        UiExperienceMode.advanced => protocol.displayName,
+      switch (protocol) {
+        ProtocolType.hysteria2 ||
+        ProtocolType.amneziaWg ||
+        ProtocolType.wireguard ||
+        ProtocolType.tuic =>
+          l10n.uxTermSmartAccess,
+        ProtocolType.vlessReality ||
+        ProtocolType.anytls ||
+        ProtocolType.naive ||
+        ProtocolType.mieru ||
+        ProtocolType.vless ||
+        ProtocolType.shadowTls =>
+          l10n.uxTermMaxStealth,
+        ProtocolType.shadowsocks ||
+        ProtocolType.vmess =>
+          l10n.uxTermClassicProtection,
       };
 
-  /// Отображаемое имя канала (протокол + транспорт).
+  /// Человеческое имя протокола с техническим рядом: «Умный доступ · Hysteria 2».
   ///
-  /// В простом режиме выбранный и выбираемые каналы показываются так же,
-  /// как в расширенном (`Hysteria 2`, `Reality XHTTP`), чтобы
-  /// конкретные каналы не сливались в одинаковые длинные подписи.
-  static String channelLabel(
+  /// Нужно там, где важна и понятность, и точность (диагностика, отчёты).
+  static String protocolLabelWithTech(
     AppLocalizations l10n,
-    UiExperienceMode mode,
-    NodeChannel channel,
+    ProtocolType protocol,
   ) =>
-      channel.label;
+      '${protocolLabel(l10n, protocol)} · ${protocol.displayName}';
+
+  /// Отображаемое имя канала (протокол + транспорт): `Hysteria 2`, `Reality XHTTP`.
+  static String channelLabel(NodeChannel channel) => channel.label;
 
   /// Заголовок настройки блокировки сети при сбое VPN.
-  ///
-  /// simple — человеческое «Защита от утечек», advanced — привычное
-  /// техническое «Kill Switch».
-  static String killSwitchTitle(
-    AppLocalizations l10n,
-    UiExperienceMode mode,
-  ) =>
-      switch (mode) {
-        UiExperienceMode.simple => l10n.settingsKillSwitchTitleSimple,
-        UiExperienceMode.advanced => l10n.settingsKillSwitchTitle,
-      };
+  static String killSwitchTitle(AppLocalizations l10n) =>
+      l10n.settingsKillSwitchTitle;
 
   /// Метка состояния подключения.
   static String connectionStateLabel(
@@ -90,50 +75,27 @@ abstract final class UxTerminologyTranslator {
         ConnectionState.error => l10n.statusError,
       };
 
-  /// Причина failover: simple — человеческое описание, advanced —
-  /// техническое с именем протокола.
+  /// Причина failover: человеческое описание без технических имён.
   static String failoverReasonLabel(
     AppLocalizations l10n,
-    UiExperienceMode mode,
     FailoverEvent event,
-  ) {
-    final protocol = event.fromProtocol.displayName;
-    return switch (mode) {
-      UiExperienceMode.simple => switch (event.reason) {
-          FailoverReason.timeout => l10n.failoverReasonTimeoutSimple,
-          FailoverReason.packetLoss => l10n.failoverReasonPacketLossSimple,
-          FailoverReason.blocked => l10n.failoverReasonBlockedSimple,
-          FailoverReason.handshakeFailed => l10n.failoverReasonHandshakeSimple,
-          FailoverReason.manual => l10n.failoverReasonManual,
-          FailoverReason.networkChange =>
-            l10n.failoverReasonNetworkChangeSimple,
-        },
-      UiExperienceMode.advanced => switch (event.reason) {
-          FailoverReason.timeout =>
-            l10n.failoverReasonTimeoutAdvanced(protocol),
-          FailoverReason.packetLoss =>
-            l10n.failoverReasonPacketLossAdvanced(protocol),
-          FailoverReason.blocked =>
-            l10n.failoverReasonBlockedAdvanced(protocol),
-          FailoverReason.handshakeFailed =>
-            l10n.failoverReasonHandshakeAdvanced(protocol),
-          FailoverReason.manual => l10n.failoverReasonManual,
-          FailoverReason.networkChange =>
-            l10n.failoverReasonNetworkChangeAdvanced(protocol),
-        },
-    };
-  }
+  ) =>
+      switch (event.reason) {
+        FailoverReason.timeout => l10n.failoverReasonTimeout,
+        FailoverReason.packetLoss => l10n.failoverReasonPacketLoss,
+        FailoverReason.blocked => l10n.failoverReasonBlocked,
+        FailoverReason.handshakeFailed => l10n.failoverReasonHandshake,
+        FailoverReason.manual => l10n.failoverReasonManual,
+        FailoverReason.networkChange => l10n.failoverReasonNetworkChange,
+      };
 
-  /// Короткое сообщение «Переключение на X…» для снэкбара.
-  ///
-  /// simple: человеческое имя протокола; advanced: техническое.
+  /// Короткое сообщение «Переключение на X…» для снэкбара и уведомления.
   static String failoverSwitchMessage(
     AppLocalizations l10n,
-    UiExperienceMode mode,
     FailoverEvent event,
   ) =>
       l10n.failoverSwitchedTo(
-        protocolLabel(l10n, mode, event.toProtocol),
+        protocolLabel(l10n, event.toProtocol),
       );
 
   /// Сообщение об ошибке подключения по коду.

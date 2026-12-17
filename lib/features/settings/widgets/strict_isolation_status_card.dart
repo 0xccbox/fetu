@@ -10,7 +10,7 @@ import 'protection_environment_chips.dart';
 /// Единая карточка статуса защиты вверху панели «Защита и приватность».
 ///
 /// Показывает общий итог: блокировку Kill Switch, активную строгую изоляцию,
-/// активный Kill Switch или спокойный обычный режим. В расширенном режиме
+/// активный Kill Switch или спокойный обычный режим. При полной защите
 /// дополнительно выводит детали окружения (тип IP, пояс, язык).
 class StrictIsolationStatusCard extends StatelessWidget {
   /// Создаёт карточку для [status]; [onVerify] — запуск проверки по нажатию.
@@ -34,10 +34,10 @@ class StrictIsolationStatusCard extends StatelessWidget {
   /// Заблокирована ли сейчас сеть удержанием Kill Switch.
   final bool killSwitchHold;
 
-  /// Детальная сводка окружения (для расширенного режима).
+  /// Детальная сводка окружения.
   final EnvironmentReadiness? readiness;
 
-  /// Показывать ли бейджи типа IP, пояса и языка (только в расширенном режиме).
+  /// Показывать ли бейджи типа IP, пояса и языка.
   final bool showEnvironmentChips;
 
   /// Запуск проверки (null — карточка не нажимается).

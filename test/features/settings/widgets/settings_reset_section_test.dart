@@ -6,7 +6,7 @@ import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
+import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
@@ -32,15 +32,13 @@ void main() {
       service: SettingsService(storage: storage),
     );
     await settings.initialize();
-    await settings.setMode(UiExperienceMode.simple);
     final theme = ThemeController(storage);
     await theme.initialize();
     final split = SplitTunnelController(storage: storage);
     final diag = DiagnosticsController(
       probe: RealDelayProbe(),
       builder: DiagnosticReportBuilder(
-        snapshotProvider: () => DiagnosticSnapshot(
-          uiMode: settings.mode,
+        snapshotProvider: () => const DiagnosticSnapshot(
           tunnelMode: 'mock',
           connectionState: vpn.ConnectionState.disconnected,
           activeSplitRules: 0,
@@ -58,10 +56,10 @@ void main() {
     );
   }
 
-  testWidgets(
-      'SettingsScreen подтверждает полный сброс, сбрасывает режим и возвращает на корень',
+  testWidgets('SettingsScreen подтверждает полный сброс и возвращает на корень',
       (tester) async {
     final env = await buildControllers();
+    await env.settings.setLanguage(AppLanguageMode.en);
     final reset = AppResetCoordinator(
       settings: env.settings,
       theme: env.theme,
@@ -99,9 +97,10 @@ void main() {
               body: Column(
                 children: [
                   Text(
-                    context.watch<SettingsController>().isModeSelected
-                        ? 'ONBOARDED'
-                        : 'FRESH_INSTALL',
+                    context.watch<SettingsController>().language ==
+                            AppLanguageMode.system
+                        ? 'FRESH_INSTALL'
+                        : 'ONBOARDED',
                   ),
                   TextButton(
                     onPressed: () => Navigator.of(context).push(
@@ -151,7 +150,7 @@ void main() {
     expect(find.text('Сбросить Fetu к начальному виду?'), findsOneWidget);
     await tester.tap(find.text('Отмена'));
     await tester.pumpAndSettle();
-    expect(env.settings.isModeSelected, isTrue);
+    expect(env.settings.language, AppLanguageMode.en);
 
     // Подтверждение сносит данные и закрывает экран настроек до корня.
     await tester.tap(find.text('Полный сброс приложения'));
@@ -159,13 +158,14 @@ void main() {
     await tester.tap(find.text('Сбросить всё'));
     await tester.pumpAndSettle();
 
-    expect(env.settings.isModeSelected, isFalse);
+    expect(env.settings.language, AppLanguageMode.system);
     expect(find.text('FRESH_INSTALL'), findsOneWidget);
   });
 
   testWidgets('при ошибке полного сброса показывается понятное уведомление',
       (tester) async {
     final env = await buildControllers();
+    await env.settings.setLanguage(AppLanguageMode.en);
     final reset = AppResetCoordinator(
       settings: env.settings,
       theme: env.theme,
@@ -229,6 +229,6 @@ void main() {
       find.text('Не удалось полностью сбросить данные. Попробуйте ещё раз.'),
       findsOneWidget,
     );
-    expect(env.settings.isModeSelected, isTrue);
+    expect(env.settings.language, AppLanguageMode.en);
   });
 }

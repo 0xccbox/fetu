@@ -1,6 +1,6 @@
 /// Сервис чтения/записи настроек приложения.
 ///
-/// Обёртка над [KeyValueStorage]: хранит режим интерфейса, язык,
+/// Обёртка над [KeyValueStorage]: хранит язык,
 /// параметры сети (Kill Switch, Captive Portal, IPv6, автоподключение) и DNS.
 library;
 
@@ -11,7 +11,6 @@ import '../models/app_language_mode.dart';
 import '../models/dns_settings.dart';
 import '../models/strict_isolation_settings.dart';
 import '../models/subscription_auto_update_interval.dart';
-import '../models/ui_experience_mode.dart';
 
 /// Персистентное состояние настроек интерфейса.
 class SettingsService {
@@ -38,29 +37,6 @@ class SettingsService {
     final storage = _storage;
     if (storage == null) return;
     await storage.write(key: key, value: enabled ? 'true' : 'false');
-  }
-
-  /// Загружает выбранный режим; null — режим ещё не выбран.
-  Future<UiExperienceMode?> loadMode() async {
-    final storage = _storage;
-    if (storage == null) return null;
-    try {
-      return UiExperienceMode.fromStorage(
-        await storage.read(key: SettingsConstants.uiModeStorageKey),
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Сохраняет выбранный режим.
-  Future<void> saveMode(UiExperienceMode mode) async {
-    final storage = _storage;
-    if (storage == null) return;
-    await storage.write(
-      key: SettingsConstants.uiModeStorageKey,
-      value: mode.storageName,
-    );
   }
 
   /// Загружает выбранный язык; [AppLanguageMode.system] — следовать системе.

@@ -13,12 +13,10 @@ import '../../diagnostics/controllers/diagnostics_controller.dart';
 import '../../diagnostics/widgets/diagnostics_sheet.dart';
 import '../controllers/settings_controller.dart';
 import '../models/app_language_mode.dart';
-import '../models/ui_experience_mode.dart';
 import '../widgets/about_app_sheet.dart';
 import '../widgets/background_protection_rows.dart';
 import '../widgets/desktop_integration_rows.dart';
 import '../widgets/language_popover.dart';
-import '../widgets/mode_popover.dart';
 import '../widgets/settings_card.dart';
 import '../widgets/settings_connection_group.dart';
 import '../widgets/settings_group.dart';
@@ -34,7 +32,8 @@ import '../widgets/theme_popover.dart';
 /// Экран настроек: список свёрнутых групп.
 ///
 /// Группы по смыслу, как в большинстве VPN-приложений: внешний вид, сеть и
-/// подключение, защита и приватность, маршрутизация, система, для профи.
+/// подключение, защита и приватность, маршрутизация, система, помощь и
+/// диагностика.
 /// Каждая группа раскрывается независимо и при открытии экрана всегда свёрнута.
 /// Быстрые значения (тема, язык, режим, маршрутизация) выбираются мини-окном
 /// рядом с капсулой; подробности (DNS, приложения, диагностика) открываются
@@ -51,19 +50,15 @@ class SettingsScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final textPrimary = context.palette.textPrimary;
 
-    final settingsView = context.select<SettingsController,
-        ({UiExperienceMode mode, AppLanguageMode language})>(
-      (s) => (mode: s.mode, language: s.language),
+    final settingsView =
+        context.select<SettingsController, ({AppLanguageMode language})>(
+      (s) => (language: s.language),
     );
     final themeMode =
         context.select<ThemeController, AppThemeMode>((t) => t.themeMode);
     final realDelay =
         context.select<DiagnosticsController, int?>((d) => d.realDelayMs);
 
-    final modeLabel = switch (settingsView.mode) {
-      UiExperienceMode.simple => l10n.modeSimpleShort,
-      UiExperienceMode.advanced => l10n.modeAdvancedShort,
-    };
     final themeLabel = themeModeLabel(l10n, themeMode);
     final languageLabel = languageModeLabel(l10n, settingsView.language);
     final diagLabel = realDelay != null
@@ -131,7 +126,6 @@ class SettingsScreen extends StatelessWidget {
                     context: context,
                     l10n: l10n,
                     settingsView: settingsView,
-                    modeLabel: modeLabel,
                     themeLabel: themeLabel,
                     languageLabel: languageLabel,
                     diagLabel: diagLabel,
@@ -162,8 +156,7 @@ class SettingsScreen extends StatelessWidget {
 List<Widget> _screenSections({
   required BuildContext context,
   required AppLocalizations l10n,
-  required ({UiExperienceMode mode, AppLanguageMode language}) settingsView,
-  required String modeLabel,
+  required ({AppLanguageMode language}) settingsView,
   required String themeLabel,
   required String languageLabel,
   required String diagLabel,
@@ -177,11 +170,11 @@ List<Widget> _screenSections({
   required Divider divider,
 }) {
   return [
-    // 1. Внешний вид: тема, язык, режим интерфейса.
+    // 1. Внешний вид: тема и язык.
     SettingsGroup(
       icon: Icons.palette_outlined,
       title: l10n.settingsGroupAppearance,
-      summary: '$themeLabel · $languageLabel · $modeLabel',
+      summary: '$themeLabel · $languageLabel',
       autofocus: true,
       divider: divider,
       rows: [
@@ -200,14 +193,6 @@ List<Widget> _screenSections({
           valueLabel: languageLabel,
           active: true,
           onOpen: showLanguagePopover,
-        ),
-        SettingsPopoverRow(
-          icon: Icons.tune_rounded,
-          title: l10n.settingsModeLabel,
-          subtitle: l10n.settingsModeSubtitle,
-          valueLabel: modeLabel,
-          active: true,
-          onOpen: showModePopover,
         ),
       ],
     ),
@@ -228,33 +213,32 @@ List<Widget> _screenSections({
         rows: systemRows,
       ),
 
-    // 6. Для профи: диагностика.
-    if (settingsView.mode == UiExperienceMode.advanced)
-      SettingsGroup(
-        icon: Icons.science_outlined,
-        title: l10n.settingsSectionAdvanced,
-        summary: l10n.settingsDiagnosticsSubtitle,
-        divider: divider,
-        rows: [
-          SettingsRow(
-            leading: const SettingsIconBadge(
-              icon: Icons.monitor_heart_outlined,
-            ),
-            title: l10n.settingsDiagnosticsTitle,
-            subtitle: l10n.settingsDiagnosticsSubtitle,
-            trailing: ExcludeFocus(
-              child: ExcludeSemantics(
-                child: SettingsValuePill(
-                  label: diagLabel,
-                  icon: realDelay == null ? Icons.chevron_right_rounded : null,
-                  active: realDelay != null,
-                ),
+    // 6. Помощь и диагностика: всегда на виду — нужна, когда «не подключается».
+    SettingsGroup(
+      icon: Icons.help_outline_rounded,
+      title: l10n.settingsSectionHelp,
+      summary: l10n.settingsDiagnosticsSubtitle,
+      divider: divider,
+      rows: [
+        SettingsRow(
+          leading: const SettingsIconBadge(
+            icon: Icons.monitor_heart_outlined,
+          ),
+          title: l10n.settingsDiagnosticsTitle,
+          subtitle: l10n.settingsDiagnosticsSubtitle,
+          trailing: ExcludeFocus(
+            child: ExcludeSemantics(
+              child: SettingsValuePill(
+                label: diagLabel,
+                icon: realDelay == null ? Icons.chevron_right_rounded : null,
+                active: realDelay != null,
               ),
             ),
-            onTap: () => showDiagnosticsSheet(context),
           ),
-        ],
-      ),
+          onTap: () => showDiagnosticsSheet(context),
+        ),
+      ],
+    ),
 
     // 7. О приложении: одна строка-переход, шторка открывается
     // сразу по тапу — без промежуточного раскрытия группы.

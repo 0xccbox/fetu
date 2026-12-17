@@ -12,7 +12,6 @@ import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/settings/widgets/about_app_sheet.dart';
@@ -179,13 +178,11 @@ void main() {
     final settings =
         SettingsController(service: SettingsService(storage: storage));
     await settings.initialize();
-    await settings.setMode(UiExperienceMode.advanced);
     final split = SplitTunnelController(storage: storage);
     final diag = DiagnosticsController(
       probe: RealDelayProbe(),
       builder: DiagnosticReportBuilder(
         snapshotProvider: () => const DiagnosticSnapshot(
-          uiMode: UiExperienceMode.advanced,
           tunnelMode: 'mock',
           connectionState: vpn.ConnectionState.disconnected,
           activeSplitRules: 0,

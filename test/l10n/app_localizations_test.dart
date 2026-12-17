@@ -14,7 +14,7 @@ void main() {
       // настройки, failover, ошибки, split/subscription, диагностика.
       final ruKeys = [
         ru.statusConnected,
-        ru.modeSimpleDescription,
+        ru.settingsAdvancedDisclosure,
         ru.uxTermSmartAccess,
         ru.failoverTitle,
         ru.connectionErrorConnectFailed,
@@ -25,7 +25,7 @@ void main() {
       ];
       final enKeys = [
         en.statusConnected,
-        en.modeSimpleDescription,
+        en.settingsAdvancedDisclosure,
         en.uxTermSmartAccess,
         en.failoverTitle,
         en.connectionErrorConnectFailed,
@@ -64,7 +64,7 @@ void main() {
       expect(ru.accountDevices(2, 5), contains('5'));
       expect(en.presetDomainsSuffix(10), contains('10'));
       expect(ru.failoverSwitchedTo('Reality'), contains('Reality'));
-      expect(ru.reportLineApp('1.0.0', 'простой'), contains('1.0.0'));
+      expect(ru.reportLineApp('1.0.0'), contains('1.0.0'));
     });
 
     test('делегат поддерживает ru и en, en-US сворачивается к en', () async {

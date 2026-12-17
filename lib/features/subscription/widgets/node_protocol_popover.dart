@@ -3,7 +3,6 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../connection/models/node_channel.dart';
-import '../../settings/models/ui_experience_mode.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 
 /// Результат выбора в окошке: обёртка отличает «Авто» (null) от закрытия.
@@ -20,12 +19,11 @@ Future<ProtocolChoice?> showNodeProtocolPopover(
   required List<NodeChannel> channels,
   required NodeChannel? selected,
   required NodeChannel? actual,
-  UiExperienceMode mode = UiExperienceMode.simple,
 }) {
   final l10n = AppLocalizations.of(anchor)!;
   final hasSelectedChannel =
       selected != null && channels.any((c) => c.key == selected.key);
-  final labels = _resolveLabels(l10n, mode, channels);
+  final labels = _resolveLabels(channels);
   return showAnchoredPopover<ProtocolChoice>(
     anchor,
     title: l10n.protocolSelectorLabel,
@@ -72,14 +70,10 @@ Future<ProtocolChoice?> showNodeProtocolPopover(
   );
 }
 
-List<String> _resolveLabels(
-  AppLocalizations l10n,
-  UiExperienceMode mode,
-  List<NodeChannel> channels,
-) {
+List<String> _resolveLabels(List<NodeChannel> channels) {
   final raw = [
     for (final channel in channels)
-      UxTerminologyTranslator.channelLabel(l10n, mode, channel),
+      UxTerminologyTranslator.channelLabel(channel),
   ];
   final counts = <String, int>{};
   for (final label in raw) {

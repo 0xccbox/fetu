@@ -14,7 +14,6 @@ import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/controllers/shell_access_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/settings/models/subscription_auto_update_interval.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/settings/widgets/background_protection_rows.dart';
@@ -37,7 +36,6 @@ import 'package:provider/provider.dart';
 import '../../../helpers/test_storage.dart';
 
 DiagnosticSnapshot _testSnapshot() => const DiagnosticSnapshot(
-      uiMode: UiExperienceMode.advanced,
       tunnelMode: 'mock',
       connectionState: vpn.ConnectionState.connected,
       activeSplitRules: 2,
@@ -54,9 +52,7 @@ class _Env {
   final SplitTunnelController split;
   final DiagnosticsController diag;
 
-  static Future<_Env> create({
-    UiExperienceMode mode = UiExperienceMode.simple,
-  }) async {
+  static Future<_Env> create() async {
     final storage = TestStorage();
     final theme = ThemeController(storage);
     await theme.initialize();
@@ -64,7 +60,6 @@ class _Env {
       service: SettingsService(storage: storage),
     );
     await settings.initialize();
-    await settings.setMode(mode);
     return _Env._(
       storage,
       theme,
@@ -117,11 +112,8 @@ Future<void> _expand(WidgetTester tester, List<String> titles) async {
   }
 }
 
-Future<_Env> _pumpSettings(
-  WidgetTester tester, {
-  UiExperienceMode mode = UiExperienceMode.simple,
-}) async {
-  final env = await _Env.create(mode: mode);
+Future<_Env> _pumpSettings(WidgetTester tester) async {
+  final env = await _Env.create();
   _tall(tester);
   await tester.pumpWidget(env.app(const SettingsScreen()));
   await tester.pumpAndSettle();
@@ -162,6 +154,7 @@ void main() {
         'Внешний вид',
         'Сеть и подключение',
         'Защита и приватность',
+        'Помощь и диагностика',
         'О приложении',
       ]) {
         expect(find.text(group), findsOneWidget);
@@ -184,7 +177,6 @@ void main() {
       for (final label in [
         'Тема',
         'Язык',
-        'Режим',
         'Маршрутизация',
         'DNS и фильтрация',
         'Защита от утечек',
@@ -192,7 +184,6 @@ void main() {
       ]) {
         expect(find.text(label), findsOneWidget);
       }
-      expect(find.text('Простой'), findsOneWidget);
       expect(find.text('Система'), findsOneWidget);
       expect(find.text('Тёмная'), findsOneWidget);
       expect(find.text('От сервиса'), findsOneWidget);
@@ -200,8 +191,7 @@ void main() {
       // подсвечены брендом — сразу видно, что выбрано сейчас.
       expect(find.text('Светлая, тёмная или как в системе'), findsOneWidget);
       expect(find.text('Язык интерфейса приложения'), findsOneWidget);
-      expect(find.text('Простой или расширенный интерфейс'), findsOneWidget);
-      for (final value in ['Тёмная', 'Система', 'Простой']) {
+      for (final value in ['Тёмная', 'Система']) {
         expect(
           tester
               .widget<SettingsValuePill>(
@@ -211,12 +201,13 @@ void main() {
           isTrue,
         );
       }
-      // Капсулы только там, где есть выбор или переход (тема, язык, режим, сплит, DNS, автоподключение, роуминг, автообновление),
+      // Капсулы только там, где есть выбор или переход (тема, язык, сплит, DNS, автоподключение, роуминг, автообновление),
       // а переключатели защиты — в единых тумблерах AppSwitch.
-      expect(find.byType(SettingsValuePill), findsNWidgets(8));
-      // В простом режиме в защите только два тумблера: утечки и полная защита.
+      expect(find.byType(SettingsValuePill), findsNWidgets(7));
+      // В группе защиты на виду два тумблера: утечки и полная защита.
       expect(find.byType(AppSwitch), findsNWidgets(2));
-      expect(find.byIcon(Icons.help_outline_rounded), findsNothing);
+      // «Помощь и диагностика» всегда на виду.
+      expect(find.byIcon(Icons.help_outline_rounded), findsOneWidget);
       expect(
         tester
             .widget<SettingsValuePill>(
@@ -280,20 +271,7 @@ void main() {
       expect(await env.storage.read(key: 'fetu.settings.ui_language'), 'en');
     });
 
-    testWidgets('режим переключается в мини-окне', (tester) async {
-      final env = await _pumpSettings(tester);
-      await _expand(tester, ['Внешний вид']);
-
-      await tester.tap(find.text('Режим'));
-      await tester.pumpAndSettle();
-      expect(find.text('Расширенный режим'), findsOneWidget);
-
-      await tester.tap(find.text('Расширенный режим'));
-      await tester.pumpAndSettle(const Duration(milliseconds: 300));
-      expect(env.settings.mode, UiExperienceMode.advanced);
-    });
-
-    testWidgets('маршрутизация открывается отдельным экраном, режим в 1 тап',
+    testWidgets('маршрутизация открывается отдельным экраном в 1 тап',
         (tester) async {
       final env = await _pumpSettings(tester);
 
@@ -340,13 +318,12 @@ void main() {
       expect(find.text('6 ч'), findsOneWidget);
     });
 
-    testWidgets(
-        'в расширенном режиме Диагностика сразу открывает шторку, а не поповер',
+    testWidgets('Диагностика всегда на виду и сразу открывает шторку',
         (tester) async {
-      await _pumpSettings(tester, mode: UiExperienceMode.advanced);
+      await _pumpSettings(tester);
 
       expect(find.text('Ключи доступа (vpn://)'), findsNothing);
-      await _expand(tester, ['Для профи']);
+      await _expand(tester, ['Помощь и диагностика']);
       await tester.tap(find.text('Диагностика'));
       await tester.pumpAndSettle();
 

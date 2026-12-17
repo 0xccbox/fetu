@@ -289,31 +289,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get modeSelectionTitle => 'Выберите режим';
-
-  @override
-  String get modeSelectionSubtitle =>
-      'Как вам удобнее пользоваться приложением?';
-
-  @override
-  String get modeSimpleTitle => 'Простой режим';
-
-  @override
-  String get modeSimpleDescription =>
-      'Умный доступ, максимальная скрытность и двойная защита маршрута включаются автоматически. Сетевые термины переведены на человеческий язык.';
-
-  @override
-  String get modeAdvancedTitle => 'Расширенный режим';
-
-  @override
-  String get modeAdvancedDescription =>
-      'Полная телеметрия: протоколы, Real-Delay 204, статусы .srs-правил и developer_meta провайдера.';
-
-  @override
-  String get modeSelectionHint =>
-      'Режим можно изменить в настройках в любой момент.';
-
-  @override
   String get settingsTitle => 'Настройки';
 
   @override
@@ -341,16 +316,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get languageEnglish => 'Английский';
 
   @override
-  String get settingsModeLabel => 'Режим';
-
-  @override
   String get settingsThemeSubtitle => 'Светлая, тёмная или как в системе';
 
   @override
   String get settingsLanguageSubtitle => 'Язык интерфейса приложения';
-
-  @override
-  String get settingsModeSubtitle => 'Простой или расширенный интерфейс';
 
   @override
   String get themeModeLight => 'Светлая';
@@ -368,7 +337,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSplitSubtitle => 'Что идёт через VPN, а что напрямую';
 
   @override
-  String get settingsSectionAdvanced => 'Для профи';
+  String get settingsSectionHelp => 'Помощь и диагностика';
+
+  @override
+  String get settingsAdvancedDisclosure => 'Дополнительно';
+
+  @override
+  String get settingsAdvancedDisclosureSubtitle =>
+      'IPv6, системная защита, закрепление адреса';
 
   @override
   String get settingsDiagnosticsTitle => 'Диагностика';
@@ -454,61 +430,27 @@ class AppLocalizationsRu extends AppLocalizations {
   String get uxTermCascade => 'Двойная защита маршрута';
 
   @override
-  String get uiModeSimpleLabel => 'простой';
-
-  @override
-  String get uiModeAdvancedLabel => 'расширенный';
-
-  @override
   String get failoverTitle => 'Переключение протокола';
 
   @override
-  String get failoverReasonTimeoutSimple =>
-      'Канал не отвечает — включили запасной';
+  String get failoverReasonTimeout => 'Канал не отвечает — включили запасной';
 
   @override
-  String failoverReasonTimeoutAdvanced(String protocol) {
-    return 'Таймаут подключения $protocol';
-  }
-
-  @override
-  String get failoverReasonPacketLossSimple =>
+  String get failoverReasonPacketLoss =>
       'Связь стала нестабильной — включили запасной канал';
 
   @override
-  String failoverReasonPacketLossAdvanced(String protocol) {
-    return 'Потеря пакетов на $protocol';
-  }
+  String get failoverReasonBlocked => 'Канал заблокирован — включили скрытый';
 
   @override
-  String get failoverReasonBlockedSimple =>
-      'Канал заблокирован — включили скрытый';
-
-  @override
-  String failoverReasonBlockedAdvanced(String protocol) {
-    return '$protocol заблокирован';
-  }
-
-  @override
-  String get failoverReasonHandshakeSimple =>
-      'Канал не установился — пробуем другой';
-
-  @override
-  String failoverReasonHandshakeAdvanced(String protocol) {
-    return 'Ошибка handshake $protocol';
-  }
+  String get failoverReasonHandshake => 'Канал не установился — пробуем другой';
 
   @override
   String get failoverReasonManual => 'Ручное переключение';
 
   @override
-  String get failoverReasonNetworkChangeSimple =>
+  String get failoverReasonNetworkChange =>
       'Сеть сменилась — адаптировали канал под нового оператора';
-
-  @override
-  String failoverReasonNetworkChangeAdvanced(String protocol) {
-    return 'Смена сети: переход на $protocol';
-  }
 
   @override
   String failoverSwitchedTo(String protocol) {
@@ -1311,8 +1253,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String reportLineApp(String version, String mode) {
-    return 'Приложение: Fetu $version (режим: $mode)';
+  String reportLineApp(String version) {
+    return 'Приложение: Fetu $version';
   }
 
   @override
@@ -1835,19 +1777,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get popoverMoreNetworks => 'Текущая сеть и история';
 
   @override
-  String get modeSimpleHint => 'Всё включается само, без сложных терминов';
-
-  @override
-  String get modeAdvancedHint => 'Протоколы, задержка и подробная статистика';
-
-  @override
   String get settingsSplitTitle => 'Маршрутизация';
-
-  @override
-  String get modeSimpleShort => 'Простой';
-
-  @override
-  String get modeAdvancedShort => 'Расширенный';
 
   @override
   String get routingSectionLists => 'Готовые списки';
@@ -2040,18 +1970,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get killSwitchBannerUnlockAction => 'Отключиться и открыть сеть';
 
   @override
-  String get settingsKillSwitchTitle => 'Kill Switch';
+  String get settingsKillSwitchTitle => 'Защита от утечек';
 
   @override
-  String get settingsKillSwitchTitleSimple => 'Защита от утечек';
-
-  @override
-  String get settingsKillSwitchSubtitleSimple =>
+  String get settingsKillSwitchSubtitle =>
       'Перекроет интернет, если VPN внезапно упадёт';
-
-  @override
-  String get settingsKillSwitchSubtitleAdvanced =>
-      'Если VPN оборвётся, интернет сразу остановится — данные не утекут';
 
   @override
   String get settingsKillSwitchNeedsService =>
@@ -2071,14 +1994,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsKillSwitchToggleTitle => 'Блокировка сети без VPN';
-
-  @override
-  String get settingsKillSwitchToggleHintSimple =>
-      'При сбое VPN Fetu блокирует интернет, пока работает служба VPN.';
-
-  @override
-  String get settingsKillSwitchToggleHintAdvanced =>
-      'При сбое ядра Fetu удерживает блокировку, пока работает служба VPN. Защита между перезапусками зависит от настроек системы.';
 
   @override
   String get settingsKillSwitchChangePending => 'Применяем настройку…';
@@ -2618,12 +2533,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsIpv6Title => 'Новые адреса (IPv6)';
 
   @override
-  String get settingsIpv6SubtitleSimple =>
+  String get settingsIpv6Subtitle =>
       'Обычно не нужен. Включайте, только если сайт не открывается';
-
-  @override
-  String get settingsIpv6SubtitleAdvanced =>
-      'Выкл — обычные адреса (IPv4) · Вкл — IPv6 тоже через VPN';
 
   @override
   String get settingsIpv6LockedStrict =>
@@ -2733,12 +2644,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsStrictIsolationTitle => 'Полная защита';
 
   @override
-  String get settingsStrictIsolationSubtitleSimple =>
+  String get settingsStrictIsolationSubtitle =>
       'Весь интернет — только через VPN. Без исключений и утечек';
-
-  @override
-  String get settingsStrictIsolationSubtitleAdvanced =>
-      'Весь интернет через VPN, без исключений. Утечки через IPv6 и браузер закрыты';
 
   @override
   String get strictIsolationStatusActive => 'Активна';

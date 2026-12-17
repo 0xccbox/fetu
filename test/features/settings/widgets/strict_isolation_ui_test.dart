@@ -22,7 +22,6 @@ import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/strict_isolation_status.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/settings/widgets/protection_environment_chips.dart';
@@ -109,7 +108,6 @@ void main() {
       probe: RealDelayProbe(),
       builder: DiagnosticReportBuilder(
         snapshotProvider: () => const DiagnosticSnapshot(
-          uiMode: UiExperienceMode.simple,
           tunnelMode: 'mock',
           connectionState: vpn_state.ConnectionState.disconnected,
           activeSplitRules: 0,
@@ -172,7 +170,7 @@ void main() {
       );
 
   testWidgets(
-      'HomeAppBar открывает единое окно защиты без Text в AppBar и раскрывает подпункты по режиму',
+      'HomeAppBar открывает единое окно защиты без Text в AppBar и раскрывает «Дополнительно»',
       (tester) async {
     final env = await createEnv();
     addTearDown(env.channel.dispose);
@@ -199,7 +197,7 @@ void main() {
     await tester.tap(find.byTooltip('Защита и приватность'));
     await tester.pumpAndSettle();
 
-    // В простом режиме только две понятные строки, без IPv6 и настроек Android.
+    // Сверху только две понятные строки; техника — в «Дополнительно».
     expect(find.text('Обычная защита'), findsNothing);
     expect(find.text('Защита от утечек'), findsOneWidget);
     expect(find.text('Полная защита'), findsOneWidget);
@@ -215,10 +213,12 @@ void main() {
     expect(find.text('Следить за адресом'), findsNothing);
     expect(find.byType(ProtectionEnvironmentChips), findsNothing);
 
-    // В расширенном режиме появляются контроль IP и диагностика окружения.
-    await env.settings.setMode(UiExperienceMode.advanced);
+    // Контроль IP, IPv6 и окружение — в раскрывающемся «Дополнительно».
     unawaited(env.connection.connect(deNode, fallbackNodes: const [deNode]));
     await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Дополнительно'));
+    await tester.tap(find.text('Дополнительно'));
     await tester.pumpAndSettle();
 
     expect(find.text('Следить за адресом'), findsOneWidget);
@@ -314,8 +314,10 @@ void main() {
     );
     expect(find.textContaining('Полная защита'), findsWidgets);
 
-    // Технические строки остаются доступны в расширенном режиме.
-    await env.settings.setMode(UiExperienceMode.advanced);
+    // Технические строки — в локальном блоке «Дополнительно».
+    expect(find.text('Новые адреса (IPv6)'), findsNothing);
+    await tester.ensureVisible(find.text('Дополнительно'));
+    await tester.tap(find.text('Дополнительно'));
     await tester.pumpAndSettle();
     expect(find.text('Новые адреса (IPv6)'), findsOneWidget);
     expect(
@@ -436,8 +438,7 @@ void main() {
       androidEnv.channel.dispose();
     });
 
-    // Строка Android показывается в расширенном режиме (в простом скрыта).
-    await androidEnv.settings.setMode(UiExperienceMode.advanced);
+    // Строка Android — в локальном блоке «Дополнительно».
     await tester.pumpWidget(
       wrapRu(
         settings: androidEnv.settings,
@@ -453,6 +454,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Защита и приватность'));
+    await tester.pumpAndSettle();
+    expect(find.text('Системная защита Android'), findsNothing);
+    await tester.ensureVisible(find.text('Дополнительно'));
+    await tester.tap(find.text('Дополнительно'));
     await tester.pumpAndSettle();
     expect(find.text('Системная защита Android'), findsOneWidget);
 
@@ -472,6 +477,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Защита и приватность'));
+    await tester.pumpAndSettle();
+    expect(find.text('Системная защита Android'), findsNothing);
+    await tester.ensureVisible(find.text('Дополнительно'));
+    await tester.tap(find.text('Дополнительно'));
     await tester.pumpAndSettle();
     expect(find.text('Системная защита Android'), findsOneWidget);
 
@@ -544,7 +553,6 @@ void main() {
       probe: RealDelayProbe(),
       builder: DiagnosticReportBuilder(
         snapshotProvider: () => const DiagnosticSnapshot(
-          uiMode: UiExperienceMode.simple,
           tunnelMode: 'mock',
           connectionState: vpn_state.ConnectionState.error,
           activeSplitRules: 0,
@@ -637,7 +645,6 @@ void main() {
     final env = await createEnv();
     addTearDown(env.channel.dispose);
 
-    await env.settings.setMode(UiExperienceMode.advanced);
     await env.settings.setStrictIsolationEnabled(true);
     unawaited(env.connection.connect(deNode, fallbackNodes: const [deNode]));
     await tester.pump(const Duration(milliseconds: 250));

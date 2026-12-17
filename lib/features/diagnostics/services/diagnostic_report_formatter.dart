@@ -9,7 +9,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../connection/models/connection_metrics.dart';
 import '../../connection/models/connection_state.dart';
 import '../../servers/models/network_kind.dart';
-import '../../settings/models/ui_experience_mode.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../../split_tunnel/widgets/rule_l10n.dart';
 import '../models/diagnostic_report.dart';
@@ -37,13 +36,7 @@ abstract final class DiagnosticReportFormatter {
 
     final lines = <String>[
       l10n.reportLineGenerated(_formatDateTime(report.generatedAt)),
-      l10n.reportLineApp(
-        report.appVersion,
-        switch (snapshot.uiMode) {
-          UiExperienceMode.simple => l10n.uiModeSimpleLabel,
-          UiExperienceMode.advanced => l10n.uiModeAdvancedLabel,
-        },
-      ),
+      l10n.reportLineApp(report.appVersion),
       if (snapshot.platformLabel != null)
         l10n.reportLinePlatform(snapshot.platformLabel!),
       _tunnelLine(l10n, snapshot),

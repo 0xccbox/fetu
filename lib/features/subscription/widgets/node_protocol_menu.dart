@@ -3,7 +3,6 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../connection/models/node_channel.dart';
-import '../../settings/models/ui_experience_mode.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import 'node_protocol_popover.dart';
 
@@ -12,7 +11,7 @@ import 'node_protocol_popover.dart';
 /// Показывает закреплённый канал (с учётом failover), иначе всегда «Авто»;
 /// активный в «Авто» канал выдаёт цвет бейджа и окошко выбора. Тап открывает
 /// компактное окошко [showNodeProtocolPopover] рядом с бейджем. Показывается
-/// у узлов с двумя и более каналами в обоих режимах UX.
+/// у узлов с двумя и более каналами.
 ///
 /// Индикатор live-переключения один — на строке сервера; во время
 /// переключения бейдж отключается через `onSelected == null`.
@@ -24,7 +23,6 @@ class NodeProtocolMenu extends StatefulWidget {
     required this.channels,
     required this.selected,
     this.actual,
-    this.mode = UiExperienceMode.simple,
     this.onSelected,
   });
 
@@ -39,9 +37,6 @@ class NodeProtocolMenu extends StatefulWidget {
 
   /// Канал, которым узел фактически работает сейчас; null, если не активен.
   final NodeChannel? actual;
-
-  /// Режим интерфейса для названия канала.
-  final UiExperienceMode mode;
 
   /// Сохраняет выбор; null — выбор временно недоступен (переключение).
   final ValueChanged<NodeChannel?>? onSelected;
@@ -86,7 +81,6 @@ class _NodeProtocolMenuState extends State<NodeProtocolMenu> {
       channels: widget.channels,
       selected: widget.selected,
       actual: widget.actual,
-      mode: widget.mode,
     );
     if (choice != null && choice.channel?.key != widget.selected?.key) {
       widget.onSelected?.call(choice.channel);
@@ -104,11 +98,7 @@ class _NodeProtocolMenuState extends State<NodeProtocolMenu> {
     // фактический канал виден по цвету бейджа и в окошке выбора.
     final pinned = widget.selected;
     final label = pinned != null
-        ? UxTerminologyTranslator.channelLabel(
-            l10n,
-            widget.mode,
-            widget.actual ?? pinned,
-          )
+        ? UxTerminologyTranslator.channelLabel(widget.actual ?? pinned)
         : l10n.protocolAuto;
     final tint = widget.actual != null
         ? AppColors.brandFor(theme.brightness)

@@ -1,18 +1,15 @@
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../../design_system/motion/app_motion.dart';
 import '../../../design_system/theme/app_colors.dart';
 import '../../../design_system/theme/app_palette.dart';
-import '../../settings/controllers/settings_controller.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../models/failover_event.dart';
 
 /// Уведомление о переключении протокола (failover).
 ///
-/// Тексты зависят от режима интерфейса (правило 33): в простом —
-/// человеческое описание, в расширенном — техническая причина.
+/// Тексты — человеческие: понятное описание переключения и его причины.
 class FailoverNotification extends StatefulWidget {
   const FailoverNotification({
     required this.event,
@@ -70,7 +67,6 @@ class _FailoverNotificationState extends State<FailoverNotification>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final settings = context.watch<SettingsController>();
     final theme = Theme.of(context);
 
     return FadeTransition(
@@ -113,7 +109,6 @@ class _FailoverNotificationState extends State<FailoverNotification>
                     Text(
                       UxTerminologyTranslator.failoverSwitchMessage(
                         l10n,
-                        settings.mode,
                         widget.event,
                       ),
                       style: theme.textTheme.bodyMedium?.copyWith(
@@ -124,7 +119,6 @@ class _FailoverNotificationState extends State<FailoverNotification>
                     Text(
                       UxTerminologyTranslator.failoverReasonLabel(
                         l10n,
-                        settings.mode,
                         widget.event,
                       ),
                       style: theme.textTheme.bodySmall,

@@ -12,7 +12,6 @@ class DnsProviderCard extends StatelessWidget {
     super.key,
     required this.preset,
     required this.selected,
-    required this.isAdvancedMode,
     required this.onTap,
     this.customEndpointOverride,
   });
@@ -22,9 +21,6 @@ class DnsProviderCard extends StatelessWidget {
 
   /// Выбран ли этот пресет.
   final bool selected;
-
-  /// Показывать ли технические детали (DoH URL и bootstrap IP).
-  final bool isAdvancedMode;
 
   /// Пользовательский URL/IP для карточек Custom/NextDNS.
   final String? customEndpointOverride;
@@ -100,10 +96,8 @@ class DnsProviderCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (isAdvancedMode) ...[
-                          const SizedBox(width: 8),
-                          _JurisdictionPill(code: preset.jurisdiction),
-                        ],
+                        const SizedBox(width: 8),
+                        _JurisdictionPill(code: preset.jurisdiction),
                         const SizedBox(width: 8),
                         ExcludeSemantics(
                           child: Icon(
@@ -142,18 +136,16 @@ class DnsProviderCard extends StatelessWidget {
                         ],
                       ),
                     ],
-                    if (isAdvancedMode) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        techLine,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.monoSmall.copyWith(
-                          fontSize: 10.5,
-                          color: context.palette.textSecondary.withOpacity(0.8),
-                        ),
+                    const SizedBox(height: 6),
+                    Text(
+                      techLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.monoSmall.copyWith(
+                        fontSize: 10.5,
+                        color: context.palette.textSecondary.withOpacity(0.8),
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),

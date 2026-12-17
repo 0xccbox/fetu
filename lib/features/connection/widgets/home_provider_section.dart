@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../servers/controllers/server_list_controller.dart';
-import '../../settings/controllers/settings_controller.dart';
-import '../../settings/models/ui_experience_mode.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../../subscription/controllers/subscription_controller.dart';
 import '../../subscription/models/subscription.dart';
@@ -77,9 +75,6 @@ class HomeProviderSection extends StatelessWidget {
         c.currentSmartReason,
         c.currentNode?.effectiveChannelKey,
       ),
-    );
-    final isAdvancedMode = context.select(
-      (SettingsController s) => s.mode == UiExperienceMode.advanced,
     );
 
     return ListenableBuilder(
@@ -179,9 +174,6 @@ class HomeProviderSection extends StatelessWidget {
                   onAdd != null
               ? (url) => submitSubscriptionUrlFlow(context, url)
               : null,
-          mode: isAdvancedMode
-              ? UiExperienceMode.advanced
-              : UiExperienceMode.simple,
           channelForNode: selection.channelForNode,
           // [current] уже найден один раз за сборку секции: не пересобираем
           // список всех узлов на каждую строку списка серверов.

@@ -9,18 +9,20 @@ import '../../../../core/platform/vpn_lockdown_state.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../controllers/settings_controller.dart';
-import '../models/ui_experience_mode.dart';
 import '../services/ux_terminology_translator.dart';
 import 'protection_popover.dart';
 import 'protection_state.dart';
 import 'settings_card.dart';
+import 'settings_expandable_tile.dart';
 import 'settings_group.dart';
 import 'settings_popover_row.dart';
 import 'settings_row.dart';
 import 'settings_value_pill.dart';
 
-/// Группа «Защита и приватность»: Kill Switch, системная защита Android,
-/// строгая изоляция (с раскрытием подпунктов) и поддержка IPv6.
+/// Группа «Защита и приватность»: две главные строки — «Защита от утечек» и
+/// «Полная защита» (с блокировкой домашней сети). Технические строки —
+/// системная защита Android, закрепление выходного IP и IPv6 — живут в
+/// раскрывающемся блоке «Дополнительно».
 class SettingsProtectionGroup extends StatefulWidget {
   /// Создаёт группу; [divider] разделяет строки внутри.
   const SettingsProtectionGroup({super.key, required this.divider});
@@ -88,7 +90,6 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
       strict: strict,
       lockdown: lockdown,
     );
-    final advanced = state.isAdvanced;
     final strictOn = state.strictOn;
     final iso = state.iso;
     final systemLockdown = state.system;
@@ -96,10 +97,8 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
 
     final summary = _groupSummary(
       l10n,
-      mode: state.mode,
       strictOn: strictOn,
       killSwitchOn: state.killSwitchOn,
-      ipv6On: effectiveIpv6,
     );
 
     final exitIdentity = strict?.lastExit ?? strict?.pinnedExit;
@@ -118,7 +117,7 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
             icon: Icons.gpp_good_outlined,
             active: state.killSwitchOn,
           ),
-          title: UxTerminologyTranslator.killSwitchTitle(l10n, state.mode),
+          title: UxTerminologyTranslator.killSwitchTitle(l10n),
           subtitle: state.killSwitchHint(l10n),
           toggled: state.killSwitchOn,
           enabled: state.canToggleKillSwitch,
@@ -136,22 +135,13 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
                   )
               : null,
         ),
-        if (advanced && lockdown != null && systemLockdown != null)
-          _androidLockdownRow(
-            l10n,
-            lockdown,
-            state,
-            systemLockdown,
-          ),
         SettingsRow(
           leading: SettingsIconBadge(
             icon: Icons.verified_user_outlined,
             active: strictOn,
           ),
           title: l10n.settingsStrictIsolationTitle,
-          subtitle: advanced
-              ? l10n.settingsStrictIsolationSubtitleAdvanced
-              : l10n.settingsStrictIsolationSubtitleSimple,
+          subtitle: l10n.settingsStrictIsolationSubtitle,
           toggled: strictOn,
           trailing: ExcludeFocus(
             child: ExcludeSemantics(
@@ -196,77 +186,97 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
               },
             ),
           ),
-          if (advanced) ...[
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 16),
-              child: SettingsRow(
-                leading: SettingsIconBadge(
-                  icon: Icons.push_pin_outlined,
-                  active: iso.pinExitIp,
+        ],
+        // Технические строки — в локальном «Дополнительно», а не отдельным
+        // режимом интерфейса: не мешают, но всегда доступны в один тап.
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 16),
+          child: SettingsExpandableTile(
+            leading: const SettingsIconBadge(icon: Icons.tune_rounded),
+            title: l10n.settingsAdvancedDisclosure,
+            subtitle: l10n.settingsAdvancedDisclosureSubtitle,
+            children: [
+              if (lockdown != null && systemLockdown != null)
+                _androidLockdownRow(
+                  l10n,
+                  lockdown,
+                  state,
+                  systemLockdown,
                 ),
-                title: l10n.strictIsolationPinIpTitle,
-                subtitle: l10n.strictIsolationPinIpHint,
-                toggled: iso.pinExitIp,
-                trailing: ExcludeFocus(
-                  child: ExcludeSemantics(
-                    child: AppSwitch(value: iso.pinExitIp),
+              if (strictOn) ...[
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 16),
+                  child: SettingsRow(
+                    leading: SettingsIconBadge(
+                      icon: Icons.push_pin_outlined,
+                      active: iso.pinExitIp,
+                    ),
+                    title: l10n.strictIsolationPinIpTitle,
+                    subtitle: l10n.strictIsolationPinIpHint,
+                    toggled: iso.pinExitIp,
+                    trailing: ExcludeFocus(
+                      child: ExcludeSemantics(
+                        child: AppSwitch(value: iso.pinExitIp),
+                      ),
+                    ),
+                    onTap: () {
+                      final next = !iso.pinExitIp;
+                      if (strict != null) {
+                        unawaited(strict.setPinExitIp(next));
+                      } else {
+                        unawaited(
+                          settingsCtrl.setStrictIsolationSettings(
+                            iso.copyWith(pinExitIp: next),
+                          ),
+                        );
+                      }
+                    },
                   ),
                 ),
-                onTap: () {
-                  final next = !iso.pinExitIp;
-                  if (strict != null) {
-                    unawaited(strict.setPinExitIp(next));
-                  } else {
-                    unawaited(
-                      settingsCtrl.setStrictIsolationSettings(
-                        iso.copyWith(pinExitIp: next),
-                      ),
-                    );
-                  }
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 16),
-              child: SettingsPopoverRow(
-                icon: Icons.public_rounded,
-                title: l10n.protectionEnvExitTitle,
-                subtitle: strict?.isTunnelConnected != true
-                    ? l10n.protectionEnvDisconnectedHint
-                    : (exitIdentity != null
-                        ? l10n.protectionEnvConnectedHint
-                        : l10n.strictIsolationStatusUnverifiedHint),
-                valueLabel: envPillLabel,
-                active: exitIdentity != null,
-                onOpen: showProtectionPopover,
-              ),
-            ),
-          ],
-        ],
-        if (advanced)
-          SettingsRow(
-            leading: SettingsIconBadge(
-              icon: Icons.hub_outlined,
-              active: effectiveIpv6,
-            ),
-            title: l10n.settingsIpv6Title,
-            subtitle: state.ipv6Hint(l10n),
-            toggled: effectiveIpv6,
-            enabled: !state.ipv6Locked,
-            trailing: ExcludeFocus(
-              child: ExcludeSemantics(
-                child: AppSwitch(
-                  value: effectiveIpv6,
-                  enabled: !state.ipv6Locked,
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 16),
+                  child: SettingsPopoverRow(
+                    icon: Icons.public_rounded,
+                    title: l10n.protectionEnvExitTitle,
+                    subtitle: strict?.isTunnelConnected != true
+                        ? l10n.protectionEnvDisconnectedHint
+                        : (exitIdentity != null
+                            ? l10n.protectionEnvConnectedHint
+                            : l10n.strictIsolationStatusUnverifiedHint),
+                    valueLabel: envPillLabel,
+                    active: exitIdentity != null,
+                    onOpen: showProtectionPopover,
+                  ),
                 ),
-              ),
-            ),
-            onTap: state.ipv6Locked
-                ? null
-                : () => unawaited(
-                      settingsCtrl.setIpv6Enabled(!settingsCtrl.ipv6Enabled),
+              ],
+              SettingsRow(
+                leading: SettingsIconBadge(
+                  icon: Icons.hub_outlined,
+                  active: effectiveIpv6,
+                ),
+                title: l10n.settingsIpv6Title,
+                subtitle: state.ipv6Hint(l10n),
+                toggled: effectiveIpv6,
+                enabled: !state.ipv6Locked,
+                trailing: ExcludeFocus(
+                  child: ExcludeSemantics(
+                    child: AppSwitch(
+                      value: effectiveIpv6,
+                      enabled: !state.ipv6Locked,
                     ),
+                  ),
+                ),
+                onTap: state.ipv6Locked
+                    ? null
+                    : () => unawaited(
+                          settingsCtrl.setIpv6Enabled(
+                            !settingsCtrl.ipv6Enabled,
+                          ),
+                        ),
+              ),
+            ],
           ),
+        ),
       ],
     );
   }
@@ -307,23 +317,12 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
 
   static String _groupSummary(
     AppLocalizations l10n, {
-    required UiExperienceMode mode,
     required bool strictOn,
     required bool killSwitchOn,
-    required bool ipv6On,
   }) {
     // Полная защита уже включает блокировку сети — не дублируем её в сводке.
     if (strictOn) return l10n.protectionSummaryStrict;
-    if (killSwitchOn) {
-      final title = UxTerminologyTranslator.killSwitchTitle(l10n, mode);
-      if (mode != UiExperienceMode.advanced) return title;
-      final ipv6Label =
-          ipv6On ? l10n.protectionSummaryIpv6On : l10n.protectionSummaryIpv6Off;
-      return '$title · $ipv6Label';
-    }
-    if (mode != UiExperienceMode.advanced) return l10n.protectionSummaryNormal;
-    final ipv6Label =
-        ipv6On ? l10n.protectionSummaryIpv6On : l10n.protectionSummaryIpv6Off;
-    return '${l10n.protectionSummaryNormal} · $ipv6Label';
+    if (killSwitchOn) return UxTerminologyTranslator.killSwitchTitle(l10n);
+    return l10n.protectionSummaryNormal;
   }
 }

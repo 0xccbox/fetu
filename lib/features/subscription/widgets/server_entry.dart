@@ -1,8 +1,6 @@
-﻿import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../../connection/models/node_channel.dart';
-import '../../settings/models/ui_experience_mode.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../models/subscription_node.dart';
 import 'node_protocol_menu.dart';
@@ -11,7 +9,7 @@ import 'server_selection_tile.dart';
 
 /// Строка сервера: интерактивный выбор канала (2+) или тихая подпись (1 канал).
 ///
-/// Отображается одинаково в простом и расширенном режимах. Канал — это
+/// Отображается одинаково для всех узлов. Канал — это
 /// протокол + транспорт, поэтому `Reality XHTTP` и `VLESS Reality` видны
 /// отдельно, а при одном канале имя канала выводится справа без ложной кнопки.
 class ServerEntry extends StatelessWidget {
@@ -29,7 +27,6 @@ class ServerEntry extends StatelessWidget {
     this.actualChannel,
     this.onChannelSelected,
     this.busy = false,
-    this.mode = UiExperienceMode.simple,
     this.displayName,
     this.position = ServerRowPosition.middle,
   });
@@ -68,9 +65,6 @@ class ServerEntry extends StatelessWidget {
   /// Идёт live-переключение этого узла.
   final bool busy;
 
-  /// Режим интерфейса для человеческих/технических названий каналов.
-  final UiExperienceMode mode;
-
   /// Готовое отображаемое имя (различение одноимённых узлов).
   final String? displayName;
 
@@ -80,11 +74,7 @@ class ServerEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final singleLabel = channels.length == 1
-        ? UxTerminologyTranslator.channelLabel(
-            AppLocalizations.of(context)!,
-            mode,
-            channels.single,
-          )
+        ? UxTerminologyTranslator.channelLabel(channels.single)
         : null;
     return ServerSelectionTile(
       node: node,
@@ -109,7 +99,6 @@ class ServerEntry extends StatelessWidget {
       channels: channels,
       selected: selectedChannel,
       actual: actualChannel,
-      mode: mode,
       onSelected: onChannelSelected,
     );
   }

@@ -9,7 +9,6 @@ import 'dart:convert';
 
 import '../../../core/utils/server_name.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../settings/models/ui_experience_mode.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../models/node_channel.dart';
 import '../models/server_node.dart';
@@ -24,8 +23,6 @@ abstract final class TunnelNotificationPayload {
   /// [node] — выбранный пользователем узел, [l10n] — активные переводы,
   /// [languageTag] — язык интерфейса (`ru`/`en`) для форматирования чисел,
   /// [isAuto] — канал выбирается автоматически (в шторке будет «Авто»),
-  /// [mode] — режим интерфейса: в простом режиме вместо названия протокола
-  /// показывается человеческое описание («Умный доступ», правило 33),
   /// [availableProtocols] — все доступные протоколы текущего узла для
   /// быстрого переключения прямо из развёрнутого уведомления.
   /// [availableChannels] — точные каналы (протокол + транспорт); если заданы,
@@ -36,7 +33,6 @@ abstract final class TunnelNotificationPayload {
     required AppLocalizations l10n,
     required String languageTag,
     bool isAuto = true,
-    UiExperienceMode mode = UiExperienceMode.advanced,
     List<ProtocolType> availableProtocols = const <ProtocolType>[],
     List<ServerNode> availableChannels = const <ServerNode>[],
   }) {
@@ -47,8 +43,8 @@ abstract final class TunnelNotificationPayload {
           ? ''
           : nodeName,
       protocolLabel: channel == null
-          ? UxTerminologyTranslator.protocolLabel(l10n, mode, node.protocol)
-          : UxTerminologyTranslator.channelLabel(l10n, mode, channel),
+          ? UxTerminologyTranslator.protocolLabel(l10n, node.protocol)
+          : UxTerminologyTranslator.channelLabel(channel),
       countryCode: _normalizeCountry(node.countryCode),
       isAuto: isAuto,
     );
@@ -58,7 +54,6 @@ abstract final class TunnelNotificationPayload {
       availableProtocols: availableProtocols,
       availableChannels: availableChannels,
       l10n: l10n,
-      mode: mode,
       isAuto: isAuto,
     );
     return jsonEncode({
@@ -112,7 +107,6 @@ abstract final class TunnelNotificationPayload {
     required List<ProtocolType> availableProtocols,
     required List<ServerNode> availableChannels,
     required AppLocalizations l10n,
-    required UiExperienceMode mode,
     required bool isAuto,
   }) {
     final items = <({String id, String label, bool active})>[];
@@ -139,8 +133,6 @@ abstract final class TunnelNotificationPayload {
               label: candidate.protocol.displayName,
             );
         final label = _chipLabel(
-          l10n: l10n,
-          mode: mode,
           channel: channel,
           compact: compact,
         );
@@ -183,39 +175,23 @@ abstract final class TunnelNotificationPayload {
     if (unique.length < 2) return const <Map<String, Object>>[];
     unique.sort((a, b) => a.priority.compareTo(b.priority));
 
-    if (mode == UiExperienceMode.simple) {
-      final seenLabels = <String>{};
-      final activeLabel =
-          UxTerminologyTranslator.protocolLabel(l10n, mode, activeProtocol);
-      for (final protocol in unique) {
-        final label =
-            UxTerminologyTranslator.protocolLabel(l10n, mode, protocol);
-        if (!seenLabels.add(label)) continue;
-        items.add(
-          (
-            id: protocol.name,
-            label: label,
-            active: !isAuto && label == activeLabel,
-          ),
-        );
-      }
-      if (items.length < 2) return const <Map<String, Object>>[];
-    } else {
-      final selected = _pickVisible(
-        unique,
-        (protocol) => protocol == activeProtocol,
+    // Человеческие подписи («Умный доступ» и т.д.) без повторов: несколько
+    // протоколов одного класса сливаются в один чип.
+    final seenLabels = <String>{};
+    final activeLabel =
+        UxTerminologyTranslator.protocolLabel(l10n, activeProtocol);
+    for (final protocol in unique) {
+      final label = UxTerminologyTranslator.protocolLabel(l10n, protocol);
+      if (!seenLabels.add(label)) continue;
+      items.add(
+        (
+          id: protocol.name,
+          label: label,
+          active: !isAuto && label == activeLabel,
+        ),
       );
-      final compact = selected.length >= _maxProtocolChips;
-      for (final protocol in selected) {
-        items.add(
-          (
-            id: protocol.name,
-            label: compact ? protocol.shortLabel : protocol.displayName,
-            active: !isAuto && protocol == activeProtocol,
-          ),
-        );
-      }
     }
+    if (items.length < 2) return const <Map<String, Object>>[];
 
     return [
       {'id': 'auto', 'label': l10n.protocolAuto, 'active': isAuto},
@@ -227,8 +203,6 @@ abstract final class TunnelNotificationPayload {
   /// Компактная подпись чипа канала в уведомлении: при ≥3 чипов сокращаем имя
   /// протокола (`Reality · XHTTP`), чтобы чипы не обрезались в одну строку.
   static String _chipLabel({
-    required AppLocalizations l10n,
-    required UiExperienceMode mode,
     required NodeChannel channel,
     required bool compact,
   }) {
@@ -237,7 +211,7 @@ abstract final class TunnelNotificationPayload {
       final transport = channel.transport?.toUpperCase();
       return transport == null ? base : '$base · $transport';
     }
-    return UxTerminologyTranslator.channelLabel(l10n, mode, channel);
+    return UxTerminologyTranslator.channelLabel(channel);
   }
 
   /// Выбирает до [_maxProtocolChips] элементов, гарантируя видимость активного.

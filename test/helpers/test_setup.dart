@@ -193,7 +193,6 @@ Future<void> setupTestDependencies({
     () => DiagnosticsController(
       builder: DiagnosticReportBuilder(
         snapshotProvider: () => DiagnosticSnapshot(
-          uiMode: sl<SettingsController>().mode,
           tunnelMode: 'mock',
           connectionState: sl<ConnectionController>().state,
           protocol: sl<ConnectionController>().currentNode?.protocol,

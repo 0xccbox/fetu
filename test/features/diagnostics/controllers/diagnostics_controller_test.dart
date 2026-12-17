@@ -4,7 +4,6 @@ import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dar
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +12,6 @@ DiagnosticSnapshot _snapshot({
   ConnectionState state = ConnectionState.connected,
 }) =>
     DiagnosticSnapshot(
-      uiMode: UiExperienceMode.advanced,
       tunnelMode: 'mock',
       connectionState: state,
       activeSplitRules: 3,
@@ -104,7 +102,6 @@ void main() {
       final controller = DiagnosticsController(
         builder: DiagnosticReportBuilder(
           snapshotProvider: () => DiagnosticSnapshot(
-            uiMode: UiExperienceMode.advanced,
             tunnelMode: 'mock',
             connectionState: ConnectionState.connected,
             activeSplitRules: 0,
@@ -155,7 +152,6 @@ void main() {
           snapshotProvider: () {
             builds++;
             return DiagnosticSnapshot(
-              uiMode: UiExperienceMode.advanced,
               tunnelMode: 'mock',
               connectionState: ConnectionState.connected,
               activeSplitRules: 0,

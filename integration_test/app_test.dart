@@ -11,8 +11,6 @@ import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/screens/home_screen.dart';
 import 'package:fetu/features/connection/widgets/connection_status_panel.dart';
-import 'package:fetu/features/settings/controllers/settings_controller.dart';
-import 'package:fetu/features/settings/models/ui_experience_mode.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
@@ -73,7 +71,6 @@ void main() {
       connection.dispose();
       await services.reset();
     });
-    await services<SettingsController>().setMode(UiExperienceMode.simple);
     await tester.pumpWidget(
       RepaintBoundary(key: frame, child: const FetuApp()),
     );
@@ -174,7 +171,6 @@ void main() {
         await secure.delete(key: SubscriptionConstants.storageKey);
         await secure.delete(key: SubscriptionConstants.extraIndexKey);
       });
-      await services<SettingsController>().setMode(UiExperienceMode.simple);
       final providers = services<ProvidersController>();
 
       await tester.pumpWidget(const FetuApp());
