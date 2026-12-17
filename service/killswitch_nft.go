@@ -51,8 +51,11 @@ type nftKillSwitch struct {
 
 	execFn   commandRunner
 	lookPath func(string) (string, error)
-	pathOnce sync.Once
-	path     string
+	// fallbacks переопределяются в тестах, чтобы не зависеть от наличия
+	// утилиты в конкретной ОС хоста.
+	fallbacks []string
+	pathOnce  sync.Once
+	path      string
 }
 
 func newNftKillSwitch() *nftKillSwitch {
@@ -61,9 +64,13 @@ func newNftKillSwitch() *nftKillSwitch {
 
 func (k *nftKillSwitch) bin() string {
 	k.pathOnce.Do(func() {
-		k.path = resolveSystemTool("nft", []string{
-			"/usr/sbin/nft", "/sbin/nft", "/usr/bin/nft",
-		}, k.lookPath)
+		fallbacks := k.fallbacks
+		if fallbacks == nil {
+			fallbacks = []string{
+				"/usr/sbin/nft", "/sbin/nft", "/usr/bin/nft",
+			}
+		}
+		k.path = resolveSystemTool("nft", fallbacks, k.lookPath)
 	})
 	return k.path
 }

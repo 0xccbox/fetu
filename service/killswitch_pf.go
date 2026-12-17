@@ -19,8 +19,11 @@ type pfKillSwitch struct {
 
 	execFn   commandRunner
 	lookPath func(string) (string, error)
-	pathOnce sync.Once
-	path     string
+	// fallbacks переопределяются в тестах, чтобы не зависеть от наличия
+	// утилиты в конкретной ОС хоста.
+	fallbacks []string
+	pathOnce  sync.Once
+	path      string
 }
 
 func newPfKillSwitch() *pfKillSwitch {
@@ -29,9 +32,13 @@ func newPfKillSwitch() *pfKillSwitch {
 
 func (k *pfKillSwitch) bin() string {
 	k.pathOnce.Do(func() {
-		k.path = resolveSystemTool("pfctl", []string{
-			"/sbin/pfctl", "/usr/sbin/pfctl",
-		}, k.lookPath)
+		fallbacks := k.fallbacks
+		if fallbacks == nil {
+			fallbacks = []string{
+				"/sbin/pfctl", "/usr/sbin/pfctl",
+			}
+		}
+		k.path = resolveSystemTool("pfctl", fallbacks, k.lookPath)
 	})
 	return k.path
 }

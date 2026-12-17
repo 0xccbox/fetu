@@ -171,8 +171,9 @@ func TestNftKillSwitchLifecycle(t *testing.T) {
 
 func TestNftKillSwitchUnsupportedWithoutBinary(t *testing.T) {
 	fake := &nftKillSwitch{
-		execFn:   fakeRunner(&[]fakeCall{}, nil),
-		lookPath: func(string) (string, error) { return "", errors.New("not found") },
+		execFn:    fakeRunner(&[]fakeCall{}, nil),
+		lookPath:  func(string) (string, error) { return "", errors.New("not found") },
+		fallbacks: []string{},
 	}
 	if fake.Supported() {
 		t.Fatal("nft must be unsupported when binary is missing")
