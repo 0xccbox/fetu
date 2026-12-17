@@ -1,32 +1,32 @@
-Fetu is a calm, open-source VPN client for Android and Android TV. Open the app, tap a server — and you are protected.
+Fetu is an open-source client for Android and Android TV that connects to a subscription from your VPN provider. Core: sing-box-lx, GPLv3.
 
-No clutter. No ads. No account. Just a fast, reliable connection to the VPN servers from your subscription.
+HOW IT WORKS
+• Install the app and add the subscription link or QR code from your VPN provider.
+• Servers, access and billing are provided by your provider; Fetu has no servers of its own.
+• Channels of one server are grouped into one card, the protocol is chosen automatically.
 
-WHY FETU
-• One-tap start. Add your subscription link or scan a QR code, then connect in seconds.
-• Smart server selection. Fetu measures real latency and link quality, not just ping, and picks the best server for your Wi-Fi or mobile network.
-• Seamless failover. One server can run several protocols at once: if a channel stops working, Fetu switches to a working one without dropping your session.
-• Leak protection. Kill Switch, WebRTC/STUN blocking and encrypted DNS (DoH, DoT, DoQ).
-• Simple and advanced modes. A clean interface for everyone, plus deep routing and split-tunneling controls for power users.
-• Android TV ready. A full TV interface and instant subscription transfer from your phone via QR code.
-• Provider branding. Service name, website and support buttons, announcements and your provider's logo — right inside the app.
+FEATURES
+• Automatic server selection based on measured latency and link quality.
+• Switching between protocols of one server without dropping the session.
+• Kill Switch, WebRTC/STUN blocking, encrypted DNS (DoH, DoT, DoQ).
+• Split tunneling and routing rules.
+• Provider branding and announcements; QR subscription transfer to Android TV.
+• Dark and light themes, RU / EN languages.
 
 PROTOCOLS
 VLESS Reality · VMess · Shadowsocks · Hysteria 2 · TUIC · AmneziaWG · AnyTLS · NaiveProxy · ShadowTLS · WireGuard · XHTTP · Vision · TLS Fragment.
-Powered by sing-box-lx.
 
 SUBSCRIPTIONS
-Works with popular panels: URI lists, sing-box JSON, Xray JSON, Clash/Mihomo YAML, Base64 — automatically grouping channels of the same server into one card. Supports Fetu Subscription JSON v2 for provider hints, health checks and failover cascades.
+URI lists, sing-box JSON, Xray JSON, Clash/Mihomo YAML, Base64; Fetu Subscription JSON v2 — smart-selection hints, health checks, dashboard tiles and failover cascades.
 
 PRIVACY
 • No ads, no analytics, no account.
 • Settings, subscriptions and keys stay on your device.
-• Transparent privacy policy: https://github.com/0xccbox/fetu/blob/main/PRIVACY.md
+• Privacy policy: https://github.com/0xccbox/fetu/blob/main/PRIVACY.md
 
 IMPORTANT
-Fetu ships no VPN servers of its own. Access and payment are provided by your VPN provider.
+Fetu has no VPN servers of its own. Access and billing are provided by your VPN provider.
 Requires Android 7.0+ (ARM64) and the system VPN permission.
 
 OPEN SOURCE
-Source code: https://github.com/0xccbox/fetu — GPLv3.
-Website: https://0xccbox.github.io/fetu/
+Source code: https://github.com/0xccbox/fetu — licensed under GPLv3.

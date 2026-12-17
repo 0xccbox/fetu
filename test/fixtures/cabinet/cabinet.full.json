@@ -83,8 +83,8 @@
         "label": { "ru": "Волшебные серверы", "en": "Magic servers" },
         "icon": "magic",
         "hint": {
-          "ru": "Для серверов обхода белых списков",
-          "en": "For whitelist-bypass servers"
+          "ru": "Для серверов с отдельным лимитом",
+          "en": "For servers with a separate quota"
         },
         "used_bytes": 3221225472,
         "limit_bytes": 10737418240,

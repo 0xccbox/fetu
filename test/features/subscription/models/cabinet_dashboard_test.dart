@@ -175,7 +175,7 @@ void main() {
     });
   });
 
-  group('Отдельный трафик группы серверов (белые списки)', () {
+  group('Отдельный трафик группы серверов', () {
     final dashboard = CabinetDashboard.fromJson({
       'metrics': [
         {
@@ -189,7 +189,10 @@ void main() {
           'type': 'traffic',
           'label': 'Волшебные серверы',
           'icon': 'magic',
-          'hint': {'ru': 'Для обхода белых списков', 'en': 'Whitelist bypass'},
+          'hint': {
+            'ru': 'Для серверов с отдельным лимитом',
+            'en': 'Separate quota',
+          },
           'used_bytes': 3 * 1024 * 1024 * 1024,
           'limit_bytes': 10 * 1024 * 1024 * 1024,
           'node_ids': ['wl-1', 'wl-1', 'wl-2', 'bad id!', 5],
@@ -214,7 +217,7 @@ void main() {
     test('node_ids очищаются, дубли и мусор отбрасываются', () {
       final magic = dashboard.metrics.firstWhere((m) => m.id == 'magic');
       expect(magic.nodeIds, ['wl-1', 'wl-2']);
-      expect(magic.hint!.resolve('en'), 'Whitelist bypass');
+      expect(magic.hint!.resolve('en'), 'Separate quota');
       expect(magic.remaining, 7 * 1024 * 1024 * 1024);
       expect(magic.isExhausted, isFalse);
     });

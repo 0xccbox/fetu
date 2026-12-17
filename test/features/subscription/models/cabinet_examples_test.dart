@@ -214,7 +214,7 @@ void main() {
       expect(magic.type, CabinetMetricType.traffic);
       expect(magic.icon, 'magic');
       expect(magic.label!.resolve('ru'), 'Волшебные серверы');
-      expect(magic.hint!.resolve('en'), 'For whitelist-bypass servers');
+      expect(magic.hint!.resolve('en'), 'For servers with a separate quota');
       expect(
         magic.limit,
         greaterThan(0),

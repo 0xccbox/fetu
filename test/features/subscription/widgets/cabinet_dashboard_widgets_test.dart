@@ -1,4 +1,4 @@
-﻿import 'package:fetu/features/subscription/models/cabinet_dashboard.dart';
+import 'package:fetu/features/subscription/models/cabinet_dashboard.dart';
 import 'package:fetu/features/subscription/models/cabinet_shortcut.dart';
 import 'package:fetu/features/subscription/services/cabinet_dashboard_tidy.dart';
 import 'package:fetu/features/subscription/services/cabinet_link_opener.dart';
@@ -395,7 +395,7 @@ void main() {
           'id': 'magic',
           'type': 'traffic',
           'label': 'Волшебные серверы',
-          'hint': 'Для обхода белых списков',
+          'hint': 'Для серверов с отдельным лимитом',
           'used_bytes': 3 * 1024 * 1024 * 1024,
           'limit_bytes': 10 * 1024 * 1024 * 1024,
           'node_ids': ['wl-1'],
@@ -419,7 +419,10 @@ void main() {
     );
     expect(find.text('Волшебные серверы'), findsOneWidget);
     expect(find.textContaining('Осталось 7.0 ГБ'), findsOneWidget);
-    expect(find.textContaining('Для обхода белых списков'), findsOneWidget);
+    expect(
+      find.textContaining('Для серверов с отдельным лимитом'),
+      findsOneWidget,
+    );
     expect(find.text('Лимит исчерпан'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

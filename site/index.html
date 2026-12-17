@@ -3,128 +3,59 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0b0e14" />
-  <title>Fetu VPN — Android, Android TV and Windows</title>
-  <meta name="description" content="Fetu is a free, open-source VPN client for Android, Android TV and Windows. Add a subscription from your provider and connect." />
+  <title>Fetu — open-source sing-box subscription client</title>
+  <meta name="description" content="Fetu is an open-source client for sing-box subscriptions on Android, Android TV, Windows, Linux and macOS. Works with a subscription from your VPN provider." />
   <link rel="canonical" href="https://0xccbox.github.io/fetu/" />
   <link rel="icon" href="assets/fetu-logo.svg" type="image/svg+xml" />
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="Fetu VPN" />
-  <meta property="og:description" content="A free, open-source client for your VPN subscription. Available for Android, Android TV and Windows." />
-  <meta property="og:url" content="https://0xccbox.github.io/fetu/" />
-  <meta property="og:image" content="https://0xccbox.github.io/fetu/assets/first-launch.png" />
-  <link rel="stylesheet" href="styles.css?v=3" />
-  <script src="app.js?v=3" defer></script>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
+    header img { width: 36px; height: 36px; }
+    h1 { font-size: 1.5rem; margin: 0; }
+    h2 { font-size: 1.1rem; margin: 32px 0 8px; }
+    p, li { color: #333; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+    pre { background: #f4f4f5; padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+    a { color: #0b57d0; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0b0e14; color: #e6e6e6; }
+      p, li { color: #c9ced6; }
+      pre { background: #161b24; }
+      a { color: #8ab4f8; }
+    }
+  </style>
 </head>
 <body>
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="./">
-        <img src="assets/fetu-logo.svg" width="36" height="36" alt="" />
-        <span>Fetu VPN</span>
-      </a>
-      <nav class="header-nav" aria-label="Main navigation">
-        <a href="#download" data-i18n="navDownload">Download</a>
-        <a href="#support" data-i18n="navSupport">Support</a>
-        <button class="language" type="button" id="language" hidden>RU</button>
-      </nav>
-    </div>
-  </header>
+  <main>
+    <header>
+      <img src="assets/fetu-logo.svg" alt="" />
+      <h1>Fetu</h1>
+    </header>
 
-  <main class="container">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-content">
-        <h1 id="hero-title" data-i18n="heroTitle">Connect to your VPN</h1>
-        <p class="intro" data-i18n="intro">Fetu is a free, open-source app for your phone, TV or PC. Add a subscription from your VPN provider, choose a server and connect.</p>
+    <p>Fetu is an open-source client for sing-box subscriptions on Android, Android TV, Windows, Linux and macOS.</p>
 
-        <div id="download" class="downloads" role="group" aria-label="Downloads">
-          <a class="download download-primary" data-asset="android" href="https://github.com/0xccbox/fetu/releases/latest#assets">
-            <span class="download-text">
-              <strong data-i18n="android">Android &amp; Android TV</strong>
-              <small data-i18n="androidVersion">Android 7+ · ARM64</small>
-            </span>
-            <span class="file-type">APK</span>
-          </a>
-          <a class="download" data-asset="windows" href="https://github.com/0xccbox/fetu/releases/latest#assets">
-            <span class="download-text">
-              <strong data-i18n="windows">Windows</strong>
-              <small data-i18n="windowsVersion">Windows 10 / 11 · 64-bit</small>
-            </span>
-            <span class="file-type">EXE</span>
-          </a>
-        </div>
-        <div class="release-links">
-          <a id="release" href="https://github.com/0xccbox/fetu/releases/latest" data-i18n="release">Latest release</a>
-          <a data-asset="portable" href="https://github.com/0xccbox/fetu/releases/latest#assets" data-i18n="portable">Windows without installation (.zip)</a>
-        </div>
-      </div>
+    <p>The app does not provide servers, subscriptions or payments. Access is provided by your VPN provider: Fetu connects to the subscription link or configuration you already received from them.</p>
 
-      <figure class="preview">
-        <a class="preview-image" href="assets/first-launch.png">
-          <img src="assets/first-launch.png" width="720" height="1560" alt="Fetu home screen with a field for your first subscription and a QR option" />
-        </a>
-        <figcaption data-i18n="preview">First launch on Android (Russian interface)</figcaption>
-      </figure>
-    </section>
+    <h2>Source and builds</h2>
+    <ul>
+      <li><a href="https://github.com/0xccbox/fetu">Source code (GPLv3)</a></li>
+      <li><a href="https://github.com/0xccbox/fetu/releases/latest">Releases and checksums</a></li>
+      <li><a href="https://github.com/0xccbox/fetu/blob/main/PROVIDERS_API.md">Providers API: Fetu Subscription JSON v2</a></li>
+      <li><a href="https://github.com/0xccbox/fetu/blob/main/PROVIDERS_REMNAWAVE.md">Remnawave integration</a></li>
+      <li><a href="https://github.com/0xccbox/fetu/issues">Issues</a> · <a href="https://github.com/0xccbox/fetu/discussions">Discussions</a></li>
+    </ul>
 
-    <section id="start" class="section" aria-labelledby="start-title">
-      <h2 id="start-title" data-i18n="startTitle">Get started</h2>
-      <ol class="steps">
-        <li>
-          <h3 data-i18n="stepInstall">Install Fetu</h3>
-          <p data-i18n="stepInstallText">Open the APK on Android or the setup file on Windows. If you downloaded the Windows ZIP, extract it before opening Fetu.</p>
-        </li>
-        <li>
-          <h3 data-i18n="stepAdd">Add your subscription</h3>
-          <p data-i18n="stepAddText">Paste the link from your VPN provider or scan its QR code.</p>
-        </li>
-        <li>
-          <h3 data-i18n="stepConnect">Connect</h3>
-          <p data-i18n="stepConnectText">Tap a server or let Fetu pick one. The main screen shows when the VPN is connected.</p>
-        </li>
-      </ol>
-    </section>
+    <h2>Build from source</h2>
+    <pre><code>git clone https://github.com/0xccbox/fetu.git
+cd fetu
+flutter pub get
+flutter analyze
+flutter test</code></pre>
 
-    <section id="features" class="section feature-section" aria-labelledby="feature-title">
-      <h2 id="feature-title" data-i18n="featureTitle">Useful every day</h2>
-      <div class="features">
-        <article>
-          <h3 data-i18n="featureAuto">Automatic server selection</h3>
-          <p data-i18n="featureAutoText">Fetu checks which servers respond and can switch to another available connection after a failure.</p>
-        </article>
-        <article>
-          <h3 data-i18n="featureSafety">Protection if the VPN drops</h3>
-          <p data-i18n="featureSafetyText">Turn on the kill switch to help keep traffic from going directly to the internet if the VPN drops.</p>
-        </article>
-        <article>
-          <h3 data-i18n="featureTv">Set up your TV with a QR code</h3>
-          <p data-i18n="featureTvText">Send your subscription from Fetu on your phone to your Android TV without typing a long link.</p>
-        </article>
-      </div>
-    </section>
-    <section id="support" class="section" aria-labelledby="support-title">
-      <div class="support-panel">
-        <div>
-          <h2 id="support-title" data-i18n="supportTitle">Get help with Fetu</h2>
-          <p data-i18n="supportText">For payments or access to VPN servers, contact your VPN provider.</p>
-        </div>
-        <div class="support-actions">
-          <a href="https://github.com/0xccbox/fetu/discussions" data-i18n="supportQuestion">Ask a question</a>
-          <a href="https://github.com/0xccbox/fetu/issues/new/choose" data-i18n="supportBug">Report a bug</a>
-        </div>
-      </div>
-    </section>
+    <h2>License</h2>
+    <p>GNU General Public License v3.0 — see <a href="https://github.com/0xccbox/fetu/blob/main/LICENSE">LICENSE</a>.</p>
   </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>Fetu VPN · <a href="https://github.com/0xccbox/fetu/blob/main/LICENSE">GNU GPL v3</a></span>
-      <div class="footer-links">
-        <a href="https://github.com/0xccbox/fetu" data-i18n="source">Source code</a>
-        <a id="privacy" href="https://github.com/0xccbox/fetu/blob/main/PRIVACY.md#english-version" data-i18n="privacy">Privacy policy</a>
-        <a href="https://github.com/0xccbox/fetu/blob/main/PROVIDERS_API.md" data-i18n="providers">For providers</a>
-      </div>
-    </div>
-  </footer>
 </body>
 </html>

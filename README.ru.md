@@ -1,273 +1,69 @@
 <div align="center">
 
-<img src="assets/brand/readme-banner.svg" alt="Fetu — спокойный VPN-клиент для Android, Android TV и Windows" width="100%" />
+# Fetu
 
-<br />
+Клиент с открытым кодом для подписок sing-box: Android, Android TV, Windows, Linux и macOS.
 
-**Откройте приложение → нажмите на сервер → вы под защитой.**<br />
-Бесплатный VPN-клиент с открытым кодом для Android, Android TV, Windows, Linux и macOS.
+[English](README.md) · **Русский** · [API провайдеров](PROVIDERS_API.md) · [Remnawave](PROVIDERS_REMNAWAVE.md)
 
-<br />
-
-[![Скачать для Android](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-android-arm64.apk)&nbsp;
-[![Скачать для Windows](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-windows-x64-setup.exe)
-
-[![Релиз](https://img.shields.io/github/v/release/0xccbox/fetu?label=%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D1%8F%D1%8F&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
-[![Загрузки](https://img.shields.io/github/downloads/0xccbox/fetu/total?label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8&color=0F766E)](https://github.com/0xccbox/fetu/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/0xccbox/fetu/quality_check.yml?branch=main&label=CI)](https://github.com/0xccbox/fetu/actions/workflows/quality_check.yml)
+[![Релиз](https://img.shields.io/github/v/release/0xccbox/fetu?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
 [![Лицензия](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-GPLv3-blue)](LICENSE)
-
-[English](README.md) · **Русский** · [Сайт](https://0xccbox.github.io/fetu/) · [Поддержка](#поддержка) · [API провайдеров](PROVIDERS_API.md)
 
 </div>
 
-<br />
+## Что это
 
-## 📥 Скачать
+Fetu — клиентское приложение. Оно не предоставляет серверы, подписки и оплату: доступ и биллинг обеспечивает ваш VPN-провайдер. Приложение подключается к ссылке-подписке или конфигурации, которая у вас уже есть от провайдера, и исполняет её на ядре **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**.
 
-<table width="100%">
-  <tr>
-    <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-android-arm64.apk"><img src="assets/brand/btn-android-ru.svg" width="100%" alt="Скачать Fetu для Android (APK)" /></a>
-    </td>
-    <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-windows-x64-setup.exe"><img src="assets/brand/btn-windows-ru.svg" width="100%" alt="Скачать Fetu для Windows (установщик)" /></a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-macos-arm64.zip"><img src="assets/brand/btn-macos-ru.svg" width="100%" alt="Скачать Fetu для macOS (Apple Silicon)" /></a>
-    </td>
-    <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-linux-x64.tar.gz"><img src="assets/brand/btn-linux-ru.svg" width="100%" alt="Скачать Fetu для Linux (x64)" /></a>
-    </td>
-  </tr>
-</table>
+Проект — технический клиент с открытым кодом (GPLv3). Вопросы и обсуждения: [Discussions](https://github.com/0xccbox/fetu/discussions) и [Issues](https://github.com/0xccbox/fetu/issues). Ссылки подписок и ключи не публикуйте.
 
-> **Нажмите на кнопку — файл скачается сразу.** Android 7.0+ (телефон, планшет, Android TV) · Windows 10 / 11 (64-bit) · Linux x64 · macOS 10.15+ (Apple Silicon).
+## Установка
 
-<details>
-<summary><b>💡 Полезные советы и способы установки</b></summary>
+Сборки публикуются на странице [Releases](https://github.com/0xccbox/fetu/releases/latest).
 
-<br />
+| Платформа | Требования |
+| --- | --- |
+| Android | 7.0+ (телефон, планшет, Android TV), ARM64 |
+| Windows | 10 / 11 (x64), установщик или portable ZIP |
+| Linux | x64 (Mint / Ubuntu, GTK 3) |
+| macOS | 10.15+ (Apple Silicon), сборка без подписи |
 
-- **Android спрашивает про «неизвестные приложения»?** Это нормально для установки не из Google Play. Разрешите браузеру или файловому менеджеру устанавливать приложения и откройте файл ещё раз.
-- **Windows без установки:** скачайте portable ZIP на [странице релизов](https://github.com/0xccbox/fetu/releases/latest), **распакуйте архив целиком** и запустите `fetu.exe`.
-- **Автообновления на Android:** добавьте приложение в **[Obtainium](https://github.com/ImranR98/Obtainium)** (`https://github.com/0xccbox/fetu`) или **[Komi Store](https://github.com/komi-store/komi-store)** (поиск `0xccbox/fetu`).
-- **Проверка подлинности:** в каждом релизе рядом с файлами лежит контрольная сумма `.sha256`. Android-сборки подписаны постоянным ключом — SHA-256 сертификата:<br />
+Примечания:
+
+- Для установки APK нужно разрешить установку из неизвестных источников — это обычное требование для сборок вне магазина.
+- Portable ZIP для Windows нужно распаковать целиком перед запуском `fetu.exe`.
+- Автообновления на Android можно вести через [Obtainium](https://github.com/ImranR98/Obtainium) (`https://github.com/0xccbox/fetu`) или [Komi Store](https://github.com/komi-store/komi-store).
+- У каждого файла релиза есть контрольная сумма `.sha256`. Android-сборки подписаны постоянным ключом, SHA-256 сертификата:
   `50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38`
-- **Все версии и контрольные суммы:** в разделе **[релизов](https://github.com/0xccbox/fetu/releases/latest)**.
 
-</details>
+## Возможности
 
-<br />
+Технический обзор; полное описание — в [PROVIDERS_API.md](PROVIDERS_API.md).
 
-## Поддержка
+- Форматы подписок: URI-списки, `sing-box` JSON, `Xray` JSON, `Clash/Mihomo` YAML, Base64; каналы одного сервера группируются автоматически.
+- Протоколы: VLESS Reality, VMess, Shadowsocks, Hysteria 2, TUIC, AmneziaWG, AnyTLS, NaiveProxy, ShadowTLS, WireGuard, XHTTP, Vision, TLS Fragment.
+- Выбор сервера по измеренной задержке и качеству канала; переключение между протоколами одного сервера без обрыва сессии.
+- Kill Switch, блокировка WebRTC/STUN, шифрованный DNS (DoH / DoT / DoQ), раздельное туннелирование и правила маршрутизации.
+- Оформление и объявления провайдера через Fetu Subscription JSON v2; передача подписки на Android TV по QR-коду.
+- Языки интерфейса: RU / EN; тёмная и светлая темы.
+- Статус платформ: Android, Android TV, Windows, Linux и macOS доступны; iOS в разработке.
 
-<table width="100%">
-  <tr>
-    <td width="50%" valign="top">
-      <b>💬 Задать вопрос</b><br />
-      <a href="https://github.com/0xccbox/fetu/discussions">Обсуждения Fetu</a> — установка, подключение и настройка.
-    </td>
-    <td width="50%" valign="top">
-      <b>🐞 Сообщить об ошибке</b><br />
-      <a href="https://github.com/0xccbox/fetu/issues/new/choose">Issues</a> — версия Fetu, устройство и шаги ошибки. Ссылки подписок и ключи не публикуйте.
-    </td>
-  </tr>
-</table>
+## Провайдерам и разработчикам
 
-Оплата и доступ к серверам — к вашему VPN-провайдеру.
+Fetu работает без настройки с подписками панелей 3x-UI, S-UI и Marzban, а расширенный контракт — **[Fetu Subscription JSON v2](PROVIDERS_API.md)** — даёт плитки дашборда, объявления, оформление, подсказки автоподбора, каскады резервирования и подписанные наборы правил `.srs`.
 
-<br />
-
-## 👀 Как это выглядит
-
-<table width="100%">
-  <tr>
-    <td width="290" valign="top" align="center">
-      <img src="assets/screenshots/first-launch.png" width="240" alt="Главный экран Fetu до добавления подписки" /><br />
-      <sub>Главный экран до добавления подписки</sub>
-    </td>
-    <td valign="top">
-      <b>🟢 Статус защиты</b><br />
-      Состояние защиты, таймер, скорость и трафик — на одном экране.<br /><br />
-      <b>🔗 Кнопки провайдера</b><br />
-      Сайт, бот и поддержка — в одно касание. Объявления сервиса видны прямо на главном экране.<br /><br />
-      <b>🎯 Умный выбор сервера</b><br />
-      Подбирает лучший сервер под вашу текущую сеть — Wi-Fi или мобильную.<br /><br />
-      <b>🌍 Список серверов</b><br />
-      Нажмите, чтобы подключиться. У каждого сервера виден протокол: Авто, Hysteria 2, AnyTLS…<br /><br />
-      <b>🎨 Оформление сервиса</b><br />
-      Название, ссылки и объявления от вашего провайдера — как в фирменном приложении.
-    </td>
-  </tr>
-</table>
-
-<br />
-
-## 🧭 Почему Fetu
-
-<table width="100%">
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🔁 Переключение без обрыва</h4>
-      Один сервер — несколько протоколов. Если канал перестал работать, Fetu на лету переходит на рабочий и не рвёт соединение.
-    </td>
-    <td width="50%" valign="top">
-      <h4>🎯 Умный выбор сервера</h4>
-      Проверяет реальную задержку и качество канала, а не просто пинг, и выбирает лучший сервер для вашей сети.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🛡️ Защита без утечек</h4>
-      <b>Kill Switch</b>, блокировка WebRTC/STUN и шифрованный DNS (DoH / DoT / DoQ).
-    </td>
-    <td width="50%" valign="top">
-      <h4>🏷️ Фирменный вид вашего сервиса</h4>
-      Название, кнопки сайта и поддержки, объявления и логотип провайдера — прямо в приложении.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🧘 Спокойный интерфейс</h4>
-      Один понятный интерфейс для всех: защита, маршрутизация и раздельное туннелирование человеческими словами. Тёмная и светлая темы, RU / EN.
-    </td>
-    <td width="50%" valign="top">
-      <h4>📺 Android TV и передача по QR</h4>
-      Полноценный интерфейс для телевизора и быстрая передача подписки с телефона по QR-коду.
-    </td>
-  </tr>
-</table>
-
-<br />
-
-## 🧩 Протоколы
-
-Ядро — **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**. Fetu принимает любой набор протоколов от вашего провайдера.
-
-<p align="center">
-  <code>VLESS Reality</code>&nbsp; <code>VMess</code>&nbsp; <code>Shadowsocks</code>&nbsp; <code>Hysteria 2</code>&nbsp; <code>TUIC</code>&nbsp; <code>AmneziaWG</code><br />
-  <code>AnyTLS</code>&nbsp; <code>NaiveProxy</code>&nbsp; <code>ShadowTLS</code>&nbsp; <code>WireGuard</code>&nbsp; <code>XHTTP</code>&nbsp; <code>Vision</code>&nbsp; <code>TLS Fragment</code>
-</p>
-
-<br />
-
-## 🖥️ Платформы
-
-**✅ Уже доступно**<br />
-📱 Android 7.0+ · 📺 Android TV (Google TV)<br />
-💻 Windows 10 / 11 (x64) — установщик и portable-версия<br />
-🐧 Linux x64 (Mint / Ubuntu, GTK 3)<br />
-🍎 macOS 10.15+ (Apple Silicon) — сборка без подписи
-
-**🚧 В разработке** — iOS
-
-<br />
-
-## 🏢 Для VPN-сервисов и разработчиков
-
-Fetu сразу работает с подписками готовых панелей (URI-списки, `sing-box` JSON, `Xray` JSON, `Clash/Mihomo` YAML, Base64 — автоматически группируя каналы одного сервера в общую карточку) и раскрывает серверные возможности через контракт **[Fetu Subscription JSON v2](PROVIDERS_API.md)**:
-
-<p align="center">
-  <img src="assets/brand/providers-preview-ru.svg" width="100%" alt="Пример оформления сервиса в Fetu: название, кнопки, объявления и оформление" />
-</p>
-
-- 🆓 **Бесплатный клиент для вашего сервиса** — свои списки серверов, правила и брендинг, без разработки собственного приложения.
-- 🎯 **Подсказки для автоподбора** — `smart_selection`, `network_hints`, `health_check_urls` в сочетании с замерами на устройстве.
-- 🔁 **Failover и каскады** — переход с UDP на TCP-стелс, смена узла без обрыва сессии, резервные релеи.
-- 📦 **Безопасные пакеты правил** — бинарные `.srs` с проверкой `ETag` + `SHA-256`, зеркала, лимиты памяти и откат на последний рабочий кэш.
-- 🏷️ **Белая этикетка** — название сервиса, ссылки поддержки, тариф, остаток трафика и объявления прямо в приложении.
-
-→ **[Открыть API провайдеров](PROVIDERS_API.md)** · **[Remnawave: подключение за 1 команду](PROVIDERS_REMNAWAVE.md)** · **[Обсудить интеграцию](https://github.com/0xccbox/fetu/discussions)**
-
-<br />
-
-## 🚀 Remnawave: подключить Fetu за одну команду
-
-> **Кому:** владельцам панели **Remnawave 3.x** — подойдёт стандартная установка, ручная настройка и автоустановщики вроде eGames: скрипт сам найдёт панель.
->
-> **Зачем:** пользователи ставят Fetu в один тап с вашей страницы подписки, а приложение показывает название вашего сервиса, кнопки и объявление. Бесплатно и без разработки приложения.
-
-### 👀 Что увидит пользователь
-
-```text
-Страница подписки в браузере
-   └─ Карточка «Fetu» — первая в списке:
-        ├─ «Скачать Fetu» — установка приложения
-        └─ «Открыть в Fetu» — подписка в один тап
-
-Приложение Fetu после добавления подписки
-   ├─ Название сервиса — ваше, например «Мой VPN»
-   ├─ Серверы: Германия · Авто (каналы одного сервера объединены)
-   ├─ Кнопки: «Сайт / Бот» и «Поддержка»
-   └─ Ваше объявление с кнопкой «Подробнее»
-```
-
-### ⚡ Что нужно сделать — 3 шага
-
-1. **Откройте SSH-консоль сервера**, где установлена Remnawave. Это та же консоль, в которой вы ставили панель (или которую показал установщик вроде eGames).
-2. **Вставьте команду** и нажмите Enter:
-
-   ```bash
-   bash <(curl -fsSL \
-     https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh)
-   ```
-
-3. **Введите логин и пароль администратора панели** — те же, что для входа в Remnawave. Скрипт всё проверит и настроит. На вопросы про название сервиса, сайт или бота, поддержку и объявление можно ответить или просто нажать Enter, чтобы пропустить.
-
-Повторный запуск безопасен: скрипт не создаёт дубликатов и не перезаписывает то, что вы уже настроили.
-
-### 🤖 Что скрипт сделает сам
-
-- 🔎 **Найдёт вашу установку Remnawave** — стандартную, ручную, eGames, с нестандартными именами контейнеров и портов.
-- ⚙️ **Добавит поддержку Fetu** — карточку «Fetu» на странице подписки (Android, Android TV, Windows) и правило, по которому приложение получает полный конфиг серверов. Другие клиенты продолжат работать как раньше.
-- 🏷️ **Заполнит оформление** — название, сайт или Telegram-бота, поддержку, объявление, интервал обновления и логотип. Что уже настроено в панели — оставит как есть; остальное спросит простыми вопросами.
-- 💾 **Сохранит резервную копию** прежних настроек в `/root/fetu-remnawave-backup-<дата>.json`.
-- ✅ **Проверит результат** — перезапустит только страницу подписки (VPN-соединения не прервутся) и проверит HTTPS домена подписки.
-
-### 🛡️ Почему это безопасно
-
-<table width="100%">
-  <tr>
-    <td width="250" valign="top"><b>📖 Открытый код</b></td>
-    <td valign="top">Скрипт лежит в репозитории: <a href="tools/remnawave/setup_fetu.sh"><code>tools/remnawave/setup_fetu.sh</code></a>. Его можно прочитать или показать знакомому/ИИ до запуска.</td>
-  </tr>
-  <tr>
-    <td width="250" valign="top"><b>🎯 Только своё</b></td>
-    <td valign="top">Добавляет карточку «Fetu», правило для приложения и оформление. Ваши серверы, ноды, пользователи, чужие приложения и карточка Fetu на iOS/macOS/Linux не трогаются.</td>
-  </tr>
-  <tr>
-    <td width="250" valign="top"><b>🔍 Проверить заранее</b></td>
-    <td valign="top">Добавьте <code>--dry-run</code> в конец команды — скрипт покажет план и ничего не сохранит.</td>
-  </tr>
-  <tr>
-    <td width="250" valign="top"><b>↩️ Резервная копия и откат</b></td>
-    <td valign="top">Перед изменениями сохраняет копию настроек. Команда с <code>--remove</code> убирает правило и карточку Fetu, оформление при этом остаётся.</td>
-  </tr>
-  <tr>
-    <td width="250" valign="top"><b>⏱️ Без простоя</b></td>
-    <td valign="top">Перезапускается только страница подписки — несколько секунд. Панель, ноды и активные VPN-подключения не перезапускаются.</td>
-  </tr>
-  <tr>
-    <td width="250" valign="top"><b>🔐 Пароль не сохраняется</b></td>
-    <td valign="top">Он нужен один раз для входа в вашу панель на вашем сервере.</td>
-  </tr>
-</table>
-
-**Откатить, если что-то не понравилось:**
+- **[API провайдеров](PROVIDERS_API.md)** — полная спецификация.
+- **[Remnawave: подключение одной командой](PROVIDERS_REMNAWAVE.md)** — добавляет карточку Fetu и правило в панель Remnawave 3.x:
 
 ```bash
 bash <(curl -fsSL \
-  https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh) --remove
+  https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh)
 ```
 
-📖 **Подробная инструкция, включая ручной способ:** [PROVIDERS_REMNAWAVE.md](PROVIDERS_REMNAWAVE.md) · **Другая панель?** 3x-UI, S-UI и Marzban работают с Fetu без настройки — см. [PROVIDERS_API.md](PROVIDERS_API.md).
+Поддерживаются `--dry-run` (показать план, ничего не менять) и `--remove` (откатить). Скрипт сохраняет резервную копию прежних настроек в `/root/fetu-remnawave-backup-<дата>.json`.
 
-<br />
-
-## 🛠️ Сборка из исходников
+## Сборка из исходников
 
 ```bash
 git clone https://github.com/0xccbox/fetu.git
@@ -279,20 +75,16 @@ flutter analyze
 flutter test
 ```
 
-📚 **Документация:** [API провайдеров](PROVIDERS_API.md) · [Remnawave](PROVIDERS_REMNAWAVE.md) · [Безопасность](SECURITY.md)
+Документация: [API провайдеров](PROVIDERS_API.md) · [Remnawave](PROVIDERS_REMNAWAVE.md) · [Безопасность](SECURITY.md) · [Условия](TERMS.md) · [Конфиденциальность](PRIVACY.md).
 
-## 🤝 Форки и вклад
+## Форки и вклад
 
 Форк — это ваша версия проекта. При её распространении [GPLv3](LICENSE#L208) требует сохранять уведомления об авторстве и лицензиях и указывать изменения и их дату. Если публикуете установочный файл, предоставьте соответствующий исходный код по правилам [раздела 6 GPLv3](LICENSE#L245). У сторонних компонентов есть собственные условия, в том числе у [sing-box-lx](https://github.com/Leadaxe/sing-box-lx/blob/v1.14.9-lx.56/LICENSE).
 
-Для самостоятельного релиза просим выбрать своё название и логотип и обозначить происхождение, например «на основе Fetu». Чтобы улучшением могли пользоваться все, предложите его в [основной репозиторий](https://github.com/0xccbox/fetu/pulls).
-
-<br />
+Для самостоятельной сборки просим выбрать своё название и логотип и обозначить происхождение, например «на основе Fetu». Путь-реквесты приветствуются.
 
 <div align="center">
 
-**[⬇️ Скачать](https://github.com/0xccbox/fetu/releases/latest)** · **[🌐 Сайт](https://0xccbox.github.io/fetu/)** · **[🐞 Сообщить об ошибке](https://github.com/0xccbox/fetu/issues/new/choose)**
-
-<sub>Лицензия GPLv3 · см. [LICENSE](LICENSE) · [Условия использования](TERMS.md) · [Конфиденциальность](PRIVACY.md)</sub>
+Лицензия GPLv3 · см. [LICENSE](LICENSE)
 
 </div>
