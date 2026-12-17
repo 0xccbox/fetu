@@ -1,0 +1,2 @@
+Fetu 1.4.5
+• Fixed Windows VPN service discovery: Kill Switch is available again after the "For all users" install
