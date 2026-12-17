@@ -356,7 +356,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev g++
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev g++
 
       - name: Build Linux VPN service and fetch core
         run: |
@@ -413,8 +413,8 @@ jobs:
           if-no-files-found: error
 
   build_macos:
-    name: Build macOS arm64 Bundle
-    runs-on: macos-14
+    name: Build macOS x64 Bundle
+    runs-on: macos-13
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -461,7 +461,7 @@ jobs:
         env:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          staging="Fetu-${TAG}-macos-arm64"
+          staging="Fetu-${TAG}-macos-x64"
           rm -rf "$staging" release-assets
           mkdir -p "$staging/service/core" release-assets
           cp -R build/macos/Build/Products/Release/fetu.app "$staging/Fetu.app"
@@ -469,7 +469,7 @@ jobs:
           install -m 0755 build/macos-core/sing-box "$staging/service/core/sing-box"
           install -m 0755 tools/install_service_macos.sh tools/uninstall_service_macos.sh "$staging/"
           cat > "$staging/INSTALL.txt" <<'TXT'
-          Fetu for macOS (Apple Silicon, arm64)
+          Fetu for macOS (Intel x64)
 
           The app is unsigned; on first launch right-click Fetu.app and choose Open.
           1. Install the VPN service once (Kill Switch, no admin prompts):
@@ -551,7 +551,7 @@ jobs:
           WIN_SETUP_FILE="Fetu-${TAG}-windows-x64-setup.exe"
           WIN_ZIP_FILE="Fetu-${TAG}-windows-x64.zip"
           LINUX_TAR_FILE="Fetu-${TAG}-linux-x64.tar.gz"
-          MACOS_ZIP_FILE="Fetu-${TAG}-macos-arm64.zip"
+          MACOS_ZIP_FILE="Fetu-${TAG}-macos-x64.zip"
           (cd release-assets && sha256sum --check "$APK_FILE.sha256" "$WIN_SETUP_FILE.sha256" "$WIN_ZIP_FILE.sha256" "$LINUX_TAR_FILE.sha256" "$MACOS_ZIP_FILE.sha256")
           APK_SHA=$(awk '{print $1}' "release-assets/${APK_FILE}.sha256")
           WIN_SETUP_SHA=$(awk '{print $1}' "release-assets/${WIN_SETUP_FILE}.sha256")
@@ -575,7 +575,7 @@ jobs:
           | **Windows** (установщик) | [Скачать ${WIN_SETUP_FILE}](${BASE_URL}/${WIN_SETUP_FILE}) | **Рекомендуется.** Windows 10 / 11 (64-bit). Обычный мастер установки с ярлыками на рабочий стол и в меню Пуск. |
           | **Windows** (portable ZIP) | [Скачать ${WIN_ZIP_FILE}](${BASE_URL}/${WIN_ZIP_FILE}) | Распакуйте весь архив в папку и запустите \`fetu.exe\`. ZIP сам по себе не устанавливает службу VPN. |
           | **Linux** (x64) | [Скачать ${LINUX_TAR_FILE}](${BASE_URL}/${LINUX_TAR_FILE}) | Распакуйте архив, установите службу скриптом \`install_service_linux.sh\` и запустите \`fetu\`. Нужны GTK 3 и nftables. |
-          | **macOS** (Apple Silicon) | [Скачать ${MACOS_ZIP_FILE}](${BASE_URL}/${MACOS_ZIP_FILE}) | Сборка без подписи: откройте \`Fetu.app\` через правую кнопку → «Открыть». Служба ставится скриптом \`install_service_macos.sh\`. |
+          | **macOS** (Intel x64) | [Скачать ${MACOS_ZIP_FILE}](${BASE_URL}/${MACOS_ZIP_FILE}) | Сборка без подписи: откройте \`Fetu.app\` через правую кнопку → «Открыть». Служба ставится скриптом \`install_service_macos.sh\`. |
 
           ### Быстрая установка
           - **Android:** при первой установке разрешите браузеру или проводнику установку приложений. На Xiaomi/Huawei/Samsung для стабильной работы в фоне откройте *Настройки → Фоновая работа*.
@@ -590,7 +590,7 @@ jobs:
           | \`${WIN_SETUP_FILE}\` | \`windows-amd64\` (Inno Setup installer) | \`${WIN_SETUP_SHA}\` |
           | \`${WIN_ZIP_FILE}\` | \`windows-amd64\` (portable bundle) | \`${WIN_ZIP_SHA}\` |
           | \`${LINUX_TAR_FILE}\` | \`linux-amd64\` (Flutter bundle + service) | \`${LINUX_TAR_SHA}\` |
-          | \`${MACOS_ZIP_FILE}\` | \`macos-arm64\` (Fetu.app + service, unsigned) | \`${MACOS_ZIP_SHA}\` |
+          | \`${MACOS_ZIP_FILE}\` | \`macos-x64\` (Fetu.app + service, unsigned) | \`${MACOS_ZIP_SHA}\` |
 
           - **Ядро Android:** \`sing-box-lx v1.14.9-lx.56\` (\`libbox.aar\`, NaiveProxy/Cronet, XHTTP, AmneziaWG)
           - **Ядро Windows:** \`sing-box-lx v1.14.9-lx.56\` + \`libcronet.dll\`
