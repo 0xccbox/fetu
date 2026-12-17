@@ -153,6 +153,18 @@ class TunnelSessionMemory {
     }
   }
 
+  /// Убирает запись, если она ссылается на один из удалённых узлов.
+  Future<void> clearIfMatches(Set<String> nodeIds) async {
+    if (nodeIds.isEmpty) return;
+    final record = await load();
+    if (record == null) return;
+    final matches = nodeIds.contains(record.node.id) ||
+        (record.relay != null && nodeIds.contains(record.relay!.id)) ||
+        record.candidates.any((node) => nodeIds.contains(node.id)) ||
+        record.relayCandidates.any((node) => nodeIds.contains(node.id));
+    if (matches) await clear();
+  }
+
   /// Убирает запись после отключения.
   Future<void> clear() async {
     final storage = _storage;

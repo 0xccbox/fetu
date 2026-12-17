@@ -74,6 +74,9 @@ Future<void> setupDependencies() async {
   final secureStorage = SerializedSecureStorage(
     const FlutterSecureStorage(
       aOptions: AndroidOptions(encryptedSharedPreferences: true),
+      iOptions: IOSOptions(
+        accessibility: KeychainAccessibility.first_unlock_this_device,
+      ),
     ),
   );
   sl.registerLazySingleton<SerializedSecureStorage>(() => secureStorage);

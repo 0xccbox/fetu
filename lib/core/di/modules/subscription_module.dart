@@ -9,7 +9,11 @@ import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/secure_subscription_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
+import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
+import 'package:fetu/features/servers/services/last_server_memory.dart';
+import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
@@ -100,6 +104,25 @@ void registerSubscriptionServices({
         storageKey: key,
       );
       return self;
+    },
+    onProviderRemoved: ({
+      required removedNodeIds,
+      required remainingNodeIds,
+    }) async {
+      final removed = removedNodeIds.difference(remainingNodeIds);
+      if (removed.isEmpty) return;
+      if (sl.isRegistered<NodeProtocolPreferenceController>()) {
+        await sl<NodeProtocolPreferenceController>().forgetMany(removed);
+      }
+      if (sl.isRegistered<LastServerMemory>()) {
+        await sl<LastServerMemory>().clearIfNodeIn(removed);
+      }
+      if (sl.isRegistered<NetworkProfileMemory>()) {
+        await sl<NetworkProfileMemory>().forgetRelayIds(removed);
+      }
+      if (sl.isRegistered<TunnelSessionMemory>()) {
+        await sl<TunnelSessionMemory>().clearIfMatches(removed);
+      }
     },
   );
   providersController.applyAutoUpdatePreference(

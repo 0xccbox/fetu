@@ -58,6 +58,9 @@ void registerTunnelServices() {
   VoidCallback? settingsRefreshListener;
   VoidCallback? prefRefreshListener;
 
+  sl.registerLazySingleton<TunnelSessionMemory>(
+    () => TunnelSessionMemory(storage: _resolveSessionStorage()),
+  );
   sl.registerLazySingleton<VpnConnectionService>(
     () {
       final realDelayProbe = RealDelayProbe(
@@ -109,9 +112,7 @@ void registerTunnelServices() {
           },
         ),
         // Восстановление узла после рестарта приложения при живом VPN (зашифровано).
-        sessionMemory: TunnelSessionMemory(
-          storage: _resolveSessionStorage(),
-        ),
+        sessionMemory: sl<TunnelSessionMemory>(),
       );
       final failover = sl<FailoverOrchestrator>();
       // Смена языка интерфейса меняет подпись канала в шторке.

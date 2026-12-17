@@ -57,6 +57,26 @@ void main() {
     expect(restored.preferenceFor('node-2'), ProtocolType.vlessReality);
   });
 
+  test('forgetMany удаляет только перечисленные узлы и сохраняет остальные',
+      () async {
+    final storage = TestStorage();
+    final controller = NodeProtocolPreferenceController(storage: storage);
+    await controller.initialize();
+    await controller.setChannelPreference('a', 'anytls');
+    await controller.setChannelPreference('b', 'vlessReality:xhttp');
+    await controller.setChannelPreference('c', 'hysteria2');
+
+    await controller.forgetMany(['a', 'b', 'missing']);
+
+    expect(controller.channelPreferenceFor('a'), isNull);
+    expect(controller.channelPreferenceFor('b'), isNull);
+    expect(controller.channelPreferenceFor('c'), 'hysteria2');
+    final restored = NodeProtocolPreferenceController(storage: storage);
+    await restored.initialize();
+    expect(restored.channelPreferenceFor('c'), 'hysteria2');
+    expect(restored.channelPreferenceFor('a'), isNull);
+  });
+
   test('игнорирует неизвестные протоколы и битые записи', () async {
     final storage = TestStorage();
     await storage.write(

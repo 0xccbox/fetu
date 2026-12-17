@@ -336,6 +336,63 @@ void main() {
       controller_.dispose();
     });
 
+    test('remove() удаляет закэшированные .srs подписки', () async {
+      final srsBytes = Uint8List.fromList([5, 6, 7, 8]);
+      final expectedSha = crypto.sha256.convert(srsBytes).toString();
+      final subJson = {
+        ...minimalSubscription(),
+        'features': {
+          'split_tunnel': {
+            'enabled': true,
+            'rules': const [],
+            'rule_sets': [
+              {
+                'id': 'geoip-ru',
+                'url': 'https://cdn.example/geoip-ru.srs',
+                'action': 'direct',
+                'sha256': expectedSha,
+              },
+            ],
+          },
+        },
+      };
+      final manager = RuleSetCacheManager(
+        storage: storage,
+        fetcher: (_, __) async => RuleSetDownload(
+          statusCode: 200,
+          bytes: srsBytes,
+          etag: '"v1"',
+        ),
+      );
+      final controller_ = SubscriptionController(
+        storage: storage,
+        fetcher: (_) async => asJson(subJson),
+        ruleSetCacheManager: manager,
+        ruleSetFileWriter: (id, _) async => '/tmp/$id.srs',
+      );
+
+      await controller_.addFromUrl('https://provider/sub');
+      await controller_.syncRuleSets();
+      expect(
+        await manager.cachedSet(
+          'geoip-ru',
+          url: 'https://cdn.example/geoip-ru.srs',
+        ),
+        isNotNull,
+      );
+
+      await controller_.remove();
+
+      expect(
+        await manager.cachedSet(
+          'geoip-ru',
+          url: 'https://cdn.example/geoip-ru.srs',
+        ),
+        isNull,
+      );
+      controller_.dispose();
+    });
+
     test('использует fallback_urls из подписки и заголовков, сохраняет их',
         () async {
       final requested = <String>[];

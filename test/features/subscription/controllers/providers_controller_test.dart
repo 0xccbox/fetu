@@ -251,6 +251,33 @@ void main() {
     expect(controller.extras.single.updater?.activeInterval, isNull);
   });
 
+  test('удаление провайдера сообщает id его узлов и оставшихся', () async {
+    final calls = <({Set<String> removed, Set<String> remaining})>[];
+    final controller = ProvidersController(
+      primary: build(),
+      storage: storage,
+      createExtra: build,
+      clock: () => DateTime.fromMicrosecondsSinceEpoch(++tick),
+      onProviderRemoved: ({
+        required removedNodeIds,
+        required remainingNodeIds,
+      }) async {
+        calls.add((removed: removedNodeIds, remaining: remainingNodeIds));
+      },
+    );
+    addTearDown(controller.dispose);
+    await controller.addFromUrl(_urlA);
+    await controller.addFromUrl(_urlB);
+
+    await controller.remove(controller.extras.single);
+    expect(calls.last.removed, {'b-1'});
+    expect(calls.last.remaining, {'a-1'});
+
+    await controller.remove(controller.primary);
+    expect(calls.last.removed, {'a-1'});
+    expect(calls.last.remaining, isEmpty);
+  });
+
   test('checkAutoUpdatesIfDue обновляет просроченных провайдеров', () async {
     var now = DateTime(2026, 12, 6, 10, 0);
     var hitsA = 0;

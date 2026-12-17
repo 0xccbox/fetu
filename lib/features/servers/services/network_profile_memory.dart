@@ -245,6 +245,22 @@ class NetworkProfileMemory {
     return List.unmodifiable(_profiles.values);
   }
 
+  /// Убирает ссылки на удалённые узлы, сохраняя статистику сетей.
+  Future<void> forgetRelayIds(Set<String> relayIds) async {
+    if (relayIds.isEmpty) return;
+    await initialize();
+    var changed = false;
+    for (final id in _profiles.keys.toList()) {
+      final profile = _profiles[id]!;
+      final relay = profile.preferredRelayId;
+      if (relay != null && relayIds.contains(relay)) {
+        _profiles[id] = profile.copyWith(clearPreferredRelayId: true);
+        changed = true;
+      }
+    }
+    if (changed) await _persist();
+  }
+
   /// Очищает сохранённую память сетей.
   Future<void> clear() async {
     _profiles.clear();

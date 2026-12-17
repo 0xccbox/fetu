@@ -1,3 +1,4 @@
+import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -35,27 +36,29 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     final l10n = AppLocalizations.of(context)!;
     final textPrimary = context.palette.textPrimary;
 
-    return Scaffold(
-      backgroundColor: context.palette.background,
-      appBar: AppBar(
+    return SensitiveContent(
+      child: Scaffold(
         backgroundColor: context.palette.background,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        title: Text(
-          l10n.diagnosticsTitle,
-          style: AppTypography.h3.copyWith(color: textPrimary),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: l10n.reportRefresh,
-            onPressed: context.read<DiagnosticsController>().refresh,
+        appBar: AppBar(
+          backgroundColor: context.palette.background,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: true,
+          title: Text(
+            l10n.diagnosticsTitle,
+            style: AppTypography.h3.copyWith(color: textPrimary),
           ),
-        ],
-      ),
-      body: const SafeArea(
-        child: AdaptiveBody(child: DiagnosticsBody()),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              tooltip: l10n.reportRefresh,
+              onPressed: context.read<DiagnosticsController>().refresh,
+            ),
+          ],
+        ),
+        body: const SafeArea(
+          child: AdaptiveBody(child: DiagnosticsBody()),
+        ),
       ),
     );
   }

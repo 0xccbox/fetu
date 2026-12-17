@@ -1,6 +1,6 @@
+import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../design_system/theme/app_colors.dart';
@@ -152,7 +152,7 @@ class DiagnosticsCoreLogSection extends StatelessWidget {
     AppLocalizations l10n,
     String text,
   ) async {
-    await Clipboard.setData(ClipboardData(text: text));
+    await copySensitiveText(text);
     if (!context.mounted) return;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()

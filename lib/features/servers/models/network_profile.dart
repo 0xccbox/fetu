@@ -263,6 +263,7 @@ class NetworkProfile {
     bool? isTrusted,
     ProtocolType? preferredProtocol,
     String? preferredRelayId,
+    bool clearPreferredRelayId = false,
     int? customMtu,
     bool clearCustomMtu = false,
     Map<ProtocolType, ProtocolNetworkStats>? stats,
@@ -274,7 +275,9 @@ class NetworkProfile {
         displayName: displayName ?? this.displayName,
         isTrusted: isTrusted ?? this.isTrusted,
         preferredProtocol: preferredProtocol ?? this.preferredProtocol,
-        preferredRelayId: preferredRelayId ?? this.preferredRelayId,
+        preferredRelayId: clearPreferredRelayId
+            ? null
+            : (preferredRelayId ?? this.preferredRelayId),
         customMtu: clearCustomMtu ? null : (customMtu ?? this.customMtu),
         stats: stats ?? this.stats,
         updatedAt: updatedAt ?? this.updatedAt,

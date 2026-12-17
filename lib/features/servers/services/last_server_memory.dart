@@ -42,6 +42,13 @@ class LastServerMemory {
     }
   }
 
+  /// Очищает выбор, если последний сервер принадлежал удалённому провайдеру.
+  Future<void> clearIfNodeIn(Set<String> nodeIds) async {
+    final current = _nodeId;
+    if (current == null || !nodeIds.contains(current)) return;
+    await clear();
+  }
+
   /// Очищает память последнего сервера в RAM и хранилище.
   Future<void> clear() async {
     _nodeId = null;

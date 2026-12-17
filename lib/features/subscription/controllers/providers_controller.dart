@@ -24,6 +24,12 @@ typedef ExtraProviderFactory = SubscriptionController Function(
   String storageKey,
 );
 
+/// Колбэк очистки связанных данных после удаления провайдера.
+typedef ProviderRemovedCallback = Future<void> Function({
+  required Set<String> removedNodeIds,
+  required Set<String> remainingNodeIds,
+});
+
 /// Список провайдеров для главного экрана.
 class ProvidersController extends ChangeNotifier {
   /// Создаёт контроллер поверх основной подписки [primary].
@@ -35,9 +41,11 @@ class ProvidersController extends ChangeNotifier {
     required ExtraProviderFactory createExtra,
     KeyValueStorage? storage,
     DateTime Function()? clock,
+    ProviderRemovedCallback? onProviderRemoved,
   })  : _createExtra = createExtra,
         _storage = storage,
-        _clock = clock ?? DateTime.now {
+        _clock = clock ?? DateTime.now,
+        _onProviderRemoved = onProviderRemoved {
     primary.addListener(notifyListeners);
   }
 
@@ -49,6 +57,7 @@ class ProvidersController extends ChangeNotifier {
 
   final ExtraProviderFactory _createExtra;
   final KeyValueStorage? _storage;
+  final ProviderRemovedCallback? _onProviderRemoved;
   final List<SubscriptionController> _extras = <SubscriptionController>[];
   SubscriptionAutoUpdateInterval _autoUpdatePreference =
       SubscriptionAutoUpdateInterval.auto;
@@ -194,16 +203,41 @@ class ProvidersController extends ChangeNotifier {
   /// Удаляет провайдера; основной слот просто освобождается.
   Future<void> remove(SubscriptionController controller) async {
     if (identical(controller, primary)) {
+      final removedIds = _nodeIds(primary);
       await primary.remove();
+      await _notifyRemoved(removedIds);
       return;
     }
     if (!_extras.remove(controller)) return;
     _allCache = null;
     controller.removeListener(notifyListeners);
+    final removedIds = _nodeIds(controller);
     await controller.remove();
+    await _notifyRemoved(removedIds);
     controller.dispose();
     await _saveIndex();
     notifyListeners();
+  }
+
+  static Set<String> _nodeIds(SubscriptionController controller) => {
+        for (final node in controller.nodes) node.id,
+      };
+
+  Future<void> _notifyRemoved(Set<String> removedNodeIds) async {
+    final callback = _onProviderRemoved;
+    if (callback == null || removedNodeIds.isEmpty) return;
+    final remaining = {
+      for (final provider in all)
+        for (final node in provider.nodes) node.id,
+    };
+    try {
+      await callback(
+        removedNodeIds: removedNodeIds,
+        remainingNodeIds: remaining,
+      );
+    } catch (_) {
+      // Очистка вторичных данных не должна срывать удаление провайдера.
+    }
   }
 
   /// Удаляет основную и все дополнительные подписки (при полном сбросе приложения).

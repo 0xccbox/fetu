@@ -156,6 +156,25 @@ void main() {
       expect(record?.smartReason, 'Свободнее на 40%');
     });
 
+    test('clearIfMatches удаляет сессию только с удалённым узлом', () async {
+      final storage = _FakeStorage();
+      final memory = TunnelSessionMemory(storage: storage);
+      await memory.save(
+        const TunnelSessionRecord(
+          node: _node,
+          candidates: [_node],
+          relay: _relay,
+          relayCandidates: [_relay],
+        ),
+      );
+
+      await memory.clearIfMatches({'other-node'});
+      expect(await memory.load(), isNotNull);
+
+      await memory.clearIfMatches({_relay.id});
+      expect(await memory.load(), isNull);
+    });
+
     test('битая запись не ломает восстановление', () async {
       final storage = _FakeStorage();
       await storage.write(

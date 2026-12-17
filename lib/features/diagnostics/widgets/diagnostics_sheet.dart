@@ -1,3 +1,4 @@
+import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -14,7 +15,7 @@ Future<void> showDiagnosticsSheet(BuildContext context) {
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-    builder: (_) => const DiagnosticsSheet(),
+    builder: (_) => const SensitiveContent(child: DiagnosticsSheet()),
   );
 }
 

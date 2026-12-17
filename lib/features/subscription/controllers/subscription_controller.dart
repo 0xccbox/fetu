@@ -58,6 +58,7 @@ class SubscriptionController extends ChangeNotifier {
           ruleSetCacheManager,
           fileWriter: ruleSetFileWriter,
         ),
+        _ruleSetCache = ruleSetCacheManager,
         _onRuleSetsUpdated = onRuleSetsUpdated,
         _autoUpdatePreference = autoUpdatePreference,
         _clock = clock ?? DateTime.now,
@@ -77,6 +78,7 @@ class SubscriptionController extends ChangeNotifier {
   final SubscriptionFetcher? _customFetcher;
   final SubscriptionHttpFetcher? _httpFetcher;
   final RuleSetSyncService? _ruleSetSync;
+  final RuleSetCacheManager? _ruleSetCache;
   final VoidCallback? _onRuleSetsUpdated;
   final DateTime Function() _clock;
   final SubscriptionUpdater? _updater;
@@ -287,6 +289,7 @@ class SubscriptionController extends ChangeNotifier {
   /// Удаляет подписку.
   Future<void> remove() async {
     _generation++;
+    final ruleSets = routingRuleSets;
     final removeSaved = !_sessionOnly && !_restoreFailed;
     _subscription = null;
     _subscriptionUrl = null;
@@ -303,6 +306,16 @@ class SubscriptionController extends ChangeNotifier {
     _updater?.stop();
     if (removeSaved) {
       await SubscriptionStorageCodec.deleteSafe(_storage, key: _storageKey);
+    }
+    final cache = _ruleSetCache;
+    if (cache != null) {
+      for (final set in ruleSets) {
+        try {
+          await cache.invalidate(set.id, url: set.url);
+        } catch (_) {
+          // Кэш правил не должен мешать удалению подписки.
+        }
+      }
     }
     notifyListeners();
   }

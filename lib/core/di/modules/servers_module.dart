@@ -58,6 +58,7 @@ Future<void> registerServerServices() async {
     }
   }
   sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
+  sl.registerSingleton<LastServerMemory>(lastServerMemory);
   sl.registerLazySingleton<PingService>(
     () => PingService(probeUrlsProvider: resolveActiveHealthCheckUrls),
   );

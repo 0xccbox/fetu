@@ -47,6 +47,10 @@
 	<true/>
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Fetu uses the camera to scan QR codes with a subscription link or a TV connection.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Fetu uses the local network to send your subscription to Fetu on your TV.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

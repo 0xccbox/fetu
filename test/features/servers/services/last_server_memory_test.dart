@@ -1,3 +1,4 @@
+import 'package:fetu/core/constants/server_constants.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/services/last_server_memory.dart';
@@ -63,5 +64,22 @@ void main() {
     final restored = LastServerMemory(storage: storage);
     await restored.initialize();
     expect(restored.nodeId, 'de');
+  });
+
+  test('clearIfNodeIn очищает только совпавший последний узел', () async {
+    final storage = _MemoryStorage();
+    final memory = LastServerMemory(storage: storage);
+    await memory.initialize();
+    await memory.save('node-a');
+
+    await memory.clearIfNodeIn({'node-b'});
+    expect(memory.nodeId, 'node-a');
+
+    await memory.clearIfNodeIn({'node-a'});
+    expect(memory.nodeId, isNull);
+    expect(
+      await storage.read(key: ServerConstants.lastServerStorageKey),
+      isNull,
+    );
   });
 }
