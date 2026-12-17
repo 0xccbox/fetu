@@ -69,6 +69,20 @@ sudo /opt/fetu/fetu-service start
 
 The app must run inside the same Linux guest to read `/var/lib/fetu/service.json` and reach `127.0.0.1`. A Flutter app running on the Windows host cannot use the guest's loopback API directly. The service does not expose its token/API to the LAN.
 
+Kill Switch по умолчанию выключен. При включении служба ставит правила `nftables` (таблица `inet fetu`, цепочка `output`): разрешены loopback, интерфейс TUN, трафик root (служба и ядро), DHCP и link-local; при обходе LAN — частные подсети; остальное исходящее блокируется. Батч применяется атомарно через `nft -f -`. Устаревшая таблица очищается при старте службы, штатном отключении и в скриптах установки/удаления. Требуется утилита `nft` (пакет `nftables`, есть в Linux Mint по умолчанию); без неё `Kill Switch` показывается недоступным.
+
+## macOS
+
+Установка (нужны права root):
+
+```sh
+sudo ./install_service_macos.sh "$PWD/service" "$USER"
+```
+
+Скрипт копирует службу и ядро в `/Library/Application Support/FetuService`, регистрирует launchd-демон и идемпотентно добавляет строку `anchor "com.fetu.killswitch"` в `/etc/pf.conf` (резервная копия — `/etc/pf.conf.fetu-backup`). Удаление: `sudo ./uninstall_service_macos.sh` — он снимает правила якоря и убирает строку из `pf.conf`.
+
+Kill Switch на macOS использует `pf`: правила пишутся в anchor `com.fetu.killswitch` (loopback, TUN, root, DHCP, link-local, LAN при обходе; финальный `block drop out quick all`). Служба проверяет, что основной ruleset ссылается на anchor, и включает `pf`, если он был выключен; при disarm правила якоря очищаются. Если ссылки на anchor в `pf.conf` нет, включение Kill Switch честно завершается ошибкой, а не тихой незащищённостью.
+
 ### Remove
 
 ```sh
@@ -90,4 +104,4 @@ The service chooses an ephemeral loopback port on each start. The generated `/va
 
 ## Verification status
 
-Cross-compilation only proves the service binary builds. A live Linux Mint test additionally requires installing the matching `sing-box-lx` core, installing the service as root, and running the Flutter client inside the guest. Windows host integration does not validate Linux TUN privileges, systemd, routing, or DNS behavior.
+Cross-compilation and unit tests of the nft/pf rule generators cover syntax-level regressions, but a live Linux Mint/macOS test is still required: install the matching `sing-box-lx` core, install the service as root, run the Flutter client inside the OS and check connect, Kill Switch (traffic blocked after core crash, DHCP/LAN behavior), reload and uninstall. Windows host integration does not validate Linux TUN privileges, systemd, pf, routing, or DNS behavior.
