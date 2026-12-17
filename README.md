@@ -62,14 +62,6 @@ Free, open-source VPN client for Android, Android TV, Windows, Linux & macOS.
 
 <br />
 
-## ⚡ Get started in 3 taps
-
-1. **Add your subscription** — paste the link from your VPN provider or scan its QR code.
-2. **Pick a server** — tap one, or turn on *smart selection* and let Fetu choose the best one.
-3. **Done** — the status turns green: *Protected*.
-
-<br />
-
 ## Support
 
 <table width="100%">
