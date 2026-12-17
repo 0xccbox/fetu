@@ -9,8 +9,8 @@
 
 <br />
 
-[![Скачать для Android](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-android-arm64.apk)&nbsp;
-[![Скачать для Windows](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-windows-x64-setup.exe)
+[![Скачать для Android](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.5.3/Fetu-v1.5.3-android-arm64.apk)&nbsp;
+[![Скачать для Windows](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.5.3/Fetu-v1.5.3-windows-x64-setup.exe)
 
 [![Релиз](https://img.shields.io/github/v/release/0xccbox/fetu?label=%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D1%8F%D1%8F&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
 [![Загрузки](https://img.shields.io/github/downloads/0xccbox/fetu/total?label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8&color=0F766E)](https://github.com/0xccbox/fetu/releases)
@@ -28,18 +28,18 @@
 <table width="100%">
   <tr>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-android-arm64.apk"><img src="assets/brand/btn-android-ru.svg" width="100%" alt="Скачать Fetu для Android (APK)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.3/Fetu-v1.5.3-android-arm64.apk"><img src="assets/brand/btn-android-ru.svg" width="100%" alt="Скачать Fetu для Android (APK)" /></a>
     </td>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-windows-x64-setup.exe"><img src="assets/brand/btn-windows-ru.svg" width="100%" alt="Скачать Fetu для Windows (установщик)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.3/Fetu-v1.5.3-windows-x64-setup.exe"><img src="assets/brand/btn-windows-ru.svg" width="100%" alt="Скачать Fetu для Windows (установщик)" /></a>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-macos-arm64.zip"><img src="assets/brand/btn-macos-ru.svg" width="100%" alt="Скачать Fetu для macOS (Apple Silicon)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.3/Fetu-v1.5.3-macos-arm64.zip"><img src="assets/brand/btn-macos-ru.svg" width="100%" alt="Скачать Fetu для macOS (Apple Silicon)" /></a>
     </td>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-linux-x64.tar.gz"><img src="assets/brand/btn-linux-ru.svg" width="100%" alt="Скачать Fetu для Linux (x64)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.3/Fetu-v1.5.3-linux-x64.tar.gz"><img src="assets/brand/btn-linux-ru.svg" width="100%" alt="Скачать Fetu для Linux (x64)" /></a>
     </td>
   </tr>
 </table>
