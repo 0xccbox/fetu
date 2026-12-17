@@ -630,7 +630,7 @@ Fetu понимает два класса подписок:
       "rule_sets": [
         {
           "id": "provider-unblock",
-          "name": "Обход блокировок",
+          "name": "Недоступные напрямую",
           "url": "https://cdn.example.com/rules/unblock.srs",
           "backup_urls": ["https://mirror.example.net/rules/unblock.srs"],
           "action": "proxy",

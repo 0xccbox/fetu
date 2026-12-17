@@ -248,7 +248,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get protocolUdpHint => 'Быстрый канал: меньше задержка';
 
   @override
-  String get protocolTcpHint => 'Надёжный канал: лучше обходит блокировки';
+  String get protocolTcpHint =>
+      'Надёжный канал: устойчивее к сетевым ограничениям';
 
   @override
   String get protocolMenuCurrent => 'Сейчас работает';
@@ -711,7 +712,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get presetRuDirectDescription =>
-      'RU-ресурсы идут напрямую, в обход туннеля';
+      'RU-ресурсы идут напрямую, без туннеля';
 
   @override
   String get presetBlockedProxyTitle => 'Заблокированные ресурсы';
@@ -2194,7 +2195,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get dnsBadgeDnssec => 'Защита от подмены';
 
   @override
-  String get dnsBadgeCensorFree => 'Без цензуры';
+  String get dnsBadgeCensorFree => 'Без фильтрации';
 
   @override
   String get dnsFallbackSectionTitle => 'Запасной DNS';
@@ -2365,7 +2366,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dnsDescCleanBrowsingFamily =>
-      'Строгий семейный фильтр: закрывает сайты 18+ и обходные прокси, включает безопасный поиск.';
+      'Строгий семейный фильтр: закрывает сайты 18+ и прокси-серверы, включает безопасный поиск.';
 
   @override
   String get dnsDescCleanBrowsingAdult =>
@@ -2392,7 +2393,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dnsDescUncensoredDns =>
-      'Старейший датский DNS. Без цензуры и без истории запросов.';
+      'Старейший датский DNS. Без фильтрации и без истории запросов.';
 
   @override
   String get dnsDescDnsSb =>
@@ -3117,7 +3118,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Выберите страну, чтобы банки и местные сайты шли напрямую';
 
   @override
-  String get routingPackRknTitle => 'Обход блокировок РКН — через VPN';
+  String get routingPackRknTitle => 'Недоступные напрямую ресурсы — через VPN';
 
   @override
   String get routingPackRknDesc =>
@@ -3223,7 +3224,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routingAppActionDefaultHint => 'Работает по выбранному режиму';
 
   @override
-  String get routingAppActionDirectHint => 'Всегда в обход VPN';
+  String get routingAppActionDirectHint => 'Всегда напрямую, без VPN';
 
   @override
   String get routingAppActionProxyHint => 'Всегда через VPN (даже местное)';

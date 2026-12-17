@@ -378,7 +378,7 @@ void main() {
         'rule_sets': [
           {
             'id': 'antizapret',
-            'name': 'Обход блокировок',
+            'name': 'Недоступные напрямую',
             'url': 'https://cdn.provider.example/az.srs',
             'backup_urls': ['https://mirror.provider.example/az.srs'],
             'action': 'proxy',

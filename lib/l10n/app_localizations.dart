@@ -551,7 +551,7 @@ abstract class AppLocalizations {
   /// No description provided for @protocolTcpHint.
   ///
   /// In ru, this message translates to:
-  /// **'Надёжный канал: лучше обходит блокировки'**
+  /// **'Надёжный канал: устойчивее к сетевым ограничениям'**
   String get protocolTcpHint;
 
   /// No description provided for @protocolMenuCurrent.
@@ -1409,7 +1409,7 @@ abstract class AppLocalizations {
   /// No description provided for @presetRuDirectDescription.
   ///
   /// In ru, this message translates to:
-  /// **'RU-ресурсы идут напрямую, в обход туннеля'**
+  /// **'RU-ресурсы идут напрямую, без туннеля'**
   String get presetRuDirectDescription;
 
   /// No description provided for @presetBlockedProxyTitle.
@@ -3893,7 +3893,7 @@ abstract class AppLocalizations {
   /// No description provided for @dnsBadgeCensorFree.
   ///
   /// In ru, this message translates to:
-  /// **'Без цензуры'**
+  /// **'Без фильтрации'**
   String get dnsBadgeCensorFree;
 
   /// No description provided for @dnsFallbackSectionTitle.
@@ -4181,7 +4181,7 @@ abstract class AppLocalizations {
   /// No description provided for @dnsDescCleanBrowsingFamily.
   ///
   /// In ru, this message translates to:
-  /// **'Строгий семейный фильтр: закрывает сайты 18+ и обходные прокси, включает безопасный поиск.'**
+  /// **'Строгий семейный фильтр: закрывает сайты 18+ и прокси-серверы, включает безопасный поиск.'**
   String get dnsDescCleanBrowsingFamily;
 
   /// No description provided for @dnsDescCleanBrowsingAdult.
@@ -4223,7 +4223,7 @@ abstract class AppLocalizations {
   /// No description provided for @dnsDescUncensoredDns.
   ///
   /// In ru, this message translates to:
-  /// **'Старейший датский DNS. Без цензуры и без истории запросов.'**
+  /// **'Старейший датский DNS. Без фильтрации и без истории запросов.'**
   String get dnsDescUncensoredDns;
 
   /// No description provided for @dnsDescDnsSb.
@@ -5477,7 +5477,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingPackRknTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Обход блокировок РКН — через VPN'**
+  /// **'Недоступные напрямую ресурсы — через VPN'**
   String get routingPackRknTitle;
 
   /// No description provided for @routingPackRknDesc.
@@ -5669,7 +5669,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingAppActionDirectHint.
   ///
   /// In ru, this message translates to:
-  /// **'Всегда в обход VPN'**
+  /// **'Всегда напрямую, без VPN'**
   String get routingAppActionDirectHint;
 
   /// No description provided for @routingAppActionProxyHint.

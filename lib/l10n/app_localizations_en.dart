@@ -249,7 +249,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get protocolUdpHint => 'Fast channel: lower latency';
 
   @override
-  String get protocolTcpHint => 'Reliable channel: better against blocking';
+  String get protocolTcpHint =>
+      'Reliable channel: more resistant to network restrictions';
 
   @override
   String get protocolMenuCurrent => 'Active now';
@@ -717,7 +718,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get presetRuDirectDescription =>
-      'RU resources go direct, bypassing the tunnel';
+      'RU resources go direct, outside the tunnel';
 
   @override
   String get presetBlockedProxyTitle => 'Blocked resources';
@@ -2361,7 +2362,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dnsDescCleanBrowsingFamily =>
-      'Strict family filter: blocks adult sites and bypass proxies, turns on safe search.';
+      'Strict family filter: blocks adult sites and proxy servers, turns on safe search.';
 
   @override
   String get dnsDescCleanBrowsingAdult =>
@@ -2388,7 +2389,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dnsDescUncensoredDns =>
-      'Denmark\'s oldest public DNS. No censorship, no query history.';
+      'Denmark\'s oldest public DNS. No filtering, no query history.';
 
   @override
   String get dnsDescDnsSb =>
@@ -3109,7 +3110,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose your country so local sites and banks go direct';
 
   @override
-  String get routingPackRknTitle => 'RKN unblock list — via VPN';
+  String get routingPackRknTitle => 'Resources unavailable directly — via VPN';
 
   @override
   String get routingPackRknDesc =>
@@ -3213,7 +3214,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingAppActionDefaultHint => 'Follows the selected mode';
 
   @override
-  String get routingAppActionDirectHint => 'Always bypass VPN';
+  String get routingAppActionDirectHint => 'Always direct, no VPN';
 
   @override
   String get routingAppActionProxyHint => 'Always via VPN (even local)';

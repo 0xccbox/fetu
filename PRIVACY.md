@@ -32,7 +32,7 @@ VPN-сервер видит IP-адрес, с которого вы подклю
 
 ## Связь с проектом
 
-По вопросам обработки или удаления данных напишите на [0xccbox@gmail.com](mailto:0xccbox@gmail.com). Издатель использует ваш email и содержание письма, чтобы ответить на обращение, и не ведёт архив переписки.
+По вопросам обработки или удаления данных откройте обращение в [Issues проекта](https://github.com/0xccbox/fetu/issues). Опишите запрос без ключей, ссылок подписок и персональных данных.
 
 Общие вопросы о Fetu можно задать в [обсуждениях проекта](https://github.com/0xccbox/fetu/discussions). Это публичная площадка. Не публикуйте там ключи, ссылки подписок или персональные данные.
 
@@ -68,6 +68,6 @@ The app is not intended for children under 13.
 
 ### Contact the project
 
-For questions about your data or to request deletion, email [0xccbox@gmail.com](mailto:0xccbox@gmail.com). The publisher uses your email address and the contents of your message to respond and does not keep an archive of correspondence.
+For questions about your data or to request deletion, open an issue in the [project Issues](https://github.com/0xccbox/fetu/issues). Keep keys, subscription links and personal data out of the request.
 
 You can ask general questions about Fetu in the [project discussions](https://github.com/0xccbox/fetu/discussions). This is a public forum. Do not post access credentials, subscription links, or personal information there.

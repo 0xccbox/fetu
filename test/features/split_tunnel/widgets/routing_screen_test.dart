@@ -174,7 +174,10 @@ void main() {
       // В умном режиме регионом управляет единый переключатель вверху,
       // поэтому второго списка геобаз нет.
       expect(find.text('ГОТОВЫЕ СПИСКИ · GITHUB'), findsNothing);
-      expect(find.text('Обход блокировок РКН — через VPN'), findsNothing);
+      expect(
+        find.text('Недоступные напрямую ресурсы — через VPN'),
+        findsNothing,
+      );
       expect(find.text('AI-сервисы — через VPN'), findsNothing);
       expect(find.text('Видео и соцсети — через VPN'), findsNothing);
 
@@ -182,7 +185,10 @@ void main() {
       await res.split.setRoutingMode(RoutingMode.selective);
       await tester.pumpAndSettle();
       expect(find.text('ГОТОВЫЕ СПИСКИ · GITHUB'), findsOneWidget);
-      expect(find.text('Обход блокировок РКН — через VPN'), findsOneWidget);
+      expect(
+        find.text('Недоступные напрямую ресурсы — через VPN'),
+        findsOneWidget,
+      );
       expect(find.textContaining('geosite-ru-blocked.srs'), findsOneWidget);
       expect(
         find.textContaining('runetfreedom/russia-v2ray-rules-dat'),
@@ -328,7 +334,10 @@ void main() {
       expect(find.text('Скачать все'), findsNothing);
       expect(find.text('Обновить все'), findsNothing);
       expect(find.text('ГОТОВЫЕ СПИСКИ · GITHUB'), findsOneWidget);
-      expect(find.text('Обход блокировок РКН — через VPN'), findsOneWidget);
+      expect(
+        find.text('Недоступные напрямую ресурсы — через VPN'),
+        findsOneWidget,
+      );
       expect(find.byIcon(Icons.download_rounded), findsWidgets);
 
       await tester.tap(find.byTooltip('Скачать').first);
