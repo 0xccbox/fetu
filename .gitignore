@@ -29,6 +29,8 @@ ios/Flutter/App.framework
 ios/Flutter/Flutter.framework
 ios/Flutter/Flutter.podspec
 *.xcworkspace
+!macos/Runner.xcworkspace/
+!ios/Runner.xcworkspace/
 *.pbxuser
 *.mode1v3
 *.mode2v3
