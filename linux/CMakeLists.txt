@@ -91,6 +91,12 @@ set_target_properties(${BINARY_NAME}
 )
 
 
+# flutter_secure_storage_linux bundles an older json.hpp that triggers
+# clang's -Wdeprecated-literal-operator warning, treated as an error by -Werror.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  add_compile_options(-Wno-deprecated-literal-operator)
+endif()
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
