@@ -1,0 +1,5 @@
+Fetu 1.5.3
+• Calmer interface: green only for protection and primary actions, focus shown as a clean outline
+• Timer, speed and traffic in the status card no longer jump as they update
+• Long provider message collapses to three lines with a "More" button
+• Subscription actions are grouped in a convenient "⋯" menu
