@@ -1,0 +1,3 @@
+Fetu 1.5.0
+• Добавлены сборки для Linux (x64) и macOS (Apple Silicon)
+• Kill Switch для Linux (nftables) и macOS (pf)

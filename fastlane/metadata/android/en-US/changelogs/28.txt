@@ -1,0 +1,3 @@
+Fetu 1.5.0
+• Added builds for Linux (x64) and macOS (Apple Silicon)
+• Kill Switch for Linux (nftables) and macOS (pf)

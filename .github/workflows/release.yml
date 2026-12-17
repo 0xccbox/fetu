@@ -17,7 +17,7 @@ permissions:
 env:
   # Версии, для которых владелец разрешил выпускать Windows-сборку без
   # подписи. Единый список для сборки и публикации, чтобы они не разошлись.
-  UNSIGNED_WINDOWS_TAGS: "v1.1.2 v1.1.3 v1.3.0 v1.4.0 v1.4.1 v1.4.2 v1.4.3 v1.4.4 v1.4.5"
+  UNSIGNED_WINDOWS_TAGS: "v1.1.2 v1.1.3 v1.3.0 v1.4.0 v1.4.1 v1.4.2 v1.4.3 v1.4.4 v1.4.5 v1.5.0"
 
 jobs:
   build_android:
@@ -630,10 +630,12 @@ jobs:
               "android-arm64.apk": f"Fetu-{tag}-android-arm64.apk",
               "windows-x64-setup.exe": f"Fetu-{tag}-windows-x64-setup.exe",
               "windows-x64.zip": f"Fetu-{tag}-windows-x64.zip",
+              "linux-x64.tar.gz": f"Fetu-{tag}-linux-x64.tar.gz",
+              "macos-arm64.zip": f"Fetu-{tag}-macos-arm64.zip",
           }
           base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}"
           pattern = re.compile(
-              r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/v[^/\s)\"']+/Fetu-v[^/\s)\"']+-(?P<kind>android-arm64\.apk|windows-x64-setup\.exe|windows-x64\.zip)"
+              r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/v[^/\s)\"']+/Fetu-v[^/\s)\"']+-(?P<kind>android-arm64\.apk|windows-x64-setup\.exe|windows-x64\.zip|linux-x64\.tar\.gz|macos-arm64\.zip)"
           )
 
           def replace(match):

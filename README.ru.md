@@ -5,12 +5,12 @@
 <br />
 
 **Откройте приложение → нажмите на сервер → вы под защитой.**<br />
-Бесплатный VPN-клиент с открытым кодом для Android, Android TV и Windows.
+Бесплатный VPN-клиент с открытым кодом для Android, Android TV, Windows, Linux и macOS.
 
 <br />
 
-[![Скачать для Android](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.4.5/Fetu-v1.4.5-android-arm64.apk)&nbsp;
-[![Скачать для Windows](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.4.5/Fetu-v1.4.5-windows-x64-setup.exe)
+[![Скачать для Android](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-android-arm64.apk)&nbsp;
+[![Скачать для Windows](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-windows-x64-setup.exe)
 
 [![Релиз](https://img.shields.io/github/v/release/0xccbox/fetu?label=%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D1%8F%D1%8F&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
 [![Загрузки](https://img.shields.io/github/downloads/0xccbox/fetu/total?label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8&color=0F766E)](https://github.com/0xccbox/fetu/releases)
@@ -28,19 +28,25 @@
 <table width="100%">
   <tr>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.5/Fetu-v1.4.5-android-arm64.apk"><img src="assets/brand/btn-android-ru.svg" width="100%" alt="Скачать Fetu для Android (APK)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-android-arm64.apk"><img src="assets/brand/btn-android-ru.svg" width="100%" alt="Скачать Fetu для Android (APK)" /></a>
     </td>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.5/Fetu-v1.4.5-windows-x64-setup.exe"><img src="assets/brand/btn-windows-ru.svg" width="100%" alt="Скачать Fetu для Windows (установщик)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-windows-x64-setup.exe"><img src="assets/brand/btn-windows-ru.svg" width="100%" alt="Скачать Fetu для Windows (установщик)" /></a>
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <a href="https://github.com/0xccbox/fetu/releases/download/v1.4.5/Fetu-v1.4.5-windows-x64.zip"><img src="assets/brand/btn-portable-ru.svg" width="100%" alt="Windows без установки — скачать portable ZIP" /></a>
+  <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-windows-x64.zip"><img src="assets/brand/btn-portable-ru.svg" width="100%" alt="Windows без установки — скачать portable ZIP" /></a>
 </p>
 
-> **Нажмите на кнопку — файл скачается сразу.** Android 7.0+ (телефон, планшет, Android TV) · Windows 10 / 11 (64-bit).
+<p align="center">
+  <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-linux-x64.tar.gz">Скачать для Linux (x64)</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-macos-arm64.zip">Скачать для macOS (Apple Silicon)</a>
+</p>
+
+> **Нажмите на кнопку — файл скачается сразу.** Android 7.0+ (телефон, планшет, Android TV) · Windows 10 / 11 (64-bit) · Linux x64 · macOS 10.15+ (Apple Silicon).
 
 <details>
 <summary><b>💡 Полезные советы и способы установки</b></summary>
