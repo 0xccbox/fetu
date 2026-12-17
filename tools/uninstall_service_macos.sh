@@ -14,5 +14,20 @@ if [ -x "$TARGET_DIR/fetu-service" ]; then
   "$TARGET_DIR/fetu-service" uninstall || true
 fi
 
+# Снимаем правила Kill Switch и убираем ссылку на anchor из /etc/pf.conf.
+/sbin/pfctl -a com.fetu.killswitch -f - < /dev/null >/dev/null 2>&1 || true
+PF_CONF="/etc/pf.conf"
+PF_ANCHOR_LINE='anchor "com.fetu.killswitch"'
+if [ -f "$PF_CONF" ] && grep -Fqx "$PF_ANCHOR_LINE" "$PF_CONF"; then
+  tmp_conf="$(mktemp)"
+  grep -Fvx "$PF_ANCHOR_LINE" "$PF_CONF" > "$tmp_conf" || true
+  cat "$tmp_conf" > "$PF_CONF"
+  rm -f "$tmp_conf"
+  if /sbin/pfctl -s info 2>/dev/null | grep -q "Status: Enabled"; then
+    /sbin/pfctl -f "$PF_CONF" || true
+  fi
+fi
+rm -f "$PF_CONF.fetu-backup"
+
 rm -rf "$TARGET_DIR" "$DATA_DIR/service.json" "$DATA_DIR/install.json"
 echo "Демон FetuVpnService удалён."

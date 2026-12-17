@@ -1,10 +1,12 @@
-//go:build !windows
+//go:build !windows && !linux && !darwin
 
 package main
 
 type noopKillSwitch struct{}
 
 func newPlatformKillSwitch() killSwitchManager { return &noopKillSwitch{} }
+
+func resetPlatformKillSwitch() error { return nil }
 
 func (k *noopKillSwitch) Supported() bool                { return false }
 func (k *noopKillSwitch) Arm(string, string, bool) error { return errKillSwitchUnsupported }

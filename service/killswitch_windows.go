@@ -39,6 +39,9 @@ func newPlatformKillSwitch() killSwitchManager {
 	return &wfpKillSwitch{}
 }
 
+// resetPlatformKillSwitch: у WFP динамическая сессия, чистить нечего.
+func resetPlatformKillSwitch() error { return nil }
+
 func (k *wfpKillSwitch) Supported() bool { return true }
 
 func (k *wfpKillSwitch) IsArmed() bool {

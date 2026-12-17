@@ -80,3 +80,28 @@ jobs:
           go vet -mod=readonly ./...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test -mod=readonly ./...
+
+  linux_service:
+    name: Verify Linux/macOS service build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: service
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: service/go.mod
+          cache: false
+
+      - name: Test Linux service and cross-build macOS
+        run: |
+          go vet -mod=readonly ./...
+          go test -mod=readonly ./...
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -mod=readonly ./...
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -mod=readonly ./...

@@ -41,6 +41,9 @@ func (p *program) Start(svc service.Service) error {
 		_ = logger.Error("Fetu service data directory is untrusted or unavailable")
 		return err
 	}
+	if err := resetPlatformKillSwitch(); err != nil {
+		_ = logger.Error("Stale kill switch rules could not be cleared")
+	}
 	// Чистим забытые временные файлы и устаревшие `.srs`-копии прошлого запуска.
 	sweepRuleSetStore()
 	user, err := readInstallUser(p.dir)

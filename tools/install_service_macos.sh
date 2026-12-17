@@ -37,6 +37,23 @@ install -d -m 755 -o root -g wheel "$TARGET_DIR" "$TARGET_DIR/core" "$DATA_DIR"
 install -m 755 -o root -g wheel "$SOURCE_DIR/fetu-service" "$TARGET_DIR/fetu-service"
 install -m 755 -o root -g wheel "$SOURCE_DIR/core/sing-box" "$TARGET_DIR/core/sing-box"
 
+# Разрешаем наш pf anchor в основном ruleset (идемпотентно, с резервной копией).
+PF_CONF="/etc/pf.conf"
+PF_ANCHOR_LINE='anchor "com.fetu.killswitch"'
+if [ -f "$PF_CONF" ] && ! grep -Fqx "$PF_ANCHOR_LINE" "$PF_CONF"; then
+  if [ ! -f "$PF_CONF.fetu-backup" ]; then
+    cp -p "$PF_CONF" "$PF_CONF.fetu-backup"
+  fi
+  printf '
+%s
+' "$PF_ANCHOR_LINE" >> "$PF_CONF"
+fi
+if /sbin/pfctl -s info 2>/dev/null | grep -q "Status: Enabled"; then
+  /sbin/pfctl -f "$PF_CONF" || true
+fi
+# Убираем устаревшие правила Kill Switch, оставшиеся после сбоя службы.
+/sbin/pfctl -a com.fetu.killswitch -f - < /dev/null >/dev/null 2>&1 || true
+
 if [ -n "$DESKTOP_USER" ] && [ "$DESKTOP_USER" != "root" ]; then
   "$TARGET_DIR/fetu-service" install "$DESKTOP_USER"
 else

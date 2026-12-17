@@ -56,6 +56,11 @@ install -d -m 755 -o root -g root "$TARGET_DIR" "$TARGET_DIR/core" "$DATA_DIR"
 install -m 755 -o root -g root "$SOURCE_DIR/fetu-service" "$TARGET_DIR/fetu-service"
 install -m 755 -o root -g root "$SOURCE_DIR/core/sing-box" "$TARGET_DIR/core/sing-box"
 
+# Убираем устаревшую таблицу Kill Switch, оставшуюся после сбоя службы.
+if command -v nft >/dev/null 2>&1; then
+  nft delete table inet fetu >/dev/null 2>&1 || true
+fi
+
 if [ -n "$DESKTOP_USER" ] && [ "$DESKTOP_USER" != "root" ]; then
   "$TARGET_DIR/fetu-service" install "$DESKTOP_USER"
 else
