@@ -236,7 +236,9 @@ func clashResetConnections(port int, secret string) bool {
 	return response.StatusCode >= 200 && response.StatusCode < 300
 }
 
-var clashVersionPattern = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+([-+][a-zA-Z0-9.+-]+)?$`)
+// sing-box-lx отдаёт версию с префиксом продукта ("sing-box 1.14.9-lx.56"),
+// поэтому принимаем и старый формат без префикса.
+var clashVersionPattern = regexp.MustCompile(`^(?:sing-box\s+)?v?[0-9]+\.[0-9]+\.[0-9]+([-+][a-zA-Z0-9.+-]+)?$`)
 
 func clashReady(port int, secret string) bool {
 	response, err := clashGet(port, secret, "/version")
