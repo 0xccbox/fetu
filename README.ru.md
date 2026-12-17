@@ -34,17 +34,15 @@
       <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-windows-x64-setup.exe"><img src="assets/brand/btn-windows-ru.svg" width="100%" alt="Скачать Fetu для Windows (установщик)" /></a>
     </td>
   </tr>
+  <tr>
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-macos-arm64.zip"><img src="assets/brand/btn-macos-ru.svg" width="100%" alt="Скачать Fetu для macOS (Apple Silicon)" /></a>
+    </td>
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-linux-x64.tar.gz"><img src="assets/brand/btn-linux-ru.svg" width="100%" alt="Скачать Fetu для Linux (x64)" /></a>
+    </td>
+  </tr>
 </table>
-
-<p align="center">
-  <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-windows-x64.zip"><img src="assets/brand/btn-portable-ru.svg" width="100%" alt="Windows без установки — скачать portable ZIP" /></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-linux-x64.tar.gz">Скачать для Linux (x64)</a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-macos-arm64.zip">Скачать для macOS (Apple Silicon)</a>
-</p>
 
 > **Нажмите на кнопку — файл скачается сразу.** Android 7.0+ (телефон, планшет, Android TV) · Windows 10 / 11 (64-bit) · Linux x64 · macOS 10.15+ (Apple Silicon).
 
@@ -54,7 +52,7 @@
 <br />
 
 - **Android спрашивает про «неизвестные приложения»?** Это нормально для установки не из Google Play. Разрешите браузеру или файловому менеджеру устанавливать приложения и откройте файл ещё раз.
-- **Windows без установки:** скачайте portable ZIP кнопкой выше, **распакуйте архив целиком** и запустите `fetu.exe`.
+- **Windows без установки:** скачайте portable ZIP на [странице релизов](https://github.com/0xccbox/fetu/releases/latest), **распакуйте архив целиком** и запустите `fetu.exe`.
 - **Автообновления на Android:** добавьте приложение в **[Obtainium](https://github.com/ImranR98/Obtainium)** (`https://github.com/0xccbox/fetu`) или **[Komi Store](https://github.com/komi-store/komi-store)** (поиск `0xccbox/fetu`).
 - **Проверка подлинности:** в каждом релизе рядом с файлами лежит контрольная сумма `.sha256`. Android-сборки подписаны постоянным ключом — SHA-256 сертификата:<br />
   `50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38`
@@ -168,9 +166,11 @@
 
 **✅ Уже доступно**<br />
 📱 Android 7.0+ · 📺 Android TV (Google TV)<br />
-💻 Windows 10 / 11 (x64) — установщик и portable-версия
+💻 Windows 10 / 11 (x64) — установщик и portable-версия<br />
+🐧 Linux x64 (Mint / Ubuntu, GTK 3)<br />
+🍎 macOS 10.15+ (Apple Silicon) — сборка без подписи
 
-**🚧 В разработке** — 🐧 Linux · 🍎 macOS · iOS
+**🚧 В разработке** — iOS
 
 <br />
 

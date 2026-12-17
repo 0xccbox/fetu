@@ -34,17 +34,15 @@ Free, open-source VPN client for Android, Android TV, Windows, Linux & macOS.
       <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-windows-x64-setup.exe"><img src="assets/brand/btn-windows-en.svg" width="100%" alt="Download Fetu for Windows (installer)" /></a>
     </td>
   </tr>
+  <tr>
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-macos-arm64.zip"><img src="assets/brand/btn-macos-en.svg" width="100%" alt="Download Fetu for macOS (Apple Silicon)" /></a>
+    </td>
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-linux-x64.tar.gz"><img src="assets/brand/btn-linux-en.svg" width="100%" alt="Download Fetu for Linux (x64)" /></a>
+    </td>
+  </tr>
 </table>
-
-<p align="center">
-  <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-windows-x64.zip"><img src="assets/brand/btn-portable-en.svg" width="100%" alt="Windows without installation — download portable ZIP" /></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-linux-x64.tar.gz">Download for Linux (x64)</a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.0/Fetu-v1.5.0-macos-arm64.zip">Download for macOS (Apple Silicon)</a>
-</p>
 
 > **Click a button and the download starts right away.** Android 7.0+ (phone, tablet, Android TV) · Windows 10 / 11 (64-bit) · Linux x64 · macOS 10.15+ (Apple Silicon).
 
@@ -54,7 +52,7 @@ Free, open-source VPN client for Android, Android TV, Windows, Linux & macOS.
 <br />
 
 - **Android asks about "unknown apps"?** This is normal for apps installed outside Google Play. Allow your browser or file manager to install apps, then open the file again.
-- **Windows without installation:** download the portable ZIP above, **extract the whole archive**, then run `fetu.exe`.
+- **Windows without installation:** download the portable ZIP from the [releases page](https://github.com/0xccbox/fetu/releases/latest), **extract the whole archive**, then run `fetu.exe`.
 - **Auto-updates on Android:** add the app to **[Obtainium](https://github.com/ImranR98/Obtainium)** (`https://github.com/0xccbox/fetu`) or **[Komi Store](https://github.com/komi-store/komi-store)** (search `0xccbox/fetu`).
 - **Check the file is genuine:** every release asset has a matching `.sha256` checksum. Android builds are signed with a permanent key — certificate SHA-256:<br />
   `50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38`
@@ -168,9 +166,11 @@ Core — **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**
 
 **✅ Available now**<br />
 📱 Android 7.0+ · 📺 Android TV (Google TV)<br />
-💻 Windows 10 / 11 (x64) — installer and portable version
+💻 Windows 10 / 11 (x64) — installer and portable version<br />
+🐧 Linux x64 (Mint / Ubuntu, GTK 3)<br />
+🍎 macOS 10.15+ (Apple Silicon) — unsigned build
 
-**🚧 In development** — 🐧 Linux · 🍎 macOS · iOS
+**🚧 In development** — iOS
 
 <br />
 
