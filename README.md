@@ -1,69 +1,273 @@
 <div align="center">
 
-# Fetu
+<img src="assets/brand/readme-banner.svg" alt="Fetu — calm VPN client for Android, Android TV and Windows" width="100%" />
 
-Open-source client for sing-box subscriptions: Android, Android TV, Windows, Linux and macOS.
+<br />
 
-**English** · [Русский](README.ru.md) · [Providers API](PROVIDERS_API.md) · [Remnawave](PROVIDERS_REMNAWAVE.md)
+**Open the app → tap a server → you're protected.**<br />
+Free, open-source VPN client for Android, Android TV, Windows, Linux & macOS.
 
+<br />
+
+[![Download for Android](https://img.shields.io/badge/Download-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-android-arm64.apk)&nbsp;
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-windows-x64-setup.exe)
+
+[![Release](https://img.shields.io/github/v/release/0xccbox/fetu?label=latest&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/0xccbox/fetu/total?color=0F766E)](https://github.com/0xccbox/fetu/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/0xccbox/fetu/quality_check.yml?branch=main&label=CI)](https://github.com/0xccbox/fetu/actions/workflows/quality_check.yml)
-[![Release](https://img.shields.io/github/v/release/0xccbox/fetu?label=release&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
 [![License](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
+
+**English** · [Русский](README.ru.md) · [Website](https://0xccbox.github.io/fetu/) · [Support](#support) · [Providers API](PROVIDERS_API.md)
 
 </div>
 
-## What this is
+<br />
 
-Fetu is a client application. It does not provide servers, subscriptions or payments: access and billing are handled by your VPN provider. The app connects to the subscription link or configuration you already have from your provider and runs it on top of **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**.
+## 📥 Download
 
-The project is a technical client with an open codebase (GPLv3). Issues and questions: [Discussions](https://github.com/0xccbox/fetu/discussions) and [Issues](https://github.com/0xccbox/fetu/issues). Please keep subscription URLs and keys private.
+<table width="100%">
+  <tr>
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-android-arm64.apk"><img src="assets/brand/btn-android-en.svg" width="100%" alt="Download Fetu for Android (APK)" /></a>
+    </td>
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-windows-x64-setup.exe"><img src="assets/brand/btn-windows-en.svg" width="100%" alt="Download Fetu for Windows (installer)" /></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-macos-arm64.zip"><img src="assets/brand/btn-macos-en.svg" width="100%" alt="Download Fetu for macOS (Apple Silicon)" /></a>
+    </td>
+    <td width="50%" align="center" valign="middle">
+      <a href="https://github.com/0xccbox/fetu/releases/download/v1.5.2/Fetu-v1.5.2-linux-x64.tar.gz"><img src="assets/brand/btn-linux-en.svg" width="100%" alt="Download Fetu for Linux (x64)" /></a>
+    </td>
+  </tr>
+</table>
 
-## Installation
+> **Click a button and the download starts right away.** Android 7.0+ (phone, tablet, Android TV) · Windows 10 / 11 (64-bit) · Linux x64 · macOS 10.15+ (Apple Silicon).
 
-Builds are published on the [Releases](https://github.com/0xccbox/fetu/releases/latest) page.
+<details>
+<summary><b>💡 Tips & other ways to install</b></summary>
 
-| Platform | Requirements |
-| --- | --- |
-| Android | 7.0+ (phone, tablet, Android TV), ARM64 |
-| Windows | 10 / 11 (x64), installer or portable ZIP |
-| Linux | x64 (Mint / Ubuntu, GTK 3) |
-| macOS | 10.15+ (Apple Silicon), unsigned build |
+<br />
 
-Notes:
-
-- Installation from an APK requires allowing installation from unknown sources — normal for builds distributed outside a store.
-- The Windows portable ZIP must be extracted in full before running `fetu.exe`.
-- Android auto-updates can be managed with [Obtainium](https://github.com/ImranR98/Obtainium) (`https://github.com/0xccbox/fetu`) or [Komi Store](https://github.com/komi-store/komi-store).
-- Every release asset ships with a matching `.sha256` checksum. Android builds are signed with a permanent key, certificate SHA-256:
+- **Android asks about "unknown apps"?** This is normal for apps installed outside Google Play. Allow your browser or file manager to install apps, then open the file again.
+- **Windows without installation:** download the portable ZIP from the [releases page](https://github.com/0xccbox/fetu/releases/latest), **extract the whole archive**, then run `fetu.exe`.
+- **Auto-updates on Android:** add the app to **[Obtainium](https://github.com/ImranR98/Obtainium)** (`https://github.com/0xccbox/fetu`) or **[Komi Store](https://github.com/komi-store/komi-store)** (search `0xccbox/fetu`).
+- **Check the file is genuine:** every release asset has a matching `.sha256` checksum. Android builds are signed with a permanent key — certificate SHA-256:<br />
   `50:51:39:D7:22:64:F7:E4:30:94:6E:6E:BF:60:49:24:BD:39:10:C8:9C:36:07:44:80:EF:07:21:30:2E:AD:38`
+- **All versions and checksums:** in **[Releases](https://github.com/0xccbox/fetu/releases/latest)**.
 
-## Features
+</details>
 
-Technical overview; a full description lives in [PROVIDERS_API.md](PROVIDERS_API.md).
+<br />
 
-- Subscription formats: URI lists, `sing-box` JSON, `Xray` JSON, `Clash/Mihomo` YAML, Base64; channels of one server are grouped automatically.
-- Protocols: VLESS Reality, VMess, Shadowsocks, Hysteria 2, TUIC, AmneziaWG, AnyTLS, NaiveProxy, ShadowTLS, WireGuard, XHTTP, Vision, TLS Fragment.
-- Server selection by measured delay and channel quality; failover between protocols of one server without dropping the session.
-- Kill Switch, WebRTC/STUN blocking, encrypted DNS (DoH / DoT / DoQ), split tunneling and routing rules.
-- Provider branding and announcements via Fetu Subscription JSON v2; QR transfer to Android TV.
-- Interface languages: RU / EN; dark and light themes.
-- Platform status: Android, Android TV, Windows, Linux and macOS are available; iOS is in development.
+## Support
 
-## For providers and developers
+<table width="100%">
+  <tr>
+    <td width="50%" valign="top">
+      <b>💬 Ask a question</b><br />
+      <a href="https://github.com/0xccbox/fetu/discussions">Fetu Discussions</a> — installing, connecting and settings.
+    </td>
+    <td width="50%" valign="top">
+      <b>🐞 Report a bug</b><br />
+      <a href="https://github.com/0xccbox/fetu/issues/new/choose">Issues</a> — Fetu version, device and steps. Keep subscription URLs and keys private.
+    </td>
+  </tr>
+</table>
 
-Fetu works out of the box with subscriptions from 3x-UI, S-UI and Marzban, and has an extended contract — **[Fetu Subscription JSON v2](PROVIDERS_API.md)**: dashboard tiles, announcements, branding, smart-selection hints, failover cascades and signed `.srs` rule packs.
+For payments or access to VPN servers, contact your VPN provider.
 
-- **[Providers API](PROVIDERS_API.md)** — full specification.
-- **[Remnawave: one-command setup](PROVIDERS_REMNAWAVE.md)** — adds the Fetu card and rule to a Remnawave 3.x panel:
+<br />
+
+## 👀 What it looks like
+
+<table width="100%">
+  <tr>
+    <td width="290" valign="top" align="center">
+      <img src="assets/screenshots/first-launch.png" width="240" alt="Fetu home screen before adding a subscription" /><br />
+      <sub>Home screen before adding a subscription</sub>
+    </td>
+    <td valign="top">
+      <b>🟢 Protection status</b><br />
+      Protection state, timer, speed and traffic at a glance.<br /><br />
+      <b>🔗 Provider buttons</b><br />
+      Website, bot and support — one tap away. Service announcements are shown right on the home screen.<br /><br />
+      <b>🎯 Smart server selection</b><br />
+      Picks the best server for your current network — Wi-Fi or mobile.<br /><br />
+      <b>🌍 Server list</b><br />
+      Tap to connect. Each server shows its protocol: Auto, Hysteria 2, AnyTLS…<br /><br />
+      <b>🎨 Service branding</b><br />
+      Your provider's name, links and announcements — like a branded app.
+    </td>
+  </tr>
+</table>
+
+<br />
+
+## 🧭 Why Fetu
+
+<table width="100%">
+  <tr>
+    <td width="50%" valign="top">
+      <h4>🔁 Switch without dropping</h4>
+      One server, several protocols. If a channel stops working, Fetu moves to a working one on the fly and keeps your session alive.
+    </td>
+    <td width="50%" valign="top">
+      <h4>🎯 Smart server choice</h4>
+      Checks real latency and channel quality — not just ping — and picks the best server for your network.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>🛡️ Leak protection</h4>
+      <b>Kill Switch</b>, WebRTC/STUN blocking and encrypted DNS (DoH / DoT / DoQ).
+    </td>
+    <td width="50%" valign="top">
+      <h4>🏷️ Your service, your brand</h4>
+      Your name, website and support buttons, announcements and logo — right inside the app.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>🧘 Calm interface</h4>
+      One clear interface for everyone: plain-language protection, routing and split tunneling. Dark and light themes, RU / EN.
+    </td>
+    <td width="50%" valign="top">
+      <h4>📺 Android TV and QR transfer</h4>
+      A full TV interface and quick subscription transfer from your phone by QR code.
+    </td>
+  </tr>
+</table>
+
+<br />
+
+## 🧩 Protocols
+
+Core — **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**. Fetu accepts any mix of protocols from your provider.
+
+<p align="center">
+  <code>VLESS Reality</code>&nbsp; <code>VMess</code>&nbsp; <code>Shadowsocks</code>&nbsp; <code>Hysteria 2</code>&nbsp; <code>TUIC</code>&nbsp; <code>AmneziaWG</code><br />
+  <code>AnyTLS</code>&nbsp; <code>NaiveProxy</code>&nbsp; <code>ShadowTLS</code>&nbsp; <code>WireGuard</code>&nbsp; <code>XHTTP</code>&nbsp; <code>Vision</code>&nbsp; <code>TLS Fragment</code>
+</p>
+
+<br />
+
+## 🖥️ Platforms
+
+**✅ Available now**<br />
+📱 Android 7.0+ · 📺 Android TV (Google TV)<br />
+💻 Windows 10 / 11 (x64) — installer and portable version<br />
+🐧 Linux x64 (Mint / Ubuntu, GTK 3)<br />
+🍎 macOS 10.15+ (Apple Silicon) — unsigned build
+
+**🚧 In development** — iOS
+
+<br />
+
+## 🏢 For VPN providers & developers
+
+Fetu works out of the box with panel subscriptions (URI lists, `sing-box` JSON, `Xray` JSON, `Clash/Mihomo` YAML, Base64 — automatically grouping a server's channels under one row) and unlocks server-driven features through **[Fetu Subscription JSON v2](PROVIDERS_API.md)**:
+
+<p align="center">
+  <img src="assets/brand/providers-preview-en.svg" width="100%" alt="Example of service branding in Fetu: name, buttons, announcements and styling" />
+</p>
+
+- 🆓 **Free client for your service** — your server lists, rules and branding, no app to build or maintain.
+- 🎯 **Smart-selection hints** — `smart_selection`, `network_hints`, `health_check_urls` blended with on-device real-delay probes.
+- 🔁 **Failover & cascades** — UDP → TCP stealth fallback, live zero-drop reload, backup relays.
+- 📦 **Safe rule packs** — binary `.srs` with `ETag` + `SHA-256` checks, mirrors, RAM caps and last-known-good fallback.
+- 🏷️ **White-label** — service name, support links, plan, remaining traffic and announcements inside the app.
+
+→ **[Read the Providers API](PROVIDERS_API.md)** · **[Remnawave: one-command setup](PROVIDERS_REMNAWAVE.md)** · **[Discuss an integration](https://github.com/0xccbox/fetu/discussions)**
+
+<br />
+
+## 🚀 Remnawave: connect Fetu with one command
+
+> **Who it is for:** owners of a **Remnawave 3.x** panel — standard installs, manual setups and auto-installers like eGames are all supported: the script finds the panel itself.
+>
+> **Why:** users install Fetu in one tap from your subscription page, while the app shows your service name, buttons and announcement. Free, with no app to build.
+
+### 👀 What users will see
+
+```text
+Your subscription page in a browser
+   └─ The «Fetu» card — first in the list:
+        ├─ «Download Fetu» — installs the app
+        └─ «Open in Fetu» — adds the subscription in one tap
+
+The Fetu app after adding the subscription
+   ├─ Service name — yours, e.g. «My VPN»
+   ├─ Servers: Germany · Auto (one server's channels grouped together)
+   ├─ Buttons: «Website / Bot» and «Support»
+   └─ Your announcement with a «Learn more» button
+```
+
+### ⚡ Three steps — about two minutes
+
+1. **Open your server's SSH console** where Remnawave is installed. It is the same console you used to install the panel (or the one your installer such as eGames showed you).
+2. **Paste one command** and press Enter:
+
+   ```bash
+   bash <(curl -fsSL \
+     https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh)
+   ```
+
+3. **Enter the panel administrator login and password** — the same you use to sign in to Remnawave. The script checks everything and configures it. If it asks for a service name, website or bot, support link or announcement — answer or just press Enter to skip.
+
+Running it again is safe: the script does not create duplicates and does not overwrite what you have already configured.
+
+### 🤖 What the script does for you
+
+- 🔎 **Finds your Remnawave installation** — standard, manual, eGames, with custom container names and ports.
+- ⚙️ **Adds Fetu support** — a «Fetu» card on the subscription page (Android, Android TV, Windows) and a rule that gives the app the full server config. Other clients keep working as before.
+- 🏷️ **Fills in your branding** — service name, website or Telegram bot, support link, announcement, update interval and logo. Anything already set in the panel stays as is; the rest is asked in simple questions.
+- 💾 **Saves a backup** of the previous settings to `/root/fetu-remnawave-backup-<date>.json`.
+- ✅ **Verifies the result** — restarts only the subscription page (VPN sessions stay up) and checks HTTPS on your subscription domain.
+
+### 🛡️ Why it is safe
+
+<table width="100%">
+  <tr>
+    <td width="250" valign="top"><b>📖 Open source</b></td>
+    <td valign="top">The script lives in this repo: <a href="tools/remnawave/setup_fetu.sh"><code>tools/remnawave/setup_fetu.sh</code></a>. Read it or show it to a friend/AI before running.</td>
+  </tr>
+  <tr>
+    <td width="250" valign="top"><b>🎯 Only its own changes</b></td>
+    <td valign="top">Adds the «Fetu» card, the rule for the app and your branding. Your servers, nodes, users, other apps and any Fetu card on iOS/macOS/Linux stay untouched.</td>
+  </tr>
+  <tr>
+    <td width="250" valign="top"><b>🔍 Check beforehand</b></td>
+    <td valign="top">Add <code>--dry-run</code> at the end of the command — the script prints the plan and saves nothing.</td>
+  </tr>
+  <tr>
+    <td width="250" valign="top"><b>↩️ Backup and rollback</b></td>
+    <td valign="top">Saves a backup of the previous settings before any changes. The command with <code>--remove</code> deletes the Fetu rule and card; your branding stays.</td>
+  </tr>
+  <tr>
+    <td width="250" valign="top"><b>⏱️ No downtime</b></td>
+    <td valign="top">Only the subscription page restarts — a few seconds. The panel, nodes and active VPN connections are not restarted.</td>
+  </tr>
+  <tr>
+    <td width="250" valign="top"><b>🔐 Password is not stored</b></td>
+    <td valign="top">It is used once to sign in to your own panel on your own server.</td>
+  </tr>
+</table>
+
+**Undo if you change your mind:**
 
 ```bash
 bash <(curl -fsSL \
-  https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh)
+  https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh) --remove
 ```
 
-Supports `--dry-run` (print the plan, change nothing) and `--remove` (roll back). The script saves a backup of the previous settings to `/root/fetu-remnawave-backup-<date>.json`.
+📖 **Full step-by-step guide, including the manual way:** [PROVIDERS_REMNAWAVE.md](PROVIDERS_REMNAWAVE.md) · **Another panel?** 3x-UI, S-UI and Marzban work with Fetu out of the box — see [PROVIDERS_API.md](PROVIDERS_API.md).
 
-## Build from source
+<br />
+
+## 🛠️ Build from source
 
 ```bash
 git clone https://github.com/0xccbox/fetu.git
@@ -75,16 +279,20 @@ flutter analyze
 flutter test
 ```
 
-Docs: [Providers API](PROVIDERS_API.md) · [Remnawave](PROVIDERS_REMNAWAVE.md) · [Security](SECURITY.md) · [Terms](TERMS.md) · [Privacy](PRIVACY.md).
+📚 **Docs:** [Providers API](PROVIDERS_API.md) · [Remnawave](PROVIDERS_REMNAWAVE.md) · [Security](SECURITY.md)
 
-## Forks and contributions
+## 🤝 Forks and contributions
 
 A fork is your own version of the project. When you distribute it, [GPLv3](LICENSE#L208) requires you to keep copyright and license notices and to mark your changes and their date. If you publish an installer or app package, provide the corresponding source code as described in [GPLv3 section 6](LICENSE#L245). Third-party components have their own terms, including [sing-box-lx](https://github.com/Leadaxe/sing-box-lx/blob/v1.14.9-lx.56/LICENSE).
 
-For an independent build, please use your own name and logo and credit its origin with wording such as “based on Fetu”. Pull requests are welcome.
+For an independent release, please use your own name and logo and credit its origin with wording such as “based on Fetu”. To share an improvement with all Fetu users, open a [pull request](https://github.com/0xccbox/fetu/pulls).
+
+<br />
 
 <div align="center">
 
-Licensed under GPLv3 · see [LICENSE](LICENSE)
+**[⬇️ Download](https://github.com/0xccbox/fetu/releases/latest)** · **[🌐 Website](https://0xccbox.github.io/fetu/)** · **[🐞 Report a bug](https://github.com/0xccbox/fetu/issues/new/choose)**
+
+<sub>Licensed under GPLv3 · see [LICENSE](LICENSE) · [Terms of Use](TERMS.md) · [Privacy](PRIVACY.md)</sub>
 
 </div>

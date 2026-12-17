@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96" fill="none" role="img" aria-label="Скачать для Windows">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="420" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#121926"/>
+      <stop offset="100%" stop-color="#0B0E14"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="417" height="93" rx="20" fill="url(#bg)" stroke="#243044" stroke-width="1.5"/>
+  <rect x="18" y="14" width="68" height="68" rx="18" fill="#60A5FA" fill-opacity="0.14" stroke="#60A5FA" stroke-opacity="0.45" stroke-width="1.2"/>
+  <g transform="translate(52 48) scale(1.0)">
+    <rect x="-17" y="-17" width="15" height="15" rx="2.6" fill="#60A5FA"/>
+    <rect x="2" y="-17" width="15" height="15" rx="2.6" fill="#60A5FA"/>
+    <rect x="-17" y="2" width="15" height="15" rx="2.6" fill="#60A5FA"/>
+    <rect x="2" y="2" width="15" height="15" rx="2.6" fill="#60A5FA"/>
+  </g>
+  <text x="104" y="43" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="700" fill="#F8FAFC">Скачать для Windows</text>
+  <text x="104" y="68" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#94A3B8">Установщик · Windows 10 / 11 (64-bit)</text>
+  <g transform="translate(378 48)">
+    <circle r="18" fill="#60A5FA" fill-opacity="0.12" stroke="#60A5FA" stroke-opacity="0.4" stroke-width="1.2"/>
+    <path d="M0 -8 V 7 M-6 1 L0 7 L6 1 M-7 11 H7" stroke="#60A5FA" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

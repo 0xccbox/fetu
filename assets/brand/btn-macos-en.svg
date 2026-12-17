@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96" fill="none" role="img" aria-label="Download for macOS">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="420" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#121926"/>
+      <stop offset="100%" stop-color="#0B0E14"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="417" height="93" rx="20" fill="url(#bg)" stroke="#243044" stroke-width="1.5"/>
+  <rect x="18" y="14" width="68" height="68" rx="18" fill="#C7D2FE" fill-opacity="0.14" stroke="#C7D2FE" stroke-opacity="0.45" stroke-width="1.2"/>
+  <g transform="translate(52 48) scale(1.5) translate(-12 -12)">
+    <path d="M16.365 12.79c-.016-2.31 1.886-3.418 1.971-3.472-1.073-1.57-2.744-1.786-3.34-1.81-1.42-.146-2.77.836-3.49.836-.72 0-1.83-.816-3.01-.794-1.55.023-2.98.9-3.78 2.288-1.61 2.796-.412 6.936 1.158 9.204.77 1.11 1.686 2.356 2.89 2.312 1.16-.047 1.6-.75 3.01-.75s1.8.75 3.03.726c1.25-.02 2.04-1.136 2.8-2.25.88-1.29 1.24-2.54 1.26-2.605-.03-.013-2.42-.93-2.5-3.69zM13.96 5.78c.64-.78 1.07-1.86.95-2.94-.92.037-2.04.61-2.70 1.39-.59.68-1.11 1.79-.97 2.85 1.03.08 2.08-.52 2.72-1.30z" fill="#C7D2FE"/>
+  </g>
+  <text x="104" y="43" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="700" fill="#F8FAFC">Download for macOS</text>
+  <text x="104" y="68" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#94A3B8">ZIP · Apple Silicon · macOS 10.15+</text>
+  <g transform="translate(378 48)">
+    <circle r="18" fill="#C7D2FE" fill-opacity="0.12" stroke="#C7D2FE" stroke-opacity="0.4" stroke-width="1.2"/>
+    <path d="M0 -8 V 7 M-6 1 L0 7 L6 1 M-7 11 H7" stroke="#C7D2FE" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
