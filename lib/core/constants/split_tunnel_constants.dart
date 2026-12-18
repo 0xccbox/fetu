@@ -42,6 +42,15 @@ class SplitTunnelConstants {
   /// Максимальная длина паттерна правила.
   static const int maxPatternLength = 256;
 
+  /// Максимальная длина имени процесса компьютера (`steam.exe`).
+  static const int maxProcessNameLength = 128;
+
+  /// Максимальная длина маски папки программы (`process_path_regex`).
+  static const int maxPathRegexLength = 1024;
+
+  /// Максимум имён процессов в одном правиле программы компьютера.
+  static const int maxProcessNamesPerApp = 12;
+
   /// Максимум пользовательских `.srs`-списков по URL.
   static const int maxCustomRuleSets = 20;
 

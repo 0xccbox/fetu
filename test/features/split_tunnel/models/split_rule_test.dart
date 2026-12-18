@@ -69,6 +69,27 @@ void main() {
       expect(restored.action, RuleAction.proxy, reason: 'safe default');
       expect(restored.enabled, isTrue);
       expect(restored.builtin, isFalse);
+      expect(restored.pathRegex, isNull);
+    });
+
+    test('pathRegex сохраняется в JSON и очищается через copyWith', () {
+      const processRule = SplitRule(
+        id: 'user:process:steam.exe',
+        type: RuleType.process,
+        pattern: 'steam.exe, steamwebhelper.exe',
+        action: RuleAction.direct,
+        pathRegex: r'(?i)^C:\\Steam\\',
+      );
+
+      final restored = SplitRule.fromJson(processRule.toJson());
+      expect(restored, processRule);
+      expect(restored.pathRegex, r'(?i)^C:\\Steam\\');
+      expect(restored.toJson()['type'], 'process_name');
+      expect(restored.toJson()['path_regex'], r'(?i)^C:\\Steam\\');
+
+      final cleared = processRule.copyWith(clearPathRegex: true);
+      expect(cleared.pathRegex, isNull);
+      expect(cleared.toJson().containsKey('path_regex'), isFalse);
     });
   });
 
@@ -95,6 +116,7 @@ void main() {
       expect(RuleType.ipCidr.singBoxKey, 'ip_cidr');
       expect(RuleType.geoip.singBoxKey, 'geoip');
       expect(RuleType.app.singBoxKey, 'package_name');
+      expect(RuleType.process.singBoxKey, 'process_name');
     });
 
     test('fromName должен восстанавливать тип по singBoxKey', () {

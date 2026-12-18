@@ -162,14 +162,23 @@ class SplitTunnelController extends ChangeNotifier {
   List<SplitRule> get userRules =>
       List.unmodifiable(_rules.where((rule) => !rule.builtin));
 
-  /// Личные правила сайтов и IP-подсетей (без правил приложений [RuleType.app]).
+  /// Личные правила сайтов и IP-подсетей (без правил приложений и программ).
   List<SplitRule> get siteRules => List.unmodifiable(
-        _rules.where((rule) => !rule.builtin && rule.type != RuleType.app),
+        _rules.where(
+          (rule) =>
+              !rule.builtin &&
+              rule.type != RuleType.app &&
+              rule.type != RuleType.process,
+        ),
       );
 
+  /// Личные правила приложений Android и программ компьютера.
   List<SplitRule> get appRules => List.unmodifiable(
         _rules.where(
-          (rule) => !rule.builtin && rule.enabled && rule.type == RuleType.app,
+          (rule) =>
+              !rule.builtin &&
+              rule.enabled &&
+              (rule.type == RuleType.app || rule.type == RuleType.process),
         ),
       );
 
@@ -183,6 +192,30 @@ class SplitTunnelController extends ChangeNotifier {
       }
     }
     return null;
+  }
+
+  /// Правило программы компьютера, покрывающее любой из [processNames].
+  SplitRule? desktopAppRuleFor(Iterable<String> processNames) {
+    final wanted = {
+      for (final name in processNames) name.trim().toLowerCase(),
+    }..remove('');
+    if (wanted.isEmpty) return null;
+    for (final rule in _rules) {
+      if (rule.builtin || rule.type != RuleType.process) continue;
+      final keys = {
+        for (final name in SplitRule.splitProcessNames(rule.pattern))
+          name.toLowerCase(),
+      };
+      if (keys.any(wanted.contains)) return rule;
+    }
+    return null;
+  }
+
+  /// Выбранное действие для программы компьютера по её процессам.
+  RuleAction? actionForDesktopApp(Iterable<String> processNames) {
+    final rule = desktopAppRuleFor(processNames);
+    if (rule == null || !rule.enabled) return null;
+    return rule.action;
   }
 
   bool get hasRules => _rules.isNotEmpty;

@@ -63,8 +63,7 @@ class RuleEngine {
       throw const SplitRuleLimitException(SplitTunnelConstants.maxInlineRules);
     }
     return [
-      for (final rule in active)
-        if (_ruleToJson(rule) case final json?) json,
+      for (final rule in active) ..._rulesToJson(rule),
     ];
   }
 
@@ -81,34 +80,53 @@ class RuleEngine {
     return buildRouteRules(capped);
   }
 
-  static Map<String, dynamic>? _ruleToJson(SplitRule rule) {
-    final values = rule.type.isMultiValue
-        ? [
-            for (final v in SplitRule.splitPattern(rule.pattern))
-              _normalizeMultiValue(rule.type, v),
-          ]
-        : [_patternValue(rule)];
+  /// Транслирует одно логическое правило в один или два route rule.
+  ///
+  /// Правило программы на компьютере с маской папки даёт два правила:
+  /// по именам процессов и по пути исполняемого файла (`process_path_regex`).
+  static List<Map<String, dynamic>> _rulesToJson(SplitRule rule) {
+    final isProcess = rule.type == RuleType.process;
+    final values = isProcess
+        ? SplitRule.splitProcessNames(rule.pattern)
+        : rule.type.isMultiValue
+            ? [
+                for (final v in SplitRule.splitPattern(rule.pattern))
+                  _normalizeMultiValue(rule.type, v),
+              ]
+            : [_patternValue(rule)];
     final isLegacyGeoIp = rule.type == RuleType.geoip;
     // Географические страны поддерживаются только отдельными rule_set.
-    if (isLegacyGeoIp && !values.contains('private')) return null;
-    return {
-      if (isLegacyGeoIp)
-        'ip_is_private': true
-      else
-        rule.type.singBoxKey: values,
-      if (rule.action == RuleAction.block)
-        'action': 'reject'
-      else
-        'outbound': rule.action.outboundTag,
-    };
+    if (isLegacyGeoIp && !values.contains('private')) return const [];
+    final action = rule.action == RuleAction.block
+        ? const {'action': 'reject'}
+        : {'outbound': rule.action.outboundTag};
+    final result = <Map<String, dynamic>>[
+      {
+        if (isLegacyGeoIp)
+          'ip_is_private': true
+        else
+          rule.type.singBoxKey: values,
+        ...action,
+      },
+    ];
+    final pathRegex = rule.pathRegex?.trim() ?? '';
+    if (isProcess && pathRegex.isNotEmpty) {
+      result.add({
+        'process_path_regex': [pathRegex],
+        ...action,
+      });
+    }
+    return result;
   }
 
   /// Нормализация многозначного значения.
   ///
-  /// Имена Android-пакетов регистрозависимы — не приводятся к нижнему
-  /// регистру (Java-конвенция); GeoIP-коды, наоборот, всегда нижние.
+  /// Имена Android-пакетов и процессов компьютера регистрозависимы —
+  /// не приводятся к нижнему регистру; GeoIP-коды, наоборот, всегда нижние.
   static String _normalizeMultiValue(RuleType type, String value) =>
-      type == RuleType.app ? value.trim() : value.trim().toLowerCase();
+      type == RuleType.app || type == RuleType.process
+          ? value.trim()
+          : value.trim().toLowerCase();
 
   /// Значение паттерна для однозначных типов.
   ///

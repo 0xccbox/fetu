@@ -25,7 +25,11 @@ enum RuleType {
   geoip('geoip', isMultiValue: true),
 
   /// Android-пакет приложения (`com.example.app`); список через запятую.
-  app('package_name', isMultiValue: true);
+  app('package_name', isMultiValue: true),
+
+  /// Программа на компьютере (Windows/Linux/macOS): имена процессов
+  /// (`steam.exe`, `steamwebhelper.exe`) через запятую.
+  process('process_name', isMultiValue: true);
 
   const RuleType(this.singBoxKey, {this.isMultiValue = false});
 
@@ -54,6 +58,7 @@ enum RuleType {
         'ip_cidr' => RuleType.ipCidr,
         'geoip' => RuleType.geoip,
         'package_name' => RuleType.app,
+        'process_name' => RuleType.process,
         _ => RuleType.domainSuffix,
       };
 }

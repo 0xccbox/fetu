@@ -21,6 +21,7 @@ class SplitRule {
     required this.action,
     this.enabled = true,
     this.builtin = false,
+    this.pathRegex,
   });
 
   /// Уникальный идентификатор правила.
@@ -48,6 +49,16 @@ class SplitRule {
       .where((value) => value.isNotEmpty)
       .toList(growable: false);
 
+  /// Разбивает список имён процессов: разделитель только запятая.
+  ///
+  /// Имена файлов могут содержать пробелы (`My Game.exe`), поэтому общий
+  /// [splitPattern] для них не подходит.
+  static List<String> splitProcessNames(String pattern) => pattern
+      .split(',')
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .toList(growable: false);
+
   /// Содержит ли устаревшие коды стран, которые ядро пропускает.
   bool get hasLegacyGeoIpCountries =>
       type == RuleType.geoip &&
@@ -62,15 +73,24 @@ class SplitRule {
   /// Правило пришло из предустановленного набора.
   final bool builtin;
 
+  /// Маска папки программы для `process_path_regex` (только для [RuleType.process]).
+  ///
+  /// Покрывает все процессы из папки установки (службы, обновления, игры).
+  final String? pathRegex;
+
   /// Восстанавливает правило из JSON хранилища.
-  factory SplitRule.fromJson(Map<String, dynamic> json) => SplitRule(
-        id: (json['id'] as String? ?? '').trim(),
-        type: RuleType.fromName(json['type'] as String?),
-        pattern: (json['pattern'] as String? ?? '').trim(),
-        action: RuleAction.fromName(json['action'] as String?),
-        enabled: json['enabled'] as bool? ?? true,
-        builtin: json['builtin'] as bool? ?? false,
-      );
+  factory SplitRule.fromJson(Map<String, dynamic> json) {
+    final rawPath = (json['path_regex'] as String?)?.trim();
+    return SplitRule(
+      id: (json['id'] as String? ?? '').trim(),
+      type: RuleType.fromName(json['type'] as String?),
+      pattern: (json['pattern'] as String? ?? '').trim(),
+      action: RuleAction.fromName(json['action'] as String?),
+      enabled: json['enabled'] as bool? ?? true,
+      builtin: json['builtin'] as bool? ?? false,
+      pathRegex: rawPath == null || rawPath.isEmpty ? null : rawPath,
+    );
+  }
 
   /// Сериализует правило в JSON для хранилища.
   Map<String, dynamic> toJson() => {
@@ -80,9 +100,12 @@ class SplitRule {
         'action': action.name,
         'enabled': enabled,
         'builtin': builtin,
+        if (pathRegex != null && pathRegex!.isNotEmpty) 'path_regex': pathRegex,
       };
 
   /// Копия правила с заменёнными полями.
+  ///
+  /// [clearPathRegex] явно убирает маску папки, если она была задана.
   SplitRule copyWith({
     String? id,
     RuleType? type,
@@ -90,6 +113,8 @@ class SplitRule {
     RuleAction? action,
     bool? enabled,
     bool? builtin,
+    String? pathRegex,
+    bool clearPathRegex = false,
   }) =>
       SplitRule(
         id: id ?? this.id,
@@ -98,6 +123,7 @@ class SplitRule {
         action: action ?? this.action,
         enabled: enabled ?? this.enabled,
         builtin: builtin ?? this.builtin,
+        pathRegex: clearPathRegex ? null : (pathRegex ?? this.pathRegex),
       );
 
   @override
@@ -108,10 +134,12 @@ class SplitRule {
       other.pattern == pattern &&
       other.action == action &&
       other.enabled == enabled &&
-      other.builtin == builtin;
+      other.builtin == builtin &&
+      other.pathRegex == pathRegex;
 
   @override
-  int get hashCode => Object.hash(id, type, pattern, action, enabled, builtin);
+  int get hashCode =>
+      Object.hash(id, type, pattern, action, enabled, builtin, pathRegex);
 
   @override
   String toString() =>

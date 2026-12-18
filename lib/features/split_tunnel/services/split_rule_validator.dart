@@ -21,13 +21,15 @@ class SplitRuleValidator {
     required String pattern,
     required List<SplitRule> existingRules,
     String? ignoreRuleId,
+    String? pathRegex,
   }) {
     final value = pattern.trim();
 
     if (value.length < SplitTunnelConstants.minPatternLength) {
       return SplitTunnelError.patternTooShort;
     }
-    if (value.length > SplitTunnelConstants.maxPatternLength) {
+    if (type != RuleType.process &&
+        value.length > SplitTunnelConstants.maxPatternLength) {
       return SplitTunnelError.patternTooLong;
     }
 
@@ -37,6 +39,11 @@ class SplitRuleValidator {
 
     final typeError = _validateByType(type, value);
     if (typeError != null) return typeError;
+
+    if (type == RuleType.process && pathRegex != null && pathRegex.isNotEmpty) {
+      final pathError = _validatePathRegex(pathRegex);
+      if (pathError != null) return pathError;
+    }
 
     final normalized = normalizePattern(type, value);
     final duplicate = existingRules.any(
@@ -63,6 +70,9 @@ class SplitRuleValidator {
     final trimmed = pattern.trim();
     if (type == RuleType.domainRegex) return trimmed;
     if (type.isDomainBased) return DomainMatcher.normalize(trimmed);
+    if (type == RuleType.process) {
+      return SplitRule.splitProcessNames(trimmed).join(', ');
+    }
     if (type == RuleType.geoip) {
       return _splitValues(trimmed).map((v) => v.toLowerCase()).join(', ');
     }
@@ -92,6 +102,10 @@ class SplitRuleValidator {
           'Допустимо только private. Для стран нужен набор .srs',
         SplitTunnelError.invalidPackage =>
           'Ожидается имя пакета, например com.example.app',
+        SplitTunnelError.invalidProcess =>
+          'Ожидается имя процесса, например steam.exe',
+        SplitTunnelError.invalidPathPattern =>
+          'Некорректная маска папки программы',
         SplitTunnelError.invalidCidr =>
           'Некорректный IP/CIDR (пример: 192.168.1.0/24)',
         SplitTunnelError.reloadFailed =>
@@ -141,12 +155,71 @@ class SplitRuleValidator {
         return packages.isNotEmpty && packages.every(_packagePattern.hasMatch)
             ? null
             : SplitTunnelError.invalidPackage;
+      case RuleType.process:
+        final names = SplitRule.splitProcessNames(value);
+        if (names.isEmpty) return SplitTunnelError.patternEmpty;
+        if (names.any((name) => !_isValidProcessName(name))) {
+          return SplitTunnelError.invalidProcess;
+        }
+        if (names.join(', ').length > SplitTunnelConstants.maxPatternLength) {
+          return SplitTunnelError.patternTooLong;
+        }
+        return null;
       case RuleType.ipCidr:
         final entries = _splitValues(value);
         return entries.isNotEmpty && entries.every(_isValidIpOrCidr)
             ? null
             : SplitTunnelError.invalidCidr;
     }
+  }
+
+  static bool _isValidProcessName(String name) {
+    if (name.isEmpty ||
+        name.length > SplitTunnelConstants.maxProcessNameLength) {
+      return false;
+    }
+    if (name == '.' || name == '..') return false;
+    for (final unit in name.codeUnits) {
+      if (unit < 0x20 || unit == 0x7f) return false;
+    }
+    return !name.contains('/') && !name.contains(r'\') && !name.contains(',');
+  }
+
+  static SplitTunnelError? _validatePathRegex(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty) return SplitTunnelError.patternEmpty;
+    if (value.length > SplitTunnelConstants.maxPathRegexLength) {
+      return SplitTunnelError.patternTooLong;
+    }
+    if (value.contains('(?=') ||
+        value.contains('(?!') ||
+        value.contains('(?<=') ||
+        value.contains('(?<!') ||
+        value.contains('(?P<') ||
+        _hasBackreference(value)) {
+      return SplitTunnelError.invalidPathPattern;
+    }
+    try {
+      // В Go-регэкспе `(?i)` допустим, в Dart RegExp — нет: снимаем флаг
+      // только для проверки синтаксиса остальной части шаблона.
+      RegExp(value.replaceAll('(?i)', ''));
+      return null;
+    } on FormatException {
+      return SplitTunnelError.invalidPathPattern;
+    }
+  }
+
+  static bool _hasBackreference(String value) {
+    for (var i = 0; i < value.length - 1; i++) {
+      if (value.codeUnitAt(i) != 0x5c) continue; // '\'
+      final next = value.codeUnitAt(i + 1);
+      if (next == 0x5c) {
+        i++; // экранированный обратный слэш
+        continue;
+      }
+      if (next >= 0x31 && next <= 0x39) return true; // \1..\9
+    }
+    return false;
   }
 
   static bool _isValidIpOrCidr(String entry) {

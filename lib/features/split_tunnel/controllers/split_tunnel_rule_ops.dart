@@ -45,6 +45,24 @@ extension SplitTunnelRuleOps on SplitTunnelController {
   Future<bool> setAppRule(String packageName, RuleAction? action) =>
       _applyEdit(SplitRuleEdits.setAppRule(_rules, packageName, action));
 
+  /// Назначает или сбрасывает (`null`) правило программы компьютера.
+  ///
+  /// [pathRegex] — маска папки программы: `null` сохраняет прежнюю,
+  /// пустая строка убирает, непустая заменяет.
+  Future<bool> setDesktopAppRule({
+    required List<String> processNames,
+    required RuleAction? action,
+    String? pathRegex,
+  }) =>
+      _applyEdit(
+        SplitRuleEdits.setDesktopAppRule(
+          _rules,
+          processNames: processNames,
+          action: action,
+          pathRegex: pathRegex,
+        ),
+      );
+
   /// Добавляет пользовательское правило.
   Future<void> addRule({
     required RuleType type,

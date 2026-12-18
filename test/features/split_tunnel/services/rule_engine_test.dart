@@ -170,12 +170,63 @@ void main() {
       );
     });
 
+    test('правило программы даёт process_name и process_path_regex', () {
+      const rules = [
+        SplitRule(
+          id: '1',
+          type: RuleType.process,
+          pattern: 'steam.exe, steamwebhelper.exe',
+          action: RuleAction.direct,
+          pathRegex: r'(?i)^C:\\Program Files \(x86\)\\Steam\\',
+        ),
+      ];
+
+      final jsonRules = RuleEngine.buildRouteRules(rules);
+
+      expect(jsonRules, hasLength(2));
+      expect(jsonRules[0], {
+        'process_name': ['steam.exe', 'steamwebhelper.exe'],
+        'outbound': 'direct',
+      });
+      expect(jsonRules[1], {
+        'process_path_regex': [r'(?i)^C:\\Program Files \(x86\)\\Steam\\'],
+        'outbound': 'direct',
+      });
+    });
+
+    test('правило программы без маски папки даёт только process_name', () {
+      const rules = [
+        SplitRule(
+          id: '1',
+          type: RuleType.process,
+          pattern: 'My Game.exe',
+          action: RuleAction.block,
+        ),
+      ];
+
+      final jsonRules = RuleEngine.buildRouteRules(rules);
+
+      expect(jsonRules, hasLength(1));
+      expect(jsonRules.single, {
+        'process_name': ['My Game.exe'],
+        'action': 'reject',
+      });
+    });
+
     test('splitPattern разбивает многозначный паттерн без пустых частей', () {
       expect(
         SplitRule.splitPattern(' 192.168.1.0/24, 10.0.0.0/8  172.16.0.0/12 '),
         ['192.168.1.0/24', '10.0.0.0/8', '172.16.0.0/12'],
       );
       expect(SplitRule.splitPattern('  ,  '), isEmpty);
+    });
+
+    test('splitProcessNames сохраняет пробелы и не режет по ним', () {
+      expect(
+        SplitRule.splitProcessNames(' My Game.exe ,steam.exe,  '),
+        ['My Game.exe', 'steam.exe'],
+      );
+      expect(SplitRule.splitProcessNames(' , '), isEmpty);
     });
   });
 }

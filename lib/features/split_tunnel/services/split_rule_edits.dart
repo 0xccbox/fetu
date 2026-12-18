@@ -299,6 +299,124 @@ abstract final class SplitRuleEdits {
     ]);
   }
 
+  /// Назначает или удаляет правило программы на компьютере (Windows/Linux).
+  ///
+  /// [processNames] — основное имя процесса и связанные службы. [pathRegex] —
+  /// маска папки программы: `null` сохраняет прежнюю маску, пустая строка
+  /// убирает её, непустая — заменяет. Передача `action == null` удаляет
+  /// правило вместе с маской.
+  static RuleEdit setDesktopAppRule(
+    List<SplitRule> rules, {
+    required List<String> processNames,
+    required RuleAction? action,
+    String? pathRegex,
+  }) {
+    final normalizedNames = _dedupeProcessNames(processNames);
+    if (normalizedNames.isEmpty) {
+      return const RuleEdit.failed(SplitTunnelError.patternEmpty);
+    }
+    final wantedKeys = {for (final name in normalizedNames) name.toLowerCase()};
+    final wantedPath = pathRegex?.trim();
+    final matching = <SplitRule>[];
+    final cleaned = <SplitRule>[];
+
+    for (final rule in rules) {
+      if (rule.builtin || rule.type != RuleType.process) {
+        cleaned.add(rule);
+        continue;
+      }
+      final keys = {
+        for (final name in SplitRule.splitProcessNames(rule.pattern))
+          name.toLowerCase(),
+      };
+      final pathMatches = wantedPath != null &&
+          wantedPath.isNotEmpty &&
+          rule.pathRegex == wantedPath;
+      if (keys.any(wantedKeys.contains) || pathMatches) {
+        matching.add(rule);
+      } else {
+        cleaned.add(rule);
+      }
+    }
+
+    if (action == null) {
+      return matching.isEmpty
+          ? const RuleEdit.unchanged()
+          : RuleEdit.changed(cleaned);
+    }
+
+    final existing = matching.isEmpty ? null : matching.first;
+    final mergedNames = _dedupeProcessNames([
+      ...normalizedNames,
+      for (final rule in matching) ...SplitRule.splitProcessNames(rule.pattern),
+    ]);
+    var pattern = SplitRuleValidator.normalizePattern(
+      RuleType.process,
+      mergedNames.join(', '),
+    );
+    if (pattern.length > SplitTunnelConstants.maxPatternLength) {
+      pattern = SplitRuleValidator.normalizePattern(
+        RuleType.process,
+        normalizedNames.join(', '),
+      );
+    }
+    final effectivePath = pathRegex == null
+        ? existing?.pathRegex
+        : (wantedPath!.isEmpty ? null : wantedPath);
+    final error = SplitRuleValidator.validate(
+      type: RuleType.process,
+      pattern: pattern,
+      existingRules: cleaned,
+      ignoreRuleId: existing?.id,
+      pathRegex: effectivePath,
+    );
+    if (error != null) return RuleEdit.failed(error);
+
+    if (existing != null) {
+      final updatedRule = existing.copyWith(
+        pattern: pattern,
+        action: action,
+        enabled: true,
+        pathRegex: effectivePath,
+        clearPathRegex: effectivePath == null,
+      );
+      final updated = [
+        for (final rule in rules)
+          if (identical(rule, existing))
+            updatedRule
+          else if (!matching.contains(rule))
+            rule,
+      ];
+      return matching.length == 1 && updatedRule == existing
+          ? const RuleEdit.unchanged()
+          : RuleEdit.changed(updated);
+    }
+
+    return RuleEdit.changed([
+      ...cleaned,
+      SplitRule(
+        id: 'user:process:${normalizedNames.first.toLowerCase()}',
+        type: RuleType.process,
+        pattern: pattern,
+        action: action,
+        pathRegex: effectivePath,
+      ),
+    ]);
+  }
+
+  static List<String> _dedupeProcessNames(Iterable<String> names) {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final raw in names) {
+      final name = raw.trim();
+      if (name.isEmpty) continue;
+      if (!seen.add(name.toLowerCase())) continue;
+      result.add(name);
+      if (result.length >= SplitTunnelConstants.maxProcessNamesPerApp) break;
+    }
+    return result;
+  }
+
   /// Применяет пресет [presetId] (идемпотентно).
   static RuleEdit applyPreset(List<SplitRule> rules, String presetId) {
     final preset = PresetRuleSets.byId(presetId);

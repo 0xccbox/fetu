@@ -48,6 +48,12 @@ enum SplitTunnelError {
   /// Некорректное имя пакета.
   invalidPackage,
 
+  /// Некорректное имя процесса программы.
+  invalidProcess,
+
+  /// Некорректная маска папки программы.
+  invalidPathPattern,
+
   /// Некорректный IP/CIDR.
   invalidCidr,
 

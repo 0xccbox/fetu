@@ -31,6 +31,20 @@ class SingBoxRoutingBuilder {
   @visibleForTesting
   static bool? isAndroidOverrideForTesting;
 
+  /// Подмена флага desktop только для кросс-платформенных тестов правил процессов.
+  @visibleForTesting
+  static bool? isDesktopOverrideForTesting;
+
+  static bool get _isAndroid =>
+      isAndroidOverrideForTesting ?? Platform.isAndroid;
+
+  static bool get _isDesktop {
+    final override = isDesktopOverrideForTesting;
+    if (override != null) return override;
+    if (isAndroidOverrideForTesting == true) return false;
+    return Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+  }
+
   static const String _primaryEvalTimeout = '3s';
 
   /// Системные правила маршрутизации (инвариант, нельзя менять порядок).
@@ -201,7 +215,10 @@ class SingBoxRoutingBuilder {
   }
 
   static bool _isDnsCandidate(SplitRule r) =>
-      r.enabled && (r.type.isDomainBased || r.type == RuleType.app);
+      r.enabled &&
+      (r.type.isDomainBased ||
+          r.type == RuleType.app ||
+          r.type == RuleType.process);
 
   static Iterable<Map<String, dynamic>> _dnsMatchers(SplitRule rule) =>
       _dnsMatchersList([rule]);
@@ -396,10 +413,19 @@ class SingBoxRoutingBuilder {
     };
   }
 
-  static List<SplitRule> _platformSupportedRules(List<SplitRule> rules) =>
-      (isAndroidOverrideForTesting ?? Platform.isAndroid)
-          ? rules
-          : rules.where((rule) => rule.type != RuleType.app).toList();
+  static List<SplitRule> _platformSupportedRules(List<SplitRule> rules) {
+    final android = _isAndroid;
+    final desktop = _isDesktop;
+    return [
+      for (final rule in rules)
+        if (rule.type == RuleType.app
+            ? android
+            : rule.type == RuleType.process
+                ? desktop
+                : true)
+          rule,
+    ];
+  }
 
   static List<SplitRule> _dedupeExtraRules(
     List<SplitRule> extra,

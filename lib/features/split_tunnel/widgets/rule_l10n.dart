@@ -20,6 +20,7 @@ extension RuleTypeL10n on RuleType {
         RuleType.ipCidr => l10n.ruleTypeCidr,
         RuleType.geoip => l10n.ruleTypeGeoip,
         RuleType.app => l10n.ruleTypeApp,
+        RuleType.process => l10n.ruleTypeProcess,
       };
 
   /// Подсказка-пример паттерна для поля ввода.
@@ -31,6 +32,7 @@ extension RuleTypeL10n on RuleType {
         RuleType.ipCidr => l10n.ruleTypeCidrHint,
         RuleType.geoip => l10n.ruleTypeGeoipHint,
         RuleType.app => l10n.ruleTypeAppHint,
+        RuleType.process => l10n.ruleTypeProcessHint,
       };
 }
 

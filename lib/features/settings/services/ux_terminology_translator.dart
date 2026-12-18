@@ -155,6 +155,9 @@ abstract final class UxTerminologyTranslator {
         SplitTunnelError.invalidKeyword => l10n.splitErrorInvalidKeyword,
         SplitTunnelError.invalidGeoip => l10n.splitErrorInvalidGeoip,
         SplitTunnelError.invalidPackage => l10n.splitErrorInvalidPackage,
+        SplitTunnelError.invalidProcess => l10n.splitErrorInvalidProcess,
+        SplitTunnelError.invalidPathPattern =>
+          l10n.splitErrorInvalidPathPattern,
         SplitTunnelError.invalidCidr => l10n.splitErrorInvalidCidr,
         SplitTunnelError.reloadFailed => l10n.splitErrorReloadFailed,
         SplitTunnelError.rulesUnsupportedByCore =>
