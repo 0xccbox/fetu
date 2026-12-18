@@ -590,18 +590,6 @@ abstract class AppLocalizations {
   /// **'Ссылка'**
   String get homeProviderLink;
 
-  /// No description provided for @homeProviderMessageMore.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ещё'**
-  String get homeProviderMessageMore;
-
-  /// No description provided for @homeProviderMessageLess.
-  ///
-  /// In ru, this message translates to:
-  /// **'Свернуть'**
-  String get homeProviderMessageLess;
-
   /// No description provided for @homeLinkFailed.
   ///
   /// In ru, this message translates to:
@@ -1358,6 +1346,18 @@ abstract class AppLocalizations {
   /// **'например: com.example.app'**
   String get ruleTypeAppHint;
 
+  /// No description provided for @ruleTypeProcess.
+  ///
+  /// In ru, this message translates to:
+  /// **'Программа на компьютере'**
+  String get ruleTypeProcess;
+
+  /// No description provided for @ruleTypeProcessHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'например: steam.exe'**
+  String get ruleTypeProcessHint;
+
   /// No description provided for @ruleActionProxy.
   ///
   /// In ru, this message translates to:
@@ -1555,6 +1555,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Ожидается имя пакета, например com.example.app'**
   String get splitErrorInvalidPackage;
+
+  /// No description provided for @splitErrorInvalidProcess.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ожидается имя процесса, например steam.exe'**
+  String get splitErrorInvalidProcess;
+
+  /// No description provided for @splitErrorInvalidPathPattern.
+  ///
+  /// In ru, this message translates to:
+  /// **'Некорректная маска папки программы'**
+  String get splitErrorInvalidPathPattern;
 
   /// No description provided for @splitErrorInvalidCidr.
   ///
@@ -3800,6 +3812,90 @@ abstract class AppLocalizations {
   /// **'Ваш адрес'**
   String get dnsSourceCustom;
 
+  /// No description provided for @dnsSourceBadgeSubscription.
+  ///
+  /// In ru, this message translates to:
+  /// **'Из подписки'**
+  String get dnsSourceBadgeSubscription;
+
+  /// No description provided for @dnsFallbackAutoTag.
+  ///
+  /// In ru, this message translates to:
+  /// **'авто'**
+  String get dnsFallbackAutoTag;
+
+  /// No description provided for @dnsJurisdictionUs.
+  ///
+  /// In ru, this message translates to:
+  /// **'США'**
+  String get dnsJurisdictionUs;
+
+  /// No description provided for @dnsJurisdictionCh.
+  ///
+  /// In ru, this message translates to:
+  /// **'Швейцария'**
+  String get dnsJurisdictionCh;
+
+  /// No description provided for @dnsJurisdictionCy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кипр'**
+  String get dnsJurisdictionCy;
+
+  /// No description provided for @dnsJurisdictionCa.
+  ///
+  /// In ru, this message translates to:
+  /// **'Канада'**
+  String get dnsJurisdictionCa;
+
+  /// No description provided for @dnsJurisdictionEu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Евросоюз'**
+  String get dnsJurisdictionEu;
+
+  /// No description provided for @dnsJurisdictionGr.
+  ///
+  /// In ru, this message translates to:
+  /// **'Греция'**
+  String get dnsJurisdictionGr;
+
+  /// No description provided for @dnsJurisdictionRu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Россия'**
+  String get dnsJurisdictionRu;
+
+  /// No description provided for @dnsJurisdictionAt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Австрия'**
+  String get dnsJurisdictionAt;
+
+  /// No description provided for @dnsJurisdictionDk.
+  ///
+  /// In ru, this message translates to:
+  /// **'Дания'**
+  String get dnsJurisdictionDk;
+
+  /// No description provided for @dnsJurisdictionDe.
+  ///
+  /// In ru, this message translates to:
+  /// **'Германия'**
+  String get dnsJurisdictionDe;
+
+  /// No description provided for @dnsJurisdictionRuEu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Россия / ЕС'**
+  String get dnsJurisdictionRuEu;
+
+  /// No description provided for @dnsJurisdictionOwn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свой'**
+  String get dnsJurisdictionOwn;
+
   /// No description provided for @dnsSubscriptionPresentOverridden.
   ///
   /// In ru, this message translates to:
@@ -3925,24 +4021,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Без фильтрации'**
   String get dnsBadgeCensorFree;
-
-  /// No description provided for @dnsFallbackSectionTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Запасной DNS'**
-  String get dnsFallbackSectionTitle;
-
-  /// No description provided for @dnsFallbackAutoOption.
-  ///
-  /// In ru, this message translates to:
-  /// **'Авто (другой провайдер)'**
-  String get dnsFallbackAutoOption;
-
-  /// No description provided for @dnsFallbackAutoHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Если основной сервер перестанет отвечать, Fetu сам переключится на запасной'**
-  String get dnsFallbackAutoHint;
 
   /// No description provided for @dnsNextDnsIdLabel.
   ///
@@ -4085,43 +4163,43 @@ abstract class AppLocalizations {
   /// No description provided for @dnsDescCloudflareStandard.
   ///
   /// In ru, this message translates to:
-  /// **'Один из самых быстрых DNS в мире. Ничего не блокирует.'**
+  /// **'Очень быстрый, без фильтрации и логов.'**
   String get dnsDescCloudflareStandard;
 
   /// No description provided for @dnsDescAdguardUnfiltered.
   ///
   /// In ru, this message translates to:
-  /// **'DNS от AdGuard без блокировки рекламы. Просто быстрый и защищённый.'**
+  /// **'От AdGuard: быстрый и защищённый, без фильтрации.'**
   String get dnsDescAdguardUnfiltered;
 
   /// No description provided for @dnsDescGoogleDns.
   ///
   /// In ru, this message translates to:
-  /// **'Быстрый DNS от Google. Проверяет, что адреса сайтов не подменены.'**
+  /// **'Быстрый DNS от Google с защитой от подмены адресов.'**
   String get dnsDescGoogleDns;
 
   /// No description provided for @dnsDescQuad9Unsecured.
   ///
   /// In ru, this message translates to:
-  /// **'Швейцарский некоммерческий DNS. Ничего не блокирует и не хранит историю.'**
+  /// **'Швейцарский некоммерческий. Без блокировок и истории.'**
   String get dnsDescQuad9Unsecured;
 
   /// No description provided for @dnsDescControlDP0.
   ///
   /// In ru, this message translates to:
-  /// **'Бесплатный DNS от Control D (Windscribe). Без фильтров и истории.'**
+  /// **'Бесплатный DNS от Control D. Без фильтров и логов.'**
   String get dnsDescControlDP0;
 
   /// No description provided for @dnsDescDns4EuUnfiltered.
   ///
   /// In ru, this message translates to:
-  /// **'Европейский независимый DNS. Отвечает как есть, ничего не меняет.'**
+  /// **'Европейский независимый. Без фильтрации и истории.'**
   String get dnsDescDns4EuUnfiltered;
 
   /// No description provided for @dnsDescAdguardDefault.
   ///
   /// In ru, this message translates to:
-  /// **'Убирает рекламу, счётчики слежки и сайты-обманки во всех приложениях.'**
+  /// **'Режет рекламу и слежку во всех приложениях.'**
   String get dnsDescAdguardDefault;
 
   /// No description provided for @dnsDescControlDP2.
@@ -4139,25 +4217,25 @@ abstract class AppLocalizations {
   /// No description provided for @dnsDescDns4EuNoads.
   ///
   /// In ru, this message translates to:
-  /// **'Европейский DNS. Защищает от опасных сайтов и убирает рекламу.'**
+  /// **'Европейский: режет рекламу и защищает от угроз.'**
   String get dnsDescDns4EuNoads;
 
   /// No description provided for @dnsDescRethinkDns.
   ///
   /// In ru, this message translates to:
-  /// **'Приватный DNS с открытым кодом. Убирает лишнее и отвечает быстро.'**
+  /// **'Открытый приватный DNS. Режет рекламу и слежку.'**
   String get dnsDescRethinkDns;
 
   /// No description provided for @dnsDescQuad9Secured.
   ///
   /// In ru, this message translates to:
-  /// **'Швейцарский DNS, который советуют эксперты: блокирует вирусы и обманки, историю не хранит.'**
+  /// **'Швейцарский некоммерческий. Ловит вирусы и обман.'**
   String get dnsDescQuad9Secured;
 
   /// No description provided for @dnsDescQuad9Ecs.
   ///
   /// In ru, this message translates to:
-  /// **'То же, что Quad9 «Защищённый», но выбирает серверы поближе к вам.'**
+  /// **'Как Quad9 «Защищённый», но выбирает серверы ближе к вам.'**
   String get dnsDescQuad9Ecs;
 
   /// No description provided for @dnsDescCloudflareSecurity.
@@ -4169,19 +4247,19 @@ abstract class AppLocalizations {
   /// No description provided for @dnsDescControlDP1.
   ///
   /// In ru, this message translates to:
-  /// **'Бесплатный DNS от Control D. Закрывает только опасные и заражённые сайты.'**
+  /// **'Бесплатный Control D. Закрывает опасные и заражённые сайты.'**
   String get dnsDescControlDP1;
 
   /// No description provided for @dnsDescOpenDnsHome.
   ///
   /// In ru, this message translates to:
-  /// **'DNS от Cisco, проверенный годами. Защищает от сайтов-обманок.'**
+  /// **'DNS от Cisco, проверенный годами. Защищает от обманок.'**
   String get dnsDescOpenDnsHome;
 
   /// No description provided for @dnsDescCleanBrowsingSecurity.
   ///
   /// In ru, this message translates to:
-  /// **'DNS для безопасности: блокирует вирусы, майнеры и сайты-обманки.'**
+  /// **'Для безопасности: блокирует вирусы, майнеры и обманки.'**
   String get dnsDescCleanBrowsingSecurity;
 
   /// No description provided for @dnsDescDns4EuProtective.
@@ -4193,13 +4271,13 @@ abstract class AppLocalizations {
   /// No description provided for @dnsDescYandexSafe.
   ///
   /// In ru, this message translates to:
-  /// **'Быстрый DNS для России и СНГ. Защищает от обманок и поддельных сайтов.'**
+  /// **'Быстрый в РФ и СНГ. Защищает от обманок и подделок.'**
   String get dnsDescYandexSafe;
 
   /// No description provided for @dnsDescAdguardFamily.
   ///
   /// In ru, this message translates to:
-  /// **'Убирает рекламу и сайты 18+, включает безопасный поиск для детей.'**
+  /// **'Без рекламы и сайтов 18+, безопасный поиск для детей.'**
   String get dnsDescAdguardFamily;
 
   /// No description provided for @dnsDescCloudflareFamily.
@@ -4211,13 +4289,13 @@ abstract class AppLocalizations {
   /// No description provided for @dnsDescCleanBrowsingFamily.
   ///
   /// In ru, this message translates to:
-  /// **'Строгий семейный фильтр: закрывает сайты 18+ и прокси-серверы, включает безопасный поиск.'**
+  /// **'Строгий фильтр: сайты 18+, прокси и безопасный поиск.'**
   String get dnsDescCleanBrowsingFamily;
 
   /// No description provided for @dnsDescCleanBrowsingAdult.
   ///
   /// In ru, this message translates to:
-  /// **'Закрывает сайты для взрослых и защищает от опасных сайтов.'**
+  /// **'Закрывает сайты 18+ и защищает от опасных сайтов.'**
   String get dnsDescCleanBrowsingAdult;
 
   /// No description provided for @dnsDescControlDFamily.
@@ -4229,19 +4307,19 @@ abstract class AppLocalizations {
   /// No description provided for @dnsDescOpenDnsFamily.
   ///
   /// In ru, this message translates to:
-  /// **'Семейный DNS от Cisco: закрывает сайты 18+ и сайты-обманки.'**
+  /// **'Семейный DNS от Cisco: закрывает сайты 18+ и обманки.'**
   String get dnsDescOpenDnsFamily;
 
   /// No description provided for @dnsDescYandexFamily.
   ///
   /// In ru, this message translates to:
-  /// **'Убирает рекламу и сайты для взрослых, включает безопасный поиск.'**
+  /// **'Без рекламы и сайтов 18+, безопасный поиск для детей.'**
   String get dnsDescYandexFamily;
 
   /// No description provided for @dnsDescDigitaleGesellschaft.
   ///
   /// In ru, this message translates to:
-  /// **'Швейцарская некоммерческая организация: не хранит историю и ничего не блокирует.'**
+  /// **'Некоммерческий из Швейцарии. Без логов и блокировок.'**
   String get dnsDescDigitaleGesellschaft;
 
   /// No description provided for @dnsDescAppliedPrivacy.
@@ -4253,19 +4331,19 @@ abstract class AppLocalizations {
   /// No description provided for @dnsDescUncensoredDns.
   ///
   /// In ru, this message translates to:
-  /// **'Старейший датский DNS. Без фильтрации и без истории запросов.'**
+  /// **'Датский независимый DNS. Без фильтрации и истории.'**
   String get dnsDescUncensoredDns;
 
   /// No description provided for @dnsDescDnsSb.
   ///
   /// In ru, this message translates to:
-  /// **'Независимый проект: чистый DNS без истории и вмешательства.'**
+  /// **'Независимый проект: без логов и фильтрации.'**
   String get dnsDescDnsSb;
 
   /// No description provided for @dnsDescLibreDnsStandard.
   ///
   /// In ru, this message translates to:
-  /// **'Европейский общественный DNS. Свобода сети и приватность.'**
+  /// **'Европейский общественный DNS. Без фильтров и логов.'**
   String get dnsDescLibreDnsStandard;
 
   /// No description provided for @dnsDescYandexBasic.
@@ -4277,19 +4355,19 @@ abstract class AppLocalizations {
   /// No description provided for @dnsDescComssOne.
   ///
   /// In ru, this message translates to:
-  /// **'Региональный DNS. Убирает рекламу и угрозы, чтобы сервисы работали стабильно.'**
+  /// **'Региональный DNS: режет рекламу и угрозы.'**
   String get dnsDescComssOne;
 
   /// No description provided for @dnsDescNextDns.
   ///
   /// In ru, this message translates to:
-  /// **'Личный DNS в облаке: вставьте свой ID из my.nextdns.io и настройте свои списки.'**
+  /// **'Свой профиль: вставьте ID из my.nextdns.io.'**
   String get dnsDescNextDns;
 
   /// No description provided for @dnsDescCustom.
   ///
   /// In ru, this message translates to:
-  /// **'Свой сервер: адрес защищённого DNS (DoH, DoT, DoQ) или IP.'**
+  /// **'Свой адрес: DoH, DoT, DoQ или IP.'**
   String get dnsDescCustom;
 
   /// No description provided for @commonClose.
@@ -5713,6 +5791,96 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Запретить доступ в интернет'**
   String get routingAppActionBlockHint;
+
+  /// No description provided for @desktopAppsHintExcept.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите программу — её службы и все процессы из её папки пойдут по этому правилу.'**
+  String get desktopAppsHintExcept;
+
+  /// No description provided for @desktopAppsHintOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отметьте программы, которые пойдут через VPN. Остальные работают напрямую.'**
+  String get desktopAppsHintOnly;
+
+  /// No description provided for @desktopAppsSearchHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск программы…'**
+  String get desktopAppsSearchHint;
+
+  /// No description provided for @desktopAppsShowRunning.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запущенные'**
+  String get desktopAppsShowRunning;
+
+  /// No description provided for @desktopAppsLoading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ищем программы…'**
+  String get desktopAppsLoading;
+
+  /// No description provided for @desktopAppsEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ничего не найдено'**
+  String get desktopAppsEmpty;
+
+  /// No description provided for @desktopAppsEmptyRunning.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас нет запущенных программ с доступом в сеть'**
+  String get desktopAppsEmptyRunning;
+
+  /// No description provided for @desktopAppsCatalogSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Программы'**
+  String get desktopAppsCatalogSection;
+
+  /// No description provided for @desktopAppsRunningSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запущенные сейчас'**
+  String get desktopAppsRunningSection;
+
+  /// No description provided for @desktopAppsProcessCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Процессов: {count}'**
+  String desktopAppsProcessCount(int count);
+
+  /// No description provided for @desktopAppsMoreProcesses.
+  ///
+  /// In ru, this message translates to:
+  /// **'+ ещё {count}'**
+  String desktopAppsMoreProcesses(int count);
+
+  /// No description provided for @desktopAppsRuleCovers.
+  ///
+  /// In ru, this message translates to:
+  /// **'В правило войдёт'**
+  String get desktopAppsRuleCovers;
+
+  /// No description provided for @desktopAppsIncludeFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все процессы из папки программы'**
+  String get desktopAppsIncludeFolder;
+
+  /// No description provided for @desktopAppsIncludeFolderHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Службы, обновления и игры из папки программы'**
+  String get desktopAppsIncludeFolderHint;
+
+  /// No description provided for @desktopAppsRunningSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запущено сейчас'**
+  String get desktopAppsRunningSubtitle;
 
   /// No description provided for @routingSitesCatalogSection.
   ///

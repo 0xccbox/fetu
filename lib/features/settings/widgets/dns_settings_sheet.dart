@@ -10,9 +10,8 @@ import '../services/dns_catalog.dart';
 import '../services/dns_l10n.dart';
 import '../services/dns_resolution_service.dart';
 import 'dns_active_banner.dart';
-import 'dns_custom_controls.dart';
 import 'dns_filter_chip.dart';
-import 'dns_provider_card.dart';
+import 'dns_list_card.dart';
 
 /// Открывает нижнюю шторку выбора DNS с каталогом AdGuard DNS KB и резервом.
 Future<void> showDnsSettingsSheet(BuildContext context) {
@@ -147,9 +146,7 @@ class _DnsSettingsSheetState extends State<DnsSettingsSheet> {
       settings: dnsSettings,
       subscriptionDns: subDns,
     );
-    final filtered = _selectedCategory == null
-        ? DnsCatalog.presets
-        : DnsCatalog.forCategory(_selectedCategory!);
+    final filtered = DnsCatalog.visibleFor(_selectedCategory);
     final activeEditorId = _editingPresetId ?? dnsSettings.presetId;
     final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
 
@@ -228,76 +225,28 @@ class _DnsSettingsSheetState extends State<DnsSettingsSheet> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              sliver: SliverList.builder(
-                itemCount: filtered.length,
-                itemBuilder: (context, index) {
-                  final preset = filtered[index];
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      DnsProviderCard(
-                        preset: preset,
-                        selected: dnsSettings.presetId == preset.id ||
-                            _editingPresetId == preset.id,
-                        customEndpointOverride:
-                            preset.id == DnsSettings.nextDnsPresetId
-                                ? DnsCatalog.nextDnsEndpoint(
-                                    dnsSettings.nextDnsProfileId,
-                                  )?.rawAddress
-                                : (preset.id == DnsSettings.customPresetId
-                                    ? dnsSettings.customAddress
-                                    : null),
-                        onTap: () => _selectPreset(
-                          settingsCtrl,
-                          preset,
-                          subDns != null,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (preset.requiresProfileId &&
-                          activeEditorId == DnsSettings.nextDnsPresetId)
-                        DnsCustomInputBox(
-                          controller: _nextDnsController,
-                          label: l10n.dnsNextDnsIdLabel,
-                          hint: l10n.dnsNextDnsIdHint,
-                          errorText: _inputError,
-                          onApply: () => _applyNextDns(settingsCtrl, l10n),
-                        ),
-                      if (preset.isCustom &&
-                          activeEditorId == DnsSettings.customPresetId)
-                        DnsCustomInputBox(
-                          controller: _customUrlController,
-                          label: l10n.dnsCustomAddressLabel,
-                          hint: l10n.dnsCustomAddressHint,
-                          errorText: _inputError,
-                          onApply: () =>
-                              _applyCustomAddress(settingsCtrl, l10n),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-            SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 16,
-                8,
+                0,
                 16,
                 28 + viewInsetsBottom,
               ),
               sliver: SliverToBoxAdapter(
-                child: DnsFallbackSelectorCard(
-                  settings: dnsSettings,
-                  onChanged: (fallbackId) => settingsCtrl.setDnsSettings(
-                    fallbackId == null
-                        ? dnsSettings.copyWith(
-                            clearFallbackPresetId: true,
-                          )
-                        : dnsSettings.copyWith(
-                            fallbackPresetId: fallbackId,
-                          ),
-                  ),
+                child: DnsListCard(
+                  presets: filtered,
+                  selectedId: dnsSettings.presetId,
+                  editingPresetId: activeEditorId,
+                  nextDnsRaw: DnsCatalog.nextDnsEndpoint(
+                    dnsSettings.nextDnsProfileId,
+                  )?.rawAddress,
+                  customRaw: dnsSettings.customAddress,
+                  inputError: _inputError,
+                  onSelect: (preset) =>
+                      _selectPreset(settingsCtrl, preset, subDns != null),
+                  nextDnsController: _nextDnsController,
+                  customUrlController: _customUrlController,
+                  onApplyNextDns: () => _applyNextDns(settingsCtrl, l10n),
+                  onApplyCustom: () => _applyCustomAddress(settingsCtrl, l10n),
                 ),
               ),
             ),

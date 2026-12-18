@@ -270,12 +270,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeProviderLink => 'Ссылка';
 
   @override
-  String get homeProviderMessageMore => 'Ещё';
-
-  @override
-  String get homeProviderMessageLess => 'Свернуть';
-
-  @override
   String get homeLinkFailed => 'Не удалось открыть ссылку';
 
   @override
@@ -681,6 +675,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ruleTypeAppHint => 'например: com.example.app';
 
   @override
+  String get ruleTypeProcess => 'Программа на компьютере';
+
+  @override
+  String get ruleTypeProcessHint => 'например: steam.exe';
+
+  @override
   String get ruleActionProxy => 'Через VPN';
 
   @override
@@ -795,6 +795,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get splitErrorInvalidPackage =>
       'Ожидается имя пакета, например com.example.app';
+
+  @override
+  String get splitErrorInvalidProcess =>
+      'Ожидается имя процесса, например steam.exe';
+
+  @override
+  String get splitErrorInvalidPathPattern =>
+      'Некорректная маска папки программы';
 
   @override
   String get splitErrorInvalidCidr =>
@@ -2144,6 +2152,48 @@ class AppLocalizationsRu extends AppLocalizations {
   String get dnsSourceCustom => 'Ваш адрес';
 
   @override
+  String get dnsSourceBadgeSubscription => 'Из подписки';
+
+  @override
+  String get dnsFallbackAutoTag => 'авто';
+
+  @override
+  String get dnsJurisdictionUs => 'США';
+
+  @override
+  String get dnsJurisdictionCh => 'Швейцария';
+
+  @override
+  String get dnsJurisdictionCy => 'Кипр';
+
+  @override
+  String get dnsJurisdictionCa => 'Канада';
+
+  @override
+  String get dnsJurisdictionEu => 'Евросоюз';
+
+  @override
+  String get dnsJurisdictionGr => 'Греция';
+
+  @override
+  String get dnsJurisdictionRu => 'Россия';
+
+  @override
+  String get dnsJurisdictionAt => 'Австрия';
+
+  @override
+  String get dnsJurisdictionDk => 'Дания';
+
+  @override
+  String get dnsJurisdictionDe => 'Германия';
+
+  @override
+  String get dnsJurisdictionRuEu => 'Россия / ЕС';
+
+  @override
+  String get dnsJurisdictionOwn => 'Свой';
+
+  @override
   String dnsSubscriptionPresentOverridden(String name) {
     return 'В подписке есть свой DNS ($name), но сейчас используется ваш выбор.';
   }
@@ -2211,16 +2261,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dnsBadgeCensorFree => 'Без фильтрации';
-
-  @override
-  String get dnsFallbackSectionTitle => 'Запасной DNS';
-
-  @override
-  String get dnsFallbackAutoOption => 'Авто (другой провайдер)';
-
-  @override
-  String get dnsFallbackAutoHint =>
-      'Если основной сервер перестанет отвечать, Fetu сам переключится на запасной';
 
   @override
   String get dnsNextDnsIdLabel => 'ID профиля NextDNS';
@@ -2297,31 +2337,31 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dnsDescCloudflareStandard =>
-      'Один из самых быстрых DNS в мире. Ничего не блокирует.';
+      'Очень быстрый, без фильтрации и логов.';
 
   @override
   String get dnsDescAdguardUnfiltered =>
-      'DNS от AdGuard без блокировки рекламы. Просто быстрый и защищённый.';
+      'От AdGuard: быстрый и защищённый, без фильтрации.';
 
   @override
   String get dnsDescGoogleDns =>
-      'Быстрый DNS от Google. Проверяет, что адреса сайтов не подменены.';
+      'Быстрый DNS от Google с защитой от подмены адресов.';
 
   @override
   String get dnsDescQuad9Unsecured =>
-      'Швейцарский некоммерческий DNS. Ничего не блокирует и не хранит историю.';
+      'Швейцарский некоммерческий. Без блокировок и истории.';
 
   @override
   String get dnsDescControlDP0 =>
-      'Бесплатный DNS от Control D (Windscribe). Без фильтров и истории.';
+      'Бесплатный DNS от Control D. Без фильтров и логов.';
 
   @override
   String get dnsDescDns4EuUnfiltered =>
-      'Европейский независимый DNS. Отвечает как есть, ничего не меняет.';
+      'Европейский независимый. Без фильтрации и истории.';
 
   @override
   String get dnsDescAdguardDefault =>
-      'Убирает рекламу, счётчики слежки и сайты-обманки во всех приложениях.';
+      'Режет рекламу и слежку во всех приложениях.';
 
   @override
   String get dnsDescControlDP2 =>
@@ -2333,19 +2373,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dnsDescDns4EuNoads =>
-      'Европейский DNS. Защищает от опасных сайтов и убирает рекламу.';
+      'Европейский: режет рекламу и защищает от угроз.';
 
   @override
   String get dnsDescRethinkDns =>
-      'Приватный DNS с открытым кодом. Убирает лишнее и отвечает быстро.';
+      'Открытый приватный DNS. Режет рекламу и слежку.';
 
   @override
   String get dnsDescQuad9Secured =>
-      'Швейцарский DNS, который советуют эксперты: блокирует вирусы и обманки, историю не хранит.';
+      'Швейцарский некоммерческий. Ловит вирусы и обман.';
 
   @override
   String get dnsDescQuad9Ecs =>
-      'То же, что Quad9 «Защищённый», но выбирает серверы поближе к вам.';
+      'Как Quad9 «Защищённый», но выбирает серверы ближе к вам.';
 
   @override
   String get dnsDescCloudflareSecurity =>
@@ -2353,15 +2393,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dnsDescControlDP1 =>
-      'Бесплатный DNS от Control D. Закрывает только опасные и заражённые сайты.';
+      'Бесплатный Control D. Закрывает опасные и заражённые сайты.';
 
   @override
   String get dnsDescOpenDnsHome =>
-      'DNS от Cisco, проверенный годами. Защищает от сайтов-обманок.';
+      'DNS от Cisco, проверенный годами. Защищает от обманок.';
 
   @override
   String get dnsDescCleanBrowsingSecurity =>
-      'DNS для безопасности: блокирует вирусы, майнеры и сайты-обманки.';
+      'Для безопасности: блокирует вирусы, майнеры и обманки.';
 
   @override
   String get dnsDescDns4EuProtective =>
@@ -2369,11 +2409,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dnsDescYandexSafe =>
-      'Быстрый DNS для России и СНГ. Защищает от обманок и поддельных сайтов.';
+      'Быстрый в РФ и СНГ. Защищает от обманок и подделок.';
 
   @override
   String get dnsDescAdguardFamily =>
-      'Убирает рекламу и сайты 18+, включает безопасный поиск для детей.';
+      'Без рекламы и сайтов 18+, безопасный поиск для детей.';
 
   @override
   String get dnsDescCloudflareFamily =>
@@ -2381,26 +2421,26 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dnsDescCleanBrowsingFamily =>
-      'Строгий семейный фильтр: закрывает сайты 18+ и прокси-серверы, включает безопасный поиск.';
+      'Строгий фильтр: сайты 18+, прокси и безопасный поиск.';
 
   @override
   String get dnsDescCleanBrowsingAdult =>
-      'Закрывает сайты для взрослых и защищает от опасных сайтов.';
+      'Закрывает сайты 18+ и защищает от опасных сайтов.';
 
   @override
   String get dnsDescControlDFamily => 'Убирает рекламу, вирусы и сайты 18+.';
 
   @override
   String get dnsDescOpenDnsFamily =>
-      'Семейный DNS от Cisco: закрывает сайты 18+ и сайты-обманки.';
+      'Семейный DNS от Cisco: закрывает сайты 18+ и обманки.';
 
   @override
   String get dnsDescYandexFamily =>
-      'Убирает рекламу и сайты для взрослых, включает безопасный поиск.';
+      'Без рекламы и сайтов 18+, безопасный поиск для детей.';
 
   @override
   String get dnsDescDigitaleGesellschaft =>
-      'Швейцарская некоммерческая организация: не хранит историю и ничего не блокирует.';
+      'Некоммерческий из Швейцарии. Без логов и блокировок.';
 
   @override
   String get dnsDescAppliedPrivacy =>
@@ -2408,31 +2448,27 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dnsDescUncensoredDns =>
-      'Старейший датский DNS. Без фильтрации и без истории запросов.';
+      'Датский независимый DNS. Без фильтрации и истории.';
 
   @override
-  String get dnsDescDnsSb =>
-      'Независимый проект: чистый DNS без истории и вмешательства.';
+  String get dnsDescDnsSb => 'Независимый проект: без логов и фильтрации.';
 
   @override
   String get dnsDescLibreDnsStandard =>
-      'Европейский общественный DNS. Свобода сети и приватность.';
+      'Европейский общественный DNS. Без фильтров и логов.';
 
   @override
   String get dnsDescYandexBasic =>
       'Быстрый DNS для России и СНГ. Ничего не фильтрует.';
 
   @override
-  String get dnsDescComssOne =>
-      'Региональный DNS. Убирает рекламу и угрозы, чтобы сервисы работали стабильно.';
+  String get dnsDescComssOne => 'Региональный DNS: режет рекламу и угрозы.';
 
   @override
-  String get dnsDescNextDns =>
-      'Личный DNS в облаке: вставьте свой ID из my.nextdns.io и настройте свои списки.';
+  String get dnsDescNextDns => 'Свой профиль: вставьте ID из my.nextdns.io.';
 
   @override
-  String get dnsDescCustom =>
-      'Свой сервер: адрес защищённого DNS (DoH, DoT, DoQ) или IP.';
+  String get dnsDescCustom => 'Свой адрес: DoH, DoT, DoQ или IP.';
 
   @override
   String get commonClose => 'Закрыть';
@@ -3246,6 +3282,59 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get routingAppActionBlockHint => 'Запретить доступ в интернет';
+
+  @override
+  String get desktopAppsHintExcept =>
+      'Выберите программу — её службы и все процессы из её папки пойдут по этому правилу.';
+
+  @override
+  String get desktopAppsHintOnly =>
+      'Отметьте программы, которые пойдут через VPN. Остальные работают напрямую.';
+
+  @override
+  String get desktopAppsSearchHint => 'Поиск программы…';
+
+  @override
+  String get desktopAppsShowRunning => 'Запущенные';
+
+  @override
+  String get desktopAppsLoading => 'Ищем программы…';
+
+  @override
+  String get desktopAppsEmpty => 'Ничего не найдено';
+
+  @override
+  String get desktopAppsEmptyRunning =>
+      'Сейчас нет запущенных программ с доступом в сеть';
+
+  @override
+  String get desktopAppsCatalogSection => 'Программы';
+
+  @override
+  String get desktopAppsRunningSection => 'Запущенные сейчас';
+
+  @override
+  String desktopAppsProcessCount(int count) {
+    return 'Процессов: $count';
+  }
+
+  @override
+  String desktopAppsMoreProcesses(int count) {
+    return '+ ещё $count';
+  }
+
+  @override
+  String get desktopAppsRuleCovers => 'В правило войдёт';
+
+  @override
+  String get desktopAppsIncludeFolder => 'Все процессы из папки программы';
+
+  @override
+  String get desktopAppsIncludeFolderHint =>
+      'Службы, обновления и игры из папки программы';
+
+  @override
+  String get desktopAppsRunningSubtitle => 'Запущено сейчас';
 
   @override
   String get routingSitesCatalogSection => 'Популярные сайты';

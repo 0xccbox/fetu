@@ -5,9 +5,12 @@ import '../../../../l10n/app_localizations.dart';
 import '../models/dns_settings.dart';
 import '../services/dns_l10n.dart';
 
-/// Красивая плашка одного DNS-провайдера в каталоге настроек.
+/// Компактная строка DNS-провайдера внутри общего списка-карточки.
+///
+/// Показывает название, короткое описание, адрес резолвера, юрисдикцию
+/// и смысловые метки (реклама, угрозы, логи), занимая минимум высоты.
 class DnsProviderCard extends StatelessWidget {
-  /// Создаёт плашку DNS-пресета.
+  /// Создаёт строку DNS-пресета.
   const DnsProviderCard({
     super.key,
     required this.preset,
@@ -25,7 +28,7 @@ class DnsProviderCard extends StatelessWidget {
   /// Пользовательский URL/IP для карточек Custom/NextDNS.
   final String? customEndpointOverride;
 
-  /// Выбор плашки.
+  /// Выбор строки.
   final VoidCallback onTap;
 
   @override
@@ -37,116 +40,97 @@ class DnsProviderCard extends StatelessWidget {
     final brand = AppColors.brandFor(theme.brightness);
     final title = DnsL10n.presetFullTitle(l10n, preset);
     final description = DnsL10n.presetDescription(l10n, preset.id);
-    final endpoint = customEndpointOverride ?? preset.primary.rawAddress;
-    final techLine = preset.primary.bootstrapIp != null
-        ? '$endpoint · ${preset.primary.bootstrapIp}'
-        : endpoint;
+    final endpoint = customEndpointOverride == null
+        ? preset.primary
+        : DnsEndpoint(rawAddress: customEndpointOverride!);
 
     return Semantics(
       container: true,
       button: true,
       selected: selected,
-      child: FocusHighlightBox(
-        borderRadius: BorderRadius.circular(16),
-        child: Material(
-          color: AppColors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: Ink(
-            decoration: BoxDecoration(
-              color: selected
-                  ? brand.withOpacity(isDark ? 0.14 : 0.08)
-                  : scheme.surfaceContainerHighest.withOpacity(
-                      isDark ? 0.28 : 0.55,
+      child: Material(
+        color: AppColors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: selected
+                ? brand.withOpacity(isDark ? 0.12 : 0.06)
+                : AppColors.transparent,
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 9, 10, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: _CategoryIcon(
+                      category: preset.category,
+                      active: selected,
                     ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: selected
-                    ? brand.withOpacity(0.85)
-                    : scheme.outlineVariant.withOpacity(0.32),
-                width: selected ? 1.5 : 1.0,
-              ),
-            ),
-            child: InkWell(
-              focusColor: AppColors.transparent,
-              borderRadius: BorderRadius.circular(16),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _CategoryIcon(
-                          category: preset.category,
-                          active: selected,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.labelMedium.copyWith(
-                              color: context.palette.textPrimary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14.5,
-                            ),
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelMedium.copyWith(
+                            color: context.palette.textPrimary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                            height: 1.25,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        _JurisdictionPill(code: preset.jurisdiction),
-                        const SizedBox(width: 8),
-                        ExcludeSemantics(
-                          child: Icon(
-                            selected
-                                ? Icons.check_circle_rounded
-                                : Icons.radio_button_unchecked_rounded,
-                            size: 20,
-                            color: selected
-                                ? brand
-                                : scheme.onSurfaceVariant.withOpacity(0.6),
+                        const SizedBox(height: 2),
+                        Text(
+                          description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodySmall.copyWith(
+                            fontSize: 11.5,
+                            color: context.palette.textSecondary,
+                            height: 1.3,
                           ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _AddressTag(endpoint: endpoint),
+                            _JurisdictionTag(code: preset.jurisdiction),
+                            for (final badge in preset.badges.take(3))
+                              _BadgeTag(
+                                label: DnsL10n.badgeLabel(l10n, badge),
+                                badge: badge,
+                              ),
+                          ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodySmall.copyWith(
-                        color: context.palette.textSecondary,
-                        height: 1.3,
+                  ),
+                  const SizedBox(width: 6),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: ExcludeSemantics(
+                      child: Icon(
+                        selected
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        size: 19,
+                        color: selected
+                            ? brand
+                            : scheme.onSurfaceVariant.withOpacity(0.45),
                       ),
                     ),
-                    if (preset.badges.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final badge in preset.badges)
-                            _BadgePill(
-                              label: DnsL10n.badgeLabel(l10n, badge),
-                              badge: badge,
-                            ),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 6),
-                    Text(
-                      techLine,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.monoSmall.copyWith(
-                        color: context.palette.textSecondary.withOpacity(0.8),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -175,50 +159,79 @@ class _CategoryIcon extends StatelessWidget {
       DnsCategory.custom => Icons.tune_rounded,
     };
     return Container(
-      width: 32,
-      height: 32,
+      width: 30,
+      height: 30,
       decoration: BoxDecoration(
         color: active
-            ? brand.withOpacity(0.18)
+            ? brand.withOpacity(0.16)
             : theme.colorScheme.onSurface.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(9),
       ),
       child: Icon(
         icon,
-        size: 18,
+        size: 16,
         color: active ? brand : theme.colorScheme.onSurfaceVariant,
       ),
     );
   }
 }
 
-class _JurisdictionPill extends StatelessWidget {
-  const _JurisdictionPill({required this.code});
+/// Короткий адрес резолвера: хост · IP, без длинной схемы.
+class _AddressTag extends StatelessWidget {
+  const _AddressTag({required this.endpoint});
+
+  final DnsEndpoint endpoint;
+
+  String get _label {
+    final host = endpoint.displayHost;
+    final ip = endpoint.bootstrapIp;
+    if (ip == null || ip == host) return host;
+    return '$host · $ip';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      _label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTypography.monoSmall.copyWith(
+        fontSize: 10,
+        color: context.palette.textSecondary.withOpacity(0.85),
+      ),
+    );
+  }
+}
+
+class _JurisdictionTag extends StatelessWidget {
+  const _JurisdictionTag({required this.code});
 
   final String code;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: scheme.onSurface.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(8),
+        color: theme.colorScheme.onSurface.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        code,
+        DnsL10n.jurisdictionLabel(l10n, code),
         style: AppTypography.caption.copyWith(
-          fontWeight: FontWeight.w700,
-          color: scheme.onSurfaceVariant,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
     );
   }
 }
 
-class _BadgePill extends StatelessWidget {
-  const _BadgePill({required this.label, required this.badge});
+class _BadgeTag extends StatelessWidget {
+  const _BadgeTag({required this.label, required this.badge});
 
   final String label;
   final DnsBadge badge;
@@ -226,31 +239,30 @@ class _BadgePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final brand = AppColors.brandFor(theme.brightness);
+    final brightness = theme.brightness;
     // Цветом выделяем только фильтры контента, остальное — спокойный серый,
-    // чтобы карточки не рябили разноцветными пилюлями.
-    final tint = switch (badge) {
-      DnsBadge.adBlock || DnsBadge.security => brand,
-      DnsBadge.familySafe => AppColors.warningFor(theme.brightness),
-      DnsBadge.fast ||
-      DnsBadge.dnssec ||
-      DnsBadge.noLogs ||
-      DnsBadge.censorFree =>
-        theme.colorScheme.onSurfaceVariant,
-    };
+    // чтобы список не рябил разноцветными пилюлями.
     final neutral = badge == DnsBadge.fast ||
         badge == DnsBadge.dnssec ||
         badge == DnsBadge.noLogs ||
         badge == DnsBadge.censorFree;
+    final tint = switch (badge) {
+      DnsBadge.familySafe => AppColors.warningFor(brightness),
+      DnsBadge.adBlock || DnsBadge.security => AppColors.brandFor(brightness),
+      _ => theme.colorScheme.onSurfaceVariant,
+    };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: tint.withOpacity(neutral ? 0.08 : 0.12),
-        borderRadius: BorderRadius.circular(999),
+        color: tint.withOpacity(neutral ? 0.07 : 0.12),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: AppTypography.caption.copyWith(
+          fontSize: 10,
           fontWeight: FontWeight.w600,
           color: neutral ? theme.colorScheme.onSurfaceVariant : tint,
         ),

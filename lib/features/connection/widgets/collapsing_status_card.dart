@@ -5,7 +5,7 @@ part of 'status_dashboard_card.dart';
 /// [t] = 0 — развёрнутая карточка (отдача · время · загрузка + трафик),
 /// [t] = 1 — аккуратная мини-карточка: бейдж «Защищено» и время.
 /// Между ними карточка сужается и становится ниже, боковые показатели и
-/// капсула трафика растворяются, время остаётся на месте.
+/// строка трафика растворяются, время остаётся на месте.
 class CollapsingStatusCard extends StatelessWidget {
   /// Создаёт карточку в положении сворачивания [t] (0..1).
   const CollapsingStatusCard({super.key, required this.view, required this.t});
@@ -127,11 +127,10 @@ class CollapsingStatusCard extends StatelessWidget {
                                             const SizedBox(width: 3),
                                             _StableNumberText(
                                               trafficText,
-                                              reserveText: '8888.8 MB',
                                               style: AppTypography.caption
                                                   .copyWith(
                                                 color: scheme.onSurfaceVariant,
-                                                fontWeight: FontWeight.w500,
+                                                fontWeight: FontWeight.w600,
                                               ),
                                             ),
                                           ],

@@ -75,6 +75,64 @@ void main() {
     }
   });
 
+  testWidgets('CollapsingStatusCard: трафик собран со стрелкой по центру',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    const traffic = 512 * 1024;
+    const view = ConnectionStatusView(
+      state: vpn.ConnectionState.connected,
+      error: null,
+      switching: false,
+      duration: 3725,
+      download: 12582912,
+      upload: 6291456,
+      totalTraffic: traffic,
+      ping: 42,
+    );
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(size: Size(390, 640)),
+        child: MaterialApp(
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: [Locale('ru'), Locale('en')],
+          locale: Locale('ru'),
+          home: Scaffold(
+            body: SizedBox(
+              width: 390,
+              height: 640,
+              child: CollapsingStatusCard(view: view, t: 0),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final timerRect = tester.getRect(
+      find.text(ConnectionMetrics.formatDurationCompact(3725)),
+    );
+    final iconRect = tester.getRect(find.byIcon(Icons.swap_vert_rounded));
+    final trafficRect = tester.getRect(
+      find.text(ConnectionMetrics.formatTrafficMbGb(traffic)),
+    );
+    expect(trafficRect.left - iconRect.right, inInclusiveRange(0, 6));
+    expect(
+      (iconRect.left + trafficRect.right) / 2,
+      closeTo(timerRect.center.dx, 1.0),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('CollapsingStatusCard: свёрнутая карточка уже и ниже развёрнутой',
       (tester) async {
     tester.view.physicalSize = const Size(390, 640);

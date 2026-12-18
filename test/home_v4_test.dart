@@ -113,15 +113,13 @@ void main() {
     for (final label in ['Website', 'Bot', 'Support']) {
       expect(find.text(label).hitTestable(), findsOneWidget);
     }
-    // Длинное сообщение провайдера свёрнуто до трёх строк с кнопкой «More»,
-    // чтобы не отодвигать список серверов; раскрывается по нажатию.
+    // Сообщение провайдера показывается целиком, без кнопок «Ещё/Свернуть».
     final notice = find.text(_message);
-    expect(tester.widget<Text>(notice).maxLines, 3);
-    expect(find.text('More'), findsOneWidget);
-    await tester.tap(find.text('More'));
-    await tester.pumpAndSettle();
+    expect(notice, findsOneWidget);
     expect(tester.widget<Text>(notice).maxLines, isNull);
-    expect(find.text('Show less'), findsOneWidget);
+    expect(tester.widget<Text>(notice).overflow, isNull);
+    expect(find.text('More'), findsNothing);
+    expect(find.text('Show less'), findsNothing);
     // Ссылки находятся под текстом сообщения.
     expect(
       tester.getTopLeft(find.text('Support')).dy,
@@ -396,7 +394,7 @@ void main() {
     expect(find.textContaining('02:04'), findsOneWidget);
     expect(find.textContaining('4.0 KB/s'), findsOneWidget);
     expect(find.textContaining('2.0 KB/s'), findsOneWidget);
-    // Дашборд сессии: подписи отдачи/загрузки, таймер без лишней подписи и трафик снизу.
+    // Дашборд сессии: подписи отдачи/загрузки, таймер без лишней подписи и трафик под ним.
     for (final label in ['Download', 'Upload']) {
       expect(find.text(label), findsOneWidget);
     }
@@ -587,12 +585,10 @@ void main() {
     );
     final notice = find.text(_message);
     expect(notice, findsOneWidget);
-    expect(tester.widget<Text>(notice).maxLines, 3);
-    expect(find.text('Ещё'), findsOneWidget);
-    await tester.tap(find.text('Ещё'));
-    await tester.pumpAndSettle();
     expect(tester.widget<Text>(notice).maxLines, isNull);
-    expect(find.text('Свернуть'), findsOneWidget);
+    expect(tester.widget<Text>(notice).overflow, isNull);
+    expect(find.text('Ещё'), findsNothing);
+    expect(find.text('Свернуть'), findsNothing);
     for (final label in ['Сайт', 'Бот', 'Поддержка']) {
       expect(find.text(label).hitTestable(), findsOneWidget);
     }

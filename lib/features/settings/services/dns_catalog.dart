@@ -25,6 +25,24 @@ abstract final class DnsCatalog {
   static List<DnsPreset> forCategory(DnsCategory category) =>
       presets.where((p) => p.category == category).toList(growable: false);
 
+  /// Порядок «Все»: сначала проверенные популярные, затем свои серверы,
+  /// потом остальной каталог. Чтобы свой DNS не прятался в самом низу.
+  static const List<String> _featuredIds = [
+    'cloudflare_standard',
+    'quad9_recommended',
+    'adguard_default',
+    DnsSettings.nextDnsPresetId,
+    DnsSettings.customPresetId,
+  ];
+
+  /// Что показать во вкладке [category] (`null` — все пресеты).
+  static List<DnsPreset> visibleFor(DnsCategory? category) {
+    if (category != null) return forCategory(category);
+    final featured = [for (final id in _featuredIds) byId(id)];
+    final rest = presets.where((p) => !_featuredIds.contains(p.id));
+    return [...featured, ...rest];
+  }
+
   /// Безопасный перекрёстный резерв от другого провайдера для [primaryId].
   static DnsPreset automaticFallbackFor(String primaryId) {
     final preset = byId(primaryId);

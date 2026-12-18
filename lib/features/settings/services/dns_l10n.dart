@@ -16,6 +16,23 @@ abstract final class DnsL10n {
         DnsCategory.custom => l10n.dnsCategoryCustom,
       };
 
+  /// Понятное название страны или региона юрисдикции провайдера.
+  static String jurisdictionLabel(AppLocalizations l10n, String code) =>
+      switch (code.toUpperCase()) {
+        'US' => l10n.dnsJurisdictionUs,
+        'CH' => l10n.dnsJurisdictionCh,
+        'CY' => l10n.dnsJurisdictionCy,
+        'CA' => l10n.dnsJurisdictionCa,
+        'EU' => l10n.dnsJurisdictionEu,
+        'GR' => l10n.dnsJurisdictionGr,
+        'RU' => l10n.dnsJurisdictionRu,
+        'AT' => l10n.dnsJurisdictionAt,
+        'DK' => l10n.dnsJurisdictionDk,
+        'DE' => l10n.dnsJurisdictionDe,
+        'RU/EU' => l10n.dnsJurisdictionRuEu,
+        _ => l10n.dnsJurisdictionOwn,
+      };
+
   /// Короткое название бейджа на плашке провайдера.
   static String badgeLabel(AppLocalizations l10n, DnsBadge badge) =>
       switch (badge) {

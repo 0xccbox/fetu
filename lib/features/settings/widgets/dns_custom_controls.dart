@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../models/dns_settings.dart';
-import '../services/dns_catalog.dart';
-import 'dns_filter_chip.dart';
 
 /// Поле ввода для NextDNS Profile ID или собственного URL резолвера.
 class DnsCustomInputBox extends StatelessWidget {
@@ -64,7 +61,7 @@ class DnsCustomInputBox extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
       child: stacked
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -82,84 +79,6 @@ class DnsCustomInputBox extends StatelessWidget {
                 applyButton,
               ],
             ),
-    );
-  }
-}
-
-/// Карточка выбора запасного DNS (авто-кросс-провайдер или ручной выбор).
-class DnsFallbackSelectorCard extends StatelessWidget {
-  /// Создаёт карточку выбора запасного DNS.
-  const DnsFallbackSelectorCard({
-    super.key,
-    required this.settings,
-    required this.onChanged,
-  });
-
-  /// Текущие настройки DNS.
-  final DnsSettings settings;
-
-  /// Коллбэк смены запасного пресета (`null` — автоматический выбор).
-  final ValueChanged<String?> onChanged;
-
-  static const List<String> _fallbackCandidates = [
-    'cloudflare_standard',
-    'quad9_recommended',
-    'adguard_default',
-    'google_dns',
-    'dns_sb',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.3),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.dnsFallbackSectionTitle,
-            style: AppTypography.labelMedium.copyWith(
-              fontWeight: FontWeight.w700,
-              color: context.palette.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            l10n.dnsFallbackAutoHint,
-            style: AppTypography.caption.copyWith(
-              color: context.palette.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 2,
-            children: [
-              DnsFilterChip(
-                label: l10n.dnsFallbackAutoOption,
-                selected: settings.fallbackPresetId == null,
-                onTap: () => onChanged(null),
-              ),
-              for (final id in _fallbackCandidates)
-                if (id != settings.presetId)
-                  DnsFilterChip(
-                    label: DnsCatalog.byId(id).providerBrand,
-                    selected: settings.fallbackPresetId == id,
-                    onTap: () => onChanged(id),
-                  ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

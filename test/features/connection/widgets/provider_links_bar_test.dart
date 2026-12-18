@@ -176,7 +176,7 @@ void main() {
         'with your connection as quickly as possible. Thank you for staying '
         'with us and helping make the service better every day.';
 
-    testWidgets('длинное сообщение свёрнуто до 3 строк и раскрывается «More»',
+    testWidgets('длинное сообщение показывается целиком без кнопок',
         (tester) async {
       await tester
           .pumpWidget(host(const ProviderLinksBar(message: longMessage)));
@@ -184,19 +184,12 @@ void main() {
 
       final message = find.text(longMessage);
       expect(message, findsOneWidget);
-      expect(tester.widget<Text>(message).maxLines, 3);
-      expect(find.text('More'), findsOneWidget);
-      expect(find.text('Show less'), findsNothing);
-
-      await tester.tap(find.text('More'));
-      await tester.pumpAndSettle();
       expect(tester.widget<Text>(message).maxLines, isNull);
-      expect(find.text('Show less'), findsOneWidget);
-
-      await tester.tap(find.text('Show less'));
-      await tester.pumpAndSettle();
-      expect(tester.widget<Text>(message).maxLines, 3);
-      expect(find.text('More'), findsOneWidget);
+      expect(tester.widget<Text>(message).overflow, isNull);
+      expect(find.text('More'), findsNothing);
+      expect(find.text('Show less'), findsNothing);
+      expect(find.byType(TextButton), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('короткое сообщение показывается целиком без кнопки',
@@ -212,8 +205,7 @@ void main() {
       expect(find.text('More'), findsNothing);
     });
 
-    testWidgets('смена сообщения провайдера сбрасывает раскрытие',
-        (tester) async {
+    testWidgets('смена сообщения провайдера обновляет текст', (tester) async {
       var message = longMessage;
       late StateSetter setState;
       await tester.pumpWidget(
@@ -228,17 +220,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('More'));
-      await tester.pumpAndSettle();
-      expect(find.text('Show less'), findsOneWidget);
-
-      setState(() => message = '$longMessage Updated.');
+      setState(() => message = 'Новое сообщение');
       await tester.pumpAndSettle();
 
-      expect(find.text('More'), findsOneWidget);
-      expect(find.text('Show less'), findsNothing);
-      final updated = find.text('$longMessage Updated.');
-      expect(tester.widget<Text>(updated).maxLines, 3);
+      expect(find.text('Новое сообщение'), findsOneWidget);
+      expect(find.text(longMessage), findsNothing);
+      expect(find.text('More'), findsNothing);
     });
   });
 }

@@ -167,7 +167,8 @@ class _StableNumberText extends StatelessWidget {
   final TextStyle style;
 
   /// Образец максимальной ширины; null — ширина по самому значению
-  /// (для таймера, где табличные цифры уже дают постоянную ширину).
+  /// (для таймера с табличными цифрами и строки трафика, где важна
+  /// плотная пара «иконка + значение» по центру).
   final String? reserveText;
 
   @override
@@ -253,12 +254,13 @@ class _TimerColumn extends StatelessWidget {
                       color: scheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 3),
+                    // Без резерва ширины: стрелка и значение стоят вплотную
+                    // и центрируются под таймером одной парой.
                     _StableNumberText(
                       trafficLabel,
-                      reserveText: '8888.8 MB',
                       style: AppTypography.caption.copyWith(
                         color: scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],

@@ -172,6 +172,38 @@ void main() {
     expect(fastRect.center.dx, closeTo(zeroRects[1].center.dx, 0.01));
   });
 
+  testWidgets(
+      'строка трафика под таймером: иконка и значение вплотную по центру',
+      (tester) async {
+    for (final traffic in [512 * 1024, 15 * 1024 * 1024]) {
+      await tester.pumpWidget(
+        _host(
+          StatusDashboardCard(
+            view: _activeView(duration: 45, totalTraffic: traffic),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final timerRect = tester.getRect(
+        find.text(ConnectionMetrics.formatDurationCompact(45)),
+      );
+      final iconRect = tester.getRect(find.byIcon(Icons.swap_vert_rounded));
+      final trafficRect = tester.getRect(
+        find.text(ConnectionMetrics.formatTrafficMbGb(traffic)),
+      );
+
+      // Стрелка стоит вплотную к значению, без пустоты от резерва ширины.
+      expect(trafficRect.left - iconRect.right, inInclusiveRange(0, 6));
+      // Пара «стрелка + значение» центрирована под таймером.
+      expect(
+        (iconRect.left + trafficRect.right) / 2,
+        closeTo(timerRect.center.dx, 1.0),
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('ошибка подключения показывает «Повторить» и вызывает retry',
       (tester) async {
     var retried = 0;
