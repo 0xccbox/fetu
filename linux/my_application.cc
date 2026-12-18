@@ -5,6 +5,7 @@
 #include <gdk/gdkx.h>
 #endif
 
+#include "desktop_apps.h"
 #include "desktop_shell.h"
 #include "desktop_state.h"
 #include "flutter/generated_plugin_registrant.h"
@@ -14,6 +15,7 @@ struct _MyApplication {
   char** dart_entrypoint_arguments;
   GtkWindow* window;
   FetuDesktopShell* desktop_shell;
+  FetuDesktopApps* desktop_apps;
   FetuWindowBounds bounds;
   gboolean is_x11;
   gboolean start_minimized;
@@ -246,6 +248,8 @@ static void my_application_activate(GApplication* application) {
   self->desktop_shell = fetu_desktop_shell_new(
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
       shell_callbacks);
+  self->desktop_apps = fetu_desktop_apps_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)));
 
   // Ctrl+Q cleanly requests quit instead of hiding to tray.
   GtkAccelGroup* accel = gtk_accel_group_new();
@@ -310,6 +314,8 @@ static void my_application_shutdown(GApplication* application) {
     self->quit_timer_id = 0;
   }
   fetu_save_window_bounds(self->bounds);
+  fetu_desktop_apps_free(self->desktop_apps);
+  self->desktop_apps = nullptr;
   fetu_desktop_shell_free(self->desktop_shell);
   self->desktop_shell = nullptr;
   self->window = nullptr;

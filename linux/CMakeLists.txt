@@ -61,6 +61,8 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME}
+  "desktop_apps.cc"
+  "desktop_apps.h"
   "desktop_shell.cc"
   "desktop_shell.h"
   "desktop_state.cc"

@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "deep_link.h"
+#include "desktop_apps.h"
 #include "desktop_shell.h"
 #include "power_monitor.h"
 #include "tray_icon.h"
@@ -57,6 +58,9 @@ class FlutterWindow : public Win32Window {
   // System tray icon and desktop shell MethodChannel.
   std::unique_ptr<TrayIcon> tray_icon_;
   std::unique_ptr<DesktopShell> desktop_shell_;
+
+  // Installed programs, running processes and icons for the Apps tab.
+  std::unique_ptr<DesktopApps> desktop_apps_;
 
   // etu:// links from the browser (add a subscription, send to TV).
   std::unique_ptr<DeepLinkBridge> deep_link_;

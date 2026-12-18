@@ -5,7 +5,7 @@ import '../../../../design_system/design_system.dart';
 
 /// Вкладки экрана маршрутизации.
 enum RoutingTab {
-  /// Приложения (только Android).
+  /// Приложения: Android-пакеты или программы компьютера (Windows/Linux).
   apps,
 
   /// Свои сайты.

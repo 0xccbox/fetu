@@ -11,6 +11,8 @@ add_executable(${BINARY_NAME} WIN32
   "autostart_windows.h"
   "deep_link.cpp"
   "deep_link.h"
+  "desktop_apps.cpp"
+  "desktop_apps.h"
   "desktop_shell.cpp"
   "desktop_shell.h"
   "flutter_window.cpp"
@@ -48,6 +50,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "shell32.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "ole32.lib" "shlwapi.lib" "uuid.lib" "version.lib" "windowscodecs.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.

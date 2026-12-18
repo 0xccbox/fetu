@@ -87,6 +87,7 @@ bool FlutterWindow::OnCreate() {
   };
   desktop_shell_ =
       std::make_unique<DesktopShell>(messenger, std::move(shell_callbacks));
+  desktop_apps_ = std::make_unique<DesktopApps>(messenger);
   deep_link_ = std::make_unique<DeepLinkBridge>(messenger);
   if (!initial_deep_link_.empty()) {
     deep_link_->Deliver(initial_deep_link_);
@@ -124,6 +125,10 @@ void FlutterWindow::OnDestroy() {
   if (desktop_shell_) {
     desktop_shell_->Dispose();
     desktop_shell_.reset();
+  }
+  if (desktop_apps_) {
+    desktop_apps_->Dispose();
+    desktop_apps_.reset();
   }
   deep_link_.reset();
   if (tray_icon_) {

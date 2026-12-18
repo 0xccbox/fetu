@@ -11,6 +11,7 @@ import '../../settings/services/ux_terminology_translator.dart';
 import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_mode.dart';
 import 'app_rules_section.dart';
+import 'desktop_app_rules_section.dart';
 import 'regional_direct_card.dart';
 import 'routing_feedback.dart';
 import 'routing_lists_tab.dart';
@@ -43,7 +44,14 @@ class _RoutingScreenState extends State<RoutingScreen> {
   int _tabDirection = 1;
 
   bool get _showApps =>
-      widget.showAppsOverride ?? (!kIsWeb && Platform.isAndroid);
+      widget.showAppsOverride ??
+      (!kIsWeb &&
+          (Platform.isAndroid || Platform.isWindows || Platform.isLinux));
+
+  bool get _useDesktopApps =>
+      widget.showAppsOverride == null &&
+      !kIsWeb &&
+      (Platform.isWindows || Platform.isLinux);
 
   List<RoutingTab> get _tabs => [
         if (_showApps) RoutingTab.apps,
@@ -148,10 +156,14 @@ class _RoutingScreenState extends State<RoutingScreen> {
                     switch (tab) {
                       RoutingTab.apps => _SliverTabReveal(
                           key: ValueKey<RoutingTab>(tab),
-                          child: AppRulesSection(
-                            strictIsolation: strict,
-                            showPackageIds: showPackageIds,
-                          ),
+                          child: _useDesktopApps
+                              ? DesktopAppRulesSection(
+                                  strictIsolation: strict,
+                                )
+                              : AppRulesSection(
+                                  strictIsolation: strict,
+                                  showPackageIds: showPackageIds,
+                                ),
                         ),
                       RoutingTab.sites => SliverToBoxAdapter(
                           child: _TabContentReveal(
