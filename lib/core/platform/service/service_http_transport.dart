@@ -43,7 +43,9 @@ class ServiceHttpTransport {
     try {
       return WindowsCoreConfig.adapt(
         configJson,
-        strictRoute: killSwitchEnabled ? true : null,
+        // На Linux строгий маршрут обязателен всегда: иначе ICMP и часть
+        // сокетов обходят туннель. На Windows его включает только Kill Switch.
+        strictRoute: Platform.isLinux || killSwitchEnabled ? true : null,
         tunInterfaceName: Platform.isMacOS ? '' : null,
       );
     } on FormatException catch (e) {

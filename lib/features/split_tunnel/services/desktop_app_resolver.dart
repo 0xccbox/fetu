@@ -11,6 +11,7 @@ import '../../../core/constants/split_tunnel_constants.dart';
 import '../../../core/platform/desktop_apps_channel.dart';
 import '../models/desktop_app_entry.dart';
 import 'desktop_app_catalog.dart';
+import 'desktop_app_filters.dart';
 import 'desktop_path_pattern.dart';
 
 /// Чтение текстового файла (подменяется в тестах).
@@ -18,6 +19,11 @@ typedef DesktopTextReader = Future<String?> Function(String path);
 
 /// Сканер программ и процессов компьютера в записи для UI.
 class DesktopAppResolver {
+  static final RegExp _squirrelFolder = RegExp(
+    r'^app-\d',
+    caseSensitive: false,
+  );
+
   /// Создаёт резолвер; параметры переопределяются в тестах.
   DesktopAppResolver({
     bool? caseInsensitivePaths,
@@ -32,38 +38,6 @@ class DesktopAppResolver {
   final String? _homeDirectory;
   final DesktopTextReader _readTextFile;
 
-  static final RegExp _noiseProgram = RegExp(
-    r'^(?:unins.*|uninstall.*|setup.*|.*setup\.exe|update\.exe|updater.*|'
-    r'.*updater\.exe|crash.*|.*reporter\.exe|readme.*|help.*|website.*|'
-    r'eula.*|license.*|vcredist.*|vc_redist.*|dxsetup.*|dotnet.*|'
-    r'msiexec.*|rundll32.*|windowsdesktop-runtime.*|winsdksetup.*|'
-    r'.*redistributable.*|.*-(?:amd64|x64|x86)\.exe)$',
-    caseSensitive: false,
-  );
-
-  static final RegExp _squirrelFolder = RegExp(
-    r'^app-\d',
-    caseSensitive: false,
-  );
-
-  static const Set<String> _ownProcesses = <String>{
-    'fetu.exe',
-    'fetu',
-    'sing-box.exe',
-    'sing-box',
-    'fetu-service.exe',
-    'fetu-service',
-  };
-
-  static const Set<String> _pseudoProcesses = <String>{
-    'system',
-    'system idle process',
-    'registry',
-    'memcompression',
-    'secure system',
-    'idle',
-  };
-
   /// Собирает список установленных программ и запущенных процессов.
   Future<DesktopAppCollection> resolve({
     required List<DesktopProgramRecord> programs,
@@ -74,12 +48,17 @@ class DesktopAppResolver {
     for (final program in programs) {
       final exe = program.executablePath.trim();
       final primary = DesktopPathPattern.baseName(exe);
-      if (primary.isEmpty || _isIgnoredProgram(primary, exe)) continue;
+      if (primary.isEmpty ||
+          DesktopAppFilters.isIgnoredProgram(
+            primary,
+            exe,
+            caseInsensitivePaths: caseInsensitivePaths,
+          )) continue;
       final preset = DesktopAppCatalog.forProcess(primary);
       final label = program.label.trim().isNotEmpty
           ? program.label.trim()
           : (preset?.name ?? primary);
-      final key = primary.toLowerCase();
+      final key = _pathKey(exe, primary);
       final existing = builders[key];
       if (existing == null) {
         builders[key] = _AppBuilder(
@@ -94,21 +73,28 @@ class DesktopAppResolver {
       }
     }
 
+    final byName = <String, List<_AppBuilder>>{};
+    for (final builder in builders.values) {
+      byName.putIfAbsent(builder.primary.toLowerCase(), () => []).add(builder);
+    }
     final runningByKey = <String, DesktopProcessRecord>{};
     for (final process in processes) {
       final exe = process.executablePath.trim();
       final primary = process.name.trim().isNotEmpty
           ? process.name.trim()
           : DesktopPathPattern.baseName(exe);
-      if (primary.isEmpty || _isIgnoredProcess(primary, exe)) continue;
+      if (primary.isEmpty || DesktopAppFilters.isIgnoredProcess(primary, exe)) {
+        continue;
+      }
       final key = primary.toLowerCase();
       final previous = runningByKey[key];
       if (previous == null ||
           (previous.executablePath.isEmpty && exe.isNotEmpty)) {
         runningByKey[key] = process;
       }
-      final builder = builders[key];
-      if (builder != null) {
+      final candidates = byName[key];
+      if (candidates != null && candidates.isNotEmpty) {
+        final builder = _matchBuilder(candidates, exe);
         builder.isRunning = true;
         if (builder.executablePath.isEmpty && exe.isNotEmpty) {
           builder.executablePath = exe;
@@ -150,12 +136,9 @@ class DesktopAppResolver {
       for (final app in apps)
         for (final name in app.processNames) name.toLowerCase(),
     };
-    final installedKeys = builders.keys.toSet();
     final running = <DesktopAppEntry>[];
     for (final entry in runningByKey.entries) {
-      if (installedKeys.contains(entry.key) || covered.contains(entry.key)) {
-        continue;
-      }
+      if (covered.contains(entry.key)) continue;
       final process = entry.value;
       final primary = process.name.trim().isNotEmpty
           ? process.name.trim()
@@ -235,81 +218,21 @@ class DesktopAppResolver {
     final root = _installRoot(exePath);
     if (root == null) return const <String>[];
     final folders = <String>[
-      if (!_isSharedFolder(root)) root,
+      if (!DesktopAppFilters.isSharedFolder(
+        root,
+        caseInsensitivePaths: caseInsensitivePaths,
+      ))
+        root,
     ];
     if (preset?.id == 'steam') {
       for (final library in await _steamLibraryFolders(root)) {
-        if (!_isSharedFolder(library)) folders.add(library);
+        if (!DesktopAppFilters.isSharedFolder(
+          library,
+          caseInsensitivePaths: caseInsensitivePaths,
+        )) folders.add(library);
       }
     }
     return folders;
-  }
-
-  /// Общие папки, маска которых накрыла бы чужие программы.
-  ///
-  /// Например, `/usr/bin` или `C:\Program Files`: для таких программ маска
-  /// папки не строится, правило работает по именам процессов.
-  bool _isSharedFolder(String folder) {
-    final normalized = DesktopPathPattern.normalizeFolder(folder);
-    if (normalized == null) return true;
-    if (caseInsensitivePaths) {
-      final lower = normalized.toLowerCase();
-      const shared = <String>{
-        r'c:\program files',
-        r'c:\program files (x86)',
-        r'c:\program files\common files',
-        r'c:\program files (x86)\common files',
-        r'c:\windows',
-        r'c:\programdata',
-        r'c:\users',
-      };
-      if (shared.contains(lower)) return true;
-      if (RegExp(r'^[a-z]:\\users\\[^\\]+$').hasMatch(lower)) return true;
-      if (RegExp(r'^[a-z]:\\users\\[^\\]+\\appdata(\\[^\\]+)?$')
-          .hasMatch(lower)) {
-        return true;
-      }
-      if (RegExp(r'^[a-z]:\\users\\[^\\]+\\(desktop|downloads|documents)$')
-          .hasMatch(lower)) {
-        return true;
-      }
-      if (lower.startsWith('c:\\windows\\') ||
-          lower.contains(r'\windowsapps')) {
-        return true;
-      }
-      return false;
-    }
-    const unixShared = <String>{
-      '/usr',
-      '/usr/bin',
-      '/usr/sbin',
-      '/usr/lib',
-      '/usr/lib64',
-      '/usr/local',
-      '/usr/local/bin',
-      '/usr/share',
-      '/bin',
-      '/sbin',
-      '/lib',
-      '/lib64',
-      '/opt',
-      '/snap',
-      '/snap/bin',
-      '/var',
-      '/tmp',
-      '/etc',
-      '/home',
-      '/root',
-      '/run',
-    };
-    if (unixShared.contains(normalized)) return true;
-    if (normalized.startsWith('/snap/')) return true;
-    if (RegExp(r'^/home/[^/]+$').hasMatch(normalized)) return true;
-    if (RegExp(r'^/home/[^/]+/(Desktop|Downloads|Documents)$')
-        .hasMatch(normalized)) {
-      return true;
-    }
-    return false;
   }
 
   /// Корень установки программы: для Squirrel-папок `app-x.y.z` — уровнем выше.
@@ -362,13 +285,43 @@ class DesktopAppResolver {
     ];
   }
 
+  String _pathKey(String exe, String primary) {
+    if (exe.isEmpty) return 'name:${primary.toLowerCase()}';
+    final normalized = caseInsensitivePaths ? exe.toLowerCase() : exe;
+    return 'path:$normalized';
+  }
+
+  _AppBuilder _matchBuilder(List<_AppBuilder> candidates, String exe) {
+    if (candidates.length == 1 || exe.isEmpty) return candidates.first;
+    for (final builder in candidates) {
+      final root = _installRoot(builder.executablePath);
+      if (root != null &&
+          DesktopPathPattern.isInsideFolder(
+            exe,
+            root,
+            caseInsensitive: caseInsensitivePaths,
+          )) {
+        return builder;
+      }
+      if (caseInsensitivePaths
+          ? builder.executablePath.toLowerCase() == exe.toLowerCase()
+          : builder.executablePath == exe) {
+        return builder;
+      }
+    }
+    return candidates.first;
+  }
+
   List<String> _mergeProcessNames(Iterable<String> names) {
     final result = <String>[];
     final seen = <String>{};
     var length = 0;
     for (final raw in names) {
       final name = raw.trim();
-      if (name.isEmpty) continue;
+      if (name.isEmpty ||
+          name.length > SplitTunnelConstants.maxProcessNameLength) {
+        continue;
+      }
       if (!seen.add(name.toLowerCase())) continue;
       final nextLength =
           result.isEmpty ? name.length : length + 2 + name.length;
@@ -381,37 +334,6 @@ class DesktopAppResolver {
       if (result.length >= SplitTunnelConstants.maxProcessNamesPerApp) break;
     }
     return List.unmodifiable(result);
-  }
-
-  bool _isIgnoredProgram(String primary, String exePath) {
-    if (_isIgnoredProcess(primary, exePath)) return true;
-    if (_noiseProgram.hasMatch(primary)) return true;
-    if (caseInsensitivePaths && !exePath.toLowerCase().endsWith('.exe')) {
-      return true;
-    }
-    return false;
-  }
-
-  bool _isIgnoredProcess(String name, String exePath) {
-    final lowerName = name.toLowerCase();
-    if (_ownProcesses.contains(lowerName)) return true;
-    if (_pseudoProcesses.contains(lowerName)) return true;
-    final lowerPath = exePath.replaceAll('/', r'\').toLowerCase();
-    if (RegExp(r'^[a-z]:\\windows\\').hasMatch(lowerPath)) return true;
-    if (lowerPath.contains(r'\windowsapps\')) return true;
-    final unixPath = exePath.toLowerCase();
-    const ignoredUnixPrefixes = <String>[
-      '/usr/lib/systemd/',
-      '/lib/systemd/',
-      '/usr/sbin/',
-      '/sbin/',
-      '/proc/',
-      '/sys/',
-    ];
-    for (final prefix in ignoredUnixPrefixes) {
-      if (unixPath.startsWith(prefix)) return true;
-    }
-    return false;
   }
 
   bool _sameFolder(String a, String b) {

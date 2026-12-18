@@ -196,6 +196,8 @@ func prepareCoreConfig(raw []byte, killSwitch bool) (map[string]any, error) {
 		if err := enforceWindowsTun(config, killSwitch); err != nil {
 			return nil, err
 		}
+	} else if runtime.GOOS == "linux" {
+		enforceLinuxTun(config, linuxIPv6Disabled())
 	}
 	// Ядро читает только копии `.srs` из хранилища службы (S-18).
 	if err := isolateRuleSets(config); err != nil {

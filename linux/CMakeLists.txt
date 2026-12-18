@@ -96,7 +96,11 @@ set_target_properties(${BINARY_NAME}
 # flutter_secure_storage_linux bundles an older json.hpp that triggers
 # clang's -Wdeprecated-literal-operator warning, treated as an error by -Werror.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  add_compile_options(-Wno-deprecated-literal-operator)
+  include(CheckCXXCompilerFlag)
+  check_cxx_compiler_flag("-Wno-deprecated-literal-operator" FETU_HAS_NO_DEPRECATED_LITERAL_OPERATOR)
+  if(FETU_HAS_NO_DEPRECATED_LITERAL_OPERATOR)
+    add_compile_options(-Wno-deprecated-literal-operator)
+  endif()
 endif()
 
 # Generated plugin build rules, which manage building the plugins and adding

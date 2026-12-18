@@ -9,8 +9,10 @@ import '../../../core/constants/split_tunnel_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../models/custom_rule_set.dart';
 import '../models/routing_mode.dart';
+import '../models/rule_type.dart';
 import '../models/split_rule.dart';
 import '../services/regional_pack_catalog.dart';
+import 'split_rule_validator.dart';
 
 /// Иммутабельный снимок сохранённой конфигурации маршрутизации.
 class StoredRoutingConfig {
@@ -53,11 +55,29 @@ class SplitTunnelStorage {
   Future<List<SplitRule>?> loadRules() async {
     final raw = await _storage.read(key: SplitTunnelConstants.storageKey);
     if (raw == null || raw.isEmpty) return null;
-    final decoded = jsonDecode(raw) as List<dynamic>;
-    return [
-      for (final entry in decoded)
-        if (entry is Map<String, dynamic>) SplitRule.fromJson(entry),
-    ].where((rule) => rule.id.isNotEmpty && rule.pattern.isNotEmpty).toList();
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) throw const FormatException('rules is not a list');
+    final result = <SplitRule>[];
+    for (final entry in decoded) {
+      if (entry is! Map) continue;
+      try {
+        var rule = SplitRule.fromJson(Map<String, dynamic>.from(entry));
+        if (rule.id.isEmpty || rule.pattern.isEmpty) continue;
+        if (rule.type != RuleType.process ||
+            (rule.pathRegex != null &&
+                !SplitRuleValidator.isValidPathRegex(rule.pathRegex!))) {
+          rule = rule.copyWith(clearPathRegex: true);
+        }
+        if (rule.type == RuleType.domainRegex &&
+            !SplitRuleValidator.isValidGoRegex(rule.pattern)) {
+          continue;
+        }
+        result.add(rule);
+      } on Object {
+        continue;
+      }
+    }
+    return result;
   }
 
   /// Читает настройки режима, региона, провайдера и пакетов (ошибки не фатальны).
@@ -70,33 +90,47 @@ class SplitTunnelStorage {
       final decoded = jsonDecode(raw);
       if (decoded is! Map<String, dynamic>) return null;
 
-      final rawProvider = (decoded['selected_provider_id'] as String?)?.trim();
+      String? text(Object? value) {
+        final trimmed = value is String ? value.trim() : '';
+        return trimmed.isEmpty ? null : trimmed;
+      }
+
+      bool flag(Object? value, bool fallback) =>
+          value is bool ? value : fallback;
+
+      Set<String> packIds(Object? value) => {
+            if (value is List)
+              for (final item in value)
+                if (item is String && item.isNotEmpty) item,
+          };
+
+      final rawProvider = text(decoded['selected_provider_id']);
       final customSets = <CustomRuleSet>[];
-      for (final item in (decoded['custom_rule_sets'] as List? ?? const [])) {
-        if (item is Map<String, dynamic>) {
-          final parsed = CustomRuleSet.fromJson(item);
-          if (parsed != null) customSets.add(parsed);
+      final rawCustom = decoded['custom_rule_sets'];
+      if (rawCustom is List) {
+        for (final item in rawCustom) {
+          if (item is! Map) continue;
+          try {
+            final parsed =
+                CustomRuleSet.fromJson(Map<String, dynamic>.from(item));
+            if (parsed != null) customSets.add(parsed);
+          } on Object {
+            continue;
+          }
         }
       }
 
       return StoredRoutingConfig(
-        mode: RoutingMode.fromName(decoded['mode'] as String?),
+        mode: RoutingMode.fromName(text(decoded['mode'])),
         regionCode: RegionalPackCatalog.detectRegion(
-          decoded['region'] as String?,
+          text(decoded['region']),
         ),
-        bypassLocalNetwork: decoded['bypass_local'] as bool? ?? true,
-        splitDnsEnabled: decoded['split_dns'] as bool? ?? true,
-        hasUserConfig: decoded['has_user_config'] as bool? ?? true,
-        enabledPackIds: {
-          for (final item in (decoded['enabled_packs'] as List? ?? const []))
-            if (item is String && item.isNotEmpty) item,
-        },
-        disabledPackIds: {
-          for (final item in (decoded['disabled_packs'] as List? ?? const []))
-            if (item is String && item.isNotEmpty) item,
-        },
-        selectedProviderId:
-            (rawProvider == null || rawProvider.isEmpty) ? null : rawProvider,
+        bypassLocalNetwork: flag(decoded['bypass_local'], true),
+        splitDnsEnabled: flag(decoded['split_dns'], true),
+        hasUserConfig: flag(decoded['has_user_config'], true),
+        enabledPackIds: packIds(decoded['enabled_packs']),
+        disabledPackIds: packIds(decoded['disabled_packs']),
+        selectedProviderId: rawProvider,
         customRuleSets: List.unmodifiable(customSets),
       );
     } catch (_) {

@@ -17,7 +17,7 @@ permissions:
 env:
   # Версии, для которых владелец разрешил выпускать Windows-сборку без
   # подписи. Единый список для сборки и публикации, чтобы они не разошлись.
-  UNSIGNED_WINDOWS_TAGS: "v1.1.2 v1.1.3 v1.3.0 v1.4.0 v1.4.1 v1.4.2 v1.4.3 v1.4.4 v1.4.5 v1.5.0 v1.5.1 v1.5.2 v1.5.3"
+  UNSIGNED_WINDOWS_TAGS: "v1.1.2 v1.1.3 v1.3.0 v1.4.0 v1.4.1 v1.4.2 v1.4.3 v1.4.4 v1.4.5 v1.5.0 v1.5.1 v1.5.2 v1.5.3 v1.5.4"
 
 jobs:
   build_android:
@@ -324,8 +324,8 @@ jobs:
           if-no-files-found: error
 
   build_linux:
-    name: Build Linux x64 Bundle
-    runs-on: ubuntu-latest
+    name: Build Linux x64 Packages
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -355,48 +355,71 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev g++
+          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev g++ libgdk-pixbuf2.0-bin
 
       - name: Build Linux VPN service and fetch core
         run: |
           mkdir -p build/linux-service build/linux-core
-          (cd service && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-            go build -trimpath -ldflags "-s -w" -o ../build/linux-service/fetu-service .)
+          (cd service && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../build/linux-service/fetu-service .)
           bash tools/fetch_singbox_desktop.sh linux amd64 build/linux-core
 
-      - name: Build Linux Flutter release
+      - name: Build Linux Flutter release (Ubuntu 22.04 baseline, glibc 2.35)
         env:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           flutter pub get --enforce-lockfile
-          flutter build linux --no-pub --release \
-            --obfuscate --split-debug-info=build/symbols/linux \
-            --build-name="$RELEASE_VERSION" --build-number="${{ github.run_number }}"
+          flutter build linux --no-pub --release --obfuscate --split-debug-info=build/symbols/linux --build-name="$RELEASE_VERSION" --build-number="${{ github.run_number }}"
 
-      - name: Package Linux release
+      - name: Package Linux artifacts
         env:
           TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
         run: |
+          set -euo pipefail
+          chmod +x tools/install_fetu_linux.sh tools/uninstall_fetu_linux.sh tools/linux_packaging/*.sh packaging/linux/common/register-user.sh packaging/linux/deb/*
+          rm -rf release-assets
+          mkdir -p release-assets
+
+          # 1. Legacy tar.gz (advanced users and manual installs)
           staging="Fetu-${TAG}-linux-x64"
-          rm -rf "$staging" release-assets
-          mkdir -p "$staging/service/core" release-assets
-          cp -a build/linux/x64/release/bundle/. "$staging/"
+          rm -rf "$staging"
+          mkdir -p "$staging/app" "$staging/service/core"
+          cp -a build/linux/x64/release/bundle/. "$staging/app/"
           install -m 0755 build/linux-service/fetu-service "$staging/service/fetu-service"
           install -m 0755 build/linux-core/sing-box "$staging/service/core/sing-box"
-          install -m 0755 tools/install_service_linux.sh tools/uninstall_service_linux.sh "$staging/"
+          install -m 0755 tools/install_fetu_linux.sh tools/uninstall_fetu_linux.sh tools/install_service_linux.sh tools/uninstall_service_linux.sh "$staging/"
           cat > "$staging/INSTALL.txt" <<'TXT'
           Fetu for Linux (x64)
 
-          1. Install the VPN service once (it enables Kill Switch and removes admin prompts):
-             sudo ./install_service_linux.sh "$PWD/service" "$USER"
-          2. Start the app: ./fetu
-          3. To remove the service: sudo ./uninstall_service_linux.sh
+          One-step install (app + VPN service + menu and desktop shortcut):
+             ./install_fetu_linux.sh
+          It asks for administrator rights once (graphical password prompt when available).
+
+          To remove Fetu: ./uninstall_fetu_linux.sh
 
           Requires nftables (nft) for Kill Switch, TUN access, and a desktop with GTK 3.
           TXT
           tar -C . -czf "release-assets/${staging}.tar.gz" "$staging"
-          (cd release-assets && sha256sum "${staging}.tar.gz" > "${staging}.tar.gz.sha256")
+          rm -rf "$staging"
+
+          # 2. Ubuntu / Debian / Linux Mint package
+          bash tools/linux_packaging/build_deb.sh --app build/linux/x64/release/bundle --service build/linux-service/fetu-service --core build/linux-core/sing-box --version "$RELEASE_VERSION" --tag "$TAG" --out release-assets
+
+          # 3. Portable app with bundled GTK/libsecret and universal .run installer
+          rm -rf build/portable
+          bash tools/linux_packaging/make_portable_app.sh --bundle build/linux/x64/release/bundle --out build/portable
+          bash tools/linux_packaging/build_run.sh --app build/portable/app --service build/linux-service/fetu-service --core build/linux-core/sing-box --version "$RELEASE_VERSION" --tag "$TAG" --out release-assets
+
+          # 4. Fedora / RHEL / openSUSE RPM (built in Fedora with real rpm metadata)
+          docker run --rm -v "$PWD:/src" -w /src fedora:41 bash -c "dnf install -y -q rpm-build >/dev/null && bash tools/linux_packaging/build_rpm.sh --app /src/build/linux/x64/release/bundle --service /src/build/linux-service/fetu-service --core /src/build/linux-core/sing-box --version '$RELEASE_VERSION' --tag '$TAG' --out /src/release-assets"
+
+          # 5. Arch Linux package
+          docker run --rm -v "$PWD:/src" -w /src archlinux:latest bash -c "pacman -Sy --noconfirm --needed zstd >/dev/null && bash tools/linux_packaging/build_arch.sh --app /src/build/linux/x64/release/bundle --service /src/build/linux-service/fetu-service --core /src/build/linux-core/sing-box --version '$RELEASE_VERSION' --tag '$TAG' --out /src/release-assets"
+
+          cd release-assets
+          for f in "Fetu-${TAG}-linux-x64.deb" "Fetu-${TAG}-linux-x64.rpm" "fetu-${RELEASE_VERSION}-1-x86_64.pkg.tar.zst" "Fetu-${TAG}-linux-x64.run" "Fetu-${TAG}-linux-x64.tar.gz"; do
+            sha256sum "$f" > "$f.sha256"
+          done
 
       - name: Upload Linux debug symbols to the workflow run
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -405,7 +428,7 @@ jobs:
           path: build/symbols/linux/
           if-no-files-found: error
 
-      - name: Upload Linux release asset
+      - name: Upload Linux release assets
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linux-release
@@ -550,12 +573,20 @@ jobs:
           APK_FILE="Fetu-${TAG}-android-arm64.apk"
           WIN_SETUP_FILE="Fetu-${TAG}-windows-x64-setup.exe"
           WIN_ZIP_FILE="Fetu-${TAG}-windows-x64.zip"
+          LINUX_DEB_FILE="Fetu-${TAG}-linux-x64.deb"
+          LINUX_RPM_FILE="Fetu-${TAG}-linux-x64.rpm"
+          LINUX_ARCH_FILE="fetu-${TAG#v}-1-x86_64.pkg.tar.zst"
+          LINUX_RUN_FILE="Fetu-${TAG}-linux-x64.run"
           LINUX_TAR_FILE="Fetu-${TAG}-linux-x64.tar.gz"
           MACOS_ZIP_FILE="Fetu-${TAG}-macos-arm64.zip"
-          (cd release-assets && sha256sum --check "$APK_FILE.sha256" "$WIN_SETUP_FILE.sha256" "$WIN_ZIP_FILE.sha256" "$LINUX_TAR_FILE.sha256" "$MACOS_ZIP_FILE.sha256")
+          (cd release-assets && sha256sum --check "$APK_FILE.sha256" "$WIN_SETUP_FILE.sha256" "$WIN_ZIP_FILE.sha256" "$LINUX_DEB_FILE.sha256" "$LINUX_RPM_FILE.sha256" "$LINUX_ARCH_FILE.sha256" "$LINUX_RUN_FILE.sha256" "$LINUX_TAR_FILE.sha256" "$MACOS_ZIP_FILE.sha256")
           APK_SHA=$(awk '{print $1}' "release-assets/${APK_FILE}.sha256")
           WIN_SETUP_SHA=$(awk '{print $1}' "release-assets/${WIN_SETUP_FILE}.sha256")
           WIN_ZIP_SHA=$(awk '{print $1}' "release-assets/${WIN_ZIP_FILE}.sha256")
+          LINUX_DEB_SHA=$(awk '{print $1}' "release-assets/${LINUX_DEB_FILE}.sha256")
+          LINUX_RPM_SHA=$(awk '{print $1}' "release-assets/${LINUX_RPM_FILE}.sha256")
+          LINUX_ARCH_SHA=$(awk '{print $1}' "release-assets/${LINUX_ARCH_FILE}.sha256")
+          LINUX_RUN_SHA=$(awk '{print $1}' "release-assets/${LINUX_RUN_FILE}.sha256")
           LINUX_TAR_SHA=$(awk '{print $1}' "release-assets/${LINUX_TAR_FILE}.sha256")
           MACOS_ZIP_SHA=$(awk '{print $1}' "release-assets/${MACOS_ZIP_FILE}.sha256")
           BASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
@@ -574,12 +605,17 @@ jobs:
           | **Android** (телефоны и планшеты) | [Скачать ${APK_FILE}](${BASE_URL}/${APK_FILE}) | Android 7.0+ (большинство современных устройств, ARM64). Скачайте файл и установите. |
           | **Windows** (установщик) | [Скачать ${WIN_SETUP_FILE}](${BASE_URL}/${WIN_SETUP_FILE}) | Windows 10 / 11 (64-bit). Обычный мастер установки с ярлыками на рабочий стол и в меню Пуск. |
           | **Windows** (portable ZIP) | [Скачать ${WIN_ZIP_FILE}](${BASE_URL}/${WIN_ZIP_FILE}) | Распакуйте весь архив в папку и запустите \`fetu.exe\`. ZIP сам по себе не устанавливает службу VPN. |
-          | **Linux** (x64) | [Скачать ${LINUX_TAR_FILE}](${BASE_URL}/${LINUX_TAR_FILE}) | Распакуйте архив, установите службу скриптом \`install_service_linux.sh\` и запустите \`fetu\`. Нужны GTK 3 и nftables. |
+          | **Linux: Ubuntu / Mint / Debian** | [Скачать ${LINUX_DEB_FILE}](${BASE_URL}/${LINUX_DEB_FILE}) | Двойной клик по файлу → «Установить». Само поставит службу VPN, зависимости и ярлыки. |
+          | **Linux: Fedora / RHEL / openSUSE** | [Скачать ${LINUX_RPM_FILE}](${BASE_URL}/${LINUX_RPM_FILE}) | Двойной клик в центре приложений или \`sudo dnf install ./${LINUX_RPM_FILE}\`. |
+          | **Linux: Arch** | [Скачать ${LINUX_ARCH_FILE}](${BASE_URL}/${LINUX_ARCH_FILE}) | В терминале: \`sudo pacman -U ${LINUX_ARCH_FILE}\`. Или скачайте универсальный \`.run\` ниже. |
+          | **Linux: любой x64 (универсальный)** | [Скачать ${LINUX_RUN_FILE}](${BASE_URL}/${LINUX_RUN_FILE}) | Один файл со всеми библиотеками внутри. Разрешите выполнение (правой кнопкой → Свойства → Права) и запустите двойным кликом. |
+          | **Linux** (архив для опытных) | [Скачать ${LINUX_TAR_FILE}](${BASE_URL}/${LINUX_TAR_FILE}) | Распакуйте архив и запустите \`./install_fetu_linux.sh\` или установите вручную. |
           | **macOS** (Apple Silicon) | [Скачать ${MACOS_ZIP_FILE}](${BASE_URL}/${MACOS_ZIP_FILE}) | Сборка без подписи: откройте \`Fetu.app\` через правую кнопку → «Открыть». Служба ставится скриптом \`install_service_macos.sh\`. |
 
           ### Быстрая установка
           - **Android:** при первой установке разрешите браузеру или проводнику установку приложений. На Xiaomi/Huawei/Samsung для стабильной работы в фоне откройте *Настройки → Фоновая работа*.
           - **Windows:** запустите \`${WIN_SETUP_FILE}\` и следуйте мастеру установки. Если скачали ZIP-архив, распакуйте его целиком перед запуском. ${WINDOWS_SIGNING_NOTE}
+          - **Linux:** Ubuntu/Mint — скачайте \`.deb\` и нажмите «Установить»; Fedora — \`.rpm\`; Arch — \`.pkg.tar.zst\`; любой другой дистрибутив — универсальный \`.run\` (разрешите выполнение в свойствах файла и запустите двойным кликом). Пароль администратора спрашивается один раз, после установки Fetu появится в меню и на рабочем столе.
 
           <details>
           <summary>Технические детали и контрольные суммы (SHA-256)</summary>
@@ -589,6 +625,10 @@ jobs:
           | \`${APK_FILE}\` | \`arm64-v8a\` (obfuscated, 16 KB aligned) | \`${APK_SHA}\` |
           | \`${WIN_SETUP_FILE}\` | \`windows-amd64\` (Inno Setup installer) | \`${WIN_SETUP_SHA}\` |
           | \`${WIN_ZIP_FILE}\` | \`windows-amd64\` (portable bundle) | \`${WIN_ZIP_SHA}\` |
+          | \`${LINUX_DEB_FILE}\` | \`linux-amd64\` (Ubuntu/Debian/Mint package) | \`${LINUX_DEB_SHA}\` |
+          | \`${LINUX_RPM_FILE}\` | \`linux-amd64\` (Fedora/RHEL/openSUSE package) | \`${LINUX_RPM_SHA}\` |
+          | \`${LINUX_ARCH_FILE}\` | \`linux-amd64\` (Arch Linux package) | \`${LINUX_ARCH_SHA}\` |
+          | \`${LINUX_RUN_FILE}\` | \`linux-amd64\` (universal installer, bundled GTK) | \`${LINUX_RUN_SHA}\` |
           | \`${LINUX_TAR_FILE}\` | \`linux-amd64\` (Flutter bundle + service) | \`${LINUX_TAR_SHA}\` |
           | \`${MACOS_ZIP_FILE}\` | \`macos-arm64\` (Fetu.app + service, unsigned) | \`${MACOS_ZIP_SHA}\` |
 

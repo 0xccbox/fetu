@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+if { [ "$1" = "remove" ] || [ "$1" = "deconfigure" ]; } && [ -x /opt/fetu/register-user.sh ]; then
+  /opt/fetu/register-user.sh cleanup || true
+fi
+exit 0

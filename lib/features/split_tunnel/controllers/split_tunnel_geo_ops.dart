@@ -61,12 +61,15 @@ extension SplitTunnelGeoOps on SplitTunnelController {
 
   bool _hasPendingCatalogPack(String packId) {
     for (final pack in activePacks) {
-      if (pack.id == packId &&
-          pack.source == RoutingPackSource.catalog &&
-          pack.hasRemoteRuleSet) {
-        final status = _catalogStatuses[pack.effectiveRuleSetSources.first.id];
-        return status == null || status == PackSyncStatus.pending;
+      if (pack.id != packId ||
+          pack.source != RoutingPackSource.catalog ||
+          !pack.hasRemoteRuleSet) {
+        continue;
       }
+      return pack.effectiveRuleSetSources.any((source) {
+        final status = _catalogStatuses[source.id];
+        return status == null || status == PackSyncStatus.pending;
+      });
     }
     return false;
   }

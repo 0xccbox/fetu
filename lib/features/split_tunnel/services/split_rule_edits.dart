@@ -13,6 +13,7 @@ import '../models/rule_type.dart';
 import '../models/split_rule.dart';
 import '../models/split_tunnel_error.dart';
 import 'preset_rule_sets.dart';
+import 'process_name_list.dart';
 import 'routing_snapshot_builder.dart';
 import 'smart_service_catalog.dart';
 import 'split_rule_validator.dart';
@@ -84,37 +85,60 @@ abstract final class SplitRuleEdits {
     if (!rules.any((rule) => rule.id == id)) {
       return const RuleEdit.failed(SplitTunnelError.ruleNotFound);
     }
+    final existing = rules.firstWhere((rule) => rule.id == id);
     final error = SplitRuleValidator.validate(
       type: type,
       pattern: pattern,
       existingRules: rules,
       ignoreRuleId: id,
+      willBeEnabled: existing.enabled,
     );
     if (error != null) return RuleEdit.failed(error);
-
+    final updated = existing.copyWith(
+      type: type,
+      pattern: SplitRuleValidator.normalizePattern(type, pattern),
+      action: action,
+      clearPathRegex: type != RuleType.process,
+    );
+    if (updated == existing) return const RuleEdit.unchanged();
     return RuleEdit.changed([
       for (final rule in rules)
-        if (rule.id == id)
-          rule.copyWith(
-            type: type,
-            pattern: SplitRuleValidator.normalizePattern(type, pattern),
-            action: action,
-          )
-        else
-          rule,
+        if (rule.id == id) updated else rule,
     ]);
   }
 
   /// Удаляет правило [id].
-  static RuleEdit remove(List<SplitRule> rules, String id) =>
-      RuleEdit.changed(rules.where((rule) => rule.id != id).toList());
+  static RuleEdit remove(List<SplitRule> rules, String id) {
+    if (!rules.any((rule) => rule.id == id)) {
+      return const RuleEdit.unchanged();
+    }
+    return RuleEdit.changed(
+      rules.where((rule) => rule.id != id).toList(growable: false),
+    );
+  }
 
   /// Включает или выключает правило [id].
-  static RuleEdit setEnabled(List<SplitRule> rules, String id, bool enabled) =>
-      RuleEdit.changed([
-        for (final rule in rules)
-          rule.id == id ? rule.copyWith(enabled: enabled) : rule,
-      ]);
+  static RuleEdit setEnabled(List<SplitRule> rules, String id, bool enabled) {
+    SplitRule? target;
+    for (final rule in rules) {
+      if (rule.id == id) {
+        target = rule;
+        break;
+      }
+    }
+    if (target == null || target.enabled == enabled) {
+      return const RuleEdit.unchanged();
+    }
+    if (enabled &&
+        rules.where((rule) => rule.enabled).length >=
+            SplitTunnelConstants.maxInlineRules) {
+      return const RuleEdit.failed(SplitTunnelError.limitReached);
+    }
+    return RuleEdit.changed([
+      for (final rule in rules)
+        rule.id == id ? rule.copyWith(enabled: enabled) : rule,
+    ]);
+  }
 
   /// Удаляет все правила.
   static RuleEdit clear() => const RuleEdit.changed(<SplitRule>[]);
@@ -273,6 +297,11 @@ abstract final class SplitRuleEdits {
       if (exactRule.action == action && exactRule.enabled && !changed) {
         return const RuleEdit.unchanged();
       }
+      if (!exactRule.enabled &&
+          cleaned.where((rule) => rule.enabled).length >=
+              SplitTunnelConstants.maxInlineRules) {
+        return const RuleEdit.failed(SplitTunnelError.limitReached);
+      }
       return RuleEdit.changed([
         for (final rule in cleaned)
           identical(rule, exactRule)
@@ -311,7 +340,7 @@ abstract final class SplitRuleEdits {
     required RuleAction? action,
     String? pathRegex,
   }) {
-    final normalizedNames = _dedupeProcessNames(processNames);
+    final normalizedNames = ProcessNameList.merge(processNames);
     if (normalizedNames.isEmpty) {
       return const RuleEdit.failed(SplitTunnelError.patternEmpty);
     }
@@ -329,10 +358,7 @@ abstract final class SplitRuleEdits {
         for (final name in SplitRule.splitProcessNames(rule.pattern))
           name.toLowerCase(),
       };
-      final pathMatches = wantedPath != null &&
-          wantedPath.isNotEmpty &&
-          rule.pathRegex == wantedPath;
-      if (keys.any(wantedKeys.contains) || pathMatches) {
+      if (keys.any(wantedKeys.contains)) {
         matching.add(rule);
       } else {
         cleaned.add(rule);
@@ -346,20 +372,16 @@ abstract final class SplitRuleEdits {
     }
 
     final existing = matching.isEmpty ? null : matching.first;
-    final mergedNames = _dedupeProcessNames([
+    final mergedNames = ProcessNameList.merge([
+      if (existing != null) ...SplitRule.splitProcessNames(existing.pattern),
+      for (final rule in matching.skip(existing == null ? 0 : 1))
+        ...SplitRule.splitProcessNames(rule.pattern),
       ...normalizedNames,
-      for (final rule in matching) ...SplitRule.splitProcessNames(rule.pattern),
     ]);
-    var pattern = SplitRuleValidator.normalizePattern(
+    final pattern = SplitRuleValidator.normalizePattern(
       RuleType.process,
       mergedNames.join(', '),
     );
-    if (pattern.length > SplitTunnelConstants.maxPatternLength) {
-      pattern = SplitRuleValidator.normalizePattern(
-        RuleType.process,
-        normalizedNames.join(', '),
-      );
-    }
     final effectivePath = pathRegex == null
         ? existing?.pathRegex
         : (wantedPath!.isEmpty ? null : wantedPath);
@@ -369,6 +391,7 @@ abstract final class SplitRuleEdits {
       existingRules: cleaned,
       ignoreRuleId: existing?.id,
       pathRegex: effectivePath,
+      willBeEnabled: true,
     );
     if (error != null) return RuleEdit.failed(error);
 
@@ -380,11 +403,12 @@ abstract final class SplitRuleEdits {
         pathRegex: effectivePath,
         clearPathRegex: effectivePath == null,
       );
+      final matchingIds = {for (final rule in matching) rule.id};
       final updated = [
         for (final rule in rules)
-          if (identical(rule, existing))
+          if (rule.id == existing.id)
             updatedRule
-          else if (!matching.contains(rule))
+          else if (!matchingIds.contains(rule.id))
             rule,
       ];
       return matching.length == 1 && updatedRule == existing
@@ -404,19 +428,6 @@ abstract final class SplitRuleEdits {
     ]);
   }
 
-  static List<String> _dedupeProcessNames(Iterable<String> names) {
-    final seen = <String>{};
-    final result = <String>[];
-    for (final raw in names) {
-      final name = raw.trim();
-      if (name.isEmpty) continue;
-      if (!seen.add(name.toLowerCase())) continue;
-      result.add(name);
-      if (result.length >= SplitTunnelConstants.maxProcessNamesPerApp) break;
-    }
-    return result;
-  }
-
   /// Применяет пресет [presetId] (идемпотентно).
   static RuleEdit applyPreset(List<SplitRule> rules, String presetId) {
     final preset = PresetRuleSets.byId(presetId);
@@ -431,9 +442,10 @@ abstract final class SplitRuleEdits {
     final preset = PresetRuleSets.byId(presetId);
     if (preset == null) return const RuleEdit.unchanged();
     final presetIds = preset.rules.map((rule) => rule.id).toSet();
-    return RuleEdit.changed(
-      rules.where((rule) => !presetIds.contains(rule.id)).toList(),
-    );
+    final next = rules.where((rule) => !presetIds.contains(rule.id)).toList();
+    return next.length == rules.length
+        ? const RuleEdit.unchanged()
+        : RuleEdit.changed(next);
   }
 
   /// Полностью ли применён пресет [presetId].
@@ -473,8 +485,10 @@ abstract final class SplitRuleEdits {
     if (additions.isEmpty && skipIfNothingNew) {
       return const RuleEdit.unchanged();
     }
+    if (additions.isEmpty) return const RuleEdit.unchanged();
     final activeCount = rules.where((rule) => rule.enabled).length;
-    if (activeCount + additions.length > SplitTunnelConstants.maxInlineRules) {
+    final activeAdditions = additions.where((rule) => rule.enabled).length;
+    if (activeCount + activeAdditions > SplitTunnelConstants.maxInlineRules) {
       return const RuleEdit.failed(SplitTunnelError.limitReached);
     }
     return RuleEdit.changed([...rules, ...additions]);

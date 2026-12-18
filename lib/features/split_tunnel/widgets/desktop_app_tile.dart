@@ -219,6 +219,11 @@ class _DesktopIconBox extends StatelessWidget {
               bytes,
               fit: BoxFit.cover,
               gaplessPlayback: true,
+              errorBuilder: (context, error, stackTrace) => Icon(
+                isRunning ? Icons.memory_rounded : Icons.widgets_outlined,
+                size: 20,
+                color: context.palette.textSecondary,
+              ),
             );
           }
           return Icon(

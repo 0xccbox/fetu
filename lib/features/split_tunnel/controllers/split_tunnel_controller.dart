@@ -267,13 +267,29 @@ class SplitTunnelController extends ChangeNotifier {
   /// Активные пакеты с учётом [mode] и пользовательских тумблеров.
   List<RoutingPack> get activePacks => List.unmodifiable([
         for (final pack in availablePacks)
-          if (isPackEnabled(pack) &&
-              RoutingSnapshotBuilder.isActionEffectiveInMode(
-                pack.action,
-                _mode,
-              ))
-            pack,
+          if (isPackEnabled(pack) && _packEffectiveInMode(pack)) pack,
       ]);
+
+  bool _packEffectiveInMode(RoutingPack pack) {
+    if (RoutingSnapshotBuilder.isActionEffectiveInMode(pack.action, _mode)) {
+      return true;
+    }
+    for (final source in pack.effectiveRuleSetSources) {
+      if (RoutingSnapshotBuilder.isActionEffectiveInMode(
+        source.action,
+        _mode,
+      )) {
+        return true;
+      }
+    }
+    for (final rule in pack.inlineRules) {
+      if (rule.enabled &&
+          RoutingSnapshotBuilder.isActionEffectiveInMode(rule.action, _mode)) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   String? get errorMessage => _errorMessage;
   SplitTunnelError? get errorCode => _errorCode;

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <set>
 #include <string>
@@ -32,12 +33,6 @@ struct ProcessRecord {
   std::string name;
   std::string path;
 };
-
-std::string LowerAscii(std::string value) {
-  std::transform(value.begin(), value.end(), value.begin(),
-                 [](unsigned char ch) { return static_cast<char>(g_ascii_tolower(ch)); });
-  return value;
-}
 
 std::string ReadStringArg(FlValue* args, const char* key) {
   if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
@@ -82,8 +77,26 @@ bool ParseDesktopEntry(const std::string& path, ProgramRecord* out) {
   int index = 0;
   if (index < argc && g_strcmp0(argv[index], "env") == 0) {
     index++;
-    while (index < argc && g_strchr(argv[index], '=') != nullptr) {
-      index++;
+    while (index < argc) {
+      const char* arg = argv[index];
+      if (g_strcmp0(arg, "--") == 0) {
+        index++;
+        break;
+      }
+      if (g_strcmp0(arg, "-u") == 0 || g_strcmp0(arg, "--unset") == 0 ||
+          g_strcmp0(arg, "-C") == 0 || g_strcmp0(arg, "--chdir") == 0) {
+        index += 2;
+        continue;
+      }
+      if (arg[0] == '-') {
+        index++;
+        continue;
+      }
+      if (std::strchr(arg, '=') != nullptr) {
+        index++;
+        continue;
+      }
+      break;
     }
   }
   if (index >= argc) {
@@ -100,10 +113,14 @@ bool ParseDesktopEntry(const std::string& path, ProgramRecord* out) {
     return false;
   }
   // Симлинк /usr/bin/app может указывать на /opt/app/app — берём реальный путь,
-  // чтобы маска папки не накрыла весь /usr/bin.
+  // чтобы маска папки не накрыла весь /usr/bin. Snap-обёртки не раскрываем:
+  // /snap/bin/app ведёт на /usr/bin/snap и потерял бы имя процесса.
   std::string exe_path = resolved;
+  const bool is_snap =
+      g_str_has_prefix(exe_path.c_str(), "/snap/bin/") ||
+      g_str_has_prefix(command.c_str(), "/snap/bin/");
   char real_path[PATH_MAX];
-  if (realpath(exe_path.c_str(), real_path) != nullptr) {
+  if (!is_snap && realpath(exe_path.c_str(), real_path) != nullptr) {
     exe_path = real_path;
   }
   g_autofree gchar* base = g_path_get_basename(exe_path.c_str());
@@ -151,10 +168,7 @@ void CollectDesktopDir(const std::string& dir,
     if (!ParseDesktopEntry(path, &record)) {
       continue;
     }
-    g_autofree gchar* base = g_path_get_basename(record.path.c_str());
-    const std::string key =
-        LowerAscii(std::string(base != nullptr ? base : record.path.c_str()));
-    if (key.empty() || !seen->insert(key).second) {
+    if (record.path.empty() || !seen->insert(record.path).second) {
       continue;
     }
     out->push_back(std::move(record));
@@ -226,8 +240,7 @@ std::vector<ProcessRecord> ListRunningProcesses() {
     if (base == nullptr || base[0] == '\0') {
       continue;
     }
-    const std::string key = LowerAscii(base);
-    if (!seen.insert(key).second) {
+    if (!seen.insert(path).second) {
       continue;
     }
     records.push_back({std::string(base), path});
@@ -328,13 +341,19 @@ static void HandleMethodCall(FlMethodChannel* /*channel*/,
     const std::string key = ReadStringArg(args, "key");
     auto it = apps->icon_cache.find(key);
     if (it == apps->icon_cache.end()) {
-      it = apps->icon_cache.emplace(key, LoadIconBytes(key)).first;
+      std::vector<uint8_t> loaded = LoadIconBytes(key);
+      if (!loaded.empty()) {
+        if (apps->icon_cache.size() >= 256) {
+          apps->icon_cache.clear();
+        }
+        it = apps->icon_cache.emplace(key, std::move(loaded)).first;
+      }
     }
-    const auto& bytes = it->second;
-    if (bytes.empty()) {
+    if (it == apps->icon_cache.end() || it->second.empty()) {
       fl_method_call_respond_success(call, nullptr, nullptr);
       return;
     }
+    const auto& bytes = it->second;
     g_autoptr(FlValue) icon =
         fl_value_new_uint8_list(bytes.data(), bytes.size());
     fl_method_call_respond_success(call, icon, nullptr);

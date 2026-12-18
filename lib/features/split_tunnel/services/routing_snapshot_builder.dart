@@ -155,13 +155,18 @@ class RoutingSnapshotBuilder {
     final budget = SplitTunnelConstants.maxInlineRules - userActive.length;
     for (final pack in orderedPacks) {
       for (final source in pack.effectiveRuleSetSources) {
+        if (!isActionEffectiveInMode(source.action, mode)) continue;
         final ref = syncedRuleSets[source.id] ?? syncedRuleSets[pack.id];
-        if (ref != null && seenTags.add(ref.tag)) {
+        if (ref != null &&
+            isActionEffectiveInMode(ref.action, mode) &&
+            seenTags.add(ref.tag)) {
           activeRefs.add(ref);
         }
       }
       for (final rule in pack.inlineRules) {
-        if (!rule.enabled) continue;
+        if (!rule.enabled || !isActionEffectiveInMode(rule.action, mode)) {
+          continue;
+        }
         if (packInline.length >= budget) break;
         packInline.add(rule);
       }
@@ -183,7 +188,9 @@ class RoutingSnapshotBuilder {
       bypassLocalNetwork: bypassLocalNetwork,
       splitDnsEnabled: splitDnsEnabled,
       userRules: List.unmodifiable(userActive),
-      packRules: List.unmodifiable(packInline),
+      packRules: List.unmodifiable(
+        _stableSortRulesByActionPriority(packInline),
+      ),
       ruleSets: List.unmodifiable(_orderRefsByActionPriority(activeRefs)),
       bypassDomains: List.unmodifiable([
         for (final domain in bypassDomains)
@@ -207,17 +214,34 @@ class RoutingSnapshotBuilder {
         RuleAction.direct => 2,
       };
 
-  static List<RoutingPack> _orderByActionPriority(List<RoutingPack> packs) =>
-      List<RoutingPack>.from(packs)
-        ..sort(
-          (a, b) => _actionRank(a.action).compareTo(_actionRank(b.action)),
-        );
+  static List<RoutingPack> _orderByActionPriority(List<RoutingPack> packs) {
+    final indexed = [for (var i = 0; i < packs.length; i++) (i, packs[i])];
+    indexed.sort((a, b) {
+      final rank = _actionRank(a.$2.action).compareTo(_actionRank(b.$2.action));
+      return rank != 0 ? rank : a.$1.compareTo(b.$1);
+    });
+    return [for (final item in indexed) item.$2];
+  }
 
   static List<LocalRuleSetRef> _orderRefsByActionPriority(
     List<LocalRuleSetRef> refs,
-  ) =>
-      List<LocalRuleSetRef>.from(refs)
-        ..sort(
-          (a, b) => _actionRank(a.action).compareTo(_actionRank(b.action)),
-        );
+  ) {
+    final indexed = [for (var i = 0; i < refs.length; i++) (i, refs[i])];
+    indexed.sort((a, b) {
+      final rank = _actionRank(a.$2.action).compareTo(_actionRank(b.$2.action));
+      return rank != 0 ? rank : a.$1.compareTo(b.$1);
+    });
+    return [for (final item in indexed) item.$2];
+  }
+
+  static List<SplitRule> _stableSortRulesByActionPriority(
+    List<SplitRule> rules,
+  ) {
+    final indexed = [for (var i = 0; i < rules.length; i++) (i, rules[i])];
+    indexed.sort((a, b) {
+      final rank = _actionRank(a.$2.action).compareTo(_actionRank(b.$2.action));
+      return rank != 0 ? rank : a.$1.compareTo(b.$1);
+    });
+    return [for (final item in indexed) item.$2];
+  }
 }

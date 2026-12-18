@@ -48,6 +48,7 @@ class CustomRuleSet {
       RuleAction.direct => RoutingPackCategory.globalService,
       RuleAction.proxy => RoutingPackCategory.unblockProxy,
     };
+    final ipOnly = isIpOnly || looksIpOnly(url, name);
     return RoutingPack(
       id: id,
       title: name,
@@ -61,26 +62,30 @@ class CustomRuleSet {
           packId: id,
           urls: [url],
           action: action,
-          isIpOnly: isIpOnly || looksIpOnly(url, name),
+          isIpOnly: ipOnly,
         ),
       ],
       enabledByDefault: enabled,
+      isIpOnly: ipOnly,
     );
   }
 
   /// Восстанавливает запись из JSON хранилища.
   static CustomRuleSet? fromJson(Map<String, dynamic> json) {
-    final id = (json['id'] as String? ?? '').trim();
-    final url = (json['url'] as String? ?? '').trim();
+    String text(Object? value) => value is String ? value.trim() : '';
+    final id = text(json['id']);
+    final url = text(json['url']);
     if (id.isEmpty || url.isEmpty) return null;
-    final rawName = (json['name'] as String? ?? '').trim();
+    final rawName = text(json['name']);
     return CustomRuleSet(
       id: id,
       name: rawName.isEmpty ? inferNameFromUrl(url) : rawName,
       url: url,
-      action: RuleAction.fromName(json['action'] as String?),
-      enabled: json['enabled'] as bool? ?? true,
-      isIpOnly: json['is_ip_only'] as bool? ?? false,
+      action: RuleAction.fromName(
+        json['action'] is String ? json['action'] as String : null,
+      ),
+      enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      isIpOnly: json['is_ip_only'] is bool ? json['is_ip_only'] as bool : false,
     );
   }
 

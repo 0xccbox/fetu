@@ -48,16 +48,23 @@ class SubscriptionSplitRule {
       };
 
   /// Восстанавливает правило из JSON.
-  factory SubscriptionSplitRule.fromJson(Map<String, dynamic> json) =>
-      SubscriptionSplitRule(
-        type: (json['type'] as String? ?? '').trim().toLowerCase(),
-        patterns: List.unmodifiable([
-          for (final pattern in (json['patterns'] as List? ?? const []))
-            if (pattern is String) pattern.trim(),
-        ]),
-        action: RuleAction.fromName(json['action'] as String?),
-        name: json['name'] as String?,
-      );
+  factory SubscriptionSplitRule.fromJson(Map<String, dynamic> json) {
+    final rawPatterns = json['patterns'];
+    return SubscriptionSplitRule(
+      type: json['type'] is String
+          ? (json['type'] as String).trim().toLowerCase()
+          : '',
+      patterns: List.unmodifiable([
+        if (rawPatterns is List)
+          for (final pattern in rawPatterns)
+            if (pattern is String && pattern.trim().isNotEmpty) pattern.trim(),
+      ]),
+      action: RuleAction.fromName(
+        json['action'] is String ? json['action'] as String : null,
+      ),
+      name: json['name'] is String ? json['name'] as String : null,
+    );
+  }
 
   /// Сериализует правило в JSON.
   Map<String, dynamic> toJson() => {
@@ -166,37 +173,48 @@ class SubscriptionRuleSet {
 
   /// Восстанавливает описание из JSON.
   factory SubscriptionRuleSet.fromJson(Map<String, dynamic> json) {
+    String text(Object? value) => value is String ? value.trim() : '';
     final rawMirrors = json['backup_urls'] ?? json['mirrors'];
     final backups = <String>[
-      for (final item in (rawMirrors is List ? rawMirrors : const []))
-        if (item is String && item.trim().isNotEmpty) item.trim(),
+      if (rawMirrors is List)
+        for (final item in rawMirrors)
+          if (item is String && item.trim().isNotEmpty) item.trim(),
     ];
-    final rawRegion = (json['region'] as String? ??
-            json['country_code'] as String? ??
-            SplitTunnelConstants.globalRegionCode)
-        .trim()
+    final rawRegionRaw = text(json['region']).isNotEmpty
+        ? text(json['region'])
+        : text(json['country_code']);
+    final rawRegion = (rawRegionRaw.isEmpty
+            ? SplitTunnelConstants.globalRegionCode
+            : rawRegionRaw)
         .toUpperCase();
     final rawMaxKb = json['max_size_kb'];
     final rawInterval = json['update_interval_sec'];
+    final actionRaw = text(json['action']).isNotEmpty
+        ? text(json['action'])
+        : (text(json['outbound']).isNotEmpty
+            ? text(json['outbound'])
+            : 'direct');
     return SubscriptionRuleSet(
-      id: (json['id'] as String? ?? json['tag'] as String? ?? '').trim(),
-      url: (json['url'] as String? ?? '').trim(),
+      id: text(json['id']).isNotEmpty ? text(json['id']) : text(json['tag']),
+      url: text(json['url']),
       backupUrls: List.unmodifiable(backups),
-      action: RuleAction.fromName(
-        json['action'] as String? ?? json['outbound'] as String? ?? 'direct',
-      ),
-      sha256: (json['sha256'] as String?)?.trim(),
-      name: (json['name'] as String?)?.trim(),
-      description: (json['description'] as String?)?.trim(),
+      action: RuleAction.fromName(actionRaw),
+      sha256: text(json['sha256']).isEmpty ? null : text(json['sha256']),
+      name: text(json['name']).isEmpty ? null : text(json['name']),
+      description:
+          text(json['description']).isEmpty ? null : text(json['description']),
       regionCode:
           rawRegion.isEmpty ? SplitTunnelConstants.globalRegionCode : rawRegion,
-      enabledByDefault: json['enabled_by_default'] as bool? ?? true,
-      optional: json['optional'] as bool? ?? true,
+      enabledByDefault: json['enabled_by_default'] is bool
+          ? json['enabled_by_default'] as bool
+          : true,
+      optional: json['optional'] is bool ? json['optional'] as bool : true,
       maxSizeKb: rawMaxKb is int && rawMaxKb > 0 ? rawMaxKb : null,
       updateIntervalSec:
           rawInterval is int && rawInterval > 0 ? rawInterval : null,
-      isIpOnly: json['is_ip_only'] as bool? ??
-          (json['type'] as String?)?.trim().toLowerCase() == 'geoip',
+      isIpOnly: json['is_ip_only'] is bool
+          ? json['is_ip_only'] as bool
+          : text(json['type']).toLowerCase() == 'geoip',
     );
   }
 
@@ -264,34 +282,61 @@ class SubscriptionSplitTunnel {
 
   /// Восстанавливает блок из JSON.
   factory SubscriptionSplitTunnel.fromJson(Map<String, dynamic> json) {
-    final rawMode = json['default_mode'] as String? ?? json['mode'] as String?;
-    final rawRegion =
-        (json['region'] as String? ?? json['country_code'] as String?)
-            ?.trim()
-            .toUpperCase();
+    String text(Object? value) => value is String ? value.trim() : '';
+    final rawMode = text(json['default_mode']).isNotEmpty
+        ? text(json['default_mode'])
+        : text(json['mode']);
+    final rawRegionRaw = text(json['region']).isNotEmpty
+        ? text(json['region'])
+        : text(json['country_code']);
+    final rawRegion = rawRegionRaw.toUpperCase();
+    final rawRules = json['rules'];
+    final rawSets = json['rule_sets'];
+    final rules = <SubscriptionSplitRule>[];
+    if (rawRules is List) {
+      for (final entry in rawRules) {
+        if (entry is Map) {
+          try {
+            rules.add(
+              SubscriptionSplitRule.fromJson(Map<String, dynamic>.from(entry)),
+            );
+          } on Object {
+            continue;
+          }
+        }
+      }
+    }
+    final ruleSets = <SubscriptionRuleSet>[];
+    if (rawSets is List) {
+      for (final entry in rawSets) {
+        if (entry is! Map) continue;
+        final map = Map<String, dynamic>.from(entry);
+        final id =
+            text(map['id']).isNotEmpty ? text(map['id']) : text(map['tag']);
+        if (id.isEmpty || text(map['url']).isEmpty) continue;
+        try {
+          ruleSets.add(SubscriptionRuleSet.fromJson(map));
+        } on Object {
+          continue;
+        }
+      }
+    }
     return SubscriptionSplitTunnel(
-      enabled: json['enabled'] as bool? ?? false,
+      enabled: json['enabled'] is bool ? json['enabled'] as bool : false,
       defaultAction: RuleAction.fromName(
-        json['default_action'] as String? ?? 'proxy',
+        text(json['default_action']).isNotEmpty
+            ? text(json['default_action'])
+            : 'proxy',
       ),
-      defaultMode: rawMode != null && rawMode.trim().isNotEmpty
-          ? RoutingMode.fromName(rawMode)
+      defaultMode: rawMode.isNotEmpty ? RoutingMode.fromName(rawMode) : null,
+      regionCode: rawRegion.isNotEmpty ? rawRegion : null,
+      bypassLocalNetwork: json['bypass_local_network'] is bool
+          ? json['bypass_local_network'] as bool
           : null,
-      regionCode: rawRegion != null && rawRegion.isNotEmpty ? rawRegion : null,
-      bypassLocalNetwork: json['bypass_local_network'] as bool?,
-      splitDnsEnabled: json['split_dns'] as bool?,
-      rules: List.unmodifiable([
-        for (final entry in (json['rules'] as List? ?? const []))
-          if (entry is Map<String, dynamic>)
-            SubscriptionSplitRule.fromJson(entry),
-      ]),
-      ruleSets: List.unmodifiable([
-        for (final entry in (json['rule_sets'] as List? ?? const []))
-          if (entry is Map<String, dynamic> &&
-              (entry['id'] ?? entry['tag']) is String &&
-              entry['url'] is String)
-            SubscriptionRuleSet.fromJson(entry),
-      ]),
+      splitDnsEnabled:
+          json['split_dns'] is bool ? json['split_dns'] as bool : null,
+      rules: List.unmodifiable(rules),
+      ruleSets: List.unmodifiable(ruleSets),
     );
   }
 
@@ -321,19 +366,31 @@ class SubscriptionSplitTunnel {
       if (type == null) continue;
 
       if (type.isMultiValue) {
-        if (rule.patterns.isEmpty) continue;
+        final cleaned = <String>[];
+        for (final raw in rule.patterns) {
+          final value = raw.trim();
+          if (value.isEmpty) continue;
+          final normalized = type == RuleType.app || type == RuleType.process
+              ? value
+              : value.toLowerCase();
+          if (!cleaned.contains(normalized)) cleaned.add(normalized);
+        }
+        if (cleaned.isEmpty) continue;
         result.add(
           SplitRule(
-            id: 'provider:${rule.type}:${rule.patterns.join(',')}',
+            id: 'provider:${rule.type}:${cleaned.join(',')}',
             type: type,
-            pattern: rule.patterns.join(', '),
+            pattern: cleaned.join(', '),
             action: rule.action,
             builtin: true,
           ),
         );
       } else {
         for (final pattern in rule.patterns) {
-          final normalized = DomainMatcher.normalize(pattern);
+          var normalized = DomainMatcher.normalize(pattern);
+          while (normalized.startsWith('*.')) {
+            normalized = normalized.substring(2);
+          }
           if (normalized.isEmpty) continue;
           result.add(
             SplitRule(
@@ -376,6 +433,7 @@ class SubscriptionSplitTunnel {
           maxSizeKb: set.maxSizeKb,
           enabledByDefault: set.enabledByDefault,
           optional: set.optional,
+          isIpOnly: set.isIpOnly,
         ),
       );
     }

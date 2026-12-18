@@ -22,6 +22,7 @@ class SplitRuleValidator {
     required List<SplitRule> existingRules,
     String? ignoreRuleId,
     String? pathRegex,
+    bool willBeEnabled = true,
   }) {
     final value = pattern.trim();
 
@@ -50,7 +51,7 @@ class SplitRuleValidator {
       (rule) =>
           rule.id != ignoreRuleId &&
           rule.type == type &&
-          rule.pattern == normalized,
+          _samePattern(type, rule.pattern, normalized),
     );
     if (duplicate) {
       return SplitTunnelError.duplicate;
@@ -59,7 +60,7 @@ class SplitRuleValidator {
     final activeCount = existingRules
         .where((rule) => rule.id != ignoreRuleId && rule.enabled)
         .length;
-    if (activeCount >= SplitTunnelConstants.maxInlineRules) {
+    if (willBeEnabled && activeCount >= SplitTunnelConstants.maxInlineRules) {
       return SplitTunnelError.limitReached;
     }
     return null;
@@ -73,7 +74,7 @@ class SplitRuleValidator {
     if (type == RuleType.process) {
       return SplitRule.splitProcessNames(trimmed).join(', ');
     }
-    if (type == RuleType.geoip) {
+    if (type == RuleType.geoip || type == RuleType.ipCidr) {
       return _splitValues(trimmed).map((v) => v.toLowerCase()).join(', ');
     }
     return _splitValues(trimmed).join(', ');
@@ -129,12 +130,7 @@ class SplitRuleValidator {
   static SplitTunnelError? _validateByType(RuleType type, String value) {
     switch (type) {
       case RuleType.domainRegex:
-        try {
-          RegExp(value);
-          return null;
-        } on FormatException {
-          return SplitTunnelError.invalidRegex;
-        }
+        return isValidGoRegex(value) ? null : SplitTunnelError.invalidRegex;
       case RuleType.domain:
       case RuleType.domainSuffix:
         final normalized = DomainMatcher.normalize(value);
@@ -191,22 +187,89 @@ class SplitRuleValidator {
     if (value.length > SplitTunnelConstants.maxPathRegexLength) {
       return SplitTunnelError.patternTooLong;
     }
+    return isValidGoRegex(value) ? null : SplitTunnelError.invalidPathPattern;
+  }
+
+  /// Проверяет, что маска папки безопасна и синтаксически понятна ядру (Go RE2).
+  static bool isValidPathRegex(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty) return false;
+    if (value.length > SplitTunnelConstants.maxPathRegexLength) return false;
+    return isValidGoRegex(value);
+  }
+
+  /// Проверяет регулярное выражение на совместимость с Go RE2 (sing-box).
+  ///
+  /// Dart RegExp принимает lookaround и обратные ссылки, которых в RE2 нет:
+  /// такое правило прошло бы валидацию, но уронило сборку конфига ядра.
+  static bool isValidGoRegex(String value) {
     if (value.contains('(?=') ||
         value.contains('(?!') ||
         value.contains('(?<=') ||
         value.contains('(?<!') ||
-        value.contains('(?P<') ||
+        value.contains('(?P=') ||
         _hasBackreference(value)) {
-      return SplitTunnelError.invalidPathPattern;
+      return false;
     }
     try {
-      // В Go-регэкспе `(?i)` допустим, в Dart RegExp — нет: снимаем флаг
-      // только для проверки синтаксиса остальной части шаблона.
-      RegExp(value.replaceAll('(?i)', ''));
-      return null;
+      RegExp(_regexForDartCheck(value));
+      return true;
     } on FormatException {
-      return SplitTunnelError.invalidPathPattern;
+      return false;
     }
+  }
+
+  /// Переводит допустимые Go-конструкции в вид, понятный Dart RegExp,
+  /// только для синтаксической проверки шаблона.
+  static String _regexForDartCheck(String value) {
+    final out = StringBuffer();
+    var i = 0;
+    while (i < value.length) {
+      final ch = value[i];
+      if (ch == r'\' && i + 1 < value.length) {
+        out.write(ch);
+        out.write(value[i + 1]);
+        i += 2;
+        continue;
+      }
+      if (ch == '(' && i + 1 < value.length && value[i + 1] == '?') {
+        final j = i + 2;
+        if (j + 1 < value.length && value[j] == 'P' && value[j + 1] == '<') {
+          final close = value.indexOf('>', j + 2);
+          if (close != -1) {
+            out.write('(?:');
+            i = close + 1;
+            continue;
+          }
+        }
+        if (j + 1 < value.length &&
+            value[j] == '<' &&
+            RegExp(r'[A-Za-z_]').hasMatch(value[j + 1])) {
+          final close = value.indexOf('>', j + 2);
+          if (close != -1) {
+            out.write('(?:');
+            i = close + 1;
+            continue;
+          }
+        }
+        final flagMatch = RegExp(r'[imsU]+').matchAsPrefix(value, j);
+        if (flagMatch != null) {
+          final after = flagMatch.end;
+          if (after < value.length && value[after] == ')') {
+            i = after + 1;
+            continue;
+          }
+          if (after < value.length && value[after] == ':') {
+            out.write('(?:');
+            i = after + 1;
+            continue;
+          }
+        }
+      }
+      out.write(ch);
+      i++;
+    }
+    return out.toString();
   }
 
   static bool _hasBackreference(String value) {
@@ -218,9 +281,58 @@ class SplitRuleValidator {
         continue;
       }
       if (next >= 0x31 && next <= 0x39) return true; // \1..\9
+      if (next == 0x6b &&
+          i + 2 < value.length &&
+          value.codeUnitAt(i + 2) == 0x3c) {
+        return true; // \k<name>
+      }
     }
     return false;
   }
+
+  static bool _samePattern(RuleType type, String a, String b) {
+    if (a == b) return true;
+    switch (type) {
+      case RuleType.domainRegex:
+        return a == b;
+      case RuleType.domain:
+      case RuleType.domainSuffix:
+      case RuleType.domainKeyword:
+      case RuleType.geoip:
+        return a.toLowerCase() == b.toLowerCase();
+      case RuleType.ipCidr:
+      case RuleType.app:
+      case RuleType.process:
+        final left = _canonicalValues(type, a);
+        final right = _canonicalValues(type, b);
+        if (left.length != right.length) return false;
+        for (var i = 0; i < left.length; i++) {
+          if (left[i] != right[i]) return false;
+        }
+        return true;
+    }
+  }
+
+  static List<String> _canonicalValues(RuleType type, String pattern) {
+    final values = type == RuleType.process
+        ? SplitRule.splitProcessNames(pattern)
+        : _splitValues(pattern);
+    final normalized = [
+      for (final value in values)
+        type == RuleType.app || type == RuleType.process
+            ? value.trim()
+            : value.trim().toLowerCase(),
+    ];
+    if (type == RuleType.process) {
+      return [for (final v in normalized) v.toLowerCase()]..sort();
+    }
+    normalized.sort();
+    return normalized;
+  }
+
+  /// Проверяет отдельное значение IP/CIDR (используется движком правил).
+  static bool isValidIpOrCidrValue(String entry) =>
+      _isValidIpOrCidr(entry.trim());
 
   static bool _isValidIpOrCidr(String entry) {
     final parts = entry.split('/');
@@ -228,6 +340,7 @@ class SplitRuleValidator {
     final address = InternetAddress.tryParse(parts[0]);
     if (address == null) return false;
     if (parts.length == 1) return true;
+    if (!RegExp(r'^\d{1,3}$').hasMatch(parts[1])) return false;
     final prefix = int.tryParse(parts[1]);
     if (prefix == null || prefix < 0) return false;
     final maxBits = address.type == InternetAddressType.IPv4 ? 32 : 128;

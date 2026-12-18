@@ -80,15 +80,20 @@ class SplitRule {
 
   /// Восстанавливает правило из JSON хранилища.
   factory SplitRule.fromJson(Map<String, dynamic> json) {
-    final rawPath = (json['path_regex'] as String?)?.trim();
+    String text(Object? value) => value is String ? value.trim() : '';
+    final rawPath = text(json['path_regex']);
     return SplitRule(
-      id: (json['id'] as String? ?? '').trim(),
-      type: RuleType.fromName(json['type'] as String?),
-      pattern: (json['pattern'] as String? ?? '').trim(),
-      action: RuleAction.fromName(json['action'] as String?),
-      enabled: json['enabled'] as bool? ?? true,
-      builtin: json['builtin'] as bool? ?? false,
-      pathRegex: rawPath == null || rawPath.isEmpty ? null : rawPath,
+      id: text(json['id']),
+      type: RuleType.fromName(
+        json['type'] is String ? json['type'] as String : null,
+      ),
+      pattern: text(json['pattern']),
+      action: RuleAction.fromName(
+        json['action'] is String ? json['action'] as String : null,
+      ),
+      enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      builtin: json['builtin'] is bool ? json['builtin'] as bool : false,
+      pathRegex: rawPath.isEmpty ? null : rawPath,
     );
   }
 

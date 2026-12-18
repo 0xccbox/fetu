@@ -34,12 +34,20 @@ class AppPickerController extends ChangeNotifier {
       <String, Future<Uint8List?>>{};
   bool _includeSystem = false;
   bool _isLoading = false;
+  bool _hasLoaded = false;
+  bool _loadFailed = false;
   String _searchQuery = '';
   bool _disposed = false;
   int _loadGeneration = 0;
 
   /// Идёт ли загрузка списка приложений.
   bool get isLoading => _isLoading;
+
+  /// Была ли уже попытка загрузки (для переиспользования между вкладками).
+  bool get hasLoaded => _hasLoaded;
+
+  /// Последняя загрузка не удалась.
+  bool get loadFailed => _loadFailed;
 
   /// Включён ли показ только системных компонентов (отдельно от обычных).
   bool get includeSystem => _includeSystem;
@@ -105,6 +113,7 @@ class AppPickerController extends ChangeNotifier {
     if (_disposed) return;
     final gen = ++_loadGeneration;
     _isLoading = true;
+    _loadFailed = false;
     notifyListeners();
     try {
       final result = await _loadApps(includeSystem: _includeSystem);
@@ -115,10 +124,11 @@ class AppPickerController extends ChangeNotifier {
       }
     } on Object {
       if (_disposed || gen != _loadGeneration) return;
-      _apps = const <InstalledAppInfo>[];
+      _loadFailed = true;
     } finally {
       if (!_disposed && gen == _loadGeneration) {
         _isLoading = false;
+        _hasLoaded = true;
         notifyListeners();
       }
     }
@@ -139,8 +149,24 @@ class AppPickerController extends ChangeNotifier {
   }
 
   /// Возвращает кэшированный future PNG-иконки для [packageName].
-  Future<Uint8List?> iconFor(String packageName) =>
-      _iconFutures.putIfAbsent(packageName, () => _loadIcon(packageName));
+  ///
+  /// Ошибка или пустой ответ не закрепляются в кэше навсегда.
+  Future<Uint8List?> iconFor(String packageName) {
+    final cached = _iconFutures[packageName];
+    if (cached != null) return cached;
+    final future = _loadIcon(packageName).then<Uint8List?>(
+      (bytes) {
+        if (bytes == null || bytes.isEmpty) _iconFutures.remove(packageName);
+        return bytes;
+      },
+      onError: (Object _) {
+        _iconFutures.remove(packageName);
+        return null;
+      },
+    );
+    _iconFutures[packageName] = future;
+    return future;
+  }
 
   @override
   void dispose() {

@@ -91,7 +91,7 @@ abstract final class DesktopAppCatalog {
       id: 'yandex_browser',
       name: 'Яндекс Браузер',
       aliases: ['яндекс', 'яндекс браузер', 'yandex', 'yandex browser'],
-      processNames: ['browser.exe', 'yandex_browser', 'yandex-browser'],
+      processNames: ['yandex_browser', 'yandex-browser'],
     ),
     DesktopAppPreset(
       id: 'opera',
@@ -145,7 +145,6 @@ abstract final class DesktopAppCatalog {
       processNames: [
         'Battle.net.exe',
         'Battle.net Launcher.exe',
-        'Agent.exe',
       ],
     ),
     DesktopAppPreset(

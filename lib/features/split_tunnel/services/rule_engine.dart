@@ -10,6 +10,7 @@ import '../models/rule_action.dart';
 import '../models/rule_type.dart';
 import '../models/split_rule.dart';
 import 'domain_matcher.dart';
+import 'split_rule_validator.dart';
 
 /// Исключение: превышен лимит инлайн-правил (AGENTS.md, правило 32).
 class SplitRuleLimitException implements Exception {
@@ -62,9 +63,17 @@ class RuleEngine {
     if (active.length > SplitTunnelConstants.maxInlineRules) {
       throw const SplitRuleLimitException(SplitTunnelConstants.maxInlineRules);
     }
-    return [
-      for (final rule in active) ..._rulesToJson(rule),
-    ];
+    final result = <Map<String, dynamic>>[];
+    for (final rule in active) {
+      final json = _rulesToJson(rule);
+      if (result.length + json.length > SplitTunnelConstants.maxInlineRules) {
+        throw const SplitRuleLimitException(
+          SplitTunnelConstants.maxInlineRules,
+        );
+      }
+      result.addAll(json);
+    }
+    return result;
   }
 
   /// Как [buildRouteRules], но при превышении лимита обрезает хвост вместо
@@ -73,11 +82,16 @@ class RuleEngine {
   static List<Map<String, dynamic>> buildRouteRulesCapped(
     List<SplitRule> rules,
   ) {
-    final active = rules.where((r) => r.enabled).toList();
-    final capped = active.length > SplitTunnelConstants.maxInlineRules
-        ? active.sublist(0, SplitTunnelConstants.maxInlineRules)
-        : active;
-    return buildRouteRules(capped);
+    final result = <Map<String, dynamic>>[];
+    for (final rule in rules) {
+      if (!rule.enabled) continue;
+      final json = _rulesToJson(rule);
+      if (result.length + json.length > SplitTunnelConstants.maxInlineRules) {
+        break;
+      }
+      result.addAll(json);
+    }
+    return result;
   }
 
   /// Транслирует одно логическое правило в один или два route rule.
@@ -86,7 +100,7 @@ class RuleEngine {
   /// по именам процессов и по пути исполняемого файла (`process_path_regex`).
   static List<Map<String, dynamic>> _rulesToJson(SplitRule rule) {
     final isProcess = rule.type == RuleType.process;
-    final values = isProcess
+    final rawValues = isProcess
         ? SplitRule.splitProcessNames(rule.pattern)
         : rule.type.isMultiValue
             ? [
@@ -94,29 +108,53 @@ class RuleEngine {
                   _normalizeMultiValue(rule.type, v),
               ]
             : [_patternValue(rule)];
+    final values = [
+      for (final value in rawValues)
+        if (_isValueValid(rule.type, value)) value,
+    ];
     final isLegacyGeoIp = rule.type == RuleType.geoip;
     // Географические страны поддерживаются только отдельными rule_set.
     if (isLegacyGeoIp && !values.contains('private')) return const [];
     final action = rule.action == RuleAction.block
         ? const {'action': 'reject'}
         : {'outbound': rule.action.outboundTag};
-    final result = <Map<String, dynamic>>[
-      {
+    final result = <Map<String, dynamic>>[];
+    if (isLegacyGeoIp || values.isNotEmpty) {
+      result.add({
         if (isLegacyGeoIp)
           'ip_is_private': true
         else
           rule.type.singBoxKey: values,
         ...action,
-      },
-    ];
+      });
+    }
     final pathRegex = rule.pathRegex?.trim() ?? '';
-    if (isProcess && pathRegex.isNotEmpty) {
+    if (isProcess &&
+        pathRegex.isNotEmpty &&
+        SplitRuleValidator.isValidPathRegex(pathRegex)) {
       result.add({
         'process_path_regex': [pathRegex],
         ...action,
       });
     }
     return result;
+  }
+
+  static bool _isValueValid(RuleType type, String value) {
+    if (value.isEmpty) return false;
+    switch (type) {
+      case RuleType.ipCidr:
+        return SplitRuleValidator.isValidIpOrCidrValue(value);
+      case RuleType.domainRegex:
+        return SplitRuleValidator.isValidGoRegex(value);
+      case RuleType.domain:
+      case RuleType.domainSuffix:
+      case RuleType.domainKeyword:
+      case RuleType.geoip:
+      case RuleType.app:
+      case RuleType.process:
+        return true;
+    }
   }
 
   /// Нормализация многозначного значения.

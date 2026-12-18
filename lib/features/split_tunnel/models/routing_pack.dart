@@ -75,6 +75,7 @@ class RoutingPack {
     this.inlineRules = const <SplitRule>[],
     this.enabledByDefault = false,
     this.optional = true,
+    this.isIpOnly = false,
   });
 
   /// Стабильный идентификатор (например, `pack:region:RU` или `provider:antizapret`).
@@ -119,6 +120,9 @@ class RoutingPack {
   /// Можно ли безопасно запустить туннель без этого `.srs` при ошибке сети.
   final bool optional;
 
+  /// Содержит ли `.srs`-набор пакета только IP/CIDR-правила.
+  final bool isIpOnly;
+
   /// Все `.srs`-источники пакета (учитывает и [ruleSetSources], и одиночный [ruleSetUrls]).
   List<RuleSetSourceSpec> get effectiveRuleSetSources {
     if (ruleSetSources.isNotEmpty) return ruleSetSources;
@@ -131,6 +135,7 @@ class RoutingPack {
         action: action,
         sha256: sha256,
         maxSizeKb: maxSizeKb,
+        isIpOnly: isIpOnly,
       ),
     ];
   }

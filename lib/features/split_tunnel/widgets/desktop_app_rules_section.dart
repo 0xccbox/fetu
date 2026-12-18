@@ -50,7 +50,9 @@ class _DesktopAppRulesSectionState extends State<DesktopAppRulesSection> {
     _ownsPicker = widget.pickerController == null;
     _picker = widget.pickerController ??
         DesktopAppPickerController(channel: DesktopAppsChannel());
-    unawaited(_picker.load());
+    if (_ownsPicker || !_picker.hasLoaded) {
+      unawaited(_picker.load());
+    }
   }
 
   @override

@@ -55,15 +55,16 @@ abstract final class DesktopPathPattern {
   static String? normalizeFolder(String raw) {
     var value = raw.trim();
     if (value.isEmpty) return null;
-    final isWindows = value.contains(r'\');
+    final isWindows =
+        value.contains(r'\') || RegExp(r'^[A-Za-z]:').hasMatch(value);
+    // Смешанные разделители приводим к одному виду до обрезки хвоста.
+    if (isWindows) value = value.replaceAll('/', r'\');
     while (value.length > 1 && (value.endsWith(r'\') || value.endsWith('/'))) {
       if (RegExp(r'^[A-Za-z]:[\\/]$').hasMatch(value)) break;
       value = value.substring(0, value.length - 1);
     }
     if (value == '/' || value == r'\') return null;
     if (RegExp(r'^[A-Za-z]:[\\/]?$').hasMatch(value)) return null;
-    // Смешанные разделители приводим к одному виду.
-    if (isWindows) value = value.replaceAll('/', r'\');
     return value;
   }
 
@@ -97,6 +98,9 @@ abstract final class DesktopPathPattern {
     if (cleanFolder == null) return false;
     var cleanPath = path.trim();
     var cleanRoot = cleanFolder;
+    if (cleanRoot.contains(r'\')) {
+      cleanPath = cleanPath.replaceAll('/', r'\');
+    }
     if (caseInsensitive) {
       cleanPath = cleanPath.toLowerCase();
       cleanRoot = cleanRoot.toLowerCase();

@@ -68,6 +68,7 @@ class _AppPickerTileState extends State<AppPickerTile> {
       anchor,
       title: widget.app.label,
       currentAction: widget.action,
+      strictIsolation: widget.strictIsolation,
     );
     if (!mounted || !widget.enabled) return;
     if (picked != null && picked.action != widget.action) {
@@ -187,6 +188,11 @@ class _AppIconBox extends StatelessWidget {
               bytes,
               fit: BoxFit.cover,
               gaplessPlayback: true,
+              errorBuilder: (context, error, stackTrace) => Icon(
+                Icons.android_rounded,
+                size: 20,
+                color: context.palette.textSecondary,
+              ),
             );
           }
           return Icon(

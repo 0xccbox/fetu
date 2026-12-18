@@ -84,7 +84,7 @@ abstract final class RuleSetCatalogHelper {
           if (isCatalogPackVisibleInMode(pack, mode))
             ...pack.effectiveRuleSetSources,
         for (final custom in customRuleSets)
-          ...custom.toRoutingPack().effectiveRuleSetSources,
+          if (custom.enabled) ...custom.toRoutingPack().effectiveRuleSetSources,
       ]);
 
   /// Показывать ли пакет каталога в выбранном [mode] на вкладке «Списки».

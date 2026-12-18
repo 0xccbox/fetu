@@ -51,6 +51,8 @@ class DesktopAppPickerController extends ChangeNotifier {
   final Map<String, Future<Uint8List?>> _iconFutures =
       <String, Future<Uint8List?>>{};
   bool _isLoading = false;
+  bool _hasLoaded = false;
+  bool _loadFailed = false;
   bool _showRunning = false;
   bool _disposed = false;
   int _loadGeneration = 0;
@@ -58,6 +60,12 @@ class DesktopAppPickerController extends ChangeNotifier {
 
   /// Идёт ли загрузка списка программ.
   bool get isLoading => _isLoading;
+
+  /// Была ли уже попытка загрузки (чтобы не сканировать заново при смене вкладки).
+  bool get hasLoaded => _hasLoaded;
+
+  /// Последняя загрузка завершилась ошибкой хотя бы одного источника.
+  bool get loadFailed => _loadFailed;
 
   /// Показан ли список запущенных процессов вместо установленных программ.
   bool get showRunning => _showRunning;
@@ -110,31 +118,43 @@ class DesktopAppPickerController extends ChangeNotifier {
     if (_disposed) return;
     final generation = ++_loadGeneration;
     _isLoading = true;
+    _loadFailed = false;
     notifyListeners();
+    List<DesktopProgramRecord>? programs;
+    List<DesktopProcessRecord>? processes;
     try {
-      final results = await Future.wait<Object>([
-        _loadPrograms(),
-        _loadProcesses(),
-      ]);
+      programs = await _guard(_loadPrograms);
+      processes = await _guard(_loadProcesses);
       if (_disposed || generation != _loadGeneration) return;
-      final programs = results[0] as List<DesktopProgramRecord>;
-      final processes = results[1] as List<DesktopProcessRecord>;
+      _loadFailed = programs == null || processes == null;
       final collection = await _resolver.resolve(
-        programs: programs,
-        processes: processes,
+        programs: programs ?? const <DesktopProgramRecord>[],
+        processes: processes ?? const <DesktopProcessRecord>[],
       );
       if (_disposed || generation != _loadGeneration) return;
       _apps = collection.apps;
       _running = collection.running;
     } on Object {
       if (_disposed || generation != _loadGeneration) return;
-      _apps = const <DesktopAppEntry>[];
-      _running = const <DesktopAppEntry>[];
+      _loadFailed = true;
+      if (programs == null && processes == null) {
+        _apps = const <DesktopAppEntry>[];
+        _running = const <DesktopAppEntry>[];
+      }
     } finally {
       if (!_disposed && generation == _loadGeneration) {
         _isLoading = false;
+        _hasLoaded = true;
         notifyListeners();
       }
+    }
+  }
+
+  static Future<T?> _guard<T>(Future<T> Function() task) async {
+    try {
+      return await task();
+    } on Object {
+      return null;
     }
   }
 
@@ -179,11 +199,27 @@ class DesktopAppPickerController extends ChangeNotifier {
   }
 
   /// Возвращает кэшированный future PNG-иконки для [iconKey].
+  ///
+  /// Неудачный результат не кэшируется навсегда: при следующем показе
+  /// строки иконку можно запросить повторно.
   Future<Uint8List?> iconFor(String? iconKey) {
     if (iconKey == null || iconKey.isEmpty) {
       return Future<Uint8List?>.value(null);
     }
-    return _iconFutures.putIfAbsent(iconKey, () => _loadIcon(iconKey));
+    final cached = _iconFutures[iconKey];
+    if (cached != null) return cached;
+    final future = _loadIcon(iconKey).then<Uint8List?>(
+      (bytes) {
+        if (bytes == null || bytes.isEmpty) _iconFutures.remove(iconKey);
+        return bytes;
+      },
+      onError: (Object _) {
+        _iconFutures.remove(iconKey);
+        return null;
+      },
+    );
+    _iconFutures[iconKey] = future;
+    return future;
   }
 
   @override

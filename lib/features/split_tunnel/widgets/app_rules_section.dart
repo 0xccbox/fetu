@@ -52,19 +52,21 @@ class _AppRulesSectionState extends State<AppRulesSection> {
   void initState() {
     super.initState();
     _ownsPicker = widget.pickerController == null;
+    _shell = sl.isRegistered<AndroidShellChannel>()
+        ? sl<AndroidShellChannel>()
+        : null;
     if (widget.pickerController != null) {
       _picker = widget.pickerController!;
     } else {
-      _shell = sl.isRegistered<AndroidShellChannel>()
-          ? sl<AndroidShellChannel>()
-          : null;
       _picker = AppPickerController(shell: _shell);
     }
     unawaited(_initialLoad());
   }
 
   Future<void> _initialLoad() async {
-    await _picker.load();
+    if (!_picker.hasLoaded && !_picker.isLoading) {
+      await _picker.load();
+    }
     if (!mounted || _warmedSystemMeta || _shell == null) return;
     final split = context.read<SplitTunnelController>();
     final hasUnknown = split.appRules.any(

@@ -212,6 +212,9 @@ void CollectShortcuts(const std::wstring& dir,
 
 std::wstring ParseIconExecutable(const std::wstring& raw) {
   std::wstring value = TrimWhitespace(raw);
+  if (!value.empty() && value.front() == L'@') {
+    value = TrimWhitespace(value.substr(1));
+  }
   if (value.empty()) {
     return L"";
   }
@@ -351,6 +354,12 @@ std::vector<ProcessRecord> ListRunningProcesses() {
     return records;
   }
   const DWORD own_pid = ::GetCurrentProcessId();
+  wchar_t windows_dir[MAX_PATH] = {};
+  const UINT windows_dir_len =
+      ::GetWindowsDirectoryW(windows_dir, MAX_PATH);
+  const std::wstring windows_prefix = windows_dir_len > 0
+      ? LowerAscii(std::wstring(windows_dir, windows_dir_len)) + L"\\"
+      : L"";
   PROCESSENTRY32W entry = {};
   entry.dwSize = sizeof(entry);
   if (::Process32FirstW(snapshot, &entry)) {
@@ -384,7 +393,13 @@ std::vector<ProcessRecord> ListRunningProcesses() {
       if (name.empty()) {
         continue;
       }
-      records.push_back({name, path, FileDescription(path)});
+      std::wstring description;
+      const std::wstring lower_path = LowerAscii(path);
+      if (windows_prefix.empty() ||
+          lower_path.rfind(windows_prefix, 0) != 0) {
+        description = FileDescription(path);
+      }
+      records.push_back({name, path, std::move(description)});
     } while (::Process32NextW(snapshot, &entry));
   }
   ::CloseHandle(snapshot);
@@ -579,6 +594,12 @@ std::vector<uint8_t> DesktopApps::LoadProgramIcon(const std::wstring& key) {
   if (icon != nullptr) {
     png = EncodeIconToPng(icon);
     ::DestroyIcon(icon);
+  }
+  if (png.empty()) {
+    return png;
+  }
+  if (icon_cache_.size() >= 256) {
+    icon_cache_.clear();
   }
   icon_cache_[key] = png;
   return png;

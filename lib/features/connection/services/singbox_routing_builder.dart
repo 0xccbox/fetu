@@ -22,6 +22,7 @@ import '../../split_tunnel/models/split_rule.dart';
 import '../../split_tunnel/services/domain_matcher.dart';
 import '../../split_tunnel/services/rule_engine.dart';
 import '../models/local_rule_set_ref.dart';
+import 'singbox_layer_order.dart';
 
 /// Чистый построитель DNS и Route секций sing-box 1.12+.
 class SingBoxRoutingBuilder {
@@ -121,6 +122,8 @@ class SingBoxRoutingBuilder {
 
     if (!splitDns) {
       final dnsRules = <Map<String, dynamic>>[
+        if (bypassDomains.isNotEmpty)
+          {'domain_suffix': bypassDomains, 'server': 'bootstrap-dns'},
         for (final rule in userRules)
           if (_isDnsCandidate(rule) && rule.action == RuleAction.block)
             for (final matcher in _dnsMatchers(rule))
@@ -130,8 +133,6 @@ class SingBoxRoutingBuilder {
         for (final ref in allRuleSets)
           if (ref.action == RuleAction.block && !_isIpOnlyRuleSet(ref))
             {'rule_set': ref.tag, 'action': 'predefined', 'rcode': 'NXDOMAIN'},
-        if (bypassDomains.isNotEmpty)
-          {'domain_suffix': bypassDomains, 'server': 'bootstrap-dns'},
       ];
       if (hasFallback) _appendDefaultFallbackTail(dnsRules);
       return {
@@ -167,16 +168,17 @@ class SingBoxRoutingBuilder {
       }
     }
 
+    // Домены подписки и captive portal идут напрямую всегда.
+    if (bypassDomains.isNotEmpty) {
+      dnsRules.add({'domain_suffix': bypassDomains, 'server': 'bootstrap-dns'});
+    }
+
     // Слой 1 (высший приоритет): пользовательские правила идут до любых пакетов.
     for (final rule in userRules) {
       if (!_isDnsCandidate(rule)) continue;
       for (final matcher in _dnsMatchers(rule)) {
         addRoutedMatcher(matcher, rule.action);
       }
-    }
-
-    if (bypassDomains.isNotEmpty) {
-      dnsRules.add({'domain_suffix': bypassDomains, 'server': 'bootstrap-dns'});
     }
 
     // Слой 2: блокировки (реклама/трекеры) обязаны гаситься NXDOMAIN до direct-баз.
@@ -248,8 +250,7 @@ class SingBoxRoutingBuilder {
         (primary.rawAddress == DnsEndpoint.defaultFallback.rawAddress
             ? DnsEndpoint.defaultPrimary
             : DnsEndpoint.defaultFallback);
-    final hasDistinctFallback =
-        fallbackCandidate.rawAddress != primary.rawAddress;
+    final hasDistinctFallback = fallbackCandidate != primary;
     final primaryMap = primary.toSingBoxServer(tag: 'remote-dns');
     final fallbackMap = hasDistinctFallback
         ? fallbackCandidate.toSingBoxServer(tag: 'remote-dns-fallback')
@@ -359,6 +360,34 @@ class SingBoxRoutingBuilder {
     final strictIsolation = routing?.strictIsolation ?? false;
     final ipv6Enabled = routing?.ipv6Enabled ?? false;
 
+    // Слой 2: инлайн-правила и .srs сортируются вместе block → proxy → direct.
+    final layer2Inline = SingBoxLayerOrder.byAction(
+      [...packRules, ...effectiveExtra],
+      (rule) => rule.action,
+    );
+    final layer2InlineJson = RuleEngine.buildRouteRulesCapped(layer2Inline);
+    final orderedRefs = SingBoxLayerOrder.byAction(
+      allRuleSets,
+      (ref) => ref.action,
+    );
+    final layer2Rules = <Map<String, dynamic>>[];
+    for (final rank in const [0, 1, 2]) {
+      layer2Rules.addAll(
+        layer2InlineJson
+            .where((rule) => SingBoxLayerOrder.jsonRuleRank(rule) == rank),
+      );
+      for (final ref in orderedRefs) {
+        if (SingBoxLayerOrder.actionRank(ref.action) != rank) continue;
+        layer2Rules.add({
+          'rule_set': ref.tag,
+          if (ref.action == RuleAction.block)
+            'action': 'reject'
+          else
+            'outbound': ref.action.outboundTag,
+        });
+      }
+    }
+
     final rules = <Map<String, dynamic>>[
       ..._baseRouteRules,
       if (blockStun) _stunRejectRule,
@@ -368,37 +397,27 @@ class SingBoxRoutingBuilder {
           'ip_cidr': ['::/0'],
           'action': 'reject',
         },
-      // Слой 1 (высший приоритет): личные правила пользователя.
-      ...RuleEngine.buildRouteRulesCapped(userRules),
       // Домены подписки всегда идут напрямую, чтобы обновление не ломалось через туннель.
       if (bypassDomains.isNotEmpty)
         {
           'domain_suffix': bypassDomains,
           'outbound': 'direct',
         },
+      // Слой 1 (высший приоритет): личные правила пользователя.
+      ...RuleEngine.buildRouteRulesCapped(userRules),
       // Автозащита локальной сети (роутер, принтеры, умный дом, AirPlay/Cast).
       if (bypassLocal)
         const {'ip_is_private': true, 'outbound': 'direct'}
       else if (strictIsolation)
         const {'ip_is_private': true, 'action': 'reject'},
-      // Слой 2: активные пакеты и дополнительные инлайн-правила.
-      ...RuleEngine.buildRouteRulesCapped([...packRules, ...effectiveExtra]),
-      // Слой 2 (бинарный): локальные `.srs`-наборы.
-      for (final ref in allRuleSets)
-        {
-          'rule_set': ref.tag,
-          if (ref.action == RuleAction.block)
-            'action': 'reject'
-          else
-            'outbound': ref.action.outboundTag,
-        },
+      ...layer2Rules,
     ];
 
     return {
       'rules': rules,
-      if (allRuleSets.isNotEmpty)
+      if (orderedRefs.isNotEmpty)
         'rule_set': [
-          for (final ref in allRuleSets)
+          for (final ref in orderedRefs)
             {
               'type': 'local',
               'tag': ref.tag,

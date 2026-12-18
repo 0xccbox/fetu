@@ -1,5 +1,8 @@
 import 'dart:io' show Platform;
 
+import 'package:fetu/core/di/sl.dart';
+import 'package:fetu/core/platform/android_shell_channel.dart';
+import 'package:fetu/core/platform/desktop_apps_channel.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -8,6 +11,8 @@ import 'package:provider/provider.dart';
 
 import '../../settings/controllers/settings_controller.dart';
 import '../../settings/services/ux_terminology_translator.dart';
+import '../controllers/app_picker_controller.dart';
+import '../controllers/desktop_app_picker_controller.dart';
 import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_mode.dart';
 import 'app_rules_section.dart';
@@ -42,6 +47,15 @@ class RoutingScreen extends StatefulWidget {
 class _RoutingScreenState extends State<RoutingScreen> {
   RoutingTab? _tab;
   int _tabDirection = 1;
+  DesktopAppPickerController? _desktopPicker;
+  AppPickerController? _appPicker;
+
+  @override
+  void dispose() {
+    _desktopPicker?.dispose();
+    _appPicker?.dispose();
+    super.dispose();
+  }
 
   bool get _showApps =>
       widget.showAppsOverride ??
@@ -158,9 +172,20 @@ class _RoutingScreenState extends State<RoutingScreen> {
                           key: ValueKey<RoutingTab>(tab),
                           child: _useDesktopApps
                               ? DesktopAppRulesSection(
+                                  pickerController: _desktopPicker ??=
+                                      DesktopAppPickerController(
+                                    channel: DesktopAppsChannel(),
+                                  ),
                                   strictIsolation: strict,
                                 )
                               : AppRulesSection(
+                                  pickerController: _appPicker ??=
+                                      AppPickerController(
+                                    shell:
+                                        sl.isRegistered<AndroidShellChannel>()
+                                            ? sl<AndroidShellChannel>()
+                                            : null,
+                                  ),
                                   strictIsolation: strict,
                                   showPackageIds: showPackageIds,
                                 ),
