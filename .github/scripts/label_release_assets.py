@@ -3,6 +3,7 @@
 
 GitHub keeps the real filename and digest intact; only the display label in the
 release download list changes. Run after assets are uploaded, with GH_TOKEN set.
+GitHub rejects 4-byte emoji in labels, so the prefixes use BMP symbols.
 """
 
 from __future__ import annotations
@@ -17,24 +18,24 @@ import urllib.parse
 import urllib.request
 
 RECOMMENDED = {
-    "Fetu-android-arm64.apk": "📱 Android 7+ · APK (ARM64)",
-    "Fetu-windows-x64-setup.exe": "🪟 Windows 10/11 x64 · Installer",
-    "Fetu-windows-x64.zip": "🪟 Windows x64 · Portable ZIP",
-    "Fetu-linux-x64.run": "🐧 Linux x64 · Universal installer (.run)",
-    "Fetu-linux-x64.deb": "🐧 Ubuntu / Debian / Mint · .deb",
-    "Fetu-linux-x64.rpm": "🐧 Fedora / RHEL / openSUSE · .rpm",
-    "Fetu-linux-x64.tar.gz": "🐧 Linux x64 · tar.gz (advanced bundle)",
-    "Fetu-macos-arm64.zip": "🍎 macOS · Apple Silicon (unsigned ZIP)",
+    "Fetu-android-arm64.apk": "▶ Android 7+ · APK (ARM64)",
+    "Fetu-windows-x64-setup.exe": "⊞ Windows 10/11 x64 · Installer",
+    "Fetu-windows-x64.zip": "⊞ Windows x64 · Portable ZIP",
+    "Fetu-linux-x64.run": "◆ Linux x64 · Universal installer (.run)",
+    "Fetu-linux-x64.deb": "◆ Ubuntu / Debian / Mint · .deb",
+    "Fetu-linux-x64.rpm": "◆ Fedora / RHEL / openSUSE · .rpm",
+    "Fetu-linux-x64.tar.gz": "◆ Linux x64 · tar.gz (advanced bundle)",
+    "Fetu-macos-arm64.zip": "⌘ macOS · Apple Silicon (unsigned ZIP)",
 }
 
 SERVICE = {
-    "SHA256SUMS": "🔐 SHA-256 checksums",
-    "SHA256SUMS.sig": "🔏 Checksums signature",
-    "update-manifest.json": "⚙️ Auto-update manifest",
-    "update-manifest.sig": "🔏 Auto-update manifest signature",
-    "fetu.db": "📚 Arch repository · index",
-    "fetu.db.tar.gz": "📚 Arch repository · index (tar.gz)",
-    "setup_fetu_repo.sh": "🐧 Arch Linux · one-command repository setup",
+    "SHA256SUMS": "✓ SHA-256 checksums",
+    "SHA256SUMS.sig": "✓ Checksums signature",
+    "update-manifest.json": "⚙ Auto-update manifest",
+    "update-manifest.sig": "✓ Auto-update manifest signature",
+    "fetu.db": "▤ Arch repository · index",
+    "fetu.db.tar.gz": "▤ Arch repository · index (tar.gz)",
+    "setup_fetu_repo.sh": "⚙ Arch Linux · one-command repository setup",
 }
 
 
@@ -45,16 +46,16 @@ def label_for(name: str, tag: str) -> str | None:
     if name in SERVICE:
         return SERVICE[name]
     if name == f"fetu-{version}-1-x86_64.pkg.tar.zst":
-        return "🐧 Arch Linux · package"
+        return "◆ Arch Linux · package"
     copies = {
-        f"Fetu-{tag}-android-arm64.apk": "↪️ Android APK · versioned copy",
-        f"Fetu-{tag}-windows-x64-setup.exe": "↪️ Windows installer · versioned copy",
-        f"Fetu-{tag}-windows-x64.zip": "↪️ Windows portable · versioned copy",
-        f"Fetu-{tag}-linux-x64.run": "↪️ Linux universal installer · versioned copy",
-        f"Fetu-{tag}-linux-x64.deb": "↪️ Linux .deb · versioned copy",
-        f"Fetu-{tag}-linux-x64.rpm": "↪️ Linux .rpm · versioned copy",
-        f"Fetu-{tag}-linux-x64.tar.gz": "↪️ Linux .tar.gz · versioned copy",
-        f"Fetu-{tag}-macos-arm64.zip": "↪️ macOS ZIP · versioned copy",
+        f"Fetu-{tag}-android-arm64.apk": "↪ Android APK · versioned copy",
+        f"Fetu-{tag}-windows-x64-setup.exe": "↪ Windows installer · versioned copy",
+        f"Fetu-{tag}-windows-x64.zip": "↪ Windows portable · versioned copy",
+        f"Fetu-{tag}-linux-x64.run": "↪ Linux universal installer · versioned copy",
+        f"Fetu-{tag}-linux-x64.deb": "↪ Linux .deb · versioned copy",
+        f"Fetu-{tag}-linux-x64.rpm": "↪ Linux .rpm · versioned copy",
+        f"Fetu-{tag}-linux-x64.tar.gz": "↪ Linux .tar.gz · versioned copy",
+        f"Fetu-{tag}-macos-arm64.zip": "↪ macOS ZIP · versioned copy",
     }
     return copies.get(name)
 
@@ -67,8 +68,12 @@ def request(url: str, token: str, method: str = "GET", payload: dict | None = No
     req.add_header("X-GitHub-Api-Version", "2022-11-28")
     if data is not None:
         req.add_header("Content-Type", "application/json; charset=utf-8")
-    with urllib.request.urlopen(req, timeout=45) as response:
-        return json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=45) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"GitHub API returned {error.code}: {detail}") from None
 
 
 def main() -> int:
@@ -111,6 +116,8 @@ def main() -> int:
                     payload={"label": label},
                 )
                 break
+            except urllib.error.HTTPError:
+                raise
             except (urllib.error.URLError, TimeoutError):
                 if attempt == 3:
                     raise
