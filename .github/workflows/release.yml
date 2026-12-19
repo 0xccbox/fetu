@@ -846,6 +846,12 @@ jobs:
           (cd release-assets && sha256sum update-manifest.json update-manifest.sig >> SHA256SUMS)
           dart run tools/sign_update_manifest.dart release-assets/SHA256SUMS release-assets/SHA256SUMS.sig
 
+      - name: Prepare stable download aliases
+        shell: bash
+        env:
+          TAG: ${{ needs.build_android.outputs.version_tag }}
+        run: bash .github/scripts/prepare_stable_aliases.sh release-assets "$TAG"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
