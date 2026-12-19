@@ -42,6 +42,7 @@ const repositoryUrl = "https://github.com/0xccbox/fetu";
 const languageButton = document.getElementById("language");
 const releaseLink = document.getElementById("release");
 const privacyLink = document.getElementById("privacy");
+const previewLink = document.querySelector(".preview-image");
 const previewImage = document.querySelector(".preview-image img");
 const navigation = document.querySelector(".header-nav");
 const downloads = document.querySelector(".downloads");
@@ -65,7 +66,11 @@ function renderLanguage() {
   languageButton.setAttribute("aria-label", isRussian ? "Switch to English" : "Переключить на русский");
   navigation.setAttribute("aria-label", isRussian ? "Навигация по сайту" : "Main navigation");
   downloads.setAttribute("aria-label", isRussian ? "Загрузки" : "Downloads");
-  previewImage.alt = isRussian ? "Главный экран Fetu с полем для подписки и кнопкой QR-кода" : englishPreviewAlt;
+  previewImage.src = isRussian ? "assets/first-launch-ru.png" : "assets/first-launch-en.png";
+  previewLink.href = previewImage.src;
+  previewImage.alt = isRussian
+    ? "Первый запуск Fetu: добавьте первую подписку по ссылке или с телефона по QR-коду"
+    : englishPreviewAlt;
   privacyLink.href = `${repositoryUrl}/blob/main/PRIVACY.md${isRussian ? "" : "#english-version"}`;
 }
 
