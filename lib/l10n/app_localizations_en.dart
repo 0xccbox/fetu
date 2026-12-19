@@ -1733,6 +1733,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingModeSelectiveShort => 'Selected';
 
   @override
+  String routingModeEnabledNotice(String mode) {
+    return 'Switched to “$mode”';
+  }
+
+  @override
+  String get routingModeRefreshHint =>
+      'Refresh open pages and apps to see the change.';
+
+  @override
+  String get providersRefreshDone => 'Subscriptions updated';
+
+  @override
+  String providersRefreshPartial(int updated, int total) {
+    return '$updated of $total updated';
+  }
+
+  @override
+  String get providersRefreshFailed => 'Couldn\'t update subscriptions';
+
+  @override
+  String get providersRefreshFailedHint =>
+      'Check your connection and try again.';
+
+  @override
+  String get providersRefreshEmpty => 'Nothing to update';
+
+  @override
+  String get providersRefreshEmptyHint =>
+      'No update links for these subscriptions.';
+
+  @override
   String get routingSectionPacks => 'Ready-made packs';
 
   @override
@@ -3015,6 +3046,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get strictIsolationToggleHint =>
       'All internet goes through the VPN, no exceptions';
+
+  @override
+  String get strictIsolationNoticePendingHint =>
+      'Protection starts when you connect the VPN.';
+
+  @override
+  String get strictIsolationNoticeOffHint =>
+      'Your routing rules are active again.';
 
   @override
   String get strictIsolationBlockLanTitle => 'Close home network';

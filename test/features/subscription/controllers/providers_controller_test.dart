@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fetu/features/settings/models/subscription_auto_update_interval.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:fetu/features/subscription/models/provider_refresh_summary.dart';
 import 'package:fetu/features/subscription/models/subscription_error.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,6 +18,22 @@ class _DelayedReadStorage extends TestStorage {
     final pending = gate;
     if (pending != null) await pending.future;
     return super.read(key: key);
+  }
+}
+
+class _ExplodingRefreshController extends SubscriptionController {
+  _ExplodingRefreshController({
+    super.storage,
+    super.fetcher,
+    super.storageKey,
+  });
+
+  bool explode = false;
+
+  @override
+  Future<void> refresh() {
+    if (explode) return Future<void>.error(StateError('boom'));
+    return super.refresh();
   }
 }
 
@@ -338,7 +355,11 @@ void main() {
     expect(controller.primary.isLoading, isTrue);
 
     var allDone = false;
-    final all = controller.refreshAll().then((_) => allDone = true);
+    ProviderRefreshSummary? summary;
+    final all = controller.refreshAll().then((value) {
+      summary = value;
+      allDone = true;
+    });
     await Future<void>.delayed(Duration.zero);
     expect(allDone, isFalse);
 
@@ -348,6 +369,61 @@ void main() {
     expect(requests.toSet(), {_urlA, _urlB});
     expect(controller.primary.subscription?.name, 'Provider A v2');
     expect(controller.extras.single.subscription?.name, 'Provider B v2');
+    expect(summary?.total, 2);
+    expect(summary?.updated, 2);
+    expect(summary?.failed, 0);
+  });
+
+  test('refreshAll считает частичный сбой и обновляет остальных', () async {
+    final controller = providers();
+    addTearDown(controller.dispose);
+    await controller.addFromUrl(_urlA);
+    await controller.addFromUrl(_urlB);
+    responses[_urlA] = asJson(_providerFixture('Provider A v2', 'a-1'));
+    responses[_urlB] = 'broken';
+
+    final summary = await controller.refreshAll();
+
+    expect(summary.total, 2);
+    expect(summary.updated, 1);
+    expect(summary.failed, 1);
+    expect(summary.isEmpty, isFalse);
+    expect(controller.primary.errorCode, isNull);
+    expect(controller.primary.subscription?.name, 'Provider A v2');
+    expect(controller.extras.single.errorCode, isNotNull);
+  });
+
+  test('refreshAll переживает неожиданное исключение одного провайдера',
+      () async {
+    final built = <_ExplodingRefreshController>[];
+    _ExplodingRefreshController buildExploding([String? key]) {
+      final controller = _ExplodingRefreshController(
+        storage: storage,
+        fetcher: (url) async => responses[url] ?? 'broken',
+        storageKey: key ?? 'subscription.active.v1',
+      );
+      built.add(controller);
+      return controller;
+    }
+
+    final controller = ProvidersController(
+      primary: buildExploding(),
+      storage: storage,
+      createExtra: buildExploding,
+      clock: () => DateTime.fromMicrosecondsSinceEpoch(++tick),
+    );
+    addTearDown(controller.dispose);
+    await controller.addFromUrl(_urlA);
+    await controller.addFromUrl(_urlB);
+    responses[_urlA] = asJson(_providerFixture('Provider A v2', 'a-1'));
+    built.last.explode = true;
+
+    final summary = await controller.refreshAll();
+
+    expect(summary.total, 2);
+    expect(summary.updated, 1);
+    expect(summary.failed, 1);
+    expect(controller.primary.subscription?.name, 'Provider A v2');
   });
 
   test('checkAutoUpdatesIfDue обновляет просроченных провайдеров', () async {

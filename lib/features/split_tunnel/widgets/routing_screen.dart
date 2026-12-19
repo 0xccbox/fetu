@@ -138,10 +138,10 @@ class _RoutingScreenState extends State<RoutingScreen> {
                           RoutingModeSelector(
                             selected: controller.mode,
                             lockedToGlobal: strict,
-                            onSelected: (mode) => applyRoutingChange(
+                            onSelected: (mode) => applyRoutingModeChange(
                               context,
                               controller,
-                              () => controller.setRoutingMode(mode),
+                              mode,
                             ),
                           ),
                           if (!strict && controller.mode == RoutingMode.smart)

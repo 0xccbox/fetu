@@ -29,6 +29,7 @@ import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
+import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -223,6 +224,9 @@ Future<void> setupDependencies() async {
       languageCode: deviceLocale.languageCode,
     ),
     onRulesChanged: () => sl<VpnConnectionService>().applySplitRules(),
+    isVpnActive: () =>
+        sl.isRegistered<VpnConnectionService>() &&
+        sl<VpnConnectionService>().currentState == ConnectionState.connected,
   );
   sl.registerLazySingleton<SplitTunnelController>(() => splitTunnelController);
 

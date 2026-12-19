@@ -239,7 +239,11 @@ class _FetuAppState extends State<FetuApp> {
               final locked = context.select(
                 (AppLockController? controller) => controller?.locked ?? false,
               );
-              Widget content = AppFrame(child: child);
+              // Микроуведомления живут внутри рамки и под замком приложения:
+              // на широком окне они не растягиваются, а экран блокировки их скрывает.
+              Widget content = AppFrame(
+                child: AppNoticeHost(child: child),
+              );
               if (hideInRecents) {
                 content = SensitiveContent(child: content);
               }

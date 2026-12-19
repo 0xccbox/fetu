@@ -48,6 +48,9 @@ abstract final class AppMotion {
   /// Через сколько уведомление о failover начинает плавно скрываться.
   static const Duration toastFadeOutDelay = Duration(seconds: 3);
 
+  /// Сколько держится короткое подтверждение действия (микроуведомление).
+  static const Duration noticeLifetime = Duration(milliseconds: 2800);
+
   // --------------------------------------------------------------------------
   // Кривые
   // --------------------------------------------------------------------------

@@ -10,6 +10,7 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../controllers/settings_controller.dart';
 import '../services/ux_terminology_translator.dart';
+import 'protection_mode_feedback.dart';
 import 'protection_popover.dart';
 import 'protection_state.dart';
 import 'settings_card.dart';
@@ -149,11 +150,22 @@ class _SettingsProtectionGroupState extends State<SettingsProtectionGroup>
             ),
           ),
           onTap: () {
-            if (strict != null) {
-              unawaited(strict.setEnabled(!strictOn));
-            } else {
-              unawaited(settingsCtrl.setStrictIsolationEnabled(!strictOn));
-            }
+            final next = !strictOn;
+            unawaited(
+              applyStrictIsolationWithNotice(
+                context,
+                settingsCtrl,
+                enabled: next,
+                tunnelActive: strict?.isTunnelConnected ?? false,
+                change: () async {
+                  if (strict != null) {
+                    await strict.setEnabled(next);
+                  } else {
+                    await settingsCtrl.setStrictIsolationEnabled(next);
+                  }
+                },
+              ),
+            );
           },
         ),
         if (strictOn) ...[

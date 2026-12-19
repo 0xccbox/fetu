@@ -174,6 +174,8 @@ class StrictIsolationCoordinator extends ChangeNotifier {
     if (!settings.enabled) {
       _stopRecheckTimer();
       _probeGeneration++;
+      // Фоновая проверка IP больше не нужна — гасим и её индикатор.
+      _isCheckingExit = false;
       _pinnedExit = null;
       _pinnedNodeId = null;
       _ipMismatch = null;
@@ -186,7 +188,8 @@ class StrictIsolationCoordinator extends ChangeNotifier {
     if (isEnabled && _vpnService.currentState == ConnectionState.connected) {
       _captureActiveSelection();
       _startRecheckTimer();
-      await verifyExitIp();
+      // Проверка IP идёт фоном: подтверждение включения не должно её ждать.
+      unawaited(verifyExitIp());
     } else {
       _rebuildReadiness();
     }

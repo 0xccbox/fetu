@@ -71,6 +71,7 @@ class SplitTunnelController extends ChangeNotifier {
     VoidCallback? onProviderSelectionChanged,
     OnRefreshProviderRuleSets? onRefreshProviderRuleSets,
     OnRemoveProviderRuleSets? onRemoveProviderRuleSets,
+    bool Function()? isVpnActive,
     String? initialRegionCode,
   })  : _store = storage == null ? null : SplitTunnelStorage(storage),
         _onRulesChanged = onRulesChanged,
@@ -79,6 +80,7 @@ class SplitTunnelController extends ChangeNotifier {
         _onProviderSelectionChanged = onProviderSelectionChanged,
         _onRefreshProviderRuleSets = onRefreshProviderRuleSets,
         _onRemoveProviderRuleSets = onRemoveProviderRuleSets,
+        _isVpnActive = isVpnActive,
         _regionCode = RegionalPackCatalog.detectRegion(initialRegionCode);
 
   final SplitTunnelStorage? _store;
@@ -88,9 +90,11 @@ class SplitTunnelController extends ChangeNotifier {
   VoidCallback? _onProviderSelectionChanged;
   OnRefreshProviderRuleSets? _onRefreshProviderRuleSets;
   OnRemoveProviderRuleSets? _onRemoveProviderRuleSets;
+  final bool Function()? _isVpnActive;
 
   List<SplitRule> _rules = <SplitRule>[];
   RoutingMode _mode = RoutingMode.smart;
+  int _routingModeRevision = 0;
   String _regionCode;
   bool _bypassLocalNetwork = true;
   bool _splitDnsEnabled = true;
@@ -220,6 +224,19 @@ class SplitTunnelController extends ChangeNotifier {
 
   bool get hasRules => _rules.isNotEmpty;
   RoutingMode get mode => _mode;
+
+  /// Номер последнего запроса смены режима.
+  ///
+  /// Нужен UI, чтобы отсечь устаревшее подтверждение: при быстром выборе
+  /// «global → smart → global» сравнения одного значения `mode` мало (ABA).
+  int get routingModeRevision => _routingModeRevision;
+
+  /// Подключён ли сейчас VPN — для подсказки об открытых страницах и приложениях.
+  ///
+  /// Состояние туннеля поставляет DI-колбэк: фича split_tunnel не импортирует
+  /// сервис соединения напрямую.
+  bool get isVpnActive => _isVpnActive?.call() ?? false;
+
   String get regionCode => _regionCode;
   bool get bypassLocalNetwork => _bypassLocalNetwork;
   bool get splitDnsEnabled => _splitDnsEnabled;

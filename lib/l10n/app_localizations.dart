@@ -3134,6 +3134,54 @@ abstract class AppLocalizations {
   /// **'Выбранное'**
   String get routingModeSelectiveShort;
 
+  /// No description provided for @routingModeEnabledNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Режим «{mode}» включён'**
+  String routingModeEnabledNotice(String mode);
+
+  /// No description provided for @routingModeRefreshHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открытые страницы и приложения обновите вручную.'**
+  String get routingModeRefreshHint;
+
+  /// No description provided for @providersRefreshDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписки обновлены'**
+  String get providersRefreshDone;
+
+  /// No description provided for @providersRefreshPartial.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено {updated} из {total}'**
+  String providersRefreshPartial(int updated, int total);
+
+  /// No description provided for @providersRefreshFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось обновить подписки'**
+  String get providersRefreshFailed;
+
+  /// No description provided for @providersRefreshFailedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверьте подключение и попробуйте ещё раз.'**
+  String get providersRefreshFailedHint;
+
+  /// No description provided for @providersRefreshEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нечего обновлять'**
+  String get providersRefreshEmpty;
+
+  /// No description provided for @providersRefreshEmptyHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'У подписок нет ссылки для обновления.'**
+  String get providersRefreshEmptyHint;
+
   /// No description provided for @routingSectionPacks.
   ///
   /// In ru, this message translates to:
@@ -5371,6 +5419,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Весь интернет идёт через VPN, без исключений'**
   String get strictIsolationToggleHint;
+
+  /// No description provided for @strictIsolationNoticePendingHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита сработает при подключении VPN.'**
+  String get strictIsolationNoticePendingHint;
+
+  /// No description provided for @strictIsolationNoticeOffHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Снова действуют ваши правила маршрутизации.'**
+  String get strictIsolationNoticeOffHint;
 
   /// No description provided for @strictIsolationBlockLanTitle.
   ///

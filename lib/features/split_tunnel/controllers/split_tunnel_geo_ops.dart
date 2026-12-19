@@ -6,6 +6,7 @@ extension SplitTunnelGeoOps on SplitTunnelController {
   /// Переключает режим маршрутизации (`global`/`smart`/`selective`).
   Future<void> setRoutingMode(RoutingMode next) async {
     if (_mode == next && _hasUserConfig) return;
+    _routingModeRevision++;
     _mode = next;
     _hasUserConfig = true;
     await hydrateCachedGeoRuleSets(notify: false);

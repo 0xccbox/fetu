@@ -60,6 +60,7 @@ void main() {
       })> createEnv({
     String traceBody = 'ip=203.0.113.42\nloc=DE\n',
     VpnMethodChannel? mockChannel,
+    ExitIpProbe? exitProbe,
   }) async {
     final storage = TestStorage();
     final theme = ThemeController(storage);
@@ -100,7 +101,8 @@ void main() {
       vpnService: vpn,
       connection: connection,
       failover: failover,
-      exitProbe: ExitIpProbe(traceFetcher: (_, __) async => traceBody),
+      exitProbe:
+          exitProbe ?? ExitIpProbe(traceFetcher: (_, __) async => traceBody),
     )..start();
 
     final split = SplitTunnelController(storage: storage);
@@ -738,6 +740,51 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     env.strict.dispose();
     env.connection.dispose();
+  });
+
+  test('включение полной защиты не ждёт медленную проверку внешнего IP',
+      () async {
+    final gate = Completer<void>();
+    var probeStarted = false;
+    final env = await createEnv(
+      exitProbe: ExitIpProbe(
+        traceFetcher: (_, __) async {
+          probeStarted = true;
+          await gate.future;
+          return 'ip=203.0.113.42\nloc=DE\n';
+        },
+      ),
+    );
+    addTearDown(() {
+      env.strict.dispose();
+      env.connection.dispose();
+      env.channel.dispose();
+    });
+    await env.connection.connect(deNode, fallbackNodes: const [deNode]);
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    expect(env.vpn.currentState, vpn_state.ConnectionState.connected);
+    probeStarted = false;
+
+    var saved = false;
+    unawaited(
+      env.settings.setStrictIsolationEnabled(true).then((_) => saved = true),
+    );
+    // Даём политике примениться и дойти до проверки IP.
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+
+    expect(probeStarted, isTrue);
+    expect(saved, isTrue);
+    expect(env.settings.strictIsolationEnabled, isTrue);
+    expect(env.strict.isCheckingExit, isTrue);
+
+    // Выключение во время фоновой проверки не должно оставлять её «занятой».
+    await env.settings.setStrictIsolationEnabled(false);
+    expect(env.settings.strictIsolationEnabled, isFalse);
+    expect(env.strict.isCheckingExit, isFalse);
+
+    gate.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(env.strict.isCheckingExit, isFalse);
   });
 }
 

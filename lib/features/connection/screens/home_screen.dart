@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -9,13 +10,16 @@ import '../../../core/di/modules/connection_fix_coordinator.dart';
 import '../../../core/di/sl.dart';
 import '../../../core/platform/android_shell_channel.dart';
 
+import '../../../design_system/components/app_notice.dart';
 import '../../../design_system/components/app_refresh_indicator.dart';
 import '../../../design_system/layout/app_breakpoints.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../failover/models/connection_fix_result.dart';
 import '../../servers/controllers/server_list_controller.dart';
 import '../../settings/screens/settings_screen.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../../subscription/controllers/subscription_controller.dart';
+import '../../subscription/models/provider_refresh_summary.dart';
 import '../../subscription/widgets/subscription_actions.dart';
 import '../controllers/connection_controller.dart';
 import '../controllers/home_selection_controller.dart';
@@ -100,12 +104,54 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refreshProviders(ProvidersController providers) async {
     if (!await confirmSubscriptionDataDisclosure(context) || !mounted) return;
-    await providers.refreshAll();
+    // Дожидаемся загрузки списка дополнительных провайдеров, иначе жест
+    // в первые секунды после старта обновит только основной.
+    try {
+      await providers.ready;
+    } catch (e) {
+      // Первичная загрузка одного из провайдеров сорвалась — всё равно
+      // обновляем то, что уже доступно, вместо зависшего индикатора.
+      if (kDebugMode) {
+        debugPrint('[HomeScreen] providers ready failed: ${e.runtimeType}');
+      }
+    }
+    if (!mounted) return;
+    final summary = await providers.refreshAll();
+    if (!mounted) return;
+    _showRefreshSummary(summary);
   }
 
   Future<void> _refreshAllSubscriptions() {
     if (!mounted) return Future<void>.value();
     return _refreshProviders(context.read<ProvidersController>());
+  }
+
+  void _showRefreshSummary(ProviderRefreshSummary summary) {
+    final l10n = AppLocalizations.of(context)!;
+    final notice = switch (summary) {
+      ProviderRefreshSummary(isEmpty: true) => AppNoticeData(
+          message: l10n.providersRefreshEmpty,
+          detail: l10n.providersRefreshEmptyHint,
+          tone: AppNoticeTone.info,
+          icon: Icons.refresh_rounded,
+        ),
+      ProviderRefreshSummary(failed: 0) => AppNoticeData(
+          message: l10n.providersRefreshDone,
+        ),
+      ProviderRefreshSummary(updated: 0) => AppNoticeData(
+          message: l10n.providersRefreshFailed,
+          detail: l10n.providersRefreshFailedHint,
+          tone: AppNoticeTone.warning,
+        ),
+      _ => AppNoticeData(
+          message: l10n.providersRefreshPartial(
+            summary.updated,
+            summary.total,
+          ),
+          tone: AppNoticeTone.warning,
+        ),
+    };
+    AppNoticeHost.show(context, notice);
   }
 
   void _openSettings() {

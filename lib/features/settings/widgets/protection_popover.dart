@@ -11,6 +11,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../controllers/settings_controller.dart';
 import '../models/strict_isolation_status.dart';
 import '../services/ux_terminology_translator.dart';
+import 'protection_mode_feedback.dart';
 import 'protection_state.dart';
 import 'strict_isolation_status_card.dart';
 
@@ -137,11 +138,21 @@ class _ProtectionOptionsState extends State<_ProtectionOptions> {
           value: iso.enabled,
           cascadeIndex: strictCascade,
           onChanged: (value) {
-            if (coordinator != null) {
-              unawaited(coordinator.setEnabled(value));
-            } else {
-              unawaited(ctrl.setStrictIsolationEnabled(value));
-            }
+            unawaited(
+              applyStrictIsolationWithNotice(
+                context,
+                ctrl,
+                enabled: value,
+                tunnelActive: coordinator?.isTunnelConnected ?? false,
+                change: () async {
+                  if (coordinator != null) {
+                    await coordinator.setEnabled(value);
+                  } else {
+                    await ctrl.setStrictIsolationEnabled(value);
+                  }
+                },
+              ),
+            );
           },
         ),
         AppCollapse(

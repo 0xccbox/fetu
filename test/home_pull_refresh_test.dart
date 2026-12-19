@@ -1,5 +1,6 @@
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 
@@ -27,6 +28,24 @@ void main() {
   setUp(() => setUpHomeDependencies());
 
   testWidgets('потянуть вниз обновляет все подписки', (tester) async {
+    final haptics = <Object?>[];
+    final platformMessenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    platformMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') {
+          haptics.add(call.arguments);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => platformMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
     final responses = {
       _alphaUrl: asJson(_alpha()),
       _betaUrl: asJson(_beta()),
@@ -82,6 +101,8 @@ void main() {
     expect(providers.primary.subscription?.name, 'Alpha VPN v2');
     expect(providers.extras.single.subscription?.name, 'Beta VPN v2');
     expect(tester.takeException(), isNull);
+    expect(haptics, contains('HapticFeedbackType.lightImpact'));
+    expect(find.text('Subscriptions updated'), findsOneWidget);
 
     // Статус обновления гаснет по таймеру; даём ему завершиться до конца теста.
     await tester.pump(const Duration(seconds: 5));

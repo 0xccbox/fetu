@@ -1731,6 +1731,37 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routingModeSelectiveShort => 'Выбранное';
 
   @override
+  String routingModeEnabledNotice(String mode) {
+    return 'Режим «$mode» включён';
+  }
+
+  @override
+  String get routingModeRefreshHint =>
+      'Открытые страницы и приложения обновите вручную.';
+
+  @override
+  String get providersRefreshDone => 'Подписки обновлены';
+
+  @override
+  String providersRefreshPartial(int updated, int total) {
+    return 'Обновлено $updated из $total';
+  }
+
+  @override
+  String get providersRefreshFailed => 'Не удалось обновить подписки';
+
+  @override
+  String get providersRefreshFailedHint =>
+      'Проверьте подключение и попробуйте ещё раз.';
+
+  @override
+  String get providersRefreshEmpty => 'Нечего обновлять';
+
+  @override
+  String get providersRefreshEmptyHint =>
+      'У подписок нет ссылки для обновления.';
+
+  @override
   String get routingSectionPacks => 'Готовые пакеты';
 
   @override
@@ -3027,6 +3058,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get strictIsolationToggleHint =>
       'Весь интернет идёт через VPN, без исключений';
+
+  @override
+  String get strictIsolationNoticePendingHint =>
+      'Защита сработает при подключении VPN.';
+
+  @override
+  String get strictIsolationNoticeOffHint =>
+      'Снова действуют ваши правила маршрутизации.';
 
   @override
   String get strictIsolationBlockLanTitle => 'Закрыть домашнюю сеть';

@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../settings/models/subscription_auto_update_interval.dart';
+import '../models/provider_refresh_summary.dart';
 import '../models/subscription_error.dart';
 import '../services/subscription_index_codec.dart';
 import '../services/vpn_subscription_url.dart';
@@ -127,8 +128,10 @@ class ProvidersController extends ChangeNotifier {
   /// Обновляет все подписки, у которых есть ссылка обновления.
   ///
   /// Уже идущее обновление не запускается повторно: метод дожидается его
-  /// завершения, чтобы индикатор жеста не пропадал раньше времени.
-  Future<void> refreshAll() async {
+  /// завершения, чтобы индикатор жеста не пропадал раньше времени. Возвращает
+  /// краткий итог для микроуведомления; ошибки отдельного провайдера не
+  /// прерывают обновление остальных.
+  Future<ProviderRefreshSummary> refreshAll() async {
     final targets = [
       for (final controller in all)
         if ((controller.subscriptionUrl != null ||
@@ -136,13 +139,32 @@ class ProvidersController extends ChangeNotifier {
             !(controller.restoreFailed && !controller.sessionOnly))
           controller,
     ];
-    await Future.wait<void>([
+    final results = await Future.wait<bool>([
       for (final controller in targets)
-        if (controller.isLoading)
-          controller.whenLoaded
-        else
-          controller.refresh(),
+        () async {
+          try {
+            if (controller.isLoading) {
+              await controller.whenLoaded;
+            } else {
+              await controller.refresh();
+            }
+            return controller.errorCode == null;
+          } catch (e) {
+            // Неожиданный сбой одного провайдера не должен отменять итог
+            // и обновление остальных; в лог — только тип ошибки.
+            if (kDebugMode) {
+              debugPrint(
+                '[ProvidersController] refresh failed: ${e.runtimeType}',
+              );
+            }
+            return false;
+          }
+        }(),
     ]);
+    return ProviderRefreshSummary(
+      total: targets.length,
+      updated: results.where((ok) => ok).length,
+    );
   }
 
   /// Читает сохранённые дополнительные записи.
