@@ -500,6 +500,9 @@ jobs:
         with:
           name: aur-release
           path: build/aur/
+          # .SRCINFO — скрытый файл; upload-artifact v4 без этого флага его теряет,
+          # и публикация падает на копировании рецепта в репозиторий.
+          include-hidden-files: true
           if-no-files-found: error
 
   build_macos:
