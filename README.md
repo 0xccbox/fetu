@@ -207,6 +207,9 @@ The Fetu app after adding the subscription (demo provider shown as an example)
 
 Running it again is safe: the script does not create duplicates and does not overwrite what you have already configured.
 
+<details>
+<summary><b>🤖 What the script does, why it is safe, and how to undo</b></summary>
+
 ### 🤖 What the script does for you
 
 - 🔎 **Finds your Remnawave installation** — standard, manual, eGames, with custom container names and ports.
@@ -250,6 +253,8 @@ Running it again is safe: the script does not create duplicates and does not ove
 bash <(curl -fsSL \
   https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh) --remove
 ```
+
+</details>
 
 📖 **Full step-by-step guide, including the manual way:** [PROVIDERS_REMNAWAVE.md](PROVIDERS_REMNAWAVE.md) · **Another panel?** 3x-UI, S-UI and Marzban work with Fetu out of the box — see [PROVIDERS_API.md](PROVIDERS_API.md).
 

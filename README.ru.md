@@ -207,6 +207,9 @@ Fetu сразу работает с подписками готовых пане
 
 Повторный запуск безопасен: скрипт не создаёт дубликатов и не перезаписывает то, что вы уже настроили.
 
+<details>
+<summary><b>🤖 Что скрипт делает, почему это безопасно и как откатить</b></summary>
+
 ### 🤖 Что скрипт сделает сам
 
 - 🔎 **Найдёт вашу установку Remnawave** — стандартную, ручную, eGames, с нестандартными именами контейнеров и портов.
@@ -250,6 +253,8 @@ Fetu сразу работает с подписками готовых пане
 bash <(curl -fsSL \
   https://raw.githubusercontent.com/0xccbox/fetu/main/tools/remnawave/setup_fetu.sh) --remove
 ```
+
+</details>
 
 📖 **Подробная инструкция, включая ручной способ:** [PROVIDERS_REMNAWAVE.md](PROVIDERS_REMNAWAVE.md) · **Другая панель?** 3x-UI, S-UI и Marzban работают с Fetu без настройки — см. [PROVIDERS_API.md](PROVIDERS_API.md).
 
