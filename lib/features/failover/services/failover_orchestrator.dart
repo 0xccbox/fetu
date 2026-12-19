@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 
 export 'package:fetu/features/failover/services/failover_channel_selector.dart'
     show ChannelSwitchHandler, ProtocolSwitchHandler;
+part 'failover_orchestrator_refresh.dart';
 
 /// Колбэк переключения входного каскада на резервный (DI из композиционного корня).
 typedef RelayBackupSwitchHandler = Future<bool> Function();
@@ -152,20 +153,18 @@ class FailoverOrchestrator with ChangeNotifier {
     _currentProtocol = protocol;
     // Канал берём только если стартовый протокол совпадает с узлом: иначе
     // ключ канала относится к другому протоколу и ломает выбор резерва.
-    _currentChannelKey = initialNode.protocol == protocol
-        ? initialNode.effectiveChannelKey
-        : null;
+    _currentChannelKey =
+        initialNode.protocol == protocol ? initialNode.candidateKey : null;
     _availableProtocols = availableProtocols;
     _availableCandidates = availableCandidates;
     _deadEnd.reset();
 
     _healthSubscription = _healthMonitor.healthStream.listen(_onHealthChanged);
-    _healthMonitor.prepareSession(
-      initialNode,
+    _prepareInitialHealthSession(
+      monitor: _healthMonitor,
+      initialNode: initialNode,
+      availableCandidates: availableCandidates,
       canaryTcpPort: canaryTcpPort,
-      canaryTarget: FailoverChannelSelector.resolveCanaryTarget(
-        availableCandidates,
-      ),
       startTimer: startHealthTimer,
     );
   }
@@ -317,8 +316,18 @@ class FailoverOrchestrator with ChangeNotifier {
       fallbackProtocol: to,
     );
     if (next != null) {
+      final doorChanged =
+          next.entryId != null && next.entryId != _currentNode?.entryId;
       _currentNode = next;
       _healthMonitor.updateMonitoredNode(next);
+      if (doorChanged) {
+        _healthMonitor.updateCanaryTarget(
+          FailoverChannelSelector.resolveCanaryTarget(
+            _availableCandidates,
+            entryId: next.entryId,
+          ),
+        );
+      }
     }
     if (resetWrap) _canWrapAfterRelaySwitch = false;
     _healthMonitor.reset();
@@ -417,6 +426,7 @@ class FailoverOrchestrator with ChangeNotifier {
       availableProtocols: _availableProtocols,
       preferredProtocol: preferredProtocol,
       preferredChannelKey: preferredChannelKey,
+      currentEntryId: _currentNode?.entryId,
     );
     if (target != null) {
       await _switchToProtocolDirectly(

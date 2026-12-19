@@ -65,9 +65,13 @@ class HomeChannelResolver {
     final preferred = pinned?.protocol ?? smartHint ?? auto;
     final preferredChannel = pinned?.key ??
         (preferred == null ? null : node.firstChannelOf(preferred)?.key);
+    final running = connection.currentNode;
+    final preferredEntry =
+        running != null && running.id == node.id ? running.entryId : null;
     return node.toProtocolCandidates(
       preferred: preferred,
       preferredChannelKey: preferredChannel,
+      preferredEntryId: preferredEntry,
     );
   }
 

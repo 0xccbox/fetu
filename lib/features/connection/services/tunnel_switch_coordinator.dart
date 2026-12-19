@@ -191,9 +191,17 @@ class TunnelSwitchCoordinator {
     final candidates = _protocolCandidates();
     ServerNode? target;
     for (final candidate in candidates) {
-      if (candidate.effectiveChannelKey == channelKey) {
+      if (candidate.candidateKey == channelKey) {
         target = candidate;
         break;
+      }
+    }
+    if (target == null) {
+      for (final candidate in candidates) {
+        if (candidate.effectiveChannelKey == channelKey) {
+          target = candidate;
+          break;
+        }
       }
     }
     if (target == null) {
@@ -204,7 +212,7 @@ class TunnelSwitchCoordinator {
     }
     await switchProtocol(
       target.protocol,
-      channelKey: target.effectiveChannelKey,
+      channelKey: target.candidateKey,
       candidates: candidates,
     );
   }

@@ -138,6 +138,28 @@ void main() {
       expect(await memory.load(), isNull);
     });
 
+    test('save/load сохраняет entryId двери', () async {
+      final storage = _FakeStorage();
+      final memory = TunnelSessionMemory(storage: storage);
+      const door = ServerNode(
+        id: 'node-a',
+        name: 'A',
+        countryCode: 'DE',
+        address: 'door.example',
+        protocol: ProtocolType.hysteria2,
+        config: {'port': 9448, 'password': 'pw'},
+        entryId: 'cascade-b',
+      );
+
+      await memory.save(
+        const TunnelSessionRecord(node: door, candidates: [door]),
+      );
+      final record = await memory.load();
+
+      expect(record?.node.entryId, 'cascade-b');
+      expect(record?.candidates.single.entryId, 'cascade-b');
+    });
+
     test('save/load сохраняет isSmart и smartReason', () async {
       final storage = _FakeStorage();
       final memory = TunnelSessionMemory(storage: storage);

@@ -130,6 +130,12 @@ class ServerNode {
   /// идентичность канала совпадает с [protocol].
   final String? channelKey;
 
+  /// Идентификатор входной двери узла (`nodes[].entries[].id`).
+  ///
+  /// `null` — узел без дверей или старая сохранённая сессия: идентичность
+  /// кандидата совпадает с каналом.
+  final String? entryId;
+
   const ServerNode({
     required this.id,
     required this.name,
@@ -138,6 +144,7 @@ class ServerNode {
     required this.protocol,
     required this.config,
     this.channelKey,
+    this.entryId,
   });
 
   /// Ключ канала с обратной совместимостью: без явного ключа — имя протокола.
@@ -145,6 +152,20 @@ class ServerNode {
     final key = channelKey?.trim();
     return key == null || key.isEmpty ? protocol.name : key;
   }
+
+  /// Идентичность кандидата: канал + конкретная дверь.
+  ///
+  /// По ней failover отличает двери одного узла с одинаковым протоколом.
+  String get candidateKey {
+    final door = entryId?.trim() ?? '';
+    return door.isEmpty
+        ? effectiveChannelKey
+        : '$effectiveChannelKey@${door.toLowerCase()}';
+  }
+
+  /// Совпадает ли [key] с каналом или конкретной дверью этого кандидата.
+  bool matchesSwitchKey(String key) =>
+      key == effectiveChannelKey || key == candidateKey;
 
   /// Нормализованный транспорт из ключа канала (`tcp`, `xhttp`, ...).
   String? get channelTransport {
@@ -188,6 +209,7 @@ class ServerNode {
       ),
       config: json['config'] as Map<String, dynamic>,
       channelKey: json['channel_key'] as String?,
+      entryId: (json['entry_id'] as String?)?.trim(),
     );
   }
 
@@ -199,6 +221,7 @@ class ServerNode {
       'address': address,
       'protocol': protocol.name,
       if (channelKey != null) 'channel_key': channelKey,
+      if (entryId != null && entryId!.isNotEmpty) 'entry_id': entryId,
       'config': config,
     };
   }
@@ -211,6 +234,7 @@ class ServerNode {
     ProtocolType? protocol,
     Map<String, dynamic>? config,
     String? channelKey,
+    String? entryId,
   }) {
     return ServerNode(
       id: id ?? this.id,
@@ -220,6 +244,7 @@ class ServerNode {
       protocol: protocol ?? this.protocol,
       config: config ?? this.config,
       channelKey: channelKey ?? this.channelKey,
+      entryId: entryId ?? this.entryId,
     );
   }
 

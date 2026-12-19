@@ -349,7 +349,7 @@ class ConnectionController extends ChangeNotifier {
   static bool _matchesChannelTarget(ServerNode active, ServerNode candidate) =>
       active.id == candidate.id &&
       active.address == candidate.address &&
-      active.effectiveChannelKey == candidate.effectiveChannelKey;
+      active.candidateKey == candidate.candidateKey;
 
   /// Переключает канал активного узла; null — автоматический порядок.
   ///
@@ -379,7 +379,7 @@ class ConnectionController extends ChangeNotifier {
         );
         final active = _service.currentNode;
         if (active == null || !_service.currentState.isActive) return false;
-        if (expectedKey != null && active.effectiveChannelKey != expectedKey) {
+        if (expectedKey != null && !active.matchesSwitchKey(expectedKey)) {
           return false;
         }
         if (expectedKey == null &&

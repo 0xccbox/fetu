@@ -10,6 +10,9 @@ import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/dns_settings.dart';
 import 'package:fetu/features/settings/services/dns_catalog.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
+import 'package:fetu/features/subscription/models/node_entry.dart';
+import 'package:fetu/features/subscription/models/node_protocol.dart';
+import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -201,6 +204,78 @@ void main() {
       expect(settings.dnsSettings.presetId, DnsSettings.defaultPresetId);
       // Даём фоновому connect завершиться до уборки теста.
       await Future<void>.delayed(const Duration(milliseconds: 150));
+    });
+
+    test('Починить сначала перебирает протоколы текущей двери, потом другие',
+        () async {
+      const node = SubscriptionNode(
+        id: 'node-1',
+        name: 'One',
+        country: 'DE',
+        entries: [
+          NodeEntry(
+            id: 'a',
+            address: 'a.example',
+            ports: {
+              'hysteria2': 8448,
+              'vless': 8441,
+              'anytls': 8443,
+            },
+          ),
+          NodeEntry(
+            id: 'b',
+            address: 'b.example',
+            priority: 2,
+            status: NodeEntryStatus.backup,
+            ports: {
+              'hysteria2': 9448,
+              'vless': 9441,
+              'anytls': 9443,
+            },
+          ),
+        ],
+        protocols: [
+          NodeProtocol(
+            type: 'hysteria2',
+            port: 8448,
+            priority: 1,
+            credentials: {'password': 'pw'},
+          ),
+          NodeProtocol(
+            type: 'vless',
+            port: 8441,
+            priority: 2,
+            credentials: {
+              'uuid': '11111111-1111-1111-1111-111111111111',
+              'transport': 'tcp',
+              'sni': 'shared.example',
+            },
+            reality: {'public_key': 'pk', 'server_name': 'shared.example'},
+          ),
+          NodeProtocol(
+            type: 'anytls',
+            port: 8443,
+            priority: 3,
+            credentials: {'password': 'pw', 'sni': 'shared.example'},
+          ),
+        ],
+      );
+      final candidates = node.toProtocolCandidates();
+      await connection.connect(candidates.first, fallbackNodes: candidates);
+      await pumpEventQueue();
+      expect(service.currentNode?.entryId, 'a');
+
+      final fixed = await actions.switchToNextProtocol(freshToken());
+
+      expect(fixed, isTrue);
+      expect(service.currentNode?.entryId, 'a');
+      expect(service.currentNode?.protocol, ProtocolType.vlessReality);
+
+      final next = await actions.switchToNextProtocol(freshToken());
+
+      expect(next, isTrue);
+      expect(service.currentNode?.entryId, 'a');
+      expect(service.currentNode?.protocol, ProtocolType.anytls);
     });
 
     test('без попытки подключения шаги честно ничего не делают', () async {

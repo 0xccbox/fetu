@@ -1,0 +1,87 @@
+import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/servers/services/ping_service.dart';
+import 'package:fetu/features/subscription/models/node_entry.dart';
+import 'package:fetu/features/subscription/models/node_protocol.dart';
+import 'package:fetu/features/subscription/models/subscription_node.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const node = SubscriptionNode(
+    id: 'nl-1',
+    name: 'Netherlands',
+    country: 'NL',
+    entries: [
+      NodeEntry(
+        id: 'cascade-a',
+        address: 'a.example',
+        ports: {'vless': 8443},
+      ),
+      NodeEntry(
+        id: 'cascade-b',
+        address: 'b.example',
+        ports: {'vless': 9443},
+      ),
+    ],
+    protocols: [
+      NodeProtocol(
+        type: 'vless',
+        port: 443,
+        credentials: {'uuid': 'u', 'sni': 'shared.example'},
+        reality: {'public_key': 'pk', 'server_name': 'shared.example'},
+      ),
+    ],
+  );
+
+  test('пинг и протоколы выбирают лучшую дверь среди всех входов', () async {
+    final probed = <String>[];
+    final ping = PingService(
+      tcpProbe: (host, port, _) async {
+        probed.add('$host:$port');
+        if (host == 'a.example') return const Duration(milliseconds: 80);
+        if (host == 'b.example') return const Duration(milliseconds: 20);
+        return null;
+      },
+    );
+
+    final sample = await ping.measureNode(node);
+    expect(probed, containsAll(['a.example:8443', 'b.example:9443']));
+    expect(sample.isReachable, isTrue);
+    expect(sample.latencyMs, 20);
+
+    final protocols = await ping.measureProtocols(node);
+    expect(protocols[ProtocolType.vlessReality], 20);
+  });
+
+  test('порт из двери работает, даже если у протокола порт не задан', () async {
+    const doorOnlyPort = SubscriptionNode(
+      id: 'nl-2',
+      name: 'Netherlands',
+      country: 'NL',
+      entries: [
+        NodeEntry(
+          id: 'a',
+          address: 'a.example',
+          ports: {'vless': 8443},
+        ),
+      ],
+      protocols: [
+        NodeProtocol(
+          type: 'vless',
+          port: 0,
+          credentials: {'uuid': 'u', 'sni': 'shared.example'},
+          reality: {'public_key': 'pk', 'server_name': 'shared.example'},
+        ),
+      ],
+    );
+
+    final ping = PingService(
+      tcpProbe: (host, port, _) async {
+        expect('$host:$port', 'a.example:8443');
+        return const Duration(milliseconds: 15);
+      },
+    );
+
+    final sample = await ping.measureNode(doorOnlyPort);
+    expect(sample.latencyMs, 15);
+  });
+}

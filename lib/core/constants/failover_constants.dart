@@ -64,4 +64,8 @@ abstract final class FailoverConstants {
   /// отмена сообщает действию, что пора вернуть настройки, но не может
   /// оборвать уже отправленный в ядро `connect`.
   static const Duration connectionFixAbortGrace = Duration(seconds: 5);
+
+  /// Пауза перед повторной проверкой, что текущий failover завершился:
+  /// обновление подписки не должно перезапускать монитор посреди операции.
+  static const Duration failoverIdlePollInterval = Duration(milliseconds: 100);
 }

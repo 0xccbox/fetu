@@ -43,6 +43,12 @@ Future<void> main(List<String> args) async {
       'Узлов: ${subscription.nodes.length}, дверей: $entries, '
       'протоколов: $protocols.',
     );
+    if (entries > 0) {
+      stdout.writeln(
+        'Двери: клиент переключает входы автоматически; все двери должны '
+        'работать с общим SNI и учётными данными узла.',
+      );
+    }
     if (warnings.isEmpty) {
       stdout.writeln('Подписка в порядке.');
       exitCode = 0;
@@ -50,11 +56,6 @@ Future<void> main(List<String> args) async {
       stdout.writeln('Предупреждений: ${warnings.length}');
       for (final warning in warnings) {
         stdout.writeln('! $warning');
-      }
-      if (entries > 0) {
-        stdout.writeln(
-          'Примечание: проверка одинакового SNI у дверей появится после C2.',
-        );
       }
       exitCode = 1;
     }
@@ -179,17 +180,6 @@ List<String> _lint(ParsedSubscriptionPayload payload) {
         );
       }
     }
-  }
-  final entryCount = subscription.nodes.fold<int>(
-    0,
-    (count, node) => count + node.entries.length,
-  );
-  if (entryCount > 0) {
-    warnings.add(
-      'В подписке $entryCount entries; клиент их разбирает, но '
-      'переключение дверей выключено до C2 — не полагайтесь на entries '
-      'как на failover.',
-    );
   }
   return warnings;
 }

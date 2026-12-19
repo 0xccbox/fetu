@@ -55,6 +55,9 @@ class FailoverChannelSelector {
     final key = channelKey?.trim();
     if (key != null && key.isNotEmpty) {
       for (final candidate in candidates) {
+        if (candidate.candidateKey == key) return candidate;
+      }
+      for (final candidate in candidates) {
         if (candidate.effectiveChannelKey == key) return candidate;
       }
     }
@@ -67,9 +70,17 @@ class FailoverChannelSelector {
   }
 
   /// Первый доступный TCP-кандидат с непустым адресом и портом (для canary).
-  static ServerNode? resolveCanaryTarget(List<ServerNode>? candidates) {
+  static ServerNode? resolveCanaryTarget(
+    List<ServerNode>? candidates, {
+    String? entryId,
+  }) {
     if (candidates == null) return null;
+    final door = entryId?.trim().toLowerCase() ?? '';
     for (final node in candidates) {
+      if (door.isNotEmpty &&
+          (node.entryId?.trim().toLowerCase() ?? '') != door) {
+        continue;
+      }
       if (node.protocol.isTcp && node.address.isNotEmpty) {
         final port = node.config['port'] ?? node.config['server_port'];
         if (port is int && port > 0) return node;
@@ -86,18 +97,56 @@ class FailoverChannelSelector {
     required List<ProtocolType>? availableProtocols,
     ProtocolType? preferredProtocol,
     String? preferredChannelKey,
+    String? currentEntryId,
   }) {
-    final wanted = findCandidate(availableCandidates, preferredChannelKey);
-    if (wanted != null && wanted.effectiveChannelKey != currentChannelKey) {
-      return (
-        protocol: wanted.protocol,
-        channelKey: wanted.effectiveChannelKey
-      );
+    final wanted =
+        _findOnDoor(availableCandidates, preferredChannelKey, currentEntryId) ??
+            findCandidate(availableCandidates, preferredChannelKey);
+    if (wanted != null && !_sameChannel(currentChannelKey, wanted)) {
+      return (protocol: wanted.protocol, channelKey: wanted.candidateKey);
     }
     if (preferredProtocol != null &&
         preferredProtocol != currentProtocol &&
         (availableProtocols?.contains(preferredProtocol) ?? true)) {
-      return (protocol: preferredProtocol, channelKey: null);
+      final onDoor = _findProtocolOnDoor(
+        availableCandidates,
+        preferredProtocol,
+        currentEntryId,
+      );
+      return (protocol: preferredProtocol, channelKey: onDoor?.candidateKey);
+    }
+    return null;
+  }
+
+  static ServerNode? _findOnDoor(
+    List<ServerNode>? candidates,
+    String? channelKey,
+    String? entryId,
+  ) {
+    final door = entryId?.trim().toLowerCase() ?? '';
+    final key = channelKey?.trim() ?? '';
+    if (candidates == null || door.isEmpty || key.isEmpty) return null;
+    for (final candidate in candidates) {
+      final candidateDoor = candidate.entryId?.trim().toLowerCase() ?? '';
+      if (candidateDoor == door && candidate.matchesSwitchKey(key)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  static ServerNode? _findProtocolOnDoor(
+    List<ServerNode>? candidates,
+    ProtocolType protocol,
+    String? entryId,
+  ) {
+    final door = entryId?.trim().toLowerCase() ?? '';
+    if (candidates == null || door.isEmpty) return null;
+    for (final candidate in candidates) {
+      final candidateDoor = candidate.entryId?.trim().toLowerCase() ?? '';
+      if (candidateDoor == door && candidate.protocol == protocol) {
+        return candidate;
+      }
     }
     return null;
   }
@@ -111,14 +160,12 @@ class FailoverChannelSelector {
     required ChannelSwitchHandler? onSwitchChannel,
   }) async {
     final trimmed = channelKey?.trim();
-    final resolvedKey = (trimmed != null && trimmed.isNotEmpty)
-        ? trimmed
-        : (findCandidate(
-              availableCandidates,
-              null,
-              fallbackProtocol: target,
-            )?.effectiveChannelKey ??
-            target.name);
+    final preferred = trimmed == null || trimmed.isEmpty ? null : trimmed;
+    final resolvedCandidate = preferred == null
+        ? findCandidate(availableCandidates, null, fallbackProtocol: target)
+        : findCandidate(availableCandidates, preferred);
+    final resolvedKey =
+        resolvedCandidate?.candidateKey ?? preferred ?? target.name;
     final pending = invokeSwitch(
       target: target,
       channelKey: resolvedKey,
@@ -146,15 +193,20 @@ class FailoverChannelSelector {
       if (availableCandidates.isEmpty) return null;
       final fromKey = currentChannelKey ?? fromProtocol.name;
       var startIndex = availableCandidates.indexWhere(
-        (candidate) => candidate.effectiveChannelKey == fromKey,
+        (candidate) => candidate.candidateKey == fromKey,
       );
+      if (startIndex < 0) {
+        startIndex = availableCandidates.indexWhere(
+          (candidate) => candidate.effectiveChannelKey == fromKey,
+        );
+      }
       if (startIndex < 0) {
         startIndex = availableCandidates.indexWhere(
           (candidate) => candidate.protocol == fromProtocol,
         );
       }
       bool isUsable(ServerNode candidate) =>
-          !failedChannelKeys.contains(candidate.effectiveChannelKey) &&
+          !failedChannelKeys.contains(candidate.candidateKey) &&
           !(forceTcp && candidate.protocol.isUdp);
 
       for (var i = startIndex + 1; i < availableCandidates.length; i++) {
@@ -162,7 +214,7 @@ class FailoverChannelSelector {
         if (isUsable(candidate)) {
           return (
             protocol: candidate.protocol,
-            key: candidate.effectiveChannelKey,
+            key: candidate.candidateKey,
           );
         }
       }
@@ -172,7 +224,7 @@ class FailoverChannelSelector {
           if (isUsable(candidate)) {
             return (
               protocol: candidate.protocol,
-              key: candidate.effectiveChannelKey,
+              key: candidate.candidateKey,
             );
           }
         }
@@ -189,6 +241,13 @@ class FailoverChannelSelector {
       forceTcp: forceTcp,
     );
     return protocol == null ? null : (protocol: protocol, key: protocol.name);
+  }
+
+  static bool _sameChannel(String? current, ServerNode wanted) {
+    if (current == null || current.isEmpty) return false;
+    return current == wanted.candidateKey ||
+        current == wanted.effectiveChannelKey ||
+        current.startsWith('${wanted.effectiveChannelKey}@');
   }
 
   static ProtocolType? _selectNextProtocol({

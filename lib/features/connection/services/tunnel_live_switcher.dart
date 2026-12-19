@@ -10,6 +10,7 @@ import 'dart:convert';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
+import '../models/candidate_order.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import 'cascade_relay_resolver.dart';
@@ -51,7 +52,7 @@ class TunnelLiveSwitcher {
         node,
         for (final fallback in fallbackNodes)
           if (!(fallback.id == node.id &&
-              fallback.effectiveChannelKey == node.effectiveChannelKey))
+              fallback.candidateKey == node.candidateKey))
             fallback,
       ]);
 
@@ -153,13 +154,10 @@ class TunnelLiveSwitcher {
         rolledBack: true,
       );
     }
-    final reordered = List<ServerNode>.unmodifiable([
-      target,
-      for (final candidate in candidates)
-        if (!(candidate.id == target.id &&
-            candidate.effectiveChannelKey == target.effectiveChannelKey))
-          candidate,
-    ]);
+    final reordered = CandidateOrder.byCurrentDoor(
+      current: target,
+      candidates: candidates,
+    );
     if (isMock || channel == null) {
       return (node: target, candidates: reordered);
     }
@@ -254,6 +252,9 @@ class TunnelLiveSwitcher {
     final wantedKey = channelKey?.trim();
     if (wantedKey != null && wantedKey.isNotEmpty) {
       for (final candidate in supported) {
+        if (candidate.candidateKey == wantedKey) return candidate;
+      }
+      for (final candidate in supported) {
         if (candidate.effectiveChannelKey == wantedKey) return candidate;
       }
       return null;
@@ -332,7 +333,7 @@ class TunnelLiveSwitcher {
     final target = currentNode == null
         ? updatedNode
         : candidates.firstWhere(
-            (c) => c.effectiveChannelKey == currentNode.effectiveChannelKey,
+            (c) => c.candidateKey == currentNode.candidateKey,
             orElse: () => candidates.firstWhere(
               (c) => c.protocol == currentNode.protocol,
               orElse: () => updatedNode,

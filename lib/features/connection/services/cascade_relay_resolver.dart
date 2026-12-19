@@ -174,9 +174,7 @@ class CascadeRelayResolver {
     final candidates = [
       node,
       for (final c in protocolCandidates)
-        if (!(c.id == node.id &&
-            c.effectiveChannelKey == node.effectiveChannelKey))
-          c,
+        if (!(c.id == node.id && c.candidateKey == node.candidateKey)) c,
     ];
     final plan = buildInitialPlan(
       exitCandidates: candidates,

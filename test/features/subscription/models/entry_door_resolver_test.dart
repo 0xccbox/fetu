@@ -1,4 +1,4 @@
-import 'package:fetu/features/failover/services/entry_door_resolver.dart';
+import 'package:fetu/features/subscription/models/entry_door_resolver.dart';
 import 'package:fetu/features/subscription/models/node_entry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,8 +22,8 @@ const _backup = NodeEntry(
 );
 
 void main() {
-  test('переключение дверей пока выключено флагом', () {
-    expect(EntryDoorResolver.featureEnabled, isFalse);
+  test('переключение дверей включено для всех провайдеров', () {
+    expect(EntryDoorResolver.featureEnabled, isTrue);
   });
 
   test('порядок: active → backup → fallback, затем priority', () {
@@ -111,5 +111,21 @@ void main() {
     );
 
     expect(EntryDoorResolver.ordered([upper, lower]), hasLength(1));
+  });
+
+  test('текущая дверь поднимается первой, остальные сохраняют порядок', () {
+    final ordered = EntryDoorResolver.orderedStartingWith(
+      [_active, _backup, _fallback],
+      'cascade-b',
+    );
+
+    expect(ordered.map((e) => e.id), ['cascade-b', 'cascade-a', 'direct']);
+    expect(
+      EntryDoorResolver.orderedStartingWith(
+        [_active, _backup, _fallback],
+        'entry2.example.com',
+      ).first.id,
+      'cascade-b',
+    );
   });
 }

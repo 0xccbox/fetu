@@ -188,3 +188,4 @@ release-assets/
 
 # Локальные заметки рабочего агента
 .workbuddy-ai/
+.tmp_vm_test.sh

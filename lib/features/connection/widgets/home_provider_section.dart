@@ -73,7 +73,7 @@ class HomeProviderSection extends StatelessWidget {
         c.currentNodeOrigin,
         c.isCurrentNodeSmart,
         c.currentSmartReason,
-        c.currentNode?.effectiveChannelKey,
+        c.currentNode?.candidateKey,
       ),
     );
 

@@ -157,6 +157,12 @@ class ProtocolHealthMonitor {
     _monitoredNode = node;
   }
 
+  /// Переводит canary-проверку на другую дверь вместе с её TCP-портом.
+  void updateCanaryTarget(ServerNode? target) {
+    _canaryTarget = target;
+    _canaryTcpPort = null;
+  }
+
   /// Ставит периодические проверки на паузу при потере физической сети (`none`).
   ///
   /// Не затирает узел/порт, чтобы при возвращении сети продолжить мониторинг

@@ -196,12 +196,19 @@ class PingService {
       } else {
         elapsed = endpoints.isEmpty
             ? null
-            : await _probeTcpEndpoints(
-                endpoints,
-                isCurrent,
-                forceRefresh: forceRefresh,
-                generation: generation,
-              );
+            : node.entries.isNotEmpty
+                ? await _probeTcpEndpointsBest(
+                    endpoints,
+                    isCurrent,
+                    forceRefresh: forceRefresh,
+                    generation: generation,
+                  )
+                : await _probeTcpEndpoints(
+                    endpoints,
+                    isCurrent,
+                    forceRefresh: forceRefresh,
+                    generation: generation,
+                  );
       }
       final sample = _sample(node, elapsed);
       // Только новейшая действующая проба может изменить кэш этого адреса.
@@ -290,19 +297,47 @@ class PingService {
   }
 
   static List<({String host, int port})> _tcpEndpoints(SubscriptionNode node) {
-    final fallbackHost = _nonEmptyHost(node.primaryAddress);
-    final tcp = node.protocols
-        .where((p) => p.protocolType?.isTcp == true && p.port > 0)
-        .toList()
-      ..sort((a, b) => a.priority.compareTo(b.priority));
     final seen = <String>{};
     final result = <({String host, int port})>[];
+    for (final target in _tcpTargets(node)) {
+      if (seen.add('${target.host}:${target.port}')) {
+        result.add((host: target.host, port: target.port));
+      }
+    }
+    return result;
+  }
+
+  static List<({ProtocolType type, String host, int port})> _tcpTargets(
+    SubscriptionNode node,
+  ) {
+    final fallbackHost = _nonEmptyHost(node.primaryAddress);
+    final tcp = node.protocols
+        .where((p) => p.protocolType?.isTcp == true)
+        .toList()
+      ..sort((a, b) => a.priority.compareTo(b.priority));
+    final entries = node.entries;
+    if (entries.isNotEmpty) {
+      final result = <({ProtocolType type, String host, int port})>[];
+      for (final entry in entries) {
+        final host = _nonEmptyHost(entry.address);
+        if (host == null) continue;
+        for (final protocol in tcp) {
+          final type = protocol.protocolType;
+          if (type == null) continue;
+          final port = entry.portFor(protocol.type) ?? protocol.port;
+          if (port < 1 || port > 65535) continue;
+          result.add((type: type, host: host, port: port));
+        }
+      }
+      return result;
+    }
+    final result = <({ProtocolType type, String host, int port})>[];
     for (final protocol in tcp) {
+      final type = protocol.protocolType;
+      if (type == null || protocol.port < 1) continue;
       final host = _nonEmptyHost(protocol.address) ?? fallbackHost;
       if (host == null) continue;
-      if (seen.add('$host:${protocol.port}')) {
-        result.add((host: host, port: protocol.port));
-      }
+      result.add((type: type, host: host, port: protocol.port));
     }
     return result;
   }
@@ -317,7 +352,7 @@ class PingService {
 
   /// Есть ли у узла хотя бы один TCP-порт для handshake-зонда.
   static bool hasTcpPorts(SubscriptionNode node) =>
-      node.protocols.any((p) => p.protocolType?.isTcp == true && p.port > 0);
+      _tcpTargets(node).isNotEmpty;
 
   /// Параллельно замеряет TCP-задержку каждого поддерживаемого TCP-протокола [node].
   ///
@@ -327,19 +362,14 @@ class PingService {
     Duration timeout = ServerConstants.protocolProbeTimeout,
     bool forceRefresh = false,
   }) async {
-    final fallbackHost = _nonEmptyHost(node.primaryAddress);
-    final tcpProtocols = node.protocols
-        .where((p) => p.protocolType?.isTcp == true && p.port > 0)
-        .toList();
-    if (tcpProtocols.isEmpty) return const <ProtocolType, int>{};
+    final targets = _tcpTargets(node);
+    if (targets.isEmpty) return const <ProtocolType, int>{};
 
     final endpointsByKey = <String, ({String host, int port})>{};
-    for (final p in tcpProtocols) {
-      final host = _nonEmptyHost(p.address) ?? fallbackHost;
-      if (host == null) continue;
+    for (final target in targets) {
       endpointsByKey.putIfAbsent(
-        '$host:${p.port}',
-        () => (host: host, port: p.port),
+        '${target.host}:${target.port}',
+        () => (host: target.host, port: target.port),
       );
     }
     if (endpointsByKey.isEmpty) return const <ProtocolType, int>{};
@@ -361,15 +391,12 @@ class PingService {
     if (endpointRtts.isEmpty) return const <ProtocolType, int>{};
 
     final result = <ProtocolType, int>{};
-    for (final p in tcpProtocols) {
-      final type = p.protocolType;
-      final host = _nonEmptyHost(p.address) ?? fallbackHost;
-      if (type == null || host == null) continue;
-      final rtt = endpointRtts['$host:${p.port}'];
+    for (final target in targets) {
+      final rtt = endpointRtts['${target.host}:${target.port}'];
       if (rtt != null) {
-        final prev = result[type];
+        final prev = result[target.type];
         if (prev == null || rtt < prev) {
-          result[type] = rtt;
+          result[target.type] = rtt;
         }
       }
     }

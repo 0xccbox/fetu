@@ -48,9 +48,13 @@ class NodeProtocolChooser {
     }
     final preferred = channel?.protocol ?? await autoProtocol();
     if (isStale()) return;
+    final running = connection.currentNode;
+    final preferredEntry =
+        running != null && running.id == node.id ? running.entryId : null;
     final order = node.toProtocolCandidates(
       preferred: preferred,
       preferredChannelKey: channel?.key,
+      preferredEntryId: preferredEntry,
     );
     final target = channel != null
         ? order
@@ -60,7 +64,7 @@ class NodeProtocolChooser {
     if (target == null) return;
     final switched = await connection.switchProtocol(
       target.protocol,
-      channelKey: target.effectiveChannelKey,
+      channelKey: target.candidateKey,
       candidates: order,
     );
     if (switched) {

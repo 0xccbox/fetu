@@ -7,11 +7,13 @@ library;
 
 import 'dart:async';
 
+import 'package:fetu/core/constants/failover_constants.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/dns_settings.dart';
 import 'package:fetu/features/settings/models/strict_isolation_settings.dart';
@@ -37,6 +39,9 @@ abstract final class ProviderRouting {
 
   /// Последний известный узел подключения (для пересчёта списков в UI).
   static ServerNode? lastNode;
+
+  /// Один цикл ожидания failover перед обновлением его кандидатов.
+  static Future<void>? _failoverRefresh;
 
   /// Хук синхронизации списков в UI; задаётся при сборке DI.
   static void Function(ServerNode? node)? uiSync;
@@ -118,6 +123,7 @@ abstract final class ProviderRouting {
     final candidates = refreshed.toProtocolCandidates(
       preferred: running.protocol,
       preferredChannelKey: running.effectiveChannelKey,
+      preferredEntryId: running.entryId,
     );
     if (candidates.isEmpty) {
       unawaited(service.applySplitRules());
@@ -128,12 +134,56 @@ abstract final class ProviderRouting {
     unawaited(
       service
           .syncSubscriptionUpdate(
-            updatedNode: candidates.first,
-            updatedCandidates: candidates,
-            updatedRelays: relays,
-          )
-          .whenComplete(_notifyStrictCoordinator),
+        updatedNode: candidates.first,
+        updatedCandidates: candidates,
+        updatedRelays: relays,
+      )
+          .whenComplete(() {
+        _notifyStrictCoordinator();
+        _refreshFailoverFromService();
+      }),
     );
+  }
+
+  /// После обновления подписки у orchestrator могли остаться старые двери.
+  ///
+  /// Не перезапускает монитор (иначе сбросилась бы пауза сети и мог бы
+  /// продолжиться старый failover) — ждёт его завершения и обновляет сессию.
+  static void _refreshFailoverFromService() {
+    if (_failoverRefresh != null) return;
+    final refresh = _refreshFailoverWhenIdle();
+    _failoverRefresh = refresh;
+    unawaited(
+      refresh.whenComplete(() {
+        if (identical(_failoverRefresh, refresh)) _failoverRefresh = null;
+      }),
+    );
+  }
+
+  static Future<void> _refreshFailoverWhenIdle() async {
+    while (true) {
+      if (!_sl.isRegistered<FailoverOrchestrator>() ||
+          !_sl.isRegistered<VpnConnectionService>()) {
+        return;
+      }
+      final failover = _sl<FailoverOrchestrator>();
+      if (failover.isFailoverInProgress) {
+        await Future<void>.delayed(FailoverConstants.failoverIdlePollInterval);
+        continue;
+      }
+      final service = _sl<VpnConnectionService>();
+      final node = service.currentNode;
+      if (service.currentState != ConnectionState.connected || node == null) {
+        return;
+      }
+      if (failover.refreshSessionIfIdle(
+        node: node,
+        availableProtocols: service.availableProtocols,
+        availableCandidates: service.availableChannels,
+      )) {
+        return;
+      }
+    }
   }
 
   static void _notifyStrictCoordinator() {

@@ -1,20 +1,40 @@
 /// Чистый резолвер входов («дверей») узла: порядок, мёртвые и следующая дверь.
 ///
-/// Пока **выключен** флагом [featureEnabled]: переключение дверей в бою ждёт
-/// подтверждения провайдера (одинаковый SNI, формат `entries`, адрес тяжёлой
-/// пробы). Интеграция — волна C2; здесь только проверяемая логика.
+/// Провайдер сам включает двери, передавая `nodes[].entries[]`; без `entries`
+/// клиент работает как раньше. Порядок: статус, затем приоритет, затем id.
 library;
 
-import '../../subscription/models/node_entry.dart';
+import 'node_entry.dart';
 
 /// Порядок и выбор входов одного узла без знания о сети и туннеле.
 abstract final class EntryDoorResolver {
   /// Флаг включения переключения дверей в боевом режиме.
-  static const bool featureEnabled = false;
+  static const bool featureEnabled = true;
 
   /// Все двери в порядке приоритета, включая мёртвые.
   static List<NodeEntry> allOrdered(Iterable<NodeEntry> entries) =>
       List<NodeEntry>.unmodifiable(_sortedAndUnique(entries));
+
+  /// Все двери, начиная с [preferredId], затем остальные по приоритету.
+  static List<NodeEntry> orderedStartingWith(
+    Iterable<NodeEntry> entries,
+    String? preferredId,
+  ) {
+    final ordered = _sortedAndUnique(entries);
+    final wanted = preferredId?.trim().toLowerCase() ?? '';
+    if (wanted.isEmpty) return List<NodeEntry>.unmodifiable(ordered);
+    final index = ordered.indexWhere(
+      (entry) =>
+          entry.id.trim().toLowerCase() == wanted ||
+          entry.address.trim().toLowerCase() == wanted,
+    );
+    if (index <= 0) return List<NodeEntry>.unmodifiable(ordered);
+    return List<NodeEntry>.unmodifiable([
+      ordered[index],
+      for (var i = 0; i < ordered.length; i++)
+        if (i != index) ordered[i],
+    ]);
+  }
 
   /// Живые двери в порядке приоритета: статус, затем priority.
   static List<NodeEntry> ordered(

@@ -10,18 +10,22 @@ import 'tunnel_config_composer.dart';
 /// для выбора протокола и canary-проверки живого TCP-канала.
 abstract final class TunnelChannelInfo {
   /// Протоколы кандидатов, которые поддерживаются генератором конфигурации.
-  static List<ProtocolType> available(List<ServerNode> candidates) => [
-        for (final node in candidates)
-          if (TunnelConfigComposer.canGenerate(node)) node.protocol,
-      ];
+  static List<ProtocolType> available(List<ServerNode> candidates) {
+    final seen = <ProtocolType>{};
+    return [
+      for (final node in candidates)
+        if (TunnelConfigComposer.canGenerate(node) && seen.add(node.protocol))
+          node.protocol,
+    ];
+  }
 
-  /// Кандидаты каналов без повторов (протокол + транспорт).
+  /// Кандидаты каналов без повторов (протокол + транспорт + дверь).
   static List<ServerNode> availableCandidates(List<ServerNode> candidates) {
     final seen = <String>{};
     return [
       for (final node in candidates)
         if (TunnelConfigComposer.canGenerate(node) &&
-            seen.add(node.effectiveChannelKey))
+            seen.add(node.candidateKey))
           node,
     ];
   }

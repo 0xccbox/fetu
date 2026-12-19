@@ -400,7 +400,7 @@ void registerTunnelServices() {
         if (sl.isRegistered<FailoverOrchestrator>()) {
           final failover = sl<FailoverOrchestrator>();
           final sameSelection = failover.currentNode?.id == node.id &&
-              failover.currentChannelKey == node.effectiveChannelKey;
+              failover.currentChannelKey == node.candidateKey;
           if (!failover.isFailoverInProgress && !sameSelection) {
             unawaited(
               failover.start(

@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import '../../../core/utils/protocol_value_normalizer.dart';
 import '../../connection/models/node_channel.dart';
 import '../../connection/models/server_node.dart';
+import 'entry_door_resolver.dart';
 import 'node_domain_entry.dart';
 import 'node_entry.dart';
 import 'node_protocol.dart';
@@ -48,8 +49,8 @@ class SubscriptionNode {
   /// Входы узла (`nodes[].entries[]`): основной каскад, резервный, прямой.
   ///
   /// Пустой список — подписка не передаёт запасные входы, клиент работает
-  /// как раньше (только `domains[]`). Переключение между входами не
-  /// выполняется, пока провайдер не подтвердит одинаковый SNI на всех входах.
+  /// как раньше (только `domains[]`). Если список есть, кандидаты строятся
+  /// «дверь × протокол» и клиент сам переходит на следующую дверь.
   final List<NodeEntry> entries;
 
   /// Протоколы узла (failover-цепочка).
@@ -147,12 +148,15 @@ class SubscriptionNode {
   static int _domainRank(NodeDomainEntry entry) =>
       entry.status.index * 1000 + entry.priority;
 
-  /// Принадлежит ли [address] узлу (основной хост, зеркала или хост канала).
+  /// Принадлежит ли [address] узлу (основной хост, зеркала, двери или хост канала).
   bool ownsAddress(String address) {
     final normalized = _normalizeHost(address);
     if (normalized.isEmpty) return false;
     for (final domain in domains) {
       if (_normalizeHost(domain.address) == normalized) return true;
+    }
+    for (final entry in entries) {
+      if (_normalizeHost(entry.address) == normalized) return true;
     }
     for (final protocol in protocols) {
       final host = protocol.address;
@@ -255,23 +259,34 @@ class SubscriptionNode {
   ///
   /// Throws: [StateError] если у узла нет адреса или поддерживаемого
   /// протокола.
-  ServerNode toServerNode({NodeProtocol? protocol, String? channelKey}) {
+  ServerNode toServerNode({
+    NodeProtocol? protocol,
+    String? channelKey,
+    String? preferredEntryId,
+  }) {
     final fallbackAddress = primaryAddress;
     final selected = _resolveProtocol(
           protocol: protocol,
           channelKey: channelKey,
         ) ??
         bestProtocol;
-    final targetAddress =
-        _nonEmptyAddress(selected?.address) ?? fallbackAddress;
-    if (targetAddress == null || targetAddress.isEmpty) {
-      throw StateError('Узел $id не имеет адреса');
-    }
     final type = selected?.protocolType;
     if (selected == null || type == null) {
       throw StateError(
         'Узел $id не имеет протокола, поддерживаемого клиентом',
       );
+    }
+    if (EntryDoorResolver.featureEnabled && entries.isNotEmpty) {
+      final candidates = toProtocolCandidates(
+        preferred: type,
+        preferredChannelKey: selected.channelKey,
+        preferredEntryId: preferredEntryId,
+      );
+      if (candidates.isNotEmpty) return candidates.first;
+    }
+    final targetAddress = _nonEmptyAddress(selected.address) ?? fallbackAddress;
+    if (targetAddress == null || targetAddress.isEmpty) {
+      throw StateError('Узел $id не имеет адреса');
     }
 
     return ServerNode(
@@ -293,6 +308,7 @@ class SubscriptionNode {
   List<ServerNode> toProtocolCandidates({
     ProtocolType? preferred,
     String? preferredChannelKey,
+    String? preferredEntryId,
   }) {
     final fallbackAddress = primaryAddress;
     final supported = protocols.where((p) => p.protocolType != null).toList()
@@ -310,6 +326,32 @@ class SubscriptionNode {
       supported.insert(0, supported.removeAt(index));
     }
     final result = <ServerNode>[];
+    final doors = EntryDoorResolver.featureEnabled
+        ? EntryDoorResolver.orderedStartingWith(entries, preferredEntryId)
+        : const <NodeEntry>[];
+    if (doors.isNotEmpty) {
+      for (final door in doors) {
+        for (final p in supported) {
+          final type = p.protocolType;
+          if (type == null) continue;
+          final port = door.portFor(p.type) ?? p.port;
+          if (port < 1 || port > 65535) continue;
+          result.add(
+            ServerNode(
+              id: id,
+              name: name,
+              countryCode: country ?? '??',
+              address: _nonEmptyAddress(p.address) ?? door.address,
+              protocol: type,
+              config: _entryProtocolConfig(p, port, door.status),
+              channelKey: p.channelKey,
+              entryId: door.id.trim().isEmpty ? door.address : door.id,
+            ),
+          );
+        }
+      }
+      if (result.isNotEmpty) return result;
+    }
     for (final p in supported) {
       final targetAddress = _nonEmptyAddress(p.address) ?? fallbackAddress;
       if (targetAddress == null || targetAddress.isEmpty) continue;
@@ -326,6 +368,28 @@ class SubscriptionNode {
       );
     }
     return result;
+  }
+
+  /// Конфиг протокола для конкретной двери.
+  ///
+  /// Диапазон портов (`server_ports`/`mport`) в контракте относится к активной
+  /// двери. Для резервных и прямых дверей остаётся одиночный порт из `entries[]`.
+  static Map<String, dynamic> _entryProtocolConfig(
+    NodeProtocol protocol,
+    int port,
+    NodeEntryStatus status,
+  ) {
+    final config = Map<String, dynamic>.from(
+      buildProtocolConfig(protocol.copyWith(port: port)),
+    );
+    if (status != NodeEntryStatus.active) {
+      config
+        ..remove('server_ports')
+        ..remove('ports')
+        ..remove('mport')
+        ..remove('hop_interval');
+    }
+    return config;
   }
 
   static String? _nonEmptyAddress(String? raw) {

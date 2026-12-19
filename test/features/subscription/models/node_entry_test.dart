@@ -176,9 +176,7 @@ void main() {
       expect(node.entries.single.id, 'cascade-a');
     });
 
-    test('entries не подменяют основной адрес узла', () {
-      // Двери пока только читаются: подключение по-прежнему идёт через
-      // domains[] / protocols[].port, до подтверждения SNI на всех входах.
+    test('entries не меняют основной адрес, но становятся кандидатами', () {
       final node = SubscriptionNode.fromJson(
         nodeWithEntries([
           {
@@ -193,8 +191,8 @@ void main() {
 
       expect(node.primaryAddress, 'entry1.example.com');
       final candidates = node.toProtocolCandidates();
-      expect(candidates.first.address, 'entry1.example.com');
-      expect(candidates.first.config['port'], 8448);
+      expect(candidates.first.address, 'entry2.example.com');
+      expect(candidates.first.config['port'], 9448);
     });
 
     test('сериализация узла сохраняет entries', () {

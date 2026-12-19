@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:fetu/core/constants/failover_constants.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
+import 'package:fetu/features/connection/models/candidate_order.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/tunnel_channel_info.dart';
@@ -96,16 +97,14 @@ class ConnectionFixActions {
     final next = _nextChannel(selection.channels, selection.node);
     if (next == null) return false;
     final target = selection.channels.firstWhere(
-      (candidate) => candidate.effectiveChannelKey == next.key,
+      (candidate) => candidate.candidateKey == next.key,
     );
-    final failedKey = selection.node.effectiveChannelKey;
-    final ordered = <ServerNode>[
-      target,
-      for (final candidate in selection.channels)
-        if (candidate.effectiveChannelKey != target.effectiveChannelKey &&
-            candidate.effectiveChannelKey != failedKey)
-          candidate,
-    ];
+    final failedKey = selection.node.candidateKey;
+    final ordered = CandidateOrder.byCurrentDoor(
+      current: target,
+      candidates: selection.channels,
+      excludeCandidateKeys: <String>{failedKey},
+    );
     if (cancellation.isCancelled) return false;
     await _connection.retryWithSelection(target, ordered);
     // Уже отправленный в ядро connect прервать нельзя: дожидаемся его итога,
@@ -165,12 +164,10 @@ class ConnectionFixActions {
     }
 
     final node = selection!.node;
-    final ordered = <ServerNode>[
-      node,
-      for (final candidate in selection.channels)
-        if (candidate.effectiveChannelKey != node.effectiveChannelKey)
-          candidate,
-    ];
+    final ordered = CandidateOrder.byCurrentDoor(
+      current: node,
+      candidates: selection.channels,
+    );
     if (cancellation.isCancelled) {
       await _restoreDns(previous);
       return false;
@@ -217,16 +214,17 @@ class ConnectionFixActions {
     // внутри одного протокола — порядок каналов из подписки.
     final available = _orderedByStrategy(
       TunnelChannelInfo.availableCandidates(candidates),
+      current,
     );
     if (available.isEmpty) return null;
     return FailoverChannelSelector.selectNext(
       fromProtocol: current.protocol,
-      currentChannelKey: current.effectiveChannelKey,
+      currentChannelKey: current.candidateKey,
       availableCandidates: available,
       availableProtocols: TunnelChannelInfo.available(available),
       // Канал, на котором сорвалось, повторять нельзя; остальные можно
       // перебрать по кругу, не выходя за пределы узла.
-      failedChannelKeys: <String>{current.effectiveChannelKey},
+      failedChannelKeys: <String>{current.candidateKey},
       failedProtocols: <ProtocolType>{},
       strategy: _strategy,
       canWrapAfterRelaySwitch: true,
@@ -234,20 +232,52 @@ class ConnectionFixActions {
     );
   }
 
-  List<ServerNode> _orderedByStrategy(List<ServerNode> available) {
+  List<ServerNode> _orderedByStrategy(
+    List<ServerNode> available,
+    ServerNode current,
+  ) {
     if (available.length < 2) return available;
     final order = <ProtocolType, int>{
       for (var i = 0; i < _strategy.protocolOrder.length; i++)
         _strategy.protocolOrder[i]: i,
     };
-    final indexed = available.asMap().entries.toList()
-      ..sort((a, b) {
-        final left = order[a.value.protocol] ?? order.length;
-        final right = order[b.value.protocol] ?? order.length;
-        if (left != right) return left.compareTo(right);
-        return a.key.compareTo(b.key);
-      });
-    return [for (final entry in indexed) entry.value];
+    final currentDoor = current.entryId?.trim().toLowerCase() ?? '';
+    final doors = <String>[];
+    for (final candidate in <ServerNode>[current, ...available]) {
+      final door = candidate.entryId?.trim().toLowerCase() ?? '';
+      if (!doors.contains(door)) doors.add(door);
+    }
+    final result = <ServerNode>[];
+    for (final door in doors) {
+      final group = <ServerNode>[
+        for (final candidate in available)
+          if ((candidate.entryId?.trim().toLowerCase() ?? '') == door)
+            candidate,
+      ];
+      if (group.isEmpty) continue;
+      final indexed = group.asMap().entries.toList()
+        ..sort((a, b) {
+          final left = order[a.value.protocol] ?? order.length;
+          final right = order[b.value.protocol] ?? order.length;
+          if (left != right) return left.compareTo(right);
+          return a.key.compareTo(b.key);
+        });
+      final sorted = [for (final entry in indexed) entry.value];
+      if (door == currentDoor) {
+        final index = sorted.indexWhere(
+          (candidate) => candidate.candidateKey == current.candidateKey,
+        );
+        if (index > 0) {
+          // Не просто в начало: сохраняем циклический порядок стратегии
+          // (текущий → следующие за ним → оставшиеся до него).
+          result.addAll(sorted.sublist(index));
+          result.addAll(sorted.sublist(0, index));
+          continue;
+        }
+      }
+      result.addAll(sorted);
+    }
+    return result;
   }
 
   /// Текущий узел и поддерживаемые каналы: сначала из живой сессии сервиса,
@@ -284,7 +314,7 @@ class ConnectionFixActions {
   Iterable<ServerNode> _uniqueChannels(List<ServerNode> nodes) sync* {
     final seen = <String>{};
     for (final node in nodes) {
-      if (seen.add('${node.id}|${node.effectiveChannelKey}')) yield node;
+      if (seen.add('${node.id}|${node.candidateKey}')) yield node;
     }
   }
 

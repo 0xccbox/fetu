@@ -61,7 +61,7 @@ Future<void> handleNetworkHandover(
       ? null
       : effectiveProtocol;
 
-  final channelBefore = service?.currentNode?.effectiveChannelKey;
+  final channelBefore = service?.currentNode?.candidateKey;
   if (sl.isRegistered<FailoverOrchestrator>()) {
     await sl<FailoverOrchestrator>().handleNetworkChange(
       preferredProtocol: preferredProtocol,
@@ -71,7 +71,7 @@ Future<void> handleNetworkHandover(
 
   if (service != null) {
     final channelSwitched = channelBefore != null &&
-        service.currentNode?.effectiveChannelKey != channelBefore;
+        service.currentNode?.candidateKey != channelBefore;
     if (!channelSwitched &&
         preferredProtocol != null &&
         preferredProtocol != service.currentNode?.protocol) {

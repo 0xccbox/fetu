@@ -52,6 +52,36 @@ extension _PingServiceProbes on PingService {
     return null;
   }
 
+  /// Замеряет все двери узла параллельно и возвращает лучший (минимальный) RTT.
+  ///
+  /// Для узлов без дверей остаётся прежний порядок «первый живой протокол»,
+  /// чтобы пинг не ждал заведомо более медленный CDN-канал.
+  Future<Duration?> _probeTcpEndpointsBest(
+    List<({String host, int port})> endpoints,
+    bool Function() isCurrent, {
+    required bool forceRefresh,
+    required int generation,
+  }) async {
+    if (endpoints.isEmpty) return null;
+    final results = await Future.wait<Duration?>([
+      for (final endpoint in endpoints)
+        _probeTcpEndpoint(
+          endpoint.host,
+          endpoint.port,
+          ServerConstants.tcpPingTimeout,
+          forceRefresh: forceRefresh,
+          generation: generation,
+        ).catchError((Object _) => null),
+    ]);
+    if (!isCurrent()) return null;
+    Duration? best;
+    for (final elapsed in results) {
+      if (elapsed == null) continue;
+      if (best == null || elapsed < best) best = elapsed;
+    }
+    return best;
+  }
+
   /// Запускает кандидата Real-Delay зонда с поддержкой отмены.
   Future<Duration?> _runRealDelayCandidate(
     Uri url,
