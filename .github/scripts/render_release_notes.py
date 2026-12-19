@@ -101,7 +101,6 @@ def render(tag: str, names: dict[str, str], sha: dict[str, str], args: argparse.
     docs = f"https://github.com/{repo}"
     main = f"https://raw.githubusercontent.com/{repo}/main"
     note = windows_note(tag, args.windows_signing_status)
-    version = tag.removeprefix("v")
     android_cert = args.android_cert_sha
     run_url = args.aab_run_url
 
@@ -112,7 +111,7 @@ def render(tag: str, names: dict[str, str], sha: dict[str, str], args: argparse.
   <a href="{docs}/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue?style=flat-square" alt="License GPLv3" /></a>
 </div>
 
-**Fetu** — спокойный VPN-клиент с открытым кодом для ваших подписок. Работает на ядре **sing-box-lx** {CORE_VERSION}: XHTTP, AmneziaWG 2.0/3.x, NaiveProxy, VLESS Reality. Приложение в бета-тесте; своих серверов и оплаты нет — подключите ссылку или QR-код своего провайдера.
+**Fetu** — спокойный VPN-клиент с открытым кодом для ваших подписок. Работает на ядре **sing-box-lx** {CORE_VERSION}: XHTTP, AmneziaWG 2.0/3.x, NaiveProxy, VLESS Reality. Приложение в бета-тесте; своих серверов и оплаты нет — подключите подписку своего провайдера.
 
 ## 📥 Скачать
 
@@ -135,76 +134,154 @@ def render(tag: str, names: dict[str, str], sha: dict[str, str], args: argparse.
   </tr>
 </table>
 
-<p align="center"><sub>Android 7.0+ · Windows 10 / 11 (x64) · Linux x64 · macOS 10.15+ (Apple Silicon)</sub></p>
+<p align="center"><sub>Android 7.0+ · Windows 10 / 11 (x64) · Linux x64 · macOS (Apple Silicon)</sub></p>
 
-## ⚡ Установка за минуту
+## 🧭 Установка
 
-### 📱 Android и Android TV
+Нажмите на название своей платформы — откроется короткая инструкция.
 
-Скачайте APK кнопкой выше → разрешите установку из браузера или проводника → откройте Fetu → добавьте ссылку подписки или QR-код провайдера.
+<details>
+<summary><b>📱 Android — телефон или планшет</b></summary>
 
-<sub>Для стабильной работы в фоне на Xiaomi, Huawei и Samsung разрешите автозапуск и снимите ограничения батареи.</sub>
+<br />
 
-### 🪟 Windows 10 / 11 (x64)
+**1. Скачайте APK.** Нажмите **«Скачать для Android»** выше. Файл `Fetu-android-arm64.apk` сохранится в папке «Загрузки».
 
-Запустите **`Fetu-windows-x64-setup.exe`** и следуйте мастеру установки. **Portable-версия:** [Fetu-windows-x64.zip]({base}/Fetu-windows-x64.zip) — распакуйте архив целиком и запустите `fetu.exe`; сам архив не устанавливает службу VPN.
+**2. Откройте файл.** Если Android запретит установку, нажмите **«Настройки»** → разрешите установку из этого источника → вернитесь и нажмите **«Установить»**.
+
+**3. Откройте Fetu** и разрешите подключение VPN, когда система спросит.
+
+**4. Добавьте подписку.** Вставьте ссылку от провайдера или отсканируйте его QR-код и подключитесь.
+
+<sub>Android 7.0+, ARM64. Если APK скачан на компьютере, сначала перешлите файл на телефон. Для стабильной работы в фоне на Xiaomi, Huawei и Samsung разрешите автозапуск и снимите ограничения батареи.</sub>
+
+<sub>Автообновления: добавьте `https://github.com/0xccbox/fetu` в Obtainium или найдите `0xccbox/fetu` в Komi Store.</sub>
+
+</details>
+
+<details>
+<summary><b>📺 Android TV / Google TV</b></summary>
+
+<br />
+
+**1. Установите Downloader.** На телевизоре откройте Google Play Store, найдите **Downloader by AFTVnews** и установите его.
+
+**2. Введите адрес в Downloader:**
+
+```text
+https://0xccbox.github.io/fetu/tv/
+```
+
+Нажмите **Go** (на пульте — OK/Enter). Начнётся загрузка APK.
+
+**3. Разрешите установку.** Когда Downloader предложит открыть настройки, включите для него **«Установить неизвестные приложения»** (в старых версиях — **«Неизвестные источники»**).
+
+<sub>Если такого пункта нет: откройте **Настройки → Система → О телевизоре**, прокрутите вниз и 7 раз нажмите на **«Сборка Android TV OS»** (Android TV OS build). Затем вернитесь в Downloader.</sub>
+
+**4. Установите Fetu.** Нажмите **«Установить»**. Если окно установки не появилось, откройте в Downloader вкладку **Files** и выберите скачанный APK.
+
+**5. Добавьте подписку.** На телевизоре нажмите **«Принять с телефона по QR»**. На телефоне откройте Fetu → **«Сканировать QR-код»** → выберите подписку и нажмите **«Отправить на ТВ»**. Телефон и телевизор должны быть в одной сети Wi‑Fi. Ссылку также можно вставить на телевизоре вручную.
+
+<sub>Если Fetu ещё не установлен на телефон, сначала выполните шаги для Android выше. Приложение для Android TV — тот же APK, отдельный файл не нужен.</sub>
+
+</details>
+
+<details>
+<summary><b>🪟 Windows 10 / 11 (64-bit)</b></summary>
+
+<br />
+
+**1. Скачайте установщик.** Нажмите **«Скачать для Windows»** выше. Файл `Fetu-windows-x64-setup.exe` сохранится в папке «Загрузки».
+
+**2. Запустите установщик** двойным кликом. Если появится предупреждение Windows, нажмите **«Подробнее» → «Выполнить в любом случае»**. Подтвердите запрос администратора.
 
 {note}
 
-### 🐧 Linux (x64)
+**3. Следуйте мастеру установки.** После завершения Fetu появится на рабочем столе и в меню «Пуск».
 
-**Рекомендуем универсальный установщик `.run`.** Скачайте **Fetu-linux-x64.run** кнопкой выше и вставьте в терминал:
+**4. Откройте Fetu**, добавьте подписку (ссылка или QR-код провайдера) и подключитесь.
+
+**Без установки:** скачайте [Fetu-windows-x64.zip]({base}/Fetu-windows-x64.zip), распакуйте архив целиком и запустите `fetu.exe`. Portable-версия не устанавливает службу VPN — для обычной работы используйте установщик.
+
+</details>
+
+<details>
+<summary><b>🐧 Linux (x64) — выберите свой дистрибутив</b></summary>
+
+<br />
+
+**Самый простой способ — универсальный `.run`.** Подходит для любого современного x64-дистрибутива, всё необходимое уже внутри. Команды ниже рассчитаны на стандартную папку загрузок `~/Downloads`.
+
+**1. Скачайте файл.** Нажмите **«Скачать для Linux»** выше — сохранится `Fetu-linux-x64.run`.
+
+**2. Откройте терминал** (обычно Ctrl+Alt+T) и вставьте команды:
 
 ```bash
 chmod +x ~/Downloads/Fetu-linux-x64.run
 ~/Downloads/Fetu-linux-x64.run
 ```
 
-Пароль администратора спросится один раз. После установки Fetu появится в меню и на рабочем столе; всё необходимое уже внутри файла.
+**3. Введите пароль администратора.** При вводе он не отображается — это нормально. Установщик сам добавит Fetu в меню и на рабочий стол.
 
-<details>
-<summary><b>🐧 Другие пакеты Linux: .deb, .rpm, Arch и .tar.gz</b></summary>
+**4. Откройте Fetu**, добавьте подписку и подключитесь.
 
-<br />
+<sub>Если браузер сохранил файл в другую папку, замените <code>~/Downloads</code> на неё.</sub>
 
-**Ubuntu / Debian / Linux Mint** — [`Fetu-linux-x64.deb`]({base}/Fetu-linux-x64.deb):
+**Или установите готовый пакет для своей системы.** Скачайте файл по ссылке и выполните одну команду:
+
+**Ubuntu / Debian / Linux Mint** · [`Fetu-linux-x64.deb`]({base}/Fetu-linux-x64.deb)
 
 ```bash
 sudo apt install ~/Downloads/Fetu-linux-x64.deb
 ```
 
-**Fedora / RHEL** — [`Fetu-linux-x64.rpm`]({base}/Fetu-linux-x64.rpm):
+**Fedora / RHEL** · [`Fetu-linux-x64.rpm`]({base}/Fetu-linux-x64.rpm)
 
 ```bash
 sudo dnf install ~/Downloads/Fetu-linux-x64.rpm
 ```
 
-В openSUSE: `sudo zypper install ~/Downloads/Fetu-linux-x64.rpm` или откройте файл в графическом установщике пакетов.
+**openSUSE** · [`Fetu-linux-x64.rpm`]({base}/Fetu-linux-x64.rpm)
 
-**Arch Linux** — одна команда подключит репозиторий Fetu и установит приложение; обновления потом приходят с `sudo pacman -Syu`:
+```bash
+sudo zypper install ~/Downloads/Fetu-linux-x64.rpm
+```
+
+**Arch Linux** · скачивать пакет не нужно. Одна команда подключит репозиторий Fetu и установит приложение:
 
 ```bash
 curl -fsSL {base}/setup_fetu_repo.sh | sudo bash
 ```
 
-**Для опытных: `.tar.gz`** — [`Fetu-linux-x64.tar.gz`]({base}/Fetu-linux-x64.tar.gz): распакуйте архив и запустите `./install_fetu_linux.sh` в его папке. Заметки — в `INSTALL.txt` внутри архива.
+Обновления потом приходят с `sudo pacman -Syu`.
+
+**Для ручной установки:** [`Fetu-linux-x64.tar.gz`]({base}/Fetu-linux-x64.tar.gz) → распакуйте архив → запустите `./install_fetu_linux.sh` в его папке. Подсказки лежат в `INSTALL.txt` внутри архива.
 
 </details>
 
-### 🍎 macOS (Apple Silicon)
+<details>
+<summary><b>🍎 macOS (Apple Silicon)</b></summary>
 
-Скачайте ZIP кнопкой выше и вставьте строки в Терминал:
+<br />
+
+**1. Скачайте ZIP.** Нажмите **«Скачать для macOS»** выше. Обычно Finder распаковывает архив сам; если нет — дважды кликните по `Fetu-macos-arm64.zip` в папке «Загрузки».
+
+**2. Откройте «Терминал»** (Программы → Утилиты → Терминал) и вставьте:
 
 ```bash
-cd ~/Downloads
-unzip -q -o Fetu-macos-arm64.zip -d fetu-macos
-cd fetu-macos/Fetu-*/
+cd ~/Downloads/Fetu-{tag}-macos-arm64
 sudo ./install_service_macos.sh "$PWD/service" "$USER"
 ```
 
-Затем откройте распакованную папку в Finder → правой кнопкой по **Fetu.app** → **«Открыть»** (только при первом запуске; сборка без подписи). Подтвердите, добавьте подписку и подключитесь.
+**3. Введите пароль администратора.** При вводе он не отображается — это нормально. Служба VPN установится и запустится сама.
 
-<sub>Сборка без подписи · Apple Silicon (arm64) · macOS 10.15+. Установщик попросит пароль администратора.</sub>
+**4. Запустите Fetu.** В Finder откройте папку `Fetu-{tag}-macos-arm64` → нажмите правой кнопкой по **Fetu.app** → **«Открыть»** → **«Открыть»**. Это нужно только при первом запуске, потому что сборка без цифровой подписи.
+
+**5. Добавьте подписку** (ссылка или QR-код провайдера) и подключитесь.
+
+<sub>Только Mac на Apple Silicon (arm64), macOS 10.15+. Если папка загрузок другая, замените <code>~/Downloads</code> на неё.</sub>
+
+</details>
 
 <details>
 <summary><b>🔐 Контрольные суммы и технические детали</b></summary>
