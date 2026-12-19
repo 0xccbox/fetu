@@ -127,13 +127,9 @@
 
 ## 🖥️ Платформы
 
-**✅ Уже доступно**<br />
-📱 Android 7.0+ · 📺 Android TV (Google TV)<br />
-💻 Windows 10 / 11 (x64) — установщик и portable-версия<br />
-🐧 Linux x64 (универсальный `.run`, `.deb`, `.rpm`, Arch, `.tar.gz`)<br />
-🍎 macOS 10.15+ (Apple Silicon) — сборка без подписи
-
-**🚧 В разработке** — iOS
+<p align="center">
+  <img src="assets/brand/platforms.svg" width="100%" alt="Fetu поддерживает Android, Windows, Linux и macOS" />
+</p>
 
 <br />
 

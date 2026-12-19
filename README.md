@@ -127,13 +127,9 @@ Core — **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**
 
 ## 🖥️ Platforms
 
-**✅ Available now**<br />
-📱 Android 7.0+ · 📺 Android TV (Google TV)<br />
-💻 Windows 10 / 11 (x64) — installer and portable version<br />
-🐧 Linux x64 (universal `.run`, `.deb`, `.rpm`, Arch, `.tar.gz`)<br />
-🍎 macOS 10.15+ (Apple Silicon) — unsigned build
-
-**🚧 In development** — iOS
+<p align="center">
+  <img src="assets/brand/platforms.svg" width="100%" alt="Fetu supports Android, Windows, Linux and macOS" />
+</p>
 
 <br />
 
