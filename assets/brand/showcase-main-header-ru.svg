@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 200" width="860" height="200" fill="none" role="img" aria-label="Всё нужное. Ничего лишнего.. Умный выбор, понятные протоколы, тихая защита.">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="860" y2="200" gradientUnits="userSpaceOnUse">
+    <stop offset="0%" stop-color="#0B111A"/>
+    <stop offset="58%" stop-color="#0C1820"/>
+    <stop offset="100%" stop-color="#0F2728"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(780 10) rotate(90) scale(200 230)">
+    <stop offset="0%" stop-color="#1FCFA3" stop-opacity="0.26"/>
+    <stop offset="100%" stop-color="#1FCFA3" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="glow-warm" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(792 82) rotate(90) scale(92 92)">
+    <stop offset="0%" stop-color="#F6C453" stop-opacity="0.22"/>
+    <stop offset="100%" stop-color="#F6C453" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="mint" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#5EEAD4"/>
+    <stop offset="100%" stop-color="#1FCFA3"/>
+  </linearGradient>
+  <linearGradient id="logo-bg" x1="4" y1="4" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+    <stop offset="0%" stop-color="#152234"/>
+    <stop offset="100%" stop-color="#0B111C"/>
+  </linearGradient>
+  <linearGradient id="logo-route" x1="25.3" y1="48.8" x2="72" y2="66.1" gradientUnits="userSpaceOnUse">
+    <stop offset="0%" stop-color="#5EEAD4"/>
+    <stop offset="100%" stop-color="#1FCFA3"/>
+  </linearGradient>
+  <radialGradient id="sun" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(790 76) scale(24)">
+    <stop offset="0%" stop-color="#FFE38A"/>
+    <stop offset="100%" stop-color="#F6B94A"/>
+  </radialGradient>
+</defs>
+<rect x="1.25" y="1.25" width="857.5" height="197.5" rx="26" fill="url(#bg)" stroke="#1C3A42" stroke-width="1.5"/>
+<rect x="1.25" y="1.25" width="857.5" height="197.5" rx="26" fill="url(#glow)"/>
+<g stroke="#5EEAD4" stroke-opacity="0.14" stroke-width="1.4" fill="none">
+  <circle cx="806" cy="112" r="118"/>
+  <circle cx="806" cy="112" r="82" stroke-opacity="0.10"/>
+  <path d="M690 190 C 737 160, 771 137, 860 130" stroke-opacity="0.12"/>
+</g>
+<circle cx="730" cy="151" r="3.5" fill="#5EEAD4" fill-opacity="0.38"/>
+<circle cx="790" cy="123" r="2.5" fill="#5EEAD4" fill-opacity="0.42"/>
+<text x="826" y="186" text-anchor="end" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="116" font-weight="800" letter-spacing="-4" fill="#5EEAD4" fill-opacity="0.055">02</text>
+<g transform="translate(700 25) scale(0.3333)"><path d="M28,4H80C93.25,4 104,14.75 104,28V80C104,93.25 93.25,104 80,104H28C14.75,104 4,93.25 4,80V28C4,14.75 14.75,4 28,4Z" fill="url(#logo-bg)" stroke="#2A4A52" stroke-width="1.6"/><g transform="translate(54 54) scale(0.94) translate(-54 -54)"><path d="M34.5,34C34.5,29.0 38.5,25 43.5,25L80.5,25L71.0,36.5L46.0,36.5L46.0,44.5L34.5,49.5Z" fill="#F8FAFC"/><path d="M34.5,68.4L46.0,63.4L46.0,78.5C46.0,81.0 44.0,83 41.5,83L39.0,83C36.5,83 34.5,81.0 34.5,78.5Z" fill="#F8FAFC"/><path d="M27.0,57.1L44.7,49.4C45.6,49.0 46.5,48.8 47.5,48.8L72.0,48.8L64.0,58.8L46.7,58.8L29.9,66.1C27.7,67.0 25.3,65.5 25.3,63.1L25.3,60.0C25.3,58.7 26.0,57.6 27.0,57.1Z" fill="url(#logo-route)"/></g></g>
+<text x="746" y="52" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.4" fill="#E6F2F1">Fetu</text>
+<rect x="44" y="29" width="30" height="3" rx="1.5" fill="url(#mint)"/>
+<text x="86" y="35" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14.5" font-weight="700" letter-spacing="2.5" fill="#5EEAD4">ПОДКЛЮЧЕНО</text>
+<text x="44" y="108" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="41" font-weight="700" letter-spacing="-1.15" fill="#F8FAFC">Всё нужное. Ничего лишнего.</text>
+<text x="44" y="148" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="400" fill="#9FB4BE">Умный выбор, понятные протоколы, тихая защита.</text>
+</svg>

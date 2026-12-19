@@ -82,62 +82,48 @@ For payments or access to VPN servers, contact your VPN provider.
 
 <br />
 
-## 👀 What it looks like
+## ✨ Calm by design
+
+*From the first link to a live connection — everything in its place.*
 
 <table width="100%">
   <tr>
-    <td width="290" valign="top" align="center">
-      <img src="assets/screenshots/solis-main-en.png" width="240" alt="Fetu home screen: Smart server selection connected to Latvia, with Latvia Auto, Netherlands Hysteria 2 and USA AnyTLS" /><br />
-      <sub>Smart server selection and a different protocol ready for every server</sub>
+    <td width="300" valign="top" align="center">
+      <img src="assets/screenshots/first-launch-en.png" width="250" alt="Fetu first launch: add your first subscription by URL or QR code" />
     </td>
     <td valign="top">
-      <b>🟢 Protection status</b><br />
-      Protection state, timer, speed and traffic at a glance.<br /><br />
-      <b>🔗 Provider buttons</b><br />
-      Website, bot and support — one tap away. Service announcements are shown right on the home screen.<br /><br />
-      <b>🎯 Smart server selection</b><br />
-      Picks the best server for your current network — Wi-Fi or mobile.<br /><br />
-      <b>🌍 Server list</b><br />
-      Tap to connect. Each server shows its protocol: Auto, Hysteria 2, AnyTLS…<br /><br />
-      <b>🎨 Service branding</b><br />
-      Your provider's name, links and announcements — like a branded app.
+      <img src="assets/brand/showcase-start-header-en.svg" width="100%" alt="Fetu — One link. Zero fuss. From your provider to Fetu — calm in seconds." />
+      <p><b>🔗 One link or a QR code</b><br />
+      Paste your subscription URL or bring it from your phone in a tap.</p>
+      <p><b>🏷️ Your provider, already built in</b><br />
+      Name, logo, website, bot and support appear automatically — announcements live right on the home screen.</p>
+      <p><b>🧘 Calm from the first tap</b><br />
+      Protection, routing and split tunneling in plain language. Light or dark, in your language.</p>
+      <p><b>📺 At home on every screen</b><br />
+      The same calm experience on Android TV.</p>
+      <img src="assets/brand/showcase-start-footer-en.svg" width="100%" alt="You're one step from calm. Add your subscription — Fetu takes it from here." />
     </td>
   </tr>
 </table>
 
 <br />
 
-## 🧭 Why Fetu
-
 <table width="100%">
   <tr>
-    <td width="50%" valign="top">
-      <h4>🔁 Switch without dropping</h4>
-      One server, several protocols. If a channel stops working, Fetu moves to a working one on the fly and keeps your session alive.
+    <td valign="top">
+      <img src="assets/brand/showcase-main-header-en.svg" width="100%" alt="Fetu — Everything you need. Nothing extra. Smart choices, clear protocols, quiet protection." />
+      <p><b>🎯 Smart server selection</b><br />
+      Reads real latency and channel quality — not just ping — and picks the right server for your network.</p>
+      <p><b>🌍 Protocols at a glance</b><br />
+      Each server shows its ready protocol: Auto, Hysteria 2, AnyTLS… Switch in one tap.</p>
+      <p><b>🔁 Switch without dropping</b><br />
+      If a channel fails, Fetu moves to a working one on the fly and keeps your session alive.</p>
+      <p><b>🛡️ Protection you can see</b><br />
+      Status, timer, speed and traffic at a glance — plus Kill Switch, WebRTC/STUN blocking and encrypted DNS (DoH / DoT / DoQ).</p>
+      <img src="assets/brand/showcase-main-footer-en.svg" width="100%" alt="Glad you're here. Thank you for choosing Fetu. Stay connected — we'll keep it calm." />
     </td>
-    <td width="50%" valign="top">
-      <h4>🎯 Smart server choice</h4>
-      Checks real latency and channel quality — not just ping — and picks the best server for your network.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🛡️ Leak protection</h4>
-      <b>Kill Switch</b>, WebRTC/STUN blocking and encrypted DNS (DoH / DoT / DoQ).
-    </td>
-    <td width="50%" valign="top">
-      <h4>🏷️ Your service, your brand</h4>
-      Your name, website and support buttons, announcements and logo — right inside the app.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🧘 Calm interface</h4>
-      One clear interface for everyone: plain-language protection, routing and split tunneling. Dark and light themes, RU / EN.
-    </td>
-    <td width="50%" valign="top">
-      <h4>📺 Android TV and QR transfer</h4>
-      A full TV interface and quick subscription transfer from your phone by QR code.
+    <td width="300" valign="top" align="center">
+      <img src="assets/screenshots/solis-main-en.png" width="250" alt="Fetu home screen: Smart server selection connected to Latvia, with Latvia Auto, Netherlands Hysteria 2 and USA AnyTLS" />
     </td>
   </tr>
 </table>

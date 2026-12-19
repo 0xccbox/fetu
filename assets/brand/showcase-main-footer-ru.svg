@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 156" width="860" height="156" fill="none" role="img" aria-label="Рады, что вы с нами. Спасибо, что выбрали Fetu. Оставайтесь на связи — об остальном позаботимся мы.">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="860" y2="156" gradientUnits="userSpaceOnUse">
+    <stop offset="0%" stop-color="#0B111A"/>
+    <stop offset="58%" stop-color="#0C1820"/>
+    <stop offset="100%" stop-color="#0F2728"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(780 10) rotate(90) scale(200 230)">
+    <stop offset="0%" stop-color="#1FCFA3" stop-opacity="0.26"/>
+    <stop offset="100%" stop-color="#1FCFA3" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="glow-warm" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(792 82) rotate(90) scale(92 92)">
+    <stop offset="0%" stop-color="#F6C453" stop-opacity="0.22"/>
+    <stop offset="100%" stop-color="#F6C453" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="mint" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#5EEAD4"/>
+    <stop offset="100%" stop-color="#1FCFA3"/>
+  </linearGradient>
+  <linearGradient id="logo-bg" x1="4" y1="4" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+    <stop offset="0%" stop-color="#152234"/>
+    <stop offset="100%" stop-color="#0B111C"/>
+  </linearGradient>
+  <linearGradient id="logo-route" x1="25.3" y1="48.8" x2="72" y2="66.1" gradientUnits="userSpaceOnUse">
+    <stop offset="0%" stop-color="#5EEAD4"/>
+    <stop offset="100%" stop-color="#1FCFA3"/>
+  </linearGradient>
+  <radialGradient id="sun" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(790 76) scale(24)">
+    <stop offset="0%" stop-color="#FFE38A"/>
+    <stop offset="100%" stop-color="#F6B94A"/>
+  </radialGradient>
+</defs>
+<rect x="1.25" y="1.25" width="857.5" height="153.5" rx="24" fill="#0D2025" stroke="#1F4A4A" stroke-width="1.5"/>
+<rect x="1.25" y="1.25" width="857.5" height="153.5" rx="24" fill="url(#glow)"/>
+<path d="M40 1.25H820" stroke="#5EEAD4" stroke-opacity="0.22" stroke-width="1.2" stroke-linecap="round"/>
+<g transform="translate(36 46) scale(0.5556)"><path d="M28,4H80C93.25,4 104,14.75 104,28V80C104,93.25 93.25,104 80,104H28C14.75,104 4,93.25 4,80V28C4,14.75 14.75,4 28,4Z" fill="url(#logo-bg)" stroke="#2A4A52" stroke-width="1.6"/><g transform="translate(54 54) scale(0.94) translate(-54 -54)"><path d="M34.5,34C34.5,29.0 38.5,25 43.5,25L80.5,25L71.0,36.5L46.0,36.5L46.0,44.5L34.5,49.5Z" fill="#F8FAFC"/><path d="M34.5,68.4L46.0,63.4L46.0,78.5C46.0,81.0 44.0,83 41.5,83L39.0,83C36.5,83 34.5,81.0 34.5,78.5Z" fill="#F8FAFC"/><path d="M27.0,57.1L44.7,49.4C45.6,49.0 46.5,48.8 47.5,48.8L72.0,48.8L64.0,58.8L46.7,58.8L29.9,66.1C27.7,67.0 25.3,65.5 25.3,63.1L25.3,60.0C25.3,58.7 26.0,57.6 27.0,57.1Z" fill="url(#logo-route)"/></g></g>
+<text x="117" y="66" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="33" font-weight="700" letter-spacing="-0.8" fill="#F8FAFC">Рады, что вы с нами.</text>
+<text x="117" y="100" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="21" font-weight="400" fill="#B8E7DA">Спасибо, что выбрали Fetu.</text>
+<text x="117" y="129" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="21" font-weight="400" fill="#8FB8B5">Оставайтесь на связи — об остальном позаботимся мы.</text>
+<circle cx="793" cy="77" r="55" fill="url(#glow-warm)"/><g><path d="M815.0 77.0L824.0 77.0" stroke="#F6C453" stroke-opacity="0.7" stroke-width="2.3" stroke-linecap="round"/><path d="M807.1 91.1L812.1 96.1" stroke="#F6C453" stroke-opacity="0.7" stroke-width="2.3" stroke-linecap="round"/><path d="M793.0 99.0L793.0 108.0" stroke="#F6C453" stroke-opacity="0.7" stroke-width="2.3" stroke-linecap="round"/><path d="M778.9 91.1L773.9 96.1" stroke="#F6C453" stroke-opacity="0.7" stroke-width="2.3" stroke-linecap="round"/><path d="M771.0 77.0L762.0 77.0" stroke="#F6C453" stroke-opacity="0.7" stroke-width="2.3" stroke-linecap="round"/><path d="M778.9 62.9L773.9 57.9" stroke="#F6C453" stroke-opacity="0.7" stroke-width="2.3" stroke-linecap="round"/><path d="M793.0 55.0L793.0 46.0" stroke="#F6C453" stroke-opacity="0.7" stroke-width="2.3" stroke-linecap="round"/><path d="M807.1 62.9L812.1 57.9" stroke="#F6C453" stroke-opacity="0.7" stroke-width="2.3" stroke-linecap="round"/><circle cx="793" cy="77" r="12.5" fill="url(#sun)"/></g>
+</svg>
