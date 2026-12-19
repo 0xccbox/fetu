@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/brand/readme-banner.svg" alt="Fetu — calm VPN client for Android, Android TV and Windows" width="100%" />
+<img src="assets/brand/readme-banner.svg" alt="Fetu — calm VPN client for Android, Android TV, Windows, Linux and macOS" width="100%" />
 
 <br />
 
@@ -155,10 +155,10 @@ Core — **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**
 
 ## 🏢 For VPN providers & developers
 
-Fetu works out of the box with panel subscriptions (URI lists, `sing-box` JSON, `Xray` JSON, `Clash/Mihomo` YAML, Base64 — automatically grouping a server's channels under one row) and unlocks server-driven features through **[Fetu Subscription JSON v2](PROVIDERS_API.md)**:
+Fetu works out of the box with panel subscriptions (URI lists, `sing-box` JSON, `Xray` JSON, `Clash/Mihomo` YAML, Base64 — automatically grouping a server's channels under one row) and unlocks server-driven features through **[Fetu Subscription JSON v2](PROVIDERS_API.md)**. Here is a real Solis subscription as an example:
 
 <p align="center">
-  <img src="assets/brand/providers-preview-en.svg" width="100%" alt="Example of service branding in Fetu: name, buttons, announcements and styling" />
+  <img src="assets/brand/providers-preview-en.png" width="100%" alt="Real Solis subscription in Fetu: name and announcement, Website, Bot and Support links, and servers Latvia Auto, Netherlands Hysteria 2 and USA AnyTLS" />
 </p>
 
 - 🆓 **Free client for your service** — your server lists, rules and branding, no app to build or maintain.
@@ -185,11 +185,12 @@ Your subscription page in a browser
         ├─ «Download Fetu» — installs the app
         └─ «Open in Fetu» — adds the subscription in one tap
 
-The Fetu app after adding the subscription
-   ├─ Service name — yours, e.g. «My VPN»
-   ├─ Servers: Germany · Auto (one server's channels grouped together)
-   ├─ Buttons: «Website / Bot» and «Support»
-   └─ Your announcement with a «Learn more» button
+The Fetu app after adding the subscription (Solis branding shown as an example)
+   ├─ Service name — your own, e.g. «Solis»
+   ├─ Your announcement — right under the name
+   ├─ Smart server selection — Connected: Latvia
+   ├─ Buttons — Website · Bot · Support
+   └─ Servers — Latvia · Auto, Netherlands · Hysteria 2, USA · AnyTLS
 ```
 
 ### ⚡ Three steps — about two minutes
