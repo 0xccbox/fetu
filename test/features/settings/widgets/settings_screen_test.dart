@@ -219,6 +219,33 @@ void main() {
       );
     });
 
+    testWidgets(
+        'на ТВ заголовок группы показывает рамку фокуса и раскрывается пультом',
+        (tester) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(() {
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic;
+      });
+      await _pumpSettings(tester);
+
+      final header = find
+          .ancestor(
+            of: find.text('Внешний вид'),
+            matching: find.byType(FocusHighlightBox),
+          )
+          .first;
+      final box = tester.widget<DecoratedBox>(
+        find.descendant(of: header, matching: find.byType(DecoratedBox)).first,
+      );
+      expect((box.decoration as BoxDecoration).border, isNotNull);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(find.text('Тема'), findsOneWidget);
+    });
+
     testWidgets('«О приложении» открывает шторку в один тап, без раскрытия',
         (tester) async {
       await _pumpSettings(tester);

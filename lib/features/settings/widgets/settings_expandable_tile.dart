@@ -69,57 +69,60 @@ class _SettingsExpandableTileState extends State<SettingsExpandableTile>
               : '${widget.title}. ${widget.subtitle}',
           excludeSemantics: true,
           onTap: _toggle,
-          child: InkWell(
-            autofocus: widget.autofocus,
-            focusColor: AppColors.transparent,
-            onTap: _toggle,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    widget.leading,
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            widget.title,
-                            style: AppTypography.labelLarge.copyWith(
-                              color: textPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (widget.subtitle != null) ...[
-                            const SizedBox(height: 2),
+          child: FocusHighlightBox(
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              autofocus: widget.autofocus,
+              focusColor: AppColors.transparent,
+              onTap: _toggle,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(
+                    children: [
+                      widget.leading,
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                             Text(
-                              widget.subtitle!,
-                              style: AppTypography.caption.copyWith(
-                                color: textSecondary,
+                              widget.title,
+                              style: AppTypography.labelLarge.copyWith(
+                                color: textPrimary,
+                                fontWeight: FontWeight.w700,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
+                            if (widget.subtitle != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.subtitle!,
+                                style: AppTypography.caption.copyWith(
+                                  color: textSecondary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    AnimatedRotation(
-                      turns: _isExpanded ? 0.5 : 0.0,
-                      duration: AppMotion.resolve(context, AppMotion.medium),
-                      curve: AppMotion.emphasizedCurve,
-                      child: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: textSecondary,
-                        size: 24,
+                      const SizedBox(width: 8),
+                      AnimatedRotation(
+                        turns: _isExpanded ? 0.5 : 0.0,
+                        duration: AppMotion.resolve(context, AppMotion.medium),
+                        curve: AppMotion.emphasizedCurve,
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: textSecondary,
+                          size: 24,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

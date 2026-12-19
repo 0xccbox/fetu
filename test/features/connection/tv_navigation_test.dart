@@ -136,9 +136,49 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final l10n = lookupAppLocalizations(const Locale('ru'));
+    expect(
+      Focus.of(tester.element(find.text(l10n.subTvShareButton))).hasFocus,
+      isTrue,
+    );
+
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(qrTriggered, isTrue);
+  });
+
+  testWidgets(
+      'ТВ-запуск без подписки: фокус на «Поделиться с ТВ», шторка не шире 640 dp',
+      (tester) async {
+    await bootHome(
+      tester,
+      const Size(1920, 1080),
+      locale: const Locale('ru'),
+      isTelevision: true,
+    );
+    final l10n = lookupAppLocalizations(const Locale('ru'));
+    final shareText = find.text(l10n.subTvShareButton);
+    expect(shareText, findsOneWidget);
+    expect(Focus.of(tester.element(shareText)).hasFocus, isTrue);
+    expect(
+      MediaQuery.of(tester.element(shareText)).navigationMode,
+      NavigationMode.directional,
+    );
+
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    final sheetWidth = tester
+        .getSize(
+          find
+              .descendant(
+                of: find.byType(BottomSheet),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .width;
+    expect(sheetWidth, lessThanOrEqualTo(640));
   });
 
   testWidgets('FocusHighlightBox рисует рамку фокуса в traditional режиме',

@@ -61,8 +61,17 @@ Future<T?> showAnchoredPopover<T>(
   required double estimatedHeight,
   String? subtitle,
 }) {
+  final navigator = Navigator.of(anchor);
+  final overlayBox =
+      navigator.overlay?.context.findRenderObject() as RenderBox?;
   final box = anchor.findRenderObject() as RenderBox;
-  final origin = box.localToGlobal(Offset.zero);
+  // Позиция маршрута мини-окна считается в координатах Overlay, а не всего
+  // окна: на TV/широком экране AppFrame центрирует содержимое шириной до
+  // 1600 dp, и глобальный offset сдвигал бы окно относительно якоря.
+  final origin = overlayBox != null
+      ? box.localToGlobal(Offset.zero, ancestor: overlayBox)
+      : box.localToGlobal(Offset.zero);
+  final screen = overlayBox?.size ?? MediaQuery.sizeOf(anchor);
   final scale = MediaQuery.textScalerOf(anchor).scale(1.0).clamp(1.0, 2.0);
   final scaledEstimate = estimatedHeight * scale;
   final viewPadding = MediaQuery.viewPaddingOf(anchor);
@@ -70,10 +79,10 @@ Future<T?> showAnchoredPopover<T>(
   final effectivePadding = viewPadding.copyWith(
     bottom: math.max(viewPadding.bottom, viewInsets.bottom),
   );
-  return Navigator.of(anchor).push<T>(
+  return navigator.push<T>(
     _PopoverRoute<T>(
       anchorRect: origin & box.size,
-      screen: MediaQuery.sizeOf(anchor),
+      screen: screen,
       // viewPaddingOf не обнуляется внутри SafeArea, а viewInsets не даёт
       // клавиатуре перекрыть окно.
       padding: effectivePadding,

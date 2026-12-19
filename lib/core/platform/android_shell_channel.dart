@@ -129,6 +129,13 @@ class AndroidShellChannel {
   Future<bool> isQuickTileAdded() async =>
       (await _invoke<bool>('isQuickTileAdded')) ?? false;
 
+  /// Уже определённый признак Android TV; null — ещё не запрашивали.
+  ///
+  /// Нужен формам, которые выбирают стартовый фокус до первого кадра:
+  /// `main()` запрашивает [isTelevision] заранее, поэтому на реальном ТВ
+  /// значение уже готово синхронно.
+  bool? get cachedIsTelevision => _isTelevision;
+
   /// Определяет, запущено ли приложение на Android TV (кешируется на сессию).
   Future<bool> isTelevision() async {
     final cached = _isTelevision;

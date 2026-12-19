@@ -174,34 +174,39 @@ class SubscriptionActionsCapsule extends StatelessWidget {
                 for (final action in overflow)
                   PopupMenuItem<_SubscriptionAction>(
                     value: action,
-                    child: Row(
-                      children: [
-                        Icon(
-                          action == _SubscriptionAction.manage
-                              ? Icons.person_outline_rounded
-                              : Icons.delete_outline_rounded,
-                          size: 20,
-                          color: action == _SubscriptionAction.remove
-                              ? scheme.error
-                              : scheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: Text(
-                            action == _SubscriptionAction.manage
-                                ? l10n.subTooltipCabinet
-                                : l10n.subActionRemove,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.bodyMedium.copyWith(
-                              fontSize: 14,
+                    child: AncestorFocusHighlightBox(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          children: [
+                            Icon(
+                              action == _SubscriptionAction.manage
+                                  ? Icons.person_outline_rounded
+                                  : Icons.delete_outline_rounded,
+                              size: 20,
                               color: action == _SubscriptionAction.remove
                                   ? scheme.error
-                                  : scheme.onSurface,
+                                  : scheme.onSurfaceVariant,
                             ),
-                          ),
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: Text(
+                                action == _SubscriptionAction.manage
+                                    ? l10n.subTooltipCabinet
+                                    : l10n.subActionRemove,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.bodyMedium.copyWith(
+                                  fontSize: 14,
+                                  color: action == _SubscriptionAction.remove
+                                      ? scheme.error
+                                      : scheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
               ],

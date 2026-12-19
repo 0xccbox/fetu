@@ -157,79 +157,107 @@ class _CustomRuleSetTile extends StatelessWidget {
       RuleAction.block => Icons.gpp_good_rounded,
     };
 
+    void toggle(bool value) => applyRoutingChange(
+          context,
+          controller,
+          () => controller.toggleCustomRuleSet(item.id, value),
+        );
+
     return Opacity(
       opacity: effective ? 1.0 : 0.50,
       child: ExcludeFocus(
         excluding: strictBlocked,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  RoutingIconBadge(
-                    icon: icon,
-                    active: effective && item.enabled,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          item.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.labelMedium.copyWith(
-                            color: context.palette.textPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitleText,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.caption.copyWith(
-                            color: context.palette.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  ExcludeFocus(
-                    excluding: !effective,
-                    child: AppSwitch(
-                      value: item.enabled,
+              Expanded(
+                child: ExcludeFocus(
+                  excluding: !effective,
+                  child: FocusHighlightBox(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Semantics(
+                      button: true,
+                      toggled: item.enabled,
                       enabled: effective,
-                      onChanged: effective
-                          ? (v) => applyRoutingChange(
-                                context,
-                                controller,
-                                () =>
-                                    controller.toggleCustomRuleSet(item.id, v),
-                              )
-                          : null,
+                      label: '${item.name}. $subtitleText',
+                      excludeSemantics: true,
+                      onTap: effective ? () => toggle(!item.enabled) : null,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        focusColor: AppColors.transparent,
+                        onTap: effective ? () => toggle(!item.enabled) : null,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+                            child: Row(
+                              children: [
+                                RoutingIconBadge(
+                                  icon: icon,
+                                  active: effective && item.enabled,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        item.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style:
+                                            AppTypography.labelMedium.copyWith(
+                                          color: context.palette.textPrimary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        subtitleText,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.caption.copyWith(
+                                          color: context.palette.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  RoutingCardActionsMenu(
-                    busy: isRefreshing,
-                    enabled: !strictBlocked,
-                    actionsTooltip: l10n.routingPackActionsTooltip,
-                    refreshLabel: l10n.routingCustomRefreshTooltip,
-                    deleteLabel: l10n.routingCustomDeleteTooltip,
-                    onRefresh: () =>
-                        unawaited(controller.refreshCustomRuleSet(item.id)),
-                    onDelete: () => applyRoutingChange(
-                      context,
-                      controller,
-                      () => controller.removeCustomRuleSet(item.id),
-                    ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: AppSwitch(
+                    value: item.enabled,
+                    enabled: effective,
+                    onChanged: effective ? toggle : null,
                   ),
-                ],
+                ),
+              ),
+              RoutingCardActionsMenu(
+                busy: isRefreshing,
+                enabled: !strictBlocked,
+                actionsTooltip: l10n.routingPackActionsTooltip,
+                refreshLabel: l10n.routingCustomRefreshTooltip,
+                deleteLabel: l10n.routingCustomDeleteTooltip,
+                onRefresh: () =>
+                    unawaited(controller.refreshCustomRuleSet(item.id)),
+                onDelete: () => applyRoutingChange(
+                  context,
+                  controller,
+                  () => controller.removeCustomRuleSet(item.id),
+                ),
               ),
             ],
           ),

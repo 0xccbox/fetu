@@ -172,7 +172,6 @@ class _GeoBaseTile extends StatelessWidget {
               children: [
                 if (downloaded)
                   ExcludeFocus(
-                    excluding: strictIsolation,
                     child: ExcludeSemantics(
                       child: AppSwitch(
                         value: enabled,

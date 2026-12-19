@@ -29,6 +29,7 @@ class SettingsResetRow extends StatelessWidget {
         content: Text(l10n.settingsResetConfirmBody),
         actions: [
           TextButton(
+            autofocus: true,
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(l10n.actionCancel),
           ),

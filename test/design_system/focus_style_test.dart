@@ -46,6 +46,39 @@ void main() {
       );
     });
 
+    testWidgets(
+        'AncestorFocusHighlightBox рисует рамку по фокусу родительского InkWell',
+        (tester) async {
+      final childKey = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme,
+          home: Scaffold(
+            body: InkWell(
+              onTap: () {},
+              child: AncestorFocusHighlightBox(
+                child: SizedBox(key: childKey, width: 100, height: 40),
+              ),
+            ),
+          ),
+        ),
+      );
+      Focus.of(tester.element(find.byKey(childKey))).requestFocus();
+      await tester.pump();
+
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(AncestorFocusHighlightBox),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      final border = (box.decoration as BoxDecoration).border as Border?;
+      expect(border, isNotNull);
+      expect(border!.top.width, 2);
+    });
+
     testWidgets('FocusHighlightBox рисует только рамку 2 px', (tester) async {
       final node = FocusNode();
       addTearDown(node.dispose);

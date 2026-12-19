@@ -3,8 +3,6 @@
 // (и авто/ручной выбор среди нескольких), готовые геобазы с кнопкой
 // скачивания, свои .srs-ссылки и обход домашней сети.
 
-import 'dart:typed_data';
-
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/design_system/design_system.dart';
@@ -22,6 +20,7 @@ import 'package:fetu/features/split_tunnel/widgets/app_rules_section.dart';
 import 'package:fetu/features/split_tunnel/widgets/routing_screen.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -566,6 +565,25 @@ void main() {
 
       expect(res.split.customRuleSets.first.isIpOnly, isTrue);
       expect(res.split.customRuleSets.first.action, RuleAction.direct);
+    });
+
+    testWidgets('свой список переключается кнопкой Select с пульта',
+        (tester) async {
+      final res = await pumpScreen(tester);
+      await res.split.addCustomRuleSet(
+        url: 'https://example.org/dpad.srs',
+        action: RuleAction.proxy,
+        name: 'Пультовый список',
+      );
+      await openLists(tester);
+      await tester.pumpAndSettle();
+      expect(res.split.customRuleSets.single.enabled, isTrue);
+
+      Focus.of(tester.element(find.text('Пультовый список'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(res.split.customRuleSets.single.enabled, isFalse);
     });
 
     testWidgets(

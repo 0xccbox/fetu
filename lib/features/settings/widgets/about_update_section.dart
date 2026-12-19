@@ -23,6 +23,7 @@ class AboutUpdateSection extends StatelessWidget {
       return PopoverTile.action(
         icon: Icons.system_update_outlined,
         title: l10n.settingsUpdateOpenPlay,
+        autofocus: true,
         onTap: () => openExternalHttps(AppConstants.playStoreUrl),
       );
     }

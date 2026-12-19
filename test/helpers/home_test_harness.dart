@@ -43,6 +43,7 @@ Future<void> bootHome(
   Locale locale = const Locale('en'),
   Map<String, dynamic>? subscription,
   VpnConnectionService? service,
+  bool isTelevision = false,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -75,7 +76,7 @@ Future<void> bootHome(
     return services<ConnectionController>();
   });
   addTearDown(() => connection?.dispose());
-  await tester.pumpWidget(const FetuApp());
+  await tester.pumpWidget(FetuApp(initialIsTelevision: isTelevision));
   await tester.pumpAndSettle();
 }
 

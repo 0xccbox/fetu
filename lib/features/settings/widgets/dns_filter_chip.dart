@@ -33,32 +33,35 @@ class DnsFilterChip extends StatelessWidget {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
     final brand = AppColors.brandFor(brightness);
-    return ChoiceChip(
-      autofocus: autofocus,
-      label: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.caption.copyWith(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          color: selected
-              ? AppColors.onBrandFor(brightness)
-              : context.palette.textSecondary,
+    return FocusHighlightBox(
+      borderRadius: BorderRadius.circular(999),
+      child: ChoiceChip(
+        autofocus: autofocus,
+        label: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.caption.copyWith(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: selected
+                ? AppColors.onBrandFor(brightness)
+                : context.palette.textSecondary,
+          ),
         ),
+        selected: selected,
+        showCheckmark: false,
+        selectedColor: brand,
+        backgroundColor: theme.colorScheme.surfaceContainerHighest.withOpacity(
+          brightness == Brightness.dark ? 0.35 : 0.6,
+        ),
+        side: BorderSide.none,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(999)),
+        ),
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        onSelected: (_) => onTap(),
       ),
-      selected: selected,
-      showCheckmark: false,
-      selectedColor: brand,
-      backgroundColor: theme.colorScheme.surfaceContainerHighest.withOpacity(
-        brightness == Brightness.dark ? 0.35 : 0.6,
-      ),
-      side: BorderSide.none,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(999)),
-      ),
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-      onSelected: (_) => onTap(),
     );
   }
 }

@@ -126,32 +126,38 @@ class _CustomRuleSetSheetState extends State<_CustomRuleSetSheet> {
                 ),
               ),
               const SizedBox(height: 14),
-              TextField(
+              DpadSingleLineFieldScope(
                 controller: _urlController,
-                enabled: !_busy,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: l10n.routingCustomUrlLabel,
-                  errorText: _error,
-                  border: OutlineInputBorder(borderRadius: radius),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: radius,
-                    borderSide: BorderSide(color: brand, width: 2),
+                child: TextField(
+                  controller: _urlController,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    labelText: l10n.routingCustomUrlLabel,
+                    errorText: _error,
+                    border: OutlineInputBorder(borderRadius: radius),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: radius,
+                      borderSide: BorderSide(color: brand, width: 2),
+                    ),
                   ),
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
                 ),
-                onChanged: (_) {
-                  if (_error != null) setState(() => _error = null);
-                },
               ),
               const SizedBox(height: 10),
-              TextField(
+              DpadSingleLineFieldScope(
                 controller: _nameController,
-                enabled: !_busy,
-                decoration: InputDecoration(
-                  labelText: l10n.routingCustomNameLabel,
-                  hintText: l10n.routingCustomNameHint,
-                  border: OutlineInputBorder(borderRadius: radius),
+                child: TextField(
+                  controller: _nameController,
+                  enabled: !_busy,
+                  decoration: InputDecoration(
+                    labelText: l10n.routingCustomNameLabel,
+                    hintText: l10n.routingCustomNameHint,
+                    border: OutlineInputBorder(borderRadius: radius),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),

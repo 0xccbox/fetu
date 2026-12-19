@@ -48,89 +48,92 @@ class DnsProviderCard extends StatelessWidget {
       container: true,
       button: true,
       selected: selected,
-      child: Material(
-        color: AppColors.transparent,
-        child: Ink(
-          decoration: BoxDecoration(
-            color: selected
-                ? brand.withOpacity(isDark ? 0.12 : 0.06)
-                : AppColors.transparent,
-          ),
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 9, 10, 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: _CategoryIcon(
-                      category: preset.category,
-                      active: selected,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.labelMedium.copyWith(
-                            color: context.palette.textPrimary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13.5,
-                            height: 1.25,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          description,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodySmall.copyWith(
-                            fontSize: 11.5,
-                            color: context.palette.textSecondary,
-                            height: 1.3,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 5,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            _AddressTag(endpoint: endpoint),
-                            _JurisdictionTag(code: preset.jurisdiction),
-                            for (final badge in preset.badges.take(3))
-                              _BadgeTag(
-                                label: DnsL10n.badgeLabel(l10n, badge),
-                                badge: badge,
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: ExcludeSemantics(
-                      child: Icon(
-                        selected
-                            ? Icons.check_circle_rounded
-                            : Icons.radio_button_unchecked_rounded,
-                        size: 19,
-                        color: selected
-                            ? brand
-                            : scheme.onSurfaceVariant.withOpacity(0.45),
+      child: FocusHighlightBox(
+        borderRadius: BorderRadius.circular(12),
+        child: Material(
+          color: AppColors.transparent,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: selected
+                  ? brand.withOpacity(isDark ? 0.12 : 0.06)
+                  : AppColors.transparent,
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 9, 10, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: _CategoryIcon(
+                        category: preset.category,
+                        active: selected,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelMedium.copyWith(
+                              color: context.palette.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                              height: 1.25,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            description,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodySmall.copyWith(
+                              fontSize: 11.5,
+                              color: context.palette.textSecondary,
+                              height: 1.3,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 5,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              _AddressTag(endpoint: endpoint),
+                              _JurisdictionTag(code: preset.jurisdiction),
+                              for (final badge in preset.badges.take(3))
+                                _BadgeTag(
+                                  label: DnsL10n.badgeLabel(l10n, badge),
+                                  badge: badge,
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: ExcludeSemantics(
+                        child: Icon(
+                          selected
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          size: 19,
+                          color: selected
+                              ? brand
+                              : scheme.onSurfaceVariant.withOpacity(0.45),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

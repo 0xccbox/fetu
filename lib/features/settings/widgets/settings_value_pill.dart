@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../design_system/components/focus_highlight_box.dart';
 import '../../../../design_system/layout/app_breakpoints.dart';
 import '../../../../design_system/motion/app_motion.dart';
 import '../../../../design_system/theme/app_colors.dart';
@@ -97,21 +98,24 @@ class SettingsValuePill extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       onTap: onTap,
-      child: Material(
-        color: AppColors.transparent,
-        child: InkWell(
-          focusColor: AppColors.transparent,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap!();
-          },
-          borderRadius: BorderRadius.circular(_radius),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            child: Center(
-              widthFactor: 1.0,
-              heightFactor: 1.0,
-              child: pill,
+      child: FocusHighlightBox(
+        borderRadius: BorderRadius.circular(12),
+        child: Material(
+          color: AppColors.transparent,
+          child: InkWell(
+            focusColor: AppColors.transparent,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap!();
+            },
+            borderRadius: BorderRadius.circular(_radius),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Center(
+                widthFactor: 1.0,
+                heightFactor: 1.0,
+                child: pill,
+              ),
             ),
           ),
         ),

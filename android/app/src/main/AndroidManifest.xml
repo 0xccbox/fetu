@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="com.fetu.app">
 
     <!-- Сетевые разрешения -->
@@ -15,9 +16,26 @@
     <!-- Сканер QR-кодов подписки и подключения ТВ -->
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Камера нужна только для сканирования QR на телефоне; на Android TV её нет.
+         Плагин camera_android_camerax (транзитивно через flutter_zxing) объявляет
+         android.hardware.camera.any без required=false — без явного перекрытия
+         Google Play отфильтровал бы все устройства без камеры, включая ТВ. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false"
+        tools:node="replace" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- ACCESS_WIFI_STATE (network_info_plus) иначе неявно требует Wi-Fi;
+         Ethernet-only ТВ и приставки без Wi-Fi должны устанавливаться. -->
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+
+    <!-- camera_android_camerax добавляет разрешения для записи видео и галереи,
+         которые Fetu не использует (только сканирование QR). Убираем их. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
 
     <application
         android:label="Fetu"

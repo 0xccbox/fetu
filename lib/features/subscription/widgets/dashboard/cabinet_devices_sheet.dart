@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/constants/cabinet_constants.dart';
 import '../../../../design_system/components/app_sheet.dart';
+import '../../../../design_system/components/focus_highlight_box.dart';
 import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../../controllers/cabinet_devices_controller.dart';
@@ -83,6 +84,7 @@ class _DevicesSheetState extends State<_DevicesSheet> {
         content: Text(l10n.cabinetDeviceRemoveBody(device.name)),
         actions: [
           TextButton(
+            autofocus: true,
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(l10n.actionCancel),
           ),
@@ -136,12 +138,15 @@ class _DevicesSheetState extends State<_DevicesSheet> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final device in devices)
-                  RadioListTile<String>(
-                    value: device.id,
-                    groupValue: selected,
-                    onChanged: (value) => setState(() => selected = value),
-                    title: Text(device.name),
-                    contentPadding: EdgeInsets.zero,
+                  FocusHighlightBox(
+                    borderRadius: BorderRadius.circular(12),
+                    child: RadioListTile<String>(
+                      value: device.id,
+                      groupValue: selected,
+                      onChanged: (value) => setState(() => selected = value),
+                      title: Text(device.name),
+                      contentPadding: EdgeInsets.zero,
+                    ),
                   ),
               ],
             ),
@@ -325,12 +330,30 @@ class _DeviceTile extends StatelessWidget {
                 if (canRename)
                   PopupMenuItem(
                     value: onRename,
-                    child: Text(l10n.cabinetDeviceRename),
+                    child: AncestorFocusHighlightBox(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(l10n.cabinetDeviceRename)),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 if (canRemove)
                   PopupMenuItem(
                     value: onRemove,
-                    child: Text(l10n.cabinetDeviceRemove),
+                    child: AncestorFocusHighlightBox(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(l10n.cabinetDeviceRemove)),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -421,11 +444,14 @@ class _NameDialogState extends State<_NameDialog> {
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
       title: Text(widget.title),
-      content: TextField(
+      content: DpadSingleLineFieldScope(
         controller: _text,
-        autofocus: true,
-        maxLength: CabinetConstants.maxDeviceNameLength,
-        decoration: InputDecoration(labelText: l10n.cabinetDeviceRenameTitle),
+        child: TextField(
+          controller: _text,
+          autofocus: true,
+          maxLength: CabinetConstants.maxDeviceNameLength,
+          decoration: InputDecoration(labelText: l10n.cabinetDeviceRenameTitle),
+        ),
       ),
       actions: [
         TextButton(

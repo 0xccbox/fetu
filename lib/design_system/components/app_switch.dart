@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../motion/app_motion.dart';
 import '../theme/app_colors.dart';
+import 'focus_highlight_box.dart';
 
 /// Единый современный ползунок-переключатель в стиле приложения.
 ///
@@ -115,21 +116,25 @@ class _AppSwitchState extends State<AppSwitch> {
 
     if (widget.onChanged == null) return track;
 
-    return Semantics(
-      toggled: widget.value,
-      enabled: widget.enabled,
-      child: SizedBox.square(
-        dimension: 48,
-        child: InkResponse(
-          onTap: widget.enabled
-              ? () {
-                  HapticFeedback.selectionClick();
-                  widget.onChanged!(!widget.value);
-                }
-              : null,
-          onHighlightChanged: _setPressed,
-          radius: 24,
-          child: Center(child: track),
+    return FocusHighlightBox(
+      borderRadius: BorderRadius.circular(24),
+      child: Semantics(
+        toggled: widget.value,
+        enabled: widget.enabled,
+        child: SizedBox.square(
+          dimension: 48,
+          child: InkResponse(
+            focusColor: AppColors.transparent,
+            onTap: widget.enabled
+                ? () {
+                    HapticFeedback.selectionClick();
+                    widget.onChanged!(!widget.value);
+                  }
+                : null,
+            onHighlightChanged: _setPressed,
+            radius: 24,
+            child: Center(child: track),
+          ),
         ),
       ),
     );

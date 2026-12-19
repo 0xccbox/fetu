@@ -174,6 +174,54 @@ void main() {
     );
   });
 
+  testWidgets(
+      'на широком экране TV мини-окно выровнено по якорю внутри AppFrame',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1920, 1080);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final anchorKey = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme,
+        builder: (context, child) => AppFrame(child: child!),
+        home: Scaffold(
+          body: Stack(
+            children: [
+              Positioned(
+                left: 500,
+                top: 100,
+                child: Builder(
+                  builder: (anchor) => TextButton(
+                    key: anchorKey,
+                    onPressed: () => showAnchoredPopover<void>(
+                      anchor,
+                      title: 'Меню',
+                      estimatedHeight: PopoverMetrics.estimateHeight(1),
+                      builder: (_) => const SizedBox(height: 48),
+                    ),
+                    child: const Text('Якорь'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Якорь'));
+    await tester.pumpAndSettle();
+
+    final anchorRect = tester.getRect(find.byKey(anchorKey));
+    final popoverRect = tester.getRect(find.byType(BackdropFilter));
+    expect(popoverRect.width, closeTo(PopoverMetrics.width, 0.5));
+    expect(popoverRect.right, closeTo(anchorRect.right, 1.0));
+  });
+
   testWidgets('высокий поповер не залезает под статус-бар даже внутри SafeArea',
       (tester) async {
     tester.view.devicePixelRatio = 1;

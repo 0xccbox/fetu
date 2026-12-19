@@ -59,6 +59,7 @@ Future<bool?> _confirm(BuildContext context, SafeLink link) {
       ),
       actions: [
         TextButton(
+          autofocus: true,
           onPressed: () => Navigator.of(dialogContext).pop(false),
           child: Text(l10n.actionCancel),
         ),

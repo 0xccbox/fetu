@@ -167,41 +167,45 @@ class RoutingCardActionsMenu extends StatelessWidget {
           PopupMenuItem<_CardMenuAction>(
             value: _CardMenuAction.refresh,
             height: 48,
-            child: Row(
-              children: [
-                Icon(Icons.refresh_rounded, size: 18, color: muted),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    refreshLabel,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: context.palette.textPrimary,
+            child: AncestorFocusHighlightBox(
+              child: Row(
+                children: [
+                  Icon(Icons.refresh_rounded, size: 18, color: muted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      refreshLabel,
+                      style: AppTypography.bodySmall.copyWith(
+                        color: context.palette.textPrimary,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         PopupMenuItem<_CardMenuAction>(
           value: _CardMenuAction.delete,
           height: 48,
-          child: Row(
-            children: [
-              Icon(
-                Icons.delete_outline_rounded,
-                size: 18,
-                color: AppColors.errorFor(theme.brightness),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  deleteLabel,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.errorFor(theme.brightness),
+          child: AncestorFocusHighlightBox(
+            child: Row(
+              children: [
+                Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: AppColors.errorFor(theme.brightness),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    deleteLabel,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.errorFor(theme.brightness),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],

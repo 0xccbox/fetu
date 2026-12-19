@@ -251,6 +251,51 @@ class _FocusHighlightBoxState extends State<FocusHighlightBox> {
   }
 }
 
+/// Рисует рамку фокуса вокруг элемента, чей [FocusNode] находится выше
+/// по дереву (например, `InkWell` внутри `PopupMenuItem`).
+///
+/// `FocusHighlightBox` оборачивает собственный наблюдающий узел вокруг
+/// ребёнка и не видит фокус родителя, а здесь фокус читается через
+/// [Focus.of], поэтому рамка появляется именно у стандартных пунктов меню
+/// без замены их на кастомные виджеты.
+class AncestorFocusHighlightBox extends StatelessWidget {
+  /// Создаёт обёртку рамки вокруг [child] по фокусу ближайшего предка.
+  const AncestorFocusHighlightBox({
+    super.key,
+    required this.child,
+    this.borderRadius = const BorderRadius.all(Radius.circular(10)),
+    this.borderWidth = 2.0,
+  });
+
+  /// Дочерний виджет пункта меню.
+  final Widget child;
+
+  /// Скругление рамки фокуса.
+  final BorderRadius borderRadius;
+
+  /// Толщина рамки фокуса.
+  final double borderWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final focused = Focus.of(context).hasFocus;
+    final decoration = focused
+        ? BoxDecoration(
+            borderRadius: borderRadius,
+            border: Border.all(
+              color: AppColors.brandFor(Theme.of(context).brightness),
+              width: borderWidth,
+            ),
+          )
+        : const BoxDecoration();
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: decoration,
+      child: child,
+    );
+  }
+}
+
 /// Закрывает текущий экран по нажатию `Escape` или кнопки `Back` пульта TV.
 ///
 /// Оборачивает экраны со [Scaffold], так как встроенный `_DismissDrawerAction`

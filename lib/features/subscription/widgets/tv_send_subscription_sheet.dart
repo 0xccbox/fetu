@@ -240,41 +240,47 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
           ],
           const SizedBox(height: 12),
           for (var i = 0; i < _options.length; i++)
-            RadioListTile<int>(
-              autofocus: i == 0,
-              value: i,
-              groupValue: _selectedIndex,
-              contentPadding: EdgeInsets.zero,
-              activeColor: brand,
-              title: Text(
-                _options[i].name.isEmpty
-                    ? l10n.subDefaultTitle
-                    : _options[i].name,
-                style: AppTypography.labelMedium,
+            FocusHighlightBox(
+              borderRadius: BorderRadius.circular(12),
+              child: RadioListTile<int>(
+                autofocus: i == 0,
+                value: i,
+                groupValue: _selectedIndex,
+                contentPadding: EdgeInsets.zero,
+                activeColor: brand,
+                title: Text(
+                  _options[i].name.isEmpty
+                      ? l10n.subDefaultTitle
+                      : _options[i].name,
+                  style: AppTypography.labelMedium,
+                ),
+                onChanged: _sending
+                    ? null
+                    : (v) => setState(() {
+                          _selectedIndex = v ?? 0;
+                          _error = null;
+                        }),
               ),
-              onChanged: _sending
-                  ? null
-                  : (v) => setState(() {
-                        _selectedIndex = v ?? 0;
-                        _error = null;
-                      }),
             ),
           if (_options.isNotEmpty)
-            RadioListTile<int>(
-              value: -1,
-              groupValue: _selectedIndex,
-              contentPadding: EdgeInsets.zero,
-              activeColor: brand,
-              title: Text(
-                l10n.subTvSendOtherUrl,
-                style: AppTypography.labelMedium,
+            FocusHighlightBox(
+              borderRadius: BorderRadius.circular(12),
+              child: RadioListTile<int>(
+                value: -1,
+                groupValue: _selectedIndex,
+                contentPadding: EdgeInsets.zero,
+                activeColor: brand,
+                title: Text(
+                  l10n.subTvSendOtherUrl,
+                  style: AppTypography.labelMedium,
+                ),
+                onChanged: _sending
+                    ? null
+                    : (v) => setState(() {
+                          _selectedIndex = v ?? -1;
+                          _error = null;
+                        }),
               ),
-              onChanged: _sending
-                  ? null
-                  : (v) => setState(() {
-                        _selectedIndex = v ?? -1;
-                        _error = null;
-                      }),
             ),
           if (_selectedIndex == -1) ...[
             const SizedBox(height: 6),
@@ -310,28 +316,31 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
           ],
           if (_ownKey != null) ...[
             const SizedBox(height: 8),
-            CheckboxListTile(
-              value: _issueNew,
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              activeColor: brand,
-              title: Text(
-                l10n.subTvIssueNewTitle,
-                style: AppTypography.labelMedium,
+            FocusHighlightBox(
+              borderRadius: BorderRadius.circular(12),
+              child: CheckboxListTile(
+                value: _issueNew,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: brand,
+                title: Text(
+                  l10n.subTvIssueNewTitle,
+                  style: AppTypography.labelMedium,
+                ),
+                subtitle: Text(
+                  l10n.subTvIssueNewHint,
+                  style: AppTypography.caption
+                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+                onChanged: _sending
+                    ? null
+                    : (v) => setState(() {
+                          _issueNew = v ?? true;
+                          _replaceable = const [];
+                          _replaceId = null;
+                          _error = null;
+                        }),
               ),
-              subtitle: Text(
-                l10n.subTvIssueNewHint,
-                style: AppTypography.caption
-                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-              onChanged: _sending
-                  ? null
-                  : (v) => setState(() {
-                        _issueNew = v ?? true;
-                        _replaceable = const [];
-                        _replaceId = null;
-                        _error = null;
-                      }),
             ),
             if (_issueNew)
               DpadSingleLineFieldScope(
@@ -349,18 +358,21 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
             if (_issueNew && _replaceable.isNotEmpty) ...[
               Text(l10n.subTvPickReplace, style: AppTypography.labelMedium),
               for (final device in _replaceable)
-                RadioListTile<int>(
-                  value: device.id,
-                  groupValue: _replaceId,
-                  contentPadding: EdgeInsets.zero,
-                  activeColor: brand,
-                  title: Text(device.alias, style: AppTypography.bodySmall),
-                  onChanged: _sending
-                      ? null
-                      : (v) => setState(() {
-                            _replaceId = v;
-                            _error = null;
-                          }),
+                FocusHighlightBox(
+                  borderRadius: BorderRadius.circular(12),
+                  child: RadioListTile<int>(
+                    value: device.id,
+                    groupValue: _replaceId,
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: brand,
+                    title: Text(device.alias, style: AppTypography.bodySmall),
+                    onChanged: _sending
+                        ? null
+                        : (v) => setState(() {
+                              _replaceId = v;
+                              _error = null;
+                            }),
+                  ),
                 ),
             ],
           ] else if (_options.isNotEmpty) ...[

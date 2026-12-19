@@ -243,21 +243,23 @@ class _MonolithicProviderCard extends StatelessWidget {
                           if (actionsMenu != null) actionsMenu,
                         ] else if (!showPinButton && profile.hasRules) ...[
                           const SizedBox(width: 4),
-                          ExcludeSemantics(
-                            child: AppSwitch(
-                              value: enabled,
-                              enabled: isEffectiveMode,
-                              onChanged: isEffectiveMode
-                                  ? (v) => applyRoutingChange(
-                                        context,
-                                        controller,
-                                        () => controller
-                                            .setProviderProfileEnabled(
-                                          profile,
-                                          v,
-                                        ),
-                                      )
-                                  : null,
+                          ExcludeFocus(
+                            child: ExcludeSemantics(
+                              child: AppSwitch(
+                                value: enabled,
+                                enabled: isEffectiveMode,
+                                onChanged: isEffectiveMode
+                                    ? (v) => applyRoutingChange(
+                                          context,
+                                          controller,
+                                          () => controller
+                                              .setProviderProfileEnabled(
+                                            profile,
+                                            v,
+                                          ),
+                                        )
+                                    : null,
+                              ),
                             ),
                           ),
                           if (actionsMenu != null) actionsMenu,

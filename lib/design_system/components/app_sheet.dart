@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../layout/app_breakpoints.dart';
 import '../motion/app_motion.dart';
 
 /// Открывает нижнюю шторку с единой мягкой анимацией в стиле iOS:
@@ -30,6 +31,9 @@ Future<T?> showAppSheet<T>(
     isScrollControlled: isScrollControlled,
     useSafeArea: useSafeArea,
     showDragHandle: showDragHandle,
+    // На TV/широком экране шторка не растягивается на всю ширину: поле ввода
+    // и строки остаются читаемыми, а сама шторка центрируется.
+    constraints: const BoxConstraints(maxWidth: AppBreakpoints.formMaxWidth),
     backgroundColor: backgroundColor ?? theme.colorScheme.surface,
     shape: shape ??
         const RoundedRectangleBorder(

@@ -39,71 +39,75 @@ class SettingsOptionTile extends StatelessWidget {
       selected: selected,
       button: true,
       label: title,
-      child: Material(
-        color: selected ? accent.withOpacity(0.08) : AppColors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 20,
-                    color: selected ? accent : textSecondary,
-                  ),
-                  const SizedBox(width: 14),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        style: AppTypography.labelLarge.copyWith(
-                          color: selected ? accent : textPrimary,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                        ),
-                      ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
+      child: FocusHighlightBox(
+        borderRadius: BorderRadius.circular(12),
+        child: Material(
+          color: selected ? accent.withOpacity(0.08) : AppColors.transparent,
+          child: InkWell(
+            focusColor: AppColors.transparent,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  if (icon != null) ...[
+                    Icon(
+                      icon,
+                      size: 20,
+                      color: selected ? accent : textSecondary,
+                    ),
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         Text(
-                          subtitle!,
-                          style: AppTypography.caption.copyWith(
-                            color: textSecondary,
+                          title,
+                          style: AppTypography.labelLarge.copyWith(
+                            color: selected ? accent : textPrimary,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
                           ),
                         ),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle!,
+                            style: AppTypography.caption.copyWith(
+                              color: textSecondary,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                AnimatedContainer(
-                  duration: AppMotion.resolve(context, AppMotion.standard),
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: selected ? accent : AppColors.transparent,
-                    border: Border.all(
-                      color: selected
-                          ? accent
-                          : theme.dividerColor.withOpacity(0.6),
-                      width: 1.5,
                     ),
                   ),
-                  child: selected
-                      ? const Icon(
-                          Icons.check,
-                          size: 14,
-                          color: AppColors.white,
-                        )
-                      : null,
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  AnimatedContainer(
+                    duration: AppMotion.resolve(context, AppMotion.standard),
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected ? accent : AppColors.transparent,
+                      border: Border.all(
+                        color: selected
+                            ? accent
+                            : theme.dividerColor.withOpacity(0.6),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: selected
+                        ? const Icon(
+                            Icons.check,
+                            size: 14,
+                            color: AppColors.white,
+                          )
+                        : null,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

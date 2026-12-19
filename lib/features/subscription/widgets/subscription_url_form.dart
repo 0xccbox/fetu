@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:fetu/core/di/sl.dart';
+import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -50,17 +54,47 @@ class SubscriptionUrlForm extends StatefulWidget {
 
 class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
   final _urlController = TextEditingController();
+  final FocusNode _primaryActionFocus = FocusNode(
+    debugLabel: 'SubscriptionUrlForm.primary',
+  );
+  final FocusNode _tvShareFocus = FocusNode(
+    debugLabel: 'SubscriptionUrlForm.tvShare',
+  );
   String? _urlError;
   bool _submitting = false;
+  bool _tvResolved = false;
   late bool _tvMode;
 
   @override
   void initState() {
     super.initState();
-    _tvMode = widget.tvModeOverride ?? false;
-    if (widget.tvModeOverride == null) {
+    final override = widget.tvModeOverride;
+    if (override != null) {
+      _tvMode = override;
+      _tvResolved = true;
+      return;
+    }
+    final cached = _cachedTvMode();
+    if (cached != null) {
+      _tvMode = cached;
+      _tvResolved = true;
+    } else {
+      _tvMode = false;
       unawaited(_resolveTvMode());
     }
+  }
+
+  /// Синхронно берёт уже известный признак ТВ, чтобы первый фокус сразу
+  /// встал на «Поделиться с ТВ», а не на «Вставить из буфера».
+  bool? _cachedTvMode() {
+    if (kIsWeb) return false;
+    if (!Platform.isAndroid) {
+      return !(Platform.isIOS || Platform.isMacOS);
+    }
+    if (sl.isRegistered<AndroidShellChannel>()) {
+      return sl<AndroidShellChannel>().cachedIsTelevision;
+    }
+    return null;
   }
 
   @override
@@ -69,18 +103,35 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
     if (widget.tvModeOverride != oldWidget.tvModeOverride &&
         widget.tvModeOverride != null) {
       _tvMode = widget.tvModeOverride!;
+      _tvResolved = true;
     }
   }
 
   Future<void> _resolveTvMode() async {
     final tv = await shouldUseTvShareReceiver();
-    if (!mounted || tv == _tvMode) return;
-    setState(() => _tvMode = tv);
+    if (!mounted) return;
+    if (_tvResolved && tv == _tvMode) return;
+    final wasResolved = _tvResolved;
+    setState(() {
+      _tvMode = tv;
+      _tvResolved = true;
+    });
+    if (!wasResolved) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final current = FocusManager.instance.primaryFocus;
+        if (current == null || current is FocusScopeNode) {
+          (tv ? _tvShareFocus : _primaryActionFocus).requestFocus();
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
     _urlController.dispose();
+    _primaryActionFocus.dispose();
+    _tvShareFocus.dispose();
     super.dispose();
   }
 
@@ -229,7 +280,8 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
-                autofocus: !_tvMode,
+                focusNode: _primaryActionFocus,
+                autofocus: _tvResolved && !_tvMode,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(48, 48),
                   shape: const StadiumBorder(),
@@ -260,7 +312,8 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                autofocus: _tvMode,
+                focusNode: _tvShareFocus,
+                autofocus: _tvResolved && _tvMode,
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(48, 48),
                   shape: const StadiumBorder(),

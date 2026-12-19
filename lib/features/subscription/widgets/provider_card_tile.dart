@@ -1,6 +1,7 @@
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import '../../../design_system/components/focus_highlight_box.dart';
 import '../../../design_system/theme/app_colors.dart';
 import '../../../design_system/theme/app_palette.dart';
 import '../../../design_system/typography/app_typography.dart';
@@ -32,52 +33,61 @@ class ProviderCardTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Material(
-        color: scheme.onSurface.withOpacity(0.03),
-        shape: RoundedRectangleBorder(
+      child: ExcludeFocus(
+        excluding: onCopy == null,
+        child: FocusHighlightBox(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: scheme.outlineVariant.withOpacity(0.5)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onCopy,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.card_giftcard_outlined,
-                    color: AppColors.accentWarm,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          card.title,
-                          style: AppTypography.labelMedium
-                              .copyWith(color: palette.textPrimary),
+          child: Material(
+            color: scheme.onSurface.withOpacity(0.03),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: scheme.outlineVariant.withOpacity(0.5)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              focusColor: AppColors.transparent,
+              onTap: onCopy,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.card_giftcard_outlined,
+                        color: AppColors.accentWarm,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              card.title,
+                              style: AppTypography.labelMedium
+                                  .copyWith(color: palette.textPrimary),
+                            ),
+                            if (card.subtitle != null)
+                              Text(
+                                card.subtitle!,
+                                style: AppTypography.caption
+                                    .copyWith(color: palette.textSecondary),
+                              ),
+                          ],
                         ),
-                        if (card.subtitle != null)
-                          Text(
-                            card.subtitle!,
-                            style: AppTypography.caption
-                                .copyWith(color: palette.textSecondary),
+                      ),
+                      if (onCopy != null)
+                        ExcludeFocus(
+                          child: IconButton(
+                            icon: const Icon(Icons.copy_rounded, size: 20),
+                            tooltip: l10n.subTooltipCopy,
+                            onPressed: onCopy,
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
-                  if (onCopy != null)
-                    IconButton(
-                      icon: const Icon(Icons.copy_rounded, size: 20),
-                      tooltip: l10n.subTooltipCopy,
-                      onPressed: onCopy,
-                    ),
-                ],
+                ),
               ),
             ),
           ),

@@ -2,6 +2,8 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../design_system/components/focus_highlight_box.dart';
+import '../../../../design_system/theme/app_colors.dart';
 import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../../models/cabinet_metric.dart';
@@ -148,12 +150,16 @@ class DashboardMetricRow extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       onTap: () => onCopy!(copy),
-      child: InkWell(
+      child: FocusHighlightBox(
         borderRadius: BorderRadius.circular(12),
-        onTap: () => onCopy!(copy),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Align(alignment: Alignment.centerLeft, child: row),
+        child: InkWell(
+          focusColor: AppColors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => onCopy!(copy),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Align(alignment: Alignment.centerLeft, child: row),
+          ),
         ),
       ),
     );
