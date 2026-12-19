@@ -33,5 +33,15 @@ void main() {
 
       expect(await service.loadLanguage(), AppLanguageMode.system);
     });
+
+    test('режим сотовой сети по умолчанию — только скрытный TCP', () async {
+      final storage = TestStorage();
+      final service = SettingsService(storage: storage);
+
+      expect(await service.loadCellularStealthOnly(), isTrue);
+
+      await service.saveCellularStealthOnly(false);
+      expect(await service.loadCellularStealthOnly(), isFalse);
+    });
   });
 }

@@ -22,6 +22,7 @@ import 'package:fetu/features/settings/controllers/app_update_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/app_update_checker.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
+import 'package:fetu/features/settings/services/signed_manifest_source.dart';
 import 'package:fetu/features/settings/widgets/about_app_sheet.dart';
 import 'package:fetu/features/settings/widgets/auto_connect_popover.dart';
 import 'package:fetu/features/settings/widgets/settings_protection_group.dart';
@@ -43,6 +44,11 @@ import 'package:provider/single_child_widget.dart';
 
 import '../../helpers/subscription_fixtures.dart';
 import '../../helpers/test_storage.dart';
+
+/// Старые тесты проверяют запасной путь через GitHub API без подписанного
+/// манифеста: загрузка манифеста всегда возвращает «недоступно».
+SignedManifestSource _legacyOnlyManifestSource() =>
+    SignedManifestSource(fetchBytes: (_, __) async => null);
 
 Widget _ruHost(Widget child, {List<SingleChildWidget> providers = const []}) {
   final material = MaterialApp(
@@ -85,6 +91,7 @@ void main() {
         () async {
       final checker = AppUpdateChecker(
         currentVersionProvider: () => '1.0.5',
+        signedManifestSource: _legacyOnlyManifestSource(),
         fetchJson: (_) async => {
           'tag_name': 'v1.2.0',
           'html_url': 'http://evil.example/payload',
@@ -104,6 +111,7 @@ void main() {
         () async {
       final checker = AppUpdateChecker(
         currentVersionProvider: () => '1.0.5',
+        signedManifestSource: _legacyOnlyManifestSource(),
         fetchJson: (_) async => {
           'tag_name': 'v1.2.0',
           'html_url': 'https://github.com/another/project/releases/tag/v1.2.0',
@@ -142,6 +150,7 @@ void main() {
       final availCtrl = AppUpdateController(
         checker: AppUpdateChecker(
           currentVersionProvider: () => '1.0.5',
+          signedManifestSource: _legacyOnlyManifestSource(),
           fetchJson: (_) async => {
             'tag_name': 'v1.3.0',
             'html_url': 'https://github.com/example/releases/tag/v1.3.0',
@@ -170,6 +179,7 @@ void main() {
       final errCtrl = AppUpdateController(
         checker: AppUpdateChecker(
           currentVersionProvider: () => '1.0.5',
+          signedManifestSource: _legacyOnlyManifestSource(),
           fetchJson: (_) async => throw const HttpException('offline'),
         ),
       );
@@ -397,8 +407,12 @@ void main() {
       expect(split.bypassLocalNetwork, !initialLan);
 
       // Авто-функции не показываются тумблерами — Fetu делает их сам.
+      // Исключение: выбор «только TCP в сотовой сети» — настройка владельца.
       expect(find.text(l10n.networkRoamingSmartTitle), findsNothing);
-      expect(find.text(l10n.networkRoamingCellularStealthTitle), findsNothing);
+      expect(
+        find.text(l10n.networkRoamingCellularStealthTitle),
+        findsOneWidget,
+      );
       expect(find.text(l10n.networkRoamingCaptiveAutoPauseTitle), findsNothing);
       expect(find.text(l10n.networkRoamingMtuTitle), findsNothing);
       expect(find.text(l10n.networkRoamingAutoNote), findsOneWidget);

@@ -51,4 +51,17 @@ abstract final class FailoverConstants {
 
   /// Сколько точек владельца подписки опрашивать в слое 3.
   static const int maxProviderProbePoints = 3;
+
+  /// Общий предел времени кнопки «Починить»: проверка сети, другой канал и
+  /// другой DNS должны уложиться в полминуты, иначе человек не будет ждать.
+  static const Duration connectionFixTotalBudget = Duration(seconds: 30);
+
+  /// Сколько ждать подтверждения подключения после повторной попытки
+  /// «Починить» (нативный подъём TUN + зонд трафика).
+  static const Duration connectionFixSettleTimeout = Duration(seconds: 15);
+
+  /// Сколько даём уже начатому шагу «Починить» на откат после таймаута:
+  /// отмена сообщает действию, что пора вернуть настройки, но не может
+  /// оборвать уже отправленный в ядро `connect`.
+  static const Duration connectionFixAbortGrace = Duration(seconds: 5);
 }

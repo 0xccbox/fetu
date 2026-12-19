@@ -13,6 +13,9 @@ extension ConnectionControllerRetry on ConnectionController {
         !_starting;
   }
 
+  /// Снимок последней попытки подключения (нужен кнопке «Починить»).
+  ConnectionRetryAttempt? get lastConnectAttempt => _lastConnectAttempt;
+
   /// Повторяет последнее подключение с теми же узлом, каналами и параметрами.
   Future<void> retryLastConnection() async {
     final attempt = _lastConnectAttempt;
@@ -25,6 +28,45 @@ extension ConnectionControllerRetry on ConnectionController {
       origin: attempt.origin,
       isSmart: attempt.isSmart,
       smartReason: attempt.smartReason,
+    );
+  }
+
+  /// Можно ли предложить «Починить»: есть ошибка, нет другой операции и
+  /// известен хотя бы один узел для повторной попытки.
+  ///
+  /// Не завязано на [lastConnectAttempt]: после live-переключения или
+  /// восстановленной сессии сервис уже знает текущий узел, хотя снимок первой
+  /// попытки устарел.
+  bool get canStartConnectionFix {
+    final code = _errorCode;
+    return code != null &&
+        code != ConnectionError.killSwitchActive &&
+        !state.isActive &&
+        !state.isTransitioning &&
+        !_starting &&
+        (currentNode != null || _lastConnectAttempt != null);
+  }
+
+  /// Повторяет подключение с явно заданными узлом и каналами.
+  ///
+  /// Нужен «Починить»: текущий узел и каналы берутся из актуальной сессии, а
+  /// не из устаревшего снимка первой попытки. Сорвавшийся канал в порядок
+  /// кандидатов не попадает; релеи, origin и признак умного выбора
+  /// сохраняются из последней попытки.
+  Future<void> retryWithSelection(
+    ServerNode node,
+    List<ServerNode> candidates,
+  ) async {
+    if (!canStartConnectionFix || candidates.isEmpty) return;
+    final attempt = _lastConnectAttempt;
+    clearError();
+    await connectFromSelection(
+      () => node,
+      resolveCandidates: () => candidates,
+      resolveRelays: () => attempt?.relayCandidates ?? const <ServerNode>[],
+      origin: attempt?.origin,
+      isSmart: attempt?.isSmart ?? false,
+      smartReason: attempt?.smartReason,
     );
   }
 

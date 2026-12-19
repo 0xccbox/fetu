@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -18,6 +19,7 @@ import android.util.Log
 import android.view.MotionEvent
 import android.view.WindowManager
 import java.security.KeyStore
+import java.security.MessageDigest
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -40,6 +42,7 @@ open class MainActivity : FlutterActivity() {
 
     private var pendingConnect: ConnectRequest? = null
     private var pendingConnectResult: MethodChannel.Result? = null
+    private var pendingFileResult: MethodChannel.Result? = null
 
     /** Момент выдачи отложенных ответов (`elapsedRealtime`), для авто-очистки. */
     private var pendingPermissionAt = 0L
@@ -128,6 +131,49 @@ open class MainActivity : FlutterActivity() {
         if (enabled) window.addFlags(flag) else window.clearFlags(flag)
     }
 
+    /** Читает выбранный пользователем файл подписки (не больше 512 КиБ). */
+    private fun readPickedSubscriptionFile(uri: android.net.Uri): String? {
+        return try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    if (total > 512 * 1024) return null
+                    out.write(buffer, 0, read)
+                }
+                out.toString(Charsets.UTF_8.name()).removePrefix("\uFEFF")
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** SHA-256 отпечаток сертификата подписи установленного APK. */
+    private fun signingCertificateSha256(): String? {
+        return try {
+            val pm = packageManager
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                    .signingInfo?.apkContentsSigners
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES).signatures
+            }
+            val signature = signatures?.firstOrNull() ?: return null
+            MessageDigest.getInstance("SHA-256")
+                .digest(signature.toByteArray())
+                .joinToString(":") { byte ->
+                    (byte.toInt() and 0xFF).toString(16).padStart(2, '0').uppercase()
+                }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun copySensitiveText(text: String) {
         val clip = ClipData.newPlainText(null, text)
         clip.description.extras = PersistableBundle().apply {
@@ -208,6 +254,26 @@ open class MainActivity : FlutterActivity() {
                 "setSensitiveContent" -> {
                     setSensitiveContent(call.arguments == true)
                     result.success(null)
+                }
+
+                "getSigningCertificateSha256" -> result.success(signingCertificateSha256())
+
+                "pickSubscriptionFile" -> {
+                    if (pendingFileResult != null) {
+                        result.error("BUSY", "File picker is already open", null)
+                    } else {
+                        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }
+                        pendingFileResult = result
+                        try {
+                            startActivityForResult(picker, REQUEST_PICK_SUBSCRIPTION)
+                        } catch (_: Exception) {
+                            pendingFileResult = null
+                            result.error("PICK_FAILED", "Cannot open file picker", null)
+                        }
+                    }
                 }
 
                 "resetSecureStorage" -> answerOffUiThread(result) {
@@ -565,6 +631,28 @@ open class MainActivity : FlutterActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQUEST_PICK_SUBSCRIPTION) {
+            val pending = pendingFileResult
+            if (pending == null) return
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                pendingFileResult = null
+                pending.success(null)
+                return
+            }
+            Thread {
+                val text = readPickedSubscriptionFile(uri)
+                runOnUiThread {
+                    // onDestroy мог уже завершить запрос ошибкой ACTIVITY_DESTROYED;
+                    // отвечаем только если это всё ещё тот же ожидающий запрос.
+                    if (pendingFileResult === pending) {
+                        pendingFileResult = null
+                        pending.success(text)
+                    }
+                }
+            }.start()
+            return
+        }
         if (requestCode == REQUEST_VPN_PERMISSION) {
             val granted = resultCode == Activity.RESULT_OK
             promptQueue.onVpnPromptChanged(false)
@@ -690,7 +778,12 @@ open class MainActivity : FlutterActivity() {
         killSwitchIds.forEach { id ->
             runCatching { FetuVpnService.killSwitchRequests.cancel(id) }
         }
-        listOf(pendingPermissionResult, pendingConnectResult, pendingReloadResult)
+        listOf(
+            pendingPermissionResult,
+            pendingConnectResult,
+            pendingReloadResult,
+            pendingFileResult,
+        )
             .filterNotNull()
             .forEach { pending ->
                 runCatching {
@@ -701,6 +794,7 @@ open class MainActivity : FlutterActivity() {
         pendingConnectResult = null
         pendingConnect = null
         pendingReloadResult = null
+        pendingFileResult = null
         promptQueue.clear()
     }
 
@@ -741,6 +835,7 @@ open class MainActivity : FlutterActivity() {
         const val CHANNEL = "com.fetu.app/method_channel"
         const val BACKGROUND_METRICS_MS = 5_000L
         const val REQUEST_VPN_PERMISSION = 4101
+        const val REQUEST_PICK_SUBSCRIPTION = 4102
         const val SECURE_STORAGE_PREFS = "FlutterSecureStorage"
         const val SECURE_STORAGE_KEY_PREFS = "FlutterSecureKeyStorage"
         const val SECURE_STORAGE_MASTER_KEY_ALIAS = "_androidx_security_master_key_"

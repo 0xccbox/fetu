@@ -23,6 +23,10 @@ jobs:
   build_android:
     name: Build Signed Android APK and AAB
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     outputs:
       version_tag: ${{ steps.meta.outputs.tag }}
       signing_fingerprint: ${{ steps.verify_apk.outputs.signing_fingerprint }}
@@ -142,6 +146,18 @@ jobs:
           pwsh -NoProfile -File .github/scripts/verify_android_release.ps1 \
             -Artifact "build/play-assets/Fetu-${RELEASE_TAG}-google-play-arm64.aab"
 
+      - name: Scan Android artifacts for personal traces
+        env:
+          TRACE_PATTERNS: ${{ secrets.TRACE_PATTERNS }}
+        run: dart run tools/scan_artifact_traces.dart release-assets build/play-assets
+
+      - name: Attest Android build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/Fetu-${{ steps.meta.outputs.tag }}-android-arm64.apk
+            build/play-assets/Fetu-${{ steps.meta.outputs.tag }}-google-play-arm64.aab
+
       - name: Upload Android debug symbols to the workflow run
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -166,6 +182,10 @@ jobs:
   build_windows:
     name: Build Windows x64 Bundle
     runs-on: windows-2022
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     outputs:
       signing_status: ${{ steps.windows_bundle.outputs.signing_status }}
     env:
@@ -309,6 +329,19 @@ jobs:
           $signingStatus = if ($requireSigning) { 'signed' } else { 'unsigned' }
           "signing_status=$signingStatus" >> $env:GITHUB_OUTPUT
 
+      - name: Scan Windows artifacts for personal traces
+        shell: pwsh
+        env:
+          TRACE_PATTERNS: ${{ secrets.TRACE_PATTERNS }}
+        run: dart run tools/scan_artifact_traces.dart release-assets
+
+      - name: Attest Windows build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/Fetu-${{ steps.meta.outputs.tag }}-windows-x64-setup.exe
+            release-assets/Fetu-${{ steps.meta.outputs.tag }}-windows-x64.zip
+
       - name: Upload Windows debug symbols to the workflow run
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -326,6 +359,10 @@ jobs:
   build_linux:
     name: Build Linux x64 Packages
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -424,6 +461,26 @@ jobs:
             sha256sum "$f" > "$f.sha256"
           done
 
+      - name: Scan Linux artifacts for personal traces
+        env:
+          TRACE_PATTERNS: ${{ secrets.TRACE_PATTERNS }}
+        run: |
+          dart run tools/scan_artifact_traces.dart \
+            release-assets \
+            build/linux/x64/release/bundle \
+            build/linux-service \
+            build/linux-core
+
+      - name: Attest Linux build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/Fetu-${{ steps.meta.outputs.tag }}-linux-x64.deb
+            release-assets/Fetu-${{ steps.meta.outputs.tag }}-linux-x64.rpm
+            release-assets/fetu-${{ steps.meta.outputs.version }}-1-x86_64.pkg.tar.zst
+            release-assets/Fetu-${{ steps.meta.outputs.tag }}-linux-x64.run
+            release-assets/Fetu-${{ steps.meta.outputs.tag }}-linux-x64.tar.gz
+
       - name: Upload Linux debug symbols to the workflow run
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -448,6 +505,10 @@ jobs:
   build_macos:
     name: Build macOS arm64 Bundle
     runs-on: macos-15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -514,6 +575,21 @@ jobs:
           TXT
           ditto -c -k --sequesterRsrc --keepParent "$staging" "release-assets/${staging}.zip"
           (cd release-assets && shasum -a 256 "${staging}.zip" > "${staging}.zip.sha256")
+
+      - name: Scan macOS artifacts for personal traces
+        env:
+          TRACE_PATTERNS: ${{ secrets.TRACE_PATTERNS }}
+        run: |
+          dart run tools/scan_artifact_traces.dart \
+            release-assets \
+            build/macos/Build/Products/Release/fetu.app \
+            build/macos-service \
+            build/macos-core
+
+      - name: Attest macOS build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-assets/Fetu-${{ steps.meta.outputs.tag }}-macos-arm64.zip
 
       - name: Upload macOS debug symbols to the workflow run
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -666,12 +742,139 @@ jobs:
           </details>
           EOF
 
+      - name: Setup Flutter for update manifest signing
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies for update manifest signing
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate update manifest and checksums
+        shell: bash
+        env:
+          TAG: ${{ needs.build_android.outputs.version_tag }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          tag = os.environ["TAG"].strip()
+          if not re.fullmatch(r"v[0-9A-Za-z._-]+", tag):
+              raise SystemExit(f"Unexpected tag: {tag!r}")
+          version = tag[1:]
+          assets_spec = [
+              ("android", "arm64", f"Fetu-{tag}-android-arm64.apk"),
+              ("windows", "x64", f"Fetu-{tag}-windows-x64-setup.exe"),
+              ("windows", "x64", f"Fetu-{tag}-windows-x64.zip"),
+              ("linux", "x64", f"Fetu-{tag}-linux-x64.deb"),
+              ("linux", "x64", f"Fetu-{tag}-linux-x64.rpm"),
+              ("linux", "x64", f"fetu-{version}-1-x86_64.pkg.tar.zst"),
+              ("linux", "x64", f"Fetu-{tag}-linux-x64.run"),
+              ("linux", "x64", f"Fetu-{tag}-linux-x64.tar.gz"),
+              ("macos", "arm64", f"Fetu-{tag}-macos-arm64.zip"),
+          ]
+          base = (
+              "https://github.com/"
+              f"{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}"
+          )
+          assets = []
+          checksums = []
+          for platform, arch, name in assets_spec:
+              path = Path("release-assets") / name
+              if not path.is_file():
+                  raise SystemExit(f"Missing release asset: {path}")
+              data = path.read_bytes()
+              if not data:
+                  raise SystemExit(f"Empty release asset: {path}")
+              digest = hashlib.sha256(data).hexdigest()
+              assets.append(
+                  {
+                      "platform": platform,
+                      "arch": arch,
+                      "file": name,
+                      "sha256": digest,
+                      "size": len(data),
+                      "urls": [f"{base}/{name}"],
+                  }
+              )
+              checksums.append(f"{digest}  {name}")
+          manifest = {
+              "schema": 1,
+              "version": version,
+              "released_at": datetime.now(timezone.utc).strftime(
+                  "%Y-%m-%dT%H:%M:%SZ"
+              ),
+              "notes_url": (
+                  "https://github.com/"
+                  f"{os.environ['GITHUB_REPOSITORY']}/releases/tag/{tag}"
+              ),
+              "assets": assets,
+          }
+          Path("release-assets/update-manifest.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+              newline="\n",
+          )
+          Path("release-assets/SHA256SUMS").write_text(
+              "\n".join(checksums) + "\n",
+              encoding="utf-8",
+              newline="\n",
+          )
+          print(f"Wrote update manifest for {version} ({len(assets)} assets)")
+          PY
+
+      - name: Sign update manifest and checksum list
+        shell: bash
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "${UPDATE_SIGNING_KEY:-}" ]; then
+            echo "::error::UPDATE_SIGNING_KEY is not configured. Generate a separate Ed25519 key with tools/generate_update_key.dart (do NOT use the Android release keystore), add its 32-byte seed to this secret and its public key to UpdateTrustConstants.publicKeysBase64."
+            exit 1
+          fi
+          dart run tools/sign_update_manifest.dart release-assets/update-manifest.json release-assets/update-manifest.sig
+          (cd release-assets && sha256sum update-manifest.json update-manifest.sig >> SHA256SUMS)
+          dart run tools/sign_update_manifest.dart release-assets/SHA256SUMS release-assets/SHA256SUMS.sig
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           body_path: release-notes.md
           generate_release_notes: true
           files: release-assets/*
+
+      - name: Publish update feed to update-feed branch
+        shell: bash
+        env:
+          GITHUB_TOKEN_FOR_FEED: ${{ github.token }}
+          TAG: ${{ needs.build_android.outputs.version_tag }}
+        run: |
+          set -euo pipefail
+          feed_dir="$(mktemp -d)"
+          cp release-assets/update-manifest.json release-assets/update-manifest.sig "$feed_dir/"
+          cd "$feed_dir"
+          git init -q -b update-feed
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update-manifest.json update-manifest.sig
+          git commit -q -m "chore(update-feed): ${TAG}"
+          git push --force "https://x-access-token:${GITHUB_TOKEN_FOR_FEED}@github.com/${GITHUB_REPOSITORY}.git" HEAD:update-feed
+
+      - name: Purge jsDelivr cache for update feed
+        shell: bash
+        run: |
+          for file in update-manifest.json update-manifest.sig; do
+            if ! curl -fsS "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@update-feed/${file}" > /dev/null; then
+              echo "::warning::jsDelivr cache purge failed for ${file}; branch cache may remain up to ~12h."
+            fi
+          done
 
       - name: Publish AUR package fetu-bin
         shell: bash

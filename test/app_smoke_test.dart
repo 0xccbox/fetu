@@ -108,7 +108,12 @@ void main() {
     await connection.connectFromSelection(node.toServerNode);
     await tester.pumpAndSettle();
     expect(calls, ['connect']);
-    expect(find.text('В этой сборке отсутствует сетевое ядро'), findsOneWidget);
+    expect(
+      find.text(
+        'Эта сборка Fetu не умеет включать VPN. Установите Fetu из официального источника.',
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     connection.dispose();
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);

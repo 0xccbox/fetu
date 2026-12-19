@@ -117,6 +117,13 @@ class ConnectionStatusView {
   /// Задержка, мс.
   final int? ping;
 
+  /// Ошибка с учётом состояния: в `error` без кода это «не удалось подключиться».
+  ConnectionError? get effectiveError =>
+      error ??
+      (state == vpn.ConnectionState.error
+          ? ConnectionError.connectFailed
+          : null);
+
   /// Туннель работает (включая момент переключения сервера).
   bool get active => state.isActive;
 
@@ -152,10 +159,7 @@ class ConnectionStatusView {
 
   /// Пояснение: подсказка, ошибка или живая телеметрия; null — не нужно.
   String? subtitle(AppLocalizations l10n, {bool withSpeed = true}) {
-    final err = error ??
-        (state == vpn.ConnectionState.error
-            ? ConnectionError.connectFailed
-            : null);
+    final err = effectiveError;
     if (!state.isTransitioning && !state.isActive && !preparing) {
       return err != null
           ? UxTerminologyTranslator.connectionErrorLabel(l10n, err)

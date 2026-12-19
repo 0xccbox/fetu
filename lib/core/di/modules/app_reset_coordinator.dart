@@ -14,6 +14,7 @@ import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
+import 'package:fetu/features/settings/controllers/app_lock_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/services/regional_pack_catalog.dart';
@@ -46,6 +47,7 @@ class AppResetCoordinator extends ChangeNotifier {
     DiagnosticsController? diagnostics,
     DesktopShellChannel? desktopShell,
     CoreEventLog? eventLog,
+    AppLockController? appLock,
     Future<void> Function()? clearAllStorageOverride,
     Future<void> Function()? disableAutostartOverride,
   })  : _settings = settings,
@@ -65,6 +67,7 @@ class AppResetCoordinator extends ChangeNotifier {
         _diagnostics = diagnostics,
         _desktopShell = desktopShell,
         _eventLog = eventLog,
+        _appLock = appLock,
         _clearAllStorageOverride = clearAllStorageOverride,
         _disableAutostartOverride = disableAutostartOverride;
 
@@ -85,6 +88,7 @@ class AppResetCoordinator extends ChangeNotifier {
   final DiagnosticsController? _diagnostics;
   final DesktopShellChannel? _desktopShell;
   final CoreEventLog? _eventLog;
+  final AppLockController? _appLock;
   final Future<void> Function()? _clearAllStorageOverride;
   final Future<void> Function()? _disableAutostartOverride;
 
@@ -151,6 +155,7 @@ class AppResetCoordinator extends ChangeNotifier {
       _theme.resetToDefaults();
       _eventLog?.resetAll();
       await _settings.resetToDefaults();
+      _appLock?.resetAfterStorageClear();
       _diagnostics?.refresh();
       return true;
     } on Object {

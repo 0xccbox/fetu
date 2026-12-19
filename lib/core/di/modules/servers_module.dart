@@ -32,8 +32,12 @@ Future<void> registerServerServices() async {
   final subscriptionController = sl<SubscriptionController>();
 
   // 7.5–7.7. Роуминг сетей и память последнего сервера инициализируются параллельно.
-  final roamingController =
-      NetworkRoamingController(memory: sl<NetworkProfileMemory>());
+  final roamingController = NetworkRoamingController(
+    memory: sl<NetworkProfileMemory>(),
+    cellularStealthOnly: () => sl.isRegistered<SettingsController>()
+        ? sl<SettingsController>().cellularStealthOnly
+        : true,
+  );
   final lastServerMemory = LastServerMemory(storage: sl<KeyValueStorage>());
   await Future.wait<void>([
     () async {

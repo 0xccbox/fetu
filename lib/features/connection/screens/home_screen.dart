@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/app/data_disclosure_dialog.dart';
+import '../../../core/di/modules/connection_fix_coordinator.dart';
 import '../../../core/di/sl.dart';
 import '../../../core/platform/android_shell_channel.dart';
 
 import '../../../design_system/components/app_refresh_indicator.dart';
 import '../../../design_system/layout/app_breakpoints.dart';
+import '../../failover/models/connection_fix_result.dart';
 import '../../servers/controllers/server_list_controller.dart';
 import '../../settings/screens/settings_screen.dart';
 import '../../subscription/controllers/providers_controller.dart';
@@ -147,6 +149,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final hasError = context.select(
       (ConnectionController c) => c.errorCode != null,
     );
+    // В ошибке с кнопкой «Починить» карточка выше обычной на строку действий.
+    final hasFix = context.select(
+          (ConnectionFixCoordinator? coordinator) => coordinator != null,
+        ) &&
+        context.select(
+          (ConnectionController c) =>
+              isFixableConnectionError(c.errorCode) && c.canStartConnectionFix,
+        );
     final onAdd =
         primaryRestoreFailed ? null : () => addSubscriptionFlow(context);
 
@@ -211,6 +221,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   final header = HomeHeaderGeometry.of(
                     context,
                     showsError: hasError,
+                    showsFix: hasFix,
                   );
                   final textScale =
                       MediaQuery.textScalerOf(context).scale(16) / 16;

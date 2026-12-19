@@ -5,6 +5,7 @@ import 'package:fetu/core/di/modules/app_reset_coordinator.dart';
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/desktop_tray_coordinator.dart';
 import 'package:fetu/core/di/modules/diagnostics_module.dart';
+import 'package:fetu/core/di/modules/network_handover.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/modules/servers_module.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
@@ -37,10 +38,14 @@ import 'package:fetu/features/failover/services/physical_connectivity_probe.dart
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
+
 import 'package:fetu/features/servers/services/network_probe_service.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
+import 'package:fetu/features/settings/controllers/app_lock_controller.dart';
 import 'package:fetu/features/settings/controllers/app_update_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/services/app_lock_service.dart';
+import 'package:fetu/features/settings/services/app_update_checker.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/services/regional_pack_catalog.dart';
@@ -95,6 +100,16 @@ Future<void> setupDependencies() async {
     onAutoConnectUntrustedWifiChanged: (enabled) {
       if (sl.isRegistered<NetworkChangeWatcher>()) {
         sl<NetworkChangeWatcher>().setWatchWhenDisconnected(enabled);
+      }
+    },
+    onCellularStealthChanged: (enabled) {
+      if (!sl.isRegistered<NetworkRoamingController>() ||
+          !sl.isRegistered<FailoverOrchestrator>()) {
+        return;
+      }
+      final snapshot = sl<NetworkRoamingController>().currentSnapshot;
+      if (snapshot.kind.isCellular) {
+        unawaited(handleNetworkHandover(snapshot));
       }
     },
     killSwitchSupported: () => sl.isRegistered<VpnConnectionService>()
@@ -283,7 +298,24 @@ Future<void> setupDependencies() async {
           !Platform.isAndroid || dataDisclosures.isAccepted(DataDisclosure.vpn),
     ),
   );
-  sl.registerLazySingleton<AppUpdateController>(AppUpdateController.new);
+  sl.registerLazySingleton<AppUpdateController>(
+    () => AppUpdateController(
+      checker: AppUpdateChecker(storage: sl<KeyValueStorage>()),
+    ),
+  );
+  // 7.9. Блокировка приложения PIN-кодом: хеш — в защищённом хранилище.
+  sl.registerLazySingleton<AppLockService>(
+    () => AppLockService(
+      secureStorage: sl<SerializedSecureStorage>(),
+      settingsStorage: sl<KeyValueStorage>(),
+    ),
+  );
+  final appLockController = AppLockController(service: sl<AppLockService>());
+  await appLockController.initialize();
+  sl.registerSingleton<AppLockController>(
+    appLockController,
+    dispose: (controller) => controller.dispose(),
+  );
 
   // 8. Диагностика (ФАЗА 10).
   registerDiagnosticsServices();
@@ -333,6 +365,9 @@ Future<void> setupDependencies() async {
             : null,
         desktopShell: sl.isRegistered<DesktopShellChannel>()
             ? sl<DesktopShellChannel>()
+            : null,
+        appLock: sl.isRegistered<AppLockController>()
+            ? sl<AppLockController>()
             : null,
         eventLog: CoreEventLog.instance,
       ),

@@ -6,7 +6,8 @@
 /// - списком сохранённых профилей и доверенных сетей.
 ///
 /// Умная смена сети, защита от мобильных блокировок и MTU работают
-/// автоматически — пользовательских тумблеров для них нет.
+/// автоматически. Пользователь может только выбрать, разрешать ли в сотовой
+/// сети UDP-каналы или оставить лишь скрытный TCP.
 library;
 
 import 'dart:async';
@@ -19,11 +20,17 @@ import '../services/network_profile_memory.dart';
 /// Контроллер сетевых профилей для UI.
 class NetworkRoamingController with ChangeNotifier {
   /// Создаёт контроллер.
-  NetworkRoamingController({required NetworkProfileMemory memory})
-      : _memory = memory;
+  NetworkRoamingController({
+    required NetworkProfileMemory memory,
+    bool Function()? cellularStealthOnly,
+  })  : _memory = memory,
+        _cellularStealthOnly = cellularStealthOnly ?? (() => true);
 
   /// Хранилище профилей сетей.
   final NetworkProfileMemory _memory;
+
+  /// Настройка «в сотовой сети только скрытный TCP-канал».
+  final bool Function() _cellularStealthOnly;
 
   NetworkSnapshot _currentSnapshot = NetworkSnapshot.disconnected();
   List<NetworkProfile> _profiles = const <NetworkProfile>[];
@@ -37,8 +44,8 @@ class NetworkRoamingController with ChangeNotifier {
   /// Умная смена сети (Wi-Fi ↔ сотовая) работает всегда.
   bool get isSmartRoamingEnabled => true;
 
-  /// Защита от блокировок UDP в сотовой сети работает всегда.
-  bool get forceCellularStealth => true;
+  /// Запрещать ли в сотовой сети UDP-каналы (защита от их блокировки).
+  bool get forceCellularStealth => _cellularStealthOnly();
 
   /// Все сохранённые профили сетей.
   List<NetworkProfile> get profiles => _profiles;

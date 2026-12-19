@@ -272,6 +272,50 @@ void main() {
     expect(find.text('Понятно'), findsNothing);
   });
 
+  testWidgets(
+      'ошибка показывает «Починить» рядом с «Повторить» на узком экране',
+      (tester) async {
+    var retried = 0;
+    var fixed = 0;
+    await tester.pumpWidget(
+      _host(
+        StatusDashboardCard(
+          view: _view(
+            state: vpn.ConnectionState.error,
+            error: ConnectionError.connectFailed,
+          ),
+          onRetry: () => retried++,
+          onFix: () => fixed++,
+        ),
+        width: 320,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Повторить'), findsOneWidget);
+    expect(find.text('Починить'), findsOneWidget);
+    await tester.tap(find.text('Починить'));
+    expect(fixed, 1);
+    expect(retried, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('без обработчика починки кнопки «Починить» нет', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        StatusDashboardCard(
+          view: _view(
+            state: vpn.ConnectionState.error,
+            error: ConnectionError.connectFailed,
+          ),
+          onRetry: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Починить'), findsNothing);
+  });
+
   testWidgets('этапы подготовки и защиты сменяют заголовок', (tester) async {
     await tester.pumpWidget(
       _host(

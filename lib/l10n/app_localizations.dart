@@ -470,6 +470,408 @@ abstract class AppLocalizations {
   /// **'Повторить'**
   String get homeRetry;
 
+  /// No description provided for @homeFix.
+  ///
+  /// In ru, this message translates to:
+  /// **'Починить'**
+  String get homeFix;
+
+  /// No description provided for @homeFixProgressTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чиним подключение'**
+  String get homeFixProgressTitle;
+
+  /// No description provided for @homeFixProgressHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Попробуем по очереди другой протокол и другой DNS. Можно отменить в любой момент.'**
+  String get homeFixProgressHint;
+
+  /// No description provided for @homeFixCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмена'**
+  String get homeFixCancel;
+
+  /// No description provided for @homeFixCancelling.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменяем…'**
+  String get homeFixCancelling;
+
+  /// No description provided for @homeFixDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово'**
+  String get homeFixDone;
+
+  /// No description provided for @homeFixStepRestriction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверяем, не ограничил ли оператор доступ'**
+  String get homeFixStepRestriction;
+
+  /// No description provided for @homeFixStepDoor.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пробуем другой вход'**
+  String get homeFixStepDoor;
+
+  /// No description provided for @homeFixStepProtocol.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пробуем другой протокол'**
+  String get homeFixStepProtocol;
+
+  /// No description provided for @homeFixStepDns.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пробуем другой DNS'**
+  String get homeFixStepDns;
+
+  /// No description provided for @homeFixStepStatusPending.
+  ///
+  /// In ru, this message translates to:
+  /// **'ожидает'**
+  String get homeFixStepStatusPending;
+
+  /// No description provided for @homeFixStepStatusRunning.
+  ///
+  /// In ru, this message translates to:
+  /// **'идёт'**
+  String get homeFixStepStatusRunning;
+
+  /// No description provided for @homeFixStepStatusSucceeded.
+  ///
+  /// In ru, this message translates to:
+  /// **'готово'**
+  String get homeFixStepStatusSucceeded;
+
+  /// No description provided for @homeFixStepStatusFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'не помогло'**
+  String get homeFixStepStatusFailed;
+
+  /// No description provided for @homeFixStepStatusSkipped.
+  ///
+  /// In ru, this message translates to:
+  /// **'пропущено'**
+  String get homeFixStepStatusSkipped;
+
+  /// No description provided for @homeFixOutcomeFixedDoor.
+  ///
+  /// In ru, this message translates to:
+  /// **'Получилось: сменили вход.'**
+  String get homeFixOutcomeFixedDoor;
+
+  /// No description provided for @homeFixOutcomeFixedProtocol.
+  ///
+  /// In ru, this message translates to:
+  /// **'Получилось: переключились на другой протокол.'**
+  String get homeFixOutcomeFixedProtocol;
+
+  /// No description provided for @homeFixOutcomeFixedDns.
+  ///
+  /// In ru, this message translates to:
+  /// **'Получилось: сменили DNS. Вернуть прежний можно в Настройках → DNS.'**
+  String get homeFixOutcomeFixedDns;
+
+  /// No description provided for @homeFixOutcomeNoInternet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Интернета сейчас нет. Проверьте Wi‑Fi или мобильный интернет и попробуйте снова.'**
+  String get homeFixOutcomeNoInternet;
+
+  /// No description provided for @homeFixOutcomeFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Починить не получилось. Выберите другой сервер или попробуйте Wi‑Fi.'**
+  String get homeFixOutcomeFailed;
+
+  /// No description provided for @homeFixOutcomeCancelled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Починку отменили.'**
+  String get homeFixOutcomeCancelled;
+
+  /// No description provided for @homeFixOutcomeTimedOut.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не успели за полминуты. Попробуйте ещё раз.'**
+  String get homeFixOutcomeTimedOut;
+
+  /// No description provided for @appLockGroupTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита приложения'**
+  String get appLockGroupTitle;
+
+  /// No description provided for @appLockPinTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'PIN-код на вход'**
+  String get appLockPinTitle;
+
+  /// No description provided for @appLockPinSubtitleOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Спрашиваем при запуске и после возврата'**
+  String get appLockPinSubtitleOn;
+
+  /// No description provided for @appLockPinSubtitleOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрывает экран Fetu от случайного взгляда'**
+  String get appLockPinSubtitleOff;
+
+  /// No description provided for @appLockOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вкл'**
+  String get appLockOn;
+
+  /// No description provided for @appLockOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выкл'**
+  String get appLockOff;
+
+  /// No description provided for @appLockHideRecentsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрывать в списке недавних'**
+  String get appLockHideRecentsTitle;
+
+  /// No description provided for @appLockHideRecentsSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блокирует скриншоты и превью окна'**
+  String get appLockHideRecentsSubtitle;
+
+  /// No description provided for @appLockLockNow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заблокировать сейчас'**
+  String get appLockLockNow;
+
+  /// No description provided for @appLockSheetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'PIN-код'**
+  String get appLockSheetTitle;
+
+  /// No description provided for @appLockSheetIntro.
+  ///
+  /// In ru, this message translates to:
+  /// **'PIN закрывает только экран приложения. VPN, плитка, виджет и уведомления продолжают работать.'**
+  String get appLockSheetIntro;
+
+  /// No description provided for @appLockSheetHonest.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это защита от случайного взгляда, а не от взлома или исследования телефона.'**
+  String get appLockSheetHonest;
+
+  /// No description provided for @appLockSetPin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Задать PIN'**
+  String get appLockSetPin;
+
+  /// No description provided for @appLockChangePin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить PIN'**
+  String get appLockChangePin;
+
+  /// No description provided for @appLockDisablePin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключить PIN'**
+  String get appLockDisablePin;
+
+  /// No description provided for @appLockAskCurrent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите текущий PIN'**
+  String get appLockAskCurrent;
+
+  /// No description provided for @appLockAskNew.
+  ///
+  /// In ru, this message translates to:
+  /// **'Придумайте PIN'**
+  String get appLockAskNew;
+
+  /// No description provided for @appLockAskNewHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'4–8 цифр'**
+  String get appLockAskNewHint;
+
+  /// No description provided for @appLockAskConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторите PIN'**
+  String get appLockAskConfirm;
+
+  /// No description provided for @appLockMismatch.
+  ///
+  /// In ru, this message translates to:
+  /// **'PIN-коды не совпадают'**
+  String get appLockMismatch;
+
+  /// No description provided for @appLockInvalidPin.
+  ///
+  /// In ru, this message translates to:
+  /// **'PIN — это 4–8 цифр'**
+  String get appLockInvalidPin;
+
+  /// No description provided for @appLockWrongPin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Неверный PIN'**
+  String get appLockWrongPin;
+
+  /// No description provided for @appLockBlocked.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слишком много попыток. Попробуйте через {seconds} с.'**
+  String appLockBlocked(int seconds);
+
+  /// No description provided for @appLockContinue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Далее'**
+  String get appLockContinue;
+
+  /// No description provided for @appLockSave.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить'**
+  String get appLockSave;
+
+  /// No description provided for @appLockCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмена'**
+  String get appLockCancel;
+
+  /// No description provided for @appLockClose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть'**
+  String get appLockClose;
+
+  /// No description provided for @appLockReturnTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Спрашивать PIN после возврата'**
+  String get appLockReturnTitle;
+
+  /// No description provided for @appLockReturnImmediate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сразу'**
+  String get appLockReturnImmediate;
+
+  /// No description provided for @appLockReturn1m.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через 1 минуту'**
+  String get appLockReturn1m;
+
+  /// No description provided for @appLockReturn5m.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через 5 минут'**
+  String get appLockReturn5m;
+
+  /// No description provided for @appLockReturn15m.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через 15 минут'**
+  String get appLockReturn15m;
+
+  /// No description provided for @appLockForgotSettingsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Забыли PIN? Восстановить его нельзя — только полный сброс в Настройках → Система.'**
+  String get appLockForgotSettingsHint;
+
+  /// No description provided for @appLockTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Fetu закрыта PIN-кодом'**
+  String get appLockTitle;
+
+  /// No description provided for @appLockEnterPin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите PIN'**
+  String get appLockEnterPin;
+
+  /// No description provided for @appLockUnlock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть'**
+  String get appLockUnlock;
+
+  /// No description provided for @appLockPinDigits.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введено {count} из {max} цифр'**
+  String appLockPinDigits(int count, int max);
+
+  /// No description provided for @appLockBackspace.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стереть цифру'**
+  String get appLockBackspace;
+
+  /// No description provided for @appLockForgotPin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Забыли PIN?'**
+  String get appLockForgotPin;
+
+  /// No description provided for @appLockForgotTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить приложение?'**
+  String get appLockForgotTitle;
+
+  /// No description provided for @appLockForgotBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'PIN восстановить нельзя. Полный сброс удалит подписки, настройки и сессию VPN — всё придётся настроить заново.'**
+  String get appLockForgotBody;
+
+  /// No description provided for @appLockForgotConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить всё'**
+  String get appLockForgotConfirm;
+
+  /// No description provided for @appLockForgotCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не сбрасывать'**
+  String get appLockForgotCancel;
+
+  /// No description provided for @appLockResetFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сброс не удался. Попробуйте ещё раз.'**
+  String get appLockResetFailed;
+
+  /// No description provided for @appLockStorageError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить PIN. Попробуйте ещё раз.'**
+  String get appLockStorageError;
+
   /// No description provided for @homeUseForSession.
   ///
   /// In ru, this message translates to:
@@ -794,6 +1196,102 @@ abstract class AppLocalizations {
   /// **'Проверка сети, статус и отчёт'**
   String get settingsDiagnosticsSubtitle;
 
+  /// No description provided for @settingsFactsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что видит Fetu'**
+  String get settingsFactsTitle;
+
+  /// No description provided for @settingsFactsSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Факты о приватности и приложении'**
+  String get settingsFactsSubtitle;
+
+  /// No description provided for @settingsFactsTelemetryTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Телеметрия'**
+  String get settingsFactsTelemetryTitle;
+
+  /// No description provided for @settingsFactsTelemetryValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет. Fetu не отправляет статистику и не использует рекламные или аналитические SDK.'**
+  String get settingsFactsTelemetryValue;
+
+  /// No description provided for @settingsFactsServersTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Встроенные серверы'**
+  String get settingsFactsServersTitle;
+
+  /// No description provided for @settingsFactsServersValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет. Адреса серверов приходят только из вашей подписки.'**
+  String get settingsFactsServersValue;
+
+  /// No description provided for @settingsFactsStoredTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что хранится на устройстве'**
+  String get settingsFactsStoredTitle;
+
+  /// No description provided for @settingsFactsStoredValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки и правила — локально. Подписка, ключи и случайный ID установки — в защищённом хранилище. PIN — только солёный хеш.'**
+  String get settingsFactsStoredValue;
+
+  /// No description provided for @settingsFactsVersionTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Версия'**
+  String get settingsFactsVersionTitle;
+
+  /// No description provided for @settingsFactsSignatureTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отпечаток подписи APK'**
+  String get settingsFactsSignatureTitle;
+
+  /// No description provided for @settingsFactsSignatureValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'SHA-256: {value}'**
+  String settingsFactsSignatureValue(String value);
+
+  /// No description provided for @settingsFactsSignatureHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сверьте с отпечатком, опубликованным в релизе.'**
+  String get settingsFactsSignatureHint;
+
+  /// No description provided for @settingsFactsSignatureLoading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Получаем отпечаток…'**
+  String get settingsFactsSignatureLoading;
+
+  /// No description provided for @settingsFactsSignatureUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отпечаток недоступен.'**
+  String get settingsFactsSignatureUnavailable;
+
+  /// No description provided for @settingsFactsNetworkNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверка обновлений обращается к GitHub и jsDelivr только по нажатию; подписка и правила загружаются с серверов вашего провайдера.'**
+  String get settingsFactsNetworkNote;
+
+  /// No description provided for @settingsFactsClose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть'**
+  String get settingsFactsClose;
+
   /// No description provided for @settingsActionOpen.
   ///
   /// In ru, this message translates to:
@@ -989,25 +1487,25 @@ abstract class AppLocalizations {
   /// No description provided for @connectionErrorNodeMissing.
   ///
   /// In ru, this message translates to:
-  /// **'Не выбран сервер для подключения'**
+  /// **'Сервер не выбран. Выберите сервер в списке.'**
   String get connectionErrorNodeMissing;
 
   /// No description provided for @connectionErrorConnectFailed.
   ///
   /// In ru, this message translates to:
-  /// **'Не удалось подключиться'**
+  /// **'Не удалось подключиться. Проверьте интернет или выберите другой сервер.'**
   String get connectionErrorConnectFailed;
 
   /// No description provided for @connectionErrorSwitchFailed.
   ///
   /// In ru, this message translates to:
-  /// **'Не удалось переключить сервер или канал. Туннель остался прежним.'**
+  /// **'Не удалось переключить сервер или канал. Туннель остался прежним — попробуйте другой сервер.'**
   String get connectionErrorSwitchFailed;
 
   /// No description provided for @connectionErrorCoreUnavailable.
   ///
   /// In ru, this message translates to:
-  /// **'В этой сборке отсутствует сетевое ядро'**
+  /// **'Эта сборка Fetu не умеет включать VPN. Установите Fetu из официального источника.'**
   String get connectionErrorCoreUnavailable;
 
   /// No description provided for @connectionErrorCoreIntegrityFailed.
@@ -1031,7 +1529,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionErrorRulesUnsupported.
   ///
   /// In ru, this message translates to:
-  /// **'Выбранное вручную ядро не поддерживает текущие правила маршрутизации. Выберите другое ядро в Настройках или упростите правила'**
+  /// **'Эта сборка Fetu не поддерживает текущие правила маршрутизации. Упростите правила или выберите другую сборку в Настройках.'**
   String get connectionErrorRulesUnsupported;
 
   /// No description provided for @homeDisconnect.
@@ -1163,7 +1661,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionErrorDisconnectFailed.
   ///
   /// In ru, this message translates to:
-  /// **'Не удалось отключиться'**
+  /// **'Не удалось отключиться. Попробуйте ещё раз.'**
   String get connectionErrorDisconnectFailed;
 
   /// No description provided for @metricTime.
@@ -1735,6 +2233,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Сканировать QR-код'**
   String get subScanQrButton;
+
+  /// No description provided for @subFileButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть файл'**
+  String get subFileButton;
+
+  /// No description provided for @subFileInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'В файле нет ссылки на подписку.'**
+  String get subFileInvalid;
 
   /// No description provided for @subTvShareButton.
   ///
@@ -2786,6 +3296,18 @@ abstract class AppLocalizations {
   /// **'Выключено: весь трафик идёт через VPN'**
   String get routingRegionalDirectOff;
 
+  /// No description provided for @routingRegionalDirectAppsCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложений идут напрямую: {count}'**
+  String routingRegionalDirectAppsCount(int count);
+
+  /// No description provided for @routingRegionalDirectVpnVisible.
+  ///
+  /// In ru, this message translates to:
+  /// **'Часть приложений всё равно может видеть, что VPN включён.'**
+  String get routingRegionalDirectVpnVisible;
+
   /// No description provided for @routingPackFilesTitle.
   ///
   /// In ru, this message translates to:
@@ -3545,7 +4067,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionErrorKillSwitchActive.
   ///
   /// In ru, this message translates to:
-  /// **'Интернет остановлен для защиты: VPN оборвался, чтобы ваш IP не утёк'**
+  /// **'Интернет остановлен для защиты: VPN оборвался, чтобы ваш IP не утёк. Переподключитесь или выключите блокировку в настройках.'**
   String get connectionErrorKillSwitchActive;
 
   /// No description provided for @connectionErrorKillSwitchUnavailable.

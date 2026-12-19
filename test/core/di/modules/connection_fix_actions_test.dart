@@ -1,0 +1,212 @@
+import 'package:fetu/core/di/modules/connection_fix_actions.dart';
+import 'package:fetu/features/connection/controllers/connection_controller.dart';
+import 'package:fetu/features/connection/models/connection_error.dart';
+import 'package:fetu/features/connection/models/connection_state.dart';
+import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/failover/models/network_restriction.dart';
+import 'package:fetu/features/failover/services/connection_fixer.dart';
+import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/models/dns_settings.dart';
+import 'package:fetu/features/settings/services/dns_catalog.dart';
+import 'package:fetu/features/settings/services/settings_service.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/test_storage.dart';
+import '../../../mocks/mock_vpn_method_channel.dart';
+
+const _nodeA = ServerNode(
+  id: 'node-1',
+  name: 'One',
+  countryCode: 'DE',
+  address: '127.0.0.1',
+  protocol: ProtocolType.shadowsocks,
+  config: {
+    'server_port': 8388,
+    'password': 'node-a-password',
+    'method': 'chacha20-ietf-poly1305',
+  },
+);
+
+const _nodeB = ServerNode(
+  id: 'node-1',
+  name: 'One',
+  countryCode: 'DE',
+  address: '127.0.0.1',
+  protocol: ProtocolType.anytls,
+  config: {'port': 443, 'password': 'node-b-password'},
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late MockVpnMethodChannel channel;
+  late VpnConnectionService service;
+  late ConnectionController connection;
+  late SettingsController settings;
+  late ConnectionFixActions actions;
+
+  setUp(() {
+    channel = MockVpnMethodChannel();
+    service = VpnConnectionService(mode: VpnServiceMode.real, channel: channel);
+    connection = ConnectionController(service);
+    settings = SettingsController(
+      service: SettingsService(storage: TestStorage()),
+    );
+    actions = ConnectionFixActions(
+      connection: connection,
+      service: service,
+      settings: settings,
+      assessRestriction: () async => NetworkRestriction.none,
+    );
+  });
+
+  tearDown(() {
+    settings.dispose();
+    connection.dispose();
+    channel.dispose();
+  });
+
+  Future<void> connectLive() async {
+    await connection.connect(_nodeA, fallbackNodes: const [_nodeA, _nodeB]);
+    await pumpEventQueue();
+    expect(service.currentState, ConnectionState.connected);
+  }
+
+  Future<void> failInitialConnect() async {
+    channel.failNextConnect();
+    await expectLater(
+      connection.connect(_nodeA, fallbackNodes: const [_nodeA, _nodeB]),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(connection.state, ConnectionState.error);
+    expect(connection.lastConnectAttempt, isNotNull);
+  }
+
+  ConnectionFixCancellation freshToken() => ConnectionFixCancellation();
+
+  group('ConnectionFixActions', () {
+    test('на живом VPN меняет протокол через reloadConfig без disconnect',
+        () async {
+      await connectLive();
+
+      final fixed = await actions.switchToNextProtocol(freshToken());
+
+      expect(fixed, isTrue);
+      expect(channel.disconnectCalls, 0);
+      expect(channel.reloadCalls, 1);
+      expect(service.currentNode?.effectiveChannelKey, 'anytls');
+      expect(connection.state, ConnectionState.connected);
+    });
+
+    test('при ошибке пробует следующий канал и не возвращается на сорвавшийся',
+        () async {
+      await failInitialConnect();
+
+      final fixed = await actions.switchToNextProtocol(freshToken());
+
+      expect(fixed, isTrue);
+      expect(service.currentNode?.effectiveChannelKey, 'anytls');
+      expect(connection.state, ConnectionState.connected);
+      expect(channel.disconnectCalls, 0);
+    });
+
+    test('после live-переключения берёт текущий узел, а не старую попытку',
+        () async {
+      await connectLive();
+      final switched = await connection.switchProtocol(
+        ProtocolType.anytls,
+        channelKey: 'anytls',
+        candidates: const [_nodeA, _nodeB],
+      );
+      expect(switched, isTrue);
+      expect(service.currentNode?.effectiveChannelKey, 'anytls');
+
+      // Имитируем исчерпание каналов уже на другом узле сессии.
+      channel.simulateError('channels_exhausted');
+      await pumpEventQueue();
+      expect(connection.state, ConnectionState.error);
+      expect(connection.errorCode, ConnectionError.channelsExhausted);
+      await service.abortDeadTunnel();
+      await pumpEventQueue();
+      expect(connection.state, ConnectionState.error);
+      expect(service.currentNode?.effectiveChannelKey, 'anytls');
+      // Снимок первой попытки всё ещё указывает на shadowsocks.
+      expect(
+        connection.lastConnectAttempt?.node.effectiveChannelKey,
+        'shadowsocks',
+      );
+
+      final fixed = await actions.switchToNextProtocol(freshToken());
+
+      expect(fixed, isTrue);
+      expect(service.currentNode?.effectiveChannelKey, 'shadowsocks');
+    });
+
+    test('альтернативный DNS — только зашифрованный, с повтором подключения',
+        () async {
+      await failInitialConnect();
+
+      final fixed = await actions.switchToAlternativeDns(freshToken());
+
+      expect(fixed, isTrue);
+      expect(settings.dnsSettings.presetId, 'quad9_recommended');
+      expect(
+        settings.dnsSettings.preferenceMode,
+        DnsPreferenceMode.alwaysSelected,
+      );
+      expect(
+        DnsCatalog.byId(settings.dnsSettings.presetId).primary.scheme,
+        'https',
+      );
+      expect(connection.state, ConnectionState.connected);
+    });
+
+    test('неудачная починка DNS возвращает прежние настройки', () async {
+      await failInitialConnect();
+      channel.failNextConnect();
+
+      final fixed = await actions.switchToAlternativeDns(freshToken());
+
+      expect(fixed, isFalse);
+      expect(settings.dnsSettings.presetId, DnsSettings.defaultPresetId);
+      expect(
+        settings.dnsSettings.preferenceMode,
+        DnsPreferenceMode.subscriptionFirst,
+      );
+    });
+
+    test('отменённая починка не меняет DNS', () async {
+      await failInitialConnect();
+
+      final token = ConnectionFixCancellation()..cancel();
+      final fixed = await actions.switchToAlternativeDns(token);
+
+      expect(fixed, isFalse);
+      expect(settings.dnsSettings.presetId, DnsSettings.defaultPresetId);
+      expect(connection.state, ConnectionState.error);
+    });
+
+    test('отмена во время подключения возвращает прежний DNS', () async {
+      await failInitialConnect();
+      final token = ConnectionFixCancellation();
+
+      final pending = actions.switchToAlternativeDns(token);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      token.cancel();
+      final fixed = await pending;
+
+      expect(fixed, isFalse);
+      expect(settings.dnsSettings.presetId, DnsSettings.defaultPresetId);
+      // Даём фоновому connect завершиться до уборки теста.
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    });
+
+    test('без попытки подключения шаги честно ничего не делают', () async {
+      expect(await actions.switchToNextProtocol(freshToken()), isFalse);
+      expect(await actions.switchToAlternativeDns(freshToken()), isFalse);
+      expect(settings.dnsSettings.presetId, DnsSettings.defaultPresetId);
+    });
+  });
+}

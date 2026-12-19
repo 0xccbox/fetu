@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:fetu/core/di/modules/app_reset_coordinator.dart';
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
+import 'package:fetu/core/di/modules/connection_fix_coordinator.dart';
 import 'package:fetu/core/di/modules/network_restriction_coordinator.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/modules/system_lockdown_controller.dart';
 import 'package:fetu/core/di/service_locator.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/deep_link_channel.dart';
+import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
@@ -16,9 +18,11 @@ import 'package:fetu/features/connection/screens/home_screen.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
+import 'package:fetu/features/settings/controllers/app_lock_controller.dart';
 import 'package:fetu/features/settings/controllers/app_update_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
+import 'package:fetu/features/settings/widgets/app_lock_screen.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
@@ -52,6 +56,8 @@ class _FetuAppState extends State<FetuApp> {
     super.initState();
     _lifecycleListener = AppLifecycleListener(
       onResume: _handleResume,
+      onHide: _handleAppHidden,
+      onPause: _handleAppHidden,
     );
     if (sl.isRegistered<DeepLinkChannel>()) {
       _deepLinkCoordinator = TvDeepLinkCoordinator(
@@ -89,7 +95,16 @@ class _FetuAppState extends State<FetuApp> {
     }
   }
 
+  void _handleAppHidden() {
+    if (sl.isRegistered<AppLockController>()) {
+      sl<AppLockController>().noteHidden();
+    }
+  }
+
   void _handleResume() {
+    if (sl.isRegistered<AppLockController>()) {
+      sl<AppLockController>().noteResumed();
+    }
     unawaited(_handleResumeAsync());
   }
 
@@ -165,6 +180,10 @@ class _FetuAppState extends State<FetuApp> {
           ChangeNotifierProvider<NetworkRestrictionCoordinator>.value(
             value: sl<NetworkRestrictionCoordinator>(),
           ),
+        if (sl.isRegistered<ConnectionFixCoordinator>())
+          ChangeNotifierProvider<ConnectionFixCoordinator>.value(
+            value: sl<ConnectionFixCoordinator>(),
+          ),
         if (sl.isRegistered<StrictIsolationCoordinator>())
           ChangeNotifierProvider<StrictIsolationCoordinator>.value(
             value: sl<StrictIsolationCoordinator>(),
@@ -177,6 +196,10 @@ class _FetuAppState extends State<FetuApp> {
         if (sl.isRegistered<AppUpdateController>())
           ChangeNotifierProvider<AppUpdateController>.value(
             value: sl<AppUpdateController>(),
+          ),
+        if (sl.isRegistered<AppLockController>())
+          ChangeNotifierProvider<AppLockController>.value(
+            value: sl<AppLockController>(),
           ),
         if (sl.isRegistered<AppResetCoordinator>())
           ChangeNotifierProvider<AppResetCoordinator>.value(
@@ -209,13 +232,36 @@ class _FetuAppState extends State<FetuApp> {
             localeResolutionCallback: _resolveLocale,
             builder: (context, child) {
               if (child == null) return const SizedBox.shrink();
+              final hideInRecents = context.select(
+                (AppLockController? controller) =>
+                    controller?.settings.hideInRecents ?? false,
+              );
+              final locked = context.select(
+                (AppLockController? controller) => controller?.locked ?? false,
+              );
               Widget content = AppFrame(child: child);
+              if (hideInRecents) {
+                content = SensitiveContent(child: content);
+              }
               if (_isTelevision) {
                 content = MediaQuery(
                   data: MediaQuery.of(context).copyWith(
                     navigationMode: NavigationMode.directional,
                   ),
                   child: content,
+                );
+              }
+              if (locked) {
+                content = Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Offstage скрывает картинку и нажатия, но не фокус:
+                    // иначе клавиатура/пульт могли бы управлять скрытым UI.
+                    Offstage(
+                      child: ExcludeFocus(child: content),
+                    ),
+                    const AppLockScreen(),
+                  ],
                 );
               }
               return Shortcuts(

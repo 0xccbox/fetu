@@ -16,6 +16,7 @@ class HomeHeaderGeometry {
   factory HomeHeaderGeometry.of(
     BuildContext context, {
     required bool showsError,
+    bool showsFix = false,
   }) {
     final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
       1.0,
@@ -29,7 +30,9 @@ class HomeHeaderGeometry {
       showsError ? 20.0 + 48.0 * scale : 0.0,
     );
     // Единая высота в любом состоянии (Off/Connecting/On), чтобы список не прыгал.
-    final budget = 10.0 + (82.0 + 26.0 * scale) + 6.0;
+    // С кнопкой «Починить» в карточке ошибки нужна строка под текстом.
+    final fixRow = showsError && showsFix ? 52.0 * scale : 0.0;
+    final budget = 10.0 + (82.0 + 26.0 * scale) + 6.0 + fixRow;
     final expanded = math.max(compact + 1.0, budget);
     return HomeHeaderGeometry._(
       expanded: expanded,

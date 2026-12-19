@@ -3,6 +3,8 @@ import 'dart:ui' show VoidCallback;
 
 import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
+import 'package:fetu/core/di/modules/connection_fix_actions.dart';
+import 'package:fetu/core/di/modules/connection_fix_coordinator.dart';
 import 'package:fetu/core/di/modules/network_restriction_coordinator.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
@@ -30,6 +32,7 @@ import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/failover/models/failover_event.dart';
+import 'package:fetu/features/failover/services/connection_fixer.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/network_restriction_detector.dart';
 import 'package:fetu/features/failover/services/physical_connectivity_probe.dart';
@@ -433,6 +436,26 @@ void registerTunnelServices() {
       nodeChangeSub = null;
       controller.dispose();
     },
+  );
+  // Кнопка «Починить»: проверка ограничения → другой канал → другой DNS.
+  // Шаг «следующая дверь» подключится в волне C, пока его нет.
+  sl.registerLazySingleton<ConnectionFixCoordinator>(
+    () {
+      final actions = ConnectionFixActions(
+        connection: sl<ConnectionController>(),
+        service: sl<VpnConnectionService>(),
+        settings: sl<SettingsController>(),
+        assessRestriction: () => sl<NetworkRestrictionCoordinator>().assess(),
+      );
+      return ConnectionFixCoordinator(
+        fixer: ConnectionFixer(
+          assessRestriction: actions.checkRestriction,
+          switchToNextProtocol: actions.switchToNextProtocol,
+          switchToAlternativeDns: actions.switchToAlternativeDns,
+        ),
+      );
+    },
+    dispose: (c) => c.dispose(),
   );
 }
 

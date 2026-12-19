@@ -205,6 +205,223 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeRetry => 'Retry';
 
   @override
+  String get homeFix => 'Fix';
+
+  @override
+  String get homeFixProgressTitle => 'Fixing the connection';
+
+  @override
+  String get homeFixProgressHint =>
+      'We\'ll try another protocol and another DNS one by one. You can cancel at any time.';
+
+  @override
+  String get homeFixCancel => 'Cancel';
+
+  @override
+  String get homeFixCancelling => 'Cancelling…';
+
+  @override
+  String get homeFixDone => 'Done';
+
+  @override
+  String get homeFixStepRestriction =>
+      'Checking whether your operator limits access';
+
+  @override
+  String get homeFixStepDoor => 'Trying another entry point';
+
+  @override
+  String get homeFixStepProtocol => 'Trying another protocol';
+
+  @override
+  String get homeFixStepDns => 'Trying another DNS';
+
+  @override
+  String get homeFixStepStatusPending => 'waiting';
+
+  @override
+  String get homeFixStepStatusRunning => 'in progress';
+
+  @override
+  String get homeFixStepStatusSucceeded => 'done';
+
+  @override
+  String get homeFixStepStatusFailed => 'did not help';
+
+  @override
+  String get homeFixStepStatusSkipped => 'skipped';
+
+  @override
+  String get homeFixOutcomeFixedDoor => 'Fixed: switched the entry point.';
+
+  @override
+  String get homeFixOutcomeFixedProtocol =>
+      'Fixed: switched to another protocol.';
+
+  @override
+  String get homeFixOutcomeFixedDns =>
+      'Fixed: changed DNS. You can restore the previous one in Settings → DNS.';
+
+  @override
+  String get homeFixOutcomeNoInternet =>
+      'There is no internet right now. Check Wi‑Fi or mobile data and try again.';
+
+  @override
+  String get homeFixOutcomeFailed =>
+      'Could not fix it. Pick another server or try Wi‑Fi.';
+
+  @override
+  String get homeFixOutcomeCancelled => 'Fix cancelled.';
+
+  @override
+  String get homeFixOutcomeTimedOut => 'Took too long. Try again.';
+
+  @override
+  String get appLockGroupTitle => 'App protection';
+
+  @override
+  String get appLockPinTitle => 'Entry PIN';
+
+  @override
+  String get appLockPinSubtitleOn => 'Asked at launch and after returning';
+
+  @override
+  String get appLockPinSubtitleOff =>
+      'Keeps Fetu\'s screen from a casual glance';
+
+  @override
+  String get appLockOn => 'On';
+
+  @override
+  String get appLockOff => 'Off';
+
+  @override
+  String get appLockHideRecentsTitle => 'Hide in recent apps';
+
+  @override
+  String get appLockHideRecentsSubtitle =>
+      'Blocks screenshots and the window preview';
+
+  @override
+  String get appLockLockNow => 'Lock now';
+
+  @override
+  String get appLockSheetTitle => 'PIN';
+
+  @override
+  String get appLockSheetIntro =>
+      'The PIN hides only the app screen. The VPN, tile, widget and notifications keep working.';
+
+  @override
+  String get appLockSheetHonest =>
+      'This protects from a casual glance, not from phone forensics.';
+
+  @override
+  String get appLockSetPin => 'Set PIN';
+
+  @override
+  String get appLockChangePin => 'Change PIN';
+
+  @override
+  String get appLockDisablePin => 'Turn off PIN';
+
+  @override
+  String get appLockAskCurrent => 'Enter the current PIN';
+
+  @override
+  String get appLockAskNew => 'Choose a PIN';
+
+  @override
+  String get appLockAskNewHint => '4–8 digits';
+
+  @override
+  String get appLockAskConfirm => 'Repeat the PIN';
+
+  @override
+  String get appLockMismatch => 'PINs do not match';
+
+  @override
+  String get appLockInvalidPin => 'PIN must be 4–8 digits';
+
+  @override
+  String get appLockWrongPin => 'Wrong PIN';
+
+  @override
+  String appLockBlocked(int seconds) {
+    return 'Too many attempts. Try again in $seconds s.';
+  }
+
+  @override
+  String get appLockContinue => 'Next';
+
+  @override
+  String get appLockSave => 'Save';
+
+  @override
+  String get appLockCancel => 'Cancel';
+
+  @override
+  String get appLockClose => 'Close';
+
+  @override
+  String get appLockReturnTitle => 'Ask for PIN after returning';
+
+  @override
+  String get appLockReturnImmediate => 'Immediately';
+
+  @override
+  String get appLockReturn1m => 'After 1 minute';
+
+  @override
+  String get appLockReturn5m => 'After 5 minutes';
+
+  @override
+  String get appLockReturn15m => 'After 15 minutes';
+
+  @override
+  String get appLockForgotSettingsHint =>
+      'Forgot the PIN? It cannot be recovered — only a full reset in Settings → System.';
+
+  @override
+  String get appLockTitle => 'Fetu is locked with a PIN';
+
+  @override
+  String get appLockEnterPin => 'Enter your PIN';
+
+  @override
+  String get appLockUnlock => 'Unlock';
+
+  @override
+  String appLockPinDigits(int count, int max) {
+    return '$count of $max digits entered';
+  }
+
+  @override
+  String get appLockBackspace => 'Delete digit';
+
+  @override
+  String get appLockForgotPin => 'Forgot PIN?';
+
+  @override
+  String get appLockForgotTitle => 'Reset the app?';
+
+  @override
+  String get appLockForgotBody =>
+      'The PIN cannot be recovered. A full reset deletes subscriptions, settings and the VPN session — you will need to set everything up again.';
+
+  @override
+  String get appLockForgotConfirm => 'Reset everything';
+
+  @override
+  String get appLockForgotCancel => 'Don\'t reset';
+
+  @override
+  String get appLockResetFailed => 'Could not reset. Try again.';
+
+  @override
+  String get appLockStorageError => 'Could not save the PIN. Try again.';
+
+  @override
   String get homeUseForSession => 'Add for this session';
 
   @override
@@ -377,6 +594,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDiagnosticsSubtitle => 'Connection check, status & report';
 
   @override
+  String get settingsFactsTitle => 'What Fetu sees';
+
+  @override
+  String get settingsFactsSubtitle => 'Facts about privacy and the app';
+
+  @override
+  String get settingsFactsTelemetryTitle => 'Telemetry';
+
+  @override
+  String get settingsFactsTelemetryValue =>
+      'None. Fetu sends no usage statistics and uses no advertising or analytics SDKs.';
+
+  @override
+  String get settingsFactsServersTitle => 'Built-in servers';
+
+  @override
+  String get settingsFactsServersValue =>
+      'None. Server addresses come only from your subscription.';
+
+  @override
+  String get settingsFactsStoredTitle => 'What is stored on the device';
+
+  @override
+  String get settingsFactsStoredValue =>
+      'Settings and rules are local. Your subscription, credentials and random installation ID are in secure storage. The PIN is stored only as a salted hash.';
+
+  @override
+  String get settingsFactsVersionTitle => 'Version';
+
+  @override
+  String get settingsFactsSignatureTitle => 'APK signing fingerprint';
+
+  @override
+  String settingsFactsSignatureValue(String value) {
+    return 'SHA-256: $value';
+  }
+
+  @override
+  String get settingsFactsSignatureHint =>
+      'Compare with the fingerprint published in the release.';
+
+  @override
+  String get settingsFactsSignatureLoading => 'Reading the fingerprint…';
+
+  @override
+  String get settingsFactsSignatureUnavailable => 'Fingerprint is unavailable.';
+
+  @override
+  String get settingsFactsNetworkNote =>
+      'Update checks contact GitHub and jsDelivr only when you tap; subscriptions and rules come from your provider\'s servers.';
+
+  @override
+  String get settingsFactsClose => 'Close';
+
+  @override
   String get settingsActionOpen => 'Open';
 
   @override
@@ -486,18 +758,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get connectionErrorNodeMissing => 'No server selected for connection';
+  String get connectionErrorNodeMissing =>
+      'No server selected. Pick one from the list.';
 
   @override
-  String get connectionErrorConnectFailed => 'Could not connect';
+  String get connectionErrorConnectFailed =>
+      'Could not connect. Check your internet or pick another server.';
 
   @override
   String get connectionErrorSwitchFailed =>
-      'Could not switch the server or channel. The previous tunnel is still active.';
+      'Could not switch the server or channel. The previous tunnel is still active — try another server.';
 
   @override
   String get connectionErrorCoreUnavailable =>
-      'This build does not include the network engine';
+      'This Fetu build cannot turn on the VPN. Install Fetu from an official source.';
 
   @override
   String get connectionErrorCoreIntegrityFailed =>
@@ -513,7 +787,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionErrorRulesUnsupported =>
-      'The network engine you picked does not support the current routing rules. Choose another engine in Settings or simplify the rules';
+      'This Fetu build does not support the current routing rules. Simplify the rules or choose another build in Settings.';
 
   @override
   String get homeDisconnect => 'Disconnect';
@@ -584,7 +858,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not recommend a server. Try again or choose manually.';
 
   @override
-  String get connectionErrorDisconnectFailed => 'Could not disconnect';
+  String get connectionErrorDisconnectFailed =>
+      'Could not disconnect. Try again.';
 
   @override
   String get metricTime => 'Time';
@@ -908,6 +1183,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subScanQrButton => 'Scan QR code';
+
+  @override
+  String get subFileButton => 'Open file';
+
+  @override
+  String get subFileInvalid => 'No subscription link found in the file.';
 
   @override
   String get subTvShareButton => 'Receive from phone via QR';
@@ -1540,6 +1821,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routingRegionalDirectOff => 'Off: all traffic goes through VPN';
 
   @override
+  String routingRegionalDirectAppsCount(int count) {
+    return 'Apps going directly: $count';
+  }
+
+  @override
+  String get routingRegionalDirectVpnVisible =>
+      'Some apps may still see that the VPN is on.';
+
+  @override
   String get routingPackFilesTitle => 'Files:';
 
   @override
@@ -1991,7 +2281,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionErrorKillSwitchActive =>
-      'Internet stopped for your safety: the VPN dropped, so your IP won\'t leak';
+      'Internet stopped for your safety: the VPN dropped, so your IP won\'t leak. Reconnect or turn off the block in settings.';
 
   @override
   String get connectionErrorKillSwitchUnavailable =>

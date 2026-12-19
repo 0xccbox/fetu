@@ -63,7 +63,12 @@ void main() {
     await tester.tap(serverRow('Berlin-01').hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('Ошибка'), findsOneWidget);
-    expect(find.text('В этой сборке отсутствует сетевое ядро'), findsOneWidget);
+    expect(
+      find.text(
+        'Эта сборка Fetu не умеет включать VPN. Установите Fetu из официального источника.',
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byTooltip('Ещё действия').hitTestable());
     await tester.pumpAndSettle();
@@ -310,7 +315,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.attemptedNode?.name, 'Tokyo-8');
     expect(
-      find.text('В этой сборке отсутствует сетевое ядро').hitTestable(),
+      find
+          .text(
+            'Эта сборка Fetu не умеет включать VPN. Установите Fetu из официального источника.',
+          )
+          .hitTestable(),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);

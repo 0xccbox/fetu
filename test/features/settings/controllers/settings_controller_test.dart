@@ -145,5 +145,24 @@ void main() {
         'https://dns.example/dns-query',
       );
     });
+
+    test('сотовый стелс включается по умолчанию и сохраняется', () async {
+      final storage = TestStorage();
+      final controller = SettingsController(
+        service: SettingsService(storage: storage),
+      );
+      await controller.initialize();
+      expect(controller.cellularStealthOnly, isTrue);
+
+      await controller.setCellularStealthOnly(false);
+
+      expect(controller.cellularStealthOnly, isFalse);
+      expect(
+        await storage.read(
+          key: 'fetu.settings.cellular_stealth_only',
+        ),
+        'false',
+      );
+    });
   });
 }

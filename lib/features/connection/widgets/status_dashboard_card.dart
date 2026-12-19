@@ -9,8 +9,8 @@ import 'package:flutter/services.dart';
 
 import '../models/connection_error.dart';
 import '../models/connection_metrics.dart';
-import '../models/connection_state.dart' as vpn;
 import 'connection_status_view.dart';
+import 'fix_connection_button.dart';
 import 'home_header_geometry.dart';
 
 part 'collapsing_status_card.dart';
@@ -32,6 +32,8 @@ class StatusDashboardCard extends StatefulWidget {
     this.needsSubscription = false,
     this.onRetry,
     this.onDismissError,
+    this.onFix,
+    this.fixBusy = false,
   });
 
   /// Снимок состояния туннеля.
@@ -45,6 +47,12 @@ class StatusDashboardCard extends StatefulWidget {
 
   /// Закрыть понятную ошибку (для ошибок-подсказок, где повтор не поможет).
   final VoidCallback? onDismissError;
+
+  /// Запуск пошаговой починки «Починить» (для сетевых ошибок).
+  final VoidCallback? onFix;
+
+  /// Идёт ли починка: кнопка «Починить» показывает занятость.
+  final bool fixBusy;
 
   @override
   State<StatusDashboardCard> createState() => _StatusDashboardCardState();
@@ -163,10 +171,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
         ? l10n.statusDisconnected
         : view.title(l10n);
 
-    final error = view.error ??
-        (view.state == vpn.ConnectionState.error
-            ? ConnectionError.connectFailed
-            : null);
+    final error = view.effectiveError;
     final retryable = error == ConnectionError.connectFailed ||
         error == ConnectionError.operatorRestricted ||
         error == ConnectionError.channelsExhausted ||
@@ -176,6 +181,9 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
         error != ConnectionError.killSwitchActive &&
         !showRetry &&
         widget.onDismissError != null;
+    final showFix = error != null &&
+        error != ConnectionError.killSwitchActive &&
+        widget.onFix != null;
     final VoidCallback? errorAction = showRetry
         ? widget.onRetry
         : (showDismiss ? widget.onDismissError : null);
@@ -216,17 +224,19 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
         child: active
             ? KeyedSubtree(
                 key: const ValueKey<String>('active'),
-                child: _buildActiveBody(
-                  context,
-                  l10n: l10n,
-                  view: view,
-                  timeValue: timeValue,
-                  trafficText: trafficText,
+                child: ExcludeSemantics(
+                  child: _buildActiveBody(
+                    context,
+                    l10n: l10n,
+                    view: view,
+                    timeValue: timeValue,
+                    trafficText: trafficText,
+                  ),
                 ),
               )
             : KeyedSubtree(
                 key: ValueKey<String>(
-                  'idle-${tone.name}-${errorAction != null}',
+                  'idle-${tone.name}-${errorAction != null}-$showFix',
                 ),
                 child: _buildIdleBody(
                   context,
@@ -237,6 +247,8 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
                   hintText: hintText,
                   errorAction: errorAction,
                   errorActionLabel: errorActionLabel,
+                  fixAction: showFix ? widget.onFix : null,
+                  fixBusy: widget.fixBusy,
                 ),
               ),
       ),
@@ -266,7 +278,6 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
 
     return Semantics(
       container: true,
-      excludeSemantics: true,
       label: active
           ? '$statusText. '
               '${l10n.telemetryUpload}: ${ConnectionMetrics.formatSpeed(view.upload)}, '
@@ -291,9 +302,11 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
               left: 16,
               right: 16,
               child: Center(
-                child: _NotchBadge(
-                  tone: tone,
-                  label: statusText,
+                child: ExcludeSemantics(
+                  child: _NotchBadge(
+                    tone: tone,
+                    label: statusText,
+                  ),
                 ),
               ),
             ),
@@ -368,6 +381,8 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
     required String hintText,
     required VoidCallback? errorAction,
     required String errorActionLabel,
+    VoidCallback? fixAction,
+    bool fixBusy = false,
   }) {
     final icon = tone == StatusTone.error
         ? Icons.error_outline_rounded
@@ -385,18 +400,70 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
       maxLines: 2,
       style: AppTypography.bodySmall.copyWith(color: textColor),
     );
+    // Текст и значок уже озвучены общим описанием карточки; отдельные узлы
+    // семантики нужны только интерактивным кнопкам.
+    final iconWidget =
+        ExcludeSemantics(child: Icon(icon, size: 15, color: iconColor));
+    final textWidget = ExcludeSemantics(child: text);
+
+    if (fixAction != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                iconWidget,
+                const SizedBox(width: 8),
+                Expanded(child: textWidget),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [
+                  if (errorAction != null)
+                    AppPressScale(
+                      scale: 0.95,
+                      child: TextButton(
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          errorAction();
+                        },
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        child: Text(errorActionLabel),
+                      ),
+                    ),
+                  FixConnectionButton(onPressed: fixAction, busy: fixBusy),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     if (errorAction == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 15, color: iconColor),
-              const SizedBox(width: 8),
-              Flexible(child: text),
-            ],
+      return ExcludeSemantics(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                iconWidget,
+                const SizedBox(width: 8),
+                Flexible(child: textWidget),
+              ],
+            ),
           ),
         ),
       );
@@ -406,9 +473,9 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
       padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
       child: Row(
         children: [
-          Icon(icon, size: 15, color: iconColor),
+          iconWidget,
           const SizedBox(width: 8),
-          Expanded(child: text),
+          Expanded(child: textWidget),
           const SizedBox(width: 4),
           AppPressScale(
             scale: 0.95,

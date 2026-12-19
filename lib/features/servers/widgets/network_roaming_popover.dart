@@ -20,7 +20,7 @@ Future<void> showNetworkRoamingPopover(BuildContext anchor) {
   return showAnchoredPopover<void>(
     anchor,
     title: l10n.networkRoamingTitle,
-    estimatedHeight: PopoverMetrics.estimateHeight(2, extraHintLines: 5),
+    estimatedHeight: PopoverMetrics.estimateHeight(3, extraHintLines: 6),
     builder: (_) => const _RoamingOptions(),
   );
 }
@@ -95,6 +95,15 @@ class _RoamingOptions extends StatelessWidget {
               ? (v) => controller.setTrusted(snapshot.fingerprint, v)
               : null,
         ),
+        if (settings != null)
+          PopoverTile.toggle(
+            icon: Icons.swap_horiz_rounded,
+            title: l10n.networkRoamingCellularStealthTitle,
+            hint: l10n.networkRoamingCellularStealthDesc,
+            value: settings.cellularStealthOnly,
+            cascadeIndex: (split != null ? 1 : 0) + 1,
+            onChanged: (v) => unawaited(settings!.setCellularStealthOnly(v)),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
           child: Text(

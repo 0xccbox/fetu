@@ -14,6 +14,8 @@ import '../../diagnostics/widgets/diagnostics_sheet.dart';
 import '../controllers/settings_controller.dart';
 import '../models/app_language_mode.dart';
 import '../widgets/about_app_sheet.dart';
+import '../widgets/app_lock_settings_group.dart';
+import '../widgets/app_privacy_facts_sheet.dart';
 import '../widgets/background_protection_rows.dart';
 import '../widgets/desktop_integration_rows.dart';
 import '../widgets/language_popover.dart';
@@ -198,6 +200,7 @@ List<Widget> _screenSections({
     // 2–4. Сеть, защита и отдельный экран маршрутизации.
     SettingsConnectionGroup(divider: divider),
     SettingsProtectionGroup(divider: divider),
+    AppLockSettingsGroup(divider: divider),
     const SettingsRoutingTile(),
 
     // 5. Система: Android — уведомления и фон; ПК — автозапуск;
@@ -234,6 +237,15 @@ List<Widget> _screenSections({
             ),
           ),
           onTap: () => showDiagnosticsSheet(context),
+        ),
+        divider,
+        SettingsRow(
+          leading: const SettingsIconBadge(
+            icon: Icons.privacy_tip_outlined,
+          ),
+          title: l10n.settingsFactsTitle,
+          subtitle: l10n.settingsFactsSubtitle,
+          onTap: () => showAppPrivacyFactsSheet(context),
         ),
       ],
     ),

@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
+import 'package:fetu/core/platform/subscription_file_channel.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -11,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/subscription_url_policy.dart';
+import '../services/subscription_url_rules.dart';
 import '../services/vpn_subscription_url.dart';
 import 'subscription_qr_flow.dart';
 
@@ -157,6 +159,22 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
     if (_urlError != null) {
       setState(() => _urlError = null);
     }
+  }
+
+  Future<void> _pickSubscriptionFile() async {
+    if (!widget.enabled || _submitting) return;
+    final raw = await pickSubscriptionFileText();
+    if (!mounted || raw == null) return;
+    final url = SubscriptionUrlRules.extractLink(raw);
+    if (url == null) {
+      setState(() => _urlError = AppLocalizations.of(context)!.subFileInvalid);
+      return;
+    }
+    setState(() {
+      _urlController.text = url;
+      _urlError = null;
+    });
+    await _submit();
   }
 
   Future<void> _handleQrAction() async {
@@ -334,6 +352,28 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
                   textAlign: TextAlign.center,
                 ),
               ),
+              if (!kIsWeb && Platform.isAndroid) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    shape: const StadiumBorder(),
+                    side: BorderSide(color: theme.colorScheme.outlineVariant),
+                  ),
+                  onPressed: interactive ? _pickSubscriptionFile : null,
+                  icon: Icon(
+                    Icons.folder_open_rounded,
+                    size: 19,
+                    color: brand,
+                  ),
+                  label: Text(
+                    l10n.subFileButton,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
             ],
           );
         },

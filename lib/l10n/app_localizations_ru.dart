@@ -205,6 +205,224 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeRetry => 'Повторить';
 
   @override
+  String get homeFix => 'Починить';
+
+  @override
+  String get homeFixProgressTitle => 'Чиним подключение';
+
+  @override
+  String get homeFixProgressHint =>
+      'Попробуем по очереди другой протокол и другой DNS. Можно отменить в любой момент.';
+
+  @override
+  String get homeFixCancel => 'Отмена';
+
+  @override
+  String get homeFixCancelling => 'Отменяем…';
+
+  @override
+  String get homeFixDone => 'Готово';
+
+  @override
+  String get homeFixStepRestriction =>
+      'Проверяем, не ограничил ли оператор доступ';
+
+  @override
+  String get homeFixStepDoor => 'Пробуем другой вход';
+
+  @override
+  String get homeFixStepProtocol => 'Пробуем другой протокол';
+
+  @override
+  String get homeFixStepDns => 'Пробуем другой DNS';
+
+  @override
+  String get homeFixStepStatusPending => 'ожидает';
+
+  @override
+  String get homeFixStepStatusRunning => 'идёт';
+
+  @override
+  String get homeFixStepStatusSucceeded => 'готово';
+
+  @override
+  String get homeFixStepStatusFailed => 'не помогло';
+
+  @override
+  String get homeFixStepStatusSkipped => 'пропущено';
+
+  @override
+  String get homeFixOutcomeFixedDoor => 'Получилось: сменили вход.';
+
+  @override
+  String get homeFixOutcomeFixedProtocol =>
+      'Получилось: переключились на другой протокол.';
+
+  @override
+  String get homeFixOutcomeFixedDns =>
+      'Получилось: сменили DNS. Вернуть прежний можно в Настройках → DNS.';
+
+  @override
+  String get homeFixOutcomeNoInternet =>
+      'Интернета сейчас нет. Проверьте Wi‑Fi или мобильный интернет и попробуйте снова.';
+
+  @override
+  String get homeFixOutcomeFailed =>
+      'Починить не получилось. Выберите другой сервер или попробуйте Wi‑Fi.';
+
+  @override
+  String get homeFixOutcomeCancelled => 'Починку отменили.';
+
+  @override
+  String get homeFixOutcomeTimedOut =>
+      'Не успели за полминуты. Попробуйте ещё раз.';
+
+  @override
+  String get appLockGroupTitle => 'Защита приложения';
+
+  @override
+  String get appLockPinTitle => 'PIN-код на вход';
+
+  @override
+  String get appLockPinSubtitleOn => 'Спрашиваем при запуске и после возврата';
+
+  @override
+  String get appLockPinSubtitleOff =>
+      'Закрывает экран Fetu от случайного взгляда';
+
+  @override
+  String get appLockOn => 'Вкл';
+
+  @override
+  String get appLockOff => 'Выкл';
+
+  @override
+  String get appLockHideRecentsTitle => 'Скрывать в списке недавних';
+
+  @override
+  String get appLockHideRecentsSubtitle => 'Блокирует скриншоты и превью окна';
+
+  @override
+  String get appLockLockNow => 'Заблокировать сейчас';
+
+  @override
+  String get appLockSheetTitle => 'PIN-код';
+
+  @override
+  String get appLockSheetIntro =>
+      'PIN закрывает только экран приложения. VPN, плитка, виджет и уведомления продолжают работать.';
+
+  @override
+  String get appLockSheetHonest =>
+      'Это защита от случайного взгляда, а не от взлома или исследования телефона.';
+
+  @override
+  String get appLockSetPin => 'Задать PIN';
+
+  @override
+  String get appLockChangePin => 'Изменить PIN';
+
+  @override
+  String get appLockDisablePin => 'Выключить PIN';
+
+  @override
+  String get appLockAskCurrent => 'Введите текущий PIN';
+
+  @override
+  String get appLockAskNew => 'Придумайте PIN';
+
+  @override
+  String get appLockAskNewHint => '4–8 цифр';
+
+  @override
+  String get appLockAskConfirm => 'Повторите PIN';
+
+  @override
+  String get appLockMismatch => 'PIN-коды не совпадают';
+
+  @override
+  String get appLockInvalidPin => 'PIN — это 4–8 цифр';
+
+  @override
+  String get appLockWrongPin => 'Неверный PIN';
+
+  @override
+  String appLockBlocked(int seconds) {
+    return 'Слишком много попыток. Попробуйте через $seconds с.';
+  }
+
+  @override
+  String get appLockContinue => 'Далее';
+
+  @override
+  String get appLockSave => 'Сохранить';
+
+  @override
+  String get appLockCancel => 'Отмена';
+
+  @override
+  String get appLockClose => 'Закрыть';
+
+  @override
+  String get appLockReturnTitle => 'Спрашивать PIN после возврата';
+
+  @override
+  String get appLockReturnImmediate => 'Сразу';
+
+  @override
+  String get appLockReturn1m => 'Через 1 минуту';
+
+  @override
+  String get appLockReturn5m => 'Через 5 минут';
+
+  @override
+  String get appLockReturn15m => 'Через 15 минут';
+
+  @override
+  String get appLockForgotSettingsHint =>
+      'Забыли PIN? Восстановить его нельзя — только полный сброс в Настройках → Система.';
+
+  @override
+  String get appLockTitle => 'Fetu закрыта PIN-кодом';
+
+  @override
+  String get appLockEnterPin => 'Введите PIN';
+
+  @override
+  String get appLockUnlock => 'Открыть';
+
+  @override
+  String appLockPinDigits(int count, int max) {
+    return 'Введено $count из $max цифр';
+  }
+
+  @override
+  String get appLockBackspace => 'Стереть цифру';
+
+  @override
+  String get appLockForgotPin => 'Забыли PIN?';
+
+  @override
+  String get appLockForgotTitle => 'Сбросить приложение?';
+
+  @override
+  String get appLockForgotBody =>
+      'PIN восстановить нельзя. Полный сброс удалит подписки, настройки и сессию VPN — всё придётся настроить заново.';
+
+  @override
+  String get appLockForgotConfirm => 'Сбросить всё';
+
+  @override
+  String get appLockForgotCancel => 'Не сбрасывать';
+
+  @override
+  String get appLockResetFailed => 'Сброс не удался. Попробуйте ещё раз.';
+
+  @override
+  String get appLockStorageError =>
+      'Не удалось сохранить PIN. Попробуйте ещё раз.';
+
+  @override
   String get homeUseForSession => 'Добавить на этот сеанс';
 
   @override
@@ -375,6 +593,61 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsDiagnosticsSubtitle => 'Проверка сети, статус и отчёт';
 
   @override
+  String get settingsFactsTitle => 'Что видит Fetu';
+
+  @override
+  String get settingsFactsSubtitle => 'Факты о приватности и приложении';
+
+  @override
+  String get settingsFactsTelemetryTitle => 'Телеметрия';
+
+  @override
+  String get settingsFactsTelemetryValue =>
+      'Нет. Fetu не отправляет статистику и не использует рекламные или аналитические SDK.';
+
+  @override
+  String get settingsFactsServersTitle => 'Встроенные серверы';
+
+  @override
+  String get settingsFactsServersValue =>
+      'Нет. Адреса серверов приходят только из вашей подписки.';
+
+  @override
+  String get settingsFactsStoredTitle => 'Что хранится на устройстве';
+
+  @override
+  String get settingsFactsStoredValue =>
+      'Настройки и правила — локально. Подписка, ключи и случайный ID установки — в защищённом хранилище. PIN — только солёный хеш.';
+
+  @override
+  String get settingsFactsVersionTitle => 'Версия';
+
+  @override
+  String get settingsFactsSignatureTitle => 'Отпечаток подписи APK';
+
+  @override
+  String settingsFactsSignatureValue(String value) {
+    return 'SHA-256: $value';
+  }
+
+  @override
+  String get settingsFactsSignatureHint =>
+      'Сверьте с отпечатком, опубликованным в релизе.';
+
+  @override
+  String get settingsFactsSignatureLoading => 'Получаем отпечаток…';
+
+  @override
+  String get settingsFactsSignatureUnavailable => 'Отпечаток недоступен.';
+
+  @override
+  String get settingsFactsNetworkNote =>
+      'Проверка обновлений обращается к GitHub и jsDelivr только по нажатию; подписка и правила загружаются с серверов вашего провайдера.';
+
+  @override
+  String get settingsFactsClose => 'Закрыть';
+
+  @override
   String get settingsActionOpen => 'Открыть';
 
   @override
@@ -480,18 +753,20 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get connectionErrorNodeMissing => 'Не выбран сервер для подключения';
+  String get connectionErrorNodeMissing =>
+      'Сервер не выбран. Выберите сервер в списке.';
 
   @override
-  String get connectionErrorConnectFailed => 'Не удалось подключиться';
+  String get connectionErrorConnectFailed =>
+      'Не удалось подключиться. Проверьте интернет или выберите другой сервер.';
 
   @override
   String get connectionErrorSwitchFailed =>
-      'Не удалось переключить сервер или канал. Туннель остался прежним.';
+      'Не удалось переключить сервер или канал. Туннель остался прежним — попробуйте другой сервер.';
 
   @override
   String get connectionErrorCoreUnavailable =>
-      'В этой сборке отсутствует сетевое ядро';
+      'Эта сборка Fetu не умеет включать VPN. Установите Fetu из официального источника.';
 
   @override
   String get connectionErrorCoreIntegrityFailed =>
@@ -507,7 +782,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get connectionErrorRulesUnsupported =>
-      'Выбранное вручную ядро не поддерживает текущие правила маршрутизации. Выберите другое ядро в Настройках или упростите правила';
+      'Эта сборка Fetu не поддерживает текущие правила маршрутизации. Упростите правила или выберите другую сборку в Настройках.';
 
   @override
   String get homeDisconnect => 'Отключить';
@@ -578,7 +853,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось подобрать сервер. Попробуйте ещё раз или выберите вручную.';
 
   @override
-  String get connectionErrorDisconnectFailed => 'Не удалось отключиться';
+  String get connectionErrorDisconnectFailed =>
+      'Не удалось отключиться. Попробуйте ещё раз.';
 
   @override
   String get metricTime => 'Время';
@@ -901,6 +1177,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subScanQrButton => 'Сканировать QR-код';
+
+  @override
+  String get subFileButton => 'Открыть файл';
+
+  @override
+  String get subFileInvalid => 'В файле нет ссылки на подписку.';
 
   @override
   String get subTvShareButton => 'Принять с телефона по QR';
@@ -1538,6 +1820,15 @@ class AppLocalizationsRu extends AppLocalizations {
       'Выключено: весь трафик идёт через VPN';
 
   @override
+  String routingRegionalDirectAppsCount(int count) {
+    return 'Приложений идут напрямую: $count';
+  }
+
+  @override
+  String get routingRegionalDirectVpnVisible =>
+      'Часть приложений всё равно может видеть, что VPN включён.';
+
+  @override
   String get routingPackFilesTitle => 'Файлы:';
 
   @override
@@ -1994,7 +2285,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get connectionErrorKillSwitchActive =>
-      'Интернет остановлен для защиты: VPN оборвался, чтобы ваш IP не утёк';
+      'Интернет остановлен для защиты: VPN оборвался, чтобы ваш IP не утёк. Переподключитесь или выключите блокировку в настройках.';
 
   @override
   String get connectionErrorKillSwitchUnavailable =>

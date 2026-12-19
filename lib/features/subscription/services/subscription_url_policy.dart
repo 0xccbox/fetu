@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'subscription_url_rules.dart';
 import 'vpn_subscription_url.dart';
 
 /// Правила допустимых ссылок подписки и чтение ссылки из буфера обмена.
@@ -20,30 +21,16 @@ abstract final class SubscriptionUrlPolicy {
       parse(url, allowHttpInDebug: false) != null;
 
   /// Разбирает адрес по тем же правилам, что действуют перед загрузкой.
-  static Uri? parse(String url, {bool allowHttpInDebug = true}) {
-    final uri = Uri.tryParse(url);
-    if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
-    if (!uri.isScheme('https') &&
-        !(allowHttpInDebug && kDebugMode && uri.isScheme('http'))) {
-      return null;
-    }
-    try {
-      final port = uri.port;
-      return port >= 1 && port <= 65535 && !uri.authority.contains('@')
-          ? uri
-          : null;
-    } on FormatException {
-      return null;
-    }
-  }
+  static Uri? parse(String url, {bool allowHttpInDebug = true}) =>
+      SubscriptionUrlRules.parse(
+        url,
+        allowHttp: allowHttpInDebug && kDebugMode,
+      );
 
   /// Похож ли [host] на подделку чужого домена (аудит M-6): содержит символы
   /// вне ASCII (гомографы вроде кириллической «а») либо punycode-метку `xn--`.
-  static bool isLookalikeHost(String host) {
-    final lower = host.toLowerCase();
-    return lower.runes.any((r) => r > 0x7F) ||
-        lower.split('.').any((label) => label.startsWith('xn--'));
-  }
+  static bool isLookalikeHost(String host) =>
+      SubscriptionUrlRules.isLookalikeHost(host);
 
   /// Ссылка подписки из буфера обмена или null, если там её нет.
   static Future<String?> readFromClipboard() async {

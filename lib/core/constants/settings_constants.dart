@@ -29,10 +29,19 @@ abstract final class SettingsConstants {
   static const String autoConnectUntrustedWifiStorageKey =
       'fetu.settings.auto_connect_untrusted_wifi';
 
+  /// Ключ режима «в сотовой сети только скрытный TCP-канал».
+  static const String cellularStealthOnlyStorageKey =
+      'fetu.settings.cellular_stealth_only';
+
   /// Ключ туннелирования IPv6-трафика через VPN (`prefer_ipv4` vs `ipv4_only`).
   static const String ipv6EnabledStorageKey = 'fetu.settings.ipv6_enabled';
 
   /// Ключ хранения настроек режима «Строгая изоляция» (Lockdown).
   static const String strictIsolationStorageKey =
       'fetu.settings.strict_isolation';
+
+  /// Момент публикации (UTC) последнего принятого подписанного манифеста:
+  /// защита от отката к старому `released_at`.
+  static const String updateSeenReleasedAtStorageKey =
+      'fetu.settings.update_seen_released_at';
 }

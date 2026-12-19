@@ -5,9 +5,12 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/di/modules/connection_fix_coordinator.dart';
+import '../../failover/models/connection_fix_result.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../controllers/connection_controller.dart';
 import '../models/connection_metrics.dart';
+import 'connection_fix_sheet.dart';
 import 'connection_status_view.dart';
 import 'status_dashboard_card.dart';
 
@@ -109,6 +112,16 @@ class ConnectionStatusPanel extends StatelessWidget {
           !p.all.any((c) => !c.isExpired && c.nodes.isNotEmpty),
     );
     final connection = context.read<ConnectionController>();
+    final hasFix = context.select(
+      (ConnectionFixCoordinator? coordinator) => coordinator != null,
+    );
+    final fixBusy = context.select(
+      (ConnectionFixCoordinator? coordinator) =>
+          coordinator?.isRunning ?? false,
+    );
+    final canFix = hasFix &&
+        isFixableConnectionError(view.effectiveError) &&
+        connection.canStartConnectionFix;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
       child: StatusDashboardCard(
@@ -118,6 +131,14 @@ class ConnectionStatusPanel extends StatelessWidget {
             ? () => unawaited(connection.retryLastConnection())
             : null,
         onDismissError: connection.clearError,
+        onFix: canFix
+            ? () {
+                final coordinator = context.read<ConnectionFixCoordinator?>();
+                if (coordinator == null) return;
+                unawaited(showConnectionFixSheet(context, coordinator));
+              }
+            : null,
+        fixBusy: fixBusy,
       ),
     );
   }

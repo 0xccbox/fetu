@@ -6,7 +6,7 @@ library;
 import 'package:meta/meta.dart';
 
 import '../../connection/models/server_node.dart';
-import '../services/subscription_url_policy.dart';
+import '../services/subscription_url_rules.dart';
 import 'cabinet_text.dart';
 import 'provider_cabinet.dart';
 import 'subscription_branding.dart';
@@ -387,8 +387,7 @@ class Subscription {
     final seen = <String>{};
     for (final item in raw) {
       if (item is! String) continue;
-      final uri =
-          SubscriptionUrlPolicy.parse(item.trim(), allowHttpInDebug: false);
+      final uri = SubscriptionUrlRules.parse(item.trim(), allowHttp: false);
       if (uri == null) continue;
       if (seen.add(uri.toString())) {
         result.add(uri);

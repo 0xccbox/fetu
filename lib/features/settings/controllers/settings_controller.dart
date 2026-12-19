@@ -24,6 +24,7 @@ class SettingsController extends ChangeNotifier {
     Future<void> Function(StrictIsolationSettings settings)?
         onStrictIsolationApplied,
     void Function(bool enabled)? onAutoConnectUntrustedWifiChanged,
+    void Function(bool enabled)? onCellularStealthChanged,
     SubscriptionDnsConfig? Function()? subscriptionDnsProvider,
     bool Function()? killSwitchSupported,
   })  : _service = service,
@@ -32,6 +33,7 @@ class SettingsController extends ChangeNotifier {
         _onIpv6Applied = onIpv6Applied,
         _onStrictIsolationApplied = onStrictIsolationApplied,
         _onAutoConnectUntrustedWifiChanged = onAutoConnectUntrustedWifiChanged,
+        _onCellularStealthChanged = onCellularStealthChanged,
         _subscriptionDnsProvider = subscriptionDnsProvider,
         _killSwitchSupported = killSwitchSupported ?? (() => true);
 
@@ -42,6 +44,7 @@ class SettingsController extends ChangeNotifier {
   final Future<void> Function(StrictIsolationSettings settings)?
       _onStrictIsolationApplied;
   final void Function(bool enabled)? _onAutoConnectUntrustedWifiChanged;
+  final void Function(bool enabled)? _onCellularStealthChanged;
   final SubscriptionDnsConfig? Function()? _subscriptionDnsProvider;
   final bool Function() _killSwitchSupported;
 
@@ -59,6 +62,7 @@ class SettingsController extends ChangeNotifier {
   bool _killSwitchChangeFailed = false;
   bool _autoConnectOnLaunch = false;
   bool _autoConnectUntrustedWifi = false;
+  bool _cellularStealthOnly = true;
   bool _ipv6Enabled = false;
   DnsSettings _dnsSettings = const DnsSettings();
   StrictIsolationSettings _strictIsolation = const StrictIsolationSettings();
@@ -78,6 +82,7 @@ class SettingsController extends ChangeNotifier {
     _killSwitchEnabled = await _service.loadKillSwitch();
     _autoConnectOnLaunch = await _service.loadAutoConnectOnLaunch();
     _autoConnectUntrustedWifi = await _service.loadAutoConnectUntrustedWifi();
+    _cellularStealthOnly = await _service.loadCellularStealthOnly();
     _ipv6Enabled = await _service.loadIpv6Enabled();
     _dnsSettings = await _service.loadDnsSettings();
     _strictIsolation = await _service.loadStrictIsolationSettings();
@@ -118,6 +123,9 @@ class SettingsController extends ChangeNotifier {
 
   /// Включено ли автоподключение при входе в недоверенный Wi-Fi.
   bool get autoConnectUntrustedWifi => _autoConnectUntrustedWifi;
+
+  /// В сотовой сети использовать только скрытный TCP-канал (по умолчанию).
+  bool get cellularStealthOnly => _cellularStealthOnly;
 
   /// Разрешён ли IPv6 через туннель (`false` — только IPv4, без утечек).
   bool get ipv6Enabled => _ipv6Enabled;
@@ -223,6 +231,21 @@ class SettingsController extends ChangeNotifier {
     }
   }
 
+  /// Включает или выключает режим «в сотовой сети только скрытный TCP-канал».
+  Future<void> setCellularStealthOnly(bool enabled) async {
+    if (_cellularStealthOnly == enabled) return;
+    _cellularStealthOnly = enabled;
+    notifyListeners();
+    try {
+      await _service.saveCellularStealthOnly(enabled);
+    } on Object {
+      _cellularStealthOnly = !enabled;
+      notifyListeners();
+      return;
+    }
+    _onCellularStealthChanged?.call(enabled);
+  }
+
   /// Включает или выключает автоподключение при входе в недоверенный Wi-Fi.
   Future<void> setAutoConnectUntrustedWifi(bool enabled) async {
     _errorMessage = null;
@@ -309,10 +332,12 @@ class SettingsController extends ChangeNotifier {
         _killSwitchChangeFailed = false;
         _autoConnectOnLaunch = false;
         _autoConnectUntrustedWifi = false;
+        _cellularStealthOnly = true;
         _ipv6Enabled = false;
         _dnsSettings = const DnsSettings();
         _strictIsolation = const StrictIsolationSettings();
         _onAutoConnectUntrustedWifiChanged?.call(false);
+        _onCellularStealthChanged?.call(true);
         await _onKillSwitchApplied?.call(false);
         await _onStrictIsolationApplied?.call(const StrictIsolationSettings());
         notifyListeners();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/failover/models/protocol_health.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
@@ -179,19 +181,23 @@ void main() {
 
     test('одиночный провал тяжёлой пробы подтверждается второй', () async {
       var calls = 0;
+      final confirmed = Completer<void>();
       final monitor = ProtocolHealthMonitor(
         checkInterval: const Duration(milliseconds: 50),
         heavyProbeUrlsProvider: () => [heavyUrl],
         heavyProbe: (_, __) async {
           calls++;
           // Первая проба неудачна (медленный канал), вторая проходит.
-          return calls == 1 ? 0 : 64 * 1024;
+          final result = calls == 1 ? 0 : 64 * 1024;
+          if (calls >= 2 && !confirmed.isCompleted) confirmed.complete();
+          return result;
         },
       );
       addTearDown(monitor.dispose);
 
       monitor.startMonitoring(node);
-      await Future.delayed(const Duration(milliseconds: 60));
+      await confirmed.future.timeout(const Duration(seconds: 2));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
       monitor.stopMonitoring();
 
       expect(calls, greaterThanOrEqualTo(2));

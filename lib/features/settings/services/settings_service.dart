@@ -135,6 +135,17 @@ class SettingsService {
   Future<void> saveAutoConnectUntrustedWifi(bool enabled) =>
       _saveBool(SettingsConstants.autoConnectUntrustedWifiStorageKey, enabled);
 
+  /// Загружает режим «в сотовой сети только скрытный TCP-канал» (по умолчанию
+  /// включён — так было до появления настройки).
+  Future<bool> loadCellularStealthOnly() => _loadBool(
+        SettingsConstants.cellularStealthOnlyStorageKey,
+        defaultValue: true,
+      );
+
+  /// Сохраняет режим «в сотовой сети только скрытный TCP-канал».
+  Future<void> saveCellularStealthOnly(bool enabled) =>
+      _saveBool(SettingsConstants.cellularStealthOnlyStorageKey, enabled);
+
   /// Загружает режим IPv6 через VPN (по умолчанию `false` — только IPv4).
   Future<bool> loadIpv6Enabled() =>
       _loadBool(SettingsConstants.ipv6EnabledStorageKey, defaultValue: false);

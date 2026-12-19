@@ -7,6 +7,7 @@ import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_pack.dart';
 import '../services/regional_pack_catalog.dart';
 import '../services/ruleset_catalog_helper.dart';
+import '../services/russian_apps_bypass.dart';
 import 'pack_sources_summary.dart';
 import 'routing_feedback.dart';
 import 'routing_section_parts.dart';
@@ -68,7 +69,21 @@ class RegionalDirectCard extends StatelessWidget {
     final desc = bypassApps
         ? l10n.routingRegionalDirectDescApps
         : l10n.routingRegionalDirectDesc;
-    final hint = enabled ? '$statusHint\n$desc' : statusHint;
+    final bypassedApps = bypassApps
+        ? RussianAppsBypass.resolve(
+            enabled: enabled,
+            mode: controller.mode,
+            isAndroid: true,
+            rules: controller.rules,
+          ).length
+        : 0;
+    final hint = <String>[
+      statusHint,
+      if (enabled) desc,
+      if (enabled && bypassedApps > 0)
+        l10n.routingRegionalDirectAppsCount(bypassedApps),
+      if (enabled && bypassedApps > 0) l10n.routingRegionalDirectVpnVisible,
+    ].join('\n');
 
     return RoutingSurfaceCard(
       borderColor: enabled ? brand.withOpacity(0.35) : null,
