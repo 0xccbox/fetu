@@ -84,7 +84,7 @@ For payments or access to VPN servers, contact your VPN provider.
 
 ## ✨ Calm by design
 
-*From the first link to a live connection — everything in its place.*
+*From the first link to a live connection — everything in its place. Solis is shown as an example provider; you connect your own subscription.*
 
 <table width="100%">
   <tr>
@@ -123,7 +123,7 @@ For payments or access to VPN servers, contact your VPN provider.
       <img src="assets/brand/showcase-main-footer-en.svg" width="100%" alt="Glad you're here. Thank you for choosing Fetu. Stay connected — we'll keep it calm." />
     </td>
     <td width="300" valign="top" align="center">
-      <img src="assets/screenshots/solis-main-en.png" width="250" alt="Fetu home screen: Smart server selection connected to Latvia, with Latvia Auto, Netherlands Hysteria 2 and USA AnyTLS" />
+      <img src="assets/screenshots/solis-main-en.png" width="250" alt="Fetu home screen with Solis as an example provider: Smart server selection connected to Latvia, with Latvia Auto, Netherlands Hysteria 2 and USA AnyTLS" />
     </td>
   </tr>
 </table>
@@ -155,10 +155,10 @@ Core — **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.9-lx.56**
 
 ## 🏢 For VPN providers & developers
 
-Fetu works out of the box with panel subscriptions (URI lists, `sing-box` JSON, `Xray` JSON, `Clash/Mihomo` YAML, Base64 — automatically grouping a server's channels under one row) and unlocks server-driven features through **[Fetu Subscription JSON v2](PROVIDERS_API.md)**. Here is a real Solis subscription as an example:
+Fetu works out of the box with panel subscriptions (URI lists, `sing-box` JSON, `Xray` JSON, `Clash/Mihomo` YAML, Base64 — automatically grouping a server's channels under one row) and unlocks server-driven features through **[Fetu Subscription JSON v2](PROVIDERS_API.md)**. Below is a demo provider, My VPN, showing how your brand can look in Fetu. The servers and protocols come from the subscription, not from the app:
 
 <p align="center">
-  <img src="assets/brand/providers-preview-en.png" width="100%" alt="Real Solis subscription in Fetu: name and announcement, Website, Bot and Support links, and servers Latvia Auto, Netherlands Hysteria 2 and USA AnyTLS" />
+  <img src="assets/brand/providers-preview-en.png" width="100%" alt="Demo provider My VPN branded in Fetu: its own announcement, Website, Bot and Support links, and example servers with protocols supplied by the subscription" />
 </p>
 
 - 🆓 **Free client for your service** — your server lists, rules and branding, no app to build or maintain.
@@ -185,12 +185,12 @@ Your subscription page in a browser
         ├─ «Download Fetu» — installs the app
         └─ «Open in Fetu» — adds the subscription in one tap
 
-The Fetu app after adding the subscription (Solis branding shown as an example)
-   ├─ Service name — your own, e.g. «Solis»
+The Fetu app after adding the subscription (demo provider shown as an example)
+   ├─ Service name — your own, e.g. «My VPN»
    ├─ Your announcement — right under the name
-   ├─ Smart server selection — Connected: Latvia
+   ├─ Smart server selection — Connected: Server 01
    ├─ Buttons — Website · Bot · Support
-   └─ Servers — Latvia · Auto, Netherlands · Hysteria 2, USA · AnyTLS
+   └─ Servers and protocols — from your subscription, e.g. Server 02 · Hysteria 2
 ```
 
 ### ⚡ Three steps — about two minutes
