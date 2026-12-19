@@ -7,6 +7,8 @@ part of 'subscription_controller.dart';
 Future<void> _initializeSubscription(SubscriptionController controller) async {
   final storage = controller._storage;
   if (storage == null || controller._isLoading) return;
+  final loadCompleter = Completer<void>();
+  controller._loadCompleter = loadCompleter;
   controller._isLoading = true;
   controller._refreshStatusTimer?.cancel();
   controller._refreshStatus = null;
@@ -69,5 +71,9 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
       controller._configureUpdater();
     }
     controller._notify();
+    if (identical(controller._loadCompleter, loadCompleter)) {
+      controller._loadCompleter = null;
+    }
+    if (!loadCompleter.isCompleted) loadCompleter.complete();
   }
 }

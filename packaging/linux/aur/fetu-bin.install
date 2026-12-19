@@ -1,0 +1,12 @@
+post_install() {
+  [ -x /opt/fetu/register-user.sh ] && /opt/fetu/register-user.sh install || true
+}
+post_upgrade() {
+  [ -x /opt/fetu/register-user.sh ] && /opt/fetu/register-user.sh install || true
+}
+pre_remove() {
+  [ -x /opt/fetu/register-user.sh ] && /opt/fetu/register-user.sh cleanup || true
+}
+post_remove() {
+  rm -rf /var/lib/fetu 2>/dev/null || true
+}

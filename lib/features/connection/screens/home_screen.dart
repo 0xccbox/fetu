@@ -8,6 +8,7 @@ import '../../../core/app/data_disclosure_dialog.dart';
 import '../../../core/di/sl.dart';
 import '../../../core/platform/android_shell_channel.dart';
 
+import '../../../design_system/components/app_refresh_indicator.dart';
 import '../../../design_system/layout/app_breakpoints.dart';
 import '../../servers/controllers/server_list_controller.dart';
 import '../../settings/screens/settings_screen.dart';
@@ -97,11 +98,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refreshProviders(ProvidersController providers) async {
     if (!await confirmSubscriptionDataDisclosure(context) || !mounted) return;
-    for (final c in providers.all) {
-      if (c.subscriptionUrl != null && !c.isLoading) {
-        unawaited(c.refresh());
-      }
-    }
+    await providers.refreshAll();
+  }
+
+  Future<void> _refreshAllSubscriptions() {
+    if (!mounted) return Future<void>.value();
+    return _refreshProviders(context.read<ProvidersController>());
   }
 
   void _openSettings() {
@@ -224,10 +226,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     return HomeWideRow(
                       left: FocusTraversalGroup(
                         policy: ReadingOrderTraversalPolicy(),
-                        child: CustomScrollView(
-                          key: const PageStorageKey('wide-servers'),
-                          controller: _wideScroll,
-                          slivers: lists,
+                        child: AppRefreshIndicator(
+                          onRefresh: _refreshAllSubscriptions,
+                          child: CustomScrollView(
+                            key: const PageStorageKey('wide-servers'),
+                            controller: _wideScroll,
+                            slivers: lists,
+                          ),
                         ),
                       ),
                       middle: const VerticalDivider(width: 1),
@@ -246,36 +251,40 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                   }
 
-                  return CustomScrollView(
-                    key: const PageStorageKey('mobile-home'),
-                    controller: _mobileScroll,
-                    slivers: [
-                      if (pinned)
-                        HomeConnectionHeader(
-                          geometry: header,
-                          expanded: panel,
-                          compact: compact,
-                        )
-                      else
-                        const SliverToBoxAdapter(child: panel),
-                      const SliverToBoxAdapter(child: HomeProtectionBanner()),
-                      ...lists,
-                      // Даже единственный сервер должен докручиваться до свёрнутой шапки.
-                      if (pinned)
-                        SliverLayoutBuilder(
-                          builder: (context, constraints) => SliverToBoxAdapter(
-                            child: SizedBox(
-                              height: (constraints.viewportMainAxisExtent +
-                                      header.collapseExtent -
-                                      constraints.precedingScrollExtent)
-                                  .clamp(
-                                0.0,
-                                constraints.viewportMainAxisExtent,
+                  return AppRefreshIndicator(
+                    onRefresh: _refreshAllSubscriptions,
+                    child: CustomScrollView(
+                      key: const PageStorageKey('mobile-home'),
+                      controller: _mobileScroll,
+                      slivers: [
+                        if (pinned)
+                          HomeConnectionHeader(
+                            geometry: header,
+                            expanded: panel,
+                            compact: compact,
+                          )
+                        else
+                          const SliverToBoxAdapter(child: panel),
+                        const SliverToBoxAdapter(child: HomeProtectionBanner()),
+                        ...lists,
+                        // Даже единственный сервер должен докручиваться до свёрнутой шапки.
+                        if (pinned)
+                          SliverLayoutBuilder(
+                            builder: (context, constraints) =>
+                                SliverToBoxAdapter(
+                              child: SizedBox(
+                                height: (constraints.viewportMainAxisExtent +
+                                        header.collapseExtent -
+                                        constraints.precedingScrollExtent)
+                                    .clamp(
+                                  0.0,
+                                  constraints.viewportMainAxisExtent,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   );
                 },
               ),

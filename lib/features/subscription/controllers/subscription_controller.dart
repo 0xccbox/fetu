@@ -107,6 +107,7 @@ class SubscriptionController extends ChangeNotifier {
   int _generation = 0;
   int _ruleSetGeneration = 0;
   Future<void>? _initialLoad;
+  Completer<void>? _loadCompleter;
   bool _initialized = false;
   String? _errorMessage;
   SubscriptionError? _errorCode;
@@ -169,6 +170,9 @@ class SubscriptionController extends ChangeNotifier {
 
   /// Идёт ли загрузка/обновление.
   bool get isLoading => _isLoading;
+
+  /// Завершение текущей загрузки/обновления (если оно идёт).
+  Future<void> get whenLoaded => _loadCompleter?.future ?? Future<void>.value();
 
   /// Ход и результат ручного обновления, если оно запускалось.
   /// Завершённая операция без ошибки означает успешное обновление.
@@ -345,6 +349,8 @@ class SubscriptionController extends ChangeNotifier {
     bool showRefreshStatus = false,
   }) async {
     if (_isLoading || (persist && _restoreFailed)) return;
+    final loadCompleter = Completer<void>();
+    _loadCompleter = loadCompleter;
     _isLoading = true;
     _errorMessage = null;
     _errorCode = null;
@@ -389,6 +395,10 @@ class SubscriptionController extends ChangeNotifier {
         _scheduleRefreshStatusReset();
       }
       notifyListeners();
+      if (identical(_loadCompleter, loadCompleter)) {
+        _loadCompleter = null;
+      }
+      if (!loadCompleter.isCompleted) loadCompleter.complete();
     }
   }
 

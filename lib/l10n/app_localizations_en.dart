@@ -1998,6 +1998,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not turn on network blocking. Reconnect or check the system VPN settings.';
 
   @override
+  String get connectionErrorOperatorRestricted =>
+      'Your network is only letting part of the internet through right now. This is not a Fetu fault: try Wi‑Fi or another entry point if your provider offers one.';
+
+  @override
   String get connectionErrorChannelsExhausted =>
       'All channels of this server stopped responding. Reconnect or pick another server.';
 

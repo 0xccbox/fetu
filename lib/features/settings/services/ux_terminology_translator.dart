@@ -123,6 +123,8 @@ abstract final class UxTerminologyTranslator {
           l10n.connectionErrorKillSwitchUnavailable,
         ConnectionError.channelsExhausted =>
           l10n.connectionErrorChannelsExhausted,
+        ConnectionError.operatorRestricted =>
+          l10n.connectionErrorOperatorRestricted,
       };
 
   /// Сообщение об ошибке правил Split Tunneling по коду.

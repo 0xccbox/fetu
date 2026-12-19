@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fetu/core/di/modules/app_reset_coordinator.dart';
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
+import 'package:fetu/core/di/modules/network_restriction_coordinator.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/modules/system_lockdown_controller.dart';
 import 'package:fetu/core/di/service_locator.dart';
@@ -159,6 +160,10 @@ class _FetuAppState extends State<FetuApp> {
         if (sl.isRegistered<CaptivePortalCoordinator>())
           ChangeNotifierProvider<CaptivePortalCoordinator>.value(
             value: sl<CaptivePortalCoordinator>(),
+          ),
+        if (sl.isRegistered<NetworkRestrictionCoordinator>())
+          ChangeNotifierProvider<NetworkRestrictionCoordinator>.value(
+            value: sl<NetworkRestrictionCoordinator>(),
           ),
         if (sl.isRegistered<StrictIsolationCoordinator>())
           ChangeNotifierProvider<StrictIsolationCoordinator>.value(

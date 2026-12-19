@@ -124,6 +124,27 @@ class ProvidersController extends ChangeNotifier {
     ]);
   }
 
+  /// Обновляет все подписки, у которых есть ссылка обновления.
+  ///
+  /// Уже идущее обновление не запускается повторно: метод дожидается его
+  /// завершения, чтобы индикатор жеста не пропадал раньше времени.
+  Future<void> refreshAll() async {
+    final targets = [
+      for (final controller in all)
+        if ((controller.subscriptionUrl != null ||
+                controller.subscription?.update?.url != null) &&
+            !(controller.restoreFailed && !controller.sessionOnly))
+          controller,
+    ];
+    await Future.wait<void>([
+      for (final controller in targets)
+        if (controller.isLoading)
+          controller.whenLoaded
+        else
+          controller.refresh(),
+    ]);
+  }
+
   /// Читает сохранённые дополнительные записи.
   Future<void> initialize() {
     final load = _initialize().whenComplete(() => _initialized = true);

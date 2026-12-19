@@ -3,6 +3,7 @@ import 'dart:ui' show VoidCallback;
 
 import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
+import 'package:fetu/core/di/modules/network_restriction_coordinator.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/modules/system_lockdown_controller.dart';
@@ -30,6 +31,8 @@ import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/failover/models/failover_event.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
+import 'package:fetu/features/failover/services/network_restriction_detector.dart';
+import 'package:fetu/features/failover/services/physical_connectivity_probe.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/services/network_probe_service.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
@@ -367,6 +370,18 @@ void registerTunnelServices() {
         () => coordinator.bypassDomains;
     return coordinator;
   });
+  // Объясняет сбой: «оператор пропускает только часть сайтов» не лечится
+  // из приложения, и человеку нужно честно это сказать.
+  sl.registerLazySingleton<NetworkRestrictionCoordinator>(
+    () => NetworkRestrictionCoordinator(
+      detector: NetworkRestrictionDetector(
+        probe: sl<PhysicalConnectivityProbe>(),
+      ),
+      states: sl<VpnConnectionService>().stateStream,
+      currentState: () => sl<VpnConnectionService>().currentState,
+    ),
+    dispose: (c) => c.dispose(),
+  );
   StreamSubscription<Object?>? nodeChangeSub;
   sl.registerLazySingleton<ConnectionController>(
     () {

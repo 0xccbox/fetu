@@ -17,12 +17,26 @@ abstract final class FailoverConstants {
   /// есть. Это не узлы VPN: список адресов для проверки связи, обновляется
   /// вручную; смена адреса одного сайта не ломает проверку.
   static const List<({String host, int port})> referenceProbePoints = [
+    ...domesticProbePoints,
+    ...foreignProbePoints,
+  ];
+
+  /// Российские точки: отвечают и в режиме «белых списков» оператора.
+  static const List<({String host, int port})> domesticProbePoints = [
     (host: '77.88.8.8', port: 443), // Яндекс DNS
     (host: '87.240.137.164', port: 443), // VK
     (host: '185.73.194.82', port: 443), // Ozon
+  ];
+
+  /// Зарубежные точки: при ограничении оператора молчат, пока российские живы.
+  static const List<({String host, int port})> foreignProbePoints = [
     (host: '1.1.1.1', port: 443), // Cloudflare
     (host: '8.8.8.8', port: 443), // Google
   ];
+
+  /// Пауза между двумя замерами, прежде чем объявить «оператор ограничил
+  /// доступ»: одна потеря пакета не должна пугать человека.
+  static const Duration restrictionConfirmDelay = Duration(seconds: 8);
 
   /// Во сколько раз общий предел времени на одну точку больше таймаута
   /// соединения. Имя домена сначала разрешается через DNS, и это время не

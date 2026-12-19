@@ -95,6 +95,15 @@ class PhysicalConnectivityProbe {
     return null;
   }
 
+  /// Опрашивает произвольную группу точек в обход туннеля (для детектора
+  /// ограничений оператора): `true` — ответила хотя бы одна, `false` — ни одна,
+  /// `null` — измерить не удалось.
+  Future<bool?> probeGroup(List<ProbePoint> points, {Duration? timeout}) =>
+      _probeAny(points, timeout ?? _timeout);
+
+  /// Требует ли физическая сеть входа на портале (по данным ОС).
+  Future<bool> isBehindCaptivePortal() => _readCaptivePortal();
+
   /// Опрашивает точки параллельно и возвращает ответ первой.
   ///
   /// `false` — ни одна не ответила, но хотя бы одна попытка была настоящей;

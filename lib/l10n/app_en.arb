@@ -612,6 +612,7 @@
 
   "connectionErrorKillSwitchActive": "Internet stopped for your safety: the VPN dropped, so your IP won't leak",
   "connectionErrorKillSwitchUnavailable": "Could not turn on network blocking. Reconnect or check the system VPN settings.",
+  "connectionErrorOperatorRestricted": "Your network is only letting part of the internet through right now. This is not a Fetu fault: try Wi‑Fi or another entry point if your provider offers one.",
   "connectionErrorChannelsExhausted": "All channels of this server stopped responding. Reconnect or pick another server.",
   "killSwitchBannerTitle": "Internet stopped for your safety",
   "killSwitchBannerSubtitle": "The VPN dropped unexpectedly, so internet is off — your real IP won't leak. Reconnect or turn protection off.",

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
 import 'package:fetu/features/connection/models/server_node.dart';
@@ -58,6 +60,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.currentNode?.name, 'Berlin');
     expect(states, isNot(contains(vpn.ConnectionState.disconnecting)));
+
+    await tester.runAsync(() => session.disconnect());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('во время обновления подписки активный сервер переключается', (
+    tester,
+  ) async {
+    final gate = Completer<String>();
+    await GetIt.instance.reset();
+    await setUpHomeDependencies(fetcher: (_) => gate.future);
+    final session = VpnConnectionService(mode: VpnServiceMode.mock);
+    await bootHome(
+      tester,
+      const Size(390, 820),
+      subscription: {
+        ..._fixture(),
+        'update': {
+          'url': 'https://provider.example/sub',
+          'interval': 3600,
+        },
+      },
+      service: session,
+    );
+
+    await tester.tap(serverRow('Berlin').hitTestable());
+    await settleConnection(tester);
+    expect(session.currentNode?.name, 'Berlin');
+
+    final tokyo = find.widgetWithText(ServerSelectionTile, 'Tokyo');
+    await tester.scrollUntilVisible(
+      tokyo,
+      120,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+
+    final controller = GetIt.instance<SubscriptionController>();
+    late Future<void> refresh;
+    await tester.runAsync(() async {
+      refresh = controller.refresh();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    });
+    await tester.pump();
+    expect(controller.isLoading, isTrue);
+    expect(tester.widget<ServerSelectionTile>(tokyo).onTap, isNotNull);
+
+    await tester.tap(tokyo.hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    expect(session.currentState, vpn.ConnectionState.connected);
+    expect(session.currentNode?.name, 'Tokyo');
+
+    await tester.runAsync(() async {
+      gate.complete(asJson(_fixture()));
+      await refresh;
+    });
+    await tester.pumpAndSettle();
 
     await tester.runAsync(() => session.disconnect());
     await tester.pumpAndSettle();

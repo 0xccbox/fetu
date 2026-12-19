@@ -168,6 +168,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
             ? ConnectionError.connectFailed
             : null);
     final retryable = error == ConnectionError.connectFailed ||
+        error == ConnectionError.operatorRestricted ||
         error == ConnectionError.channelsExhausted ||
         error == ConnectionError.killSwitchUnavailable;
     final showRetry = retryable && widget.onRetry != null;

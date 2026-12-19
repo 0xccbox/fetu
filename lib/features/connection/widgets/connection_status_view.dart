@@ -3,6 +3,7 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/di/modules/network_restriction_coordinator.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../controllers/connection_controller.dart';
 import '../models/connection_error.dart';
@@ -53,23 +54,41 @@ class ConnectionStatusView {
   });
 
   /// Читает снимок и подписывается только на изменения его полей.
-  static ConnectionStatusView watch(BuildContext context) =>
-      context.select((ConnectionController c) {
-        final metrics = c.metrics;
-        final active = c.state.isActive;
-        return ConnectionStatusView(
-          state: c.state,
-          error: c.errorCode,
-          switching: c.switchingNodeId != null,
-          preparing: c.isPreparing,
-          duration: active ? metrics.connectionDuration : 0,
-          download: active ? metrics.downloadSpeed : 0,
-          upload: active ? metrics.uploadSpeed : 0,
-          totalTraffic:
-              active ? metrics.totalDownloaded + metrics.totalUploaded : 0,
-          ping: active ? metrics.latency : null,
-        );
-      });
+  static ConnectionStatusView watch(BuildContext context) {
+    // Вывод об ограничении оператора необязателен: без провайдера (тесты,
+    // упрощённые деревья) просто нет подмены кода ошибки.
+    final restricted = context.select(
+      (NetworkRestrictionCoordinator? r) => r?.isWhitelist ?? false,
+    );
+    return context.select((ConnectionController c) {
+      final metrics = c.metrics;
+      final active = c.state.isActive;
+      return ConnectionStatusView(
+        state: c.state,
+        error: _withRestriction(c.errorCode, restricted),
+        switching: c.switchingNodeId != null,
+        preparing: c.isPreparing,
+        duration: active ? metrics.connectionDuration : 0,
+        download: active ? metrics.downloadSpeed : 0,
+        upload: active ? metrics.uploadSpeed : 0,
+        totalTraffic:
+            active ? metrics.totalDownloaded + metrics.totalUploaded : 0,
+        ping: active ? metrics.latency : null,
+      );
+    });
+  }
+
+  /// «Не удалось подключиться» при ограничении оператора — отдельное, понятное
+  /// сообщение: причина не в Fetu, и человеку важно это знать.
+  static ConnectionError? _withRestriction(
+    ConnectionError? code,
+    bool restricted,
+  ) =>
+      restricted &&
+              (code == ConnectionError.connectFailed ||
+                  code == ConnectionError.channelsExhausted)
+          ? ConnectionError.operatorRestricted
+          : code;
 
   /// Состояние туннеля.
   final vpn.ConnectionState state;

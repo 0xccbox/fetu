@@ -303,6 +303,53 @@ void main() {
     expect(await failing.resetProtectedStorage(), isFalse);
   });
 
+  test('refreshAll обновляет все подписки и ждёт уже идущее обновление',
+      () async {
+    var gate = Completer<void>();
+    final requests = <String>[];
+    SubscriptionController buildTracked([String? key]) =>
+        SubscriptionController(
+          storage: storage,
+          fetcher: (url) async {
+            requests.add(url);
+            await gate.future;
+            return responses[url] ?? 'broken';
+          },
+          storageKey: key ?? 'subscription.active.v1',
+        );
+    final controller = ProvidersController(
+      primary: buildTracked(),
+      storage: storage,
+      createExtra: buildTracked,
+      clock: () => DateTime.fromMicrosecondsSinceEpoch(++tick),
+    );
+    addTearDown(controller.dispose);
+
+    gate.complete();
+    await controller.addFromUrl(_urlA);
+    await controller.addFromUrl(_urlB);
+    gate = Completer<void>();
+    requests.clear();
+    responses[_urlA] = asJson(_providerFixture('Provider A v2', 'a-1'));
+    responses[_urlB] = asJson(_providerFixture('Provider B v2', 'b-1'));
+
+    final running = controller.primary.refresh();
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.primary.isLoading, isTrue);
+
+    var allDone = false;
+    final all = controller.refreshAll().then((_) => allDone = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(allDone, isFalse);
+
+    gate.complete();
+    await Future.wait<void>([running, all]);
+    expect(allDone, isTrue);
+    expect(requests.toSet(), {_urlA, _urlB});
+    expect(controller.primary.subscription?.name, 'Provider A v2');
+    expect(controller.extras.single.subscription?.name, 'Provider B v2');
+  });
+
   test('checkAutoUpdatesIfDue обновляет просроченных провайдеров', () async {
     var now = DateTime(2026, 12, 6, 10, 0);
     var hitsA = 0;

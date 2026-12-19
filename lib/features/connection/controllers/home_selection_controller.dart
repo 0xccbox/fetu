@@ -175,11 +175,13 @@ class HomeSelectionController extends ChangeNotifier {
       );
 
   /// Можно ли сейчас менять выбор в [source].
+  ///
+  /// Фоновое обновление подписки не блокирует выбор: до применения нового
+  /// снимка в списке остаются прежние узлы, ими можно пользоваться.
   bool canSelect(Subscription source) {
     final owner = providers.ownerOf(source);
     return owner != null &&
         !source.isExpired &&
-        !owner.isLoading &&
         !connection.state.isTransitioning &&
         connection.switchingNodeId == null;
   }

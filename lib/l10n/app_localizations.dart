@@ -3554,6 +3554,12 @@ abstract class AppLocalizations {
   /// **'Не получилось включить блокировку сети. Переподключитесь или проверьте настройки VPN в системе.'**
   String get connectionErrorKillSwitchUnavailable;
 
+  /// No description provided for @connectionErrorOperatorRestricted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оператор сейчас пропускает только часть сайтов. Это не поломка Fetu: попробуйте Wi‑Fi или другой вход, если провайдер его даёт.'**
+  String get connectionErrorOperatorRestricted;
+
   /// No description provided for @connectionErrorChannelsExhausted.
   ///
   /// In ru, this message translates to:
