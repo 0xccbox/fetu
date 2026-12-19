@@ -9,8 +9,8 @@ Free, open-source VPN client for Android, Android TV, Windows, Linux & macOS.
 
 <br />
 
-[![Download for Android](https://img.shields.io/badge/Download-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.6.0/Fetu-v1.6.0-android-arm64.apk)&nbsp;
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/download/v1.6.0/Fetu-v1.6.0-windows-x64-setup.exe)
+[![Download for Android](https://img.shields.io/badge/Download-Android%20%26%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/0xccbox/fetu/releases/latest/download/Fetu-android-arm64.apk)&nbsp;
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/0xccbox/fetu/releases/latest/download/Fetu-windows-x64-setup.exe)
 
 [![Release](https://img.shields.io/github/v/release/0xccbox/fetu?label=latest&color=10B981)](https://github.com/0xccbox/fetu/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/0xccbox/fetu/total?color=0F766E)](https://github.com/0xccbox/fetu/releases)
@@ -28,18 +28,18 @@ Free, open-source VPN client for Android, Android TV, Windows, Linux & macOS.
 <table width="100%">
   <tr>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.6.0/Fetu-v1.6.0-android-arm64.apk"><img src="assets/brand/btn-android-en.svg" width="100%" alt="Download Fetu for Android (APK)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/latest/download/Fetu-android-arm64.apk"><img src="assets/brand/btn-android-en.svg" width="100%" alt="Download Fetu for Android (APK)" /></a>
     </td>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.6.0/Fetu-v1.6.0-windows-x64-setup.exe"><img src="assets/brand/btn-windows-en.svg" width="100%" alt="Download Fetu for Windows (installer)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/latest/download/Fetu-windows-x64-setup.exe"><img src="assets/brand/btn-windows-en.svg" width="100%" alt="Download Fetu for Windows (installer)" /></a>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.6.0/Fetu-v1.6.0-macos-arm64.zip"><img src="assets/brand/btn-macos-en.svg" width="100%" alt="Download Fetu for macOS (Apple Silicon)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/latest/download/Fetu-macos-arm64.zip"><img src="assets/brand/btn-macos-en.svg" width="100%" alt="Download Fetu for macOS (Apple Silicon)" /></a>
     </td>
     <td width="50%" align="center" valign="middle">
-      <a href="https://github.com/0xccbox/fetu/releases/download/v1.6.0/Fetu-v1.6.0-linux-x64.tar.gz"><img src="assets/brand/btn-linux-en.svg" width="100%" alt="Download Fetu for Linux (x64)" /></a>
+      <a href="https://github.com/0xccbox/fetu/releases/latest/download/Fetu-linux-x64.tar.gz"><img src="assets/brand/btn-linux-en.svg" width="100%" alt="Download Fetu for Linux (x64)" /></a>
     </td>
   </tr>
 </table>
