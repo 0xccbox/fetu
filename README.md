@@ -87,8 +87,8 @@ For payments or access to VPN servers, contact your VPN provider.
 <table width="100%">
   <tr>
     <td width="290" valign="top" align="center">
-      <img src="assets/screenshots/first-launch.png" width="240" alt="Fetu home screen before adding a subscription" /><br />
-      <sub>Home screen before adding a subscription</sub>
+      <img src="assets/screenshots/solis-main-en.png" width="240" alt="Fetu home screen: Smart server selection connected to Latvia, with Latvia Auto, Netherlands Hysteria 2 and USA AnyTLS" /><br />
+      <sub>Smart server selection and a different protocol ready for every server</sub>
     </td>
     <td valign="top">
       <b>🟢 Protection status</b><br />

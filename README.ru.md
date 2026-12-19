@@ -87,8 +87,8 @@
 <table width="100%">
   <tr>
     <td width="290" valign="top" align="center">
-      <img src="assets/screenshots/first-launch.png" width="240" alt="Главный экран Fetu до добавления подписки" /><br />
-      <sub>Главный экран до добавления подписки</sub>
+      <img src="assets/screenshots/solis-main-ru.png" width="240" alt="Главный экран Fetu: умный выбор сервера подключён к Латвии, у серверов доступны Авто, Hysteria 2 и AnyTLS" /><br />
+      <sub>Умный выбор сервера и свой протокол для каждого сервера</sub>
     </td>
     <td valign="top">
       <b>🟢 Статус защиты</b><br />
