@@ -17,8 +17,13 @@ import 'package:fetu/features/subscription/controllers/providers_controller.dart
 import 'package:fetu/features/subscription/models/subscription.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/l10n/app_localizations.dart';
+import 'package:fetu/l10n/app_localizations_ar.dart';
 import 'package:fetu/l10n/app_localizations_en.dart';
+import 'package:fetu/l10n/app_localizations_fa.dart';
+import 'package:fetu/l10n/app_localizations_kk.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
+import 'package:fetu/l10n/app_localizations_tr.dart';
+import 'package:fetu/l10n/app_localizations_ur.dart';
 import 'package:flutter/widgets.dart' hide ConnectionState;
 
 typedef _TrayPayload = ({
@@ -92,7 +97,15 @@ class DesktopTrayCoordinator with WidgetsBindingObserver {
   AppLocalizations _resolveLocalizations() {
     final forced = _settings.language.languageCode;
     final code = forced ?? PlatformDispatcher.instance.locale.languageCode;
-    return code == 'en' ? AppLocalizationsEn() : AppLocalizationsRu();
+    return switch (code) {
+      'en' => AppLocalizationsEn(),
+      'ur' => AppLocalizationsUr(),
+      'tr' => AppLocalizationsTr(),
+      'fa' => AppLocalizationsFa(),
+      'ar' => AppLocalizationsAr(),
+      'kk' => AppLocalizationsKk(),
+      _ => AppLocalizationsRu(),
+    };
   }
 
   void _pushTrayState() {

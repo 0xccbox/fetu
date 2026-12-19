@@ -12,6 +12,11 @@ String languageModeLabel(AppLocalizations l10n, AppLanguageMode mode) =>
       AppLanguageMode.system => l10n.languageSystem,
       AppLanguageMode.ru => l10n.languageRussian,
       AppLanguageMode.en => l10n.languageEnglish,
+      AppLanguageMode.ur => l10n.languageUrdu,
+      AppLanguageMode.tr => l10n.languageTurkish,
+      AppLanguageMode.fa => l10n.languagePersian,
+      AppLanguageMode.ar => l10n.languageArabic,
+      AppLanguageMode.kk => l10n.languageKazakh,
     };
 
 /// Открывает мини-окно выбора языка интерфейса рядом с [anchor].
@@ -29,14 +34,21 @@ Future<void> showLanguagePopover(BuildContext anchor) {
   );
 }
 
-/// Три варианта языка; выбор применяется сразу и закрывает окно.
+/// Варианты языка; выбор применяется сразу и закрывает окно.
 class _LanguageOptions extends StatelessWidget {
   const _LanguageOptions();
 
   /// Иконка варианта языка.
   static IconData _icon(AppLanguageMode mode) => switch (mode) {
         AppLanguageMode.system => Icons.brightness_auto_outlined,
-        AppLanguageMode.ru || AppLanguageMode.en => Icons.translate_rounded,
+        AppLanguageMode.ru ||
+        AppLanguageMode.en ||
+        AppLanguageMode.ur ||
+        AppLanguageMode.tr ||
+        AppLanguageMode.fa ||
+        AppLanguageMode.ar ||
+        AppLanguageMode.kk =>
+          Icons.translate_rounded,
       };
 
   @override
@@ -47,6 +59,11 @@ class _LanguageOptions extends StatelessWidget {
       AppLanguageMode.system,
       AppLanguageMode.ru,
       AppLanguageMode.en,
+      AppLanguageMode.ur,
+      AppLanguageMode.tr,
+      AppLanguageMode.fa,
+      AppLanguageMode.ar,
+      AppLanguageMode.kk,
     ];
 
     return Column(

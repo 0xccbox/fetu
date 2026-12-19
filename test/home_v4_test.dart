@@ -508,11 +508,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Subscription has expired'), findsOneWidget);
     expect(find.byType(ServerSelectionTile), findsNothing);
-    expect(find.byTooltip('Refresh').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('Subscription').hitTestable());
+    expect(find.byTooltip('Refresh').hitTestable(), findsNothing);
+    await tester.tap(find.byTooltip('More actions').hitTestable());
     await tester.pumpAndSettle();
     expect(
-      find.byTooltip('Refresh').hitTestable(),
+      find.text('Refresh subscription').hitTestable(),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Subscription').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Refresh').hitTestable(), findsNothing);
+    await tester.tap(find.byTooltip('More actions').hitTestable());
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Refresh subscription').hitTestable(),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
@@ -603,6 +614,45 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('английский интерфейс: страны и сообщение подписки на английском',
+      (tester) async {
+    await bootHome(
+      tester,
+      const Size(390, 844),
+      subscription: _bilingualFixture(),
+    );
+    expect(find.text('Solis'), findsOneWidget);
+    for (final country in ['Latvia', 'Netherlands', 'USA']) {
+      expect(find.text(country), findsOneWidget);
+    }
+    for (final russian in ['Латвия', 'Нидерланды', 'США']) {
+      expect(find.text(russian), findsNothing);
+    }
+    expect(find.text(_enBrandMessage), findsOneWidget);
+    expect(find.text(_ruBrandMessage), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('русский интерфейс: страны и сообщение подписки на русском',
+      (tester) async {
+    await bootHome(
+      tester,
+      const Size(390, 844),
+      locale: const Locale('ru'),
+      subscription: _bilingualFixture(),
+    );
+    expect(find.text('Solis'), findsOneWidget);
+    for (final country in ['Латвия', 'Нидерланды', 'США']) {
+      expect(find.text(country), findsOneWidget);
+    }
+    for (final english in ['Latvia', 'Netherlands', 'USA']) {
+      expect(find.text(english), findsNothing);
+    }
+    expect(find.text(_ruBrandMessage), findsOneWidget);
+    expect(find.text(_enBrandMessage), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 class _TestSession extends VpnConnectionService {
@@ -658,5 +708,66 @@ Map<String, dynamic> _fixture({bool many = false}) => {
             },
           ],
         },
+      },
+    };
+
+const _ruBrandMessage =
+    '☀️ Умный выбор. Быстрый путь.\nНикаких настроек — одно касание, и вы в сети.';
+const _enBrandMessage =
+    "☀️ Smart choice. Fast path.\nNothing to set up — one tap and you're online.";
+
+Map<String, dynamic> _bilingualFixture() => {
+      ...minimalSubscription(
+        nodes: [
+          {
+            ...validNode(id: 'latvia'),
+            'name': '🇱🇻 Латвия',
+            'country': 'LV',
+            'city': 'Riga',
+          },
+          {
+            ...validNode(id: 'netherlands'),
+            'name': '🇳🇱 Нидерланды',
+            'country': 'NL',
+            'city': 'Amsterdam',
+          },
+          {
+            ...validNode(id: 'usa'),
+            'name': '🇺🇸 США',
+            'country': 'US',
+            'city': 'Dallas',
+          },
+        ],
+      ),
+      'name': 'Solis',
+      'branding': {
+        'app_name': 'Solis',
+        'company_name': 'Solis',
+        'features': {'smart_selection': true},
+        'links': {
+          'website': 'https://provider.example/',
+          'bot': 'https://t.me/example',
+          'support': 'https://provider.example/help',
+        },
+      },
+      'cabinet': {
+        'schema': 1,
+        'title': 'Solis VIP',
+        'status': {
+          'code': 'active',
+          'label': {'ru': 'Активна', 'en': 'Active'},
+        },
+        'messages': [
+          {
+            'id': 'brand-notice',
+            'placement': ['home', 'profile'],
+            'tone': 'info',
+            'title': {
+              'ru': '☀️ Solis — умный выбор',
+              'en': '☀️ Solis — smart choice',
+            },
+            'text': {'ru': _ruBrandMessage, 'en': _enBrandMessage},
+          },
+        ],
       },
     };

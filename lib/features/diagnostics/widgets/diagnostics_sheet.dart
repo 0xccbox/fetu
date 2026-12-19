@@ -41,7 +41,7 @@ class DiagnosticsSheet extends StatelessWidget {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 8, 8),
                 child: Row(
                   children: [
                     Expanded(

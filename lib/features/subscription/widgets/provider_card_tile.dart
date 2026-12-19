@@ -50,7 +50,7 @@ class ProviderCardTile extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 56),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 6, 8),
                   child: Row(
                     children: [
                       const Icon(

@@ -61,7 +61,7 @@ class DnsProviderCard extends StatelessWidget {
             child: InkWell(
               onTap: onTap,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 9, 10, 10),
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 10, 10),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

@@ -10,7 +10,7 @@ import 'l10n/l10n_arb.dart';
 /// Эти же проверки выполняются в `test/l10n/l10n_guard_test.dart`, поэтому
 /// обычный `flutter test` (и CI) не пропустит новый текст без перевода.
 void main() {
-  stdout.writeln('Проверка локализации (RU/EN)...');
+  stdout.writeln('Проверка локализации (RU/EN/UR/TR/FA/AR/KK)...');
   final issues = <L10nIssue>[
     ...validateArbFiles(),
     ...findHardcodedUiStrings(),
@@ -27,7 +27,7 @@ void main() {
     stderr.writeln('  - $issue');
   }
   stderr.writeln('');
-  stderr.writeln('Как исправить: добавьте ключ в lib/l10n/app_ru.arb и '
-      'lib/l10n/app_en.arb, затем выполните flutter gen-l10n.');
+  stderr.writeln('Как исправить: добавьте ключ в lib/l10n/app_ru.arb и во все '
+      'остальные app_*.arb, затем выполните flutter gen-l10n.');
   exit(1);
 }

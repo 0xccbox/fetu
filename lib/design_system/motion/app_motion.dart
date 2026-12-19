@@ -102,16 +102,6 @@ class AppPageTransitionsBuilder extends PageTransitionsBuilder {
   /// Создаёт единый переход.
   const AppPageTransitionsBuilder();
 
-  static final Animatable<Offset> _enterSlide = Tween<Offset>(
-    begin: const Offset(0.055, 0),
-    end: Offset.zero,
-  ).chain(CurveTween(curve: AppMotion.standardCurve));
-
-  static final Animatable<Offset> _exitSlide = Tween<Offset>(
-    begin: Offset.zero,
-    end: const Offset(-0.028, 0),
-  ).chain(CurveTween(curve: AppMotion.standardCurve));
-
   static final Animatable<double> _exitDim = Tween<double>(
     begin: 1,
     end: 0.88,
@@ -126,19 +116,30 @@ class AppPageTransitionsBuilder extends PageTransitionsBuilder {
     Widget child,
   ) {
     if (MediaQuery.maybeDisableAnimationsOf(context) == true) return child;
+    // В RTL-локалях (урду) горизонтальный сдвиг зеркалится, чтобы переход
+    // ощущался «с той же стороны», что и навигация.
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final enterSlide = Tween<Offset>(
+      begin: Offset(rtl ? -0.055 : 0.055, 0),
+      end: Offset.zero,
+    ).chain(CurveTween(curve: AppMotion.standardCurve));
+    final exitSlide = Tween<Offset>(
+      begin: Offset.zero,
+      end: Offset(rtl ? 0.028 : -0.028, 0),
+    ).chain(CurveTween(curve: AppMotion.standardCurve));
     final incoming = FadeTransition(
       opacity: animation.drive(
         CurveTween(curve: AppMotion.enterCurve),
       ),
       child: SlideTransition(
-        position: animation.drive(_enterSlide),
+        position: animation.drive(enterSlide),
         child: child,
       ),
     );
     return FadeTransition(
       opacity: secondaryAnimation.drive(_exitDim),
       child: SlideTransition(
-        position: secondaryAnimation.drive(_exitSlide),
+        position: secondaryAnimation.drive(exitSlide),
         child: incoming,
       ),
     );

@@ -99,21 +99,17 @@ void main() {
         },
       );
       await bootHome(tester, const Size(390, 820), subscription: fixture);
-      final refresh = find.byWidgetPredicate(
-        (widget) => widget is IconButton && widget.tooltip == 'Refresh',
-      );
       final more = find.byWidgetPredicate(
         (widget) =>
             widget is PopupMenuButton && widget.tooltip == 'More actions',
       );
-      final actions = [refresh, more];
       final scroll = tester.state<ScrollableState>(verticalScrollable).position;
       scroll.jumpTo(scroll.maxScrollExtent);
       await tester.pumpAndSettle();
 
-      final positions = [
-        for (final action in actions) tester.getCenter(action),
-      ];
+      // Обновление больше не висит отдельной иконкой: только меню «⋯».
+      expect(find.byTooltip('Refresh'), findsNothing);
+      final moreCenterBefore = tester.getCenter(more);
       final smartTopBefore = tester.getTopLeft(_smartButton).dy;
       final subscriptions = GetIt.instance<SubscriptionController>();
       final original = subscriptions.subscription;
@@ -126,16 +122,28 @@ void main() {
 
       subscriptions.addListener(onChanged);
       try {
-        // Настоящая подписка парсится в isolate, вне FakeAsync.
-        await tester.runAsync(() => tester.tap(refresh.hitTestable()));
+        await tester.tap(more.hitTestable());
+        await tester.pumpAndSettle();
+        final refreshItem = find.text('Refresh subscription');
+        expect(refreshItem, findsOneWidget);
+        expect(find.text('Account & plan'), findsOneWidget);
+        expect(find.text('Remove subscription'), findsOneWidget);
+        expect(
+          tester.getTopLeft(refreshItem).dy,
+          lessThan(tester.getTopLeft(find.text('Account & plan')).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text('Account & plan')).dy,
+          lessThan(tester.getTopLeft(find.text('Remove subscription')).dy),
+        );
+        // Пункт меню запускает onSelected после закрытия оверлея, поэтому
+        // сначала прокручиваем анимацию закрытия, затем — реальный HTTP.
+        await tester.tap(refreshItem);
         await tester.pump();
-        for (var i = 0; i < actions.length; i++) {
-          final action = actions[i];
-          expect(action.hitTestable(), findsOneWidget);
-          expect(tester.getCenter(action), positions[i]);
-        }
-        // Пока идёт обновление, действия шапки отключены.
-        expect(tester.widget<IconButton>(refresh).onPressed, isNull);
+        await tester.pump(const Duration(milliseconds: 500));
+        // Пока идёт обновление, единственное действие шапки отключено.
+        expect(more.hitTestable(), findsOneWidget);
+        expect(tester.getCenter(more), moreCenterBefore);
         expect(
           tester.widget<PopupMenuButton<Object?>>(more).enabled,
           isFalse,
@@ -146,7 +154,7 @@ void main() {
           if (isError) {
             expect(
               tester.getTopLeft(status).dy,
-              greaterThan(tester.getBottomLeft(refresh).dy),
+              greaterThan(tester.getBottomLeft(more).dy),
             );
           } else {
             expect(tester.getTopLeft(_smartButton).dy, smartTopBefore);
@@ -178,8 +186,16 @@ void main() {
               ),
             );
           }
-          await completed.future;
         });
+        // Обновление запущено в fake-зоне, поэтому готовый ответ принимает
+        // pump; runAsync нужен только чтобы дать отработать isolate-парсеру.
+        for (var i = 0; i < 100 && !completed.isCompleted; i++) {
+          await tester.pump(const Duration(milliseconds: 20));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+        }
+        expect(completed.isCompleted, isTrue);
         await tester.pumpAndSettle();
         expect(find.byType(LinearProgressIndicator), findsNothing);
         expectStatusAboveSmart(
@@ -188,13 +204,15 @@ void main() {
               : 'Network unavailable or the subscription server did not respond',
           isError: !succeeds,
         );
-        expect(tester.widget<IconButton>(refresh).onPressed, isNotNull);
         expect(tester.widget<PopupMenuButton<Object?>>(more).enabled, isTrue);
         if (succeeds) {
           expect(subscriptions.subscription?.name, 'Updated VPN');
         } else {
           expect(subscriptions.subscription, same(original));
         }
+        // Плашка «обновлено» снимается по таймеру в 4 секунды.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
       } finally {
         subscriptions.removeListener(onChanged);
       }
@@ -229,6 +247,17 @@ void main() {
     expect(session.currentNode?.name, 'Berlin');
     expect(_active(tester, 'Berlin'), isTrue);
     expect(_active(tester, 'Tokyo'), isFalse);
+    final berlinMenu = tester.widget<NodeProtocolMenu>(
+      find.descendant(
+        of: _tile('Berlin'),
+        matching: find.byType(NodeProtocolMenu),
+      ),
+    );
+    expect(
+      berlinMenu.actual,
+      isNotNull,
+      reason: 'ручной выбор по-прежнему подсвечивает активный протокол',
+    );
     expect(
       tester.widget<SmartSelectionButton>(_smartButton).isSelected,
       isFalse,
@@ -561,19 +590,26 @@ void main() {
     expect(whileConnected.isSelected, isTrue);
     expect(whileConnected.isConnecting, isFalse);
 
-    // Активный узел получает только тихую метку «Current»: без зелёной
-    // подсветки и без выбора строки, тап по нему остаётся обычным.
+    // Активный узел умного выбора не получает ни метки, ни подсветки:
+    // единственный акцент — сама карточка умного выбора.
     final smartTokyo = tester.widget<ServerSelectionTile>(_tile('Tokyo'));
-    expect(smartTokyo.current, isTrue);
     expect(smartTokyo.active, isFalse);
     expect(smartTokyo.selected, isFalse);
-    expect(
-      find.descendant(of: _tile('Tokyo'), matching: find.text('Current')),
-      findsOneWidget,
+    expect(find.text('Current'), findsNothing);
+    final tokyoMenu = tester.widget<NodeProtocolMenu>(
+      find.descendant(
+        of: _tile('Tokyo'),
+        matching: find.byType(NodeProtocolMenu),
+      ),
     );
     expect(
-      tester.widget<ServerSelectionTile>(_tile('Berlin')).current,
-      isFalse,
+      tokyoMenu.actual,
+      isNull,
+      reason: 'фактический канал не должен красить протокол в умном режиме',
+    );
+    expect(
+      find.descendant(of: _tile('Berlin'), matching: find.text('Current')),
+      findsNothing,
     );
 
     await _finish(tester, session);
@@ -582,7 +618,6 @@ void main() {
     final afterDisconnect = tester.widget<SmartSelectionButton>(_smartButton);
     expect(afterDisconnect.isSelected, isFalse);
     expect(afterDisconnect.isConnecting, isFalse);
-    expect(tester.widget<ServerSelectionTile>(_tile('Tokyo')).current, isFalse);
     expect(find.text('Current'), findsNothing);
     expect(find.text('Not protected'), findsOneWidget);
   });

@@ -224,7 +224,7 @@ class _FetuAppState extends State<FetuApp> {
             theme: lightTheme,
             darkTheme: darkTheme,
             themeMode: themeMode,
-            // Локализация RU/EN (AGENTS.md, правило 14): язык системы или
+            // Локализация RU/EN/UR/TR/FA/AR/KK (AGENTS.md, правило 14): язык системы или
             // ручной выбор в настройках; неизвестная локаль — русский.
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -300,6 +300,11 @@ Locale? _localeFor(AppLanguageMode language) => switch (language) {
       AppLanguageMode.system => null,
       AppLanguageMode.ru => const Locale('ru'),
       AppLanguageMode.en => const Locale('en'),
+      AppLanguageMode.ur => const Locale('ur'),
+      AppLanguageMode.tr => const Locale('tr'),
+      AppLanguageMode.fa => const Locale('fa'),
+      AppLanguageMode.ar => const Locale('ar'),
+      AppLanguageMode.kk => const Locale('kk'),
     };
 
 /// Выбирает локаль: язык системы, если он поддержан, иначе — русский.

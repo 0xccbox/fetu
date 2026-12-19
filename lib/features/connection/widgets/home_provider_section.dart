@@ -111,6 +111,9 @@ class HomeProviderSection extends StatelessWidget {
             isSmartSource &&
             !isSmartTransition;
         final isSmartConnecting = isSmartTransition;
+        // Пока работает умный выбор, акцент живёт только на его карточке:
+        // ни строка выбранной страны, ни её протокол не подсвечиваются.
+        final smartOwnsSurface = isSmartActive || isSmartSource;
         final smartButton = !expired &&
                 subscription != null &&
                 subscription.isSmartSelectionEnabled
@@ -121,7 +124,7 @@ class HomeProviderSection extends StatelessWidget {
                 statusText:
                     isSmartConnected ? selection.activeSmartReason : null,
                 activeServerName: isSmartConnected && current != null
-                    ? serverDisplayName(current)
+                    ? serverDisplayName(current, languageCode: languageCode)
                     : null,
                 onTap: canChoose
                     ? () => _onSmartTap(context, () => c.subscription)
@@ -147,8 +150,7 @@ class HomeProviderSection extends StatelessWidget {
           lastUpdatedAt: snapshot.lastUpdatedAt,
           subscription: subscription,
           activeNode:
-              (isSmartActive || manualSwitchNode != null) ? null : current,
-          currentSmartNode: isSmartActive ? current : null,
+              (smartOwnsSurface || manualSwitchNode != null) ? null : current,
           selectedNode: manualSwitchNode ??
               ((state == vpn.ConnectionState.connecting &&
                       !isSmartActive &&
@@ -179,7 +181,7 @@ class HomeProviderSection extends StatelessWidget {
           // [current] уже найден один раз за сборку секции: не пересобираем
           // список всех узлов на каждую строку списка серверов.
           actualChannelForNode: (node) =>
-              current != null && identical(current, node)
+              !smartOwnsSurface && current != null && identical(current, node)
                   ? selection.channelForRunning(node)
                   : null,
           onChannelSelected: canChoose ? selection.chooseProtocol : null,

@@ -161,24 +161,6 @@ class SmartSelectionButton extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (disconnecting) ...[
-                            const SizedBox(width: 8),
-                            ExcludeSemantics(
-                              child: Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: scheme.onSurface.withOpacity(0.06),
-                                ),
-                                child: Icon(
-                                  Icons.power_settings_new_rounded,
-                                  size: 17,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),

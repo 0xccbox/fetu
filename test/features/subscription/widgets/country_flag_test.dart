@@ -92,4 +92,81 @@ void main() {
       expect(serverDisplayNameIn(b, [a, b]), 'France · fr2.example.com');
     });
   });
+
+  group('serverDisplayName — локализация названий стран', () {
+    SubscriptionNode node(String name, String? country) => SubscriptionNode(
+          id: 'country-${name.hashCode.toUnsigned(20)}',
+          name: name,
+          country: country,
+          protocols: const [],
+        );
+
+    test('английский интерфейс показывает страны по-английски', () {
+      final latvia = node('🇱🇻 Латвия', 'LV');
+      final netherlands = node('🇳🇱 Нидерланды', 'NL');
+      final usa = node('🇺🇸 США', 'US');
+      expect(serverDisplayName(latvia, languageCode: 'en'), 'Latvia');
+      expect(serverDisplayName(netherlands, languageCode: 'en'), 'Netherlands');
+      expect(serverDisplayName(usa, languageCode: 'en'), 'USA');
+    });
+
+    test('русский интерфейс оставляет русские названия', () {
+      final latvia = node('🇱🇻 Латвия', 'LV');
+      final netherlands = node('🇳🇱 Нидерланды', 'NL');
+      final usa = node('🇺🇸 США', 'US');
+      expect(serverDisplayName(latvia, languageCode: 'ru'), 'Латвия');
+      expect(serverDisplayName(netherlands, languageCode: 'ru'), 'Нидерланды');
+      expect(serverDisplayName(usa, languageCode: 'ru'), 'США');
+    });
+
+    test('урду показывает страны на урду', () {
+      final germany = node('🇩🇪 Германия', 'DE');
+      final japan = node('🇯🇵 Japan', 'JP');
+      expect(serverDisplayName(germany, languageCode: 'ur'), 'جرمنی');
+      expect(serverDisplayName(japan, languageCode: 'ur'), 'جاپان');
+    });
+
+    test('турецкий показывает страны по-турецки', () {
+      final germany = node('🇩🇪 Германия', 'DE');
+      final usa = node('🇺🇸 USA', 'US');
+      expect(serverDisplayName(germany, languageCode: 'tr'), 'Almanya');
+      expect(serverDisplayName(usa, languageCode: 'tr'), 'ABD');
+    });
+
+    test('персидский показывает страны по-персидски', () {
+      final germany = node('🇩🇪 Германия', 'DE');
+      final usa = node('🇺🇸 USA', 'US');
+      expect(serverDisplayName(germany, languageCode: 'fa'), 'آلمان');
+      expect(serverDisplayName(usa, languageCode: 'fa'), 'آمریکا');
+    });
+
+    test('арабский показывает страны по-арабски', () {
+      final germany = node('🇩🇪 Германия', 'DE');
+      final usa = node('🇺🇸 USA', 'US');
+      expect(serverDisplayName(germany, languageCode: 'ar'), 'ألمانيا');
+      expect(serverDisplayName(usa, languageCode: 'ar'), 'الولايات المتحدة');
+    });
+
+    test('казахский показывает страны по-казахски', () {
+      final germany = node('🇩🇪 Германия', 'DE');
+      final kazakhstan = node('🇰🇿 Казахстан', 'KZ');
+      expect(serverDisplayName(germany, languageCode: 'kk'), 'Германия');
+      expect(serverDisplayName(kazakhstan, languageCode: 'kk'), 'Қазақстан');
+    });
+
+    test('произвольная метка провайдера и неизвестная страна не подменяются',
+        () {
+      expect(
+        serverDisplayName(
+          node('🇱🇻 Латвия Премиум', 'LV'),
+          languageCode: 'en',
+        ),
+        'Латвия Премиум',
+      );
+      expect(
+        serverDisplayName(node('Atlantis', 'ZZ'), languageCode: 'en'),
+        'Atlantis',
+      );
+    });
+  });
 }

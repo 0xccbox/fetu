@@ -108,7 +108,7 @@ class RoutingSectionHeader extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 18, 16, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(24, 18, 16, 6),
       child: trailing == null
           ? label
           : Wrap(

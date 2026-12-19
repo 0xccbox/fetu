@@ -46,7 +46,7 @@ class DashboardMessageCard extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 6, 12),
       decoration: BoxDecoration(
         color: accent.withOpacity(0.08),
         borderRadius: BorderRadius.circular(18),
@@ -80,7 +80,7 @@ class DashboardMessageCard extends StatelessWidget {
                     style: TextButton.styleFrom(
                       minimumSize: const Size(48, 48),
                       padding: EdgeInsets.zero,
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                     ),
                     onPressed: () => onAction(action.url),
                     child: Text(

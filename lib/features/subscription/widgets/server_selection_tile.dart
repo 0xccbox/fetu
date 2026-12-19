@@ -60,7 +60,6 @@ class ServerSelectionTile extends StatefulWidget {
     this.displayName,
     this.trailing,
     this.trailingLabel,
-    this.current = false,
     this.position = ServerRowPosition.middle,
   });
 
@@ -93,10 +92,6 @@ class ServerSelectionTile extends StatefulWidget {
 
   /// Тихая правая подпись канала у одноканального узла (внутри кликабельной строки).
   final String? trailingLabel;
-
-  /// Узел сейчас используется умным выбором: тихая метка «Текущий» без
-  /// активной подсветки и без смены действия тапа.
-  final bool current;
 
   /// Положение строки в списке.
   final ServerRowPosition position;
@@ -163,7 +158,9 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
     final enabled = widget.onTap != null;
     final connecting = widget.selected && !widget.active;
     final highlighted = widget.active || connecting;
-    final name = widget.displayName ?? serverDisplayName(widget.node);
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final name = widget.displayName ??
+        serverDisplayName(widget.node, languageCode: languageCode);
     final detail = widget.subtitle?.trim();
     final baseFill = widget.active
         ? brand.withOpacity(0.12)
@@ -183,9 +180,7 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
         ? l10n.homeServerActiveNoPing
         : connecting
             ? l10n.statusConnecting
-            : widget.current
-                ? l10n.homeServerCurrent
-                : null;
+            : null;
     final radius = BorderRadius.circular(ServerRowPosition.radius);
     final directionalMedia = MediaQuery.of(context).copyWith(
       navigationMode: NavigationMode.directional,

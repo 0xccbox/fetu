@@ -12,7 +12,8 @@ void main() {
       expect(await service.loadLanguage(), AppLanguageMode.system);
     });
 
-    test('saveLanguage → loadLanguage: round-trip RU/EN', () async {
+    test('saveLanguage → loadLanguage: round-trip RU/EN/UR/TR/FA/AR/KK',
+        () async {
       final storage = TestStorage();
       final service = SettingsService(storage: storage);
 
@@ -21,6 +22,21 @@ void main() {
 
       await service.saveLanguage(AppLanguageMode.ru);
       expect(await service.loadLanguage(), AppLanguageMode.ru);
+
+      await service.saveLanguage(AppLanguageMode.ur);
+      expect(await service.loadLanguage(), AppLanguageMode.ur);
+
+      await service.saveLanguage(AppLanguageMode.tr);
+      expect(await service.loadLanguage(), AppLanguageMode.tr);
+
+      await service.saveLanguage(AppLanguageMode.fa);
+      expect(await service.loadLanguage(), AppLanguageMode.fa);
+
+      await service.saveLanguage(AppLanguageMode.ar);
+      expect(await service.loadLanguage(), AppLanguageMode.ar);
+
+      await service.saveLanguage(AppLanguageMode.kk);
+      expect(await service.loadLanguage(), AppLanguageMode.kk);
 
       await service.saveLanguage(AppLanguageMode.system);
       expect(await service.loadLanguage(), AppLanguageMode.system);

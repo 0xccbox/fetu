@@ -353,6 +353,14 @@ void main() {
       ),
       findsNothing,
     );
+    expect(
+      find.descendant(
+        of: find.byType(SmartSelectionButton),
+        matching: find.byIcon(Icons.power_settings_new_rounded),
+      ),
+      findsNothing,
+      reason: 'у карточки умного выбора нет отдельной кнопки питания',
+    );
 
     final idleTrailingLeft = tester.getTopLeft(find.text('AnyTLS')).dx;
 

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../connection/models/node_channel.dart';
 import '../../settings/services/ux_terminology_translator.dart';
@@ -28,7 +28,6 @@ class ServerEntry extends StatelessWidget {
     this.onChannelSelected,
     this.busy = false,
     this.displayName,
-    this.current = false,
     this.position = ServerRowPosition.middle,
   });
 
@@ -69,9 +68,6 @@ class ServerEntry extends StatelessWidget {
   /// Готовое отображаемое имя (различение одноимённых узлов).
   final String? displayName;
 
-  /// Узел сейчас используется умным выбором (тихая метка в строке).
-  final bool current;
-
   /// Положение строки в группе серверов.
   final ServerRowPosition position;
 
@@ -89,18 +85,19 @@ class ServerEntry extends StatelessWidget {
       focusNode: focusNode,
       busy: busy,
       displayName: displayName,
-      trailing: _menuIfVisible,
+      trailing: _menuIfVisible(context),
       trailingLabel: singleLabel,
-      current: current,
       position: position,
     );
   }
 
   /// Бейдж выбора канала для узлов с двумя и более каналами.
-  Widget? get _menuIfVisible {
+  Widget? _menuIfVisible(BuildContext context) {
     if (channels.length < 2) return null;
+    final languageCode = Localizations.localeOf(context).languageCode;
     return NodeProtocolMenu(
-      nodeName: displayName ?? serverDisplayName(node),
+      nodeName:
+          displayName ?? serverDisplayName(node, languageCode: languageCode),
       channels: channels,
       selected: selectedChannel,
       actual: actualChannel,

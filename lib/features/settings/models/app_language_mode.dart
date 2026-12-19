@@ -1,4 +1,4 @@
-/// Режим языка интерфейса: следовать системе или принудительно RU/EN.
+/// Режим языка интерфейса: следовать системе или принудительно RU/EN/UR/TR/FA/AR/KK.
 library;
 
 /// Выбор языка приложения, сохраняемый в настройках.
@@ -10,13 +10,33 @@ enum AppLanguageMode {
   ru,
 
   /// Принудительно английский.
-  en;
+  en,
+
+  /// Принудительно урду (Пакистан).
+  ur,
+
+  /// Принудительно турецкий.
+  tr,
+
+  /// Принудительно персидский (Иран).
+  fa,
+
+  /// Принудительно арабский.
+  ar,
+
+  /// Принудительно казахский.
+  kk;
 
   /// Код языка для `MaterialApp.locale`; null — следовать системе.
   String? get languageCode => switch (this) {
         AppLanguageMode.system => null,
         AppLanguageMode.ru => 'ru',
         AppLanguageMode.en => 'en',
+        AppLanguageMode.ur => 'ur',
+        AppLanguageMode.tr => 'tr',
+        AppLanguageMode.fa => 'fa',
+        AppLanguageMode.ar => 'ar',
+        AppLanguageMode.kk => 'kk',
       };
 
   /// Значение для хранилища.
@@ -24,6 +44,11 @@ enum AppLanguageMode {
         AppLanguageMode.system => 'system',
         AppLanguageMode.ru => 'ru',
         AppLanguageMode.en => 'en',
+        AppLanguageMode.ur => 'ur',
+        AppLanguageMode.tr => 'tr',
+        AppLanguageMode.fa => 'fa',
+        AppLanguageMode.ar => 'ar',
+        AppLanguageMode.kk => 'kk',
       };
 
   /// Восстанавливает режим из хранилища; битое значение — [system].
@@ -33,6 +58,16 @@ enum AppLanguageMode {
         return AppLanguageMode.ru;
       case 'en':
         return AppLanguageMode.en;
+      case 'ur':
+        return AppLanguageMode.ur;
+      case 'tr':
+        return AppLanguageMode.tr;
+      case 'fa':
+        return AppLanguageMode.fa;
+      case 'ar':
+        return AppLanguageMode.ar;
+      case 'kk':
+        return AppLanguageMode.kk;
       default:
         return AppLanguageMode.system;
     }

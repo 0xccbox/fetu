@@ -497,6 +497,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get serverCountryGermany => 'Германия';
 
   @override
+  String get serverCountryLatvia => 'Латвия';
+
+  @override
   String get serverCountryNetherlands => 'Нидерланды';
 
   @override
@@ -554,6 +557,21 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get languageEnglish => 'Английский';
+
+  @override
+  String get languageUrdu => 'Урду';
+
+  @override
+  String get languageTurkish => 'Турецкий';
+
+  @override
+  String get languagePersian => 'Персидский';
+
+  @override
+  String get languageArabic => 'Арабский';
+
+  @override
+  String get languageKazakh => 'Казахский';
 
   @override
   String get settingsThemeSubtitle => 'Светлая, тёмная или как в системе';
@@ -823,9 +841,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeServerActiveNoPing => 'Подключено';
-
-  @override
-  String get homeServerCurrent => 'Текущий';
 
   @override
   String get homeSubscriptionMenu => 'Действия с подпиской';

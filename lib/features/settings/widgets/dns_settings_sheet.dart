@@ -161,7 +161,7 @@ class _DnsSettingsSheetState extends State<DnsSettingsSheet> {
           controller: scrollController,
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 12, 8),
               sliver: SliverToBoxAdapter(
                 child: Row(
                   children: [
@@ -282,7 +282,7 @@ class _CategoryTabs extends StatelessWidget {
         children: [
           for (final cat in _tabs)
             Padding(
-              padding: const EdgeInsets.only(right: 6),
+              padding: const EdgeInsetsDirectional.only(end: 6),
               child: DnsFilterChip(
                 autofocus: selected == cat,
                 label: DnsL10n.categoryLabel(l10n, cat),

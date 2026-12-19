@@ -158,7 +158,10 @@ class DashboardMetricRow extends StatelessWidget {
           onTap: () => onCopy!(copy),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
-            child: Align(alignment: Alignment.centerLeft, child: row),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: row,
+            ),
           ),
         ),
       ),

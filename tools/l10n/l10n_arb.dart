@@ -132,7 +132,9 @@ void _checkCatalog(
         ),
       );
     }
-    if (!isTemplate && _cyrillic.hasMatch(value)) {
+    if (!isTemplate &&
+        !_cyrillicLocales.contains(catalog.locale) &&
+        _cyrillic.hasMatch(value)) {
       issues.add(
         L10nIssue(
           catalog.file,
@@ -343,5 +345,8 @@ String? _localeFromFileName(String path) {
   final match = RegExp(r'^app_([a-zA-Z_]+)\.arb$').firstMatch(name);
   return match?.group(1);
 }
+
+/// Локали, где кириллица — родная письменность (не признак неперевода).
+const Set<String> _cyrillicLocales = {'ru', 'kk'};
 
 final RegExp _cyrillic = RegExp('[\u0400-\u04FF]');

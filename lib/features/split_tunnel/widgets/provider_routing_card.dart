@@ -214,7 +214,7 @@ class _MonolithicProviderCard extends StatelessWidget {
               );
 
               return Padding(
-                padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
+                padding: const EdgeInsetsDirectional.fromSTEB(6, 4, 12, 4),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

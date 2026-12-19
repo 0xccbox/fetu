@@ -186,7 +186,7 @@ class _NoticeCard extends StatelessWidget {
       label: label,
       child: ExcludeSemantics(
         child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 16, 10),
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 10),
           decoration: BoxDecoration(
             color: palette.surface,
             borderRadius: BorderRadius.circular(18),

@@ -3,15 +3,106 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/utils/server_name.dart';
+import '../../../l10n/app_localizations.dart';
 import '../models/subscription_node.dart';
 
 export '../../../core/utils/server_name.dart' show stripLeadingFlags;
 
 /// Название узла без дублирующего флага, с fallback на идентификатор.
-String serverDisplayName(SubscriptionNode node) {
+///
+/// Стандартные названия стран показываются на языке интерфейса
+/// ([languageCode]): например, «Латвия» → `Latvia` в английской локали.
+/// Произвольные имена серверов провайдера остаются как есть.
+String serverDisplayName(
+  SubscriptionNode node, {
+  String languageCode = '',
+}) {
   final name = stripLeadingFlags(node.name);
-  return name.isEmpty ? node.id : name;
+  final base = name.isEmpty ? node.id : name;
+  return _localizedCountryDisplayName(base, node.country, languageCode);
 }
+
+String _localizedCountryDisplayName(
+  String base,
+  String? country,
+  String languageCode,
+) {
+  if (languageCode != 'ru' &&
+      languageCode != 'en' &&
+      languageCode != 'ur' &&
+      languageCode != 'tr' &&
+      languageCode != 'fa' &&
+      languageCode != 'ar' &&
+      languageCode != 'kk') {
+    return base;
+  }
+  final code = normalizeCountryCode(country);
+  if (code == null) return base;
+  final russian = _countryNameForCode(
+    code,
+    lookupAppLocalizations(const Locale('ru')),
+  );
+  final english = _countryNameForCode(
+    code,
+    lookupAppLocalizations(const Locale('en')),
+  );
+  final urdu = _countryNameForCode(
+    code,
+    lookupAppLocalizations(const Locale('ur')),
+  );
+  final turkish = _countryNameForCode(
+    code,
+    lookupAppLocalizations(const Locale('tr')),
+  );
+  final persian = _countryNameForCode(
+    code,
+    lookupAppLocalizations(const Locale('fa')),
+  );
+  final arabic = _countryNameForCode(
+    code,
+    lookupAppLocalizations(const Locale('ar')),
+  );
+  final kazakh = _countryNameForCode(
+    code,
+    lookupAppLocalizations(const Locale('kk')),
+  );
+  // Переводим только стандартное название страны, а не произвольную метку
+  // вроде «Latvia Premium»: она может значить для провайдера что-то своё.
+  if (base != russian &&
+      base != english &&
+      base != urdu &&
+      base != turkish &&
+      base != persian &&
+      base != arabic &&
+      base != kazakh) {
+    return base;
+  }
+  return switch (languageCode) {
+    'en' => english ?? base,
+    'ur' => urdu ?? base,
+    'tr' => turkish ?? base,
+    'fa' => persian ?? base,
+    'ar' => arabic ?? base,
+    'kk' => kazakh ?? base,
+    _ => russian ?? base,
+  };
+}
+
+String? _countryNameForCode(String code, AppLocalizations l10n) =>
+    switch (code) {
+      'DE' => l10n.serverCountryGermany,
+      'LV' => l10n.serverCountryLatvia,
+      'NL' => l10n.serverCountryNetherlands,
+      'JP' => l10n.serverCountryJapan,
+      'US' => l10n.serverCountryUS,
+      'RU' => l10n.serverCountryRussia,
+      'FR' => l10n.serverCountryFrance,
+      'FI' => l10n.serverCountryFinland,
+      'GB' => l10n.serverCountryUK,
+      'KZ' => l10n.serverCountryKazakhstan,
+      'SG' => l10n.serverCountrySingapore,
+      _ => null,
+    };
 
 /// Название узла в контексте списка: при коллизии одинаковых названий
 /// добавляет различитель — город, иначе хост, иначе хвост id.
@@ -20,21 +111,27 @@ String serverDisplayName(SubscriptionNode node) {
 /// оставался минималистичным (AGENTS.md, правило 19).
 String serverDisplayNameIn(
   SubscriptionNode node,
-  Iterable<SubscriptionNode> siblings,
-) {
-  final base = serverDisplayName(node);
+  Iterable<SubscriptionNode> siblings, {
+  String languageCode = '',
+}) {
+  final base = serverDisplayName(node, languageCode: languageCode);
   final collision = siblings.any(
-    (other) => !identical(other, node) && serverDisplayName(other) == base,
+    (other) =>
+        !identical(other, node) &&
+        serverDisplayName(other, languageCode: languageCode) == base,
   );
   return _formatDisplayName(node, base, collision: collision);
 }
 
 /// Вычисляет отображаемые имена всех узлов [nodes] за линейное время O(N).
-List<String> serverDisplayNamesIn(List<SubscriptionNode> nodes) {
+List<String> serverDisplayNamesIn(
+  List<SubscriptionNode> nodes, {
+  String languageCode = '',
+}) {
   final counts = <String, int>{};
   final bases = <String>[];
   for (final node in nodes) {
-    final base = serverDisplayName(node);
+    final base = serverDisplayName(node, languageCode: languageCode);
     bases.add(base);
     counts[base] = (counts[base] ?? 0) + 1;
   }

@@ -5,8 +5,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations_ar.dart';
 import 'app_localizations_en.dart';
+import 'app_localizations_fa.dart';
+import 'app_localizations_kk.dart';
 import 'app_localizations_ru.dart';
+import 'app_localizations_tr.dart';
+import 'app_localizations_ur.dart';
 
 // ignore_for_file: type=lint
 
@@ -94,8 +99,13 @@ abstract class AppLocalizations {
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
+    Locale('ar'),
     Locale('en'),
-    Locale('ru')
+    Locale('fa'),
+    Locale('kk'),
+    Locale('ru'),
+    Locale('tr'),
+    Locale('ur')
   ];
 
   /// No description provided for @statusDisconnected.
@@ -1010,6 +1020,12 @@ abstract class AppLocalizations {
   /// **'Германия'**
   String get serverCountryGermany;
 
+  /// No description provided for @serverCountryLatvia.
+  ///
+  /// In ru, this message translates to:
+  /// **'Латвия'**
+  String get serverCountryLatvia;
+
   /// No description provided for @serverCountryNetherlands.
   ///
   /// In ru, this message translates to:
@@ -1123,6 +1139,36 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Английский'**
   String get languageEnglish;
+
+  /// No description provided for @languageUrdu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Урду'**
+  String get languageUrdu;
+
+  /// No description provided for @languageTurkish.
+  ///
+  /// In ru, this message translates to:
+  /// **'Турецкий'**
+  String get languageTurkish;
+
+  /// No description provided for @languagePersian.
+  ///
+  /// In ru, this message translates to:
+  /// **'Персидский'**
+  String get languagePersian;
+
+  /// No description provided for @languageArabic.
+  ///
+  /// In ru, this message translates to:
+  /// **'Арабский'**
+  String get languageArabic;
+
+  /// No description provided for @languageKazakh.
+  ///
+  /// In ru, this message translates to:
+  /// **'Казахский'**
+  String get languageKazakh;
 
   /// No description provided for @settingsThemeSubtitle.
   ///
@@ -1603,12 +1649,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Подключено'**
   String get homeServerActiveNoPing;
-
-  /// No description provided for @homeServerCurrent.
-  ///
-  /// In ru, this message translates to:
-  /// **'Текущий'**
-  String get homeServerCurrent;
 
   /// No description provided for @homeSubscriptionMenu.
   ///
@@ -6517,8 +6557,15 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'ru'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>[
+        'ar',
+        'en',
+        'fa',
+        'kk',
+        'ru',
+        'tr',
+        'ur'
+      ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -6527,10 +6574,20 @@ class _AppLocalizationsDelegate
 AppLocalizations lookupAppLocalizations(Locale locale) {
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'ar':
+      return AppLocalizationsAr();
     case 'en':
       return AppLocalizationsEn();
+    case 'fa':
+      return AppLocalizationsFa();
+    case 'kk':
+      return AppLocalizationsKk();
     case 'ru':
       return AppLocalizationsRu();
+    case 'tr':
+      return AppLocalizationsTr();
+    case 'ur':
+      return AppLocalizationsUr();
   }
 
   throw FlutterError(

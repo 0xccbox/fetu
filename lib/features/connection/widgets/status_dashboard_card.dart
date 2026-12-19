@@ -408,7 +408,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
 
     if (fixAction != null) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 10, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -421,7 +421,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
             ),
             const SizedBox(height: 2),
             Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: Wrap(
                 alignment: WrapAlignment.end,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -470,7 +470,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 10, 6),
       child: Row(
         children: [
           iconWidget,
