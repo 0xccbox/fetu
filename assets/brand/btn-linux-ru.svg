@@ -19,7 +19,7 @@
     <path d="M-3 -7.5 L0 -4 L3 -7.5 Z" fill="#0F172A"/>
   </g>
   <text x="104" y="43" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="700" fill="#F8FAFC">Скачать для Linux</text>
-  <text x="104" y="68" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#94A3B8">tar.gz · x64 · Linux Mint / Ubuntu</text>
+  <text x="104" y="68" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#94A3B8">.run · x64 · всё в одном файле</text>
   <g transform="translate(378 48)">
     <circle r="18" fill="#FBBF24" fill-opacity="0.12" stroke="#FBBF24" stroke-opacity="0.4" stroke-width="1.2"/>
     <path d="M0 -8 V 7 M-6 1 L0 7 L6 1 M-7 11 H7" stroke="#FBBF24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>

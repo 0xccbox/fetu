@@ -658,92 +658,14 @@ jobs:
           ANDROID_CERT_SHA: ${{ needs.build_android.outputs.signing_fingerprint }}
           WINDOWS_SIGNING_STATUS: ${{ needs.build_windows.outputs.signing_status }}
         run: |
-          case "$WINDOWS_SIGNING_STATUS" in
-            signed) WINDOWS_SIGNING_NOTE='Цифровая подпись Authenticode проверена для приложения, службы, установщика и программы удаления.' ;;
-            unsigned)
-              case " $UNSIGNED_WINDOWS_TAGS " in
-                *" $TAG "*) ;;
-                *) echo "::error::Unsigned Windows assets are allowed only for: ${UNSIGNED_WINDOWS_TAGS}."; exit 1 ;;
-              esac
-              WINDOWS_SIGNING_NOTE='Файлы Fetu для Windows выпущены без цифровой подписи Authenticode. Windows может предупредить о неизвестном издателе.'
-              ;;
-            *) echo '::error::Missing Windows signing status.'; exit 1 ;;
-          esac
-
-          APK_FILE="Fetu-${TAG}-android-arm64.apk"
-          WIN_SETUP_FILE="Fetu-${TAG}-windows-x64-setup.exe"
-          WIN_ZIP_FILE="Fetu-${TAG}-windows-x64.zip"
-          LINUX_DEB_FILE="Fetu-${TAG}-linux-x64.deb"
-          LINUX_RPM_FILE="Fetu-${TAG}-linux-x64.rpm"
-          LINUX_ARCH_FILE="fetu-${TAG#v}-1-x86_64.pkg.tar.zst"
-          LINUX_ARCH_REPO_DB="fetu.db"
-          LINUX_ARCH_REPO_TGZ="fetu.db.tar.gz"
-          LINUX_ARCH_SETUP_FILE="setup_fetu_repo.sh"
-          LINUX_RUN_FILE="Fetu-${TAG}-linux-x64.run"
-          LINUX_TAR_FILE="Fetu-${TAG}-linux-x64.tar.gz"
-          MACOS_ZIP_FILE="Fetu-${TAG}-macos-arm64.zip"
-          (cd release-assets && sha256sum --check "$APK_FILE.sha256" "$WIN_SETUP_FILE.sha256" "$WIN_ZIP_FILE.sha256" "$LINUX_DEB_FILE.sha256" "$LINUX_RPM_FILE.sha256" "$LINUX_ARCH_FILE.sha256" "$LINUX_ARCH_REPO_DB.sha256" "$LINUX_ARCH_REPO_TGZ.sha256" "$LINUX_ARCH_SETUP_FILE.sha256" "$LINUX_RUN_FILE.sha256" "$LINUX_TAR_FILE.sha256" "$MACOS_ZIP_FILE.sha256")
-          APK_SHA=$(awk '{print $1}' "release-assets/${APK_FILE}.sha256")
-          WIN_SETUP_SHA=$(awk '{print $1}' "release-assets/${WIN_SETUP_FILE}.sha256")
-          WIN_ZIP_SHA=$(awk '{print $1}' "release-assets/${WIN_ZIP_FILE}.sha256")
-          LINUX_DEB_SHA=$(awk '{print $1}' "release-assets/${LINUX_DEB_FILE}.sha256")
-          LINUX_RPM_SHA=$(awk '{print $1}' "release-assets/${LINUX_RPM_FILE}.sha256")
-          LINUX_ARCH_SHA=$(awk '{print $1}' "release-assets/${LINUX_ARCH_FILE}.sha256")
-          LINUX_ARCH_SETUP_SHA=$(awk '{print $1}' "release-assets/${LINUX_ARCH_SETUP_FILE}.sha256")
-          LINUX_RUN_SHA=$(awk '{print $1}' "release-assets/${LINUX_RUN_FILE}.sha256")
-          LINUX_TAR_SHA=$(awk '{print $1}' "release-assets/${LINUX_TAR_FILE}.sha256")
-          MACOS_ZIP_SHA=$(awk '{print $1}' "release-assets/${MACOS_ZIP_FILE}.sha256")
-          BASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
-
-          AAB_RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-
-          cat <<EOF > release-notes.md
-          ## Fetu ${TAG}
-
-          Клиент для подписок на ядре **sing-box-lx** (XHTTP, AmneziaWG 2.0/3.x, NaiveProxy, VLESS Reality): подключение по ссылке-подписке, автоматический failover протоколов, маршрутизация. Приложение находится в **бета-тесте**. Статус — технический, без собственных серверов и оплаты.
-
-          ### Файлы сборки
-
-          | Платформа | Файл | Кому подходит |
-          |-----------|------|---------------|
-          | **Android** (телефоны и планшеты) | [Скачать ${APK_FILE}](${BASE_URL}/${APK_FILE}) | Android 7.0+ (большинство современных устройств, ARM64). Скачайте файл и установите. |
-          | **Windows** (установщик) | [Скачать ${WIN_SETUP_FILE}](${BASE_URL}/${WIN_SETUP_FILE}) | Windows 10 / 11 (64-bit). Обычный мастер установки с ярлыками на рабочий стол и в меню Пуск. |
-          | **Windows** (portable ZIP) | [Скачать ${WIN_ZIP_FILE}](${BASE_URL}/${WIN_ZIP_FILE}) | Распакуйте весь архив в папку и запустите \`fetu.exe\`. ZIP сам по себе не устанавливает службу VPN. |
-          | **Linux: Ubuntu / Mint / Debian** | [Скачать ${LINUX_DEB_FILE}](${BASE_URL}/${LINUX_DEB_FILE}) | Двойной клик по файлу → «Установить». Само поставит службу VPN, зависимости и ярлыки. |
-          | **Linux: Fedora / RHEL / openSUSE** | [Скачать ${LINUX_RPM_FILE}](${BASE_URL}/${LINUX_RPM_FILE}) | Двойной клик в центре приложений или \`sudo dnf install ./${LINUX_RPM_FILE}\`. |
-          | **Linux: Arch** | [Скачать ${LINUX_ARCH_FILE}](${BASE_URL}/${LINUX_ARCH_FILE}) | Одна команда в терминале: \`curl -fsSL ${BASE_URL}/${LINUX_ARCH_SETUP_FILE} \| sudo bash\` — подключит pacman-репозиторий и установит Fetu по названию; обновления потом через \`sudo pacman -Syu\`. Или \`sudo pacman -U ${LINUX_ARCH_FILE}\`. |
-          | **Linux: любой x64 (универсальный)** | [Скачать ${LINUX_RUN_FILE}](${BASE_URL}/${LINUX_RUN_FILE}) | Один файл со всеми библиотеками внутри. Разрешите выполнение (правой кнопкой → Свойства → Права) и запустите двойным кликом. |
-          | **Linux** (архив для опытных) | [Скачать ${LINUX_TAR_FILE}](${BASE_URL}/${LINUX_TAR_FILE}) | Распакуйте архив и запустите \`./install_fetu_linux.sh\` или установите вручную. |
-          | **macOS** (Apple Silicon) | [Скачать ${MACOS_ZIP_FILE}](${BASE_URL}/${MACOS_ZIP_FILE}) | Сборка без подписи: откройте \`Fetu.app\` через правую кнопку → «Открыть». Служба ставится скриптом \`install_service_macos.sh\`. |
-
-          ### Быстрая установка
-          - **Android:** при первой установке разрешите браузеру или проводнику установку приложений. На Xiaomi/Huawei/Samsung для стабильной работы в фоне откройте *Настройки → Фоновая работа*.
-          - **Windows:** запустите \`${WIN_SETUP_FILE}\` и следуйте мастеру установки. Если скачали ZIP-архив, распакуйте его целиком перед запуском. ${WINDOWS_SIGNING_NOTE}
-          - **Linux:** Ubuntu/Mint — скачайте \`.deb\` и нажмите «Установить»; Fedora — \`.rpm\`; Arch — одна команда \`curl -fsSL ${BASE_URL}/${LINUX_ARCH_SETUP_FILE} | sudo bash\` (подключит pacman-репозиторий и поставит Fetu по названию); любой другой дистрибутив — универсальный \`.run\` (разрешите выполнение в свойствах файла и запустите двойным кликом). Пароль администратора спрашивается один раз, после установки Fetu появится в меню и на рабочем столе.
-
-          <details>
-          <summary>Технические детали и контрольные суммы (SHA-256)</summary>
-
-          | Артефакт | Архитектура | SHA-256 |
-          |----------|-------------|---------|
-          | \`${APK_FILE}\` | \`arm64-v8a\` (obfuscated, 16 KB aligned) | \`${APK_SHA}\` |
-          | \`${WIN_SETUP_FILE}\` | \`windows-amd64\` (Inno Setup installer) | \`${WIN_SETUP_SHA}\` |
-          | \`${WIN_ZIP_FILE}\` | \`windows-amd64\` (portable bundle) | \`${WIN_ZIP_SHA}\` |
-          | \`${LINUX_DEB_FILE}\` | \`linux-amd64\` (Ubuntu/Debian/Mint package) | \`${LINUX_DEB_SHA}\` |
-          | \`${LINUX_RPM_FILE}\` | \`linux-amd64\` (Fedora/RHEL/openSUSE package) | \`${LINUX_RPM_SHA}\` |
-          | \`${LINUX_ARCH_FILE}\` | \`linux-amd64\` (Arch Linux package) | \`${LINUX_ARCH_SHA}\` |
-          | \`${LINUX_ARCH_SETUP_FILE}\` | \`arch-linux\` (pacman repo bootstrap) | \`${LINUX_ARCH_SETUP_SHA}\` |
-          | \`${LINUX_RUN_FILE}\` | \`linux-amd64\` (universal installer, bundled GTK) | \`${LINUX_RUN_SHA}\` |
-          | \`${LINUX_TAR_FILE}\` | \`linux-amd64\` (Flutter bundle + service) | \`${LINUX_TAR_SHA}\` |
-          | \`${MACOS_ZIP_FILE}\` | \`macos-arm64\` (Fetu.app + service, unsigned) | \`${MACOS_ZIP_SHA}\` |
-
-          - **Ядро Android:** \`sing-box-lx v1.14.9-lx.56\` (\`libbox.aar\`, NaiveProxy/Cronet, XHTTP, AmneziaWG)
-          - **Ядро Windows:** \`sing-box-lx v1.14.9-lx.56\` + \`libcronet.dll\`
-          - **Подпись Android:** APK и AAB подписаны одним ключом. SHA-256 сертификата — \`${ANDROID_CERT_SHA}\`.
-          - **AAB для Google Play:** артефакт \`google-play-aab\` доступен на [странице сборки](${AAB_RUN_URL}).
-
-          </details>
-          EOF
+          python3 .github/scripts/render_release_notes.py \
+            --tag "$TAG" \
+            --assets-dir release-assets \
+            --out release-notes.md \
+            --android-cert-sha "$ANDROID_CERT_SHA" \
+            --windows-signing-status "$WINDOWS_SIGNING_STATUS" \
+            --aab-run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --repository "$GITHUB_REPOSITORY"
 
       - name: Setup Flutter for update manifest signing
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
@@ -857,7 +779,30 @@ jobs:
         with:
           body_path: release-notes.md
           generate_release_notes: true
-          files: release-assets/*
+          # Per-file .sha256 sidecars stay in the build workspace: GitHub
+          # displays each asset's SHA-256, and SHA256SUMS is published signed.
+          files: |
+            release-assets/*.apk
+            release-assets/*.exe
+            release-assets/*.zip
+            release-assets/*.deb
+            release-assets/*.rpm
+            release-assets/*.run
+            release-assets/*.pkg.tar.zst
+            release-assets/*.tar.gz
+            release-assets/fetu.db
+            release-assets/setup_fetu_repo.sh
+            release-assets/SHA256SUMS
+            release-assets/SHA256SUMS.sig
+            release-assets/update-manifest.json
+            release-assets/update-manifest.sig
+
+      - name: Label release assets for the download list
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build_android.outputs.version_tag }}
+        run: python3 .github/scripts/label_release_assets.py "$TAG"
 
       - name: Publish update feed to update-feed branch
         shell: bash
