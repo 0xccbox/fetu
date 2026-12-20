@@ -2,6 +2,7 @@ Fetu is an open-source client for Android and Android TV that connects to a subs
 
 HOW IT WORKS
 • Install the app and add the subscription link or QR code from your VPN provider.
+• Fetu uses Android's system VPN service (VpnService) to route traffic through the selected server.
 • Servers, access and billing are provided by your provider; Fetu has no servers of its own.
 • Channels of one server are grouped into one card, the protocol is chosen automatically.
 
@@ -11,7 +12,8 @@ FEATURES
 • Kill Switch, WebRTC/STUN blocking, encrypted DNS (DoH, DoT, DoQ).
 • Split tunneling and routing rules.
 • Provider branding and announcements; QR subscription transfer to Android TV.
-• Dark and light themes, RU / EN languages.
+• Dark and light themes; seven interface languages: English, Russian, Urdu, Turkish, Persian, Arabic and Kazakh.
+• Right-to-left layouts for Urdu, Persian and Arabic.
 
 PROTOCOLS
 VLESS Reality · VMess · Shadowsocks · Hysteria 2 · TUIC · AmneziaWG · AnyTLS · NaiveProxy · ShadowTLS · WireGuard · XHTTP · Vision · TLS Fragment.
@@ -21,7 +23,8 @@ URI lists, sing-box JSON, Xray JSON, Clash/Mihomo YAML, Base64; Fetu Subscriptio
 
 PRIVACY
 • No ads, no analytics, no account.
-• Settings, subscriptions and keys stay on your device.
+• Settings, subscriptions and keys are stored on your device.
+• Fetu contacts your VPN provider to load your subscription and, when you use provider features, sends the technical data described in the Privacy Policy. Fetu has no developer telemetry.
 • Privacy policy: https://github.com/0xccbox/fetu/blob/main/PRIVACY.md
 
 IMPORTANT

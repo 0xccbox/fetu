@@ -1,0 +1,5 @@
+Fetu 1.7.0
+• Five new interface languages: Urdu, Turkish, Persian, Arabic and Kazakh — seven languages in total.
+• Right-to-left layouts for Urdu, Persian and Arabic.
+• Subscription actions are grouped in the "⋯" menu.
+• Smart selection is highlighted only on its own card; an extra power icon was removed.
