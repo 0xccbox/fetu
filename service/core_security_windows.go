@@ -15,9 +15,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// SHA-256 файлов из проверенного архива Leadaxe/sing-box-lx v1.14.9-lx.56 windows-amd64.
+// SHA-256 файлов из проверенного архива Leadaxe/sing-box-lx v1.14.10-lx.57 windows-amd64.
 const (
-	windowsCoreSHA256   = "c2885b15698de614373c0a9e5bef1c8db5190125e339f462950134a082a6d98c"
+	windowsCoreSHA256   = "c5c9edb8db0e08ca250c938ef0026e7d57397ba49927957617b1e21f0f174fdc"
 	windowsCronetSHA256 = "605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2"
 )
 

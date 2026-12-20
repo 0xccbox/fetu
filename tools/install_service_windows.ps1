@@ -1,4 +1,4 @@
-# Installs the VPN service from a trusted Fetu release package. Run as administrator.
+﻿# Installs the VPN service from a trusted Fetu release package. Run as administrator.
 param(
     [string]$Source = (Join-Path (Split-Path -Parent $PSScriptRoot) 'service\dist\windows-amd64'),
     [string]$User = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value,
@@ -92,7 +92,7 @@ function New-ProtectedDirectory([string]$Path, [bool]$AppFiles = $true) {
 
 function Assert-CoreHashes([string]$Package) {
     $hashes = @{
-        'core\sing-box.exe' = 'c2885b15698de614373c0a9e5bef1c8db5190125e339f462950134a082a6d98c'
+        'core\sing-box.exe' = 'c5c9edb8db0e08ca250c938ef0026e7d57397ba49927957617b1e21f0f174fdc'
         'core\libcronet.dll' = '605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2'
     }
     foreach ($file in $hashes.Keys) {

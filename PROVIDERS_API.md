@@ -353,7 +353,7 @@ Fetu понимает два класса подписок:
 | `vless` | TCP / WS / gRPC / HTTP / HTTPUpgrade / XHTTP | Работает; с блоком `reality` → **VLESS Reality**, 2-й эшелон | `uuid` | `flow` (для Reality+TCP по умолчанию `xtls-rprx-vision`), `transport`, `mode` (`auto`, `packet-up`, `stream-up`, `stream-one`), `path`, `host`, `service_name`, `headers`, `x_padding_bytes`, `xmux`, `extra`, `xhttp`, `no_grpc_header`, `tls_sni`, `utls_fingerprint`, `tls_fragment`, `fragment_fallback_delay`, `tls_record_fragment`, `encryption`, `tls_insecure`, `alpn` |
 | `reality` (блок у VLESS) | — | Должен содержать `public_key` | — | `server_name` (SNI), `short_id`, `key_share` (`hybrid` / `classical`), `client_version` (`x.y.z`) |
 | `anytls` | TCP | Работает, стелс | `password` (непустой) | `tls_sni`, `utls_fingerprint`, `alpn`, `idle_session_check_interval`, `idle_session_timeout`, `min_idle_session` |
-| `naive` | TCP / QUIC (Cronet) | Работает, 3-й эшелон | `username` | `password`, `tls_sni`, `quic`, `quic_congestion_control`, `insecure_concurrency`. TLS-параметры (fingerprint, alpn, fragment) ядром для Cronet запрещены и не передаются |
+| `naive` | TCP / QUIC (Cronet) | Работает, 3-й эшелон | `username` | `password`, `tls_sni`, `quic`, `quic_congestion_control` (`bbr` / `bbr2` / `cubic` / `reno`), `insecure_concurrency`, `udp_over_tcp` (`true` или `{"enabled":true,"version":1\|2}`), `extra_headers` (заголовок → строка или список строк). TLS-параметры (fingerprint, alpn, fragment) ядром для Cronet запрещены и не передаются |
 | `shadowsocks` | TCP / UDP | Совместимость | `password` | `method` (по умолчанию `2022-blake3-aes-256-gcm`), `plugin`, `plugin_opts` |
 | `vmess` | TCP / WS / gRPC / HTTP / HTTPUpgrade / XHTTP | Совместимость | `uuid` | `alter_id` (по умолчанию `0`), `security` (по умолчанию `auto`), `transport`, `tls_enabled` (`true` / `"tls"` / `1`), `tls_sni`, `utls_fingerprint`, `alpn`, `tls_fragment`, `tls_record_fragment`, XHTTP-поля |
 | `tuic` | UDP / QUIC | Совместимость | `uuid`, `password` | `congestion_control` (по умолчанию `bbr`), `udp_relay_mode` (по умолчанию `native`), `zero_rtt_handshake`, `tls_sni`, `alpn` |
@@ -1243,7 +1243,7 @@ URL = `base_url` + путь. Пример при `base_url = https://sub.myvpn.e
 | `hysteria2://`, `hy2://` | Hysteria 2 |
 | `vless://` | VLESS (Reality, Vision, XHTTP/SplitHTTP, WS, gRPC, HTTPUpgrade) |
 | `anytls://` | AnyTLS |
-| `naive://`, `naive+https://` | NaiveProxy |
+| `naive://`, `naive+https://`, `naive+quic://` | NaiveProxy (HTTP/2 или HTTP/3) |
 | `ss://` | Shadowsocks (включая плагин `shadow-tls`) |
 | `vmess://` | VMess (XHTTP/WS/gRPC) |
 | `tuic://` | TUIC v5 (с паролем) |
@@ -1251,6 +1251,8 @@ URL = `base_url` + путь. Пример при `base_url = https://sub.myvpn.e
 | `awg://`, `amneziawg://` | AmneziaWG 2.0 / 3.x |
 
 > **`trojan` не поддерживается** ни в URI-списках, ни в JSON/YAML панелей: такие узлы пропускаются при импорте. Если остались только `trojan`-узлы, клиент вернёт ошибку «Нет доступных серверов».
+
+Для NaiveProxy ссылка `naive+quic://` включает HTTP/3. Параметры `uot` / `udp_over_tcp` / `udp-over-tcp` (`1` или `true`) включают UDP-over-TCP (версию можно задать через `uot_version`), а `extra-headers` принимает de-facto формат `Имя: значение` через `%0D%0A`. В sing-box JSON используются обычные поля `udp_over_tcp` и `extra_headers`.
 
 ### 12.2. Заголовки панели
 

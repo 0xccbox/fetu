@@ -8,8 +8,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$version = '1.14.9-lx.56'
-$commit = '8de4c89bf73c1eb997033e650b847a43beea4250'
+$version = '1.14.10-lx.57'
+$commit = '778f0e0506691a54b59bcfa4f099b28bc8654835'
 $ndkRevision = '26.3.11579264'
 $bindingGenerator = 'github.com/sagernet/gomobile@v0.1.12'
 $generatorChecksum = 'h1:XwzjZaclFF96deLqwAgK8gU3w0M2A8qxgDmhV+A0wjg='

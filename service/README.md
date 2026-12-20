@@ -1,6 +1,6 @@
 # Fetu system service
 
-The Go service runs **`Leadaxe/sing-box-lx` (`v1.14.9-lx.56`)** with system privileges and exposes a token-protected HTTP API on `127.0.0.1`. The Flutter app reads the random port and token from the OS-specific `service.json` file. The service passes the VPN configuration to `sing-box-lx` through stdin.
+The Go service runs **`Leadaxe/sing-box-lx` (`v1.14.10-lx.57`)** with system privileges and exposes a token-protected HTTP API on `127.0.0.1`. The Flutter app reads the random port and token from the OS-specific `service.json` file. The service passes the VPN configuration to `sing-box-lx` through stdin.
 
 ## Windows
 
@@ -14,7 +14,7 @@ Kill Switch по умолчанию выключен. При ручном пер
 
 ## Linux Mint deployment
 
-The service and core must be installed together in a root-owned directory. The commands below target Linux Mint x86-64; use the matching Go architecture and `Leadaxe/sing-box-lx v1.14.9-lx.56` release for a different guest architecture.
+The service and core must be installed together in a root-owned directory. The commands below target Linux Mint x86-64; use the matching Go architecture and `Leadaxe/sing-box-lx v1.14.10-lx.57` release for a different guest architecture.
 
 ### Build on Windows
 
@@ -24,7 +24,7 @@ From the repository root in PowerShell:
 .\tools\build_service.ps1 -Os linux -Arch amd64
 ```
 
-This creates `service/dist/linux-amd64/fetu-service`. The script does not download a Linux core. Put the official Linux x86-64 `Leadaxe/sing-box-lx` (`v1.14.9-lx.56`) `sing-box` executable at `service/dist/linux-amd64/core/sing-box` before transferring the directory to Mint.
+This creates `service/dist/linux-amd64/fetu-service`. The script does not download a Linux core. Put the official Linux x86-64 `Leadaxe/sing-box-lx` (`v1.14.10-lx.57`) `sing-box` executable at `service/dist/linux-amd64/core/sing-box` before transferring the directory to Mint.
 
 To inspect the VM architecture on Mint:
 

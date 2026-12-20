@@ -2,7 +2,7 @@
 # Example: tools/fetch_android_libbox.ps1
 param(
     [ValidatePattern('\A[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?\z')]
-    [string]$Version = '1.14.9-lx.56',
+    [string]$Version = '1.14.10-lx.57',
     [string]$OutFile = '',
     [ValidatePattern('\A[0-9A-Fa-f]{64}\z')]
     [string]$Sha256,
@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 
 # Official checksum published in Leadaxe/sing-box-lx release SHA256SUMS.
 $knownHashes = @{
-    '1.14.9-lx.56' = 'a744b82774a5560f8f3556487f45bcff1ee5b64d898abaea1af3704781136538'
+    '1.14.10-lx.57' = 'e02a7da21683dd736463cddaaee793401cf0da596698472546704c660d46ad7e'
 }
 
 if (-not $Sha256) {

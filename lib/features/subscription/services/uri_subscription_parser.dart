@@ -1,8 +1,8 @@
 /// Парсер стандартных подписок (Base64 / построчный список URI).
 ///
 /// Поддерживает ссылки `hysteria2://` (`hy2://`), `vless://`, `anytls://`,
-/// `naive+https://` (`naive://`), `ss://`, преобразуя их в модель
-/// [Subscription] контракта приложения.
+/// `naive+https://` / `naive+quic://` (`naive://`), `ss://`, преобразуя их в
+/// модель [Subscription] контракта приложения.
 library;
 
 import 'dart:convert';
@@ -27,6 +27,7 @@ class UriSubscriptionParser {
     'vless',
     'anytls',
     'naive+https',
+    'naive+quic',
     'naive',
     'ss',
     ...UriExtraProtocolParsers.schemes,
@@ -93,7 +94,9 @@ class UriSubscriptionParser {
     if (lower.startsWith('anytls://')) {
       return _parseAnyTls(line);
     }
-    if (lower.startsWith('naive+https://') || lower.startsWith('naive://')) {
+    if (lower.startsWith('naive+https://') ||
+        lower.startsWith('naive+quic://') ||
+        lower.startsWith('naive://')) {
       return _parseNaive(line);
     }
     if (lower.startsWith('ss://')) {
@@ -310,8 +313,10 @@ class UriSubscriptionParser {
   }
 
   static SubscriptionNode? _parseNaive(String line) {
-    final normalized = line.toLowerCase().startsWith('naive+https://')
-        ? 'https://${line.substring('naive+https://'.length)}'
+    final lower = line.toLowerCase();
+    final quicByScheme = lower.startsWith('naive+quic://');
+    final normalized = quicByScheme || lower.startsWith('naive+https://')
+        ? 'https://${line.substring(line.indexOf('://') + 3)}'
         : line;
     final uri = Uri.tryParse(normalized);
     if (uri == null || uri.host.isEmpty) return null;
@@ -330,13 +335,24 @@ class UriSubscriptionParser {
     final host = UriParseUtils.normalizeHost(uri.host);
     if (host.isEmpty) return null;
 
-    final sni = params['sni'] ?? params['peer'];
+    final sni = params['sni'] ?? params['peer'] ?? params['server_name'];
     final insecure = UriParseUtils.isTruthyFlag(params['insecure']) ||
         UriParseUtils.isTruthyFlag(params['allowInsecure']);
     final fp = params['fp']?.trim();
-    final quic = UriParseUtils.isTruthyFlag(params['quic']);
-    final congestion = params['quic_congestion_control']?.trim();
+    final quic = quicByScheme || UriParseUtils.isTruthyFlag(params['quic']);
+    final congestion = ProtocolValueNormalizer.naiveQuicCongestionControl(
+      params['quic_congestion_control'] ?? params['quic-congestion-control'],
+    );
     final concurrency = int.tryParse(params['insecure_concurrency'] ?? '');
+    final udpOverTcp = ProtocolValueNormalizer.naiveUdpOverTcp(
+      params['udp_over_tcp'] ?? params['udp-over-tcp'] ?? params['uot'],
+      version: params['uot_version'] ??
+          params['udp_over_tcp_version'] ??
+          params['udp-over-tcp-version'],
+    );
+    final extraHeaders = ProtocolValueNormalizer.httpHeaders(
+      params['extra-headers'] ?? params['extra_headers'],
+    );
 
     final name = UriNodeMerger.cleanNodeName(
       UriParseUtils.extractName(uri, fallback: '$host:$port'),
@@ -354,10 +370,11 @@ class UriSubscriptionParser {
         if (insecure) 'tls_insecure': true,
         if (fp != null && fp.isNotEmpty) 'utls_fingerprint': fp,
         if (quic) 'quic': true,
-        if (congestion != null && congestion.isNotEmpty)
-          'quic_congestion_control': congestion,
+        if (quic && congestion != null) 'quic_congestion_control': congestion,
         if (concurrency != null && concurrency > 0)
           'insecure_concurrency': concurrency,
+        if (udpOverTcp != null) 'udp_over_tcp': udpOverTcp,
+        if (extraHeaders != null) 'extra_headers': extraHeaders,
       },
     );
   }

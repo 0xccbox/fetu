@@ -272,6 +272,18 @@ abstract final class PanelJsonSubscriptionParser {
     final username = PanelProtocolHelpers.scalarString(out['username']);
     final password = PanelProtocolHelpers.scalarString(out['password']);
     if (username == null || password == null) return null;
+    final congestion = ProtocolValueNormalizer.naiveQuicCongestionControl(
+      out['quic_congestion_control'] ?? out['quic-congestion-control'],
+    );
+    final udpOverTcp = ProtocolValueNormalizer.naiveUdpOverTcp(
+      out['udp_over_tcp'] ?? out['udp-over-tcp'] ?? out['uot'],
+      version: out['udp_over_tcp_version'] ??
+          out['udp-over-tcp-version'] ??
+          out['uot_version'],
+    );
+    final extraHeaders = ProtocolValueNormalizer.httpHeaders(
+      out['extra_headers'] ?? out['extra-headers'],
+    );
     return UriNodeMerger.buildSingleProtocolNode(
       name: name,
       host: host,
@@ -282,14 +294,12 @@ abstract final class PanelJsonSubscriptionParser {
         'username': username,
         'password': password,
         if (PanelProtocolHelpers.truthy(out['quic'])) 'quic': true,
-        if (ProtocolValueNormalizer.nonEmptyString(
-          out['quic_congestion_control'],
-        )
-            case final qcc?)
-          'quic_congestion_control': qcc,
+        if (congestion != null) 'quic_congestion_control': congestion,
         if (PanelProtocolHelpers.parseInt(out['insecure_concurrency'])
             case final ic?)
           'insecure_concurrency': ic,
+        if (udpOverTcp != null) 'udp_over_tcp': udpOverTcp,
+        if (extraHeaders != null) 'extra_headers': extraHeaders,
         ..._tlsCreds(tls),
       },
     );

@@ -224,34 +224,47 @@ abstract final class SubscriptionProtocolConfigBuilder {
   static Map<String, dynamic> _buildGeneric(
     NodeProtocol protocol,
     Map<String, dynamic> c,
-  ) =>
-      {
-        'port': protocol.port,
-        if (c['username'] != null) 'username': c['username'],
-        if (c['password'] != null) 'password': c['password'],
-        if (c['insecure_concurrency'] != null)
-          'insecure_concurrency': c['insecure_concurrency'],
-        if (c['quic'] != null) 'quic': c['quic'],
-        if (c['quic_congestion_control'] != null)
-          'quic_congestion_control': c['quic_congestion_control'],
-        if (c['tls_sni'] ?? c['sni'] ?? c['server_name'] case final sni?)
-          'tls_sni': sni,
-        if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
-          'tls_insecure': ins,
-        if (ProtocolValueNormalizer.nonEmptyString(
-          c['utls_fingerprint'] ?? c['fp'],
-        )
-            case final fp?)
-          'utls_fingerprint': fp,
-        if (c['tls_fragment'] == true || c['fragment'] == true)
-          'tls_fragment': true,
-        if (ProtocolValueNormalizer.duration(
-          c['fragment_fallback_delay'] ?? c['tls_fragment_fallback_delay'],
-        )
-            case final delay?)
-          'fragment_fallback_delay': delay,
-        if ((c['tls_record_fragment'] ?? c['record_fragment'])
-            case final bool rf)
-          'tls_record_fragment': rf,
-      };
+  ) {
+    final udpOverTcp = ProtocolValueNormalizer.naiveUdpOverTcp(
+      c['udp_over_tcp'] ?? c['udp-over-tcp'] ?? c['uot'],
+      version: c['udp_over_tcp_version'] ??
+          c['udp-over-tcp-version'] ??
+          c['uot_version'],
+    );
+    final extraHeaders = ProtocolValueNormalizer.httpHeaders(
+      c['extra_headers'] ?? c['extra-headers'],
+    );
+    final congestion = ProtocolValueNormalizer.naiveQuicCongestionControl(
+      c['quic_congestion_control'] ?? c['quic-congestion-control'],
+    );
+    return {
+      'port': protocol.port,
+      if (c['username'] != null) 'username': c['username'],
+      if (c['password'] != null) 'password': c['password'],
+      if (c['insecure_concurrency'] != null)
+        'insecure_concurrency': c['insecure_concurrency'],
+      if (c['quic'] != null) 'quic': c['quic'],
+      if (congestion != null) 'quic_congestion_control': congestion,
+      if (udpOverTcp != null) 'udp_over_tcp': udpOverTcp,
+      if (extraHeaders != null) 'extra_headers': extraHeaders,
+      if (c['tls_sni'] ?? c['sni'] ?? c['server_name'] case final sni?)
+        'tls_sni': sni,
+      if (c['tls_insecure'] ?? c['insecure'] case final bool ins)
+        'tls_insecure': ins,
+      if (ProtocolValueNormalizer.nonEmptyString(
+        c['utls_fingerprint'] ?? c['fp'],
+      )
+          case final fp?)
+        'utls_fingerprint': fp,
+      if (c['tls_fragment'] == true || c['fragment'] == true)
+        'tls_fragment': true,
+      if (ProtocolValueNormalizer.duration(
+        c['fragment_fallback_delay'] ?? c['tls_fragment_fallback_delay'],
+      )
+          case final delay?)
+        'fragment_fallback_delay': delay,
+      if ((c['tls_record_fragment'] ?? c['record_fragment']) case final bool rf)
+        'tls_record_fragment': rf,
+    };
+  }
 }

@@ -8,6 +8,14 @@ abstract final class ProtocolValueNormalizer {
   static final RegExp _goDuration =
       RegExp(r'^(\d+(?:\.\d+)?(?:ns|us|µs|μs|ms|s|m|h))+$');
   static final RegExp _rangePattern = RegExp(r'^(\d+)[-:]+(\d+)$');
+  static final RegExp _httpHeaderName =
+      RegExp(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$");
+  static const Set<String> _quicCongestionControls = {
+    'bbr',
+    'bbr2',
+    'cubic',
+    'reno',
+  };
 
   /// Безопасно возвращает непустую строку, не бросая [TypeError] на нестроковых значениях.
   static String? nonEmptyString(Object? raw) {
@@ -83,4 +91,129 @@ abstract final class ProtocolValueNormalizer {
     }
     return result;
   }
+
+  /// Включает ли NaiveProxy UDP-over-TCP и какую версию протокола использовать.
+  ///
+  /// Принимает bool, флаг `true`/`1` из ссылок и объект
+  /// `{"enabled": true, "version": 1}` из sing-box JSON. `null` — выключено
+  /// или значение некорректно; версия по умолчанию — 2, как у ядра.
+  static Object? naiveUdpOverTcp(Object? raw, {Object? version}) {
+    var enabled = false;
+    Object? ownVersion;
+    if (raw is bool) {
+      enabled = raw;
+    } else if (raw is num) {
+      enabled = raw != 0;
+    } else if (raw is String) {
+      final normalized = raw.trim().toLowerCase();
+      enabled =
+          const {'1', '2', 'true', 'yes', 'on', 'enabled'}.contains(normalized);
+      if (normalized == 'v1' || normalized == 'v2') {
+        enabled = true;
+        ownVersion = normalized.substring(1);
+      }
+    } else if (raw is Map) {
+      enabled = _truthyFlag(raw['enabled']);
+      ownVersion = raw['version'];
+    } else {
+      return null;
+    }
+    if (!enabled) return null;
+    final selected = version != null
+        ? _uotVersion(version)
+        : ownVersion != null
+            ? _uotVersion(ownVersion)
+            : 2;
+    if (selected == null) return null;
+    return selected == 1
+        ? <String, dynamic>{'enabled': true, 'version': 1}
+        : true;
+  }
+
+  /// Допустимый алгоритм управления перегрузкой QUIC для NaiveProxy.
+  ///
+  /// Ядро отвергает весь конфиг на неизвестном значении, поэтому такое
+  /// необязательное поле безопаснее отбросить.
+  static String? naiveQuicCongestionControl(Object? raw) {
+    final normalized = nonEmptyString(raw)?.toLowerCase();
+    if (normalized == null || !_quicCongestionControls.contains(normalized)) {
+      return null;
+    }
+    return normalized;
+  }
+
+  /// Нормализует дополнительные HTTP-заголовки NaiveProxy.
+  ///
+  /// Строка — de-facto формат URI `extra-headers` (`Header: value\r\n...`).
+  /// Map — `extra_headers` из sing-box JSON; значение может быть строкой или
+  /// списком строк. Пары с недопустимым именем/переводом строки отбрасываются,
+  /// чтобы заголовок не мог сломать запрос или весь конфиг.
+  static Map<String, dynamic>? httpHeaders(Object? raw) {
+    final result = <String, dynamic>{};
+    if (raw is String) {
+      for (final line in raw.split(RegExp(r'\r?\n'))) {
+        final colon = line.indexOf(':');
+        if (colon <= 0) continue;
+        _putHttpHeader(
+          result,
+          line.substring(0, colon).trim(),
+          line.substring(colon + 1).trim(),
+        );
+      }
+    } else if (raw is Map) {
+      raw.forEach((key, value) {
+        if (key is String) _putHttpHeader(result, key, value);
+      });
+    }
+    return result.isEmpty ? null : Map<String, dynamic>.unmodifiable(result);
+  }
+
+  static bool _truthyFlag(Object? raw) {
+    if (raw is bool) return raw;
+    if (raw is num) return raw != 0;
+    if (raw is! String) return false;
+    return const {'1', '2', 'true', 'yes', 'on', 'enabled'}
+        .contains(raw.trim().toLowerCase());
+  }
+
+  static int? _uotVersion(Object? raw) {
+    final int? version;
+    if (raw is num) {
+      version = raw == 1 || raw == 2 ? raw.toInt() : null;
+    } else if (raw is String) {
+      final normalized = raw.trim().toLowerCase();
+      version = int.tryParse(
+        normalized.startsWith('v') ? normalized.substring(1) : normalized,
+      );
+    } else {
+      version = null;
+    }
+    return version == 1 || version == 2 ? version : null;
+  }
+
+  static void _putHttpHeader(
+    Map<String, dynamic> target,
+    String rawName,
+    Object? rawValue,
+  ) {
+    final name = rawName.trim();
+    if (!_httpHeaderName.hasMatch(name)) return;
+    // Cronet сам добавляет случайный Padding; переопределение из подписки
+    // отключило бы штатную защиту от анализа трафика.
+    if (name.toLowerCase() == 'padding') return;
+    if (rawValue is String) {
+      if (_validHttpHeaderValue(rawValue)) target[name] = rawValue;
+      return;
+    }
+    if (rawValue is! List || rawValue.isEmpty) return;
+    final values = <String>[];
+    for (final item in rawValue) {
+      if (item is! String || !_validHttpHeaderValue(item)) return;
+      values.add(item);
+    }
+    target[name] = List<String>.unmodifiable(values);
+  }
+
+  static bool _validHttpHeaderValue(String value) =>
+      !value.contains('\r') && !value.contains('\n') && !value.contains('\x00');
 }

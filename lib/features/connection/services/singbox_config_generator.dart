@@ -319,8 +319,17 @@ class SingBoxConfigGenerator {
     }
     final concurrency = config['insecure_concurrency'];
     final quic = config['quic'] == true;
-    final congestion = ProtocolValueNormalizer.nonEmptyString(
-      config['quic_congestion_control'],
+    final congestion = ProtocolValueNormalizer.naiveQuicCongestionControl(
+      config['quic_congestion_control'] ?? config['quic-congestion-control'],
+    );
+    final udpOverTcp = ProtocolValueNormalizer.naiveUdpOverTcp(
+      config['udp_over_tcp'] ?? config['udp-over-tcp'] ?? config['uot'],
+      version: config['udp_over_tcp_version'] ??
+          config['udp-over-tcp-version'] ??
+          config['uot_version'],
+    );
+    final extraHeaders = ProtocolValueNormalizer.httpHeaders(
+      config['extra_headers'] ?? config['extra-headers'],
     );
     return {
       'type': 'naive',
@@ -333,6 +342,8 @@ class SingBoxConfigGenerator {
         'insecure_concurrency': concurrency,
       if (quic) 'quic': true,
       if (quic && congestion != null) 'quic_congestion_control': congestion,
+      if (udpOverTcp != null) 'udp_over_tcp': udpOverTcp,
+      if (extraHeaders != null) 'extra_headers': extraHeaders,
       'tls': SingBoxTlsBuilder.buildNaive(config),
     };
   }

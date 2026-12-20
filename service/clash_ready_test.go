@@ -16,7 +16,7 @@ func TestClashReadyParsesSingBoxLXVersion(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprint(w, `{"meta":true,"premium":true,"version":"sing-box 1.14.9-lx.56"}`)
+		_, _ = fmt.Fprint(w, `{"meta":true,"premium":true,"version":"sing-box 1.14.10-lx.57"}`)
 	}))
 	defer server.Close()
 	port := server.Listener.Addr().(*net.TCPAddr).Port
@@ -36,8 +36,8 @@ func TestClashReadyVersionFormats(t *testing.T) {
 	}{
 		{"1.14.9", true},
 		{"v1.14.9", true},
-		{"sing-box 1.14.9-lx.56", true},
-		{"1.14.9-lx.56", true},
+		{"sing-box 1.14.10-lx.57", true},
+		{"1.14.10-lx.57", true},
 		{"sing-box 1.14.9", true},
 		{"", false},
 		{"sing-box", false},
