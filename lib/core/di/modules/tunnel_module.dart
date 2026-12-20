@@ -155,6 +155,15 @@ void registerTunnelServices() {
       // канарейкой — честная ошибка вместо зелёного туннеля. Дальше
       // мониторинг не нужен: новый запуск failover сделает connect().
       failover.bindDeadEndHandler(() async {
+        final exhaustedNode = failover.currentNode;
+        if (exhaustedNode != null && sl.isRegistered<ServerListController>()) {
+          unawaited(
+            sl<ServerListController>().recordConnectionFailure(
+              nodeId: exhaustedNode.id,
+              nodeAddress: exhaustedNode.address,
+            ),
+          );
+        }
         await service.handleChannelsExhausted();
         await failover.stop();
       });
@@ -194,11 +203,12 @@ void registerTunnelServices() {
         failover: failover,
         killSwitchEnabled: () =>
             sl<SettingsController>().effectiveKillSwitchEnabled,
-        onFailureRecorded: (nodeId, protocol) {
+        onFailureRecorded: (nodeId, nodeAddress, protocol) {
           if (sl.isRegistered<ServerListController>()) {
             unawaited(
               sl<ServerListController>().recordConnectionFailure(
                 nodeId: nodeId,
+                nodeAddress: nodeAddress,
                 protocol: protocol,
               ),
             );
@@ -251,6 +261,8 @@ void registerTunnelServices() {
                 sl<ServerListController>().recordConnectionSuccess(
                   protocol: node.protocol,
                   relayId: service.currentRelayNode?.id,
+                  nodeId: node.id,
+                  nodeAddress: node.address,
                 ),
               );
             }
@@ -425,6 +437,8 @@ void registerTunnelServices() {
             sl<ServerListController>().recordConnectionSuccess(
               protocol: node.protocol,
               relayId: service.currentRelayNode?.id,
+              nodeId: node.id,
+              nodeAddress: node.address,
             ),
           );
         }

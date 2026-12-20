@@ -1,6 +1,7 @@
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/servers/models/network_kind.dart';
 import 'package:fetu/features/servers/models/network_profile.dart';
+import 'package:fetu/features/servers/models/node_reliability_stats.dart';
 import 'package:fetu/features/servers/models/protocol_network_stats.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -157,6 +158,42 @@ void main() {
       expect(restored.customMtu, 1420);
       expect(restored.preferredProtocol, ProtocolType.vlessReality);
       expect(restored.stats[ProtocolType.vlessReality]?.successCount, 4);
+    });
+
+    test('история узлов сохраняется в JSON, старый профиль читается', () {
+      final timestamp = DateTime(2026, 12, 20, 12);
+      final profile = NetworkProfile(
+        fingerprint: 'wifi:test',
+        kind: NetworkKind.wifi,
+        displayName: 'Test Wi-Fi',
+        updatedAt: timestamp,
+      )
+          .recordNodeFailure(
+            nodeId: 'lv-1',
+            nodeAddress: 'lv.example',
+            at: timestamp,
+          )
+          .recordNodeSuccess(
+            nodeId: 'nl-1',
+            nodeAddress: 'nl.example',
+            at: timestamp,
+          );
+
+      final restored = NetworkProfile.fromJson(profile.toJson());
+      final failed = restored
+          .nodeReliability[NodeReliabilityStats.buildKey('lv-1', 'lv.example')];
+      final succeeded = restored
+          .nodeReliability[NodeReliabilityStats.buildKey('nl-1', 'nl.example')];
+      expect(failed?.consecutiveFailures, 1);
+      expect(failed?.nodeAddress, 'lv.example');
+      expect(succeeded?.successCount, 1);
+      expect(succeeded?.consecutiveFailures, 0);
+
+      final legacyJson = profile.toJson()..remove('node_reliability');
+      expect(
+        NetworkProfile.fromJson(legacyJson).nodeReliability,
+        isEmpty,
+      );
     });
   });
 }

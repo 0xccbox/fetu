@@ -104,7 +104,9 @@ class SubscriptionNode {
       ]),
       domainRotation: _safeMap(json['domain_rotation']),
       loadPercent: rawLoad is num ? rawLoad.toDouble().clamp(0.0, 100.0) : null,
-      weight: rawWeight is num && rawWeight > 0 ? rawWeight.toDouble() : null,
+      weight: rawWeight is num && rawWeight.isFinite && rawWeight > 0
+          ? rawWeight.toDouble()
+          : null,
       ipType: ProtocolValueNormalizer.nonEmptyString(
         json['ip_type'] ?? json['network_type'] ?? metrics['ip_type'],
       ),

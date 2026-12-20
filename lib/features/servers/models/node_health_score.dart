@@ -20,6 +20,8 @@ class NodeHealthScore {
     required this.serverLoadPercent,
     required this.payloadProbePassed,
     required this.networkMemoryBonus,
+    this.nodeReliabilityBonus = 0,
+    this.inFailureCooldown = false,
     this.recommendedProtocol,
     this.recommendedRelayId,
   });
@@ -27,23 +29,30 @@ class NodeHealthScore {
   /// Итоговый рейтинг (0..100).
   final double score;
 
-  /// Сквозная задержка (мс).
+  /// Измеренная задержка (мс); `-1`, если TCP-замер для узла неприменим.
   final int realDelayMs;
 
-  /// Джиттер (мс).
+  /// Джиттер (мс), только из настоящего многократного замера.
   final double jitterMs;
 
   /// Потеря пакетов (%).
   final double packetLossPercent;
 
-  /// Нагрузка сервера (%).
+  /// Учтённая нагрузка сервера (%); для неизвестной используется
+  /// нейтральное значение [ServerConstants.unknownServerLoadPercent].
   final double serverLoadPercent;
 
-  /// Пройден ли тест передачи >24 КБ (отсутствие 16KB-блокировки ТСПУ).
+  /// Пройдена ли проверка полезной нагрузки >24 КБ.
   final bool payloadProbePassed;
 
-  /// Бонус памяти текущего сетевого профиля.
+  /// Бонус памяти текущего сетевого профиля (протокол/релей).
   final double networkMemoryBonus;
+
+  /// Вклад истории реальных подключений узла в этой сети (может быть < 0).
+  final double nodeReliabilityBonus;
+
+  /// Был ли узел в жёстком кулдауне свежего сбоя на момент расчёта.
+  final bool inFailureCooldown;
 
   /// Рекомендованный протокол для этой связки.
   final ProtocolType? recommendedProtocol;
@@ -51,55 +60,85 @@ class NodeHealthScore {
   /// Рекомендованный входной каскадный релей (если использовался каскад).
   final String? recommendedRelayId;
 
-  /// Считается ли маршрут заблокированным в текущей сети.
+  /// Считается ли маршрут заблокированным/непригодным по замеру.
   bool get isBlocked =>
       !payloadProbePassed ||
       packetLossPercent > ServerConstants.maxPacketLossPercent ||
       score <= 0;
 
   /// Рассчитывает [NodeHealthScore] по спецификации `SmartNodeScorer`.
+  ///
+  /// [latencyMeasured] = false — у узла нет TCP-порта для рукопожатия
+  /// (чисто-UDP протоколы). Такому узлу нельзя ставить ноль за «недоступность»:
+  /// задержка для штрафа берётся как [assumedDelayMs] (медиана измеренных
+  /// соседей либо [ServerConstants.neutralLatencyMs]). При этом реальная
+  /// задержка остаётся неизвестной (`realDelayMs = -1`).
+  ///
+  /// [serverLoadPercent] = null — провайдер не передал загрузку; используется
+  /// нейтральная середина шкалы, а не идеальные 0%.
   factory NodeHealthScore.calculate({
     required int realDelayMs,
+    bool latencyMeasured = true,
+    int? assumedDelayMs,
     double jitterMs = 0,
     double packetLossPercent = 0,
-    double serverLoadPercent = 0,
+    double? serverLoadPercent,
     bool payloadProbePassed = true,
     double networkMemoryBonus = 0,
+    double nodeReliabilityBonus = 0,
+    bool inFailureCooldown = false,
     ProtocolType? recommendedProtocol,
     String? recommendedRelayId,
   }) {
+    final effectiveLoad =
+        (serverLoadPercent ?? ServerConstants.unknownServerLoadPercent)
+            .clamp(0.0, 100.0)
+            .toDouble();
+    final delayIsInvalid = latencyMeasured && realDelayMs < 0;
+
     if (!payloadProbePassed ||
         packetLossPercent > ServerConstants.maxPacketLossPercent ||
-        realDelayMs < 0) {
+        delayIsInvalid) {
       return NodeHealthScore(
         score: 0,
-        realDelayMs: realDelayMs,
+        realDelayMs: latencyMeasured ? realDelayMs : -1,
         jitterMs: jitterMs,
         packetLossPercent: packetLossPercent,
-        serverLoadPercent: serverLoadPercent,
+        serverLoadPercent: effectiveLoad,
         payloadProbePassed: payloadProbePassed,
         networkMemoryBonus: networkMemoryBonus,
+        nodeReliabilityBonus: nodeReliabilityBonus,
+        inFailureCooldown: inFailureCooldown,
         recommendedProtocol: recommendedProtocol,
         recommendedRelayId: recommendedRelayId,
       );
     }
 
-    final penalty = (realDelayMs * 0.35) +
+    // Одно TCP-рукопожатие не даёт настоящего джиттера, поэтому вес задержки
+    // 0.47 сохраняет прежнюю суммарную силу «задержка + синтетический джиттер»
+    // (0.35 + 1.2 × 0.1), но без выдачи производной от RTT за отдельный замер.
+    final delayForPenalty = latencyMeasured
+        ? realDelayMs
+        : (assumedDelayMs ?? ServerConstants.neutralLatencyMs);
+    final penalty = (delayForPenalty * 0.47) +
         (jitterMs * 1.2) +
         (packetLossPercent * 18.0) +
-        (serverLoadPercent * 0.4) -
-        networkMemoryBonus;
+        (effectiveLoad * 0.4) -
+        networkMemoryBonus -
+        nodeReliabilityBonus;
 
     final clamped = (100.0 - (penalty / 4.0)).clamp(0.0, 100.0);
 
     return NodeHealthScore(
       score: clamped,
-      realDelayMs: realDelayMs,
+      realDelayMs: latencyMeasured ? realDelayMs : -1,
       jitterMs: jitterMs,
       packetLossPercent: packetLossPercent,
-      serverLoadPercent: serverLoadPercent,
+      serverLoadPercent: effectiveLoad,
       payloadProbePassed: payloadProbePassed,
       networkMemoryBonus: networkMemoryBonus,
+      nodeReliabilityBonus: nodeReliabilityBonus,
+      inFailureCooldown: inFailureCooldown,
       recommendedProtocol: recommendedProtocol,
       recommendedRelayId: recommendedRelayId,
     );
@@ -110,14 +149,24 @@ class NodeHealthScore {
       other is NodeHealthScore &&
       other.score == score &&
       other.realDelayMs == realDelayMs &&
+      other.serverLoadPercent == serverLoadPercent &&
+      other.nodeReliabilityBonus == nodeReliabilityBonus &&
+      other.inFailureCooldown == inFailureCooldown &&
       other.recommendedProtocol == recommendedProtocol &&
       other.recommendedRelayId == recommendedRelayId;
 
   @override
-  int get hashCode =>
-      Object.hash(score, realDelayMs, recommendedProtocol, recommendedRelayId);
+  int get hashCode => Object.hash(
+        score,
+        realDelayMs,
+        serverLoadPercent,
+        nodeReliabilityBonus,
+        inFailureCooldown,
+        recommendedProtocol,
+        recommendedRelayId,
+      );
 
   @override
-  String toString() =>
-      'NodeHealthScore(score=${score.toStringAsFixed(1)}, delay=${realDelayMs}ms)';
+  String toString() => 'NodeHealthScore(score=${score.toStringAsFixed(1)}, '
+      'delay=${realDelayMs}ms, load=${serverLoadPercent.toStringAsFixed(0)}%)';
 }

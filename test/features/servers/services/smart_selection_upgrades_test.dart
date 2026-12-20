@@ -229,14 +229,25 @@ void main() {
       expect(result?.fromProviderApi, isFalse);
     });
 
-    test('reportNodeFailure временно понижает сбойный узел в умном выборе',
+    test('свежий сбой в профиле сети временно понижает узел в умном выборе',
         () async {
+      final storage = TestStorage();
+      await storage.init();
+      final memory = NetworkProfileMemory(
+        storage: storage,
+        fingerprintProvider: () async => 'wifi:home',
+      );
+      await memory.recordNodeFailure(
+        nodeId: 'lv-1',
+        nodeAddress: 'lv.example',
+      );
       final scorer = SmartNodeScorer(
         pingService: PingService(
           tcpProbe: (host, _, __) async => host.contains('lv')
               ? const Duration(milliseconds: 30)
               : const Duration(milliseconds: 35),
         ),
+        networkMemory: memory,
       );
       final nodes = [
         SubscriptionNode.fromJson({
@@ -252,8 +263,6 @@ void main() {
           ],
         }),
       ];
-
-      scorer.reportNodeFailure('lv-1');
       final result = await scorer.selectBestNode(nodes);
       expect(result?.server.id, 'de-1');
     });

@@ -437,7 +437,9 @@ class PingService {
   PingSample _sample(SubscriptionNode node, Duration? elapsed) => PingSample(
         nodeId: node.id,
         latencyMs: elapsed?.inMilliseconds,
-        jitterMs: elapsed == null ? 0 : (elapsed.inMilliseconds * 0.1),
+        // Одно TCP-рукопожатие не измеряет джиттер; не подменяем его
+        // производной от задержки, чтобы рейтинг не считал один сигнал дважды.
+        jitterMs: 0,
         packetLossPercent: elapsed == null ? 100 : 0,
         payloadProbePassed: elapsed != null,
         measuredAt: _clock(),

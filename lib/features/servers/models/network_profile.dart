@@ -5,6 +5,7 @@ import 'package:meta/meta.dart';
 
 import '../../connection/models/server_node.dart';
 import 'network_kind.dart';
+import 'node_reliability_stats.dart';
 import 'protocol_network_stats.dart';
 
 /// Обратно-совместимая запись предпочтения для [SmartNodeScorer].
@@ -65,6 +66,7 @@ class NetworkProfile {
     this.preferredRelayId,
     this.customMtu,
     this.stats = const <ProtocolType, ProtocolNetworkStats>{},
+    this.nodeReliability = const <String, NodeReliabilityStats>{},
     required this.updatedAt,
   });
 
@@ -91,6 +93,9 @@ class NetworkProfile {
 
   /// Статистика по каждому протестированному протоколу.
   final Map<ProtocolType, ProtocolNetworkStats> stats;
+
+  /// История реальных подключений узлов именно в этой сети (`id → статистика`).
+  final Map<String, NodeReliabilityStats> nodeReliability;
 
   /// Время последнего обновления профиля.
   final DateTime updatedAt;
@@ -191,6 +196,44 @@ class NetworkProfile {
     );
   }
 
+  /// Отмечает подтверждённое подключение через узел [nodeId] в этой сети.
+  NetworkProfile recordNodeSuccess({
+    required String nodeId,
+    String nodeAddress = '',
+    DateTime? at,
+  }) {
+    final timestamp = at ?? DateTime.now();
+    final address = nodeAddress.trim().toLowerCase();
+    final key = NodeReliabilityStats.buildKey(nodeId, address);
+    final current = nodeReliability[key] ??
+        NodeReliabilityStats(nodeId: nodeId, nodeAddress: address);
+    final updated = Map<String, NodeReliabilityStats>.from(nodeReliability)
+      ..[key] = current.recordSuccess(at: timestamp);
+    return copyWith(
+      nodeReliability: Map.unmodifiable(updated),
+      updatedAt: timestamp,
+    );
+  }
+
+  /// Отмечает сбой подключения/проверки трафика узла [nodeId] в этой сети.
+  NetworkProfile recordNodeFailure({
+    required String nodeId,
+    String nodeAddress = '',
+    DateTime? at,
+  }) {
+    final timestamp = at ?? DateTime.now();
+    final address = nodeAddress.trim().toLowerCase();
+    final key = NodeReliabilityStats.buildKey(nodeId, address);
+    final current = nodeReliability[key] ??
+        NodeReliabilityStats(nodeId: nodeId, nodeAddress: address);
+    final updated = Map<String, NodeReliabilityStats>.from(nodeReliability)
+      ..[key] = current.recordFailure(at: timestamp);
+    return copyWith(
+      nodeReliability: Map.unmodifiable(updated),
+      updatedAt: timestamp,
+    );
+  }
+
   /// Восстанавливает профиль из JSON.
   factory NetworkProfile.fromJson(Map<String, dynamic> json) {
     final rawStats = json['stats'];
@@ -204,6 +247,26 @@ class NetworkProfile {
             entry.value as Map<String, dynamic>,
           );
         }
+      }
+    }
+
+    final parsedReliability = <String, NodeReliabilityStats>{};
+    final rawReliability = json['node_reliability'];
+    if (rawReliability is Map) {
+      for (final entry in rawReliability.entries) {
+        if (entry.key is! String || entry.value is! Map) continue;
+        final id = entry.key as String;
+        if (id.isEmpty) continue;
+        final separator = id.indexOf('@');
+        final fallbackId = separator < 0 ? id : id.substring(0, separator);
+        final fallbackAddress =
+            separator < 0 ? '' : id.substring(separator + 1);
+        final stats = NodeReliabilityStats.fromJson(
+          Map<String, dynamic>.from(entry.value as Map),
+          nodeId: fallbackId,
+          nodeAddress: fallbackAddress,
+        );
+        parsedReliability[stats.nodeKey] = stats;
       }
     }
 
@@ -223,6 +286,7 @@ class NetworkProfile {
           json['preferred_relay_id'] as String? ?? json['relay_id'] as String?,
       customMtu: normalizeMtu((json['custom_mtu'] as num?)?.toInt()),
       stats: Map.unmodifiable(parsedStats),
+      nodeReliability: Map.unmodifiable(parsedReliability),
       updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '') ??
           DateTime.now(),
     );
@@ -252,6 +316,11 @@ class NetworkProfile {
           for (final entry in stats.entries)
             entry.key.name: entry.value.toJson(),
         },
+        if (nodeReliability.isNotEmpty)
+          'node_reliability': {
+            for (final entry in nodeReliability.entries)
+              entry.key: entry.value.toJson(),
+          },
         'updated_at': updatedAt.toIso8601String(),
       };
 
@@ -267,6 +336,7 @@ class NetworkProfile {
     int? customMtu,
     bool clearCustomMtu = false,
     Map<ProtocolType, ProtocolNetworkStats>? stats,
+    Map<String, NodeReliabilityStats>? nodeReliability,
     DateTime? updatedAt,
   }) =>
       NetworkProfile(
@@ -280,6 +350,7 @@ class NetworkProfile {
             : (preferredRelayId ?? this.preferredRelayId),
         customMtu: clearCustomMtu ? null : (customMtu ?? this.customMtu),
         stats: stats ?? this.stats,
+        nodeReliability: nodeReliability ?? this.nodeReliability,
         updatedAt: updatedAt ?? this.updatedAt,
       );
 

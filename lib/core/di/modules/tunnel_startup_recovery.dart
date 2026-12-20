@@ -8,6 +8,7 @@ import '../../../features/failover/services/failover_orchestrator.dart';
 /// Коллбэк фиксации отказа стартового протокола/узла в памяти сети.
 typedef StartupFailureRecorder = void Function(
   String nodeId,
+  String? nodeAddress,
   ProtocolType protocol,
 );
 
@@ -43,7 +44,7 @@ class TunnelStartupRecovery {
     if (node == null || _service.currentState != ConnectionState.error) return;
 
     _inProgress = true;
-    _onFailureRecorded?.call(node.id, node.protocol);
+    _onFailureRecorded?.call(node.id, node.address, node.protocol);
     try {
       if (_failover.currentNode == null) {
         await _failover.start(

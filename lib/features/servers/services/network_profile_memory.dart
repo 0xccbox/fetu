@@ -199,6 +199,62 @@ class NetworkProfileMemory {
     await _persist();
   }
 
+  /// Фиксирует подтверждённое подключение через конкретный узел в сети.
+  ///
+  /// В отличие от [recordSuccess] (статистика протокола), привязывает
+  /// результат к `id` узла, чтобы «Умный выбор» различал серверы, а не только
+  /// семейства протоколов.
+  Future<void> recordNodeSuccess({
+    required String nodeId,
+    String nodeAddress = '',
+    String? fingerprint,
+    DateTime? at,
+  }) async {
+    if (nodeId.isEmpty) return;
+    await initialize();
+    final fp = fingerprint ?? await currentFingerprint();
+    final timestamp = at ?? DateTime.now();
+    final updated =
+        (_profiles[fp] ?? _newProfile(fp, timestamp)).recordNodeSuccess(
+      nodeId: nodeId,
+      nodeAddress: nodeAddress,
+      at: timestamp,
+    );
+    _profiles[fp] = updated;
+    await _persist();
+  }
+
+  /// Фиксирует сбой конкретного узла в сети; штраф со временем затухает.
+  Future<void> recordNodeFailure({
+    required String nodeId,
+    String nodeAddress = '',
+    String? fingerprint,
+    DateTime? at,
+  }) async {
+    if (nodeId.isEmpty) return;
+    await initialize();
+    final fp = fingerprint ?? await currentFingerprint();
+    final timestamp = at ?? DateTime.now();
+    final updated =
+        (_profiles[fp] ?? _newProfile(fp, timestamp)).recordNodeFailure(
+      nodeId: nodeId,
+      nodeAddress: nodeAddress,
+      at: timestamp,
+    );
+    _profiles[fp] = updated;
+    await _persist();
+  }
+
+  NetworkProfile _newProfile(String fingerprint, DateTime timestamp) {
+    final kind = _inferKind(fingerprint);
+    return NetworkProfile(
+      fingerprint: fingerprint,
+      kind: kind,
+      displayName: _inferDisplayName(fingerprint, kind),
+      updatedAt: timestamp,
+    );
+  }
+
   /// Помечает сеть как доверенную (например, домашний Wi-Fi).
   Future<void> setTrusted(String fingerprint, bool isTrusted) async {
     await initialize();
@@ -245,16 +301,33 @@ class NetworkProfileMemory {
     return List.unmodifiable(_profiles.values);
   }
 
-  /// Убирает ссылки на удалённые узлы, сохраняя статистику сетей.
+  /// Убирает ссылки на удалённые узлы и их историю надёжности.
+  ///
+  /// Статистика протоколов и остальных узлов сохраняется.
   Future<void> forgetRelayIds(Set<String> relayIds) async {
     if (relayIds.isEmpty) return;
     await initialize();
     var changed = false;
     for (final id in _profiles.keys.toList()) {
       final profile = _profiles[id]!;
+      var updated = profile;
       final relay = profile.preferredRelayId;
       if (relay != null && relayIds.contains(relay)) {
-        _profiles[id] = profile.copyWith(clearPreferredRelayId: true);
+        updated = updated.copyWith(clearPreferredRelayId: true);
+      }
+      if (profile.nodeReliability.isNotEmpty) {
+        final kept = {
+          for (final entry in profile.nodeReliability.entries)
+            if (!relayIds.contains(entry.value.nodeId)) entry.key: entry.value,
+        };
+        if (kept.length != profile.nodeReliability.length) {
+          updated = updated.copyWith(
+            nodeReliability: Map.unmodifiable(kept),
+          );
+        }
+      }
+      if (!identical(updated, profile)) {
+        _profiles[id] = updated;
         changed = true;
       }
     }

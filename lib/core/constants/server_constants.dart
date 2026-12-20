@@ -22,6 +22,9 @@ abstract final class ServerConstants {
   /// Штрафное окно для узла после провала проверки трафика при подключении.
   static const Duration nodeFailureCooldown = Duration(minutes: 3);
 
+  /// Штраф к рейтингу на время [nodeFailureCooldown] (до деления на 4).
+  static const double nodeFailurePenalty = 35.0;
+
   /// Таймаут Real-Delay HTTP 204 зонда.
   static const Duration realDelayTimeout = Duration(seconds: 4);
 
@@ -43,6 +46,23 @@ abstract final class ServerConstants {
 
   /// Бонус к рейтингу за успешную работу в текущем сетевом профиле.
   static const double networkMemoryBonus = 25.0;
+
+  /// Загрузка, принимаемая для узла без `load_percent` от провайдера.
+  ///
+  /// Нейтральная середина шкалы: отсутствие данных не должно выглядеть как
+  /// идеально свободный сервер, но и не должно автоматически исключать узел.
+  static const double unknownServerLoadPercent = 50.0;
+
+  /// Задержка-ориентир для узла, который нельзя проверить TCP-рукопожатием
+  /// (чисто-UDP протоколы), когда рядом нет измеренных узлов для медианы.
+  static const int neutralLatencyMs = 150;
+
+  /// Максимальный бонус к рейтингу за подтверждённую успешную работу узла
+  /// в текущей сети (в единицах штрафа до деления на 4).
+  static const double nodeReliabilityMaxBonus = 20.0;
+
+  /// Сколько времени успешное подключение считается свежим доказательством.
+  static const Duration nodeReliabilityFreshness = Duration(days: 7);
 
   /// Минимальный размер тестового payload для проверки на 16KB-блокировку.
   static const int minPayloadProbeBytes = 24 * 1024;

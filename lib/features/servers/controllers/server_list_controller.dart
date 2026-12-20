@@ -9,11 +9,13 @@ import '../../connection/models/server_node.dart';
 import '../../subscription/models/subscription.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../models/server_info.dart';
+import '../services/connection_outcome_recorder.dart';
 import '../services/last_server_memory.dart';
 import '../services/network_profile_memory.dart';
 import '../services/ping_service.dart';
 import '../services/server_list_service.dart';
 import '../services/smart_node_scorer.dart';
+import '../services/smart_selection_ranking.dart';
 import 'network_roaming_controller.dart';
 
 /// Провайдер актуальной подписки (внедряется через DI).
@@ -53,8 +55,8 @@ class ServerListController extends ChangeNotifier {
   final LastServerMemory? _lastServer;
   final ActiveSubscriptionProvider? _subscriptionProvider;
   final ActiveSubscriptionsProvider? _allSubscriptionsProvider;
+  late final _outcomes = ConnectionOutcomeRecorder(memory: _networkMemory);
   final ClockProvider _clock;
-
   final Map<SubscriptionNode, ServerInfo> _cachedByNode = Map.identity();
   Subscription? _subscription;
   List<ServerInfo> _baseServers = const <ServerInfo>[];
@@ -159,7 +161,7 @@ class ServerListController extends ChangeNotifier {
           cascade: sub.cascade,
           forceRefresh: forceRefresh,
           shouldContinue: () => _ownsMeasurement(sub, measurement),
-          networkFingerprint: _networkSnapshot?.fingerprint,
+          networkFingerprint: _roamingController?.currentSnapshot.fingerprint,
         );
         if (_ownsMeasurement(sub, measurement)) _cacheInfos(scored);
       });
@@ -177,7 +179,9 @@ class ServerListController extends ChangeNotifier {
     String? currentRelayId,
   }) =>
       _measure<SubscriptionNode>(subscription, (sub, measurement) async {
-        final snapshot = _networkSnapshot;
+        final snapshot = _roamingController?.currentSnapshot;
+        final cellularStealth = (snapshot?.kind.isCellular ?? false) &&
+            (_roamingController?.forceCellularStealth ?? true);
         final result = await _scorer.selectBestNode(
           sub.selectableNodes,
           smartSelectionUrl: sub.smartSelectionUrl,
@@ -185,13 +189,14 @@ class ServerListController extends ChangeNotifier {
           forceRefresh: forceRefresh,
           shouldContinue: () => _ownsMeasurement(sub, measurement),
           networkFingerprint: snapshot?.fingerprint,
-          networkKind: _networkKindName(snapshot),
+          networkKind: SmartSelectionRanking.networkKindName(snapshot),
           currentServerId: currentServerId,
           currentProtocol: currentProtocol,
           currentRelayId: currentRelayId,
           smartSelectionTimeout: sub.smartSelectionTimeout,
           smartSelectionCacheTtl: sub.smartSelectionCacheTtl,
           bypassApiCache: forceRefresh,
+          preferTcpTransport: cellularStealth,
         );
         if (!_ownsMeasurement(sub, measurement)) return null;
         _lastSmartResult = result;
@@ -416,15 +421,6 @@ class ServerListController extends ChangeNotifier {
     return null;
   }
 
-  /// Текущий снимок сети из роуминг-контроллера (null до инициализации).
-  NetworkSnapshot? get _networkSnapshot => _roamingController?.currentSnapshot;
-
-  /// Тип сети для API умного выбора; null — пусть клиент определит сам.
-  static String? _networkKindName(NetworkSnapshot? snapshot) {
-    if (snapshot == null || !snapshot.kind.isConnected) return null;
-    return snapshot.kind.wireName;
-  }
-
   /// Запоминает [node] как последний запущенный сервер.
   Future<void> rememberServer(SubscriptionNode node) async {
     await _lastServer?.save(node.id);
@@ -434,20 +430,27 @@ class ServerListController extends ChangeNotifier {
   Future<void> recordConnectionSuccess({
     required ProtocolType protocol,
     String? relayId,
-  }) async {
-    await _networkMemory?.recordSuccess(protocol: protocol, relayId: relayId);
-  }
+    String? nodeId,
+    String? nodeAddress,
+  }) =>
+      _outcomes.recordSuccess(
+        protocol: protocol,
+        relayId: relayId,
+        nodeId: nodeId,
+        nodeAddress: nodeAddress,
+      );
 
   /// Фиксирует сбой проверки трафика узла/протокола для обхода при следующем автовыборе.
   Future<void> recordConnectionFailure({
     String? nodeId,
+    String? nodeAddress,
     ProtocolType? protocol,
-  }) async {
-    if (nodeId != null) _scorer.reportNodeFailure(nodeId);
-    if (protocol != null) {
-      await _networkMemory?.recordFailure(protocol: protocol);
-    }
-  }
+  }) =>
+      _outcomes.recordFailure(
+        nodeId: nodeId,
+        nodeAddress: nodeAddress,
+        protocol: protocol,
+      );
 
   /// Переключает фильтр страны.
   void setCountryFilter(String? country) {

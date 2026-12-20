@@ -1,4 +1,5 @@
 import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/servers/models/node_reliability_stats.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,5 +34,65 @@ void main() {
       (await restored.getProfile(fingerprint: 'wifi:home'))?.preferredRelayId,
       isNull,
     );
+  });
+
+  test('история надёжности узла переживает перезапуск и сбрасывается успехом',
+      () async {
+    final storage = TestStorage();
+    final memory = NetworkProfileMemory(
+      storage: storage,
+      fingerprintProvider: () async => 'wifi:home',
+    );
+    final key = NodeReliabilityStats.buildKey('lv-1', 'lv.example');
+    await memory.recordNodeFailure(nodeId: 'lv-1', nodeAddress: 'lv.example');
+    await memory.recordNodeFailure(nodeId: 'lv-1', nodeAddress: 'lv.example');
+
+    var profile = await memory.getProfile();
+    expect(profile?.nodeReliability[key]?.consecutiveFailures, 2);
+
+    final restored = NetworkProfileMemory(
+      storage: storage,
+      fingerprintProvider: () async => 'wifi:home',
+    );
+    profile = await restored.getProfile();
+    expect(profile?.nodeReliability[key]?.failureCount, 2);
+
+    await restored.recordNodeSuccess(
+      nodeId: 'lv-1',
+      nodeAddress: 'lv.example',
+    );
+    profile = await restored.getProfile();
+    expect(profile?.nodeReliability[key]?.successCount, 1);
+    expect(profile?.nodeReliability[key]?.consecutiveFailures, 0);
+  });
+
+  test('forgetRelayIds удаляет историю узла, сохраняя протоколы и соседей',
+      () async {
+    final storage = TestStorage();
+    final memory = NetworkProfileMemory(
+      storage: storage,
+      fingerprintProvider: () async => 'wifi:home',
+    );
+    await memory.recordSuccess(protocol: ProtocolType.vlessReality);
+    await memory.recordNodeFailure(nodeId: 'lv-1', nodeAddress: 'lv.example');
+    await memory.recordNodeFailure(
+      nodeId: 'nl-1',
+      nodeAddress: 'nl.example',
+    );
+
+    await memory.forgetRelayIds({'lv-1'});
+
+    final profile = await memory.getProfile();
+    expect(
+      profile?.nodeReliability[
+          NodeReliabilityStats.buildKey('lv-1', 'lv.example')],
+      isNull,
+    );
+    expect(
+      profile?.nodeReliability[
+          NodeReliabilityStats.buildKey('nl-1', 'nl.example')],
+      isNotNull,
+    );
+    expect(profile?.stats[ProtocolType.vlessReality], isNotNull);
   });
 }
