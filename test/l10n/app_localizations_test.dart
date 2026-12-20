@@ -30,7 +30,7 @@ void main() {
         ru.connectionErrorConnectFailed,
         ru.splitTitle,
         ru.subErrorNetwork,
-        ru.realDelayTitle,
+        ru.realDelaySuccess,
         ru.reportLineNoSubscription,
       ];
       final enKeys = [
@@ -41,7 +41,7 @@ void main() {
         en.connectionErrorConnectFailed,
         en.splitTitle,
         en.subErrorNetwork,
-        en.realDelayTitle,
+        en.realDelaySuccess,
         en.reportLineNoSubscription,
       ];
       for (final value in ruKeys) {
@@ -58,7 +58,7 @@ void main() {
         ur.connectionErrorConnectFailed,
         ur.splitTitle,
         ur.subErrorNetwork,
-        ur.realDelayTitle,
+        ur.realDelaySuccess,
         ur.reportLineNoSubscription,
         ur.languageUrdu,
       ];
@@ -73,7 +73,7 @@ void main() {
         tr.connectionErrorConnectFailed,
         tr.splitTitle,
         tr.subErrorNetwork,
-        tr.realDelayTitle,
+        tr.realDelaySuccess,
         tr.reportLineNoSubscription,
         tr.languageTurkish,
       ];
@@ -88,7 +88,7 @@ void main() {
         fa.connectionErrorConnectFailed,
         fa.splitTitle,
         fa.subErrorNetwork,
-        fa.realDelayTitle,
+        fa.realDelaySuccess,
         fa.reportLineNoSubscription,
         fa.languagePersian,
       ];
@@ -103,7 +103,7 @@ void main() {
         ar.connectionErrorConnectFailed,
         ar.splitTitle,
         ar.subErrorNetwork,
-        ar.realDelayTitle,
+        ar.realDelaySuccess,
         ar.reportLineNoSubscription,
         ar.languageArabic,
       ];
@@ -118,7 +118,7 @@ void main() {
         kk.connectionErrorConnectFailed,
         kk.splitTitle,
         kk.subErrorNetwork,
-        kk.realDelayTitle,
+        kk.realDelaySuccess,
         kk.reportLineNoSubscription,
         kk.languageKazakh,
       ];

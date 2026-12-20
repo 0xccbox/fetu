@@ -1,17 +1,17 @@
+import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../../../design_system/theme/app_colors.dart';
-import '../../../../design_system/theme/app_palette.dart';
-import '../../../../design_system/typography/app_typography.dart';
 import '../controllers/diagnostics_controller.dart';
 import '../services/diagnostic_report_formatter.dart';
-import 'diagnostics_card.dart';
+import 'diagnostics_section.dart';
 
-/// Секция текстового диагностического отчёта с кнопками копирования и шаринга.
+/// Отчёт для поддержки: кнопки действий всегда сверху, а длинный текст
+/// открывается по желанию и прокручивается внутри ограниченной области.
 class DiagnosticsReportSection extends StatelessWidget {
   /// Создаёт секцию отчёта.
   const DiagnosticsReportSection({super.key});
@@ -19,10 +19,9 @@ class DiagnosticsReportSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final palette = context.palette;
     final controller = context.watch<DiagnosticsController>();
     final report = controller.report;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textSecondary = context.palette.textSecondary;
 
     final reportText = report == null
         ? ''
@@ -33,69 +32,84 @@ class DiagnosticsReportSection extends StatelessWidget {
           );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DiagnosticsSectionHeader(l10n.reportSection),
-        DiagnosticsCard(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
+        DiagnosticsWell(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.reportNote,
+                style: AppTypography.caption.copyWith(
+                  color: palette.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              DiagnosticsActionBar(
+                first: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed: report == null
+                      ? null
+                      : () => _copyReport(context, l10n, reportText),
+                  child: DiagnosticsButtonLabel(
+                    icon: Icons.copy_rounded,
+                    label: l10n.reportCopy,
+                  ),
+                ),
+                second: FilledButton(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed:
+                      report == null ? null : () => Share.share(reportText),
+                  child: DiagnosticsButtonLabel(
+                    icon: Icons.share_rounded,
+                    label: l10n.reportShare,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              DiagnosticsDisclosure(
+                label: l10n.diagnosticsReportShow,
+                expandedLabel: l10n.diagnosticsReportHide,
+                horizontalPadding: 0,
+                child: Container(
+                  margin: const EdgeInsets.only(top: 2, bottom: 10),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.darkSurfaceVariant.withOpacity(0.3)
-                        : AppColors.lightSurfaceVariant,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withOpacity(0.055),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: context.palette.border),
-                  ),
-                  child: SelectableText(
-                    reportText,
-                    style: AppTypography.monoSmall.copyWith(
-                      color: context.palette.textPrimary,
-                      height: 1.45,
+                    border: Border.all(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withOpacity(0.08),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  l10n.reportNote,
-                  style: AppTypography.caption.copyWith(color: textSecondary),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: OutlinedButton.icon(
-                          onPressed: report == null
-                              ? null
-                              : () => _copyReport(context, l10n, reportText),
-                          icon: const Icon(Icons.copy_rounded, size: 18),
-                          label: Text(l10n.reportCopy),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxHeight: DiagnosticsConstants.reportPreviewMaxHeight,
+                    ),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(12),
+                      child: SelectableText(
+                        reportText,
+                        style: AppTypography.monoSmall.copyWith(
+                          color: palette.textPrimary,
+                          height: 1.45,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: FilledButton.icon(
-                          onPressed: report == null
-                              ? null
-                              : () => Share.share(reportText),
-                          icon: const Icon(Icons.share_rounded, size: 18),
-                          label: Text(l10n.reportShare),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],

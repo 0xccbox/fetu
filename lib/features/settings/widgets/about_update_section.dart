@@ -1,29 +1,38 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/app_version.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../controllers/app_update_controller.dart';
 import '../services/app_update_checker.dart';
 import 'about_link_launcher.dart';
+import 'settings_card.dart';
+import 'settings_row.dart';
 
-/// Блок обновлений в шторке «О приложении»: строка проверки со статусом
-/// и, если есть новая версия, строка «Скачать обновление».
+/// Строки обновлений в группе «О приложении»: проверка версии со статусом
+/// и, если есть новая версия, отдельная строка загрузки.
 class AboutUpdateSection extends StatelessWidget {
-  /// Создаёт блок поверх [controller].
-  const AboutUpdateSection({super.key, required this.controller});
+  /// Создаёт блок поверх [controller]; [divider] разделяет строки.
+  const AboutUpdateSection({
+    super.key,
+    required this.controller,
+    required this.divider,
+  });
 
   /// Контроллер проверки обновлений.
   final AppUpdateController controller;
+
+  /// Разделитель между проверкой и строкой загрузки.
+  final Widget divider;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     if (AppConstants.playBuild) {
-      return PopoverTile.action(
-        icon: Icons.system_update_outlined,
+      return SettingsRow(
+        leading: const SettingsIconBadge(icon: Icons.system_update_outlined),
         title: l10n.settingsUpdateOpenPlay,
-        autofocus: true,
         onTap: () => openExternalHttps(AppConstants.playStoreUrl),
       );
     }
@@ -36,8 +45,12 @@ class AboutUpdateSection extends StatelessWidget {
       builder: (context, _) {
         final result = controller.result;
         final checking = controller.isChecking;
+        final available = result.status == AppUpdateStatus.available;
         final (statusText, statusColor) = switch (result.status) {
-          AppUpdateStatus.idle => (null, null),
+          AppUpdateStatus.idle => (
+              l10n.settingsVersion(AppVersionResolver.fullVersion),
+              null,
+            ),
           AppUpdateStatus.checking => (l10n.settingsUpdateChecking, null),
           AppUpdateStatus.upToDate => (l10n.settingsUpdateUpToDate, brand),
           AppUpdateStatus.available => (
@@ -47,25 +60,39 @@ class AboutUpdateSection extends StatelessWidget {
           AppUpdateStatus.error => (l10n.settingsUpdateError, errorColor),
         };
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            PopoverTile.action(
-              icon: Icons.system_update_outlined,
+            SettingsRow(
+              leading: SettingsIconBadge(
+                icon: Icons.system_update_outlined,
+                active: available,
+              ),
               title: l10n.settingsUpdateCheckButton,
-              hint: statusText,
-              hintColor: statusColor,
-              busy: checking,
-              autofocus: true,
+              subtitle: statusText,
+              subtitleColor: statusColor,
+              enabled: !checking,
+              trailing: checking
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : null,
               onTap: checking ? null : controller.checkNow,
             ),
-            if (result.status == AppUpdateStatus.available)
-              PopoverTile.action(
-                icon: Icons.download_rounded,
+            if (available) ...[
+              divider,
+              SettingsRow(
+                leading: const SettingsIconBadge(
+                  icon: Icons.download_rounded,
+                  active: true,
+                ),
                 title: l10n.settingsUpdateDownload,
                 onTap: () => openExternalHttps(
                   result.releaseUrl ?? AppConstants.latestReleaseWebUrl,
                 ),
               ),
+            ],
           ],
         );
       },

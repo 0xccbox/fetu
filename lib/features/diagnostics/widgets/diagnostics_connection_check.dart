@@ -1,114 +1,83 @@
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../design_system/motion/app_motion.dart';
-import '../../../../design_system/theme/app_colors.dart';
-import '../../../../design_system/theme/app_palette.dart';
-import '../../../../design_system/typography/app_typography.dart';
 import '../controllers/diagnostics_controller.dart';
-import 'diagnostics_card.dart';
-import 'diagnostics_core_log_section.dart';
-import 'diagnostics_report_section.dart';
-import 'diagnostics_telemetry_section.dart';
+import 'diagnostics_section.dart';
 
-/// Единое содержимое диагностики: проверка соединения, состояние туннеля и отчёт.
-///
-/// Используется как внутри нижней шторки [DiagnosticsSheet], так и на отдельном
-/// экране [DiagnosticsScreen] (правило 33, без дублирования UI).
-class DiagnosticsBody extends StatelessWidget {
-  /// Создаёт прокручиваемое тело диагностики.
-  const DiagnosticsBody({
-    super.key,
-    this.scrollController,
-    this.padding = const EdgeInsets.only(top: 12, bottom: 32),
-  });
-
-  /// Опциональный контроллер прокрутки (для [DraggableScrollableSheet]).
-  final ScrollController? scrollController;
-
-  /// Внешние отступы списка.
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      controller: scrollController,
-      padding: padding,
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _ConnectionCheckCard(),
-          DiagnosticsTelemetrySection(),
-          DiagnosticsReportSection(),
-          DiagnosticsCoreLogSection(),
-        ],
-      ),
-    );
-  }
-}
-
-class _ConnectionCheckCard extends StatelessWidget {
-  const _ConnectionCheckCard();
+/// Проверка соединения через активный VPN (Real-Delay) — главное действие
+/// диагностики. Всегда первая и самая заметная часть раскрытой группы.
+class DiagnosticsConnectionCheck extends StatelessWidget {
+  /// Создаёт блок проверки соединения.
+  const DiagnosticsConnectionCheck({super.key});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final palette = context.palette;
     final controller = context.watch<DiagnosticsController>();
 
     final active = controller.isTunnelActive;
     final probing = controller.isProbing;
     final delay = controller.realDelayMs;
     final failed = controller.lastProbeFailed;
-
     final brand = AppColors.brandFor(theme.brightness);
-    final errorColor = theme.brightness == Brightness.dark
-        ? AppColors.statusError
-        : AppColors.lightErrorText;
-    final scheme = theme.colorScheme;
+    final errorColor = AppColors.errorFor(theme.brightness);
+    final neutral = theme.colorScheme.onSurface.withOpacity(0.07);
+    final showResult = active && !probing && !failed && delay != null;
+    final showFailure = active && !probing && failed;
+    final showChip = active && !probing && delay != null;
 
-    final (badgeBg, iconColor, statusText, statusColor) = switch ((
+    final (Color iconColor, String statusText, Color statusColor) = switch ((
       active,
       probing,
-      delay != null,
+      showResult,
       failed,
     )) {
       (_, true, _, _) => (
-          scheme.onSurface.withOpacity(0.06),
           brand,
           l10n.realDelayProbing,
-          context.palette.textSecondary,
+          palette.textSecondary,
         ),
       (true, false, true, _) => (
-          brand.withOpacity(0.14),
           brand,
-          l10n.realDelayTitle,
-          context.palette.textSecondary,
+          l10n.realDelaySuccess,
+          palette.textSecondary,
         ),
       (true, false, false, true) => (
-          errorColor.withOpacity(0.12),
           errorColor,
           l10n.realDelayFailed,
           errorColor,
         ),
       (true, false, false, false) => (
-          scheme.onSurface.withOpacity(0.06),
-          scheme.onSurfaceVariant,
+          theme.colorScheme.onSurfaceVariant,
           l10n.realDelayReady,
-          context.palette.textSecondary,
+          palette.textSecondary,
         ),
       (false, false, _, _) => (
-          scheme.onSurface.withOpacity(0.06),
-          scheme.onSurfaceVariant,
+          theme.colorScheme.onSurfaceVariant,
           l10n.realDelayNoTunnel,
-          context.palette.textSecondary,
+          palette.textSecondary,
         ),
     };
 
-    return DiagnosticsCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    final badgeColor = showFailure
+        ? errorColor.withOpacity(0.12)
+        : showResult
+            ? brand.withOpacity(0.14)
+            : neutral;
+
+    final leadingIcon = showFailure
+        ? Icons.warning_amber_rounded
+        : showResult
+            ? Icons.check_circle_rounded
+            : Icons.speed_rounded;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: DiagnosticsWell(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -116,11 +85,11 @@ class _ConnectionCheckCard extends StatelessWidget {
               children: [
                 AnimatedContainer(
                   duration: AppMotion.resolve(context, AppMotion.standard),
-                  width: 40,
-                  height: 40,
+                  width: 38,
+                  height: 38,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: badgeBg,
+                    color: badgeColor,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: probing
@@ -129,13 +98,7 @@ class _ConnectionCheckCard extends StatelessWidget {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Icon(
-                          failed
-                              ? Icons.warning_amber_rounded
-                              : Icons.speed_rounded,
-                          color: iconColor,
-                          size: 20,
-                        ),
+                      : Icon(leadingIcon, color: iconColor, size: 20),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -145,8 +108,9 @@ class _ConnectionCheckCard extends StatelessWidget {
                       Text(
                         l10n.realDelaySectionTitle,
                         style: AppTypography.labelLarge.copyWith(
-                          color: context.palette.textPrimary,
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
+                          color: palette.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -159,7 +123,7 @@ class _ConnectionCheckCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (delay != null) ...[
+                if (showChip) ...[
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -188,19 +152,31 @@ class _ConnectionCheckCard extends StatelessWidget {
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
-                child: FilledButton.tonalIcon(
-                  onPressed:
-                      (active && !probing) ? controller.measureRealDelay : null,
-                  icon: Icon(
-                    delay != null
-                        ? Icons.refresh_rounded
-                        : Icons.play_arrow_rounded,
-                    size: 18,
-                  ),
-                  label: Text(
-                    delay != null
-                        ? l10n.realDelayRecheck
-                        : l10n.realDelayMeasure,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonal(
+                    onPressed: (active && !probing)
+                        ? controller.measureRealDelay
+                        : null,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Icon(
+                          showChip
+                              ? Icons.refresh_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 18,
+                        ),
+                        Text(
+                          showChip
+                              ? l10n.realDelayRecheck
+                              : l10n.realDelayMeasure,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

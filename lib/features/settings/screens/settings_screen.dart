@@ -6,28 +6,22 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/di/modules/app_reset_coordinator.dart';
 import '../../../../core/platform/desktop_shell_channel.dart';
-import '../../../../core/utils/app_version.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../diagnostics/controllers/diagnostics_controller.dart';
-import '../../diagnostics/widgets/diagnostics_sheet.dart';
+import '../../diagnostics/widgets/diagnostics_panel.dart';
 import '../controllers/settings_controller.dart';
 import '../models/app_language_mode.dart';
-import '../widgets/about_app_sheet.dart';
+import '../widgets/about_settings_group.dart';
 import '../widgets/app_lock_settings_group.dart';
-import '../widgets/app_privacy_facts_sheet.dart';
 import '../widgets/background_protection_rows.dart';
 import '../widgets/desktop_integration_rows.dart';
 import '../widgets/language_popover.dart';
-import '../widgets/settings_card.dart';
 import '../widgets/settings_connection_group.dart';
 import '../widgets/settings_group.dart';
 import '../widgets/settings_popover_row.dart';
 import '../widgets/settings_protection_group.dart';
 import '../widgets/settings_reset_row.dart';
 import '../widgets/settings_routing_tile.dart';
-import '../widgets/settings_row.dart';
-import '../widgets/settings_value_pill.dart';
 import '../widgets/shell_access_rows.dart';
 import '../widgets/theme_popover.dart';
 
@@ -38,10 +32,11 @@ import '../widgets/theme_popover.dart';
 /// диагностика.
 /// Каждая группа раскрывается независимо и при открытии экрана всегда свёрнута.
 /// Быстрые значения (тема, язык, режим, маршрутизация) выбираются мини-окном
-/// рядом с капсулой; подробности (DNS, приложения, диагностика) открываются
-/// шторками. «О приложении» — одна строка-переход: шторка открывается сразу,
-/// без промежуточного раскрытия. Полный сброс живёт внутри группы «Система»,
-/// а не отдельной карточкой внизу.
+/// рядом с капсулой; сложные редакторы (DNS, приложения, маршрутизация)
+/// открываются своей рабочей областью. «Помощь и диагностика» и «О приложении»
+/// раскрываются на месте: проверка, отчёт, журнал, обновления, факты о
+/// приватности и документы живут внутри общей карточки настроек.
+/// Полный сброс живёт внутри группы «Система», а не отдельной карточкой внизу.
 class SettingsScreen extends StatelessWidget {
   /// Создаёт экран настроек.
   const SettingsScreen({super.key});
@@ -58,15 +53,8 @@ class SettingsScreen extends StatelessWidget {
     );
     final themeMode =
         context.select<ThemeController, AppThemeMode>((t) => t.themeMode);
-    final realDelay =
-        context.select<DiagnosticsController, int?>((d) => d.realDelayMs);
-
     final themeLabel = themeModeLabel(l10n, themeMode);
     final languageLabel = languageModeLabel(l10n, settingsView.language);
-    final diagLabel = realDelay != null
-        ? l10n.realDelayValue(realDelay)
-        : l10n.settingsActionOpen;
-    final version = AppVersionResolver.version;
     final isAndroid = !kIsWeb && Platform.isAndroid;
     final isDesktop = !isAndroid && DesktopShellChannel.isDesktopPlatform;
 
@@ -130,9 +118,6 @@ class SettingsScreen extends StatelessWidget {
                     settingsView: settingsView,
                     themeLabel: themeLabel,
                     languageLabel: languageLabel,
-                    diagLabel: diagLabel,
-                    realDelay: realDelay,
-                    version: version,
                     isAndroid: isAndroid,
                     isDesktop: isDesktop,
                     systemRows: systemRows,
@@ -161,9 +146,6 @@ List<Widget> _screenSections({
   required ({AppLanguageMode language}) settingsView,
   required String themeLabel,
   required String languageLabel,
-  required String diagLabel,
-  required int? realDelay,
-  required String version,
   required bool isAndroid,
   required bool isDesktop,
   required List<Widget> systemRows,
@@ -214,53 +196,18 @@ List<Widget> _screenSections({
         rows: systemRows,
       ),
 
-    // 6. Помощь и диагностика: всегда на виду — нужна, когда «не подключается».
+    // 6. Помощь и диагностика: раскрывается на месте и сразу показывает
+    // проверку соединения, состояние, отчёт и журнал.
     SettingsGroup(
       icon: Icons.help_outline_rounded,
       title: l10n.settingsSectionHelp,
       summary: l10n.settingsDiagnosticsSubtitle,
       divider: divider,
-      rows: [
-        SettingsRow(
-          leading: const SettingsIconBadge(
-            icon: Icons.monitor_heart_outlined,
-          ),
-          title: l10n.settingsDiagnosticsTitle,
-          subtitle: l10n.settingsDiagnosticsSubtitle,
-          trailing: ExcludeFocus(
-            child: ExcludeSemantics(
-              child: SettingsValuePill(
-                label: diagLabel,
-                icon: realDelay == null ? Icons.chevron_right_rounded : null,
-                active: realDelay != null,
-              ),
-            ),
-          ),
-          onTap: () => showDiagnosticsSheet(context),
-        ),
-        divider,
-        SettingsRow(
-          leading: const SettingsIconBadge(
-            icon: Icons.privacy_tip_outlined,
-          ),
-          title: l10n.settingsFactsTitle,
-          subtitle: l10n.settingsFactsSubtitle,
-          onTap: () => showAppPrivacyFactsSheet(context),
-        ),
-      ],
+      rows: const [DiagnosticsPanel()],
     ),
 
-    // 7. О приложении: одна строка-переход, шторка открывается
-    // сразу по тапу — без промежуточного раскрытия группы.
-    SettingsCard(
-      child: SettingsRow(
-        leading: const SettingsIconBadge(
-          icon: Icons.info_outline_rounded,
-        ),
-        title: l10n.settingsSectionAbout,
-        subtitle: 'Fetu · v$version', // l10n:ignore: бренд и версия
-        onTap: () => showAboutAppSheet(context),
-      ),
-    ),
+    // 7. О приложении: обычная раскрывающаяся группа — обновления, факты о
+    // приватности, документы и технические сведения без отдельной шторки.
+    SettingsAboutGroup(divider: divider),
   ];
 }

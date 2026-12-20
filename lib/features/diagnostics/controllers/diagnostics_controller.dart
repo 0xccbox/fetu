@@ -1,4 +1,4 @@
-/// Контроллер экрана диагностики (ChangeNotifier).
+/// Контроллер панели диагностики в настройках (ChangeNotifier).
 ///
 /// Управляет измерением Real-Delay, журналом обезличенных событий ядра и сборкой
 /// диагностического отчёта; зонд выполняется только по кнопке пользователя
@@ -66,7 +66,7 @@ class DiagnosticsController extends ChangeNotifier {
 
   /// Последний собранный отчёт (null — ещё не собирали).
   ///
-  /// Отчёт собирается лениво: пока экран диагностики закрыт, тики метрик
+  /// Отчёт собирается лениво: пока панель диагностики закрыта, тики метрик
   /// подключения только помечают его устаревшим.
   DiagnosticReport? get report {
     if ((_reportStale || _report == null) && !_disposed) _buildReport();
@@ -109,7 +109,7 @@ class DiagnosticsController extends ChangeNotifier {
 
   /// Подключает зависимости снимка только пока отчёт кому-то нужен.
   ///
-  /// Пока экран диагностики закрыт, контроллер не слушает тики метрик
+  /// Пока панель диагностики закрыта, контроллер не слушает тики метрик
   /// подключения (1 Гц) и другие контроллеры — они не будят лишнюю работу.
   void _attachDependencies() {
     if (_dependenciesAttached || _disposed) return;
@@ -141,19 +141,24 @@ class DiagnosticsController extends ChangeNotifier {
 
   void _buildReport() {
     _attachDependencies();
-    if (!_isTunnelActive()) {
-      _lastProbeFailed = false;
-    }
+    if (!_isTunnelActive()) _resetInactiveProbe();
     _report = _builder.build(realDelayMs: _realDelayMs);
     _reportStale = false;
   }
 
+  /// Замер Real-Delay относится к текущему туннелю: после отключения старый
+  /// результат нельзя показывать как состояние проверки.
+  void _resetInactiveProbe() {
+    _realDelayMs = null;
+    _lastProbeFailed = false;
+  }
+
   void _rebuildSnapshotOnly() {
     if (_disposed) return;
-    // Без слушателей (экран диагностики закрыт) не собираем отчёт на каждый
+    // Без слушателей (панель диагностики закрыта) не собираем отчёт на каждый
     // тик метрик подключения (1 Гц): помечаем устаревшим и соберём при чтении.
     if (!hasListeners) {
-      if (!_isTunnelActive()) _lastProbeFailed = false;
+      if (!_isTunnelActive()) _resetInactiveProbe();
       _reportStale = true;
       return;
     }
@@ -186,7 +191,7 @@ class DiagnosticsController extends ChangeNotifier {
             .map(CoreEventLog.coreEvent),
       );
     } on Object {
-      // Отсутствие логов ядра не должно ломать экран диагностики.
+      // Отсутствие логов ядра не должно ломать панель диагностики.
     } finally {
       _isLoadingLogs = false;
       _safeNotify();

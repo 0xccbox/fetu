@@ -20,6 +20,7 @@ class SettingsRow extends StatelessWidget {
     this.autofocus = false,
     this.toggled,
     this.enabled = true,
+    this.subtitleColor,
   });
 
   /// Название настройки.
@@ -27,6 +28,9 @@ class SettingsRow extends StatelessWidget {
 
   /// Подзаголовок/описание.
   final String? subtitle;
+
+  /// Цвет пояснения; null — обычный вторичный цвет темы.
+  final Color? subtitleColor;
 
   /// Хвост ряда (switch, chevron и т.п.).
   final Widget? trailing;
@@ -94,7 +98,7 @@ class SettingsRow extends StatelessWidget {
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.bodySmall
-                          .copyWith(color: textSecondary),
+                          .copyWith(color: subtitleColor ?? textSecondary),
                     ),
               trailing: onTap != null && trailing == null
                   ? Icon(

@@ -1230,12 +1230,6 @@ abstract class AppLocalizations {
   /// **'IPv6, системная защита, закрепление адреса'**
   String get settingsAdvancedDisclosureSubtitle;
 
-  /// No description provided for @settingsDiagnosticsTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Диагностика'**
-  String get settingsDiagnosticsTitle;
-
   /// No description provided for @settingsDiagnosticsSubtitle.
   ///
   /// In ru, this message translates to:
@@ -1331,12 +1325,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Проверка обновлений обращается к GitHub и jsDelivr только по нажатию; подписка и правила загружаются с серверов вашего провайдера.'**
   String get settingsFactsNetworkNote;
-
-  /// No description provided for @settingsFactsClose.
-  ///
-  /// In ru, this message translates to:
-  /// **'Закрыть'**
-  String get settingsFactsClose;
 
   /// No description provided for @settingsActionOpen.
   ///
@@ -2724,18 +2712,6 @@ abstract class AppLocalizations {
   /// **'Подпись подписки невалидна'**
   String get subErrorSignature;
 
-  /// No description provided for @diagnosticsTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Диагностика'**
-  String get diagnosticsTitle;
-
-  /// No description provided for @realDelayTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Real-Delay (HTTP 204)'**
-  String get realDelayTitle;
-
   /// No description provided for @realDelaySectionTitle.
   ///
   /// In ru, this message translates to:
@@ -2789,18 +2765,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Состояние туннеля'**
   String get telemetrySection;
-
-  /// No description provided for @telemetryState.
-  ///
-  /// In ru, this message translates to:
-  /// **'Состояние'**
-  String get telemetryState;
-
-  /// No description provided for @telemetryProtocol.
-  ///
-  /// In ru, this message translates to:
-  /// **'Протокол'**
-  String get telemetryProtocol;
 
   /// No description provided for @telemetryTunnelMode.
   ///
@@ -2909,12 +2873,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Диагностический отчёт'**
   String get reportSection;
-
-  /// No description provided for @reportRefresh.
-  ///
-  /// In ru, this message translates to:
-  /// **'Обновить'**
-  String get reportRefresh;
 
   /// No description provided for @reportCopy.
   ///
@@ -5079,7 +5037,7 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsCoreLogSection.
   ///
   /// In ru, this message translates to:
-  /// **'ЖУРНАЛ ЯДРА И СОБЫТИЙ'**
+  /// **'Журнал событий'**
   String get diagnosticsCoreLogSection;
 
   /// No description provided for @diagnosticsCoreLogSubtitle.
@@ -6545,6 +6503,258 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'В каталоге не найдено — введите домен целиком (например, site.ru)'**
   String get routingSiteNoCatalogMatch;
+
+  /// No description provided for @realDelaySuccess.
+  ///
+  /// In ru, this message translates to:
+  /// **'Соединение работает'**
+  String get realDelaySuccess;
+
+  /// No description provided for @telemetryDetailsShow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все параметры'**
+  String get telemetryDetailsShow;
+
+  /// No description provided for @telemetryDetailsHide.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свернуть'**
+  String get telemetryDetailsHide;
+
+  /// No description provided for @diagnosticsReportShow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать текст отчёта'**
+  String get diagnosticsReportShow;
+
+  /// No description provided for @diagnosticsReportHide.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть текст отчёта'**
+  String get diagnosticsReportHide;
+
+  /// No description provided for @diagnosticsLogShowAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать все ({count})'**
+  String diagnosticsLogShowAll(int count);
+
+  /// No description provided for @diagnosticsLogCollapse.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свернуть журнал'**
+  String get diagnosticsLogCollapse;
+
+  /// No description provided for @diagnosticsLevelInfo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Инфо'**
+  String get diagnosticsLevelInfo;
+
+  /// No description provided for @diagnosticsLevelWarn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Предупреждение'**
+  String get diagnosticsLevelWarn;
+
+  /// No description provided for @diagnosticsLevelError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ошибка'**
+  String get diagnosticsLevelError;
+
+  /// No description provided for @diagnosticsLevelFatal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Критично'**
+  String get diagnosticsLevelFatal;
+
+  /// No description provided for @diagnosticsSourceStartup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запуск'**
+  String get diagnosticsSourceStartup;
+
+  /// No description provided for @diagnosticsSourceCore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ядро'**
+  String get diagnosticsSourceCore;
+
+  /// No description provided for @diagnosticsSourceTunnel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Туннель'**
+  String get diagnosticsSourceTunnel;
+
+  /// No description provided for @diagnosticsSourceFailover.
+  ///
+  /// In ru, this message translates to:
+  /// **'Резервные каналы'**
+  String get diagnosticsSourceFailover;
+
+  /// No description provided for @diagnosticsSourceFlutter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Интерфейс'**
+  String get diagnosticsSourceFlutter;
+
+  /// No description provided for @diagnosticsSourcePlatform.
+  ///
+  /// In ru, this message translates to:
+  /// **'Платформа'**
+  String get diagnosticsSourcePlatform;
+
+  /// No description provided for @diagnosticsSourceZone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ошибки приложения'**
+  String get diagnosticsSourceZone;
+
+  /// No description provided for @diagnosticsSourceStrictIsolation.
+  ///
+  /// In ru, this message translates to:
+  /// **'Полная защита'**
+  String get diagnosticsSourceStrictIsolation;
+
+  /// No description provided for @diagnosticsSourceAutoConnect.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автоподключение'**
+  String get diagnosticsSourceAutoConnect;
+
+  /// No description provided for @diagnosticsEventInitFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Компонент не запустился'**
+  String get diagnosticsEventInitFailed;
+
+  /// No description provided for @diagnosticsEventBootstrapFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложение не запустилось'**
+  String get diagnosticsEventBootstrapFailed;
+
+  /// No description provided for @diagnosticsEventTunnelConnected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Туннель подключён'**
+  String get diagnosticsEventTunnelConnected;
+
+  /// No description provided for @diagnosticsEventTunnelDisconnected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Туннель отключён'**
+  String get diagnosticsEventTunnelDisconnected;
+
+  /// No description provided for @diagnosticsEventTunnelError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ошибка туннеля'**
+  String get diagnosticsEventTunnelError;
+
+  /// No description provided for @diagnosticsEventTunnel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Событие туннеля'**
+  String get diagnosticsEventTunnel;
+
+  /// No description provided for @diagnosticsEventChannelsExhausted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все каналы недоступны'**
+  String get diagnosticsEventChannelsExhausted;
+
+  /// No description provided for @diagnosticsEventChannelSwitched.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переключение на резервный канал'**
+  String get diagnosticsEventChannelSwitched;
+
+  /// No description provided for @diagnosticsEventExitPinned.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выходной адрес закреплён'**
+  String get diagnosticsEventExitPinned;
+
+  /// No description provided for @diagnosticsEventExitConfirmed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выходной адрес подтверждён'**
+  String get diagnosticsEventExitConfirmed;
+
+  /// No description provided for @diagnosticsEventExitChanged.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выходной адрес изменился'**
+  String get diagnosticsEventExitChanged;
+
+  /// No description provided for @diagnosticsEventAutoConnectStarted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автоподключение запущено'**
+  String get diagnosticsEventAutoConnectStarted;
+
+  /// No description provided for @diagnosticsEventAutoConnectSkipped.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автоподключение пропущено'**
+  String get diagnosticsEventAutoConnectSkipped;
+
+  /// No description provided for @diagnosticsEventCoreEvent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Событие ядра'**
+  String get diagnosticsEventCoreEvent;
+
+  /// No description provided for @diagnosticsEventCoreWarning.
+  ///
+  /// In ru, this message translates to:
+  /// **'Предупреждение ядра'**
+  String get diagnosticsEventCoreWarning;
+
+  /// No description provided for @diagnosticsEventCoreError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ошибка ядра'**
+  String get diagnosticsEventCoreError;
+
+  /// No description provided for @diagnosticsEventCoreFatal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Критическая ошибка ядра'**
+  String get diagnosticsEventCoreFatal;
+
+  /// No description provided for @diagnosticsEventFrameworkError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбой интерфейса'**
+  String get diagnosticsEventFrameworkError;
+
+  /// No description provided for @diagnosticsEventPlatformError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбой платформы'**
+  String get diagnosticsEventPlatformError;
+
+  /// No description provided for @diagnosticsEventUnhandledError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Необработанная ошибка'**
+  String get diagnosticsEventUnhandledError;
+
+  /// No description provided for @aboutTechnicalTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Технические сведения'**
+  String get aboutTechnicalTitle;
+
+  /// No description provided for @aboutTechnicalSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ядро и поддерживаемые протоколы'**
+  String get aboutTechnicalSubtitle;
 }
 
 class _AppLocalizationsDelegate

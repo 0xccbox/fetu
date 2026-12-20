@@ -605,9 +605,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get settingsAdvancedDisclosureSubtitle => 'IPv6، سسٹم تحفظ، IP پننگ';
 
   @override
-  String get settingsDiagnosticsTitle => 'تشخیص';
-
-  @override
   String get settingsDiagnosticsSubtitle => 'کنکشن جانچ، حالت اور رپورٹ';
 
   @override
@@ -661,9 +658,6 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get settingsFactsNetworkNote =>
       'اپ ڈیٹ کی جانچ صرف آپ کے ٹیپ کرنے پر GitHub اور jsDelivr سے رابطہ کرتی ہے؛ سبسکرپشنز اور رولز آپ کے پرووائیڈر کے سرورز سے آتے ہیں۔';
-
-  @override
-  String get settingsFactsClose => 'بند کریں';
 
   @override
   String get settingsActionOpen => 'کھولیں';
@@ -1453,12 +1447,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get subErrorSignature => 'سبسکرپشن کا دستخط غلط ہے';
 
   @override
-  String get diagnosticsTitle => 'تشخیص';
-
-  @override
-  String get realDelayTitle => 'حقیقی تاخیر (HTTP 204)';
-
-  @override
   String get realDelaySectionTitle => 'کنکشن جانچ';
 
   @override
@@ -1486,12 +1474,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get telemetrySection => 'ٹنل کی حالت';
-
-  @override
-  String get telemetryState => 'حالت';
-
-  @override
-  String get telemetryProtocol => 'پروٹوکول';
 
   @override
   String get telemetryTunnelMode => 'کور';
@@ -1568,9 +1550,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get reportSection => 'تشخیصی رپورٹ';
-
-  @override
-  String get reportRefresh => 'تازہ کریں';
 
   @override
   String get reportCopy => 'کاپی کریں';
@@ -2852,7 +2831,7 @@ class AppLocalizationsUr extends AppLocalizations {
       'محفوظ اسٹوریج میں سبسکرپشنز اور کیز محفوظ رہیں گی۔';
 
   @override
-  String get diagnosticsCoreLogSection => 'کور اور ایونٹ لاگ';
+  String get diagnosticsCoreLogSection => 'واقعات کا لاگ';
 
   @override
   String get diagnosticsCoreLogSubtitle => 'کوئی IP، ڈومین یا چابی نہیں';
@@ -3700,4 +3679,132 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get routingSiteNoCatalogMatch =>
       'کیٹلاگ میں نہیں ملا — مکمل ڈومین لکھیں (مثلاً site.org)';
+
+  @override
+  String get realDelaySuccess => 'کنکشن کام کر رہا ہے';
+
+  @override
+  String get telemetryDetailsShow => 'تمام پیرامیٹرز';
+
+  @override
+  String get telemetryDetailsHide => 'سمیٹیں';
+
+  @override
+  String get diagnosticsReportShow => 'رپورٹ کا متن دکھائیں';
+
+  @override
+  String get diagnosticsReportHide => 'رپورٹ کا متن چھپائیں';
+
+  @override
+  String diagnosticsLogShowAll(int count) {
+    return 'سب دکھائیں ($count)';
+  }
+
+  @override
+  String get diagnosticsLogCollapse => 'لاگ سمیٹیں';
+
+  @override
+  String get diagnosticsLevelInfo => 'معلومات';
+
+  @override
+  String get diagnosticsLevelWarn => 'انتباہ';
+
+  @override
+  String get diagnosticsLevelError => 'خرابی';
+
+  @override
+  String get diagnosticsLevelFatal => 'سنگین';
+
+  @override
+  String get diagnosticsSourceStartup => 'آغاز';
+
+  @override
+  String get diagnosticsSourceCore => 'کور';
+
+  @override
+  String get diagnosticsSourceTunnel => 'ٹنل';
+
+  @override
+  String get diagnosticsSourceFailover => 'بیک اپ چینلز';
+
+  @override
+  String get diagnosticsSourceFlutter => 'انٹرفیس';
+
+  @override
+  String get diagnosticsSourcePlatform => 'پلیٹ فارم';
+
+  @override
+  String get diagnosticsSourceZone => 'ایپ کی خرابیاں';
+
+  @override
+  String get diagnosticsSourceStrictIsolation => 'مکمل تحفظ';
+
+  @override
+  String get diagnosticsSourceAutoConnect => 'خودکار کنکشن';
+
+  @override
+  String get diagnosticsEventInitFailed => 'ایک جزو شروع نہیں ہوا';
+
+  @override
+  String get diagnosticsEventBootstrapFailed => 'ایپ شروع نہیں ہو سکی';
+
+  @override
+  String get diagnosticsEventTunnelConnected => 'ٹنل منسلک ہو گیا';
+
+  @override
+  String get diagnosticsEventTunnelDisconnected => 'ٹنل منقطع ہو گیا';
+
+  @override
+  String get diagnosticsEventTunnelError => 'ٹنل کی خرابی';
+
+  @override
+  String get diagnosticsEventTunnel => 'ٹنل کا واقعہ';
+
+  @override
+  String get diagnosticsEventChannelsExhausted => 'تمام چینلز دستیاب نہیں';
+
+  @override
+  String get diagnosticsEventChannelSwitched => 'بیک اپ چینل پر منتقل ہو گیا';
+
+  @override
+  String get diagnosticsEventExitPinned => 'ایگزٹ ایڈریس پن ہو گیا';
+
+  @override
+  String get diagnosticsEventExitConfirmed => 'ایگزٹ ایڈریس کی تصدیق ہو گئی';
+
+  @override
+  String get diagnosticsEventExitChanged => 'ایگزٹ ایڈریس تبدیل ہو گیا';
+
+  @override
+  String get diagnosticsEventAutoConnectStarted => 'خودکار کنکشن شروع ہوا';
+
+  @override
+  String get diagnosticsEventAutoConnectSkipped => 'خودکار کنکشن چھوڑ دیا گیا';
+
+  @override
+  String get diagnosticsEventCoreEvent => 'کور کا واقعہ';
+
+  @override
+  String get diagnosticsEventCoreWarning => 'کور کی انتباہ';
+
+  @override
+  String get diagnosticsEventCoreError => 'کور کی خرابی';
+
+  @override
+  String get diagnosticsEventCoreFatal => 'کور کی سنگین خرابی';
+
+  @override
+  String get diagnosticsEventFrameworkError => 'انٹرفیس کی خرابی';
+
+  @override
+  String get diagnosticsEventPlatformError => 'پلیٹ فارم کی خرابی';
+
+  @override
+  String get diagnosticsEventUnhandledError => 'غیر حل شدہ خرابی';
+
+  @override
+  String get aboutTechnicalTitle => 'تکنیکی تفصیلات';
+
+  @override
+  String get aboutTechnicalSubtitle => 'کور اور معاون پروٹوکولز';
 }

@@ -2,6 +2,7 @@
 // языка, режима и маршрутизации (выбор применяется в один тап).
 
 import 'package:fetu/core/platform/android_shell_channel.dart';
+import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
 import 'package:fetu/features/connection/services/background_protection_service.dart';
@@ -246,20 +247,47 @@ void main() {
       expect(find.text('Тема'), findsOneWidget);
     });
 
-    testWidgets('«О приложении» открывает шторку в один тап, без раскрытия',
+    testWidgets('«О приложении» раскрывается на месте, без отдельной шторки',
         (tester) async {
       await _pumpSettings(tester);
 
-      // Это не раскрывающаяся группа, а обычная строка-переход.
       expect(find.text('О приложении'), findsOneWidget);
       expect(find.textContaining('Fetu · v'), findsOneWidget);
 
       await tester.tap(find.text('О приложении'));
       await tester.pumpAndSettle();
 
+      final l10n =
+          AppLocalizations.of(tester.element(find.byType(SettingsScreen)))!;
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
       expect(find.text('Условия использования'), findsOneWidget);
       expect(find.text('Политика конфиденциальности'), findsOneWidget);
       expect(find.text('Проверить обновления'), findsOneWidget);
+      expect(find.text('Что видит Fetu'), findsOneWidget);
+      expect(find.text('Технические сведения'), findsOneWidget);
+      expect(
+        find.text(l10n.settingsVersion(AppVersionResolver.fullVersion)),
+        findsOneWidget,
+      );
+
+      // «Что видит Fetu» — вложенное раскрытие в той же карточке, не шторка.
+      await tester.ensureVisible(find.text('Что видит Fetu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Что видит Fetu'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text(l10n.settingsFactsTelemetryTitle), findsOneWidget);
+      expect(find.text(l10n.settingsFactsTelemetryValue), findsOneWidget);
+      expect(find.text(l10n.settingsFactsStoredTitle), findsOneWidget);
+
+      // Технические сведения (ядро и протоколы) — тоже на месте.
+      await tester.ensureVisible(find.text('Технические сведения'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Технические сведения'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.settingsAboutCoreTitle), findsOneWidget);
+      expect(find.text(l10n.settingsAboutProtocolsTitle), findsOneWidget);
     });
 
     testWidgets('тема переключается в мини-окне', (tester) async {
@@ -351,23 +379,25 @@ void main() {
       expect(find.text('6 ч'), findsOneWidget);
     });
 
-    testWidgets('Диагностика всегда на виду и сразу открывает шторку',
+    testWidgets('«Помощь и диагностика» раскрывает диагностику на месте',
         (tester) async {
       await _pumpSettings(tester);
 
       expect(find.text('Ключи доступа (vpn://)'), findsNothing);
       await _expand(tester, ['Помощь и диагностика']);
-      await tester.tap(find.text('Диагностика'));
-      await tester.pumpAndSettle();
 
-      // Шторка открылась напрямую: видны проверка соединения, статус туннеля и отчёт,
-      // но без внутренних developer_meta и слова «реальный».
+      // Отдельной шторки нет: блоки диагностики появились в самой группе.
+      expect(find.byType(BottomSheet), findsNothing);
       expect(find.text('Проверка соединения'), findsOneWidget);
-      expect(find.text('СОСТОЯНИЕ ТУННЕЛЯ'), findsOneWidget);
-      expect(find.text('ДИАГНОСТИЧЕСКИЙ ОТЧЁТ'), findsOneWidget);
-      expect(find.text('Подробный отчёт'), findsNothing);
+      expect(find.text('Состояние туннеля'), findsOneWidget);
+      expect(find.text('Диагностический отчёт'), findsOneWidget);
+      expect(find.text('Журнал событий'), findsOneWidget);
+      expect(find.text('Показать текст отчёта'), findsOneWidget);
+      expect(find.text('Скопировать'), findsOneWidget);
+      expect(find.text('Поделиться'), findsOneWidget);
+      expect(find.text('Копировать лог'), findsOneWidget);
+      expect(find.text('Обновить лог'), findsOneWidget);
       expect(find.text('DEVELOPER_META'), findsNothing);
-      expect(find.text('реальный (sing-box)'), findsNothing);
     });
   });
 

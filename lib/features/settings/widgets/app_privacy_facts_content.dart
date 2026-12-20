@@ -8,25 +8,20 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// Открывает шторку «Что видит Fetu» с проверяемыми фактами о приложении.
-Future<void> showAppPrivacyFactsSheet(BuildContext context) =>
-    showAppSheet<void>(
-      context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const AppPrivacyFactsSheet(),
-    );
-
-/// Факты о приватности: только то, что подтверждается кодом и сборкой.
-class AppPrivacyFactsSheet extends StatefulWidget {
-  /// Создаёт шторку.
-  const AppPrivacyFactsSheet({super.key});
+/// Факты о приватности «Что видит Fetu» для раскрытия прямо в настройках.
+///
+/// Только то, что подтверждается кодом и сборкой: без телеметрии, встроенных
+/// серверов и скрытых отправок. На Android дополнительно сверяется отпечаток
+/// подписи APK.
+class AppPrivacyFactsContent extends StatefulWidget {
+  /// Создаёт содержимое блока фактов.
+  const AppPrivacyFactsContent({super.key});
 
   @override
-  State<AppPrivacyFactsSheet> createState() => _AppPrivacyFactsSheetState();
+  State<AppPrivacyFactsContent> createState() => _AppPrivacyFactsContentState();
 }
 
-class _AppPrivacyFactsSheetState extends State<AppPrivacyFactsSheet> {
+class _AppPrivacyFactsContentState extends State<AppPrivacyFactsContent> {
   late final bool _isAndroid = !kIsWeb && Platform.isAndroid;
   late Future<String?> _signature = Future<String?>.value();
 
@@ -42,36 +37,11 @@ class _AppPrivacyFactsSheetState extends State<AppPrivacyFactsSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final palette = context.palette;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l10n.settingsFactsTitle, style: AppTypography.h3),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.settingsFactsSubtitle,
-                      style: AppTypography.bodySmall
-                          .copyWith(color: palette.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: l10n.settingsFactsClose,
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.close_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
           _FactRow(
             icon: Icons.insights_outlined,
             title: l10n.settingsFactsTelemetryTitle,
@@ -153,7 +123,13 @@ class _FactRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: AppTypography.labelMedium),
+                Text(
+                  title,
+                  style: AppTypography.labelMedium.copyWith(
+                    color: palette.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 3),
                 Text(
                   value,

@@ -605,9 +605,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'IPv6, sistem koruması, IP sabitleme';
 
   @override
-  String get settingsDiagnosticsTitle => 'Tanılama';
-
-  @override
   String get settingsDiagnosticsSubtitle => 'Bağlantı kontrolü, durum ve rapor';
 
   @override
@@ -661,9 +658,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get settingsFactsNetworkNote =>
       'Güncelleme kontrolleri yalnızca siz dokunduğunuzda GitHub ve jsDelivr ile iletişime geçer; abonelikler ve kurallar sağlayıcınızın sunucularından gelir.';
-
-  @override
-  String get settingsFactsClose => 'Kapat';
 
   @override
   String get settingsActionOpen => 'Aç';
@@ -1455,12 +1449,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get subErrorSignature => 'Abonelik imzası geçersiz';
 
   @override
-  String get diagnosticsTitle => 'Tanılama';
-
-  @override
-  String get realDelayTitle => 'Gerçek Gecikme (HTTP 204)';
-
-  @override
   String get realDelaySectionTitle => 'Bağlantı kontrolü';
 
   @override
@@ -1488,12 +1476,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get telemetrySection => 'Tünel durumu';
-
-  @override
-  String get telemetryState => 'Durum';
-
-  @override
-  String get telemetryProtocol => 'Protokol';
 
   @override
   String get telemetryTunnelMode => 'Çekirdek';
@@ -1570,9 +1552,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get reportSection => 'Tanılama raporu';
-
-  @override
-  String get reportRefresh => 'Yenile';
 
   @override
   String get reportCopy => 'Kopyala';
@@ -2858,7 +2837,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Güvenli depolamadaki abonelikler ve anahtarlar korunacak.';
 
   @override
-  String get diagnosticsCoreLogSection => 'ÇEKİRDEK VE OLAY GÜNLÜĞÜ';
+  String get diagnosticsCoreLogSection => 'Olay günlüğü';
 
   @override
   String get diagnosticsCoreLogSubtitle => 'IP, alan adı veya anahtar yok';
@@ -3707,4 +3686,132 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get routingSiteNoCatalogMatch =>
       'Katalogda bulunamadı — tam alan adını yazın (örn. site.org)';
+
+  @override
+  String get realDelaySuccess => 'Bağlantı çalışıyor';
+
+  @override
+  String get telemetryDetailsShow => 'Tüm parametreler';
+
+  @override
+  String get telemetryDetailsHide => 'Daralt';
+
+  @override
+  String get diagnosticsReportShow => 'Rapor metnini göster';
+
+  @override
+  String get diagnosticsReportHide => 'Rapor metnini gizle';
+
+  @override
+  String diagnosticsLogShowAll(int count) {
+    return 'Tümünü göster ($count)';
+  }
+
+  @override
+  String get diagnosticsLogCollapse => 'Günlüğü daralt';
+
+  @override
+  String get diagnosticsLevelInfo => 'Bilgi';
+
+  @override
+  String get diagnosticsLevelWarn => 'Uyarı';
+
+  @override
+  String get diagnosticsLevelError => 'Hata';
+
+  @override
+  String get diagnosticsLevelFatal => 'Kritik';
+
+  @override
+  String get diagnosticsSourceStartup => 'Başlangıç';
+
+  @override
+  String get diagnosticsSourceCore => 'Çekirdek';
+
+  @override
+  String get diagnosticsSourceTunnel => 'Tünel';
+
+  @override
+  String get diagnosticsSourceFailover => 'Yedek kanallar';
+
+  @override
+  String get diagnosticsSourceFlutter => 'Arayüz';
+
+  @override
+  String get diagnosticsSourcePlatform => 'Platform';
+
+  @override
+  String get diagnosticsSourceZone => 'Uygulama hataları';
+
+  @override
+  String get diagnosticsSourceStrictIsolation => 'Tam koruma';
+
+  @override
+  String get diagnosticsSourceAutoConnect => 'Otomatik bağlanma';
+
+  @override
+  String get diagnosticsEventInitFailed => 'Bir bileşen başlatılamadı';
+
+  @override
+  String get diagnosticsEventBootstrapFailed => 'Uygulama başlatılamadı';
+
+  @override
+  String get diagnosticsEventTunnelConnected => 'Tünel bağlandı';
+
+  @override
+  String get diagnosticsEventTunnelDisconnected => 'Tünel bağlantısı kesildi';
+
+  @override
+  String get diagnosticsEventTunnelError => 'Tünel hatası';
+
+  @override
+  String get diagnosticsEventTunnel => 'Tünel olayı';
+
+  @override
+  String get diagnosticsEventChannelsExhausted => 'Tüm kanallar kullanılamıyor';
+
+  @override
+  String get diagnosticsEventChannelSwitched => 'Yedek kanala geçildi';
+
+  @override
+  String get diagnosticsEventExitPinned => 'Çıkış adresi sabitlendi';
+
+  @override
+  String get diagnosticsEventExitConfirmed => 'Çıkış adresi doğrulandı';
+
+  @override
+  String get diagnosticsEventExitChanged => 'Çıkış adresi değişti';
+
+  @override
+  String get diagnosticsEventAutoConnectStarted => 'Otomatik bağlanma başladı';
+
+  @override
+  String get diagnosticsEventAutoConnectSkipped => 'Otomatik bağlanma atlandı';
+
+  @override
+  String get diagnosticsEventCoreEvent => 'Çekirdek olayı';
+
+  @override
+  String get diagnosticsEventCoreWarning => 'Çekirdek uyarısı';
+
+  @override
+  String get diagnosticsEventCoreError => 'Çekirdek hatası';
+
+  @override
+  String get diagnosticsEventCoreFatal => 'Kritik çekirdek hatası';
+
+  @override
+  String get diagnosticsEventFrameworkError => 'Arayüz hatası';
+
+  @override
+  String get diagnosticsEventPlatformError => 'Platform hatası';
+
+  @override
+  String get diagnosticsEventUnhandledError => 'İşlenmeyen hata';
+
+  @override
+  String get aboutTechnicalTitle => 'Teknik bilgiler';
+
+  @override
+  String get aboutTechnicalSubtitle => 'Çekirdek ve desteklenen protokoller';
 }

@@ -1,8 +1,11 @@
 import 'dart:io';
 
+import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/models/connection_error.dart';
+import 'package:fetu/features/connection/models/connection_metrics.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
+import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/widgets/connection_status_view.dart';
 import 'package:fetu/features/connection/widgets/provider_links_bar.dart';
 import 'package:fetu/features/connection/widgets/provider_quick_links.dart';
@@ -11,13 +14,14 @@ import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dar
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
+import 'package:fetu/features/servers/models/network_kind.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
-import 'package:fetu/features/settings/widgets/about_app_sheet.dart';
 import 'package:fetu/features/settings/widgets/dns_settings_sheet.dart';
 import 'package:fetu/features/settings/widgets/settings_value_pill.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
 import 'package:fetu/features/subscription/models/provider_cabinet.dart';
 import 'package:fetu/features/subscription/models/subscription_branding.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
@@ -102,20 +106,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
-  });
-
-  testWidgets('320dp + textScaler 2.0: AboutAppSheet без overflow',
-      (tester) async {
-    tester.view.physicalSize = const Size(320, 568);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-
-    await tester.pumpWidget(_narrowHost(const AboutAppSheet()));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
@@ -211,6 +201,8 @@ void main() {
       'Внешний вид',
       'Сеть и подключение',
       'Защита и приватность',
+      'Помощь и диагностика',
+      'О приложении',
     ]) {
       await tester.scrollUntilVisible(
         find.text(group),
@@ -229,6 +221,20 @@ void main() {
         );
         expect(pillSize.width, lessThanOrEqualTo(120));
       }
+    }
+
+    // Вложенные раскрытия «О приложении» тоже должны переживать узкий экран.
+    for (final title in ['Что видит Fetu', 'Технические сведения']) {
+      await tester.scrollUntilVisible(
+        find.text(title),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text(title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     }
 
     // PopoverTile с длинным тегом в узком мини-окне.
@@ -378,6 +384,140 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.takeException(), isNull);
       await tester.runAsync(() => tester.pumpWidget(const SizedBox.shrink()));
+    }
+  });
+
+  testWidgets(
+      '320dp + textScaler 2.0: раскрытые «Помощь и диагностика» и «О приложении» без overflow',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final storage = TestStorage();
+    await storage.init();
+    final theme = ThemeController(storage);
+    await theme.initialize();
+    final settings =
+        SettingsController(service: SettingsService(storage: storage));
+    await settings.initialize();
+    final split = SplitTunnelController(storage: storage);
+    addTearDown(split.dispose);
+
+    final log = CoreEventLog()
+      ..record('tunnel', CoreLogLevel.info, 'state=connected')
+      ..record('failover', CoreLogLevel.error, 'raw')
+      ..record('strict_isolation', CoreLogLevel.info, 'exit_confirmed ')
+      ..record('tunnel', CoreLogLevel.warn, 'state=error')
+      ..record('auto_connect', CoreLogLevel.info, 'auto_connect_started');
+    final diag = DiagnosticsController(
+      builder: DiagnosticReportBuilder(
+        snapshotProvider: () => const DiagnosticSnapshot(
+          tunnelMode: 'real',
+          connectionState: vpn.ConnectionState.connected,
+          platformLabel: 'Android',
+          protocol: ProtocolType.hysteria2,
+          metrics: ConnectionMetrics(
+            downloadSpeed: 4915,
+            uploadSpeed: 512,
+            connectionDuration: 804,
+            latency: 247,
+          ),
+          routingMode: RoutingMode.smart,
+          activeSplitRules: 2,
+          totalSplitRules: 3,
+          networkKind: NetworkKind.ethernet,
+          providerName: 'Очень длинное имя провайдера для проверки переноса',
+          subscriptionNodeCount: 123,
+        ),
+      ),
+      probe: RealDelayProbe(probeImpl: (_, __) async => null),
+      isTunnelActive: () => true,
+      eventLog: log,
+    );
+    addTearDown(diag.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SettingsController>.value(value: settings),
+          ChangeNotifierProvider<ThemeController>.value(value: theme),
+          ChangeNotifierProvider<SplitTunnelController>.value(value: split),
+          ChangeNotifierProvider<DiagnosticsController>.value(value: diag),
+        ],
+        child: MaterialApp(
+          theme: darkTheme,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [Locale('ru'), Locale('en')],
+          locale: const Locale('ru'),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(2.0),
+            ),
+            child: child!,
+          ),
+          home: const SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Убеждаемся, что тест действительно идёт с двукратным шрифтом.
+    expect(
+      MediaQuery.textScalerOf(
+        tester.element(find.byType(SettingsScreen)),
+      ).scale(14),
+      28,
+    );
+
+    Future<void> openGroup(String title) async {
+      await tester.scrollUntilVisible(
+        find.text(title),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text(title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'раскрытие «$title»');
+    }
+
+    await openGroup('Помощь и диагностика');
+
+    // Раскрываем длинный текст отчёта и полный журнал на узком экране.
+    for (final label in ['Показать текст отчёта', 'Показать все (5)']) {
+      await tester.scrollUntilVisible(
+        find.text(label),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: label);
+    }
+
+    await openGroup('О приложении');
+    for (final title in ['Что видит Fetu', 'Технические сведения']) {
+      await tester.scrollUntilVisible(
+        find.text(title),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text(title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: title);
     }
   });
 }

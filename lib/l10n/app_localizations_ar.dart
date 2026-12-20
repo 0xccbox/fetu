@@ -593,9 +593,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'IPv6، حماية النظام، تثبيت IP';
 
   @override
-  String get settingsDiagnosticsTitle => 'التشخيص';
-
-  @override
   String get settingsDiagnosticsSubtitle => 'فحص الاتصال والحالة والتقرير';
 
   @override
@@ -649,9 +646,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get settingsFactsNetworkNote =>
       'تتصل فحوصات التحديث بـ GitHub وjsDelivr فقط عند الضغط؛ وتأتي الاشتراكات والقواعد من خوادم مزوّدك.';
-
-  @override
-  String get settingsFactsClose => 'إغلاق';
 
   @override
   String get settingsActionOpen => 'فتح';
@@ -1436,12 +1430,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subErrorSignature => 'توقيع الاشتراك غير صالح';
 
   @override
-  String get diagnosticsTitle => 'التشخيص';
-
-  @override
-  String get realDelayTitle => 'التأخير الحقيقي (HTTP 204)';
-
-  @override
   String get realDelaySectionTitle => 'فحص الاتصال';
 
   @override
@@ -1469,12 +1457,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get telemetrySection => 'حالة النفق';
-
-  @override
-  String get telemetryState => 'الحالة';
-
-  @override
-  String get telemetryProtocol => 'البروتوكول';
 
   @override
   String get telemetryTunnelMode => 'المحرك';
@@ -1551,9 +1533,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get reportSection => 'تقرير التشخيص';
-
-  @override
-  String get reportRefresh => 'تحديث';
 
   @override
   String get reportCopy => 'نسخ';
@@ -2823,7 +2802,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'ستبقى الاشتراكات والمفاتيح في التخزين الآمن.';
 
   @override
-  String get diagnosticsCoreLogSection => 'المحرك وسجل الأحداث';
+  String get diagnosticsCoreLogSection => 'سجل الأحداث';
 
   @override
   String get diagnosticsCoreLogSubtitle => 'بلا عناوين IP أو نطاقات أو مفاتيح';
@@ -3658,4 +3637,132 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get routingSiteNoCatalogMatch =>
       'غير موجود في الكتالوج — اكتب النطاق الكامل (مثل site.org)';
+
+  @override
+  String get realDelaySuccess => 'الاتصال يعمل';
+
+  @override
+  String get telemetryDetailsShow => 'كل المعلمات';
+
+  @override
+  String get telemetryDetailsHide => 'طي';
+
+  @override
+  String get diagnosticsReportShow => 'عرض نص التقرير';
+
+  @override
+  String get diagnosticsReportHide => 'إخفاء نص التقرير';
+
+  @override
+  String diagnosticsLogShowAll(int count) {
+    return 'عرض الكل ($count)';
+  }
+
+  @override
+  String get diagnosticsLogCollapse => 'طي السجل';
+
+  @override
+  String get diagnosticsLevelInfo => 'معلومة';
+
+  @override
+  String get diagnosticsLevelWarn => 'تحذير';
+
+  @override
+  String get diagnosticsLevelError => 'خطأ';
+
+  @override
+  String get diagnosticsLevelFatal => 'حرج';
+
+  @override
+  String get diagnosticsSourceStartup => 'بدء التشغيل';
+
+  @override
+  String get diagnosticsSourceCore => 'المحرك';
+
+  @override
+  String get diagnosticsSourceTunnel => 'النفق';
+
+  @override
+  String get diagnosticsSourceFailover => 'القنوات الاحتياطية';
+
+  @override
+  String get diagnosticsSourceFlutter => 'الواجهة';
+
+  @override
+  String get diagnosticsSourcePlatform => 'المنصة';
+
+  @override
+  String get diagnosticsSourceZone => 'أخطاء التطبيق';
+
+  @override
+  String get diagnosticsSourceStrictIsolation => 'الحماية الكاملة';
+
+  @override
+  String get diagnosticsSourceAutoConnect => 'الاتصال التلقائي';
+
+  @override
+  String get diagnosticsEventInitFailed => 'تعذر بدء أحد المكونات';
+
+  @override
+  String get diagnosticsEventBootstrapFailed => 'تعذر بدء التطبيق';
+
+  @override
+  String get diagnosticsEventTunnelConnected => 'تم توصيل النفق';
+
+  @override
+  String get diagnosticsEventTunnelDisconnected => 'تم فصل النفق';
+
+  @override
+  String get diagnosticsEventTunnelError => 'خطأ في النفق';
+
+  @override
+  String get diagnosticsEventTunnel => 'حدث في النفق';
+
+  @override
+  String get diagnosticsEventChannelsExhausted => 'كل القنوات غير متاحة';
+
+  @override
+  String get diagnosticsEventChannelSwitched => 'تم التبديل إلى قناة احتياطية';
+
+  @override
+  String get diagnosticsEventExitPinned => 'تم تثبيت عنوان الخروج';
+
+  @override
+  String get diagnosticsEventExitConfirmed => 'تم تأكيد عنوان الخروج';
+
+  @override
+  String get diagnosticsEventExitChanged => 'تغير عنوان الخروج';
+
+  @override
+  String get diagnosticsEventAutoConnectStarted => 'بدأ الاتصال التلقائي';
+
+  @override
+  String get diagnosticsEventAutoConnectSkipped => 'تم تخطي الاتصال التلقائي';
+
+  @override
+  String get diagnosticsEventCoreEvent => 'حدث في المحرك';
+
+  @override
+  String get diagnosticsEventCoreWarning => 'تحذير من المحرك';
+
+  @override
+  String get diagnosticsEventCoreError => 'خطأ في المحرك';
+
+  @override
+  String get diagnosticsEventCoreFatal => 'خطأ حرج في المحرك';
+
+  @override
+  String get diagnosticsEventFrameworkError => 'خطأ في الواجهة';
+
+  @override
+  String get diagnosticsEventPlatformError => 'خطأ في المنصة';
+
+  @override
+  String get diagnosticsEventUnhandledError => 'خطأ غير معالج';
+
+  @override
+  String get aboutTechnicalTitle => 'تفاصيل تقنية';
+
+  @override
+  String get aboutTechnicalSubtitle => 'المحرك والبروتوكولات المدعومة';
 }

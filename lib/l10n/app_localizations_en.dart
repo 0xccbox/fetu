@@ -606,9 +606,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'IPv6, system protection, IP pinning';
 
   @override
-  String get settingsDiagnosticsTitle => 'Diagnostics';
-
-  @override
   String get settingsDiagnosticsSubtitle => 'Connection check, status & report';
 
   @override
@@ -662,9 +659,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsFactsNetworkNote =>
       'Update checks contact GitHub and jsDelivr only when you tap; subscriptions and rules come from your provider\'s servers.';
-
-  @override
-  String get settingsFactsClose => 'Close';
 
   @override
   String get settingsActionOpen => 'Open';
@@ -1457,12 +1451,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subErrorSignature => 'Subscription signature is invalid';
 
   @override
-  String get diagnosticsTitle => 'Diagnostics';
-
-  @override
-  String get realDelayTitle => 'Real-Delay (HTTP 204)';
-
-  @override
   String get realDelaySectionTitle => 'Connection check';
 
   @override
@@ -1490,12 +1478,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get telemetrySection => 'Tunnel status';
-
-  @override
-  String get telemetryState => 'State';
-
-  @override
-  String get telemetryProtocol => 'Protocol';
 
   @override
   String get telemetryTunnelMode => 'Core';
@@ -1572,9 +1554,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reportSection => 'Diagnostic report';
-
-  @override
-  String get reportRefresh => 'Refresh';
 
   @override
   String get reportCopy => 'Copy';
@@ -2849,7 +2828,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Subscriptions and keys in secure storage will be kept.';
 
   @override
-  String get diagnosticsCoreLogSection => 'CORE & EVENT LOG';
+  String get diagnosticsCoreLogSection => 'Event log';
 
   @override
   String get diagnosticsCoreLogSubtitle => 'No IPs, domains, or keys';
@@ -3690,4 +3669,133 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get routingSiteNoCatalogMatch =>
       'Not found in catalog — type full domain (e.g. site.org)';
+
+  @override
+  String get realDelaySuccess => 'Connection is working';
+
+  @override
+  String get telemetryDetailsShow => 'All parameters';
+
+  @override
+  String get telemetryDetailsHide => 'Collapse';
+
+  @override
+  String get diagnosticsReportShow => 'Show report text';
+
+  @override
+  String get diagnosticsReportHide => 'Hide report text';
+
+  @override
+  String diagnosticsLogShowAll(int count) {
+    return 'Show all ($count)';
+  }
+
+  @override
+  String get diagnosticsLogCollapse => 'Collapse log';
+
+  @override
+  String get diagnosticsLevelInfo => 'Info';
+
+  @override
+  String get diagnosticsLevelWarn => 'Warning';
+
+  @override
+  String get diagnosticsLevelError => 'Error';
+
+  @override
+  String get diagnosticsLevelFatal => 'Critical';
+
+  @override
+  String get diagnosticsSourceStartup => 'Startup';
+
+  @override
+  String get diagnosticsSourceCore => 'Core';
+
+  @override
+  String get diagnosticsSourceTunnel => 'Tunnel';
+
+  @override
+  String get diagnosticsSourceFailover => 'Failover';
+
+  @override
+  String get diagnosticsSourceFlutter => 'Interface';
+
+  @override
+  String get diagnosticsSourcePlatform => 'Platform';
+
+  @override
+  String get diagnosticsSourceZone => 'App errors';
+
+  @override
+  String get diagnosticsSourceStrictIsolation => 'Full protection';
+
+  @override
+  String get diagnosticsSourceAutoConnect => 'Auto-connect';
+
+  @override
+  String get diagnosticsEventInitFailed => 'A component failed to start';
+
+  @override
+  String get diagnosticsEventBootstrapFailed => 'The app failed to start';
+
+  @override
+  String get diagnosticsEventTunnelConnected => 'Tunnel connected';
+
+  @override
+  String get diagnosticsEventTunnelDisconnected => 'Tunnel disconnected';
+
+  @override
+  String get diagnosticsEventTunnelError => 'Tunnel error';
+
+  @override
+  String get diagnosticsEventTunnel => 'Tunnel event';
+
+  @override
+  String get diagnosticsEventChannelsExhausted =>
+      'All channels are unavailable';
+
+  @override
+  String get diagnosticsEventChannelSwitched => 'Switched to a backup channel';
+
+  @override
+  String get diagnosticsEventExitPinned => 'Exit address pinned';
+
+  @override
+  String get diagnosticsEventExitConfirmed => 'Exit address confirmed';
+
+  @override
+  String get diagnosticsEventExitChanged => 'Exit address changed';
+
+  @override
+  String get diagnosticsEventAutoConnectStarted => 'Auto-connect started';
+
+  @override
+  String get diagnosticsEventAutoConnectSkipped => 'Auto-connect skipped';
+
+  @override
+  String get diagnosticsEventCoreEvent => 'Core event';
+
+  @override
+  String get diagnosticsEventCoreWarning => 'Core warning';
+
+  @override
+  String get diagnosticsEventCoreError => 'Core error';
+
+  @override
+  String get diagnosticsEventCoreFatal => 'Critical core error';
+
+  @override
+  String get diagnosticsEventFrameworkError => 'Interface error';
+
+  @override
+  String get diagnosticsEventPlatformError => 'Platform error';
+
+  @override
+  String get diagnosticsEventUnhandledError => 'Unhandled error';
+
+  @override
+  String get aboutTechnicalTitle => 'Technical details';
+
+  @override
+  String get aboutTechnicalSubtitle => 'Core and supported protocols';
 }

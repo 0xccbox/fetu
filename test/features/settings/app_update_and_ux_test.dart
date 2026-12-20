@@ -23,7 +23,7 @@ import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/app_update_checker.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/settings/services/signed_manifest_source.dart';
-import 'package:fetu/features/settings/widgets/about_app_sheet.dart';
+import 'package:fetu/features/settings/widgets/about_settings_group.dart';
 import 'package:fetu/features/settings/widgets/auto_connect_popover.dart';
 import 'package:fetu/features/settings/widgets/settings_protection_group.dart';
 import 'package:fetu/features/split_tunnel/controllers/app_picker_controller.dart';
@@ -122,25 +122,45 @@ void main() {
       expect(result.releaseUrl, AppConstants.latestReleaseWebUrl);
     });
 
-    testWidgets('AboutAppSheet renders current version and update check button',
+    testWidgets(
+        '«О приложении» показывает версию и проверяет обновления на месте',
         (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      Future<void> pumpGroup(AppUpdateController controller) async {
+        await tester.pumpWidget(
+          _ruHost(
+            const SingleChildScrollView(
+              child: SettingsAboutGroup(divider: Divider(height: 1)),
+            ),
+            providers: [
+              ChangeNotifierProvider<AppUpdateController>.value(
+                value: controller,
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(SettingsAboutGroup)),
+        )!;
+        if (find.text(l10n.settingsUpdateCheckButton).evaluate().isEmpty) {
+          await tester.tap(find.text(l10n.settingsSectionAbout));
+          await tester.pumpAndSettle();
+        }
+      }
+
       final updateCtrl = AppUpdateController();
       addTearDown(updateCtrl.dispose);
-
-      await tester.pumpWidget(
-        _ruHost(
-          const AboutAppSheet(),
-          providers: [
-            ChangeNotifierProvider<AppUpdateController>.value(
-              value: updateCtrl,
-            ),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
+      await pumpGroup(updateCtrl);
 
       final l10n =
-          AppLocalizations.of(tester.element(find.byType(AboutAppSheet)))!;
+          AppLocalizations.of(tester.element(find.byType(SettingsAboutGroup)))!;
       expect(
         find.text(l10n.settingsVersion(AppVersionResolver.fullVersion)),
         findsOneWidget,
@@ -159,17 +179,7 @@ void main() {
       );
       addTearDown(availCtrl.dispose);
 
-      await tester.pumpWidget(
-        _ruHost(
-          const AboutAppSheet(),
-          providers: [
-            ChangeNotifierProvider<AppUpdateController>.value(
-              value: availCtrl,
-            ),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
+      await pumpGroup(availCtrl);
       await tester.tap(find.text(l10n.settingsUpdateCheckButton));
       await tester.pumpAndSettle();
 
@@ -185,17 +195,7 @@ void main() {
       );
       addTearDown(errCtrl.dispose);
 
-      await tester.pumpWidget(
-        _ruHost(
-          const AboutAppSheet(),
-          providers: [
-            ChangeNotifierProvider<AppUpdateController>.value(
-              value: errCtrl,
-            ),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
+      await pumpGroup(errCtrl);
       await tester.tap(find.text(l10n.settingsUpdateCheckButton));
       await tester.pumpAndSettle();
 
@@ -239,14 +239,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(DiagnosticsCoreLogSection)),
+      )!;
       expect(
         find.textContaining('settingsController'),
         findsAtLeast(1),
       );
-      expect(
-        find.textContaining('[native] core_error'),
-        findsOneWidget,
-      );
+      expect(find.text(l10n.diagnosticsStartupWarningsTitle), findsOneWidget);
+      expect(find.text(l10n.diagnosticsEventInitFailed), findsOneWidget);
+      expect(find.text(l10n.diagnosticsEventCoreError), findsOneWidget);
       expect(
         diag.formattedLogLines.join('\n'),
         isNot(contains('core route fail')),

@@ -605,9 +605,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'IPv6, системная защита, закрепление адреса';
 
   @override
-  String get settingsDiagnosticsTitle => 'Диагностика';
-
-  @override
   String get settingsDiagnosticsSubtitle => 'Проверка сети, статус и отчёт';
 
   @override
@@ -661,9 +658,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get settingsFactsNetworkNote =>
       'Проверка обновлений обращается к GitHub и jsDelivr только по нажатию; подписка и правила загружаются с серверов вашего провайдера.';
-
-  @override
-  String get settingsFactsClose => 'Закрыть';
 
   @override
   String get settingsActionOpen => 'Открыть';
@@ -1450,12 +1444,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subErrorSignature => 'Подпись подписки невалидна';
 
   @override
-  String get diagnosticsTitle => 'Диагностика';
-
-  @override
-  String get realDelayTitle => 'Real-Delay (HTTP 204)';
-
-  @override
   String get realDelaySectionTitle => 'Проверка соединения';
 
   @override
@@ -1483,12 +1471,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get telemetrySection => 'Состояние туннеля';
-
-  @override
-  String get telemetryState => 'Состояние';
-
-  @override
-  String get telemetryProtocol => 'Протокол';
 
   @override
   String get telemetryTunnelMode => 'Ядро';
@@ -1569,9 +1551,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get reportSection => 'Диагностический отчёт';
-
-  @override
-  String get reportRefresh => 'Обновить';
 
   @override
   String get reportCopy => 'Скопировать';
@@ -2860,7 +2839,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Подписки и ключи в защищённом хранилище сохранятся.';
 
   @override
-  String get diagnosticsCoreLogSection => 'ЖУРНАЛ ЯДРА И СОБЫТИЙ';
+  String get diagnosticsCoreLogSection => 'Журнал событий';
 
   @override
   String get diagnosticsCoreLogSubtitle => 'Без IP-адресов, доменов и ключей';
@@ -3708,4 +3687,133 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get routingSiteNoCatalogMatch =>
       'В каталоге не найдено — введите домен целиком (например, site.ru)';
+
+  @override
+  String get realDelaySuccess => 'Соединение работает';
+
+  @override
+  String get telemetryDetailsShow => 'Все параметры';
+
+  @override
+  String get telemetryDetailsHide => 'Свернуть';
+
+  @override
+  String get diagnosticsReportShow => 'Показать текст отчёта';
+
+  @override
+  String get diagnosticsReportHide => 'Скрыть текст отчёта';
+
+  @override
+  String diagnosticsLogShowAll(int count) {
+    return 'Показать все ($count)';
+  }
+
+  @override
+  String get diagnosticsLogCollapse => 'Свернуть журнал';
+
+  @override
+  String get diagnosticsLevelInfo => 'Инфо';
+
+  @override
+  String get diagnosticsLevelWarn => 'Предупреждение';
+
+  @override
+  String get diagnosticsLevelError => 'Ошибка';
+
+  @override
+  String get diagnosticsLevelFatal => 'Критично';
+
+  @override
+  String get diagnosticsSourceStartup => 'Запуск';
+
+  @override
+  String get diagnosticsSourceCore => 'Ядро';
+
+  @override
+  String get diagnosticsSourceTunnel => 'Туннель';
+
+  @override
+  String get diagnosticsSourceFailover => 'Резервные каналы';
+
+  @override
+  String get diagnosticsSourceFlutter => 'Интерфейс';
+
+  @override
+  String get diagnosticsSourcePlatform => 'Платформа';
+
+  @override
+  String get diagnosticsSourceZone => 'Ошибки приложения';
+
+  @override
+  String get diagnosticsSourceStrictIsolation => 'Полная защита';
+
+  @override
+  String get diagnosticsSourceAutoConnect => 'Автоподключение';
+
+  @override
+  String get diagnosticsEventInitFailed => 'Компонент не запустился';
+
+  @override
+  String get diagnosticsEventBootstrapFailed => 'Приложение не запустилось';
+
+  @override
+  String get diagnosticsEventTunnelConnected => 'Туннель подключён';
+
+  @override
+  String get diagnosticsEventTunnelDisconnected => 'Туннель отключён';
+
+  @override
+  String get diagnosticsEventTunnelError => 'Ошибка туннеля';
+
+  @override
+  String get diagnosticsEventTunnel => 'Событие туннеля';
+
+  @override
+  String get diagnosticsEventChannelsExhausted => 'Все каналы недоступны';
+
+  @override
+  String get diagnosticsEventChannelSwitched =>
+      'Переключение на резервный канал';
+
+  @override
+  String get diagnosticsEventExitPinned => 'Выходной адрес закреплён';
+
+  @override
+  String get diagnosticsEventExitConfirmed => 'Выходной адрес подтверждён';
+
+  @override
+  String get diagnosticsEventExitChanged => 'Выходной адрес изменился';
+
+  @override
+  String get diagnosticsEventAutoConnectStarted => 'Автоподключение запущено';
+
+  @override
+  String get diagnosticsEventAutoConnectSkipped => 'Автоподключение пропущено';
+
+  @override
+  String get diagnosticsEventCoreEvent => 'Событие ядра';
+
+  @override
+  String get diagnosticsEventCoreWarning => 'Предупреждение ядра';
+
+  @override
+  String get diagnosticsEventCoreError => 'Ошибка ядра';
+
+  @override
+  String get diagnosticsEventCoreFatal => 'Критическая ошибка ядра';
+
+  @override
+  String get diagnosticsEventFrameworkError => 'Сбой интерфейса';
+
+  @override
+  String get diagnosticsEventPlatformError => 'Сбой платформы';
+
+  @override
+  String get diagnosticsEventUnhandledError => 'Необработанная ошибка';
+
+  @override
+  String get aboutTechnicalTitle => 'Технические сведения';
+
+  @override
+  String get aboutTechnicalSubtitle => 'Ядро и поддерживаемые протоколы';
 }

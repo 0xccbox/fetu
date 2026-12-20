@@ -165,7 +165,7 @@ void main() {
         snapshotDependencies: [dep],
       );
 
-      // Экран диагностики закрыт: тики зависимостей только помечают отчёт.
+      // Панель диагностики закрыта: тики зависимостей только помечают отчёт.
       mode = RoutingMode.global;
       dep.value = 1;
       dep.value = 2;
@@ -174,6 +174,29 @@ void main() {
       // Первое чтение собирает актуальный снимок.
       expect(controller.report!.snapshot.routingMode, RoutingMode.global);
       expect(builds, 1);
+      controller.dispose();
+    });
+
+    test('успешный замер Real-Delay сбрасывается после отключения туннеля',
+        () async {
+      var active = true;
+      final controller = DiagnosticsController(
+        builder: DiagnosticReportBuilder(snapshotProvider: _snapshot),
+        probe: RealDelayProbe(
+          probeImpl: (_, __) async => const Duration(milliseconds: 42),
+        ),
+        isTunnelActive: () => active,
+      );
+
+      expect(await controller.measureRealDelay(), isTrue);
+      expect(controller.realDelayMs, 42);
+      expect(controller.report!.realDelayMs, 42);
+
+      active = false;
+      controller.refresh();
+      expect(controller.realDelayMs, isNull);
+      expect(controller.lastProbeFailed, isFalse);
+      expect(controller.report!.realDelayMs, isNull);
       controller.dispose();
     });
   });

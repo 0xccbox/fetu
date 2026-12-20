@@ -168,7 +168,7 @@ class _FetuAppState extends State<FetuApp> {
           ChangeNotifierProvider<NetworkRoamingController>.value(
             value: sl<NetworkRoamingController>(),
           ),
-        // DiagnosticsController для экрана диагностики (ФАЗА 10)
+        // DiagnosticsController для панели диагностики в настройках (ФАЗА 10)
         ChangeNotifierProvider<DiagnosticsController>.value(
           value: sl<DiagnosticsController>(),
         ),

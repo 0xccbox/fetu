@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 
-/// Плитка метрики телеметрии (label → value) для экрана и шторки диагностики.
+/// Плитка метрики телеметрии (label → value) для блока состояния туннеля.
 class TelemetryTile extends StatelessWidget {
   /// Создаёт плитку метрики с настраиваемыми отступами.
   const TelemetryTile({

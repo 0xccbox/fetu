@@ -606,9 +606,6 @@ class AppLocalizationsKk extends AppLocalizations {
       'IPv6, жүйе қорғауы, IP бекіту';
 
   @override
-  String get settingsDiagnosticsTitle => 'Диагностика';
-
-  @override
   String get settingsDiagnosticsSubtitle => 'Байланыс тексерісі, күй және есеп';
 
   @override
@@ -662,9 +659,6 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get settingsFactsNetworkNote =>
       'Жаңартуды тексеру тек сіз басқанда GitHub пен jsDelivr-ге хабарласады; жазылымдар мен ережелер провайдеріңіздің серверлерінен келеді.';
-
-  @override
-  String get settingsFactsClose => 'Жабу';
 
   @override
   String get settingsActionOpen => 'Ашу';
@@ -1458,12 +1452,6 @@ class AppLocalizationsKk extends AppLocalizations {
   String get subErrorSignature => 'Жазылым қолтаңбасы жарамсыз';
 
   @override
-  String get diagnosticsTitle => 'Диагностика';
-
-  @override
-  String get realDelayTitle => 'Нақты кідіріс (HTTP 204)';
-
-  @override
   String get realDelaySectionTitle => 'Байланыс тексерісі';
 
   @override
@@ -1491,12 +1479,6 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get telemetrySection => 'Туннель күйі';
-
-  @override
-  String get telemetryState => 'Күй';
-
-  @override
-  String get telemetryProtocol => 'Протокол';
 
   @override
   String get telemetryTunnelMode => 'Ядро';
@@ -1573,9 +1555,6 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get reportSection => 'Диагностикалық есеп';
-
-  @override
-  String get reportRefresh => 'Жаңарту';
 
   @override
   String get reportCopy => 'Көшіру';
@@ -2862,7 +2841,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'Қауіпсіз сақтаудағы жазылымдар мен кілттер сақталады.';
 
   @override
-  String get diagnosticsCoreLogSection => 'ЯДРО ЖӘНЕ ОҚИҒАЛАР ЖУРНАЛЫ';
+  String get diagnosticsCoreLogSection => 'Оқиғалар журналы';
 
   @override
   String get diagnosticsCoreLogSubtitle => 'IP, домен немесе кілттер жоқ';
@@ -3713,4 +3692,133 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get routingSiteNoCatalogMatch =>
       'Каталогта табылмады — толық доменді жазыңыз (мыс. site.org)';
+
+  @override
+  String get realDelaySuccess => 'Байланыс жұмыс істеп тұр';
+
+  @override
+  String get telemetryDetailsShow => 'Барлық параметрлер';
+
+  @override
+  String get telemetryDetailsHide => 'Жию';
+
+  @override
+  String get diagnosticsReportShow => 'Есеп мәтінін көрсету';
+
+  @override
+  String get diagnosticsReportHide => 'Есеп мәтінін жасыру';
+
+  @override
+  String diagnosticsLogShowAll(int count) {
+    return 'Барлығын көрсету ($count)';
+  }
+
+  @override
+  String get diagnosticsLogCollapse => 'Журналды жию';
+
+  @override
+  String get diagnosticsLevelInfo => 'Ақпарат';
+
+  @override
+  String get diagnosticsLevelWarn => 'Ескерту';
+
+  @override
+  String get diagnosticsLevelError => 'Қате';
+
+  @override
+  String get diagnosticsLevelFatal => 'Сыни';
+
+  @override
+  String get diagnosticsSourceStartup => 'Іске қосу';
+
+  @override
+  String get diagnosticsSourceCore => 'Ядро';
+
+  @override
+  String get diagnosticsSourceTunnel => 'Туннель';
+
+  @override
+  String get diagnosticsSourceFailover => 'Сақтық арналар';
+
+  @override
+  String get diagnosticsSourceFlutter => 'Интерфейс';
+
+  @override
+  String get diagnosticsSourcePlatform => 'Платформа';
+
+  @override
+  String get diagnosticsSourceZone => 'Қосымша қателері';
+
+  @override
+  String get diagnosticsSourceStrictIsolation => 'Толық қорғаныс';
+
+  @override
+  String get diagnosticsSourceAutoConnect => 'Автоқосылу';
+
+  @override
+  String get diagnosticsEventInitFailed => 'Компонент іске қосылмады';
+
+  @override
+  String get diagnosticsEventBootstrapFailed => 'Қосымша іске қосылмады';
+
+  @override
+  String get diagnosticsEventTunnelConnected => 'Туннель қосылды';
+
+  @override
+  String get diagnosticsEventTunnelDisconnected => 'Туннель ажыратылды';
+
+  @override
+  String get diagnosticsEventTunnelError => 'Туннель қатесі';
+
+  @override
+  String get diagnosticsEventTunnel => 'Туннель оқиғасы';
+
+  @override
+  String get diagnosticsEventChannelsExhausted => 'Барлық арналар қолжетімсіз';
+
+  @override
+  String get diagnosticsEventChannelSwitched => 'Сақтық арнаға ауысты';
+
+  @override
+  String get diagnosticsEventExitPinned => 'Шығу мекенжайы бекітілді';
+
+  @override
+  String get diagnosticsEventExitConfirmed => 'Шығу мекенжайы расталды';
+
+  @override
+  String get diagnosticsEventExitChanged => 'Шығу мекенжайы өзгерді';
+
+  @override
+  String get diagnosticsEventAutoConnectStarted => 'Автоқосылу басталды';
+
+  @override
+  String get diagnosticsEventAutoConnectSkipped => 'Автоқосылу өткізілді';
+
+  @override
+  String get diagnosticsEventCoreEvent => 'Ядро оқиғасы';
+
+  @override
+  String get diagnosticsEventCoreWarning => 'Ядро ескертуі';
+
+  @override
+  String get diagnosticsEventCoreError => 'Ядро қатесі';
+
+  @override
+  String get diagnosticsEventCoreFatal => 'Ядроның сыни қатесі';
+
+  @override
+  String get diagnosticsEventFrameworkError => 'Интерфейс қатесі';
+
+  @override
+  String get diagnosticsEventPlatformError => 'Платформа қатесі';
+
+  @override
+  String get diagnosticsEventUnhandledError => 'Өңделмеген қате';
+
+  @override
+  String get aboutTechnicalTitle => 'Техникалық мәліметтер';
+
+  @override
+  String get aboutTechnicalSubtitle =>
+      'Ядро және қолдау көрсетілетін протоколдар';
 }

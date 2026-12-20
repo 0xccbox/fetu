@@ -1,18 +1,19 @@
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../design_system/theme/app_colors.dart';
 import '../../connection/models/connection_metrics.dart';
 import '../../connection/models/connection_state.dart' as vpn;
 import '../../settings/services/ux_terminology_translator.dart';
 import '../../split_tunnel/widgets/rule_l10n.dart';
 import '../controllers/diagnostics_controller.dart';
 import '../services/diagnostic_report_formatter.dart';
-import 'diagnostics_card.dart';
+import 'diagnostics_section.dart';
 import 'telemetry_tile.dart';
 
-/// Секция состояния туннеля и сетевого окружения в диагностике.
+/// Состояние туннеля: сначала главное (статус, протокол, живые метрики),
+/// технические параметры — по кнопке «Все параметры».
 class DiagnosticsTelemetrySection extends StatelessWidget {
   /// Создаёт секцию состояния туннеля.
   const DiagnosticsTelemetrySection({super.key});
@@ -21,22 +22,33 @@ class DiagnosticsTelemetrySection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final palette = context.palette;
     final controller = context.watch<DiagnosticsController>();
     final report = controller.report;
     if (report == null) return const SizedBox.shrink();
 
     final snapshot = report.snapshot;
     final metrics = snapshot.metrics;
-    final errorColor = theme.brightness == Brightness.dark
-        ? AppColors.statusError
-        : AppColors.lightErrorText;
-    final divider = Divider(
-      height: 1,
-      indent: 16,
-      endIndent: 16,
-      color: theme.dividerColor.withOpacity(0.3),
-    );
+    final brand = AppColors.brandFor(theme.brightness);
+    final errorColor = AppColors.errorFor(theme.brightness);
 
+    final (Color accent, Color statusTextColor) =
+        switch (snapshot.connectionState) {
+      vpn.ConnectionState.connected || vpn.ConnectionState.connecting => (
+          brand,
+          brand
+        ),
+      vpn.ConnectionState.error => (errorColor, errorColor),
+      vpn.ConnectionState.disconnected || vpn.ConnectionState.disconnecting => (
+          theme.colorScheme.onSurfaceVariant,
+          palette.textPrimary
+        ),
+    };
+
+    final statusLabel = UxTerminologyTranslator.connectionStateLabel(
+      l10n,
+      snapshot.connectionState,
+    );
     final protocolLabel = snapshot.protocol == null
         ? l10n.telemetryNoValue
         : UxTerminologyTranslator.protocolLabelWithTech(
@@ -44,15 +56,52 @@ class DiagnosticsTelemetrySection extends StatelessWidget {
             snapshot.protocol!,
           );
     final networkText = DiagnosticReportFormatter.networkLabel(l10n, snapshot);
+    final divider = Divider(
+      height: 1,
+      indent: 14,
+      endIndent: 14,
+      color: theme.colorScheme.onSurface.withOpacity(0.08),
+    );
 
-    final rows = <Widget>[
+    final detailRows = <Widget>[
       TelemetryTile(
-        label: l10n.telemetryState,
-        value: UxTerminologyTranslator.connectionStateLabel(
-          l10n,
-          snapshot.connectionState,
+        label: l10n.telemetryTunnelMode,
+        value: DiagnosticReportFormatter.coreLabel(l10n, snapshot),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      ),
+      if (snapshot.platformLabel != null)
+        TelemetryTile(
+          label: l10n.telemetryPlatform,
+          value: snapshot.platformLabel!,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         ),
-        valueColor: _stateColor(theme, snapshot.connectionState, errorColor),
+      if (snapshot.routingMode != null)
+        TelemetryTile(
+          label: l10n.telemetryRoutingMode,
+          value: snapshot.routingMode!.shortLabel(l10n),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        ),
+      TelemetryTile(
+        label: l10n.telemetrySplitRules,
+        value: l10n.telemetrySplitRulesValue(
+          snapshot.activeSplitRules,
+          snapshot.totalSplitRules,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      ),
+      if (networkText != null)
+        TelemetryTile(
+          label: l10n.telemetryNetwork,
+          value: networkText,
+          valueColor: snapshot.hasCaptivePortal
+              ? AppColors.warningFor(theme.brightness)
+              : null,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        ),
+      TelemetryTile(
+        label: l10n.telemetrySubscription,
+        value: DiagnosticReportFormatter.subscriptionLabel(l10n, snapshot),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       ),
       if (snapshot.connectionError != null)
         TelemetryTile(
@@ -62,76 +111,98 @@ class DiagnosticsTelemetrySection extends StatelessWidget {
             snapshot.connectionError!,
           ),
           valueColor: errorColor,
-        ),
-      TelemetryTile(
-        label: l10n.telemetryProtocol,
-        value: protocolLabel,
-      ),
-      TelemetryTile(
-        label: l10n.telemetryTunnelMode,
-        value: DiagnosticReportFormatter.coreLabel(l10n, snapshot),
-      ),
-      if (metrics != null) ...[
-        TelemetryTile(
-          label: l10n.telemetryLatency,
-          value: metrics.latency == null
-              ? l10n.telemetryNoValue
-              : l10n.telemetryLatencyValue(metrics.latency!),
-        ),
-        TelemetryTile(
-          label: l10n.telemetryDownload,
-          value: ConnectionMetrics.formatSpeed(metrics.downloadSpeed),
-        ),
-        TelemetryTile(
-          label: l10n.telemetryUpload,
-          value: ConnectionMetrics.formatSpeed(metrics.uploadSpeed),
-        ),
-        TelemetryTile(
-          label: l10n.telemetryDuration,
-          value: ConnectionMetrics.formatDuration(metrics.connectionDuration),
-        ),
-      ],
-      if (snapshot.routingMode != null)
-        TelemetryTile(
-          label: l10n.telemetryRoutingMode,
-          value: snapshot.routingMode!.shortLabel(l10n),
-        ),
-      TelemetryTile(
-        label: l10n.telemetrySplitRules,
-        value: l10n.telemetrySplitRulesValue(
-          snapshot.activeSplitRules,
-          snapshot.totalSplitRules,
-        ),
-      ),
-      if (networkText != null)
-        TelemetryTile(
-          label: l10n.telemetryNetwork,
-          value: networkText,
-          valueColor:
-              snapshot.hasCaptivePortal ? AppColors.statusWarning : null,
-        ),
-      TelemetryTile(
-        label: l10n.telemetrySubscription,
-        value: DiagnosticReportFormatter.subscriptionLabel(l10n, snapshot),
-      ),
-      if (snapshot.platformLabel != null)
-        TelemetryTile(
-          label: l10n.telemetryPlatform,
-          value: snapshot.platformLabel!,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         ),
     ];
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DiagnosticsSectionHeader(l10n.telemetrySection),
-        DiagnosticsCard(
+        DiagnosticsWell(
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
-              for (var i = 0; i < rows.length; i++) ...[
-                if (i > 0) divider,
-                rows[i],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: accent.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        _stateIcon(snapshot.connectionState),
+                        color: accent,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            statusLabel,
+                            style: AppTypography.labelLarge.copyWith(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: statusTextColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            protocolLabel,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: palette.textSecondary,
+                            ),
+                          ),
+                          if (snapshot.connectionError != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              UxTerminologyTranslator.connectionErrorLabel(
+                                l10n,
+                                snapshot.connectionError!,
+                              ),
+                              style: AppTypography.caption.copyWith(
+                                color: errorColor,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (metrics != null) ...[
+                divider,
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: _MetricsGrid(metrics: metrics),
+                ),
               ],
+              divider,
+              DiagnosticsDisclosure(
+                label: l10n.telemetryDetailsShow,
+                expandedLabel: l10n.telemetryDetailsHide,
+                horizontalPadding: 16,
+                child: Column(
+                  children: [
+                    divider,
+                    for (var i = 0; i < detailRows.length; i++) ...[
+                      if (i > 0) divider,
+                      detailRows[i],
+                    ],
+                    const SizedBox(height: 2),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -139,19 +210,125 @@ class DiagnosticsTelemetrySection extends StatelessWidget {
     );
   }
 
-  static Color? _stateColor(
-    ThemeData theme,
-    vpn.ConnectionState state,
-    Color errorColor,
-  ) {
-    return switch (state) {
-      vpn.ConnectionState.connected ||
-      vpn.ConnectionState.connecting =>
-        AppColors.brandFor(theme.brightness),
-      vpn.ConnectionState.error => errorColor,
-      vpn.ConnectionState.disconnected ||
-      vpn.ConnectionState.disconnecting =>
-        null,
-    };
+  static IconData _stateIcon(vpn.ConnectionState state) => switch (state) {
+        vpn.ConnectionState.connected => Icons.verified_user_rounded,
+        vpn.ConnectionState.connecting => Icons.sync_rounded,
+        vpn.ConnectionState.error => Icons.gpp_bad_rounded,
+        vpn.ConnectionState.disconnected ||
+        vpn.ConnectionState.disconnecting =>
+          Icons.shield_outlined,
+      };
+}
+
+class _MetricsGrid extends StatelessWidget {
+  const _MetricsGrid({required this.metrics});
+
+  final ConnectionMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final items = <_MetricData>[
+      _MetricData(
+        icon: Icons.arrow_downward_rounded,
+        label: l10n.telemetryDownload,
+        value: ConnectionMetrics.formatSpeed(metrics.downloadSpeed),
+      ),
+      _MetricData(
+        icon: Icons.arrow_upward_rounded,
+        label: l10n.telemetryUpload,
+        value: ConnectionMetrics.formatSpeed(metrics.uploadSpeed),
+      ),
+      _MetricData(
+        icon: Icons.timer_outlined,
+        label: l10n.telemetryDuration,
+        value: ConnectionMetrics.formatDuration(metrics.connectionDuration),
+      ),
+      _MetricData(
+        icon: Icons.speed_rounded,
+        label: l10n.telemetryLatency,
+        value: metrics.latency == null
+            ? l10n.telemetryNoValue
+            : l10n.telemetryLatencyValue(metrics.latency!),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 12.0;
+        final oneColumn = constraints.maxWidth < 260;
+        final tileWidth =
+            oneColumn ? constraints.maxWidth : (constraints.maxWidth - gap) / 2;
+        return Wrap(
+          spacing: gap,
+          runSpacing: 12,
+          children: [
+            for (final item in items)
+              SizedBox(
+                width: tileWidth,
+                child: _MetricTile(data: item),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MetricData {
+  const _MetricData({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+}
+
+class _MetricTile extends StatelessWidget {
+  const _MetricTile({required this.data});
+
+  final _MetricData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(data.icon, size: 14, color: palette.textSecondary),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                data.label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption.copyWith(
+                  color: palette.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            data.value,
+            maxLines: 1,
+            style: AppTypography.tabularNums.copyWith(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: palette.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

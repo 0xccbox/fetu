@@ -603,9 +603,6 @@ class AppLocalizationsFa extends AppLocalizations {
       'IPv6، محافظت سیستم، تثبیت IP';
 
   @override
-  String get settingsDiagnosticsTitle => 'عیب‌یابی';
-
-  @override
   String get settingsDiagnosticsSubtitle => 'بررسی اتصال، وضعیت و گزارش';
 
   @override
@@ -659,9 +656,6 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get settingsFactsNetworkNote =>
       'بررسی به‌روزرسانی فقط وقتی شما لمس کنید با GitHub و jsDelivr تماس می‌گیرد؛ اشتراک‌ها و قوانین از سرورهای ارائه‌دهنده شما می‌آیند.';
-
-  @override
-  String get settingsFactsClose => 'بستن';
 
   @override
   String get settingsActionOpen => 'باز کردن';
@@ -1448,12 +1442,6 @@ class AppLocalizationsFa extends AppLocalizations {
   String get subErrorSignature => 'امضای اشتراک نامعتبر است';
 
   @override
-  String get diagnosticsTitle => 'عیب‌یابی';
-
-  @override
-  String get realDelayTitle => 'تأخیر واقعی (HTTP 204)';
-
-  @override
   String get realDelaySectionTitle => 'بررسی اتصال';
 
   @override
@@ -1481,12 +1469,6 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get telemetrySection => 'وضعیت تونل';
-
-  @override
-  String get telemetryState => 'وضعیت';
-
-  @override
-  String get telemetryProtocol => 'پروتکل';
 
   @override
   String get telemetryTunnelMode => 'هسته';
@@ -1563,9 +1545,6 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get reportSection => 'گزارش عیب‌یابی';
-
-  @override
-  String get reportRefresh => 'بازآوری';
 
   @override
   String get reportCopy => 'کپی';
@@ -2842,7 +2821,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'اشتراک‌ها و کلیدهای فضای ذخیره‌سازی امن حفظ می‌شوند.';
 
   @override
-  String get diagnosticsCoreLogSection => 'هسته و گزارش رویدادها';
+  String get diagnosticsCoreLogSection => 'گزارش رویدادها';
 
   @override
   String get diagnosticsCoreLogSubtitle => 'بدون IP، دامنه یا کلید';
@@ -3683,4 +3662,133 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get routingSiteNoCatalogMatch =>
       'در کاتالوگ یافت نشد — دامنه کامل را تایپ کنید (مثلاً site.org)';
+
+  @override
+  String get realDelaySuccess => 'اتصال برقرار است';
+
+  @override
+  String get telemetryDetailsShow => 'همهٔ پارامترها';
+
+  @override
+  String get telemetryDetailsHide => 'بستن';
+
+  @override
+  String get diagnosticsReportShow => 'نمایش متن گزارش';
+
+  @override
+  String get diagnosticsReportHide => 'پنهان کردن متن گزارش';
+
+  @override
+  String diagnosticsLogShowAll(int count) {
+    return 'نمایش همه ($count)';
+  }
+
+  @override
+  String get diagnosticsLogCollapse => 'بستن گزارش رویدادها';
+
+  @override
+  String get diagnosticsLevelInfo => 'اطلاع';
+
+  @override
+  String get diagnosticsLevelWarn => 'هشدار';
+
+  @override
+  String get diagnosticsLevelError => 'خطا';
+
+  @override
+  String get diagnosticsLevelFatal => 'بحرانی';
+
+  @override
+  String get diagnosticsSourceStartup => 'راه‌اندازی';
+
+  @override
+  String get diagnosticsSourceCore => 'هسته';
+
+  @override
+  String get diagnosticsSourceTunnel => 'تونل';
+
+  @override
+  String get diagnosticsSourceFailover => 'کانال‌های پشتیبان';
+
+  @override
+  String get diagnosticsSourceFlutter => 'رابط کاربری';
+
+  @override
+  String get diagnosticsSourcePlatform => 'پلتفرم';
+
+  @override
+  String get diagnosticsSourceZone => 'خطاهای برنامه';
+
+  @override
+  String get diagnosticsSourceStrictIsolation => 'محافظت کامل';
+
+  @override
+  String get diagnosticsSourceAutoConnect => 'اتصال خودکار';
+
+  @override
+  String get diagnosticsEventInitFailed => 'یک مؤلفه راه‌اندازی نشد';
+
+  @override
+  String get diagnosticsEventBootstrapFailed => 'برنامه راه‌اندازی نشد';
+
+  @override
+  String get diagnosticsEventTunnelConnected => 'تونل متصل شد';
+
+  @override
+  String get diagnosticsEventTunnelDisconnected => 'تونل قطع شد';
+
+  @override
+  String get diagnosticsEventTunnelError => 'خطای تونل';
+
+  @override
+  String get diagnosticsEventTunnel => 'رویداد تونل';
+
+  @override
+  String get diagnosticsEventChannelsExhausted =>
+      'همهٔ کانال‌ها در دسترس نیستند';
+
+  @override
+  String get diagnosticsEventChannelSwitched => 'به کانال پشتیبان منتقل شد';
+
+  @override
+  String get diagnosticsEventExitPinned => 'نشانی خروج ثابت شد';
+
+  @override
+  String get diagnosticsEventExitConfirmed => 'نشانی خروج تأیید شد';
+
+  @override
+  String get diagnosticsEventExitChanged => 'نشانی خروج تغییر کرد';
+
+  @override
+  String get diagnosticsEventAutoConnectStarted => 'اتصال خودکار آغاز شد';
+
+  @override
+  String get diagnosticsEventAutoConnectSkipped => 'اتصال خودکار رد شد';
+
+  @override
+  String get diagnosticsEventCoreEvent => 'رویداد هسته';
+
+  @override
+  String get diagnosticsEventCoreWarning => 'هشدار هسته';
+
+  @override
+  String get diagnosticsEventCoreError => 'خطای هسته';
+
+  @override
+  String get diagnosticsEventCoreFatal => 'خطای بحرانی هسته';
+
+  @override
+  String get diagnosticsEventFrameworkError => 'خطای رابط کاربری';
+
+  @override
+  String get diagnosticsEventPlatformError => 'خطای پلتفرم';
+
+  @override
+  String get diagnosticsEventUnhandledError => 'خطای رسیدگی‌نشده';
+
+  @override
+  String get aboutTechnicalTitle => 'جزئیات فنی';
+
+  @override
+  String get aboutTechnicalSubtitle => 'هسته و پروتکل‌های پشتیبانی‌شده';
 }
