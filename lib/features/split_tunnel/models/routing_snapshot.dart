@@ -69,8 +69,10 @@ class RoutingSnapshot {
   /// Резервный удалённый DNS-резолвер (`remote-dns-fallback`).
   final DnsEndpoint? fallbackDns;
 
-  /// Отсекать WebRTC/STUN-трафик (`protocol: 'stun' -> reject`), чтобы
-  /// исключить утечку реального IP в обход прокси или в режиме selective.
+  /// Разрешать отсечение WebRTC/STUN (`protocol: 'stun' -> reject`), но только
+  /// когда маршрут по умолчанию идёт мимо VPN: `selective` или строгая
+  /// изоляция. В `global`/`smart` STUN идёт через туннель — иначе ломаются
+  /// звонки Telegram (tgcalls v2 использует STUN-проверки WebRTC).
   final bool blockStun;
 
   /// Дополнительно резать стандартные UDP-порты STUN/TURN (3478, 5349, 19302-19305).

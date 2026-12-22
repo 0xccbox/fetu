@@ -58,7 +58,7 @@ class SingBoxRoutingBuilder {
     },
   ];
 
-  /// Блокировка WebRTC / STUN, чтобы трафик не светил реальный IP мимо прокси.
+  /// Блокировка STUN там, где маршрут по умолчанию уходит мимо VPN.
   static const Map<String, dynamic> _stunRejectRule = {
     'protocol': 'stun',
     'action': 'reject',
@@ -354,12 +354,14 @@ class SingBoxRoutingBuilder {
         : extraInline;
 
     final bypassDomains = _normalizedBypassDomains(routing);
-
     final blockStun = routing?.blockStun ?? true;
     final blockStunPorts = routing?.blockStunPorts ?? false;
     final strictIsolation = routing?.strictIsolation ?? false;
     final ipv6Enabled = routing?.ipv6Enabled ?? false;
-
+    // STUN отсекаем только в selective и строгой изоляции: в global/smart
+    // он идёт через туннель и нужен звонкам Telegram (tgcalls v2).
+    final rejectStun =
+        blockStun && (strictIsolation || mode == RoutingMode.selective);
     // Слой 2: инлайн-правила и .srs сортируются вместе block → proxy → direct.
     final layer2Inline = SingBoxLayerOrder.byAction(
       [...packRules, ...effectiveExtra],
@@ -387,10 +389,9 @@ class SingBoxRoutingBuilder {
         });
       }
     }
-
     final rules = <Map<String, dynamic>>[
       ..._baseRouteRules,
-      if (blockStun) _stunRejectRule,
+      if (rejectStun) _stunRejectRule,
       if (blockStunPorts) ..._stunPortRejectRules,
       if (strictIsolation && !ipv6Enabled)
         const {
@@ -412,7 +413,6 @@ class SingBoxRoutingBuilder {
         const {'ip_is_private': true, 'action': 'reject'},
       ...layer2Rules,
     ];
-
     return {
       'rules': rules,
       if (orderedRefs.isNotEmpty)

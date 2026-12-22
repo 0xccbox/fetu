@@ -71,22 +71,22 @@ void main() {
           (dns['rules'] as List<dynamic>).cast<Map<String, dynamic>>();
 
       expect(route['final'], 'proxy');
-      // 0..3: базовые (sniff, hijack-dns, reject multicast, reject stun)
-      expect(rules[3], {'protocol': 'stun', 'action': 'reject'});
-      // 4: Слой 1 (userRule: mybank.ru -> proxy)
-      expect(rules[4], {
+      // 0..2: базовые (sniff, hijack-dns, reject multicast). STUN в smart
+      // не отклоняется: он идёт через туннель и нужен звонкам Telegram.
+      // 3: Слой 1 (userRule: mybank.ru -> proxy)
+      expect(rules[3], {
         'domain_suffix': ['mybank.ru'],
         'outbound': 'proxy',
       });
-      // 5: LAN bypass
-      expect(rules[5], {'ip_is_private': true, 'outbound': 'direct'});
-      // 6: Слой 2 (packRule: ru -> direct)
-      expect(rules[6], {
+      // 4: LAN bypass
+      expect(rules[4], {'ip_is_private': true, 'outbound': 'direct'});
+      // 5: Слой 2 (packRule: ru -> direct)
+      expect(rules[5], {
         'domain_suffix': ['ru'],
         'outbound': 'direct',
       });
-      // 7: Слой 2 (.srs rule_set)
-      expect(rules[7], {'rule_set': 'geo-ru', 'outbound': 'direct'});
+      // 6: Слой 2 (.srs rule_set)
+      expect(rules[6], {'rule_set': 'geo-ru', 'outbound': 'direct'});
 
       // Split-DNS: final = remote-dns-fallback, пользовательский proxy пробует remote-dns
       // с отказом на fallback ПЕРЕД direct-пакетом!
@@ -275,7 +275,7 @@ void main() {
         final rules =
             (route['rules'] as List<dynamic>).cast<Map<String, dynamic>>();
         expect(rules.any((rule) => rule.containsKey('geoip')), isFalse);
-        expect(rules.skip(4), [
+        expect(rules.skip(3), [
           {'ip_is_private': true, 'action': 'reject'},
           {
             'ip_cidr': ['192.0.2.0/24'],
@@ -339,7 +339,7 @@ void main() {
           ((config['dns'] as Map<String, dynamic>)['rules'] as List<dynamic>)
               .cast<Map<String, dynamic>>();
 
-      expect(routeRules[4], {
+      expect(routeRules[3], {
         'domain_suffix': ['subscriptions.example', 'backup.example'],
         'outbound': 'direct',
       });

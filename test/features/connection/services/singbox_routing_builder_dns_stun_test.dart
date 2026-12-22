@@ -31,8 +31,14 @@ void main() {
 
   group('SingBoxRoutingBuilder — STUN block, Fallback DNS & Captive bypass',
       () {
-    test('блокирует WebRTC/STUN во всех режимах маршрутизации', () {
-      for (final mode in RoutingMode.values) {
+    bool hasStunReject(Map<String, dynamic> config) =>
+        ((config['route'] as Map<String, dynamic>)['rules'] as List<dynamic>)
+            .cast<Map<String, dynamic>>()
+            .any((r) => r['protocol'] == 'stun' && r['action'] == 'reject');
+
+    test('в global и smart STUN идёт через туннель — звонки Telegram работают',
+        () {
+      for (final mode in [RoutingMode.global, RoutingMode.smart]) {
         final config = decodeWith(
           RoutingSnapshot(
             mode: mode,
@@ -40,16 +46,46 @@ void main() {
             splitDnsEnabled: true,
           ),
         );
-        final rules = ((config['route'] as Map<String, dynamic>)['rules']
-                as List<dynamic>)
-            .cast<Map<String, dynamic>>();
-
         expect(
-          rules.any((r) => r['protocol'] == 'stun' && r['action'] == 'reject'),
-          isTrue,
-          reason: 'STUN должен отсекаться в режиме $mode',
+          (config['route'] as Map<String, dynamic>)['final'],
+          'proxy',
+          reason: 'весь неопознанный трафик идёт через VPN в режиме $mode',
+        );
+        expect(
+          hasStunReject(config),
+          isFalse,
+          reason: 'STUN — часть голосовых и видеозвонков Telegram, его нельзя '
+              'отсекать, когда он и так идёт через туннель ($mode)',
         );
       }
+    });
+
+    test('в selective и строгой изоляции STUN по-прежнему отклоняется', () {
+      final selective = decodeWith(
+        const RoutingSnapshot(
+          mode: RoutingMode.selective,
+          bypassLocalNetwork: true,
+          splitDnsEnabled: true,
+        ),
+      );
+      expect(
+        hasStunReject(selective),
+        isTrue,
+        reason: 'в selective маршрут по умолчанию direct — STUN дал бы утечку',
+      );
+
+      final strict = decodeWith(
+        const RoutingSnapshot(
+          mode: RoutingMode.global,
+          splitDnsEnabled: false,
+          strictIsolation: true,
+        ),
+      );
+      expect(
+        hasStunReject(strict),
+        isTrue,
+        reason: 'строгая изоляция отсекает STUN независимо от режима',
+      );
     });
 
     test('использует primary + fallback + tunnel-resolver без detour: direct',

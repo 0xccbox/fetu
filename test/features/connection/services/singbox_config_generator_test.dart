@@ -55,14 +55,12 @@ void main() {
 
       expect(
         rules,
-        hasLength(4),
-        reason:
-            'без split-правил — sniff, hijack-dns, reject multicast, reject stun',
+        hasLength(3),
+        reason: 'без split-правил — sniff, hijack-dns, reject multicast',
       );
       expect(rules[0], {'action': 'sniff'});
       expect(rules[1], {'protocol': 'dns', 'action': 'hijack-dns'});
       expect((rules[2] as Map<String, dynamic>)['action'], 'reject');
-      expect(rules[3], {'protocol': 'stun', 'action': 'reject'});
       expect(route['final'], 'proxy');
       expect(route['auto_detect_interface'], isTrue);
       expect(route['default_domain_resolver'], 'bootstrap-dns');
@@ -134,17 +132,16 @@ void main() {
       final route = config['route'] as Map<String, dynamic>;
       final rules = route['rules'] as List<dynamic>;
 
-      expect(rules, hasLength(6));
+      expect(rules, hasLength(5));
       expect(rules[0], {'action': 'sniff'});
       expect(rules[1], {'protocol': 'dns', 'action': 'hijack-dns'});
       expect((rules[2] as Map<String, dynamic>)['action'], 'reject');
-      expect(rules[3], {'protocol': 'stun', 'action': 'reject'});
 
-      expect(rules[4], {
+      expect(rules[3], {
         'domain_suffix': ['vk.com'],
         'outbound': 'direct',
       });
-      expect(rules[5], {
+      expect(rules[4], {
         'domain': ['example.com'],
         'action': 'reject',
       });
@@ -168,7 +165,7 @@ void main() {
       final rules =
           (config['route'] as Map<String, dynamic>)['rules'] as List<dynamic>;
 
-      expect(rules, hasLength(4));
+      expect(rules, hasLength(3));
     });
 
     test('локальные .srs rule_set встраиваются в route.rule_set и route.rules',
