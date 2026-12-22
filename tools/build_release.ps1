@@ -1,7 +1,7 @@
-﻿# По умолчанию: релизный APK для прямой установки и AAB для Google Play.
-# С -Apk: только релизный APK для ARM64.
+﻿# По умолчанию: релизные APK (ARM64 для телефонов и универсальный ARM для Android TV) и AAB для Google Play.
+# С -Apk: только релизные APK (ARM64 и универсальный ARM для Android TV).
 # С -Universal: отладочный APK для ARM64-телефона или x64-эмулятора, без ключа релиза.
-# В обоих релизных форматах используется единое ядро sing-box-lx (libbox.aar).
+# Во всех релизных форматах используется единое ядро sing-box-lx (libbox.aar).
 param(
     [switch]$Universal,
     [switch]$Apk
@@ -35,13 +35,29 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Не прошла проверка flutter test. Сборка отменена.' }
 
     $verifyAndroid = '.github/scripts/verify_android_release.ps1'
+    $apkDir = 'build/app/outputs/flutter-apk'
+    $apkOutput = Join-Path $apkDir 'app-release.apk'
+
+    # Универсальный APK для Android TV (32- и 64-битный ARM) собираем первым,
+    # чтобы в app-release.apk после сборки остался основной ARM64-APK для телефонов.
+    & flutter build apk --no-pub --release --obfuscate '--split-debug-info=build/symbols/android-tv-apk' --target-platform android-arm,android-arm64
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать универсальный APK для Android TV.' }
+    & $verifyAndroid -Artifact $apkOutput -ExpectedAbis 'arm64-v8a,armeabi-v7a'
+    if ($LASTEXITCODE -ne 0) { throw 'Универсальный APK для Android TV не прошёл проверку.' }
+    $tvApkPath = Join-Path $apkDir 'Fetu-android-tv.apk'
+    Copy-Item -LiteralPath $apkOutput -Destination $tvApkPath -Force
+    $hash = (Get-FileHash -LiteralPath $tvApkPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    Write-Host "Собран APK для Android TV (ARM64 + ARM32): $tvApkPath"
+    Write-Host "SHA-256: $hash"
+
     & flutter build apk --no-pub --release --obfuscate '--split-debug-info=build/symbols/android-apk' --target-platform android-arm64
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать подписанный релизный APK.' }
-
-    $apkPath = 'build/app/outputs/flutter-apk/app-release.apk'
-    & $verifyAndroid -Artifact $apkPath
-    $hash = (Get-FileHash -LiteralPath $apkPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    Write-Host "Собран подписанный APK: $apkPath"
+    & $verifyAndroid -Artifact $apkOutput -ExpectedAbis 'arm64-v8a'
+    if ($LASTEXITCODE -ne 0) { throw 'Подписанный релизный APK не прошёл проверку.' }
+    $arm64ApkPath = Join-Path $apkDir 'Fetu-android-arm64.apk'
+    Copy-Item -LiteralPath $apkOutput -Destination $arm64ApkPath -Force
+    $hash = (Get-FileHash -LiteralPath $arm64ApkPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    Write-Host "Собран подписанный APK для ARM64: $arm64ApkPath"
     Write-Host "SHA-256: $hash"
 
     if (-not $Apk) {
@@ -49,7 +65,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать подписанный AAB.' }
 
         $aabPath = 'build/app/outputs/bundle/release/app-release.aab'
-        & $verifyAndroid -Artifact $aabPath
+        & $verifyAndroid -Artifact $aabPath -ExpectedAbis 'arm64-v8a'
         $hash = (Get-FileHash -LiteralPath $aabPath -Algorithm SHA256).Hash.ToLowerInvariant()
         Write-Host "Собран подписанный AAB: $aabPath"
         Write-Host "SHA-256: $hash"

@@ -58,6 +58,45 @@ if (!libboxFile.isFile() || !libboxFile.name.endsWith('.aar')) {
 
 def developmentAbis = ['arm64-v8a', 'x86_64']
 
+// Flutter передаёт выбранные ABI через -Ptarget-platform (несколько — через
+// запятую). Release-APK должен содержать ровно те ABI, под которые собран
+// движок Flutter: жёсткий arm64-v8a-фильтр делал APK несовместимым с
+// 32-битными Android TV (armeabi-v7a) и старыми ARM-приставками.
+def platformAbis = [
+    'android-arm'  : 'armeabi-v7a',
+    'android-arm64': 'arm64-v8a',
+    'android-x86'  : 'x86',
+    'android-x64'  : 'x86_64',
+]
+def targetPlatforms = (project.findProperty('target-platform') ?: 'android-arm64')
+        .toString().split(',').collect { it.trim() }
+if (targetPlatforms.any { !it }) {
+    throw new GradleException('Empty target-platform value. Use Flutter --target-platform (android-arm, android-arm64, ...).')
+}
+def unknownPlatforms = targetPlatforms.findAll { !platformAbis.containsKey(it) }
+if (!unknownPlatforms.isEmpty()) {
+    throw new GradleException("Unknown target-platform value(s): ${unknownPlatforms.join(', ')}.")
+}
+def requestedReleaseAbis = targetPlatforms.collect { platformAbis[it] }.unique()
+// `flutter build appbundle` без --target-platform по умолчанию просит все ABI,
+// а Google Play по правилам проекта получает только arm64-v8a. Для прямых
+// APK оставляем только ARM: x86/x86_64 нужны отладочным эмуляторам.
+def buildingBundle = gradle.startParameter.taskNames.any {
+    it.toLowerCase(Locale.ROOT).split(':').last().startsWith('bundle')
+}
+def releaseAbis
+if (buildingBundle) {
+    if (!requestedReleaseAbis.contains('arm64-v8a')) {
+        throw new GradleException('AAB для Google Play собирается только под arm64-v8a. Добавьте --target-platform android-arm64.')
+    }
+    releaseAbis = ['arm64-v8a']
+} else {
+    releaseAbis = requestedReleaseAbis.findAll { it == 'arm64-v8a' || it == 'armeabi-v7a' }
+    if (releaseAbis.isEmpty()) {
+        throw new GradleException('Release APK Fetu собирается только под ARM (android-arm64, android-arm). Для эмулятора x86 используйте debug-сборку.')
+    }
+}
+
 android {
     namespace "com.fetu.app"
     compileSdk 36
@@ -112,7 +151,7 @@ android {
             ndk.abiFilters.addAll(developmentAbis)
         }
         release {
-            ndk.abiFilters.add('arm64-v8a')
+            ndk.abiFilters.addAll(releaseAbis)
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -157,7 +196,8 @@ apply from: rootProject.file('gradle/verify_tunnel_cores.gradle')
 gradle.taskGraph.whenReady { graph ->
     def projectTasks = graph.allTasks.findAll { it.project == project }.collect { it.name }
     if (projectTasks.contains('preBuild')) {
-        verifyArm64Libbox(libboxFile)
+        def abis = projectTasks.contains('preReleaseBuild') ? releaseAbis : developmentAbis
+        abis.each { abi -> verifyLibboxForAbi(libboxFile, abi) }
     }
     if (!graph.allTasks.any { it.project == project && it.name == 'preReleaseBuild' }) return
     if (!releaseSigningFile.isFile() && !fdroiddBuild) {

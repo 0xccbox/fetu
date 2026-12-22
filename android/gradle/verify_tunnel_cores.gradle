@@ -2,28 +2,36 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.ZipFile
 
-// Проверка ELF64 и выравнивания LOAD-сегментов (16 КБ) для libbox.
-ext.verifyTunnelElf = { stream, size, name, int machine, invalid ->
-    final int elfHeaderSize = 64
-    final int programHeaderSize = 56
-    final long pageSize = 16L * 1024
-    byte[] headerBytes = stream.readNBytes(elfHeaderSize)
-    if (headerBytes.length != elfHeaderSize || headerBytes[0] != 0x7f || headerBytes[1] != 0x45 ||
-            headerBytes[2] != 0x4c || headerBytes[3] != 0x46 || headerBytes[4] != 2 || headerBytes[5] != 1) {
-        invalid("${name}: expected a little-endian ELF64 library")
+// Проверка ELF и выравнивания LOAD-сегментов для libbox выбранной ABI.
+// 64-битные ARM64/x86_64 должны быть выровнены на 16 КБ (Android 15+),
+// 32-битные ARM/x86 используют страницы 4 КБ.
+ext.verifyTunnelElf = { stream, size, name, int elfClass, int machine, minPageSize, invalid ->
+    final long pageSize = minPageSize as long
+    final int headerSize = elfClass == 2 ? 64 : 52
+    final int programHeaderSize = elfClass == 2 ? 56 : 32
+    byte[] headerBytes = stream.readNBytes(headerSize)
+    if (headerBytes.length != headerSize || headerBytes[0] != 0x7f || headerBytes[1] != 0x45 ||
+            headerBytes[2] != 0x4c || headerBytes[3] != 0x46 ||
+            headerBytes[4] != elfClass || headerBytes[5] != 1) {
+        invalid("${name}: expected a little-endian ELF${elfClass == 2 ? 64 : 32} library")
     }
     def header = ByteBuffer.wrap(headerBytes).order(ByteOrder.LITTLE_ENDIAN)
-    if (header.getShort(16) != 3 || header.getShort(18) != machine) {
+    if (Short.toUnsignedInt(header.getShort(16)) != 3 ||
+            Short.toUnsignedInt(header.getShort(18)) != machine) {
         invalid("${name}: unexpected ELF type or architecture")
     }
-    long tableOffset = header.getLong(32)
-    int entrySize = Short.toUnsignedInt(header.getShort(54))
-    int entryCount = Short.toUnsignedInt(header.getShort(56))
+    final long tableOffset = elfClass == 2
+            ? header.getLong(32)
+            : Integer.toUnsignedLong(header.getInt(28))
+    final int entrySize = Short.toUnsignedInt(
+            elfClass == 2 ? header.getShort(54) : header.getShort(42))
+    final int entryCount = Short.toUnsignedInt(
+            elfClass == 2 ? header.getShort(56) : header.getShort(44))
     if (entrySize != programHeaderSize || entryCount == 0 || entryCount == 0xffff ||
-            tableOffset < elfHeaderSize || tableOffset > size - (long) entrySize * entryCount) {
+            tableOffset < headerSize || tableOffset > size - (long) entrySize * entryCount) {
         invalid("${name}: invalid ELF program header table")
     }
-    stream.skipNBytes(tableOffset - elfHeaderSize)
+    stream.skipNBytes(tableOffset - headerSize)
     boolean hasLoadSegment = false
     for (int i = 0; i < entryCount; i++) {
         byte[] segmentBytes = stream.readNBytes(programHeaderSize)
@@ -33,23 +41,40 @@ ext.verifyTunnelElf = { stream, size, name, int machine, invalid ->
         def segment = ByteBuffer.wrap(segmentBytes).order(ByteOrder.LITTLE_ENDIAN)
         if (segment.getInt(0) != 1) continue // PT_LOAD
         hasLoadSegment = true
-        long fileOffset = segment.getLong(8)
-        long address = segment.getLong(16)
-        long alignment = segment.getLong(48)
+        long fileOffset = elfClass == 2
+                ? segment.getLong(8)
+                : Integer.toUnsignedLong(segment.getInt(4))
+        long address = elfClass == 2
+                ? segment.getLong(16)
+                : Integer.toUnsignedLong(segment.getInt(8))
+        long alignment = elfClass == 2
+                ? segment.getLong(48)
+                : Integer.toUnsignedLong(segment.getInt(28))
         long mask = alignment - 1
         if (alignment < pageSize || Long.bitCount(alignment) != 1 ||
                 (fileOffset & mask) != (address & mask)) {
-            invalid("${name}: an ELF LOAD segment fails 16 KB alignment")
+            invalid("${name}: an ELF LOAD segment fails ${pageSize / 1024} KB alignment")
         }
     }
     if (!hasLoadSegment) invalid("${name}: ELF has no LOAD segments")
 }
 
-// Check the actual ARM64 binary inside the libbox AAR before it is packaged.
-ext.verifyArm64Libbox = { File archive ->
-    final String libraryPath = 'jni/arm64-v8a/libbox.so'
+// Проверяет бинарник libbox.so для ABI, которую реально упаковывает сборка:
+// [класс ELF (1 — 32 бита, 2 — 64), e_machine, минимальное выравнивание LOAD].
+ext.verifyLibboxForAbi = { File archive, String abi ->
+    final Map specs = [
+        'arm64-v8a'  : [2, 183, 16L * 1024],
+        'armeabi-v7a': [1, 40, 4L * 1024],
+        'x86_64'     : [2, 62, 16L * 1024],
+        'x86'        : [1, 3, 4L * 1024],
+    ]
+    final spec = specs[abi]
+    if (spec == null) {
+        throw new GradleException("Unsupported Android ABI for libbox: ${abi}.")
+    }
+    final String libraryPath = "jni/${abi}/libbox.so"
     def invalid = { String detail ->
-        throw new GradleException("Invalid libbox AAR: ${detail}. Use a verified 16 KB AAR via tools/android_cores.ps1 or FETU_ANDROID_LIBBOX.")
+        throw new GradleException("Invalid libbox AAR (${abi}): ${detail}. Use a verified AAR via tools/fetch_android_libbox.ps1 or FETU_ANDROID_LIBBOX.")
     }
     try {
         new ZipFile(archive).withCloseable { zip ->
@@ -58,10 +83,14 @@ ext.verifyArm64Libbox = { File archive ->
                 invalid("missing ${libraryPath}")
             }
             zip.getInputStream(library).withCloseable { stream ->
-                verifyTunnelElf(stream, library.size, 'libbox.so', 183, invalid)
+                verifyTunnelElf(stream, library.size, "libbox.so (${abi})",
+                        spec[0] as int, spec[1] as int, spec[2] as long, invalid)
             }
         }
     } catch (IOException cause) {
-        throw new GradleException('Could not read libbox AAR. Run tools/android_cores.ps1 or check FETU_ANDROID_LIBBOX.', cause)
+        throw new GradleException('Could not read libbox AAR. Run tools/fetch_android_libbox.ps1 or check FETU_ANDROID_LIBBOX.', cause)
     }
 }
+
+// Прежняя точка входа для arm64-сборок и внешних проверок.
+ext.verifyArm64Libbox = { File archive -> verifyLibboxForAbi(archive, 'arm64-v8a') }

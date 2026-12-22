@@ -39,6 +39,8 @@
   </tr>
 </table>
 
+> **Для Android TV и старых 32-битных ARM-устройств:** скачайте [Fetu-android-tv.apk](https://github.com/0xccbox/fetu/releases/latest/download/Fetu-android-tv.apk) — универсальный APK с ARM64 и ARM32. Кнопка **«Android»** выше — облегчённый ARM64-APK для телефонов и планшетов.
+>
 > **Нажмите на кнопку — файл скачается сразу.** Android 7.0+ (телефон, планшет, Android TV) · Windows 10 / 11 (64-bit) · Linux x64 · macOS 10.15+ (Apple Silicon).
 >
 > **Перед началом:** Fetu — это VPN-клиент, а не VPN-сервис. Понадобится подписка вашего провайдера — её ссылка или QR-код. Своих серверов и оплаты в Fetu нет.

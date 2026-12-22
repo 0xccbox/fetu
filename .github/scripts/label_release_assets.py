@@ -19,6 +19,7 @@ import urllib.request
 
 RECOMMENDED = {
     "Fetu-android-arm64.apk": "▶ Android 7+ · APK (ARM64)",
+    "Fetu-android-tv.apk": "▣ Android TV / ARM32 · APK (ARM64+ARM32)",
     "Fetu-windows-x64-setup.exe": "⊞ Windows 10/11 x64 · Installer",
     "Fetu-windows-x64.zip": "⊞ Windows x64 · Portable ZIP",
     "Fetu-linux-x64.run": "◆ Linux x64 · Universal installer (.run)",
@@ -49,6 +50,7 @@ def label_for(name: str, tag: str) -> str | None:
         return "◆ Arch Linux · package"
     copies = {
         f"Fetu-{tag}-android-arm64.apk": "↪ Android APK · versioned copy",
+        f"Fetu-{tag}-android-tv.apk": "↪ Android TV APK · versioned copy",
         f"Fetu-{tag}-windows-x64-setup.exe": "↪ Windows installer · versioned copy",
         f"Fetu-{tag}-windows-x64.zip": "↪ Windows portable · versioned copy",
         f"Fetu-{tag}-linux-x64.run": "↪ Linux universal installer · versioned copy",

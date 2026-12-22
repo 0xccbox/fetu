@@ -8,6 +8,7 @@ tag="${2:?usage: prepare_stable_aliases.sh <assets-dir> <tag>}"
 
 aliases=(
   "Fetu-${tag}-android-arm64.apk:Fetu-android-arm64.apk"
+  "Fetu-${tag}-android-tv.apk:Fetu-android-tv.apk"
   "Fetu-${tag}-windows-x64-setup.exe:Fetu-windows-x64-setup.exe"
   "Fetu-${tag}-windows-x64.zip:Fetu-windows-x64.zip"
   "Fetu-${tag}-linux-x64.deb:Fetu-linux-x64.deb"

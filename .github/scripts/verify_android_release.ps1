@@ -1,6 +1,7 @@
 ﻿param(
     [Parameter(Mandatory)]
-    [string]$Artifact
+    [string]$Artifact,
+    [string[]]$ExpectedAbis = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,13 +25,52 @@ if ($entries.Count -ne @($entries | Sort-Object -CaseSensitive -Unique).Count) {
     throw 'В архиве Android есть повторяющиеся пути.'
 }
 
-$libPrefix = if ($isBundle) { 'base/lib' } else { 'lib' }
-if ($entries -cnotcontains "$libPrefix/arm64-v8a/libbox.so") {
-    throw "В архиве Android нет $libPrefix/arm64-v8a/libbox.so."
+$allowedApkAbis = @('arm64-v8a', 'armeabi-v7a')
+$actualAbis = @('arm64-v8a')
+if ($isBundle) {
+    if ($entries -cnotcontains 'base/lib/arm64-v8a/libbox.so') {
+        throw 'В AAB нет base/lib/arm64-v8a/libbox.so.'
+    }
+    if ($entries -cmatch '^(?:[^/]+/)?lib/(?!arm64-v8a/)[^/]+/.+\.so$') {
+        throw 'AAB для Google Play должен содержать нативные библиотеки только для arm64-v8a.'
+    }
+} else {
+    # Прямой APK теперь бывает arm64-only, arm32-only или универсальным ARM
+    # (arm64-v8a + armeabi-v7a) для Android TV. В каждой ABI должны лежать
+    # движок Flutter, AOT-код приложения и ядро sing-box-lx.
+    $apkAbis = @($entries | Where-Object { $_ -cmatch '^lib/[^/]+/.+\.so$' } |
+        ForEach-Object { ($_ -split '/')[1] } | Sort-Object -Unique)
+    if ($apkAbis.Count -eq 0) {
+        throw 'В APK нет нативных библиотек Android.'
+    }
+    $unexpectedAbis = @($apkAbis | Where-Object { $_ -cnotin $allowedApkAbis })
+    if ($unexpectedAbis.Count -gt 0) {
+        throw "APK содержит неподдерживаемую ABI: $($unexpectedAbis -join ', ')."
+    }
+    $allNativeEntries = @($entries | Where-Object { $_ -cmatch '\.so$' })
+    $nativeLibraryEntries = @($entries | Where-Object { $_ -cmatch '^lib/[^/]+/.+\.so$' })
+    if ($allNativeEntries.Count -ne $nativeLibraryEntries.Count) {
+        throw 'APK содержит .so вне каталогов lib/<abi>/.'
+    }
+    foreach ($abi in $apkAbis) {
+        foreach ($required in @('libbox.so', 'libflutter.so', 'libapp.so')) {
+            if ($entries -cnotcontains "lib/$abi/$required") {
+                throw "В APK для $abi нет lib/$abi/$required."
+            }
+        }
+    }
+    $actualAbis = @($apkAbis)
 }
-if ($entries -cmatch '^(?:[^/]+/)?lib/(?!arm64-v8a/)[^/]+/.+\.so$') {
-    throw 'Релиз Android содержит файлы для ABI, отличной от arm64-v8a.'
+$wantedAbis = @($ExpectedAbis | ForEach-Object { $_ -split ',' } |
+    ForEach-Object { $_.Trim() } | Where-Object { $_ } | Sort-Object -Unique)
+if ($wantedAbis.Count -gt 0) {
+    $actualSorted = @($actualAbis | Sort-Object)
+    $wantedSorted = @($wantedAbis | Sort-Object)
+    if (($actualSorted -join ',') -cne ($wantedSorted -join ',')) {
+        throw "Неверный набор ABI: в артефакте [$($actualSorted -join ', ')], ожидалось [$($wantedSorted -join ', ')]."
+    }
 }
+$verifiedAbis = $actualAbis -join ', '
 
 if ($isBundle) {
     $javaName = if ($env:OS -eq 'Windows_NT') { 'java.exe' } else { 'java' }
@@ -120,4 +160,4 @@ if ($isBundle) {
         throw 'APK не прошёл проверку защиты манифеста.'
     }
 }
-Write-Host 'Проверены подпись Android, настройки манифеста и наличие ядра sing-box-lx arm64-v8a.'
+Write-Host "Проверены подпись Android, настройки манифеста и наличие ядра sing-box-lx для $verifiedAbis."

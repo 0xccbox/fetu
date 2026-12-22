@@ -39,6 +39,8 @@ Free, open-source VPN client for Android, Android TV, Windows, Linux & macOS.
   </tr>
 </table>
 
+> **For Android TV and older 32-bit ARM devices:** download [Fetu-android-tv.apk](https://github.com/0xccbox/fetu/releases/latest/download/Fetu-android-tv.apk) — a universal APK with ARM64 and ARM32. The **Android** button above is the smaller ARM64 APK for phones and tablets.
+>
 > **One click starts the download.** Android 7.0+ (phone, tablet, Android TV) · Windows 10 / 11 (64-bit) · Linux x64 · macOS 10.15+ (Apple Silicon).
 >
 > **Before you start:** Fetu is a VPN client, not a VPN service. You need a subscription from your provider — its link or QR code. Fetu includes no servers and takes no payments.

@@ -3,8 +3,9 @@ const russian = {
   navSupport: "Поддержка",
   heroTitle: "Ваш VPN в одно касание",
   intro: "Fetu — бесплатное приложение с открытым кодом для телефона, телевизора и компьютера. Добавьте подписку от своего VPN-провайдера, выберите сервер и подключитесь.",
-  android: "Android и Android TV",
+  android: "Android",
   androidVersion: "Android 7+ · ARM64",
+  androidTv: "Android TV и 32-битные ARM — универсальный APK (ARM64 + ARM32)",
   windows: "Windows",
   windowsVersion: "Windows 10 / 11 · 64-бит",
   release: "Последний выпуск",
@@ -35,6 +36,7 @@ const russian = {
 
 const downloadPatterns = {
   android: /-android-arm64\.apk$/i,
+  androidTv: /-android-tv\.apk$/i,
   windows: /-windows-x64-setup\.exe$/i,
   portable: /-windows-x64\.zip$/i
 };

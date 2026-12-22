@@ -32,6 +32,7 @@ def parse_args() -> argparse.Namespace:
 def asset_names(tag: str, version: str) -> dict[str, str]:
     return {
         "apk": f"Fetu-{tag}-android-arm64.apk",
+        "apk_tv": f"Fetu-{tag}-android-tv.apk",
         "win_setup": f"Fetu-{tag}-windows-x64-setup.exe",
         "win_zip": f"Fetu-{tag}-windows-x64.zip",
         "linux_deb": f"Fetu-{tag}-linux-x64.deb",
@@ -134,6 +135,8 @@ def render(tag: str, names: dict[str, str], sha: dict[str, str], args: argparse.
   </tr>
 </table>
 
+<p align="center"><sub>📺 Android TV и 32-битные ARM-устройства: <a href="{base}/Fetu-android-tv.apk">универсальный APK (ARM64 + ARM32)</a></sub></p>
+
 <p align="center"><sub>Android 7.0+ · Windows 10 / 11 (x64) · Linux x64 · macOS (Apple Silicon)</sub></p>
 
 ## 🧭 Установка
@@ -153,7 +156,7 @@ def render(tag: str, names: dict[str, str], sha: dict[str, str], args: argparse.
 
 **4. Добавьте подписку.** Вставьте ссылку от провайдера или отсканируйте его QR-код и подключитесь.
 
-<sub>Android 7.0+, ARM64. Если APK скачан на компьютере, сначала перешлите файл на телефон. Для стабильной работы в фоне на Xiaomi, Huawei и Samsung разрешите автозапуск и снимите ограничения батареи.</sub>
+<sub>Android 7.0+, ARM64. Для 32-битных ARM-устройств (старые телефоны и Android TV) есть универсальный `Fetu-android-tv.apk` с ARM64 и ARM32. Если APK скачан на компьютере, сначала перешлите файл на телефон. Для стабильной работы в фоне на Xiaomi, Huawei и Samsung разрешите автозапуск и снимите ограничения батареи.</sub>
 
 <sub>Автообновления: добавьте `https://github.com/0xccbox/fetu` в Obtainium или найдите `0xccbox/fetu` в Komi Store.</sub>
 
@@ -172,7 +175,7 @@ def render(tag: str, names: dict[str, str], sha: dict[str, str], args: argparse.
 https://0xccbox.github.io/fetu/tv/
 ```
 
-Нажмите **Go** (на пульте — OK/Enter). Начнётся загрузка APK.
+Нажмите **Go** (на пульте — OK/Enter). Начнётся загрузка универсального APK `Fetu-android-tv.apk` — он подходит для 32- и 64-битных ARM-телевизоров.
 
 **3. Разрешите установку.** Когда Downloader предложит открыть настройки, включите для него **«Установить неизвестные приложения»** (в старых версиях — **«Неизвестные источники»**).
 
@@ -182,7 +185,7 @@ https://0xccbox.github.io/fetu/tv/
 
 **5. Добавьте подписку.** На телевизоре нажмите **«Принять с телефона по QR»**. На телефоне откройте Fetu → **«Сканировать QR-код»** → выберите подписку и нажмите **«Отправить на ТВ»**. Телефон и телевизор должны быть в одной сети Wi‑Fi. Ссылку также можно вставить на телевизоре вручную.
 
-<sub>Если Fetu ещё не установлен на телефон, сначала выполните шаги для Android выше. Приложение для Android TV — тот же APK, отдельный файл не нужен.</sub>
+<sub>Если Fetu ещё не установлен на телефон, сначала выполните шаги для Android выше. Страница `/tv/` сама отдаёт универсальный APK `Fetu-android-tv.apk` с ARM64 и ARM32 — угадывать архитектуру телевизора не нужно.</sub>
 
 </details>
 
@@ -291,6 +294,7 @@ sudo ./install_service_macos.sh "$PWD/service" "$USER"
 | Файл | Архитектура | SHA-256 |
 |------|-------------|---------|
 | `{names['apk']}` | `arm64-v8a` (obfuscated, 16 KB aligned) | `{sha[names['apk']]}` |
+| `{names['apk_tv']}` | `arm64-v8a + armeabi-v7a` (Android TV, 16 KB aligned) | `{sha[names['apk_tv']]}` |
 | `{names['win_setup']}` | `windows-amd64` (Inno Setup installer) | `{sha[names['win_setup']]}` |
 | `{names['win_zip']}` | `windows-amd64` (portable bundle) | `{sha[names['win_zip']]}` |
 | `{names['linux_deb']}` | `linux-amd64` (Ubuntu/Debian/Mint package) | `{sha[names['linux_deb']]}` |
