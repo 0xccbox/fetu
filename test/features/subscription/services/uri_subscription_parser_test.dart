@@ -909,5 +909,31 @@ void main() {
       final afterKeys = after.nodes.map(keyOf).toSet();
       expect(afterKeys, beforeKeys);
     });
+
+    test(
+        'не теряет серверы и каналы в многоканальной подписке длиннее 200 строк',
+        () {
+      const uuid = '11111111-1111-1111-1111-111111111111';
+      final lines = <String>[];
+      for (var i = 0; i < 130; i++) {
+        final host = 's$i.example.com';
+        final name = Uri.encodeComponent('Server $i');
+        lines.add(
+          'vless://$uuid@$host:443?security=tls&sni=$host&type=tcp#$name',
+        );
+        lines.add('hy2://pw@$host:443?sni=$host#$name');
+      }
+      expect(lines.length, 260);
+
+      final sub = UriSubscriptionParser.tryParse(lines.join('\n'));
+
+      expect(sub, isNotNull);
+      expect(sub!.nodes, hasLength(130));
+      expect(
+        sub.nodes.every((node) => node.protocols.length == 2),
+        isTrue,
+        reason: 'у каждого сервера сохранены оба канала',
+      );
+    });
   });
 }

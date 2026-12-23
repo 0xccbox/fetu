@@ -106,6 +106,8 @@ class SubscriptionController extends ChangeNotifier {
   bool _sessionOnly = false;
   int _generation = 0;
   int _ruleSetGeneration = 0;
+  int _ruleSetSyncToken = 0;
+  bool _disposed = false;
   Future<void>? _initialLoad;
   Completer<void>? _loadCompleter;
   bool _initialized = false;
@@ -115,7 +117,9 @@ class SubscriptionController extends ChangeNotifier {
   Timer? _refreshStatusTimer;
   RuleSetSyncOutcome _ruleSets = RuleSetSyncOutcome.empty;
 
-  void _notify() => notifyListeners();
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
 
   /// Ключ записи этой подписки в хранилище.
   String get storageKey => _storageKey;
@@ -322,12 +326,16 @@ class SubscriptionController extends ChangeNotifier {
         }
       }
     }
-    notifyListeners();
+    _notify();
   }
 
   @override
   void dispose() {
+    _disposed = true;
+    _generation++;
+    _ruleSetSyncToken++;
     _refreshStatusTimer?.cancel();
+    _refreshStatusTimer = null;
     _updater?.dispose();
     super.dispose();
   }
@@ -338,7 +346,7 @@ class SubscriptionController extends ChangeNotifier {
       final status = _refreshStatus;
       if (status?.inProgress != false || status?.error != null) return;
       _refreshStatus = null;
-      notifyListeners();
+      _notify();
     });
   }
 
@@ -348,7 +356,7 @@ class SubscriptionController extends ChangeNotifier {
     bool persist = true,
     bool showRefreshStatus = false,
   }) async {
-    if (_isLoading || (persist && _restoreFailed)) return;
+    if (_disposed || _isLoading || (persist && _restoreFailed)) return;
     final loadCompleter = Completer<void>();
     _loadCompleter = loadCompleter;
     _isLoading = true;
@@ -357,7 +365,7 @@ class SubscriptionController extends ChangeNotifier {
     _refreshStatusTimer?.cancel();
     _refreshStatus = showRefreshStatus ? (inProgress: true, error: null) : null;
     final opGeneration = _generation;
-    notifyListeners();
+    _notify();
 
     var loadSucceeded = false;
     try {
@@ -394,7 +402,7 @@ class SubscriptionController extends ChangeNotifier {
         _refreshStatus = (inProgress: false, error: _errorCode);
         _scheduleRefreshStatusReset();
       }
-      notifyListeners();
+      _notify();
       if (identical(_loadCompleter, loadCompleter)) {
         _loadCompleter = null;
       }
@@ -444,22 +452,24 @@ class SubscriptionController extends ChangeNotifier {
   void _setError(String message, SubscriptionError code) {
     _errorMessage = message;
     _errorCode = code;
-    notifyListeners();
+    _notify();
   }
 
   /// Сбрасывает кэш активных `.srs`-правил провайдера (после ручного удаления).
   void clearCachedRuleSets() {
     _ruleSetGeneration++;
+    _ruleSetSyncToken++;
     final changed = _ruleSets.hasData;
     _ruleSets = RuleSetSyncOutcome.empty;
-    if (changed) {
-      notifyListeners();
+    if (changed && !_disposed) {
+      _notify();
       _onRuleSetsUpdated?.call();
     }
   }
 
   /// Синхронизирует внешние `.srs`-наборы подписки через [RuleSetSyncService] (правило 32).
   Future<void> syncRuleSets() async {
+    if (_disposed) return;
     final sync = _ruleSetSync;
     final descriptors = routingRuleSets;
     if (sync == null || descriptors.isEmpty) {
@@ -468,10 +478,16 @@ class SubscriptionController extends ChangeNotifier {
     }
     final generation = _generation;
     final ruleSetGen = _ruleSetGeneration;
+    final token = ++_ruleSetSyncToken;
     final outcome = await sync.syncAll(descriptors);
-    if (generation != _generation || ruleSetGen != _ruleSetGeneration) return;
+    if (_disposed ||
+        generation != _generation ||
+        ruleSetGen != _ruleSetGeneration ||
+        token != _ruleSetSyncToken) {
+      return;
+    }
     _ruleSets = outcome;
-    notifyListeners();
+    _notify();
     _onRuleSetsUpdated?.call();
   }
 }

@@ -51,18 +51,13 @@ class UriSubscriptionParser {
         .map(VpnSubscriptionUrl.sanitizeUrl)
         .where((line) => line.isNotEmpty && !line.startsWith('#'));
 
+    const maxRaw = SubscriptionConstants.maxNodesPerSubscription *
+        SubscriptionConstants.maxProtocolsPerNode;
     final parsed = <SubscriptionNode>[];
     for (final line in lines) {
-      if (parsed.length >= SubscriptionConstants.maxNodesPerSubscription) {
-        break;
-      }
+      if (parsed.length >= maxRaw) break;
       final node = _parseLine(line);
-      if (node != null) {
-        parsed.add(node);
-        const maxRaw = SubscriptionConstants.maxNodesPerSubscription *
-            SubscriptionConstants.maxProtocolsPerNode;
-        if (parsed.length >= maxRaw) break;
-      }
+      if (node != null) parsed.add(node);
     }
     if (parsed.isEmpty) return null;
 

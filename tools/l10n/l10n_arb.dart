@@ -231,12 +231,21 @@ void _checkGenerated(ArbCatalog catalog, List<L10nIssue> issues) {
     return;
   }
   final source = generated.readAsStringSync();
+  final declarations = <String, int>{};
+  for (final match in _generatedDeclarationPattern.allMatches(source)) {
+    declarations.putIfAbsent(match.group(1)!, () => match.start);
+  }
+  final values = <String, String>{};
+  for (final match in _generatedLiteralPattern.allMatches(source)) {
+    values.putIfAbsent(
+      match.group(1)!,
+      () => _unescapeDart(match.group(2)!),
+    );
+  }
   for (final entry in catalog.messages.entries) {
     final key = entry.key;
-    final declaration = RegExp(
-      'String (?:get )?$key\\b',
-    ).firstMatch(source);
-    if (declaration == null) {
+    final declarationStart = declarations[key];
+    if (declarationStart == null) {
       issues.add(
         L10nIssue(
           generated.path,
@@ -248,11 +257,14 @@ void _checkGenerated(ArbCatalog catalog, List<L10nIssue> issues) {
       continue;
     }
     if (entry.value.contains('{') || entry.value.contains('\n')) continue;
-    if (!_generatedValueMatches(source, key, entry.value)) {
+    final generatedValue = values[key];
+    // Многострочная склейка или нестандартная запись — не проверяем.
+    if (generatedValue == null) continue;
+    if (generatedValue != entry.value) {
       issues.add(
         L10nIssue(
           generated.path,
-          _lineAt(source, declaration.start),
+          _lineAt(source, declarationStart),
           'Сгенерированный текст "$key" устарел. '
           'Запустите: flutter gen-l10n.',
         ),
@@ -261,18 +273,14 @@ void _checkGenerated(ArbCatalog catalog, List<L10nIssue> issues) {
   }
 }
 
-/// Сравнивает значение ключа с литералом в сгенерированном классе.
-bool _generatedValueMatches(String source, String key, String expected) {
-  final getter = RegExp(
-    'String get $key\\s*=>\\s*\'((?:[^\'\\\\]|\\\\.)*)\'',
-  ).firstMatch(source);
-  final method = RegExp(
-    'String $key\\([^)]*\\)\\s*\\{\\s*return\\s*\'((?:[^\'\\\\]|\\\\.)*)\'',
-  ).firstMatch(source);
-  final match = getter ?? method;
-  if (match == null) return true; // Многострочная склейка — не проверяем.
-  return _unescapeDart(match.group(1)!) == expected;
-}
+final RegExp _generatedDeclarationPattern =
+    RegExp(r'String (?:get )?([A-Za-z_][A-Za-z0-9_]*)\b');
+
+final RegExp _generatedLiteralPattern = RegExp(
+  'String (?:get )?([A-Za-z_][A-Za-z0-9_]*)\\b\\s*'
+  '(?:=>|\\([^)]*\\)\\s*\\{\\s*return)\\s*'
+  '\x27((?:[^\x27\\\\]|\\\\.)*)\x27',
+);
 
 String _unescapeDart(String value) {
   final buffer = StringBuffer();
@@ -306,10 +314,12 @@ String _unescapeDart(String value) {
 }
 
 /// Плейсхолдеры вида `{name}` в тексте перевода.
-Set<String> _placeholders(String value) => RegExp(r'\{([A-Za-z_]\w*)\}')
+Set<String> _placeholders(String value) => _placeholderPattern
     .allMatches(value)
     .map((match) => match.group(1)!)
     .toSet();
+
+final RegExp _placeholderPattern = RegExp(r'\{([A-Za-z_]\w*)\}');
 
 /// Плейсхолдеры, объявленные в метаданных `@key`.
 Set<String> _declaredPlaceholders(Map<String, dynamic> raw, String key) {

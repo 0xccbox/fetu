@@ -1,9 +1,31 @@
+import 'dart:async';
+
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/subscription/models/subscription_network_hints.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/test_storage.dart';
+
+class _DelayedMemory extends NetworkProfileMemory {
+  _DelayedMemory({super.storage});
+
+  final gate = Completer<void>();
+
+  @override
+  Future<void> initialize() async {
+    await gate.future;
+    return super.initialize();
+  }
+
+  @override
+  Future<NetworkSnapshot> currentSnapshot({bool checkCaptive = false}) async =>
+      NetworkSnapshot.disconnected();
+
+  @override
+  Future<List<NetworkProfile>> getAllProfiles() async =>
+      const <NetworkProfile>[];
+}
 
 void main() {
   group('NetworkRoamingController — настройки и персистентность', () {
@@ -48,6 +70,17 @@ void main() {
       await controller.setTrusted('wifi:home_123', true);
 
       expect(controller.isCurrentNetworkTrusted, isTrue);
+    });
+
+    test('dispose во время initialize не роняет контроллер', () async {
+      final delayed = _DelayedMemory(storage: storage);
+      final pending = NetworkRoamingController(memory: delayed);
+      final loading = pending.initialize();
+      await Future<void>.delayed(Duration.zero);
+      pending.dispose();
+      delayed.gate.complete();
+
+      await expectLater(loading, completes);
     });
   });
 

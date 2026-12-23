@@ -163,4 +163,59 @@ void main() {
       ServerHealthState.reachable,
     );
   });
+
+  test('смена списка узлов останавливает старые TCP-зонды', () async {
+    final gate = Completer<Duration?>();
+    final probed = <String>[];
+    final ping = PingService(
+      tcpProbe: (host, port, timeout) {
+        probed.add('$host:$port');
+        if (host == 'old.example' && probed.length == 1) return gate.future;
+        return Future<Duration?>.value();
+      },
+    );
+    final controller = ServerHealthController(pingService: ping);
+    addTearDown(controller.dispose);
+    final oldNode = SubscriptionNode.fromJson(_tcpNode('old', 'old.example'));
+    final freshNode =
+        SubscriptionNode.fromJson(_tcpNode('fresh', 'fresh.example'));
+
+    final first = controller.checkServers(
+      ownerKey: 'main',
+      nodes: [oldNode],
+    );
+    for (var i = 0; i < 100 && probed.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    expect(probed, hasLength(1));
+
+    await controller.checkServers(ownerKey: 'main', nodes: [freshNode]);
+    gate.complete(null);
+    await first;
+
+    expect(
+      probed.where((entry) => entry.startsWith('old.example:')),
+      hasLength(1),
+      reason: 'старая проверка не продолжает перебор портов после смены списка',
+    );
+  });
+
+  test('прогресс проверки объединяет уведомления UI', () async {
+    final ping = PingService(
+      tcpProbe: (host, port, timeout) async => const Duration(milliseconds: 1),
+    );
+    final controller = ServerHealthController(pingService: ping);
+    addTearDown(controller.dispose);
+    final nodes = [
+      for (var i = 0; i < 20; i++)
+        SubscriptionNode.fromJson(_tcpNode('n$i', 'n$i.example')),
+    ];
+    var notifications = 0;
+    controller.addListener(() => notifications++);
+
+    await controller.checkServers(ownerKey: 'main', nodes: nodes);
+
+    expect(controller.reportFor('main')!.inProgress, isFalse);
+    expect(notifications, lessThan(5));
+  });
 }

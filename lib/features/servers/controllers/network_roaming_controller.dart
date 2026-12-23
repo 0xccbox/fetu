@@ -78,12 +78,16 @@ class NetworkRoamingController with ChangeNotifier {
 
   /// Загружает настройки и снимок сети без блокировки старта HTTP-зондом.
   Future<void> initialize() async {
+    if (_disposed) return;
     _isLoading = true;
     notifyListeners();
 
     await _memory.initialize();
-    _currentSnapshot = await _memory.currentSnapshot(checkCaptive: false);
-    _profiles = await _memory.getAllProfiles();
+    final snapshot = await _memory.currentSnapshot(checkCaptive: false);
+    final profiles = await _memory.getAllProfiles();
+    if (_disposed) return;
+    _currentSnapshot = snapshot;
+    _profiles = profiles;
 
     _isLoading = false;
     notifyListeners();
@@ -100,6 +104,11 @@ class NetworkRoamingController with ChangeNotifier {
         notifyListeners();
       }
     } catch (_) {}
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
   }
 
   @override

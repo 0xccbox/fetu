@@ -6,7 +6,7 @@ part of 'subscription_controller.dart';
 /// загрузка идёт в фоне после первого кадра и не блокирует показ окна.
 Future<void> _initializeSubscription(SubscriptionController controller) async {
   final storage = controller._storage;
-  if (storage == null || controller._isLoading) return;
+  if (storage == null || controller._isLoading || controller._disposed) return;
   final loadCompleter = Completer<void>();
   controller._loadCompleter = loadCompleter;
   controller._isLoading = true;
@@ -27,12 +27,14 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
     controller._restoreFailed = false;
     controller._errorMessage = null;
     controller._errorCode = null;
+    if (controller._disposed) return;
     final record = SubscriptionStorageCodec.decodeRecord(raw);
     if (record == null) return;
 
     controller._subscriptionUrl = record.url;
     controller._fallbackUrls = record.fallbackUrls;
     final detailed = await SubscriptionParser.parseDetailed(record.raw);
+    if (controller._disposed) return;
     final parsed = SubscriptionLoadPipeline.applyPanelHeaders(
       detailed.subscription,
       record.panelHeaders,
