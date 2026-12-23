@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Собирает Libbox.xcframework для iOS из исходников Leadaxe/sing-box-lx (v1.14.10-lx.57)
+# Собирает Libbox.xcframework для iOS из исходников Leadaxe/sing-box-lx (v1.14.10-lx.60)
 # с тегом with_low_memory (жёсткий бюджет памяти 15-50 МБ для PacketTunnel).
 # Запускать на macOS с установленным Xcode Command Line Tools и Go из go.version.
 set -euo pipefail
 
 SING_BOX_REPO="${SING_BOX_REPO:-https://github.com/Leadaxe/sing-box-lx.git}"
-SING_BOX_REF="${SING_BOX_REF:-778f0e0506691a54b59bcfa4f099b28bc8654835}" # v1.14.10-lx.57
-SING_BOX_VERSION="${SING_BOX_VERSION:-1.14.10-lx.57}"
+SING_BOX_REF="${SING_BOX_REF:-441a445bf73c86437e190bf23faeeafc1b4316a4}" # v1.14.10-lx.60
+SING_BOX_VERSION="${SING_BOX_VERSION:-1.14.10-lx.60}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 OUT_DIR="$REPO_ROOT/ios/Frameworks"

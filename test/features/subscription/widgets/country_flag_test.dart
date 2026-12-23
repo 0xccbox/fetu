@@ -5,6 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('normalizeCountryCode принимает только двухбуквенный ASCII-код', () {
+    expect(normalizeCountryCode(' de '), 'DE');
+    expect(normalizeCountryCode('lv'), 'LV');
+    expect(normalizeCountryCode('XX'), 'XX');
+    expect(normalizeCountryCode(null), isNull);
+    expect(normalizeCountryCode(''), isNull);
+    expect(normalizeCountryCode('DEU'), isNull);
+    expect(normalizeCountryCode('D1'), isNull);
+    expect(normalizeCountryCode('ДЕ'), isNull);
+    expect(normalizeCountryCode('ßA'), isNull);
+  });
+
   testWidgets(
     'флаг EU есть в локальном архиве (нода «Автопилот»)',
     (tester) async {

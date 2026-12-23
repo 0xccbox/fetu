@@ -118,7 +118,7 @@ For payments or access to VPN servers, contact your VPN provider.
 
 ## 🧩 Protocols
 
-Core — **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.10-lx.57**. Fetu accepts any mix of protocols from your provider.
+Core — **[sing-box-lx](https://github.com/Leadaxe/sing-box-lx) v1.14.10-lx.60**. Fetu accepts any mix of protocols from your provider.
 
 <p align="center">
   <code>VLESS Reality</code>&nbsp; <code>VMess</code>&nbsp; <code>Shadowsocks</code>&nbsp; <code>Hysteria 2</code>&nbsp; <code>TUIC</code>&nbsp; <code>AmneziaWG</code><br />
@@ -188,7 +188,7 @@ flutter test
 
 ## 🤝 Forks and contributions
 
-A fork is your own version of the project. When you distribute it, [GPLv3](LICENSE#L208) requires you to keep copyright and license notices and to mark your changes and their date. If you publish an installer or app package, provide the corresponding source code as described in [GPLv3 section 6](LICENSE#L245). Third-party components have their own terms, including [sing-box-lx](https://github.com/Leadaxe/sing-box-lx/blob/v1.14.10-lx.57/LICENSE).
+A fork is your own version of the project. When you distribute it, [GPLv3](LICENSE#L208) requires you to keep copyright and license notices and to mark your changes and their date. If you publish an installer or app package, provide the corresponding source code as described in [GPLv3 section 6](LICENSE#L245). Third-party components have their own terms, including [sing-box-lx](https://github.com/Leadaxe/sing-box-lx/blob/v1.14.10-lx.60/LICENSE).
 
 For an independent release, please use your own name and logo and credit its origin with wording such as “based on Fetu”. To share an improvement with all Fetu users, read [CONTRIBUTING.md](CONTRIBUTING.md) and open a [pull request](https://github.com/0xccbox/fetu/pulls).
 

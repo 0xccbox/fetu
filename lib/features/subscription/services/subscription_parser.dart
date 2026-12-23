@@ -96,12 +96,20 @@ class SubscriptionParser {
       throw const SubscriptionParseException('Пустая подписка');
     }
     final bodyHeaders = PanelBodyMetadata.extract(rawJson);
-    final (subscription, isThirdParty) = _parseAndClassify(raw);
-    return ParsedSubscriptionPayload(
-      subscription: subscription,
-      isThirdParty: isThirdParty,
-      bodyHeaders: bodyHeaders,
-    );
+    try {
+      final (subscription, isThirdParty) = _parseAndClassify(raw);
+      return ParsedSubscriptionPayload(
+        subscription: subscription,
+        isThirdParty: isThirdParty,
+        bodyHeaders: bodyHeaders,
+      );
+    } on SubscriptionParseException {
+      rethrow;
+    } on TypeError catch (error) {
+      throw SubscriptionParseException(
+        'Некорректная структура подписки: $error',
+      );
+    }
   }
 
   /// Возвращает модель и признак стороннего формата исходного ответа.

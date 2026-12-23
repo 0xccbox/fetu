@@ -134,17 +134,21 @@ String _formatDisplayName(
   return '$base · ${id.length > 6 ? id.substring(id.length - 6) : id}';
 }
 
-/// Проверяет и нормализует двухбуквенный код страны.
+/// Проверяет и нормализует двухбуквенный ASCII-код страны.
 String? normalizeCountryCode(String? country) {
   final raw = country?.trim();
   if (raw == null || raw.length != 2) return null;
-  final code = raw.toUpperCase();
-  final first = code.codeUnitAt(0);
-  final second = code.codeUnitAt(1);
-  if (first < 0x41 || first > 0x5A || second < 0x41 || second > 0x5A) {
-    return null;
-  }
-  return code;
+  final first = raw.codeUnitAt(0);
+  final second = raw.codeUnitAt(1);
+  final firstIsLetter =
+      (first >= 0x41 && first <= 0x5A) || (first >= 0x61 && first <= 0x7A);
+  final secondIsLetter =
+      (second >= 0x41 && second <= 0x5A) || (second >= 0x61 && second <= 0x7A);
+  if (!firstIsLetter || !secondIsLetter) return null;
+  return String.fromCharCodes([
+    first >= 0x61 ? first - 0x20 : first,
+    second >= 0x61 ? second - 0x20 : second,
+  ]);
 }
 
 /// Флаг страны, с локальным изображением на Windows и глобусом без кода.

@@ -18,24 +18,38 @@ class SingBoxTransportBuilder {
   };
 
   static const List<String> _xhttpStringKeys = [
-    'x_padding_bytes',
-    'session_placement',
     'session_key',
-    'seq_placement',
     'seq_key',
-    'session_table',
-    'session_length',
-    'uplink_data_placement',
     'uplink_data_key',
-    'uplink_chunk_size',
     'uplink_http_method',
     'x_padding_key',
     'x_padding_header',
-    'x_padding_placement',
-    'x_padding_method',
+  ];
+
+  static const List<String> _xhttpRangeKeys = [
+    'x_padding_bytes',
+    'uplink_chunk_size',
     'sc_max_each_post_bytes',
     'sc_min_posts_interval_ms',
   ];
+
+  static final RegExp _rangeStringPattern = RegExp(r'^(\d+)\s*-\s*(\d+)$');
+  static final RegExp _httpMethodPattern = RegExp(r'^[A-Za-z]+$');
+  static final RegExp _headerNamePattern =
+      RegExp(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$");
+  static const int _maxRangeValue = 0x7FFFFFFF;
+  static const int _maxKeepAlivePeriod = 0x7FFFFFFF;
+  static const Map<String, int> _sessionTableSizes = {
+    'ALPHABET': 26,
+    'Alphabet': 52,
+    'BASE36': 36,
+    'Base62': 62,
+    'HEX': 16,
+    'alphabet': 26,
+    'base36': 36,
+    'hex': 16,
+    'number': 10,
+  };
 
   static const List<String> _xhttpXmuxRangeKeys = [
     'max_concurrency',
@@ -115,6 +129,47 @@ class SingBoxTransportBuilder {
     final hosts = ProtocolValueNormalizer.stringList(merged['host']);
     final headers = _normalizeHeaders(merged['headers']);
     final xmux = _normalizeXmux(merged['xmux']);
+    final sessionPlacement = _oneOf(merged['session_placement'], const {
+      'path',
+      'query',
+      'header',
+      'cookie',
+    });
+    final seqPlacement = _oneOf(merged['seq_placement'], const {
+      'path',
+      'query',
+      'header',
+      'cookie',
+    });
+    final rawUplinkPlacement = _oneOf(merged['uplink_data_placement'], const {
+      'body',
+      'auto',
+      'header',
+      'cookie',
+    });
+    final uplinkPlacement =
+        (rawUplinkPlacement == 'header' || rawUplinkPlacement == 'cookie') &&
+                mode != 'packet-up'
+            ? null
+            : rawUplinkPlacement;
+    final xPaddingPlacement = _oneOf(merged['x_padding_placement'], const {
+      'cookie',
+      'header',
+      'query',
+      'queryInHeader',
+    });
+    final xPaddingMethod = _oneOf(merged['x_padding_method'], const {
+      'repeat-x',
+      'tokenish',
+    });
+    final sessionTable =
+        ProtocolValueNormalizer.nonEmptyString(merged['session_table']);
+    final sessionLength = _stringOrRange(merged['session_length']);
+    final sessionId = sessionTable != null &&
+            sessionLength != null &&
+            _isValidSessionId(sessionTable, sessionLength)
+        ? (sessionTable, sessionLength)
+        : null;
 
     return {
       'type': 'xhttp',
@@ -124,10 +179,59 @@ class SingBoxTransportBuilder {
       if (headers != null && headers.isNotEmpty) 'headers': headers,
       if (_isTrue(merged['no_grpc_header'])) 'no_grpc_header': true,
       if (_isTrue(merged['x_padding_obfs_mode'])) 'x_padding_obfs_mode': true,
-      for (final key in _xhttpStringKeys)
+      if (sessionPlacement != null) 'session_placement': sessionPlacement,
+      if (seqPlacement != null) 'seq_placement': seqPlacement,
+      if (sessionId != null) ...{
+        'session_table': sessionId.$1,
+        'session_length': sessionId.$2,
+      },
+      if (uplinkPlacement != null) 'uplink_data_placement': uplinkPlacement,
+      if (xPaddingPlacement != null) 'x_padding_placement': xPaddingPlacement,
+      if (xPaddingMethod != null) 'x_padding_method': xPaddingMethod,
+      for (final key in _xhttpRangeKeys)
         if (_stringOrRange(merged[key]) case final val?) key: val,
+      for (final key in _xhttpStringKeys)
+        if (_normalizeXhttpString(key, merged[key]) case final val?) key: val,
       if (xmux != null && xmux.isNotEmpty) 'xmux': xmux,
     };
+  }
+
+  static String? _oneOf(Object? raw, Set<String> allowed) {
+    final value = ProtocolValueNormalizer.nonEmptyString(raw);
+    if (value == null || !allowed.contains(value)) return null;
+    return value;
+  }
+
+  static String? _normalizeXhttpString(String key, Object? raw) {
+    final value = ProtocolValueNormalizer.nonEmptyString(raw);
+    if (value == null) return null;
+    if (key == 'uplink_http_method') {
+      if (!_httpMethodPattern.hasMatch(value)) return null;
+      return value.toUpperCase();
+    }
+    return value;
+  }
+
+  static bool _isAscii(String value) {
+    for (final unit in value.codeUnits) {
+      if (unit > 0x7F) return false;
+    }
+    return true;
+  }
+
+  static bool _isValidSessionId(String table, String lengthRange) {
+    if (!_isAscii(table)) return false;
+    final minLength = int.tryParse(lengthRange.split('-').first);
+    if (minLength == null || minLength <= 0) return false;
+    final alphabetSize = _sessionTableSizes[table] ?? table.length;
+    if (alphabetSize <= 1) return false;
+    const minSpace = 0x80000000;
+    var space = 1;
+    for (var i = 0; i < minLength; i++) {
+      space *= alphabetSize;
+      if (space >= minSpace) return true;
+    }
+    return space >= minSpace;
   }
 
   static void _mergeMap(Map<String, dynamic> target, Object? source) {
@@ -153,17 +257,31 @@ class SingBoxTransportBuilder {
     final result = <String, dynamic>{};
     raw.forEach((k, v) {
       final name = ProtocolValueNormalizer.nonEmptyString('$k');
-      if (name == null || v == null) return;
+      if (name == null || !_headerNamePattern.hasMatch(name) || v == null) {
+        return;
+      }
       if (v is List) {
-        final values = ProtocolValueNormalizer.stringList(v);
+        final values = <String>[];
+        for (final item in v) {
+          if (item == null) continue;
+          final rawValue = '$item';
+          if (!_validHeaderValue(rawValue)) return;
+          final value = rawValue.trim();
+          if (value.isNotEmpty) values.add(value);
+        }
         if (values.isNotEmpty) result[name] = values;
       } else {
-        final value = ProtocolValueNormalizer.nonEmptyString('$v');
-        if (value != null) result[name] = value;
+        final rawValue = '$v';
+        if (!_validHeaderValue(rawValue)) return;
+        final value = rawValue.trim();
+        if (value.isNotEmpty) result[name] = value;
       }
     });
     return result.isEmpty ? null : result;
   }
+
+  static bool _validHeaderValue(String value) =>
+      !value.contains('\r') && !value.contains('\n') && !value.contains('\x00');
 
   static Map<String, dynamic>? _normalizeXmux(Object? raw) {
     if (raw is! Map) return null;
@@ -172,25 +290,33 @@ class SingBoxTransportBuilder {
     final result = <String, dynamic>{};
     for (final key in _xhttpXmuxRangeKeys) {
       final value = flat[key];
-      if (value is num) {
-        result[key] = value.toInt().toString();
-      } else if (value is List && value.length == 2) {
+      if (value is List && value.length == 2) {
         final a = value[0];
         final b = value[1];
-        if (a is num && b is num) result[key] = [a.toInt(), b.toInt()];
-      } else if (value is Map) {
+        if (a is num && b is num) {
+          final pair = _normalizedPair(a, b);
+          if (pair != null) result[key] = [pair.$1, pair.$2];
+        }
+      } else {
         final range = _stringOrRange(value);
         if (range != null) result[key] = range;
-      } else if (value is String && value.trim().isNotEmpty) {
-        result[key] = value.trim();
       }
     }
     final keepAlive = flat['h_keep_alive_period'];
     if (keepAlive is num) {
-      result['h_keep_alive_period'] = keepAlive.toInt();
+      if (keepAlive.isFinite &&
+          keepAlive >= -_maxKeepAlivePeriod &&
+          keepAlive <= _maxKeepAlivePeriod &&
+          keepAlive == keepAlive.toInt()) {
+        result['h_keep_alive_period'] = keepAlive.toInt();
+      }
     } else if (keepAlive is String) {
       final parsed = int.tryParse(keepAlive.trim());
-      if (parsed != null) result['h_keep_alive_period'] = parsed;
+      if (parsed != null &&
+          parsed >= -_maxKeepAlivePeriod &&
+          parsed <= _maxKeepAlivePeriod) {
+        result['h_keep_alive_period'] = parsed;
+      }
     }
     // В sing-box-lx (`v2ray-xhttp`) max_concurrency и max_connections взаимоисключаемы.
     if (_hasPositiveXmuxRange(result['max_concurrency']) &&
@@ -215,13 +341,62 @@ class SingBoxTransportBuilder {
   }
 
   static String? _stringOrRange(Object? raw) {
-    if (raw is num) return raw.toInt().toString();
+    if (raw is num) {
+      if (!raw.isFinite || raw < 0 || raw > _maxRangeValue) return null;
+      if (raw != raw.toInt()) return null;
+      return _formatSingle(raw.toInt());
+    }
     if (raw is Map) {
       final from = raw['from'];
       final to = raw['to'];
-      if (from is num && to is num) return '${from.toInt()}-${to.toInt()}';
+      if (from is num && to is num) {
+        final pair = _normalizedPair(from, to);
+        return pair == null ? null : '${pair.$1}-${pair.$2}';
+      }
+      return null;
     }
-    return ProtocolValueNormalizer.nonEmptyString(raw);
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final match = _rangeStringPattern.firstMatch(trimmed);
+    if (match != null) {
+      final start = int.tryParse(match.group(1)!);
+      final end = int.tryParse(match.group(2)!);
+      if (start == null || end == null) return null;
+      return _formatPair(start, end);
+    }
+    final single = int.tryParse(trimmed);
+    if (single == null) return null;
+    return _formatSingle(single);
+  }
+
+  static String? _formatSingle(int value) {
+    if (value < 0 || value > _maxRangeValue) return null;
+    return '$value';
+  }
+
+  static String? _formatPair(int start, int end) {
+    final pair = _normalizedIntPair(start, end);
+    return pair == null ? null : '${pair.$1}-${pair.$2}';
+  }
+
+  static (int, int)? _normalizedPair(num a, num b) {
+    if (!a.isFinite || !b.isFinite) return null;
+    if (a < 0 ||
+        b < 0 ||
+        a > _maxRangeValue ||
+        b > _maxRangeValue ||
+        a != a.toInt() ||
+        b != b.toInt()) {
+      return null;
+    }
+    return _normalizedIntPair(a.toInt(), b.toInt());
+  }
+
+  static (int, int)? _normalizedIntPair(int start, int end) {
+    if (start < 0 || end < 0) return null;
+    if (start > _maxRangeValue || end > _maxRangeValue) return null;
+    return start <= end ? (start, end) : (end, start);
   }
 
   static bool _isTrue(Object? raw) =>

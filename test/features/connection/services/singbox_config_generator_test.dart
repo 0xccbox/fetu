@@ -437,6 +437,99 @@ void main() {
       });
     });
 
+    test('XHTTP отбрасывает невалидные опциональные поля, не ломая конфиг', () {
+      const node = ServerNode(
+        id: 'xhttp-sanitize',
+        name: 'XHTTP Sanitize',
+        countryCode: 'DE',
+        address: '1.2.3.10',
+        protocol: ProtocolType.vless,
+        config: {
+          'port': 443,
+          'uuid': 'uuid-x',
+          'transport': 'xhttp',
+          'mode': 'packet-up',
+          'session_table': 'абвгд',
+          'session_length': '32',
+          'session_placement': 'body',
+          'seq_placement': 'header',
+          'seq_key': 'X-Seq',
+          'uplink_data_placement': 'header',
+          'uplink_http_method': 'get',
+          'uplink_chunk_size': '20-10',
+          'x_padding_bytes': '100-300',
+          'x_padding_placement': 'path',
+          'x_padding_method': 'rot13',
+          'sc_max_each_post_bytes': 'abc',
+          'sc_min_posts_interval_ms': '30',
+          'headers': {
+            'X-Test': '1',
+            'Bad Header': 'x',
+            'X-Newline': 'a\nb',
+          },
+          'xmux': {
+            'max_concurrency': {'from': 16, 'to': 32},
+            'max_connections': 'bad',
+            'h_max_request_times': [600, 900],
+            'h_keep_alive_period': '30',
+          },
+        },
+      );
+
+      final config = decode(SingBoxConfigGenerator.generate(node));
+      final proxy = (config['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      final transport = proxy['transport'] as Map<String, dynamic>;
+
+      expect(transport['type'], 'xhttp');
+      expect(transport['mode'], 'packet-up');
+      expect(transport.containsKey('session_table'), isFalse);
+      expect(transport.containsKey('session_length'), isFalse);
+      expect(transport.containsKey('session_placement'), isFalse);
+      expect(transport['seq_placement'], 'header');
+      expect(transport['seq_key'], 'X-Seq');
+      expect(transport['uplink_data_placement'], 'header');
+      expect(transport['uplink_http_method'], 'GET');
+      expect(transport['uplink_chunk_size'], '10-20');
+      expect(transport['x_padding_bytes'], '100-300');
+      expect(transport.containsKey('x_padding_placement'), isFalse);
+      expect(transport.containsKey('x_padding_method'), isFalse);
+      expect(transport.containsKey('sc_max_each_post_bytes'), isFalse);
+      expect(transport['sc_min_posts_interval_ms'], '30');
+      expect(transport['headers'], {'X-Test': '1'});
+      expect(transport['xmux'], {
+        'max_concurrency': '16-32',
+        'h_max_request_times': [600, 900],
+        'h_keep_alive_period': 30,
+      });
+
+      const streamNode = ServerNode(
+        id: 'xhttp-session',
+        name: 'XHTTP Session',
+        countryCode: 'DE',
+        address: '1.2.3.11',
+        protocol: ProtocolType.vless,
+        config: {
+          'port': 443,
+          'uuid': 'uuid-x',
+          'transport': 'xhttp',
+          'mode': 'stream-one',
+          'session_table': 'hex',
+          'session_length': '16',
+          'uplink_data_placement': 'header',
+        },
+      );
+      final streamConfig = decode(SingBoxConfigGenerator.generate(streamNode));
+      final streamProxy = (streamConfig['outbounds'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .first;
+      final streamTransport = streamProxy['transport'] as Map<String, dynamic>;
+      expect(streamTransport['session_table'], 'hex');
+      expect(streamTransport['session_length'], '16');
+      expect(streamTransport.containsKey('uplink_data_placement'), isFalse);
+    });
+
     test('wireguard и amneziaWg 2.0/3.x генерируют корректный endpoint', () {
       const wgNode = ServerNode(
         id: 'wg-1',
@@ -576,6 +669,80 @@ void main() {
         () => SingBoxConfigGenerator.generate(conflictingMasque),
         throwsA(isA<ConfigGenerationException>()),
       );
+    });
+
+    test('AWG-параметры lx.60: опасные размеры отклоняются, границы приняты',
+        () {
+      ServerNode awg(Map<String, dynamic> extra) => ServerNode(
+            id: 'awg-bounds',
+            name: 'AWG Bounds',
+            countryCode: 'DE',
+            address: '1.2.3.12',
+            protocol: ProtocolType.amneziaWg,
+            config: {
+              'port': 51820,
+              'private_key': 'priv',
+              'peer_public_key': 'pub',
+              ...extra,
+            },
+          );
+
+      for (final bad in <Map<String, dynamic>>[
+        {'jc': 65536},
+        {'jc': 129, 'jmax': 65535},
+        {'s1': 65380},
+        {'s2': 65436},
+        {'s3': 65536},
+        {'s4': 65500},
+        {'persistent_keepalive_interval': 65536},
+        {'persistent_keepalive_interval': '25-70000'},
+      ]) {
+        final node = awg(bad);
+        expect(
+          () => SingBoxConfigGenerator.generate(node),
+          throwsA(isA<ConfigGenerationException>()),
+          reason: 'должно отклоняться: $bad',
+        );
+        expect(SingBoxConfigGenerator.canGenerate(node), isFalse);
+      }
+
+      final valid = decode(
+        SingBoxConfigGenerator.generate(
+          awg({
+            'jc': 4,
+            'jmin': 40,
+            'jmax': 65535,
+            's1': 65379,
+            's2': 65435,
+            's3': 65535,
+            's4': 1660,
+            'persistent_keepalive_interval': 65535,
+          }),
+        ),
+      );
+      final endpoint = (valid['endpoints'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .single;
+      expect(endpoint['s1'], 65379);
+      expect(endpoint['s2'], 65435);
+      expect(endpoint['s3'], 65535);
+      expect(endpoint['s4'], 1660);
+      expect(
+        ((endpoint['peers'] as List<dynamic>)
+            .cast<Map<String, dynamic>>()
+            .single)['persistent_keepalive_interval'],
+        65535,
+      );
+
+      final ignoredJmax = decode(
+        SingBoxConfigGenerator.generate(
+          awg({'jc': 0, 'jmax': 70000}),
+        ),
+      );
+      final ignoredEndpoint = (ignoredJmax['endpoints'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .single;
+      expect(ignoredEndpoint['jmax'], 70000);
     });
 
     test('каскадный relay добавляет outbound relay и detour у proxy', () {
