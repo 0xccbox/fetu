@@ -1,6 +1,6 @@
 pkgbase = fetu-bin
 	pkgdesc = Fetu VPN client (prebuilt binary)
-	pkgver = 1.8.1
+	pkgver = 1.8.3
 	pkgrel = 1
 	url = https://github.com/0xccbox/fetu
 	install = fetu-bin.install
@@ -11,12 +11,12 @@ pkgbase = fetu-bin
 	depends = nftables
 	provides = fetu
 	conflicts = fetu
-	noextract = fetu-1.8.1-1-x86_64.pkg.tar.zst
+	noextract = fetu-1.8.3-1-x86_64.pkg.tar.zst
 	options = !strip
 	options = !debug
-	source = fetu-1.8.1-1-x86_64.pkg.tar.zst::https://github.com/0xccbox/fetu/releases/download/v1.8.1/fetu-1.8.1-1-x86_64.pkg.tar.zst
-	source = LICENSE::https://raw.githubusercontent.com/0xccbox/fetu/v1.8.1/LICENSE
-	sha256sums = 8f74e4522cae0424d1239d618b00803a70c275deaa497d7b84e96da0e63d4917
+	source = fetu-1.8.3-1-x86_64.pkg.tar.zst::https://github.com/0xccbox/fetu/releases/download/v1.8.3/fetu-1.8.3-1-x86_64.pkg.tar.zst
+	source = LICENSE::https://raw.githubusercontent.com/0xccbox/fetu/v1.8.3/LICENSE
+	sha256sums = e6bb05065c6fde19cf6a68853ff9cf6daa102bdd4d4aa1a06140b272affbe1c8
 	sha256sums = 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986
 
 pkgname = fetu-bin
