@@ -31,19 +31,19 @@ def parse_args() -> argparse.Namespace:
 
 def asset_names(tag: str, version: str) -> dict[str, str]:
     return {
-        "apk": f"Fetu-{tag}-android-arm64.apk",
-        "apk_tv": f"Fetu-{tag}-android-tv.apk",
-        "win_setup": f"Fetu-{tag}-windows-x64-setup.exe",
-        "win_zip": f"Fetu-{tag}-windows-x64.zip",
-        "linux_deb": f"Fetu-{tag}-linux-x64.deb",
-        "linux_rpm": f"Fetu-{tag}-linux-x64.rpm",
+        "apk": "Fetu-android-arm64.apk",
+        "apk_tv": "Fetu-android-tv.apk",
+        "win_setup": "Fetu-windows-x64-setup.exe",
+        "win_zip": "Fetu-windows-x64.zip",
+        "linux_deb": "Fetu-linux-x64.deb",
+        "linux_rpm": "Fetu-linux-x64.rpm",
         "linux_arch": f"fetu-{version}-1-x86_64.pkg.tar.zst",
         "linux_db": "fetu.db",
         "linux_db_tgz": "fetu.db.tar.gz",
         "linux_repo": "setup_fetu_repo.sh",
-        "linux_run": f"Fetu-{tag}-linux-x64.run",
-        "linux_tar": f"Fetu-{tag}-linux-x64.tar.gz",
-        "macos_zip": f"Fetu-{tag}-macos-arm64.zip",
+        "linux_run": "Fetu-linux-x64.run",
+        "linux_tar": "Fetu-linux-x64.tar.gz",
+        "macos_zip": "Fetu-macos-arm64.zip",
     }
 
 

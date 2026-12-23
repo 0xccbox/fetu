@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Publish platform assets under stable names so README links can use
-# /releases/latest/download/<name> without mentioning a version.
+# Rename platform installers to stable names before publishing.
+#
+# Build jobs name artifacts with the release tag (attestations and workflow
+# artifacts need that). In the GitHub Release exactly one installer per
+# platform stays, so README links can use /releases/latest/download/<name>
+# without a version and the Assets list has no duplicate "versioned copy".
 set -euo pipefail
 
 assets_dir="${1:?usage: prepare_stable_aliases.sh <assets-dir> <tag>}"
@@ -27,6 +31,9 @@ for mapping in "${aliases[@]}"; do
     exit 1
   fi
 
-  cp -f -- "${assets_dir}/${source_name}" "${assets_dir}/${stable_name}"
-  echo "Prepared stable alias: ${stable_name}"
+  mv -f -- "${assets_dir}/${source_name}" "${assets_dir}/${stable_name}"
+  # The .sha256 sidecar must describe the final published file name.
+  (cd "$assets_dir" && sha256sum "$stable_name" > "${stable_name}.sha256")
+  rm -f -- "${assets_dir}/${source_name}.sha256"
+  echo "Normalized release asset: ${stable_name}"
 done

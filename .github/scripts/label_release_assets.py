@@ -48,18 +48,7 @@ def label_for(name: str, tag: str) -> str | None:
         return SERVICE[name]
     if name == f"fetu-{version}-1-x86_64.pkg.tar.zst":
         return "◆ Arch Linux · package"
-    copies = {
-        f"Fetu-{tag}-android-arm64.apk": "↪ Android APK · versioned copy",
-        f"Fetu-{tag}-android-tv.apk": "↪ Android TV APK · versioned copy",
-        f"Fetu-{tag}-windows-x64-setup.exe": "↪ Windows installer · versioned copy",
-        f"Fetu-{tag}-windows-x64.zip": "↪ Windows portable · versioned copy",
-        f"Fetu-{tag}-linux-x64.run": "↪ Linux universal installer · versioned copy",
-        f"Fetu-{tag}-linux-x64.deb": "↪ Linux .deb · versioned copy",
-        f"Fetu-{tag}-linux-x64.rpm": "↪ Linux .rpm · versioned copy",
-        f"Fetu-{tag}-linux-x64.tar.gz": "↪ Linux .tar.gz · versioned copy",
-        f"Fetu-{tag}-macos-arm64.zip": "↪ macOS ZIP · versioned copy",
-    }
-    return copies.get(name)
+    return None
 
 
 def request(url: str, token: str, method: str = "GET", payload: dict | None = None) -> dict:

@@ -42,11 +42,15 @@ void main() {
       expect(workflow, contains(r'Fetu-${RELEASE_TAG}-android-tv.apk'));
       expect(
         workflow,
-        contains(
-          '("android", "arm64+armeabi-v7a", '
-          'f"Fetu-{tag}-android-tv.apk")',
-        ),
+        contains('("android", "arm64+armeabi-v7a", "Fetu-android-tv.apk")'),
       );
+      // В релизе остаётся один APK на платформу: стабильное имя готовится до
+      // манифеста, контрольных сумм и заметок, без дублирующей versioned-копии.
+      expect(
+        workflow.indexOf('Prepare stable download aliases'),
+        lessThan(workflow.indexOf('Generate update manifest and checksums')),
+      );
+      expect(workflow, isNot(contains('versioned copy')));
       // AAB для Google Play остаётся только arm64-v8a.
       expect(workflow, contains('--target-platform android-arm64'));
       expect(workflow, contains('android-arm64.apk" "arm64-v8a"'));
@@ -57,6 +61,11 @@ void main() {
       expect(
         aliases,
         contains(r'"Fetu-${tag}-android-tv.apk:Fetu-android-tv.apk"'),
+      );
+      expect(aliases, contains(r'mv -f -- "${assets_dir}/${source_name}"'));
+      expect(
+        aliases,
+        contains(r'sha256sum "$stable_name" > "${stable_name}.sha256"'),
       );
 
       final verifier = _read('.github/scripts/verify_android_release.ps1');
