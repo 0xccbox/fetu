@@ -181,6 +181,9 @@ class ServiceVpnChannel implements VpnMethodChannel {
   Future<void> updateNotificationSession(String sessionJson) async {}
 
   @override
+  Future<void> setTrafficVerificationPending(bool pending) async {}
+
+  @override
   Future<bool> setKillSwitch(bool enabled) => _exclusive(() async {
         if (_readEndpoint() == null) {
           if (!enabled) _killSwitchEnabled = false;

@@ -14,10 +14,8 @@ import 'connection_metrics_ticker.dart';
 
 part 'connection_controller_retry.dart';
 
-/// Контроллер управления VPN-подключением для UI.
-///
-/// Оркестрирует работу VpnConnectionService и уведомляет UI об изменениях.
-/// Подписывается на обновления метрик и пробрасывает их в виджеты.
+/// Контроллер VPN для UI: оркестрирует [VpnConnectionService],
+/// уведомляет виджеты и пробрасывает метрики.
 class ConnectionController extends ChangeNotifier {
   final VpnConnectionService _service;
   final Future<bool> Function()? _handleLockedDisconnect;
@@ -144,6 +142,9 @@ class ConnectionController extends ChangeNotifier {
 
   /// Идёт подбор маршрута до вызова нативного `connect()`.
   bool get isPreparing => _preparing;
+
+  /// Идёт запуск подключения, включая ожидание очереди операций туннеля.
+  bool get isStartingConnection => _starting;
 
   /// Есть ли активная или переходная сессия на уровне сервиса.
   bool get hasActiveSession => _service.hasActiveSession;

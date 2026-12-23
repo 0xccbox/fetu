@@ -819,10 +819,19 @@ class AppLocalizationsUr extends AppLocalizations {
   String get connectionStagePreparing => 'کنکشن تیار ہو رہا ہے';
 
   @override
-  String get connectionStageSecuring => 'کنکشن محفوظ کیا جا رہا ہے';
+  String get connectionStageSecuring => 'کنیکٹ ہو رہا ہے…';
 
   @override
-  String get connectionStageHint => 'عام طور پر چند سیکنڈ لگتے ہیں';
+  String get connectionStageHint =>
+      'عام طور پر چند سیکنڈ۔ آپ فوراً دوسرا سرور منتخب کر سکتے ہیں۔';
+
+  @override
+  String get connectionStageDisconnectingHint =>
+      'براہ کرم انتظار کریں، کنکشن ختم ہو رہا ہے۔';
+
+  @override
+  String get connectionStageSwitchingHint =>
+      'نیا سرور جانچنے تک تحفظ برقرار رہتا ہے۔';
 
   @override
   String homeSwitchedTo(String name) {
@@ -1752,6 +1761,57 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get providersRefreshEmptyHint =>
       'ان سبسکرپشنز کے لیے کوئی اپ ڈیٹ لنک نہیں۔';
+
+  @override
+  String get serverHealthCheckAction => 'سرورز جانچیں';
+
+  @override
+  String get serverHealthCheckingShort => 'سرورز کی جانچ ہو رہی ہے…';
+
+  @override
+  String serverHealthChecking(int done, int total) {
+    return 'سرورز کی جانچ ہو رہی ہے… $total میں سے $done';
+  }
+
+  @override
+  String serverHealthReachable(int count) {
+    return 'جواب دے رہے ہیں: $count';
+  }
+
+  @override
+  String serverHealthUnreachable(int count) {
+    return 'جواب نہیں دے رہے: $count';
+  }
+
+  @override
+  String serverHealthUnsupported(int count) {
+    return 'جانچ نہیں ہو سکتے: $count';
+  }
+
+  @override
+  String get serverHealthNoticeTitle => 'سرورز کی جانچ';
+
+  @override
+  String serverHealthNoticeSummary(
+      int reachable, int total, int unreachable, int unsupported) {
+    return 'جواب دے رہے ہیں: $total میں سے $reachable۔ جواب نہیں دے رہے: $unreachable۔ جانچ نہیں ہو سکتے: $unsupported۔';
+  }
+
+  @override
+  String get serverHealthLegendHint =>
+      'سبز نقطہ یعنی سرور جواب دیتا ہے، سرخ نقطہ یعنی نہیں دیتا۔';
+
+  @override
+  String get serverHealthNodeReachable => 'سرور جواب دے رہا ہے';
+
+  @override
+  String get serverHealthNodeUnreachable => 'سرور جواب نہیں دے رہا';
+
+  @override
+  String get serverHealthNodeUnsupported => 'کنیکٹ کیے بغیر جانچ ممکن نہیں';
+
+  @override
+  String get serverHealthNodeChecking => 'سرور کی جانچ ہو رہی ہے';
 
   @override
   String get routingSectionPacks => 'تیار پیک';

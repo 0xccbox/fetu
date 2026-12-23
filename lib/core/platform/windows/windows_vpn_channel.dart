@@ -211,6 +211,9 @@ class WindowsVpnChannel implements VpnMethodChannel {
   Future<void> updateNotificationSession(String sessionJson) async {}
 
   @override
+  Future<void> setTrafficVerificationPending(bool pending) async {}
+
+  @override
   bool get supportsPostCrashKillSwitch => false;
 
   @override

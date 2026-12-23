@@ -12,6 +12,7 @@ import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
+import 'package:fetu/features/servers/controllers/server_health_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/services/last_server_memory.dart';
 import 'package:fetu/features/servers/services/network_probe_service.dart';
@@ -65,6 +66,9 @@ Future<void> registerServerServices() async {
   sl.registerSingleton<LastServerMemory>(lastServerMemory);
   sl.registerLazySingleton<PingService>(
     () => PingService(probeUrlsProvider: resolveActiveHealthCheckUrls),
+  );
+  sl.registerLazySingleton<ServerHealthController>(
+    () => ServerHealthController(pingService: sl<PingService>()),
   );
   sl.registerLazySingleton<SmartNodeScorer>(
     () => SmartNodeScorer(

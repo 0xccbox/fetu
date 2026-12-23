@@ -148,6 +148,18 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     notificationSessionCalls++;
   }
 
+  /// Последнее значение «трафик ещё проверяется» для системной шторки.
+  bool trafficVerificationPending = false;
+
+  /// Сколько раз сообщали Android о проверке трафика.
+  int trafficVerificationCalls = 0;
+
+  @override
+  Future<void> setTrafficVerificationPending(bool pending) async {
+    trafficVerificationPending = pending;
+    trafficVerificationCalls++;
+  }
+
   @override
   bool get supportsPostCrashKillSwitch => true;
 

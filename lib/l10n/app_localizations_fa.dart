@@ -815,10 +815,19 @@ class AppLocalizationsFa extends AppLocalizations {
   String get connectionStagePreparing => 'در حال آماده‌سازی اتصال';
 
   @override
-  String get connectionStageSecuring => 'در حال ایمن‌سازی اتصال';
+  String get connectionStageSecuring => 'در حال اتصال…';
 
   @override
-  String get connectionStageHint => 'معمولاً چند ثانیه طول می‌کشد';
+  String get connectionStageHint =>
+      'معمولاً چند ثانیه طول می‌کشد. می‌توانید فوراً سرور دیگری انتخاب کنید.';
+
+  @override
+  String get connectionStageDisconnectingHint =>
+      'لطفاً صبر کنید، در حال قطع اتصال است.';
+
+  @override
+  String get connectionStageSwitchingHint =>
+      'تا بررسی سرور جدید، محافظت قطع نمی‌شود.';
 
   @override
   String homeSwitchedTo(String name) {
@@ -1746,6 +1755,57 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get providersRefreshEmptyHint =>
       'برای این اشتراک‌ها لینک به‌روزرسانی وجود ندارد.';
+
+  @override
+  String get serverHealthCheckAction => 'بررسی سرورها';
+
+  @override
+  String get serverHealthCheckingShort => 'در حال بررسی سرورها…';
+
+  @override
+  String serverHealthChecking(int done, int total) {
+    return 'در حال بررسی سرورها… $done از $total';
+  }
+
+  @override
+  String serverHealthReachable(int count) {
+    return 'پاسخ می‌دهند: $count';
+  }
+
+  @override
+  String serverHealthUnreachable(int count) {
+    return 'پاسخ نمی‌دهند: $count';
+  }
+
+  @override
+  String serverHealthUnsupported(int count) {
+    return 'بررسی‌نشده: $count';
+  }
+
+  @override
+  String get serverHealthNoticeTitle => 'بررسی سرورها';
+
+  @override
+  String serverHealthNoticeSummary(
+      int reachable, int total, int unreachable, int unsupported) {
+    return 'پاسخ می‌دهند: $reachable از $total. پاسخ نمی‌دهند: $unreachable. بررسی‌نشده: $unsupported.';
+  }
+
+  @override
+  String get serverHealthLegendHint =>
+      'نقطهٔ سبز یعنی سرور پاسخ می‌دهد؛ نقطهٔ قرمز یعنی پاسخ نمی‌دهد.';
+
+  @override
+  String get serverHealthNodeReachable => 'سرور پاسخ می‌دهد';
+
+  @override
+  String get serverHealthNodeUnreachable => 'سرور پاسخ نمی‌دهد';
+
+  @override
+  String get serverHealthNodeUnsupported => 'بدون اتصال قابل بررسی نیست';
+
+  @override
+  String get serverHealthNodeChecking => 'در حال بررسی سرور';
 
   @override
   String get routingSectionPacks => 'بسته‌های آماده';

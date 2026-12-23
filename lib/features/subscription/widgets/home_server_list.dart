@@ -3,11 +3,13 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../connection/models/node_channel.dart';
+import '../../servers/models/server_health.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
 import 'home_server_list_header.dart';
 import 'server_entry.dart';
+import 'server_health_summary.dart';
 import 'server_list_skeleton.dart';
 import 'server_location.dart' show serverDisplayNamesIn;
 import 'server_selection_tile.dart' show ServerRowPosition;
@@ -78,6 +80,8 @@ class HomeServerList extends StatelessWidget {
     this.onChannelSelected,
     this.busyNodeId,
     this.showSectionDivider = false,
+    this.healthReport,
+    this.onCheckServers,
   });
 
   /// Подписка, из которой берутся узлы, или null до импорта.
@@ -171,6 +175,12 @@ class HomeServerList extends StatelessWidget {
   /// провайдеров, чтобы границы между сервисами были явными).
   final bool showSectionDivider;
 
+  /// Последняя проверка доступности серверов этого провайдера.
+  final ServerHealthReport? healthReport;
+
+  /// Запуск проверки доступности серверов (не обновление подписки).
+  final VoidCallback? onCheckServers;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -223,19 +233,26 @@ class HomeServerList extends StatelessWidget {
                     title: subscription?.name,
                     lastUpdatedAt: lastUpdatedAt,
                     inlineStatus: inlineStatus,
-                    highlightInlineStatus: inlineStatus != null && !loading,
+                    // Акцентом подсвечиваем только идущее обновление; итог
+                    // («Подписка обновлена») — спокойный вторичный текст.
+                    highlightInlineStatus: inlineStatus != null && loading,
                     enabled: !loading,
                     onManage: subscription != null && !expired && !restoreFailed
                         ? onManage
                         : null,
                     onRefresh: onRefresh,
                     onRemove: onRemove,
+                    onCheckServers: onCheckServers,
                   ),
                 // Название провайдера всегда сверху: сообщение и ссылки
                 // относятся именно к нему, а не к предыдущей секции.
                 if (providerInfo != null) ...[
                   const SizedBox(height: 8),
                   providerInfo!,
+                ],
+                if (healthReport != null && !bareEmpty) ...[
+                  const SizedBox(height: 8),
+                  ServerHealthSummary(report: healthReport!, nodes: nodes),
                 ],
                 if (bannerStatus != null) ...[
                   const SizedBox(height: 6),
@@ -395,6 +412,7 @@ class HomeServerList extends StatelessWidget {
                             ? null
                             : (channel) => chooseChannel(node, channel),
                         busy: busyNodeId == node.id,
+                        health: healthReport?.resultFor(node),
                         onTap: pick == null ? null : () => pick(node),
                       ),
                     );

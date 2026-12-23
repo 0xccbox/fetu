@@ -1605,14 +1605,26 @@ abstract class AppLocalizations {
   /// No description provided for @connectionStageSecuring.
   ///
   /// In ru, this message translates to:
-  /// **'Защищаем соединение'**
+  /// **'Подключаемся…'**
   String get connectionStageSecuring;
 
   /// No description provided for @connectionStageHint.
   ///
   /// In ru, this message translates to:
-  /// **'Обычно это занимает пару секунд'**
+  /// **'Обычно пара секунд. Другой сервер можно выбрать сразу.'**
   String get connectionStageHint;
+
+  /// No description provided for @connectionStageDisconnectingHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подождите, завершаем отключение.'**
+  String get connectionStageDisconnectingHint;
+
+  /// No description provided for @connectionStageSwitchingHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита не прерывается, пока новый сервер проверяется.'**
+  String get connectionStageSwitchingHint;
 
   /// No description provided for @homeSwitchedTo.
   ///
@@ -3179,6 +3191,85 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'У подписок нет ссылки для обновления.'**
   String get providersRefreshEmptyHint;
+
+  /// No description provided for @serverHealthCheckAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить серверы'**
+  String get serverHealthCheckAction;
+
+  /// No description provided for @serverHealthCheckingShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверяем серверы…'**
+  String get serverHealthCheckingShort;
+
+  /// No description provided for @serverHealthChecking.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверяем серверы… {done} из {total}'**
+  String serverHealthChecking(int done, int total);
+
+  /// No description provided for @serverHealthReachable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отвечают: {count}'**
+  String serverHealthReachable(int count);
+
+  /// No description provided for @serverHealthUnreachable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не отвечают: {count}'**
+  String serverHealthUnreachable(int count);
+
+  /// No description provided for @serverHealthUnsupported.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без проверки: {count}'**
+  String serverHealthUnsupported(int count);
+
+  /// No description provided for @serverHealthNoticeTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверка серверов'**
+  String get serverHealthNoticeTitle;
+
+  /// No description provided for @serverHealthNoticeSummary.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отвечают: {reachable} из {total}. Не отвечают: {unreachable}. Без проверки: {unsupported}.'**
+  String serverHealthNoticeSummary(
+      int reachable, int total, int unreachable, int unsupported);
+
+  /// No description provided for @serverHealthLegendHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Зелёная точка — сервер отвечает, красная — не отвечает.'**
+  String get serverHealthLegendHint;
+
+  /// No description provided for @serverHealthNodeReachable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер отвечает'**
+  String get serverHealthNodeReachable;
+
+  /// No description provided for @serverHealthNodeUnreachable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер не отвечает'**
+  String get serverHealthNodeUnreachable;
+
+  /// No description provided for @serverHealthNodeUnsupported.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер нельзя проверить без подключения'**
+  String get serverHealthNodeUnsupported;
+
+  /// No description provided for @serverHealthNodeChecking.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверяем сервер'**
+  String get serverHealthNodeChecking;
 
   /// No description provided for @routingSectionPacks.
   ///

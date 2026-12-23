@@ -17,6 +17,7 @@ class HomeServerListActionsRow extends StatelessWidget {
     required this.onRefresh,
     required this.onRemove,
     this.onManage,
+    this.onCheckServers,
   });
 
   /// Доступность кнопок обновления и удаления.
@@ -42,6 +43,9 @@ class HomeServerListActionsRow extends StatelessWidget {
 
   /// Коллбэк открытия экрана тарифа и кабинета провайдера.
   final VoidCallback? onManage;
+
+  /// Запуск проверки доступности серверов (не обновление подписки).
+  final VoidCallback? onCheckServers;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +108,7 @@ class HomeServerListActionsRow extends StatelessWidget {
           onManage: onManage,
           onRefresh: onRefresh,
           onRemove: onRemove,
+          onCheckServers: onCheckServers,
         ),
       ],
     );
@@ -111,7 +116,7 @@ class HomeServerListActionsRow extends StatelessWidget {
 }
 
 /// Действие подписки, скрытое в меню «Ещё».
-enum _SubscriptionAction { refresh, manage, remove }
+enum _SubscriptionAction { refresh, checkServers, manage, remove }
 
 /// Кнопка меню действий шапки серверов: обновление, кабинет и удаление — в «⋯».
 ///
@@ -125,12 +130,14 @@ class SubscriptionActionsCapsule extends StatelessWidget {
     this.onManage,
     this.onRefresh,
     this.onRemove,
+    this.onCheckServers,
   });
 
   final bool enabled;
   final VoidCallback? onManage;
   final VoidCallback? onRefresh;
   final VoidCallback? onRemove;
+  final VoidCallback? onCheckServers;
 
   @override
   Widget build(BuildContext context) {
@@ -138,6 +145,7 @@ class SubscriptionActionsCapsule extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final overflow = <_SubscriptionAction>[
       if (onRefresh != null) _SubscriptionAction.refresh,
+      if (onCheckServers != null) _SubscriptionAction.checkServers,
       if (onManage != null) _SubscriptionAction.manage,
       if (onRemove != null) _SubscriptionAction.remove,
     ];
@@ -151,6 +159,7 @@ class SubscriptionActionsCapsule extends StatelessWidget {
         position: PopupMenuPosition.under,
         onSelected: (action) => switch (action) {
           _SubscriptionAction.refresh => onRefresh?.call(),
+          _SubscriptionAction.checkServers => onCheckServers?.call(),
           _SubscriptionAction.manage => onManage?.call(),
           _SubscriptionAction.remove => onRemove?.call(),
         },
@@ -166,6 +175,8 @@ class SubscriptionActionsCapsule extends StatelessWidget {
                       Icon(
                         switch (action) {
                           _SubscriptionAction.refresh => Icons.refresh_rounded,
+                          _SubscriptionAction.checkServers =>
+                            Icons.fact_check_outlined,
                           _SubscriptionAction.manage =>
                             Icons.person_outline_rounded,
                           _SubscriptionAction.remove =>
@@ -182,6 +193,8 @@ class SubscriptionActionsCapsule extends StatelessWidget {
                           switch (action) {
                             _SubscriptionAction.refresh =>
                               l10n.subTooltipRefresh,
+                            _SubscriptionAction.checkServers =>
+                              l10n.serverHealthCheckAction,
                             _SubscriptionAction.manage =>
                               l10n.subTooltipCabinet,
                             _SubscriptionAction.remove => l10n.subActionRemove,

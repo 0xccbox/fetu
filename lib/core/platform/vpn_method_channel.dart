@@ -276,6 +276,23 @@ class VpnMethodChannel {
     }
   }
 
+  /// Сообщает Android, что туннель поднят, но трафик ещё проверяется.
+  ///
+  /// Системное уведомление, плитка и виджет не должны писать «VPN активен»,
+  /// пока Dart-проверка не подтвердила прохождение трафика. На платформах
+  /// без такого уведомления вызов ничего не делает.
+  Future<void> setTrafficVerificationPending(bool pending) async {
+    try {
+      await _channel.invokeMethod<void>('setTrafficVerificationPending', {
+        'pending': pending,
+      });
+    } on MissingPluginException {
+      // Платформа не поддерживает системную шторку — это нормально.
+    } on PlatformException {
+      // Вспомогательный слой индикации не должен ломать подключение.
+    }
+  }
+
   /// Поддерживает ли текущий канал аппаратное/ОС удержание Kill Switch
   /// после аварийной смерти ядра (Windows Direct без службы — `false`).
   bool get supportsPostCrashKillSwitch => true;

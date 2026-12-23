@@ -14,9 +14,10 @@ import '../../../design_system/components/app_notice.dart';
 import '../../../design_system/components/app_refresh_indicator.dart';
 import '../../../design_system/layout/app_breakpoints.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../failover/models/connection_fix_result.dart';
+import '../../servers/controllers/server_health_controller.dart';
 import '../../servers/controllers/server_list_controller.dart';
 import '../../settings/screens/settings_screen.dart';
+import '../../settings/services/ux_terminology_translator.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../../subscription/controllers/subscription_controller.dart';
 import '../../subscription/models/provider_refresh_summary.dart';
@@ -25,7 +26,9 @@ import '../controllers/connection_controller.dart';
 import '../controllers/home_selection_controller.dart';
 import '../controllers/node_protocol_preference_controller.dart';
 import '../controllers/quick_action_coordinator.dart';
+import '../widgets/connection_error_actions.dart';
 import '../widgets/connection_status_panel.dart';
+import '../widgets/connection_status_view.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_connection_header.dart';
 import '../widgets/home_protection_banner.dart';
@@ -162,6 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     // Состав провайдеров меняется редко — берём кэшированный список по
     // идентичности, а не слушаем все уведомления провайдеров целиком.
     final controllers =
@@ -192,17 +196,32 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final c in controllers) {
       _sectionKeys.putIfAbsent(c.storageKey, GlobalKey.new);
     }
-    final hasError = context.select(
-      (ConnectionController c) => c.errorCode != null,
+    final errorCode = ConnectionStatusView.watchEffectiveError(context);
+    final hasError = errorCode != null;
+    final hasFixCoordinator = context.select(
+      (ConnectionFixCoordinator? coordinator) => coordinator != null,
     );
-    // В ошибке с кнопкой «Починить» карточка выше обычной на строку действий.
-    final hasFix = context.select(
-          (ConnectionFixCoordinator? coordinator) => coordinator != null,
-        ) &&
-        context.select(
-          (ConnectionController c) =>
-              isFixableConnectionError(c.errorCode) && c.canStartConnectionFix,
-        );
+    final hasHealthCheck = context.select(
+      (ServerHealthController? controller) => controller != null,
+    );
+    final canRetry = context.select<ConnectionController, bool>(
+      (c) => c.canRetryLastConnection,
+    );
+    final canFix = context.select<ConnectionController, bool>(
+      (c) => c.canStartConnectionFix,
+    );
+    // Действия карточки ошибки считаются один раз: от них зависит высота
+    // закреплённой шапки (кнопки переносятся на следующую строку).
+    final errorOffer = ConnectionErrorOffer.of(
+      error: errorCode,
+      canRetry: canRetry,
+      canDismiss: true,
+      canFix: hasFixCoordinator && canFix,
+      canCheckServers: hasHealthCheck && hasServers,
+    );
+    final errorMessage = errorCode == null
+        ? null
+        : UxTerminologyTranslator.connectionErrorLabel(l10n, errorCode);
     final onAdd =
         primaryRestoreFailed ? null : () => addSubscriptionFlow(context);
 
@@ -267,7 +286,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   final header = HomeHeaderGeometry.of(
                     context,
                     showsError: hasError,
-                    showsFix: hasFix,
+                    showsFix: errorOffer.fix,
+                    errorOffer: errorOffer,
+                    errorMessage: errorMessage,
+                    width: constraints.maxWidth,
                   );
                   final textScale =
                       MediaQuery.textScalerOf(context).scale(16) / 16;

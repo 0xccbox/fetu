@@ -17,6 +17,7 @@ import 'package:fetu/features/connection/controllers/node_protocol_preference_co
 import 'package:fetu/features/connection/screens/home_screen.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
+import 'package:fetu/features/servers/controllers/server_health_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/settings/controllers/app_lock_controller.dart';
 import 'package:fetu/features/settings/controllers/app_update_controller.dart';
@@ -163,6 +164,11 @@ class _FetuAppState extends State<FetuApp> {
         ChangeNotifierProvider<ServerListController>.value(
           value: sl<ServerListController>(),
         ),
+        // Проверка доступности серверов по кнопке (без обновления подписки)
+        if (sl.isRegistered<ServerHealthController>())
+          ChangeNotifierProvider<ServerHealthController>.value(
+            value: sl<ServerHealthController>(),
+          ),
         // NetworkRoamingController для адаптации к Wi-Fi и сотовой связи
         if (sl.isRegistered<NetworkRoamingController>())
           ChangeNotifierProvider<NetworkRoamingController>.value(

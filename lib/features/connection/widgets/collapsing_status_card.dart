@@ -38,7 +38,7 @@ class CollapsingStatusCard extends StatelessWidget {
 
     final timeValue = ConnectionMetrics.formatDurationCompact(view.duration);
     final trafficText = ConnectionMetrics.formatTrafficMbGb(view.totalTraffic);
-    final statusText = l10n.homeStatusProtected;
+    final statusText = view.title(l10n);
 
     return Semantics(
       container: true,
@@ -164,7 +164,7 @@ class CollapsingStatusCard extends StatelessWidget {
                     child: Transform.scale(
                       scale: lerpDouble(1, 0.94, e)!,
                       child: _NotchBadge(
-                        tone: StatusTone.on,
+                        tone: view.tone,
                         label: statusText,
                       ),
                     ),

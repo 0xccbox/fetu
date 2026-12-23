@@ -18,6 +18,8 @@ import 'home_smart_selection.dart';
 import 'node_protocol_chooser.dart';
 import 'node_protocol_preference_controller.dart';
 
+part 'home_selection_queue.dart';
+
 /// Выбор пользователя на главном экране: узел, его провайдер и режим.
 typedef HomeSelection = ({
   Subscription source,
@@ -57,7 +59,11 @@ class HomeSelectionController extends ChangeNotifier {
           autoProtocolFor: (node, sub) =>
               servers.autoProtocolFor(node, subscription: sub),
           defaultNodeFor: servers.defaultNode,
-        );
+        ) {
+    _lastConnectionState = connection.state;
+    _connectionListener = _onConnectionChanged;
+    connection.addListener(_connectionListener);
+  }
 
   final HomeChannelResolver _resolver;
 
@@ -75,6 +81,9 @@ class HomeSelectionController extends ChangeNotifier {
 
   HomeSelection? _selection;
   SubscriptionNode? _switchingTarget;
+  _QueuedConnect? _queuedConnect;
+  late final VoidCallback _connectionListener;
+  vpn.ConnectionState? _lastConnectionState;
   String? _selectedProviderKey;
   int _revision = 0;
   bool _disposed = false;
@@ -178,12 +187,19 @@ class HomeSelectionController extends ChangeNotifier {
   ///
   /// Фоновое обновление подписки не блокирует выбор: до применения нового
   /// снимка в списке остаются прежние узлы, ими можно пользоваться.
+  /// Во время долгой попытки подключения выбор тоже доступен: последний
+  /// выбранный сервер заменит цель, как только попытка завершится.
   bool canSelect(Subscription source) {
     final owner = providers.ownerOf(source);
-    return owner != null &&
-        !source.isExpired &&
-        !connection.state.isTransitioning &&
-        connection.switchingNodeId == null;
+    if (owner == null || source.isExpired) return false;
+    switch (connection.state) {
+      case vpn.ConnectionState.disconnecting:
+        return false;
+      case vpn.ConnectionState.connecting || vpn.ConnectionState.connected:
+        return connection.switchingNodeId == null;
+      case vpn.ConnectionState.disconnected || vpn.ConnectionState.error:
+        return true;
+    }
   }
 
   /// Канал узла, закреплённый пользователем (null — автоматический).
@@ -364,55 +380,6 @@ class HomeSelectionController extends ChangeNotifier {
     }
   }
 
-  /// Подключает сервер одним тапом: закрепляет выбор и запускает туннель.
-  Future<void> connectTo(
-    SubscriptionNode node, {
-    bool smart = false,
-    ProtocolType? protocol,
-    String? relayHint,
-    String? smartReason,
-  }) async {
-    final source = sourceOf(node);
-    if (source == null || !canSelect(source)) {
-      connection.setPreparing(false);
-      return;
-    }
-    _pin(source, node, smart, protocol);
-    final revision = _revision;
-    // Запуск закрепляет выбор, даже если подключение завершится ошибкой.
-    unawaited(servers.rememberServer(node));
-    if (!connection.state.isActive) {
-      connection.setPreparing(true);
-    }
-    try {
-      // Подбор канала «Авто» — сетевой зонд; если за это время пользователь
-      // выбрал другой узел, подключение отменяется.
-      final candidates = await candidatesFor(node);
-      if (_disposed || _revision != revision || connection.state.isActive) {
-        return;
-      }
-      await connection.toggle(
-        resolveNode:
-            candidates.isNotEmpty ? () => candidates.first : node.toServerNode,
-        resolveCandidates: candidates.isNotEmpty
-            ? () => candidates
-            : node.toProtocolCandidates,
-        resolveRelays: () => HomeSmartSelection.relaysFor(
-          source,
-          node,
-          relayHint: relayHint,
-        ),
-        origin: node,
-        isSmart: smart,
-        smartReason: smartReason,
-      );
-    } finally {
-      if (!_disposed && _revision == revision) {
-        connection.setPreparing(false);
-      }
-    }
-  }
-
   void _pin(
     Subscription source,
     SubscriptionNode node,
@@ -437,22 +404,23 @@ class HomeSelectionController extends ChangeNotifier {
     bool smart = false,
     String? relayHint,
     String? smartReason,
+    List<ServerNode>? candidates,
   }) async {
     // Ревизия фиксируется до сетевого зонда «Авто»: если пользователь успел
     // выбрать другой узел, устаревшее переключение отменяется.
     final revision = _revision;
     try {
-      final candidates = await candidatesFor(node);
+      final resolvedCandidates = candidates ?? await candidatesFor(node);
       if (_disposed ||
           _revision != revision ||
           !identical(_selection?.node, node)) {
         return;
       }
-      if (candidates.isEmpty || !connection.state.isActive) return;
+      if (resolvedCandidates.isEmpty || !connection.state.isActive) return;
       final source = sourceOf(node);
       final switched = await connection.switchNode(
-        candidates.first,
-        fallbackNodes: candidates.skip(1).toList(growable: false),
+        resolvedCandidates.first,
+        fallbackNodes: resolvedCandidates.skip(1).toList(growable: false),
         relayCandidates: source == null
             ? const []
             : HomeSmartSelection.relaysFor(source, node, relayHint: relayHint),
@@ -477,6 +445,28 @@ class HomeSelectionController extends ChangeNotifier {
     }
   }
 
+  /// Закрепляет новый выбор и запускает live-переключение по готовым каналам.
+  void _switchSelection(
+    Subscription source,
+    SubscriptionNode node, {
+    required bool smart,
+    ProtocolType? protocol,
+    String? relayHint,
+    String? smartReason,
+    required List<ServerNode> candidates,
+  }) {
+    _pin(source, node, smart, protocol, switchingTarget: node);
+    unawaited(
+      _switchToNode(
+        node,
+        smart: smart,
+        relayHint: relayHint,
+        smartReason: smartReason,
+        candidates: candidates,
+      ),
+    );
+  }
+
   @override
   void notifyListeners() {
     if (!_disposed) super.notifyListeners();
@@ -485,6 +475,7 @@ class HomeSelectionController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    connection.removeListener(_connectionListener);
     super.dispose();
   }
 }

@@ -35,7 +35,7 @@ class FetuWidgetProvider : AppWidgetProvider() {
         }
 
         private fun build(context: Context): RemoteViews {
-            val status = FetuVpnService.currentStatus
+            val status = FetuVpnService.displayStatus
             val on = status == "connected"
             val connecting = status == "connecting" || QuickActions.isPendingConnect()
             val views = RemoteViews(context.packageName, R.layout.widget_vpn)

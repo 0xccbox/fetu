@@ -3,7 +3,9 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../servers/models/server_health.dart';
 import '../models/subscription_node.dart';
+import 'server_flag_tile.dart';
 import 'server_location.dart';
 
 /// Положение строки в списке: определяет, рисовать ли разделитель под ней.
@@ -60,6 +62,7 @@ class ServerSelectionTile extends StatefulWidget {
     this.displayName,
     this.trailing,
     this.trailingLabel,
+    this.health,
     this.position = ServerRowPosition.middle,
   });
 
@@ -72,7 +75,7 @@ class ServerSelectionTile extends StatefulWidget {
   /// Узел подключается прямо сейчас.
   final bool selected;
 
-  /// Подключает или отключает узел; null при переходном состоянии туннеля.
+  /// Подключает/отключает узел или выбирает следующий; null — недоступно.
   final VoidCallback? onTap;
 
   /// Дополнительная подпись после названия узла.
@@ -92,6 +95,9 @@ class ServerSelectionTile extends StatefulWidget {
 
   /// Тихая правая подпись канала у одноканального узла (внутри кликабельной строки).
   final String? trailingLabel;
+
+  /// Результат проверки доступности (точка в углу флага); null — не показывать.
+  final ServerHealthResult? health;
 
   /// Положение строки в списке.
   final ServerRowPosition position;
@@ -264,11 +270,12 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                                         ),
                                         child: Row(
                                           children: [
-                                            _FlagTile(
+                                            ServerFlagTile(
                                               country: widget.node.country,
                                               loading:
                                                   widget.busy || connecting,
                                               loadingColor: brand,
+                                              health: widget.health,
                                             ),
                                             const SizedBox(width: 12),
                                             Expanded(
@@ -427,53 +434,6 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
               const SizedBox(height: 1),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Плитка с флагом страны без цветной обводки;
-/// при подключении/переключении показывает компактный спиннер поверх флага,
-/// чтобы правая часть строки не прыгала.
-class _FlagTile extends StatelessWidget {
-  const _FlagTile({
-    required this.country,
-    this.loading = false,
-    this.loadingColor,
-  });
-
-  final String? country;
-  final bool loading;
-  final Color? loadingColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final flag = CountryFlag(country: country, size: 19);
-    return AnimatedContainer(
-      duration: AppMotion.resolve(context, AppMotion.medium),
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        color: scheme.onSurface.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: Center(
-        child: loading
-            ? Stack(
-                alignment: Alignment.center,
-                children: [
-                  Opacity(opacity: 0.22, child: flag),
-                  SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: loadingColor ?? scheme.primary,
-                    ),
-                  ),
-                ],
-              )
-            : flag,
       ),
     );
   }

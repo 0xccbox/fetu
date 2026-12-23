@@ -822,10 +822,19 @@ class AppLocalizationsKk extends AppLocalizations {
   String get connectionStagePreparing => 'Байланыс дайындалуда';
 
   @override
-  String get connectionStageSecuring => 'Байланыс қауіпсіздендірілуде';
+  String get connectionStageSecuring => 'Қосылуда…';
 
   @override
-  String get connectionStageHint => 'Бұл әдетте бірнеше секунд алады';
+  String get connectionStageHint =>
+      'Әдетте бірнеше секунд. Басқа серверді бірден таңдауға болады.';
+
+  @override
+  String get connectionStageDisconnectingHint =>
+      'Күте тұрыңыз, байланыс үзілуде.';
+
+  @override
+  String get connectionStageSwitchingHint =>
+      'Жаңа сервер тексерілгенше қорғаныс үзілмейді.';
 
   @override
   String homeSwitchedTo(String name) {
@@ -1757,6 +1766,57 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get providersRefreshEmptyHint =>
       'Бұл жазылымдар үшін жаңарту сілтемесі жоқ.';
+
+  @override
+  String get serverHealthCheckAction => 'Серверлерді тексеру';
+
+  @override
+  String get serverHealthCheckingShort => 'Серверлер тексерілуде…';
+
+  @override
+  String serverHealthChecking(int done, int total) {
+    return 'Серверлер тексерілуде… $total ішінен $done';
+  }
+
+  @override
+  String serverHealthReachable(int count) {
+    return 'Жауап береді: $count';
+  }
+
+  @override
+  String serverHealthUnreachable(int count) {
+    return 'Жауап бермейді: $count';
+  }
+
+  @override
+  String serverHealthUnsupported(int count) {
+    return 'Тексерілмейді: $count';
+  }
+
+  @override
+  String get serverHealthNoticeTitle => 'Серверлерді тексеру';
+
+  @override
+  String serverHealthNoticeSummary(
+      int reachable, int total, int unreachable, int unsupported) {
+    return 'Жауап береді: $total ішінен $reachable. Жауап бермейді: $unreachable. Тексерілмейді: $unsupported.';
+  }
+
+  @override
+  String get serverHealthLegendHint =>
+      'Жасыл нүкте — сервер жауап береді, қызыл нүкте — бермейді.';
+
+  @override
+  String get serverHealthNodeReachable => 'Сервер жауап береді';
+
+  @override
+  String get serverHealthNodeUnreachable => 'Сервер жауап бермейді';
+
+  @override
+  String get serverHealthNodeUnsupported => 'Қосылмай тексеру мүмкін емес';
+
+  @override
+  String get serverHealthNodeChecking => 'Сервер тексерілуде';
 
   @override
   String get routingSectionPacks => 'Дайын пакеттер';

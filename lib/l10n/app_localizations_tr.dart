@@ -819,10 +819,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get connectionStagePreparing => 'Bağlantı hazırlanıyor';
 
   @override
-  String get connectionStageSecuring => 'Bağlantı güvenceye alınıyor';
+  String get connectionStageSecuring => 'Bağlanıyor…';
 
   @override
-  String get connectionStageHint => 'Bu genellikle birkaç saniye sürer';
+  String get connectionStageHint =>
+      'Genellikle birkaç saniye sürer. Başka bir sunucuyu hemen seçebilirsiniz.';
+
+  @override
+  String get connectionStageDisconnectingHint =>
+      'Lütfen bekleyin, bağlantı kesiliyor.';
+
+  @override
+  String get connectionStageSwitchingHint =>
+      'Yeni sunucu denetlenirken koruma devam eder.';
 
   @override
   String homeSwitchedTo(String name) {
@@ -1755,6 +1764,57 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get providersRefreshEmptyHint =>
       'Bu abonelikler için güncelleme bağlantısı yok.';
+
+  @override
+  String get serverHealthCheckAction => 'Sunucuları denetle';
+
+  @override
+  String get serverHealthCheckingShort => 'Sunucular denetleniyor…';
+
+  @override
+  String serverHealthChecking(int done, int total) {
+    return 'Sunucular denetleniyor… $total sunucudan $done';
+  }
+
+  @override
+  String serverHealthReachable(int count) {
+    return 'Yanıt verenler: $count';
+  }
+
+  @override
+  String serverHealthUnreachable(int count) {
+    return 'Yanıt vermeyenler: $count';
+  }
+
+  @override
+  String serverHealthUnsupported(int count) {
+    return 'Denetlenemeyen: $count';
+  }
+
+  @override
+  String get serverHealthNoticeTitle => 'Sunucu denetimi';
+
+  @override
+  String serverHealthNoticeSummary(
+      int reachable, int total, int unreachable, int unsupported) {
+    return 'Yanıt veren: $total sunucudan $reachable. Yanıt vermeyen: $unreachable. Denetlenemeyen: $unsupported.';
+  }
+
+  @override
+  String get serverHealthLegendHint =>
+      'Yeşil nokta sunucunun yanıt verdiğini, kırmızı nokta vermediğini gösterir.';
+
+  @override
+  String get serverHealthNodeReachable => 'Sunucu yanıt veriyor';
+
+  @override
+  String get serverHealthNodeUnreachable => 'Sunucu yanıt vermiyor';
+
+  @override
+  String get serverHealthNodeUnsupported => 'Bağlanmadan denetlenemez';
+
+  @override
+  String get serverHealthNodeChecking => 'Sunucu denetleniyor';
 
   @override
   String get routingSectionPacks => 'Hazır paketler';

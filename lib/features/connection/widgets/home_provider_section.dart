@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:fetu/core/app/data_disclosure_dialog.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../servers/controllers/server_health_controller.dart';
 import '../../servers/controllers/server_list_controller.dart';
+import '../../servers/models/server_health.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../../subscription/controllers/subscription_controller.dart';
 import '../../subscription/models/subscription.dart';
@@ -20,6 +24,7 @@ import '../controllers/node_protocol_preference_controller.dart';
 import '../models/connection_state.dart' as vpn;
 import 'connect_hint_sliver.dart';
 import 'provider_links_bar.dart';
+import 'server_health_actions.dart';
 import 'smart_selection_button.dart';
 
 /// Секция одного провайдера на главном экране: его серверы, сообщение
@@ -60,6 +65,15 @@ class HomeProviderSection extends StatelessWidget {
     );
     final isMeasuring = context.select<ServerListController, bool>(
       (servers) => servers.isMeasuring,
+    );
+    final providerKey = snapshot.controller?.storageKey;
+    final healthReport =
+        context.select<ServerHealthController?, ServerHealthReport?>(
+      (controller) =>
+          providerKey == null ? null : controller?.reportFor(providerKey),
+    );
+    final hasHealthCheck = context.select<ServerHealthController?, bool>(
+      (controller) => controller != null,
     );
     // Подписка нужна, чтобы закреплённый канал сразу отражался в карточке.
     context.watch<NodeProtocolPreferenceController>();
@@ -184,7 +198,12 @@ class HomeProviderSection extends StatelessWidget {
               !smartOwnsSurface && current != null && identical(current, node)
                   ? selection.channelForRunning(node)
                   : null,
-          onChannelSelected: canChoose ? selection.chooseProtocol : null,
+          // Во время уже идущей попытки каналы зафиксированы: иначе выбор
+          // «применится» к следующему подключению, а не к текущему.
+          onChannelSelected:
+              canChoose && state != vpn.ConnectionState.connecting
+                  ? selection.chooseProtocol
+                  : null,
           busyNodeId: (isSmartActive || manualSwitchNode != null)
               ? null
               : context.read<ConnectionController>().switchingNodeId,
@@ -230,6 +249,18 @@ class HomeProviderSection extends StatelessWidget {
                     ),
                   )
               : null,
+          onCheckServers: !expired &&
+                  hasHealthCheck &&
+                  subscription != null &&
+                  c.nodes.isNotEmpty
+              ? () => unawaited(
+                    checkServersAndShowResult(
+                      context,
+                      providerKey: c.storageKey,
+                    ),
+                  )
+              : null,
+          healthReport: healthReport,
         );
       },
     );

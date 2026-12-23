@@ -60,7 +60,7 @@ class FetuVpnService : VpnService() {
         context = this,
         metrics = { currentMetricsMap() },
         connectedAt = { connectedAtElapsedMs },
-        status = { currentStatus },
+        status = { displayStatus },
     )
     /** Последний успешно применённый конфиг (для отката при неудачном reload). */
     private var lastGoodConfig: String? = null
@@ -985,6 +985,32 @@ class FetuVpnService : VpnService() {
         val currentStatus: String
             get() = statusRef.get()
 
+        /**
+         * Трафик после поднятия TUN ещё проверяется Dart-слоем.
+         *
+         * Нативное ядро уже считает туннель connected, но показывать «VPN
+         * активен» в шторке/плитке/виджете рано: проверка может не пройти.
+         */
+        @Volatile
+        private var trafficVerificationPending = false
+
+        /** Статус для системных поверхностей: connected + проверка = connecting. */
+        val displayStatus: String
+            get() = if (trafficVerificationPending && statusRef.get() == "connected") {
+                "connecting"
+            } else {
+                statusRef.get()
+            }
+
+        /** Flutter сообщает, что трафик ещё проверяется (или проверка окончена). */
+        fun setTrafficVerificationPending(pending: Boolean) {
+            if (trafficVerificationPending == pending) return
+            trafficVerificationPending = pending
+            val instance = activeInstance ?: return
+            instance.notifications.refresh(force = true)
+            appContext?.let { QuickAccess.onStateChanged(it) }
+        }
+
         /** Подтверждённая блокировка при ошибке, которую может показать Flutter. */
         val isKillSwitchHolding: Boolean
             get() = currentStatus == "error" && activeInstance?.killSwitchHolding == true
@@ -1024,6 +1050,9 @@ class FetuVpnService : VpnService() {
 
         private fun updateStatus(status: String) {
             QuickActions.clearPendingConnect()
+            if (status == "disconnected" || status == "error") {
+                trafficVerificationPending = false
+            }
             statusRef.set(status)
             if (status == "disconnected") activeNodeName = ""
             onStatusChanged?.invoke(status)

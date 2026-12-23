@@ -65,7 +65,7 @@ class ConnectionStatusView {
       final active = c.state.isActive;
       return ConnectionStatusView(
         state: c.state,
-        error: _withRestriction(c.errorCode, restricted),
+        error: withRestriction(c.errorCode, restricted),
         switching: c.switchingNodeId != null,
         preparing: c.isPreparing,
         duration: active ? metrics.connectionDuration : 0,
@@ -78,9 +78,27 @@ class ConnectionStatusView {
     });
   }
 
+  /// Подписывается только на код ошибки — без метрик скорости и таймера.
+  ///
+  /// Нужно шапке главного экрана: она выбирает высоту под карточку ошибки,
+  /// но не должна перестраиваться каждую секунду на активном туннеле.
+  static ConnectionError? watchEffectiveError(BuildContext context) {
+    final restricted = context.select(
+      (NetworkRestrictionCoordinator? r) => r?.isWhitelist ?? false,
+    );
+    final code = context.select(
+      (ConnectionController c) =>
+          c.errorCode ??
+          (c.state == vpn.ConnectionState.error
+              ? ConnectionError.connectFailed
+              : null),
+    );
+    return withRestriction(code, restricted);
+  }
+
   /// «Не удалось подключиться» при ограничении оператора — отдельное, понятное
   /// сообщение: причина не в Fetu, и человеку важно это знать.
-  static ConnectionError? _withRestriction(
+  static ConnectionError? withRestriction(
     ConnectionError? code,
     bool restricted,
   ) =>
@@ -127,13 +145,19 @@ class ConnectionStatusView {
   /// Туннель работает (включая момент переключения сервера).
   bool get active => state.isActive;
 
+  /// Туннель сейчас отключается.
+  bool get disconnecting => state == vpn.ConnectionState.disconnecting;
+
   /// Можно ли отключить туннель прямо сейчас.
   bool get canDisconnect => state.isActive && !switching;
 
   /// Тон индикатора.
   StatusTone get tone {
+    // На активном туннеле идёт live-переключение через reloadConfig:
+    // защита ещё держится, но подпись уже не «Защищено», а «Переключаем».
+    if (switching) return StatusTone.progress;
     if (state.isActive) return StatusTone.on;
-    if (state.isTransitioning || switching || preparing) {
+    if (state.isTransitioning || preparing) {
       return StatusTone.progress;
     }
     if (state == vpn.ConnectionState.error) return StatusTone.error;
@@ -143,7 +167,9 @@ class ConnectionStatusView {
   /// Крупная строка статуса: спокойные этапы подключения вместо рывка
   /// «Не защищено» → «Защищено».
   String title(AppLocalizations l10n) {
-    if (state.isActive) return l10n.homeStatusProtected;
+    if (state.isActive) {
+      return switching ? l10n.homeStatusSwitching : l10n.homeStatusProtected;
+    }
     if (switching) return l10n.homeStatusSwitching;
     if (preparing && !state.isTransitioning) {
       return l10n.connectionStagePreparing;

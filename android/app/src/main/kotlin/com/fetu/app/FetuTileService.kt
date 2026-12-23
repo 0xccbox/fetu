@@ -91,7 +91,7 @@ class FetuTileService : TileService() {
 
     private fun refreshTile() {
         val tile = qsTile ?: return
-        val status = FetuVpnService.currentStatus
+        val status = FetuVpnService.displayStatus
         val on = status == "connected"
         val connecting = status == "connecting" || QuickActions.isPendingConnect()
         if (!listening) return

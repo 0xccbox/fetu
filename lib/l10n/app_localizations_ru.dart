@@ -815,10 +815,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connectionStagePreparing => 'Готовим подключение';
 
   @override
-  String get connectionStageSecuring => 'Защищаем соединение';
+  String get connectionStageSecuring => 'Подключаемся…';
 
   @override
-  String get connectionStageHint => 'Обычно это занимает пару секунд';
+  String get connectionStageHint =>
+      'Обычно пара секунд. Другой сервер можно выбрать сразу.';
+
+  @override
+  String get connectionStageDisconnectingHint =>
+      'Подождите, завершаем отключение.';
+
+  @override
+  String get connectionStageSwitchingHint =>
+      'Защита не прерывается, пока новый сервер проверяется.';
 
   @override
   String homeSwitchedTo(String name) {
@@ -1754,6 +1763,58 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get providersRefreshEmptyHint =>
       'У подписок нет ссылки для обновления.';
+
+  @override
+  String get serverHealthCheckAction => 'Проверить серверы';
+
+  @override
+  String get serverHealthCheckingShort => 'Проверяем серверы…';
+
+  @override
+  String serverHealthChecking(int done, int total) {
+    return 'Проверяем серверы… $done из $total';
+  }
+
+  @override
+  String serverHealthReachable(int count) {
+    return 'Отвечают: $count';
+  }
+
+  @override
+  String serverHealthUnreachable(int count) {
+    return 'Не отвечают: $count';
+  }
+
+  @override
+  String serverHealthUnsupported(int count) {
+    return 'Без проверки: $count';
+  }
+
+  @override
+  String get serverHealthNoticeTitle => 'Проверка серверов';
+
+  @override
+  String serverHealthNoticeSummary(
+      int reachable, int total, int unreachable, int unsupported) {
+    return 'Отвечают: $reachable из $total. Не отвечают: $unreachable. Без проверки: $unsupported.';
+  }
+
+  @override
+  String get serverHealthLegendHint =>
+      'Зелёная точка — сервер отвечает, красная — не отвечает.';
+
+  @override
+  String get serverHealthNodeReachable => 'Сервер отвечает';
+
+  @override
+  String get serverHealthNodeUnreachable => 'Сервер не отвечает';
+
+  @override
+  String get serverHealthNodeUnsupported =>
+      'Сервер нельзя проверить без подключения';
+
+  @override
+  String get serverHealthNodeChecking => 'Проверяем сервер';
 
   @override
   String get routingSectionPacks => 'Готовые пакеты';

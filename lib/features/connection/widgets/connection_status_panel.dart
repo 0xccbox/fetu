@@ -6,12 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/di/modules/connection_fix_coordinator.dart';
-import '../../failover/models/connection_fix_result.dart';
+import '../../servers/controllers/server_health_controller.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../controllers/connection_controller.dart';
 import '../models/connection_metrics.dart';
+import 'connection_error_actions.dart';
 import 'connection_fix_sheet.dart';
 import 'connection_status_view.dart';
+import 'server_health_actions.dart';
 import 'status_dashboard_card.dart';
 
 export 'home_header_geometry.dart';
@@ -115,28 +117,41 @@ class ConnectionStatusPanel extends StatelessWidget {
     final hasFix = context.select(
       (ConnectionFixCoordinator? coordinator) => coordinator != null,
     );
+    final hasHealthCheck = context.select(
+      (ServerHealthController? controller) => controller != null,
+    );
+    final canRetry = context.select<ConnectionController, bool>(
+      (c) => c.canRetryLastConnection,
+    );
     final fixBusy = context.select(
       (ConnectionFixCoordinator? coordinator) =>
           coordinator?.isRunning ?? false,
     );
-    final canFix = hasFix &&
-        isFixableConnectionError(view.effectiveError) &&
-        connection.canStartConnectionFix;
+    final offer = ConnectionErrorOffer.of(
+      error: view.effectiveError,
+      canRetry: canRetry,
+      canDismiss: true,
+      canFix: hasFix && connection.canStartConnectionFix,
+      canCheckServers: hasHealthCheck && !needsSubscription,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
       child: StatusDashboardCard(
         view: view,
         needsSubscription: needsSubscription,
-        onRetry: connection.canRetryLastConnection
+        onRetry: offer.retry
             ? () => unawaited(connection.retryLastConnection())
             : null,
-        onDismissError: connection.clearError,
-        onFix: canFix
+        onDismissError: offer.dismiss ? connection.clearError : null,
+        onFix: offer.fix
             ? () {
                 final coordinator = context.read<ConnectionFixCoordinator?>();
                 if (coordinator == null) return;
                 unawaited(showConnectionFixSheet(context, coordinator));
               }
+            : null,
+        onCheckServers: offer.checkServers
+            ? () => unawaited(checkServersAndShowResult(context))
             : null,
         fixBusy: fixBusy,
       ),

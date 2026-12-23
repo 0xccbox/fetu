@@ -805,10 +805,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get connectionStagePreparing => 'جارٍ تحضير الاتصال';
 
   @override
-  String get connectionStageSecuring => 'جارٍ تأمين الاتصال';
+  String get connectionStageSecuring => 'جارٍ الاتصال…';
 
   @override
-  String get connectionStageHint => 'يستغرق عادةً بضع ثوانٍ';
+  String get connectionStageHint =>
+      'يستغرق عادةً بضع ثوانٍ. يمكنك اختيار خادم آخر فورًا.';
+
+  @override
+  String get connectionStageDisconnectingHint =>
+      'يرجى الانتظار، جارٍ قطع الاتصال.';
+
+  @override
+  String get connectionStageSwitchingHint =>
+      'تبقى الحماية مفعّلة أثناء فحص الخادم الجديد.';
 
   @override
   String homeSwitchedTo(String name) {
@@ -1734,6 +1743,57 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get providersRefreshEmptyHint =>
       'لا توجد روابط تحديث لهذه الاشتراكات.';
+
+  @override
+  String get serverHealthCheckAction => 'فحص الخوادم';
+
+  @override
+  String get serverHealthCheckingShort => 'جارٍ فحص الخوادم…';
+
+  @override
+  String serverHealthChecking(int done, int total) {
+    return 'جارٍ فحص الخوادم… $done من $total';
+  }
+
+  @override
+  String serverHealthReachable(int count) {
+    return 'تستجيب: $count';
+  }
+
+  @override
+  String serverHealthUnreachable(int count) {
+    return 'لا تستجيب: $count';
+  }
+
+  @override
+  String serverHealthUnsupported(int count) {
+    return 'غير مفحوصة: $count';
+  }
+
+  @override
+  String get serverHealthNoticeTitle => 'فحص الخوادم';
+
+  @override
+  String serverHealthNoticeSummary(
+      int reachable, int total, int unreachable, int unsupported) {
+    return 'تستجيب: $reachable من $total. لا تستجيب: $unreachable. غير مفحوصة: $unsupported.';
+  }
+
+  @override
+  String get serverHealthLegendHint =>
+      'النقطة الخضراء تعني أن الخادم يستجيب، والحمراء تعني أنه لا يستجيب.';
+
+  @override
+  String get serverHealthNodeReachable => 'الخادم يستجيب';
+
+  @override
+  String get serverHealthNodeUnreachable => 'الخادم لا يستجيب';
+
+  @override
+  String get serverHealthNodeUnsupported => 'لا يمكن فحصه دون الاتصال';
+
+  @override
+  String get serverHealthNodeChecking => 'جارٍ فحص الخادم';
 
   @override
   String get routingSectionPacks => 'حزم جاهزة';

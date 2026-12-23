@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../connection/models/node_channel.dart';
+import '../../servers/models/server_health.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../models/subscription_node.dart';
 import 'node_protocol_menu.dart';
@@ -28,6 +29,7 @@ class ServerEntry extends StatelessWidget {
     this.onChannelSelected,
     this.busy = false,
     this.displayName,
+    this.health,
     this.position = ServerRowPosition.middle,
   });
 
@@ -68,6 +70,9 @@ class ServerEntry extends StatelessWidget {
   /// Готовое отображаемое имя (различение одноимённых узлов).
   final String? displayName;
 
+  /// Результат проверки доступности сервера; null — не показывать точку.
+  final ServerHealthResult? health;
+
   /// Положение строки в группе серверов.
   final ServerRowPosition position;
 
@@ -87,6 +92,7 @@ class ServerEntry extends StatelessWidget {
       displayName: displayName,
       trailing: _menuIfVisible(context),
       trailingLabel: singleLabel,
+      health: health,
       position: position,
     );
   }

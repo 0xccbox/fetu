@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'connection_error_actions.dart';
+import 'connection_error_body.dart';
+
 /// Размеры закреплённой шапки главного экрана с учётом масштаба текста.
 class HomeHeaderGeometry {
   HomeHeaderGeometry._({
@@ -17,6 +20,9 @@ class HomeHeaderGeometry {
     BuildContext context, {
     required bool showsError,
     bool showsFix = false,
+    ConnectionErrorOffer? errorOffer,
+    String? errorMessage,
+    double? width,
   }) {
     final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
       1.0,
@@ -29,10 +35,24 @@ class HomeHeaderGeometry {
       compactActive,
       showsError ? 20.0 + 48.0 * scale : 0.0,
     );
-    // Единая высота в любом состоянии (Off/Connecting/On), чтобы список не прыгал.
-    // С кнопкой «Починить» в карточке ошибки нужна строка под текстом.
-    final fixRow = showsError && showsFix ? 52.0 * scale : 0.0;
-    final budget = 10.0 + (82.0 + 26.0 * scale) + 6.0 + fixRow;
+    // Обычные состояния — фиксированная высота, чтобы список не прыгал.
+    // Ошибка измеряется по фактическому тексту и кнопкам: они переносятся на
+    // следующую строку, а не обрезаются.
+    final double budget;
+    if (showsError && errorOffer != null && errorMessage != null) {
+      final screenWidth = width ?? MediaQuery.sizeOf(context).width;
+      final cardWidth = math.max(0.0, screenWidth - 32);
+      final bodyHeight = ConnectionErrorBody.estimateHeight(
+        context,
+        message: errorMessage,
+        offer: errorOffer,
+        cardWidth: cardWidth,
+      );
+      budget = 34.0 + math.max(72.0, bodyHeight) + 2.0;
+    } else {
+      final fixRow = showsError && showsFix ? 52.0 * scale : 0.0;
+      budget = 10.0 + (82.0 + 26.0 * scale) + 6.0 + fixRow;
+    }
     final expanded = math.max(compact + 1.0, budget);
     return HomeHeaderGeometry._(
       expanded: expanded,

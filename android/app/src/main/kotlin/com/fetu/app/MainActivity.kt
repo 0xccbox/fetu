@@ -430,6 +430,16 @@ open class MainActivity : FlutterActivity() {
                     }
                 }
 
+                // Flutter сам проверяет трафик после поднятия TUN. Пока проверка
+                // идёт, системные поверхности показывают «Подключение…», а не
+                // «VPN активен»: иначе шторка обещает защиту раньше приложения.
+                "setTrafficVerificationPending" -> {
+                    val pending =
+                        (call.arguments as? Map<*, *>)?.get("pending") as? Boolean ?: false
+                    FetuVpnService.setTrafficVerificationPending(pending)
+                    result.success(null)
+                }
+
                 // Фоновая живучесть (Xiaomi/Huawei/Samsung и энергосбережение).
                 "requestIgnoreBatteryOptimizations" -> {
                     promptQueue.requestBatteryOptimization(

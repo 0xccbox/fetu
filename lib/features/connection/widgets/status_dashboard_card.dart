@@ -7,10 +7,10 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../models/connection_error.dart';
 import '../models/connection_metrics.dart';
+import 'connection_error_actions.dart';
+import 'connection_error_body.dart';
 import 'connection_status_view.dart';
-import 'fix_connection_button.dart';
 import 'home_header_geometry.dart';
 
 part 'collapsing_status_card.dart';
@@ -33,6 +33,7 @@ class StatusDashboardCard extends StatefulWidget {
     this.onRetry,
     this.onDismissError,
     this.onFix,
+    this.onCheckServers,
     this.fixBusy = false,
   });
 
@@ -50,6 +51,9 @@ class StatusDashboardCard extends StatefulWidget {
 
   /// Запуск пошаговой починки «Починить» (для сетевых ошибок).
   final VoidCallback? onFix;
+
+  /// Запуск проверки доступности серверов (для сетевых ошибок).
+  final VoidCallback? onCheckServers;
 
   /// Идёт ли починка: кнопка «Починить» показывает занятость.
   final bool fixBusy;
@@ -161,34 +165,31 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
 
     // Подсказка выключенного состояния; ошибка и этапы подключения — как есть.
     final promptAdd = widget.needsSubscription && tone == StatusTone.off;
-    final hintText = promptAdd
-        ? l10n.homeStatusEmptyHint
-        : tone == StatusTone.progress
-            ? l10n.connectionStageHint
-            : (view.subtitle(l10n) ?? l10n.homeStatusOffHint);
+    final String hintText;
+    if (promptAdd) {
+      hintText = l10n.homeStatusEmptyHint;
+    } else if (view.disconnecting) {
+      hintText = l10n.connectionStageDisconnectingHint;
+    } else if (view.switching) {
+      hintText = l10n.connectionStageSwitchingHint;
+    } else if (tone == StatusTone.progress) {
+      hintText = l10n.connectionStageHint;
+    } else {
+      hintText = view.subtitle(l10n) ?? l10n.homeStatusOffHint;
+    }
 
     final statusText = tone == StatusTone.off && promptAdd
         ? l10n.statusDisconnected
         : view.title(l10n);
 
     final error = view.effectiveError;
-    final retryable = error == ConnectionError.connectFailed ||
-        error == ConnectionError.operatorRestricted ||
-        error == ConnectionError.channelsExhausted ||
-        error == ConnectionError.killSwitchUnavailable;
-    final showRetry = retryable && widget.onRetry != null;
-    final showDismiss = error != null &&
-        error != ConnectionError.killSwitchActive &&
-        !showRetry &&
-        widget.onDismissError != null;
-    final showFix = error != null &&
-        error != ConnectionError.killSwitchActive &&
-        widget.onFix != null;
-    final VoidCallback? errorAction = showRetry
-        ? widget.onRetry
-        : (showDismiss ? widget.onDismissError : null);
-    final errorActionLabel =
-        showRetry ? l10n.homeRetry : l10n.homeConnectHintGotIt;
+    final offer = ConnectionErrorOffer.of(
+      error: error,
+      canRetry: widget.onRetry != null,
+      canDismiss: widget.onDismissError != null,
+      canFix: widget.onFix != null,
+      canCheckServers: widget.onCheckServers != null,
+    );
 
     final card = AnimatedContainer(
       duration: AppMotion.resolve(context, AppMotion.medium),
@@ -207,13 +208,11 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
         reverseDuration: AppMotion.resolve(context, AppMotion.fast),
         switchInCurve: AppMotion.emphasizedCurve,
         switchOutCurve: AppMotion.exitCurve,
-        layoutBuilder: (currentChild, previousChildren) => Stack(
-          alignment: Alignment.center,
-          children: <Widget>[
-            ...previousChildren,
-            if (currentChild != null) currentChild,
-          ],
-        ),
+        // Не держим прежний ребёнок в раскладке: высота шапки уже посчитана
+        // под текущее состояние, и старый высокий блок ошибки не должен
+        // распирать карточку во время смены (например, ошибка → подключение).
+        layoutBuilder: (currentChild, previousChildren) =>
+            currentChild ?? const SizedBox.shrink(),
         transitionBuilder: (child, animation) => FadeTransition(
           opacity: animation,
           child: ScaleTransition(
@@ -236,7 +235,8 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
               )
             : KeyedSubtree(
                 key: ValueKey<String>(
-                  'idle-${tone.name}-${errorAction != null}-$showFix',
+                  'idle-${tone.name}-${offer.actionCount}-'
+                  '${offer.fix}-${offer.checkServers}',
                 ),
                 child: _buildIdleBody(
                   context,
@@ -245,10 +245,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
                   tone: tone,
                   promptAdd: promptAdd,
                   hintText: hintText,
-                  errorAction: errorAction,
-                  errorActionLabel: errorActionLabel,
-                  fixAction: showFix ? widget.onFix : null,
-                  fixBusy: widget.fixBusy,
+                  offer: offer,
                 ),
               ),
       ),
@@ -379,119 +376,44 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
     required StatusTone tone,
     required bool promptAdd,
     required String hintText,
-    required VoidCallback? errorAction,
-    required String errorActionLabel,
-    VoidCallback? fixAction,
-    bool fixBusy = false,
+    required ConnectionErrorOffer offer,
   }) {
-    final icon = tone == StatusTone.error
-        ? Icons.error_outline_rounded
-        : promptAdd
-            ? Icons.dns_outlined
-            : tone == StatusTone.progress
-                ? Icons.lock_clock_outlined
-                : Icons.touch_app_outlined;
-    final iconColor =
-        tone == StatusTone.error ? scheme.error : scheme.onSurfaceVariant;
-    final textColor =
-        tone == StatusTone.error ? scheme.error : scheme.onSurfaceVariant;
+    if (tone == StatusTone.error) {
+      return ConnectionErrorBody(
+        message: hintText,
+        offer: offer,
+        onRetry: offer.retry ? widget.onRetry : null,
+        onDismiss: offer.dismiss ? widget.onDismissError : null,
+        onFix: offer.fix ? widget.onFix : null,
+        fixBusy: widget.fixBusy,
+        onCheckServers: offer.checkServers ? widget.onCheckServers : null,
+      );
+    }
+    final icon = promptAdd
+        ? Icons.dns_outlined
+        : tone == StatusTone.progress
+            ? Icons.lock_clock_outlined
+            : Icons.touch_app_outlined;
     final text = AppAnimatedText(
       hintText,
       maxLines: 2,
-      style: AppTypography.bodySmall.copyWith(color: textColor),
+      style: AppTypography.bodySmall.copyWith(color: scheme.onSurfaceVariant),
     );
     // Текст и значок уже озвучены общим описанием карточки; отдельные узлы
     // семантики нужны только интерактивным кнопкам.
-    final iconWidget =
-        ExcludeSemantics(child: Icon(icon, size: 15, color: iconColor));
-    final textWidget = ExcludeSemantics(child: text);
-
-    if (fixAction != null) {
-      return Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 10, 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                iconWidget,
-                const SizedBox(width: 8),
-                Expanded(child: textWidget),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 4,
-                children: [
-                  if (errorAction != null)
-                    AppPressScale(
-                      scale: 0.95,
-                      child: TextButton(
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          errorAction();
-                        },
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                        ),
-                        child: Text(errorActionLabel),
-                      ),
-                    ),
-                  FixConnectionButton(onPressed: fixAction, busy: fixBusy),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (errorAction == null) {
-      return ExcludeSemantics(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                iconWidget,
-                const SizedBox(width: 8),
-                Flexible(child: textWidget),
-              ],
-            ),
+    return ExcludeSemantics(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Flexible(child: text),
+            ],
           ),
         ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 10, 6),
-      child: Row(
-        children: [
-          iconWidget,
-          const SizedBox(width: 8),
-          Expanded(child: textWidget),
-          const SizedBox(width: 4),
-          AppPressScale(
-            scale: 0.95,
-            child: TextButton(
-              onPressed: () {
-                HapticFeedback.lightImpact();
-                errorAction();
-              },
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-              ),
-              child: Text(errorActionLabel),
-            ),
-          ),
-        ],
       ),
     );
   }

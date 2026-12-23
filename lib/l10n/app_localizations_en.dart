@@ -820,10 +820,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionStagePreparing => 'Preparing connection';
 
   @override
-  String get connectionStageSecuring => 'Securing connection';
+  String get connectionStageSecuring => 'Connecting…';
 
   @override
-  String get connectionStageHint => 'This usually takes a few seconds';
+  String get connectionStageHint =>
+      'Usually a few seconds. You can pick another server right away.';
+
+  @override
+  String get connectionStageDisconnectingHint =>
+      'Please wait, finishing disconnecting.';
+
+  @override
+  String get connectionStageSwitchingHint =>
+      'Protection stays on while the new server is checked.';
 
   @override
   String homeSwitchedTo(String name) {
@@ -1756,6 +1765,57 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get providersRefreshEmptyHint =>
       'No update links for these subscriptions.';
+
+  @override
+  String get serverHealthCheckAction => 'Check servers';
+
+  @override
+  String get serverHealthCheckingShort => 'Checking servers…';
+
+  @override
+  String serverHealthChecking(int done, int total) {
+    return 'Checking servers… $done of $total';
+  }
+
+  @override
+  String serverHealthReachable(int count) {
+    return 'Answering: $count';
+  }
+
+  @override
+  String serverHealthUnreachable(int count) {
+    return 'Not answering: $count';
+  }
+
+  @override
+  String serverHealthUnsupported(int count) {
+    return 'Not checked: $count';
+  }
+
+  @override
+  String get serverHealthNoticeTitle => 'Server check';
+
+  @override
+  String serverHealthNoticeSummary(
+      int reachable, int total, int unreachable, int unsupported) {
+    return 'Answering: $reachable of $total. Not answering: $unreachable. Not checked: $unsupported.';
+  }
+
+  @override
+  String get serverHealthLegendHint =>
+      'A green dot means the server answers; a red dot means it does not.';
+
+  @override
+  String get serverHealthNodeReachable => 'Server answers';
+
+  @override
+  String get serverHealthNodeUnreachable => 'Server does not answer';
+
+  @override
+  String get serverHealthNodeUnsupported => 'Cannot check without connecting';
+
+  @override
+  String get serverHealthNodeChecking => 'Checking server';
 
   @override
   String get routingSectionPacks => 'Ready-made packs';

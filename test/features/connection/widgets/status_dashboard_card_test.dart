@@ -5,7 +5,9 @@ import 'package:fetu/design_system/components/app_animated_text.dart';
 import 'package:fetu/features/connection/models/connection_error.dart';
 import 'package:fetu/features/connection/models/connection_metrics.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
+import 'package:fetu/features/connection/widgets/connection_error_actions.dart';
 import 'package:fetu/features/connection/widgets/connection_status_view.dart';
+import 'package:fetu/features/connection/widgets/home_header_geometry.dart';
 import 'package:fetu/features/connection/widgets/status_dashboard_card.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -338,6 +340,163 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Защищаем соединение'), findsOneWidget);
+    expect(find.text('Подключаемся…'), findsOneWidget);
   });
+
+  testWidgets('при live-переключении статус говорит «Переключаем сервер»',
+      (tester) async {
+    const view = ConnectionStatusView(
+      state: vpn.ConnectionState.connected,
+      error: null,
+      switching: true,
+      duration: 45,
+      download: 4096,
+      upload: 2048,
+      ping: null,
+    );
+
+    await tester.pumpWidget(_host(const StatusDashboardCard(view: view)));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Переключаем сервер'), findsOneWidget);
+    expect(find.text('Защищено'), findsNothing);
+    expect(view.tone, StatusTone.progress);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'ошибка с тремя действиями переносится и не переполняется на узком экране',
+      (tester) async {
+    await tester.pumpWidget(
+      _host(
+        StatusDashboardCard(
+          view: _view(
+            state: vpn.ConnectionState.error,
+            error: ConnectionError.operatorRestricted,
+          ),
+          onRetry: () {},
+          onDismissError: () {},
+          onFix: () {},
+          onCheckServers: () {},
+        ),
+        width: 320,
+        textScale: 2,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Повторить'), findsOneWidget);
+    expect(find.text('Починить'), findsOneWidget);
+    expect(find.text('Проверить серверы'), findsOneWidget);
+    expect(find.text('Понятно'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'высота шапки ошибки вмещает сообщение и кнопки при любом масштабе',
+      (tester) async {
+    for (final (width, scale) in [(390.0, 1.0), (320.0, 2.0), (280.0, 2.2)]) {
+      for (final error in [
+        ConnectionError.connectFailed,
+        ConnectionError.operatorRestricted,
+      ]) {
+        final view = _view(
+          state: vpn.ConnectionState.error,
+          error: error,
+        );
+        await tester.pumpWidget(
+          _GeometryHost(
+            width: width,
+            textScale: scale,
+            view: view,
+            error: error,
+            offer: ConnectionErrorOffer.of(
+              error: error,
+              canRetry: true,
+              canDismiss: true,
+              canFix: true,
+              canCheckServers: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'w=$width s=$scale error=$error',
+        );
+        expect(find.text('Повторить'), findsOneWidget);
+        expect(find.text('Проверить серверы'), findsOneWidget);
+      }
+    }
+  });
+}
+
+class _GeometryHost extends StatelessWidget {
+  const _GeometryHost({
+    required this.width,
+    required this.textScale,
+    required this.view,
+    required this.error,
+    required this.offer,
+  });
+
+  final double width;
+  final double textScale;
+  final ConnectionStatusView view;
+  final ConnectionError error;
+  final ConnectionErrorOffer offer;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      locale: const Locale('ru'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: Builder(
+          builder: (context) {
+            final themed = MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(textScale),
+              ),
+              child: Builder(
+                builder: (context) {
+                  final l10n = AppLocalizations.of(context)!;
+                  final message = switch (error) {
+                    ConnectionError.operatorRestricted =>
+                      l10n.connectionErrorOperatorRestricted,
+                    _ => l10n.connectionErrorConnectFailed,
+                  };
+                  final geo = HomeHeaderGeometry.of(
+                    context,
+                    showsError: true,
+                    errorOffer: offer,
+                    errorMessage: message,
+                    width: width,
+                  );
+                  return SizedBox(
+                    width: width,
+                    height: geo.expanded,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                      child: StatusDashboardCard(
+                        view: view,
+                        onRetry: offer.retry ? () {} : null,
+                        onDismissError: offer.dismiss ? () {} : null,
+                        onFix: offer.fix ? () {} : null,
+                        onCheckServers: offer.checkServers ? () {} : null,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            );
+            return themed;
+          },
+        ),
+      ),
+    );
+  }
 }

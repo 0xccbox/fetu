@@ -107,7 +107,9 @@ void main() {
     final node = GetIt.instance<SubscriptionController>().nodes.single;
     await connection.connectFromSelection(node.toServerNode);
     await tester.pumpAndSettle();
-    expect(calls, ['connect']);
+    // Сервис также сообщает Android, что трафик ещё проверяется; проверяем
+    // сам вызов подключения, не завязываясь на служебную индикацию.
+    expect(calls.where((method) => method == 'connect'), ['connect']);
     expect(
       find.text(
         'Эта сборка Fetu не умеет включать VPN. Установите Fetu из официального источника.',

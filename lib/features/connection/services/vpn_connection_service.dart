@@ -26,14 +26,12 @@ import 'tunnel_switch_coordinator.dart';
 /// Режим работы VPN-сервиса (`real` — Platform Channel и ядро туннеля, `mock` — UI-мок).
 enum VpnServiceMode { real, mock }
 
-/// Сервис управления VPN-подключением с очередью сериализации (AGENTS.md, #8):
-/// состояниями владеет [TunnelStatusCoordinator], сервис — узлами и операциями.
+/// Сервис VPN: очередь операций (AGENTS.md, #8), узлы и состояние туннеля.
 class VpnConnectionService {
   final VpnServiceMode mode;
   final VpnMethodChannel? _channel;
   final TunnelConfigComposer _config;
   final TunnelOperationQueue _operations = TunnelOperationQueue();
-
   late final TunnelNotificationBridge _notification;
   late final TunnelStatusCoordinator _status;
   ServerNode? _currentNode;
@@ -127,6 +125,7 @@ class VpnConnectionService {
     _nativeEvents = _platformBridge.attachNativeEvents(
       onInitialSync: (run) => _initialSyncFuture = run(),
     );
+    _notification.watchTrafficVerification(_status.stateStream);
   }
 
   /// Гарантирует завершение первичной синхронизации с нативным/системным ядром.
@@ -493,6 +492,7 @@ class VpnConnectionService {
 
   /// Освободить ресурсы.
   void dispose() {
+    _notification.dispose();
     _status.dispose();
     _nativeEvents?.dispose();
     _mock.dispose();
