@@ -10,6 +10,7 @@ import '../../servers/models/network_snapshot.dart';
 import '../../settings/controllers/settings_controller.dart';
 import '../../split_tunnel/controllers/split_tunnel_controller.dart';
 import '../../split_tunnel/models/routing_mode.dart';
+import '../../split_tunnel/services/isolation_policy_resolver.dart';
 import '../controllers/connection_controller.dart';
 import '../controllers/protection_route_controller.dart';
 import '../models/connection_state.dart' as vpn;
@@ -63,18 +64,33 @@ class _ProtectionRouteScreenState extends State<ProtectionRouteScreen> {
     final network = context.select<NetworkRoamingController?, NetworkSnapshot?>(
       (controller) => controller?.currentSnapshot,
     );
-    final killSwitch = context.select<SettingsController?, bool>(
-      (settings) => settings?.effectiveKillSwitchEnabled ?? false,
+    final settingsSnapshot = context
+        .select<SettingsController?, ({bool killSwitch, bool strictIsolation})>(
+      (settings) => (
+        killSwitch: settings?.effectiveKillSwitchEnabled ?? false,
+        strictIsolation: settings?.strictIsolationEnabled ?? false,
+      ),
     );
-    final routingMode = context.select<SplitTunnelController?, RoutingMode?>(
+    final savedRoutingMode =
+        context.select<SplitTunnelController?, RoutingMode?>(
       (controller) => controller?.mode,
     );
+    final effectiveRoutingMode = savedRoutingMode == null
+        ? RoutingMode.global
+        : IsolationPolicyResolver.effectiveMode(
+            savedRoutingMode,
+            strictIsolation: settingsSnapshot.strictIsolation,
+          );
+    final splitRouting = effectiveRoutingMode != RoutingMode.global;
     final latencyMs = context.select<ServerListController?, int?>(
       (servers) =>
           route.node == null ? null : servers?.latencyForNode(route.node!.id),
     );
     final exitController = context.watch<ProtectionRouteController?>();
-    final exitKey = route.exitKey;
+    // Проверять выход через обычный HTTP-клиент можно только когда весь
+    // трафик гарантированно идёт через VPN; в раздельном режиме запрос мог бы
+    // уйти напрямую и показать адрес интернет-провайдера как выходной IP.
+    final exitKey = splitRouting ? '' : route.exitKey;
     _scheduleExitCheck(exitKey);
     final exit = exitKey.isEmpty ? null : exitController?.exitFor(exitKey);
     final exitChecking =
@@ -86,10 +102,11 @@ class _ProtectionRouteScreenState extends State<ProtectionRouteScreen> {
 
     final model = ProtectionRouteTimelineModel(
       active: route.active,
+      splitRouting: splitRouting,
       network: network,
       protocolName: route.node?.protocol.displayName,
-      killSwitchOn: killSwitch,
-      routingMode: routingMode,
+      killSwitchOn: settingsSnapshot.killSwitch,
+      routingMode: savedRoutingMode == null ? null : effectiveRoutingMode,
       server: route.node,
       latencyMs: latencyMs,
       exit: exit,
@@ -123,7 +140,9 @@ class _ProtectionRouteScreenState extends State<ProtectionRouteScreen> {
                 const SizedBox(height: 16),
                 ProtectionRouteTimeline(model: model),
                 const SizedBox(height: 18),
-                const ProtectionRouteFacts(),
+                ProtectionRouteFacts(
+                  splitRouting: route.active && splitRouting,
+                ),
                 if (!route.active) ...[
                   const SizedBox(height: 18),
                   SizedBox(

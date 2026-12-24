@@ -4377,7 +4377,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get routeTunnelCaption =>
-      'مزوّد VPN يرى فقط تدفقًا مشفّرًا، وليس المواقع.';
+      'تُشفَّر البيانات حتى الخادم. يرى مزوّد VPN عنوان IP وحجم البيانات والوجهات التي تتصل بها؛ ويبقى محتوى HTTPS مشفّرًا.';
 
   @override
   String get routeChipDns => 'DNS داخل النفق';
@@ -4459,7 +4459,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get routePrivacyProviderBody =>
-      'تدفق مشفّر وحجم البيانات وعنوان شبكتك. المواقع والطلبات لا.';
+      'عنوان شبكتك وحجم البيانات والوجهات التي تتصل بها. يبقى محتوى HTTPS مشفّرًا.';
 
   @override
   String get routePrivacySitesTitle => 'المواقع والخدمات';
@@ -4470,4 +4470,23 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'اختيار خادم';
+
+  @override
+  String get routeExitCheckRequiresGlobal =>
+      'فحص عنوان IP للخروج متاح في وضع «كل شيء عبر VPN»: في التوجيه المنفصل يمر بعض البيانات مباشرة.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'المواقع التي تمر عبر VPN ترى هذا العنوان والبلد.';
+
+  @override
+  String get routeInternetProtectedValueSplit => 'بيانات VPN محمية';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'المواقع المستثناة ترى عنوان IP الحقيقي.';
+
+  @override
+  String get routePrivacySitesBodySplit =>
+      'لبيانات المرور عبر VPN — عنوان IP الخادم وبلده. الاتصالات المباشرة والمستثناة ترى عنوان IP الحقيقي.';
 }

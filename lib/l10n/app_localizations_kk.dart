@@ -4439,7 +4439,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get routeTunnelCaption =>
-      'VPN провайдері тек шифрланған ағынды көреді, сайттарды емес.';
+      'Трафик серверге дейін шифрланған. VPN провайдері IP, көлем мен қосылатын мекенжайларды көреді; HTTPS мазмұны шифрланған күйде қалады.';
 
   @override
   String get routeChipDns => 'Туннельдегі DNS';
@@ -4524,7 +4524,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get routePrivacyProviderBody =>
-      'Шифрланған ағын, трафик көлемі және желілік мекенжайыңыз. Сайттар мен сұраулар — жоқ.';
+      'Желілік мекенжайыңыз, трафик көлемі және қосылатын мекенжайлар. HTTPS мазмұны шифрлаумен қорғалған.';
 
   @override
   String get routePrivacySitesTitle => 'Сайттар мен қызметтер';
@@ -4535,4 +4535,23 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'Серверді таңдау';
+
+  @override
+  String get routeExitCheckRequiresGlobal =>
+      'IP тексеруі «Барлығы VPN арқылы» режимінде қолжетімді: бөлінген режимде трафиктің бір бөлігі тікелей жүреді.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'VPN арқылы жүретін сайттар осы мекенжай мен елді көреді.';
+
+  @override
+  String get routeInternetProtectedValueSplit => 'VPN трафигі қорғалған';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'Ерекшеліктегі сайттар нақты IP-іңізді көреді.';
+
+  @override
+  String get routePrivacySitesBodySplit =>
+      'VPN арқылы жүретін трафик үшін — сервердің IP және елі. Ерекшеліктер мен тікелей байланыс нақты IP-іңізді көреді.';
 }

@@ -4439,7 +4439,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get routeTunnelCaption =>
-      'VPN-провайдер видит только зашифрованный поток, а не сайты.';
+      'Трафик зашифрован до сервера. VPN-провайдер видит ваш IP, объём и адреса назначения, но не содержимое HTTPS.';
 
   @override
   String get routeChipDns => 'DNS в туннеле';
@@ -4524,7 +4524,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get routePrivacyProviderBody =>
-      'Зашифрованный поток, объём трафика и ваш сетевой адрес. Сайты и запросы — нет.';
+      'Ваш сетевой адрес, объём трафика и адреса, куда вы подключаетесь. Содержимое HTTPS-соединений защищено шифрованием.';
 
   @override
   String get routePrivacySitesTitle => 'Сайты и сервисы';
@@ -4535,4 +4535,23 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'Выбрать сервер';
+
+  @override
+  String get routeExitCheckRequiresGlobal =>
+      'Проверка IP доступна в режиме «Всё через VPN»: в раздельном режиме часть трафика идёт напрямую.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'Сайты, которые идут через VPN, видят этот адрес и страну.';
+
+  @override
+  String get routeInternetProtectedValueSplit => 'VPN-трафик защищён';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'Сайты из исключений видят ваш настоящий IP.';
+
+  @override
+  String get routePrivacySitesBodySplit =>
+      'Для трафика через VPN — IP и страну сервера. Исключения и прямое подключение видят ваш настоящий IP.';
 }

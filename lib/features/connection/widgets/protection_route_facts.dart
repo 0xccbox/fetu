@@ -2,9 +2,16 @@ import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+/// Два информационных блока «что видит провайдер» и «что видят сайты».
 class ProtectionRouteFacts extends StatelessWidget {
   /// Создаёт блок фактов.
-  const ProtectionRouteFacts({super.key});
+  const ProtectionRouteFacts({
+    super.key,
+    this.splitRouting = false,
+  });
+
+  /// Часть трафика идёт напрямую (нужно уточнить, кого защищает туннель).
+  final bool splitRouting;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +38,9 @@ class ProtectionRouteFacts extends StatelessWidget {
         _FactCard(
           icon: Icons.language_rounded,
           title: l10n.routePrivacySitesTitle,
-          body: l10n.routePrivacySitesBody,
+          body: splitRouting
+              ? l10n.routePrivacySitesBodySplit
+              : l10n.routePrivacySitesBody,
         ),
       ],
     );

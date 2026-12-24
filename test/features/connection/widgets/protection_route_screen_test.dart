@@ -9,10 +9,16 @@ import 'package:fetu/features/connection/screens/protection_route_screen.dart';
 import 'package:fetu/features/connection/services/exit_ip_probe.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/connection/widgets/home_app_bar.dart';
+import 'package:fetu/features/settings/controllers/settings_controller.dart';
+import 'package:fetu/features/settings/services/settings_service.dart';
+import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+
+import '../../../helpers/test_storage.dart';
 
 const _node = ServerNode(
   id: 'nl-1',
@@ -27,12 +33,18 @@ const _node = ServerNode(
 Widget _host({
   required ConnectionController connection,
   required ProtectionRouteController route,
+  SplitTunnelController? split,
+  SettingsController? settings,
   Widget home = const ProtectionRouteScreen(),
 }) =>
     MultiProvider(
       providers: [
         ChangeNotifierProvider<ConnectionController>.value(value: connection),
         ChangeNotifierProvider<ProtectionRouteController>.value(value: route),
+        if (split != null)
+          ChangeNotifierProvider<SplitTunnelController>.value(value: split),
+        if (settings != null)
+          ChangeNotifierProvider<SettingsController>.value(value: settings),
       ],
       child: MaterialApp(
         locale: const Locale('en'),
@@ -211,5 +223,97 @@ void main() {
     expect(find.text('Protection route'), findsOneWidget);
 
     await _finish(tester, service, connection, route);
+  });
+
+  testWidgets('раздельный режим не зондирует выход и уточняет обещания',
+      (tester) async {
+    _setView(tester);
+    var probes = 0;
+    final service = VpnConnectionService(mode: VpnServiceMode.mock);
+    final connection = ConnectionController(service);
+    final route = ProtectionRouteController(
+      exitProbe: ExitIpProbe(
+        traceFetcher: (_, __) async {
+          probes++;
+          return 'ip=203.0.113.42\nloc=NL\n';
+        },
+      ),
+    );
+    final split = (await tester.runAsync(() async {
+      final controller = SplitTunnelController(storage: TestStorage());
+      await controller.initialize();
+      await controller.setRoutingMode(RoutingMode.selective);
+      return controller;
+    }))!;
+
+    await tester.pumpWidget(
+      _host(connection: connection, route: route, split: split),
+    );
+    await tester.pumpAndSettle();
+    await _connect(tester, connection);
+
+    expect(probes, 0);
+    expect(find.text('Exit IP'), findsNothing);
+    expect(find.text('203.0.113.42'), findsNothing);
+    expect(find.text('Check exit'), findsNothing);
+    expect(find.text('VPN traffic is protected'), findsOneWidget);
+    expect(
+      find.text('Sites routed through the VPN see this address and country.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Exit IP check is available'), findsOneWidget);
+    expect(find.text('Route: Selected'), findsOneWidget);
+
+    await _finish(tester, service, connection, route);
+    split.dispose();
+  });
+
+  testWidgets('полная защита показывает фактический режим «Всё через VPN»',
+      (tester) async {
+    _setView(tester);
+    var probes = 0;
+    final service = VpnConnectionService(mode: VpnServiceMode.mock);
+    final connection = ConnectionController(service);
+    final route = ProtectionRouteController(
+      exitProbe: ExitIpProbe(
+        traceFetcher: (_, __) async {
+          probes++;
+          return 'ip=203.0.113.42\nloc=NL\n';
+        },
+      ),
+    );
+    final env = (await tester.runAsync(() async {
+      final storage = TestStorage();
+      final split = SplitTunnelController(storage: storage);
+      await split.initialize();
+      await split.setRoutingMode(RoutingMode.selective);
+      final settings = SettingsController(
+        service: SettingsService(storage: storage),
+      );
+      await settings.initialize();
+      await settings.setStrictIsolationEnabled(true);
+      return (split: split, settings: settings);
+    }))!;
+
+    await tester.pumpWidget(
+      _host(
+        connection: connection,
+        route: route,
+        split: env.split,
+        settings: env.settings,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _connect(tester, connection);
+
+    expect(probes, 1);
+    expect(find.text('Route: All'), findsOneWidget);
+    expect(find.text('Your IP is hidden'), findsOneWidget);
+    expect(find.text('203.0.113.42'), findsOneWidget);
+    expect(find.text('Check again'), findsOneWidget);
+
+    await _finish(tester, service, connection, route);
+    env.split.dispose();
+    env.settings.dispose();
   });
 }

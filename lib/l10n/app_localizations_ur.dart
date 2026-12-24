@@ -4422,7 +4422,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get routeTunnelCaption =>
-      'VPN فراہم کنندہ صرف مخفی سلسلہ دیکھتا ہے، سائٹس نہیں۔';
+      'ٹریفک سرور تک مخفی ہوتا ہے۔ VPN فراہم کنندہ آپ کا IP، ٹریفک کا حجم اور جن مقامات سے آپ جڑتے ہیں وہ دیکھتا ہے؛ HTTPS کا مواد مخفی رہتا ہے۔';
 
   @override
   String get routeChipDns => 'ٹنل میں DNS';
@@ -4506,7 +4506,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get routePrivacyProviderBody =>
-      'مخفی سلسلہ، ٹریفک حجم اور آپ کا نیٹ ورک پتہ۔ سائٹس اور درخواستیں نہیں۔';
+      'آپ کا نیٹ ورک پتہ، ٹریفک کا حجم اور جن مقامات سے آپ جڑتے ہیں۔ HTTPS کا مواد مخفی رہتا ہے۔';
 
   @override
   String get routePrivacySitesTitle => 'سائٹس اور سروسز';
@@ -4517,4 +4517,23 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'سرور منتخب کریں';
+
+  @override
+  String get routeExitCheckRequiresGlobal =>
+      'خروجی IP کا چیک صرف «سب کچھ VPN سے» موڈ میں دستیاب ہے: الگ راؤٹنگ میں کچھ ٹریفک براہِ راست جاتا ہے۔';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'جو سائٹس VPN سے گزرتی ہیں وہ یہ پتہ اور ملک دیکھتی ہیں۔';
+
+  @override
+  String get routeInternetProtectedValueSplit => 'VPN ٹریفک محفوظ ہے';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'مستثنیٰ سائٹس آپ کا اصل IP دیکھتی ہیں۔';
+
+  @override
+  String get routePrivacySitesBodySplit =>
+      'VPN سے گزرنے والے ٹریفک کے لیے — سرور کا IP اور ملک۔ براہِ راست اور مستثنیٰ کنکشن آپ کا اصل IP دیکھتے ہیں۔';
 }

@@ -7819,7 +7819,7 @@ abstract class AppLocalizations {
   /// No description provided for @routeTunnelCaption.
   ///
   /// In ru, this message translates to:
-  /// **'VPN-провайдер видит только зашифрованный поток, а не сайты.'**
+  /// **'Трафик зашифрован до сервера. VPN-провайдер видит ваш IP, объём и адреса назначения, но не содержимое HTTPS.'**
   String get routeTunnelCaption;
 
   /// No description provided for @routeChipDns.
@@ -7969,7 +7969,7 @@ abstract class AppLocalizations {
   /// No description provided for @routePrivacyProviderBody.
   ///
   /// In ru, this message translates to:
-  /// **'Зашифрованный поток, объём трафика и ваш сетевой адрес. Сайты и запросы — нет.'**
+  /// **'Ваш сетевой адрес, объём трафика и адреса, куда вы подключаетесь. Содержимое HTTPS-соединений защищено шифрованием.'**
   String get routePrivacyProviderBody;
 
   /// No description provided for @routePrivacySitesTitle.
@@ -7989,6 +7989,36 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Выбрать сервер'**
   String get routeSelectServerAction;
+
+  /// No description provided for @routeExitCheckRequiresGlobal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверка IP доступна в режиме «Всё через VPN»: в раздельном режиме часть трафика идёт напрямую.'**
+  String get routeExitCheckRequiresGlobal;
+
+  /// No description provided for @routeServerCaptionSplit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сайты, которые идут через VPN, видят этот адрес и страну.'**
+  String get routeServerCaptionSplit;
+
+  /// No description provided for @routeInternetProtectedValueSplit.
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN-трафик защищён'**
+  String get routeInternetProtectedValueSplit;
+
+  /// No description provided for @routeInternetProtectedCaptionSplit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сайты из исключений видят ваш настоящий IP.'**
+  String get routeInternetProtectedCaptionSplit;
+
+  /// No description provided for @routePrivacySitesBodySplit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для трафика через VPN — IP и страну сервера. Исключения и прямое подключение видят ваш настоящий IP.'**
+  String get routePrivacySitesBodySplit;
 }
 
 class _AppLocalizationsDelegate

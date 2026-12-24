@@ -4432,7 +4432,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get routeTunnelCaption =>
-      'VPN sağlayıcınız yalnızca şifreli akışı görür, siteleri değil.';
+      'Trafik sunucuya kadar şifrelidir. VPN sağlayıcınız IP\'nizi, trafik hacmini ve bağlandığınız hedefleri görür; HTTPS içeriği şifreli kalır.';
 
   @override
   String get routeChipDns => 'Tüneldeki DNS';
@@ -4517,7 +4517,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get routePrivacyProviderBody =>
-      'Şifreli akış, trafik hacmi ve ağ adresiniz. Siteler ve istekler — hayır.';
+      'Ağ adresiniz, trafik hacmi ve bağlandığınız hedefler. HTTPS içeriği şifreli kalır.';
 
   @override
   String get routePrivacySitesTitle => 'Siteler ve servisler';
@@ -4528,4 +4528,23 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'Sunucu seç';
+
+  @override
+  String get routeExitCheckRequiresGlobal =>
+      'Çıkış IP kontrolü yalnızca “Her şey VPN üzerinden” modunda kullanılabilir: bölünmüş yönlendirmede bazı trafik doğrudan gider.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'VPN üzerinden giden siteler bu adresi ve ülkeyi görür.';
+
+  @override
+  String get routeInternetProtectedValueSplit => 'VPN trafiği korunuyor';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'VPN dışındaki siteler gerçek IP\'nizi görür.';
+
+  @override
+  String get routePrivacySitesBodySplit =>
+      'VPN üzerinden giden trafik için — sunucunun IP\'si ve ülkesi. Hariç tutulan ve doğrudan bağlantılar gerçek IP\'nizi görür.';
 }

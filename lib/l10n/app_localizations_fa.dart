@@ -4407,7 +4407,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get routeTunnelCaption =>
-      'ارائه‌دهنده VPN فقط جریان رمزنگاری‌شده را می‌بیند، نه سایت‌ها را.';
+      'ترافیک تا سرور رمزنگاری می‌شود. ارائه‌دهنده VPN نشانی IP، حجم ترافیک و مقصدهایی که به آن‌ها وصل می‌شوید را می‌بیند؛ محتوای HTTPS رمزنگاری‌شده می‌ماند.';
 
   @override
   String get routeChipDns => 'DNS در تونل';
@@ -4492,7 +4492,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get routePrivacyProviderBody =>
-      'جریان رمزنگاری‌شده، حجم ترافیک و نشانی شبکه شما. سایت‌ها و درخواست‌ها نه.';
+      'نشانی شبکه، حجم ترافیک و مقصدهایی که به آن‌ها وصل می‌شوید. محتوای HTTPS رمزنگاری‌شده می‌ماند.';
 
   @override
   String get routePrivacySitesTitle => 'سایت‌ها و سرویس‌ها';
@@ -4503,4 +4503,23 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'انتخاب سرور';
+
+  @override
+  String get routeExitCheckRequiresGlobal =>
+      'بررسی IP خروجی فقط در حالت «همه چیز از طریق VPN» در دسترس است: در مسیریابی جداگانه بخشی از ترافیک مستقیم می‌رود.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'سایت‌هایی که از VPN عبور می‌کنند این نشانی و کشور را می‌بینند.';
+
+  @override
+  String get routeInternetProtectedValueSplit => 'ترافیک VPN محافظت می‌شود';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'سایت‌های مستثنا نشانی واقعی شما را می‌بینند.';
+
+  @override
+  String get routePrivacySitesBodySplit =>
+      'برای ترافیک عبوری از VPN — IP و کشور سرور. اتصال‌های مستقیم و مستثنا نشانی واقعی شما را می‌بینند.';
 }

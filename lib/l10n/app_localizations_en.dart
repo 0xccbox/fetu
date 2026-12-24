@@ -4417,7 +4417,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeTunnelCaption =>
-      'Your VPN provider sees only an encrypted stream, not the sites you visit.';
+      'Traffic is encrypted to the server. The VPN provider sees your IP, traffic volume and the destinations you connect to; HTTPS content stays encrypted.';
 
   @override
   String get routeChipDns => 'DNS in tunnel';
@@ -4502,7 +4502,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routePrivacyProviderBody =>
-      'An encrypted stream, traffic volume and your network address. Not the sites or requests.';
+      'Your network address, traffic volume and the destinations you connect to. HTTPS content stays encrypted.';
 
   @override
   String get routePrivacySitesTitle => 'Sites and services';
@@ -4513,4 +4513,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'Choose a server';
+
+  @override
+  String get routeExitCheckRequiresGlobal =>
+      'Exit IP check is available in “Everything through VPN” mode: with split routing, some traffic goes direct.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'Sites routed through the VPN see this address and country.';
+
+  @override
+  String get routeInternetProtectedValueSplit => 'VPN traffic is protected';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'Sites excluded from the VPN see your real IP.';
+
+  @override
+  String get routePrivacySitesBodySplit =>
+      'For VPN-routed traffic — the server\'s IP and country. Excluded and direct connections see your real IP.';
 }

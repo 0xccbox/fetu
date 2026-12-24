@@ -233,6 +233,37 @@ class _ExitFooter extends StatelessWidget {
   }
 }
 
+class _RoutingNotice extends StatelessWidget {
+  const _RoutingNotice({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          Icons.info_outline_rounded,
+          size: 16,
+          color: palette.textSecondary,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            message,
+            style: AppTypography.caption.copyWith(
+              color: palette.textSecondary,
+              height: 1.3,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ChipData {
   const _ChipData({
     required this.icon,

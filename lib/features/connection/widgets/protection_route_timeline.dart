@@ -19,6 +19,7 @@ class ProtectionRouteTimelineModel {
   /// Создаёт снимок маршрута.
   const ProtectionRouteTimelineModel({
     required this.active,
+    required this.splitRouting,
     required this.network,
     required this.protocolName,
     required this.killSwitchOn,
@@ -34,6 +35,9 @@ class ProtectionRouteTimelineModel {
 
   /// Туннель работает.
   final bool active;
+
+  /// Часть трафика идёт напрямую (режим не «Всё через VPN»).
+  final bool splitRouting;
 
   /// Текущая физическая сеть устройства.
   final NetworkSnapshot? network;
@@ -112,27 +116,27 @@ class ProtectionRouteTimeline extends StatelessWidget {
           tone: active ? _RouteTone.active : _RouteTone.neutral,
           title: l10n.routeStepServer,
           value: current == null ? l10n.routeServerNone : _serverName(current),
-          caption:
-              active ? l10n.routeServerCaption : l10n.routeServerOffCaption,
+          caption: active
+              ? (model.splitRouting
+                  ? l10n.routeServerCaptionSplit
+                  : l10n.routeServerCaption)
+              : l10n.routeServerOffCaption,
           details: active && current != null ? _serverDetails(l10n) : const [],
-          footer: active && current != null && model.onCheckExit != null
-              ? _ExitFooter(
-                  checking: model.exitChecking,
-                  failed: model.exitFailed,
-                  checkedAt: model.exitCheckedAt,
-                  onCheck: model.onCheckExit!,
-                )
-              : null,
+          footer: _buildServerFooter(l10n, active, current),
         ),
         _TimelineStep(
           icon: Icons.language_rounded,
           tone: active ? _RouteTone.active : _RouteTone.warning,
           title: l10n.routeStepInternet,
           value: active
-              ? l10n.routeInternetProtectedValue
+              ? (model.splitRouting
+                  ? l10n.routeInternetProtectedValueSplit
+                  : l10n.routeInternetProtectedValue)
               : l10n.routeInternetExposedValue,
           caption: active
-              ? l10n.routeInternetProtectedCaption
+              ? (model.splitRouting
+                  ? l10n.routeInternetProtectedCaptionSplit
+                  : l10n.routeInternetProtectedCaption)
               : l10n.routeInternetExposedCaption,
           isLast: true,
         ),
@@ -171,6 +175,25 @@ class ProtectionRouteTimeline extends StatelessWidget {
     ];
   }
 
+  Widget? _buildServerFooter(
+    AppLocalizations l10n,
+    bool active,
+    ServerNode? current,
+  ) {
+    if (!active || current == null) return null;
+    if (model.splitRouting) {
+      return _RoutingNotice(message: l10n.routeExitCheckRequiresGlobal);
+    }
+    final check = model.onCheckExit;
+    if (check == null) return null;
+    return _ExitFooter(
+      checking: model.exitChecking,
+      failed: model.exitFailed,
+      checkedAt: model.exitCheckedAt,
+      onCheck: check,
+    );
+  }
+
   List<_DetailData> _serverDetails(AppLocalizations l10n) {
     final exit = model.exit;
     final server = model.server;
@@ -184,12 +207,13 @@ class ProtectionRouteTimeline extends StatelessWidget {
     final countryCode = exit?.countryCode ?? server?.countryCode;
     final latency = model.latencyMs;
     return [
-      _DetailData(
-        label: l10n.routeExitIpLabel,
-        value: exitValue,
-        mono: exit != null,
-        warning: model.exitFailed,
-      ),
+      if (!model.splitRouting)
+        _DetailData(
+          label: l10n.routeExitIpLabel,
+          value: exitValue,
+          mono: exit != null,
+          warning: model.exitFailed,
+        ),
       _DetailData(
         label: l10n.routeExitCountryLabel,
         value: _countryName(l10n, countryCode),
@@ -204,7 +228,6 @@ class ProtectionRouteTimeline extends StatelessWidget {
   }
 }
 
-/// Два информационных блока «что видит провайдер» и «что видят сайты».
 String _networkLabel(AppLocalizations l10n, NetworkSnapshot? snapshot) {
   if (snapshot == null) return l10n.routeNetworkUnknown;
   switch (snapshot.kind) {
