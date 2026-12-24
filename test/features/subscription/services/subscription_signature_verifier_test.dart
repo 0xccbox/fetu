@@ -389,6 +389,51 @@ void main() {
       );
     });
 
+    test('пустой update.signature_public_key не затирает закреплённый ключ',
+        () async {
+      for (final blank in ['', '   ']) {
+        final body = asJson({
+          ...minimalSubscription(),
+          'update': {
+            'url': 'https://api.test-vpn.com/sub/user123',
+            'signature_public_key': blank,
+          },
+        });
+        final loaded = await SubscriptionLoadPipeline.parse(
+          SubscriptionLoadPipeline.rawResult(
+            body,
+            signature: await keyA.sign(body),
+          ),
+          url: 'https://api.test-vpn.com/sub/user123',
+          trustedSignaturePublicKey: keyA.publicKeyBase64,
+        );
+        expect(
+          loaded.subscription.update?.signaturePublicKey,
+          keyA.publicKeyBase64,
+        );
+        expect(loaded.canPersistRaw, isTrue);
+      }
+
+      final padded = asJson({
+        ...minimalSubscription(),
+        'update': {
+          'url': 'https://api.test-vpn.com/sub/user123',
+          'signature_public_key': ' ${keyA.publicKeyBase64} ',
+        },
+      });
+      final normalized = await SubscriptionLoadPipeline.parse(
+        SubscriptionLoadPipeline.rawResult(
+          padded,
+          signature: await keyA.sign(padded),
+        ),
+        url: 'https://api.test-vpn.com/sub/user123',
+      );
+      expect(
+        normalized.subscription.update?.signaturePublicKey,
+        keyA.publicKeyBase64,
+      );
+    });
+
     test('закреплённый ключ переживает сохранение URI-ответа и рестарт',
         () async {
       final jsonBody = _signedBody(keyA);
@@ -413,6 +458,22 @@ void main() {
         httpFetcher: httpFetcher,
       );
       await first.addFromUrl('https://api.test-vpn.com/sub/user123');
+      expect(first.errorCode, isNull);
+      expect(
+        first.subscription?.update?.signaturePublicKey,
+        keyA.publicKeyBase64,
+      );
+
+      final blankKeyBody = asJson({
+        ...minimalSubscription(),
+        'update': {
+          'url': 'https://api.test-vpn.com/sub/user123',
+          'signature_public_key': '   ',
+        },
+      });
+      responseBody = blankKeyBody;
+      responseSignature = await keyA.sign(blankKeyBody);
+      await first.refresh();
       expect(first.errorCode, isNull);
       expect(
         first.subscription?.update?.signaturePublicKey,

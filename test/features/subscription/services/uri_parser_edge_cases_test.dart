@@ -72,6 +72,24 @@ void main() {
     expect(withPort.nodes.single.protocols.single.port, 9443);
   });
 
+  test('WireGuard с битым IPv6 в скобках отбрасывается', () async {
+    final lines = [
+      'wireguard://$_wgKey@[2001:db8::gg]:51820'
+          '?publickey=${Uri.encodeComponent(_wgKey)}#BadPort',
+      'wireguard://$_wgKey@[2001:db8::gg]'
+          '?publickey=${Uri.encodeComponent(_wgKey)}#BadNoPort',
+      'wireguard://$_wgKey@[not-ip]:51820'
+          '?publickey=${Uri.encodeComponent(_wgKey)}#BadHost',
+      'wireguard://$_wgKey@[2001:db8::1]:51820'
+          '?publickey=${Uri.encodeComponent(_wgKey)}#Good',
+    ];
+
+    final sub = await SubscriptionParser.parse(lines.join('\n'));
+
+    expect(sub.nodes.map((n) => n.name), ['Good']);
+    expect(sub.nodes.single.primaryAddress, '2001:db8::1');
+  });
+
   test('Base64 URL-safe без паддинга и с переносами строк разбирается',
       () async {
     const link = 'vless://$_uuid@ok.example.com:443?security=tls#OK';

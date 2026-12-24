@@ -88,8 +88,10 @@ class UriWireGuardParser {
     if (hostPort.startsWith('[')) {
       final close = hostPort.indexOf(']');
       if (close < 0) return null;
-      final host =
-          UriParseUtils.normalizeHost(hostPort.substring(0, close + 1));
+      final bracketed = hostPort.substring(0, close + 1);
+      final hostUri = Uri.tryParse('ss://$bracketed');
+      if (hostUri == null || hostUri.host.isEmpty) return null;
+      final host = UriParseUtils.normalizeHost(hostUri.host);
       final rest = hostPort.substring(close + 1);
       if (rest.isEmpty) {
         parsed = (host, _defaultPort);

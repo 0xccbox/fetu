@@ -7,6 +7,7 @@ library;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/provider_cabinet.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
@@ -105,22 +106,23 @@ abstract final class SubscriptionLoadPipeline {
     // Разбор, `#`-директивы и признак стороннего формата считаются одним
     // проходом в isolate: UI-тред не декодирует большое тело повторно.
     final detailed = await SubscriptionParser.parseDetailed(raw);
-    final offeredKey = detailed.subscription.update?.signaturePublicKey;
+    final rawOfferedKey = detailed.subscription.update?.signaturePublicKey;
+    final offeredKey = ProtocolValueNormalizer.nonEmptyString(rawOfferedKey);
     final signatureVerified = await SubscriptionSignatureVerifier.verify(
       body: raw,
       signatureBase64: fetched.signature,
       trustedPublicKeyBase64: trustedSignaturePublicKey,
       offeredPublicKeyBase64: offeredKey,
     );
-    final trustedKey = trustedSignaturePublicKey?.trim() ?? '';
-    final injectedTrustedKey =
-        signatureVerified && offeredKey == null && trustedKey.isNotEmpty;
+    final trustedKey =
+        ProtocolValueNormalizer.nonEmptyString(trustedSignaturePublicKey) ?? '';
     final subscription = signatureVerified
-        ? (injectedTrustedKey
-            ? withSignaturePublicKey(detailed.subscription, trustedKey)
-            : detailed.subscription)
+        ? withSignaturePublicKey(
+            detailed.subscription,
+            offeredKey ?? trustedKey,
+          )
         : detailed.subscription.withoutSignaturePublicKey();
-    final strippedUnverifiedKey = !signatureVerified && offeredKey != null;
+    final strippedUnverifiedKey = !signatureVerified && rawOfferedKey != null;
     final bodyHeaders = detailed.bodyHeaders;
     final parsed = applyPanelHeaders(
       subscription,
