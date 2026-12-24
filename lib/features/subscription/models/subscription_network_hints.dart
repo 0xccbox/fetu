@@ -128,10 +128,29 @@ class NetworkHintRule {
         ProtocolType.vlessReality ||
         ProtocolType.vmess ||
         ProtocolType.anytls ||
-        ProtocolType.shadowTls =>
+        ProtocolType.shadowTls ||
+        ProtocolType.trojan =>
           true,
         _ => false,
       };
+
+  /// Копия правила с переопределёнными полями (для наложения стелса).
+  NetworkHintRule copyWith({
+    bool? tlsFragment,
+    bool? recordFragment,
+    String? utlsFingerprint,
+  }) =>
+      NetworkHintRule(
+        networkKind: networkKind,
+        carrierPattern: carrierPattern,
+        countryPattern: countryPattern,
+        recommendedProtocol: recommendedProtocol,
+        recommendedPort: recommendedPort,
+        mtu: mtu,
+        tlsFragment: tlsFragment ?? this.tlsFragment,
+        recordFragment: recordFragment ?? this.recordFragment,
+        utlsFingerprint: utlsFingerprint ?? this.utlsFingerprint,
+      );
 
   /// Восстанавливает правило из JSON.
   factory NetworkHintRule.fromJson(Map<String, dynamic> json) {

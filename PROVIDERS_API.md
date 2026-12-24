@@ -361,17 +361,22 @@ Fetu понимает два класса подписок:
 |---|---|---|---|---|
 | `hysteria2` | UDP / QUIC | Работает, 1-й эшелон | `password` | `tls_sni`, `up_mbps`, `down_mbps`, `server_ports` / `ports` / `mport` (`"20000-30000"` или `"20000:30000"`), `hop_interval`, `alpn`, `tls_insecure`, `obfuscation: {"type":"salamander","password":"…"}` |
 | `amneziawg` | UDP | Работает, 1-й эшелон | `private_key` (или `client_private_key`), `peer_public_key` (или `server_public_key`) | `local_address` (по умолчанию `10.0.0.2/32`), `mtu`, `pre_shared_key`, `reserved`, `persistent_keepalive_interval`, `jc`, `jmin`, `jmax`, `s1`–`s4`, `h1`–`h4`, `i1`–`i5`, `id`, `ip`, `ib`, `header_protection_key`, `content_padding_addition`, `rekey_*`, `keepalive_timeout`, `max_handshake_attempts`, `random_trailers`, `disable_cookies` |
-| `vless` | TCP / WS / gRPC / HTTP / HTTPUpgrade / XHTTP | Работает; с блоком `reality` → **VLESS Reality**, 2-й эшелон | `uuid` | `flow` (для Reality+TCP по умолчанию `xtls-rprx-vision`), `transport`, `mode` (`auto`, `packet-up`, `stream-up`, `stream-one`), `path`, `host`, `service_name`, `headers`, `x_padding_bytes`, `xmux`, `extra`, `xhttp`, `no_grpc_header`, `tls_sni`, `utls_fingerprint`, `tls_fragment`, `fragment_fallback_delay`, `tls_record_fragment`, `encryption`, `tls_insecure`, `alpn` |
+| `vless` | TCP / WS / gRPC / HTTP / HTTPUpgrade / XHTTP | Работает; с блоком `reality` → **VLESS Reality**, 2-й эшелон | `uuid` | `flow` (для Reality+TCP по умолчанию `xtls-rprx-vision`), `transport`, `mode` (`auto`, `packet-up`, `stream-up`, `stream-one`), `path`, `host`, `service_name`, `headers`, `x_padding_bytes`, `xmux`, `extra`, `xhttp`, `no_grpc_header`, `tls_sni`, `utls_fingerprint`, `tls_fragment`, `fragment_fallback_delay`, `tls_record_fragment`, `encryption`, `tls_insecure`, `alpn`, `multiplex` / `mux`, `ech` |
 | `reality` (блок у VLESS) | — | Должен содержать `public_key` | — | `server_name` (SNI), `short_id`, `key_share` (`hybrid` / `classical`), `client_version` (`x.y.z`) |
-| `anytls` | TCP | Работает, стелс | `password` (непустой) | `tls_sni`, `utls_fingerprint`, `alpn`, `idle_session_check_interval`, `idle_session_timeout`, `min_idle_session` |
+| `anytls` | TCP | Работает, стелс | `password` (непустой) | `tls_sni`, `utls_fingerprint`, `alpn`, `idle_session_check_interval`, `idle_session_timeout`, `min_idle_session`, `ech` / `ech_config` |
 | `naive` | TCP / QUIC (Cronet) | Работает, 3-й эшелон | `username` | `password`, `tls_sni`, `quic`, `quic_congestion_control` (`bbr` / `bbr2` / `cubic` / `reno`), `insecure_concurrency`, `udp_over_tcp` (`true` или `{"enabled":true,"version":1\|2}`), `extra_headers` (заголовок → строка или список строк). TLS-параметры (fingerprint, alpn, fragment) ядром для Cronet запрещены и не передаются |
 | `shadowsocks` | TCP / UDP | Совместимость | `password` | `method` (по умолчанию `2022-blake3-aes-256-gcm`), `plugin`, `plugin_opts` |
 | `vmess` | TCP / WS / gRPC / HTTP / HTTPUpgrade / XHTTP | Совместимость | `uuid` | `alter_id` (по умолчанию `0`), `security` (по умолчанию `auto`), `transport`, `tls_enabled` (`true` / `"tls"` / `1`), `tls_sni`, `utls_fingerprint`, `alpn`, `tls_fragment`, `tls_record_fragment`, XHTTP-поля |
 | `tuic` | UDP / QUIC | Совместимость | `uuid`, `password` | `congestion_control` (по умолчанию `bbr`), `udp_relay_mode` (по умолчанию `native`), `zero_rtt_handshake`, `tls_sni`, `alpn` |
 | `shadowtls` | TCP | Совместимость | `shadowtls_password`, `password` (Shadowsocks), `method` (по умолчанию `aes-128-gcm`), `shadowtls_version` (по умолчанию `3`) | `tls_sni`, `utls_fingerprint`, `alpn`, `tls_fragment`, `tls_record_fragment` |
 | `wireguard` | UDP | Совместимость | `private_key`, `peer_public_key` | `pre_shared_key`, `local_address`, `mtu`, `reserved`, `persistent_keepalive_interval` (или `keepalive`), `listen_port`, `udp_timeout`, `workers` |
+| `trojan` | TCP / WS / gRPC / HTTP / HTTPUpgrade / XHTTP | Совместимость | `password` | `tls_sni`, `utls_fingerprint`, `alpn`, `tls_insecure`, `tls_fragment`, `tls_record_fragment`, `transport`, `path`, `host`, `service_name`, `mode`, `multiplex` / `mux`, `ech` |
 | `mieru` | TCP | **Не работает в текущем ядре** | — | Распознаётся парсером, но генерация конфига отклоняется, канал пропускается при failover. Не используйте |
-| `trojan` | — | **Не поддерживается** | — | Игнорируется: в JSON v2 канал не создаётся (узел с одним `trojan` останется без рабочих каналов), в URI/JSON/YAML панелей такие строки пропускаются |
+
+**ECH и multiplex (mux):**
+
+- `multiplex` (алиас `mux`) — объект `{"enabled": true, "protocol": "smux" | "yamux" | "h2mux", "max_connections": 4, "min_streams": 2, "max_streams": 16, "padding": true}`. Поддерживается для `vless`, `vmess`, `shadowsocks`, `trojan`; `mux: false` отключает секцию.
+- `ech` — объект `{"enabled": true, "config": ["<base64 ECHConfigList>"], "config_path": "/path", "query_server_name": "cloudflare-ech.com"}`; также принимаются плоские ключи `ech_config`, `ech_config_path`, `ech_query_server_name`. Секция уходит в `tls.ech` для TLS-протоколов (кроме `naive`). Поля сохраняются из JSON/YAML панелей и `trojan://`.
 
 **Детали VLESS Reality:**
 

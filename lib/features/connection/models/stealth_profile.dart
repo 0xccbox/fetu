@@ -18,7 +18,8 @@ abstract final class StealthProfile {
         ProtocolType.vlessReality ||
         ProtocolType.vmess ||
         ProtocolType.anytls ||
-        ProtocolType.shadowTls =>
+        ProtocolType.shadowTls ||
+        ProtocolType.trojan =>
           true,
         _ => false,
       };

@@ -20,7 +20,8 @@ import '../../../helpers/test_storage.dart';
 void main() {
   const uuid = '11111111-1111-1111-1111-111111111111';
 
-  test('sing-box JSON (S-UI / Remnawave): склеивает каналы, игнорирует trojan',
+  test(
+      'sing-box JSON (S-UI / Remnawave): склеивает каналы и поддерживает Trojan',
       () async {
     final payload = jsonEncode({
       'outbounds': [
@@ -105,7 +106,7 @@ void main() {
     expect(nl.name, '🇳🇱 Нидерланды');
     expect(
       nl.channels.map((c) => c.key).toList(),
-      ['hysteria2', 'anytls', 'vlessReality:xhttp'],
+      ['hysteria2', 'anytls', 'vlessReality:xhttp', 'trojan'],
     );
     expect(nl.ownsAddress('nl.example.com'), isTrue);
     expect(nl.ownsAddress('nl-cdn.example.com'), isTrue);
@@ -126,7 +127,7 @@ void main() {
   });
 
   test(
-      'Xray JSON (3x-ui / Remnawave): массив и объект с remarks и Reality/VMess',
+      'Xray JSON (3x-ui / Remnawave): массив и объект с remarks, Reality/VMess и Trojan',
       () async {
     final xrayArray = jsonEncode([
       {
@@ -200,8 +201,8 @@ void main() {
     ]);
 
     final sub = await SubscriptionParser.parse(xrayArray);
-    expect(sub.nodes, hasLength(1));
-    final node = sub.nodes.single;
+    expect(sub.nodes, hasLength(2));
+    final node = sub.nodes.firstWhere((n) => n.country == 'DE');
     expect(node.name, '🇩🇪 Германия');
     expect(
       node.channels.map((c) => c.key).toList(),
@@ -215,10 +216,16 @@ void main() {
       node.toServerNode(channelKey: 'vless:xhttp').address,
       'cdn.panel.example',
     );
+    final trojan = sub.nodes.firstWhere(
+      (n) => n.channels.any((c) => c.protocol == ProtocolType.trojan),
+    );
+    expect(
+      trojan.toServerNode(channelKey: 'trojan').config['password'],
+      'x',
+    );
   });
 
-  test('Clash/Mihomo YAML: block и flow синтаксис, base64 и пропуск trojan',
-      () async {
+  test('Clash/Mihomo YAML: block и flow синтаксис, base64 и Trojan', () async {
     const clashYaml = '''
 port: 7890
 proxies:
@@ -259,7 +266,7 @@ proxy-groups:
       base64Encode(utf8.encode(clashYaml)),
     ]) {
       final sub = await SubscriptionParser.parse(input);
-      expect(sub.nodes, hasLength(2));
+      expect(sub.nodes, hasLength(3));
       final fi = sub.nodes.firstWhere((n) => n.country == 'FI');
       expect(fi.name, '🇫🇮 Финляндия');
       expect(
@@ -268,10 +275,17 @@ proxy-groups:
       );
       final lv = sub.nodes.firstWhere((n) => n.country == 'LV');
       expect(lv.channels.single.protocol, ProtocolType.anytls);
+      final trojan = sub.nodes.firstWhere(
+        (n) => n.channels.any((c) => c.protocol == ProtocolType.trojan),
+      );
+      expect(
+        trojan.toServerNode(channelKey: 'trojan').config['password'],
+        'p',
+      );
     }
   });
 
-  test('панельная подписка только из trojan даёт ошибку noNodes', () async {
+  test('панельная подписка только из trojan разбирается как узел', () async {
     const yaml = '''
 proxies:
   - name: Only Trojan
@@ -280,15 +294,12 @@ proxies:
     port: 443
     password: secret
 ''';
-    await expectLater(
-      SubscriptionParser.parse(yaml),
-      throwsA(
-        isA<SubscriptionParseException>().having(
-          (e) => e.kind,
-          'kind',
-          SubscriptionParseErrorKind.noNodes,
-        ),
-      ),
+    final sub = await SubscriptionParser.parse(yaml);
+    final node = sub.nodes.single;
+    expect(node.channels.single.protocol, ProtocolType.trojan);
+    expect(
+      node.toServerNode(channelKey: 'trojan').config['password'],
+      'secret',
     );
   });
 

@@ -16,7 +16,7 @@ abstract final class SubscriptionProtocolConfigBuilder {
   static Map<String, dynamic> build(NodeProtocol protocol) {
     final c = protocol.credentials;
     final obfs = protocol.obfuscation;
-    return switch (NodeProtocol.normalizeType(protocol.type)) {
+    final built = switch (NodeProtocol.normalizeType(protocol.type)) {
       'shadowsocks' => {
           'server_port': protocol.port,
           'method': c['method'] as String? ?? '2022-blake3-aes-256-gcm',
@@ -29,6 +29,7 @@ abstract final class SubscriptionProtocolConfigBuilder {
       'anytls' || 'any-tls' => _buildAnyTls(protocol, c, obfs),
       'vmess' ||
       'tuic' ||
+      'trojan' ||
       'shadowtls' ||
       'shadow-tls' =>
         ExtraProtocolConfig.build(protocol),
@@ -38,7 +39,20 @@ abstract final class SubscriptionProtocolConfigBuilder {
         _buildWireGuard(protocol, c),
       _ => _buildGeneric(protocol, c),
     };
+    for (final key in _passthroughKeys) {
+      if (c[key] case final value?) built[key] = value;
+    }
+    return built;
   }
+
+  static const List<String> _passthroughKeys = [
+    'ech',
+    'ech_config',
+    'ech_config_path',
+    'ech_query_server_name',
+    'multiplex',
+    'mux',
+  ];
 
   static Map<String, dynamic> _buildHysteria2(
     NodeProtocol protocol,

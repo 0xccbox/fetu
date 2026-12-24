@@ -1,0 +1,100 @@
+/// Популярные сервисы Ирана для [SmartServiceCatalog].
+part of 'smart_service_catalog.dart';
+
+const List<SmartService> _irServices = <SmartService>[
+  SmartService(
+    id: 'digikala',
+    name: 'Digikala',
+    aliases: ['диджикала', 'digikala', 'диджикала'],
+    packageHints: ['com.digikala.app'],
+    domains: ['digikala.com', 'dv.ir', 'digikalamag.com'],
+  ),
+  SmartService(
+    id: 'snapp',
+    name: 'Snapp',
+    aliases: ['снапп', 'snapp', 'такси иран'],
+    packageHints: ['cab.snapp.passenger', 'cab.snapp.driver'],
+    domains: ['snapp.ir', 'snappfood.ir', 'snapptrip.com'],
+  ),
+  SmartService(
+    id: 'aparat',
+    name: 'Aparat',
+    aliases: ['апарат', 'aparat', 'видео иран'],
+    packageHints: ['com.aparat'],
+    domains: ['aparat.com', 'aparat.cam'],
+  ),
+  SmartService(
+    id: 'rubika',
+    name: 'Rubika',
+    aliases: ['рубика', 'rubika', 'мессенджер иран'],
+    packageHints: ['ir.rubika.mobile'],
+    domains: ['rubika.ir', 'rubikaapp.ir'],
+  ),
+  SmartService(
+    id: 'eitaa',
+    name: 'Eitaa',
+    aliases: ['эйта', 'eitaa', 'ита'],
+    packageHints: ['ir.eitaa.messenger'],
+    domains: ['eitaa.com', 'eitaa.ir'],
+  ),
+  SmartService(
+    id: 'bale',
+    name: 'Bale',
+    aliases: ['бале', 'bale', 'мессенджер бале'],
+    packageHints: ['ir.ninjacoder.messenger'],
+    domains: ['bale.ai', 'web.bale.ai'],
+  ),
+  SmartService(
+    id: 'filimo',
+    name: 'Filimo',
+    aliases: ['филимо', 'filimo', 'кино иран'],
+    packageHints: ['com.filimo'],
+    domains: ['filimo.com', 'filimo.shop'],
+  ),
+  SmartService(
+    id: 'namava',
+    name: 'Namava',
+    aliases: ['намава', 'namava'],
+    packageHints: ['ir.namava'],
+    domains: ['namava.ir'],
+  ),
+  SmartService(
+    id: 'divar',
+    name: 'Divar',
+    aliases: ['дивар', 'divar', 'объявления иран'],
+    packageHints: ['ir.divar'],
+    domains: ['divar.ir'],
+  ),
+  SmartService(
+    id: 'cafebazaar',
+    name: 'Cafe Bazaar',
+    aliases: ['кафе базар', 'cafebazaar', 'bazaar'],
+    packageHints: ['com.farsitel.bazaar'],
+    domains: ['cafebazaar.ir', 'bazaar.ir'],
+  ),
+  SmartService(
+    id: 'myket',
+    name: 'Myket',
+    aliases: ['микет', 'myket'],
+    packageHints: ['ir.mservices.market'],
+    domains: ['myket.ir'],
+  ),
+  SmartService(
+    id: 'telewebion',
+    name: 'Telewebion',
+    aliases: ['телевизион', 'telewebion', 'тв иран'],
+    domains: ['telewebion.com'],
+  ),
+  SmartService(
+    id: 'torob',
+    name: 'Torob',
+    aliases: ['тороб', 'torob', 'цены иран'],
+    domains: ['torob.com'],
+  ),
+  SmartService(
+    id: 'shaparak',
+    name: 'Shaparak',
+    aliases: ['шапарак', 'shaparak', 'платежи иран'],
+    domains: ['shaparak.ir'],
+  ),
+];

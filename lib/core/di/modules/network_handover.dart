@@ -1,16 +1,19 @@
 import 'dart:async';
 
+import 'package:fetu/core/di/modules/network_restriction_coordinator.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/failover/models/network_restriction.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/models/network_kind.dart';
 import 'package:fetu/features/servers/models/network_profile.dart';
 import 'package:fetu/features/servers/models/network_snapshot.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
+import 'package:fetu/features/subscription/models/subscription_network_hints.dart';
 import 'package:flutter/foundation.dart';
 
 /// Реакция на смену сети (Wi-Fi ↔ сотовая): подсказка провайдера, MTU,
@@ -38,7 +41,18 @@ Future<void> handleNetworkHandover(
   final service = sl.isRegistered<VpnConnectionService>()
       ? sl<VpnConnectionService>()
       : null;
-  final matchedHint = ProviderRouting.hintFor(service?.routingNode, snapshot);
+  var matchedHint = ProviderRouting.hintFor(service?.routingNode, snapshot);
+  if (sl.isRegistered<NetworkRestrictionCoordinator>()) {
+    final restriction = await sl<NetworkRestrictionCoordinator>().preflight(
+      cacheKey: snapshot.fingerprint,
+    );
+    if (restriction == NetworkRestriction.dpiFiltering) {
+      matchedHint = (matchedHint ?? const NetworkHintRule()).copyWith(
+        tlsFragment: true,
+        recordFragment: true,
+      );
+    }
+  }
   final effectiveProtocol = matchedHint?.recommendedProtocol ?? targetProtocol;
   final effectiveMtu = NetworkProfile.normalizeMtu(
     matchedHint?.mtu ?? suggestedMtu ?? snapshot.suggestedMtu,

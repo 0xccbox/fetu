@@ -217,7 +217,7 @@ void main() {
           {'address': 'a.com'},
         ],
         'protocols': [
-          {'type': 'trojan', 'port': 443},
+          {'type': 'socks5', 'port': 443},
         ],
       });
       expect(() => unknownProtocol.toServerNode(), throwsStateError);

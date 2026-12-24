@@ -32,6 +32,7 @@ import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/failover/models/failover_event.dart';
+import 'package:fetu/features/failover/models/network_restriction.dart';
 import 'package:fetu/features/failover/services/connection_fixer.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/network_restriction_detector.dart';
@@ -43,6 +44,7 @@ import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/ux_terminology_translator.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
+import 'package:fetu/features/subscription/models/subscription_network_hints.dart';
 import 'package:fetu/features/subscription/services/subscription_updater.dart';
 
 import 'di_locale.dart';
@@ -129,7 +131,15 @@ void registerTunnelServices() {
             snapshot = await sl<NetworkProfileMemory>().currentSnapshot();
           }
           await ProviderRouting.refreshBootstrapDns(snapshot);
-          return ProviderRouting.hintFor(service.routingNode, snapshot);
+          final hint = ProviderRouting.hintFor(service.routingNode, snapshot);
+          if (!sl.isRegistered<NetworkRestrictionCoordinator>()) return hint;
+          final restriction = await sl<NetworkRestrictionCoordinator>()
+              .preflight(cacheKey: snapshot.fingerprint);
+          if (restriction != NetworkRestriction.dpiFiltering) return hint;
+          return (hint ?? const NetworkHintRule()).copyWith(
+            tlsFragment: true,
+            recordFragment: true,
+          );
         },
       );
       final failover = sl<FailoverOrchestrator>();
@@ -188,8 +198,6 @@ void registerTunnelServices() {
             '${event.fromProtocol.name} -> ${event.toProtocol.name} '
                 '(${event.reason.name})',
           );
-          // Штрафуем прежний протокол только при реальном сбое/блокировке,
-          // не при смене сети или ручном переключении пользователем.
           if (event.reason != FailoverReason.networkChange &&
               event.reason != FailoverReason.manual) {
             unawaited(
@@ -243,8 +251,6 @@ void registerTunnelServices() {
             );
           }
           if (state == ConnectionState.connected) {
-            // Подсказка «правила заработают после переподключения» снята:
-            // новая сессия собрана уже с ними. Настоящие ошибки не трогаем.
             if (sl.isRegistered<SplitTunnelController>()) {
               sl<SplitTunnelController>().clearNotice();
             }
@@ -279,12 +285,9 @@ void registerTunnelServices() {
                 ),
               );
             }
-            // Один раз предлагаем исключение из энергосбережения (Android).
             unawaited(
               sl<BackgroundProtectionService>().maybePromptAfterFirstConnect(),
             );
-            // Bootstrap-through-Tunnel: если .srs или автообновление провалились без VPN,
-            // тихо докачиваем их после подключения (с учётом backoff в updater).
             final splitTunnel = sl.isRegistered<SplitTunnelController>()
                 ? sl<SplitTunnelController>()
                 : null;
@@ -311,7 +314,6 @@ void registerTunnelServices() {
           }
         }),
       );
-      // Списки в UI следуют за провайдером подключённого сервера.
       tunnelSubs.add(
         service.stateStream
             .listen((_) => ProviderRouting.uiSync?.call(service.currentNode)),
@@ -385,7 +387,6 @@ void registerTunnelServices() {
           await sl<SystemLockdownController>().isLockdownEnabled(),
       openSystemVpnSettings: () =>
           sl<SystemLockdownController>().openSettings(),
-      // При паузе для портала ослабляем только нативный Kill Switch, не трогая настройку на диске.
       setKillSwitchEnabled: (enabled) =>
           sl<VpnConnectionService>().suspendNativeKillSwitch(enabled),
       onPortalMonitorStateChanged: (active) {
@@ -398,12 +399,11 @@ void registerTunnelServices() {
         () => coordinator.bypassDomains;
     return coordinator;
   });
-  // Объясняет сбой: «оператор пропускает только часть сайтов» не лечится
-  // из приложения, и человеку нужно честно это сказать.
   sl.registerLazySingleton<NetworkRestrictionCoordinator>(
     () => NetworkRestrictionCoordinator(
       detector: NetworkRestrictionDetector(
         probe: sl<PhysicalConnectivityProbe>(),
+        tlsProbe: NetworkRestrictionDetector.defaultTlsProbe,
       ),
       states: sl<VpnConnectionService>().stateStream,
       currentState: () => sl<VpnConnectionService>().currentState,
@@ -464,8 +464,6 @@ void registerTunnelServices() {
       controller.dispose();
     },
   );
-  // Кнопка «Починить»: проверка ограничения → другой канал → другой DNS.
-  // Шаг «следующая дверь» подключится в волне C, пока его нет.
   sl.registerLazySingleton<ConnectionFixCoordinator>(
     () {
       final actions = ConnectionFixActions(

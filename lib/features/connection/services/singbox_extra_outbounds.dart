@@ -48,6 +48,29 @@ class SingBoxExtraOutbounds {
     };
   }
 
+  /// Trojan: TCP + TLS, опциональные транспорт и multiplex.
+  static Map<String, dynamic> trojan(ServerNode node, String tag) {
+    final c = node.config;
+    final port = c['port'] ?? c['server_port'];
+    final password = ProtocolValueNormalizer.nonEmptyString(c['password']);
+    if (port is! int || port <= 0 || password == null) {
+      throw const ConfigGenerationException(
+        'Trojan config missing required fields: port, password',
+        protocol: ProtocolType.trojan,
+      );
+    }
+    final transport = SingBoxTransportBuilder.build(c);
+    return {
+      'type': 'trojan',
+      'tag': tag,
+      'server': node.address,
+      'server_port': port,
+      'password': password,
+      if (transport != null) 'transport': transport,
+      'tls': _tls(c),
+    };
+  }
+
   /// TUIC v5 (QUIC): TLS обязателен, по умолчанию ALPN `h3`.
   static Map<String, dynamic> tuic(ServerNode node, String tag) {
     final c = node.config;

@@ -240,6 +240,15 @@ ServerNode _nodeFor(ProtocolType protocol) {
           'tls_sni': 'www.microsoft.com',
         },
       ),
+    ProtocolType.trojan => _node(
+        protocol,
+        {
+          'port': 443,
+          'password': 'trojan-password',
+          'tls_sni': 'example.com',
+          'multiplex': {'enabled': true, 'protocol': 'smux'},
+        },
+      ),
     ProtocolType.mieru =>
       throw StateError('Mieru не входит в supportedProtocols'),
   };

@@ -14,6 +14,7 @@ void main() {
     required bool? Function(ProbePoint point, int round) script,
     bool captive = false,
     List<Duration>? waits,
+    ForeignTlsProbe? tlsProbe,
   }) {
     var round = 0;
     var calls = 0;
@@ -37,6 +38,7 @@ void main() {
       foreignPoints: const <ProbePoint>[world],
       confirmDelay: const Duration(seconds: 8),
       wait: (delay) async => waits?.add(delay),
+      tlsProbe: tlsProbe,
     );
   }
 
@@ -44,6 +46,35 @@ void main() {
     test('зарубежные доступны — ограничения нет', () async {
       final detector = build(script: (point, _) => true);
       expect(await detector.assess(), NetworkRestriction.none);
+    });
+
+    test('TCP до зарубежных идёт, TLS с SNI рвётся — DPI-фильтрация', () async {
+      final detector = build(
+        script: (point, _) => true,
+        tlsProbe: (point, _) async => false,
+      );
+      expect(await detector.assess(), NetworkRestriction.dpiFiltering);
+    });
+
+    test('TLS с SNI проходит — ограничения нет', () async {
+      final detector = build(
+        script: (point, _) => true,
+        tlsProbe: (point, _) async => true,
+      );
+      expect(await detector.assess(), NetworkRestriction.none);
+    });
+
+    test('preflight не ждёт подтверждения белого списка', () async {
+      final waits = <Duration>[];
+      final detector = build(
+        script: (point, _) => point == ru,
+        waits: waits,
+      );
+      expect(
+        await detector.assess(confirmWhitelist: false),
+        NetworkRestriction.operatorWhitelist,
+      );
+      expect(waits, isEmpty);
     });
 
     test('российские живы, зарубежные нет — «белый список» после двух замеров',
