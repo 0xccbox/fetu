@@ -7743,6 +7743,240 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Свой пароль (учитывать регистр)'**
   String get subBundleUseCustomMode;
+
+  /// No description provided for @scenariosTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сценарии'**
+  String get scenariosTooltip;
+
+  /// No description provided for @scenariosSheetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сценарии'**
+  String get scenariosSheetTitle;
+
+  /// No description provided for @scenariosSheetHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Один тап — маршрут, защита и сервер. Свои сценарии сохраняют текущие настройки.'**
+  String get scenariosSheetHint;
+
+  /// No description provided for @scenariosPresetHomeTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Дом'**
+  String get scenariosPresetHomeTitle;
+
+  /// No description provided for @scenariosPresetHomeDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Местные сайты и банки напрямую, остальное через VPN. Подключение автоматически.'**
+  String get scenariosPresetHomeDesc;
+
+  /// No description provided for @scenariosPresetMaximumTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Максимальная защита'**
+  String get scenariosPresetMaximumTitle;
+
+  /// No description provided for @scenariosPresetMaximumDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Весь трафик через VPN и полная защита от утечек при обрыве.'**
+  String get scenariosPresetMaximumDesc;
+
+  /// No description provided for @scenariosPresetSelectiveTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Только нужное'**
+  String get scenariosPresetSelectiveTitle;
+
+  /// No description provided for @scenariosPresetSelectiveDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через VPN идёт только выбранное. Остальное — напрямую.'**
+  String get scenariosPresetSelectiveDesc;
+
+  /// No description provided for @scenariosCustomFallbackTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сценарий'**
+  String get scenariosCustomFallbackTitle;
+
+  /// No description provided for @scenariosChipStrict.
+  ///
+  /// In ru, this message translates to:
+  /// **'Полная защита'**
+  String get scenariosChipStrict;
+
+  /// No description provided for @scenariosChipServerSmart.
+  ///
+  /// In ru, this message translates to:
+  /// **'Умный выбор сервера'**
+  String get scenariosChipServerSmart;
+
+  /// No description provided for @scenariosChipServerPinned.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер: {name}'**
+  String scenariosChipServerPinned(String name);
+
+  /// No description provided for @scenariosChipServerPinnedGeneric.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранённый сервер'**
+  String get scenariosChipServerPinnedGeneric;
+
+  /// No description provided for @scenariosChipServerLast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Последний сервер'**
+  String get scenariosChipServerLast;
+
+  /// No description provided for @scenariosChipChannel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Канал: {channel}'**
+  String scenariosChipChannel(String channel);
+
+  /// No description provided for @scenariosCustomSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мои сценарии'**
+  String get scenariosCustomSection;
+
+  /// No description provided for @scenariosSaveCurrent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить текущий'**
+  String get scenariosSaveCurrent;
+
+  /// No description provided for @scenariosSaveTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новый сценарий'**
+  String get scenariosSaveTitle;
+
+  /// No description provided for @scenariosSaveHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохраним текущий режим маршрута, полную защиту и выбранный сервер с каналом.'**
+  String get scenariosSaveHint;
+
+  /// No description provided for @scenariosNameLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название'**
+  String get scenariosNameLabel;
+
+  /// No description provided for @scenariosNameHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Например: Работа или Игры'**
+  String get scenariosNameHint;
+
+  /// No description provided for @scenariosNameRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите название сценария'**
+  String get scenariosNameRequired;
+
+  /// No description provided for @scenariosDeleteTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить сценарий'**
+  String get scenariosDeleteTooltip;
+
+  /// No description provided for @scenariosDeleteTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить сценарий?'**
+  String get scenariosDeleteTitle;
+
+  /// No description provided for @scenariosDeleteBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сценарий «{name}» будет удалён. Текущие настройки VPN не изменятся.'**
+  String scenariosDeleteBody(String name);
+
+  /// No description provided for @scenariosDeletedNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сценарий удалён'**
+  String get scenariosDeletedNotice;
+
+  /// No description provided for @scenariosSavedNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сценарий «{name}» сохранён'**
+  String scenariosSavedNotice(String name);
+
+  /// No description provided for @scenariosLimitReached.
+  ///
+  /// In ru, this message translates to:
+  /// **'Можно сохранить до {count} своих сценариев'**
+  String scenariosLimitReached(int count);
+
+  /// No description provided for @scenariosActiveTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Совпадает с текущими настройками'**
+  String get scenariosActiveTooltip;
+
+  /// No description provided for @scenariosAppliedNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сценарий «{name}» применён'**
+  String scenariosAppliedNotice(String name);
+
+  /// No description provided for @scenariosAppliedFallbackNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сценарий «{name}» применён. Выбранный сервер недоступен — подключаемся к другому.'**
+  String scenariosAppliedFallbackNotice(String name);
+
+  /// No description provided for @scenariosAppliedPartialNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сценарий «{name}» применён не полностью'**
+  String scenariosAppliedPartialNotice(String name);
+
+  /// No description provided for @scenariosPartialHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Часть настроек не удалось изменить. Проверьте защиту и маршрутизацию.'**
+  String get scenariosPartialHint;
+
+  /// No description provided for @scenariosNoServersNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки сценария применены, но подключаться не к чему'**
+  String get scenariosNoServersNotice;
+
+  /// No description provided for @scenariosNoServersHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавьте подписку с серверами и попробуйте снова.'**
+  String get scenariosNoServersHint;
+
+  /// No description provided for @scenariosBusyNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подождите: сейчас меняется подключение'**
+  String get scenariosBusyNotice;
+
+  /// No description provided for @scenariosBusyHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Попробуйте применить сценарий через пару секунд.'**
+  String get scenariosBusyHint;
+
+  /// No description provided for @scenariosSmartFallbackNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Умный выбор недоступен — подключаемся к последнему серверу'**
+  String get scenariosSmartFallbackNotice;
 }
 
 class _AppLocalizationsDelegate

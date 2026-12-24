@@ -13,10 +13,17 @@ import '../../settings/widgets/protection_popover.dart';
 /// откуда оно приходит (из подписки провайдера).
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Создаёт панель действий без заголовка.
-  const HomeAppBar({super.key, this.onAddSubscription});
+  const HomeAppBar({
+    super.key,
+    this.onAddSubscription,
+    this.onOpenScenarios,
+  });
 
   /// Быстрое добавление подписки из буфера обмена или по ссылке.
   final VoidCallback? onAddSubscription;
+
+  /// Открывает шторку сценариев защиты.
+  final VoidCallback? onOpenScenarios;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -82,6 +89,12 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                   icon: const Icon(Icons.add_rounded),
                   tooltip: l10n.subAddButton,
                   onPressed: onAddSubscription,
+                ),
+              if (onOpenScenarios != null)
+                IconButton(
+                  icon: const Icon(Icons.style_rounded),
+                  tooltip: l10n.scenariosTooltip,
+                  onPressed: onOpenScenarios,
                 ),
               Builder(
                 builder: (btnContext) => IconButton(

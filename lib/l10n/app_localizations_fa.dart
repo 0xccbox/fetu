@@ -4365,4 +4365,146 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get subBundleUseCustomMode => 'گذرواژه دلخواه (حساس به حروف)';
+
+  @override
+  String get scenariosTooltip => 'سناریوها';
+
+  @override
+  String get scenariosSheetTitle => 'سناریوها';
+
+  @override
+  String get scenariosSheetHint =>
+      'یک لمس برای مسیر، حفاظت و سرور. سناریوهای شما تنظیمات فعلی را نگه می‌دارند.';
+
+  @override
+  String get scenariosPresetHomeTitle => 'خانه';
+
+  @override
+  String get scenariosPresetHomeDesc =>
+      'سایت‌ها و بانک‌های محلی مستقیم، بقیه از VPN. اتصال خودکار.';
+
+  @override
+  String get scenariosPresetMaximumTitle => 'حداکثر حفاظت';
+
+  @override
+  String get scenariosPresetMaximumDesc =>
+      'همه ترافیک از VPN و حفاظت کامل در صورت قطع اتصال.';
+
+  @override
+  String get scenariosPresetSelectiveTitle => 'فقط ضروری';
+
+  @override
+  String get scenariosPresetSelectiveDesc =>
+      'فقط موارد انتخابی از VPN می‌روند. بقیه مستقیم.';
+
+  @override
+  String get scenariosCustomFallbackTitle => 'سناریو';
+
+  @override
+  String get scenariosChipStrict => 'حفاظت کامل';
+
+  @override
+  String get scenariosChipServerSmart => 'انتخاب هوشمند سرور';
+
+  @override
+  String scenariosChipServerPinned(String name) {
+    return 'سرور: $name';
+  }
+
+  @override
+  String get scenariosChipServerPinnedGeneric => 'سرور ذخیره‌شده';
+
+  @override
+  String get scenariosChipServerLast => 'آخرین سرور';
+
+  @override
+  String scenariosChipChannel(String channel) {
+    return 'کانال: $channel';
+  }
+
+  @override
+  String get scenariosCustomSection => 'سناریوهای من';
+
+  @override
+  String get scenariosSaveCurrent => 'ذخیره تنظیمات فعلی';
+
+  @override
+  String get scenariosSaveTitle => 'سناریوی جدید';
+
+  @override
+  String get scenariosSaveHint =>
+      'حالت مسیریابی فعلی، حفاظت کامل و سرور انتخاب‌شده به‌همراه کانال ذخیره می‌شود.';
+
+  @override
+  String get scenariosNameLabel => 'نام';
+
+  @override
+  String get scenariosNameHint => 'مثلاً: کار یا بازی‌ها';
+
+  @override
+  String get scenariosNameRequired => 'نام سناریو را وارد کنید';
+
+  @override
+  String get scenariosDeleteTooltip => 'حذف سناریو';
+
+  @override
+  String get scenariosDeleteTitle => 'سناریو حذف شود؟';
+
+  @override
+  String scenariosDeleteBody(String name) {
+    return 'سناریوی «$name» حذف می‌شود. تنظیمات فعلی VPN تغییر نمی‌کند.';
+  }
+
+  @override
+  String get scenariosDeletedNotice => 'سناریو حذف شد';
+
+  @override
+  String scenariosSavedNotice(String name) {
+    return 'سناریوی «$name» ذخیره شد';
+  }
+
+  @override
+  String scenariosLimitReached(int count) {
+    return 'می‌توانید تا $count سناریوی شخصی ذخیره کنید';
+  }
+
+  @override
+  String get scenariosActiveTooltip => 'با تنظیمات فعلی مطابقت دارد';
+
+  @override
+  String scenariosAppliedNotice(String name) {
+    return 'سناریوی «$name» اعمال شد';
+  }
+
+  @override
+  String scenariosAppliedFallbackNotice(String name) {
+    return 'سناریوی «$name» اعمال شد. سرور انتخاب‌شده در دسترس نیست — به سرور دیگری وصل می‌شویم.';
+  }
+
+  @override
+  String scenariosAppliedPartialNotice(String name) {
+    return 'سناریوی «$name» ناقص اعمال شد';
+  }
+
+  @override
+  String get scenariosPartialHint =>
+      'برخی تنظیمات تغییر نکردند. حفاظت و مسیریابی را بررسی کنید.';
+
+  @override
+  String get scenariosNoServersNotice =>
+      'تنظیمات سناریو اعمال شد، اما سروری برای اتصال نیست';
+
+  @override
+  String get scenariosNoServersHint =>
+      'اشتراک دارای سرور اضافه کنید و دوباره تلاش کنید.';
+
+  @override
+  String get scenariosBusyNotice => 'صبر کنید: اتصال در حال تغییر است';
+
+  @override
+  String get scenariosBusyHint => 'چند ثانیه بعد دوباره سناریو را اعمال کنید.';
+
+  @override
+  String get scenariosSmartFallbackNotice =>
+      'انتخاب هوشمند در دسترس نیست — به آخرین سرور وصل می‌شویم';
 }

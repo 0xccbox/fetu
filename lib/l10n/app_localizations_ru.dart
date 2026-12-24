@@ -4396,4 +4396,147 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subBundleUseCustomMode => 'Свой пароль (учитывать регистр)';
+
+  @override
+  String get scenariosTooltip => 'Сценарии';
+
+  @override
+  String get scenariosSheetTitle => 'Сценарии';
+
+  @override
+  String get scenariosSheetHint =>
+      'Один тап — маршрут, защита и сервер. Свои сценарии сохраняют текущие настройки.';
+
+  @override
+  String get scenariosPresetHomeTitle => 'Дом';
+
+  @override
+  String get scenariosPresetHomeDesc =>
+      'Местные сайты и банки напрямую, остальное через VPN. Подключение автоматически.';
+
+  @override
+  String get scenariosPresetMaximumTitle => 'Максимальная защита';
+
+  @override
+  String get scenariosPresetMaximumDesc =>
+      'Весь трафик через VPN и полная защита от утечек при обрыве.';
+
+  @override
+  String get scenariosPresetSelectiveTitle => 'Только нужное';
+
+  @override
+  String get scenariosPresetSelectiveDesc =>
+      'Через VPN идёт только выбранное. Остальное — напрямую.';
+
+  @override
+  String get scenariosCustomFallbackTitle => 'Сценарий';
+
+  @override
+  String get scenariosChipStrict => 'Полная защита';
+
+  @override
+  String get scenariosChipServerSmart => 'Умный выбор сервера';
+
+  @override
+  String scenariosChipServerPinned(String name) {
+    return 'Сервер: $name';
+  }
+
+  @override
+  String get scenariosChipServerPinnedGeneric => 'Сохранённый сервер';
+
+  @override
+  String get scenariosChipServerLast => 'Последний сервер';
+
+  @override
+  String scenariosChipChannel(String channel) {
+    return 'Канал: $channel';
+  }
+
+  @override
+  String get scenariosCustomSection => 'Мои сценарии';
+
+  @override
+  String get scenariosSaveCurrent => 'Сохранить текущий';
+
+  @override
+  String get scenariosSaveTitle => 'Новый сценарий';
+
+  @override
+  String get scenariosSaveHint =>
+      'Сохраним текущий режим маршрута, полную защиту и выбранный сервер с каналом.';
+
+  @override
+  String get scenariosNameLabel => 'Название';
+
+  @override
+  String get scenariosNameHint => 'Например: Работа или Игры';
+
+  @override
+  String get scenariosNameRequired => 'Введите название сценария';
+
+  @override
+  String get scenariosDeleteTooltip => 'Удалить сценарий';
+
+  @override
+  String get scenariosDeleteTitle => 'Удалить сценарий?';
+
+  @override
+  String scenariosDeleteBody(String name) {
+    return 'Сценарий «$name» будет удалён. Текущие настройки VPN не изменятся.';
+  }
+
+  @override
+  String get scenariosDeletedNotice => 'Сценарий удалён';
+
+  @override
+  String scenariosSavedNotice(String name) {
+    return 'Сценарий «$name» сохранён';
+  }
+
+  @override
+  String scenariosLimitReached(int count) {
+    return 'Можно сохранить до $count своих сценариев';
+  }
+
+  @override
+  String get scenariosActiveTooltip => 'Совпадает с текущими настройками';
+
+  @override
+  String scenariosAppliedNotice(String name) {
+    return 'Сценарий «$name» применён';
+  }
+
+  @override
+  String scenariosAppliedFallbackNotice(String name) {
+    return 'Сценарий «$name» применён. Выбранный сервер недоступен — подключаемся к другому.';
+  }
+
+  @override
+  String scenariosAppliedPartialNotice(String name) {
+    return 'Сценарий «$name» применён не полностью';
+  }
+
+  @override
+  String get scenariosPartialHint =>
+      'Часть настроек не удалось изменить. Проверьте защиту и маршрутизацию.';
+
+  @override
+  String get scenariosNoServersNotice =>
+      'Настройки сценария применены, но подключаться не к чему';
+
+  @override
+  String get scenariosNoServersHint =>
+      'Добавьте подписку с серверами и попробуйте снова.';
+
+  @override
+  String get scenariosBusyNotice => 'Подождите: сейчас меняется подключение';
+
+  @override
+  String get scenariosBusyHint =>
+      'Попробуйте применить сценарий через пару секунд.';
+
+  @override
+  String get scenariosSmartFallbackNotice =>
+      'Умный выбор недоступен — подключаемся к последнему серверу';
 }

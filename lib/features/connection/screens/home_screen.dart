@@ -11,6 +11,7 @@ import '../../../core/di/modules/connection_fix_coordinator.dart';
 import '../../../core/di/modules/strict_isolation_coordinator.dart';
 import '../../../core/di/sl.dart';
 import '../../../core/platform/android_shell_channel.dart';
+import '../../../core/storage/key_value_storage.dart';
 import '../../../design_system/components/app_notice.dart';
 import '../../../design_system/components/app_refresh_indicator.dart';
 import '../../../design_system/layout/app_breakpoints.dart';
@@ -20,6 +21,7 @@ import '../../servers/controllers/server_list_controller.dart';
 import '../../settings/controllers/settings_controller.dart';
 import '../../settings/screens/settings_screen.dart';
 import '../../settings/services/ux_terminology_translator.dart';
+import '../../split_tunnel/controllers/split_tunnel_controller.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../../subscription/controllers/subscription_controller.dart';
 import '../../subscription/models/provider_refresh_summary.dart';
@@ -28,6 +30,7 @@ import '../controllers/connection_controller.dart';
 import '../controllers/home_selection_controller.dart';
 import '../controllers/node_protocol_preference_controller.dart';
 import '../controllers/quick_action_coordinator.dart';
+import '../controllers/scenario_controller.dart';
 import '../models/connection_error.dart';
 import '../widgets/connection_error_actions.dart';
 import '../widgets/connection_status_panel.dart';
@@ -38,6 +41,8 @@ import '../widgets/home_protection_banner.dart';
 import '../widgets/home_provider_section.dart';
 import '../widgets/home_tour_overlay.dart';
 import '../widgets/home_wide_row.dart';
+import '../widgets/scenario_l10n.dart';
+import '../widgets/scenarios_sheet.dart';
 import '../widgets/server_health_actions.dart';
 
 /// Главный экран со сворачиваемой панелью подключения и списком серверов.
@@ -67,18 +72,34 @@ class _HomeScreenState extends State<HomeScreen> {
   final _sectionKeys = <String, GlobalKey>{};
   late final AppLifecycleListener _lifecycle;
   late final HomeSelectionController _selection;
+  late final ScenarioController _scenarios;
   QuickActionCoordinator? _quickActions;
   bool _hadServers = false;
 
   @override
   void initState() {
     super.initState();
+    final providers = context.read<ProvidersController>();
+    final protocolPreferences =
+        context.read<NodeProtocolPreferenceController>();
     _selection = HomeSelectionController(
-      providers: context.read<ProvidersController>(),
+      providers: providers,
       servers: context.read<ServerListController>(),
-      protocolPreferences: context.read<NodeProtocolPreferenceController>(),
+      protocolPreferences: protocolPreferences,
       connection: context.read<ConnectionController>(),
     );
+    _scenarios = ScenarioController(
+      selection: _selection,
+      providers: providers,
+      servers: context.read<ServerListController>(),
+      settings: context.read<SettingsController>(),
+      splitTunnel: context.read<SplitTunnelController>(),
+      protocolPreferences: protocolPreferences,
+      storage:
+          sl.isRegistered<KeyValueStorage>() ? sl<KeyValueStorage>() : null,
+      onSmartFallback: _showScenarioSmartFallback,
+    );
+    unawaited(_scenarios.initialize());
     _lifecycle = AppLifecycleListener(
       onResume: () {
         if (mounted) context.read<ServerHealthController?>()?.pruneExpired();
@@ -100,6 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _lifecycle.dispose();
     unawaited(_quickActions?.dispose());
+    _scenarios.dispose();
     _selection.dispose();
     _mobileScroll.dispose();
     _wideScroll.dispose();
@@ -217,6 +239,62 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
     );
+  }
+
+  Future<void> _openScenarios() async {
+    final outcome = await showScenariosSheet(context, _scenarios);
+    if (outcome == null || !mounted) return;
+    _showScenarioOutcome(outcome);
+  }
+
+  void _showScenarioSmartFallback() {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    AppNoticeHost.show(
+      context,
+      AppNoticeData(
+        message: l10n.scenariosSmartFallbackNotice,
+        tone: AppNoticeTone.warning,
+        icon: Icons.auto_awesome_rounded,
+      ),
+    );
+  }
+
+  void _showScenarioOutcome(ScenarioSheetOutcome outcome) {
+    final l10n = AppLocalizations.of(context)!;
+    final title = outcome.scenario.title(l10n);
+    final result = outcome.result;
+    final notice = switch (result.status) {
+      ScenarioApplyStatus.busy => AppNoticeData(
+          message: l10n.scenariosBusyNotice,
+          detail: l10n.scenariosBusyHint,
+          tone: AppNoticeTone.info,
+          icon: Icons.hourglass_top_rounded,
+        ),
+      ScenarioApplyStatus.noServers => AppNoticeData(
+          message: l10n.scenariosNoServersNotice,
+          detail: l10n.scenariosNoServersHint,
+          tone: AppNoticeTone.warning,
+          icon: Icons.info_outline_rounded,
+        ),
+      ScenarioApplyStatus.startedWithFallback => AppNoticeData(
+          message: l10n.scenariosAppliedFallbackNotice(title),
+          detail: result.settingsPartial ? l10n.scenariosPartialHint : null,
+          tone: AppNoticeTone.warning,
+          icon: Icons.alt_route_rounded,
+        ),
+      ScenarioApplyStatus.started when result.settingsPartial => AppNoticeData(
+          message: l10n.scenariosAppliedPartialNotice(title),
+          detail: l10n.scenariosPartialHint,
+          tone: AppNoticeTone.warning,
+          icon: Icons.warning_amber_rounded,
+        ),
+      ScenarioApplyStatus.started => AppNoticeData(
+          message: l10n.scenariosAppliedNotice(title),
+          icon: Icons.auto_awesome_rounded,
+        ),
+    };
+    AppNoticeHost.show(context, notice);
   }
 
   @override
@@ -364,6 +442,7 @@ class _HomeScreenState extends State<HomeScreen> {
             resizeToAvoidBottomInset: false,
             appBar: HomeAppBar(
               onAddSubscription: isLoading ? null : onAdd,
+              onOpenScenarios: _openScenarios,
             ),
             body: FocusTraversalGroup(
               policy: ReadingOrderTraversalPolicy(),
