@@ -130,6 +130,14 @@ class SubscriptionNode {
         if (ipType != null) 'ip_type': ipType,
       };
 
+  /// Есть ли у узла канал с ослабленной проверкой TLS-сертификата.
+  bool get usesInsecureTls => protocols.any(
+        (protocol) => ServerNode.hasInsecureTlsFlag(
+          protocol.credentials,
+          protocol.protocolType,
+        ),
+      );
+
   /// Лучший (приоритетный) адрес узла.
   ///
   /// Порядок: active → backup → fallback, внутри — по priority.

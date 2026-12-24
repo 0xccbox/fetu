@@ -7,11 +7,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'platform_capabilities.dart';
+
 /// Тонкий мост к входящим `fetu://` ссылкам из системной камеры и браузера.
 class DeepLinkChannel {
-  /// Создаёт канал; [channel] подменяется в тестах.
-  DeepLinkChannel({@visibleForTesting MethodChannel? channel})
-      : _channel = channel ?? _defaultChannel() {
+  /// Создаёт канал; [channel] и [capabilities] подменяются в тестах.
+  DeepLinkChannel({
+    @visibleForTesting MethodChannel? channel,
+    @visibleForTesting PlatformCapabilities? capabilities,
+  }) : _channel = channel ??
+            _defaultChannel(capabilities ?? PlatformCapabilities.current()) {
     _channel?.setMethodCallHandler(_onNativeCall);
   }
 
@@ -21,15 +26,8 @@ class DeepLinkChannel {
   final MethodChannel? _channel;
   final StreamController<String> _links = StreamController<String>.broadcast();
 
-  static MethodChannel? _defaultChannel() {
-    if (kIsWeb) return null;
-    if (defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.windows) {
-      return const MethodChannel(channelName);
-    }
-    return null;
-  }
+  static MethodChannel? _defaultChannel(PlatformCapabilities capabilities) =>
+      capabilities.supportsDeepLinks ? const MethodChannel(channelName) : null;
 
   /// Поток ссылок, пришедших в уже запущенное приложение.
   Stream<String> get links => _links.stream;

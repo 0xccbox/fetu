@@ -26,6 +26,9 @@ class HomeProtectionBanner extends StatelessWidget {
     final isKillSwitchHold = context.select<ConnectionController, bool>(
       (c) => c.errorCode == ConnectionError.killSwitchActive,
     );
+    final insecureTls = context.select<ConnectionController, bool>(
+      (c) => c.currentNode?.usesInsecureTls ?? false,
+    );
     // Баннер перестраивается только при смене значимых полей координаторов,
     // а не на каждое их уведомление.
     StrictIsolationCoordinator? strict;
@@ -57,7 +60,10 @@ class HomeProtectionBanner extends StatelessWidget {
     final showGenericKillSwitch = isKillSwitchHold && !showMismatch;
     final showCaptive = captiveState != null && captive != null;
 
-    if (!showMismatch && !showGenericKillSwitch && !showCaptive) {
+    if (!showMismatch &&
+        !showGenericKillSwitch &&
+        !showCaptive &&
+        !insecureTls) {
       return const SizedBox.shrink();
     }
 
@@ -100,6 +106,16 @@ class HomeProtectionBanner extends StatelessWidget {
             const SizedBox(height: 8),
           if (showCaptive)
             _buildCaptiveCard(context, l10n, captive, captiveState),
+          if ((showMismatch || showGenericKillSwitch || showCaptive) &&
+              insecureTls)
+            const SizedBox(height: 8),
+          if (insecureTls)
+            _AlertCard(
+              icon: Icons.lock_open_rounded,
+              tint: AppColors.warningFor(brightness),
+              title: l10n.insecureTlsBannerTitle,
+              subtitle: l10n.insecureTlsBannerSubtitle,
+            ),
         ],
       ),
     );
@@ -183,8 +199,8 @@ class _AlertCard extends StatelessWidget {
     required this.tint,
     required this.title,
     required this.subtitle,
-    required this.actionLabel,
-    required this.onAction,
+    this.actionLabel,
+    this.onAction,
     this.secondaryLabel,
     this.onSecondary,
   });
@@ -193,8 +209,8 @@ class _AlertCard extends StatelessWidget {
   final Color tint;
   final String title;
   final String subtitle;
-  final String actionLabel;
-  final VoidCallback onAction;
+  final String? actionLabel;
+  final VoidCallback? onAction;
   final String? secondaryLabel;
   final VoidCallback? onSecondary;
 
@@ -235,28 +251,30 @@ class _AlertCard extends StatelessWidget {
               height: 1.35,
             ),
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.tonal(
-                onPressed: onAction,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                ),
-                child: Text(actionLabel),
-              ),
-              if (secondaryLabel != null && onSecondary != null)
-                TextButton(
-                  onPressed: onSecondary,
-                  style: TextButton.styleFrom(
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonal(
+                  onPressed: onAction,
+                  style: FilledButton.styleFrom(
                     minimumSize: const Size(48, 48),
                   ),
-                  child: Text(secondaryLabel!),
+                  child: Text(actionLabel!),
                 ),
-            ],
-          ),
+                if (secondaryLabel != null && onSecondary != null)
+                  TextButton(
+                    onPressed: onSecondary,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    child: Text(secondaryLabel!),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

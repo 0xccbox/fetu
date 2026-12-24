@@ -3858,4 +3858,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutTechnicalSubtitle => 'Core and supported protocols';
+
+  @override
+  String get insecureTlsBannerTitle =>
+      'TLS certificate verification is weakened';
+
+  @override
+  String get insecureTlsBannerSubtitle =>
+      'Certificate verification is disabled for the selected server. Traffic may be intercepted.';
+
+  @override
+  String get serverInsecureTlsTooltip =>
+      'TLS certificate verification is disabled';
 }

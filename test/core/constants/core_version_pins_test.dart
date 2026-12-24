@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fetu/core/constants/protocol_constants.dart';
@@ -38,6 +39,19 @@ void main() {
     final fetchAndroid = read('tools/fetch_android_libbox.ps1');
     expect(fetchAndroid, contains("[string]\$Version = '$version'"));
     expect(fetchAndroid, contains("'$version' = '$aarHash'"));
+
+    final fetchAndroidSh = read('tools/fetch_android_libbox.sh');
+    expect(fetchAndroidSh, contains('VERSION="$version"'));
+    expect(fetchAndroidSh, contains('HASH="$aarHash"'));
+
+    final libboxSnapshot = jsonDecode(read('tools/libbox_api_snapshot.json'))
+        as Map<String, dynamic>;
+    expect(libboxSnapshot['core_version'], version);
+    expect(libboxSnapshot['aar_sha256'], aarHash);
+    expect(
+      (libboxSnapshot['required_abis'] as Map<String, dynamic>).keys.toSet(),
+      {'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'},
+    );
 
     final desktopPs = read('tools/fetch_singbox_desktop.ps1');
     expect(desktopPs, contains("[string]\$Version = '$version'"));

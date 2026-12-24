@@ -1127,5 +1127,8 @@
   "diagnosticsEventPlatformError": "پلیٹ فارم کی خرابی",
   "diagnosticsEventUnhandledError": "غیر حل شدہ خرابی",
   "aboutTechnicalTitle": "تکنیکی تفصیلات",
-  "aboutTechnicalSubtitle": "کور اور معاون پروٹوکولز"
+  "aboutTechnicalSubtitle": "کور اور معاون پروٹوکولز",
+  "insecureTlsBannerTitle": "TLS سرٹیفکیٹ کی تصدیق کمزور ہے",
+  "insecureTlsBannerSubtitle": "منتخب سرور کے لیے سرٹیفکیٹ کی تصدیق بند ہے۔ ٹریفک خطرے میں ہو سکتی ہے۔",
+  "serverInsecureTlsTooltip": "TLS سرٹیفکیٹ کی تصدیق بند ہے"
 }

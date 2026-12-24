@@ -31,6 +31,7 @@ class ServerListItem extends StatelessWidget {
     final scheme = theme.colorScheme;
     final latency = info.latencyMs;
     final pingColor = _latencyColor(latency, scheme.onSurfaceVariant);
+    final insecureTls = info.node.usesInsecureTls;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
@@ -69,6 +70,17 @@ class ServerListItem extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (insecureTls) ...[
+              Tooltip(
+                message: l10n.serverInsecureTlsTooltip,
+                child: Icon(
+                  Icons.gpp_maybe_outlined,
+                  size: 18,
+                  color: AppColors.warningFor(theme.brightness),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
             Text(
               latency == null
                   ? l10n.telemetryNoValue

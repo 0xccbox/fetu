@@ -1,11 +1,9 @@
-import 'dart:io' show Platform;
-
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/desktop_apps_channel.dart';
+import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -35,10 +33,18 @@ Future<void> openRoutingScreen(BuildContext context) =>
 /// готовые геобазы и профили провайдеров.
 class RoutingScreen extends StatefulWidget {
   /// Создаёт экран; [showAppsOverride] подменяет проверку Android в тестах.
-  const RoutingScreen({super.key, this.showAppsOverride});
+  const RoutingScreen({
+    super.key,
+    this.showAppsOverride,
+    @visibleForTesting this.capabilities,
+  });
 
   /// Тестовое переопределение видимости вкладки приложений.
   final bool? showAppsOverride;
+
+  /// Тестовое переопределение платформенных возможностей.
+  @visibleForTesting
+  final PlatformCapabilities? capabilities;
 
   @override
   State<RoutingScreen> createState() => _RoutingScreenState();
@@ -57,15 +63,14 @@ class _RoutingScreenState extends State<RoutingScreen> {
     super.dispose();
   }
 
+  PlatformCapabilities get _capabilities =>
+      widget.capabilities ?? PlatformCapabilities.current();
+
   bool get _showApps =>
-      widget.showAppsOverride ??
-      (!kIsWeb &&
-          (Platform.isAndroid || Platform.isWindows || Platform.isLinux));
+      widget.showAppsOverride ?? _capabilities.supportsAppRouting;
 
   bool get _useDesktopApps =>
-      widget.showAppsOverride == null &&
-      !kIsWeb &&
-      (Platform.isWindows || Platform.isLinux);
+      widget.showAppsOverride == null && _capabilities.supportsDesktopApps;
 
   List<RoutingTab> get _tabs => [
         if (_showApps) RoutingTab.apps,

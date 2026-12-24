@@ -29,7 +29,9 @@ if ! command -v gomobile >/dev/null 2>&1; then
   gomobile init
 fi
 
-TAGS="with_xhttp,with_awg,with_lx_chain,with_gvisor,with_quic,with_wireguard,with_utls,with_naive_outbound,with_low_memory,http2legacy,badlinkname,tfogo_checklinkname0,grpcnotrace,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird"
+# Shared libbox tags live in tools/singbox_lx_libbox_tags.txt; iOS adds the
+# Darwin-only tags and the low-memory budget for PacketTunnel.
+TAGS="$(tr -d '[:space:]' < "$SCRIPT_DIR/singbox_lx_libbox_tags.txt"),with_dhcp,grpcnotrace,with_low_memory"
 
 pushd "$WORK_DIR/sing-box" >/dev/null
 gomobile bind -v \

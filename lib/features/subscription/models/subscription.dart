@@ -66,6 +66,14 @@ class SubscriptionUpdate {
         if (signaturePublicKey != null)
           'signature_public_key': signaturePublicKey,
       };
+
+  /// Копия без неподтверждённого публичного ключа подписи.
+  SubscriptionUpdate withoutSignaturePublicKey() => SubscriptionUpdate(
+        url: url,
+        fallbackUrls: fallbackUrls,
+        intervalSeconds: intervalSeconds,
+        hasExplicitInterval: hasExplicitInterval,
+      );
 }
 
 /// Иммутабельная подписка провайдера.
@@ -222,6 +230,30 @@ class Subscription {
     'лучший сервер',
     'best server',
   ];
+
+  /// Копия подписки без неподтверждённого ключа подписи обновлений.
+  Subscription withoutSignaturePublicKey() {
+    final current = update;
+    if (current == null || current.signaturePublicKey == null) return this;
+    return Subscription(
+      version: version,
+      name: name,
+      nodes: nodes,
+      description: description,
+      expireAt: expireAt,
+      createdAt: createdAt,
+      update: current.withoutSignaturePublicKey(),
+      splitTunnel: splitTunnel,
+      cascade: cascade,
+      networkHints: networkHints,
+      smartSelection: smartSelection,
+      dns: dns,
+      healthCheckUrls: healthCheckUrls,
+      heavyCheckUrls: heavyCheckUrls,
+      branding: branding,
+      cabinet: cabinet,
+    );
+  }
 
   /// Копия подписки с другим кабинетом и при необходимости уточнённым именем.
   Subscription withCabinet(

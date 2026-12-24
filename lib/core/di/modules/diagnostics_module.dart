@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/provider_routing.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
+import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -16,7 +15,6 @@ import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/services/isolation_policy_resolver.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
-import 'package:flutter/foundation.dart';
 
 /// Регистрирует контроллер диагностики (ФАЗА 10): снимок состояния
 /// собирается здесь, в композиционном корне, — фичи не импортируют
@@ -94,12 +92,4 @@ DiagnosticSnapshot buildDiagnosticSnapshot() {
   );
 }
 
-String _currentPlatformLabel() {
-  if (kIsWeb) return 'Web';
-  if (Platform.isWindows) return 'Windows';
-  if (Platform.isAndroid) return 'Android';
-  if (Platform.isIOS) return 'iOS';
-  if (Platform.isMacOS) return 'macOS';
-  if (Platform.isLinux) return 'Linux';
-  return Platform.operatingSystem;
-}
+String _currentPlatformLabel() => PlatformCapabilities.current().platformLabel;

@@ -1127,5 +1127,8 @@
   "diagnosticsEventPlatformError": "خطای پلتفرم",
   "diagnosticsEventUnhandledError": "خطای رسیدگی‌نشده",
   "aboutTechnicalTitle": "جزئیات فنی",
-  "aboutTechnicalSubtitle": "هسته و پروتکل‌های پشتیبانی‌شده"
+  "aboutTechnicalSubtitle": "هسته و پروتکل‌های پشتیبانی‌شده",
+  "insecureTlsBannerTitle": "اعتبارسنجی گواهی TLS تضعیف شده است",
+  "insecureTlsBannerSubtitle": "برای سرور انتخاب‌شده بررسی گواهی غیرفعال است. ترافیک ممکن است شنود شود.",
+  "serverInsecureTlsTooltip": "بررسی گواهی TLS غیرفعال است"
 }

@@ -3867,4 +3867,14 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get aboutTechnicalSubtitle => 'کور اور معاون پروٹوکولز';
+
+  @override
+  String get insecureTlsBannerTitle => 'TLS سرٹیفکیٹ کی تصدیق کمزور ہے';
+
+  @override
+  String get insecureTlsBannerSubtitle =>
+      'منتخب سرور کے لیے سرٹیفکیٹ کی تصدیق بند ہے۔ ٹریفک خطرے میں ہو سکتی ہے۔';
+
+  @override
+  String get serverInsecureTlsTooltip => 'TLS سرٹیفکیٹ کی تصدیق بند ہے';
 }

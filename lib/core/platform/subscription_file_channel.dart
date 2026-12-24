@@ -1,7 +1,6 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+import 'platform_capabilities.dart';
 
 const _channel = MethodChannel('com.fetu.app/method_channel');
 
@@ -12,7 +11,9 @@ const _channel = MethodChannel('com.fetu.app/method_channel');
 /// возвращается `null`; форма подписки в этом случае просто не показывает
 /// кнопку.
 Future<String?> pickSubscriptionFileText() async {
-  if (kIsWeb || !Platform.isAndroid) return null;
+  if (!PlatformCapabilities.current().supportsSubscriptionFilePicker) {
+    return null;
+  }
   try {
     final value = await _channel.invokeMethod<String>('pickSubscriptionFile');
     final trimmed = value?.trim();

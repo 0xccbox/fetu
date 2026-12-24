@@ -112,8 +112,7 @@ class SingBoxConfigGenerator {
     }
   }
 
-  static bool _isEndpointProtocol(ProtocolType protocol) =>
-      protocol == ProtocolType.wireguard || protocol == ProtocolType.amneziaWg;
+  static bool _isEndpointProtocol(ProtocolType protocol) => protocol.isEndpoint;
 
   /// Адреса TUN-интерфейса: IPv4 + IPv6 (ULA).
   ///
@@ -151,6 +150,13 @@ class SingBoxConfigGenerator {
     required String tag,
     String? detour,
   }) {
+    if (!node.protocol.coreSupported) {
+      throw ConfigGenerationException(
+        node.protocol.unsupportedReason ??
+            '${node.protocol.displayName} is not supported by the sing-box-lx core',
+        protocol: node.protocol,
+      );
+    }
     if (node.protocol == ProtocolType.shadowTls) {
       return SingBoxExtraOutbounds.shadowTls(node, tag, detour: detour);
     }
@@ -165,12 +171,8 @@ class SingBoxConfigGenerator {
       ProtocolType.vmess => SingBoxExtraOutbounds.vmess(node, tag),
       ProtocolType.tuic => SingBoxExtraOutbounds.tuic(node, tag),
       ProtocolType.shadowTls => throw StateError('unreachable'),
-      // Mieru отсутствует в ядре sing-box-lx — генерация запрещена, канал
-      // исключается из failover, узел остаётся в подписке.
-      ProtocolType.mieru => throw const ConfigGenerationException(
-          'Mieru is not supported by the sing-box-lx core',
-          protocol: ProtocolType.mieru,
-        ),
+      // Неподдерживаемые протоколы отклоняются выше, до сборки outbound.
+      ProtocolType.mieru => throw StateError('unreachable'),
       ProtocolType.wireguard ||
       ProtocolType.amneziaWg =>
         throw ConfigGenerationException(

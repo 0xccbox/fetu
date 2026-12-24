@@ -1,7 +1,6 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+import 'platform_capabilities.dart';
 
 const _channel = MethodChannel('com.fetu.app/method_channel');
 
@@ -10,7 +9,7 @@ const _channel = MethodChannel('com.fetu.app/method_channel');
 /// На других платформах и при сбое канала возвращает `null`: экран фактов
 /// просто не показывает отпечаток, а не выдумывает его.
 Future<String?> androidSigningCertificateSha256() async {
-  if (kIsWeb || !Platform.isAndroid) return null;
+  if (!PlatformCapabilities.current().supportsAppSignature) return null;
   try {
     final value = await _channel.invokeMethod<String>(
       'getSigningCertificateSha256',

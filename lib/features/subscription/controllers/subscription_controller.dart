@@ -291,6 +291,7 @@ class SubscriptionController extends ChangeNotifier {
       ),
       persist: !_sessionOnly,
       showRefreshStatus: showStatus,
+      trustedSignaturePublicKey: _subscription?.update?.signaturePublicKey,
     );
   }
 
@@ -355,6 +356,7 @@ class SubscriptionController extends ChangeNotifier {
     required Future<SubscriptionFetchResult> Function() rawProvider,
     bool persist = true,
     bool showRefreshStatus = false,
+    String? trustedSignaturePublicKey,
   }) async {
     if (_disposed || _isLoading || (persist && _restoreFailed)) return;
     final loadCompleter = Completer<void>();
@@ -373,6 +375,7 @@ class SubscriptionController extends ChangeNotifier {
       final loaded = await SubscriptionLoadPipeline.parse(
         fetched,
         url: url,
+        trustedSignaturePublicKey: trustedSignaturePublicKey,
       );
       if (opGeneration != _generation) return;
 

@@ -18,6 +18,7 @@ import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/network/device_identity.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/platform/desktop_shell_channel.dart';
+import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/core/platform/secure_storage_channel.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
@@ -299,7 +300,8 @@ Future<void> setupDependencies() async {
       roaming: sl<NetworkRoamingController>(),
       settings: sl<SettingsController>(),
       canStart: () =>
-          !Platform.isAndroid || dataDisclosures.isAccepted(DataDisclosure.vpn),
+          !PlatformCapabilities.current().isAndroid ||
+          dataDisclosures.isAccepted(DataDisclosure.vpn),
     ),
   );
   sl.registerLazySingleton<AppUpdateController>(

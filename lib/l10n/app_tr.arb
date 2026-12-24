@@ -1127,5 +1127,8 @@
   "diagnosticsEventPlatformError": "Platform hatası",
   "diagnosticsEventUnhandledError": "İşlenmeyen hata",
   "aboutTechnicalTitle": "Teknik bilgiler",
-  "aboutTechnicalSubtitle": "Çekirdek ve desteklenen protokoller"
+  "aboutTechnicalSubtitle": "Çekirdek ve desteklenen protokoller",
+  "insecureTlsBannerTitle": "TLS sertifika doğrulaması zayıflatıldı",
+  "insecureTlsBannerSubtitle": "Seçili sunucu için sertifika doğrulaması kapalı. Trafik ele geçirilebilir.",
+  "serverInsecureTlsTooltip": "TLS sertifika doğrulaması kapalı"
 }

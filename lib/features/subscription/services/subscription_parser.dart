@@ -7,6 +7,8 @@ library;
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:meta/meta.dart';
+
 import '../../../core/constants/subscription_constants.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
@@ -29,6 +31,9 @@ enum SubscriptionParseErrorKind {
 
   /// Нет доступных серверов.
   noNodes,
+
+  /// Невалидная или отсутствующая подпись подписки.
+  signature,
 }
 
 /// Исключение парсинга/валидации подписки.
@@ -89,8 +94,16 @@ class SubscriptionParser {
   static Future<ParsedSubscriptionPayload> parseDetailed(String rawJson) =>
       Isolate.run(() => _parseDetailedSync(rawJson));
 
+  /// Синхронный разбор для фаззинг-тестов.
+  @visibleForTesting
+  static ParsedSubscriptionPayload parseDetailedForTesting(String rawJson) =>
+      _parseDetailedSync(rawJson);
+
   /// Синхронный разбор (выполняется внутри Isolate).
   static ParsedSubscriptionPayload _parseDetailedSync(String rawJson) {
+    if (rawJson.length > SubscriptionConstants.subscriptionMaxBodyBytes) {
+      throw const SubscriptionParseException('Слишком большой размер подписки');
+    }
     final raw = rawJson.trim();
     if (raw.isEmpty) {
       throw const SubscriptionParseException('Пустая подписка');
@@ -143,6 +156,7 @@ class SubscriptionParser {
   }
 
   static (Subscription, bool) _parseJsonTextDetailed(String raw) {
+    _checkJsonNestingDepth(raw);
     final dynamic decoded;
     try {
       decoded = jsonDecode(raw);
@@ -163,6 +177,38 @@ class SubscriptionParser {
 
     final subscription = Subscription.fromJson(decoded);
     return (_validate(subscription), isThirdParty);
+  }
+
+  /// Отсекает экстремально вложенный JSON до `jsonDecode`, чтобы не
+  /// переполнить стек на недоверенном вводе.
+  static void _checkJsonNestingDepth(String raw) {
+    var depth = 0;
+    var inString = false;
+    var escaped = false;
+    for (final code in raw.codeUnits) {
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (code == 0x5C) {
+          escaped = true;
+        } else if (code == 0x22) {
+          inString = false;
+        }
+        continue;
+      }
+      if (code == 0x22) {
+        inString = true;
+      } else if (code == 0x7B || code == 0x5B) {
+        depth++;
+        if (depth > SubscriptionConstants.maxJsonNestingDepth) {
+          throw const SubscriptionParseException(
+            'Слишком глубокая вложенность JSON',
+          );
+        }
+      } else if ((code == 0x7D || code == 0x5D) && depth > 0) {
+        depth--;
+      }
+    }
   }
 
   static Subscription _requirePanelNodes(Subscription panel) {

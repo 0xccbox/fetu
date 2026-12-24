@@ -1282,5 +1282,8 @@
   "diagnosticsEventPlatformError": "Platform error",
   "diagnosticsEventUnhandledError": "Unhandled error",
   "aboutTechnicalTitle": "Technical details",
-  "aboutTechnicalSubtitle": "Core and supported protocols"
+  "aboutTechnicalSubtitle": "Core and supported protocols",
+  "insecureTlsBannerTitle": "TLS certificate verification is weakened",
+  "insecureTlsBannerSubtitle": "Certificate verification is disabled for the selected server. Traffic may be intercepted.",
+  "serverInsecureTlsTooltip": "TLS certificate verification is disabled"
 }

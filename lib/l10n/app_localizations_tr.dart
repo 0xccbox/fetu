@@ -3874,4 +3874,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get aboutTechnicalSubtitle => 'Çekirdek ve desteklenen protokoller';
+
+  @override
+  String get insecureTlsBannerTitle => 'TLS sertifika doğrulaması zayıflatıldı';
+
+  @override
+  String get insecureTlsBannerSubtitle =>
+      'Seçili sunucu için sertifika doğrulaması kapalı. Trafik ele geçirilebilir.';
+
+  @override
+  String get serverInsecureTlsTooltip => 'TLS sertifika doğrulaması kapalı';
 }

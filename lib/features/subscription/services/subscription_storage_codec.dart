@@ -222,5 +222,6 @@ class SubscriptionStorageCodec {
           SubscriptionError.outdatedVersion,
         SubscriptionParseErrorKind.expired => SubscriptionError.expired,
         SubscriptionParseErrorKind.noNodes => SubscriptionError.noNodes,
+        SubscriptionParseErrorKind.signature => SubscriptionError.signature,
       };
 }

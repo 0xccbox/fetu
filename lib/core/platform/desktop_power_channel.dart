@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../constants/windows_core_constants.dart';
+import 'platform_capabilities.dart';
 
 /// Системное событие питания компьютера.
 enum DesktopPowerEvent {
@@ -19,11 +20,14 @@ enum DesktopPowerEvent {
 
 /// Слушает нативные уведомления о сне/пробуждении и передаёт их в DI.
 class DesktopPowerChannel {
-  /// Создаёт канал питания; [channel] и [resumeDebounce] переопределяются в тестах.
+  /// Создаёт канал питания; [channel], [capabilities] и [resumeDebounce]
+  /// переопределяются в тестах.
   DesktopPowerChannel({
     @visibleForTesting MethodChannel? channel,
+    @visibleForTesting PlatformCapabilities? capabilities,
     Duration resumeDebounce = WindowsCoreConstants.powerResumeDebounce,
-  })  : _channel = channel ?? _defaultChannel(),
+  })  : _channel = channel ??
+            _defaultChannel(capabilities ?? PlatformCapabilities.current()),
         _resumeDebounce = resumeDebounce {
     _channel?.setMethodCallHandler(_onNativeCall);
   }
@@ -33,8 +37,8 @@ class DesktopPowerChannel {
   final _events = StreamController<DesktopPowerEvent>.broadcast();
   Timer? _resumeTimer;
 
-  static MethodChannel? _defaultChannel() {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return null;
+  static MethodChannel? _defaultChannel(PlatformCapabilities capabilities) {
+    if (!capabilities.supportsDesktopPowerEvents) return null;
     return const MethodChannel(WindowsCoreConstants.desktopPowerChannelName);
   }
 

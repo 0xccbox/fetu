@@ -13,11 +13,14 @@ $commit = '441a445bf73c86437e190bf23faeeafc1b4316a4'
 $ndkRevision = '26.3.11579264'
 $bindingGenerator = 'github.com/sagernet/gomobile@v0.1.12'
 $generatorChecksum = 'h1:XwzjZaclFF96deLqwAgK8gU3w0M2A8qxgDmhV+A0wjg='
-# Client tags for Leadaxe/sing-box-lx without with_clash_api, with_lxd, or with_tailscale.
-$tags = 'with_xhttp,with_awg,with_lx_chain,with_gvisor,with_quic,with_wireguard,with_utls,with_low_memory,http2legacy,badlinkname,tfogo_checklinkname0,grpcnotrace,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird'
-if ($IncludeNaive) {
-    $tags = "with_naive_outbound,$tags"
+# Shared libbox tags live in tools/singbox_lx_libbox_tags.txt and match the
+# official lx.60 libbox feature set (without with_clash_api and with_lxd).
+$tagsFile = Join-Path $PSScriptRoot 'singbox_lx_libbox_tags.txt'
+$tags = (Get-Content -LiteralPath $tagsFile -Raw).Trim()
+if (-not $IncludeNaive) {
+    $tags = (($tags -split ',') | Where-Object { $_ -ne 'with_naive_outbound' }) -join ','
 }
+$tags = "$tags,with_low_memory,grpcnotrace"
 
 function Invoke-BuildTool([string]$Executable, [string[]]$Arguments) {
     # Legacy PowerShell treats ordinary native stderr as an error when set to Stop.

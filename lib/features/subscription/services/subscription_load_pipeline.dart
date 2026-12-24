@@ -14,6 +14,7 @@ import 'panel_body_metadata.dart';
 import 'panel_headers_mapper.dart';
 import 'subscription_fetcher.dart';
 import 'subscription_parser.dart';
+import 'subscription_signature_verifier.dart';
 import 'subscription_storage_codec.dart';
 import 'subscription_url_policy.dart';
 import 'vpn_subscription_url.dart';
@@ -63,8 +64,12 @@ abstract final class SubscriptionLoadPipeline {
   /// которому подписку запрашивали.
   ///
   /// Оборачивает сырую строку в [SubscriptionFetchResult] без сети.
-  static SubscriptionFetchResult rawResult(String body) =>
-      SubscriptionFetchResult(body: body, resolvedUrl: '');
+  static SubscriptionFetchResult rawResult(String body, {String? signature}) =>
+      SubscriptionFetchResult(
+        body: body,
+        resolvedUrl: '',
+        signature: signature,
+      );
 
   /// Скачивает сырую подписку через пользовательский провайдер или HTTP.
   static Future<SubscriptionFetchResult> fetchRaw({
@@ -86,14 +91,24 @@ abstract final class SubscriptionLoadPipeline {
   static Future<ParsedSubscriptionLoad> parse(
     SubscriptionFetchResult fetched, {
     required String? url,
+    String? trustedSignaturePublicKey,
   }) async {
     final raw = fetched.body;
     // Разбор, `#`-директивы и признак стороннего формата считаются одним
     // проходом в isolate: UI-тред не декодирует большое тело повторно.
     final detailed = await SubscriptionParser.parseDetailed(raw);
+    final signatureVerified = await SubscriptionSignatureVerifier.verify(
+      body: raw,
+      signatureBase64: fetched.signature,
+      trustedPublicKeyBase64: trustedSignaturePublicKey,
+      offeredPublicKeyBase64: detailed.subscription.update?.signaturePublicKey,
+    );
+    final subscription = signatureVerified
+        ? detailed.subscription
+        : detailed.subscription.withoutSignaturePublicKey();
     final bodyHeaders = detailed.bodyHeaders;
     final parsed = applyPanelHeaders(
-      detailed.subscription,
+      subscription,
       fetched.panelHeaders,
       preExtractedBodyHeaders: bodyHeaders,
     );

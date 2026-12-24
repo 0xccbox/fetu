@@ -3881,4 +3881,14 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get aboutTechnicalSubtitle =>
       'Ядро және қолдау көрсетілетін протоколдар';
+
+  @override
+  String get insecureTlsBannerTitle => 'TLS сертификатын тексеру әлсіретілген';
+
+  @override
+  String get insecureTlsBannerSubtitle =>
+      'Таңдалған сервер үшін сертификат тексеруі өшірілген. Трафик ұсталуы мүмкін.';
+
+  @override
+  String get serverInsecureTlsTooltip => 'TLS сертификатын тексеру өшірілген';
 }

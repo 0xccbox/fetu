@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../constants/desktop_constants.dart';
+import 'platform_capabilities.dart';
 
 /// Установленная программа компьютера (из ярлыков и списка установленных).
 @immutable
@@ -79,21 +80,23 @@ class DesktopProcessRecord {
 /// На неподдерживаемых платформах канал не создаётся — методы возвращают
 /// пустые списки и `null`, чтобы UI мог безопасно работать без нативного слоя.
 class DesktopAppsChannel {
-  /// Создаёт канал; [channel] переопределяется в тестах.
-  DesktopAppsChannel({@visibleForTesting MethodChannel? channel})
-      : _channel = channel ?? _defaultChannel();
+  /// Создаёт канал; [channel] и [capabilities] переопределяются в тестах.
+  DesktopAppsChannel({
+    @visibleForTesting MethodChannel? channel,
+    @visibleForTesting PlatformCapabilities? capabilities,
+  }) : _channel = channel ??
+            _defaultChannel(capabilities ?? PlatformCapabilities.current());
 
   final MethodChannel? _channel;
 
   /// Поддерживает ли текущая ОС нативный список программ (Windows/Linux).
   static bool get isSupportedPlatform =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.windows ||
-          defaultTargetPlatform == TargetPlatform.linux);
+      PlatformCapabilities.current().supportsDesktopApps;
 
-  static MethodChannel? _defaultChannel() => isSupportedPlatform
-      ? const MethodChannel(DesktopConstants.appsChannelName)
-      : null;
+  static MethodChannel? _defaultChannel(PlatformCapabilities capabilities) =>
+      capabilities.supportsDesktopApps
+          ? const MethodChannel(DesktopConstants.appsChannelName)
+          : null;
 
   /// Загружает установленные программы (ярлыки, реестр, .desktop-файлы).
   Future<List<DesktopProgramRecord>> listInstalledPrograms() async {

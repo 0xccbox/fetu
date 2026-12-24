@@ -1127,5 +1127,8 @@
   "diagnosticsEventPlatformError": "Платформа қатесі",
   "diagnosticsEventUnhandledError": "Өңделмеген қате",
   "aboutTechnicalTitle": "Техникалық мәліметтер",
-  "aboutTechnicalSubtitle": "Ядро және қолдау көрсетілетін протоколдар"
+  "aboutTechnicalSubtitle": "Ядро және қолдау көрсетілетін протоколдар",
+  "insecureTlsBannerTitle": "TLS сертификатын тексеру әлсіретілген",
+  "insecureTlsBannerSubtitle": "Таңдалған сервер үшін сертификат тексеруі өшірілген. Трафик ұсталуы мүмкін.",
+  "serverInsecureTlsTooltip": "TLS сертификатын тексеру өшірілген"
 }

@@ -1,9 +1,7 @@
-import 'dart:io';
-
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
+import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/subscription_url_policy.dart';
@@ -47,12 +45,15 @@ Future<bool> shouldUseTvShareReceiver({
   Future<bool> Function()? tvDetector,
 }) async {
   if (tvDetector != null) return tvDetector();
-  if (kIsWeb) return false;
-  if (Platform.isAndroid && sl.isRegistered<AndroidShellChannel>()) {
+  final capabilities = PlatformCapabilities.current();
+  if (capabilities.isWeb) return false;
+  if (capabilities.isAndroid && sl.isRegistered<AndroidShellChannel>()) {
     if (await sl<AndroidShellChannel>().isTelevision()) return true;
   }
   // На десктопах без мобильного сканера камеры показываем приём по QR.
-  return !(Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+  return !(capabilities.isAndroid ||
+      capabilities.isIOS ||
+      capabilities.isMacOS);
 }
 
 /// Выполняет QR-действие: на ТВ ждёт ссылку по QR, на телефоне открывает сканер.

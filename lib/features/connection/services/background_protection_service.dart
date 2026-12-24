@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/constants/notification_constants.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/storage/key_value_storage.dart';
 
 /// Управляет исключением приложения из агрессивного энергосбережения.
@@ -17,19 +18,22 @@ class BackgroundProtectionService {
   /// Создаёт сервис.
   ///
   /// [channel] — переопределение платформенного канала (только для тестов),
-  /// [storage] — хранилище флага «предложение уже показано».
+  /// [storage] — хранилище флага «предложение уже показано»,
+  /// [capabilities] — переопределение платформенных возможностей в тестах.
   BackgroundProtectionService({
     @visibleForTesting MethodChannel? channel,
     KeyValueStorage? storage,
-  })  : _channel = channel ?? _defaultChannel(),
+    @visibleForTesting PlatformCapabilities? capabilities,
+  })  : _channel = channel ??
+            _defaultChannel(capabilities ?? PlatformCapabilities.current()),
         _storage = storage;
 
   final MethodChannel? _channel;
   final KeyValueStorage? _storage;
 
-  static MethodChannel? _defaultChannel() {
+  static MethodChannel? _defaultChannel(PlatformCapabilities capabilities) {
     // Канал существует только на Android; на desktop — no-op.
-    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    if (!capabilities.supportsBackgroundProtection) return null;
     return const MethodChannel('com.fetu.app/method_channel');
   }
 
