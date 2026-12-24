@@ -237,6 +237,42 @@ void main() {
       expect(controller.dnsSettings, const DnsSettings());
     });
 
+    test('долгое применение DNS не блокирует другие настройки', () async {
+      final storage = TestStorage();
+      final applyStarted = Completer<void>();
+      final applyGate = Completer<void>();
+      final controller = SettingsController(
+        service: SettingsService(storage: storage),
+        onDnsApplied: (_) async {
+          applyStarted.complete();
+          await applyGate.future;
+        },
+      );
+      await controller.initialize();
+      addTearDown(controller.dispose);
+
+      final dnsFuture = controller.setDnsSettings(
+        const DnsSettings(
+          presetId: DnsSettings.customPresetId,
+          customAddress: 'https://dns.example/dns-query',
+        ),
+      );
+      await applyStarted.future;
+
+      await controller.setLanguage(AppLanguageMode.en).timeout(
+            const Duration(seconds: 1),
+          );
+      expect(controller.language, AppLanguageMode.en);
+      expect(
+        await storage.read(key: 'fetu.settings.ui_language'),
+        'en',
+      );
+
+      applyGate.complete();
+      await dnsFuture;
+      expect(controller.errorMessage, isNull);
+    });
+
     test('сотовый стелс включается по умолчанию и сохраняется', () async {
       final storage = TestStorage();
       final controller = SettingsController(

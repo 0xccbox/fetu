@@ -66,11 +66,19 @@ class SettingsController extends ChangeNotifier {
   bool _ipv6Enabled = false;
   DnsSettings _dnsSettings = const DnsSettings();
   StrictIsolationSettings _strictIsolation = const StrictIsolationSettings();
-  Future<void> _settingsQueue = Future<void>.value();
+  Future<void> _securityQueue = Future<void>.value();
+  final Map<String, Future<void>> _settingQueues = <String, Future<void>>{};
 
-  Future<void> _runSerialized(Future<void> Function() action) {
-    final next = _settingsQueue.then((_) => action());
-    _settingsQueue = next.catchError((Object _) {});
+  Future<void> _runSerializedSecurity(Future<void> Function() action) {
+    final next = _securityQueue.then((_) => action());
+    _securityQueue = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<T> _runSetting<T>(String key, Future<T> Function() action) {
+    final previous = _settingQueues[key] ?? Future<void>.value();
+    final next = previous.then((_) => action());
+    _settingQueues[key] = next.then<void>((_) {}, onError: (Object _) {});
     return next;
   }
 
@@ -151,7 +159,7 @@ class SettingsController extends ChangeNotifier {
 
   /// Выбирает и сохраняет язык интерфейса.
   Future<void> setLanguage(AppLanguageMode language) =>
-      _runSerialized(() async {
+      _runSetting<void>('language', () async {
         _errorMessage = null;
         final previous = _language;
         _language = language;
@@ -169,7 +177,7 @@ class SettingsController extends ChangeNotifier {
   Future<void> setSubscriptionAutoUpdate(
     SubscriptionAutoUpdateInterval interval,
   ) =>
-      _runSerialized(() async {
+      _runSetting<void>('subscription_auto_update', () async {
         _errorMessage = null;
         final previous = _subscriptionAutoUpdate;
         _subscriptionAutoUpdate = interval;
@@ -194,7 +202,7 @@ class SettingsController extends ChangeNotifier {
   }
 
   /// Включает или выключает Kill Switch и применяет состояние к активному туннелю.
-  Future<void> setKillSwitch(bool enabled) => _runSerialized(() async {
+  Future<void> setKillSwitch(bool enabled) => _runSerializedSecurity(() async {
         _errorMessage = null;
         if (enabled && !isKillSwitchSupported) {
           _killSwitchChangeFailed = true;
@@ -225,7 +233,8 @@ class SettingsController extends ChangeNotifier {
       });
 
   /// Включает или выключает автоподключение при запуске приложения.
-  Future<void> setAutoConnectOnLaunch(bool enabled) => _runSerialized(() async {
+  Future<void> setAutoConnectOnLaunch(bool enabled) =>
+      _runSetting<void>('auto_connect_launch', () async {
         _errorMessage = null;
         final previous = _autoConnectOnLaunch;
         _autoConnectOnLaunch = enabled;
@@ -240,7 +249,8 @@ class SettingsController extends ChangeNotifier {
       });
 
   /// Включает или выключает режим «в сотовой сети только скрытный TCP-канал».
-  Future<void> setCellularStealthOnly(bool enabled) => _runSerialized(() async {
+  Future<void> setCellularStealthOnly(bool enabled) =>
+      _runSetting<void>('cellular_stealth', () async {
         if (_cellularStealthOnly == enabled) return;
         final previous = _cellularStealthOnly;
         _cellularStealthOnly = enabled;
@@ -257,7 +267,7 @@ class SettingsController extends ChangeNotifier {
 
   /// Включает или выключает автоподключение при входе в недоверенный Wi-Fi.
   Future<void> setAutoConnectUntrustedWifi(bool enabled) =>
-      _runSerialized(() async {
+      _runSetting<void>('auto_connect_wifi', () async {
         _errorMessage = null;
         final previous = _autoConnectUntrustedWifi;
         _autoConnectUntrustedWifi = enabled;
@@ -274,54 +284,66 @@ class SettingsController extends ChangeNotifier {
       });
 
   /// Включает или выключает IPv6 через VPN с Zero-Drop перезагрузкой туннеля.
-  Future<void> setIpv6Enabled(bool enabled) => _runSerialized(() async {
-        _errorMessage = null;
-        final previous = _ipv6Enabled;
-        _ipv6Enabled = enabled;
+  Future<void> setIpv6Enabled(bool enabled) async {
+    final saved = await _runSetting<bool>('ipv6', () async {
+      _errorMessage = null;
+      final previous = _ipv6Enabled;
+      _ipv6Enabled = enabled;
+      notifyListeners();
+      try {
+        await _service.saveIpv6Enabled(enabled);
+        return true;
+      } catch (e) {
+        _ipv6Enabled = previous;
+        _errorMessage = 'Не удалось сохранить настройку IPv6: $e';
         notifyListeners();
-        try {
-          await _service.saveIpv6Enabled(enabled);
-        } catch (e) {
-          _ipv6Enabled = previous;
-          _errorMessage = 'Не удалось сохранить настройку IPv6: $e';
-          notifyListeners();
-          return;
-        }
-        try {
-          await _onIpv6Applied?.call(enabled);
-        } catch (e) {
-          _errorMessage = 'Не удалось сохранить настройку IPv6: $e';
-          notifyListeners();
-        }
-      });
+        return false;
+      }
+    });
+    if (!saved) return;
+    try {
+      await _onIpv6Applied?.call(enabled);
+    } catch (e) {
+      if (_ipv6Enabled == enabled) {
+        _errorMessage = 'Не удалось сохранить настройку IPv6: $e';
+        notifyListeners();
+      }
+    }
+  }
 
   /// Сохраняет настройки DNS и при необходимости мягко перезагружает туннель.
-  Future<void> setDnsSettings(DnsSettings settings) => _runSerialized(() async {
-        _errorMessage = null;
-        final previous = _dnsSettings;
-        _dnsSettings = settings;
+  Future<void> setDnsSettings(DnsSettings settings) async {
+    final saved = await _runSetting<bool>('dns', () async {
+      _errorMessage = null;
+      final previous = _dnsSettings;
+      _dnsSettings = settings;
+      notifyListeners();
+      try {
+        await _service.saveDnsSettings(settings);
+        return true;
+      } catch (e) {
+        if (_dnsSettings == settings) _dnsSettings = previous;
+        _errorMessage = 'Не удалось сохранить DNS: $e';
         notifyListeners();
-        try {
-          await _service.saveDnsSettings(settings);
-        } catch (e) {
-          if (_dnsSettings == settings) _dnsSettings = previous;
-          _errorMessage = 'Не удалось сохранить DNS: $e';
-          notifyListeners();
-          return;
-        }
-        try {
-          await _onDnsApplied?.call(settings);
-        } catch (e) {
-          _errorMessage = 'DNS сохранён, но применить его не удалось: $e';
-          notifyListeners();
-        }
-      });
+        return false;
+      }
+    });
+    if (!saved) return;
+    try {
+      await _onDnsApplied?.call(settings);
+    } catch (e) {
+      if (_dnsSettings == settings) {
+        _errorMessage = 'DNS сохранён, но применить его не удалось: $e';
+        notifyListeners();
+      }
+    }
+  }
 
   /// Обновляет настройки режима «Строгая изоляция» и применяет политику.
   Future<void> setStrictIsolationSettings(
     StrictIsolationSettings settings,
   ) =>
-      _runSerialized(() async {
+      _runSerializedSecurity(() async {
         _errorMessage = null;
         _killSwitchChangeFailed = false;
         final previous = _strictIsolation;
@@ -345,7 +367,7 @@ class SettingsController extends ChangeNotifier {
       setStrictIsolationSettings(_strictIsolation.copyWith(enabled: enabled));
 
   /// Сбрасывает все настройки в памяти и возвращает приложение к первому запуску.
-  Future<void> resetToDefaults() => _runSerialized(() async {
+  Future<void> resetToDefaults() => _runSerializedSecurity(() async {
         _language = AppLanguageMode.system;
         _subscriptionAutoUpdate = SubscriptionAutoUpdateInterval.auto;
         _errorMessage = null;
