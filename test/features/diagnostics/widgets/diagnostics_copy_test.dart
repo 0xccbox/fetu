@@ -85,4 +85,67 @@ void main() {
     expect(copies.last, contains('[native]'));
     expect(tester.takeException(), isNull);
   });
+  testWidgets('сбой системного share копирует отчёт в буфер без исключения',
+      (tester) async {
+    final copies = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        final args = call.arguments;
+        if (args is Map) {
+          copies.add(args['text'] as String? ?? '');
+        }
+      }
+      return null;
+    });
+    const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
+    messenger.setMockMethodCallHandler(shareChannel, (call) async {
+      throw PlatformException(
+        code: 'UNAVAILABLE',
+        message: 'No share target on this device',
+      );
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      messenger.setMockMethodCallHandler(shareChannel, null);
+    });
+
+    final controller = DiagnosticsController(
+      builder: DiagnosticReportBuilder(snapshotProvider: _snapshot),
+      probe: RealDelayProbe(probeImpl: (_, __) async => null),
+      isTunnelActive: () => true,
+    );
+    addTearDown(controller.dispose);
+    await controller.refreshCoreLogs();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('ru'), Locale('en')],
+        locale: const Locale('ru'),
+        home: Scaffold(
+          body: ChangeNotifierProvider<DiagnosticsController>.value(
+            value: controller,
+            child: const SingleChildScrollView(
+              child: DiagnosticsReportSection(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text(ru.reportShare));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(copies, isNotEmpty);
+    expect(copies.last, contains(ru.reportLineCore('sing-box')));
+    expect(find.text(ru.reportCopied), findsOneWidget);
+  });
 }

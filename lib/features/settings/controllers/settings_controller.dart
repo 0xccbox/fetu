@@ -67,10 +67,24 @@ class SettingsController extends ChangeNotifier {
   DnsSettings _dnsSettings = const DnsSettings();
   StrictIsolationSettings _strictIsolation = const StrictIsolationSettings();
   Future<void> _securityQueue = Future<void>.value();
+  final Map<String, Future<void>> _settingQueues = <String, Future<void>>{};
 
   Future<void> _runSerializedSecurity(Future<void> Function() action) {
     final next = _securityQueue.then((_) => action());
     _securityQueue = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<T> _runSetting<T>(String key, Future<T> Function() action) {
+    final previous = _settingQueues[key];
+    final next = previous == null ? action() : previous.then((_) => action());
+    final tracked = next.then<void>((_) {}, onError: (Object _) {});
+    _settingQueues[key] = tracked;
+    tracked.whenComplete(() {
+      if (identical(_settingQueues[key], tracked)) {
+        _settingQueues.remove(key);
+      }
+    });
     return next;
   }
 
@@ -150,32 +164,38 @@ class SettingsController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   /// Выбирает и сохраняет язык интерфейса.
-  Future<void> setLanguage(AppLanguageMode language) async {
-    _errorMessage = null;
-    _language = language;
-    notifyListeners();
-    try {
-      await _service.saveLanguage(language);
-    } catch (e) {
-      _errorMessage = 'Не удалось сохранить язык: $e';
-      notifyListeners();
-    }
-  }
+  Future<void> setLanguage(AppLanguageMode language) =>
+      _runSetting<void>('language', () async {
+        _errorMessage = null;
+        final previous = _language;
+        _language = language;
+        notifyListeners();
+        try {
+          await _service.saveLanguage(language);
+        } catch (e) {
+          _language = previous;
+          _errorMessage = 'Не удалось сохранить язык: $e';
+          notifyListeners();
+        }
+      });
 
   /// Выбирает и сохраняет интервал автообновления подписок.
   Future<void> setSubscriptionAutoUpdate(
     SubscriptionAutoUpdateInterval interval,
-  ) async {
-    _errorMessage = null;
-    _subscriptionAutoUpdate = interval;
-    notifyListeners();
-    try {
-      await _service.saveSubscriptionAutoUpdate(interval);
-    } catch (e) {
-      _errorMessage = 'Не удалось сохранить автообновление: $e';
-      notifyListeners();
-    }
-  }
+  ) =>
+      _runSetting<void>('subscription_auto_update', () async {
+        _errorMessage = null;
+        final previous = _subscriptionAutoUpdate;
+        _subscriptionAutoUpdate = interval;
+        notifyListeners();
+        try {
+          await _service.saveSubscriptionAutoUpdate(interval);
+        } catch (e) {
+          _subscriptionAutoUpdate = previous;
+          _errorMessage = 'Не удалось сохранить автообновление: $e';
+          notifyListeners();
+        }
+      });
 
   /// Скрывает подсказку навсегда (закрыта или VPN уже включался).
   Future<void> markConnectHintSeen() async {
@@ -219,78 +239,109 @@ class SettingsController extends ChangeNotifier {
       });
 
   /// Включает или выключает автоподключение при запуске приложения.
-  Future<void> setAutoConnectOnLaunch(bool enabled) async {
-    _errorMessage = null;
-    _autoConnectOnLaunch = enabled;
-    notifyListeners();
-    try {
-      await _service.saveAutoConnectOnLaunch(enabled);
-    } catch (e) {
-      _errorMessage = 'Не удалось сохранить автоподключение: $e';
-      notifyListeners();
-    }
-  }
+  Future<void> setAutoConnectOnLaunch(bool enabled) =>
+      _runSetting<void>('auto_connect_launch', () async {
+        _errorMessage = null;
+        final previous = _autoConnectOnLaunch;
+        _autoConnectOnLaunch = enabled;
+        notifyListeners();
+        try {
+          await _service.saveAutoConnectOnLaunch(enabled);
+        } catch (e) {
+          _autoConnectOnLaunch = previous;
+          _errorMessage = 'Не удалось сохранить автоподключение: $e';
+          notifyListeners();
+        }
+      });
 
   /// Включает или выключает режим «в сотовой сети только скрытный TCP-канал».
-  Future<void> setCellularStealthOnly(bool enabled) async {
-    if (_cellularStealthOnly == enabled) return;
-    _cellularStealthOnly = enabled;
-    notifyListeners();
-    try {
-      await _service.saveCellularStealthOnly(enabled);
-    } on Object {
-      _cellularStealthOnly = !enabled;
-      notifyListeners();
-      return;
-    }
-    _onCellularStealthChanged?.call(enabled);
-  }
+  Future<void> setCellularStealthOnly(bool enabled) =>
+      _runSetting<void>('cellular_stealth', () async {
+        if (_cellularStealthOnly == enabled) return;
+        final previous = _cellularStealthOnly;
+        _cellularStealthOnly = enabled;
+        notifyListeners();
+        try {
+          await _service.saveCellularStealthOnly(enabled);
+        } on Object {
+          _cellularStealthOnly = previous;
+          notifyListeners();
+          return;
+        }
+        _onCellularStealthChanged?.call(enabled);
+      });
 
   /// Включает или выключает автоподключение при входе в недоверенный Wi-Fi.
-  Future<void> setAutoConnectUntrustedWifi(bool enabled) async {
-    _errorMessage = null;
-    _autoConnectUntrustedWifi = enabled;
-    _onAutoConnectUntrustedWifiChanged?.call(enabled);
-    notifyListeners();
-    try {
-      await _service.saveAutoConnectUntrustedWifi(enabled);
-    } catch (e) {
-      _errorMessage = 'Не удалось сохранить Wi-Fi автоподключение: $e';
-      notifyListeners();
-    }
-  }
+  Future<void> setAutoConnectUntrustedWifi(bool enabled) =>
+      _runSetting<void>('auto_connect_wifi', () async {
+        _errorMessage = null;
+        final previous = _autoConnectUntrustedWifi;
+        _autoConnectUntrustedWifi = enabled;
+        notifyListeners();
+        try {
+          await _service.saveAutoConnectUntrustedWifi(enabled);
+        } catch (e) {
+          _autoConnectUntrustedWifi = previous;
+          _errorMessage = 'Не удалось сохранить Wi-Fi автоподключение: $e';
+          notifyListeners();
+          return;
+        }
+        _onAutoConnectUntrustedWifiChanged?.call(enabled);
+      });
 
   /// Включает или выключает IPv6 через VPN с Zero-Drop перезагрузкой туннеля.
   Future<void> setIpv6Enabled(bool enabled) async {
-    _errorMessage = null;
-    _ipv6Enabled = enabled;
-    notifyListeners();
+    final saved = await _runSetting<bool>('ipv6', () async {
+      _errorMessage = null;
+      final previous = _ipv6Enabled;
+      _ipv6Enabled = enabled;
+      notifyListeners();
+      try {
+        await _service.saveIpv6Enabled(enabled);
+        return true;
+      } catch (e) {
+        _ipv6Enabled = previous;
+        _errorMessage = 'Не удалось сохранить настройку IPv6: $e';
+        notifyListeners();
+        return false;
+      }
+    });
+    if (!saved) return;
     try {
-      await _service.saveIpv6Enabled(enabled);
       await _onIpv6Applied?.call(enabled);
     } catch (e) {
-      _errorMessage = 'Не удалось сохранить настройку IPv6: $e';
-      notifyListeners();
+      if (_ipv6Enabled == enabled) {
+        _errorMessage = 'Не удалось сохранить настройку IPv6: $e';
+        notifyListeners();
+      }
     }
   }
 
   /// Сохраняет настройки DNS и при необходимости мягко перезагружает туннель.
   Future<void> setDnsSettings(DnsSettings settings) async {
-    _errorMessage = null;
-    _dnsSettings = settings;
-    notifyListeners();
-    try {
-      await _service.saveDnsSettings(settings);
-    } catch (e) {
-      _errorMessage = 'Не удалось сохранить DNS: $e';
+    final saved = await _runSetting<bool>('dns', () async {
+      _errorMessage = null;
+      final previous = _dnsSettings;
+      _dnsSettings = settings;
       notifyListeners();
-      return;
-    }
+      try {
+        await _service.saveDnsSettings(settings);
+        return true;
+      } catch (e) {
+        if (_dnsSettings == settings) _dnsSettings = previous;
+        _errorMessage = 'Не удалось сохранить DNS: $e';
+        notifyListeners();
+        return false;
+      }
+    });
+    if (!saved) return;
     try {
       await _onDnsApplied?.call(settings);
     } catch (e) {
-      _errorMessage = 'DNS сохранён, но применить его не удалось: $e';
-      notifyListeners();
+      if (_dnsSettings == settings) {
+        _errorMessage = 'DNS сохранён, но применить его не удалось: $e';
+        notifyListeners();
+      }
     }
   }
 

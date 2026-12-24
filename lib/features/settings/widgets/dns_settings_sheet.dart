@@ -63,7 +63,6 @@ class _DnsSettingsSheetState extends State<DnsSettingsSheet> {
   Future<void> _selectPreset(
     SettingsController settingsCtrl,
     DnsPreset preset,
-    bool hasSubDns,
   ) async {
     setState(() {
       _inputError = null;
@@ -82,9 +81,9 @@ class _DnsSettingsSheetState extends State<DnsSettingsSheet> {
     }
     var next = settingsCtrl.dnsSettings.copyWith(presetId: preset.id);
     // Когда пользователь выбирает конкретную плашечку DNS, явно переключаем
-    // приоритет на его выбор, чтобы DNS подписки не перекрыл настройку втихую.
-    if (hasSubDns &&
-        next.preferenceMode == DnsPreferenceMode.subscriptionFirst) {
+    // приоритет на его выбор, чтобы DNS подписки (текущей или будущей) не
+    // перекрыл настройку втихую.
+    if (next.preferenceMode == DnsPreferenceMode.subscriptionFirst) {
       next = next.copyWith(preferenceMode: DnsPreferenceMode.alwaysSelected);
     }
     await settingsCtrl.setDnsSettings(next);
@@ -241,8 +240,7 @@ class _DnsSettingsSheetState extends State<DnsSettingsSheet> {
                   )?.rawAddress,
                   customRaw: dnsSettings.customAddress,
                   inputError: _inputError,
-                  onSelect: (preset) =>
-                      _selectPreset(settingsCtrl, preset, subDns != null),
+                  onSelect: (preset) => _selectPreset(settingsCtrl, preset),
                   nextDnsController: _nextDnsController,
                   customUrlController: _customUrlController,
                   onApplyNextDns: () => _applyNextDns(settingsCtrl, l10n),

@@ -81,6 +81,47 @@ void main() {
     });
   });
 
+  group('DnsSettings: устойчивость к повреждённому JSON', () {
+    test('битое поле не сбрасывает остальные валидные настройки', () {
+      final restored = DnsSettings.fromJsonString(
+        '{"preset_id":123,"preference_mode":7,'
+        '"custom_address":"https://doh.dns.sb/dns-query",'
+        '"nextdns_profile_id":"fetu99",'
+        '"fallback_preset_id":"quad9_recommended"}',
+      );
+
+      expect(restored.presetId, DnsSettings.defaultPresetId);
+      expect(restored.preferenceMode, DnsPreferenceMode.subscriptionFirst);
+      expect(restored.customAddress, 'https://doh.dns.sb/dns-query');
+      expect(restored.nextDnsProfileId, 'fetu99');
+      expect(restored.fallbackPresetId, 'quad9_recommended');
+    });
+
+    test('неизвестные и неполные ID пресетов нормализуются безопасно', () {
+      final unknown = DnsSettings.fromJsonString(
+        '{"preset_id":"removed_provider","preference_mode":"always_selected",'
+        '"fallback_preset_id":"unknown_fallback"}',
+      );
+      expect(unknown.presetId, DnsSettings.defaultPresetId);
+      expect(unknown.preferenceMode, DnsPreferenceMode.alwaysSelected);
+      expect(unknown.fallbackPresetId, isNull);
+
+      final brokenNextDns = DnsSettings.fromJsonString(
+        '{"preset_id":"nextdns_custom","nextdns_profile_id":"bad/id",'
+        '"fallback_preset_id":"nextdns_custom"}',
+      );
+      expect(brokenNextDns.presetId, DnsSettings.defaultPresetId);
+      expect(brokenNextDns.nextDnsProfileId, isNull);
+      expect(brokenNextDns.fallbackPresetId, isNull);
+
+      final brokenCustom = DnsSettings.fromJsonString(
+        '{"preset_id":"custom","custom_address":"http://1.1.1.1/dns-query"}',
+      );
+      expect(brokenCustom.presetId, DnsSettings.defaultPresetId);
+      expect(brokenCustom.customAddress, isNull);
+    });
+  });
+
   group('DnsResolutionService — приоритет с подписками и резерв', () {
     const subDns = SubscriptionDnsConfig(
       primary: 'https://dns.provider.example/dns-query',

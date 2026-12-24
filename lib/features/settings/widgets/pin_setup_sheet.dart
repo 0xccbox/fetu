@@ -97,26 +97,27 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
 
   Future<void> _submitCurrent() async {
     if (_busy) return;
-    if (_action == _PinAction.change) {
-      setState(() {
-        _currentPin = _pin;
-        _pin = '';
-        _step = _PinStep.newPin;
-        _error = null;
-        _mismatch = false;
-      });
-      return;
-    }
     final controller = context.read<AppLockController>();
     setState(() {
       _busy = true;
       _error = null;
       _mismatch = false;
     });
-    final result = await controller.disablePin(_pin);
+    final result = _action == _PinAction.change
+        ? await controller.verifyCurrentPin(_pin)
+        : await controller.disablePin(_pin);
     if (!mounted) return;
     if (result == AppLockResult.success) {
-      Navigator.of(context).pop();
+      if (_action == _PinAction.disable) {
+        Navigator.of(context).pop();
+        return;
+      }
+      setState(() {
+        _busy = false;
+        _currentPin = _pin;
+        _pin = '';
+        _step = _PinStep.newPin;
+      });
       return;
     }
     setState(() {

@@ -124,6 +124,14 @@ class AppLockController extends ChangeNotifier {
     return AppLockResult.success;
   }
 
+  /// Проверяет текущий PIN до ввода нового (для ранней ошибки в мастере).
+  ///
+  /// Учитывает формат, задержку после неудач и увеличивает счётчик ошибок.
+  Future<AppLockResult> verifyCurrentPin(String pin) async {
+    if (!_hasPin || !_settings.enabled) return AppLockResult.notConfigured;
+    return _checkCurrent(pin);
+  }
+
   /// Смена PIN с проверкой текущего.
   Future<AppLockResult> changePin({
     required String currentPin,
@@ -154,6 +162,7 @@ class AppLockController extends ChangeNotifier {
       }
       _settings = next;
       _locked = false;
+      await _resetAttempts();
       _safeNotify();
       return AppLockResult.success;
     }
@@ -269,6 +278,7 @@ class AppLockController extends ChangeNotifier {
     if (isBlocked) return AppLockResult.blocked;
     if (await _verify(pin)) {
       await _resetAttempts();
+      _safeNotify();
       return AppLockResult.success;
     }
     await _registerFailure();

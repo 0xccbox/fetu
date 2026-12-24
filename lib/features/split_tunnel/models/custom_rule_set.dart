@@ -70,12 +70,32 @@ class CustomRuleSet {
     );
   }
 
+  /// Проверяет и нормализует HTTPS-ссылку на `.srs`-файл.
+  ///
+  /// Возвращает `null` для небезопасных или некорректных адресов: не HTTPS,
+  /// `user:pass@`, пробелы, пустой хост или битый порт.
+  static String? normalizeHttpsUrl(String rawUrl) {
+    final cleanUrl = rawUrl.trim();
+    if (cleanUrl.isEmpty || RegExp(r'\s').hasMatch(cleanUrl)) return null;
+    final uri = Uri.tryParse(cleanUrl);
+    if (uri == null ||
+        uri.scheme.toLowerCase() != 'https' ||
+        !uri.hasAuthority ||
+        uri.userInfo.isNotEmpty ||
+        uri.authority.contains('@') ||
+        uri.host.trim().isEmpty ||
+        (uri.hasPort && (uri.port < 1 || uri.port > 65535))) {
+      return null;
+    }
+    return uri.removeFragment().toString();
+  }
+
   /// Восстанавливает запись из JSON хранилища.
   static CustomRuleSet? fromJson(Map<String, dynamic> json) {
     String text(Object? value) => value is String ? value.trim() : '';
     final id = text(json['id']);
-    final url = text(json['url']);
-    if (id.isEmpty || url.isEmpty) return null;
+    final url = normalizeHttpsUrl(text(json['url']));
+    if (id.isEmpty || url == null) return null;
     final rawName = text(json['name']);
     return CustomRuleSet(
       id: id,

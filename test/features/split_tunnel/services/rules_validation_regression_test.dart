@@ -173,6 +173,33 @@ void main() {
       expect(controller.customRuleSets.single.enabled, isTrue);
     });
 
+    test('небезопасные и дублирующиеся .srs-ссылки из хранилища отбрасываются',
+        () async {
+      final storage = TestStorage();
+      await storage.write(
+        key: SplitTunnelConstants.configStorageKey,
+        value: '{"mode":"smart","custom_rule_sets":['
+            '{"id":"ok","url":"https://cdn.example/a.srs","action":"proxy"},'
+            '{"id":"http","url":"http://cdn.example/b.srs"},'
+            '{"id":"creds","url":"https://user:pass@cdn.example/c.srs"},'
+            '{"id":"space","url":"https://cdn.example/with space.srs"},'
+            '{"id":"port","url":"https://cdn.example:bad/d.srs"},'
+            '{"id":"dup","url":"https://cdn.example/a.srs#frag"},'
+            '{"id":"ok2","url":"https://cdn.example/b.srs#frag","enabled":false}'
+            ']}',
+      );
+      final controller = SplitTunnelController(storage: storage);
+      await controller.initialize();
+      addTearDown(controller.dispose);
+
+      expect(controller.customRuleSets.map((c) => c.id), ['ok', 'ok2']);
+      expect(
+        controller.customRuleSets.last.url,
+        'https://cdn.example/b.srs',
+      );
+      expect(controller.customRuleSets.last.enabled, isFalse);
+    });
+
     test('no-op правки и лимит включения', () async {
       final controller = SplitTunnelController(storage: TestStorage());
       await controller.initialize();

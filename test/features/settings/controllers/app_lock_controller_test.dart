@@ -158,6 +158,44 @@ void main() {
     expect(controller.settings.enabled, isFalse);
   });
 
+  test('ранняя проверка текущего PIN считает ошибки и сбрасывает их', () async {
+    final controller = create();
+    await controller.initialize();
+    await controller.enablePin('1234');
+
+    expect(
+      await controller.verifyCurrentPin('0000'),
+      AppLockResult.wrongPin,
+    );
+    expect(controller.failedAttempts, 1);
+    expect(await controller.verifyCurrentPin('123'), AppLockResult.invalidPin);
+    expect(await controller.verifyCurrentPin('1234'), AppLockResult.success);
+    expect(controller.failedAttempts, 0);
+    expect(controller.retryRemaining, Duration.zero);
+  });
+
+  test('выключение без PIN сбрасывает старый счётчик неудач', () async {
+    await settingsStorage.write(
+      key: AppLockConstants.failedAttemptsStorageKey,
+      value: '2',
+    );
+    await settingsStorage.write(
+      key: AppLockConstants.retryAtStorageKey,
+      value:
+          '${now.add(const Duration(seconds: 5)).toUtc().millisecondsSinceEpoch}',
+    );
+    final controller = create();
+    await controller.initialize();
+    expect(controller.failedAttempts, 2);
+    expect(controller.isBlocked, isTrue);
+
+    expect(await controller.disablePin('1234'), AppLockResult.success);
+
+    expect(controller.failedAttempts, 0);
+    expect(controller.isBlocked, isFalse);
+    expect(await service.loadRetryAt(), isNull);
+  });
+
   test('повторная установка PIN и смена без PIN дают явный итог', () async {
     final controller = create();
     await controller.initialize();

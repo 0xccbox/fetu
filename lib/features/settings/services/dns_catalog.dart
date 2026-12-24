@@ -15,6 +15,9 @@ abstract final class DnsCatalog {
   static DnsPreset byId(String id) =>
       _byId[id] ?? _byId[DnsSettings.defaultPresetId]!;
 
+  /// Есть ли пресет с таким [id] в каталоге.
+  static bool isKnownPresetId(String id) => _byId.containsKey(id);
+
   /// Пресет по умолчанию (`cloudflare_standard`).
   static DnsPreset get defaultPreset => byId(DnsSettings.defaultPresetId);
 

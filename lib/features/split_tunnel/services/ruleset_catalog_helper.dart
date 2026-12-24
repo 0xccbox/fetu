@@ -243,24 +243,12 @@ abstract final class RuleSetCatalogHelper {
         CustomRuleSetValidationError.emptyUrl,
       );
     }
-    if (RegExp(r'\s').hasMatch(cleanUrl)) {
+    final normalizedUrl = CustomRuleSet.normalizeHttpsUrl(cleanUrl);
+    if (normalizedUrl == null) {
       return const CustomRuleSetDraftResult.error(
         CustomRuleSetValidationError.invalidHttpsUrl,
       );
     }
-    final uri = Uri.tryParse(cleanUrl);
-    if (uri == null ||
-        uri.scheme.toLowerCase() != 'https' ||
-        !uri.hasAuthority ||
-        uri.userInfo.isNotEmpty ||
-        uri.authority.contains('@') ||
-        uri.host.trim().isEmpty ||
-        (uri.hasPort && (uri.port < 1 || uri.port > 65535))) {
-      return const CustomRuleSetDraftResult.error(
-        CustomRuleSetValidationError.invalidHttpsUrl,
-      );
-    }
-    final normalizedUrl = uri.removeFragment().toString();
     if (existing.any((item) => item.url == normalizedUrl)) {
       return const CustomRuleSetDraftResult.error(
         CustomRuleSetValidationError.duplicateUrl,
