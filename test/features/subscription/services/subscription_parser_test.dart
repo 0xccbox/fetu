@@ -66,6 +66,25 @@ void main() {
       );
     });
 
+    test('некорректные типы полей JSON v2 дают SubscriptionParseException',
+        () async {
+      final raw = jsonEncode({
+        'version': 2,
+        'name': 42,
+        'nodes': [],
+      });
+      await expectLater(
+        SubscriptionParser.parse(raw),
+        throwsA(
+          isA<SubscriptionParseException>().having(
+            (e) => e.message,
+            'message',
+            contains('структура'),
+          ),
+        ),
+      );
+    });
+
     test('отклоняет устаревшую версию', () async {
       await expectLater(
         SubscriptionParser.parse(

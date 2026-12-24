@@ -6,7 +6,7 @@ param(
     [ValidateSet('amd64', 'arm64')]
     [string]$Arch = 'amd64',
     [ValidatePattern('\A[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?\z')]
-    [string]$Version = '1.14.10-lx.57',
+    [string]$Version = '1.14.10-lx.60',
     [string]$OutDir = '',
     [ValidatePattern('\A[0-9A-Fa-f]{64}\z')]
     [string]$Sha256,
@@ -15,19 +15,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Официальные контрольные суммы релизов Leadaxe/sing-box-lx v1.14.10-lx.57.
+# Официальные контрольные суммы релизов Leadaxe/sing-box-lx v1.14.10-lx.60.
 $knownHashes = @{
-    'windows-amd64' = 'df74fd5d478d1aa2aaee9cea34822371a8be7d4d07d3dc35317ae905e5b14451'
-    'windows-arm64' = '62310b225f9e250de0cd7d5938dad03e289846370497a37289f6105b4e2e7b7c'
-    'linux-amd64'   = 'bb48674d408cc0b459e09f78cd173c9e15b3849db5c1f64a0fdd087f6eaf27d1'
-    'linux-arm64'   = 'aa9e2dd7f2f80dbb6afe3b6d1e0b1efead4cb1a411f95c4399c8b77e0ae92dd5'
-    'darwin-amd64'  = '3abf0a50bfa22a9388cb68cd224bb3e61e30b4124159fc2fd9d0f18db5d3ea3e'
-    'darwin-arm64'  = '75ed8082c3e7db82e99c9b71c94f68148c7fc5da099195518db6a57dd31e1d2c'
+    'windows-amd64' = '659fd316198ea4dd140f15d3960988a87a4d574b5ab3a4c69a6c8cd946c43c6f'
+    'windows-arm64' = 'bb98a578d5917189dd65567c601d87ce5680e6815a775246de23ed92410b4fa5'
+    'linux-amd64'   = '0ae6374b201a45af9c45b95afd43692174aafcd97c0bf3a69adf5969324825ed'
+    'linux-arm64'   = 'c8ebc5d022588281d6745e7834a80823a95c4e4c7d839a738a409712727a3ed7'
+    'darwin-amd64'  = 'ed8ab2e2c76b62966d506738ab207e92e1a96a64110119d2112e5d8e170030b4'
+    'darwin-arm64'  = '4312a92badb1f5be7ff88c491c030ce974992296fa38f8ebb9d7fdfc8da7cb1b'
 }
 
 $key = "$Os-$Arch"
 if (-not $Sha256) {
-    if ($Version -ne '1.14.10-lx.57' -or -not $knownHashes.ContainsKey($key)) {
+    if ($Version -ne '1.14.10-lx.60' -or -not $knownHashes.ContainsKey($key)) {
         throw "Не задан -Sha256 для $key версии $Version."
     }
     $Sha256 = $knownHashes[$key]
@@ -41,10 +41,10 @@ if (-not $OutDir) {
 $binName = if ($Os -eq 'windows') { 'sing-box.exe' } else { 'sing-box' }
 $destBin = Join-Path $OutDir $binName
 
-# Windows amd64 v1.14.10-lx.57, извлечено из архива с SHA-256 выше.
-$windowsFiles = if ($key -eq 'windows-amd64' -and $Version -eq '1.14.10-lx.57' -and $Sha256 -eq $knownHashes[$key]) {
+# Windows amd64 v1.14.10-lx.60, извлечено из архива с SHA-256 выше.
+$windowsFiles = if ($key -eq 'windows-amd64' -and $Version -eq '1.14.10-lx.60' -and $Sha256 -eq $knownHashes[$key]) {
     @{
-        'sing-box.exe' = 'c5c9edb8db0e08ca250c938ef0026e7d57397ba49927957617b1e21f0f174fdc'
+        'sing-box.exe' = '9b1f56877db5c05b67687180cd06b13c91e1545176fe4e4e2f1445468f1e9fcc'
         'libcronet.dll' = '605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2'
     }
 }

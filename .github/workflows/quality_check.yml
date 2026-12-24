@@ -57,6 +57,44 @@ jobs:
       - name: Run unit and widget tests
         run: flutter test --no-pub
 
+  core_and_libbox:
+    name: Verify sing-box-lx core & libbox
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Download pinned sing-box-lx core
+        run: bash tools/fetch_singbox_desktop.sh linux amd64 "$RUNNER_TEMP/core-check"
+
+      - name: Validate generated configs with pinned core
+        env:
+          FETU_SINGBOX_BIN: ${{ runner.temp }}/core-check/sing-box
+        run: flutter test --no-pub test/tools/core_config_check_test.dart
+
+      - name: Download pinned libbox AAR
+        run: bash tools/fetch_android_libbox.sh "$RUNNER_TEMP/libbox/libbox.aar"
+
+      - name: Verify libbox ABI and Java API
+        run: |
+          if ! command -v javap >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y default-jdk-headless
+          fi
+          python3 tools/check_libbox_api.py "$RUNNER_TEMP/libbox/libbox.aar"
+
   windows_service:
     name: Verify Windows service
     runs-on: windows-2022

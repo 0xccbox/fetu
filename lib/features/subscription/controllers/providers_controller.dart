@@ -71,6 +71,7 @@ class ProvidersController extends ChangeNotifier {
   List<SubscriptionController>? _allCache;
   Future<void>? _initialLoad;
   bool _initialized = false;
+  bool _disposed = false;
 
   /// Завершение первичной загрузки основного и дополнительных провайдеров.
   ///
@@ -183,6 +184,7 @@ class ProvidersController extends ChangeNotifier {
     } catch (_) {
       return;
     }
+    if (_disposed) return;
     var changed = false;
     final keys = SubscriptionIndexCodec.decode(raw)
         .take(SubscriptionConstants.maxExtraProviders)
@@ -195,6 +197,12 @@ class ProvidersController extends ChangeNotifier {
           return controller;
         }(),
     ]);
+    if (_disposed) {
+      for (final controller in initialized) {
+        controller.dispose();
+      }
+      return;
+    }
     for (final controller in initialized) {
       final usable = controller.subscription != null ||
           controller.isExpired ||
@@ -379,7 +387,13 @@ class ProvidersController extends ChangeNotifier {
   }
 
   @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     primary.removeListener(notifyListeners);
     for (final controller in _extras) {
       controller.removeListener(notifyListeners);

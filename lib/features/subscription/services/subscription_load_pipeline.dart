@@ -14,6 +14,7 @@ import 'panel_body_metadata.dart';
 import 'panel_headers_mapper.dart';
 import 'subscription_fetcher.dart';
 import 'subscription_parser.dart';
+import 'subscription_signature_verifier.dart';
 import 'subscription_storage_codec.dart';
 import 'subscription_url_policy.dart';
 import 'vpn_subscription_url.dart';
@@ -28,6 +29,7 @@ class ParsedSubscriptionLoad {
     required this.fallbackUrls,
     required this.isRawUriList,
     required this.raw,
+    this.canPersistRaw = true,
     this.panelHeaders = const <String, String>{},
     this.headerIntervalSeconds,
   });
@@ -47,6 +49,13 @@ class ParsedSubscriptionLoad {
   /// Исходное тело ответа.
   final String raw;
 
+  /// Можно ли сохранять [raw] для восстановления без повторной проверки подписи.
+  ///
+  /// `false`, если из тела удалён неподтверждённый `signature_public_key`:
+  /// тогда контроллер сохраняет канонический JSON без этого ключа, чтобы
+  /// рестарт не закрепил его как доверенный.
+  final bool canPersistRaw;
+
   /// Безопасные HTTP-заголовки панели (`profile-title`, `subscription-userinfo`, ссылки).
   final Map<String, String> panelHeaders;
 
@@ -63,8 +72,12 @@ abstract final class SubscriptionLoadPipeline {
   /// которому подписку запрашивали.
   ///
   /// Оборачивает сырую строку в [SubscriptionFetchResult] без сети.
-  static SubscriptionFetchResult rawResult(String body) =>
-      SubscriptionFetchResult(body: body, resolvedUrl: '');
+  static SubscriptionFetchResult rawResult(String body, {String? signature}) =>
+      SubscriptionFetchResult(
+        body: body,
+        resolvedUrl: '',
+        signature: signature,
+      );
 
   /// Скачивает сырую подписку через пользовательский провайдер или HTTP.
   static Future<SubscriptionFetchResult> fetchRaw({
@@ -86,14 +99,26 @@ abstract final class SubscriptionLoadPipeline {
   static Future<ParsedSubscriptionLoad> parse(
     SubscriptionFetchResult fetched, {
     required String? url,
+    String? trustedSignaturePublicKey,
   }) async {
     final raw = fetched.body;
     // Разбор, `#`-директивы и признак стороннего формата считаются одним
     // проходом в isolate: UI-тред не декодирует большое тело повторно.
     final detailed = await SubscriptionParser.parseDetailed(raw);
+    final offeredKey = detailed.subscription.update?.signaturePublicKey;
+    final signatureVerified = await SubscriptionSignatureVerifier.verify(
+      body: raw,
+      signatureBase64: fetched.signature,
+      trustedPublicKeyBase64: trustedSignaturePublicKey,
+      offeredPublicKeyBase64: offeredKey,
+    );
+    final subscription = signatureVerified
+        ? detailed.subscription
+        : detailed.subscription.withoutSignaturePublicKey();
+    final strippedUnverifiedKey = !signatureVerified && offeredKey != null;
     final bodyHeaders = detailed.bodyHeaders;
     final parsed = applyPanelHeaders(
-      detailed.subscription,
+      subscription,
       fetched.panelHeaders,
       preExtractedBodyHeaders: bodyHeaders,
     );
@@ -123,6 +148,7 @@ abstract final class SubscriptionLoadPipeline {
       fallbackUrls: fallbackUrls,
       isRawUriList: detailed.isThirdParty,
       raw: raw,
+      canPersistRaw: !strippedUnverifiedKey,
       panelHeaders: fetched.panelHeaders,
       headerIntervalSeconds: fetched.profileUpdateIntervalSeconds ??
           PanelBodyMetadata.parseUpdateIntervalSeconds(

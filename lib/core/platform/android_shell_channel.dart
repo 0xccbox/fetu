@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../constants/notification_constants.dart';
+import 'platform_capabilities.dart';
 
 /// Метаданные установленного приложения Android для Per-App Split Tunneling.
 @immutable
@@ -76,7 +77,7 @@ class AndroidShellChannel {
   bool? _isTelevision;
 
   static MethodChannel? _defaultChannel() {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    if (!PlatformCapabilities.current().supportsAndroidShell) return null;
     return const MethodChannel(NotificationConstants.shellChannelName);
   }
 

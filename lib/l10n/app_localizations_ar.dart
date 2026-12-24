@@ -3825,4 +3825,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get aboutTechnicalSubtitle => 'المحرك والبروتوكولات المدعومة';
+
+  @override
+  String get insecureTlsBannerTitle => 'تم إضعاف التحقق من شهادة TLS';
+
+  @override
+  String get insecureTlsBannerSubtitle =>
+      'تم تعطيل التحقق من الشهادة للخادم المحدد. قد يتم اعتراض المرور.';
+
+  @override
+  String get serverInsecureTlsTooltip => 'التحقق من شهادة TLS معطل';
 }

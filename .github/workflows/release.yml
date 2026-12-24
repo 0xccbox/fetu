@@ -68,7 +68,7 @@ jobs:
           cache: false
 
       # Fetch the pinned official Leadaxe/sing-box-lx release AAR and verify SHA-256.
-      - name: Fetch verified libbox.aar (sing-box-lx v1.14.10-lx.57, 16 KB aligned)
+      - name: Fetch verified libbox.aar (sing-box-lx v1.14.10-lx.60, 16 KB aligned)
         shell: pwsh
         run: |
           .\tools\fetch_android_libbox.ps1

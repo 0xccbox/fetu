@@ -6846,6 +6846,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Ядро и поддерживаемые протоколы'**
   String get aboutTechnicalSubtitle;
+
+  /// No description provided for @insecureTlsBannerTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверка TLS-сертификата ослаблена'**
+  String get insecureTlsBannerTitle;
+
+  /// No description provided for @insecureTlsBannerSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для выбранного сервера отключена проверка сертификата. Трафик может быть перехвачен.'**
+  String get insecureTlsBannerSubtitle;
+
+  /// No description provided for @serverInsecureTlsTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверка TLS-сертификата отключена'**
+  String get serverInsecureTlsTooltip;
 }
 
 class _AppLocalizationsDelegate

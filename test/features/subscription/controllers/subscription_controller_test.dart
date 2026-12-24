@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -13,6 +14,39 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/subscription_fixtures.dart';
 import '../../../helpers/test_storage.dart';
+
+class _ScriptedRuleSetManager extends RuleSetCacheManager {
+  _ScriptedRuleSetManager(this._handler);
+
+  final Future<RuleSetFetchResult> Function(int call) _handler;
+  int calls = 0;
+
+  @override
+  Future<RuleSetFetchResult> fetch({
+    required String id,
+    required String url,
+    List<String> backupUrls = const <String>[],
+    String? expectedSha256,
+    int? maxSizeKb,
+  }) {
+    return _handler(++calls);
+  }
+}
+
+RuleSetFetchResult _readyRuleSet(String id, Uint8List bytes, String sha) {
+  final url = Uri.parse('https://cdn.example/$id.srs');
+  return RuleSetFetchResult(
+    status: RuleSetFetchStatus.updated,
+    ruleSet: CachedRuleSet(
+      bytes: bytes,
+      etag: '"v1"',
+      sha256: sha,
+      cachedAt: DateTime(2026, 12, 24),
+      cacheKey: RuleSetCacheManager.cacheKeyFor(id, url),
+      sourceHash: 'source',
+    ),
+  );
+}
 
 void main() {
   late TestStorage storage;
@@ -204,6 +238,34 @@ void main() {
       expect(second.subscription!.name, 'Test VPN');
       expect(second.subscriptionUrl, 'https://provider/sub');
       second.dispose();
+    });
+
+    test(
+        'base64-JSON с неподтверждённым ключом не закрепляет ключ после рестарта',
+        () async {
+      final rawJson = asJson({
+        ...minimalSubscription(),
+        'update': {
+          'url': 'https://provider/sub',
+          'signature_public_key': base64Encode(List<int>.filled(32, 1)),
+        },
+      });
+      fetchedResponse = base64Encode(utf8.encode(rawJson));
+      final first = controller();
+      await first.addFromUrl('https://provider/sub');
+      expect(first.subscription?.update?.signaturePublicKey, isNull);
+      first.dispose();
+
+      fetchedResponse = base64Encode(utf8.encode(rawJson));
+      final second = controller();
+      addTearDown(second.dispose);
+      await second.initialize();
+      expect(second.subscription?.update?.signaturePublicKey, isNull);
+
+      await second.refresh();
+      expect(second.errorCode, isNull);
+      expect(second.subscription?.name, 'Test VPN');
+      expect(second.subscription?.update?.signaturePublicKey, isNull);
     });
 
     test('битая запись хранилища очищается без падения', () async {
@@ -480,6 +542,92 @@ void main() {
         expect(c.errorCode, expected);
         c.dispose();
       }
+    });
+
+    test('удаление и dispose во время обновления не роняют контроллер',
+        () async {
+      final gate = Completer<String>();
+      var calls = 0;
+      final c = SubscriptionController(
+        storage: storage,
+        fetcher: (_) {
+          calls++;
+          if (calls == 1) {
+            return Future<String>.value(asJson(minimalSubscription()));
+          }
+          return gate.future;
+        },
+      );
+      await c.addFromUrl('https://provider/sub');
+
+      final refreshing = c.refresh();
+      for (var i = 0; i < 100 && calls < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(calls, 2);
+      await c.remove();
+      c.dispose();
+      gate.complete(asJson({...minimalSubscription(), 'name': 'Late VPN'}));
+
+      await expectLater(refreshing, completes);
+    });
+
+    test('устаревшая синхронизация .srs не перетирает свежий результат',
+        () async {
+      final bytes = Uint8List.fromList([1, 2, 3, 4]);
+      final sha = crypto.sha256.convert(bytes).toString();
+      final subJson = {
+        ...minimalSubscription(),
+        'features': {
+          'split_tunnel': {
+            'enabled': true,
+            'rules': const [],
+            'rule_sets': [
+              {
+                'id': 'geoip-ru',
+                'url': 'https://cdn.example/geoip-ru.srs',
+                'action': 'direct',
+                'sha256': sha,
+              },
+            ],
+          },
+        },
+      };
+      final gate = Completer<RuleSetFetchResult>();
+      final manager = _ScriptedRuleSetManager((call) {
+        if (call == 2) return gate.future;
+        return Future<RuleSetFetchResult>.value(
+          _readyRuleSet('geoip-ru', bytes, sha),
+        );
+      });
+      final c = SubscriptionController(
+        storage: storage,
+        fetcher: (_) async => asJson(subJson),
+        ruleSetCacheManager: manager,
+        ruleSetFileWriter: (id, _) async => '/tmp/$id.srs',
+      );
+      addTearDown(c.dispose);
+      await c.addFromUrl('https://provider/sub');
+      for (var i = 0; i < 100 && c.ruleSetStatuses.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(c.activeRuleSets, hasLength(1));
+      expect(manager.calls, 1);
+
+      final stale = c.syncRuleSets();
+      for (var i = 0; i < 100 && manager.calls < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(manager.calls, 2);
+      await c.syncRuleSets();
+      expect(c.activeRuleSets, hasLength(1));
+
+      gate.complete(
+        const RuleSetFetchResult(status: RuleSetFetchStatus.failed),
+      );
+      await stale;
+      expect(c.activeRuleSets, hasLength(1));
+      expect(c.hasPendingRuleSetRetries, isFalse);
     });
   });
 }

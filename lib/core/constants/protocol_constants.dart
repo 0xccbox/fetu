@@ -6,7 +6,7 @@ abstract final class ProtocolConstants {
   static const String singBoxDisplayName = 'sing-box';
 
   /// Закреплённая версия ядра `Leadaxe/sing-box-lx`.
-  static const String singBoxVersion = '1.14.10-lx.57';
+  static const String singBoxVersion = '1.14.10-lx.60';
 
   /// Протоколы, поддерживаемые единым ядром `sing-box-lx`.
   static const List<ProtocolType> supportedProtocols = [

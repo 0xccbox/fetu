@@ -15,6 +15,7 @@ import '../../../core/network/bounded_body_reader.dart';
 import '../../../core/network/http_connection_pool.dart';
 import '../services/panel_body_metadata.dart';
 import '../services/panel_headers_mapper.dart';
+import 'subscription_signature_verifier.dart';
 import 'subscription_url_policy.dart';
 import 'vpn_subscription_url.dart';
 
@@ -58,6 +59,7 @@ class SubscriptionFetchResult {
     this.fallbackUrls = const <String>[],
     this.profileUpdateIntervalSeconds,
     this.panelHeaders = const <String, String>{},
+    this.signature,
   });
 
   /// Сырое тело подписки (JSON, Base64 или URI-список).
@@ -74,6 +76,9 @@ class SubscriptionFetchResult {
 
   /// Заголовки панели (трафик, срок, кабинет, объявление) для дашборда.
   final Map<String, String> panelHeaders;
+
+  /// Base64 Ed25519-подпись тела ответа из заголовка `X-Fetu-Signature`.
+  final String? signature;
 }
 
 /// Одиночный HTTP-вызов для подмены в тестах.
@@ -267,6 +272,9 @@ class SubscriptionHttpFetcher {
     final profileUpdateSeconds = PanelBodyMetadata.parseUpdateIntervalSeconds(
       headers.value('profile-update-interval'),
     );
+    final signature = headers
+        .value(SubscriptionSignatureVerifier.signatureHeaderName)
+        ?.trim();
     return SubscriptionFetchResult(
       body: body,
       resolvedUrl: url,
@@ -275,6 +283,7 @@ class SubscriptionHttpFetcher {
           : <String>[validatedFallback],
       profileUpdateIntervalSeconds: profileUpdateSeconds,
       panelHeaders: _panelHeaders(headers),
+      signature: signature == null || signature.isEmpty ? null : signature,
     );
   }
 

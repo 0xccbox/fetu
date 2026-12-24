@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Собирает Libbox.xcframework для iOS из исходников Leadaxe/sing-box-lx (v1.14.10-lx.57)
+# Собирает Libbox.xcframework для iOS из исходников Leadaxe/sing-box-lx (v1.14.10-lx.60)
 # с тегом with_low_memory (жёсткий бюджет памяти 15-50 МБ для PacketTunnel).
 # Запускать на macOS с установленным Xcode Command Line Tools и Go из go.version.
 set -euo pipefail
 
 SING_BOX_REPO="${SING_BOX_REPO:-https://github.com/Leadaxe/sing-box-lx.git}"
-SING_BOX_REF="${SING_BOX_REF:-778f0e0506691a54b59bcfa4f099b28bc8654835}" # v1.14.10-lx.57
-SING_BOX_VERSION="${SING_BOX_VERSION:-1.14.10-lx.57}"
+SING_BOX_REF="${SING_BOX_REF:-441a445bf73c86437e190bf23faeeafc1b4316a4}" # v1.14.10-lx.60
+SING_BOX_VERSION="${SING_BOX_VERSION:-1.14.10-lx.60}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 OUT_DIR="$REPO_ROOT/ios/Frameworks"
@@ -29,7 +29,9 @@ if ! command -v gomobile >/dev/null 2>&1; then
   gomobile init
 fi
 
-TAGS="with_xhttp,with_awg,with_lx_chain,with_gvisor,with_quic,with_wireguard,with_utls,with_naive_outbound,with_low_memory,http2legacy,badlinkname,tfogo_checklinkname0,grpcnotrace,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird"
+# Shared libbox tags live in tools/singbox_lx_libbox_tags.txt; iOS adds the
+# Darwin-only tags and the low-memory budget for PacketTunnel.
+TAGS="$(tr -d '[:space:]' < "$SCRIPT_DIR/singbox_lx_libbox_tags.txt"),with_dhcp,grpcnotrace,with_low_memory"
 
 pushd "$WORK_DIR/sing-box" >/dev/null
 gomobile bind -v \

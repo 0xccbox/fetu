@@ -3,8 +3,8 @@
 В репозитории готовы:
 - `ios/Shared/FetuAppGroup.swift` — App Group `group.com.fetu.app`, Keychain-хранение конфига и бюджет памяти `.srs` (<= 2 МБ на файл, <= 6 МБ суммарно);
 - `ios/Runner/VpnMethodChannel.swift` и `ios/Runner/AppDelegate.swift` — мост `com.fetu.app/method_channel` к `NETunnelProviderManager`;
-- `ios/PacketTunnel/PacketTunnelProvider.swift` и `ApplePlatformBridge.swift` — интеграция `NEPacketTunnelProvider` + `Libbox` (`sing-box-lx` v1.14.10-lx.57) с `oomKillerEnabled = true`, `with_low_memory` и обработкой memory pressure;
-- `tools/build_ios_libbox.sh` — сборка `ios/Frameworks/Libbox.xcframework` из закреплённого коммита `Leadaxe/sing-box-lx` `v1.14.10-lx.57` (`778f0e05...`).
+- `ios/PacketTunnel/PacketTunnelProvider.swift` и `ApplePlatformBridge.swift` — интеграция `NEPacketTunnelProvider` + `Libbox` (`sing-box-lx` v1.14.10-lx.60) с `oomKillerEnabled = true`, `with_low_memory` и обработкой memory pressure;
+- `tools/build_ios_libbox.sh` — сборка `ios/Frameworks/Libbox.xcframework` из закреплённого коммита `Leadaxe/sing-box-lx` `v1.14.10-lx.60` (`441a445b...`).
 
 ## Шаги на macOS (требуется Apple Developer ID с правом Network Extension)
 

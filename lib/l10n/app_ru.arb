@@ -1359,5 +1359,8 @@
   "diagnosticsEventPlatformError": "Сбой платформы",
   "diagnosticsEventUnhandledError": "Необработанная ошибка",
   "aboutTechnicalTitle": "Технические сведения",
-  "aboutTechnicalSubtitle": "Ядро и поддерживаемые протоколы"
+  "aboutTechnicalSubtitle": "Ядро и поддерживаемые протоколы",
+  "insecureTlsBannerTitle": "Проверка TLS-сертификата ослаблена",
+  "insecureTlsBannerSubtitle": "Для выбранного сервера отключена проверка сертификата. Трафик может быть перехвачен.",
+  "serverInsecureTlsTooltip": "Проверка TLS-сертификата отключена"
 }

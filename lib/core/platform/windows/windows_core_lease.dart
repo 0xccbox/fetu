@@ -8,10 +8,10 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../constants/windows_core_constants.dart';
 
-// Windows amd64, Leadaxe/sing-box-lx v1.14.10-lx.57. Keep in sync with
+// Windows amd64, Leadaxe/sing-box-lx v1.14.10-lx.60. Keep in sync with
 // fetch_singbox_desktop.ps1 (called by fetch_singbox_windows.ps1) and service/core_security_windows.go.
 const _coreSha256 =
-    'c5c9edb8db0e08ca250c938ef0026e7d57397ba49927957617b1e21f0f174fdc';
+    '9b1f56877db5c05b67687180cd06b13c91e1545176fe4e4e2f1445468f1e9fcc';
 const _cronetSha256 =
     '605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2';
 const _coreName = WindowsCoreConstants.coreExecutableName;

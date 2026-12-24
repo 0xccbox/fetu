@@ -20,6 +20,7 @@ class UriNodeMergeGraph {
     required this.compMinId,
     required this.compMinPriority,
     required this.compCanonicalName,
+    required this.compMembers,
   });
 
   /// Инициализирует граф по разобранному списку узлов.
@@ -53,6 +54,9 @@ class UriNodeMergeGraph {
       compCanonicalName: [
         for (var i = 0; i < n; i++) '${names[i].key}|${nodes[i].name}',
       ],
+      compMembers: [
+        for (var i = 0; i < n; i++) <int>[i],
+      ],
     );
   }
 
@@ -85,6 +89,9 @@ class UriNodeMergeGraph {
 
   /// Каноническое минимальное имя в компоненте (для тотального порядка корней).
   final List<String> compCanonicalName;
+
+  /// Индексы узлов каждой компоненты (только у корня).
+  final List<List<int>> compMembers;
 
   /// Ключ канала протокола.
   static String channelKeyOf(NodeProtocol p) =>
@@ -123,6 +130,11 @@ class UriNodeMergeGraph {
     parent[drop] = keep;
     compCountry[keep] ??= compCountry[drop];
     compChannels[keep].addAll(compChannels[drop]);
+    final droppedMembers = compMembers[drop];
+    if (droppedMembers.isNotEmpty) {
+      compMembers[keep].addAll(droppedMembers);
+      droppedMembers.clear();
+    }
     if (compMinPriority[drop] < compMinPriority[keep]) {
       compMinPriority[keep] = compMinPriority[drop];
     }
@@ -281,10 +293,8 @@ class UriNodeMergeGraph {
 
   bool _bucketHasStemSignal(List<int> bucket) {
     for (final r in bucket) {
-      final root = find(r);
-      for (var i = 0; i < nodes.length; i++) {
-        if (find(i) == root &&
-            (names[i].hadChannelMarker || names[i].hasTrailingIndex)) {
+      for (final i in compMembers[find(r)]) {
+        if (names[i].hadChannelMarker || names[i].hasTrailingIndex) {
           return true;
         }
       }
@@ -294,8 +304,7 @@ class UriNodeMergeGraph {
 
   String? _uniformStemKeyOf(int root) {
     String? stem;
-    for (var i = 0; i < nodes.length; i++) {
-      if (find(i) != root) continue;
+    for (final i in compMembers[find(root)]) {
       final s = names[i].stemKey;
       if (s.isEmpty) return null;
       stem ??= s;
@@ -330,8 +339,7 @@ class UriNodeMergeGraph {
 
   String? _uniformHostOf(int root) {
     String? host;
-    for (var i = 0; i < nodes.length; i++) {
-      if (find(i) != root) continue;
+    for (final i in compMembers[find(root)]) {
       final h = hosts[i];
       if (h.isEmpty) return null;
       host ??= h;
@@ -342,8 +350,7 @@ class UriNodeMergeGraph {
 
   String? _uniformNameKeyOf(int root) {
     String? key;
-    for (var i = 0; i < nodes.length; i++) {
-      if (find(i) != root) continue;
+    for (final i in compMembers[find(root)]) {
       final k = names[i].key;
       if (k.isEmpty) return null;
       key ??= k;
@@ -354,8 +361,7 @@ class UriNodeMergeGraph {
 
   Set<String>? _memberKeysOf(int root) {
     final keys = <String>{};
-    for (var i = 0; i < nodes.length; i++) {
-      if (find(i) != root) continue;
+    for (final i in compMembers[find(root)]) {
       final k = names[i].key;
       if (k.isEmpty) return null;
       keys.add(k);
@@ -365,8 +371,7 @@ class UriNodeMergeGraph {
 
   Set<String>? _memberStemsOf(int root) {
     final stems = <String>{};
-    for (var i = 0; i < nodes.length; i++) {
-      if (find(i) != root) continue;
+    for (final i in compMembers[find(root)]) {
       final s = names[i].stemKey;
       if (s.isEmpty) return null;
       stems.add(s);
@@ -375,8 +380,8 @@ class UriNodeMergeGraph {
   }
 
   bool _componentHadChannelMarker(int root) {
-    for (var i = 0; i < nodes.length; i++) {
-      if (find(i) == root && names[i].hadChannelMarker) return true;
+    for (final i in compMembers[find(root)]) {
+      if (names[i].hadChannelMarker) return true;
     }
     return false;
   }

@@ -1,0 +1,294 @@
+import 'dart:convert';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:dio/dio.dart';
+import 'package:fetu/features/subscription/models/subscription_error.dart';
+import 'package:fetu/features/subscription/services/subscription_fetcher.dart';
+import 'package:fetu/features/subscription/services/subscription_load_pipeline.dart';
+import 'package:fetu/features/subscription/services/subscription_parser.dart';
+import 'package:fetu/features/subscription/services/subscription_signature_verifier.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/subscription_fixtures.dart';
+
+class _TestKey {
+  _TestKey(this._algorithm, this._keyPair, this.publicKeyBytes);
+
+  final Ed25519 _algorithm;
+  final SimpleKeyPair _keyPair;
+  final List<int> publicKeyBytes;
+
+  static Future<_TestKey> generate(int seedByte) async {
+    final algorithm = Ed25519();
+    final keyPair =
+        await algorithm.newKeyPairFromSeed(List<int>.filled(32, seedByte));
+    final publicKey = await keyPair.extractPublicKey();
+    return _TestKey(algorithm, keyPair, publicKey.bytes);
+  }
+
+  String get publicKeyBase64 => base64Encode(publicKeyBytes);
+
+  String get publicKeySpkiBase64 => base64Encode([
+        0x30,
+        0x2a,
+        0x30,
+        0x05,
+        0x06,
+        0x03,
+        0x2b,
+        0x65,
+        0x70,
+        0x03,
+        0x21,
+        0x00,
+        ...publicKeyBytes,
+      ]);
+
+  Future<String> sign(String body) async {
+    final signature = await _algorithm.sign(
+      utf8.encode(body),
+      keyPair: _keyPair,
+    );
+    return base64Encode(signature.bytes);
+  }
+}
+
+String _signedBody(_TestKey key, {String? overrideKey}) => asJson({
+      ...minimalSubscription(),
+      'update': {
+        'url': 'https://api.test-vpn.com/sub/user123',
+        'interval': 3600,
+        'signature_public_key': overrideKey ?? key.publicKeyBase64,
+      },
+    });
+
+void main() {
+  late _TestKey keyA;
+  late _TestKey keyB;
+
+  setUpAll(() async {
+    keyA = await _TestKey.generate(1);
+    keyB = await _TestKey.generate(2);
+  });
+
+  group('SubscriptionSignatureVerifier', () {
+    test('легаси-подписка без ключа и подписи проходит', () async {
+      final body = asJson(minimalSubscription());
+      expect(
+        await SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: null,
+        ),
+        isFalse,
+      );
+    });
+
+    test('заголовок подписи без ключа отклоняется', () async {
+      final body = asJson(minimalSubscription());
+      await expectLater(
+        SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: await keyA.sign(body),
+        ),
+        throwsA(
+          isA<SubscriptionParseException>().having(
+            (error) => error.kind,
+            'kind',
+            SubscriptionParseErrorKind.signature,
+          ),
+        ),
+      );
+    });
+
+    test('первое получение ключа проверяет подпись (TOFU)', () async {
+      final body = _signedBody(keyA);
+      expect(
+        await SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: await keyA.sign(body),
+          offeredPublicKeyBase64: keyA.publicKeyBase64,
+        ),
+        isTrue,
+      );
+    });
+
+    test('невалидная подпись при первом получении отклоняется', () async {
+      final body = _signedBody(keyA);
+      await expectLater(
+        SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: await keyB.sign(body),
+          offeredPublicKeyBase64: keyA.publicKeyBase64,
+        ),
+        throwsA(isA<SubscriptionParseException>()),
+      );
+    });
+
+    test('закреплённый ключ требует подпись на каждом обновлении', () async {
+      final body = _signedBody(keyA);
+      await expectLater(
+        SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: null,
+          trustedPublicKeyBase64: keyA.publicKeyBase64,
+          offeredPublicKeyBase64: keyA.publicKeyBase64,
+        ),
+        throwsA(
+          isA<SubscriptionParseException>().having(
+            (error) => error.kind,
+            'kind',
+            SubscriptionParseErrorKind.signature,
+          ),
+        ),
+      );
+    });
+
+    test('закреплённый ключ отклоняет подпись чужим ключом', () async {
+      final body = _signedBody(keyA);
+      await expectLater(
+        SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: await keyB.sign(body),
+          trustedPublicKeyBase64: keyA.publicKeyBase64,
+          offeredPublicKeyBase64: keyA.publicKeyBase64,
+        ),
+        throwsA(isA<SubscriptionParseException>()),
+      );
+    });
+
+    test('ротация ключа принимается только с подписью старым ключом', () async {
+      final body = _signedBody(keyB, overrideKey: keyB.publicKeyBase64);
+      expect(
+        await SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: await keyA.sign(body),
+          trustedPublicKeyBase64: keyA.publicKeyBase64,
+          offeredPublicKeyBase64: keyB.publicKeyBase64,
+        ),
+        isTrue,
+      );
+
+      await expectLater(
+        SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: await keyB.sign(body),
+          trustedPublicKeyBase64: keyA.publicKeyBase64,
+          offeredPublicKeyBase64: keyB.publicKeyBase64,
+        ),
+        throwsA(isA<SubscriptionParseException>()),
+      );
+    });
+
+    test('поддерживает публичный ключ Ed25519 в формате SPKI DER', () async {
+      final body = _signedBody(
+        keyA,
+        overrideKey: keyA.publicKeySpkiBase64,
+      );
+      expect(
+        await SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: await keyA.sign(body),
+          offeredPublicKeyBase64: keyA.publicKeySpkiBase64,
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('SubscriptionLoadPipeline — подпись', () {
+    test('первое получение сохраняет ключ в модели подписки', () async {
+      final body = _signedBody(keyA);
+      final loaded = await SubscriptionLoadPipeline.parse(
+        SubscriptionLoadPipeline.rawResult(
+          body,
+          signature: await keyA.sign(body),
+        ),
+        url: null,
+      );
+      expect(
+        loaded.subscription.update?.signaturePublicKey,
+        keyA.publicKeyBase64,
+      );
+    });
+
+    test('подмена тела после подписи даёт SubscriptionError.signature',
+        () async {
+      final body = _signedBody(keyA);
+      final signature = await keyA.sign(body);
+      final tampered = body.replaceFirst('Test VPN', 'Fake VPN');
+      await expectLater(
+        SubscriptionLoadPipeline.parse(
+          SubscriptionLoadPipeline.rawResult(tampered, signature: signature),
+          url: null,
+        ),
+        throwsA(
+          isA<SubscriptionParseException>().having(
+            (error) => error.kind,
+            'kind',
+            SubscriptionParseErrorKind.signature,
+          ),
+        ),
+      );
+      final error = await SubscriptionLoadPipeline.parse(
+        SubscriptionLoadPipeline.rawResult(tampered, signature: signature),
+        url: null,
+      ).then<Object?>((_) => null, onError: (Object error) => error);
+      expect(
+        SubscriptionLoadPipeline.describeError(error!).code,
+        SubscriptionError.signature,
+      );
+    });
+
+    test('обновление проверяется закреплённым ключом', () async {
+      final body = _signedBody(keyB);
+      final loaded = await SubscriptionLoadPipeline.parse(
+        SubscriptionLoadPipeline.rawResult(
+          body,
+          signature: await keyA.sign(body),
+        ),
+        url: null,
+        trustedSignaturePublicKey: keyA.publicKeyBase64,
+      );
+      expect(
+        loaded.subscription.update?.signaturePublicKey,
+        keyB.publicKeyBase64,
+      );
+
+      await expectLater(
+        SubscriptionLoadPipeline.parse(
+          SubscriptionLoadPipeline.rawResult(body),
+          url: null,
+          trustedSignaturePublicKey: keyA.publicKeyBase64,
+        ),
+        throwsA(isA<SubscriptionParseException>()),
+      );
+    });
+
+    test('ключ без подписи не закрепляется (совместимость импорта)', () async {
+      final body = _signedBody(keyA);
+      final loaded = await SubscriptionLoadPipeline.parse(
+        SubscriptionLoadPipeline.rawResult(body),
+        url: null,
+      );
+      expect(loaded.subscription.update?.signaturePublicKey, isNull);
+    });
+  });
+
+  test('HTTP-загрузчик читает X-Fetu-Signature без потери регистра заголовков',
+      () async {
+    final body = _signedBody(keyA);
+    final signature = await keyA.sign(body);
+    final fetcher = SubscriptionHttpFetcher(
+      httpGet: (url, _) async => Response<String>(
+        requestOptions: RequestOptions(path: url),
+        statusCode: 200,
+        data: body,
+        headers: Headers.fromMap({
+          SubscriptionSignatureVerifier.signatureHeaderName: [signature],
+        }),
+      ),
+    );
+    final result = await fetcher.fetch('https://sub.example.com/u/token');
+    expect(result.signature, signature);
+  });
+}

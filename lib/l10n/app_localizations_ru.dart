@@ -3877,4 +3877,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aboutTechnicalSubtitle => 'Ядро и поддерживаемые протоколы';
+
+  @override
+  String get insecureTlsBannerTitle => 'Проверка TLS-сертификата ослаблена';
+
+  @override
+  String get insecureTlsBannerSubtitle =>
+      'Для выбранного сервера отключена проверка сертификата. Трафик может быть перехвачен.';
+
+  @override
+  String get serverInsecureTlsTooltip => 'Проверка TLS-сертификата отключена';
 }

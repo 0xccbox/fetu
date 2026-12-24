@@ -20,25 +20,49 @@ import 'package:meta/meta.dart';
 /// совместимость с подписками сторонних сервисов.
 enum ProtocolType {
   hysteria2(priority: 1, isUdp: true),
-  amneziaWg(priority: 2, isUdp: true),
+  amneziaWg(priority: 2, isUdp: true, isEndpoint: true),
   vlessReality(priority: 3, isUdp: false),
   anytls(priority: 4, isUdp: false),
   naive(priority: 5, isUdp: false),
-  mieru(priority: 6, isUdp: false),
+  mieru(
+    priority: 6,
+    isUdp: false,
+    coreSupported: false,
+    unsupportedReason: 'Mieru is not supported by the sing-box-lx core',
+  ),
   shadowsocks(priority: 7, isUdp: false),
-  wireguard(priority: 8, isUdp: true),
+  wireguard(priority: 8, isUdp: true, isEndpoint: true),
   vless(priority: 9, isUdp: false),
   tuic(priority: 10, isUdp: true),
   vmess(priority: 11, isUdp: false),
   shadowTls(priority: 12, isUdp: false);
 
-  const ProtocolType({required this.priority, required this.isUdp});
+  const ProtocolType({
+    required this.priority,
+    required this.isUdp,
+    this.coreSupported = true,
+    this.isEndpoint = false,
+    this.unsupportedReason,
+  });
 
   /// Приоритет протокола (меньше = выше приоритет)
   final int priority;
 
   /// Является ли протокол UDP-based
   final bool isUdp;
+
+  /// Умеет ли закреплённое ядро `sing-box-lx` собирать этот outbound/endpoint.
+  ///
+  /// Протокол может оставаться в enum ради обратной совместимости парсинга
+  /// и UI, но не попадать в активную failover-цепочку, если генератор его
+  /// не поддерживает.
+  final bool coreSupported;
+
+  /// Настраивается ли протокол как endpoint (`endpoints[]`), а не outbound.
+  final bool isEndpoint;
+
+  /// Причина, по которой [coreSupported] равен `false` (для диагностики).
+  final String? unsupportedReason;
 
   /// Является ли протокол TCP-based
   bool get isTcp => !isUdp;
@@ -146,6 +170,27 @@ class ServerNode {
     this.channelKey,
     this.entryId,
   });
+
+  /// Ослаблена ли проверка TLS-сертификата для этого узла.
+  bool get usesInsecureTls => hasInsecureTlsFlag(config, protocol);
+
+  /// Проверяет `tls_insecure`/`insecure` в конфиге протокола.
+  ///
+  /// NaiveProxy управляет TLS через Cronet и не принимает `insecure: true`,
+  /// поэтому для него флаг не считается активным.
+  static bool hasInsecureTlsFlag(
+    Map<String, dynamic> config, [
+    ProtocolType? protocol,
+  ]) {
+    if (protocol == ProtocolType.naive) return false;
+    final raw = config['tls_insecure'] ?? config['insecure'];
+    if (raw == true || raw == 1) return true;
+    if (raw is String) {
+      final value = raw.trim().toLowerCase();
+      return value == 'true' || value == '1';
+    }
+    return false;
+  }
 
   /// Ключ канала с обратной совместимостью: без явного ключа — имя протокола.
   String get effectiveChannelKey {

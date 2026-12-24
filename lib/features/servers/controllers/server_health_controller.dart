@@ -27,10 +27,13 @@ class ServerHealthController extends ChangeNotifier {
 
   final PingService _pingService;
   final DateTime Function() _clock;
+  static const Duration _notifyInterval = Duration(milliseconds: 80);
+
   final Map<String, ServerHealthReport> _reports = {};
   final Map<String, Future<void>> _running = {};
   final Map<String, List<SubscriptionNode>> _runningNodes = {};
   final Map<String, Object> _attempts = {};
+  Timer? _notifyTimer;
   bool _disposed = false;
 
   /// Последний снимок проверки провайдера [ownerKey]; null — не проверяли.
@@ -84,7 +87,7 @@ class ServerHealthController extends ChangeNotifier {
     _reports[ownerKey] = report;
     final attempt = Object();
     _attempts[ownerKey] = attempt;
-    _notify();
+    _flushNotify();
     if (checkable.isEmpty) {
       // Прежняя проверка (если шла) устарела вместе со старым списком узлов.
       _attempts.remove(ownerKey);
@@ -138,7 +141,7 @@ class ServerHealthController extends ChangeNotifier {
       while (cursor < checkable.length) {
         if (_disposed || !identical(_attempts[ownerKey], attempt)) return;
         final node = checkable[cursor++];
-        final result = await _probe(node);
+        final result = await _probe(node, ownerKey: ownerKey, attempt: attempt);
         if (_disposed || !identical(_attempts[ownerKey], attempt)) return;
         results[node] = result;
         _reports[ownerKey] = ServerHealthReport(
@@ -146,7 +149,7 @@ class ServerHealthController extends ChangeNotifier {
           inProgress: true,
           checkedAt: _clock(),
         );
-        _notify();
+        _scheduleNotify();
       }
     }
 
@@ -164,14 +167,23 @@ class ServerHealthController extends ChangeNotifier {
           results: results,
           checkedAt: _clock(),
         );
-        _notify();
+        _flushNotify();
       }
     }
   }
 
-  Future<ServerHealthResult> _probe(SubscriptionNode node) async {
+  Future<ServerHealthResult> _probe(
+    SubscriptionNode node, {
+    required String ownerKey,
+    required Object attempt,
+  }) async {
     try {
-      final sample = await _pingService.measureNode(node, forceRefresh: true);
+      final sample = await _pingService.measureNode(
+        node,
+        forceRefresh: true,
+        shouldContinue: () =>
+            !_disposed && identical(_attempts[ownerKey], attempt),
+      );
       if (sample.isReachable) {
         return ServerHealthResult(
           state: ServerHealthState.reachable,
@@ -189,7 +201,21 @@ class ServerHealthController extends ChangeNotifier {
   }
 
   void _removeReport(String ownerKey) {
-    if (_reports.remove(ownerKey) != null) _notify();
+    if (_reports.remove(ownerKey) != null) _flushNotify();
+  }
+
+  void _scheduleNotify() {
+    if (_disposed || _notifyTimer != null) return;
+    _notifyTimer = Timer(_notifyInterval, () {
+      _notifyTimer = null;
+      _notify();
+    });
+  }
+
+  void _flushNotify() {
+    _notifyTimer?.cancel();
+    _notifyTimer = null;
+    _notify();
   }
 
   void _notify() {
@@ -199,6 +225,8 @@ class ServerHealthController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _notifyTimer?.cancel();
+    _notifyTimer = null;
     _reports.clear();
     _running.clear();
     _runningNodes.clear();

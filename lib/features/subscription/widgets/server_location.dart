@@ -38,55 +38,27 @@ String _localizedCountryDisplayName(
   }
   final code = normalizeCountryCode(country);
   if (code == null) return base;
-  final russian = _countryNameForCode(
-    code,
-    lookupAppLocalizations(const Locale('ru')),
-  );
-  final english = _countryNameForCode(
-    code,
-    lookupAppLocalizations(const Locale('en')),
-  );
-  final urdu = _countryNameForCode(
-    code,
-    lookupAppLocalizations(const Locale('ur')),
-  );
-  final turkish = _countryNameForCode(
-    code,
-    lookupAppLocalizations(const Locale('tr')),
-  );
-  final persian = _countryNameForCode(
-    code,
-    lookupAppLocalizations(const Locale('fa')),
-  );
-  final arabic = _countryNameForCode(
-    code,
-    lookupAppLocalizations(const Locale('ar')),
-  );
-  final kazakh = _countryNameForCode(
-    code,
-    lookupAppLocalizations(const Locale('kk')),
-  );
+  final names = _countryNamesFor(code);
   // Переводим только стандартное название страны, а не произвольную метку
   // вроде «Latvia Premium»: она может значить для провайдера что-то своё.
-  if (base != russian &&
-      base != english &&
-      base != urdu &&
-      base != turkish &&
-      base != persian &&
-      base != arabic &&
-      base != kazakh) {
-    return base;
-  }
-  return switch (languageCode) {
-    'en' => english ?? base,
-    'ur' => urdu ?? base,
-    'tr' => turkish ?? base,
-    'fa' => persian ?? base,
-    'ar' => arabic ?? base,
-    'kk' => kazakh ?? base,
-    _ => russian ?? base,
-  };
+  if (!names.values.any((name) => name == base)) return base;
+  return names[languageCode] ?? base;
 }
+
+final Map<String, Map<String, String?>> _countryNamesCache =
+    <String, Map<String, String?>>{};
+
+Map<String, String?> _countryNamesFor(String code) =>
+    _countryNamesCache.putIfAbsent(
+      code,
+      () => {
+        for (final locale in const ['ru', 'en', 'ur', 'tr', 'fa', 'ar', 'kk'])
+          locale: _countryNameForCode(
+            code,
+            lookupAppLocalizations(Locale(locale)),
+          ),
+      },
+    );
 
 String? _countryNameForCode(String code, AppLocalizations l10n) =>
     switch (code) {
@@ -162,13 +134,21 @@ String _formatDisplayName(
   return '$base · ${id.length > 6 ? id.substring(id.length - 6) : id}';
 }
 
-final RegExp _countryCodePattern = RegExp(r'^[A-Z]{2}$');
-
-/// Проверяет и нормализует двухбуквенный код страны.
+/// Проверяет и нормализует двухбуквенный ASCII-код страны.
 String? normalizeCountryCode(String? country) {
-  final code = country?.trim().toUpperCase();
-  if (code == null || !_countryCodePattern.hasMatch(code)) return null;
-  return code;
+  final raw = country?.trim();
+  if (raw == null || raw.length != 2) return null;
+  final first = raw.codeUnitAt(0);
+  final second = raw.codeUnitAt(1);
+  final firstIsLetter =
+      (first >= 0x41 && first <= 0x5A) || (first >= 0x61 && first <= 0x7A);
+  final secondIsLetter =
+      (second >= 0x41 && second <= 0x5A) || (second >= 0x61 && second <= 0x7A);
+  if (!firstIsLetter || !secondIsLetter) return null;
+  return String.fromCharCodes([
+    first >= 0x61 ? first - 0x20 : first,
+    second >= 0x61 ? second - 0x20 : second,
+  ]);
 }
 
 /// Флаг страны, с локальным изображением на Windows и глобусом без кода.

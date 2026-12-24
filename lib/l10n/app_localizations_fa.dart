@@ -3851,4 +3851,14 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get aboutTechnicalSubtitle => 'هسته و پروتکل‌های پشتیبانی‌شده';
+
+  @override
+  String get insecureTlsBannerTitle => 'اعتبارسنجی گواهی TLS تضعیف شده است';
+
+  @override
+  String get insecureTlsBannerSubtitle =>
+      'برای سرور انتخاب‌شده بررسی گواهی غیرفعال است. ترافیک ممکن است شنود شود.';
+
+  @override
+  String get serverInsecureTlsTooltip => 'بررسی گواهی TLS غیرفعال است';
 }

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/config_generation_exception.dart';
@@ -15,6 +16,23 @@ class SingBoxWireGuardBuilder {
   static final RegExp _masqueLabelPattern = RegExp(r'^[a-zA-Z0-9_-]{1,63}$');
   static const int _awgHeaderCipherKeyBytes = 32;
   static const int _awgHeaderCipherNonceBytes = 12;
+  static const int _maxAwgUint32 = 0xFFFFFFFF;
+  static const int _maxAwgJunkCount = 0xFFFF;
+  static const int _maxAwgJunkBytes = 8 << 20;
+  static const int _maxAwgS1 = 65379;
+  static const int _maxAwgS2 = 65435;
+  static const int _maxAwgS3 = 0xFFFF;
+  static const int _maxAwgS4Datagram = 65495;
+  static const int _maxAwgS4Windows = 1976;
+  static const int _maxAwgS4Ios = 1660;
+  static const int _maxAwgKeepalive = 0xFFFF;
+
+  static int get _maxAwgS4 {
+    if (Platform.isWindows) return _maxAwgS4Windows;
+    if (Platform.isIOS) return _maxAwgS4Ios;
+    return _maxAwgS4Datagram;
+  }
+
   static const Set<String> _validMasqueProtocols = {
     'quic',
     'dns',
@@ -102,7 +120,7 @@ class SingBoxWireGuardBuilder {
     );
     final mtu = _positiveInt(config['mtu']);
 
-    _validateJunkBounds(config, node.protocol);
+    _validateAwgBounds(config, node.protocol);
     final hpk = _normalizeHeaderProtectionKey(config, node.protocol);
     final masque = _normalizeMasque(config, node.protocol);
 
@@ -144,21 +162,31 @@ class SingBoxWireGuardBuilder {
 
   /// Нормализует `AWGRange`: целое число `N > 0` → `int`, диапазон → `"min-max"`.
   static Object? parseAwgRange(Object? raw) {
-    if (raw is int) return raw > 0 ? raw : null;
+    if (raw is int) {
+      return raw > 0 && raw <= _maxAwgUint32 ? raw : null;
+    }
     if (raw is num) {
       final value = raw.toInt();
-      return value > 0 ? value : null;
+      return value > 0 && value <= _maxAwgUint32 ? value : null;
     }
     if (raw is! String) return null;
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
     final single = int.tryParse(trimmed);
-    if (single != null) return single > 0 ? single : null;
+    if (single != null) {
+      return single > 0 && single <= _maxAwgUint32 ? single : null;
+    }
     final match = _rangePattern.firstMatch(trimmed);
     if (match == null) return null;
     final start = int.tryParse(match.group(1)!);
     final end = int.tryParse(match.group(2)!);
-    if (start == null || end == null || start > end || end <= 0) return null;
+    if (start == null ||
+        end == null ||
+        start > end ||
+        end <= 0 ||
+        end > _maxAwgUint32) {
+      return null;
+    }
     return start == end ? start : '$start-$end';
   }
 
@@ -181,7 +209,7 @@ class SingBoxWireGuardBuilder {
       (raw is String &&
           (raw.trim() == '1' || raw.trim().toLowerCase() == 'true'));
 
-  static void _validateJunkBounds(
+  static void _validateAwgBounds(
     Map<String, dynamic> config,
     ProtocolType protocol,
   ) {
@@ -193,6 +221,66 @@ class SingBoxWireGuardBuilder {
         protocol: protocol,
       );
     }
+    if (jmin > _maxAwgUint32 || jmax > _maxAwgUint32) {
+      throw ConfigGenerationException(
+        'AmneziaWG jmin/jmax must fit uint32',
+        protocol: protocol,
+      );
+    }
+    final jc = _positiveInt(config['jc']) ?? 0;
+    if (jc > _maxAwgJunkCount) {
+      throw ConfigGenerationException(
+        'AmneziaWG jc ($jc) must be <= $_maxAwgJunkCount',
+        protocol: protocol,
+      );
+    }
+    if (jc > 0 && jmax > _maxAwgJunkCount) {
+      throw ConfigGenerationException(
+        'AmneziaWG jmax ($jmax) must be <= $_maxAwgJunkCount when jc is set',
+        protocol: protocol,
+      );
+    }
+    if (jc * jmax > _maxAwgJunkBytes) {
+      throw ConfigGenerationException(
+        'AmneziaWG jc ($jc) * jmax ($jmax) must be <= $_maxAwgJunkBytes bytes',
+        protocol: protocol,
+      );
+    }
+    final maxS4 = _maxAwgS4;
+    for (final entry in <String, int>{
+      's1': _maxAwgS1,
+      's2': _maxAwgS2,
+      's3': _maxAwgS3,
+      's4': maxS4,
+    }.entries) {
+      final value = _positiveInt(config[entry.key]);
+      if (value != null && value > entry.value) {
+        throw ConfigGenerationException(
+          'AmneziaWG ${entry.key} ($value) must be <= ${entry.value}',
+          protocol: protocol,
+        );
+      }
+    }
+    final keepaliveRaw =
+        config['persistent_keepalive_interval'] ?? config['keepalive'];
+    final keepaliveEnd = _rangeEnd(keepaliveRaw);
+    if (keepaliveEnd != null && keepaliveEnd > _maxAwgKeepalive) {
+      throw ConfigGenerationException(
+        'AmneziaWG persistent_keepalive_interval ($keepaliveEnd) '
+        'must be <= $_maxAwgKeepalive',
+        protocol: protocol,
+      );
+    }
+  }
+
+  static int? _rangeEnd(Object? raw) {
+    if (raw is num) return raw.isFinite ? raw.toInt() : null;
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final dash = trimmed.indexOf('-');
+    final endPart = dash < 0 ? trimmed : trimmed.substring(dash + 1).trim();
+    return int.tryParse(endPart);
   }
 
   /// Проверяет AWG 3.x `header_protection_key`: нулевой ключ опускается (в ядре

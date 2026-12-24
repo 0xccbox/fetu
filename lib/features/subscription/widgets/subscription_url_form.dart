@@ -1,13 +1,12 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
+import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/core/platform/subscription_file_channel.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -89,9 +88,10 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
   /// Синхронно берёт уже известный признак ТВ, чтобы первый фокус сразу
   /// встал на «Поделиться с ТВ», а не на «Вставить из буфера».
   bool? _cachedTvMode() {
-    if (kIsWeb) return false;
-    if (!Platform.isAndroid) {
-      return !(Platform.isIOS || Platform.isMacOS);
+    final capabilities = PlatformCapabilities.current();
+    if (capabilities.isWeb) return false;
+    if (!capabilities.isAndroid) {
+      return !(capabilities.isIOS || capabilities.isMacOS);
     }
     if (sl.isRegistered<AndroidShellChannel>()) {
       return sl<AndroidShellChannel>().cachedIsTelevision;
@@ -352,7 +352,7 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
                   textAlign: TextAlign.center,
                 ),
               ),
-              if (!kIsWeb && Platform.isAndroid) ...[
+              if (PlatformCapabilities.current().isAndroid) ...[
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
