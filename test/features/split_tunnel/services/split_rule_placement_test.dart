@@ -210,6 +210,46 @@ void main() {
       );
     });
 
+    test(
+        'замена правила более широким суффиксом не затеняет узкое правило ниже',
+        () async {
+      final controller = SplitTunnelController(storage: TestStorage());
+      addTearDown(controller.dispose);
+
+      await controller.addRule(
+        type: RuleType.domain,
+        pattern: 'old.example.com',
+        action: RuleAction.direct,
+      );
+      await controller.addRule(
+        type: RuleType.domain,
+        pattern: 'app.example.com',
+        action: RuleAction.block,
+      );
+      final oldId =
+          controller.rules.firstWhere((r) => r.pattern == 'old.example.com').id;
+
+      await controller.updateRule(
+        oldId,
+        type: RuleType.domainSuffix,
+        pattern: 'example.com',
+        action: RuleAction.proxy,
+      );
+
+      expect(
+        controller.rules.map((r) => r.pattern).toList(),
+        ['app.example.com', 'example.com'],
+      );
+      expect(
+        controller.checkRoute('app.example.com')!.action,
+        RuleAction.block,
+      );
+      expect(
+        controller.checkRoute('other.example.com')!.action,
+        RuleAction.proxy,
+      );
+    });
+
     test('обновление regex-правила сохраняет его приоритет в списке', () async {
       final controller = SplitTunnelController(storage: TestStorage());
       addTearDown(controller.dispose);

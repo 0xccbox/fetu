@@ -71,8 +71,22 @@ abstract final class SplitRulePlacement {
         break;
       }
     }
+    final lastCovered = _lastCoveredBelow(next, insertAt, replacement);
+    if (lastCovered >= 0) insertAt = lastCovered + 1;
     next.insert(insertAt, replacement);
     return next;
+  }
+
+  static int _lastCoveredBelow(
+    List<SplitRule> rules,
+    int from,
+    SplitRule replacement,
+  ) {
+    var lastCovered = -1;
+    for (var i = from; i < rules.length; i++) {
+      if (isBroaderMatcher(replacement, rules[i])) lastCovered = i;
+    }
+    return lastCovered;
   }
 
   /// Перекрывает ли [existing] более узкое [candidate] (и стоит раньше).
