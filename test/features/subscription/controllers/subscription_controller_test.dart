@@ -240,6 +240,34 @@ void main() {
       second.dispose();
     });
 
+    test(
+        'base64-JSON с неподтверждённым ключом не закрепляет ключ после рестарта',
+        () async {
+      final rawJson = asJson({
+        ...minimalSubscription(),
+        'update': {
+          'url': 'https://provider/sub',
+          'signature_public_key': base64Encode(List<int>.filled(32, 1)),
+        },
+      });
+      fetchedResponse = base64Encode(utf8.encode(rawJson));
+      final first = controller();
+      await first.addFromUrl('https://provider/sub');
+      expect(first.subscription?.update?.signaturePublicKey, isNull);
+      first.dispose();
+
+      fetchedResponse = base64Encode(utf8.encode(rawJson));
+      final second = controller();
+      addTearDown(second.dispose);
+      await second.initialize();
+      expect(second.subscription?.update?.signaturePublicKey, isNull);
+
+      await second.refresh();
+      expect(second.errorCode, isNull);
+      expect(second.subscription?.name, 'Test VPN');
+      expect(second.subscription?.update?.signaturePublicKey, isNull);
+    });
+
     test('битая запись хранилища очищается без падения', () async {
       await storage.write(
         key: SubscriptionConstants.storageKey,

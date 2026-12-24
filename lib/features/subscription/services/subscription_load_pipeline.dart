@@ -29,6 +29,7 @@ class ParsedSubscriptionLoad {
     required this.fallbackUrls,
     required this.isRawUriList,
     required this.raw,
+    this.canPersistRaw = true,
     this.panelHeaders = const <String, String>{},
     this.headerIntervalSeconds,
   });
@@ -47,6 +48,13 @@ class ParsedSubscriptionLoad {
 
   /// Исходное тело ответа.
   final String raw;
+
+  /// Можно ли сохранять [raw] для восстановления без повторной проверки подписи.
+  ///
+  /// `false`, если из тела удалён неподтверждённый `signature_public_key`:
+  /// тогда контроллер сохраняет канонический JSON без этого ключа, чтобы
+  /// рестарт не закрепил его как доверенный.
+  final bool canPersistRaw;
 
   /// Безопасные HTTP-заголовки панели (`profile-title`, `subscription-userinfo`, ссылки).
   final Map<String, String> panelHeaders;
@@ -97,15 +105,17 @@ abstract final class SubscriptionLoadPipeline {
     // Разбор, `#`-директивы и признак стороннего формата считаются одним
     // проходом в isolate: UI-тред не декодирует большое тело повторно.
     final detailed = await SubscriptionParser.parseDetailed(raw);
+    final offeredKey = detailed.subscription.update?.signaturePublicKey;
     final signatureVerified = await SubscriptionSignatureVerifier.verify(
       body: raw,
       signatureBase64: fetched.signature,
       trustedPublicKeyBase64: trustedSignaturePublicKey,
-      offeredPublicKeyBase64: detailed.subscription.update?.signaturePublicKey,
+      offeredPublicKeyBase64: offeredKey,
     );
     final subscription = signatureVerified
         ? detailed.subscription
         : detailed.subscription.withoutSignaturePublicKey();
+    final strippedUnverifiedKey = !signatureVerified && offeredKey != null;
     final bodyHeaders = detailed.bodyHeaders;
     final parsed = applyPanelHeaders(
       subscription,
@@ -138,6 +148,7 @@ abstract final class SubscriptionLoadPipeline {
       fallbackUrls: fallbackUrls,
       isRawUriList: detailed.isThirdParty,
       raw: raw,
+      canPersistRaw: !strippedUnverifiedKey,
       panelHeaders: fetched.panelHeaders,
       headerIntervalSeconds: fetched.profileUpdateIntervalSeconds ??
           PanelBodyMetadata.parseUpdateIntervalSeconds(

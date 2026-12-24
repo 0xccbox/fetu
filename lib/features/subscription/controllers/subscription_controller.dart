@@ -441,7 +441,8 @@ class SubscriptionController extends ChangeNotifier {
         subscription: loaded.subscription,
         url: _subscriptionUrl,
         fallbackUrls: _fallbackUrls,
-        rawOverride: loaded.isRawUriList ? loaded.raw : null,
+        rawOverride:
+            loaded.isRawUriList && loaded.canPersistRaw ? loaded.raw : null,
         lastUpdatedAt: _lastUpdatedAt,
         headerIntervalSeconds: _headerIntervalSeconds,
         panelHeaders: loaded.panelHeaders,
