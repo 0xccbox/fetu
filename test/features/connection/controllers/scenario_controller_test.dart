@@ -7,6 +7,7 @@ import 'package:fetu/features/connection/controllers/home_selection_controller.d
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/controllers/scenario_controller.dart';
 import 'package:fetu/features/connection/models/connection_scenario.dart';
+import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
@@ -26,6 +27,8 @@ import '../../../helpers/test_setup.dart';
 class _NoopVpnService extends VpnConnectionService {
   _NoopVpnService() : super(mode: VpnServiceMode.mock);
 
+  bool failSplitRules = false;
+
   @override
   Future<void> connect(
     ServerNode node, {
@@ -42,7 +45,11 @@ class _NoopVpnService extends VpnConnectionService {
   Future<void> applyStrictIsolation({required bool enabled}) async {}
 
   @override
-  Future<void> applySplitRules({bool forceReload = false}) async {}
+  Future<void> applySplitRules({bool forceReload = false}) async {
+    if (failSplitRules) {
+      throw StateError('split_rules_failed');
+    }
+  }
 }
 
 Map<String, dynamic> _twoNodeSubscription() => minimalSubscription(
@@ -78,6 +85,7 @@ class _Harness {
     required this.subscription,
     required this.storage,
     required this.connection,
+    required this.noopService,
   });
 
   final HomeSelectionController selection;
@@ -88,6 +96,9 @@ class _Harness {
   final SubscriptionController subscription;
   final KeyValueStorage storage;
   final ConnectionController connection;
+  final _NoopVpnService? noopService;
+
+  void failRoutingReload() => noopService?.failSplitRules = true;
 
   Future<void> dispose() async {
     scenarios.dispose();
@@ -101,6 +112,7 @@ Future<_Harness> _buildHarness({
   Map<String, dynamic>? fixture,
   String? storedScenarios,
   SmartSelectApiHandler? smartSelectHandler,
+  bool activeMock = false,
 }) async {
   await setupTestDependencies(smartSelectHandler: smartSelectHandler);
   final services = GetIt.instance;
@@ -111,7 +123,9 @@ Future<_Harness> _buildHarness({
       value: storedScenarios,
     );
   }
-  final service = _NoopVpnService();
+  final noopService = activeMock ? null : _NoopVpnService();
+  final service =
+      noopService ?? VpnConnectionService(mode: VpnServiceMode.mock);
   await services.unregister<VpnConnectionService>();
   services.registerSingleton<VpnConnectionService>(service);
   await services.unregister<ConnectionController>();
@@ -146,6 +160,7 @@ Future<_Harness> _buildHarness({
     subscription: subscription,
     storage: storage,
     connection: connection,
+    noopService: noopService,
   );
 }
 
@@ -404,5 +419,57 @@ void main() {
     expect(saved!.smartSelection, isTrue);
     expect(saved.nodeId, isNull);
     expect(saved.providerKey, h.subscription.storageKey);
+  });
+
+  test('ошибка сохранения или reload правил помечает применение частичным',
+      () async {
+    final h = await _buildHarness();
+    addTearDown(h.dispose);
+    h.failRoutingReload();
+
+    final result = await h.scenarios.apply(ConnectionScenario.maximum);
+
+    expect(result.status, ScenarioApplyStatus.started);
+    expect(result.settingsPartial, isTrue);
+    expect(h.splitTunnel.errorCode, isNotNull);
+  });
+
+  test('сценарий переключает канал уже подключённого сервера, включая Авто',
+      () async {
+    final h = await _buildHarness(activeMock: true);
+    addTearDown(h.dispose);
+    final node = h.selection.nodes.firstWhere((n) => n.id == 'nl-1');
+    final channelA = node.channels.first;
+    final channelB = node.channels.last;
+    expect(channelA.key, isNot(channelB.key));
+
+    h.selection.onServerTap(node);
+    await Future<void>.delayed(const Duration(milliseconds: 2300));
+    expect(h.connection.state, ConnectionState.connected);
+    expect(h.connection.currentNode?.id, node.id);
+
+    await h.selection.chooseProtocol(node, channelA);
+    expect(h.protocolPreferences.channelPreferenceFor(node.id), channelA.key);
+    final saved = await h.scenarios.saveCurrent('Игры');
+    expect(saved!.channelKey, channelA.key);
+
+    await h.selection.chooseProtocol(node, channelB);
+    expect(h.protocolPreferences.channelPreferenceFor(node.id), channelB.key);
+
+    final result = await h.scenarios.apply(saved);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(result.status, ScenarioApplyStatus.started);
+    expect(h.protocolPreferences.channelPreferenceFor(node.id), channelA.key);
+    expect(h.connection.currentNode?.effectiveChannelKey, channelA.key);
+
+    await h.selection.chooseProtocol(node, null);
+    expect(h.protocolPreferences.channelPreferenceFor(node.id), isNull);
+    final savedAuto = await h.scenarios.saveCurrent('Авто');
+    expect(savedAuto!.channelKey, isNull);
+    await h.selection.chooseProtocol(node, channelB);
+    final autoResult = await h.scenarios.apply(savedAuto);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(autoResult.status, ScenarioApplyStatus.started);
+    expect(h.protocolPreferences.channelPreferenceFor(node.id), isNull);
   });
 }

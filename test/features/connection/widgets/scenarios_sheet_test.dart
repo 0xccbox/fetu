@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:fetu/core/constants/settings_constants.dart';
+import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/features/connection/models/connection_scenario.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -177,4 +178,42 @@ void main() {
     await tester.pumpAndSettle();
     await _finish(tester, session);
   });
+
+  testWidgets(
+    'на Android отказ от пояснения VPN отменяет сценарий и не меняет настройки',
+    (tester) async {
+      await setUpHomeDependencies();
+      final disclosures = DataDisclosurePreferences(
+        GetIt.instance<KeyValueStorage>(),
+      );
+      await disclosures.initialize();
+      GetIt.instance.registerSingleton<DataDisclosurePreferences>(disclosures);
+      final session = VpnConnectionService(mode: VpnServiceMode.mock);
+      await bootHome(
+        tester,
+        const Size(390, 844),
+        subscription: minimalSubscription(),
+        service: session,
+      );
+
+      await tester.tap(find.byTooltip('Scenarios'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Maximum protection'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('How the VPN works'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('How the VPN works'), findsNothing);
+      expect(find.text('Maximum protection'), findsOneWidget);
+      expect(
+        GetIt.instance<SettingsController>().strictIsolationEnabled,
+        isFalse,
+      );
+      expect(GetIt.instance<SplitTunnelController>().mode, RoutingMode.smart);
+      expect(session.currentNode, isNull);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
 }

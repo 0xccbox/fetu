@@ -245,7 +245,20 @@ class HomeSelectionController extends ChangeNotifier {
     SubscriptionNode node, {
     String? channelKey,
   }) async {
-    await protocolPreferences.setChannelPreference(node.id, channelKey);
+    final source = sourceOf(node);
+    if (source == null) return;
+    final channel = node.resolveChannelPreference(channelKey);
+    if (connection.state.isActive && identical(current, node)) {
+      await chooseProtocol(node, channel);
+      if (_disposed) return;
+      if (connection.state.isActive &&
+          identical(current, node) &&
+          connection.isCurrentNodeSmart) {
+        select(node);
+      }
+      return;
+    }
+    await protocolPreferences.setChannelPreference(node.id, channel?.key);
     await connectTo(node);
   }
 

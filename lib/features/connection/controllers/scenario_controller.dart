@@ -108,6 +108,9 @@ class ScenarioController extends ChangeNotifier {
   /// Можно ли сохранить ещё один свой сценарий.
   bool get canSaveCustom => _custom.length < ConnectionScenario.maxCustomCount;
 
+  /// Есть ли действующая подписка с серверами для подключения.
+  bool get hasAvailableServers => _findFallbackNode(null) != null;
+
   /// Читает пользовательские сценарии из хранилища.
   Future<void> initialize() async {
     if (_initialized) return;
@@ -210,7 +213,8 @@ class ScenarioController extends ChangeNotifier {
 
       if (splitTunnel.mode != scenario.routingMode) {
         await splitTunnel.setRoutingMode(scenario.routingMode);
-        if (splitTunnel.mode != scenario.routingMode) {
+        if (splitTunnel.mode != scenario.routingMode ||
+            splitTunnel.errorCode != null) {
           settingsPartial = true;
         }
       }

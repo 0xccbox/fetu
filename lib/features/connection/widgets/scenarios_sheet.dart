@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/app/data_disclosure_dialog.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -58,6 +59,12 @@ class _ScenariosSheetState extends State<_ScenariosSheet> {
   }
 
   Future<void> _apply(ConnectionScenario scenario) async {
+    if (!widget.controller.selection.connection.state.isActive &&
+        widget.controller.hasAvailableServers &&
+        !await confirmAndroidVpnDisclosure(context)) {
+      return;
+    }
+    if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
     final result = await widget.controller.apply(scenario);
     if (!mounted) return;
