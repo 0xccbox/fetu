@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/connection_scenario.dart';
 import 'scenario_l10n.dart';
@@ -48,9 +48,9 @@ class ScenarioCard extends StatelessWidget {
     final title = scenario.title(l10n);
     final description = scenario.description(l10n);
     final channel = scenario.channelLabel();
-    final chipColor = scheme.onSurface.withOpacity(isDark ? 0.08 : 0.06);
+    final chipColor = scheme.onSurface.withValues(alpha: isDark ? 0.08 : 0.06);
     final chipTextColor =
-        scheme.onSurfaceVariant.withOpacity(isDark ? 0.95 : 0.9);
+        scheme.onSurfaceVariant.withValues(alpha: isDark ? 0.95 : 0.9);
 
     final chips = <Widget>[
       _ScenarioChip(
@@ -97,13 +97,13 @@ class ScenarioCard extends StatelessWidget {
             child: Ink(
               decoration: BoxDecoration(
                 color: active
-                    ? brand.withOpacity(isDark ? 0.12 : 0.08)
-                    : scheme.onSurface.withOpacity(isDark ? 0.04 : 0.025),
+                    ? brand.withValues(alpha: isDark ? 0.12 : 0.08)
+                    : scheme.onSurface.withValues(alpha: isDark ? 0.04 : 0.025),
                 borderRadius: shape,
                 border: Border.all(
                   color: active
-                      ? brand.withOpacity(isDark ? 0.55 : 0.6)
-                      : scheme.onSurface.withOpacity(0.1),
+                      ? brand.withValues(alpha: isDark ? 0.55 : 0.6)
+                      : scheme.onSurface.withValues(alpha: 0.1),
                   width: active ? 1.3 : 1,
                 ),
               ),
@@ -119,7 +119,7 @@ class ScenarioCard extends StatelessWidget {
                         width: 36,
                         height: 36,
                         decoration: BoxDecoration(
-                          color: brand.withOpacity(isDark ? 0.16 : 0.1),
+                          color: brand.withValues(alpha: isDark ? 0.16 : 0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(

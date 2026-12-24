@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:fetu/core/app/data_disclosure_dialog.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../controllers/scenario_controller.dart';
 import '../models/connection_scenario.dart';
