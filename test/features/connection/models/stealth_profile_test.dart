@@ -74,6 +74,25 @@ void main() {
       expect(applied.channelKey, 'vless:tcp');
     });
 
+    test('равные по значению правила сравниваются равными', () {
+      const first = NetworkHintRule(
+        recommendedPort: 8443,
+        tlsFragment: true,
+        recordFragment: true,
+      );
+      const second = NetworkHintRule(
+        recommendedPort: 8443,
+        tlsFragment: true,
+        recordFragment: true,
+      );
+      expect(first, equals(second));
+      expect(first.hashCode, second.hashCode);
+      expect(
+        first,
+        isNot(equals(const NetworkHintRule(recommendedPort: 8443))),
+      );
+    });
+
     test('NaiveProxy получает только порт без fragment/utls', () {
       const rule = NetworkHintRule(
         recommendedPort: 9443,

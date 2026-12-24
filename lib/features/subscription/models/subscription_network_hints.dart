@@ -152,6 +152,32 @@ class NetworkHintRule {
         utlsFingerprint: utlsFingerprint ?? this.utlsFingerprint,
       );
 
+  @override
+  bool operator ==(Object other) =>
+      other is NetworkHintRule &&
+      other.networkKind == networkKind &&
+      other.carrierPattern == carrierPattern &&
+      other.countryPattern == countryPattern &&
+      other.recommendedProtocol == recommendedProtocol &&
+      other.recommendedPort == recommendedPort &&
+      other.mtu == mtu &&
+      other.tlsFragment == tlsFragment &&
+      other.recordFragment == recordFragment &&
+      other.utlsFingerprint == utlsFingerprint;
+
+  @override
+  int get hashCode => Object.hash(
+        networkKind,
+        carrierPattern,
+        countryPattern,
+        recommendedProtocol,
+        recommendedPort,
+        mtu,
+        tlsFragment,
+        recordFragment,
+        utlsFingerprint,
+      );
+
   /// Восстанавливает правило из JSON.
   factory NetworkHintRule.fromJson(Map<String, dynamic> json) {
     final rawKind = json['network_type'] as String? ?? json['kind'] as String?;

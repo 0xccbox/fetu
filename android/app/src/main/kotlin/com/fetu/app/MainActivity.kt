@@ -382,6 +382,32 @@ open class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "probeTlsBypass" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val host = args?.get("host") as? String
+                    val port = (args?.get("port") as? Number)?.toInt() ?: 0
+                    val sni = args?.get("sni") as? String
+                    val timeoutMs = (args?.get("timeoutMs") as? Number)?.toInt() ?: 2000
+                    if (host.isNullOrBlank() || port <= 0 || sni.isNullOrBlank()) {
+                        result.success(null)
+                    } else {
+                        Thread {
+                            val probeResult = try {
+                                PhysicalNetworkProbe.probeTls(
+                                    applicationContext,
+                                    host,
+                                    port,
+                                    sni,
+                                    timeoutMs,
+                                )
+                            } catch (_: Throwable) {
+                                null
+                            }
+                            runOnUiThread { result.success(probeResult) }
+                        }.start()
+                    }
+                }
+
                 "isUnderlyingCaptivePortal" -> {
                     result.success(
                         try {

@@ -9,9 +9,12 @@ import android.os.SystemClock
 import com.fetu.app.tunnel.PhysicalNetworkSupport
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
 
 /**
  * Зонды базовой физической сети в обход активного VPN TUN.
@@ -92,6 +95,63 @@ internal object PhysicalNetworkProbe {
                 }
                 true
             } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    /**
+
+    /**
+     * Выполняет TLS-рукопожатие через физическую сеть в обход TUN.
+     *
+     * TCP открывается сокетом выбранной физической сети, дальше поверх него
+     * идёт TLS с SNI [sni] — так DPI-фильтрация по SNI отличается от
+     * недоступности адреса. Возвращает `true`/`false` по итогу рукопожатия;
+     * `null` — нет физической сети или точка не IP-литерал.
+     */
+    fun probeTls(
+        context: Context,
+        host: String,
+        port: Int,
+        sni: String,
+        timeoutMs: Int,
+    ): Boolean? {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return null
+        val network = try {
+            findPhysicalNetwork(cm)
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        val addresses = parseIpLiteral(host) ?: return null
+        val boundedTimeout = timeoutMs.coerceIn(300, 10_000)
+        val startedAt = SystemClock.elapsedRealtime()
+        return connectFirstAvailable(
+            addresses = addresses,
+            budgetMs = boundedTimeout,
+            startedAtMs = startedAt,
+        ) { address, remainingMs ->
+            var raw: Socket? = null
+            try {
+                raw = network.socketFactory.createSocket()
+                raw.soTimeout = remainingMs
+                raw.connect(InetSocketAddress(address, port), remainingMs)
+                val ssl = SSLContext.getDefault().socketFactory.createSocket(
+                    raw,
+                    sni,
+                    port,
+                    true,
+                ) as SSLSocket
+                ssl.soTimeout = remainingMs
+                ssl.startHandshake()
+                ssl.close()
+                true
+            } catch (_: Exception) {
+                try {
+                    raw?.close()
+                } catch (_: Exception) {
+                }
                 false
             }
         }

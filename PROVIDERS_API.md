@@ -376,7 +376,7 @@ Fetu понимает два класса подписок:
 **ECH и multiplex (mux):**
 
 - `multiplex` (алиас `mux`) — объект `{"enabled": true, "protocol": "smux" | "yamux" | "h2mux", "max_connections": 4, "min_streams": 2, "max_streams": 16, "padding": true}`. Поддерживается для `vless`, `vmess`, `shadowsocks`, `trojan`; `mux: false` отключает секцию.
-- `ech` — объект `{"enabled": true, "config": ["<base64 ECHConfigList>"], "config_path": "/path", "query_server_name": "cloudflare-ech.com"}`; также принимаются плоские ключи `ech_config`, `ech_config_path`, `ech_query_server_name`. Секция уходит в `tls.ech` для TLS-протоколов (кроме `naive`). Поля сохраняются из JSON/YAML панелей и `trojan://`.
+- `ech` — объект `{"enabled": true, "config": ["<base64 ECHConfigList>"], "config_path": "/path", "query_server_name": "cloudflare-ech.com"}`; также принимаются плоские ключи `ech_config`, `ech_config_path`, `ech_query_server_name`. Клиент сам оборачивает base64 ECHConfigList в PEM-блок `ECH CONFIGS`, который требует ядро, и передаёт в `tls.ech` для TLS-протоколов (кроме `naive`). Поля сохраняются из JSON/YAML панелей и `trojan://`.
 
 **Детали VLESS Reality:**
 

@@ -109,6 +109,26 @@ void main() {
       },
       skip: skipReason,
     );
+
+    test(
+      'ECH base64 оборачивается в PEM и проходит sing-box check',
+      () async {
+        final node = _node(
+          ProtocolType.vless,
+          {
+            'port': 443,
+            'uuid': _uuid,
+            'tls_sni': 'example.com',
+            'ech': {
+              'enabled': true,
+              'config': ['AEn+DQBF'],
+            },
+          },
+        );
+        await _checkConfig(corePath!, node);
+      },
+      skip: skipReason,
+    );
   });
 }
 

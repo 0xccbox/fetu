@@ -2,7 +2,6 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:fetu/core/constants/failover_constants.dart';
 import 'package:fetu/features/failover/models/network_restriction.dart';
@@ -55,33 +54,8 @@ class NetworkRestrictionDetector {
     return _measure();
   }
 
-  /// Активное TLS-рукопожатие к зарубежной точке (SNI известного сервиса).
-  ///
-  /// TCP-соединение устанавливается по IP, поэтому вердикт отличает «порт
-  /// закрыт/адрес заблокирован» от «TCP проходит, а TLS с SNI рвётся».
-  static Future<bool?> defaultTlsProbe(
-    ProbePoint point,
-    Duration timeout,
-  ) async {
-    final sni = _sniForHost(point.host);
-    final Socket socket;
-    try {
-      socket = await Socket.connect(point.host, point.port, timeout: timeout);
-    } catch (_) {
-      return null;
-    }
-    try {
-      final secure =
-          await SecureSocket.secure(socket, host: sni).timeout(timeout);
-      await secure.close();
-      return true;
-    } catch (_) {
-      socket.destroy();
-      return false;
-    }
-  }
-
-  static String _sniForHost(String host) => switch (host) {
+  /// SNI известного сервиса для зарубежной точки (TCP идёт по IP).
+  static String sniForHost(String host) => switch (host) {
         '1.1.1.1' => 'cloudflare-dns.com',
         '8.8.8.8' => 'dns.google',
         '9.9.9.9' => 'dns.quad9.net',

@@ -76,7 +76,11 @@ void main() {
 
       expect(tls['ech'], {
         'enabled': true,
-        'config': ['AEn+DQBF'],
+        'config': [
+          '-----BEGIN ECH CONFIGS-----',
+          'AEn+DQBF',
+          '-----END ECH CONFIGS-----',
+        ],
         'query_server_name': 'cloudflare-ech.com',
       });
 
@@ -167,7 +171,11 @@ void main() {
       final tls = outbound['tls'] as Map<String, dynamic>;
       expect(tls['ech'], {
         'enabled': true,
-        'config': ['AEn+DQBF'],
+        'config': [
+          '-----BEGIN ECH CONFIGS-----',
+          'AEn+DQBF',
+          '-----END ECH CONFIGS-----',
+        ],
       });
     });
   });

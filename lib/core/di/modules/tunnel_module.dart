@@ -15,6 +15,7 @@ import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/network/heavy_traffic_probe.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/desktop_power_channel.dart';
+import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/secure_subscription_storage.dart';
@@ -143,10 +144,8 @@ void registerTunnelServices() {
         },
       );
       final failover = sl<FailoverOrchestrator>();
-      // Смена языка интерфейса меняет подпись канала в шторке.
       settingsRefreshListener = service.refreshNotification;
       sl<SettingsController>().addListener(settingsRefreshListener!);
-      // Качество канала (цвет таймера, задержка) и сообщения о failover в шторке.
       if (!sl.isRegistered<TunnelQualityReporter>()) {
         final reporter = TunnelQualityReporter(
           shell: sl<AndroidShellChannel>(),
@@ -164,7 +163,6 @@ void registerTunnelServices() {
           dispose: (r) => r.dispose(),
         );
       }
-      // Выбор канала сохраняется уже после живого переключения: обновляем шторку.
       if (sl.isRegistered<NodeProtocolPreferenceController>()) {
         prefRefreshListener = service.refreshNotification;
         sl<NodeProtocolPreferenceController>()
@@ -174,9 +172,6 @@ void registerTunnelServices() {
       failover.bindChannelSwitchHandler(service.switchChannel);
       failover.bindRelaySwitchHandler(service.switchToBackupRelay);
       failover.bindStealthEscalationHandler(service.escalateStealth);
-      // «Тихая смерть сервера»: все каналы узла мертвы и подтверждены
-      // канарейкой — честная ошибка вместо зелёного туннеля. Дальше
-      // мониторинг не нужен: новый запуск failover сделает connect().
       failover.bindDeadEndHandler(() async {
         final exhaustedNode = failover.currentNode;
         if (exhaustedNode != null && sl.isRegistered<ServerListController>()) {
@@ -403,7 +398,12 @@ void registerTunnelServices() {
     () => NetworkRestrictionCoordinator(
       detector: NetworkRestrictionDetector(
         probe: sl<PhysicalConnectivityProbe>(),
-        tlsProbe: NetworkRestrictionDetector.defaultTlsProbe,
+        tlsProbe: (point, timeout) => defaultVpnChannel().probeTlsBypass(
+          host: point.host,
+          port: point.port,
+          sni: NetworkRestrictionDetector.sniForHost(point.host),
+          timeoutMs: timeout.inMilliseconds,
+        ),
       ),
       states: sl<VpnConnectionService>().stateStream,
       currentState: () => sl<VpnConnectionService>().currentState,

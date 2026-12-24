@@ -63,7 +63,7 @@ class SingBoxTlsBuilder {
     final rawConfig = source != null
         ? (source['config'] ?? source['config_list'])
         : (c['ech_config'] ?? c['ech_config_list']);
-    final config = ProtocolValueNormalizer.stringList(rawConfig);
+    final config = _wrapEchPem(ProtocolValueNormalizer.stringList(rawConfig));
     final path = ProtocolValueNormalizer.nonEmptyString(
       source?['config_path'] ?? source?['configPath'] ?? c['ech_config_path'],
     );
@@ -79,6 +79,24 @@ class SingBoxTlsBuilder {
       if (path != null) 'config_path': path,
       if (query != null) 'query_server_name': query,
     };
+  }
+
+  /// sing-box принимает `tls.ech.config` только как PEM-блок `ECH CONFIGS`,
+  /// а панели/Xray/Clash отдают base64 ECHConfigList — оборачиваем его сами.
+  static List<String> _wrapEchPem(List<String> values) {
+    if (values.isEmpty) return const <String>[];
+    final joined = values.join('\n').trim();
+    if (joined.contains('-----BEGIN ECH CONFIGS-----')) return [joined];
+    final compact =
+        values.map((value) => value.replaceAll(RegExp(r'\s+'), '')).join();
+    if (compact.isEmpty) return const <String>[];
+    final lines = <String>['-----BEGIN ECH CONFIGS-----'];
+    for (var i = 0; i < compact.length; i += 64) {
+      final end = i + 64 < compact.length ? i + 64 : compact.length;
+      lines.add(compact.substring(i, end));
+    }
+    lines.add('-----END ECH CONFIGS-----');
+    return lines;
   }
 
   /// Собирает TLS-секцию для `naive` outbound (Cronet).
