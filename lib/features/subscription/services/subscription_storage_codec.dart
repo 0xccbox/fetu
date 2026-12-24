@@ -24,6 +24,7 @@ class StoredSubscriptionRecord {
     this.lastUpdatedAt,
     this.headerIntervalSeconds,
     this.panelHeaders = const <String, String>{},
+    this.signaturePublicKey,
   });
 
   /// Основной URL обновления.
@@ -40,6 +41,9 @@ class StoredSubscriptionRecord {
 
   /// Интервал обновления из HTTP-заголовка (секунды), если задан.
   final int? headerIntervalSeconds;
+
+  /// Закреплённый Ed25519-ключ подписи (переживает сохранение raw-ответа).
+  final String? signaturePublicKey;
 
   /// Безопасные HTTP-заголовки панели (`profile-title`, `subscription-userinfo` и др.).
   final Map<String, String> panelHeaders;
@@ -76,6 +80,8 @@ class SubscriptionStorageCodec {
     final lastUpdatedAt =
         rawLastUpdated == null ? null : DateTime.tryParse(rawLastUpdated);
     final headerInterval = (record['header_interval_seconds'] as num?)?.toInt();
+    final rawSignatureKey = record['signature_public_key'] as String?;
+    final signaturePublicKey = rawSignatureKey?.trim();
     final rawHeaders = record['panel_headers'];
     final panelHeaders = <String, String>{};
     if (rawHeaders is Map) {
@@ -94,6 +100,10 @@ class SubscriptionStorageCodec {
       headerIntervalSeconds:
           headerInterval != null && headerInterval > 0 ? headerInterval : null,
       panelHeaders: Map.unmodifiable(panelHeaders),
+      signaturePublicKey:
+          signaturePublicKey == null || signaturePublicKey.isEmpty
+              ? null
+              : signaturePublicKey,
     );
   }
 
@@ -106,6 +116,7 @@ class SubscriptionStorageCodec {
     DateTime? lastUpdatedAt,
     int? headerIntervalSeconds,
     Map<String, String> panelHeaders = const <String, String>{},
+    String? signaturePublicKey,
     String key = SubscriptionConstants.storageKey,
   }) =>
       storage.write(
@@ -118,6 +129,8 @@ class SubscriptionStorageCodec {
           if (headerIntervalSeconds != null && headerIntervalSeconds > 0)
             'header_interval_seconds': headerIntervalSeconds,
           if (panelHeaders.isNotEmpty) 'panel_headers': panelHeaders,
+          if (signaturePublicKey != null && signaturePublicKey.isNotEmpty)
+            'signature_public_key': signaturePublicKey,
           'raw': raw,
         }),
       );
@@ -179,6 +192,7 @@ class SubscriptionStorageCodec {
     DateTime? lastUpdatedAt,
     int? headerIntervalSeconds,
     Map<String, String> panelHeaders = const <String, String>{},
+    String? signaturePublicKey,
     String key = SubscriptionConstants.storageKey,
   }) =>
       persistRecord(
@@ -190,6 +204,7 @@ class SubscriptionStorageCodec {
         lastUpdatedAt: lastUpdatedAt,
         headerIntervalSeconds: headerIntervalSeconds,
         panelHeaders: panelHeaders,
+        signaturePublicKey: signaturePublicKey,
       );
 
   /// Безопасно удаляет запись подписки из [storage].

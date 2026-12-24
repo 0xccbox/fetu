@@ -33,13 +33,18 @@ abstract final class SubscriptionUrlPolicy {
       SubscriptionUrlRules.isLookalikeHost(host);
 
   /// Ссылка подписки из буфера обмена или null, если там её нет.
+  ///
+  /// Telegram-боты и сайты часто копируют ссылку вместе с пояснением,
+  /// поэтому извлекаем HTTPS/fetu://import из текста, а не только целиком.
   static Future<String?> readFromClipboard() async {
     try {
       final data = await Clipboard.getData(Clipboard.kTextPlain);
       final text = data?.text?.trim();
       if (text == null || text.isEmpty) return null;
-      final url = VpnSubscriptionUrl.sanitizeUrl(text);
-      return url.isNotEmpty && isAllowed(url) ? url : null;
+      final flattened = text.replaceAll(RegExp(r'[\r\n\t]+'), ' ');
+      final cleaned = VpnSubscriptionUrl.sanitizeUrl(flattened);
+      if (cleaned.isEmpty) return null;
+      return SubscriptionUrlRules.extractLink(cleaned);
     } catch (_) {
       // Буфер обмена недоступен: пользователь может ввести ссылку вручную.
       return null;

@@ -105,9 +105,9 @@ class UriSubscriptionParser {
     if (uri == null || uri.host.isEmpty) return null;
 
     final params = uri.queryParameters;
-    final port = uri.hasPort && uri.port > 0 ? uri.port : 443;
+    final port = UriParseUtils.portOrFallback(uri);
     final password = UriParseUtils.safeDecode(uri.userInfo);
-    if (password.isEmpty) return null;
+    if (port == null || password.isEmpty) return null;
     final host = UriParseUtils.normalizeHost(uri.host);
     if (host.isEmpty) return null;
 
@@ -167,9 +167,9 @@ class UriSubscriptionParser {
     if (uri == null || uri.host.isEmpty) return null;
 
     final params = uri.queryParameters;
-    final port = uri.hasPort && uri.port > 0 ? uri.port : 443;
+    final port = UriParseUtils.portOrFallback(uri);
     final uuid = UriParseUtils.safeDecode(uri.userInfo);
-    if (uuid.isEmpty) return null;
+    if (port == null || uuid.isEmpty) return null;
     final host = UriParseUtils.normalizeHost(uri.host);
     if (host.isEmpty) return null;
 
@@ -266,9 +266,9 @@ class UriSubscriptionParser {
     if (uri == null || uri.host.isEmpty) return null;
 
     final params = uri.queryParameters;
-    final port = uri.hasPort && uri.port > 0 ? uri.port : 443;
+    final port = UriParseUtils.portOrFallback(uri);
     final password = UriParseUtils.safeDecode(uri.userInfo);
-    if (password.isEmpty) return null;
+    if (port == null || password.isEmpty) return null;
     final host = UriParseUtils.normalizeHost(uri.host);
     if (host.isEmpty) return null;
 
@@ -317,7 +317,8 @@ class UriSubscriptionParser {
     if (uri == null || uri.host.isEmpty) return null;
 
     final params = uri.queryParameters;
-    final port = uri.hasPort && uri.port > 0 ? uri.port : 443;
+    final port = UriParseUtils.portOrFallback(uri);
+    if (port == null) return null;
     final rawUserInfo = uri.userInfo;
     final colonIdx = rawUserInfo.indexOf(':');
     final username = UriParseUtils.safeDecode(

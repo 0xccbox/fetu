@@ -74,11 +74,6 @@ abstract final class SubscriptionSignatureVerifier {
       }
       return false;
     }
-    if (trusted != null && offered == null) {
-      throw _signatureError(
-        'В подписанной подписке отсутствует update.signature_public_key',
-      );
-    }
     if (signature == null) {
       if (trusted == null) return false;
       throw _signatureError(

@@ -7,6 +7,7 @@ library;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/provider_cabinet.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
@@ -105,17 +106,23 @@ abstract final class SubscriptionLoadPipeline {
     // Разбор, `#`-директивы и признак стороннего формата считаются одним
     // проходом в isolate: UI-тред не декодирует большое тело повторно.
     final detailed = await SubscriptionParser.parseDetailed(raw);
-    final offeredKey = detailed.subscription.update?.signaturePublicKey;
+    final rawOfferedKey = detailed.subscription.update?.signaturePublicKey;
+    final offeredKey = ProtocolValueNormalizer.nonEmptyString(rawOfferedKey);
     final signatureVerified = await SubscriptionSignatureVerifier.verify(
       body: raw,
       signatureBase64: fetched.signature,
       trustedPublicKeyBase64: trustedSignaturePublicKey,
       offeredPublicKeyBase64: offeredKey,
     );
+    final trustedKey =
+        ProtocolValueNormalizer.nonEmptyString(trustedSignaturePublicKey) ?? '';
     final subscription = signatureVerified
-        ? detailed.subscription
+        ? withSignaturePublicKey(
+            detailed.subscription,
+            offeredKey ?? trustedKey,
+          )
         : detailed.subscription.withoutSignaturePublicKey();
-    final strippedUnverifiedKey = !signatureVerified && offeredKey != null;
+    final strippedUnverifiedKey = !signatureVerified && rawOfferedKey != null;
     final bodyHeaders = detailed.bodyHeaders;
     final parsed = applyPanelHeaders(
       subscription,
@@ -237,5 +244,45 @@ abstract final class SubscriptionLoadPipeline {
 
   static void _log(String message) {
     if (kDebugMode) debugPrint('[SubscriptionController] $message');
+  }
+
+  /// Закрепляет доверенный ключ в подписке, если тело обновления его не
+  /// содержит (например, провайдер перешёл на сторонний формат).
+  static Subscription withSignaturePublicKey(
+    Subscription subscription,
+    String key,
+  ) {
+    final current = subscription.update;
+    final update = current == null
+        ? SubscriptionUpdate(
+            url: '',
+            hasExplicitInterval: false,
+            signaturePublicKey: key,
+          )
+        : SubscriptionUpdate(
+            url: current.url,
+            fallbackUrls: current.fallbackUrls,
+            intervalSeconds: current.intervalSeconds,
+            hasExplicitInterval: current.hasExplicitInterval,
+            signaturePublicKey: key,
+          );
+    return Subscription(
+      version: subscription.version,
+      name: subscription.name,
+      nodes: subscription.nodes,
+      description: subscription.description,
+      expireAt: subscription.expireAt,
+      createdAt: subscription.createdAt,
+      update: update,
+      splitTunnel: subscription.splitTunnel,
+      cascade: subscription.cascade,
+      networkHints: subscription.networkHints,
+      smartSelection: subscription.smartSelection,
+      dns: subscription.dns,
+      healthCheckUrls: subscription.healthCheckUrls,
+      heavyCheckUrls: subscription.heavyCheckUrls,
+      branding: subscription.branding,
+      cabinet: subscription.cabinet,
+    );
   }
 }

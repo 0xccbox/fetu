@@ -4,6 +4,7 @@ import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import '../services/subscription_import_link.dart';
 import '../services/subscription_url_policy.dart';
 import '../services/tv_share_protocol.dart';
 import '../services/vpn_subscription_url.dart';
@@ -56,6 +57,15 @@ Future<bool> shouldUseTvShareReceiver({
       capabilities.isMacOS);
 }
 
+/// Ссылка подписки из содержимого QR-кода: прямая HTTPS-ссылка или
+/// `fetu://import?url=…` (ссылка с сайта/бота).
+String? resolveScannedSubscriptionUrl(String raw) {
+  final importUrl = SubscriptionImportLink.tryParse(raw);
+  if (importUrl != null) return importUrl;
+  final clean = VpnSubscriptionUrl.sanitizeUrl(raw);
+  return SubscriptionUrlPolicy.isAllowed(clean) ? clean : null;
+}
+
 /// Выполняет QR-действие: на ТВ ждёт ссылку по QR, на телефоне открывает сканер.
 Future<SubscriptionQrOutcome> runSubscriptionQrAction(
   BuildContext context, {
@@ -64,8 +74,8 @@ Future<SubscriptionQrOutcome> runSubscriptionQrAction(
   if (tvMode) {
     final received = await showTvQrReceiveDialog(context);
     if (received == null) return const SubscriptionQrCancelled();
-    final clean = VpnSubscriptionUrl.sanitizeUrl(received);
-    return SubscriptionUrlPolicy.isAllowed(clean)
+    final clean = resolveScannedSubscriptionUrl(received);
+    return clean != null
         ? SubscriptionQrUrl(clean)
         : const SubscriptionQrCancelled();
   }
@@ -90,8 +100,8 @@ Future<SubscriptionQrOutcome> runSubscriptionQrAction(
     return const SubscriptionQrCancelled();
   }
 
-  final clean = VpnSubscriptionUrl.sanitizeUrl(raw);
-  if (SubscriptionUrlPolicy.isAllowed(clean)) {
+  final clean = resolveScannedSubscriptionUrl(raw);
+  if (clean != null) {
     return SubscriptionQrUrl(clean);
   }
   return SubscriptionQrCancelled(

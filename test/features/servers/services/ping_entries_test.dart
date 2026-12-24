@@ -84,4 +84,32 @@ void main() {
     final sample = await ping.measureNode(doorOnlyPort);
     expect(sample.latencyMs, 15);
   });
+
+  test('порт протокола вне диапазона 1..65535 не пингуется', () async {
+    const invalidPort = SubscriptionNode(
+      id: 'bad-port',
+      name: 'Bad port',
+      entries: [],
+      domains: [],
+      protocols: [
+        NodeProtocol(
+          type: 'vless',
+          port: 70000,
+          credentials: {'uuid': 'u'},
+        ),
+      ],
+    );
+    var probed = 0;
+    final ping = PingService(
+      tcpProbe: (host, port, _) async {
+        probed++;
+        return const Duration(milliseconds: 10);
+      },
+    );
+
+    expect(PingService.hasTcpPorts(invalidPort), isFalse);
+    final sample = await ping.measureNode(invalidPort);
+    expect(sample.isReachable, isFalse);
+    expect(probed, 0);
+  });
 }

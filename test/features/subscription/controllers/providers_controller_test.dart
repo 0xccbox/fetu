@@ -37,6 +37,18 @@ class _ExplodingRefreshController extends SubscriptionController {
   }
 }
 
+class _FailWritesStorage extends TestStorage {
+  _FailWritesStorage(this.failPart);
+
+  final String failPart;
+
+  @override
+  Future<void> write({required String key, required String value}) async {
+    if (key.contains(failPart)) throw StateError('storage full');
+    return super.write(key: key, value: value);
+  }
+}
+
 const _urlA = 'https://a.example/sub';
 const _urlB = 'https://b.example/sub';
 
@@ -197,6 +209,40 @@ void main() {
 
     expect(error, isA<SubscriptionError>());
     expect(controller.extras, isEmpty);
+  });
+
+  test('сбой записи дополнительного провайдера или индекса возвращает ошибку',
+      () async {
+    final extraStorage = _FailWritesStorage('subscription.extra.v1.');
+    final extraFail = ProvidersController(
+      primary: build(),
+      storage: extraStorage,
+      createExtra: (key) => SubscriptionController(
+        storage: extraStorage,
+        fetcher: (url) async => responses[url] ?? 'broken',
+        storageKey: key,
+      ),
+      clock: () => DateTime.fromMicrosecondsSinceEpoch(++tick),
+    );
+    addTearDown(extraFail.dispose);
+    await extraFail.addFromUrl(_urlA);
+    expect(await extraFail.addFromUrl(_urlB), SubscriptionError.saveFailed);
+
+    tick = 0;
+    final indexStorage = _FailWritesStorage('subscription.extra.index.v1');
+    final indexFail = ProvidersController(
+      primary: build(),
+      storage: indexStorage,
+      createExtra: (key) => SubscriptionController(
+        storage: indexStorage,
+        fetcher: (url) async => responses[url] ?? 'broken',
+        storageKey: key,
+      ),
+      clock: () => DateTime.fromMicrosecondsSinceEpoch(++tick),
+    );
+    addTearDown(indexFail.dispose);
+    await indexFail.addFromUrl(_urlA);
+    expect(await indexFail.addFromUrl(_urlB), SubscriptionError.saveFailed);
   });
 
   test('удаление дополнительного провайдера чистит хранилище', () async {

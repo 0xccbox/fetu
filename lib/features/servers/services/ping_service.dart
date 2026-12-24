@@ -334,7 +334,7 @@ class PingService {
     final result = <({ProtocolType type, String host, int port})>[];
     for (final protocol in tcp) {
       final type = protocol.protocolType;
-      if (type == null || protocol.port < 1) continue;
+      if (type == null || protocol.port < 1 || protocol.port > 65535) continue;
       final host = _nonEmptyHost(protocol.address) ?? fallbackHost;
       if (host == null) continue;
       result.add((type: type, host: host, port: protocol.port));

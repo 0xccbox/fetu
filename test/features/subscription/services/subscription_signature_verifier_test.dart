@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:dio/dio.dart';
+import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/models/subscription_error.dart';
 import 'package:fetu/features/subscription/services/subscription_fetcher.dart';
 import 'package:fetu/features/subscription/services/subscription_load_pipeline.dart';
@@ -10,6 +11,7 @@ import 'package:fetu/features/subscription/services/subscription_signature_verif
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/subscription_fixtures.dart';
+import '../../../helpers/test_storage.dart';
 
 class _TestKey {
   _TestKey(this._algorithm, this._keyPair, this.publicKeyBytes);
@@ -193,6 +195,35 @@ void main() {
         isTrue,
       );
     });
+
+    test('закреплённый ключ проверяет подпись без повторного ключа в теле',
+        () async {
+      final body = asJson(minimalSubscription());
+      expect(
+        await SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: await keyA.sign(body),
+          trustedPublicKeyBase64: keyA.publicKeyBase64,
+        ),
+        isTrue,
+      );
+      await expectLater(
+        SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: await keyB.sign(body),
+          trustedPublicKeyBase64: keyA.publicKeyBase64,
+        ),
+        throwsA(isA<SubscriptionParseException>()),
+      );
+      await expectLater(
+        SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: null,
+          trustedPublicKeyBase64: keyA.publicKeyBase64,
+        ),
+        throwsA(isA<SubscriptionParseException>()),
+      );
+    });
   });
 
   group('SubscriptionLoadPipeline — подпись', () {
@@ -312,6 +343,167 @@ void main() {
         url: 'https://api.test-vpn.com/sub/user123',
       );
       expect(unsigned.fallbackUrls, isEmpty);
+    });
+
+    test('закреплённый ключ сохраняется, если новое тело его не содержит',
+        () async {
+      final body = asJson({
+        ...minimalSubscription(),
+        'update': {'url': 'https://api.test-vpn.com/sub/user123'},
+      });
+      final loaded = await SubscriptionLoadPipeline.parse(
+        SubscriptionLoadPipeline.rawResult(
+          body,
+          signature: await keyA.sign(body),
+        ),
+        url: 'https://api.test-vpn.com/sub/user123',
+        trustedSignaturePublicKey: keyA.publicKeyBase64,
+      );
+      expect(
+        loaded.subscription.update?.signaturePublicKey,
+        keyA.publicKeyBase64,
+      );
+      expect(loaded.canPersistRaw, isTrue);
+
+      const uriBody = 'hysteria2://pw@vpn.example.com:8443#Node';
+      final sent = await SubscriptionLoadPipeline.parse(
+        SubscriptionLoadPipeline.rawResult(
+          uriBody,
+          signature: await keyA.sign(uriBody),
+        ),
+        url: 'https://api.test-vpn.com/sub/user123',
+        trustedSignaturePublicKey: keyA.publicKeyBase64,
+      );
+      expect(
+        sent.subscription.update?.signaturePublicKey,
+        keyA.publicKeyBase64,
+      );
+      expect(sent.canPersistRaw, isTrue);
+      expect(
+        await SubscriptionLoadPipeline.parse(
+          SubscriptionLoadPipeline.rawResult(uriBody),
+          url: 'https://api.test-vpn.com/sub/user123',
+          trustedSignaturePublicKey: keyA.publicKeyBase64,
+        ).then<Object?>((_) => null, onError: (Object error) => error),
+        isA<SubscriptionParseException>(),
+      );
+    });
+
+    test('пустой update.signature_public_key не затирает закреплённый ключ',
+        () async {
+      for (final blank in ['', '   ']) {
+        final body = asJson({
+          ...minimalSubscription(),
+          'update': {
+            'url': 'https://api.test-vpn.com/sub/user123',
+            'signature_public_key': blank,
+          },
+        });
+        final loaded = await SubscriptionLoadPipeline.parse(
+          SubscriptionLoadPipeline.rawResult(
+            body,
+            signature: await keyA.sign(body),
+          ),
+          url: 'https://api.test-vpn.com/sub/user123',
+          trustedSignaturePublicKey: keyA.publicKeyBase64,
+        );
+        expect(
+          loaded.subscription.update?.signaturePublicKey,
+          keyA.publicKeyBase64,
+        );
+        expect(loaded.canPersistRaw, isTrue);
+      }
+
+      final padded = asJson({
+        ...minimalSubscription(),
+        'update': {
+          'url': 'https://api.test-vpn.com/sub/user123',
+          'signature_public_key': ' ${keyA.publicKeyBase64} ',
+        },
+      });
+      final normalized = await SubscriptionLoadPipeline.parse(
+        SubscriptionLoadPipeline.rawResult(
+          padded,
+          signature: await keyA.sign(padded),
+        ),
+        url: 'https://api.test-vpn.com/sub/user123',
+      );
+      expect(
+        normalized.subscription.update?.signaturePublicKey,
+        keyA.publicKeyBase64,
+      );
+    });
+
+    test('закреплённый ключ переживает сохранение URI-ответа и рестарт',
+        () async {
+      final jsonBody = _signedBody(keyA);
+      var responseBody = jsonBody;
+      var responseSignature = await keyA.sign(jsonBody);
+      final httpFetcher = SubscriptionHttpFetcher(
+        sleep: (_) async {},
+        httpGet: (url, _) async => Response<String>(
+          requestOptions: RequestOptions(path: url),
+          statusCode: 200,
+          data: responseBody,
+          headers: Headers.fromMap({
+            SubscriptionSignatureVerifier.signatureHeaderName: [
+              responseSignature,
+            ],
+          }),
+        ),
+      );
+      final storage = TestStorage();
+      final first = SubscriptionController(
+        storage: storage,
+        httpFetcher: httpFetcher,
+      );
+      await first.addFromUrl('https://api.test-vpn.com/sub/user123');
+      expect(first.errorCode, isNull);
+      expect(
+        first.subscription?.update?.signaturePublicKey,
+        keyA.publicKeyBase64,
+      );
+
+      final blankKeyBody = asJson({
+        ...minimalSubscription(),
+        'update': {
+          'url': 'https://api.test-vpn.com/sub/user123',
+          'signature_public_key': '   ',
+        },
+      });
+      responseBody = blankKeyBody;
+      responseSignature = await keyA.sign(blankKeyBody);
+      await first.refresh();
+      expect(first.errorCode, isNull);
+      expect(
+        first.subscription?.update?.signaturePublicKey,
+        keyA.publicKeyBase64,
+      );
+
+      const uriBody = 'hysteria2://pw@vpn.example.com:8443#Node';
+      responseBody = uriBody;
+      responseSignature = await keyA.sign(uriBody);
+      await first.refresh();
+      expect(first.errorCode, isNull);
+      expect(first.nodes, hasLength(1));
+      expect(
+        first.subscription?.update?.signaturePublicKey,
+        keyA.publicKeyBase64,
+      );
+      first.dispose();
+
+      final second = SubscriptionController(
+        storage: storage,
+        fetcher: (_) async => throw StateError('network'),
+      );
+      addTearDown(second.dispose);
+      await second.initialize();
+      expect(second.errorCode, isNull);
+      expect(second.nodes, hasLength(1));
+      expect(
+        second.subscription?.update?.signaturePublicKey,
+        keyA.publicKeyBase64,
+      );
     });
   });
 
