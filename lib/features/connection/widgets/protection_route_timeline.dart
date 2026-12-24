@@ -19,7 +19,8 @@ class ProtectionRouteTimelineModel {
   /// Создаёт снимок маршрута.
   const ProtectionRouteTimelineModel({
     required this.active,
-    required this.splitRouting,
+    required this.hasDirectTraffic,
+    required this.exitCheckBlocked,
     required this.network,
     required this.protocolName,
     required this.killSwitchOn,
@@ -36,8 +37,11 @@ class ProtectionRouteTimelineModel {
   /// Туннель работает.
   final bool active;
 
-  /// Часть трафика идёт напрямую (режим не «Всё через VPN»).
-  final bool splitRouting;
+  /// Часть трафика может идти напрямую (режим или пользовательские исключения).
+  final bool hasDirectTraffic;
+
+  /// HTTP-зонд выхода нельзя запускать: контрольные адреса могут идти напрямую.
+  final bool exitCheckBlocked;
 
   /// Текущая физическая сеть устройства.
   final NetworkSnapshot? network;
@@ -117,7 +121,7 @@ class ProtectionRouteTimeline extends StatelessWidget {
           title: l10n.routeStepServer,
           value: current == null ? l10n.routeServerNone : _serverName(current),
           caption: active
-              ? (model.splitRouting
+              ? (model.hasDirectTraffic
                   ? l10n.routeServerCaptionSplit
                   : l10n.routeServerCaption)
               : l10n.routeServerOffCaption,
@@ -129,12 +133,12 @@ class ProtectionRouteTimeline extends StatelessWidget {
           tone: active ? _RouteTone.active : _RouteTone.warning,
           title: l10n.routeStepInternet,
           value: active
-              ? (model.splitRouting
+              ? (model.hasDirectTraffic
                   ? l10n.routeInternetProtectedValueSplit
                   : l10n.routeInternetProtectedValue)
               : l10n.routeInternetExposedValue,
           caption: active
-              ? (model.splitRouting
+              ? (model.hasDirectTraffic
                   ? l10n.routeInternetProtectedCaptionSplit
                   : l10n.routeInternetProtectedCaption)
               : l10n.routeInternetExposedCaption,
@@ -181,7 +185,7 @@ class ProtectionRouteTimeline extends StatelessWidget {
     ServerNode? current,
   ) {
     if (!active || current == null) return null;
-    if (model.splitRouting) {
+    if (model.exitCheckBlocked) {
       return _RoutingNotice(message: l10n.routeExitCheckRequiresGlobal);
     }
     final check = model.onCheckExit;
@@ -207,7 +211,7 @@ class ProtectionRouteTimeline extends StatelessWidget {
     final countryCode = exit?.countryCode ?? server?.countryCode;
     final latency = model.latencyMs;
     return [
-      if (!model.splitRouting)
+      if (!model.exitCheckBlocked)
         _DetailData(
           label: l10n.routeExitIpLabel,
           value: exitValue,

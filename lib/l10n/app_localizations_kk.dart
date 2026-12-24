@@ -4492,8 +4492,16 @@ class AppLocalizationsKk extends AppLocalizations {
       'Тексеру VPN арқылы өтеді және мекенжайды сырттан анықтайды.';
 
   @override
+  String get routeExitCheckRequiresGlobal =>
+      'IP тексеруі барлық трафик ерекшеліксіз VPN арқылы жүргенде ғана қолжетімді.';
+
+  @override
   String get routeServerCaption =>
       'Сайттар сіздің орныңызға осы мекенжай мен елді көреді.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'VPN арқылы жүретін сайттар осы мекенжай мен елді көреді.';
 
   @override
   String get routeServerOffCaption =>
@@ -4506,11 +4514,18 @@ class AppLocalizationsKk extends AppLocalizations {
   String get routeInternetProtectedValue => 'IP жасырылған';
 
   @override
+  String get routeInternetProtectedValueSplit => 'VPN трафигі қорғалған';
+
+  @override
   String get routeInternetExposedValue => 'IP көрінеді';
 
   @override
   String get routeInternetProtectedCaption =>
       'Олар сізді емес, Fetu серверін көреді.';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'Ерекшеліктегі сайттар нақты IP-іңізді көреді.';
 
   @override
   String get routeInternetExposedCaption =>
@@ -4534,24 +4549,9 @@ class AppLocalizationsKk extends AppLocalizations {
       'Шығыс сервердің IP және елі. Нақты IP пен интернет провайдеріңіз — жоқ.';
 
   @override
-  String get routeSelectServerAction => 'Серверді таңдау';
-
-  @override
-  String get routeExitCheckRequiresGlobal =>
-      'IP тексеруі «Барлығы VPN арқылы» режимінде қолжетімді: бөлінген режимде трафиктің бір бөлігі тікелей жүреді.';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'VPN арқылы жүретін сайттар осы мекенжай мен елді көреді.';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'VPN трафигі қорғалған';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'Ерекшеліктегі сайттар нақты IP-іңізді көреді.';
-
-  @override
   String get routePrivacySitesBodySplit =>
       'VPN арқылы жүретін трафик үшін — сервердің IP және елі. Ерекшеліктер мен тікелей байланыс нақты IP-іңізді көреді.';
+
+  @override
+  String get routeSelectServerAction => 'Серверді таңдау';
 }

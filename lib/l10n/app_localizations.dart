@@ -7912,11 +7912,23 @@ abstract class AppLocalizations {
   /// **'Проверка идёт через VPN и определяет адрес снаружи.'**
   String get routeExitCheckHint;
 
+  /// No description provided for @routeExitCheckRequiresGlobal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверка IP доступна, когда весь трафик без исключений идёт через VPN.'**
+  String get routeExitCheckRequiresGlobal;
+
   /// No description provided for @routeServerCaption.
   ///
   /// In ru, this message translates to:
   /// **'Сайты видят этот адрес и страну вместо ваших.'**
   String get routeServerCaption;
+
+  /// No description provided for @routeServerCaptionSplit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сайты, которые идут через VPN, видят этот адрес и страну.'**
+  String get routeServerCaptionSplit;
 
   /// No description provided for @routeServerOffCaption.
   ///
@@ -7936,6 +7948,12 @@ abstract class AppLocalizations {
   /// **'Ваш IP скрыт'**
   String get routeInternetProtectedValue;
 
+  /// No description provided for @routeInternetProtectedValueSplit.
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN-трафик защищён'**
+  String get routeInternetProtectedValueSplit;
+
   /// No description provided for @routeInternetExposedValue.
   ///
   /// In ru, this message translates to:
@@ -7947,6 +7965,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Они видят сервер Fetu, а не вас.'**
   String get routeInternetProtectedCaption;
+
+  /// No description provided for @routeInternetProtectedCaptionSplit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сайты из исключений видят ваш настоящий IP.'**
+  String get routeInternetProtectedCaptionSplit;
 
   /// No description provided for @routeInternetExposedCaption.
   ///
@@ -7984,41 +8008,17 @@ abstract class AppLocalizations {
   /// **'IP и страну сервера выхода. Ваш настоящий IP и оператора связи — нет.'**
   String get routePrivacySitesBody;
 
-  /// No description provided for @routeSelectServerAction.
-  ///
-  /// In ru, this message translates to:
-  /// **'Выбрать сервер'**
-  String get routeSelectServerAction;
-
-  /// No description provided for @routeExitCheckRequiresGlobal.
-  ///
-  /// In ru, this message translates to:
-  /// **'Проверка IP доступна в режиме «Всё через VPN»: в раздельном режиме часть трафика идёт напрямую.'**
-  String get routeExitCheckRequiresGlobal;
-
-  /// No description provided for @routeServerCaptionSplit.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сайты, которые идут через VPN, видят этот адрес и страну.'**
-  String get routeServerCaptionSplit;
-
-  /// No description provided for @routeInternetProtectedValueSplit.
-  ///
-  /// In ru, this message translates to:
-  /// **'VPN-трафик защищён'**
-  String get routeInternetProtectedValueSplit;
-
-  /// No description provided for @routeInternetProtectedCaptionSplit.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сайты из исключений видят ваш настоящий IP.'**
-  String get routeInternetProtectedCaptionSplit;
-
   /// No description provided for @routePrivacySitesBodySplit.
   ///
   /// In ru, this message translates to:
   /// **'Для трафика через VPN — IP и страну сервера. Исключения и прямое подключение видят ваш настоящий IP.'**
   String get routePrivacySitesBodySplit;
+
+  /// No description provided for @routeSelectServerAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать сервер'**
+  String get routeSelectServerAction;
 }
 
 class _AppLocalizationsDelegate

@@ -13,6 +13,8 @@ import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
+import 'package:fetu/features/split_tunnel/models/rule_action.dart';
+import 'package:fetu/features/split_tunnel/models/rule_type.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -315,5 +317,48 @@ void main() {
     await _finish(tester, service, connection, route);
     env.split.dispose();
     env.settings.dispose();
+  });
+
+  testWidgets(
+      'прямое правило для адреса зонда в глобальном режиме отключает проверку',
+      (tester) async {
+    _setView(tester);
+    var probes = 0;
+    final service = VpnConnectionService(mode: VpnServiceMode.mock);
+    final connection = ConnectionController(service);
+    final route = ProtectionRouteController(
+      exitProbe: ExitIpProbe(
+        traceFetcher: (_, __) async {
+          probes++;
+          return 'ip=203.0.113.42\nloc=NL\n';
+        },
+      ),
+    );
+    final split = (await tester.runAsync(() async {
+      final controller = SplitTunnelController(storage: TestStorage());
+      await controller.initialize();
+      await controller.setRoutingMode(RoutingMode.global);
+      await controller.addRule(
+        type: RuleType.domainSuffix,
+        pattern: 'cloudflare-dns.com',
+        action: RuleAction.direct,
+      );
+      return controller;
+    }))!;
+
+    await tester.pumpWidget(
+      _host(connection: connection, route: route, split: split),
+    );
+    await tester.pumpAndSettle();
+    await _connect(tester, connection);
+
+    expect(probes, 0);
+    expect(find.text('Exit IP'), findsNothing);
+    expect(find.text('203.0.113.42'), findsNothing);
+    expect(find.textContaining('Exit IP check is available'), findsOneWidget);
+    expect(find.text('VPN traffic is protected'), findsOneWidget);
+
+    await _finish(tester, service, connection, route);
+    split.dispose();
   });
 }

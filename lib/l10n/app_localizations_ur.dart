@@ -4475,7 +4475,15 @@ class AppLocalizationsUr extends AppLocalizations {
       'چیک VPN کے ذریعے ہوتا ہے اور پتہ باہر سے معلوم کرتا ہے۔';
 
   @override
+  String get routeExitCheckRequiresGlobal =>
+      'خروجی IP کا چیک صرف اس وقت دستیاب ہے جب تمام ٹریفک بغیر کسی استثنا کے VPN سے گزرے۔';
+
+  @override
   String get routeServerCaption => 'سائٹس آپ کی جگہ یہ پتہ اور ملک دیکھتی ہیں۔';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'جو سائٹس VPN سے گزرتی ہیں وہ یہ پتہ اور ملک دیکھتی ہیں۔';
 
   @override
   String get routeServerOffCaption =>
@@ -4488,11 +4496,18 @@ class AppLocalizationsUr extends AppLocalizations {
   String get routeInternetProtectedValue => 'آپ کا IP پوشیدہ ہے';
 
   @override
+  String get routeInternetProtectedValueSplit => 'VPN ٹریفک محفوظ ہے';
+
+  @override
   String get routeInternetExposedValue => 'آپ کا IP نظر آ رہا ہے';
 
   @override
   String get routeInternetProtectedCaption =>
       'وہ Fetu سرور دیکھتے ہیں، آپ کو نہیں۔';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'مستثنیٰ سائٹس آپ کا اصل IP دیکھتی ہیں۔';
 
   @override
   String get routeInternetExposedCaption =>
@@ -4516,24 +4531,9 @@ class AppLocalizationsUr extends AppLocalizations {
       'خروجی سرور کا IP اور ملک۔ آپ کا اصل IP اور انٹرنیٹ فراہم کنندہ نہیں۔';
 
   @override
-  String get routeSelectServerAction => 'سرور منتخب کریں';
-
-  @override
-  String get routeExitCheckRequiresGlobal =>
-      'خروجی IP کا چیک صرف «سب کچھ VPN سے» موڈ میں دستیاب ہے: الگ راؤٹنگ میں کچھ ٹریفک براہِ راست جاتا ہے۔';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'جو سائٹس VPN سے گزرتی ہیں وہ یہ پتہ اور ملک دیکھتی ہیں۔';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'VPN ٹریفک محفوظ ہے';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'مستثنیٰ سائٹس آپ کا اصل IP دیکھتی ہیں۔';
-
-  @override
   String get routePrivacySitesBodySplit =>
       'VPN سے گزرنے والے ٹریفک کے لیے — سرور کا IP اور ملک۔ براہِ راست اور مستثنیٰ کنکشن آپ کا اصل IP دیکھتے ہیں۔';
+
+  @override
+  String get routeSelectServerAction => 'سرور منتخب کریں';
 }

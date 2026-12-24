@@ -7,11 +7,11 @@ class ProtectionRouteFacts extends StatelessWidget {
   /// Создаёт блок фактов.
   const ProtectionRouteFacts({
     super.key,
-    this.splitRouting = false,
+    this.hasDirectTraffic = false,
   });
 
-  /// Часть трафика идёт напрямую (нужно уточнить, кого защищает туннель).
-  final bool splitRouting;
+  /// Часть трафика может идти напрямую: тексты уточняют границы защиты.
+  final bool hasDirectTraffic;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +38,7 @@ class ProtectionRouteFacts extends StatelessWidget {
         _FactCard(
           icon: Icons.language_rounded,
           title: l10n.routePrivacySitesTitle,
-          body: splitRouting
+          body: hasDirectTraffic
               ? l10n.routePrivacySitesBodySplit
               : l10n.routePrivacySitesBody,
         ),

@@ -4485,8 +4485,16 @@ class AppLocalizationsTr extends AppLocalizations {
       'Kontrol VPN üzerinden yapılır ve adresi dışarıdan belirler.';
 
   @override
+  String get routeExitCheckRequiresGlobal =>
+      'Çıkış IP kontrolü yalnızca tüm trafik istisnasız VPN üzerinden gittiğinde kullanılabilir.';
+
+  @override
   String get routeServerCaption =>
       'Siteler sizin yerinize bu adresi ve ülkeyi görür.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'VPN üzerinden giden siteler bu adresi ve ülkeyi görür.';
 
   @override
   String get routeServerOffCaption =>
@@ -4499,11 +4507,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get routeInternetProtectedValue => 'IP\'niz gizli';
 
   @override
+  String get routeInternetProtectedValueSplit => 'VPN trafiği korunuyor';
+
+  @override
   String get routeInternetExposedValue => 'IP\'niz görünür';
 
   @override
   String get routeInternetProtectedCaption =>
       'Sizi değil, Fetu sunucusunu görürler.';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'VPN dışındaki siteler gerçek IP\'nizi görür.';
 
   @override
   String get routeInternetExposedCaption =>
@@ -4527,24 +4542,9 @@ class AppLocalizationsTr extends AppLocalizations {
       'Çıkış sunucusunun IP\'si ve ülkesi. Gerçek IP\'niz ve internet sağlayıcınız — hayır.';
 
   @override
-  String get routeSelectServerAction => 'Sunucu seç';
-
-  @override
-  String get routeExitCheckRequiresGlobal =>
-      'Çıkış IP kontrolü yalnızca “Her şey VPN üzerinden” modunda kullanılabilir: bölünmüş yönlendirmede bazı trafik doğrudan gider.';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'VPN üzerinden giden siteler bu adresi ve ülkeyi görür.';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'VPN trafiği korunuyor';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'VPN dışındaki siteler gerçek IP\'nizi görür.';
-
-  @override
   String get routePrivacySitesBodySplit =>
       'VPN üzerinden giden trafik için — sunucunun IP\'si ve ülkesi. Hariç tutulan ve doğrudan bağlantılar gerçek IP\'nizi görür.';
+
+  @override
+  String get routeSelectServerAction => 'Sunucu seç';
 }

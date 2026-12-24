@@ -4470,8 +4470,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'The check runs through the VPN and detects your address from outside.';
 
   @override
+  String get routeExitCheckRequiresGlobal =>
+      'Exit IP check is available only when all traffic goes through the VPN without exceptions.';
+
+  @override
   String get routeServerCaption =>
       'Sites see this address and country instead of yours.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'Sites routed through the VPN see this address and country.';
 
   @override
   String get routeServerOffCaption =>
@@ -4484,11 +4492,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeInternetProtectedValue => 'Your IP is hidden';
 
   @override
+  String get routeInternetProtectedValueSplit => 'VPN traffic is protected';
+
+  @override
   String get routeInternetExposedValue => 'Your IP is visible';
 
   @override
   String get routeInternetProtectedCaption =>
       'They see the Fetu server, not you.';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'Sites excluded from the VPN see your real IP.';
 
   @override
   String get routeInternetExposedCaption =>
@@ -4512,24 +4527,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The exit server\'s IP and country. Not your real IP or internet provider.';
 
   @override
-  String get routeSelectServerAction => 'Choose a server';
-
-  @override
-  String get routeExitCheckRequiresGlobal =>
-      'Exit IP check is available in “Everything through VPN” mode: with split routing, some traffic goes direct.';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'Sites routed through the VPN see this address and country.';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'VPN traffic is protected';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'Sites excluded from the VPN see your real IP.';
-
-  @override
   String get routePrivacySitesBodySplit =>
       'For VPN-routed traffic — the server\'s IP and country. Excluded and direct connections see your real IP.';
+
+  @override
+  String get routeSelectServerAction => 'Choose a server';
 }

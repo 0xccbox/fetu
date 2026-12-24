@@ -4460,8 +4460,16 @@ class AppLocalizationsFa extends AppLocalizations {
       'بررسی از طریق VPN انجام می‌شود و نشانی را از بیرون تشخیص می‌دهد.';
 
   @override
+  String get routeExitCheckRequiresGlobal =>
+      'بررسی IP خروجی فقط زمانی در دسترس است که همه ترافیک بدون استثنا از VPN عبور کند.';
+
+  @override
   String get routeServerCaption =>
       'سایت‌ها به‌جای شما این نشانی و کشور را می‌بینند.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'سایت‌هایی که از VPN عبور می‌کنند این نشانی و کشور را می‌بینند.';
 
   @override
   String get routeServerOffCaption =>
@@ -4474,11 +4482,18 @@ class AppLocalizationsFa extends AppLocalizations {
   String get routeInternetProtectedValue => 'IP شما پنهان است';
 
   @override
+  String get routeInternetProtectedValueSplit => 'ترافیک VPN محافظت می‌شود';
+
+  @override
   String get routeInternetExposedValue => 'IP شما دیده می‌شود';
 
   @override
   String get routeInternetProtectedCaption =>
       'آن‌ها سرور Fetu را می‌بینند، نه شما را.';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'سایت‌های مستثنا نشانی واقعی شما را می‌بینند.';
 
   @override
   String get routeInternetExposedCaption =>
@@ -4502,24 +4517,9 @@ class AppLocalizationsFa extends AppLocalizations {
       'IP و کشور سرور خروجی. IP واقعی و ارائه‌دهنده اینترنت شما نه.';
 
   @override
-  String get routeSelectServerAction => 'انتخاب سرور';
-
-  @override
-  String get routeExitCheckRequiresGlobal =>
-      'بررسی IP خروجی فقط در حالت «همه چیز از طریق VPN» در دسترس است: در مسیریابی جداگانه بخشی از ترافیک مستقیم می‌رود.';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'سایت‌هایی که از VPN عبور می‌کنند این نشانی و کشور را می‌بینند.';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'ترافیک VPN محافظت می‌شود';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'سایت‌های مستثنا نشانی واقعی شما را می‌بینند.';
-
-  @override
   String get routePrivacySitesBodySplit =>
       'برای ترافیک عبوری از VPN — IP و کشور سرور. اتصال‌های مستقیم و مستثنا نشانی واقعی شما را می‌بینند.';
+
+  @override
+  String get routeSelectServerAction => 'انتخاب سرور';
 }

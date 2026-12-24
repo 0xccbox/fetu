@@ -4429,8 +4429,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get routeExitCheckHint => 'يتم الفحص عبر VPN ويحدد العنوان من الخارج.';
 
   @override
+  String get routeExitCheckRequiresGlobal =>
+      'فحص عنوان IP للخروج متاح فقط عندما يمر كل البيانات عبر VPN دون استثناءات.';
+
+  @override
   String get routeServerCaption =>
       'ترى المواقع هذا العنوان والبلد بدلًا من عنوانك.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'المواقع التي تمر عبر VPN ترى هذا العنوان والبلد.';
 
   @override
   String get routeServerOffCaption => 'بدون اتصال، ترى المواقع عنوانك الحقيقي.';
@@ -4442,10 +4450,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get routeInternetProtectedValue => 'عنوان IP مخفي';
 
   @override
+  String get routeInternetProtectedValueSplit => 'بيانات VPN محمية';
+
+  @override
   String get routeInternetExposedValue => 'عنوان IP ظاهر';
 
   @override
   String get routeInternetProtectedCaption => 'إنها ترى خادم Fetu، لا تراك.';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'المواقع المستثناة ترى عنوان IP الحقيقي.';
 
   @override
   String get routeInternetExposedCaption =>
@@ -4469,24 +4484,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'عنوان IP وبلد خادم الخروج. عنوانك الحقيقي ومزوّد الإنترنت لا.';
 
   @override
-  String get routeSelectServerAction => 'اختيار خادم';
-
-  @override
-  String get routeExitCheckRequiresGlobal =>
-      'فحص عنوان IP للخروج متاح في وضع «كل شيء عبر VPN»: في التوجيه المنفصل يمر بعض البيانات مباشرة.';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'المواقع التي تمر عبر VPN ترى هذا العنوان والبلد.';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'بيانات VPN محمية';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'المواقع المستثناة ترى عنوان IP الحقيقي.';
-
-  @override
   String get routePrivacySitesBodySplit =>
       'لبيانات المرور عبر VPN — عنوان IP الخادم وبلده. الاتصالات المباشرة والمستثناة ترى عنوان IP الحقيقي.';
+
+  @override
+  String get routeSelectServerAction => 'اختيار خادم';
 }

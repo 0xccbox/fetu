@@ -4492,8 +4492,16 @@ class AppLocalizationsRu extends AppLocalizations {
       'Проверка идёт через VPN и определяет адрес снаружи.';
 
   @override
+  String get routeExitCheckRequiresGlobal =>
+      'Проверка IP доступна, когда весь трафик без исключений идёт через VPN.';
+
+  @override
   String get routeServerCaption =>
       'Сайты видят этот адрес и страну вместо ваших.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'Сайты, которые идут через VPN, видят этот адрес и страну.';
 
   @override
   String get routeServerOffCaption =>
@@ -4506,11 +4514,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routeInternetProtectedValue => 'Ваш IP скрыт';
 
   @override
+  String get routeInternetProtectedValueSplit => 'VPN-трафик защищён';
+
+  @override
   String get routeInternetExposedValue => 'Ваш IP виден';
 
   @override
   String get routeInternetProtectedCaption =>
       'Они видят сервер Fetu, а не вас.';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'Сайты из исключений видят ваш настоящий IP.';
 
   @override
   String get routeInternetExposedCaption =>
@@ -4534,24 +4549,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'IP и страну сервера выхода. Ваш настоящий IP и оператора связи — нет.';
 
   @override
-  String get routeSelectServerAction => 'Выбрать сервер';
-
-  @override
-  String get routeExitCheckRequiresGlobal =>
-      'Проверка IP доступна в режиме «Всё через VPN»: в раздельном режиме часть трафика идёт напрямую.';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'Сайты, которые идут через VPN, видят этот адрес и страну.';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'VPN-трафик защищён';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'Сайты из исключений видят ваш настоящий IP.';
-
-  @override
   String get routePrivacySitesBodySplit =>
       'Для трафика через VPN — IP и страну сервера. Исключения и прямое подключение видят ваш настоящий IP.';
+
+  @override
+  String get routeSelectServerAction => 'Выбрать сервер';
 }
