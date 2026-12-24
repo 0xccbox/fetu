@@ -3884,4 +3884,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get serverInsecureTlsTooltip => 'TLS sertifika doğrulaması kapalı';
+
+  @override
+  String get sensitiveContentUnavailable =>
+      'Ekran koruması kullanılamıyor. Gizliliği korumak için içerik gizlendi.';
+
+  @override
+  String get sensitiveContentRetry => 'Tekrar dene';
 }

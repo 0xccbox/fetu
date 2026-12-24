@@ -1130,5 +1130,7 @@
   "aboutTechnicalSubtitle": "هسته و پروتکل‌های پشتیبانی‌شده",
   "insecureTlsBannerTitle": "اعتبارسنجی گواهی TLS تضعیف شده است",
   "insecureTlsBannerSubtitle": "برای سرور انتخاب‌شده بررسی گواهی غیرفعال است. ترافیک ممکن است شنود شود.",
-  "serverInsecureTlsTooltip": "بررسی گواهی TLS غیرفعال است"
+  "serverInsecureTlsTooltip": "بررسی گواهی TLS غیرفعال است",
+  "sensitiveContentUnavailable": "محافظت از صفحه در دسترس نیست. محتوا برای حفظ حریم خصوصی پنهان شده است.",
+  "sensitiveContentRetry": "تلاش مجدد"
 }

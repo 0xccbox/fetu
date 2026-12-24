@@ -1130,5 +1130,7 @@
   "aboutTechnicalSubtitle": "المحرك والبروتوكولات المدعومة",
   "insecureTlsBannerTitle": "تم إضعاف التحقق من شهادة TLS",
   "insecureTlsBannerSubtitle": "تم تعطيل التحقق من الشهادة للخادم المحدد. قد يتم اعتراض المرور.",
-  "serverInsecureTlsTooltip": "التحقق من شهادة TLS معطل"
+  "serverInsecureTlsTooltip": "التحقق من شهادة TLS معطل",
+  "sensitiveContentUnavailable": "حماية الشاشة غير متاحة. تم إخفاء المحتوى للحفاظ على الخصوصية.",
+  "sensitiveContentRetry": "إعادة المحاولة"
 }

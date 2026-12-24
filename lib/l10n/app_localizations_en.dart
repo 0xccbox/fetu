@@ -3870,4 +3870,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get serverInsecureTlsTooltip =>
       'TLS certificate verification is disabled';
+
+  @override
+  String get sensitiveContentUnavailable =>
+      'Screen protection is unavailable. Content is hidden to keep it private.';
+
+  @override
+  String get sensitiveContentRetry => 'Retry';
 }

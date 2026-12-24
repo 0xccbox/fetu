@@ -3891,4 +3891,11 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get serverInsecureTlsTooltip => 'TLS сертификатын тексеру өшірілген';
+
+  @override
+  String get sensitiveContentUnavailable =>
+      'Экран қорғауы қолжетімсіз. Құпиялылықты сақтау үшін мазмұн жасырылды.';
+
+  @override
+  String get sensitiveContentRetry => 'Қайталау';
 }

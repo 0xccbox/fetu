@@ -3887,4 +3887,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get serverInsecureTlsTooltip => 'Проверка TLS-сертификата отключена';
+
+  @override
+  String get sensitiveContentUnavailable =>
+      'Защита экрана недоступна. Содержимое скрыто, чтобы сохранить приватность.';
+
+  @override
+  String get sensitiveContentRetry => 'Повторить';
 }

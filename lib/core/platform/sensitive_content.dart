@@ -1,8 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 
+import '../../l10n/app_localizations.dart';
 import 'platform_capabilities.dart';
 
 const _sensitiveChannel = MethodChannel('com.fetu.app/method_channel');
@@ -15,15 +16,9 @@ Future<void> copySensitiveText(
 }) async {
   final caps = capabilities ?? PlatformCapabilities.current();
   if (caps.supportsSensitiveContent) {
-    try {
-      await (channel ?? _sensitiveChannel)
-          .invokeMethod<void>('copySensitiveText', text);
-      return;
-    } on PlatformException {
-      // Нативный канал недоступен — копируем обычным способом.
-    } on MissingPluginException {
-      // Старая нативная оболочка: лучше скопировать, чем не сделать ничего.
-    }
+    await (channel ?? _sensitiveChannel)
+        .invokeMethod<void>('copySensitiveText', text);
+    return;
   }
   await Clipboard.setData(ClipboardData(text: text));
 }
@@ -60,7 +55,7 @@ class _SensitiveContentState extends State<SensitiveContent> {
   late final bool _android =
       (widget.capabilities ?? PlatformCapabilities.current())
           .supportsSensitiveContent;
-  late final Future<void>? _ready;
+  Future<void>? _ready;
 
   MethodChannel get _channel => widget.channel ?? _sensitiveChannel;
 
@@ -70,9 +65,14 @@ class _SensitiveContentState extends State<SensitiveContent> {
     if (_android) {
       _users++;
       _ready = _ensureProtection();
-    } else {
-      _ready = null;
     }
+  }
+
+  void _retryProtection() {
+    if (identical(_secured, _ready)) _secured = null;
+    setState(() {
+      _ready = _ensureProtection();
+    });
   }
 
   Future<void> _ensureProtection() {
@@ -120,10 +120,57 @@ class _SensitiveContentState extends State<SensitiveContent> {
     if (!_android) return widget.child;
     return FutureBuilder<void>(
       future: _ready,
-      builder: (context, protection) => protection.hasError ||
-              protection.connectionState == ConnectionState.done
-          ? widget.child
-          : const SizedBox.shrink(),
+      builder: (context, protection) {
+        if (protection.hasError) {
+          return _ProtectionUnavailable(onRetry: _retryProtection);
+        }
+        return protection.connectionState == ConnectionState.done
+            ? widget.child
+            : const SizedBox.shrink();
+      },
+    );
+  }
+}
+
+class _ProtectionUnavailable extends StatelessWidget {
+  const _ProtectionUnavailable({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    return ColoredBox(
+      color: theme.colorScheme.surface,
+      child: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.shield_outlined,
+                  size: 40,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.sensitiveContentUnavailable,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: onRetry,
+                  child: Text(l10n.sensitiveContentRetry),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

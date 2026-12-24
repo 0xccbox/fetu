@@ -1285,5 +1285,7 @@
   "aboutTechnicalSubtitle": "Core and supported protocols",
   "insecureTlsBannerTitle": "TLS certificate verification is weakened",
   "insecureTlsBannerSubtitle": "Certificate verification is disabled for the selected server. Traffic may be intercepted.",
-  "serverInsecureTlsTooltip": "TLS certificate verification is disabled"
+  "serverInsecureTlsTooltip": "TLS certificate verification is disabled",
+  "sensitiveContentUnavailable": "Screen protection is unavailable. Content is hidden to keep it private.",
+  "sensitiveContentRetry": "Retry"
 }

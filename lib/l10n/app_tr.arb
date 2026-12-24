@@ -1130,5 +1130,7 @@
   "aboutTechnicalSubtitle": "Çekirdek ve desteklenen protokoller",
   "insecureTlsBannerTitle": "TLS sertifika doğrulaması zayıflatıldı",
   "insecureTlsBannerSubtitle": "Seçili sunucu için sertifika doğrulaması kapalı. Trafik ele geçirilebilir.",
-  "serverInsecureTlsTooltip": "TLS sertifika doğrulaması kapalı"
+  "serverInsecureTlsTooltip": "TLS sertifika doğrulaması kapalı",
+  "sensitiveContentUnavailable": "Ekran koruması kullanılamıyor. Gizliliği korumak için içerik gizlendi.",
+  "sensitiveContentRetry": "Tekrar dene"
 }

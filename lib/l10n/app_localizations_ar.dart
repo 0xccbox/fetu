@@ -3835,4 +3835,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get serverInsecureTlsTooltip => 'التحقق من شهادة TLS معطل';
+
+  @override
+  String get sensitiveContentUnavailable =>
+      'حماية الشاشة غير متاحة. تم إخفاء المحتوى للحفاظ على الخصوصية.';
+
+  @override
+  String get sensitiveContentRetry => 'إعادة المحاولة';
 }

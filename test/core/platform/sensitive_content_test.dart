@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
+import 'package:fetu/l10n/app_localizations.dart';
+import 'package:fetu/l10n/app_localizations_ru.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,12 +48,19 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('ошибка установки защиты больше не оставляет пустой экран',
+  Widget app(Widget home) => MaterialApp(
+        locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: home,
+      );
+
+  testWidgets('ошибка защиты скрывает содержимое и позволяет повторить',
       (tester) async {
     failProtection = true;
     await tester.pumpWidget(
-      const MaterialApp(
-        home: SensitiveContent(
+      app(
+        const SensitiveContent(
           capabilities: android,
           channel: channel,
           child: Text('Секретный экран'),
@@ -60,8 +69,25 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Секретный экран'), findsOneWidget);
+    expect(find.text('Секретный экран'), findsNothing);
+    expect(
+      find.text(AppLocalizationsRu().sensitiveContentUnavailable),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
+
+    failProtection = false;
+    await tester.tap(find.text(AppLocalizationsRu().sensitiveContentRetry));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Секретный экран'), findsOneWidget);
+    expect(
+      calls.where(
+        (call) =>
+            call.method == 'setSensitiveContent' && call.arguments == true,
+      ),
+      hasLength(2),
+    );
     await disposeTree(tester);
   });
 
@@ -69,8 +95,8 @@ void main() {
       (tester) async {
     failProtection = true;
     await tester.pumpWidget(
-      const MaterialApp(
-        home: SensitiveContent(
+      app(
+        const SensitiveContent(
           capabilities: android,
           channel: channel,
           child: Text('Первый'),
@@ -78,14 +104,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Первый'), findsOneWidget);
+    expect(find.text('Первый'), findsNothing);
     await disposeTree(tester);
 
     failProtection = false;
     calls.clear();
     await tester.pumpWidget(
-      const MaterialApp(
-        home: SensitiveContent(
+      app(
+        const SensitiveContent(
           capabilities: android,
           channel: channel,
           child: Text('Второй'),
@@ -117,8 +143,8 @@ void main() {
     });
 
     await tester.pumpWidget(
-      const MaterialApp(
-        home: SensitiveContent(
+      app(
+        const SensitiveContent(
           capabilities: android,
           channel: channel,
           child: Text('Защищено'),
@@ -135,7 +161,7 @@ void main() {
   });
 
   testWidgets(
-      'копирование секрета откатывается на обычный буфер при сбое канала',
+      'при сбое нативного копирования на Android секрет не попадает в обычный буфер',
       (tester) async {
     final platformCalls = <MethodCall>[];
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -144,17 +170,15 @@ void main() {
     });
 
     failCopy = true;
-    await copySensitiveText(
-      'secret-token',
-      capabilities: android,
-      channel: channel,
+    await expectLater(
+      copySensitiveText(
+        'secret-token',
+        capabilities: android,
+        channel: channel,
+      ),
+      throwsA(isA<PlatformException>()),
     );
-    expect(platformCalls, hasLength(1));
-    expect(platformCalls.single.method, 'Clipboard.setData');
-    expect(
-      (platformCalls.single.arguments as Map<Object?, Object?>)['text'],
-      'secret-token',
-    );
+    expect(platformCalls, isEmpty);
 
     platformCalls.clear();
     failCopy = false;
@@ -167,5 +191,27 @@ void main() {
     expect(platformCalls, isEmpty);
     expect(calls.single.method, 'copySensitiveText');
     expect(calls.single.arguments, 'secret-token');
+  });
+
+  testWidgets('на платформе без sensitive content копирование идёт в буфер',
+      (tester) async {
+    final platformCalls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      platformCalls.add(call);
+      return null;
+    });
+
+    await copySensitiveText(
+      'secret-token',
+      capabilities: const PlatformCapabilities(PlatformKind.windows),
+      channel: channel,
+    );
+    expect(calls, isEmpty);
+    expect(platformCalls, hasLength(1));
+    expect(platformCalls.single.method, 'Clipboard.setData');
+    expect(
+      (platformCalls.single.arguments as Map<Object?, Object?>)['text'],
+      'secret-token',
+    );
   });
 }

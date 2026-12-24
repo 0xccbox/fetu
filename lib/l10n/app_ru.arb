@@ -1362,5 +1362,7 @@
   "aboutTechnicalSubtitle": "Ядро и поддерживаемые протоколы",
   "insecureTlsBannerTitle": "Проверка TLS-сертификата ослаблена",
   "insecureTlsBannerSubtitle": "Для выбранного сервера отключена проверка сертификата. Трафик может быть перехвачен.",
-  "serverInsecureTlsTooltip": "Проверка TLS-сертификата отключена"
+  "serverInsecureTlsTooltip": "Проверка TLS-сертификата отключена",
+  "sensitiveContentUnavailable": "Защита экрана недоступна. Содержимое скрыто, чтобы сохранить приватность.",
+  "sensitiveContentRetry": "Повторить"
 }

@@ -3861,4 +3861,11 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get serverInsecureTlsTooltip => 'بررسی گواهی TLS غیرفعال است';
+
+  @override
+  String get sensitiveContentUnavailable =>
+      'محافظت از صفحه در دسترس نیست. محتوا برای حفظ حریم خصوصی پنهان شده است.';
+
+  @override
+  String get sensitiveContentRetry => 'تلاش مجدد';
 }
