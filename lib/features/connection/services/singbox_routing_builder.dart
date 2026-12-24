@@ -1,11 +1,7 @@
 /// Построитель секций `dns` и `route` конфигурации sing-box 1.12+.
 ///
-/// Реализует:
-/// - 3-слойный приоритет маршрутизации (Слой 1: пользователь → локальная сеть →
-///   Слой 2: пакеты и `.srs` rule_set → Слой 3: `route.final` по [RoutingMode]);
-/// - Умный Split-DNS: `direct`-домены/наборы резолвятся через локальный
-///   `bootstrap-dns`, `proxy`-домены — через защищённый DoH `remote-dns`
-///   внутри туннеля (инвариант #8: без `'detour': 'direct'`).
+/// - 3-слойный приоритет: пользователь → сеть → пакеты/.srs → `route.final`;
+/// - Split-DNS: `direct` — локальный `bootstrap-dns`, `proxy` — DoH `remote-dns`.
 library;
 
 import 'dart:io' show Platform;
@@ -22,6 +18,7 @@ import '../../split_tunnel/models/split_rule.dart';
 import '../../split_tunnel/services/domain_matcher.dart';
 import '../../split_tunnel/services/rule_engine.dart';
 import '../models/local_rule_set_ref.dart';
+import 'singbox_bootstrap_resolver.dart';
 import 'singbox_layer_order.dart';
 
 /// Чистый построитель DNS и Route секций sing-box 1.12+.
@@ -269,6 +266,9 @@ class SingBoxRoutingBuilder {
       if (fallbackMap != null) fallbackMap,
       if (needsTunnelResolver)
         resolverBase.toSingBoxServer(tag: DnsEndpoint.encryptedResolverTag),
+      if (SingBoxBootstrapResolver.buildServer(routing)
+          case final bootstrapDoh?)
+        bootstrapDoh,
       const {
         'type': 'local',
         'tag': 'bootstrap-dns',
@@ -428,7 +428,7 @@ class SingBoxRoutingBuilder {
       // Слой 3: действие по умолчанию зависит от выбранного RoutingMode.
       'final': mode.finalOutboundTag,
       'auto_detect_interface': true,
-      'default_domain_resolver': 'bootstrap-dns',
+      'default_domain_resolver': SingBoxBootstrapResolver.resolverTag(routing),
     };
   }
 

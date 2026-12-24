@@ -50,7 +50,14 @@ void main() {
       expect(adapted['dns'], base['dns']);
       expect(adapted['route'], base['route']);
       expect(adapted['outbounds'], base['outbounds']);
-      expect(jsonEncode(adapted['dns']), isNot(contains('"detour":"direct"')));
+      final servers = ((adapted['dns'] as Map)['servers'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(
+        servers.any(
+          (s) => s['detour'] == 'direct' && s['tag'] != 'bootstrap-doh',
+        ),
+        isFalse,
+      );
     });
 
     test('понижает уровень журнала до warn', () {

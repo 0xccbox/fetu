@@ -14,6 +14,7 @@ class NetworkSnapshot {
     required this.fingerprint,
     this.ssid,
     this.carrier,
+    this.region,
     this.isMetered = false,
     this.isCaptivePortal = false,
     this.suggestedMtu = 1500,
@@ -32,6 +33,9 @@ class NetworkSnapshot {
 
   /// Название сотового оператора (если доступно).
   final String? carrier;
+
+  /// Страна/регион устройства по локали ОС (`RU`, `IR`, `CN`), если известна.
+  final String? region;
 
   /// Лимитное ли подключение (сотовая сеть или тарифицируемый Wi-Fi).
   final bool isMetered;
@@ -63,6 +67,7 @@ class NetworkSnapshot {
     String? fingerprint,
     String? ssid,
     String? carrier,
+    String? region,
     bool? isMetered,
     bool? isCaptivePortal,
     int? suggestedMtu,
@@ -73,6 +78,7 @@ class NetworkSnapshot {
         fingerprint: fingerprint ?? this.fingerprint,
         ssid: ssid ?? this.ssid,
         carrier: carrier ?? this.carrier,
+        region: region ?? this.region,
         isMetered: isMetered ?? this.isMetered,
         isCaptivePortal: isCaptivePortal ?? this.isCaptivePortal,
         suggestedMtu: suggestedMtu ?? this.suggestedMtu,
@@ -86,6 +92,7 @@ class NetworkSnapshot {
       other.fingerprint == fingerprint &&
       other.ssid == ssid &&
       other.carrier == carrier &&
+      other.region == region &&
       other.isMetered == isMetered &&
       other.isCaptivePortal == isCaptivePortal &&
       other.suggestedMtu == suggestedMtu;
@@ -96,6 +103,7 @@ class NetworkSnapshot {
         fingerprint,
         ssid,
         carrier,
+        region,
         isMetered,
         isCaptivePortal,
         suggestedMtu,

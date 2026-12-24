@@ -280,9 +280,23 @@ void main() {
         candidates.map((candidate) => candidate.protocol).toList(),
         [
           ProtocolType.naive,
+          ProtocolType.naive,
+          ProtocolType.naive,
+          ProtocolType.hysteria2,
+          ProtocolType.hysteria2,
           ProtocolType.hysteria2,
           ProtocolType.vlessReality,
+          ProtocolType.vlessReality,
+          ProtocolType.vlessReality,
         ],
+      );
+      expect(
+        candidates
+            .where((c) => c.protocol == ProtocolType.naive)
+            .map((c) => c.address)
+            .toSet(),
+        hasLength(3),
+        reason: 'все адреса узла становятся резервными кандидатами',
       );
     });
 

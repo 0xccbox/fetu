@@ -17,6 +17,7 @@ import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/network/device_identity.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
+import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/desktop_shell_channel.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/core/platform/secure_storage_channel.dart';
@@ -134,6 +135,10 @@ Future<void> setupDependencies() async {
     nativeCaptiveCheck: () => sl.isRegistered<VpnConnectionService>()
         ? sl<VpnConnectionService>().isUnderlyingCaptivePortal()
         : defaultVpnChannel().isUnderlyingCaptivePortal(),
+    carrierIdentityProvider: () async {
+      if (!sl.isRegistered<AndroidShellChannel>()) return null;
+      return sl<AndroidShellChannel>().getNetworkIdentity();
+    },
   );
   final networkMemory = NetworkProfileMemory(
     storage: sl<KeyValueStorage>(),

@@ -35,6 +35,33 @@ void main() {
       expect(snapshot.kind, NetworkKind.none);
     });
 
+    test('сотовая сеть различает операторов по MCC-MNC и имени', () async {
+      final service = NetworkProbeService(
+        connectivityChecker: () async => const [ConnectivityResult.mobile],
+        carrierIdentityProvider: () async =>
+            (carrier: 'MTS RUS', mccMnc: '25001'),
+      );
+
+      final snapshot = await service.probeCurrentNetwork();
+
+      expect(snapshot.kind, NetworkKind.cellular);
+      expect(snapshot.fingerprint, 'cell:25001');
+      expect(snapshot.carrier, 'MTS RUS');
+    });
+
+    test('без доступа к оператору отпечаток остаётся cell:mobile', () async {
+      final service = NetworkProbeService(
+        connectivityChecker: () async => const [ConnectivityResult.mobile],
+        carrierIdentityProvider: () async => null,
+      );
+
+      final snapshot = await service.probeCurrentNetwork();
+
+      expect(snapshot.kind, NetworkKind.cellular);
+      expect(snapshot.fingerprint, 'cell:mobile');
+      expect(snapshot.carrier, isNull);
+    });
+
     test('captive portal проверяет точки параллельно, не складывая таймауты',
         () async {
       final stops = Stopwatch()..start();

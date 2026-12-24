@@ -63,10 +63,6 @@ class SubscriptionNode {
   final List<NodeDomainEntry> domains;
 
   /// Входы узла (`nodes[].entries[]`): основной каскад, резервный, прямой.
-  ///
-  /// Пустой список — подписка не передаёт запасные входы, клиент работает
-  /// как раньше (только `domains[]`). Если список есть, кандидаты строятся
-  /// «дверь × протокол» и клиент сам переходит на следующую дверь.
   final List<NodeEntry> entries;
 
   /// Протоколы узла (failover-цепочка).
@@ -161,9 +157,6 @@ class SubscriptionNode {
   }
 
   /// Лучший (приоритетный) адрес узла.
-  ///
-  /// Порядок: active → backup → fallback, внутри — по priority.
-  /// Если список доменов пуст, берёт адрес первого канала с собственным хостом.
   String? get primaryAddress {
     final cached = _addressCache[this];
     if (cached != null) return cached.value;
@@ -243,10 +236,6 @@ class SubscriptionNode {
   }
 
   /// Все каналы узла, поддерживаемые клиентом.
-  ///
-  /// Канал — протокол + транспорт: `Reality XHTTP` и
-  /// `VLESS Reality` остаются двумя отдельными каналами.
-  /// Порядок — по приоритету провайдера (failover-цепочка).
   List<NodeChannel> get channels {
     final cached = _channelsCache[this];
     if (cached != null) return cached;
@@ -279,10 +268,6 @@ class SubscriptionNode {
   }
 
   /// Разрешает сохранённое предпочтение [key] в канал узла.
-  ///
-  /// Сначала ищет точный ключ канала (`vlessReality:xhttp`), затем
-  /// откатывается на первый канал того же типа протокола (совместимость со
-  /// старыми сохранёнными значениями без транспорта).
   NodeChannel? resolveChannelPreference(String? key) {
     final exact = channelForKey(key);
     if (exact != null) return exact;
@@ -293,8 +278,6 @@ class SubscriptionNode {
   }
 
   /// Уникальные протоколы узла, поддерживаемые клиентом.
-  ///
-  /// Порядок — по приоритету провайдера (failover-цепочка).
   List<ProtocolType> get supportedProtocolTypes {
     final cached = _protocolTypesCache[this];
     if (cached != null) return cached;
@@ -308,13 +291,6 @@ class SubscriptionNode {
   }
 
   /// Конвертирует узел в [ServerNode] для подключения.
-  ///
-  /// [protocol] — протокол узла (по умолчанию приоритетный).
-  /// [channelKey] — точный канал (протокол + транспорт); имеет приоритет над
-  /// [protocol], чтобы XHTTP и TCP одного Reality не путались.
-  ///
-  /// Throws: [StateError] если у узла нет адреса или поддерживаемого
-  /// протокола.
   ServerNode toServerNode({
     NodeProtocol? protocol,
     String? channelKey,
@@ -357,10 +333,6 @@ class SubscriptionNode {
   }
 
   /// Возвращает все поддерживаемые каналы узла в порядке приоритета failover.
-  ///
-  /// [preferred] — протокол, выбранный пользователем (legacy-путь).
-  /// [preferredChannelKey] — точный канал (протокол + транспорт); он ставится
-  /// первым, остальные сохраняют приоритет провайдера.
   List<ServerNode> toProtocolCandidates({
     ProtocolType? preferred,
     String? preferredChannelKey,
@@ -407,28 +379,46 @@ class SubscriptionNode {
       }
       if (result.isNotEmpty) return result;
     }
+    final domains = _orderedDomainAddresses();
     for (final p in supported) {
-      final targetAddress = _nonEmptyAddress(p.address) ?? fallbackAddress;
-      if (targetAddress == null || targetAddress.isEmpty) continue;
-      result.add(
-        ServerNode(
-          id: id,
-          name: name,
-          countryCode: country ?? '??',
-          address: targetAddress,
-          protocol: p.protocolType!,
-          config: buildProtocolConfig(p),
-          channelKey: p.channelKey,
-        ),
-      );
+      final explicit = _nonEmptyAddress(p.address);
+      final addresses = explicit != null
+          ? <String>[explicit]
+          : (domains.isNotEmpty
+              ? domains
+              : [if (fallbackAddress != null) fallbackAddress]);
+      for (final targetAddress in addresses) {
+        if (targetAddress.isEmpty) continue;
+        result.add(
+          ServerNode(
+            id: id,
+            name: name,
+            countryCode: country ?? '??',
+            address: targetAddress,
+            protocol: p.protocolType!,
+            config: buildProtocolConfig(p),
+            channelKey: p.channelKey,
+            entryId: addresses.length > 1 ? targetAddress : null,
+          ),
+        );
+      }
     }
     return result;
   }
 
+  /// Все адреса узла как последовательный failover (active → backup → fallback).
+  List<String> _orderedDomainAddresses() {
+    final ordered = List<NodeDomainEntry>.of(domains)
+      ..sort((a, b) => _domainRank(a).compareTo(_domainRank(b)));
+    final seen = <String>{};
+    return [
+      for (final entry in ordered)
+        if (entry.address.trim().isNotEmpty && seen.add(entry.address.trim()))
+          entry.address.trim(),
+    ];
+  }
+
   /// Конфиг протокола для конкретной двери.
-  ///
-  /// Диапазон портов (`server_ports`/`mport`) в контракте относится к активной
-  /// двери. Для резервных и прямых дверей остаётся одиночный порт из `entries[]`.
   static Map<String, dynamic> _entryProtocolConfig(
     NodeProtocol protocol,
     int port,

@@ -272,6 +272,47 @@ void main() {
       );
       expect(loaded.subscription.update?.signaturePublicKey, isNull);
     });
+
+    test('подписанная подписка принимает междоменные зеркала', () async {
+      final body = asJson({
+        ...minimalSubscription(),
+        'update': {
+          'url': 'https://api.test-vpn.com/sub/user123',
+          'fallback_urls': [
+            'https://mirror.test-vpn.net/sub/user123',
+            'https://api.test-vpn.com/sub/backup',
+          ],
+          'signature_public_key': keyA.publicKeyBase64,
+        },
+      });
+      final signed = await SubscriptionLoadPipeline.parse(
+        SubscriptionLoadPipeline.rawResult(
+          body,
+          signature: await keyA.sign(body),
+        ),
+        url: 'https://api.test-vpn.com/sub/user123',
+      );
+      expect(
+        signed.fallbackUrls,
+        [
+          'https://mirror.test-vpn.net/sub/user123',
+          'https://api.test-vpn.com/sub/backup',
+        ],
+      );
+
+      final unsignedBody = asJson({
+        ...minimalSubscription(),
+        'update': {
+          'url': 'https://api.test-vpn.com/sub/user123',
+          'fallback_urls': ['https://mirror.test-vpn.net/sub/user123'],
+        },
+      });
+      final unsigned = await SubscriptionLoadPipeline.parse(
+        SubscriptionLoadPipeline.rawResult(unsignedBody),
+        url: 'https://api.test-vpn.com/sub/user123',
+      );
+      expect(unsigned.fallbackUrls, isEmpty);
+    });
   });
 
   test('HTTP-загрузчик читает X-Fetu-Signature без потери регистра заголовков',

@@ -123,10 +123,15 @@ void main() {
           'server': 'bootstrap-dns',
         },
       ]);
-      // Инвариант #8: нет detour: direct.
+      // Инвариант #8: напрямую идёт только шифрованный bootstrap-DNS.
       final servers =
           (dns['servers'] as List<dynamic>).cast<Map<String, dynamic>>();
-      expect(servers.any((s) => s['detour'] == 'direct'), isFalse);
+      expect(
+        servers.any(
+          (s) => s['detour'] == 'direct' && s['tag'] != 'bootstrap-doh',
+        ),
+        isFalse,
+      );
     });
 
     test('selective режим: final = direct, proxy-правила идут через remote-dns',

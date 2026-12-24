@@ -128,6 +128,21 @@ class TunnelRulesSync {
     }
   }
 
+  /// Перезагружает живой туннель с новым уровнем стелса (фрагментация/отпечаток).
+  Future<bool> escalateStealth() async {
+    if (_status.current != ConnectionState.connected) return false;
+    return _liveSwitcher.applyRulesIfChanged(
+      channel: _channel,
+      isMock: _isMock,
+      node: _currentNode(),
+      relayNode: _relayResolver.currentRelayNode,
+      config: _config,
+      tunMtu: _tunMtu(),
+      forceReload: true,
+      resetConnectionsOnUnchanged: true,
+    );
+  }
+
   /// Синхронизирует активный туннель с обновлённым узлом подписки.
   Future<void> syncSubscription({
     ServerNode? updatedNode,

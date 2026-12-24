@@ -51,10 +51,12 @@ Future<void> handleNetworkHandover(
   // Сначала обновляем MTU (в т.ч. сброс к default/null даже при выключенном роуминге),
   // чтобы последующий reload или переключение протокола не держали устаревший MTU.
   var mtuChanged = false;
+  var hintChanged = false;
   if (service != null) {
     service.updateLatencyInterval(snapshot.suggestedLatencyInterval);
     mtuChanged = effectiveMtu != service.currentTunMtu;
     service.setTunMtu(effectiveMtu);
+    hintChanged = service.setNetworkHint(matchedHint);
   }
   // На сотовой сети UDP-подсказка не должна обходить принудительный TCP.
   final preferredProtocol = forceCellular && (effectiveProtocol?.isUdp ?? false)
@@ -86,6 +88,8 @@ Future<void> handleNetworkHandover(
       }
     } else if (!channelSwitched && mtuChanged) {
       await service.applySplitRules();
+    } else if (!channelSwitched && hintChanged) {
+      await service.applySplitRules(forceReload: true);
     }
   }
   if (snapshot.kind != NetworkKind.none &&

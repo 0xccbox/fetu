@@ -187,6 +187,27 @@ class AndroidShellChannel {
   Future<Uint8List?> getAppIcon(String packageName) =>
       _invoke<Uint8List>('getAppIcon', {'packageName': packageName});
 
+  /// Оператор и MCC-MNC текущей сотовой сети (если ОС разрешает без запроса прав).
+  ///
+  /// Нужны для разделения профилей операторов в памяти сетей и подсказок
+  /// провайдера. При отказе ОС возвращает `null` — отпечаток остаётся
+  /// обезличенным `cell:mobile`.
+  Future<({String? carrier, String? mccMnc})?> getNetworkIdentity() async {
+    final raw = await _invoke<Map<Object?, Object?>>('getNetworkIdentity');
+    if (raw == null) return null;
+    String? read(String key) {
+      final value = raw[key];
+      if (value is! String) return null;
+      final trimmed = value.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    }
+
+    final carrier = read('carrier');
+    final mccMnc = read('mccMnc');
+    if (carrier == null && mccMnc == null) return null;
+    return (carrier: carrier, mccMnc: mccMnc);
+  }
+
   Future<T?> _invoke<T>(String method, [Map<String, Object?>? args]) async {
     final channel = _channel;
     if (channel == null) return null;

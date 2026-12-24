@@ -140,6 +140,7 @@ abstract final class SubscriptionLoadPipeline {
           url,
       ],
       subscriptionUrl: subscriptionUrl,
+      allowCrossOrigin: signatureVerified,
     );
 
     return ParsedSubscriptionLoad(

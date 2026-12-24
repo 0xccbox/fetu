@@ -4,8 +4,10 @@
 /// (AGENTS.md, правило 7), безопасный размер MTU и наличие портала авторизации (Captive Portal).
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:crypto/crypto.dart';
@@ -29,6 +31,10 @@ typedef CaptivePortalProbe = Future<int?> Function(
   Duration timeout,
 );
 
+/// Провайдер оператора и MCC-MNC сотовой сети (без опасных разрешений).
+typedef CarrierIdentityProvider = Future<({String? carrier, String? mccMnc})?>
+    Function();
+
 /// Сервис определения параметров активной сети.
 class NetworkProbeService {
   /// Создаёт сервис проверки сети.
@@ -39,12 +45,14 @@ class NetworkProbeService {
     CaptivePortalProbe? portalProbe,
     Future<bool> Function()? nativeCaptiveCheck,
     List<String> Function()? captiveUrlsProvider,
+    CarrierIdentityProvider? carrierIdentityProvider,
   })  : _connectivityChecker = connectivityChecker ?? _defaultConnectivity,
         _networkInfo = networkInfo ?? NetworkInfo(),
         _interfacesProvider = interfacesProvider ?? NetworkInterface.list,
         _portalProbe = portalProbe ?? _defaultPortalProbe,
         _nativeCaptiveCheck = nativeCaptiveCheck,
-        _captiveUrlsProvider = captiveUrlsProvider;
+        _captiveUrlsProvider = captiveUrlsProvider,
+        _carrierIdentityProvider = carrierIdentityProvider;
 
   final ConnectivityChecker _connectivityChecker;
   final NetworkInfo _networkInfo;
@@ -52,6 +60,7 @@ class NetworkProbeService {
   final CaptivePortalProbe _portalProbe;
   final Future<bool> Function()? _nativeCaptiveCheck;
   final List<String> Function()? _captiveUrlsProvider;
+  final CarrierIdentityProvider? _carrierIdentityProvider;
 
   /// Стандартный URL Android/Chrome для быстрой детекции captive portal (HTTP 204).
   static const String captivePortalCheckUrl =
@@ -85,6 +94,7 @@ class NetworkProbeService {
         return NetworkSnapshot(
           kind: NetworkKind.ethernet,
           fingerprint: 'eth:wired',
+          region: _deviceRegion(),
           isMetered: false,
           suggestedMtu: 1500,
           timestamp: timestamp,
@@ -94,6 +104,7 @@ class NetworkProbeService {
       return NetworkSnapshot(
         kind: NetworkKind.other,
         fingerprint: 'net:other',
+        region: _deviceRegion(),
         isMetered: false,
         suggestedMtu: 1420,
         timestamp: timestamp,
@@ -157,6 +168,7 @@ class NetworkProbeService {
       kind: NetworkKind.wifi,
       fingerprint: fingerprint,
       ssid: ssid,
+      region: _deviceRegion(),
       isMetered: false,
       isCaptivePortal: isCaptive,
       suggestedMtu: 1500,
@@ -170,6 +182,9 @@ class NetworkProbeService {
   }) async {
     // В сотовых сетях безопасный базовый MTU 1360 для защиты от фрагментации GTP-U
     const cellularMtu = 1360;
+    final identity = await _readCarrierIdentity();
+    final mccMnc = identity?.mccMnc?.trim() ?? '';
+    final carrier = identity?.carrier?.trim();
 
     bool isCaptive = false;
     if (checkCaptive) {
@@ -178,12 +193,30 @@ class NetworkProbeService {
 
     return NetworkSnapshot(
       kind: NetworkKind.cellular,
-      fingerprint: 'cell:mobile',
+      fingerprint: mccMnc.isEmpty ? 'cell:mobile' : 'cell:$mccMnc',
+      carrier: carrier == null || carrier.isEmpty ? null : carrier,
+      region: _deviceRegion(),
       isMetered: true,
       isCaptivePortal: isCaptive,
       suggestedMtu: cellularMtu,
       timestamp: timestamp,
     );
+  }
+
+  Future<({String? carrier, String? mccMnc})?> _readCarrierIdentity() async {
+    final provider = _carrierIdentityProvider;
+    if (provider == null) return null;
+    try {
+      return await provider().timeout(const Duration(seconds: 2));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String? _deviceRegion() {
+    final code = PlatformDispatcher.instance.locale.countryCode?.trim();
+    if (code == null || code.length != 2) return null;
+    return code.toUpperCase();
   }
 
   Future<bool> _detectCaptivePortal() async {

@@ -120,7 +120,11 @@ class TunnelSwitchCoordinator {
     final prevSmart = _status.isSmartSession;
     final prevReason = _status.smartReason;
 
-    final candidates = TunnelLiveSwitcher.mergeCandidates(node, fallbackNodes);
+    final decoratedNode = _config.decorateNode(node);
+    final candidates = TunnelLiveSwitcher.mergeCandidates(
+      decoratedNode,
+      fallbackNodes.map(_config.decorateNode).toList(growable: false),
+    );
     _updateSelection(prevNode, candidates);
     _relayResolver.reset(relayCandidates);
     _status.setSmartSession(isSmart: isSmart, reason: smartReason);
@@ -130,13 +134,13 @@ class TunnelSwitchCoordinator {
       previousCandidates: prevCandidates,
       previousRelays: prevRelays,
       previousRelay: prevRelay,
-      syncTarget: node,
+      syncTarget: decoratedNode,
       onRollback: () =>
           _status.setSmartSession(isSmart: prevSmart, reason: prevReason),
       action: () => _liveSwitcher.switchNode(
         channel: _channel,
         isMock: _isMock,
-        target: node,
+        target: decoratedNode,
         candidates: candidates,
         relayResolver: _relayResolver,
         splitRules: _config.splitRules,
@@ -159,12 +163,16 @@ class TunnelSwitchCoordinator {
     String? channelKey,
     List<ServerNode>? candidates,
   }) async {
-    final current = _currentNode();
-    if (!canReloadTunnel || current == null) return;
+    final rawCurrent = _currentNode();
+    if (!canReloadTunnel || rawCurrent == null) return;
+    final current = _config.decorateNode(rawCurrent);
     final previousCandidates = _protocolCandidates();
     final previousRelays = _relayResolver.relayCandidates;
     final previousRelay = _relayResolver.currentRelayNode;
     final forceReload = _status.current == ConnectionState.error;
+    final nextCandidates = (candidates != null && candidates.isNotEmpty)
+        ? candidates
+        : previousCandidates;
     await _runLiveSwitch(
       previousNode: current,
       previousCandidates: previousCandidates,
@@ -176,9 +184,8 @@ class TunnelSwitchCoordinator {
         protocol: protocol,
         channelKey: channelKey,
         current: current,
-        candidates: (candidates != null && candidates.isNotEmpty)
-            ? candidates
-            : previousCandidates,
+        candidates:
+            nextCandidates.map(_config.decorateNode).toList(growable: false),
         currentRelay: _relayResolver.currentRelayNode,
         splitRules: _config.splitRules,
         ruleSets: _config.ruleSets,
@@ -216,10 +223,11 @@ class TunnelSwitchCoordinator {
         rolledBack: true,
       );
     }
+    final decoratedTarget = _config.decorateNode(target);
     await switchProtocol(
-      target.protocol,
-      channelKey: target.candidateKey,
-      candidates: candidates,
+      decoratedTarget.protocol,
+      channelKey: decoratedTarget.candidateKey,
+      candidates: candidates.map(_config.decorateNode).toList(growable: false),
     );
   }
 

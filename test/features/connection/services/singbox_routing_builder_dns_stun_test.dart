@@ -110,7 +110,12 @@ void main() {
       final rules =
           (dns['rules'] as List<dynamic>).cast<Map<String, dynamic>>();
 
-      expect(servers.any((s) => s['detour'] == 'direct'), isFalse);
+      expect(
+        servers.any(
+          (s) => s['detour'] == 'direct' && s['tag'] != 'bootstrap-doh',
+        ),
+        isFalse,
+      );
       expect(dns.containsKey('independent_cache'), isFalse);
 
       final primary = servers.firstWhere((s) => s['tag'] == 'remote-dns');

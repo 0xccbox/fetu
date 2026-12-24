@@ -151,6 +151,7 @@ void registerTunnelServices() {
       failover.bindSwitchHandler(service.switchProtocol);
       failover.bindChannelSwitchHandler(service.switchChannel);
       failover.bindRelaySwitchHandler(service.switchToBackupRelay);
+      failover.bindStealthEscalationHandler(service.escalateStealth);
       // «Тихая смерть сервера»: все каналы узла мертвы и подтверждены
       // канарейкой — честная ошибка вместо зелёного туннеля. Дальше
       // мониторинг не нужен: новый запуск failover сделает connect().

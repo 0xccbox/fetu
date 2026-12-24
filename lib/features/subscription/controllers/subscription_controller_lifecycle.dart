@@ -46,6 +46,8 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
       fallbackUrls: SubscriptionStorageCodec.sanitizeUrls(
         [...record.fallbackUrls, ...?parsed.update?.fallbackUrls],
         subscriptionUrl: record.url,
+        allowCrossOrigin:
+            parsed.update?.signaturePublicKey?.trim().isNotEmpty ?? false,
       ),
       lastUpdatedAt: record.lastUpdatedAt,
       headerIntervalSeconds: record.headerIntervalSeconds,

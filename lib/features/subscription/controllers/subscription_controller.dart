@@ -279,6 +279,8 @@ class SubscriptionController extends ChangeNotifier {
     final fallbacks = SubscriptionStorageCodec.sanitizeUrls(
       [..._fallbackUrls, ...?_subscription?.update?.fallbackUrls],
       subscriptionUrl: url,
+      allowCrossOrigin:
+          _subscription?.update?.signaturePublicKey?.trim().isNotEmpty ?? false,
     );
     await _load(
       url: url,
