@@ -9,6 +9,7 @@ import '../../../core/constants/server_constants.dart';
 import '../../connection/models/server_node.dart' show ProtocolType;
 import '../../subscription/models/subscription_cascade.dart';
 import '../../subscription/models/subscription_node.dart';
+import '../models/network_profile.dart' show NetworkProfile;
 import '../models/network_snapshot.dart';
 import '../models/node_health_score.dart';
 import '../models/node_reliability_stats.dart';
@@ -324,10 +325,14 @@ abstract final class SmartSelectionRanking {
   ///
   /// [allowUdp] = false (сотовая сеть в стелс-режиме) отбрасывает UDP-канал:
   /// рекомендация провайдера не должна обходить защиту от глушения UDP.
+  /// [blockedProtocols] — протоколы с недавними сбоями в этой сети: такая
+  /// подсказка не применяется, даже если провайдер вернул её из кэша или не
+  /// учёл `network.blocked_protocols`.
   static ProtocolType? protocolHintFor(
     ServerInfo match,
     String? name, {
     bool allowUdp = true,
+    Iterable<String> blockedProtocols = const <String>[],
   }) {
     if (name == null || name.isEmpty) return null;
     final type = ProtocolType.values
@@ -335,6 +340,17 @@ abstract final class SmartSelectionRanking {
         .firstOrNull;
     if (type == null) return null;
     if (!allowUdp && type.isUdp) return null;
+    if (blockedProtocols.contains(type.name)) return null;
     return match.node.supportedProtocolTypes.contains(type) ? type : null;
+  }
+
+  /// Имена протоколов с недавними сбоями в профиле сети (передаются API и
+  /// отсекают устаревшие подсказки протокола на клиенте).
+  static Set<String> blockedProtocolNames(NetworkProfile? profile) {
+    if (profile == null) return const <String>{};
+    return {
+      for (final entry in profile.stats.entries)
+        if (entry.value.consecutiveFailures > 0) entry.key.name,
+    };
   }
 }

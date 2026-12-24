@@ -207,6 +207,10 @@ void registerSubscriptionServices({
         ruleSetCache.invalidate(sourceId, url: url),
     onProviderSelectionChanged: () =>
         syncProviderRouting(ProviderRouting.lastNode),
+    bypassDomainsProvider: () => [
+      ...ProviderRouting.allSubscriptionHosts(),
+      ...?ProviderRouting.captiveBypassDomainsProvider?.call(),
+    ],
     onRefreshProviderRuleSets: (providerId) async {
       for (final item in providersController.all) {
         if (item.storageKey == providerId) {

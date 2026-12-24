@@ -13,6 +13,7 @@ import '../models/rule_action.dart';
 import '../models/rule_type.dart';
 import '../models/split_rule.dart';
 import 'smart_service_catalog.dart';
+import 'split_rule_placement.dart';
 
 /// Чистая сборка [RoutingSnapshot] и обновление пользовательского слоя правил.
 class RoutingSnapshotBuilder {
@@ -52,7 +53,7 @@ class RoutingSnapshotBuilder {
           action: action,
         );
       } else {
-        _insertDomainRespectingSpecificity(
+        SplitRulePlacement.insertInPlace(
           updated,
           SplitRule(
             id: targetId,
@@ -91,7 +92,7 @@ class RoutingSnapshotBuilder {
       ];
     }
     final updated = List<SplitRule>.from(current);
-    _insertDomainRespectingSpecificity(
+    SplitRulePlacement.insertInPlace(
       updated,
       SplitRule(
         id: 'user:${DateTime.now().microsecondsSinceEpoch}',
@@ -101,26 +102,6 @@ class RoutingSnapshotBuilder {
       ),
     );
     return updated;
-  }
-
-  /// Вставляет [rule] так, чтобы поддомены (`music.yandex.ru`) всегда шли
-  /// раньше родительских доменов (`yandex.ru`) и не перекрывались ими.
-  static void _insertDomainRespectingSpecificity(
-    List<SplitRule> list,
-    SplitRule rule,
-  ) {
-    final pat = rule.pattern.toLowerCase();
-    var insertAt = 0;
-    for (var i = 0; i < list.length; i++) {
-      final existing = list[i];
-      if (!existing.builtin && existing.type == RuleType.domainSuffix) {
-        final other = existing.pattern.toLowerCase();
-        if (other.endsWith('.$pat')) {
-          insertAt = i + 1;
-        }
-      }
-    }
-    list.insert(insertAt, rule);
   }
 
   /// Собирает [RoutingSnapshot] из личных правил, активных пакетов и `.srs`.

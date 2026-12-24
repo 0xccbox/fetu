@@ -79,6 +79,11 @@ class RuleEngine {
   /// Как [buildRouteRules], но при превышении лимита обрезает хвост вместо
   /// исключения: избыточные правила провайдера не должны ломать подключение
   /// (аудит M-9). Порядок первого совпадения сохраняется.
+  ///
+  /// Дополнительно склеивает соседние правила с тем же типом матчера и тем же
+  /// действием в один объект с объединённым списком значений (с дедупликацией).
+  /// Для последовательных правил это семантически эквивалентно, но уменьшает
+  /// размер конфига и число шагов матчинга в ядре.
   static List<Map<String, dynamic>> buildRouteRulesCapped(
     List<SplitRule> rules,
   ) {
@@ -86,12 +91,60 @@ class RuleEngine {
     for (final rule in rules) {
       if (!rule.enabled) continue;
       final json = _rulesToJson(rule);
+      if (json.isEmpty) continue;
       if (result.length + json.length > SplitTunnelConstants.maxInlineRules) {
         break;
       }
-      result.addAll(json);
+      for (final item in json) {
+        _appendCoalesced(result, item);
+      }
     }
     return result;
+  }
+
+  /// Добавляет правило [rule], склеивая его с последним при совместимости.
+  static void _appendCoalesced(
+    List<Map<String, dynamic>> result,
+    Map<String, dynamic> rule,
+  ) {
+    if (result.isEmpty) {
+      result.add(rule);
+      return;
+    }
+    final previous = result.last;
+    final key = _coalescableMatcherKey(rule);
+    if (key == null ||
+        key != _coalescableMatcherKey(previous) ||
+        previous['action'] != rule['action'] ||
+        previous['outbound'] != rule['outbound']) {
+      result.add(rule);
+      return;
+    }
+    final merged = <String>[];
+    final seen = <String>{};
+    for (final source in [previous[key], rule[key]]) {
+      if (source is! List) continue;
+      for (final value in source) {
+        final text = value.toString();
+        if (seen.add(text)) merged.add(text);
+      }
+    }
+    result[result.length - 1] = {
+      ...previous,
+      key: List<String>.unmodifiable(merged),
+    };
+  }
+
+  /// Единственный ключ-матчер со списком значений (или null, если правило
+  /// содержит несколько условий/несписочное значение и склеивать его нельзя).
+  static String? _coalescableMatcherKey(Map<String, dynamic> rule) {
+    String? matcherKey;
+    for (final entry in rule.entries) {
+      if (entry.key == 'action' || entry.key == 'outbound') continue;
+      if (matcherKey != null || entry.value is! List) return null;
+      matcherKey = entry.key;
+    }
+    return matcherKey;
   }
 
   /// Транслирует одно логическое правило в один или два route rule.

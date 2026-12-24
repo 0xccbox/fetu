@@ -60,6 +60,9 @@ typedef OnRefreshProviderRuleSets = Future<void> Function(String providerId);
 /// Колбэк удаления кэша `.srs`-файлов конкретного провайдера.
 typedef OnRemoveProviderRuleSets = Future<void> Function(String providerId);
 
+/// Провайдер служебных доменов, которые всегда идут напрямую.
+typedef BypassDomainsProvider = List<String> Function();
+
 /// Контроллер Split Tunneling для UI (ChangeNotifier).
 class SplitTunnelController extends ChangeNotifier {
   /// Создаёт контроллер.
@@ -71,6 +74,7 @@ class SplitTunnelController extends ChangeNotifier {
     VoidCallback? onProviderSelectionChanged,
     OnRefreshProviderRuleSets? onRefreshProviderRuleSets,
     OnRemoveProviderRuleSets? onRemoveProviderRuleSets,
+    BypassDomainsProvider? bypassDomainsProvider,
     bool Function()? isVpnActive,
     String? initialRegionCode,
   })  : _store = storage == null ? null : SplitTunnelStorage(storage),
@@ -80,6 +84,7 @@ class SplitTunnelController extends ChangeNotifier {
         _onProviderSelectionChanged = onProviderSelectionChanged,
         _onRefreshProviderRuleSets = onRefreshProviderRuleSets,
         _onRemoveProviderRuleSets = onRemoveProviderRuleSets,
+        _bypassDomainsProvider = bypassDomainsProvider,
         _isVpnActive = isVpnActive,
         _regionCode = RegionalPackCatalog.detectRegion(initialRegionCode);
 
@@ -90,6 +95,7 @@ class SplitTunnelController extends ChangeNotifier {
   VoidCallback? _onProviderSelectionChanged;
   OnRefreshProviderRuleSets? _onRefreshProviderRuleSets;
   OnRemoveProviderRuleSets? _onRemoveProviderRuleSets;
+  BypassDomainsProvider? _bypassDomainsProvider;
   final bool Function()? _isVpnActive;
 
   List<SplitRule> _rules = <SplitRule>[];
@@ -144,6 +150,7 @@ class SplitTunnelController extends ChangeNotifier {
     VoidCallback? onProviderSelectionChanged,
     OnRefreshProviderRuleSets? onRefreshProviderRuleSets,
     OnRemoveProviderRuleSets? onRemoveProviderRuleSets,
+    BypassDomainsProvider? bypassDomainsProvider,
   }) {
     if (onSyncGeoRuleSets != null) _onSyncGeoRuleSets = onSyncGeoRuleSets;
     if (onInvalidateGeoRuleSet != null) {
@@ -157,6 +164,9 @@ class SplitTunnelController extends ChangeNotifier {
     }
     if (onRemoveProviderRuleSets != null) {
       _onRemoveProviderRuleSets = onRemoveProviderRuleSets;
+    }
+    if (bypassDomainsProvider != null) {
+      _bypassDomainsProvider = bypassDomainsProvider;
     }
   }
 

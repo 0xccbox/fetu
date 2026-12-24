@@ -12,11 +12,15 @@ import '../models/rule_action.dart';
 import '../models/rule_type.dart';
 import '../models/split_rule.dart';
 import '../models/split_tunnel_error.dart';
+import 'ip_matcher.dart';
 import 'preset_rule_sets.dart';
 import 'process_name_list.dart';
 import 'routing_snapshot_builder.dart';
 import 'smart_service_catalog.dart';
+import 'split_rule_placement.dart';
 import 'split_rule_validator.dart';
+
+part 'split_rule_edits_upsert.dart';
 
 /// Результат одной правки списка правил.
 @immutable
@@ -63,15 +67,17 @@ abstract final class SplitRuleEdits {
     );
     if (error != null) return RuleEdit.failed(error);
 
-    return RuleEdit.changed([
-      ...rules,
-      SplitRule(
-        id: 'user:${DateTime.now().microsecondsSinceEpoch}',
-        type: type,
-        pattern: SplitRuleValidator.normalizePattern(type, pattern),
-        action: action,
+    return RuleEdit.changed(
+      SplitRulePlacement.insert(
+        rules,
+        SplitRule(
+          id: 'user:${DateTime.now().microsecondsSinceEpoch}',
+          type: type,
+          pattern: SplitRuleValidator.normalizePattern(type, pattern),
+          action: action,
+        ),
       ),
-    ]);
+    );
   }
 
   /// Обновляет правило [id].
@@ -101,10 +107,7 @@ abstract final class SplitRuleEdits {
       clearPathRegex: type != RuleType.process,
     );
     if (updated == existing) return const RuleEdit.unchanged();
-    return RuleEdit.changed([
-      for (final rule in rules)
-        if (rule.id == id) updated else rule,
-    ]);
+    return RuleEdit.changed(SplitRulePlacement.replace(rules, id, updated));
   }
 
   /// Удаляет правило [id].
@@ -151,14 +154,16 @@ abstract final class SplitRuleEdits {
     bool includeServiceCdn = true,
   }) {
     final cleanDomain = SmartServiceCatalog.extractCleanDomain(rawInput);
-    if (cleanDomain == null) {
-      return const RuleEdit.failed(SplitTunnelError.invalidDomain);
+    if (cleanDomain != null) {
+      final service = includeServiceCdn
+          ? SmartServiceCatalog.findByDomain(cleanDomain)
+          : null;
+      if (service != null) return applyServiceGroup(rules, service, action);
+      return _upsertUserDomain(rules, cleanDomain, action);
     }
-    final service = includeServiceCdn
-        ? SmartServiceCatalog.findByDomain(cleanDomain)
-        : null;
-    if (service != null) return applyServiceGroup(rules, service, action);
-    return _upsertUserDomain(rules, cleanDomain, action);
+    final ipValue = IpMatcher.normalizeRuleValue(rawInput);
+    if (ipValue != null) return _upsertUserIp(rules, ipValue, action);
+    return const RuleEdit.failed(SplitTunnelError.invalidDomain);
   }
 
   /// Добавляет или обновляет всю CDN-группу популярного сервиса.
@@ -213,42 +218,6 @@ abstract final class SplitRuleEdits {
     return _rulesEqual(rules, updated)
         ? const RuleEdit.unchanged()
         : RuleEdit.changed(updated);
-  }
-
-  static RuleEdit _upsertUserDomain(
-    List<SplitRule> rules,
-    String domain,
-    RuleAction action,
-  ) {
-    final existingIdx = rules.indexWhere(
-      (r) =>
-          !r.builtin && r.type == RuleType.domainSuffix && r.pattern == domain,
-    );
-    if (existingIdx == -1) {
-      final error = SplitRuleValidator.validate(
-        type: RuleType.domainSuffix,
-        pattern: domain,
-        existingRules: rules,
-      );
-      if (error != null) return RuleEdit.failed(error);
-    } else if (!rules[existingIdx].enabled &&
-        rules.where((r) => r.enabled).length >=
-            SplitTunnelConstants.maxInlineRules) {
-      return const RuleEdit.failed(SplitTunnelError.limitReached);
-    }
-    final updated =
-        RoutingSnapshotBuilder.upsertSingleDomain(rules, domain, action);
-    return _rulesEqual(rules, updated)
-        ? const RuleEdit.unchanged()
-        : RuleEdit.changed(updated);
-  }
-
-  static bool _rulesEqual(List<SplitRule> a, List<SplitRule> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 
   /// Назначает или удаляет личное правило для Android-пакета [packageName].
@@ -491,6 +460,10 @@ abstract final class SplitRuleEdits {
     if (activeCount + activeAdditions > SplitTunnelConstants.maxInlineRules) {
       return const RuleEdit.failed(SplitTunnelError.limitReached);
     }
-    return RuleEdit.changed([...rules, ...additions]);
+    final next = List<SplitRule>.from(rules);
+    for (final addition in additions) {
+      SplitRulePlacement.insertInPlace(next, addition);
+    }
+    return RuleEdit.changed(next);
   }
 }

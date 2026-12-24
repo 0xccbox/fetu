@@ -193,6 +193,7 @@ class SmartNodeScorer {
           jitterMs: route.unmeasuredUdp ? 0 : (sample?.jitterMs ?? 0),
           packetLossPercent:
               route.unmeasuredUdp ? 0 : (sample?.packetLossPercent ?? 0),
+          loadPercent: health.serverLoadPercent,
           reachable: sample?.isReachable ?? false,
           healthScore: health,
           measuredAt: sample?.measuredAt,
@@ -299,6 +300,8 @@ class SmartNodeScorer {
               match.reachable == false &&
               health?.recommendedRelayId != null &&
               PingService.hasTcpPorts(match.node);
+          final blockedProtocols =
+              SmartSelectionRanking.blockedProtocolNames(freshProfile);
           if (match != null &&
               health?.inFailureCooldown != true &&
               !hasTcpAlternative &&
@@ -313,6 +316,7 @@ class SmartNodeScorer {
                 match,
                 response.protocol,
                 allowUdp: !preferTcpTransport,
+                blockedProtocols: blockedProtocols,
               ),
               relayHint: SmartSelectionRanking.relayHintFor(
                 match.node,

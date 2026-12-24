@@ -9,6 +9,8 @@ extension SplitTunnelRuleOps on SplitTunnelController {
         mode: _mode,
         userRules: _rules,
         activePacks: activePacks,
+        bypassDomains: _bypassDomainsProvider?.call() ?? const <String>[],
+        bypassLocalNetwork: _bypassLocalNetwork,
       );
 
   /// Умное добавление сайта/URL с очисткой и опциональной CDN-группой.

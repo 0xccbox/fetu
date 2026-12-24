@@ -14,6 +14,9 @@ enum RouteMatchSource {
   /// Совпало правило активного пакета (страна, провайдер, глобальный пак).
   packRule,
 
+  /// Служебный обход напрямую: домен подписки/captive или локальная сеть.
+  bypass,
+
   /// Ни одно правило не совпало — сработал базовый режим (`global`/`smart`/`selective`).
   defaultMode,
 }
@@ -34,7 +37,8 @@ class RouteCheckResult {
     this.serviceDomains = const <String>[],
   });
 
-  /// Нормализованный домен (например, `youtube.com` из `https://m.youtube.com/watch?v=...`).
+  /// Нормализованный домен или IP-адрес (например, `youtube.com` из
+  /// `https://m.youtube.com/watch?v=...` или `192.168.1.1`).
   final String domain;
 
   /// Итоговое действие: через VPN, напрямую или блокировка.
