@@ -106,6 +106,8 @@ For payments or access to VPN servers, contact your VPN provider.
       If a channel fails, Fetu moves to a working one on the fly and keeps your session alive.</p>
       <p><b>🛡️ Protection you can see</b><br />
       Status, timer, speed and traffic at a glance — plus Kill Switch, WebRTC/STUN blocking and encrypted DNS (DoH / DoT / DoQ).</p>
+      <p><b>🧭 Protection route</b><br />
+      A clear path of your traffic — device → tunnel → server → sites — with the real exit IP and a plain explanation of what your provider and sites can see.</p>
       <img src="assets/brand/showcase-main-footer-en.svg" width="100%" alt="Glad you're here. Thank you for choosing Fetu. Stay connected — we'll keep it calm." />
     </td>
     <td width="300" valign="top" align="center">

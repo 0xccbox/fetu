@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../settings/screens/settings_screen.dart';
 import '../../settings/widgets/protection_popover.dart';
+import '../screens/protection_route_screen.dart';
 
 /// Верхняя панель главного экрана: без заголовка, только действия.
 ///
@@ -64,6 +65,12 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
         );
 
+    void openRoute() => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const ProtectionRouteScreen(),
+          ),
+        );
+
     return AppBar(
       automaticallyImplyLeading: false,
       centerTitle: false,
@@ -83,6 +90,11 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                   tooltip: l10n.subAddButton,
                   onPressed: onAddSubscription,
                 ),
+              IconButton(
+                icon: const Icon(Icons.route_rounded),
+                tooltip: l10n.homeTooltipRoute,
+                onPressed: openRoute,
+              ),
               Builder(
                 builder: (btnContext) => IconButton(
                   icon: Icon(shieldIcon, color: shieldColor),

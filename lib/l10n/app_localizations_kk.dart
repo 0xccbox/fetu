@@ -4397,4 +4397,142 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get subBundleUseCustomMode => 'Өз құпиясөзі (регистр ескеріледі)';
+
+  @override
+  String get homeTooltipRoute => 'Қорғаныс бағыты';
+
+  @override
+  String get routeTitle => 'Қорғаныс бағыты';
+
+  @override
+  String get routeSubtitleProtected =>
+      'Байланыс қорғалған. Трафигіңіздің толық жолы осы.';
+
+  @override
+  String get routeSubtitleInactive =>
+      'VPN өшірулі. Серверге қосылыңыз, сонда бағыт жанданады.';
+
+  @override
+  String get routeSubtitleBusy => 'Байланыс орнатылуда…';
+
+  @override
+  String get routeStepDevice => 'Сіздің құрылғыңыз';
+
+  @override
+  String get routeStepDeviceCaption => 'Осы құрылғыдағы қосымшалар мен браузер';
+
+  @override
+  String get routeNetworkUnknown => 'Желі анықталмаған';
+
+  @override
+  String get routeStepTunnel => 'Fetu туннелі';
+
+  @override
+  String get routeTunnelActiveValue => 'Трафик шифрланған';
+
+  @override
+  String get routeTunnelInactiveValue => 'Туннель өшірулі';
+
+  @override
+  String get routeTunnelInactiveCaption =>
+      'Қорғанысты қосу үшін серверге қосылыңыз.';
+
+  @override
+  String get routeTunnelCaption =>
+      'VPN провайдері тек шифрланған ағынды көреді, сайттарды емес.';
+
+  @override
+  String get routeChipDns => 'Туннельдегі DNS';
+
+  @override
+  String get routeChipKillSwitchOn => 'Kill Switch қосулы';
+
+  @override
+  String get routeChipKillSwitchOff => 'Kill Switch өшірулі';
+
+  @override
+  String routeChipRouting(String mode) {
+    return 'Бағыт: $mode';
+  }
+
+  @override
+  String get routeStepServer => 'Шығыс сервері';
+
+  @override
+  String get routeServerNone => 'Сервер таңдалмаған';
+
+  @override
+  String get routeExitIpLabel => 'Шығыс IP';
+
+  @override
+  String get routeExitCountryLabel => 'Шығыс елі';
+
+  @override
+  String get routePingLabel => 'Кідіріс';
+
+  @override
+  String get routeCheckingExit => 'Шығысты тексеру…';
+
+  @override
+  String get routeExitUnavailable => 'Тексеру сәтсіз';
+
+  @override
+  String get routeExitCheckAction => 'Шығысты тексеру';
+
+  @override
+  String get routeExitRecheckAction => 'Қайта тексеру';
+
+  @override
+  String routeExitCheckedAt(String time) {
+    return '$time тексерілді';
+  }
+
+  @override
+  String get routeExitCheckHint =>
+      'Тексеру VPN арқылы өтеді және мекенжайды сырттан анықтайды.';
+
+  @override
+  String get routeServerCaption =>
+      'Сайттар сіздің орныңызға осы мекенжай мен елді көреді.';
+
+  @override
+  String get routeServerOffCaption =>
+      'Қосылмасаңыз, сайттар нақты мекенжайыңызды көреді.';
+
+  @override
+  String get routeStepInternet => 'Сайттар мен қызметтер';
+
+  @override
+  String get routeInternetProtectedValue => 'IP жасырылған';
+
+  @override
+  String get routeInternetExposedValue => 'IP көрінеді';
+
+  @override
+  String get routeInternetProtectedCaption =>
+      'Олар сізді емес, Fetu серверін көреді.';
+
+  @override
+  String get routeInternetExposedCaption =>
+      'Қазір олар нақты IP мен операторыңызды көреді.';
+
+  @override
+  String get routePrivacyTitle => 'Кім нені көреді';
+
+  @override
+  String get routePrivacyProviderTitle => 'VPN провайдері';
+
+  @override
+  String get routePrivacyProviderBody =>
+      'Шифрланған ағын, трафик көлемі және желілік мекенжайыңыз. Сайттар мен сұраулар — жоқ.';
+
+  @override
+  String get routePrivacySitesTitle => 'Сайттар мен қызметтер';
+
+  @override
+  String get routePrivacySitesBody =>
+      'Шығыс сервердің IP және елі. Нақты IP пен интернет провайдеріңіз — жоқ.';
+
+  @override
+  String get routeSelectServerAction => 'Серверді таңдау';
 }

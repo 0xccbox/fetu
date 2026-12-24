@@ -4396,4 +4396,143 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subBundleUseCustomMode => 'Свой пароль (учитывать регистр)';
+
+  @override
+  String get homeTooltipRoute => 'Маршрут защиты';
+
+  @override
+  String get routeTitle => 'Маршрут защиты';
+
+  @override
+  String get routeSubtitleProtected =>
+      'Соединение защищено. Вот весь путь вашего трафика.';
+
+  @override
+  String get routeSubtitleInactive =>
+      'VPN выключен. Подключитесь к серверу, и маршрут оживёт.';
+
+  @override
+  String get routeSubtitleBusy => 'Соединение устанавливается…';
+
+  @override
+  String get routeStepDevice => 'Ваше устройство';
+
+  @override
+  String get routeStepDeviceCaption =>
+      'Приложения и браузер на этом устройстве';
+
+  @override
+  String get routeNetworkUnknown => 'Сеть не определена';
+
+  @override
+  String get routeStepTunnel => 'Туннель Fetu';
+
+  @override
+  String get routeTunnelActiveValue => 'Трафик зашифрован';
+
+  @override
+  String get routeTunnelInactiveValue => 'Туннель выключен';
+
+  @override
+  String get routeTunnelInactiveCaption =>
+      'Подключитесь к серверу, чтобы включить защиту.';
+
+  @override
+  String get routeTunnelCaption =>
+      'VPN-провайдер видит только зашифрованный поток, а не сайты.';
+
+  @override
+  String get routeChipDns => 'DNS в туннеле';
+
+  @override
+  String get routeChipKillSwitchOn => 'Kill Switch включён';
+
+  @override
+  String get routeChipKillSwitchOff => 'Kill Switch выключен';
+
+  @override
+  String routeChipRouting(String mode) {
+    return 'Маршрут: $mode';
+  }
+
+  @override
+  String get routeStepServer => 'Сервер выхода';
+
+  @override
+  String get routeServerNone => 'Сервер не выбран';
+
+  @override
+  String get routeExitIpLabel => 'IP выхода';
+
+  @override
+  String get routeExitCountryLabel => 'Страна выхода';
+
+  @override
+  String get routePingLabel => 'Задержка';
+
+  @override
+  String get routeCheckingExit => 'Проверяем выход…';
+
+  @override
+  String get routeExitUnavailable => 'Не удалось проверить';
+
+  @override
+  String get routeExitCheckAction => 'Проверить выход';
+
+  @override
+  String get routeExitRecheckAction => 'Проверить снова';
+
+  @override
+  String routeExitCheckedAt(String time) {
+    return 'Проверено в $time';
+  }
+
+  @override
+  String get routeExitCheckHint =>
+      'Проверка идёт через VPN и определяет адрес снаружи.';
+
+  @override
+  String get routeServerCaption =>
+      'Сайты видят этот адрес и страну вместо ваших.';
+
+  @override
+  String get routeServerOffCaption =>
+      'Без подключения сайты видят ваш настоящий адрес.';
+
+  @override
+  String get routeStepInternet => 'Сайты и сервисы';
+
+  @override
+  String get routeInternetProtectedValue => 'Ваш IP скрыт';
+
+  @override
+  String get routeInternetExposedValue => 'Ваш IP виден';
+
+  @override
+  String get routeInternetProtectedCaption =>
+      'Они видят сервер Fetu, а не вас.';
+
+  @override
+  String get routeInternetExposedCaption =>
+      'Сейчас они видят ваш настоящий IP и оператора.';
+
+  @override
+  String get routePrivacyTitle => 'Кто что видит';
+
+  @override
+  String get routePrivacyProviderTitle => 'VPN-провайдер';
+
+  @override
+  String get routePrivacyProviderBody =>
+      'Зашифрованный поток, объём трафика и ваш сетевой адрес. Сайты и запросы — нет.';
+
+  @override
+  String get routePrivacySitesTitle => 'Сайты и сервисы';
+
+  @override
+  String get routePrivacySitesBody =>
+      'IP и страну сервера выхода. Ваш настоящий IP и оператора связи — нет.';
+
+  @override
+  String get routeSelectServerAction => 'Выбрать сервер';
 }

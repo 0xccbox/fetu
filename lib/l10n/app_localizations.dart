@@ -7743,6 +7743,252 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Свой пароль (учитывать регистр)'**
   String get subBundleUseCustomMode;
+
+  /// No description provided for @homeTooltipRoute.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маршрут защиты'**
+  String get homeTooltipRoute;
+
+  /// No description provided for @routeTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маршрут защиты'**
+  String get routeTitle;
+
+  /// No description provided for @routeSubtitleProtected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Соединение защищено. Вот весь путь вашего трафика.'**
+  String get routeSubtitleProtected;
+
+  /// No description provided for @routeSubtitleInactive.
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN выключен. Подключитесь к серверу, и маршрут оживёт.'**
+  String get routeSubtitleInactive;
+
+  /// No description provided for @routeSubtitleBusy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Соединение устанавливается…'**
+  String get routeSubtitleBusy;
+
+  /// No description provided for @routeStepDevice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваше устройство'**
+  String get routeStepDevice;
+
+  /// No description provided for @routeStepDeviceCaption.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложения и браузер на этом устройстве'**
+  String get routeStepDeviceCaption;
+
+  /// No description provided for @routeNetworkUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть не определена'**
+  String get routeNetworkUnknown;
+
+  /// No description provided for @routeStepTunnel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Туннель Fetu'**
+  String get routeStepTunnel;
+
+  /// No description provided for @routeTunnelActiveValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Трафик зашифрован'**
+  String get routeTunnelActiveValue;
+
+  /// No description provided for @routeTunnelInactiveValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Туннель выключен'**
+  String get routeTunnelInactiveValue;
+
+  /// No description provided for @routeTunnelInactiveCaption.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключитесь к серверу, чтобы включить защиту.'**
+  String get routeTunnelInactiveCaption;
+
+  /// No description provided for @routeTunnelCaption.
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN-провайдер видит только зашифрованный поток, а не сайты.'**
+  String get routeTunnelCaption;
+
+  /// No description provided for @routeChipDns.
+  ///
+  /// In ru, this message translates to:
+  /// **'DNS в туннеле'**
+  String get routeChipDns;
+
+  /// No description provided for @routeChipKillSwitchOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Kill Switch включён'**
+  String get routeChipKillSwitchOn;
+
+  /// No description provided for @routeChipKillSwitchOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Kill Switch выключен'**
+  String get routeChipKillSwitchOff;
+
+  /// No description provided for @routeChipRouting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маршрут: {mode}'**
+  String routeChipRouting(String mode);
+
+  /// No description provided for @routeStepServer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер выхода'**
+  String get routeStepServer;
+
+  /// No description provided for @routeServerNone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер не выбран'**
+  String get routeServerNone;
+
+  /// No description provided for @routeExitIpLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'IP выхода'**
+  String get routeExitIpLabel;
+
+  /// No description provided for @routeExitCountryLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Страна выхода'**
+  String get routeExitCountryLabel;
+
+  /// No description provided for @routePingLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Задержка'**
+  String get routePingLabel;
+
+  /// No description provided for @routeCheckingExit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверяем выход…'**
+  String get routeCheckingExit;
+
+  /// No description provided for @routeExitUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось проверить'**
+  String get routeExitUnavailable;
+
+  /// No description provided for @routeExitCheckAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить выход'**
+  String get routeExitCheckAction;
+
+  /// No description provided for @routeExitRecheckAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить снова'**
+  String get routeExitRecheckAction;
+
+  /// No description provided for @routeExitCheckedAt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверено в {time}'**
+  String routeExitCheckedAt(String time);
+
+  /// No description provided for @routeExitCheckHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверка идёт через VPN и определяет адрес снаружи.'**
+  String get routeExitCheckHint;
+
+  /// No description provided for @routeServerCaption.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сайты видят этот адрес и страну вместо ваших.'**
+  String get routeServerCaption;
+
+  /// No description provided for @routeServerOffCaption.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без подключения сайты видят ваш настоящий адрес.'**
+  String get routeServerOffCaption;
+
+  /// No description provided for @routeStepInternet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сайты и сервисы'**
+  String get routeStepInternet;
+
+  /// No description provided for @routeInternetProtectedValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваш IP скрыт'**
+  String get routeInternetProtectedValue;
+
+  /// No description provided for @routeInternetExposedValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваш IP виден'**
+  String get routeInternetExposedValue;
+
+  /// No description provided for @routeInternetProtectedCaption.
+  ///
+  /// In ru, this message translates to:
+  /// **'Они видят сервер Fetu, а не вас.'**
+  String get routeInternetProtectedCaption;
+
+  /// No description provided for @routeInternetExposedCaption.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас они видят ваш настоящий IP и оператора.'**
+  String get routeInternetExposedCaption;
+
+  /// No description provided for @routePrivacyTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кто что видит'**
+  String get routePrivacyTitle;
+
+  /// No description provided for @routePrivacyProviderTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN-провайдер'**
+  String get routePrivacyProviderTitle;
+
+  /// No description provided for @routePrivacyProviderBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Зашифрованный поток, объём трафика и ваш сетевой адрес. Сайты и запросы — нет.'**
+  String get routePrivacyProviderBody;
+
+  /// No description provided for @routePrivacySitesTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сайты и сервисы'**
+  String get routePrivacySitesTitle;
+
+  /// No description provided for @routePrivacySitesBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'IP и страну сервера выхода. Ваш настоящий IP и оператора связи — нет.'**
+  String get routePrivacySitesBody;
+
+  /// No description provided for @routeSelectServerAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать сервер'**
+  String get routeSelectServerAction;
 }
 
 class _AppLocalizationsDelegate

@@ -32,7 +32,9 @@ import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
+import 'package:fetu/features/connection/controllers/protection_route_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
+import 'package:fetu/features/connection/services/exit_ip_probe.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -151,6 +153,10 @@ Future<void> setupDependencies() async {
   );
   sl.registerLazySingleton<HttpConnectionPool>(
     () => HttpConnectionPool.instance,
+  );
+  sl.registerLazySingleton<ProtectionRouteController>(
+    () => ProtectionRouteController(exitProbe: ExitIpProbe()),
+    dispose: (c) => c.dispose(),
   );
   sl.registerLazySingleton<ThemeController>(() => themeController);
   sl.registerLazySingleton<SettingsController>(() => settingsController);

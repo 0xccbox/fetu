@@ -16,6 +16,7 @@ import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
+import 'package:fetu/features/connection/controllers/protection_route_controller.dart';
 import 'package:fetu/features/connection/screens/home_screen.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
@@ -207,6 +208,10 @@ class _FetuAppState extends State<FetuApp> with WidgetsBindingObserver {
         if (sl.isRegistered<ConnectionFixCoordinator>())
           ChangeNotifierProvider<ConnectionFixCoordinator>.value(
             value: sl<ConnectionFixCoordinator>(),
+          ),
+        if (sl.isRegistered<ProtectionRouteController>())
+          ChangeNotifierProvider<ProtectionRouteController>.value(
+            value: sl<ProtectionRouteController>(),
           ),
         if (sl.isRegistered<StrictIsolationCoordinator>())
           ChangeNotifierProvider<StrictIsolationCoordinator>.value(

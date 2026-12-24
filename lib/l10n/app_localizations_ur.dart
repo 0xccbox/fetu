@@ -4380,4 +4380,141 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get subBundleUseCustomMode => 'حسب ضرورت پاس ورڈ (حروف کے فرق سمیت)';
+
+  @override
+  String get homeTooltipRoute => 'حفاظت کا راستہ';
+
+  @override
+  String get routeTitle => 'حفاظت کا راستہ';
+
+  @override
+  String get routeSubtitleProtected =>
+      'کنکشن محفوظ ہے۔ آپ کے ٹریفک کا پورا راستہ یہ ہے۔';
+
+  @override
+  String get routeSubtitleInactive =>
+      'VPN بند ہے۔ سرور سے جڑیں تاکہ راستہ زندہ ہو۔';
+
+  @override
+  String get routeSubtitleBusy => 'کنکشن قائم ہو رہا ہے…';
+
+  @override
+  String get routeStepDevice => 'آپ کا ڈیوائس';
+
+  @override
+  String get routeStepDeviceCaption => 'اس ڈیوائس پر ایپس اور براؤزر';
+
+  @override
+  String get routeNetworkUnknown => 'نیٹ ورک معلوم نہیں';
+
+  @override
+  String get routeStepTunnel => 'Fetu ٹنل';
+
+  @override
+  String get routeTunnelActiveValue => 'ٹریفک مخفی ہے';
+
+  @override
+  String get routeTunnelInactiveValue => 'ٹنل بند ہے';
+
+  @override
+  String get routeTunnelInactiveCaption =>
+      'حفاظت شروع کرنے کے لیے سرور سے جڑیں۔';
+
+  @override
+  String get routeTunnelCaption =>
+      'VPN فراہم کنندہ صرف مخفی سلسلہ دیکھتا ہے، سائٹس نہیں۔';
+
+  @override
+  String get routeChipDns => 'ٹنل میں DNS';
+
+  @override
+  String get routeChipKillSwitchOn => 'Kill Switch آن';
+
+  @override
+  String get routeChipKillSwitchOff => 'Kill Switch آف';
+
+  @override
+  String routeChipRouting(String mode) {
+    return 'راستہ: $mode';
+  }
+
+  @override
+  String get routeStepServer => 'خروج سرور';
+
+  @override
+  String get routeServerNone => 'کوئی سرور منتخب نہیں';
+
+  @override
+  String get routeExitIpLabel => 'خروجی IP';
+
+  @override
+  String get routeExitCountryLabel => 'خروجی ملک';
+
+  @override
+  String get routePingLabel => 'تاخیر';
+
+  @override
+  String get routeCheckingExit => 'خروج چیک ہو رہا ہے…';
+
+  @override
+  String get routeExitUnavailable => 'چیک ناکام رہا';
+
+  @override
+  String get routeExitCheckAction => 'خروج چیک کریں';
+
+  @override
+  String get routeExitRecheckAction => 'دوبارہ چیک کریں';
+
+  @override
+  String routeExitCheckedAt(String time) {
+    return '$time پر چیک کیا گیا';
+  }
+
+  @override
+  String get routeExitCheckHint =>
+      'چیک VPN کے ذریعے ہوتا ہے اور پتہ باہر سے معلوم کرتا ہے۔';
+
+  @override
+  String get routeServerCaption => 'سائٹس آپ کی جگہ یہ پتہ اور ملک دیکھتی ہیں۔';
+
+  @override
+  String get routeServerOffCaption =>
+      'بغیر کنکشن سائٹس آپ کا اصل پتہ دیکھتی ہیں۔';
+
+  @override
+  String get routeStepInternet => 'سائٹس اور سروسز';
+
+  @override
+  String get routeInternetProtectedValue => 'آپ کا IP پوشیدہ ہے';
+
+  @override
+  String get routeInternetExposedValue => 'آپ کا IP نظر آ رہا ہے';
+
+  @override
+  String get routeInternetProtectedCaption =>
+      'وہ Fetu سرور دیکھتے ہیں، آپ کو نہیں۔';
+
+  @override
+  String get routeInternetExposedCaption =>
+      'اب وہ آپ کا اصل IP اور انٹرنیٹ فراہم کنندہ دیکھتے ہیں۔';
+
+  @override
+  String get routePrivacyTitle => 'کون کیا دیکھتا ہے';
+
+  @override
+  String get routePrivacyProviderTitle => 'VPN فراہم کنندہ';
+
+  @override
+  String get routePrivacyProviderBody =>
+      'مخفی سلسلہ، ٹریفک حجم اور آپ کا نیٹ ورک پتہ۔ سائٹس اور درخواستیں نہیں۔';
+
+  @override
+  String get routePrivacySitesTitle => 'سائٹس اور سروسز';
+
+  @override
+  String get routePrivacySitesBody =>
+      'خروجی سرور کا IP اور ملک۔ آپ کا اصل IP اور انٹرنیٹ فراہم کنندہ نہیں۔';
+
+  @override
+  String get routeSelectServerAction => 'سرور منتخب کریں';
 }

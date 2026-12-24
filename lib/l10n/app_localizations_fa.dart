@@ -4365,4 +4365,142 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get subBundleUseCustomMode => 'گذرواژه دلخواه (حساس به حروف)';
+
+  @override
+  String get homeTooltipRoute => 'مسیر محافظت';
+
+  @override
+  String get routeTitle => 'مسیر محافظت';
+
+  @override
+  String get routeSubtitleProtected =>
+      'اتصال محافظت می‌شود. کل مسیر ترافیک شما اینجاست.';
+
+  @override
+  String get routeSubtitleInactive =>
+      'VPN خاموش است. به یک سرور وصل شوید تا مسیر زنده شود.';
+
+  @override
+  String get routeSubtitleBusy => 'در حال برقراری اتصال…';
+
+  @override
+  String get routeStepDevice => 'دستگاه شما';
+
+  @override
+  String get routeStepDeviceCaption => 'برنامه‌ها و مرورگر روی این دستگاه';
+
+  @override
+  String get routeNetworkUnknown => 'شبکه نامشخص است';
+
+  @override
+  String get routeStepTunnel => 'تونل Fetu';
+
+  @override
+  String get routeTunnelActiveValue => 'ترافیک رمزنگاری شده است';
+
+  @override
+  String get routeTunnelInactiveValue => 'تونل خاموش است';
+
+  @override
+  String get routeTunnelInactiveCaption =>
+      'برای فعال‌کردن محافظت به یک سرور وصل شوید.';
+
+  @override
+  String get routeTunnelCaption =>
+      'ارائه‌دهنده VPN فقط جریان رمزنگاری‌شده را می‌بیند، نه سایت‌ها را.';
+
+  @override
+  String get routeChipDns => 'DNS در تونل';
+
+  @override
+  String get routeChipKillSwitchOn => 'Kill Switch روشن';
+
+  @override
+  String get routeChipKillSwitchOff => 'Kill Switch خاموش';
+
+  @override
+  String routeChipRouting(String mode) {
+    return 'مسیر: $mode';
+  }
+
+  @override
+  String get routeStepServer => 'سرور خروجی';
+
+  @override
+  String get routeServerNone => 'سروری انتخاب نشده';
+
+  @override
+  String get routeExitIpLabel => 'IP خروجی';
+
+  @override
+  String get routeExitCountryLabel => 'کشور خروجی';
+
+  @override
+  String get routePingLabel => 'تأخیر';
+
+  @override
+  String get routeCheckingExit => 'در حال بررسی خروجی…';
+
+  @override
+  String get routeExitUnavailable => 'بررسی ناموفق بود';
+
+  @override
+  String get routeExitCheckAction => 'بررسی خروجی';
+
+  @override
+  String get routeExitRecheckAction => 'بررسی مجدد';
+
+  @override
+  String routeExitCheckedAt(String time) {
+    return 'بررسی‌شده در $time';
+  }
+
+  @override
+  String get routeExitCheckHint =>
+      'بررسی از طریق VPN انجام می‌شود و نشانی را از بیرون تشخیص می‌دهد.';
+
+  @override
+  String get routeServerCaption =>
+      'سایت‌ها به‌جای شما این نشانی و کشور را می‌بینند.';
+
+  @override
+  String get routeServerOffCaption =>
+      'بدون اتصال، سایت‌ها نشانی واقعی شما را می‌بینند.';
+
+  @override
+  String get routeStepInternet => 'سایت‌ها و سرویس‌ها';
+
+  @override
+  String get routeInternetProtectedValue => 'IP شما پنهان است';
+
+  @override
+  String get routeInternetExposedValue => 'IP شما دیده می‌شود';
+
+  @override
+  String get routeInternetProtectedCaption =>
+      'آن‌ها سرور Fetu را می‌بینند، نه شما را.';
+
+  @override
+  String get routeInternetExposedCaption =>
+      'اکنون آن‌ها IP واقعی و ارائه‌دهنده اینترنت شما را می‌بینند.';
+
+  @override
+  String get routePrivacyTitle => 'چه کسی چه چیزی می‌بیند';
+
+  @override
+  String get routePrivacyProviderTitle => 'ارائه‌دهنده VPN';
+
+  @override
+  String get routePrivacyProviderBody =>
+      'جریان رمزنگاری‌شده، حجم ترافیک و نشانی شبکه شما. سایت‌ها و درخواست‌ها نه.';
+
+  @override
+  String get routePrivacySitesTitle => 'سایت‌ها و سرویس‌ها';
+
+  @override
+  String get routePrivacySitesBody =>
+      'IP و کشور سرور خروجی. IP واقعی و ارائه‌دهنده اینترنت شما نه.';
+
+  @override
+  String get routeSelectServerAction => 'انتخاب سرور';
 }

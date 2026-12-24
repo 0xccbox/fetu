@@ -4390,4 +4390,142 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get subBundleUseCustomMode => 'Özel şifre (büyük/küçük harf duyarlı)';
+
+  @override
+  String get homeTooltipRoute => 'Koruma rotası';
+
+  @override
+  String get routeTitle => 'Koruma rotası';
+
+  @override
+  String get routeSubtitleProtected =>
+      'Bağlantı korunuyor. Trafiğinizin tüm yolu burada.';
+
+  @override
+  String get routeSubtitleInactive =>
+      'VPN kapalı. Bir sunucuya bağlanın, rota canlansın.';
+
+  @override
+  String get routeSubtitleBusy => 'Bağlantı kuruluyor…';
+
+  @override
+  String get routeStepDevice => 'Cihazınız';
+
+  @override
+  String get routeStepDeviceCaption => 'Bu cihazdaki uygulamalar ve tarayıcı';
+
+  @override
+  String get routeNetworkUnknown => 'Ağ belirlenemedi';
+
+  @override
+  String get routeStepTunnel => 'Fetu tüneli';
+
+  @override
+  String get routeTunnelActiveValue => 'Trafik şifrelendi';
+
+  @override
+  String get routeTunnelInactiveValue => 'Tünel kapalı';
+
+  @override
+  String get routeTunnelInactiveCaption =>
+      'Korumayı açmak için bir sunucuya bağlanın.';
+
+  @override
+  String get routeTunnelCaption =>
+      'VPN sağlayıcınız yalnızca şifreli akışı görür, siteleri değil.';
+
+  @override
+  String get routeChipDns => 'Tüneldeki DNS';
+
+  @override
+  String get routeChipKillSwitchOn => 'Kill Switch açık';
+
+  @override
+  String get routeChipKillSwitchOff => 'Kill Switch kapalı';
+
+  @override
+  String routeChipRouting(String mode) {
+    return 'Rota: $mode';
+  }
+
+  @override
+  String get routeStepServer => 'Çıkış sunucusu';
+
+  @override
+  String get routeServerNone => 'Sunucu seçilmedi';
+
+  @override
+  String get routeExitIpLabel => 'Çıkış IP\'si';
+
+  @override
+  String get routeExitCountryLabel => 'Çıkış ülkesi';
+
+  @override
+  String get routePingLabel => 'Gecikme';
+
+  @override
+  String get routeCheckingExit => 'Çıkış kontrol ediliyor…';
+
+  @override
+  String get routeExitUnavailable => 'Kontrol edilemedi';
+
+  @override
+  String get routeExitCheckAction => 'Çıkışı kontrol et';
+
+  @override
+  String get routeExitRecheckAction => 'Tekrar kontrol et';
+
+  @override
+  String routeExitCheckedAt(String time) {
+    return 'Kontrol edildi: $time';
+  }
+
+  @override
+  String get routeExitCheckHint =>
+      'Kontrol VPN üzerinden yapılır ve adresi dışarıdan belirler.';
+
+  @override
+  String get routeServerCaption =>
+      'Siteler sizin yerinize bu adresi ve ülkeyi görür.';
+
+  @override
+  String get routeServerOffCaption =>
+      'Bağlantı olmadan siteler gerçek adresinizi görür.';
+
+  @override
+  String get routeStepInternet => 'Siteler ve servisler';
+
+  @override
+  String get routeInternetProtectedValue => 'IP\'niz gizli';
+
+  @override
+  String get routeInternetExposedValue => 'IP\'niz görünür';
+
+  @override
+  String get routeInternetProtectedCaption =>
+      'Sizi değil, Fetu sunucusunu görürler.';
+
+  @override
+  String get routeInternetExposedCaption =>
+      'Şu anda gerçek IP\'nizi ve sağlayıcınızı görürler.';
+
+  @override
+  String get routePrivacyTitle => 'Kim ne görür';
+
+  @override
+  String get routePrivacyProviderTitle => 'VPN sağlayıcısı';
+
+  @override
+  String get routePrivacyProviderBody =>
+      'Şifreli akış, trafik hacmi ve ağ adresiniz. Siteler ve istekler — hayır.';
+
+  @override
+  String get routePrivacySitesTitle => 'Siteler ve servisler';
+
+  @override
+  String get routePrivacySitesBody =>
+      'Çıkış sunucusunun IP\'si ve ülkesi. Gerçek IP\'niz ve internet sağlayıcınız — hayır.';
+
+  @override
+  String get routeSelectServerAction => 'Sunucu seç';
 }
