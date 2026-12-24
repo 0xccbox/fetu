@@ -76,9 +76,15 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<T> _runSetting<T>(String key, Future<T> Function() action) {
-    final previous = _settingQueues[key] ?? Future<void>.value();
-    final next = previous.then((_) => action());
-    _settingQueues[key] = next.then<void>((_) {}, onError: (Object _) {});
+    final previous = _settingQueues[key];
+    final next = previous == null ? action() : previous.then((_) => action());
+    final tracked = next.then<void>((_) {}, onError: (Object _) {});
+    _settingQueues[key] = tracked;
+    tracked.whenComplete(() {
+      if (identical(_settingQueues[key], tracked)) {
+        _settingQueues.remove(key);
+      }
+    });
     return next;
   }
 
