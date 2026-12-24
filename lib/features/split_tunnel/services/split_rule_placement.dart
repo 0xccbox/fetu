@@ -37,32 +37,41 @@ abstract final class SplitRulePlacement {
 
   /// Заменяет правило [replaceId] на [replacement].
   ///
-  /// Если тип и паттерн не изменились, позиция сохраняется; иначе правило
-  /// переставляется с учётом специфичности, чтобы не оказаться затенённым.
+  /// Позиция сохраняется, если только более широкое правило выше исходного
+  /// не затеняет новый матчер. Типы, для которых специфичность не доказана
+  /// (regex, app, process), никогда не опускаются в конец списка.
   static List<SplitRule> replace(
     List<SplitRule> rules,
     String replaceId,
     SplitRule replacement,
   ) {
-    SplitRule? previous;
-    for (final rule in rules) {
-      if (rule.id == replaceId) {
-        previous = rule;
+    var oldIndex = -1;
+    for (var i = 0; i < rules.length; i++) {
+      if (rules[i].id == replaceId) {
+        oldIndex = i;
         break;
       }
     }
-    if (previous != null &&
-        previous.type == replacement.type &&
+    if (oldIndex == -1) return insert(rules, replacement);
+    final previous = rules[oldIndex];
+    if (previous.type == replacement.type &&
         previous.pattern == replacement.pattern) {
       return [
         for (final rule in rules) rule.id == replaceId ? replacement : rule,
       ];
     }
     final next = <SplitRule>[
-      for (final rule in rules)
-        if (rule.id != replaceId) rule,
+      for (var i = 0; i < rules.length; i++)
+        if (i != oldIndex) rules[i],
     ];
-    insertInPlace(next, replacement);
+    var insertAt = oldIndex > next.length ? next.length : oldIndex;
+    for (var i = 0; i < insertAt; i++) {
+      if (isBroaderMatcher(next[i], replacement)) {
+        insertAt = i;
+        break;
+      }
+    }
+    next.insert(insertAt, replacement);
     return next;
   }
 
@@ -168,10 +177,19 @@ abstract final class SplitRulePlacement {
     final existingValues = SplitRule.splitPattern(existingPattern);
     final candidateValues = SplitRule.splitPattern(candidatePattern);
     if (existingValues.isEmpty || candidateValues.isEmpty) return false;
-    return candidateValues.every(
-      (candidate) => existingValues.any(
-        (existing) => IpMatcher.cidrContainsCidr(existing, candidate),
-      ),
-    );
+    for (final candidate in candidateValues) {
+      // Равный CIDR уже имеет существующий приоритет: новое правило с тем же
+      // матчером не должно перекрывать личное правило при импорте.
+      if (existingValues.any(
+        (existing) => IpMatcher.cidrEquals(existing, candidate),
+      )) {
+        return false;
+      }
+      final strictlyBroader = existingValues.any(
+        (existing) => IpMatcher.cidrStrictlyContainsCidr(existing, candidate),
+      );
+      if (!strictlyBroader) return false;
+    }
+    return true;
   }
 }

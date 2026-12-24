@@ -143,6 +143,16 @@ class RouteChecker {
     final canonical = address.address;
     final isPrivate = IpMatcher.isPrivate(address);
 
+    // Базовые системные правила ядра (`224.0.0.0/4`, `ff00::/8` → reject)
+    // стоят раньше любых пользовательских правил.
+    if (IpMatcher.isMulticast(address)) {
+      return RouteCheckResult(
+        domain: canonical,
+        action: RuleAction.block,
+        source: RouteMatchSource.system,
+      );
+    }
+
     // Слой 1: личные IP/CIDR/GeoIP-правила в порядке списка.
     for (final rule in userRules) {
       if (!rule.enabled) continue;

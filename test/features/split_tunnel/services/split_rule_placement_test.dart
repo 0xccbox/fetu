@@ -169,6 +169,77 @@ void main() {
       );
     });
 
+    test('импорт правила с тем же CIDR не перекрывает личное правило',
+        () async {
+      final controller = SplitTunnelController(storage: TestStorage());
+      addTearDown(controller.dispose);
+
+      await controller.addQuickSite('8.8.8.8/32', RuleAction.proxy);
+      await controller.applyProviderRules(const [
+        SplitRule(
+          id: 'provider:same-cidr',
+          type: RuleType.ipCidr,
+          pattern: '8.8.8.8/32',
+          action: RuleAction.direct,
+        ),
+      ]);
+
+      expect(controller.rules.first.id.startsWith('user:'), isTrue);
+      expect(controller.checkRoute('8.8.8.8')!.action, RuleAction.proxy);
+    });
+
+    test('quick site выносит CIDR из многозначного правила в отдельное',
+        () async {
+      final controller = SplitTunnelController(storage: TestStorage());
+      addTearDown(controller.dispose);
+
+      await controller.addRule(
+        type: RuleType.ipCidr,
+        pattern: '10.0.0.0/8, 8.8.8.8/32',
+        action: RuleAction.proxy,
+      );
+      await controller.addQuickSite('8.8.8.8/32', RuleAction.direct);
+
+      expect(controller.checkRoute('8.8.8.8')!.action, RuleAction.direct);
+      expect(controller.checkRoute('10.1.2.3')!.action, RuleAction.proxy);
+      expect(
+        controller.rules.any(
+          (r) => r.pattern == '10.0.0.0/8' && r.action == RuleAction.proxy,
+        ),
+        isTrue,
+      );
+    });
+
+    test('обновление regex-правила сохраняет его приоритет в списке', () async {
+      final controller = SplitTunnelController(storage: TestStorage());
+      addTearDown(controller.dispose);
+
+      await controller.addRule(
+        type: RuleType.domainRegex,
+        pattern: r'^ads\.',
+        action: RuleAction.block,
+      );
+      await controller.addRule(
+        type: RuleType.domainSuffix,
+        pattern: 'example.com',
+        action: RuleAction.direct,
+      );
+      final regexId = controller.rules.first.id;
+
+      await controller.updateRule(
+        regexId,
+        type: RuleType.domainRegex,
+        pattern: r'^ads\d*\.',
+        action: RuleAction.block,
+      );
+
+      expect(controller.rules.first.id, regexId);
+      expect(
+        controller.checkRoute('ads1.example.com')!.action,
+        RuleAction.block,
+      );
+    });
+
     test('непересекающиеся правила сохраняют исходный порядок', () {
       const a = SplitRule(
         id: 'a',
@@ -378,6 +449,44 @@ void main() {
         ),
         isNull,
       );
+      expect(
+        RouteChecker.check(
+          rawInput: '10.0.0.1',
+          mode: RoutingMode.smart,
+          userRules: const [],
+          activePacks: const [],
+        )!
+            .action,
+        RuleAction.proxy,
+      );
+    });
+
+    test('RouteChecker отклоняет multicast раньше пользовательских правил', () {
+      const userRules = [
+        SplitRule(
+          id: 'multicast-direct',
+          type: RuleType.ipCidr,
+          pattern: '224.0.0.0/4, ff00::/8',
+          action: RuleAction.direct,
+        ),
+      ];
+      final v4 = RouteChecker.check(
+        rawInput: '224.0.0.251',
+        mode: RoutingMode.smart,
+        userRules: userRules,
+        activePacks: const [],
+      )!;
+      expect(v4.action, RuleAction.block);
+      expect(v4.source, RouteMatchSource.system);
+
+      final v6 = RouteChecker.check(
+        rawInput: 'ff02::1',
+        mode: RoutingMode.smart,
+        userRules: userRules,
+        activePacks: const [],
+      )!;
+      expect(v6.action, RuleAction.block);
+      expect(v6.source, RouteMatchSource.system);
     });
   });
 }

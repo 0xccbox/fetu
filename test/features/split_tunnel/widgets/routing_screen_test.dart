@@ -16,6 +16,7 @@ import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
 import 'package:fetu/features/split_tunnel/models/routing_pack.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
 import 'package:fetu/features/split_tunnel/models/rule_set_source_spec.dart';
+import 'package:fetu/features/split_tunnel/models/rule_type.dart';
 import 'package:fetu/features/split_tunnel/widgets/app_rules_section.dart';
 import 'package:fetu/features/split_tunnel/widgets/routing_screen.dart';
 import 'package:fetu/l10n/app_localizations.dart';
@@ -397,6 +398,31 @@ void main() {
       expect(
         res.split.userRules.any((r) => r.pattern == 'example.org'),
         isFalse,
+      );
+    });
+
+    testWidgets('CIDR из поля сайта показывается и добавляется как ip_cidr',
+        (tester) async {
+      final res = await pumpScreen(tester);
+
+      await tester.enterText(find.byType(TextField), '10.20.0.0/16');
+      await tester.pumpAndSettle();
+      final tile = find.byKey(const ValueKey('custom:10.20.0.0/16'));
+      expect(tile, findsOneWidget);
+
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Напрямую'));
+      await tester.pumpAndSettle();
+
+      expect(
+        res.split.userRules.any(
+          (r) =>
+              r.type == RuleType.ipCidr &&
+              r.pattern == '10.20.0.0/16' &&
+              r.action == RuleAction.direct,
+        ),
+        isTrue,
       );
     });
 

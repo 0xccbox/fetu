@@ -63,6 +63,41 @@ RuleEdit _upsertUserIp(
     ];
     return RuleEdit.changed(updated);
   }
+  final groupIdx = rules.indexWhere(
+    (r) =>
+        !r.builtin &&
+        r.type == RuleType.ipCidr &&
+        SplitRule.splitPattern(r.pattern).any(
+          (value) => value.trim().toLowerCase() == normalized,
+        ),
+  );
+  if (groupIdx != -1) {
+    final existing = rules[groupIdx];
+    if (rules.where((r) => r.enabled).length >=
+        SplitTunnelConstants.maxInlineRules) {
+      return const RuleEdit.failed(SplitTunnelError.limitReached);
+    }
+    final remaining = [
+      for (final value in SplitRule.splitPattern(existing.pattern))
+        if (value.trim().toLowerCase() != normalized) value,
+    ];
+    final updated = <SplitRule>[
+      for (final rule in rules)
+        rule.id == existing.id && remaining.isNotEmpty
+            ? rule.copyWith(pattern: remaining.join(', '))
+            : rule,
+    ]..removeWhere((rule) => rule.id == existing.id && remaining.isEmpty);
+    SplitRulePlacement.insertInPlace(
+      updated,
+      SplitRule(
+        id: 'user:ip:${DateTime.now().microsecondsSinceEpoch}',
+        type: RuleType.ipCidr,
+        pattern: normalized,
+        action: action,
+      ),
+    );
+    return RuleEdit.changed(updated);
+  }
   final error = SplitRuleValidator.validate(
     type: RuleType.ipCidr,
     pattern: normalized,

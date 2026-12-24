@@ -127,6 +127,41 @@ abstract final class IpMatcher {
     );
   }
 
+  /// Содержит ли подсеть [broader] подсеть [narrower] строго шире
+  /// (равные CIDR не считаются более широкими).
+  static bool cidrStrictlyContainsCidr(String broader, String narrower) {
+    final outer = _parseCidr(broader);
+    final inner = _parseCidr(narrower);
+    if (outer == null || inner == null) return false;
+    if (outer.address.type != inner.address.type) return false;
+    if (outer.prefix >= inner.prefix) return false;
+    return matchesCidrAddress(
+      inner.address,
+      '${outer.address.address}/${outer.prefix}',
+    );
+  }
+
+  /// Совпадают ли две CIDR-записи с точностью до канонической формы.
+  static bool cidrEquals(String a, String b) {
+    final left = _parseCidr(a);
+    final right = _parseCidr(b);
+    if (left == null || right == null) return false;
+    if (left.address.type != right.address.type) return false;
+    if (left.prefix != right.prefix) return false;
+    return matchesCidrAddress(
+      right.address,
+      '${left.address.address}/${left.prefix}',
+    );
+  }
+
+  /// Групповой (multicast) адрес: ядро всегда отклоняет такой трафик.
+  static bool isMulticast(InternetAddress address) {
+    if (address.type == InternetAddressType.IPv4) {
+      return matchesCidrAddress(address, '224.0.0.0/4');
+    }
+    return matchesCidrAddress(address, 'ff00::/8');
+  }
+
   /// Приватный или служебный адрес (LAN, loopback, link-local, ULA, CGNAT).
   static bool isPrivate(InternetAddress address) {
     if (address.type == InternetAddressType.IPv4) {
