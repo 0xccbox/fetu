@@ -354,6 +354,7 @@ class DpadSingleLineFieldScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final rtl = Directionality.maybeOf(context) == TextDirection.rtl;
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -371,19 +372,24 @@ class DpadSingleLineFieldScope extends StatelessWidget {
           focus.focusInDirection(TraversalDirection.down);
           return KeyEventResult.handled;
         }
+        final text = controller.text;
+        final sel = controller.selection;
+        final hasSelection = sel.isCollapsed && sel.baseOffset >= 0;
+        final atStart = text.isEmpty || (hasSelection && sel.baseOffset == 0);
+        final atEnd =
+            text.isEmpty || (hasSelection && sel.baseOffset >= text.length);
         if (key == LogicalKeyboardKey.arrowRight) {
-          final sel = controller.selection;
-          final atEnd =
-              sel.isCollapsed && sel.baseOffset >= controller.text.length;
-          if (atEnd || controller.text.isEmpty) {
+          // В RTL начало строки справа: вправо выходим с начала, а не с конца.
+          final leaving = rtl ? atStart : atEnd;
+          if (leaving) {
             focus.focusInDirection(TraversalDirection.right);
             return KeyEventResult.handled;
           }
         }
         if (key == LogicalKeyboardKey.arrowLeft) {
-          final sel = controller.selection;
-          final atStart = sel.isCollapsed && sel.baseOffset <= 0;
-          if (atStart || controller.text.isEmpty) {
+          // В RTL конец строки слева: влево выходим с конца.
+          final leaving = rtl ? atEnd : atStart;
+          if (leaving) {
             focus.focusInDirection(TraversalDirection.left);
             return KeyEventResult.handled;
           }

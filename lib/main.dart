@@ -79,7 +79,17 @@ Future<void> bootstrapFetuApp({
         ),
         onResetAndRetry: () async {
           await _safeResetDependencies();
-          await (resetStorage ?? HiveStorage.resetLocalStorage)();
+          try {
+            await (resetStorage ?? HiveStorage.resetLocalStorage)();
+          } on Object {
+            // Не смогли очистить кэш — всё равно пробуем запуститься заново,
+            // чтобы пользователь получил свежий экран ошибки или рабочий старт.
+            CoreEventLog.instance.record(
+              'startup',
+              CoreLogLevel.error,
+              'reset_storage_failed',
+            );
+          }
           await bootstrapFetuApp(
             setup: setup,
             resetStorage: resetStorage,
@@ -90,7 +100,15 @@ Future<void> bootstrapFetuApp({
         },
         onResetSecureStorageAndRetry: () async {
           await _safeResetDependencies();
-          await (resetSecureStorage ?? resetProtectedStorageOnStartup)();
+          try {
+            await (resetSecureStorage ?? resetProtectedStorageOnStartup)();
+          } on Object {
+            CoreEventLog.instance.record(
+              'startup',
+              CoreLogLevel.error,
+              'reset_secure_storage_failed',
+            );
+          }
           await bootstrapFetuApp(
             setup: setup,
             resetStorage: resetStorage,

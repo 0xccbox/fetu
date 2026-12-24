@@ -1130,5 +1130,8 @@
   "aboutTechnicalSubtitle": "Ядро және қолдау көрсетілетін протоколдар",
   "insecureTlsBannerTitle": "TLS сертификатын тексеру әлсіретілген",
   "insecureTlsBannerSubtitle": "Таңдалған сервер үшін сертификат тексеруі өшірілген. Трафик ұсталуы мүмкін.",
-  "serverInsecureTlsTooltip": "TLS сертификатын тексеру өшірілген"
+  "serverInsecureTlsTooltip": "TLS сертификатын тексеру өшірілген",
+  "sensitiveContentUnavailable": "Экран қорғауы қолжетімсіз. Құпиялылықты сақтау үшін мазмұн жасырылды.",
+  "sensitiveContentRetry": "Қайталау",
+  "sensitiveContentCopyFailed": "Қауіпсіз көшіру мүмкін болмады — мазмұн буферге қосылмады."
 }

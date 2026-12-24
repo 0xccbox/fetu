@@ -92,6 +92,8 @@ Future<T?> showAnchoredPopover<T>(
       subtitle: subtitle,
       builder: builder,
       estimatedHeight: scaledEstimate,
+      transitionDuration: AppMotion.resolve(anchor, AppMotion.medium),
+      reverseTransitionDuration: AppMotion.resolve(anchor, AppMotion.fast),
     ),
   );
 }

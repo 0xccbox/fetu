@@ -221,6 +221,50 @@ void main() {
     expect(refreshed, 2);
   });
 
+  testWidgets('завершение обновления после удаления экрана не оставляет таймер',
+      (tester) async {
+    final gate = Completer<void>();
+    var started = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        scrollBehavior: const AppScrollBehavior(),
+        home: Scaffold(
+          body: AppRefreshIndicator(
+            onRefresh: () async {
+              started = true;
+              await gate.future;
+            },
+            child: ListView.builder(
+              itemCount: 20,
+              itemBuilder: (_, index) => SizedBox(
+                height: 48,
+                child: Text('Строка $index'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final threshold =
+        tester.getSize(find.byType(RefreshIndicator)).height * 0.25 / 1.5;
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(ListView)),
+    );
+    await gesture.moveBy(Offset(0, threshold + 40));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(started, isTrue);
+
+    // Экран закрывается, пока обновление ещё в полёте.
+    await tester.pumpWidget(const SizedBox.shrink());
+    gate.complete();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('пока обновление выполняется, повторная протяжка не вибрирует',
       (tester) async {
     final haptics = <Object?>[];

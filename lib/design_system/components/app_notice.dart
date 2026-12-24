@@ -102,6 +102,7 @@ class _AppNoticeHostState extends State<AppNoticeHost> {
   Widget build(BuildContext context) {
     final notice = _notice;
     final duration = AppMotion.resolve(context, AppMotion.standard);
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -109,7 +110,7 @@ class _AppNoticeHostState extends State<AppNoticeHost> {
         Positioned(
           left: 0,
           right: 0,
-          bottom: 0,
+          bottom: keyboardInset,
           child: SafeArea(
             top: false,
             minimum: const EdgeInsets.fromLTRB(16, 0, 16, 14),

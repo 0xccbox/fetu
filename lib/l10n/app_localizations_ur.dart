@@ -3877,4 +3877,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get serverInsecureTlsTooltip => 'TLS سرٹیفکیٹ کی تصدیق بند ہے';
+
+  @override
+  String get sensitiveContentUnavailable =>
+      'اسکرین تحفظ دستیاب نہیں۔ رازداری برقرار رکھنے کے لیے مواد چھپا دیا گیا ہے۔';
+
+  @override
+  String get sensitiveContentRetry => 'دوبارہ کوشش کریں';
+
+  @override
+  String get sensitiveContentCopyFailed =>
+      'محفوظ طریقے سے کاپی نہیں ہو سکا — مواد کلپ بورڈ میں شامل نہیں ہوا۔';
 }

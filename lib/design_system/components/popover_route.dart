@@ -12,7 +12,11 @@ class _PopoverRoute<T> extends PopupRoute<T> {
     required this.subtitle,
     required this.builder,
     required this.estimatedHeight,
-  }) : openUp = _shouldOpenUp(anchorRect, screen, padding, estimatedHeight);
+    required Duration transitionDuration,
+    required Duration reverseTransitionDuration,
+  })  : _transitionDuration = transitionDuration,
+        _reverseTransitionDuration = reverseTransitionDuration,
+        openUp = _shouldOpenUp(anchorRect, screen, padding, estimatedHeight);
 
   final Rect anchorRect;
   final Size screen;
@@ -22,6 +26,8 @@ class _PopoverRoute<T> extends PopupRoute<T> {
   final String? subtitle;
   final WidgetBuilder builder;
   final double estimatedHeight;
+  final Duration _transitionDuration;
+  final Duration _reverseTransitionDuration;
 
   /// Открывать ли окошко вверх (внизу экрана не хватает места).
   final bool openUp;
@@ -51,10 +57,10 @@ class _PopoverRoute<T> extends PopupRoute<T> {
   String? get barrierLabel => barrierLabelText;
 
   @override
-  Duration get transitionDuration => AppMotion.medium;
+  Duration get transitionDuration => _transitionDuration;
 
   @override
-  Duration get reverseTransitionDuration => AppMotion.fast;
+  Duration get reverseTransitionDuration => _reverseTransitionDuration;
 
   @override
   void dispose() {

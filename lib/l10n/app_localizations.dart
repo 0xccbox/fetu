@@ -6864,6 +6864,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Проверка TLS-сертификата отключена'**
   String get serverInsecureTlsTooltip;
+
+  /// No description provided for @sensitiveContentUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита экрана недоступна. Содержимое скрыто, чтобы сохранить приватность.'**
+  String get sensitiveContentUnavailable;
+
+  /// No description provided for @sensitiveContentRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get sensitiveContentRetry;
+
+  /// No description provided for @sensitiveContentCopyFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось безопасно скопировать — содержимое не попало в буфер.'**
+  String get sensitiveContentCopyFailed;
 }
 
 class _AppLocalizationsDelegate
