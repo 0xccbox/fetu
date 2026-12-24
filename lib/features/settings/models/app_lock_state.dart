@@ -83,10 +83,13 @@ class AppLockSettings {
     try {
       final map = jsonDecode(raw);
       if (map is! Map<String, dynamic>) return null;
+      final enabledRaw = map['enabled'];
+      if (enabledRaw != null && enabledRaw is! bool) return null;
+      final delayRaw = map['return_delay'];
       return AppLockSettings(
-        enabled: map['enabled'] == true,
+        enabled: enabledRaw == true,
         returnDelay: AppLockReturnDelay.fromName(
-          map['return_delay'] as String?,
+          delayRaw is String ? delayRaw : null,
         ),
         hideInRecents: map['hide_in_recents'] == true,
       );

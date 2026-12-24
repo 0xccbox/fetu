@@ -64,8 +64,9 @@ class DiagnosticsReportSection extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
-                  onPressed:
-                      report == null ? null : () => Share.share(reportText),
+                  onPressed: report == null
+                      ? null
+                      : () => _shareReport(context, l10n, reportText),
                   child: DiagnosticsButtonLabel(
                     icon: Icons.share_rounded,
                     label: l10n.reportShare,
@@ -114,6 +115,25 @@ class DiagnosticsReportSection extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _shareReport(
+    BuildContext context,
+    AppLocalizations l10n,
+    String text,
+  ) async {
+    try {
+      await Share.share(text);
+    } on Object {
+      if (!context.mounted) return;
+      // На Android TV/десктопе без почтового клиента системный share может
+      // бросить исключение: не теряем отчёт, а копируем его в буфер.
+      try {
+        await _copyReport(context, l10n, text);
+      } on Object {
+        // Буфер тоже недоступен — молча не роняем экран диагностики.
+      }
+    }
   }
 
   Future<void> _copyReport(

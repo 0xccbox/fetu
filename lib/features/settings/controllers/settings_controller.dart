@@ -152,11 +152,13 @@ class SettingsController extends ChangeNotifier {
   /// Выбирает и сохраняет язык интерфейса.
   Future<void> setLanguage(AppLanguageMode language) async {
     _errorMessage = null;
+    final previous = _language;
     _language = language;
     notifyListeners();
     try {
       await _service.saveLanguage(language);
     } catch (e) {
+      _language = previous;
       _errorMessage = 'Не удалось сохранить язык: $e';
       notifyListeners();
     }
@@ -167,11 +169,13 @@ class SettingsController extends ChangeNotifier {
     SubscriptionAutoUpdateInterval interval,
   ) async {
     _errorMessage = null;
+    final previous = _subscriptionAutoUpdate;
     _subscriptionAutoUpdate = interval;
     notifyListeners();
     try {
       await _service.saveSubscriptionAutoUpdate(interval);
     } catch (e) {
+      _subscriptionAutoUpdate = previous;
       _errorMessage = 'Не удалось сохранить автообновление: $e';
       notifyListeners();
     }
@@ -221,11 +225,13 @@ class SettingsController extends ChangeNotifier {
   /// Включает или выключает автоподключение при запуске приложения.
   Future<void> setAutoConnectOnLaunch(bool enabled) async {
     _errorMessage = null;
+    final previous = _autoConnectOnLaunch;
     _autoConnectOnLaunch = enabled;
     notifyListeners();
     try {
       await _service.saveAutoConnectOnLaunch(enabled);
     } catch (e) {
+      _autoConnectOnLaunch = previous;
       _errorMessage = 'Не удалось сохранить автоподключение: $e';
       notifyListeners();
     }
@@ -249,24 +255,35 @@ class SettingsController extends ChangeNotifier {
   /// Включает или выключает автоподключение при входе в недоверенный Wi-Fi.
   Future<void> setAutoConnectUntrustedWifi(bool enabled) async {
     _errorMessage = null;
+    final previous = _autoConnectUntrustedWifi;
     _autoConnectUntrustedWifi = enabled;
-    _onAutoConnectUntrustedWifiChanged?.call(enabled);
     notifyListeners();
     try {
       await _service.saveAutoConnectUntrustedWifi(enabled);
     } catch (e) {
+      _autoConnectUntrustedWifi = previous;
       _errorMessage = 'Не удалось сохранить Wi-Fi автоподключение: $e';
       notifyListeners();
+      return;
     }
+    _onAutoConnectUntrustedWifiChanged?.call(enabled);
   }
 
   /// Включает или выключает IPv6 через VPN с Zero-Drop перезагрузкой туннеля.
   Future<void> setIpv6Enabled(bool enabled) async {
     _errorMessage = null;
+    final previous = _ipv6Enabled;
     _ipv6Enabled = enabled;
     notifyListeners();
     try {
       await _service.saveIpv6Enabled(enabled);
+    } catch (e) {
+      _ipv6Enabled = previous;
+      _errorMessage = 'Не удалось сохранить настройку IPv6: $e';
+      notifyListeners();
+      return;
+    }
+    try {
       await _onIpv6Applied?.call(enabled);
     } catch (e) {
       _errorMessage = 'Не удалось сохранить настройку IPv6: $e';
@@ -277,11 +294,13 @@ class SettingsController extends ChangeNotifier {
   /// Сохраняет настройки DNS и при необходимости мягко перезагружает туннель.
   Future<void> setDnsSettings(DnsSettings settings) async {
     _errorMessage = null;
+    final previous = _dnsSettings;
     _dnsSettings = settings;
     notifyListeners();
     try {
       await _service.saveDnsSettings(settings);
     } catch (e) {
+      if (_dnsSettings == settings) _dnsSettings = previous;
       _errorMessage = 'Не удалось сохранить DNS: $e';
       notifyListeners();
       return;

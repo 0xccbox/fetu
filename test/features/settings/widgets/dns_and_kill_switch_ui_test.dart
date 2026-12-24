@@ -129,6 +129,36 @@ void main() {
       },
     );
 
+    testWidgets(
+      'выбор плашки до появления DNS подписки фиксирует приоритет alwaysSelected',
+      (tester) async {
+        final settings = await createSettings();
+        expect(
+          settings.dnsSettings.preferenceMode,
+          DnsPreferenceMode.subscriptionFirst,
+        );
+
+        await tester.pumpWidget(
+          wrapWithRu(
+            settings: settings,
+            child: const DnsSettingsSheet(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Без рекламы').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('AdGuard DNS · По умолчанию'));
+        await tester.pumpAndSettle();
+
+        expect(settings.dnsSettings.presetId, 'adguard_default');
+        expect(
+          settings.dnsSettings.preferenceMode,
+          DnsPreferenceMode.alwaysSelected,
+        );
+      },
+    );
+
     testWidgets('валидирует NextDNS ID и пользовательский URL', (tester) async {
       final settings = await createSettings();
       await tester.pumpWidget(

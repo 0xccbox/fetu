@@ -20,6 +20,7 @@ void main() {
     bool hasCaptivePortal = false,
     String tunnelMode = 'real',
     ConnectionState connectionState = ConnectionState.connected,
+    List<String> startupWarnings = const <String>[],
   }) =>
       DiagnosticSnapshot(
         tunnelMode: tunnelMode,
@@ -43,6 +44,7 @@ void main() {
         providerName: providerName,
         subscriptionExpiresAt: DateTime.utc(2030, 1, 1),
         subscriptionNodeCount: subscriptionNodeCount,
+        startupWarnings: startupWarnings,
       );
 
   String formatted(AppLocalizationsRu l10n, DiagnosticSnapshot snapshot) =>
@@ -127,6 +129,35 @@ void main() {
         text,
         contains(ru.reportLineError(ru.connectionErrorConnectFailed)),
       );
+    });
+
+    test('coreLogLines и startupWarnings санитизируются на выходе', () {
+      final ru = AppLocalizationsRu();
+      final report = DiagnosticReportBuilder(
+        snapshotProvider: () => snapshot(
+          startupWarnings: const [
+            'settingsController',
+            'https://user:pass@private.example/sub?token=secret-token',
+          ],
+        ),
+      ).build();
+      final text = DiagnosticReportFormatter.format(
+        ru,
+        report,
+        coreLogLines: const [
+          '[native] error https://sub.example/link?token=abc123 203.0.113.9',
+          'password=supersecret',
+        ],
+      );
+
+      expect(text, contains('settingsController'));
+      expect(text, isNot(contains('private.example')));
+      expect(text, isNot(contains('secret-token')));
+      expect(text, isNot(contains('sub.example')));
+      expect(text, isNot(contains('abc123')));
+      expect(text, isNot(contains('203.0.113.9')));
+      expect(text, isNot(contains('supersecret')));
+      expect(text, contains('[native]'));
     });
 
     test('без подписки — строка «не добавлена»', () {

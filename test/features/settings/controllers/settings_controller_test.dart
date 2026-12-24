@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:fetu/core/storage/key_value_storage.dart';
+
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/settings/models/dns_settings.dart';
@@ -7,6 +9,18 @@ import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/test_storage.dart';
+
+class _WriteFailingStorage implements KeyValueStorage {
+  @override
+  Future<String?> read({required String key}) async => null;
+
+  @override
+  Future<void> write({required String key, required String value}) =>
+      Future<void>.error(StateError('storage unavailable'));
+
+  @override
+  Future<void> delete({required String key}) async {}
+}
 
 void main() {
   group('SettingsController', () {
@@ -144,6 +158,45 @@ void main() {
         reopened.dnsSettings.customAddress,
         'https://dns.example/dns-query',
       );
+    });
+
+    test('сбой сохранения возвращает переключатели к прежним значениям',
+        () async {
+      final wifiChanges = <bool>[];
+      final ipv6Applied = <bool>[];
+      final controller = SettingsController(
+        service: SettingsService(storage: _WriteFailingStorage()),
+        onIpv6Applied: (enabled) async => ipv6Applied.add(enabled),
+        onAutoConnectUntrustedWifiChanged: wifiChanges.add,
+      );
+      await controller.initialize();
+      wifiChanges.clear();
+      addTearDown(controller.dispose);
+
+      await controller.setLanguage(AppLanguageMode.en);
+      expect(controller.language, AppLanguageMode.system);
+      expect(controller.errorMessage, isNotNull);
+
+      await controller.setIpv6Enabled(true);
+      expect(controller.ipv6Enabled, isFalse);
+      expect(ipv6Applied, isEmpty);
+      expect(controller.errorMessage, contains('IPv6'));
+
+      await controller.setAutoConnectOnLaunch(true);
+      expect(controller.autoConnectOnLaunch, isFalse);
+
+      await controller.setAutoConnectUntrustedWifi(true);
+      expect(controller.autoConnectUntrustedWifi, isFalse);
+      expect(wifiChanges, isEmpty);
+
+      await controller.setDnsSettings(
+        const DnsSettings(
+          presetId: DnsSettings.customPresetId,
+          customAddress: 'https://dns.example/dns-query',
+        ),
+      );
+      expect(controller.dnsSettings, const DnsSettings());
+      expect(controller.errorMessage, contains('DNS'));
     });
 
     test('сотовый стелс включается по умолчанию и сохраняется', () async {

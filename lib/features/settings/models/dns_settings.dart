@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:meta/meta.dart';
 
+import '../services/dns_catalog.dart';
+
 /// Категория публичного DNS-сервера в каталоге приложения.
 enum DnsCategory {
   /// Быстрые и нейтральные DNS без фильтрации контента.
@@ -382,24 +384,51 @@ class DnsSettings {
           'fallback_preset_id': fallbackPresetId!.trim(),
       });
 
-  /// Разбирает настройки из JSON; при ошибке возвращает значения по умолчанию.
+  static String? _text(Object? value) {
+    if (value is! String) return null;
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  static String? _knownPresetId(String? id) =>
+      id != null && DnsCatalog.isKnownPresetId(id) ? id : null;
+
+  /// Разбирает настройки из JSON; повреждённое поле не сбрасывает остальные.
   static DnsSettings fromJsonString(String? raw) {
     if (raw == null || raw.trim().isEmpty) return const DnsSettings();
     try {
       final map = jsonDecode(raw);
       if (map is! Map<String, dynamic>) return const DnsSettings();
-      final modeRaw = map['preference_mode'] as String?;
-      final mode = modeRaw == 'always_selected'
+      final modeRaw = map['preference_mode'];
+      final mode = modeRaw is String && modeRaw == 'always_selected'
           ? DnsPreferenceMode.alwaysSelected
           : DnsPreferenceMode.subscriptionFirst;
+      final rawNextDns = _text(map['nextdns_profile_id']);
+      final nextDns =
+          rawNextDns != null && DnsCatalog.nextDnsEndpoint(rawNextDns) != null
+              ? rawNextDns
+              : null;
+      final rawCustom = _text(map['custom_address']);
+      final custom =
+          rawCustom != null && DnsEndpoint.tryParse(rawCustom) != null
+              ? rawCustom
+              : null;
+      var presetId = _knownPresetId(_text(map['preset_id'])) ?? defaultPresetId;
+      if ((presetId == customPresetId && custom == null) ||
+          (presetId == nextDnsPresetId && nextDns == null)) {
+        presetId = defaultPresetId;
+      }
+      final rawFallback = _knownPresetId(_text(map['fallback_preset_id']));
+      final fallback =
+          rawFallback == customPresetId || rawFallback == nextDnsPresetId
+              ? null
+              : rawFallback;
       return DnsSettings(
-        presetId: (map['preset_id'] as String?)?.trim().isNotEmpty == true
-            ? (map['preset_id'] as String).trim()
-            : defaultPresetId,
+        presetId: presetId,
         preferenceMode: mode,
-        customAddress: (map['custom_address'] as String?)?.trim(),
-        nextDnsProfileId: (map['nextdns_profile_id'] as String?)?.trim(),
-        fallbackPresetId: (map['fallback_preset_id'] as String?)?.trim(),
+        customAddress: custom,
+        nextDnsProfileId: nextDns,
+        fallbackPresetId: fallback,
       );
     } catch (_) {
       return const DnsSettings();

@@ -5,6 +5,7 @@
 library;
 
 import '../../../core/constants/protocol_constants.dart';
+import '../../../core/diagnostics/core_event_log.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../connection/models/connection_metrics.dart';
 import '../../connection/models/connection_state.dart';
@@ -33,12 +34,20 @@ abstract final class DiagnosticReportFormatter {
             snapshot.totalSplitRules,
           );
     final network = networkLabel(l10n, snapshot);
+    final platform = snapshot.platformLabel;
+    final warnings = [
+      for (final warning in snapshot.startupWarnings)
+        CoreLogSanitizer.sanitize(warning),
+    ].where((warning) => warning.isNotEmpty);
+    final sanitizedLogs = [
+      for (final line in coreLogLines) CoreLogSanitizer.sanitize(line),
+    ].where((line) => line.isNotEmpty);
 
     final lines = <String>[
       l10n.reportLineGenerated(_formatDateTime(report.generatedAt)),
       l10n.reportLineApp(report.appVersion),
-      if (snapshot.platformLabel != null)
-        l10n.reportLinePlatform(snapshot.platformLabel!),
+      if (platform != null)
+        l10n.reportLinePlatform(CoreLogSanitizer.sanitize(platform)),
       _tunnelLine(l10n, snapshot),
       if (snapshot.connectionError != null)
         l10n.reportLineError(
@@ -55,12 +64,12 @@ abstract final class DiagnosticReportFormatter {
       routingLine,
       _subscriptionLine(l10n, snapshot),
       l10n.reportLineCore(coreLabel(l10n, snapshot)),
-      if (snapshot.startupWarnings.isNotEmpty)
-        l10n.reportLineStartupWarnings(snapshot.startupWarnings.join(', ')),
-      if (coreLogLines.isNotEmpty) ...[
+      if (warnings.isNotEmpty)
+        l10n.reportLineStartupWarnings(warnings.join(', ')),
+      if (sanitizedLogs.isNotEmpty) ...[
         '',
         l10n.reportSectionCoreLogs,
-        ...coreLogLines,
+        ...sanitizedLogs,
       ],
     ];
 

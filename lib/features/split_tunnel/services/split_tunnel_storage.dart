@@ -109,11 +109,20 @@ class SplitTunnelStorage {
       final rawCustom = decoded['custom_rule_sets'];
       if (rawCustom is List) {
         for (final item in rawCustom) {
-          if (item is! Map) continue;
+          if (item is! Map ||
+              customSets.length >= SplitTunnelConstants.maxCustomRuleSets) {
+            continue;
+          }
           try {
             final parsed =
                 CustomRuleSet.fromJson(Map<String, dynamic>.from(item));
-            if (parsed != null) customSets.add(parsed);
+            if (parsed == null) continue;
+            if (customSets.any(
+              (c) => c.id == parsed.id || c.url == parsed.url,
+            )) {
+              continue;
+            }
+            customSets.add(parsed);
           } on Object {
             continue;
           }

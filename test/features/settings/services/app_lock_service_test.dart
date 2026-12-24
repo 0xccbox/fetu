@@ -105,6 +105,29 @@ void main() {
     await expectLater(service.loadSettings(), throwsFormatException);
   });
 
+  test('битое поле задержки не сбрасывает остальные настройки блокировки',
+      () async {
+    await settingsStorage.write(
+      key: AppLockConstants.settingsStorageKey,
+      value: '{"enabled":true,"return_delay":123,"hide_in_recents":true}',
+    );
+
+    final settings = await service.loadSettings();
+
+    expect(settings.enabled, isTrue);
+    expect(settings.returnDelay, AppLockReturnDelay.oneMinute);
+    expect(settings.hideInRecents, isTrue);
+  });
+
+  test('небулево enabled считается повреждением и не снимает защиту', () async {
+    await settingsStorage.write(
+      key: AppLockConstants.settingsStorageKey,
+      value: '{"enabled":"false"}',
+    );
+
+    await expectLater(service.loadSettings(), throwsFormatException);
+  });
+
   test('PIN не попадает в debug-логи', () async {
     final logs = <String>[];
     final previous = debugPrint;
