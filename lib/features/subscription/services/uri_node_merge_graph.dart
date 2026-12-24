@@ -221,98 +221,6 @@ class UriNodeMergeGraph {
     }
   }
 
-  /// Проход 3 (Variant 2): консервативно объединяет каналы на разных хостах.
-  ///
-  /// Требует: одинаковый очищенный ключ (с сохранением `#1`/`#2`), совместимую
-  /// точную страну (`ca == cb`), отсутствие пересечений `channelKey` во всей
-  /// группе и хотя бы один явный маркер канала/транспорта в исходном имени.
-  void mergeCrossHostVariants() {
-    final buckets = <String, List<int>>{};
-    for (final r in _sortedRoots()) {
-      final key = _uniformNameKeyOf(r);
-      if (key == null) continue;
-      final country = compCountry[r] ?? '';
-      buckets.putIfAbsent('$key|$country', () => <int>[]).add(r);
-    }
-    for (final bucketKey in (buckets.keys.toList()..sort())) {
-      final bucket = buckets[bucketKey]!;
-      if (bucket.length < 2) continue;
-      if (!_allDisjointChannels(bucket) || !_bucketHadChannelMarker(bucket)) {
-        continue;
-      }
-      for (var i = 1; i < bucket.length; i++) {
-        _union(bucket[0], bucket[i], requireDisjointChannels: true);
-      }
-    }
-  }
-
-  /// Проход 4: объединяет пронумерованные/маркированные каналы одного
-  /// `country|stemKey` на разных хостах (например, CDN `VLESS · WS` и
-  /// прямой `Hysteria 2`), если во всей группе нет ни одного пересечения
-  /// по `channelKey`.
-  ///
-  /// Если хотя бы два узла в стране/корне используют одинаковый канал
-  /// (пул серверов вроде `Германия #1..#4`), вся группа остаётся раздельной.
-  void mergeCrossHostByStem() {
-    final buckets = <String, List<int>>{};
-    for (final r in _sortedRoots()) {
-      final country = compCountry[r];
-      final stem = _uniformStemKeyOf(r);
-      if (country == null || stem == null || stem.isEmpty) continue;
-      buckets.putIfAbsent('$country|$stem', () => <int>[]).add(r);
-    }
-    for (final bucketKey in (buckets.keys.toList()..sort())) {
-      final bucket = buckets[bucketKey]!;
-      if (bucket.length < 2) continue;
-      if (!_allDisjointChannels(bucket) || !_bucketHasStemSignal(bucket)) {
-        continue;
-      }
-      for (var i = 1; i < bucket.length; i++) {
-        _union(bucket[0], bucket[i], requireDisjointChannels: true);
-      }
-    }
-  }
-
-  bool _allDisjointChannels(List<int> bucket) {
-    final seenChannels = <String>{};
-    for (final r in bucket) {
-      final root = find(r);
-      for (final ch in compChannels[root]) {
-        if (!seenChannels.add(ch)) return false;
-      }
-    }
-    return true;
-  }
-
-  bool _bucketHadChannelMarker(List<int> bucket) {
-    for (final r in bucket) {
-      if (_componentHadChannelMarker(find(r))) return true;
-    }
-    return false;
-  }
-
-  bool _bucketHasStemSignal(List<int> bucket) {
-    for (final r in bucket) {
-      for (final i in compMembers[find(r)]) {
-        if (names[i].hadChannelMarker || names[i].hasTrailingIndex) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  String? _uniformStemKeyOf(int root) {
-    String? stem;
-    for (final i in compMembers[find(root)]) {
-      final s = names[i].stemKey;
-      if (s.isEmpty) return null;
-      stem ??= s;
-      if (stem != s) return null;
-    }
-    return stem;
-  }
-
   void _unionBucketPairwise(
     List<int> bucket, {
     required bool requireDisjointChannels,
@@ -348,17 +256,6 @@ class UriNodeMergeGraph {
     return host;
   }
 
-  String? _uniformNameKeyOf(int root) {
-    String? key;
-    for (final i in compMembers[find(root)]) {
-      final k = names[i].key;
-      if (k.isEmpty) return null;
-      key ??= k;
-      if (key != k) return null;
-    }
-    return key;
-  }
-
   Set<String>? _memberKeysOf(int root) {
     final keys = <String>{};
     for (final i in compMembers[find(root)]) {
@@ -377,13 +274,6 @@ class UriNodeMergeGraph {
       stems.add(s);
     }
     return stems.isEmpty ? null : stems;
-  }
-
-  bool _componentHadChannelMarker(int root) {
-    for (final i in compMembers[find(root)]) {
-      if (names[i].hadChannelMarker) return true;
-    }
-    return false;
   }
 
   /// Собирает итоговые компоненты после завершения проходов.

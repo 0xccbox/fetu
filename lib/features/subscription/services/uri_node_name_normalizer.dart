@@ -48,10 +48,13 @@ abstract final class UriNodeNameNormalizer {
       r'(?:vless|vmess|reality|xhttp|splithttp|httpupgrade|websocket|ws|grpc|'
       r'h2|http2|http|tcp|udp|tls|xtls|vision|rprx|hy2|hysteria2|hysteria|'
       r'anytls|any|tuic|naiveproxy|naive|shadowsocks|shadowtls|ss|wireguard|'
-      r'amneziawg|awg|wg|mieru|trojan|direct|cdn)';
+      r'amneziawg|awg|wg|mieru|trojan|neve|direct|cdn)';
 
+  /// Тег протокола отделён пробелом/знаком (`Латвия • Naive`) либо приклеен
+  /// через точку к имени (`Latvia.naive`, `Латвия.hy2`) — так их называют панели.
+  /// Точка съедается вместе с тегом, иначе в имени остался бы хвост `Latvia.`.
   static final RegExp _channelTokenWithBoundary = RegExp(
-    r'(?<=^|[\s•·|/\\,;:\-–—+_(\[{])'
+    r'(?:(?<=^|[\s•·|/\\,;:\-–—+_(\[{])|(?<=\S)\.)'
     '$_channelToken'
     r'(?=$|[\s•·|/\\,;:\-–—+_)\]}])',
     caseSensitive: false,

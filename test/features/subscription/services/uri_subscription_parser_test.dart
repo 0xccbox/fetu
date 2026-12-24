@@ -1,9 +1,10 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/singbox_config_generator.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/features/subscription/services/uri_node_merger.dart';
+import 'package:fetu/features/subscription/services/uri_node_name_normalizer.dart';
 import 'package:fetu/features/subscription/services/uri_subscription_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -451,8 +452,7 @@ void main() {
       expect(nodes.map((node) => node.name), ['XHTTP', 'TCP']);
     });
 
-    test(
-        'склеивает одноимённые каналы на разных доменах при маркере и хранит хост канала',
+    test('не склеивает одноимённые каналы на разных адресах даже с маркером',
         () {
       final name = Uri.encodeComponent('🇨🇦 Узел А');
       final realityName = Uri.encodeComponent('🇨🇦 Узел А • REALITY');
@@ -460,19 +460,7 @@ void main() {
       final vless = 'vless://11111111-1111-1111-1111-111111111111'
           '@node-b.example:443?security=reality&pbk=test#$realityName';
       final nodes = UriSubscriptionParser.tryParse('$hy2\n$vless')!.nodes;
-      expect(nodes, hasLength(1));
-      final node = nodes.single;
-      expect(node.name, '🇨🇦 Узел А');
-      expect(node.ownsAddress('node-a.example'), isTrue);
-      expect(node.ownsAddress('node-b.example'), isTrue);
-      expect(
-        node.toServerNode(channelKey: 'hysteria2').address,
-        'node-a.example',
-      );
-      expect(
-        node.toServerNode(channelKey: 'vlessReality:tcp').address,
-        'node-b.example',
-      );
+      expect(nodes, hasLength(2));
     });
 
     test('не склеивает разные IP с одинаковым именем без маркера и номера', () {
@@ -485,8 +473,7 @@ void main() {
       expect(nodes, hasLength(2));
     });
 
-    test(
-        'склеивает #1/#2 одной страны (CDN WS + прямой Hy2) на разных адресах без маркеров',
+    test('не склеивает #1/#2 одной страны на разных адресах (разные серверы)',
         () {
       const uuid = '11111111-1111-1111-1111-111111111111';
       final l1 = Uri.encodeComponent('🇱🇹 Литва #1');
@@ -497,20 +484,7 @@ void main() {
       ].join('\n');
 
       for (final lines in [raw, raw.split('\n').reversed.join('\n')]) {
-        final nodes = UriSubscriptionParser.tryParse(lines)!.nodes;
-        expect(nodes, hasLength(1));
-        final node = nodes.single;
-        expect(node.name, '🇱🇹 Литва');
-        expect(node.country, 'LT');
-        expect(node.channels.map((c) => c.key), ['hysteria2', 'vless:ws']);
-        expect(
-          node.toServerNode(channelKey: 'hysteria2').address,
-          '198.51.100.10',
-        );
-        expect(
-          node.toServerNode(channelKey: 'vless:ws').address,
-          'cdn-lt.example',
-        );
+        expect(UriSubscriptionParser.tryParse(lines)!.nodes, hasLength(2));
       }
     });
 
@@ -544,8 +518,7 @@ void main() {
         ].join('\n'),
       )!
           .nodes;
-      expect(stemClean, hasLength(1));
-      expect(stemClean.single.name, '🇩🇪 Germany');
+      expect(stemClean, hasLength(2));
 
       final collision = UriSubscriptionParser.tryParse(
         [
@@ -604,17 +577,19 @@ void main() {
       ].join('\n');
 
       final nodes = UriSubscriptionParser.tryParse(raw)!.nodes;
-      expect(nodes, hasLength(7));
+      // Germany XHTTP и Germany — разные адреса (de-x / de-t), значит разные серверы.
+      expect(nodes, hasLength(8));
       expect(nodes.map((n) => n.name), [
         '🇳🇱 Netherlands Turbo ☄️ (Test)',
         '🇷🇴 Romania Fast',
+        '🇩🇪 Germany XHTTP',
         '🇩🇪 Germany',
         '🇳🇱 Netherlands Fast MSK',
         '🇱🇹 Lithuania via SE',
         '🇳🇱 Netherlands',
         '🇷🇺 Russia',
       ]);
-      expect(nodes.where((n) => n.channels.length == 2), hasLength(5));
+      expect(nodes.where((n) => n.channels.length == 2), hasLength(4));
     });
 
     test('склеивает разные протоколы на одном IP даже с #1/#2 и разными тегами',
@@ -933,6 +908,49 @@ void main() {
         sub.nodes.every((node) => node.protocols.length == 2),
         isTrue,
         reason: 'у каждого сервера сохранены оба канала',
+      );
+    });
+  });
+
+  group('UriSubscriptionParser — тег протокола через точку (Latvia.neve)', () {
+    const hy2 = 'hysteria2://pw@185.1.2.3:443/?sni=lv.example.com#Latvia';
+    const anytls =
+        'anytls://pw@185.1.2.3:8443/?sni=lv.example.com#Latvia.anytls';
+
+    test('Latvia + Latvia.neve на одном хосте — один сервер, два протокола',
+        () {
+      const naive = 'naive+https://u:p@185.1.2.3:2053#Latvia.neve';
+      final sub = UriSubscriptionParser.tryParse('$hy2\n$anytls\n$naive')!;
+      expect(sub.nodes, hasLength(1));
+      expect(sub.nodes.single.name, 'Latvia');
+      expect(
+        sub.nodes.single.protocols.map((p) => p.type).toSet(),
+        {'hysteria2', 'anytls', 'naive'},
+      );
+    });
+
+    test('Latvia.naive на другом адресе — отдельный сервер, не склеивается',
+        () {
+      const naive = 'naive+https://u:p@naive.lv.example.com:443#Latvia.naive';
+      final sub = UriSubscriptionParser.tryParse('$hy2\n$anytls\n$naive')!;
+      expect(sub.nodes, hasLength(2));
+    });
+
+    test('результат не зависит от порядка строк', () {
+      const naive = 'naive+https://u:p@185.1.2.3:2053#Latvia.neve';
+      final a = UriSubscriptionParser.tryParse('$naive\n$hy2\n$anytls')!;
+      expect(a.nodes, hasLength(1));
+      expect(a.nodes.single.name, 'Latvia');
+    });
+
+    test('имя без тега не страдает: Latvia.1 и версии с точкой остаются', () {
+      expect(
+        UriNodeNameNormalizer.analyze('Node v2.1').clean,
+        'Node v2.1',
+      );
+      expect(
+        UriNodeNameNormalizer.analyze('Latvia.neve').clean,
+        'Latvia',
       );
     });
   });

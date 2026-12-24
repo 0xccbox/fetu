@@ -1,8 +1,8 @@
-/// Дедупликация, нормализация имён и группировка серверов из URI-подписок.
+﻿/// Дедупликация, нормализация имён и группировка серверов из URI-подписок.
 ///
-/// Склеивает разные каналы одного физического сервера (на одном IP/хосте
-/// с одинаковым корнем имени, а также на разных хостах при совпадении имени,
-/// страны и явного маркера канала), сохраняя собственный `address` канала.
+/// Склеивает разные каналы одного физического сервера: только на одном и том же
+/// адресе (IP/хосте) и с совпадающим корнем имени. Одинаковые имена на разных
+/// адресах — это разные серверы, по названию их не объединяем.
 library;
 
 import '../models/node_domain_entry.dart';
@@ -100,9 +100,7 @@ class UriNodeMerger {
     final graph = UriNodeMergeGraph.fromNodes(parsed)
       ..mergeExactIds()
       ..mergeSameHostByName()
-      ..mergeSameHostByStem()
-      ..mergeCrossHostVariants()
-      ..mergeCrossHostByStem();
+      ..mergeSameHostByStem();
 
     final groups = graph.collectComponents();
     return List.unmodifiable([

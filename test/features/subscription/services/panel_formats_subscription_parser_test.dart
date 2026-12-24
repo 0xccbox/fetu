@@ -100,18 +100,21 @@ void main() {
     });
 
     final sub = await SubscriptionParser.parse(payload);
-    expect(sub.nodes, hasLength(2));
+    // Каналы на разных адресах (прямой и CDN) — разные серверы, по имени не клеим.
+    expect(sub.nodes, hasLength(3));
 
-    final nl = sub.nodes.firstWhere((n) => n.country == 'NL');
+    final nl = sub.nodes.firstWhere(
+      (n) => n.country == 'NL' && n.ownsAddress('nl.example.com'),
+    );
     expect(nl.name, '🇳🇱 Нидерланды');
     expect(
       nl.channels.map((c) => c.key).toList(),
-      ['hysteria2', 'anytls', 'vlessReality:xhttp', 'trojan'],
+      ['hysteria2', 'anytls', 'trojan'],
     );
-    expect(nl.ownsAddress('nl.example.com'), isTrue);
-    expect(nl.ownsAddress('nl-cdn.example.com'), isTrue);
 
-    final xhttpServer = nl.toServerNode(channelKey: 'vlessReality:xhttp');
+    final cdn =
+        sub.nodes.firstWhere((n) => n.ownsAddress('nl-cdn.example.com'));
+    final xhttpServer = cdn.toServerNode(channelKey: 'vlessReality:xhttp');
     expect(xhttpServer.address, 'nl-cdn.example.com');
     final generated = jsonDecode(
       SingBoxConfigGenerator.generate(xhttpServer),
@@ -121,7 +124,6 @@ void main() {
         .firstWhere((o) => o['tag'] == 'proxy');
     expect(proxy['server'], 'nl-cdn.example.com');
     expect((proxy['transport'] as Map<String, dynamic>)['type'], 'xhttp');
-
     final de = sub.nodes.firstWhere((n) => n.country == 'DE');
     expect(de.channels.single.protocol, ProtocolType.amneziaWg);
   });
@@ -201,19 +203,19 @@ void main() {
     ]);
 
     final sub = await SubscriptionParser.parse(xrayArray);
-    expect(sub.nodes, hasLength(2));
-    final node = sub.nodes.firstWhere((n) => n.country == 'DE');
-    expect(node.name, '🇩🇪 Германия');
+    // Разные адреса (прямой и CDN) — разные серверы.
+    expect(sub.nodes, hasLength(3));
+    final direct =
+        sub.nodes.firstWhere((n) => n.ownsAddress('de.panel.example'));
+    final cdn = sub.nodes.firstWhere((n) => n.ownsAddress('cdn.panel.example'));
+    expect(direct.channels.map((c) => c.key).toList(), ['vlessReality:tcp']);
+    expect(cdn.channels.map((c) => c.key).toList(), ['vless:xhttp']);
     expect(
-      node.channels.map((c) => c.key).toList(),
-      ['vlessReality:tcp', 'vless:xhttp'],
-    );
-    expect(
-      node.toServerNode(channelKey: 'vlessReality:tcp').address,
+      direct.toServerNode(channelKey: 'vlessReality:tcp').address,
       'de.panel.example',
     );
     expect(
-      node.toServerNode(channelKey: 'vless:xhttp').address,
+      cdn.toServerNode(channelKey: 'vless:xhttp').address,
       'cdn.panel.example',
     );
     final trojan = sub.nodes.firstWhere(
@@ -224,7 +226,6 @@ void main() {
       'x',
     );
   });
-
   test('Clash/Mihomo YAML: block и flow синтаксис, base64 и Trojan', () async {
     const clashYaml = '''
 port: 7890
@@ -329,7 +330,9 @@ proxies:
     expect(parsed.subscription.name, 'My Panel VPN');
 
     final roundTripped = SubscriptionNode.fromJson(
-      parsed.subscription.nodes.single.toJson(),
+      parsed.subscription.nodes
+          .firstWhere((n) => n.ownsAddress('cdn.example.com'))
+          .toJson(),
     );
     expect(
       roundTripped.toServerNode(channelKey: 'vless:xhttp').address,
