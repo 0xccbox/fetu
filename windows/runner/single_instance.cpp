@@ -49,6 +49,15 @@ struct EnumTarget {
 };
 
 BOOL CALLBACK FindTaggedWindowProc(HWND hwnd, LPARAM lparam) {
+  if (::GetPropW(hwnd, kWindowPropName) != nullptr) {
+    auto* target = reinterpret_cast<EnumTarget*>(lparam);
+    target->found = hwnd;
+    return FALSE;
+  }
+  return TRUE;
+}
+
+BOOL CALLBACK FindTrustedWindowProc(HWND hwnd, LPARAM lparam) {
   if (::GetPropW(hwnd, kWindowPropName) != nullptr && TrustedWindowPid(hwnd) != 0) {
     auto* target = reinterpret_cast<EnumTarget*>(lparam);
     target->found = hwnd;
@@ -57,9 +66,11 @@ BOOL CALLBACK FindTaggedWindowProc(HWND hwnd, LPARAM lparam) {
   return TRUE;
 }
 
-HWND FindPrimaryWindow() {
+HWND FindPrimaryWindow(bool requireSameExecutable) {
   EnumTarget target;
-  ::EnumWindows(FindTaggedWindowProc, reinterpret_cast<LPARAM>(&target));
+  ::EnumWindows(requireSameExecutable ? FindTrustedWindowProc
+                                      : FindTaggedWindowProc,
+                reinterpret_cast<LPARAM>(&target));
   return target.found;
 }
 
@@ -98,8 +109,12 @@ void SingleInstanceGuard::ActivateExistingWindow(
     return;
   }
   HWND hwnd = nullptr;
+  // Installed and freshly built Fetu share app data and one-instance mutex.
+  // Restoring the existing window is safe across builds; only forwarding a
+  // deep link requires the same executable path.
+  const bool forwardLink = !link.empty();
   for (int i = 0; i < kFindWindowAttempts; ++i) {
-    hwnd = FindPrimaryWindow();
+    hwnd = FindPrimaryWindow(forwardLink);
     if (hwnd != nullptr) {
       break;
     }
@@ -108,7 +123,12 @@ void SingleInstanceGuard::ActivateExistingWindow(
   if (hwnd == nullptr) {
     return;
   }
-  const DWORD pid = TrustedWindowPid(hwnd);
+  DWORD pid = 0;
+  if (forwardLink) {
+    pid = TrustedWindowPid(hwnd);
+  } else {
+    ::GetWindowThreadProcessId(hwnd, &pid);
+  }
   if (pid == 0) {
     return;
   }

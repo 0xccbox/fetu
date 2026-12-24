@@ -94,34 +94,167 @@ function Find-UsbPhoneSerial {
     return $null
 }
 
+function Show-FetuWindow {
+    param([int[]]$ProcessIds)
+    if (-not ('FetuWindowActivator' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
+public static class FetuWindowActivator
+{
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowTextLength(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindowAsync(IntPtr hWnd, int command);
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(uint processId);
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    private static IntPtr FindWindowForProcesses(HashSet<uint> processIds)
+    {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
+        {
+            uint processId;
+            GetWindowThreadProcessId(hWnd, out processId);
+            if (!processIds.Contains(processId) || GetWindowTextLength(hWnd) == 0)
+            {
+                return true;
+            }
+            if (found == IntPtr.Zero)
+            {
+                found = hWnd;
+            }
+            if (IsWindowVisible(hWnd) && !IsIconic(hWnd))
+            {
+                found = hWnd;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    public static bool Activate(int[] processIds)
+    {
+        HashSet<uint> ids = new HashSet<uint>();
+        foreach (int processId in processIds)
+        {
+            if (processId > 0)
+            {
+                ids.Add((uint)processId);
+            }
+        }
+        IntPtr hWnd = FindWindowForProcesses(ids);
+        if (hWnd == IntPtr.Zero)
+        {
+            return false;
+        }
+        uint ownerProcessId;
+        GetWindowThreadProcessId(hWnd, out ownerProcessId);
+        if (IsIconic(hWnd))
+        {
+            ShowWindowAsync(hWnd, 9);
+        }
+        else
+        {
+            ShowWindowAsync(hWnd, 5);
+        }
+        AllowSetForegroundWindow(ownerProcessId);
+        BringWindowToTop(hWnd);
+        if (SetForegroundWindow(hWnd))
+        {
+            return true;
+        }
+        IntPtr foreground = GetForegroundWindow();
+        uint foregroundProcessId;
+        uint foregroundThread = GetWindowThreadProcessId(foreground, out foregroundProcessId);
+        uint currentThread = GetCurrentThreadId();
+        if (foregroundThread != 0 && foregroundThread != currentThread &&
+            AttachThreadInput(foregroundThread, currentThread, true))
+        {
+            BringWindowToTop(hWnd);
+            bool activated = SetForegroundWindow(hWnd);
+            AttachThreadInput(foregroundThread, currentThread, false);
+            return activated;
+        }
+        return false;
+    }
+}
+'@
+    }
+    return [FetuWindowActivator]::Activate($ProcessIds)
+}
+
+function Show-RunningFetu {
+    $running = @(Get-Process -Name fetu -ErrorAction SilentlyContinue)
+    if ($running.Count -eq 0) { return $false }
+
+    Write-Host ''
+    Write-Host '  ℹ️  Fetu уже запущен — открываю существующее окно.' -ForegroundColor DarkCyan
+    $paths = @($running | Where-Object { $_.Path } | Select-Object -ExpandProperty Path -Unique)
+    if ($paths.Count -gt 0) {
+        Write-Host ("     " + ($paths -join '; ')) -ForegroundColor DarkGray
+    }
+    $ids = [int[]]@($running | ForEach-Object { $_.Id })
+    if (Show-FetuWindow -ProcessIds $ids) {
+        Write-Host '  ✅ Окно Fetu открыто.' -ForegroundColor DarkGreen
+    } else {
+        Write-Host '  ⚠️  Окно не удалось показать автоматически — откройте Fetu из трея.' -ForegroundColor DarkYellow
+    }
+    Write-Host '  Чтобы запустить сборку из этой папки, завершите Fetu через трей → «Выход» и повторите.' -ForegroundColor DarkGray
+    return $true
+}
+
 function Show-Menu {
     if (-not [Console]::IsOutputRedirected) { Clear-Host }
     Write-Host ''
-    Write-Host '  ========================================================' -ForegroundColor Cyan
-    Write-Host '    🚀  FETU — БЫСТРЫЙ ЗАПУСК И СБОРКА' -ForegroundColor Cyan
-    Write-Host '  ========================================================' -ForegroundColor Cyan
+    Write-Host '  ========================================================' -ForegroundColor DarkCyan
+    Write-Host '    🚀  FETU — БЫСТРЫЙ ЗАПУСК И СБОРКА' -ForegroundColor DarkCyan
+    Write-Host '  ========================================================' -ForegroundColor DarkCyan
     Write-Host ''
-    Write-Host '    📱 Android' -ForegroundColor Green
-    Write-Host '      [1] 🚀 Запустить на эмуляторе' -ForegroundColor White
-    Write-Host '      [2] ❄️  Холодный старт эмулятора (с нуля)' -ForegroundColor White
-    Write-Host '      [3] 🔌 Установить и запустить на телефоне (USB)' -ForegroundColor White
+    Write-Host '    📱 Android' -ForegroundColor DarkGreen
+    Write-Host '      [1] 🚀 Запустить на эмуляторе'
+    Write-Host '      [2] ❄️  Холодный старт эмулятора (с нуля)'
+    Write-Host '      [3] 🔌 Установить и запустить на телефоне (USB)'
     Write-Host ''
-    Write-Host '    💻 Windows' -ForegroundColor Magenta
-    Write-Host '      [4] 🖥️  Запустить на Windows (Desktop)' -ForegroundColor White
-    Write-Host '      [5] ✨ Очистить и запустить на Windows' -ForegroundColor White
-    Write-Host '      [6] 📦 Собрать установщик (.exe) и установить / обновить' -ForegroundColor White
+    Write-Host '    💻 Windows' -ForegroundColor DarkMagenta
+    Write-Host '      [4] 🖥️  Запустить на Windows (Desktop)'
+    Write-Host '      [5] ✨ Очистить и запустить на Windows'
+    Write-Host '      [6] 📦 Собрать установщик (.exe) и установить / обновить'
     Write-Host ''
-    Write-Host '    🛠️  Обслуживание' -ForegroundColor Yellow
-    Write-Host '      [7] 🧹 Очистить кэш (flutter clean + pub get)' -ForegroundColor White
-    Write-Host '      [8] 🔍 Показать устройства и статус эмулятора' -ForegroundColor White
+    Write-Host '    🛠️  Обслуживание' -ForegroundColor DarkYellow
+    Write-Host '      [7] 🧹 Очистить кэш (flutter clean + pub get)'
+    Write-Host '      [8] 🔍 Показать устройства и статус эмулятора'
     Write-Host '      [0] 👋 Выход' -ForegroundColor DarkGray
     Write-Host ''
-    Write-Host '  ========================================================' -ForegroundColor Cyan
+    Write-Host '  ========================================================' -ForegroundColor DarkCyan
     Write-Host ''
     if ([Console]::IsInputRedirected) {
-        Write-Host '  👉 Нажмите цифру (0-8): ' -ForegroundColor Cyan -NoNewline
+        Write-Host '  👉 Нажмите цифру (0-8): ' -ForegroundColor DarkCyan -NoNewline
     } else {
-        Write-Host '  👉 Нажмите клавишу (0-8): ' -ForegroundColor Cyan -NoNewline
+        Write-Host '  👉 Нажмите клавишу (0-8): ' -ForegroundColor DarkCyan -NoNewline
     }
 }
 
@@ -129,9 +262,9 @@ function Invoke-EmulatorLaunch([switch]$ColdBoot) {
     if (-not [Console]::IsOutputRedirected) { Clear-Host }
     Write-Host ''
     if ($ColdBoot) {
-        Write-Host '  ❄️  Холодный старт Fetu на Android-эмуляторе...' -ForegroundColor Cyan
+        Write-Host '  ❄️  Холодный старт Fetu на Android-эмуляторе...' -ForegroundColor DarkCyan
     } else {
-        Write-Host '  🚀 Запуск Fetu на Android-эмуляторе...' -ForegroundColor Cyan
+        Write-Host '  🚀 Запуск Fetu на Android-эмуляторе...' -ForegroundColor DarkCyan
     }
     Write-Host ''
 
@@ -152,7 +285,7 @@ function Invoke-EmulatorLaunch([switch]$ColdBoot) {
 function Invoke-PhoneLaunch {
     if (-not [Console]::IsOutputRedirected) { Clear-Host }
     Write-Host ''
-    Write-Host '  🔌 Поиск подключённого телефона (USB)...' -ForegroundColor Cyan
+    Write-Host '  🔌 Поиск подключённого телефона (USB)...' -ForegroundColor DarkCyan
     Write-Host ''
 
     if (-not (Test-FetuAndroidCores)) {
@@ -162,7 +295,7 @@ function Invoke-PhoneLaunch {
 
     $phone = Find-UsbPhoneSerial
     if (-not $phone) {
-        Write-Host '  ⚠️  Телефон не найден. Проверьте:' -ForegroundColor Yellow
+        Write-Host '  ⚠️  Телефон не найден. Проверьте:' -ForegroundColor DarkYellow
         Write-Host '      1. USB-кабель подключён.'
         Write-Host '      2. Включена «Отладка по USB» в настройках разработчика.'
         Write-Host '      3. На экране телефона подтверждена отладка.'
@@ -172,8 +305,8 @@ function Invoke-PhoneLaunch {
         return
     }
 
-    Write-Host "  ✅ Найден телефон: $phone" -ForegroundColor Green
-    Write-Host '  📦 Собираю и запускаю приложение...' -ForegroundColor Cyan
+    Write-Host "  ✅ Найден телефон: $phone" -ForegroundColor DarkGreen
+    Write-Host '  📦 Собираю и запускаю приложение...' -ForegroundColor DarkCyan
     Write-Host ''
     & flutter run -d $phone -t lib/main.dart
     if ($LASTEXITCODE -ne 0) {
@@ -182,21 +315,33 @@ function Invoke-PhoneLaunch {
 }
 
 function Invoke-WindowsLaunch([switch]$Clean) {
+    if (Show-RunningFetu) { return }
     if (-not [Console]::IsOutputRedirected) { Clear-Host }
     Write-Host ''
     if ($Clean) {
-        Write-Host '  ✨ Очистка и запуск Fetu на Windows...' -ForegroundColor Cyan
+        Write-Host '  ✨ Очистка и запуск Fetu на Windows...' -ForegroundColor DarkCyan
         Write-Host ''
         & flutter clean
         if ($LASTEXITCODE -ne 0) { Wait-KeyOnError 'Ошибка flutter clean.'; return }
         & flutter pub get
         if ($LASTEXITCODE -ne 0) { Wait-KeyOnError 'Ошибка flutter pub get.'; return }
     } else {
-        Write-Host '  🖥️  Запуск Fetu на Windows...' -ForegroundColor Cyan
+        Write-Host '  🖥️  Запуск Fetu на Windows...' -ForegroundColor DarkCyan
     }
     Write-Host ''
     & flutter run -d windows
-    if ($LASTEXITCODE -ne 0) {
+    $runCode = $LASTEXITCODE
+    if ($runCode -ne 0) {
+        $runningFetu = @(Get-Process -Name fetu -ErrorAction SilentlyContinue)
+        if ($runningFetu.Count -gt 0) {
+            Write-Host ''
+            Write-Host '  ⚠️  Отладчик не подключился, но Fetu уже запущен.' -ForegroundColor DarkYellow
+            $ids = [int[]]@($runningFetu | ForEach-Object { $_.Id })
+            if (Show-FetuWindow -ProcessIds $ids) {
+                Write-Host '  ✅ Окно Fetu открыто.' -ForegroundColor DarkGreen
+            }
+            return
+        }
         Wait-KeyOnError 'Не удалось запустить Fetu на Windows.'
     }
 }
@@ -221,21 +366,21 @@ function Invoke-WindowsInstallerBuild {
 function Invoke-CleanPubGet {
     if (-not [Console]::IsOutputRedirected) { Clear-Host }
     Write-Host ''
-    Write-Host '  🧹 Очистка кэша (flutter clean + pub get)...' -ForegroundColor Cyan
+    Write-Host '  🧹 Очистка кэша (flutter clean + pub get)...' -ForegroundColor DarkCyan
     Write-Host ''
     & flutter clean
     if ($LASTEXITCODE -ne 0) { Wait-KeyOnError 'Ошибка flutter clean.'; return }
     & flutter pub get
     if ($LASTEXITCODE -ne 0) { Wait-KeyOnError 'Ошибка flutter pub get.'; return }
     Write-Host ''
-    Write-Host '  ✅ Кэш очищен, зависимости обновлены!' -ForegroundColor Green
+    Write-Host '  ✅ Кэш очищен, зависимости обновлены!' -ForegroundColor DarkGreen
     Start-Sleep -Seconds 2
 }
 
 function Show-DeviceDiagnostics {
     if (-not [Console]::IsOutputRedirected) { Clear-Host }
     Write-Host ''
-    Write-Host '  🔍 Подключённые устройства и эмуляторы' -ForegroundColor Cyan
+    Write-Host '  🔍 Подключённые устройства и эмуляторы' -ForegroundColor DarkCyan
     Write-Host ''
     Write-Host '  --- flutter devices ---' -ForegroundColor DarkGray
     & flutter devices
@@ -267,7 +412,7 @@ while ($true) {
         '0' { exit 0 }
         default {
             Write-Host ''
-            Write-Host '  ⚠️  Введите цифру от 0 до 8.' -ForegroundColor Yellow
+            Write-Host '  ⚠️  Введите цифру от 0 до 8.' -ForegroundColor DarkYellow
             Start-Sleep -Milliseconds 900
         }
     }
