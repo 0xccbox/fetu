@@ -199,6 +199,44 @@ void main() {
       expect(controller.errorMessage, contains('DNS'));
     });
 
+    test('перекрывающиеся неудачные сохранения не восстанавливают лишнее',
+        () async {
+      final controller = SettingsController(
+        service: SettingsService(storage: _WriteFailingStorage()),
+      );
+      await controller.initialize();
+      addTearDown(controller.dispose);
+
+      await Future.wait([
+        controller.setLanguage(AppLanguageMode.en),
+        controller.setLanguage(AppLanguageMode.ru),
+      ]);
+      expect(controller.language, AppLanguageMode.system);
+
+      await Future.wait([
+        controller.setIpv6Enabled(true),
+        controller.setIpv6Enabled(false),
+      ]);
+      expect(controller.ipv6Enabled, isFalse);
+
+      await Future.wait([
+        controller.setCellularStealthOnly(false),
+        controller.setCellularStealthOnly(true),
+      ]);
+      expect(controller.cellularStealthOnly, isTrue);
+
+      await Future.wait([
+        controller.setDnsSettings(
+          const DnsSettings(
+            presetId: DnsSettings.customPresetId,
+            customAddress: 'https://dns.example/dns-query',
+          ),
+        ),
+        controller.setDnsSettings(const DnsSettings()),
+      ]);
+      expect(controller.dnsSettings, const DnsSettings());
+    });
+
     test('сотовый стелс включается по умолчанию и сохраняется', () async {
       final storage = TestStorage();
       final controller = SettingsController(
