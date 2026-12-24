@@ -6876,6 +6876,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Повторить'**
   String get sensitiveContentRetry;
+
+  /// No description provided for @sensitiveContentCopyFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось безопасно скопировать — содержимое не попало в буфер.'**
+  String get sensitiveContentCopyFailed;
 }
 
 class _AppLocalizationsDelegate

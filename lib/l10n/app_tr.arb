@@ -1132,5 +1132,6 @@
   "insecureTlsBannerSubtitle": "Seçili sunucu için sertifika doğrulaması kapalı. Trafik ele geçirilebilir.",
   "serverInsecureTlsTooltip": "TLS sertifika doğrulaması kapalı",
   "sensitiveContentUnavailable": "Ekran koruması kullanılamıyor. Gizliliği korumak için içerik gizlendi.",
-  "sensitiveContentRetry": "Tekrar dene"
+  "sensitiveContentRetry": "Tekrar dene",
+  "sensitiveContentCopyFailed": "Güvenli kopyalama yapılamadı — panoya hiçbir şey eklenmedi."
 }

@@ -1132,5 +1132,6 @@
   "insecureTlsBannerSubtitle": "تم تعطيل التحقق من الشهادة للخادم المحدد. قد يتم اعتراض المرور.",
   "serverInsecureTlsTooltip": "التحقق من شهادة TLS معطل",
   "sensitiveContentUnavailable": "حماية الشاشة غير متاحة. تم إخفاء المحتوى للحفاظ على الخصوصية.",
-  "sensitiveContentRetry": "إعادة المحاولة"
+  "sensitiveContentRetry": "إعادة المحاولة",
+  "sensitiveContentCopyFailed": "تعذر النسخ بأمان — لم تتم إضافة أي محتوى إلى الحافظة."
 }

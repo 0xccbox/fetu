@@ -3898,4 +3898,8 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get sensitiveContentRetry => 'Қайталау';
+
+  @override
+  String get sensitiveContentCopyFailed =>
+      'Қауіпсіз көшіру мүмкін болмады — мазмұн буферге қосылмады.';
 }

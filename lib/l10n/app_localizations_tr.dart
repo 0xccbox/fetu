@@ -3891,4 +3891,8 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get sensitiveContentRetry => 'Tekrar dene';
+
+  @override
+  String get sensitiveContentCopyFailed =>
+      'Güvenli kopyalama yapılamadı — panoya hiçbir şey eklenmedi.';
 }

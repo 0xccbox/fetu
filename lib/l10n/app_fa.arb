@@ -1132,5 +1132,6 @@
   "insecureTlsBannerSubtitle": "برای سرور انتخاب‌شده بررسی گواهی غیرفعال است. ترافیک ممکن است شنود شود.",
   "serverInsecureTlsTooltip": "بررسی گواهی TLS غیرفعال است",
   "sensitiveContentUnavailable": "محافظت از صفحه در دسترس نیست. محتوا برای حفظ حریم خصوصی پنهان شده است.",
-  "sensitiveContentRetry": "تلاش مجدد"
+  "sensitiveContentRetry": "تلاش مجدد",
+  "sensitiveContentCopyFailed": "کپی امن انجام نشد — چیزی به کلیپ‌بورد اضافه نشد."
 }

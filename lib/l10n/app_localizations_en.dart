@@ -3877,4 +3877,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensitiveContentRetry => 'Retry';
+
+  @override
+  String get sensitiveContentCopyFailed =>
+      'Could not copy securely — nothing was added to the clipboard.';
 }

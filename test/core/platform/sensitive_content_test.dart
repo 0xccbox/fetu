@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/app/app_messenger.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/l10n/app_localizations.dart';
@@ -161,7 +162,7 @@ void main() {
   });
 
   testWidgets(
-      'при сбое нативного копирования на Android секрет не попадает в обычный буфер',
+      'при сбое нативного копирования на Android секрет не попадает в обычный буфер, а пользователь видит ошибку',
       (tester) async {
     final platformCalls = <MethodCall>[];
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -170,17 +171,48 @@ void main() {
     });
 
     failCopy = true;
-    await expectLater(
-      copySensitiveText(
-        'secret-token',
-        capabilities: android,
-        channel: channel,
+    await tester.pumpWidget(
+      MaterialApp(
+        scaffoldMessengerKey: appScaffoldMessengerKey,
+        locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                await copySensitiveText(
+                  'secret-token',
+                  capabilities: android,
+                  channel: channel,
+                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Скопировано')),
+                  );
+                }
+              },
+              child: const Text('copy'),
+            ),
+          ),
+        ),
       ),
-      throwsA(isA<PlatformException>()),
     );
-    expect(platformCalls, isEmpty);
+    await tester.tap(find.text('copy'));
+    await tester.pumpAndSettle();
 
-    platformCalls.clear();
+    expect(
+      platformCalls.where((call) => call.method == 'Clipboard.setData'),
+      isEmpty,
+    );
+    expect(find.text('Скопировано'), findsNothing);
+    expect(
+      find.text(AppLocalizationsRu().sensitiveContentCopyFailed),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    await disposeTree(tester);
+
     failCopy = false;
     calls.clear();
     await copySensitiveText(
@@ -188,9 +220,24 @@ void main() {
       capabilities: android,
       channel: channel,
     );
-    expect(platformCalls, isEmpty);
+    expect(
+      platformCalls.where((call) => call.method == 'Clipboard.setData'),
+      isEmpty,
+    );
     expect(calls.single.method, 'copySensitiveText');
     expect(calls.single.arguments, 'secret-token');
+  });
+
+  testWidgets('сбой нативного копирования без корневого мессенджера не бросает',
+      (tester) async {
+    failCopy = true;
+    await copySensitiveText(
+      'secret-token',
+      capabilities: android,
+      channel: channel,
+    );
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('на платформе без sensitive content копирование идёт в буфер',

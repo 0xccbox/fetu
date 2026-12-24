@@ -1132,5 +1132,6 @@
   "insecureTlsBannerSubtitle": "منتخب سرور کے لیے سرٹیفکیٹ کی تصدیق بند ہے۔ ٹریفک خطرے میں ہو سکتی ہے۔",
   "serverInsecureTlsTooltip": "TLS سرٹیفکیٹ کی تصدیق بند ہے",
   "sensitiveContentUnavailable": "اسکرین تحفظ دستیاب نہیں۔ رازداری برقرار رکھنے کے لیے مواد چھپا دیا گیا ہے۔",
-  "sensitiveContentRetry": "دوبارہ کوشش کریں"
+  "sensitiveContentRetry": "دوبارہ کوشش کریں",
+  "sensitiveContentCopyFailed": "محفوظ طریقے سے کاپی نہیں ہو سکا — مواد کلپ بورڈ میں شامل نہیں ہوا۔"
 }

@@ -3868,4 +3868,8 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get sensitiveContentRetry => 'تلاش مجدد';
+
+  @override
+  String get sensitiveContentCopyFailed =>
+      'کپی امن انجام نشد — چیزی به کلیپ‌بورد اضافه نشد.';
 }

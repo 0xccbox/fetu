@@ -1364,5 +1364,6 @@
   "insecureTlsBannerSubtitle": "Для выбранного сервера отключена проверка сертификата. Трафик может быть перехвачен.",
   "serverInsecureTlsTooltip": "Проверка TLS-сертификата отключена",
   "sensitiveContentUnavailable": "Защита экрана недоступна. Содержимое скрыто, чтобы сохранить приватность.",
-  "sensitiveContentRetry": "Повторить"
+  "sensitiveContentRetry": "Повторить",
+  "sensitiveContentCopyFailed": "Не удалось безопасно скопировать — содержимое не попало в буфер."
 }

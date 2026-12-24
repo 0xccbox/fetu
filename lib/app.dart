@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/app/app_messenger.dart';
 import 'package:fetu/core/app/locale_resolution.dart';
 import 'package:fetu/core/di/modules/app_reset_coordinator.dart';
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
@@ -241,6 +242,7 @@ class _FetuAppState extends State<FetuApp> with WidgetsBindingObserver {
 
           return MaterialApp(
             navigatorKey: _navigatorKey,
+            scaffoldMessengerKey: appScaffoldMessengerKey,
             title: 'Fetu',
             debugShowCheckedModeBanner: false,
             scrollBehavior: const AppScrollBehavior(),

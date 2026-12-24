@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../app/app_messenger.dart';
 import 'platform_capabilities.dart';
 
 const _sensitiveChannel = MethodChannel('com.fetu.app/method_channel');
@@ -16,11 +17,32 @@ Future<void> copySensitiveText(
 }) async {
   final caps = capabilities ?? PlatformCapabilities.current();
   if (caps.supportsSensitiveContent) {
-    await (channel ?? _sensitiveChannel)
-        .invokeMethod<void>('copySensitiveText', text);
+    try {
+      await (channel ?? _sensitiveChannel)
+          .invokeMethod<void>('copySensitiveText', text);
+    } on PlatformException {
+      _reportSensitiveCopyFailure();
+    } on MissingPluginException {
+      _reportSensitiveCopyFailure();
+    }
     return;
   }
   await Clipboard.setData(ClipboardData(text: text));
+}
+
+void _reportSensitiveCopyFailure() {
+  Timer.run(() {
+    final messenger = appScaffoldMessengerKey.currentState;
+    final context = appScaffoldMessengerKey.currentContext;
+    if (messenger == null || context == null || !context.mounted) return;
+    final l10n = AppLocalizations.of(context);
+    if (l10n == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(l10n.sensitiveContentCopyFailed)),
+      );
+  });
 }
 
 /// Hides content from Android screen capture while its route is mounted.

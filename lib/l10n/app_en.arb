@@ -1287,5 +1287,6 @@
   "insecureTlsBannerSubtitle": "Certificate verification is disabled for the selected server. Traffic may be intercepted.",
   "serverInsecureTlsTooltip": "TLS certificate verification is disabled",
   "sensitiveContentUnavailable": "Screen protection is unavailable. Content is hidden to keep it private.",
-  "sensitiveContentRetry": "Retry"
+  "sensitiveContentRetry": "Retry",
+  "sensitiveContentCopyFailed": "Could not copy securely — nothing was added to the clipboard."
 }

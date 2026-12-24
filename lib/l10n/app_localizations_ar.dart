@@ -3842,4 +3842,8 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sensitiveContentRetry => 'إعادة المحاولة';
+
+  @override
+  String get sensitiveContentCopyFailed =>
+      'تعذر النسخ بأمان — لم تتم إضافة أي محتوى إلى الحافظة.';
 }

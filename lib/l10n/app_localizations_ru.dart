@@ -3894,4 +3894,8 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get sensitiveContentRetry => 'Повторить';
+
+  @override
+  String get sensitiveContentCopyFailed =>
+      'Не удалось безопасно скопировать — содержимое не попало в буфер.';
 }
