@@ -447,6 +447,7 @@ class SubscriptionController extends ChangeNotifier {
         lastUpdatedAt: _lastUpdatedAt,
         headerIntervalSeconds: _headerIntervalSeconds,
         panelHeaders: loaded.panelHeaders,
+        signaturePublicKey: loaded.subscription.update?.signaturePublicKey,
       );
     } catch (_) {
       _errorMessage = 'Не удалось сохранить подписку';

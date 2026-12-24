@@ -79,9 +79,11 @@ class UriExtraProtocolParsers {
     if (json is! Map) return null;
 
     final host = UriParseUtils.normalizeHost('${json['add'] ?? ''}');
-    final port = _asInt(json['port']);
+    final rawPort = _asInt(json['port']);
+    final port =
+        rawPort != null && UriParseUtils.isValidPort(rawPort) ? rawPort : null;
     final uuid = '${json['id'] ?? ''}'.trim();
-    if (host.isEmpty || port == null || port <= 0 || uuid.isEmpty) return null;
+    if (host.isEmpty || port == null || uuid.isEmpty) return null;
 
     final net = '${json['net'] ?? 'tcp'}'.trim().toLowerCase();
     if (_unsupportedVmessNetworks.contains(net)) return null;
@@ -119,8 +121,8 @@ class UriExtraProtocolParsers {
     final p = uri.queryParameters;
     final uuid = UriParseUtils.safeDecode(uri.userInfo).trim();
     final host = UriParseUtils.normalizeHost(uri.host);
-    final port = uri.hasPort && uri.port > 0 ? uri.port : defaultTlsPort;
-    if (uuid.isEmpty || host.isEmpty) return null;
+    final port = UriParseUtils.portOrFallback(uri, fallback: defaultTlsPort);
+    if (port == null || uuid.isEmpty || host.isEmpty) return null;
 
     final net = (p['type'] ?? 'tcp').trim().toLowerCase();
     if (_unsupportedVmessNetworks.contains(net)) return null;
@@ -208,8 +210,10 @@ class UriExtraProtocolParsers {
     final uuid = UriParseUtils.safeDecode(userInfo.substring(0, colon)).trim();
     final password = UriParseUtils.safeDecode(userInfo.substring(colon + 1));
     final host = UriParseUtils.normalizeHost(uri.host);
-    final port = uri.hasPort && uri.port > 0 ? uri.port : defaultTlsPort;
-    if (uuid.isEmpty || password.isEmpty || host.isEmpty) return null;
+    final port = UriParseUtils.portOrFallback(uri, fallback: defaultTlsPort);
+    if (port == null || uuid.isEmpty || password.isEmpty || host.isEmpty) {
+      return null;
+    }
 
     final congestion =
         (p['congestion_control'] ?? p['congestion-control'] ?? '').trim();
@@ -250,8 +254,8 @@ class UriExtraProtocolParsers {
     if (uri == null || uri.host.isEmpty) return null;
     final password = UriParseUtils.safeDecode(uri.userInfo);
     final host = UriParseUtils.normalizeHost(uri.host);
-    final port = uri.hasPort && uri.port > 0 ? uri.port : defaultTlsPort;
-    if (password.isEmpty || host.isEmpty) return null;
+    final port = UriParseUtils.portOrFallback(uri, fallback: defaultTlsPort);
+    if (port == null || password.isEmpty || host.isEmpty) return null;
     final p = uri.queryParameters;
     final transport = PanelProtocolHelpers.normalizeTransport(
       p['type'] ?? p['network'],
@@ -373,7 +377,9 @@ class UriExtraProtocolParsers {
 
     final serverHost = UriParseUtils.normalizeHost(options['address'] ?? host);
     final serverPort = int.tryParse(options['port'] ?? '') ?? port;
-    if (serverHost.isEmpty || serverPort <= 0) return null;
+    if (serverHost.isEmpty || !UriParseUtils.isValidPort(serverPort)) {
+      return null;
+    }
     final sni = (options['host'] ?? options['sni'] ?? '').trim();
     final fp = (options['fp'] ?? options['fingerprint'] ?? '').trim();
     final alpn = _splitList(options['alpn'] ?? '');

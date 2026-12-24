@@ -35,8 +35,16 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
     controller._fallbackUrls = record.fallbackUrls;
     final detailed = await SubscriptionParser.parseDetailed(record.raw);
     if (controller._disposed) return;
+    var subscription = detailed.subscription;
+    final storedKey = record.signaturePublicKey;
+    if (storedKey != null && subscription.update?.signaturePublicKey == null) {
+      subscription = SubscriptionLoadPipeline.withSignaturePublicKey(
+        subscription,
+        storedKey,
+      );
+    }
     final parsed = SubscriptionLoadPipeline.applyPanelHeaders(
-      detailed.subscription,
+      subscription,
       record.panelHeaders,
       preExtractedBodyHeaders: detailed.bodyHeaders,
     );

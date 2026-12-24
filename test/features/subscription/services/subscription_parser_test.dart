@@ -281,5 +281,91 @@ void main() {
       expect(sub.nodes, hasLength(1));
       expect(sub.heavyCheckUrls, hasLength(1));
     });
+
+    test('отбрасывает узлы, у которых все протоколы неподдерживаемые',
+        () async {
+      final raw = minimalSubscription(
+        nodes: [
+          {
+            'id': 'socks-only',
+            'name': 'SOCKS only',
+            'domains': [
+              {'address': 'socks.example.com', 'priority': 1},
+            ],
+            'protocols': [
+              {'type': 'socks', 'port': 1080, 'priority': 1},
+            ],
+          },
+          validNode(),
+        ],
+      );
+
+      final sub = await SubscriptionParser.parse(asJson(raw));
+      expect(sub.nodes.map((n) => n.id), ['nl-1']);
+
+      final onlyUnsupported = minimalSubscription(
+        nodes: [
+          {
+            'id': 'socks-only',
+            'name': 'SOCKS only',
+            'domains': [
+              {'address': 'socks.example.com', 'priority': 1},
+            ],
+            'protocols': [
+              {'type': 'socks', 'port': 1080, 'priority': 1},
+            ],
+          },
+        ],
+      );
+      await expectLater(
+        SubscriptionParser.parse(asJson(onlyUnsupported)),
+        throwsA(
+          isA<SubscriptionParseException>().having(
+            (e) => e.kind,
+            'kind',
+            SubscriptionParseErrorKind.noNodes,
+          ),
+        ),
+      );
+    });
+
+    test('Base64 с не-UTF8 именем узла не ломает всю подписку', () async {
+      final bytes = <int>[
+        ...utf8.encode(
+          'vless://11111111-1111-1111-1111-111111111111'
+          '@ok.example.com:443#',
+        ),
+        0xcf,
+        0xf0,
+        0xff,
+        0x41,
+      ];
+
+      final sub = await SubscriptionParser.parse(base64Encode(bytes));
+
+      expect(sub.nodes, hasLength(1));
+      expect(sub.nodes.single.primaryAddress, 'ok.example.com');
+      expect(sub.nodes.single.name, contains('\uFFFD'));
+    });
+
+    test('список только неподдерживаемых или битых URI даёт noNodes', () async {
+      for (final raw in [
+        'ssr://aGVsbG8\nsocks://u:p@socks.example.com:1080#S',
+        'vless://11111111-1111-1111-1111-111111111111'
+            '@bad.example.com:70000#BadPort',
+        base64Encode(utf8.encode('http://u:p@proxy.example.com:8080#H')),
+      ]) {
+        await expectLater(
+          SubscriptionParser.parse(raw),
+          throwsA(
+            isA<SubscriptionParseException>().having(
+              (e) => e.kind,
+              'kind',
+              SubscriptionParseErrorKind.noNodes,
+            ),
+          ),
+        );
+      }
+    });
   });
 }

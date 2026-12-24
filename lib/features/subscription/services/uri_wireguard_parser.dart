@@ -84,9 +84,29 @@ class UriWireGuardParser {
     if (hostPort.endsWith('/')) {
       hostPort = hostPort.substring(0, hostPort.length - 1);
     }
-    final parsed = hostPort.contains(':')
-        ? UriParseUtils.splitHostPort(hostPort)
-        : (UriParseUtils.normalizeHost(hostPort), _defaultPort);
+    final (String, int)? parsed;
+    if (hostPort.startsWith('[')) {
+      final close = hostPort.indexOf(']');
+      if (close < 0) return null;
+      final host =
+          UriParseUtils.normalizeHost(hostPort.substring(0, close + 1));
+      final rest = hostPort.substring(close + 1);
+      if (rest.isEmpty) {
+        parsed = (host, _defaultPort);
+      } else if (rest.startsWith(':')) {
+        final port = int.tryParse(rest.substring(1));
+        parsed = port != null && UriParseUtils.isValidPort(port)
+            ? (host, port)
+            : null;
+      } else {
+        parsed = null;
+      }
+    } else if (hostPort.contains(':')) {
+      parsed = UriParseUtils.splitHostPort(hostPort);
+    } else {
+      final host = UriParseUtils.normalizeHost(hostPort);
+      parsed = host.isEmpty ? null : (host, _defaultPort);
+    }
     if (parsed == null || parsed.$1.isEmpty) return null;
 
     final p = UriExtraProtocolParsers.parseQuery(query);

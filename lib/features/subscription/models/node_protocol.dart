@@ -232,12 +232,15 @@ class NodeProtocol {
   }
 
   /// Сериализует протокол в JSON.
+  ///
+  /// Credentials сохраняются отдельным объектом: так произвольные поля
+  /// переживают перезапуск и не могут переопределить `type`/`port`/`priority`.
   Map<String, dynamic> toJson() => {
         'type': type,
         'port': port,
         'priority': priority,
         if (address != null && address!.isNotEmpty) 'address': address,
-        ...credentials,
+        if (credentials.isNotEmpty) 'credentials': credentials,
         if (obfuscation.isNotEmpty) 'obfuscation': obfuscation,
         if (reality.isNotEmpty) 'reality': reality,
       };

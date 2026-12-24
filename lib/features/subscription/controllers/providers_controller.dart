@@ -244,17 +244,18 @@ class ProvidersController extends ChangeNotifier {
     );
     controller.setAutoUpdatePreference(_autoUpdatePreference);
     await controller.addFromUrl(url);
+    final error = controller.errorCode;
     if (controller.subscription == null) {
-      final error = controller.errorCode ?? SubscriptionError.loadFailed;
       controller.dispose();
-      return error;
+      return error ?? SubscriptionError.loadFailed;
     }
     controller.addListener(notifyListeners);
     _extras.add(controller);
     _allCache = null;
-    await _saveIndex();
+    final indexSaved = await _saveIndex();
     notifyListeners();
-    return null;
+    if (error != null) return error;
+    return indexSaved ? null : SubscriptionError.saveFailed;
   }
 
   /// Удаляет провайдера; основной слот просто освобождается.
@@ -369,9 +370,9 @@ class ProvidersController extends ChangeNotifier {
     return null;
   }
 
-  Future<void> _saveIndex() async {
+  Future<bool> _saveIndex() async {
     final storage = _storage;
-    if (storage == null) return;
+    if (storage == null) return true;
     try {
       await storage.write(
         key: SubscriptionConstants.extraIndexKey,
@@ -379,10 +380,12 @@ class ProvidersController extends ChangeNotifier {
           [for (final c in _extras) c.storageKey],
         ),
       );
+      return true;
     } catch (e) {
       if (kDebugMode) {
         debugPrint('[ProvidersController] index save failed: ${e.runtimeType}');
       }
+      return false;
     }
   }
 

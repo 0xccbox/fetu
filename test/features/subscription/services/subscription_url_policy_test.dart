@@ -1,4 +1,5 @@
 import 'package:fetu/features/subscription/services/subscription_url_policy.dart';
+import 'package:fetu/features/subscription/services/subscription_url_rules.dart';
 import 'package:fetu/features/subscription/services/tv_share_protocol.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,6 +45,20 @@ void main() {
       expect(SubscriptionUrlPolicy.isLookalikeHost('example.com'), isFalse);
       expect(SubscriptionUrlPolicy.isLookalikeHost('\u0430pple.com'), isTrue);
       expect(SubscriptionUrlPolicy.isLookalikeHost('xn--pple-43d.com'), isTrue);
+    });
+
+    test('fetu://import в тексте приоритетнее прочих HTTPS-ссылок', () {
+      final link = SubscriptionUrlPolicy.isAllowed(
+        'https://sub.example.com/feed',
+      );
+      expect(link, isTrue);
+      final raw = 'Поддержка: https://support.example.com\n'
+          'Добавить: fetu://import?url='
+          '${Uri.encodeComponent('https://sub.example.com/feed')}';
+      expect(
+        SubscriptionUrlRules.extractLink(raw),
+        'https://sub.example.com/feed',
+      );
     });
   });
 

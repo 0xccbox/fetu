@@ -88,6 +88,37 @@ void main() {
     expect(returned, 'https://sub.example.com/from-clipboard');
   });
 
+  testWidgets('вставка находит ссылку в сообщении бота вокруг текста',
+      (tester) async {
+    mockClipboard(
+      'Ваша подписка готова!\n'
+      'https://sub.example.com/from-message\n'
+      'Спасибо, что пользуетесь сервисом.',
+    );
+    String? returned;
+    await _open(tester, (url) => returned = url);
+
+    await tester.tap(find.text('Вставить и загрузить'));
+    await tester.pumpAndSettle();
+
+    expect(returned, 'https://sub.example.com/from-message');
+  });
+
+  testWidgets('вставка понимает ссылку fetu://import из буфера',
+      (tester) async {
+    mockClipboard(
+      'fetu://import?url='
+      '${Uri.encodeComponent('https://sub.example.com/from-import-link')}',
+    );
+    String? returned;
+    await _open(tester, (url) => returned = url);
+
+    await tester.tap(find.text('Вставить и загрузить'));
+    await tester.pumpAndSettle();
+
+    expect(returned, 'https://sub.example.com/from-import-link');
+  });
+
   testWidgets(
       'при вводе текста кнопка меняется на «Загрузить», а очистка возвращает «Вставить и загрузить»',
       (tester) async {

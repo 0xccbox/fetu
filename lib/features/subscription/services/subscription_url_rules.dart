@@ -38,12 +38,6 @@ abstract final class SubscriptionUrlRules {
     // отдельные URL в тексте.
     final direct = _validLink(raw);
     if (direct != null) return direct;
-    final urlPattern = RegExp(r'https://[^\s<>"]+');
-    for (final match in urlPattern.allMatches(raw)) {
-      final candidate = _trimTrailingPunctuation(match.group(0)!);
-      final link = _validLink(candidate);
-      if (link != null) return link;
-    }
     final importPattern = RegExp(r"fetu://import\?[^\s<>']+");
     for (final match in importPattern.allMatches(raw)) {
       try {
@@ -55,6 +49,12 @@ abstract final class SubscriptionUrlRules {
       } on FormatException {
         continue;
       }
+    }
+    final urlPattern = RegExp(r'https://[^\s<>"]+');
+    for (final match in urlPattern.allMatches(raw)) {
+      final candidate = _trimTrailingPunctuation(match.group(0)!);
+      final link = _validLink(candidate);
+      if (link != null) return link;
     }
     return null;
   }

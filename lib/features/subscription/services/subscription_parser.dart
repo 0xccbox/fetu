@@ -149,10 +149,37 @@ class SubscriptionParser {
         if (decodedYaml != null) {
           return (_requirePanelNodes(decodedYaml), true);
         }
+        if (_looksLikeUriList(inner)) {
+          throw const SubscriptionParseException(
+            'Нет доступных серверов',
+            SubscriptionParseErrorKind.noNodes,
+          );
+        }
+      }
+      if (_looksLikeUriList(raw)) {
+        throw const SubscriptionParseException(
+          'Нет доступных серверов',
+          SubscriptionParseErrorKind.noNodes,
+        );
       }
     }
 
     return _parseJsonTextDetailed(raw);
+  }
+
+  /// Похож ли текст на построчный список URI-ссылок (включая неподдерживаемые
+  /// схемы вроде `ssr://`, `socks://` или строки с битым портом).
+  static bool _looksLikeUriList(String raw) {
+    final schemeLine = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.\-]*://');
+    for (final line in raw.split(RegExp(r'\r?\n'))) {
+      final trimmed = line.trim();
+      if (trimmed.isEmpty) {
+        continue;
+      }
+      if (trimmed.startsWith('#') || trimmed.startsWith('//')) continue;
+      if (schemeLine.hasMatch(trimmed)) return true;
+    }
+    return false;
   }
 
   static (Subscription, bool) _parseJsonTextDetailed(String raw) {
@@ -279,6 +306,9 @@ class SubscriptionParser {
     final usableNodes = <SubscriptionNode>[];
     for (final node in subscription.nodes) {
       if (node.protocols.isEmpty) continue;
+      if (node.protocols.every((protocol) => protocol.protocolType == null)) {
+        continue;
+      }
       if (node.protocols.length > SubscriptionConstants.maxProtocolsPerNode) {
         throw SubscriptionParseException(
           'Слишком много протоколов у узла «${node.name}»',

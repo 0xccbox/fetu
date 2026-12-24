@@ -112,8 +112,13 @@ abstract final class SubscriptionLoadPipeline {
       trustedPublicKeyBase64: trustedSignaturePublicKey,
       offeredPublicKeyBase64: offeredKey,
     );
+    final trustedKey = trustedSignaturePublicKey?.trim() ?? '';
+    final injectedTrustedKey =
+        signatureVerified && offeredKey == null && trustedKey.isNotEmpty;
     final subscription = signatureVerified
-        ? detailed.subscription
+        ? (injectedTrustedKey
+            ? withSignaturePublicKey(detailed.subscription, trustedKey)
+            : detailed.subscription)
         : detailed.subscription.withoutSignaturePublicKey();
     final strippedUnverifiedKey = !signatureVerified && offeredKey != null;
     final bodyHeaders = detailed.bodyHeaders;
@@ -237,5 +242,45 @@ abstract final class SubscriptionLoadPipeline {
 
   static void _log(String message) {
     if (kDebugMode) debugPrint('[SubscriptionController] $message');
+  }
+
+  /// Закрепляет доверенный ключ в подписке, если тело обновления его не
+  /// содержит (например, провайдер перешёл на сторонний формат).
+  static Subscription withSignaturePublicKey(
+    Subscription subscription,
+    String key,
+  ) {
+    final current = subscription.update;
+    final update = current == null
+        ? SubscriptionUpdate(
+            url: '',
+            hasExplicitInterval: false,
+            signaturePublicKey: key,
+          )
+        : SubscriptionUpdate(
+            url: current.url,
+            fallbackUrls: current.fallbackUrls,
+            intervalSeconds: current.intervalSeconds,
+            hasExplicitInterval: current.hasExplicitInterval,
+            signaturePublicKey: key,
+          );
+    return Subscription(
+      version: subscription.version,
+      name: subscription.name,
+      nodes: subscription.nodes,
+      description: subscription.description,
+      expireAt: subscription.expireAt,
+      createdAt: subscription.createdAt,
+      update: update,
+      splitTunnel: subscription.splitTunnel,
+      cascade: subscription.cascade,
+      networkHints: subscription.networkHints,
+      smartSelection: subscription.smartSelection,
+      dns: subscription.dns,
+      healthCheckUrls: subscription.healthCheckUrls,
+      heavyCheckUrls: subscription.heavyCheckUrls,
+      branding: subscription.branding,
+      cabinet: subscription.cabinet,
+    );
   }
 }
