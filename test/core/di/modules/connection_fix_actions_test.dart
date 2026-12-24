@@ -12,6 +12,7 @@ import 'package:fetu/features/settings/services/dns_catalog.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/subscription/models/node_entry.dart';
 import 'package:fetu/features/subscription/models/node_protocol.dart';
+import 'package:fetu/features/subscription/models/subscription_network_hints.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,6 +102,46 @@ void main() {
       expect(channel.reloadCalls, 1);
       expect(service.currentNode?.effectiveChannelKey, 'anytls');
       expect(connection.state, ConnectionState.connected);
+    });
+
+    test('live-переключение не закрепляет порт из сетевой подсказки', () async {
+      final localChannel = MockVpnMethodChannel();
+      final hinted = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: localChannel,
+        networkHintResolver: () async =>
+            const NetworkHintRule(recommendedPort: 8443),
+      );
+      final localConnection = ConnectionController(hinted);
+      final localActions = ConnectionFixActions(
+        connection: localConnection,
+        service: hinted,
+        settings: settings,
+        assessRestriction: () async => NetworkRestriction.none,
+      );
+      addTearDown(() {
+        localConnection.dispose();
+        hinted.dispose();
+        localChannel.dispose();
+      });
+
+      await localConnection
+          .connect(_nodeA, fallbackNodes: const [_nodeA, _nodeB]);
+      await pumpEventQueue();
+      expect(hinted.canaryTcpPort, 8443);
+
+      final fixed = await localActions.switchToNextProtocol(freshToken());
+
+      expect(fixed, isTrue);
+      expect(hinted.currentNode?.config['port'], 443);
+      expect(
+        hinted.protocolCandidates.map(
+          (node) => node.config['port'] ?? node.config['server_port'],
+        ),
+        isNot(contains(8443)),
+      );
+      hinted.setNetworkHint(null);
+      expect(hinted.canaryTcpPort, isNot(8443));
     });
 
     test('при ошибке пробует следующий канал и не возвращается на сорвавшийся',
