@@ -182,10 +182,13 @@ class VpnConnectionService {
       TunnelChannelInfo.available(_protocolCandidates);
 
   List<ServerNode> get availableChannels =>
-      TunnelChannelInfo.availableCandidates(_protocolCandidates);
+      TunnelChannelInfo.availableCandidates(_decoratedCandidates);
 
   int? get canaryTcpPort =>
-      TunnelChannelInfo.canaryTcpPort(_protocolCandidates);
+      TunnelChannelInfo.canaryTcpPort(_decoratedCandidates);
+
+  List<ServerNode> get _decoratedCandidates =>
+      [for (final node in _protocolCandidates) _config.decorateNode(node)];
 
   int? get currentTunMtu => _currentTunMtu;
 

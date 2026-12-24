@@ -92,8 +92,11 @@ abstract final class ProviderRouting {
   }
 
   /// Подбирает достижимый шифрованный bootstrap-DNS для текущей сети.
-  static Future<void> refreshBootstrapDns(NetworkSnapshot? snapshot) async {
-    if (!_sl.isRegistered<VpnConnectionService>()) return;
+  ///
+  /// Возвращает `true`, если выбранный резолвер изменился и запущенный
+  /// конфиг нужно перезагрузить.
+  static Future<bool> refreshBootstrapDns(NetworkSnapshot? snapshot) async {
+    if (!_sl.isRegistered<VpnConnectionService>()) return false;
     final active = resolve(_sl<VpnConnectionService>().routingNode);
     final settings = _sl.isRegistered<SettingsController>()
         ? _sl<SettingsController>()
@@ -102,7 +105,9 @@ abstract final class ProviderRouting {
       settings: settings?.dnsSettings ?? const DnsSettings(),
       subscriptionDns: active?.subscription?.dns,
     );
-    await BootstrapDnsSelector.instance.refresh(
+    final selector = BootstrapDnsSelector.instance;
+    final before = selector.selected;
+    final after = await selector.refresh(
       [
         resolved.primary,
         resolved.fallback,
@@ -111,6 +116,8 @@ abstract final class ProviderRouting {
       ],
       cacheKey: snapshot?.fingerprint ?? 'default',
     );
+    return before?.rawAddress != after?.rawAddress ||
+        before?.bootstrapIp != after?.bootstrapIp;
   }
 
   /// Подсказка сети активного провайдера для [node] и текущей сети.

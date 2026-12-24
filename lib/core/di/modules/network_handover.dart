@@ -24,9 +24,9 @@ Future<void> handleNetworkHandover(
       sl.isRegistered<ProvidersController>()) {
     unawaited(sl<ProvidersController>().checkAutoUpdatesIfDue());
   }
-  if (snapshot.kind != NetworkKind.none) {
-    await ProviderRouting.refreshBootstrapDns(snapshot);
-  }
+  final bootstrapChanged = snapshot.kind != NetworkKind.none
+      ? await ProviderRouting.refreshBootstrapDns(snapshot)
+      : false;
 
   var forceCellular = false;
   if (sl.isRegistered<NetworkRoamingController>()) {
@@ -83,8 +83,10 @@ Future<void> handleNetworkHandover(
         }
       }
     } else if (!channelSwitched && mtuChanged) {
-      await service.applySplitRules();
+      await service.applySplitRules(forceReload: bootstrapChanged);
     } else if (!channelSwitched && hintChanged) {
+      await service.applySplitRules(forceReload: true);
+    } else if (!channelSwitched && bootstrapChanged) {
       await service.applySplitRules(forceReload: true);
     }
   }
