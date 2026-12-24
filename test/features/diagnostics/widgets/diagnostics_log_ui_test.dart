@@ -10,9 +10,8 @@ import 'package:fetu/features/diagnostics/widgets/diagnostics_panel.dart';
 import 'package:fetu/features/diagnostics/widgets/diagnostics_report_section.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 DiagnosticSnapshot _snapshot() => const DiagnosticSnapshot(
@@ -26,9 +25,7 @@ Widget _host(DiagnosticsController controller, Widget child) {
   return MaterialApp(
     localizationsDelegates: const [
       AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
     ],
     supportedLocales: const [Locale('ru'), Locale('en')],
     locale: const Locale('ru'),
@@ -206,7 +203,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(loads, 1);
-    expect(find.byType(SensitiveContent), findsOneWidget);
+    expect(find.byType(FetuSensitiveContent), findsOneWidget);
     expect(find.text(ru.diagnosticsEventCoreWarning), findsOneWidget);
     // В интерфейсе нет сырых строк нативного лога и адресов.
     expect(find.textContaining('handshake'), findsNothing);

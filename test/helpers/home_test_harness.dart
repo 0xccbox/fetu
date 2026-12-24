@@ -1,4 +1,4 @@
-﻿import 'package:fetu/app.dart';
+import 'package:fetu/app.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
@@ -9,10 +9,10 @@ import 'package:fetu/features/servers/services/smart_select_api_client.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'subscription_fixtures.dart';
 import 'test_setup.dart';

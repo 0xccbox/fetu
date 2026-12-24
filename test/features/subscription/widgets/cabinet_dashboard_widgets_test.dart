@@ -7,8 +7,8 @@ import 'package:fetu/features/subscription/widgets/dashboard/cabinet_ui_support.
 import 'package:fetu/features/subscription/widgets/dashboard/dashboard_message_card.dart';
 import 'package:fetu/features/subscription/widgets/dashboard/dashboard_summary_card.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 Future<void> _pump(
   WidgetTester tester,

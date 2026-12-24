@@ -1,5 +1,5 @@
 import 'package:fetu/design_system/design_system.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Заголовок смыслового блока диагностики внутри раскрытой группы настроек.
 ///
@@ -69,7 +69,7 @@ class DiagnosticsWell extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final fill = Color.alphaBlend(
-      scheme.onSurface.withOpacity(0.045),
+      scheme.onSurface.withValues(alpha: 0.045),
       theme.colorScheme.surface,
     );
     return Padding(
@@ -78,7 +78,7 @@ class DiagnosticsWell extends StatelessWidget {
         color: fill,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: scheme.onSurface.withOpacity(0.08)),
+          side: BorderSide(color: scheme.onSurface.withValues(alpha: 0.08)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),

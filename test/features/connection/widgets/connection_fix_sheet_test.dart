@@ -6,8 +6,8 @@ import 'package:fetu/features/connection/widgets/fix_connection_button.dart';
 import 'package:fetu/features/failover/models/network_restriction.dart';
 import 'package:fetu/features/failover/services/connection_fixer.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _host(Widget child) => MaterialApp(
       locale: const Locale('ru'),

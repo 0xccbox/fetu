@@ -5,9 +5,9 @@ import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -61,7 +61,7 @@ void main() {
     failProtection = true;
     await tester.pumpWidget(
       app(
-        const SensitiveContent(
+        const FetuSensitiveContent(
           capabilities: android,
           channel: channel,
           child: Text('Секретный экран'),
@@ -97,7 +97,7 @@ void main() {
     failProtection = true;
     await tester.pumpWidget(
       app(
-        const SensitiveContent(
+        const FetuSensitiveContent(
           capabilities: android,
           channel: channel,
           child: Text('Первый'),
@@ -112,7 +112,7 @@ void main() {
     calls.clear();
     await tester.pumpWidget(
       app(
-        const SensitiveContent(
+        const FetuSensitiveContent(
           capabilities: android,
           channel: channel,
           child: Text('Второй'),
@@ -145,7 +145,7 @@ void main() {
 
     await tester.pumpWidget(
       app(
-        const SensitiveContent(
+        const FetuSensitiveContent(
           capabilities: android,
           channel: channel,
           child: Text('Защищено'),

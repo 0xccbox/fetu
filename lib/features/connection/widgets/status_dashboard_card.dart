@@ -4,8 +4,8 @@ import 'dart:ui' show FontFeature, lerpDouble;
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/connection_metrics.dart';
 import 'connection_error_actions.dart';
@@ -145,17 +145,17 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
     final brand = AppColors.brandFor(theme.brightness);
 
     final borderColor = switch (tone) {
-      StatusTone.on => brand.withOpacity(isDark ? 0.55 : 0.60),
-      StatusTone.progress => brand.withOpacity(0.45),
-      StatusTone.error => scheme.error.withOpacity(0.55),
-      StatusTone.off => scheme.onSurface.withOpacity(0.12),
+      StatusTone.on => brand.withValues(alpha: isDark ? 0.55 : 0.60),
+      StatusTone.progress => brand.withValues(alpha: 0.45),
+      StatusTone.error => scheme.error.withValues(alpha: 0.55),
+      StatusTone.off => scheme.onSurface.withValues(alpha: 0.12),
     };
 
     final fillColor = switch (tone) {
-      StatusTone.on => brand.withOpacity(isDark ? 0.12 : 0.08),
-      StatusTone.progress => brand.withOpacity(0.06),
-      StatusTone.error => scheme.error.withOpacity(0.06),
-      StatusTone.off => scheme.onSurface.withOpacity(0.03),
+      StatusTone.on => brand.withValues(alpha: isDark ? 0.12 : 0.08),
+      StatusTone.progress => brand.withValues(alpha: 0.06),
+      StatusTone.error => scheme.error.withValues(alpha: 0.06),
+      StatusTone.off => scheme.onSurface.withValues(alpha: 0.03),
     };
 
     final timeValue = active
@@ -261,7 +261,9 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
                     ? null
                     : [
                         BoxShadow(
-                          color: brand.withOpacity(0.10 + 0.16 * _glow.value),
+                          color: brand.withValues(
+                            alpha: 0.10 + 0.16 * _glow.value,
+                          ),
                           blurRadius: 14 + 12 * _glow.value,
                           spreadRadius: -2 + 2 * _glow.value,
                         ),
@@ -339,7 +341,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
               thickness: 1,
               indent: 6,
               endIndent: 6,
-              color: colorScheme.onSurface.withOpacity(0.10),
+              color: colorScheme.onSurface.withValues(alpha: 0.10),
             ),
             // 2. По центру: время и общий трафик внутри карточки.
             Expanded(
@@ -353,7 +355,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
               thickness: 1,
               indent: 6,
               endIndent: 6,
-              color: colorScheme.onSurface.withOpacity(0.10),
+              color: colorScheme.onSurface.withValues(alpha: 0.10),
             ),
             // 3. Справа: Загрузка
             Expanded(

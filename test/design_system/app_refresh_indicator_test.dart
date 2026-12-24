@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:fetu/design_system/components/app_refresh_indicator.dart';
 import 'package:fetu/design_system/layout/app_scroll_behavior.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('вибрация срабатывает один раз на пороге и запускает обновление',

@@ -5,9 +5,8 @@ import 'package:fetu/features/subscription/models/subscription_branding.dart';
 import 'package:fetu/features/subscription/services/panel_headers_mapper.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('ProviderLinksBar.forBranding deduplication and Golden Triad', () {
@@ -161,9 +160,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: const [
             AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: child),

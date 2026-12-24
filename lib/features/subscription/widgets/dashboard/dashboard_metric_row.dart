@@ -1,6 +1,6 @@
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/components/focus_highlight_box.dart';
 import '../../../../design_system/theme/app_colors.dart';

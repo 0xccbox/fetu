@@ -1,5 +1,5 @@
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/components/focus_highlight_box.dart';
 import '../../../design_system/theme/app_colors.dart';
@@ -38,10 +38,12 @@ class ProviderCardTile extends StatelessWidget {
         child: FocusHighlightBox(
           borderRadius: BorderRadius.circular(18),
           child: Material(
-            color: scheme.onSurface.withOpacity(0.03),
+            color: scheme.onSurface.withValues(alpha: 0.03),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: scheme.outlineVariant.withOpacity(0.5)),
+              side: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.5),
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(

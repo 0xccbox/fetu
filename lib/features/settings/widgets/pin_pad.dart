@@ -1,8 +1,8 @@
 import 'package:fetu/core/constants/app_lock_constants.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Ввод PIN цифровой клавиатурой: точки вместо цифр и экранный блок 0–9.
 ///
@@ -61,7 +61,7 @@ class PinPad extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: i < filled
                           ? scheme.primary
-                          : palette.textSecondary.withOpacity(0.25),
+                          : palette.textSecondary.withValues(alpha: 0.25),
                     ),
                   ),
                 ),

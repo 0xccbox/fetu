@@ -32,8 +32,8 @@ import 'package:fetu/features/subscription/controllers/subscription_controller.d
 import 'package:fetu/features/subscription/widgets/tv_deep_link_coordinator.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Корневой виджет приложения Fetu.
@@ -270,7 +270,7 @@ class _FetuAppState extends State<FetuApp> with WidgetsBindingObserver {
                 child: AppNoticeHost(child: child),
               );
               if (hideInRecents) {
-                content = SensitiveContent(child: content);
+                content = FetuSensitiveContent(child: content);
               }
               if (locked) {
                 content = Stack(

@@ -1,15 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/app/data_disclosure_dialog.dart';
 import '../../../core/di/modules/connection_fix_coordinator.dart';
 import '../../../core/di/sl.dart';
 import '../../../core/platform/android_shell_channel.dart';
-
 import '../../../design_system/components/app_notice.dart';
 import '../../../design_system/components/app_refresh_indicator.dart';
 import '../../../design_system/layout/app_breakpoints.dart';

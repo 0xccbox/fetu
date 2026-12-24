@@ -2,9 +2,8 @@ import 'package:fetu/features/subscription/controllers/providers_controller.dart
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/widgets/subscription_actions.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../helpers/test_storage.dart';
@@ -36,9 +35,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: const [
             AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
           ],
           supportedLocales: const [Locale('ru'), Locale('en')],
           home: Scaffold(

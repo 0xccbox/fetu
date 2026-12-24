@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../services/tv_share_transport.dart';
@@ -20,7 +20,7 @@ Future<String?> showTvQrReceiveDialog(
     showDialog<String>(
       context: context,
       barrierDismissible: true,
-      builder: (_) => SensitiveContent(
+      builder: (_) => FetuSensitiveContent(
         child: TvQrReceiveDialog(starter: starter),
       ),
     );

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_mode.dart';
@@ -83,7 +83,7 @@ class GeoBasesSection extends StatelessWidget {
                             endIndent: 12,
                             color: Theme.of(context)
                                 .dividerColor
-                                .withOpacity(0.25),
+                                .withValues(alpha: 0.25),
                           ),
                         _GeoBaseTile(
                           controller: controller,

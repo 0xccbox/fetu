@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../app/app_messenger.dart';
@@ -46,9 +46,9 @@ void _reportSensitiveCopyFailure() {
 }
 
 /// Hides content from Android screen capture while its route is mounted.
-class SensitiveContent extends StatefulWidget {
+class FetuSensitiveContent extends StatefulWidget {
   /// Enables protection before displaying [child].
-  const SensitiveContent({
+  const FetuSensitiveContent({
     required this.child,
     @visibleForTesting this.capabilities,
     @visibleForTesting this.channel,
@@ -67,10 +67,10 @@ class SensitiveContent extends StatefulWidget {
   final MethodChannel? channel;
 
   @override
-  State<SensitiveContent> createState() => _SensitiveContentState();
+  State<FetuSensitiveContent> createState() => _FetuSensitiveContentState();
 }
 
-class _SensitiveContentState extends State<SensitiveContent> {
+class _FetuSensitiveContentState extends State<FetuSensitiveContent> {
   static int _users = 0;
   static Future<void>? _secured;
 

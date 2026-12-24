@@ -28,10 +28,9 @@ import 'package:fetu/features/split_tunnel/models/rule_action.dart';
 import 'package:fetu/features/split_tunnel/models/rule_type.dart';
 import 'package:fetu/features/split_tunnel/widgets/routing_screen.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../helpers/test_storage.dart';
@@ -84,9 +83,7 @@ class _Env {
         child: MaterialApp(
           localizationsDelegates: const [
             AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
           ],
           supportedLocales: const [Locale('ru'), Locale('en')],
           locale: const Locale('ru'),

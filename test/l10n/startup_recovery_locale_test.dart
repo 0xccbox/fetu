@@ -1,8 +1,8 @@
 import 'package:fetu/core/app/startup_recovery_app.dart';
 import 'package:fetu/l10n/app_localizations_ar.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   Widget recovery() => StartupRecoveryApp(

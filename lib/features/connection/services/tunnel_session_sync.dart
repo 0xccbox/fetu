@@ -117,7 +117,7 @@ class TunnelSessionSync {
       }
       if (mapped == ConnectionState.error &&
           _currentState() == ConnectionState.disconnected) {
-        return _tryRestoreKillSwitchHold(channel, startGen);
+        return await _tryRestoreKillSwitchHold(channel, startGen);
       }
       if (mapped == ConnectionState.connected ||
           mapped == ConnectionState.connecting) {

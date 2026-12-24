@@ -4,7 +4,7 @@
 /// Поддерживает состояния: idle/loading/connected.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
 import '../typography/app_typography.dart';
 import 'focus_highlight_box.dart';
@@ -72,7 +72,7 @@ class PrimaryButton extends StatelessWidget {
           BoxShadow(
             color:
                 (isConnected ? AppColors.statusConnected : AppColors.accentCool)
-                    .withOpacity(0.3),
+                    .withValues(alpha: 0.3),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -184,7 +184,7 @@ class SecondaryButton extends StatelessWidget {
         color: AppColors.darkSurface,
         borderRadius: borderRadius,
         border: Border.all(
-          color: effectiveAccentColor.withOpacity(0.3),
+          color: effectiveAccentColor.withValues(alpha: 0.3),
           width: 1.5,
         ),
       ),

@@ -4,7 +4,7 @@
 /// Используется на главном экране для отображения статистики подключения.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
 import '../typography/app_typography.dart';
 
@@ -64,7 +64,7 @@ class MetricCard extends StatelessWidget {
             width: compact ? 36 : 40,
             height: compact ? 36 : 40,
             decoration: BoxDecoration(
-              color: effectiveAccentColor.withOpacity(0.15),
+              color: effectiveAccentColor.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: Icon(

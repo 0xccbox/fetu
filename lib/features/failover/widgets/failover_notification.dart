@@ -1,5 +1,5 @@
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/motion/app_motion.dart';
 import '../../../design_system/theme/app_colors.dart';
@@ -139,7 +139,7 @@ class _FailoverNotificationState extends State<FailoverNotification>
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Icon(

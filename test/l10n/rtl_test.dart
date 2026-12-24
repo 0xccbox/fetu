@@ -1,7 +1,7 @@
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:fetu/l10n/l10n.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   Future<TextDirection> pumpDirection(

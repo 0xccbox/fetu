@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/rule_action.dart';
 
@@ -108,8 +108,8 @@ class RuleActionPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: highlighted
-            ? brand.withOpacity(0.14)
-            : theme.colorScheme.onSurface.withOpacity(0.07),
+            ? brand.withValues(alpha: 0.14)
+            : theme.colorScheme.onSurface.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(

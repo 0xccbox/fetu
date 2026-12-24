@@ -8,9 +8,9 @@ import 'package:fetu/features/subscription/widgets/tv_deep_link_coordinator.dart
 import 'package:fetu/features/subscription/widgets/tv_qr_receive_dialog.dart';
 import 'package:fetu/features/subscription/widgets/tv_send_subscription_sheet.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 void main() {

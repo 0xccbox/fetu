@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -55,7 +55,7 @@ class DnsProviderCard extends StatelessWidget {
           child: Ink(
             decoration: BoxDecoration(
               color: selected
-                  ? brand.withOpacity(isDark ? 0.12 : 0.06)
+                  ? brand.withValues(alpha: isDark ? 0.12 : 0.06)
                   : AppColors.transparent,
             ),
             child: InkWell(
@@ -128,7 +128,7 @@ class DnsProviderCard extends StatelessWidget {
                           size: 19,
                           color: selected
                               ? brand
-                              : scheme.onSurfaceVariant.withOpacity(0.45),
+                              : scheme.onSurfaceVariant.withValues(alpha: 0.45),
                         ),
                       ),
                     ),
@@ -166,8 +166,8 @@ class _CategoryIcon extends StatelessWidget {
       height: 30,
       decoration: BoxDecoration(
         color: active
-            ? brand.withOpacity(0.16)
-            : theme.colorScheme.onSurface.withOpacity(0.06),
+            ? brand.withValues(alpha: 0.16)
+            : theme.colorScheme.onSurface.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(9),
       ),
       child: Icon(
@@ -200,7 +200,7 @@ class _AddressTag extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: AppTypography.monoSmall.copyWith(
         fontSize: 10,
-        color: context.palette.textSecondary.withOpacity(0.85),
+        color: context.palette.textSecondary.withValues(alpha: 0.85),
       ),
     );
   }
@@ -218,7 +218,7 @@ class _JurisdictionTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: theme.colorScheme.onSurface.withOpacity(0.05),
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -257,7 +257,7 @@ class _BadgeTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: tint.withOpacity(neutral ? 0.07 : 0.12),
+        color: tint.withValues(alpha: neutral ? 0.07 : 0.12),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(

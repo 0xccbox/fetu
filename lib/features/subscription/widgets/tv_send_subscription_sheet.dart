@@ -1,8 +1,8 @@
 import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/providers_controller.dart';
@@ -29,7 +29,7 @@ Future<bool> showTvSendSubscriptionSheet(
     context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => SensitiveContent(
+    builder: (_) => FetuSensitiveContent(
       child: TvSendSubscriptionSheet(
         endpoint: endpoint,
         sender: sender,
@@ -207,210 +207,221 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final brand = AppColors.brandFor(theme.brightness);
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l10n.subTvSendTitle, style: AppTypography.h3),
-          const SizedBox(height: 4),
-          Text(
-            l10n.subTvSendHint,
-            style: AppTypography.bodySmall
-                .copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            l10n.subTvTargetAddress(widget.endpoint.displayAddress),
-            style: AppTypography.labelMedium,
-          ),
-          if (!widget.endpoint.isPrivateNetwork) ...[
+    return RadioGroup<int>(
+      groupValue: _selectedIndex,
+      onChanged: (value) {
+        if (_sending) return;
+        setState(() {
+          _selectedIndex = value ?? _selectedIndex;
+          _error = null;
+        });
+      },
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.subTvSendTitle, style: AppTypography.h3),
             const SizedBox(height: 4),
             Text(
-              l10n.subTvTargetPublicWarning,
+              l10n.subTvSendHint,
               style: AppTypography.bodySmall
-                  .copyWith(color: theme.colorScheme.error),
-            ),
-          ],
-          const SizedBox(height: 12),
-          for (var i = 0; i < _options.length; i++)
-            FocusHighlightBox(
-              borderRadius: BorderRadius.circular(12),
-              child: RadioListTile<int>(
-                autofocus: i == 0,
-                value: i,
-                groupValue: _selectedIndex,
-                contentPadding: EdgeInsets.zero,
-                activeColor: brand,
-                title: Text(
-                  _options[i].name.isEmpty
-                      ? l10n.subDefaultTitle
-                      : _options[i].name,
-                  style: AppTypography.labelMedium,
-                ),
-                onChanged: _sending
-                    ? null
-                    : (v) => setState(() {
-                          _selectedIndex = v ?? 0;
-                          _error = null;
-                        }),
-              ),
-            ),
-          if (_options.isNotEmpty)
-            FocusHighlightBox(
-              borderRadius: BorderRadius.circular(12),
-              child: RadioListTile<int>(
-                value: -1,
-                groupValue: _selectedIndex,
-                contentPadding: EdgeInsets.zero,
-                activeColor: brand,
-                title: Text(
-                  l10n.subTvSendOtherUrl,
-                  style: AppTypography.labelMedium,
-                ),
-                onChanged: _sending
-                    ? null
-                    : (v) => setState(() {
-                          _selectedIndex = v ?? -1;
-                          _error = null;
-                        }),
-              ),
-            ),
-          if (_selectedIndex == -1) ...[
-            const SizedBox(height: 6),
-            DpadSingleLineFieldScope(
-              controller: _customController,
-              child: TextField(
-                controller: _customController,
-                enabled: !_sending,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                enableSuggestions: false,
-                inputFormatters: [
-                  FilteringTextInputFormatter.deny(
-                    VpnSubscriptionUrl.controlCharsPattern,
-                  ),
-                ],
-                decoration: InputDecoration(
-                  labelText: l10n.subDialogFieldLabel,
-                  hintText: l10n.subDialogFieldHint,
-                  suffixIcon: Tooltip(
-                    message: l10n.subPasteTooltip,
-                    child: IconButton(
-                      onPressed: _sending ? null : _pasteCustom,
-                      icon: const Icon(Icons.content_paste_rounded, size: 18),
-                    ),
-                  ),
-                ),
-                onChanged: (_) {
-                  if (_error != null) setState(() => _error = null);
-                },
-              ),
-            ),
-          ],
-          if (_ownKey != null) ...[
-            const SizedBox(height: 8),
-            FocusHighlightBox(
-              borderRadius: BorderRadius.circular(12),
-              child: CheckboxListTile(
-                value: _issueNew,
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                activeColor: brand,
-                title: Text(
-                  l10n.subTvIssueNewTitle,
-                  style: AppTypography.labelMedium,
-                ),
-                subtitle: Text(
-                  l10n.subTvIssueNewHint,
-                  style: AppTypography.caption
-                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-                onChanged: _sending
-                    ? null
-                    : (v) => setState(() {
-                          _issueNew = v ?? true;
-                          _replaceable = const [];
-                          _replaceId = null;
-                          _error = null;
-                        }),
-              ),
-            ),
-            if (_issueNew)
-              DpadSingleLineFieldScope(
-                controller: _nameController,
-                child: TextField(
-                  controller: _nameController,
-                  enabled: !_sending,
-                  maxLength: 40,
-                  decoration: InputDecoration(
-                    labelText: l10n.subTvDeviceNameLabel,
-                    hintText: l10n.subTvDeviceNameHint,
-                  ),
-                ),
-              ),
-            if (_issueNew && _replaceable.isNotEmpty) ...[
-              Text(l10n.subTvPickReplace, style: AppTypography.labelMedium),
-              for (final device in _replaceable)
-                FocusHighlightBox(
-                  borderRadius: BorderRadius.circular(12),
-                  child: RadioListTile<int>(
-                    value: device.id,
-                    groupValue: _replaceId,
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: brand,
-                    title: Text(device.alias, style: AppTypography.bodySmall),
-                    onChanged: _sending
-                        ? null
-                        : (v) => setState(() {
-                              _replaceId = v;
-                              _error = null;
-                            }),
-                  ),
-                ),
-            ],
-          ] else if (_options.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              l10n.subTvSendOneDeviceNote,
-              style: AppTypography.caption
                   .copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
-          ],
-          if (_error != null) ...[
             const SizedBox(height: 8),
             Text(
-              _error!,
-              style: AppTypography.bodySmall
-                  .copyWith(color: theme.colorScheme.error),
+              l10n.subTvTargetAddress(widget.endpoint.displayAddress),
+              style: AppTypography.labelMedium,
+            ),
+            if (!widget.endpoint.isPrivateNetwork) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.subTvTargetPublicWarning,
+                style: AppTypography.bodySmall
+                    .copyWith(color: theme.colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 12),
+            for (var i = 0; i < _options.length; i++)
+              FocusHighlightBox(
+                borderRadius: BorderRadius.circular(12),
+                child: RadioListTile<int>(
+                  autofocus: i == 0,
+                  value: i,
+                  enabled: !_sending,
+                  contentPadding: EdgeInsets.zero,
+                  activeColor: brand,
+                  title: Text(
+                    _options[i].name.isEmpty
+                        ? l10n.subDefaultTitle
+                        : _options[i].name,
+                    style: AppTypography.labelMedium,
+                  ),
+                ),
+              ),
+            if (_options.isNotEmpty)
+              FocusHighlightBox(
+                borderRadius: BorderRadius.circular(12),
+                child: RadioListTile<int>(
+                  value: -1,
+                  enabled: !_sending,
+                  contentPadding: EdgeInsets.zero,
+                  activeColor: brand,
+                  title: Text(
+                    l10n.subTvSendOtherUrl,
+                    style: AppTypography.labelMedium,
+                  ),
+                ),
+              ),
+            if (_selectedIndex == -1) ...[
+              const SizedBox(height: 6),
+              DpadSingleLineFieldScope(
+                controller: _customController,
+                child: TextField(
+                  controller: _customController,
+                  enabled: !_sending,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.deny(
+                      VpnSubscriptionUrl.controlCharsPattern,
+                    ),
+                  ],
+                  decoration: InputDecoration(
+                    labelText: l10n.subDialogFieldLabel,
+                    hintText: l10n.subDialogFieldHint,
+                    suffixIcon: Tooltip(
+                      message: l10n.subPasteTooltip,
+                      child: IconButton(
+                        onPressed: _sending ? null : _pasteCustom,
+                        icon: const Icon(Icons.content_paste_rounded, size: 18),
+                      ),
+                    ),
+                  ),
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                ),
+              ),
+            ],
+            if (_ownKey != null) ...[
+              const SizedBox(height: 8),
+              FocusHighlightBox(
+                borderRadius: BorderRadius.circular(12),
+                child: CheckboxListTile(
+                  value: _issueNew,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: brand,
+                  title: Text(
+                    l10n.subTvIssueNewTitle,
+                    style: AppTypography.labelMedium,
+                  ),
+                  subtitle: Text(
+                    l10n.subTvIssueNewHint,
+                    style: AppTypography.caption
+                        .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  onChanged: _sending
+                      ? null
+                      : (v) => setState(() {
+                            _issueNew = v ?? true;
+                            _replaceable = const [];
+                            _replaceId = null;
+                            _error = null;
+                          }),
+                ),
+              ),
+              if (_issueNew)
+                DpadSingleLineFieldScope(
+                  controller: _nameController,
+                  child: TextField(
+                    controller: _nameController,
+                    enabled: !_sending,
+                    maxLength: 40,
+                    decoration: InputDecoration(
+                      labelText: l10n.subTvDeviceNameLabel,
+                      hintText: l10n.subTvDeviceNameHint,
+                    ),
+                  ),
+                ),
+              if (_issueNew && _replaceable.isNotEmpty) ...[
+                Text(l10n.subTvPickReplace, style: AppTypography.labelMedium),
+                RadioGroup<int>(
+                  groupValue: _replaceId,
+                  onChanged: (value) {
+                    if (_sending) return;
+                    setState(() {
+                      _replaceId = value;
+                      _error = null;
+                    });
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final device in _replaceable)
+                        FocusHighlightBox(
+                          borderRadius: BorderRadius.circular(12),
+                          child: RadioListTile<int>(
+                            value: device.id,
+                            enabled: !_sending,
+                            contentPadding: EdgeInsets.zero,
+                            activeColor: brand,
+                            title: Text(
+                              device.alias,
+                              style: AppTypography.bodySmall,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ] else if (_options.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                l10n.subTvSendOneDeviceNote,
+                style: AppTypography.caption
+                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: AppTypography.bodySmall
+                    .copyWith(color: theme.colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 52),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: _sending ? null : _send,
+              icon: _sending
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: theme.colorScheme.onPrimary,
+                      ),
+                    )
+                  : const Icon(Icons.tv_rounded),
+              label: Text(l10n.subTvSendButton),
             ),
           ],
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(48, 52),
-              shape: const StadiumBorder(),
-            ),
-            onPressed: _sending ? null : _send,
-            icon: _sending
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: theme.colorScheme.onPrimary,
-                    ),
-                  )
-                : const Icon(Icons.tv_rounded),
-            label: Text(l10n.subTvSendButton),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -4,8 +4,8 @@
 
 import 'package:fetu/features/connection/widgets/connection_status_panel.dart';
 import 'package:fetu/features/connection/widgets/home_wide_row.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'helpers/home_test_harness.dart';
 import 'helpers/subscription_fixtures.dart';

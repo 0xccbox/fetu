@@ -55,7 +55,7 @@ class CollapsingStatusCard extends StatelessWidget {
           final hPad = lerpDouble(16, (width - miniWidth) / 2, e)!;
           final innerWidth = math.max(0.0, width - 2 * hPad - 2.6);
           final sideWidth = math.max(0.0, (innerWidth - 2) / 3 * (1 - e));
-          final dividerColor = scheme.onSurface.withOpacity(0.10 * fade);
+          final dividerColor = scheme.onSurface.withValues(alpha: 0.10 * fade);
 
           return SizedBox(
             width: width,
@@ -70,12 +70,12 @@ class CollapsingStatusCard extends StatelessWidget {
                   height: cardHeight,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: brand.withOpacity(isDark ? 0.12 : 0.08),
+                      color: brand.withValues(alpha: isDark ? 0.12 : 0.08),
                       borderRadius: BorderRadius.circular(
                         lerpDouble(20, 16, e)!,
                       ),
                       border: Border.all(
-                        color: brand.withOpacity(isDark ? 0.55 : 0.60),
+                        color: brand.withValues(alpha: isDark ? 0.55 : 0.60),
                         width: lerpDouble(1.2, 1.1, e)!,
                       ),
                     ),

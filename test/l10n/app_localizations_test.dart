@@ -6,8 +6,8 @@ import 'package:fetu/l10n/app_localizations_kk.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
 import 'package:fetu/l10n/app_localizations_tr.dart';
 import 'package:fetu/l10n/app_localizations_ur.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('AppLocalizations (RU/EN/UR/TR/FA/AR/KK паритет, правило 14/28)', () {

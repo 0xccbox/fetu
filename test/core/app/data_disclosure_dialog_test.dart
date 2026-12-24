@@ -3,8 +3,8 @@ import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/features/subscription/widgets/subscription_import_dialog.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_storage.dart';
 

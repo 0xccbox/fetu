@@ -1,5 +1,5 @@
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/security/safe_link_policy.dart';
 import '../../../../design_system/theme/app_palette.dart';

@@ -1,5 +1,5 @@
 import 'package:fetu/design_system/design_system.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Мягкая кнопка-пилюля в бренд-акценте с гарантированным тач-таргетом 48×48.
 class RoutingActionPill extends StatelessWidget {
@@ -49,7 +49,7 @@ class RoutingActionPill extends StatelessWidget {
               child: Container(
                 padding: padding,
                 decoration: BoxDecoration(
-                  color: brand.withOpacity(0.12),
+                  color: brand.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Row(
@@ -146,13 +146,13 @@ class RoutingCardActionsMenu extends StatelessWidget {
           : Icon(
               Icons.more_vert_rounded,
               size: 20,
-              color: enabled ? muted : muted.withOpacity(0.4),
+              color: enabled ? muted : muted.withValues(alpha: 0.4),
             ),
       color: theme.colorScheme.surface,
       surfaceTintColor: AppColors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: theme.dividerColor.withOpacity(0.35)),
+        side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.35)),
       ),
       onSelected: (action) {
         switch (action) {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/design_system.dart';
 
@@ -52,8 +52,8 @@ class DnsFilterChip extends StatelessWidget {
         selected: selected,
         showCheckmark: false,
         selectedColor: brand,
-        backgroundColor: theme.colorScheme.surfaceContainerHighest.withOpacity(
-          brightness == Brightness.dark ? 0.35 : 0.6,
+        backgroundColor: theme.colorScheme.surfaceContainerHighest.withValues(
+          alpha: brightness == Brightness.dark ? 0.35 : 0.6,
         ),
         side: BorderSide.none,
         shape: const RoundedRectangleBorder(

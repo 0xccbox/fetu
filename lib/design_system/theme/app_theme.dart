@@ -5,7 +5,7 @@
 library;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../motion/app_motion.dart';
 import 'app_colors.dart';
 import 'app_component_themes.dart';
@@ -122,7 +122,7 @@ ThemeData _buildTheme({
     dialogTheme: AppComponentThemes.dialogTheme(brightness),
     snackBarTheme: AppComponentThemes.snackBarTheme(brightness),
     progressIndicatorTheme: AppComponentThemes.progressTheme(brightness),
-    cardTheme: CardTheme(
+    cardTheme: CardThemeData(
       color: cardBg,
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -151,7 +151,7 @@ ThemeData _buildTheme({
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
-      dragHandleColor: colorScheme.onSurfaceVariant.withOpacity(0.35),
+      dragHandleColor: colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
       dragHandleSize: const Size(36, 4),
     ),
     inputDecorationTheme: InputDecorationTheme(

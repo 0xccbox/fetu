@@ -4,7 +4,7 @@
 /// сохраняет выбор пользователя в локальное хранилище.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/storage/key_value_storage.dart';
 
 /// Режим темы приложения.

@@ -2,7 +2,7 @@ import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../services/subscription_import_link.dart';
 import '../services/subscription_url_policy.dart';

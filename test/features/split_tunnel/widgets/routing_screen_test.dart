@@ -19,9 +19,9 @@ import 'package:fetu/features/split_tunnel/models/rule_set_source_spec.dart';
 import 'package:fetu/features/split_tunnel/widgets/app_rules_section.dart';
 import 'package:fetu/features/split_tunnel/widgets/routing_screen.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../helpers/test_storage.dart';

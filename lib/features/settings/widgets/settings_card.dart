@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/motion/app_motion.dart';
 import '../../../../design_system/theme/app_colors.dart';
@@ -21,7 +21,7 @@ class SettingsCard extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: theme.colorScheme.onSurface.withOpacity(0.10),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.10),
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -65,8 +65,8 @@ class SettingsIconBadge extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: active
-            ? brand.withOpacity(0.12)
-            : scheme.onSurface.withOpacity(0.08),
+            ? brand.withValues(alpha: 0.12)
+            : scheme.onSurface.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Icon(

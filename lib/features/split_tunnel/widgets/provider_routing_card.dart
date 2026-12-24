@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../controllers/split_tunnel_controller.dart';
 import '../models/provider_routing_profile.dart';
 import '../models/routing_mode.dart';
@@ -192,7 +192,7 @@ class _MonolithicProviderCard extends StatelessWidget {
 
     return RoutingSurfaceCard(
       borderColor: isActive && enabled && isEffectiveMode
-          ? brand.withOpacity(0.32)
+          ? brand.withValues(alpha: 0.32)
           : null,
       child: Column(
         mainAxisSize: MainAxisSize.min,

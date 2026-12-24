@@ -1,6 +1,6 @@
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/components/app_press_scale.dart';
 import '../../../design_system/components/focus_highlight_box.dart';
@@ -91,17 +91,17 @@ class SmartSelectionButton extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: isSelected
-                ? brand.withOpacity(isDark ? 0.14 : 0.10)
+                ? brand.withValues(alpha: isDark ? 0.14 : 0.10)
                 : connecting
-                    ? brand.withOpacity(0.07)
-                    : scheme.onSurface.withOpacity(0.03),
+                    ? brand.withValues(alpha: 0.07)
+                    : scheme.onSurface.withValues(alpha: 0.03),
             borderRadius: shape,
             border: Border.all(
               color: isSelected
-                  ? brand.withOpacity(isDark ? 0.55 : 0.60)
+                  ? brand.withValues(alpha: isDark ? 0.55 : 0.60)
                   : connecting
-                      ? brand.withOpacity(0.45)
-                      : scheme.onSurface.withOpacity(0.12),
+                      ? brand.withValues(alpha: 0.45)
+                      : scheme.onSurface.withValues(alpha: 0.12),
               width: (isSelected || connecting) ? 1.2 : 1.0,
             ),
           ),
@@ -154,7 +154,7 @@ class SmartSelectionButton extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.bodySmall.copyWith(
                                     color: (isSelected || connecting)
-                                        ? accent.withOpacity(0.85)
+                                        ? accent.withValues(alpha: 0.85)
                                         : scheme.onSurfaceVariant,
                                   ),
                                 ),
@@ -200,8 +200,8 @@ class _SparkBadge extends StatelessWidget {
         color: solid
             ? brand
             : selected
-                ? brand.withOpacity(0.18)
-                : scheme.onSurface.withOpacity(0.06),
+                ? brand.withValues(alpha: 0.18)
+                : scheme.onSurface.withValues(alpha: 0.06),
       ),
       child: loading
           ? Padding(

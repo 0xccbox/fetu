@@ -6,10 +6,10 @@ import 'package:fetu/features/settings/models/app_lock_state.dart';
 import 'package:fetu/features/settings/services/app_lock_service.dart';
 import 'package:fetu/features/settings/widgets/app_lock_screen.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'helpers/test_setup.dart';
 import 'helpers/test_storage.dart';

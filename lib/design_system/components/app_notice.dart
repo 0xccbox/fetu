@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../motion/app_motion.dart';
 import '../theme/app_colors.dart';
@@ -191,7 +191,7 @@ class _NoticeCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: palette.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: palette.border.withOpacity(0.8)),
+            border: Border.all(color: palette.border.withValues(alpha: 0.8)),
             boxShadow: const [
               BoxShadow(
                 color: AppColors.shadowSoft,
@@ -207,7 +207,7 @@ class _NoticeCard extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.13),
+                  color: color.withValues(alpha: 0.13),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(

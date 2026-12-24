@@ -4,7 +4,7 @@
 /// с соответствующим цветом и анимацией.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../motion/app_motion.dart';
 import '../theme/app_colors.dart';
 import '../typography/app_typography.dart';
@@ -98,10 +98,10 @@ class _StatusBadgeState extends State<StatusBadge>
         vertical: widget.compact ? 4 : 6,
       ),
       decoration: BoxDecoration(
-        color: statusColor.withOpacity(0.15),
+        color: statusColor.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: statusColor.withOpacity(0.3),
+          color: statusColor.withValues(alpha: 0.3),
           width: 1,
         ),
       ),
@@ -121,8 +121,9 @@ class _StatusBadgeState extends State<StatusBadge>
                   boxShadow: widget.status == ConnectionStatus.connecting
                       ? [
                           BoxShadow(
-                            color: statusColor
-                                .withOpacity(0.5 * _pulseController.value),
+                            color: statusColor.withValues(
+                              alpha: 0.5 * _pulseController.value,
+                            ),
                             blurRadius: 8 * _pulseController.value,
                             spreadRadius: 2 * _pulseController.value,
                           ),

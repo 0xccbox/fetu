@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/connection_metrics.dart';
 import 'connection_status_view.dart';
@@ -73,7 +73,7 @@ class _Capsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
-          color: color.withOpacity(0.12),
+          color: color.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Padding(
@@ -137,7 +137,7 @@ class ConnectionStatsStrip extends StatelessWidget {
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: scheme.onSurface.withOpacity(0.05),
+        color: scheme.onSurface.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Padding(
@@ -152,7 +152,7 @@ class ConnectionStatsStrip extends StatelessWidget {
                     thickness: 1,
                     indent: 4,
                     endIndent: 4,
-                    color: scheme.onSurface.withOpacity(0.08),
+                    color: scheme.onSurface.withValues(alpha: 0.08),
                   ),
                 Expanded(child: _Stat(stat: stats[i])),
               ],

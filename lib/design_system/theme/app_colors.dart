@@ -4,7 +4,7 @@
 /// и тёплым action-цветом (orange). Никаких пастелей или дефолтного purple.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Цветовая схема с поддержкой светлой и тёмной темы.
 class AppColors {

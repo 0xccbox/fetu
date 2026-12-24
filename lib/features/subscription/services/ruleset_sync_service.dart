@@ -284,7 +284,11 @@ class RuleSetSyncService {
       final dir = await getApplicationSupportDirectory();
       final rulesDir =
           Directory('${dir.path}${Platform.pathSeparator}rulesets');
-      return RuleSetCacheManager.writeFileForCore(rulesDir, cacheKey, bytes);
+      return await RuleSetCacheManager.writeFileForCore(
+        rulesDir,
+        cacheKey,
+        bytes,
+      );
     } catch (_) {
       return null;
     }

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -83,9 +83,9 @@ class StrictIsolationStatusCard extends StatelessWidget {
           duration: AppMotion.resolve(context, AppMotion.standard),
           curve: AppMotion.standardCurve,
           decoration: BoxDecoration(
-            color: view.tone.color.withOpacity(0.10),
+            color: view.tone.color.withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: view.tone.color.withOpacity(0.28)),
+            border: Border.all(color: view.tone.color.withValues(alpha: 0.28)),
           ),
           child: FocusHighlightBox(
             borderRadius: BorderRadius.circular(13),
@@ -311,7 +311,7 @@ class _StatusBadge extends StatelessWidget {
       height: 36,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: tone.color.withOpacity(0.16),
+        color: tone.color.withValues(alpha: 0.16),
       ),
       child: Center(
         child: tone.busy

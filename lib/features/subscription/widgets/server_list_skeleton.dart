@@ -1,5 +1,5 @@
 import 'package:fetu/design_system/design_system.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Мягкие строки-скелетоны на время первой загрузки списка серверов.
 ///
@@ -49,7 +49,7 @@ class _ServerListSkeletonState extends State<ServerListSkeleton>
     final divider = Divider(
       height: 1,
       indent: 58,
-      color: Theme.of(context).dividerColor.withOpacity(0.12),
+      color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
     );
     return ExcludeSemantics(
       child: Column(
@@ -81,8 +81,8 @@ class _SkeletonRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final base = scheme.onSurface.withOpacity(0.055);
-    final highlight = scheme.onSurface.withOpacity(0.12);
+    final base = scheme.onSurface.withValues(alpha: 0.055);
+    final highlight = scheme.onSurface.withValues(alpha: 0.12);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) == true;
 
     return AnimatedBuilder(

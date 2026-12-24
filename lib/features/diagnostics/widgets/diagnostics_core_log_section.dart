@@ -3,7 +3,7 @@ import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/diagnostics_controller.dart';
@@ -44,7 +44,7 @@ class DiagnosticsCoreLogSection extends StatelessWidget {
       height: 1,
       indent: 12,
       endIndent: 12,
-      color: theme.colorScheme.onSurface.withOpacity(0.07),
+      color: theme.colorScheme.onSurface.withValues(alpha: 0.07),
     );
 
     return Column(
@@ -207,9 +207,9 @@ class _StartupWarningsBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: warnColor.withOpacity(0.10),
+        color: warnColor.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: warnColor.withOpacity(0.25)),
+        border: Border.all(color: warnColor.withValues(alpha: 0.25)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

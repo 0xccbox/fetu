@@ -2,9 +2,9 @@ import 'package:fetu/features/subscription/widgets/add_subscription_sheet.dart';
 import 'package:fetu/features/subscription/widgets/subscription_qr_flow.dart';
 import 'package:fetu/features/subscription/widgets/subscription_url_form.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 Future<void> _open(WidgetTester tester, void Function(String?) onResult) async {
   await tester.pumpWidget(

@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/desktop_app_entry.dart';
 import '../models/rule_action.dart';
@@ -160,7 +160,7 @@ class _ProcessChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: theme.colorScheme.onSurface.withOpacity(0.07),
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(

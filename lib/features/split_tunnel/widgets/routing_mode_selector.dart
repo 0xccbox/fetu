@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/routing_mode.dart';
 import 'routing_section_parts.dart';
@@ -112,10 +112,14 @@ class _ModeOptionRow extends StatelessWidget {
           curve: AppMotion.standardCurve,
           margin: const EdgeInsets.symmetric(vertical: 2),
           decoration: BoxDecoration(
-            color: selected ? brand.withOpacity(0.10) : AppColors.transparent,
+            color: selected
+                ? brand.withValues(alpha: 0.10)
+                : AppColors.transparent,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? brand.withOpacity(0.28) : AppColors.transparent,
+              color: selected
+                  ? brand.withValues(alpha: 0.28)
+                  : AppColors.transparent,
             ),
           ),
           child: InkWell(
@@ -158,7 +162,8 @@ class _ModeOptionRow extends StatelessWidget {
                     size: 22,
                     color: selected
                         ? brand
-                        : theme.colorScheme.onSurfaceVariant.withOpacity(0.55),
+                        : theme.colorScheme.onSurfaceVariant
+                            .withValues(alpha: 0.55),
                   ),
                 ],
               ),

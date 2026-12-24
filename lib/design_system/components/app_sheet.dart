@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../layout/app_breakpoints.dart';
 import '../motion/app_motion.dart';
@@ -22,7 +22,7 @@ Future<T?> showAppSheet<T>(
   final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) == true;
   final animationStyle = reduceMotion
       ? AnimationStyle.noAnimation
-      : AnimationStyle(
+      : const AnimationStyle(
           duration: AppMotion.sheet,
           reverseDuration: AppMotion.fast,
         );

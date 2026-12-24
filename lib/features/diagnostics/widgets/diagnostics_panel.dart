@@ -1,5 +1,5 @@
 import 'package:fetu/core/platform/sensitive_content.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/diagnostics_controller.dart';
@@ -35,7 +35,7 @@ class _DiagnosticsPanelState extends State<DiagnosticsPanel> {
   Widget build(BuildContext context) {
     // Пока диагностика раскрыта, Android прячет её содержимое от скриншотов
     // и превью в списке недавних — так же, как прежние шторка и экран.
-    return const SensitiveContent(
+    return const FetuSensitiveContent(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

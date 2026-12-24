@@ -6,8 +6,8 @@ import 'package:fetu/features/subscription/widgets/server_entry.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
 import 'package:fetu/features/subscription/widgets/subscription_last_updated_text.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'helpers/home_test_harness.dart';
 import 'helpers/subscription_fixtures.dart';

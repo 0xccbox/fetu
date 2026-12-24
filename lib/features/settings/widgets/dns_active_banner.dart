@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -48,9 +48,11 @@ class DnsActiveBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
       decoration: BoxDecoration(
-        color: brand.withOpacity(brightness == Brightness.dark ? 0.10 : 0.055),
+        color: brand.withValues(
+          alpha: brightness == Brightness.dark ? 0.10 : 0.055,
+        ),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: brand.withOpacity(0.35)),
+        border: Border.all(color: brand.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,7 +63,7 @@ class DnsActiveBanner extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: brand.withOpacity(0.16),
+                  color: brand.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: Icon(
@@ -158,7 +160,7 @@ class DnsActiveBanner extends StatelessWidget {
           Divider(
             height: 1,
             thickness: 1,
-            color: scheme.outlineVariant.withOpacity(0.4),
+            color: scheme.outlineVariant.withValues(alpha: 0.4),
           ),
           const SizedBox(height: 10),
           Row(
@@ -179,12 +181,12 @@ class DnsActiveBanner extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: scheme.surface.withOpacity(
-                brightness == Brightness.dark ? 0.35 : 0.95,
+              color: scheme.surface.withValues(
+                alpha: brightness == Brightness.dark ? 0.35 : 0.95,
               ),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: scheme.outlineVariant.withOpacity(0.5),
+                color: scheme.outlineVariant.withValues(alpha: 0.5),
               ),
             ),
             child: Row(
@@ -239,7 +241,8 @@ class _SourceBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: brand.withOpacity(brightness == Brightness.dark ? 0.2 : 0.12),
+        color:
+            brand.withValues(alpha: brightness == Brightness.dark ? 0.2 : 0.12),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(

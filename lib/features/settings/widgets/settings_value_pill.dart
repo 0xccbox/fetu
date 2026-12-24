@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/components/focus_highlight_box.dart';
 import '../../../../design_system/layout/app_breakpoints.dart';
@@ -64,8 +64,8 @@ class SettingsValuePill extends StatelessWidget {
             EdgeInsetsDirectional.fromSTEB(10, 4, icon == null ? 10 : 5, 4),
         decoration: BoxDecoration(
           color: active
-              ? tint.withOpacity(0.12)
-              : scheme.onSurface.withOpacity(0.08),
+              ? tint.withValues(alpha: 0.12)
+              : scheme.onSurface.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(_radius),
         ),
         child: Row(

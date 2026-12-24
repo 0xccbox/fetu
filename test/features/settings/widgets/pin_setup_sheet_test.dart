@@ -3,9 +3,8 @@ import 'package:fetu/features/settings/models/app_lock_state.dart';
 import 'package:fetu/features/settings/services/app_lock_service.dart';
 import 'package:fetu/features/settings/widgets/pin_setup_sheet.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../helpers/test_storage.dart';
@@ -64,9 +63,7 @@ void main() {
           locale: Locale('ru'),
           localizationsDelegates: [
             AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: PinSetupSheet()),

@@ -1,5 +1,5 @@
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/theme/app_palette.dart';
 import '../../../design_system/typography/app_typography.dart';
@@ -60,7 +60,7 @@ class SubscriptionEmptyState extends StatelessWidget {
               Icon(
                 Icons.cloud_off_outlined,
                 size: 64,
-                color: context.palette.textSecondary.withOpacity(0.5),
+                color: context.palette.textSecondary.withValues(alpha: 0.5),
               ),
               const SizedBox(height: 16),
               Text(

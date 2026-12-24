@@ -131,8 +131,8 @@ class _NotchBadge extends StatelessWidget {
 
     final bgColor = switch (tone) {
       StatusTone.on => color,
-      StatusTone.progress => color.withOpacity(0.14),
-      StatusTone.error => color.withOpacity(0.14),
+      StatusTone.progress => color.withValues(alpha: 0.14),
+      StatusTone.error => color.withValues(alpha: 0.14),
       StatusTone.off => scheme.surfaceContainerHighest,
     };
 
@@ -140,7 +140,7 @@ class _NotchBadge extends StatelessWidget {
       icon: icon,
       label: label,
       fillColor: bgColor,
-      borderColor: scheme.onSurface.withOpacity(0.14),
+      borderColor: scheme.onSurface.withValues(alpha: 0.14),
       iconColor: color,
       textColor: tone == StatusTone.off ? scheme.onSurface : color,
       bold: false,

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../motion/app_motion.dart';
 import '../theme/app_colors.dart';
@@ -54,11 +54,11 @@ class _AppSwitchState extends State<AppSwitch> {
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final brand = AppColors.brandFor(theme.brightness);
-    final offTrack = scheme.onSurface.withOpacity(isDark ? 0.14 : 0.10);
-    final offBorder = scheme.onSurfaceVariant.withOpacity(0.32);
+    final offTrack = scheme.onSurface.withValues(alpha: isDark ? 0.14 : 0.10);
+    final offBorder = scheme.onSurfaceVariant.withValues(alpha: 0.32);
     final offThumb = isDark
         ? scheme.onSurfaceVariant
-        : scheme.onSurfaceVariant.withOpacity(0.85);
+        : scheme.onSurfaceVariant.withValues(alpha: 0.85);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) == true;
 
     final track = Opacity(
@@ -100,7 +100,7 @@ class _AppSwitchState extends State<AppSwitch> {
                   boxShadow: widget.value
                       ? [
                           BoxShadow(
-                            color: AppColors.black.withOpacity(0.18),
+                            color: AppColors.black.withValues(alpha: 0.18),
                             blurRadius: 3,
                             offset: const Offset(0, 1),
                           ),

@@ -7,7 +7,7 @@ import 'dart:async';
 import 'package:fetu/core/constants/subscription_constants.dart';
 import 'package:fetu/core/platform/deep_link_channel.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../services/subscription_import_link.dart';
 import '../services/tv_share_protocol.dart';

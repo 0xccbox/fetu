@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../connection/models/node_channel.dart';
 import '../../servers/models/server_health.dart';
@@ -215,7 +215,8 @@ class HomeServerList extends StatelessWidget {
                 child: Divider(
                   height: 1,
                   thickness: 1,
-                  color: theme.colorScheme.outlineVariant.withOpacity(0.7),
+                  color:
+                      theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
                 ),
               ),
             ),

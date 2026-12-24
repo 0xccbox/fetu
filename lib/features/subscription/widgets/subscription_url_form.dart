@@ -7,8 +7,8 @@ import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/core/platform/subscription_file_channel.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../services/subscription_url_policy.dart';
 import '../services/subscription_url_rules.dart';
@@ -224,7 +224,7 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
 
   @override
   Widget build(BuildContext context) =>
-      SensitiveContent(child: _buildForm(context));
+      FetuSensitiveContent(child: _buildForm(context));
 
   Widget _buildForm(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;

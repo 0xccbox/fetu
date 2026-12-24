@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../connection/models/node_channel.dart';
 import '../../settings/services/ux_terminology_translator.dart';
@@ -157,7 +157,8 @@ class _NodeProtocolMenuState extends State<NodeProtocolMenu> {
                           padding:
                               const EdgeInsetsDirectional.fromSTEB(9, 0, 5, 0),
                           decoration: BoxDecoration(
-                            color: scheme.onSurface.withOpacity(pillAlpha),
+                            color:
+                                scheme.onSurface.withValues(alpha: pillAlpha),
                             borderRadius: pillRadius,
                           ),
                           child: Row(

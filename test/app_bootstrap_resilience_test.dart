@@ -2,9 +2,9 @@ import 'package:fetu/core/app/startup_recovery_app.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:fetu/main.dart' show bootstrapFetuApp;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

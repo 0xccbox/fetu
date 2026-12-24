@@ -1,5 +1,5 @@
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../models/routing_mode.dart';
@@ -201,7 +201,7 @@ class SiteRuleList extends StatelessWidget {
     final divider = Divider(
       height: 1,
       indent: 58,
-      color: Theme.of(context).dividerColor.withOpacity(0.25),
+      color: Theme.of(context).dividerColor.withValues(alpha: 0.25),
     );
     return RoutingSurfaceCard(
       child: Padding(

@@ -3,8 +3,8 @@
 // уважение системной настройки «убрать анимации».
 
 import 'package:fetu/design_system/design_system.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('AppCollapse', () {
@@ -75,7 +75,12 @@ void main() {
       );
       await tester.pump();
       final fade = tester.widget<FadeTransition>(
-        find.byType(FadeTransition).first,
+        find
+            .descendant(
+              of: find.byType(AppStaggeredReveal),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
       );
       expect(fade.opacity.value, lessThan(1));
 
@@ -97,7 +102,12 @@ void main() {
       );
       await tester.pump();
       final fade = tester.widget<FadeTransition>(
-        find.byType(FadeTransition).first,
+        find
+            .descendant(
+              of: find.byType(AppStaggeredReveal),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
       );
       expect(fade.opacity.value, 1);
     });
@@ -115,7 +125,13 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Далёкая строка'), findsOneWidget);
-      expect(find.byType(FadeTransition), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AppStaggeredReveal),
+          matching: find.byType(FadeTransition),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('граница лимита: индекс 7 анимируется, 8 — сразу',
@@ -134,15 +150,19 @@ void main() {
       );
       await tester.pump();
       expect(
-        find.ancestor(
-          of: find.text('Седьмая'),
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (widget) => widget is AppStaggeredReveal && widget.index == 7,
+          ),
           matching: find.byType(FadeTransition),
         ),
         findsOneWidget,
       );
       expect(
-        find.ancestor(
-          of: find.text('Восьмая'),
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (widget) => widget is AppStaggeredReveal && widget.index == 8,
+          ),
           matching: find.byType(FadeTransition),
         ),
         findsNothing,

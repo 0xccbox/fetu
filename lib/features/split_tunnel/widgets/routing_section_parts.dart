@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/split_tunnel_constants.dart';
 
@@ -33,7 +33,7 @@ class RoutingSurfaceCard extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(borderRadius),
           side: BorderSide(
-            color: borderColor ?? theme.dividerColor.withOpacity(0.35),
+            color: borderColor ?? theme.dividerColor.withValues(alpha: 0.35),
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -73,8 +73,8 @@ class RoutingIconBadge extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: active
-            ? brand.withOpacity(0.14)
-            : theme.colorScheme.onSurface.withOpacity(0.06),
+            ? brand.withValues(alpha: 0.14)
+            : theme.colorScheme.onSurface.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Icon(
@@ -158,9 +158,9 @@ class StrictIsolationRoutingBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: brand.withOpacity(0.08),
+          color: brand.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: brand.withOpacity(0.28)),
+          border: Border.all(color: brand.withValues(alpha: 0.28)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,16 +226,16 @@ class RoutingStatusPill extends StatelessWidget {
     switch (tone) {
       case RoutingPillTone.positive:
         fg = AppColors.brandFor(brightness);
-        bg = fg.withOpacity(0.12);
+        bg = fg.withValues(alpha: 0.12);
       case RoutingPillTone.warning:
         fg = AppColors.warningFor(brightness);
-        bg = fg.withOpacity(0.14);
+        bg = fg.withValues(alpha: 0.14);
       case RoutingPillTone.error:
         fg = AppColors.errorFor(brightness);
-        bg = fg.withOpacity(0.12);
+        bg = fg.withValues(alpha: 0.12);
       case RoutingPillTone.neutral:
         fg = theme.colorScheme.onSurfaceVariant;
-        bg = theme.colorScheme.onSurface.withOpacity(0.07);
+        bg = theme.colorScheme.onSurface.withValues(alpha: 0.07);
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -294,13 +294,13 @@ class RoutingErrorBanner extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withOpacity(
-          SplitTunnelConstants.errorBannerBackgroundOpacity,
+        color: color.withValues(
+          alpha: SplitTunnelConstants.errorBannerBackgroundOpacity,
         ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: color.withOpacity(
-            SplitTunnelConstants.errorBannerBorderOpacity,
+          color: color.withValues(
+            alpha: SplitTunnelConstants.errorBannerBorderOpacity,
           ),
         ),
       ),

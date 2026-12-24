@@ -2,7 +2,7 @@ import 'package:fetu/core/constants/diagnostics_constants.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -84,13 +84,13 @@ class DiagnosticsReportSection extends StatelessWidget {
                     color: Theme.of(context)
                         .colorScheme
                         .onSurface
-                        .withOpacity(0.055),
+                        .withValues(alpha: 0.055),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: Theme.of(context)
                           .colorScheme
                           .onSurface
-                          .withOpacity(0.08),
+                          .withValues(alpha: 0.08),
                     ),
                   ),
                   child: ConstrainedBox(

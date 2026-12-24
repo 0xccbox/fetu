@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/diagnostics_controller.dart';
@@ -25,7 +25,7 @@ class DiagnosticsConnectionCheck extends StatelessWidget {
     final failed = controller.lastProbeFailed;
     final brand = AppColors.brandFor(theme.brightness);
     final errorColor = AppColors.errorFor(theme.brightness);
-    final neutral = theme.colorScheme.onSurface.withOpacity(0.07);
+    final neutral = theme.colorScheme.onSurface.withValues(alpha: 0.07);
     final showResult = active && !probing && !failed && delay != null;
     final showFailure = active && !probing && failed;
     final showChip = active && !probing && delay != null;
@@ -64,9 +64,9 @@ class DiagnosticsConnectionCheck extends StatelessWidget {
     };
 
     final badgeColor = showFailure
-        ? errorColor.withOpacity(0.12)
+        ? errorColor.withValues(alpha: 0.12)
         : showResult
-            ? brand.withOpacity(0.14)
+            ? brand.withValues(alpha: 0.14)
             : neutral;
 
     final leadingIcon = showFailure
@@ -131,7 +131,7 @@ class DiagnosticsConnectionCheck extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: brand.withOpacity(0.14),
+                      color: brand.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(

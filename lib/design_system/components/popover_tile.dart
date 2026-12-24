@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../motion/app_motion.dart';
 import '../theme/app_colors.dart';
@@ -183,7 +183,7 @@ class PopoverTile extends StatelessWidget {
           curve: AppMotion.standardCurve,
           decoration: BoxDecoration(
             color: rowHighlighted
-                ? brand.withOpacity(0.10)
+                ? brand.withValues(alpha: 0.10)
                 : AppColors.transparent,
             borderRadius: BorderRadius.circular(13),
           ),
@@ -258,8 +258,8 @@ class _Badge extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: active
-            ? brand.withOpacity(0.16)
-            : scheme.onSurface.withOpacity(0.06),
+            ? brand.withValues(alpha: 0.16)
+            : scheme.onSurface.withValues(alpha: 0.06),
       ),
       child: Icon(
         icon,
@@ -337,7 +337,7 @@ class _Trailing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final muted = scheme.onSurfaceVariant.withOpacity(0.5);
+    final muted = scheme.onSurfaceVariant.withValues(alpha: 0.5);
     switch (tile._kind) {
       case _TileKind.option:
         return Icon(

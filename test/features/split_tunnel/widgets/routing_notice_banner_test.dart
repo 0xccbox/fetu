@@ -1,7 +1,7 @@
 import 'package:fetu/features/split_tunnel/widgets/routing_section_parts.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _host(Widget banner) => MaterialApp(home: Scaffold(body: banner));
 

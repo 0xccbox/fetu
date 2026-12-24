@@ -1,7 +1,7 @@
 import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/cabinet_constants.dart';
 import '../../../../design_system/components/app_sheet.dart';
@@ -25,7 +25,7 @@ Future<void> showCabinetDevicesSheet(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: context.palette.surface,
-    builder: (_) => SensitiveContent(
+    builder: (_) => FetuSensitiveContent(
       child: Builder(
         builder: (_) => _DevicesSheet(
           controller: CabinetDevicesController(client)..load(),
@@ -134,21 +134,23 @@ class _DevicesSheetState extends State<_DevicesSheet> {
         builder: (context, setState) => AlertDialog(
           title: Text(l10n.cabinetDevicePickReplace),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final device in devices)
-                  FocusHighlightBox(
-                    borderRadius: BorderRadius.circular(12),
-                    child: RadioListTile<String>(
-                      value: device.id,
-                      groupValue: selected,
-                      onChanged: (value) => setState(() => selected = value),
-                      title: Text(device.name),
-                      contentPadding: EdgeInsets.zero,
+            child: RadioGroup<String>(
+              groupValue: selected,
+              onChanged: (value) => setState(() => selected = value),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final device in devices)
+                    FocusHighlightBox(
+                      borderRadius: BorderRadius.circular(12),
+                      child: RadioListTile<String>(
+                        value: device.id,
+                        title: Text(device.name),
+                        contentPadding: EdgeInsets.zero,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           actions: [
@@ -376,7 +378,7 @@ class _IssuedBox extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: palette.surfaceVariant.withOpacity(0.5),
+        color: palette.surfaceVariant.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(

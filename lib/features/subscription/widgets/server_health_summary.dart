@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../servers/models/server_health.dart';
 import '../models/subscription_node.dart';
@@ -100,7 +100,7 @@ class ServerHealthSummary extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: scheme.onSurface.withOpacity(0.04),
+            color: scheme.onSurface.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Wrap(
@@ -120,7 +120,7 @@ class ServerHealthSummary extends StatelessWidget {
                 ),
               if (unsupported > 0)
                 _HealthCount(
-                  color: scheme.onSurfaceVariant.withOpacity(0.55),
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.55),
                   hollow: true,
                   label: l10n.serverHealthUnsupported(unsupported),
                 ),

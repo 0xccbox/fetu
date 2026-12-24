@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../models/dns_settings.dart';
@@ -65,15 +65,15 @@ class DnsListCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final dividerColor = scheme.outlineVariant.withOpacity(0.35);
+    final dividerColor = scheme.outlineVariant.withValues(alpha: 0.35);
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withOpacity(
-          isDark ? 0.22 : 0.42,
+        color: scheme.surfaceContainerHighest.withValues(
+          alpha: isDark ? 0.22 : 0.42,
         ),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.outlineVariant.withOpacity(0.4)),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

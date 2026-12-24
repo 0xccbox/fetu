@@ -9,9 +9,9 @@ import 'package:fetu/l10n/app_localizations_kk.dart';
 import 'package:fetu/l10n/app_localizations_ru.dart';
 import 'package:fetu/l10n/app_localizations_tr.dart';
 import 'package:fetu/l10n/app_localizations_ur.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/subscription_fixtures.dart';
 import '../helpers/test_setup.dart';

@@ -65,7 +65,14 @@ final class _RuleSetCacheStorage {
       final (bytes, _) = await _readBytes(metadata, legacyFileName, maxBytes);
       if (bytes == null || _hash(bytes) != expected) return null;
       // ETag старой записи нельзя связать с конкретным зеркалом.
-      return save(cacheKey, source, bytes, expected, '', _cachedAt(metadata));
+      return await save(
+        cacheKey,
+        source,
+        bytes,
+        expected,
+        '',
+        _cachedAt(metadata),
+      );
     } on Object {
       return null;
     }
@@ -220,7 +227,9 @@ final class _RuleSetCacheStorage {
       final target = _localFile(private, _fileName(cacheKey, sha));
       final type = await FileSystemEntity.type(target.path, followLinks: false);
       if (type != FileSystemEntityType.notFound &&
-          type != FileSystemEntityType.file) return null;
+          type != FileSystemEntityType.file) {
+        return null;
+      }
       staging = await private.createTemp('.srs-');
       final temp = _localFile(staging, 'data');
       await temp.writeAsBytes(bytes, flush: true);

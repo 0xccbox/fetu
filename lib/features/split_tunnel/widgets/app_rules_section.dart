@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/di/sl.dart';
@@ -169,8 +169,8 @@ class _AppRulesSectionState extends State<AppRulesSection> {
                         onToggleSystem: () => unawaited(
                           _picker.setIncludeSystem(!_picker.includeSystem),
                         ),
-                        fillColor: theme.colorScheme.onSurface.withOpacity(
-                          0.05,
+                        fillColor: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.05,
                         ),
                       ),
                     ),
@@ -331,12 +331,12 @@ class _SearchAndSystemRow extends StatelessWidget {
         excludeSemantics: true,
         onTap: enabled ? onToggleSystem : null,
         child: Material(
-          color: includeSystem ? brand.withOpacity(0.14) : fillColor,
+          color: includeSystem ? brand.withValues(alpha: 0.14) : fillColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
               color: includeSystem
-                  ? brand.withOpacity(0.32)
+                  ? brand.withValues(alpha: 0.32)
                   : AppColors.transparent,
             ),
           ),

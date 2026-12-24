@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:fetu/design_system/design_system.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Пустое состояние списка серверов: приветственная карточка с призывом
 /// к действию и «призрачные» строки-заглушки под ней.
@@ -106,13 +106,13 @@ class ServersEmptyState extends StatelessWidget {
               child: Ink(
                 decoration: BoxDecoration(
                   borderRadius: radius,
-                  border: Border.all(color: brand.withOpacity(0.22)),
+                  border: Border.all(color: brand.withValues(alpha: 0.22)),
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      brand.withOpacity(0.14),
-                      brand.withOpacity(0.04),
+                      brand.withValues(alpha: 0.14),
+                      brand.withValues(alpha: 0.04),
                     ],
                   ),
                 ),
@@ -292,17 +292,17 @@ class _HeroIconState extends State<_HeroIcon>
         builder: (context, _) => DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: color.withOpacity(0.06 + 0.04 * _breath.value),
+            color: color.withValues(alpha: 0.06 + 0.04 * _breath.value),
           ),
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: color.withOpacity(0.16),
+                color: color.withValues(alpha: 0.16),
                 boxShadow: [
                   BoxShadow(
-                    color: color.withOpacity(0.18 + 0.16 * _breath.value),
+                    color: color.withValues(alpha: 0.18 + 0.16 * _breath.value),
                     blurRadius: 20 + 8 * _breath.value,
                     spreadRadius: 1,
                   ),
@@ -363,30 +363,30 @@ class _GhostRow extends StatelessWidget {
         );
 
     final rowFill = highlighted
-        ? brand.withOpacity(isDark ? 0.14 : 0.10)
+        ? brand.withValues(alpha: isDark ? 0.14 : 0.10)
         : AppColors.transparent;
     final rowBorder = highlighted
-        ? Border.all(color: brand.withOpacity(isDark ? 0.34 : 0.28))
+        ? Border.all(color: brand.withValues(alpha: isDark ? 0.34 : 0.28))
         : null;
     final badgeFill = highlighted
-        ? brand.withOpacity(isDark ? 0.22 : 0.16)
-        : onSurface.withOpacity(isDark ? 0.12 : 0.08);
+        ? brand.withValues(alpha: isDark ? 0.22 : 0.16)
+        : onSurface.withValues(alpha: isDark ? 0.12 : 0.08);
     final badgeBorder = highlighted
-        ? brand.withOpacity(isDark ? 0.42 : 0.32)
-        : onSurface.withOpacity(isDark ? 0.18 : 0.14);
+        ? brand.withValues(alpha: isDark ? 0.42 : 0.32)
+        : onSurface.withValues(alpha: isDark ? 0.18 : 0.14);
     final iconColor =
-        highlighted ? brand : onSurface.withOpacity(isDark ? 0.56 : 0.46);
-    final nameColor = onSurface.withOpacity(
-      highlighted ? (isDark ? 0.32 : 0.24) : (isDark ? 0.26 : 0.20),
+        highlighted ? brand : onSurface.withValues(alpha: isDark ? 0.56 : 0.46);
+    final nameColor = onSurface.withValues(
+      alpha: highlighted ? (isDark ? 0.32 : 0.24) : (isDark ? 0.26 : 0.20),
     );
     final subColor = highlighted
-        ? brand.withOpacity(isDark ? 0.65 : 0.55)
-        : onSurface.withOpacity(isDark ? 0.16 : 0.13);
+        ? brand.withValues(alpha: isDark ? 0.65 : 0.55)
+        : onSurface.withValues(alpha: isDark ? 0.16 : 0.13);
     final pillFill = highlighted
-        ? brand.withOpacity(isDark ? 0.20 : 0.14)
-        : onSurface.withOpacity(isDark ? 0.11 : 0.08);
+        ? brand.withValues(alpha: isDark ? 0.20 : 0.14)
+        : onSurface.withValues(alpha: isDark ? 0.11 : 0.08);
     final signalColor =
-        highlighted ? brand : brand.withOpacity(isDark ? 0.62 : 0.52);
+        highlighted ? brand : brand.withValues(alpha: isDark ? 0.62 : 0.52);
 
     return Opacity(
       opacity: spec.opacity,
@@ -453,8 +453,10 @@ class _GhostRow extends StatelessWidget {
                           16,
                           6,
                           highlighted
-                              ? brand.withOpacity(isDark ? 0.55 : 0.45)
-                              : onSurface.withOpacity(isDark ? 0.18 : 0.14),
+                              ? brand.withValues(alpha: isDark ? 0.55 : 0.45)
+                              : onSurface.withValues(
+                                  alpha: isDark ? 0.18 : 0.14,
+                                ),
                         ),
                       ),
                     ],
@@ -469,7 +471,7 @@ class _GhostRow extends StatelessWidget {
               child: Divider(
                 height: 1,
                 thickness: 1,
-                color: onSurface.withOpacity(isDark ? 0.14 : 0.11),
+                color: onSurface.withValues(alpha: isDark ? 0.14 : 0.11),
               ),
             )
           else if (highlighted)

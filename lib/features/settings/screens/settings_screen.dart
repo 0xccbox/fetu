@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/di/modules/app_reset_coordinator.dart';
@@ -66,7 +66,7 @@ class SettingsScreen extends StatelessWidget {
     final divider = Divider(
       height: 1,
       indent: 62,
-      color: theme.colorScheme.onSurface.withOpacity(0.10),
+      color: theme.colorScheme.onSurface.withValues(alpha: 0.10),
     );
 
     final systemRows = <Widget>[

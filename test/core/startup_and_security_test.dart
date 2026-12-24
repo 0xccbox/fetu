@@ -5,9 +5,9 @@ import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:fetu/main.dart' show bootstrapFetuApp;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_secure_storage.dart';
 import '../helpers/test_storage.dart';

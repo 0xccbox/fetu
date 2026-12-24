@@ -5,7 +5,7 @@
 /// Все кнопки поддерживают явную рамку фокуса для Android TV и клавиатуры.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 
@@ -27,13 +27,13 @@ abstract final class AppComponentThemes {
         final disabled = states.contains(WidgetState.disabled);
         final selected = states.contains(WidgetState.selected);
         final color = selected ? AppColors.white : thumbOff;
-        return disabled ? color.withOpacity(0.5) : color;
+        return disabled ? color.withValues(alpha: 0.5) : color;
       }),
       trackColor: WidgetStateProperty.resolveWith((states) {
         final disabled = states.contains(WidgetState.disabled);
         final selected = states.contains(WidgetState.selected);
         final color = selected ? brand : trackOff;
-        return disabled ? color.withOpacity(0.5) : color;
+        return disabled ? color.withValues(alpha: 0.5) : color;
       }),
       trackOutlineColor: WidgetStateProperty.all(AppColors.transparent),
     );
@@ -67,9 +67,9 @@ abstract final class AppComponentThemes {
   }
 
   /// Диалоги: мягкое скругление как у мини-окон.
-  static DialogTheme dialogTheme(Brightness brightness) {
+  static DialogThemeData dialogTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
-    return DialogTheme(
+    return DialogThemeData(
       backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
       elevation: 0,
       shape: RoundedRectangleBorder(

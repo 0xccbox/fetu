@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/platform/desktop_apps_channel.dart';
@@ -124,8 +124,8 @@ class _DesktopAppRulesSectionState extends State<DesktopAppRulesSection> {
                         onToggleRunning: () => _picker.setShowRunning(
                           !_picker.showRunning,
                         ),
-                        fillColor: theme.colorScheme.onSurface.withOpacity(
-                          0.05,
+                        fillColor: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.05,
                         ),
                       ),
                     ),
@@ -333,12 +333,13 @@ class _DesktopSearchRow extends StatelessWidget {
         excludeSemantics: true,
         onTap: enabled ? onToggleRunning : null,
         child: Material(
-          color: showRunning ? brand.withOpacity(0.14) : fillColor,
+          color: showRunning ? brand.withValues(alpha: 0.14) : fillColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
-              color:
-                  showRunning ? brand.withOpacity(0.32) : AppColors.transparent,
+              color: showRunning
+                  ? brand.withValues(alpha: 0.32)
+                  : AppColors.transparent,
             ),
           ),
           clipBehavior: Clip.antiAlias,

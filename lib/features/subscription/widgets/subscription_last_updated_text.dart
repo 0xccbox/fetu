@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Форматирует время последнего обновления подписки в относительный вид
 /// («только что», «5 минут назад», «час назад», «3 часа назад», «вчера»).

@@ -1,5 +1,5 @@
 import 'package:fetu/design_system/design_system.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Раскрывающийся блок настроек с анимированной стрелкой и списком опций.
 class SettingsExpandableTile extends StatefulWidget {
@@ -137,7 +137,7 @@ class _SettingsExpandableTileState extends State<SettingsExpandableTile>
                 height: 1,
                 indent: 16,
                 endIndent: 16,
-                color: theme.colorScheme.onSurface.withOpacity(0.10),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.10),
               ),
               ...widget.children,
               const SizedBox(height: 6),

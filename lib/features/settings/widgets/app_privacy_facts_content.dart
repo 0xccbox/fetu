@@ -6,7 +6,7 @@ import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Факты о приватности «Что видит Fetu» для раскрытия прямо в настройках.
 ///

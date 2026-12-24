@@ -1,8 +1,8 @@
 import 'package:fetu/features/subscription/models/node_domain_entry.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/features/subscription/widgets/server_location.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   test('normalizeCountryCode принимает только двухбуквенный ASCII-код', () {

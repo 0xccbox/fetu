@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../servers/models/server_health.dart';
 
@@ -114,7 +114,7 @@ class _ServerHealthDotState extends State<ServerHealthDot>
                 height: 11,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: color.withOpacity(opacity),
+                  color: color.withValues(alpha: opacity),
                   border: Border.all(color: ring, width: 1.6),
                 ),
               );

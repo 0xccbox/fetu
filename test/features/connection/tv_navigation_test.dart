@@ -9,11 +9,10 @@ import 'package:fetu/features/subscription/widgets/subscription_qr_flow.dart';
 import 'package:fetu/features/subscription/widgets/subscription_url_form.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/home_test_harness.dart';
 import '../../helpers/subscription_fixtures.dart';
@@ -116,9 +115,7 @@ void main() {
       MaterialApp(
         localizationsDelegates: const [
           AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: const [Locale('ru'), Locale('en')],
         locale: const Locale('ru'),

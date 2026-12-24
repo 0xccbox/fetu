@@ -18,11 +18,10 @@ import 'package:fetu/features/settings/widgets/settings_card.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/subscription_fixtures.dart';
 import '../../helpers/test_setup.dart';
@@ -389,9 +388,7 @@ void main() {
         MaterialApp(
           localizationsDelegates: const [
             AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
           ],
           supportedLocales: const [Locale('ru'), Locale('en')],
           locale: const Locale('ru'),
@@ -454,9 +451,7 @@ void main() {
           MaterialApp(
             localizationsDelegates: const [
               AppLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
             ],
             supportedLocales: const [Locale('ru'), Locale('en')],
             locale: const Locale('ru'),
@@ -474,9 +469,12 @@ void main() {
           matchesSemantics(
             hasToggledState: true,
             isToggled: false,
+            isButton: true,
+            hasSelectedState: true,
             hasEnabledState: true,
             isEnabled: true,
             hasTapAction: true,
+            hasFocusAction: true,
             isFocusable: true,
             label: 'Автозапуск\nСтарт при входе; закрытие — в трей',
           ),

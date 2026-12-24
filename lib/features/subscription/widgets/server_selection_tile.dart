@@ -1,7 +1,7 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../servers/models/server_health.dart';
 import '../models/subscription_node.dart';
@@ -169,16 +169,16 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
         serverDisplayName(widget.node, languageCode: languageCode);
     final detail = widget.subtitle?.trim();
     final baseFill = widget.active
-        ? brand.withOpacity(0.12)
+        ? brand.withValues(alpha: 0.12)
         : connecting
-            ? brand.withOpacity(0.07)
+            ? brand.withValues(alpha: 0.07)
             : AppColors.transparent;
     final overlay = !enabled
         ? null
         : _pressed
-            ? scheme.onSurface.withOpacity(0.08)
+            ? scheme.onSurface.withValues(alpha: 0.08)
             : _hovered
-                ? scheme.onSurface.withOpacity(0.045)
+                ? scheme.onSurface.withValues(alpha: 0.045)
                 : null;
     final rowFill =
         overlay == null ? baseFill : Color.alphaBlend(overlay, baseFill);
@@ -364,7 +364,9 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                                                     ),
                                                     decoration: BoxDecoration(
                                                       color: scheme.onSurface
-                                                          .withOpacity(0.06),
+                                                          .withValues(
+                                                        alpha: 0.06,
+                                                      ),
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                         12,
@@ -427,7 +429,7 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                 child: Divider(
                   height: 1,
                   thickness: 1,
-                  color: scheme.onSurface.withOpacity(0.10),
+                  color: scheme.onSurface.withValues(alpha: 0.10),
                 ),
               )
             else if (widget.position.hasDivider)

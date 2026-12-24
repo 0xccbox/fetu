@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/di/modules/captive_portal_coordinator.dart';
@@ -221,9 +221,9 @@ class _AlertCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: tint.withOpacity(isDark ? 0.14 : 0.08),
+        color: tint.withValues(alpha: isDark ? 0.14 : 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: tint.withOpacity(0.55)),
+        border: Border.all(color: tint.withValues(alpha: 0.55)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

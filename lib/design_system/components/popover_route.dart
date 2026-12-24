@@ -48,7 +48,7 @@ class _PopoverRoute<T> extends PopupRoute<T> {
   }
 
   @override
-  Color? get barrierColor => AppColors.black.withOpacity(0.16);
+  Color? get barrierColor => AppColors.black.withValues(alpha: 0.16);
 
   @override
   bool get barrierDismissible => true;
@@ -252,7 +252,7 @@ class _PopoverBody extends StatelessWidget {
             borderRadius: shape,
             boxShadow: [
               BoxShadow(
-                color: AppColors.black.withOpacity(0.28),
+                color: AppColors.black.withValues(alpha: 0.28),
                 blurRadius: 32,
                 offset: const Offset(0, 12),
               ),
@@ -264,9 +264,11 @@ class _PopoverBody extends StatelessWidget {
               filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: scheme.surface.withOpacity(0.92),
+                  color: scheme.surface.withValues(alpha: 0.92),
                   borderRadius: shape,
-                  border: Border.all(color: scheme.onSurface.withOpacity(0.08)),
+                  border: Border.all(
+                    color: scheme.onSurface.withValues(alpha: 0.08),
+                  ),
                 ),
                 child: Material(
                   type: MaterialType.transparency,

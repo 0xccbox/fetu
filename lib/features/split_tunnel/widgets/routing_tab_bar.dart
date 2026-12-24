@@ -1,5 +1,5 @@
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/design_system.dart';
 
@@ -59,7 +59,7 @@ class RoutingTabBar extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: theme.dividerColor.withOpacity(0.28),
+              color: theme.dividerColor.withValues(alpha: 0.28),
             ),
           ),
         ),
@@ -158,9 +158,9 @@ class _SlimTabButton extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: selected
-                                  ? brand.withOpacity(0.14)
+                                  ? brand.withValues(alpha: 0.14)
                                   : theme.colorScheme.onSurface
-                                      .withOpacity(0.08),
+                                      .withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: AnimatedDefaultTextStyle(

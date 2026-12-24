@@ -83,11 +83,11 @@ class NetworkProbeService {
       }
 
       if (results.contains(ConnectivityResult.wifi)) {
-        return _probeWifi(timestamp, checkCaptive: checkCaptive);
+        return await _probeWifi(timestamp, checkCaptive: checkCaptive);
       }
 
       if (results.contains(ConnectivityResult.mobile)) {
-        return _probeCellular(timestamp, checkCaptive: checkCaptive);
+        return await _probeCellular(timestamp, checkCaptive: checkCaptive);
       }
 
       if (results.contains(ConnectivityResult.ethernet)) {

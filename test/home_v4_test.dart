@@ -13,9 +13,9 @@ import 'package:fetu/features/subscription/controllers/subscription_controller.d
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/features/subscription/widgets/server_location.dart';
 import 'package:fetu/features/subscription/widgets/server_selection_tile.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'helpers/home_test_harness.dart';
 import 'helpers/subscription_fixtures.dart';

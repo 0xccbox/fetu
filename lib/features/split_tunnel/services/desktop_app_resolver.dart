@@ -53,7 +53,9 @@ class DesktopAppResolver {
             primary,
             exe,
             caseInsensitivePaths: caseInsensitivePaths,
-          )) continue;
+          )) {
+        continue;
+      }
       final preset = DesktopAppCatalog.forProcess(primary);
       final label = program.label.trim().isNotEmpty
           ? program.label.trim()
@@ -229,7 +231,9 @@ class DesktopAppResolver {
         if (!DesktopAppFilters.isSharedFolder(
           library,
           caseInsensitivePaths: caseInsensitivePaths,
-        )) folders.add(library);
+        )) {
+          folders.add(library);
+        }
       }
     }
     return folders;

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/theme/app_colors.dart';
 import '../../../../design_system/typography/app_typography.dart';
@@ -52,9 +52,10 @@ class DashboardStatusBadge extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 24),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: ShapeDecoration(
-              color: solid ? color : color.withOpacity(0.14),
+              color: solid ? color : color.withValues(alpha: 0.14),
               shape: StadiumBorder(
-                side: BorderSide(color: color.withOpacity(0.9), width: 0.9),
+                side:
+                    BorderSide(color: color.withValues(alpha: 0.9), width: 0.9),
               ),
             ),
             child: Row(

@@ -1,5 +1,5 @@
 import 'package:fetu/design_system/design_system.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../servers/models/server_health.dart';
 import 'server_health_dot.dart';
@@ -40,7 +40,7 @@ class ServerFlagTile extends StatelessWidget {
       width: 36,
       height: 36,
       decoration: BoxDecoration(
-        color: scheme.onSurface.withOpacity(0.05),
+        color: scheme.onSurface.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(11),
       ),
       child: Stack(

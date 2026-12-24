@@ -1,5 +1,5 @@
 import 'package:fetu/design_system/design_system.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Чип фильтра серверов (страна / протокол / сортировка).
 class ServerFilterChip extends StatelessWidget {

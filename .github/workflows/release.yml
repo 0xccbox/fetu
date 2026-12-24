@@ -81,7 +81,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.24.5'
+          flutter-version: '3.50.4'
           channel: 'stable'
           cache: false
 
@@ -240,7 +240,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.24.5'
+          flutter-version: '3.50.4'
           channel: 'stable'
           cache: false
 
@@ -398,7 +398,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.24.5'
+          flutter-version: '3.50.4'
           channel: 'stable'
           cache: false
 
@@ -547,7 +547,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.24.5'
+          flutter-version: '3.50.4'
           channel: 'stable'
           cache: false
 
@@ -692,7 +692,7 @@ jobs:
       - name: Setup Flutter for update manifest signing
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.24.5'
+          flutter-version: '3.50.4'
           channel: 'stable'
           cache: true
 

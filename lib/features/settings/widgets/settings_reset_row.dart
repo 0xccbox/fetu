@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/di/modules/app_reset_coordinator.dart';
 import '../../../../design_system/design_system.dart';
@@ -72,7 +72,7 @@ class SettingsResetRow extends StatelessWidget {
             height: 34,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: danger.withOpacity(0.12),
+              color: danger.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
@@ -98,7 +98,7 @@ class SettingsResetRow extends StatelessWidget {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: danger.withOpacity(0.12),
+                        color: danger.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/design_system.dart';
 import '../../l10n/app_localizations.dart';
@@ -108,7 +108,7 @@ class _StartupRecoveryAppState extends State<StartupRecoveryApp> {
                             width: 64,
                             height: 64,
                             decoration: BoxDecoration(
-                              color: errorColor.withOpacity(0.12),
+                              color: errorColor.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(18),
                             ),
                             child: Icon(

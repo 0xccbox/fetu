@@ -1,7 +1,7 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_pack.dart';
@@ -86,7 +86,7 @@ class RegionalDirectCard extends StatelessWidget {
     ].join('\n');
 
     return RoutingSurfaceCard(
-      borderColor: enabled ? brand.withOpacity(0.35) : null,
+      borderColor: enabled ? brand.withValues(alpha: 0.35) : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
         child: Column(

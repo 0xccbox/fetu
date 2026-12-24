@@ -8,7 +8,7 @@ import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/secure_storage_setup.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Точка входа приложения Fetu с глобальным перехватом ошибок и экраном восстановления.
 void main() {

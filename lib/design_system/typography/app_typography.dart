@@ -6,7 +6,7 @@
 /// зависит от сети. Tight confident headings + mono для технических меток.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Типографические стили приложения.
 class AppTypography {

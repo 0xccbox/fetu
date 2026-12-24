@@ -1,5 +1,5 @@
 import 'package:fetu/design_system/design_system.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Элемент выбора опции внутри раскрывающегося блока настроек.
 class SettingsOptionTile extends StatelessWidget {
@@ -42,7 +42,8 @@ class SettingsOptionTile extends StatelessWidget {
       child: FocusHighlightBox(
         borderRadius: BorderRadius.circular(12),
         child: Material(
-          color: selected ? accent.withOpacity(0.08) : AppColors.transparent,
+          color:
+              selected ? accent.withValues(alpha: 0.08) : AppColors.transparent,
           child: InkWell(
             focusColor: AppColors.transparent,
             onTap: onTap,
@@ -94,7 +95,7 @@ class SettingsOptionTile extends StatelessWidget {
                       border: Border.all(
                         color: selected
                             ? accent
-                            : theme.dividerColor.withOpacity(0.6),
+                            : theme.dividerColor.withValues(alpha: 0.6),
                         width: 1.5,
                       ),
                     ),

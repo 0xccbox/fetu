@@ -3,7 +3,7 @@ import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'subscription_url_form.dart';
 
@@ -15,7 +15,7 @@ Future<String?> showAddSubscriptionSheet(BuildContext context) =>
       context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => const SensitiveContent(child: AddSubscriptionSheet()),
+      builder: (_) => const FetuSensitiveContent(child: AddSubscriptionSheet()),
     );
 
 /// Содержимое шторки: ссылка вставляется кнопкой «Вставить из буфера», затем «Загрузить».

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../design_system/design_system.dart';
@@ -111,7 +111,7 @@ class _AutoUpdateOptions extends StatelessWidget {
               child: Divider(
                 height: 1,
                 thickness: 1,
-                color: Theme.of(context).dividerColor.withOpacity(0.25),
+                color: Theme.of(context).dividerColor.withValues(alpha: 0.25),
               ),
             ),
           PopoverTile.option(

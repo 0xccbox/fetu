@@ -1,6 +1,6 @@
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
@@ -24,7 +24,7 @@ class DashboardStatsRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).toLanguageTag();
     final dividerColor =
-        Theme.of(context).colorScheme.onSurface.withOpacity(0.08);
+        Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08);
 
     final columns = <Widget>[
       if (layout.traffic != null)

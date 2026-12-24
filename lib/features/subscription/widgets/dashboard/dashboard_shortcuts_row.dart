@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/components/focus_highlight_box.dart';
 import '../../../../design_system/theme/app_colors.dart';
@@ -70,7 +70,7 @@ class _ShortcutButton extends StatelessWidget {
       child: FocusHighlightBox(
         borderRadius: BorderRadius.circular(14),
         child: Material(
-          color: scheme.onSurface.withOpacity(0.06),
+          color: scheme.onSurface.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(14),
           clipBehavior: Clip.antiAlias,
           child: InkWell(

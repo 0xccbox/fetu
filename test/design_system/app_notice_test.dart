@@ -1,7 +1,7 @@
 import 'package:fetu/design_system/components/app_notice.dart';
 import 'package:fetu/design_system/motion/app_motion.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   Future<void> pumpHost(WidgetTester tester) async {

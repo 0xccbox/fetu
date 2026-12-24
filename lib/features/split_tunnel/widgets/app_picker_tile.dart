@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/platform/android_shell_channel.dart';
 import '../models/routing_mode.dart';
@@ -176,7 +176,7 @@ class _AppIconBox extends StatelessWidget {
       height: 38,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.06),
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(10),
       ),
       child: FutureBuilder<Uint8List?>(

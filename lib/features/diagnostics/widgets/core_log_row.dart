@@ -1,6 +1,6 @@
 import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/design_system/design_system.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Одна читаемая строка журнала: уровень цветом и иконкой, событие крупно,
 /// источник и время — спокойной подписью.
@@ -57,7 +57,7 @@ class CoreLogRow extends StatelessWidget {
                 height: 28,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
+                  color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Icon(icon, size: 16, color: color),

@@ -1,6 +1,6 @@
-﻿import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:fetu/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
@@ -94,11 +94,11 @@ class DashboardSummaryCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     final border = tone == CabinetTone.neutral
-        ? scheme.outlineVariant.withOpacity(0.5)
-        : accent.withOpacity(isDark ? 0.65 : 0.72);
+        ? scheme.outlineVariant.withValues(alpha: 0.5)
+        : accent.withValues(alpha: isDark ? 0.65 : 0.72);
     final fill = tone == CabinetTone.neutral
-        ? scheme.onSurface.withOpacity(0.03)
-        : accent.withOpacity(isDark ? 0.10 : 0.07);
+        ? scheme.onSurface.withValues(alpha: 0.03)
+        : accent.withValues(alpha: isDark ? 0.10 : 0.07);
 
     // Дата окончания показывается, только если провайдер не дал свою плитку.
     final metrics = [
@@ -209,6 +209,6 @@ class DashboardSummaryCard extends StatelessWidget {
   static Widget _hairline(ColorScheme scheme) => Divider(
         height: 1,
         thickness: 1,
-        color: scheme.onSurface.withOpacity(0.08),
+        color: scheme.onSurface.withValues(alpha: 0.08),
       );
 }

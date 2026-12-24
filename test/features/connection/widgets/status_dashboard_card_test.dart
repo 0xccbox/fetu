@@ -10,8 +10,8 @@ import 'package:fetu/features/connection/widgets/connection_status_view.dart';
 import 'package:fetu/features/connection/widgets/home_header_geometry.dart';
 import 'package:fetu/features/connection/widgets/status_dashboard_card.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _host(
   StatusDashboardCard card, {

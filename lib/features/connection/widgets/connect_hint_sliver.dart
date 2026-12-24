@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../settings/controllers/settings_controller.dart';
@@ -89,9 +89,9 @@ class _HintCard extends StatelessWidget {
       liveRegion: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: brand.withOpacity(0.10),
+          color: brand.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: brand.withOpacity(0.25)),
+          border: Border.all(color: brand.withValues(alpha: 0.25)),
         ),
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 10),

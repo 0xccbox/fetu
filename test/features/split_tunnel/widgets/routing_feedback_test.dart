@@ -6,8 +6,8 @@ import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.d
 import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
 import 'package:fetu/features/split_tunnel/widgets/routing_feedback.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/test_storage.dart';
 

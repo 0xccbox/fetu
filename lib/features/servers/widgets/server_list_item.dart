@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/server_constants.dart';
 import '../models/server_info.dart';
@@ -37,7 +37,7 @@ class ServerListItem extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       color: selected
           ? Color.alphaBlend(
-              scheme.primary.withOpacity(0.12),
+              scheme.primary.withValues(alpha: 0.12),
               scheme.surface,
             )
           : scheme.surface,

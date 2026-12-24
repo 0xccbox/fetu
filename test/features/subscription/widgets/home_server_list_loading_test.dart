@@ -3,8 +3,8 @@ import 'package:fetu/features/subscription/widgets/home_server_list.dart';
 import 'package:fetu/features/subscription/widgets/server_list_skeleton.dart';
 import 'package:fetu/features/subscription/widgets/servers_empty_state.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _host({
   required bool loading,

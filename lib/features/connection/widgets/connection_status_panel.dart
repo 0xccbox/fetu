@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/di/modules/connection_fix_coordinator.dart';
@@ -83,11 +83,13 @@ class _StatusOrbState extends State<StatusOrb>
           height: widget.size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: color.withOpacity(0.55 + 0.45 * (1 - _pulse.value * 0.6)),
+            color: color.withValues(
+              alpha: 0.55 + 0.45 * (1 - _pulse.value * 0.6),
+            ),
             boxShadow: [
               if (glow)
                 BoxShadow(
-                  color: color.withOpacity(0.45),
+                  color: color.withValues(alpha: 0.45),
                   blurRadius: widget.size * 1.2,
                   spreadRadius: widget.size * 0.12,
                 ),
@@ -186,16 +188,16 @@ class CompactStatusBar extends StatelessWidget {
       StatusTone.off => Icons.shield_outlined,
     };
     final fill = switch (tone) {
-      StatusTone.on => brand.withOpacity(isDark ? 0.14 : 0.10),
-      StatusTone.progress => brand.withOpacity(0.08),
-      StatusTone.error => scheme.error.withOpacity(0.08),
-      StatusTone.off => scheme.onSurface.withOpacity(0.04),
+      StatusTone.on => brand.withValues(alpha: isDark ? 0.14 : 0.10),
+      StatusTone.progress => brand.withValues(alpha: 0.08),
+      StatusTone.error => scheme.error.withValues(alpha: 0.08),
+      StatusTone.off => scheme.onSurface.withValues(alpha: 0.04),
     };
     final border = switch (tone) {
-      StatusTone.on => brand.withOpacity(isDark ? 0.65 : 0.72),
-      StatusTone.progress => brand.withOpacity(0.45),
-      StatusTone.error => scheme.error.withOpacity(0.55),
-      StatusTone.off => scheme.outlineVariant.withOpacity(0.45),
+      StatusTone.on => brand.withValues(alpha: isDark ? 0.65 : 0.72),
+      StatusTone.progress => brand.withValues(alpha: 0.45),
+      StatusTone.error => scheme.error.withValues(alpha: 0.55),
+      StatusTone.off => scheme.outlineVariant.withValues(alpha: 0.45),
     };
 
     final title = AppAnimatedText(
@@ -255,7 +257,7 @@ class CompactStatusBar extends StatelessWidget {
                         Container(
                           width: 1,
                           height: 12,
-                          color: scheme.onSurface.withOpacity(0.18),
+                          color: scheme.onSurface.withValues(alpha: 0.18),
                         ),
                         const SizedBox(width: 10),
                         AppAnimatedText(

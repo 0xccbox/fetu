@@ -1,8 +1,8 @@
 import 'package:fetu/features/subscription/models/subscription.dart';
 import 'package:fetu/features/subscription/widgets/home_server_list.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/subscription_fixtures.dart';
 

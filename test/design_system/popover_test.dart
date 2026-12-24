@@ -3,8 +3,8 @@
 // окно, вариант закрывает; выключенный переключатель серый, включённый зелёный.
 
 import 'package:fetu/design_system/design_system.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Кнопка-якорь, открывающая мини-окно с переключателем и вариантом.
 class _Harness extends StatefulWidget {

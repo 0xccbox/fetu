@@ -4,7 +4,7 @@ import 'package:fetu/core/di/modules/connection_fix_coordinator.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/failover/models/connection_fix_result.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Открывает шторку «Чиним подключение» и сразу запускает починку.
 ///
@@ -126,7 +126,7 @@ class _StepRow extends StatelessWidget {
       ConnectionFixStepStatus.pending => Icon(
           Icons.circle_outlined,
           size: 18,
-          color: color.withOpacity(0.6),
+          color: color.withValues(alpha: 0.6),
         ),
       ConnectionFixStepStatus.running => SizedBox(
           width: 16,

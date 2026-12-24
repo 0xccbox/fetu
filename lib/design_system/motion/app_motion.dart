@@ -7,7 +7,7 @@
 /// разгон, длинное плавное затухание и почти незаметный «довод» в конце.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Токены движения.
 abstract final class AppMotion {

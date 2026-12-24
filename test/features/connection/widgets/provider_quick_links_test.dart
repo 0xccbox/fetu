@@ -3,8 +3,8 @@ import 'package:fetu/features/connection/widgets/provider_links_bar.dart';
 import 'package:fetu/features/connection/widgets/provider_quick_links.dart';
 import 'package:fetu/features/subscription/models/subscription_branding.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Ширина тестового экрана по умолчанию — 800, центр по X — 400.
 const _screenCenterX = 400.0;

@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'provider_links_bar.dart';
 
@@ -112,10 +112,10 @@ class _LinkPillState extends State<_LinkPill> {
     final pressed = states.contains(WidgetState.pressed);
     final hovered = states.contains(WidgetState.hovered);
     final fill = pressed
-        ? scheme.onSurface.withOpacity(0.14)
+        ? scheme.onSurface.withValues(alpha: 0.14)
         : hovered
-            ? scheme.onSurface.withOpacity(0.10)
-            : scheme.onSurface.withOpacity(0.06);
+            ? scheme.onSurface.withValues(alpha: 0.10)
+            : scheme.onSurface.withValues(alpha: 0.06);
 
     return Semantics(
       button: true,

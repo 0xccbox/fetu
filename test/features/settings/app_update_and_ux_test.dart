@@ -36,9 +36,8 @@ import 'package:fetu/features/subscription/controllers/subscription_controller.d
 import 'package:fetu/features/subscription/screens/subscription_screen.dart';
 import 'package:fetu/features/subscription/widgets/home_server_list.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
@@ -54,9 +53,7 @@ Widget _ruHost(Widget child, {List<SingleChildWidget> providers = const []}) {
   final material = MaterialApp(
     localizationsDelegates: const [
       AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
     ],
     supportedLocales: const [Locale('ru'), Locale('en')],
     locale: const Locale('ru'),

@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
@@ -102,8 +102,8 @@ class _FetuLogoPainter extends CustomPainter {
           Offset(s * 0.56, s * 0.56),
           s * 0.58,
           [
-            AppColors.brand.withOpacity(0.18),
-            AppColors.brand.withOpacity(0.0),
+            AppColors.brand.withValues(alpha: 0.18),
+            AppColors.brand.withValues(alpha: 0.0),
           ],
         );
       canvas.drawRRect(rrect, glowPaint);
@@ -111,7 +111,7 @@ class _FetuLogoPainter extends CustomPainter {
       final borderPaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = (s / 64).clamp(1.0, 2.0)
-        ..color = AppColors.darkBorder.withOpacity(0.7);
+        ..color = AppColors.darkBorder.withValues(alpha: 0.7);
       canvas.drawRRect(rrect, borderPaint);
     }
 

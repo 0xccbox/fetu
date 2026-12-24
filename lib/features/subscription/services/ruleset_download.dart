@@ -32,7 +32,9 @@ Future<RuleSetDownload?> _downloadRuleSet(
         final location = response.headers['location']?.singleOrNull?.trim();
         if (redirects >= NetworkConstants.maxRedirects ||
             location == null ||
-            location.isEmpty) return null;
+            location.isEmpty) {
+          return null;
+        }
         final next = _parseSource(current.resolve(location).toString());
         if (next == null || !visited.add(next)) return null;
         current = next;
