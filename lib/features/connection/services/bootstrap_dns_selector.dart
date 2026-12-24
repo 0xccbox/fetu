@@ -37,6 +37,9 @@ class BootstrapDnsSelector {
   DateTime? _cachedAt;
   String? _cacheKey;
   DnsEndpoint? _selected;
+  int _generation = 0;
+  String? _inFlightKey;
+  Future<DnsEndpoint?>? _inFlight;
 
   /// Выбранный достижимый резолвер; `null` — использовать локальный DNS.
   DnsEndpoint? get selected => _selected;
@@ -63,23 +66,51 @@ class BootstrapDnsSelector {
         DateTime.now().difference(cachedAt) < _cacheTtl) {
       return _selected;
     }
-    _cacheKey = key;
-    _cachedAt = DateTime.now();
+    if (!force && _inFlightKey == key && _inFlight != null) {
+      return _inFlight!;
+    }
+    final generation = ++_generation;
     if (usable.isEmpty) {
+      _inFlightKey = null;
+      _inFlight = null;
+      _cacheKey = key;
+      _cachedAt = DateTime.now();
       _selected = null;
       return null;
     }
-    final results = await Future.wait([
-      for (final endpoint in usable) _probeSafe(endpoint),
-    ]);
-    _selected = null;
-    for (var i = 0; i < usable.length; i++) {
-      if (results[i]) {
-        _selected = usable[i];
-        break;
+    final future = _runRefresh(usable, key, generation);
+    _inFlightKey = key;
+    _inFlight = future;
+    return future;
+  }
+
+  Future<DnsEndpoint?> _runRefresh(
+    List<DnsEndpoint> usable,
+    String key,
+    int generation,
+  ) async {
+    try {
+      final results = await Future.wait([
+        for (final endpoint in usable) _probeSafe(endpoint),
+      ]);
+      DnsEndpoint? selected;
+      for (var i = 0; i < usable.length; i++) {
+        if (results[i]) {
+          selected = usable[i];
+          break;
+        }
+      }
+      if (generation != _generation) return _selected;
+      _selected = selected;
+      _cacheKey = key;
+      _cachedAt = DateTime.now();
+      return selected;
+    } finally {
+      if (generation == _generation) {
+        _inFlight = null;
+        _inFlightKey = null;
       }
     }
-    return _selected;
   }
 
   Future<bool> _probeSafe(DnsEndpoint endpoint) async {

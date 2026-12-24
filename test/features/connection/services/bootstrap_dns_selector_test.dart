@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/bootstrap_dns_selector.dart';
 import 'package:fetu/features/connection/services/singbox_routing_builder.dart';
@@ -45,6 +47,77 @@ void main() {
       await selector.refresh([DnsEndpoint.defaultPrimary], cacheKey: 'wifi:1');
       await selector.refresh([DnsEndpoint.defaultPrimary], cacheKey: 'wifi:1');
       expect(calls, 1);
+    });
+  });
+
+  group('BootstrapDnsSelector — параллельные обновления', () {
+    test('одновременные вызовы одной сети делят один зонд и его результат',
+        () async {
+      final gate = Completer<bool>();
+      var calls = 0;
+      final selector = BootstrapDnsSelector(
+        probe: (_, __) {
+          calls++;
+          return gate.future;
+        },
+        timeout: const Duration(milliseconds: 50),
+      );
+
+      final first = selector.refresh(
+        [DnsEndpoint.defaultPrimary],
+        cacheKey: 'wifi:1',
+      );
+      final second = selector.refresh(
+        [DnsEndpoint.defaultPrimary],
+        cacheKey: 'wifi:1',
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, 1);
+
+      gate.complete(true);
+      expect(await first, DnsEndpoint.defaultPrimary);
+      expect(await second, DnsEndpoint.defaultPrimary);
+      expect(calls, 1);
+    });
+
+    test('устаревший результат другой сети не перетирает свежий выбор',
+        () async {
+      final oldStarted = Completer<void>();
+      final oldGate = Completer<bool>();
+      final selector = BootstrapDnsSelector(
+        probe: (endpoint, _) {
+          if (endpoint.rawAddress == DnsEndpoint.defaultPrimary.rawAddress) {
+            if (!oldStarted.isCompleted) oldStarted.complete();
+            return oldGate.future;
+          }
+          return Future<bool>.value(true);
+        },
+        timeout: const Duration(milliseconds: 50),
+      );
+
+      final stale = selector.refresh(
+        [DnsEndpoint.defaultPrimary],
+        cacheKey: 'wifi:old',
+      );
+      await oldStarted.future;
+
+      final fresh = await selector.refresh(
+        [DnsEndpoint.defaultFallback],
+        cacheKey: 'cellular:new',
+      );
+      expect(fresh, DnsEndpoint.defaultFallback);
+      expect(selector.selected, DnsEndpoint.defaultFallback);
+
+      oldGate.complete(true);
+      await stale;
+      expect(selector.selected, DnsEndpoint.defaultFallback);
+      expect(
+        await selector.refresh(
+          [DnsEndpoint.defaultFallback],
+          cacheKey: 'cellular:new',
+        ),
+        DnsEndpoint.defaultFallback,
+      );
     });
   });
 

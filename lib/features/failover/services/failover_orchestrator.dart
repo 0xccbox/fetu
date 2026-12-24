@@ -239,6 +239,7 @@ class FailoverOrchestrator with ChangeNotifier {
       return;
     }
     if (_isFailoverInProgress) return;
+    final gen = _startGeneration;
 
     if (kDebugMode) {
       debugPrint('[FailoverOrchestrator] Здоровье протокола: $health');
@@ -254,6 +255,7 @@ class FailoverOrchestrator with ChangeNotifier {
           false,
           () => _onEscalateStealth!(),
         );
+        if (!_isSessionCurrent(gen)) return;
         if (escalated) {
           _healthMonitor.reset();
           return;
@@ -268,7 +270,7 @@ class FailoverOrchestrator with ChangeNotifier {
     } else if (health.requiresTcpFallback && _currentProtocol!.isUdp) {
       if (_strategy.enableCanaryCheck) {
         final canaryOk = await _healthMonitor.checkCanaryTcp(_currentNode!);
-        if (_disposed) return;
+        if (!_isSessionCurrent(gen)) return;
         if (canaryOk) {
           await _performFailover(
             reason: FailoverReason.packetLoss,
@@ -337,13 +339,16 @@ class FailoverOrchestrator with ChangeNotifier {
     Future<T> Function() action,
   ) async {
     if (_disposed || _isFailoverInProgress) return fallback;
+    final gen = _startGeneration;
     _isFailoverInProgress = true;
     _safeNotify();
     try {
       return await action();
     } finally {
-      _isFailoverInProgress = false;
-      _safeNotify();
+      if (gen == _startGeneration) {
+        _isFailoverInProgress = false;
+        _safeNotify();
+      }
     }
   }
 
@@ -353,6 +358,8 @@ class FailoverOrchestrator with ChangeNotifier {
     bool forceTcp = false,
   }) =>
       _runFailoverGuard(false, () async {
+        if (!_hasActiveSession) return false;
+        final gen = _startGeneration;
         final fromProtocol = _currentProtocol!;
         final switched = await FailoverChannelSelector.switchFirstAlive(
           fromProtocol: fromProtocol,
@@ -364,7 +371,7 @@ class FailoverOrchestrator with ChangeNotifier {
           strategy: _strategy,
           canWrapAfterRelaySwitch: _canWrapAfterRelaySwitch,
           forceTcp: forceTcp,
-          isAborted: () => !_hasActiveSession,
+          isAborted: () => !_isSessionCurrent(gen),
           onSwitchProtocol: _onSwitchProtocol,
           onSwitchChannel: _onSwitchChannel,
           onApplied: (toProtocol, toChannelKey) => _applyChannelSwitch(
@@ -376,13 +383,13 @@ class FailoverOrchestrator with ChangeNotifier {
             resetWrap: true,
           ),
         );
-        if (!_hasActiveSession) return false;
+        if (!_isSessionCurrent(gen)) return false;
         if (switched) return true;
         final relaySwitched =
             await FailoverChannelSelector.trySwitchBackupRelay(
           strictSameExitOnly: _strictSameExitOnly,
           relayHandler: _onSwitchBackupRelay,
-          isAborted: () => !_hasActiveSession,
+          isAborted: () => !_isSessionCurrent(gen),
           onSuccess: () {
             _failedProtocols.clear();
             _failedChannelKeys.clear();
@@ -399,6 +406,7 @@ class FailoverOrchestrator with ChangeNotifier {
           },
         );
         if (relaySwitched) return true;
+        if (!_isSessionCurrent(gen)) return false;
         if (kDebugMode) {
           debugPrint(
             '[FailoverOrchestrator] Нет доступных протоколов для failover',
@@ -446,6 +454,7 @@ class FailoverOrchestrator with ChangeNotifier {
     required ProtocolHealth health,
   }) =>
       _runFailoverGuard<void>(null, () async {
+        final gen = _startGeneration;
         try {
           final resolvedKey = await FailoverChannelSelector.switchDirectly(
             target: target,
@@ -454,9 +463,7 @@ class FailoverOrchestrator with ChangeNotifier {
             onSwitchProtocol: _onSwitchProtocol,
             onSwitchChannel: _onSwitchChannel,
           );
-          if (_disposed || _currentProtocol == null || resolvedKey == null) {
-            return;
-          }
+          if (!_isSessionCurrent(gen) || resolvedKey == null) return;
           _applyChannelSwitch(
             from: _currentProtocol!,
             to: target,

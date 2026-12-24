@@ -22,6 +22,10 @@ void _prepareInitialHealthSession({
 
 /// Точечное обновление сессии после синхронизации подписки.
 extension FailoverOrchestratorRefresh on FailoverOrchestrator {
+  /// Актуальна ли ещё сессия, для которой захвачено поколение [generation].
+  bool _isSessionCurrent(int generation) =>
+      !_disposed && generation == _startGeneration && _hasActiveSession;
+
   /// Применяет новые кандидаты, не перезапуская монитор и не сбрасывая паузу сети.
   ///
   /// Возвращает `false`, если прямо сейчас идёт failover: вызывающий код должен
