@@ -87,6 +87,7 @@ class TunnelSwitchCoordinator {
       routing: _config.routing,
       tunMtu: _tunMtu(),
       killSwitchEnabled: _killSwitchEnabled(),
+      decorator: _config.decorateNode,
     );
     if (!switched) {
       if (recovering) _status.cancelRecovery();
@@ -120,11 +121,7 @@ class TunnelSwitchCoordinator {
     final prevSmart = _status.isSmartSession;
     final prevReason = _status.smartReason;
 
-    final decoratedNode = _config.decorateNode(node);
-    final candidates = TunnelLiveSwitcher.mergeCandidates(
-      decoratedNode,
-      fallbackNodes.map(_config.decorateNode).toList(growable: false),
-    );
+    final candidates = TunnelLiveSwitcher.mergeCandidates(node, fallbackNodes);
     _updateSelection(prevNode, candidates);
     _relayResolver.reset(relayCandidates);
     _status.setSmartSession(isSmart: isSmart, reason: smartReason);
@@ -134,13 +131,13 @@ class TunnelSwitchCoordinator {
       previousCandidates: prevCandidates,
       previousRelays: prevRelays,
       previousRelay: prevRelay,
-      syncTarget: decoratedNode,
+      syncTarget: node,
       onRollback: () =>
           _status.setSmartSession(isSmart: prevSmart, reason: prevReason),
       action: () => _liveSwitcher.switchNode(
         channel: _channel,
         isMock: _isMock,
-        target: decoratedNode,
+        target: node,
         candidates: candidates,
         relayResolver: _relayResolver,
         splitRules: _config.splitRules,
@@ -151,6 +148,7 @@ class TunnelSwitchCoordinator {
         previousRelays: prevRelays,
         previousRelay: prevRelay,
         killSwitchEnabled: _killSwitchEnabled(),
+        decorator: _config.decorateNode,
       ),
     );
   }
@@ -163,9 +161,8 @@ class TunnelSwitchCoordinator {
     String? channelKey,
     List<ServerNode>? candidates,
   }) async {
-    final rawCurrent = _currentNode();
-    if (!canReloadTunnel || rawCurrent == null) return;
-    final current = _config.decorateNode(rawCurrent);
+    final current = _currentNode();
+    if (!canReloadTunnel || current == null) return;
     final previousCandidates = _protocolCandidates();
     final previousRelays = _relayResolver.relayCandidates;
     final previousRelay = _relayResolver.currentRelayNode;
@@ -184,8 +181,7 @@ class TunnelSwitchCoordinator {
         protocol: protocol,
         channelKey: channelKey,
         current: current,
-        candidates:
-            nextCandidates.map(_config.decorateNode).toList(growable: false),
+        candidates: nextCandidates,
         currentRelay: _relayResolver.currentRelayNode,
         splitRules: _config.splitRules,
         ruleSets: _config.ruleSets,
@@ -193,6 +189,7 @@ class TunnelSwitchCoordinator {
         tunMtu: _tunMtu(),
         forceReload: forceReload,
         killSwitchEnabled: _killSwitchEnabled(),
+        decorator: _config.decorateNode,
       ),
     );
   }
@@ -223,11 +220,10 @@ class TunnelSwitchCoordinator {
         rolledBack: true,
       );
     }
-    final decoratedTarget = _config.decorateNode(target);
     await switchProtocol(
-      decoratedTarget.protocol,
-      channelKey: decoratedTarget.candidateKey,
-      candidates: candidates.map(_config.decorateNode).toList(growable: false),
+      target.protocol,
+      channelKey: target.candidateKey,
+      candidates: candidates,
     );
   }
 

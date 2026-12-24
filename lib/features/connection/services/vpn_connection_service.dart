@@ -46,9 +46,11 @@ class VpnConnectionService {
   ConnectionNativeEvents? _nativeEvents;
   late final TunnelPlatformBridge _platformBridge;
   final MockTunnelSession _mock = MockTunnelSession();
+  final Future<NetworkHintRule?> Function()? _networkHintResolver;
 
   /// Создаёт сервис.
   VpnConnectionService({
+    Future<NetworkHintRule?> Function()? networkHintResolver,
     this.mode = VpnServiceMode.real,
     SplitRulesProvider? splitRulesProvider,
     RuleSetsProvider? ruleSetsProvider,
@@ -64,6 +66,7 @@ class VpnConnectionService {
   })  : _channel = channel ??
             (mode == VpnServiceMode.real ? defaultVpnChannel() : null),
         _killSwitchEnabled = killSwitchEnabled ?? (() => false),
+        _networkHintResolver = networkHintResolver,
         _config = TunnelConfigComposer(
           splitRulesProvider: splitRulesProvider,
           ruleSetsProvider: ruleSetsProvider,
@@ -167,37 +170,27 @@ class VpnConnectionService {
   /// Получить текущий узел подключения.
   ServerNode? get currentNode => _currentNode;
 
-  /// Узел, для которого собираются правила (при живой смене — целевой).
   ServerNode? get routingNode => _config.syncTarget ?? _currentNode;
 
-  /// Текущий входной каскадный узел (если используется мульти-каскад).
   ServerNode? get currentRelayNode => _relayResolver.currentRelayNode;
 
-  /// Все кандидаты протоколов текущей сессии (для паузы/возврата сессии).
   List<ServerNode> get protocolCandidates => _protocolCandidates;
 
-  /// Все кандидаты каскадных релеев текущей сессии.
   List<ServerNode> get relayCandidates => _relayResolver.relayCandidates;
 
-  /// Список доступных и поддерживаемых ядром протоколов для текущего узла.
   List<ProtocolType> get availableProtocols =>
       TunnelChannelInfo.available(_protocolCandidates);
 
-  /// Кандидаты каналов (протокол + транспорт), которые умеет собрать ядро.
   List<ServerNode> get availableChannels =>
       TunnelChannelInfo.availableCandidates(_protocolCandidates);
 
-  /// Порт первого доступного TCP-канала текущего узла (для canary-проверки).
   int? get canaryTcpPort =>
       TunnelChannelInfo.canaryTcpPort(_protocolCandidates);
 
-  /// Текущий размер MTU для TUN-интерфейса.
   int? get currentTunMtu => _currentTunMtu;
 
-  /// Задаёт размер MTU для TUN-интерфейса.
   void setTunMtu(int? mtu) => _currentTunMtu = mtu;
 
-  /// Применяет сетевую подсказку провайдера; `true` — если она изменилась.
   bool setNetworkHint(NetworkHintRule? hint) {
     final previous = _config.networkHint;
     if (previous == hint) return false;
@@ -206,7 +199,14 @@ class VpnConnectionService {
     return true;
   }
 
-  /// Эскалирует стелс текущего TLS-канала: фрагментация → смена отпечатка.
+  Future<void> _refreshNetworkHint() async {
+    final resolver = _networkHintResolver;
+    if (resolver == null) return;
+    try {
+      setNetworkHint(await resolver());
+    } catch (_) {}
+  }
+
   Future<bool> escalateStealth() => _operations.run(() async {
         final current = _currentNode;
         if (current == null ||
@@ -225,13 +225,10 @@ class VpnConnectionService {
         }
       });
 
-  /// Активен ли «Умный выбор сервера» для текущей сессии.
   bool get isSmartSession => _status.isSmartSession;
 
-  /// Причина выбора сервера от провайдера для текущей умной сессии.
   String? get smartReason => _status.smartReason;
 
-  /// Пересинхронизирует состояние с нативным сервисом (например, после фона).
   Future<bool> syncWithNativeState() =>
       _channel == null || mode == VpnServiceMode.mock || _operations.isBusy
           ? Future<bool>.value(false)
@@ -270,18 +267,19 @@ class VpnConnectionService {
           throw StateError('Подключение уже активно или в процессе');
         }
         _status.resetStartForNewConnection();
+        _currentNode = node;
+        await _refreshNetworkHint();
         _config.stealthLevel = 0;
-        final decoratedNode = _config.decorateNode(node);
         _protocolCandidates = fallbackNodes.isNotEmpty
-            ? fallbackNodes.map(_config.decorateNode).toList(growable: false)
-            : <ServerNode>[decoratedNode];
+            ? List.unmodifiable(fallbackNodes)
+            : <ServerNode>[node];
         _relayResolver.reset(relayCandidates);
-        _currentNode = decoratedNode;
+        _currentNode = node;
         _status.setSmartSession(isSmart: isSmart, reason: smartReason);
         _config.sync();
         _status.set(ConnectionState.connecting);
         _status.resetMetrics();
-        unawaited(_notification.push(decoratedNode));
+        unawaited(_notification.push(node));
         if (mode == VpnServiceMode.mock) {
           await _mock.connect((m) {
             if (_status.current == ConnectionState.connected) {
@@ -290,7 +288,7 @@ class VpnConnectionService {
           });
           _status.completeMockConnected();
         } else {
-          await _connectReal(decoratedNode);
+          await _connectReal(node);
         }
       });
 
@@ -307,6 +305,7 @@ class VpnConnectionService {
         routing: _config.routing,
         tunMtu: _currentTunMtu,
         killSwitchEnabled: killSwitch,
+        decorator: _config.decorateNode,
       );
       _config.markNodeApplied(
         _currentNode,
@@ -377,15 +376,16 @@ class VpnConnectionService {
     bool isSmart = false,
     String? smartReason,
   }) =>
-      _operations.run(
-        () => _switchCoordinator.switchNode(
+      _operations.run(() async {
+        await _refreshNetworkHint();
+        return _switchCoordinator.switchNode(
           node,
           fallbackNodes: fallbackNodes,
           relayCandidates: relayCandidates,
           isSmart: isSmart,
           smartReason: smartReason,
-        ),
-      );
+        );
+      });
 
   Future<void> switchProtocol(
     ProtocolType? protocol, {

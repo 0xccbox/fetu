@@ -45,7 +45,6 @@ class FailoverOrchestrator with ChangeNotifier {
   RelayBackupSwitchHandler? _onSwitchBackupRelay;
   ChannelsDeadEndHandler? _onDeadEnd;
   StealthEscalationHandler? _onEscalateStealth;
-  bool _stealthEscalationTried = false;
   bool get _hasActiveSession =>
       !_disposed && _currentNode != null && _currentProtocol != null;
 
@@ -191,7 +190,6 @@ class FailoverOrchestrator with ChangeNotifier {
     _failedProtocols.clear();
     _failedChannelKeys.clear();
     _canWrapAfterRelaySwitch = false;
-    _stealthEscalationTried = false;
     _healthMonitor.resumeMonitoring();
     _safeNotify();
   }
@@ -217,7 +215,6 @@ class FailoverOrchestrator with ChangeNotifier {
     _failedProtocols.clear();
     _failedChannelKeys.clear();
     _canWrapAfterRelaySwitch = false;
-    _stealthEscalationTried = false;
     _networkUnavailable = false;
   }
 
@@ -252,11 +249,12 @@ class FailoverOrchestrator with ChangeNotifier {
     }
 
     if (health.requiresFailover) {
-      if (health == ProtocolHealth.blocked &&
-          !_stealthEscalationTried &&
-          _onEscalateStealth != null) {
-        _stealthEscalationTried = true;
-        if (await _onEscalateStealth!()) {
+      if (health == ProtocolHealth.blocked && _onEscalateStealth != null) {
+        final escalated = await _runFailoverGuard<bool>(
+          false,
+          () => _onEscalateStealth!(),
+        );
+        if (escalated) {
           _healthMonitor.reset();
           return;
         }
@@ -329,7 +327,6 @@ class FailoverOrchestrator with ChangeNotifier {
       }
     }
     if (resetWrap) _canWrapAfterRelaySwitch = false;
-    _stealthEscalationTried = false;
     _healthMonitor.reset();
     _emitFailoverEvent(from: from, to: to, reason: reason, health: health);
     _deadEnd.cancel();

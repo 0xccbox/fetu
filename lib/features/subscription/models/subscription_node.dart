@@ -379,7 +379,7 @@ class SubscriptionNode {
       }
       if (result.isNotEmpty) return result;
     }
-    final domains = _orderedDomainAddresses();
+    final domains = _orderedDomainAddresses(preferredEntryId);
     for (final p in supported) {
       final explicit = _nonEmptyAddress(p.address);
       final addresses = explicit != null
@@ -406,16 +406,24 @@ class SubscriptionNode {
     return result;
   }
 
-  /// Все адреса узла как последовательный failover (active → backup → fallback).
-  List<String> _orderedDomainAddresses() {
+  /// Все адреса узла как failover; текущий рабочий адрес (`preferredEntryId`)
+  /// ставится первым, чтобы «Авто» и смена канала не возвращались на сбойный.
+  List<String> _orderedDomainAddresses(String? preferredEntryId) {
     final ordered = List<NodeDomainEntry>.of(domains)
       ..sort((a, b) => _domainRank(a).compareTo(_domainRank(b)));
     final seen = <String>{};
-    return [
-      for (final entry in ordered)
-        if (entry.address.trim().isNotEmpty && seen.add(entry.address.trim()))
-          entry.address.trim(),
-    ];
+    final result = <String>[];
+    final preferred = preferredEntryId?.trim().toLowerCase() ?? '';
+    for (final entry in ordered) {
+      final address = entry.address.trim();
+      if (address.isNotEmpty && seen.add(address)) result.add(address);
+    }
+    if (preferred.isNotEmpty) {
+      final index =
+          result.indexWhere((address) => address.toLowerCase() == preferred);
+      if (index > 0) result.insert(0, result.removeAt(index));
+    }
+    return result;
   }
 
   /// Конфиг протокола для конкретной двери.

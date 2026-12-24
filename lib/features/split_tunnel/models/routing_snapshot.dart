@@ -28,6 +28,7 @@ class RoutingSnapshot {
     this.captiveBypassDomains = const <String>[],
     this.primaryDns,
     this.fallbackDns,
+    this.bootstrapDns,
     this.blockStun = true,
     this.blockStunPorts = false,
     this.strictIsolation = false,
@@ -69,6 +70,9 @@ class RoutingSnapshot {
   /// Резервный удалённый DNS-резолвер (`remote-dns-fallback`).
   final DnsEndpoint? fallbackDns;
 
+  /// Проверенный в текущей сети шифрованный DoH/DoT для доменов узлов.
+  final DnsEndpoint? bootstrapDns;
+
   /// Разрешать отсечение WebRTC/STUN (`protocol: 'stun' -> reject`), но только
   /// когда маршрут по умолчанию идёт мимо VPN: `selective` или строгая
   /// изоляция. В `global`/`smart` STUN идёт через туннель — иначе ломаются
@@ -100,6 +104,7 @@ class RoutingSnapshot {
     List<String>? captiveBypassDomains,
     DnsEndpoint? primaryDns,
     DnsEndpoint? fallbackDns,
+    DnsEndpoint? bootstrapDns,
     bool? blockStun,
     bool? blockStunPorts,
     bool? strictIsolation,
@@ -117,6 +122,7 @@ class RoutingSnapshot {
         captiveBypassDomains: captiveBypassDomains ?? this.captiveBypassDomains,
         primaryDns: primaryDns ?? this.primaryDns,
         fallbackDns: fallbackDns ?? this.fallbackDns,
+        bootstrapDns: bootstrapDns ?? this.bootstrapDns,
         blockStun: blockStun ?? this.blockStun,
         blockStunPorts: blockStunPorts ?? this.blockStunPorts,
         strictIsolation: strictIsolation ?? this.strictIsolation,

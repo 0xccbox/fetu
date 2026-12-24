@@ -298,6 +298,16 @@ void main() {
         hasLength(3),
         reason: 'все адреса узла становятся резервными кандидатами',
       );
+
+      final fromBackup = node.toProtocolCandidates(
+        preferred: ProtocolType.hysteria2,
+        preferredEntryId: 'nl1-backup.vpn.net',
+      );
+      expect(
+        fromBackup.first.address,
+        'nl1-backup.vpn.net',
+        reason: 'рабочий резервный адрес остаётся первым',
+      );
     });
 
     test(

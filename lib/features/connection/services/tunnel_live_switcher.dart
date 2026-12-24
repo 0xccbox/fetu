@@ -83,6 +83,7 @@ class TunnelLiveSwitcher {
     required List<ServerNode> previousRelays,
     required ServerNode? previousRelay,
     bool? killSwitchEnabled,
+    ServerNode Function(ServerNode node)? decorator,
   }) async {
     final ordered = List<ServerNode>.unmodifiable(candidates);
     if (isMock || channel == null) {
@@ -97,6 +98,7 @@ class TunnelLiveSwitcher {
         ruleSets: ruleSets,
         routing: routing,
         tunMtu: tunMtu,
+        decorator: decorator,
       );
       reloadAttempted = true;
       await channel.reloadConfig(
@@ -123,6 +125,7 @@ class TunnelLiveSwitcher {
         routing: routing,
         tunMtu: tunMtu,
         killSwitchEnabled: killSwitchEnabled,
+        decorator: decorator,
       );
       throw LiveSwitchFailure(error, rolledBack: rolledBack);
     }
@@ -148,6 +151,7 @@ class TunnelLiveSwitcher {
     required int? tunMtu,
     bool forceReload = false,
     bool? killSwitchEnabled,
+    ServerNode Function(ServerNode node)? decorator,
   }) async {
     final target = _resolveTarget(
       protocol: protocol,
@@ -173,11 +177,12 @@ class TunnelLiveSwitcher {
       return (node: target, candidates: reordered, reloaded: false);
     }
 
+    final dec = decorator ?? (ServerNode n) => n;
     var reloadAttempted = false;
     try {
       final config = _generateConfig(
-        target,
-        relayNode: currentRelay,
+        dec(target),
+        relayNode: currentRelay == null ? null : dec(currentRelay),
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
@@ -196,8 +201,8 @@ class TunnelLiveSwitcher {
       try {
         await channel.reloadConfig(
           _generateConfig(
-            current,
-            relayNode: currentRelay,
+            dec(current),
+            relayNode: currentRelay == null ? null : dec(currentRelay),
             splitRules: splitRules,
             ruleSets: ruleSets,
             routing: routing,
@@ -225,6 +230,7 @@ class TunnelLiveSwitcher {
     required RoutingSnapshot? routing,
     required int? tunMtu,
     bool? killSwitchEnabled,
+    ServerNode Function(ServerNode node)? decorator,
   }) =>
       relayResolver.switchToBackupRelay(
         channel: channel,
@@ -235,6 +241,7 @@ class TunnelLiveSwitcher {
         routing: routing,
         tunMtu: tunMtu,
         killSwitchEnabled: killSwitchEnabled,
+        decorator: decorator,
       );
 
   /// Совпадают ли узлы по каналу, адресу и параметрам подключения.
@@ -289,16 +296,18 @@ class TunnelLiveSwitcher {
     required RoutingSnapshot? routing,
     required int? tunMtu,
     bool? killSwitchEnabled,
+    ServerNode Function(ServerNode node)? decorator,
   }) async {
     relayResolver.reset(previousRelays);
     relayResolver.setCurrent(previousRelay);
     final node = previousNode;
     if (node == null) return false;
+    final dec = decorator ?? (ServerNode n) => n;
     try {
       await channel.reloadConfig(
         _generateConfig(
-          node,
-          relayNode: previousRelay,
+          dec(node),
+          relayNode: previousRelay == null ? null : dec(previousRelay),
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,

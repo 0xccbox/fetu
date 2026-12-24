@@ -145,7 +145,7 @@ class TunnelConfigComposer {
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
-        relayNode: relayNode,
+        relayNode: relayNode == null ? null : decorateNode(relayNode),
         tunMtu: tunMtu,
       );
 }

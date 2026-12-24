@@ -11,7 +11,6 @@ import 'package:fetu/features/servers/models/network_kind.dart';
 import 'package:fetu/features/servers/models/network_profile.dart';
 import 'package:fetu/features/servers/models/network_snapshot.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
-import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:flutter/foundation.dart';
 
 /// Реакция на смену сети (Wi-Fi ↔ сотовая): подсказка провайдера, MTU,
@@ -25,6 +24,9 @@ Future<void> handleNetworkHandover(
       sl.isRegistered<ProvidersController>()) {
     unawaited(sl<ProvidersController>().checkAutoUpdatesIfDue());
   }
+  if (snapshot.kind != NetworkKind.none) {
+    await ProviderRouting.refreshBootstrapDns(snapshot);
+  }
 
   var forceCellular = false;
   if (sl.isRegistered<NetworkRoamingController>()) {
@@ -36,13 +38,7 @@ Future<void> handleNetworkHandover(
   final service = sl.isRegistered<VpnConnectionService>()
       ? sl<VpnConnectionService>()
       : null;
-  final activeSub =
-      ProviderRouting.resolve(service?.routingNode)?.subscription ??
-          (sl.isRegistered<SubscriptionController>()
-              ? sl<SubscriptionController>().subscription
-              : null);
-  final hints = activeSub?.networkHints;
-  final matchedHint = hints?.findBestHint(snapshot);
+  final matchedHint = ProviderRouting.hintFor(service?.routingNode, snapshot);
   final effectiveProtocol = matchedHint?.recommendedProtocol ?? targetProtocol;
   final effectiveMtu = NetworkProfile.normalizeMtu(
     matchedHint?.mtu ?? suggestedMtu ?? snapshot.suggestedMtu,

@@ -36,6 +36,7 @@ import 'package:fetu/features/failover/services/connection_fixer.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/network_restriction_detector.dart';
 import 'package:fetu/features/failover/services/physical_connectivity_probe.dart';
+import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
 import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/servers/services/network_probe_service.dart';
 import 'package:fetu/features/servers/services/network_profile_memory.dart';
@@ -119,6 +120,17 @@ void registerTunnelServices() {
         ),
         // Восстановление узла после рестарта приложения при живом VPN (зашифровано).
         sessionMemory: sl<TunnelSessionMemory>(),
+        networkHintResolver: () async {
+          final roaming = sl.isRegistered<NetworkRoamingController>()
+              ? sl<NetworkRoamingController>()
+              : null;
+          var snapshot = roaming?.currentSnapshot;
+          if (snapshot == null || snapshot.kind == NetworkKind.none) {
+            snapshot = await sl<NetworkProfileMemory>().currentSnapshot();
+          }
+          await ProviderRouting.refreshBootstrapDns(snapshot);
+          return ProviderRouting.hintFor(service.routingNode, snapshot);
+        },
       );
       final failover = sl<FailoverOrchestrator>();
       // Смена языка интерфейса меняет подпись канала в шторке.

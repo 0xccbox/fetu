@@ -22,10 +22,18 @@ class SingBoxBootstrapResolver {
   static const Set<String> _encryptedSchemes = {'https', 'tls', 'quic', 'h3'};
 
   /// Подходящий зашифрованный резолвер с известным IP подключения.
+  ///
+  /// В рабочем режиме (`routing != null`) используется только заранее
+  /// проверенный в текущей сети резолвер; если ни один не ответил —
+  /// возвращается `null`, и генератор оставляет локальный `bootstrap-dns`.
+  /// Без снимка (прямые вызовы генератора в тестах/утилитах) берётся
+  /// встроенный DoH по умолчанию.
   static DnsEndpoint? endpointFor(RoutingSnapshot? routing) {
+    if (routing != null) {
+      final selected = routing.bootstrapDns;
+      return selected != null && _isUsable(selected) ? selected : null;
+    }
     for (final candidate in <DnsEndpoint?>[
-      routing?.primaryDns,
-      routing?.fallbackDns,
       DnsEndpoint.defaultPrimary,
       DnsEndpoint.defaultFallback,
     ]) {
