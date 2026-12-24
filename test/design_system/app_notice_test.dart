@@ -129,6 +129,23 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('уведомление поднимается над открытой клавиатурой',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.reset);
+
+    await pumpHost(tester);
+    final context = tester.element(find.text('Показать'));
+    AppNoticeHost.show(context, const AppNoticeData(message: 'Готово'));
+    await tester.pumpAndSettle();
+
+    final rect = tester.getRect(find.text('Готово'));
+    expect(rect.bottom, lessThanOrEqualTo(500));
+    expect(rect.top, greaterThan(0));
+  });
+
   testWidgets('без хоста вызов безопасен, а удаление хоста отменяет таймер',
       (tester) async {
     await tester.pumpWidget(

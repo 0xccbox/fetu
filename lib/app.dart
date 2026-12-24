@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/app/locale_resolution.dart';
 import 'package:fetu/core/di/modules/app_reset_coordinator.dart';
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
@@ -46,7 +47,7 @@ class FetuApp extends StatefulWidget {
   State<FetuApp> createState() => _FetuAppState();
 }
 
-class _FetuAppState extends State<FetuApp> {
+class _FetuAppState extends State<FetuApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycleListener;
   TvDeepLinkCoordinator? _deepLinkCoordinator;
@@ -55,6 +56,7 @@ class _FetuAppState extends State<FetuApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _lifecycleListener = AppLifecycleListener(
       onResume: _handleResume,
       onHide: _handleAppHidden,
@@ -88,12 +90,26 @@ class _FetuAppState extends State<FetuApp> {
         !sl.isRegistered<AndroidShellChannel>()) {
       return;
     }
-    final isTv = await sl<AndroidShellChannel>().isTelevision();
-    if (isTv && mounted) {
-      FocusManager.instance.highlightStrategy =
-          FocusHighlightStrategy.alwaysTraditional;
-      setState(() => _isTelevision = true);
+    try {
+      final isTv = await sl<AndroidShellChannel>().isTelevision();
+      if (isTv && mounted) {
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTraditional;
+        setState(() => _isTelevision = true);
+      }
+    } on Object {
+      // Определение ТВ недоступно — остаёмся в обычном сенсорном режиме.
     }
+  }
+
+  bool get _isLocked =>
+      sl.isRegistered<AppLockController>() && sl<AppLockController>().locked;
+
+  @override
+  Future<bool> didPopRoute() async {
+    // Пока приложение закрыто PIN, системный Back не должен снимать скрытый
+    // экран под замком (иначе после ввода PIN пользователь окажется не там).
+    return _isLocked && (_navigatorKey.currentState?.canPop() ?? false);
   }
 
   void _handleAppHidden() {
@@ -123,6 +139,7 @@ class _FetuAppState extends State<FetuApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_deepLinkCoordinator?.dispose());
     _lifecycleListener.dispose();
     super.dispose();
@@ -235,7 +252,7 @@ class _FetuAppState extends State<FetuApp> {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             locale: _localeFor(appSettings.language),
-            localeResolutionCallback: _resolveLocale,
+            localeListResolutionCallback: resolveFetuLocale,
             builder: (context, child) {
               if (child == null) return const SizedBox.shrink();
               final hideInRecents = context.select(
@@ -253,14 +270,6 @@ class _FetuAppState extends State<FetuApp> {
               if (hideInRecents) {
                 content = SensitiveContent(child: content);
               }
-              if (_isTelevision) {
-                content = MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    navigationMode: NavigationMode.directional,
-                  ),
-                  child: content,
-                );
-              }
               if (locked) {
                 content = Stack(
                   fit: StackFit.expand,
@@ -270,8 +279,16 @@ class _FetuAppState extends State<FetuApp> {
                     Offstage(
                       child: ExcludeFocus(child: content),
                     ),
-                    const AppLockScreen(),
+                    const _AppLockOverlay(),
                   ],
+                );
+              }
+              if (_isTelevision) {
+                content = MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    navigationMode: NavigationMode.directional,
+                  ),
+                  child: content,
                 );
               }
               return Shortcuts(
@@ -286,7 +303,8 @@ class _FetuAppState extends State<FetuApp> {
                 },
                 child: Actions(
                   actions: <Type, Action<Intent>>{
-                    DismissIntent: _RootDismissAction(_navigatorKey),
+                    DismissIntent:
+                        _RootDismissAction(_navigatorKey, locked: locked),
                   },
                   child: content,
                 ),
@@ -301,6 +319,37 @@ class _FetuAppState extends State<FetuApp> {
   }
 }
 
+/// Экран блокировки поверх приложения.
+///
+/// Живёт внутри собственного [Overlay], потому что `builder` MaterialApp
+/// находится выше навигатора: без Overlay подсказки и всплывающие элементы
+/// PIN-клавиатуры падали бы с ошибкой «No Overlay widget found».
+class _AppLockOverlay extends StatefulWidget {
+  const _AppLockOverlay();
+
+  @override
+  State<_AppLockOverlay> createState() => _AppLockOverlayState();
+}
+
+class _AppLockOverlayState extends State<_AppLockOverlay> {
+  late final OverlayEntry _entry = OverlayEntry(
+    opaque: true,
+    builder: (_) => const AppLockScreen(),
+  );
+
+  @override
+  void dispose() {
+    _entry
+      ..remove()
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Overlay(initialEntries: <OverlayEntry>[_entry]);
+}
+
 /// Явный выбор языка из настроек; null — следовать системе.
 Locale? _localeFor(AppLanguageMode language) => switch (language) {
       AppLanguageMode.system => null,
@@ -313,25 +362,18 @@ Locale? _localeFor(AppLanguageMode language) => switch (language) {
       AppLanguageMode.kk => const Locale('kk'),
     };
 
-/// Выбирает локаль: язык системы, если он поддержан, иначе — русский.
-Locale _resolveLocale(Locale? locale, Iterable<Locale> supported) {
-  if (locale == null) return const Locale('ru');
-  for (final candidate in supported) {
-    if (candidate.languageCode == locale.languageCode) return candidate;
-  }
-  return const Locale('ru');
-}
-
 /// Обрабатывает системный `DismissIntent` (Back / Escape) только при наличии
-/// верхнего экрана в стеке навигатора, не блокируя выход с корневого экрана.
+/// верхнего экрана в стеке навигатора и только когда приложение не закрыто
+/// экраном блокировки: иначе Back/Escape снимал бы скрытый экран под PIN.
 class _RootDismissAction extends DismissAction {
-  _RootDismissAction(this._navigatorKey);
+  _RootDismissAction(this._navigatorKey, {required this.locked});
 
   final GlobalKey<NavigatorState> _navigatorKey;
+  final bool locked;
 
   @override
   bool isEnabled(DismissIntent intent) =>
-      _navigatorKey.currentState?.canPop() ?? false;
+      !locked && (_navigatorKey.currentState?.canPop() ?? false);
 
   @override
   Object? invoke(DismissIntent intent) {

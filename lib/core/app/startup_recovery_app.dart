@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../design_system/design_system.dart';
 import '../../l10n/app_localizations.dart';
+import 'locale_resolution.dart';
 
 /// Экран аварийного восстановления при сбое инициализации хранилища или DI.
 ///
@@ -85,6 +86,8 @@ class _StartupRecoveryAppState extends State<StartupRecoveryApp> {
       themeMode: ThemeMode.system,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      localeListResolutionCallback: resolveFetuLocale,
+      scrollBehavior: const AppScrollBehavior(),
       home: Builder(
         builder: (context) {
           final l10n = AppLocalizations.of(context)!;

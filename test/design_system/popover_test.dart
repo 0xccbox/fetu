@@ -222,6 +222,28 @@ void main() {
     expect(popoverRect.right, closeTo(anchorRect.right, 1.0));
   });
 
+  testWidgets('при отключении анимаций мини-окно открывается мгновенно',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme,
+        home: const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: _Harness(),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Якорь'));
+    await tester.pump();
+
+    expect(find.text('Заголовок'), findsOneWidget);
+    final route = ModalRoute.of(tester.element(find.text('Заголовок')))!;
+    expect(route.transitionDuration, Duration.zero);
+    expect(route.reverseTransitionDuration, Duration.zero);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('высокий поповер не залезает под статус-бар даже внутри SafeArea',
       (tester) async {
     tester.view.devicePixelRatio = 1;

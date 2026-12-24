@@ -75,8 +75,11 @@ class _AppRefreshIndicatorState extends State<AppRefreshIndicator> {
       await widget.onRefresh();
     } finally {
       _refreshing = false;
-      // Даём индикатору доиграть исчезновение, прежде чем снова вибрировать.
-      _startCooldown(AppMotion.slow);
+      // Удалённый во время обновления виджет не должен оставлять таймер.
+      if (mounted) {
+        // Даём индикатору доиграть исчезновение, прежде чем снова вибрировать.
+        _startCooldown(AppMotion.slow);
+      }
     }
   }
 

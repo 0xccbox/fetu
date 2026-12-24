@@ -141,7 +141,10 @@ class AndroidShellChannel {
   Future<bool> isTelevision() async {
     final cached = _isTelevision;
     if (cached != null) return cached;
-    final tv = (await _invoke<bool>('isTelevision')) ?? false;
+    final tv = await _invoke<bool>('isTelevision');
+    // Ошибка/отсутствие ответа канала не должны навсегда закрепить «не ТВ»:
+    // следующий запрос (например, после готовности нативной оболочки) повторит.
+    if (tv == null) return false;
     _isTelevision = tv;
     return tv;
   }

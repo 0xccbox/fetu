@@ -107,6 +107,29 @@ void main() {
     expect(await shell.isQuickTileAdded(), isTrue);
   });
 
+  test('ошибка определения ТВ не кэшируется и следующий вызов повторяет запрос',
+      () async {
+    var tvCalls = 0;
+    handler = (call) {
+      if (call.method == 'isTelevision') {
+        tvCalls++;
+        if (tvCalls == 1) {
+          throw PlatformException(code: 'NOT_READY');
+        }
+        return true;
+      }
+      return null;
+    };
+    final shell = AndroidShellChannel(channel: channel);
+
+    expect(await shell.isTelevision(), isFalse);
+    expect(shell.cachedIsTelevision, isNull);
+
+    expect(await shell.isTelevision(), isTrue);
+    expect(shell.cachedIsTelevision, isTrue);
+    expect(tvCalls, 2);
+  });
+
   test('requestOrOpenNotificationSettings вызывает нативный метод', () async {
     handler = (call) =>
         call.method == 'requestOrOpenNotificationSettings' ? true : null;

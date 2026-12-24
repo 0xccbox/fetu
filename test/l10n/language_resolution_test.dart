@@ -1,4 +1,5 @@
 import 'package:fetu/app.dart';
+import 'package:fetu/core/app/locale_resolution.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/l10n/app_localizations_ar.dart';
@@ -26,6 +27,35 @@ void main() {
 
   tearDownAll(() {
     GetIt.instance.reset();
+  });
+
+  test('resolveFetuLocale учитывает весь список предпочтений и откат к ru', () {
+    const supported = [
+      Locale('ar'),
+      Locale('en'),
+      Locale('ru'),
+      Locale('tr'),
+    ];
+    expect(
+      resolveFetuLocale(
+        const [Locale('fr', 'FR'), Locale('en', 'US')],
+        supported,
+      ),
+      const Locale('en'),
+    );
+    expect(
+      resolveFetuLocale(
+        const [Locale('de', 'DE'), Locale('TR', 'TR')],
+        supported,
+      ),
+      const Locale('tr'),
+    );
+    expect(
+      resolveFetuLocale(const [Locale('fr', 'FR')], supported),
+      const Locale('ru'),
+    );
+    expect(resolveFetuLocale(null, supported), const Locale('ru'));
+    expect(resolveFetuLocale(const [], supported), const Locale('ru'));
   });
 
   testWidgets('язык системы выбирает локаль, неизвестный — откат к русскому',
@@ -63,6 +93,32 @@ void main() {
     tester.platformDispatcher.localesTestValue = const [Locale('fr', 'FR')];
     await tester.pumpAndSettle();
     expect(find.text(AppLocalizationsRu().statusDisconnected), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    tester.binding.platformDispatcher.clearLocalesTestValue();
+  });
+
+  testWidgets('второй язык из списка предпочтений устройства тоже учитывается',
+      (tester) async {
+    final settings = GetIt.instance<SettingsController>();
+    await settings.setLanguage(AppLanguageMode.system);
+    await tester.pumpWidget(const FetuApp());
+    await tester.pumpAndSettle();
+
+    tester.platformDispatcher.localesTestValue = const [
+      Locale('fr', 'FR'),
+      Locale('en', 'US'),
+    ];
+    await tester.pumpAndSettle();
+    expect(find.text(AppLocalizationsEn().statusDisconnected), findsOneWidget);
+
+    tester.platformDispatcher.localesTestValue = const [
+      Locale('de', 'DE'),
+      Locale('tr', 'TR'),
+    ];
+    await tester.pumpAndSettle();
+    expect(find.text(AppLocalizationsTr().statusDisconnected), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
