@@ -199,8 +199,7 @@ class SubscriptionController extends ChangeNotifier {
   bool get sessionOnly => _sessionOnly;
 
   /// Узлы подписки для ручного выбора (без скрытых заглушек умного выбора).
-  List<SubscriptionNode> get nodes =>
-      _subscription?.selectableNodes ?? const <SubscriptionNode>[];
+  List<SubscriptionNode> get nodes => _nodesFor(this);
 
   /// Завершение первичной загрузки сохранённой подписки.
   ///

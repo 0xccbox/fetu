@@ -206,15 +206,6 @@ class ConnectionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _recordFailure(String message, Object error, String debugTag) {
-    _errorMessage = message;
-    _errorCode = ConnectionErrorMapper.codeFor(error);
-    // Правило 16: в логи не попадают адреса/URL — только тип ошибки.
-    if (kDebugMode) {
-      debugPrint('[ConnectionController] $debugTag: ${error.runtimeType}');
-    }
-  }
-
   /// Подключиться к явно указанному серверу; [origin] — источник для UI.
   Future<void> connect(
     ServerNode node, {
@@ -255,7 +246,7 @@ class ConnectionController extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       _lastConnectedSelection = previousSelection;
-      _recordFailure('Не удалось подключиться', e, 'connect failed');
+      _recordFailure(this, 'Не удалось подключиться', e, 'connect failed');
       notifyListeners();
       rethrow;
     }
@@ -271,7 +262,7 @@ class ConnectionController extends ChangeNotifier {
       await _service.disconnect();
       notifyListeners();
     } catch (e) {
-      _recordFailure('Не удалось отключиться', e, 'disconnect failed');
+      _recordFailure(this, 'Не удалось отключиться', e, 'disconnect failed');
       _errorCode = ConnectionError.disconnectFailed;
       notifyListeners();
       rethrow;
@@ -294,7 +285,7 @@ class ConnectionController extends ChangeNotifier {
     try {
       return await action();
     } catch (error) {
-      _recordFailure(failureLabel, error, debugTag);
+      _recordFailure(this, failureLabel, error, debugTag);
       return false;
     } finally {
       _switching = false;

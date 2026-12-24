@@ -333,8 +333,7 @@ class _SectionSnapshot {
     }
     final c = all[index];
     final firstWithServers = all.indexWhere(
-      (p) =>
-          !p.isExpired && (p.subscription?.selectableNodes.isNotEmpty ?? false),
+      (p) => !p.isExpired && p.nodes.isNotEmpty,
     );
     return _SectionSnapshot(
       controller: c,

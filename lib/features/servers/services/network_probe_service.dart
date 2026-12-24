@@ -65,7 +65,11 @@ class NetworkProbeService {
     final timestamp = now ?? DateTime.now();
     try {
       final results = await _connectivityChecker();
-      if (results.isEmpty || results.contains(ConnectivityResult.none)) {
+      // `none` может прийти в одном списке с активным интерфейсом во время
+      // переключения Wi-Fi ↔ сотовая: сеть считаем отсутствующей только если
+      // других результатов нет.
+      if (results.isEmpty ||
+          results.every((result) => result == ConnectivityResult.none)) {
         return NetworkSnapshot.disconnected(now: timestamp);
       }
 
@@ -120,10 +124,7 @@ class NetworkProbeService {
     try {
       final interfaces = await _interfacesProvider();
       for (final iface in interfaces) {
-        final name = iface.name.toLowerCase();
-        if (name.contains('wlan') ||
-            name.contains('wifi') ||
-            name.contains('en0')) {
+        if (_isWifiInterfaceName(iface.name)) {
           for (final addr in iface.addresses) {
             if (addr.type == InternetAddressType.IPv4 && !addr.isLoopback) {
               final parts = addr.address.split('.');
@@ -193,11 +194,17 @@ class NetworkProbeService {
       }
       final urls = _captiveUrlsProvider?.call() ??
           DiagnosticsConstants.captivePortalCheckUrls;
-      for (final url in urls) {
-        final statusCode = await _portalProbe(
-          url,
-          const Duration(seconds: 2),
-        );
+      if (urls.isEmpty) return false;
+      // Проверяем точки параллельно: последовательные таймауты по 2 секунды
+      // растягивали смену сети до 6 секунд, пока хотя бы один адрес отвечал.
+      final statuses = await Future.wait<int?>([
+        for (final url in urls)
+          _portalProbe(url, const Duration(seconds: 2))
+              .catchError((Object _) => null),
+      ]);
+      for (var i = 0; i < urls.length; i++) {
+        final url = urls[i];
+        final statusCode = statuses[i];
         if (statusCode == null) continue;
         final isSuccess204Url = url.contains('generate_204');
         // HTTP 204 на /generate_204 и 200 на success.txt/hotspot-detect — свободный доступ;
@@ -214,6 +221,18 @@ class NetworkProbeService {
     } catch (_) {
       return false;
     }
+  }
+
+  /// Имена беспроводных интерфейсов разных ОС: Android `wlan0`, Linux
+  /// `wlp2s0`/`wlan0`, macOS `en0`, Windows `Wi-Fi`.
+  static bool _isWifiInterfaceName(String rawName) {
+    final name = rawName.trim().toLowerCase();
+    return name.contains('wlan') ||
+        name.contains('wifi') ||
+        name.contains('wi-fi') ||
+        name.contains('wireless') ||
+        name.startsWith('wl') ||
+        name == 'en0';
   }
 
   static Future<List<ConnectivityResult>> _defaultConnectivity() =>

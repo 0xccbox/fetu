@@ -79,3 +79,18 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
     if (!loadCompleter.isCompleted) loadCompleter.complete();
   }
 }
+
+final Expando<({Subscription? source, List<SubscriptionNode> nodes})>
+    _nodesCache = Expando('subscriptionNodes');
+
+/// Узлы подписки с кэшем по идентичности текущего снимка.
+List<SubscriptionNode> _nodesFor(SubscriptionController controller) {
+  final subscription = controller._subscription;
+  final cached = _nodesCache[controller];
+  if (cached != null && identical(cached.source, subscription)) {
+    return cached.nodes;
+  }
+  final nodes = subscription?.selectableNodes ?? const <SubscriptionNode>[];
+  _nodesCache[controller] = (source: subscription, nodes: nodes);
+  return nodes;
+}

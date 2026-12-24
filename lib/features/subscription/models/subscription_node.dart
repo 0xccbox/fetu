@@ -12,6 +12,22 @@ import 'node_entry.dart';
 import 'node_protocol.dart';
 import 'subscription_protocol_config_builder.dart';
 
+final Expando<List<NodeProtocol>> _sortedProtocolsCache =
+    Expando<List<NodeProtocol>>('sortedProtocols');
+final Expando<List<NodeChannel>> _channelsCache =
+    Expando<List<NodeChannel>>('channels');
+final Expando<List<ProtocolType>> _protocolTypesCache =
+    Expando<List<ProtocolType>>('protocolTypes');
+final Expando<_AddressCache> _addressCache =
+    Expando<_AddressCache>('primaryAddress');
+final Expando<bool> _insecureTlsCache = Expando<bool>('usesInsecureTls');
+
+class _AddressCache {
+  const _AddressCache(this.value);
+
+  final String? value;
+}
+
 /// Иммутабельный узел VPN из подписки.
 @immutable
 class SubscriptionNode {
@@ -131,28 +147,44 @@ class SubscriptionNode {
       };
 
   /// Есть ли у узла канал с ослабленной проверкой TLS-сертификата.
-  bool get usesInsecureTls => protocols.any(
-        (protocol) => ServerNode.hasInsecureTlsFlag(
-          protocol.credentials,
-          protocol.protocolType,
-        ),
-      );
+  bool get usesInsecureTls {
+    final cached = _insecureTlsCache[this];
+    if (cached != null) return cached;
+    final value = protocols.any(
+      (protocol) => ServerNode.hasInsecureTlsFlag(
+        protocol.credentials,
+        protocol.protocolType,
+      ),
+    );
+    _insecureTlsCache[this] = value;
+    return value;
+  }
 
   /// Лучший (приоритетный) адрес узла.
   ///
   /// Порядок: active → backup → fallback, внутри — по priority.
   /// Если список доменов пуст, берёт адрес первого канала с собственным хостом.
   String? get primaryAddress {
+    final cached = _addressCache[this];
+    if (cached != null) return cached.value;
+    final String? value;
     if (domains.isNotEmpty) {
-      return domains
+      value = domains
           .reduce((a, b) => _domainRank(a) <= _domainRank(b) ? a : b)
           .address;
+    } else {
+      String? host;
+      for (final protocol in protocols) {
+        final candidate = protocol.address?.trim();
+        if (candidate != null && candidate.isNotEmpty) {
+          host = candidate;
+          break;
+        }
+      }
+      value = host;
     }
-    for (final protocol in protocols) {
-      final host = protocol.address?.trim();
-      if (host != null && host.isNotEmpty) return host;
-    }
-    return null;
+    _addressCache[this] = _AddressCache(value);
+    return value;
   }
 
   static int _domainRank(NodeDomainEntry entry) =>
@@ -187,12 +219,20 @@ class SubscriptionNode {
     }
   }
 
+  List<NodeProtocol> get _sortedProtocols {
+    final cached = _sortedProtocolsCache[this];
+    if (cached != null) return cached;
+    final sorted = protocols.where((p) => p.protocolType != null).toList()
+      ..sort(_compareByPriority);
+    final result = List<NodeProtocol>.unmodifiable(sorted);
+    _sortedProtocolsCache[this] = result;
+    return result;
+  }
+
   /// Лучший поддерживаемый протокол (по приоритету).
   NodeProtocol? get bestProtocol {
-    final supported = protocols.where((p) => p.protocolType != null).toList();
-    if (supported.isEmpty) return null;
-    supported.sort(_compareByPriority);
-    return supported.first;
+    final sorted = _sortedProtocols;
+    return sorted.isEmpty ? null : sorted.first;
   }
 
   /// Порядок каналов: приоритет провайдера, затем стабильный ключ канала.
@@ -208,14 +248,16 @@ class SubscriptionNode {
   /// `VLESS Reality` остаются двумя отдельными каналами.
   /// Порядок — по приоритету провайдера (failover-цепочка).
   List<NodeChannel> get channels {
+    final cached = _channelsCache[this];
+    if (cached != null) return cached;
     final seen = <String>{};
-    final supported = protocols.where((p) => p.protocolType != null).toList()
-      ..sort(_compareByPriority);
-    return List.unmodifiable([
-      for (final protocol in supported)
+    final result = List<NodeChannel>.unmodifiable([
+      for (final protocol in _sortedProtocols)
         if (protocol.channel case final channel?)
           if (seen.add(channel.key)) channel,
     ]);
+    _channelsCache[this] = result;
+    return result;
   }
 
   /// Канал по стабильному ключу; null, если такого канала нет.
@@ -254,11 +296,15 @@ class SubscriptionNode {
   ///
   /// Порядок — по приоритету провайдера (failover-цепочка).
   List<ProtocolType> get supportedProtocolTypes {
+    final cached = _protocolTypesCache[this];
+    if (cached != null) return cached;
     final seen = <ProtocolType>{};
-    return List.unmodifiable([
+    final result = List<ProtocolType>.unmodifiable([
       for (final channel in channels)
         if (seen.add(channel.protocol)) channel.protocol,
     ]);
+    _protocolTypesCache[this] = result;
+    return result;
   }
 
   /// Конвертирует узел в [ServerNode] для подключения.
@@ -321,8 +367,7 @@ class SubscriptionNode {
     String? preferredEntryId,
   }) {
     final fallbackAddress = primaryAddress;
-    final supported = protocols.where((p) => p.protocolType != null).toList()
-      ..sort(_compareByPriority);
+    final supported = List<NodeProtocol>.of(_sortedProtocols);
     final wantedKey = preferredChannelKey?.trim();
     var index = wantedKey == null || wantedKey.isEmpty
         ? -1

@@ -16,6 +16,9 @@ import 'subscription_network_hints.dart';
 import 'subscription_node.dart';
 import 'subscription_split_tunnel.dart';
 
+final Expando<List<SubscriptionNode>> _selectableNodesCache =
+    Expando<List<SubscriptionNode>>('selectableNodes');
+
 /// Настройки обновления подписки (`update`).
 @immutable
 class SubscriptionUpdate {
@@ -180,6 +183,8 @@ class Subscription {
   /// Если скрыты все — показываем все, чтобы не оставить без серверов.
   List<SubscriptionNode> get selectableNodes {
     if (!isSmartSelectionEnabled) return nodes;
+    final cached = _selectableNodesCache[this];
+    if (cached != null) return cached;
     final hiddenIds = <String>{
       ...?smartSelection?.hideNodeIds,
       ...?branding?.smartSelectionHiddenNodeIds,
@@ -190,7 +195,10 @@ class Subscription {
               !hiddenIds.contains(node.id) && !isAutopilotPlaceholder(node),
         )
         .toList();
-    return visible.isEmpty ? nodes : List.unmodifiable(visible);
+    final List<SubscriptionNode> result =
+        visible.isEmpty ? nodes : List<SubscriptionNode>.unmodifiable(visible);
+    _selectableNodesCache[this] = result;
+    return result;
   }
 
   /// Является ли узел серверной заглушкой «Автопилот / Лучший сервер».

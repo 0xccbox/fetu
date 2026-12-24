@@ -3,6 +3,8 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import '../../../core/constants/diagnostics_constants.dart';
 
 /// Выполняет один замер задержки; `null` — замер не удался.
@@ -32,6 +34,7 @@ class LatencySampler {
 
   Timer? _timer;
   bool _busy = false;
+  bool _firstTickPending = false;
   int _generation = 0;
 
   /// Текущий интервал замеров.
@@ -41,6 +44,10 @@ class LatencySampler {
   void updateInterval(Duration newInterval) {
     if (_interval == newInterval) return;
     _interval = newInterval;
+    if (_timer == null || _busy || _firstTickPending) return;
+    _timer!.cancel();
+    final generation = _generation;
+    _timer = Timer(_interval, () => _tick(generation));
   }
 
   /// Запущен ли сэмплер.
@@ -50,28 +57,43 @@ class LatencySampler {
   void start() {
     stop();
     final generation = ++_generation;
+    _firstTickPending = true;
     _timer = Timer(_firstDelay, () => _tick(generation));
   }
 
   /// Останавливает замеры и отбрасывает результат незавершённого.
   void stop() {
     _generation++;
+    _firstTickPending = false;
     _timer?.cancel();
     _timer = null;
   }
 
   Future<void> _tick(int generation) async {
     if (generation != _generation) return;
+    _firstTickPending = false;
     if (!_busy) {
       _busy = true;
+      int? milliseconds;
       try {
         final delay = await _probe();
-        // Результат устаревшего замера (туннель уже остановлен) не публикуем.
-        if (generation == _generation) {
-          _onSample(delay?.inMilliseconds);
+        milliseconds = delay?.inMilliseconds;
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('[LatencySampler] probe failed: ${e.runtimeType}');
         }
       } finally {
         _busy = false;
+      }
+      // Результат устаревшего замера (туннель уже остановлен) не публикуем.
+      if (generation == _generation) {
+        try {
+          _onSample(milliseconds);
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('[LatencySampler] onSample failed: ${e.runtimeType}');
+          }
+        }
       }
     }
     if (generation == _generation) {

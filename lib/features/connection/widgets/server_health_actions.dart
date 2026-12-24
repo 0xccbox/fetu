@@ -24,8 +24,7 @@ Future<void> checkServersAndShowResult(
   for (final controller in providers.all) {
     if (providerKey != null && controller.storageKey != providerKey) continue;
     if (controller.isExpired) continue;
-    final nodes =
-        controller.subscription?.selectableNodes ?? const <SubscriptionNode>[];
+    final nodes = controller.nodes;
     if (nodes.isNotEmpty) targets[controller.storageKey] = nodes;
   }
   if (targets.isEmpty) return;

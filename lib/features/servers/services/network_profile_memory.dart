@@ -115,6 +115,7 @@ class NetworkProfileMemory {
     List<ProtocolType> candidates, {
     String? fingerprint,
     DateTime? now,
+    NetworkSnapshot? snapshot,
   }) async {
     if (candidates.isEmpty) return ProtocolType.vlessReality;
     if (candidates.length == 1) return candidates.first;
@@ -124,9 +125,10 @@ class NetworkProfileMemory {
     final profile = _profiles[fp];
     if (profile == null) {
       // Если профиль ещё не сохранён, но известно, что сеть сотовая —
-      // ставим в приоритет TCP (Reality), если UDP не подтверждён
-      final snapshot = await currentSnapshot();
-      if (snapshot.kind.isCellular) {
+      // ставим в приоритет TCP (Reality), если UDP не подтверждён.
+      // Готовый снимок сети от наблюдателя избавляет от повторного зонда.
+      final effectiveSnapshot = snapshot ?? await currentSnapshot();
+      if (effectiveSnapshot.kind.isCellular) {
         final firstTcp = candidates.where((p) => p.isTcp).firstOrNull;
         if (firstTcp != null) return firstTcp;
       }

@@ -118,6 +118,34 @@ void main() {
       expect(controller.canRetryLastConnection, isFalse);
     });
 
+    test(
+        'сбой подключения с удержанием Kill Switch показывает killSwitchActive',
+        () async {
+      final ksChannel = MockVpnMethodChannel()
+        ..killSwitchEnabled = true
+        ..failNextConnect();
+      final ksService = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: ksChannel,
+        killSwitchEnabled: () => true,
+      );
+      final ksController = ConnectionController(ksService);
+      addTearDown(() {
+        ksController.dispose();
+        ksChannel.dispose();
+      });
+
+      await expectLater(
+        ksController.connect(testNode),
+        throwsA(anything),
+      );
+      await pumpEventQueue();
+
+      expect(ksController.isKillSwitchActive, isTrue);
+      expect(ksController.errorCode, ConnectionError.killSwitchActive);
+      expect(ksController.canRetryLastConnection, isFalse);
+    });
+
     test('ConnectionStatusView показывает этапы подготовки и защиты', () {
       final l10n = AppLocalizationsRu();
       const preparing = ConnectionStatusView(

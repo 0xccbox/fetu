@@ -174,9 +174,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     final hasServers = context.select<ProvidersController, bool>(
       (providers) => providers.all.any(
-        (c) =>
-            !c.isExpired &&
-            (c.subscription?.selectableNodes.isNotEmpty ?? false),
+        (c) => !c.isExpired && c.nodes.isNotEmpty,
       ),
     );
     final isLoading = context.select<ProvidersController, bool>(

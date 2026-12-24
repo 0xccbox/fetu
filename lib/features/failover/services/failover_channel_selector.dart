@@ -218,7 +218,10 @@ class FailoverChannelSelector {
           );
         }
       }
-      if (canWrapAfterRelaySwitch && startIndex > 0) {
+      // Принудительный TCP-fallback (сотовая сеть) обязан найти рабочий
+      // TCP-канал, даже если в порядке провайдера он стоит раньше текущего
+      // UDP-канала: иначе переход на «стелс» молча оставался на UDP.
+      if ((canWrapAfterRelaySwitch || forceTcp) && startIndex > 0) {
         for (var i = 0; i < startIndex; i++) {
           final candidate = availableCandidates[i];
           if (isUsable(candidate)) {
@@ -270,7 +273,7 @@ class FailoverChannelSelector {
     for (var i = startIndex + 1; i < ordered.length; i++) {
       if (isUsable(ordered[i])) return ordered[i];
     }
-    if (canWrapAfterRelaySwitch && startIndex > 0) {
+    if ((canWrapAfterRelaySwitch || forceTcp) && startIndex > 0) {
       for (var i = 0; i < startIndex; i++) {
         if (isUsable(ordered[i])) return ordered[i];
       }

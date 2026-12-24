@@ -128,6 +128,8 @@ class TunnelSwitchCoordinator {
     await _runLiveSwitch(
       previousNode: prevNode,
       previousCandidates: prevCandidates,
+      previousRelays: prevRelays,
+      previousRelay: prevRelay,
       syncTarget: node,
       onRollback: () =>
           _status.setSmartSession(isSmart: prevSmart, reason: prevReason),
@@ -160,10 +162,14 @@ class TunnelSwitchCoordinator {
     final current = _currentNode();
     if (!canReloadTunnel || current == null) return;
     final previousCandidates = _protocolCandidates();
+    final previousRelays = _relayResolver.relayCandidates;
+    final previousRelay = _relayResolver.currentRelayNode;
     final forceReload = _status.current == ConnectionState.error;
     await _runLiveSwitch(
       previousNode: current,
       previousCandidates: previousCandidates,
+      previousRelays: previousRelays,
+      previousRelay: previousRelay,
       action: () => _liveSwitcher.switchProtocol(
         channel: _channel,
         isMock: _isMock,
@@ -220,6 +226,8 @@ class TunnelSwitchCoordinator {
   Future<void> _runLiveSwitch({
     required ServerNode? previousNode,
     required List<ServerNode> previousCandidates,
+    required List<ServerNode> previousRelays,
+    required ServerNode? previousRelay,
     ServerNode? syncTarget,
     void Function()? onRollback,
     required Future<LiveSwitchResult> Function() action,
@@ -232,6 +240,7 @@ class TunnelSwitchCoordinator {
     } on LiveSwitchFailure catch (failure) {
       onRollback?.call();
       _updateSelection(previousNode, previousCandidates);
+      _restoreConfigContext(previousNode);
       if (recovering || !failure.rolledBack) {
         if (!failure.rolledBack && _killSwitchEnabled()) {
           await _engageKillSwitch();
@@ -241,11 +250,92 @@ class TunnelSwitchCoordinator {
       }
       rethrow;
     } on StateError {
-      if (!recovering) {
-        onRollback?.call();
-        _updateSelection(previousNode, previousCandidates);
+      // Ядро уже приняло новый конфиг, но трафик через него не прошёл:
+      // возвращаем не только выбор в памяти, но и прежний конфиг ядра,
+      // иначе `currentNode` и туннель расходятся до следующего переключателя.
+      final rolledBack = await _rollbackAfterFailedVerification(
+        previousNode: previousNode,
+        previousRelays: previousRelays,
+        previousRelay: previousRelay,
+      );
+      onRollback?.call();
+      _updateSelection(previousNode, previousCandidates);
+      if (previousNode != null) {
+        unawaited(_notification.push(previousNode));
+        unawaited(_status.persistSession());
+      }
+      if (!rolledBack &&
+          _killSwitchEnabled() &&
+          _status.current != ConnectionState.disconnected &&
+          _status.current != ConnectionState.disconnecting) {
+        await _engageKillSwitch();
+      } else if (recovering && _status.current == ConnectionState.error) {
+        _status.cancelRecovery();
       }
       rethrow;
+    }
+  }
+
+  void _restoreConfigContext(ServerNode? previousNode) {
+    try {
+      if (previousNode != null) _config.sync(target: previousNode);
+    } catch (_) {
+      // Следующий reload сам пересоберёт правила; снимок сбрасываем ниже.
+    }
+    _config.resetApplied();
+  }
+
+  Future<bool> _rollbackAfterFailedVerification({
+    required ServerNode? previousNode,
+    required List<ServerNode> previousRelays,
+    required ServerNode? previousRelay,
+  }) async {
+    _relayResolver.reset(previousRelays);
+    _relayResolver.setCurrent(previousRelay);
+    final node = previousNode;
+    if (node == null) {
+      _config.resetApplied();
+      return false;
+    }
+    final channel = _channel;
+    if (_isMock || channel == null) {
+      try {
+        _config.sync(target: node);
+        _config.markNodeApplied(
+          node,
+          relayNode: previousRelay,
+          tunMtu: _tunMtu(),
+        );
+        return true;
+      } catch (_) {
+        _config.resetApplied();
+        return false;
+      }
+    }
+    if (_status.current == ConnectionState.disconnected ||
+        _status.current == ConnectionState.disconnecting) {
+      _config.resetApplied();
+      return false;
+    }
+    try {
+      _config.sync(target: node);
+      await channel.reloadConfig(
+        _config.generate(
+          node,
+          relayNode: previousRelay,
+          tunMtu: _tunMtu(),
+        ),
+        killSwitchEnabled: _killSwitchEnabled(),
+      );
+      _config.markNodeApplied(
+        node,
+        relayNode: previousRelay,
+        tunMtu: _tunMtu(),
+      );
+      return true;
+    } catch (_) {
+      _config.resetApplied();
+      return false;
     }
   }
 
@@ -258,6 +348,9 @@ class TunnelSwitchCoordinator {
     // Узел и протокол могли измениться — обновляем подпись уведомления и память сессии.
     unawaited(_notification.push(result.node));
     unawaited(_status.persistSession());
+    // Тот же канал/конфиг (обновился только порядок резервов): ядро не
+    // перезагружалось, а лишний зонд трафика задерживал бы UI на секунды.
+    if (!wasRecovering && !result.reloaded) return;
     final ok = wasRecovering
         ? await _status.finishRecoveryIfNeeded(verifyTraffic: true)
         : await _status.verifyActiveConnection();

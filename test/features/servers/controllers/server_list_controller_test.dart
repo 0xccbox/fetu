@@ -280,10 +280,12 @@ void main() {
     late NetworkRoamingController roaming;
     late NetworkProfileMemory memory;
     late ServerListController controller;
+    late int tcpProbes;
 
     setUp(() async {
       storage = TestStorage();
       await storage.init();
+      tcpProbes = 0;
       memory = NetworkProfileMemory(
         storage: storage,
         fingerprintProvider: () async => 'wifi:home',
@@ -291,7 +293,10 @@ void main() {
       roaming = NetworkRoamingController(memory: memory);
       controller = ServerListController(
         pingService: PingService(
-          tcpProbe: (_, __, ___) async => _firstLatency,
+          tcpProbe: (_, __, ___) async {
+            tcpProbes++;
+            return _firstLatency;
+          },
         ),
         scorer: SmartNodeScorer(
           pingService: PingService(
@@ -451,6 +456,113 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test('Wi-Fi без истории и подсказки не тратит зонд протоколов', () async {
+      await roaming.updateSnapshot(
+        NetworkSnapshot(
+          kind: NetworkKind.wifi,
+          fingerprint: 'wifi:unknown',
+          timestamp: DateTime.now(),
+        ),
+      );
+      final sub = multiNode();
+
+      expect(
+        await controller.autoProtocolFor(
+          sub.nodes.single,
+          subscription: sub,
+        ),
+        isNull,
+      );
+      expect(tcpProbes, 0);
+    });
+
+    test('сохранённый UDP-протокол выбирается без TCP-зонда', () async {
+      await roaming.updateSnapshot(
+        NetworkSnapshot(
+          kind: NetworkKind.wifi,
+          fingerprint: 'wifi:home',
+          timestamp: DateTime.now(),
+        ),
+      );
+      await memory.recordSuccess(protocol: ProtocolType.hysteria2);
+      final sub = multiNode();
+
+      expect(
+        await controller.autoProtocolFor(
+          sub.nodes.single,
+          subscription: sub,
+        ),
+        ProtocolType.hysteria2,
+      );
+      expect(tcpProbes, 0);
+    });
+
+    test('сотовая со стелсом и одним TCP-каналом не ждёт TCP-зонд', () async {
+      await roaming.updateSnapshot(
+        NetworkSnapshot(
+          kind: NetworkKind.cellular,
+          fingerprint: 'cell:new',
+          timestamp: DateTime.now(),
+        ),
+      );
+      final sub = Subscription.fromJson({
+        'version': 2,
+        'name': 'Synthetic',
+        'nodes': [
+          {
+            ...validNode(id: 'multi'),
+            'protocols': const [
+              {'type': 'hysteria2', 'port': 443, 'priority': 1},
+              {'type': 'vless', 'port': 443, 'priority': 2},
+            ],
+          },
+        ],
+      });
+
+      expect(
+        await controller.autoProtocolFor(
+          sub.nodes.single,
+          subscription: sub,
+        ),
+        ProtocolType.vless,
+      );
+      expect(tcpProbes, 0);
+    });
+
+    test('сохранённый TCP-протокол при единственном TCP выбирается без зонда',
+        () async {
+      await roaming.updateSnapshot(
+        NetworkSnapshot(
+          kind: NetworkKind.wifi,
+          fingerprint: 'wifi:home',
+          timestamp: DateTime.now(),
+        ),
+      );
+      await memory.recordSuccess(protocol: ProtocolType.naive);
+      final sub = Subscription.fromJson({
+        'version': 2,
+        'name': 'Synthetic',
+        'nodes': [
+          {
+            ...validNode(id: 'multi'),
+            'protocols': const [
+              {'type': 'hysteria2', 'port': 443, 'priority': 1},
+              {'type': 'naive', 'port': 8443, 'priority': 3},
+            ],
+          },
+        ],
+      });
+
+      expect(
+        await controller.autoProtocolFor(
+          sub.nodes.single,
+          subscription: sub,
+        ),
+        ProtocolType.naive,
+      );
+      expect(tcpProbes, 0);
     });
   });
 

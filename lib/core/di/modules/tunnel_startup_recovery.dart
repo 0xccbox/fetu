@@ -42,6 +42,11 @@ class TunnelStartupRecovery {
     if (_inProgress) return;
     final node = _service.currentNode;
     if (node == null || _service.currentState != ConnectionState.error) return;
+    // Живой failover уже сам перебирает каналы: его неудачная попытка не
+    // должна запускать параллельное восстановление и обрывать перебор
+    // (иначе первая же ошибка верификации закрывала бы туннель вместо
+    // перехода на следующий канал).
+    if (_failover.isFailoverInProgress) return;
 
     _inProgress = true;
     _onFailureRecorded?.call(node.id, node.address, node.protocol);
@@ -61,6 +66,7 @@ class TunnelStartupRecovery {
         _failover.enablePeriodicMonitoring();
         return;
       }
+      if (_failover.isFailoverInProgress) return;
       if (_service.currentState == ConnectionState.error) {
         await _finalizeRecoveryError();
       }
@@ -68,7 +74,8 @@ class TunnelStartupRecovery {
       if (kDebugMode) {
         debugPrint('[TunnelStartupRecovery] failed: ${e.runtimeType}');
       }
-      if (_service.currentState == ConnectionState.error) {
+      if (!_failover.isFailoverInProgress &&
+          _service.currentState == ConnectionState.error) {
         await _finalizeRecoveryError();
       }
     } finally {

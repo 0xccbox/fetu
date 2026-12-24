@@ -145,7 +145,143 @@ void main() {
 
       watcher.dispose();
     });
+
+    test(
+        'устаревший зонд флаппинга не перетирает свежий снимок и не шлёт лишний хэндовер',
+        () async {
+      final slow = Completer<NetworkSnapshot>();
+      final fast = Completer<NetworkSnapshot>();
+      var probeCalls = 0;
+      final probe = _ScriptedProbeService(({required checkCaptive}) {
+        if (!checkCaptive) {
+          return Future.value(
+            NetworkSnapshot(
+              kind: NetworkKind.wifi,
+              fingerprint: 'wifi:baseline',
+              timestamp: DateTime.now(),
+            ),
+          );
+        }
+        probeCalls++;
+        return probeCalls == 1 ? slow.future : fast.future;
+      });
+      final watcher = NetworkChangeWatcher(
+        connectivityStream: connectivityController.stream,
+        probeService: probe,
+        debounceDuration: const Duration(milliseconds: 20),
+        onHandover: (snapshot, {targetProtocol, suggestedMtu}) async {
+          handedOverSnapshots.add(snapshot);
+        },
+      )..start();
+      addTearDown(() {
+        watcher.dispose();
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      watcher.updateTunnelState(
+        isConnected: true,
+        currentProtocol: ProtocolType.hysteria2,
+        availableProtocols: const [ProtocolType.hysteria2],
+      );
+
+      // Первое событие запускает долгий зонд Wi-Fi.
+      connectivityController.add(const [ConnectivityResult.wifi]);
+      await Future<void>.delayed(const Duration(milliseconds: 35));
+      expect(probeCalls, 1);
+
+      // Сеть успела смениться на сотовую: старый зонд должен быть отброшен.
+      connectivityController.add(const [ConnectivityResult.mobile]);
+      await Future<void>.delayed(const Duration(milliseconds: 35));
+      expect(probeCalls, 2);
+      fast.complete(
+        NetworkSnapshot(
+          kind: NetworkKind.cellular,
+          fingerprint: 'cell:lte',
+          suggestedMtu: 1360,
+          timestamp: DateTime.now(),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(handedOverSnapshots.map((s) => s.fingerprint), ['cell:lte']);
+
+      slow.complete(
+        NetworkSnapshot(
+          kind: NetworkKind.wifi,
+          fingerprint: 'wifi:old',
+          timestamp: DateTime.now(),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(handedOverSnapshots.map((s) => s.fingerprint), ['cell:lte']);
+      expect(watcher.lastSnapshot?.fingerprint, 'cell:lte');
+    });
+
+    test(
+        'ошибка зонда или хэндовера не роняет наблюдатель и не блокирует следующий',
+        () async {
+      var probeCalls = 0;
+      var handoverCalls = 0;
+      final probe = _ScriptedProbeService(({required checkCaptive}) async {
+        if (!checkCaptive) {
+          return NetworkSnapshot(
+            kind: NetworkKind.wifi,
+            fingerprint: 'wifi:base',
+            timestamp: DateTime.now(),
+          );
+        }
+        probeCalls++;
+        if (probeCalls == 1) throw StateError('probe failed');
+        return NetworkSnapshot(
+          kind: NetworkKind.cellular,
+          fingerprint: 'cell:recovered',
+          suggestedMtu: 1360,
+          timestamp: DateTime.now(),
+        );
+      });
+      final watcher = NetworkChangeWatcher(
+        connectivityStream: connectivityController.stream,
+        probeService: probe,
+        debounceDuration: const Duration(milliseconds: 20),
+        onHandover: (snapshot, {targetProtocol, suggestedMtu}) async {
+          handoverCalls++;
+          if (handoverCalls == 1) throw StateError('handover failed');
+        },
+      )..start();
+      addTearDown(() {
+        watcher.dispose();
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      watcher.updateTunnelState(
+        isConnected: true,
+        currentProtocol: ProtocolType.hysteria2,
+      );
+
+      connectivityController.add(const [ConnectivityResult.mobile]);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(probeCalls, 1);
+      expect(handoverCalls, 0);
+
+      // Следующее событие с другим отпечатком снова доходит до хэндовера.
+      connectivityController.add(const [ConnectivityResult.mobile]);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(probeCalls, 2);
+      expect(handoverCalls, 1);
+      expect(watcher.lastSnapshot?.fingerprint, 'cell:recovered');
+    });
   });
+}
+
+class _ScriptedProbeService extends NetworkProbeService {
+  _ScriptedProbeService(this._handler);
+
+  final Future<NetworkSnapshot> Function({required bool checkCaptive}) _handler;
+
+  @override
+  Future<NetworkSnapshot> probeCurrentNetwork({
+    bool checkCaptive = false,
+    DateTime? now,
+  }) =>
+      _handler(checkCaptive: checkCaptive);
 }
 
 class _MockProbeService extends NetworkProbeService {

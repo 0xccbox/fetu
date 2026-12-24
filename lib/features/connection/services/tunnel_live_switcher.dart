@@ -20,6 +20,12 @@ import 'tunnel_config_composer.dart';
 typedef LiveSwitchResult = ({
   ServerNode node,
   List<ServerNode> candidates,
+
+  /// Действительно ли ядро получило новый конфиг через `reloadConfig`.
+  ///
+  /// `false` — тот же канал/конфиг или мок-режим: повторная проверка трафика
+  /// не нужна и только задерживала бы переключение.
+  bool reloaded,
 });
 
 /// Ошибка переключения с информацией, удалось ли вернуть прежний конфиг.
@@ -80,7 +86,7 @@ class TunnelLiveSwitcher {
   }) async {
     final ordered = List<ServerNode>.unmodifiable(candidates);
     if (isMock || channel == null) {
-      return (node: target, candidates: ordered);
+      return (node: target, candidates: ordered, reloaded: false);
     }
 
     var reloadAttempted = false;
@@ -98,7 +104,7 @@ class TunnelLiveSwitcher {
         killSwitchEnabled: killSwitchEnabled,
       );
       relayResolver.setCurrent(plan.relayNode);
-      return (node: plan.exitNode, candidates: ordered);
+      return (node: plan.exitNode, candidates: ordered, reloaded: true);
     } catch (error) {
       if (!reloadAttempted) {
         // Конфиг даже не дошёл до ядра — откатывать нечего.
@@ -159,12 +165,12 @@ class TunnelLiveSwitcher {
       candidates: candidates,
     );
     if (isMock || channel == null) {
-      return (node: target, candidates: reordered);
+      return (node: target, candidates: reordered, reloaded: false);
     }
     // Тот же канал с тем же конфигом: перезагрузка ядра ничего не изменит,
     // но оборвёт соединения — обновляем только порядок резервных каналов.
     if (!forceReload && _isSameTunnel(current, target)) {
-      return (node: target, candidates: reordered);
+      return (node: target, candidates: reordered, reloaded: false);
     }
 
     var reloadAttempted = false;
@@ -205,7 +211,7 @@ class TunnelLiveSwitcher {
       }
       throw LiveSwitchFailure(error, rolledBack: rolledBack);
     }
-    return (node: target, candidates: reordered);
+    return (node: target, candidates: reordered, reloaded: true);
   }
 
   /// Пробует переключиться на резервный входной релей.

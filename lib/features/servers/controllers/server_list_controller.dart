@@ -13,6 +13,7 @@ import '../services/connection_outcome_recorder.dart';
 import '../services/last_server_memory.dart';
 import '../services/network_profile_memory.dart';
 import '../services/ping_service.dart';
+import '../services/protocol_selection_helper.dart';
 import '../services/server_list_service.dart';
 import '../services/smart_node_scorer.dart';
 import '../services/smart_selection_ranking.dart';
@@ -345,25 +346,38 @@ class ServerListController extends ChangeNotifier {
       if (!(cellular && hint.isUdp && stealth)) return hint;
     }
 
+    final tcpSupported = [
+      for (final protocol in supported)
+        if (protocol.isTcp) protocol,
+    ];
+    if (cellularStealth && tcpSupported.isNotEmpty) {
+      // Если TCP-канал один, зонд всё равно ничего не изменит — выбираем его
+      // сразу, без задержки переключения на 0.9 секунды.
+      if (tcpSupported.length == 1) return tcpSupported.first;
+      final tcpRtts = await _pingService.measureProtocols(node);
+      return pickBestReachableTcp(
+            supported,
+            tcpRtts,
+            requireSignificantlyFaster: false,
+          ) ??
+          tcpSupported.first;
+    }
+
     // Профиль сети уже хранит статистику протоколов; снимок сети у нас
     // уже есть, поэтому внутренний зонд NetworkProfileMemory не нужен.
     final profile = await memory.getProfile(
       fingerprint: snapshot?.fingerprint,
     );
-    final tcpRtts = await _pingService.measureProtocols(node);
-    if (cellularStealth) {
-      final tcp = _pickBestReachableTcp(
-            supported,
-            tcpRtts,
-            requireSignificantlyFaster: false,
-          ) ??
-          supported.where((protocol) => protocol.isTcp).firstOrNull;
-      if (tcp != null) return tcp;
-    }
     if (profile != null) {
       final best = profile.selectBestProtocol(supported);
-      if (best.isTcp && tcpRtts.isNotEmpty && !tcpRtts.containsKey(best)) {
-        return _pickBestReachableTcp(
+      if (!best.isTcp) return supported.contains(best) ? best : null;
+      // Один TCP-канал: результат зонда (успех/неудача) не меняет выбор.
+      if (tcpSupported.length <= 1) {
+        return supported.contains(best) ? best : null;
+      }
+      final tcpRtts = await _pingService.measureProtocols(node);
+      if (tcpRtts.isNotEmpty && !tcpRtts.containsKey(best)) {
+        return pickBestReachableTcp(
               supported,
               tcpRtts,
               requireSignificantlyFaster: false,
@@ -372,53 +386,26 @@ class ServerListController extends ChangeNotifier {
       }
       return supported.contains(best) ? best : null;
     }
-    if (snapshot != null && snapshot.kind.isCellular) {
-      return _pickBestReachableTcp(
+    final isCellular = snapshot?.kind.isCellular ?? false;
+    final allTcp = !supported.any((protocol) => protocol.isUdp);
+    // На Wi-Fi без истории и подсказки порядок провайдера важнее TCP-зонда:
+    // его результат здесь раньше всё равно отбрасывался.
+    if (!isCellular && !allTcp) return null;
+    if (tcpSupported.length == 1) return tcpSupported.first;
+    final tcpRtts = await _pingService.measureProtocols(node);
+    if (isCellular) {
+      return pickBestReachableTcp(
             supported,
             tcpRtts,
             requireSignificantlyFaster: true,
           ) ??
-          supported.where((protocol) => protocol.isTcp).firstOrNull;
+          tcpSupported.firstOrNull;
     }
-    if (!supported.any((protocol) => protocol.isUdp)) {
-      return _pickBestReachableTcp(
-        supported,
-        tcpRtts,
-        requireSignificantlyFaster: true,
-      );
-    }
-    return null;
-  }
-
-  static ProtocolType? _pickBestReachableTcp(
-    List<ProtocolType> supported,
-    Map<ProtocolType, int> rtts, {
-    required bool requireSignificantlyFaster,
-  }) {
-    if (rtts.isEmpty) return null;
-    ProtocolType? firstTcp;
-    ProtocolType? fastestTcp;
-    int? fastestMs;
-    for (final protocol in supported) {
-      if (!protocol.isTcp) continue;
-      firstTcp ??= protocol;
-      final ms = rtts[protocol];
-      if (ms == null) continue;
-      if (fastestMs == null || ms < fastestMs) {
-        fastestMs = ms;
-        fastestTcp = protocol;
-      }
-    }
-    if (fastestTcp == null) return null;
-    if (firstTcp != null && !rtts.containsKey(firstTcp)) return fastestTcp;
-    if (!requireSignificantlyFaster) return fastestTcp;
-    final firstMs = firstTcp != null ? rtts[firstTcp] : null;
-    if (firstMs != null &&
-        fastestMs != null &&
-        firstMs - fastestMs >= ServerConstants.protocolLatencyAdvantageMs) {
-      return fastestTcp;
-    }
-    return null;
+    return pickBestReachableTcp(
+      supported,
+      tcpRtts,
+      requireSignificantlyFaster: true,
+    );
   }
 
   /// Запоминает [node] как последний запущенный сервер.

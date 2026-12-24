@@ -13,6 +13,7 @@ import '../models/node_channel.dart';
 import '../models/server_node.dart' show ProtocolType, ServerNode;
 import 'connection_controller.dart';
 import 'home_channel_resolver.dart';
+import 'home_nodes_cache.dart';
 import 'home_quick_actions.dart';
 import 'home_smart_selection.dart';
 import 'node_protocol_chooser.dart';
@@ -66,6 +67,7 @@ class HomeSelectionController extends ChangeNotifier {
   }
 
   final HomeChannelResolver _resolver;
+  late final HomeNodesCache _nodesCache = HomeNodesCache(providers);
 
   /// Основной и дополнительные провайдеры.
   final ProvidersController providers;
@@ -106,10 +108,7 @@ class HomeSelectionController extends ChangeNotifier {
       (_switchingTarget != null || connection.switchingNodeId != null);
 
   /// Все доступные узлы всех не истёкших провайдеров.
-  List<SubscriptionNode> get nodes => [
-        for (final c in providers.all)
-          if (!c.isExpired) ...c.nodes,
-      ];
+  List<SubscriptionNode> get nodes => _nodesCache.nodes;
 
   /// Текущее состояние `HomeChannelResolver` — пока только для чтения.
   bool get showCurrent =>
@@ -171,17 +170,7 @@ class HomeSelectionController extends ChangeNotifier {
   }
 
   /// Подписка, которой принадлежит [node].
-  Subscription? sourceOf(SubscriptionNode node) => HomeChannelResolver.sourceOf(
-        node,
-        [
-          for (final c in providers.all)
-            (
-              isExpired: c.isExpired,
-              nodes: c.nodes,
-              subscription: c.subscription,
-            ),
-        ],
-      );
+  Subscription? sourceOf(SubscriptionNode node) => _nodesCache.sourceOf(node);
 
   /// Можно ли сейчас менять выбор в [source].
   ///

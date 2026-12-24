@@ -97,9 +97,7 @@ class NetworkChangeWatcher {
     _onNetworkRestored = onNetworkRestored;
     _onCaptiveDetected = onCaptiveDetected;
     _onCaptiveCleared = onCaptiveCleared;
-    if (onUntrustedWifiCandidate != null) {
-      _onUntrustedWifiCandidate = onUntrustedWifiCandidate;
-    }
+    _onUntrustedWifiCandidate = onUntrustedWifiCandidate;
   }
 
   /// Включает/отключает фоновое отслеживание выхода с Captive Portal,
@@ -107,6 +105,7 @@ class NetworkChangeWatcher {
   void setCaptiveMonitorActive(bool active) {
     _captiveMonitorActive = active;
     if (!active && !_isTunnelConnected && !_watchWhenDisconnected) {
+      _generation++;
       _debounceTimer?.cancel();
       _debounceTimer = null;
     }
@@ -117,6 +116,7 @@ class NetworkChangeWatcher {
   void setWatchWhenDisconnected(bool enabled) {
     _watchWhenDisconnected = enabled;
     if (!enabled && !_isTunnelConnected && !_captiveMonitorActive) {
+      _generation++;
       _debounceTimer?.cancel();
       _debounceTimer = null;
     }
@@ -145,6 +145,7 @@ class NetworkChangeWatcher {
     _subscription = null;
     _debounceTimer?.cancel();
     _debounceTimer = null;
+    _wasNetworkLost = false;
   }
 
   /// Обновляет текущее состояние туннеля для принятия решений о хэндовере.
@@ -154,11 +155,19 @@ class NetworkChangeWatcher {
     List<ProtocolType> availableProtocols = const <ProtocolType>[],
   }) {
     final becameConnected = isConnected && !_isTunnelConnected;
+    final becameDisconnected = !isConnected && _isTunnelConnected;
     _isTunnelConnected = isConnected;
     _currentProtocol = currentProtocol;
     _availableProtocols = availableProtocols;
     if (becameConnected && _lastSnapshot == null) {
       unawaited(_seedSnapshot());
+    } else if (becameDisconnected) {
+      // Туннель исчез, пока шёл зонд сети: результат уже не должен вызывать
+      // хэндовер или колбэки потери для завершившейся сессии.
+      _generation++;
+      _debounceTimer?.cancel();
+      _debounceTimer = null;
+      _wasNetworkLost = false;
     }
   }
 
@@ -172,10 +181,15 @@ class NetworkChangeWatcher {
     if (!_isTunnelConnected &&
         !_captiveMonitorActive &&
         !_watchWhenDisconnected) {
+      _generation++;
       _debounceTimer?.cancel();
       _debounceTimer = null;
       return;
     }
+    // Новое событие сети отменяет и незавершённый зонд предыдущего: его
+    // устаревший результат не должен перетереть свежий снимок и вызвать
+    // лишний хэндовер при флаппинге Wi-Fi ↔ сотовая.
+    _generation++;
     _debounceTimer?.cancel();
     // Пауза дебаунса: при выходе из дома Wi-Fi кратковременно мигает
     _debounceTimer = Timer(_debounceDuration, _processNetworkChange);
@@ -188,9 +202,21 @@ class NetworkChangeWatcher {
       return;
     }
     final gen = _generation;
-    final snapshot =
-        await _probeService.probeCurrentNetwork(checkCaptive: true);
+    final NetworkSnapshot snapshot;
+    try {
+      snapshot = await _probeService.probeCurrentNetwork(checkCaptive: true);
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('[NetworkChangeWatcher] probe failed: ${error.runtimeType}');
+      }
+      return;
+    }
     if (gen != _generation) return;
+    if (!_isTunnelConnected &&
+        !_captiveMonitorActive &&
+        !_watchWhenDisconnected) {
+      return;
+    }
     final previous = _lastSnapshot;
     _lastSnapshot = snapshot;
 
@@ -246,6 +272,7 @@ class NetworkChangeWatcher {
       targetProtocol = await memory.selectBestProtocol(
         _availableProtocols,
         fingerprint: snapshot.fingerprint,
+        snapshot: snapshot,
       );
       if (gen != _generation || !_isTunnelConnected) return;
     } else if (snapshot.kind.isCellular &&
@@ -258,13 +285,22 @@ class NetworkChangeWatcher {
       }
     }
 
+    if (gen != _generation || !_isTunnelConnected) return;
     _recentHandoverTimestamps.add(DateTime.now());
-    await _onHandover?.call(
-      snapshot,
-      targetProtocol:
-          targetProtocol != _currentProtocol ? targetProtocol : null,
-      suggestedMtu: snapshot.suggestedMtu,
-    );
+    try {
+      await _onHandover?.call(
+        snapshot,
+        targetProtocol:
+            targetProtocol != _currentProtocol ? targetProtocol : null,
+        suggestedMtu: snapshot.suggestedMtu,
+      );
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          '[NetworkChangeWatcher] handover failed: ${error.runtimeType}',
+        );
+      }
+    }
   }
 
   bool _checkFlapGuard() {

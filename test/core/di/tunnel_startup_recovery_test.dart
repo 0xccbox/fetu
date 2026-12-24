@@ -173,5 +173,67 @@ void main() {
       failover.dispose();
       service.dispose();
     });
+
+    test('не обрывает живой failover, пока он сам перебирает каналы', () async {
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+        connectivityVerifier: TunnelConnectivityVerifier(
+          probe: (_) async => true,
+          attempts: 1,
+          retryDelay: Duration.zero,
+        ),
+        latencyFirstDelay: const Duration(hours: 1),
+      );
+      addTearDown(service.dispose);
+      await service.connect(hy2, fallbackNodes: const [hy2, vless]);
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      expect(service.currentState, ConnectionState.connected);
+
+      final gate = Completer<void>();
+      final monitor = ProtocolHealthMonitor(
+        checkInterval: const Duration(hours: 1),
+        healthProbe: (_) async => true,
+        canaryProbe: (_, __) async => true,
+      );
+      final failover = FailoverOrchestrator(
+        healthMonitor: monitor,
+        onSwitchProtocol: (_) => gate.future,
+      );
+      addTearDown(failover.dispose);
+      await failover.start(
+        hy2,
+        ProtocolType.hysteria2,
+        availableProtocols: const [
+          ProtocolType.hysteria2,
+          ProtocolType.vlessReality,
+        ],
+        startHealthTimer: false,
+      );
+      final pending = failover.forceFailover();
+      await Future<void>.delayed(Duration.zero);
+      expect(failover.isFailoverInProgress, isTrue);
+
+      channel.simulateError('CORE_STOPPED');
+      await Future<void>.delayed(Duration.zero);
+      expect(service.currentState, ConnectionState.error);
+
+      final recovery = TunnelStartupRecovery(
+        service: service,
+        failover: failover,
+      );
+      await recovery.handleVerificationFailure();
+
+      expect(
+        failover.isFailoverInProgress,
+        isTrue,
+        reason: 'идущий failover не должен останавливаться',
+      );
+      expect(channel.disconnectCalls, 0);
+
+      gate.complete();
+      await pending;
+      expect(failover.isFailoverInProgress, isFalse);
+    });
   });
 }

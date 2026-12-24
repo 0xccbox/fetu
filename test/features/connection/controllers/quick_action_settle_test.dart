@@ -190,6 +190,36 @@ void main() {
       expect(h.shell.lastFinishSuccess, isFalse);
     });
 
+    test('узлы и источник кэшируются и обновляются при смене подписки',
+        () async {
+      final h = await buildHarness(NativeVpnStatus.connected);
+      final provider = h.home.providers.primary;
+      final first = h.home.nodes;
+      final providerNodes = provider.nodes;
+
+      expect(first, isNotEmpty);
+      expect(identical(h.home.nodes, first), isTrue);
+      expect(identical(provider.nodes, providerNodes), isTrue);
+      expect(identical(first.first, providerNodes.first), isTrue);
+      expect(
+        identical(h.home.sourceOf(first.first), provider.subscription),
+        isTrue,
+      );
+
+      await provider.addFromRaw(
+        asJson(minimalSubscription(nodes: [validNode(id: 'de-2')])),
+      );
+      final updated = h.home.nodes;
+      expect(identical(updated, first), isFalse);
+      expect(updated.single.id, 'de-2');
+      expect(identical(provider.nodes.single, updated.single), isTrue);
+      expect(
+        identical(h.home.sourceOf(updated.single), provider.subscription),
+        isTrue,
+      );
+      expect(h.home.sourceOf(first.first), isNull);
+    });
+
     test('current находит активный узел по id после пересоздания UI', () async {
       final h = await buildHarness(NativeVpnStatus.connected);
       final node = h.home.nodes.first;

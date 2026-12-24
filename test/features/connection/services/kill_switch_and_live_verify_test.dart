@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fetu/core/di/modules/tunnel_startup_recovery.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
@@ -9,6 +11,7 @@ import 'package:fetu/features/connection/services/tunnel_live_switcher.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../mocks/mock_vpn_method_channel.dart';
@@ -287,6 +290,124 @@ void main() {
       expect(verifyCalls, 3);
       expect(service.currentState, ConnectionState.connected);
     });
+
+    test('провал верификации откатывает конфиг ядра к прежнему каналу',
+        () async {
+      var verifyCalls = 0;
+      var pass = true;
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+        connectivityVerifier: TunnelConnectivityVerifier(
+          probe: (_) async {
+            verifyCalls++;
+            return pass;
+          },
+          attempts: 1,
+          retryDelay: Duration.zero,
+        ),
+        latencyFirstDelay: const Duration(hours: 1),
+      );
+      addTearDown(service.dispose);
+
+      await service.connect(hy2, fallbackNodes: const [hy2, vless]);
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      expect(service.currentState, ConnectionState.connected);
+      expect(verifyCalls, 1);
+
+      // Новый канал ядро приняло, но трафик через него не пошёл.
+      pass = false;
+      await expectLater(
+        service.switchProtocol(ProtocolType.vlessReality),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(verifyCalls, 2);
+      expect(service.currentState, ConnectionState.error);
+      expect(service.currentNode?.protocol, ProtocolType.hysteria2);
+      expect(channel.reloadCalls, 2, reason: 'reload нового канала + откат');
+      final config = jsonDecode(channel.currentConfig!) as Map<String, dynamic>;
+      final outbound = (config['outbounds'] as List).cast<Map>().first;
+      expect(outbound['type'], 'hysteria2');
+
+      // После восстановления трафика следующий switch снова проходит.
+      pass = true;
+      await service.switchProtocol(ProtocolType.vlessReality);
+      expect(verifyCalls, 3);
+      expect(service.currentState, ConnectionState.connected);
+      expect(service.currentNode?.protocol, ProtocolType.vlessReality);
+    });
+
+    test('тот же канал с тем же конфигом не запускает повторный зонд трафика',
+        () async {
+      var verifyCalls = 0;
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+        connectivityVerifier: TunnelConnectivityVerifier(
+          probe: (_) async {
+            verifyCalls++;
+            return true;
+          },
+          attempts: 1,
+          retryDelay: Duration.zero,
+        ),
+        latencyFirstDelay: const Duration(hours: 1),
+      );
+      addTearDown(service.dispose);
+
+      await service.connect(hy2, fallbackNodes: const [hy2, vless]);
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      expect(service.currentState, ConnectionState.connected);
+      expect(verifyCalls, 1);
+
+      await service.switchProtocol(
+        ProtocolType.hysteria2,
+        candidates: const [hy2, vless],
+      );
+
+      expect(channel.reloadCalls, 0);
+      expect(verifyCalls, 1, reason: 'конфиг ядра не менялся');
+      expect(service.currentState, ConnectionState.connected);
+      expect(service.currentNode?.protocol, ProtocolType.hysteria2);
+    });
+
+    test(
+        'если откат конфига после провала верификации не удался — держит Kill Switch',
+        () async {
+      final failingRollback = _FailSecondReloadChannel();
+      addTearDown(failingRollback.dispose);
+      var verifyCalls = 0;
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: failingRollback,
+        killSwitchEnabled: () => true,
+        connectivityVerifier: TunnelConnectivityVerifier(
+          probe: (_) async {
+            verifyCalls++;
+            return verifyCalls == 1;
+          },
+          attempts: 1,
+          retryDelay: Duration.zero,
+        ),
+        latencyFirstDelay: const Duration(hours: 1),
+      );
+      addTearDown(service.dispose);
+
+      await service.connect(hy2, fallbackNodes: const [hy2, vless]);
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      expect(service.currentState, ConnectionState.connected);
+
+      await expectLater(
+        service.switchProtocol(ProtocolType.vlessReality),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(failingRollback.reloadAttempts, 2);
+      expect(service.currentState, ConnectionState.error);
+      expect(service.isKillSwitchActive, isTrue);
+      expect(service.currentNode?.protocol, ProtocolType.hysteria2);
+    });
   });
 }
 
@@ -326,4 +447,23 @@ class _DirectNoKillSwitchChannel extends MockVpnMethodChannel {
 
   @override
   Future<bool> enterKillSwitchHold() async => false;
+}
+
+class _FailSecondReloadChannel extends MockVpnMethodChannel {
+  int reloadAttempts = 0;
+
+  @override
+  Future<void> reloadConfig(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
+    reloadAttempts++;
+    if (reloadAttempts == 2) {
+      throw PlatformException(code: 'RELOAD_FAILED');
+    }
+    return super.reloadConfig(
+      configJson,
+      killSwitchEnabled: killSwitchEnabled,
+    );
+  }
 }

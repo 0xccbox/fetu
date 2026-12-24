@@ -402,6 +402,85 @@ void main() {
       expect(custom.currentChannelKey, 'vlessReality:xhttp');
       await custom.stop();
     });
+
+    test('forceTcp находит TCP-канал, стоящий раньше текущего UDP', () async {
+      final switchedChannels = <String>[];
+      final custom = FailoverOrchestrator(healthMonitor: monitor);
+      custom.bindChannelSwitchHandler(
+        (key) async => switchedChannels.add(key),
+      );
+      addTearDown(custom.dispose);
+
+      const tcp = ServerNode(
+        id: 'channel-node',
+        name: 'Germany',
+        countryCode: 'DE',
+        address: '1.2.3.4',
+        protocol: ProtocolType.vlessReality,
+        config: {},
+        channelKey: 'vlessReality:tcp',
+      );
+      const udp = ServerNode(
+        id: 'channel-node',
+        name: 'Germany',
+        countryCode: 'DE',
+        address: '1.2.3.4',
+        protocol: ProtocolType.hysteria2,
+        config: {},
+        channelKey: 'hysteria2',
+      );
+
+      // Текущий UDP-канал последний в порядке провайдера, TCP — раньше.
+      await custom.start(
+        udp,
+        ProtocolType.hysteria2,
+        availableProtocols: const [
+          ProtocolType.vlessReality,
+          ProtocolType.hysteria2,
+        ],
+        availableCandidates: const [tcp, udp],
+        startHealthTimer: false,
+      );
+      await custom.handleNetworkChange(forceTcp: true);
+
+      expect(switchedChannels, ['vlessReality:tcp']);
+      expect(custom.currentProtocol, ProtocolType.vlessReality);
+      expect(custom.currentChannelKey, 'vlessReality:tcp');
+      await custom.stop();
+    });
+
+    test('forceTcp без списка кандидатов заворачивает на TCP из протоколов',
+        () async {
+      final switched = <ProtocolType>[];
+      final custom = FailoverOrchestrator(
+        healthMonitor: monitor,
+        onSwitchProtocol: (target) async => switched.add(target),
+      );
+      addTearDown(custom.dispose);
+
+      const udpNode = ServerNode(
+        id: 'channel-node',
+        name: 'Germany',
+        countryCode: 'DE',
+        address: '1.2.3.4',
+        protocol: ProtocolType.hysteria2,
+        config: {},
+      );
+      await custom.start(
+        udpNode,
+        ProtocolType.hysteria2,
+        availableProtocols: const [
+          ProtocolType.vlessReality,
+          ProtocolType.hysteria2,
+        ],
+        startHealthTimer: false,
+      );
+      await custom.handleNetworkChange(forceTcp: true);
+
+      expect(switched, [ProtocolType.vlessReality]);
+      expect(custom.currentProtocol, ProtocolType.vlessReality);
+      await custom.stop();
+    });
   });
 
   group('ProtocolType', () {

@@ -85,3 +85,21 @@ extension ConnectionControllerRetry on ConnectionController {
     }
   }
 }
+
+void _recordFailure(
+  ConnectionController controller,
+  String message,
+  Object error,
+  String debugTag,
+) {
+  controller._errorMessage = message;
+  controller._errorCode = controller._service.isKillSwitchActive
+      ? ConnectionError.killSwitchActive
+      : ConnectionErrorMapper.codeFor(error);
+  // Правило 16: в логи не попадают адреса/URL — только тип ошибки.
+  if (kDebugMode) {
+    debugPrint(
+      '[ConnectionController] $debugTag: ${error.runtimeType}',
+    );
+  }
+}
