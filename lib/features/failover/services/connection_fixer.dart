@@ -171,7 +171,10 @@ class ConnectionFixer {
       NetworkRestriction.noInternet => const ConnectionFixResult(
           ConnectionFixOutcome.notFixableNoInternet,
         ),
-      NetworkRestriction.none || NetworkRestriction.unknown => null,
+      NetworkRestriction.none ||
+      NetworkRestriction.unknown ||
+      NetworkRestriction.dpiFiltering =>
+        null,
     };
   }
 

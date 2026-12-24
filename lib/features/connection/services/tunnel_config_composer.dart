@@ -6,8 +6,10 @@ library;
 
 import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/split_rule.dart';
+import '../../subscription/models/subscription_network_hints.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
+import '../models/stealth_profile.dart';
 import 'singbox_config_generator.dart';
 
 /// Провайдер текущих правил раздельного туннелирования.
@@ -45,6 +47,12 @@ class TunnelConfigComposer {
 
   /// Узел, для которого идёт сборка правил (только во время [sync]).
   ServerNode? syncTarget;
+
+  /// Подсказка провайдера для текущей сети (порт, фрагментация, отпечаток).
+  NetworkHintRule? networkHint;
+
+  /// Текущий уровень автоматического стелса (0 — выключен).
+  int stealthLevel = 0;
 
   String? _lastAppliedConfigJson;
 
@@ -120,6 +128,12 @@ class TunnelConfigComposer {
         : const <LocalRuleSetRef>[];
   }
 
+  /// Применяет к узлу подсказку провайдера и текущий уровень стелса.
+  ServerNode decorateNode(ServerNode node) {
+    final hinted = networkHint?.applyToNode(node) ?? node;
+    return StealthProfile.apply(hinted, stealthLevel);
+  }
+
   /// Генерирует JSON-конфигурацию `sing-box` для [node].
   String generate(
     ServerNode node, {
@@ -127,11 +141,11 @@ class TunnelConfigComposer {
     int? tunMtu,
   }) =>
       SingBoxConfigGenerator.generate(
-        node,
+        decorateNode(node),
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
-        relayNode: relayNode,
+        relayNode: relayNode == null ? null : decorateNode(relayNode),
         tunMtu: tunMtu,
       );
 }

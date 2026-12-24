@@ -73,6 +73,24 @@ class SignedManifestSource {
       signatureUrl: 'https://cdn.jsdelivr.net/gh/0xccbox/fetu@update-feed/'
           '${UpdateTrustConstants.signatureFileName}',
     ),
+    UpdateManifestEndpoint(
+      manifestUrl: 'https://fastly.jsdelivr.net/gh/0xccbox/fetu@update-feed/'
+          '${UpdateTrustConstants.manifestFileName}',
+      signatureUrl: 'https://fastly.jsdelivr.net/gh/0xccbox/fetu@update-feed/'
+          '${UpdateTrustConstants.signatureFileName}',
+    ),
+    UpdateManifestEndpoint(
+      manifestUrl: 'https://gcore.jsdelivr.net/gh/0xccbox/fetu@update-feed/'
+          '${UpdateTrustConstants.manifestFileName}',
+      signatureUrl: 'https://gcore.jsdelivr.net/gh/0xccbox/fetu@update-feed/'
+          '${UpdateTrustConstants.signatureFileName}',
+    ),
+    UpdateManifestEndpoint(
+      manifestUrl: 'https://raw.githubusercontent.com/0xccbox/fetu/'
+          'update-feed/${UpdateTrustConstants.manifestFileName}',
+      signatureUrl: 'https://raw.githubusercontent.com/0xccbox/fetu/'
+          'update-feed/${UpdateTrustConstants.signatureFileName}',
+    ),
   ];
 
   final Dio _client;

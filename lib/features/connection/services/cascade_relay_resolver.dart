@@ -80,6 +80,7 @@ class CascadeRelayResolver {
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
     int? tunMtu,
+    ServerNode Function(ServerNode node)? decorator,
   }) {
     final relaysToTry = _relayCandidates.isEmpty
         ? const <ServerNode?>[null]
@@ -89,9 +90,12 @@ class CascadeRelayResolver {
     for (final relay in relaysToTry) {
       for (final exitNode in exitCandidates) {
         try {
+          final decoratedExit = decorator?.call(exitNode) ?? exitNode;
+          final decoratedRelay =
+              relay == null ? null : decorator?.call(relay) ?? relay;
           final configJson = TunnelConfigComposer.generateConfig(
-            exitNode,
-            relayNode: relay,
+            decoratedExit,
+            relayNode: decoratedRelay,
             splitRules: splitRules,
             ruleSets: ruleSets,
             routing: routing,
@@ -132,14 +136,15 @@ class CascadeRelayResolver {
     required List<LocalRuleSetRef> ruleSets,
     RoutingSnapshot? routing,
     int? tunMtu,
+    ServerNode Function(ServerNode node)? decorator,
   }) {
     while (true) {
       final relay = nextBackupRelay();
       if (relay == null) return null;
       try {
         final configJson = TunnelConfigComposer.generateConfig(
-          exitNode,
-          relayNode: relay,
+          decorator?.call(exitNode) ?? exitNode,
+          relayNode: decorator?.call(relay) ?? relay,
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,
@@ -170,6 +175,7 @@ class CascadeRelayResolver {
     RoutingSnapshot? routing,
     int? tunMtu,
     bool? killSwitchEnabled,
+    ServerNode Function(ServerNode node)? decorator,
   }) {
     final candidates = [
       node,
@@ -182,6 +188,7 @@ class CascadeRelayResolver {
       ruleSets: ruleSets,
       routing: routing,
       tunMtu: tunMtu,
+      decorator: decorator,
     );
     return connectWithRelayFallback(
       channel: channel,
@@ -191,6 +198,7 @@ class CascadeRelayResolver {
       routing: routing,
       tunMtu: tunMtu,
       killSwitchEnabled: killSwitchEnabled,
+      decorator: decorator,
     );
   }
 
@@ -203,6 +211,7 @@ class CascadeRelayResolver {
     RoutingSnapshot? routing,
     int? tunMtu,
     bool? killSwitchEnabled,
+    ServerNode Function(ServerNode node)? decorator,
   }) async {
     setCurrent(plan.relayNode);
     try {
@@ -223,6 +232,7 @@ class CascadeRelayResolver {
           ruleSets: ruleSets,
           routing: routing,
           tunMtu: tunMtu,
+          decorator: decorator,
         );
         if (next == null) rethrow;
         try {
@@ -259,6 +269,7 @@ class CascadeRelayResolver {
     RoutingSnapshot? routing,
     int? tunMtu,
     bool? killSwitchEnabled,
+    ServerNode Function(ServerNode node)? decorator,
   }) async {
     final currentRelay = _currentRelayNode;
     if (currentRelay == null) return false;
@@ -279,6 +290,7 @@ class CascadeRelayResolver {
         ruleSets: ruleSets,
         routing: routing,
         tunMtu: tunMtu,
+        decorator: decorator,
       );
       if (plan == null) return false;
       try {

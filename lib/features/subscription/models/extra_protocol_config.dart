@@ -63,6 +63,7 @@ class ExtraProtocolConfig {
     return switch (protocol.type) {
       'vmess' => _vmess(protocol),
       'tuic' => _tuic(protocol),
+      'trojan' => _trojan(protocol),
       _ => _shadowTls(protocol),
     };
   }
@@ -84,6 +85,21 @@ class ExtraProtocolConfig {
       for (final key in transportExtraKeys)
         if (c[key] case final val?) key: val,
       'tls_enabled': tlsEnabled,
+      ..._tls(c),
+    };
+  }
+
+  static Map<String, dynamic> _trojan(NodeProtocol protocol) {
+    final c = protocol.credentials;
+    final transport = NodeChannelKey.normalizeTransport(
+      ProtocolValueNormalizer.nonEmptyString(c['transport']),
+    );
+    return <String, dynamic>{
+      'port': protocol.port,
+      'password': ProtocolValueNormalizer.nonEmptyString(c['password']) ?? '',
+      if (transport != null && transport != 'tcp') 'transport': transport,
+      for (final key in transportExtraKeys)
+        if (c[key] case final val?) key: val,
       ..._tls(c),
     };
   }

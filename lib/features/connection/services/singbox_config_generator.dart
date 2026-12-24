@@ -14,6 +14,7 @@ import '../models/config_generation_exception.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import 'singbox_extra_outbounds.dart';
+import 'singbox_multiplex_builder.dart';
 import 'singbox_routing_builder.dart';
 import 'singbox_tls_builder.dart';
 import 'singbox_transport_builder.dart';
@@ -114,6 +115,13 @@ class SingBoxConfigGenerator {
 
   static bool _isEndpointProtocol(ProtocolType protocol) => protocol.isEndpoint;
 
+  static bool _supportsMultiplex(ProtocolType protocol) =>
+      protocol == ProtocolType.vless ||
+      protocol == ProtocolType.vlessReality ||
+      protocol == ProtocolType.vmess ||
+      protocol == ProtocolType.shadowsocks ||
+      protocol == ProtocolType.trojan;
+
   /// Адреса TUN-интерфейса: IPv4 + IPv6 (ULA).
   ///
   /// IPv6-адрес обязателен (инвариант №18 «no leaks»): без него ядро не
@@ -170,6 +178,7 @@ class SingBoxConfigGenerator {
       ProtocolType.naive => _generateNaiveOutbound(node, tag),
       ProtocolType.vmess => SingBoxExtraOutbounds.vmess(node, tag),
       ProtocolType.tuic => SingBoxExtraOutbounds.tuic(node, tag),
+      ProtocolType.trojan => SingBoxExtraOutbounds.trojan(node, tag),
       ProtocolType.shadowTls => throw StateError('unreachable'),
       // Неподдерживаемые протоколы отклоняются выше, до сборки outbound.
       ProtocolType.mieru => throw StateError('unreachable'),
@@ -182,6 +191,10 @@ class SingBoxConfigGenerator {
     };
     if (detour != null) {
       outbound['detour'] = detour;
+    }
+    if (_supportsMultiplex(node.protocol)) {
+      final multiplex = SingBoxMultiplexBuilder.build(node.config);
+      if (multiplex != null) outbound['multiplex'] = multiplex;
     }
     return [outbound];
   }

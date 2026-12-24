@@ -33,6 +33,7 @@ class SingBoxTlsBuilder {
     );
     final rawRecordFragment = c['tls_record_fragment'] ?? c['record_fragment'];
     final recordFragment = rawRecordFragment is bool ? rawRecordFragment : null;
+    final ech = buildEch(c);
 
     return {
       'enabled': true,
@@ -45,8 +46,57 @@ class SingBoxTlsBuilder {
       if (recordFragment != null) 'record_fragment': recordFragment,
       if (fingerprint != null)
         'utls': {'enabled': true, 'fingerprint': fingerprint},
+      if (ech != null) 'ech': ech,
       if (reality != null) 'reality': reality,
     };
+  }
+
+  /// Собирает секцию `tls.ech` из `ech`-объекта или плоских ключей подписки.
+  static Map<String, dynamic>? buildEch(Map<String, dynamic> c) {
+    final raw = c['ech'];
+    Map<String, dynamic>? source;
+    if (raw is Map) source = Map<String, dynamic>.from(raw);
+    if (source != null) {
+      final enabled = source['enabled'] ?? source['enable'];
+      if (enabled == false || enabled == 0 || enabled == 'false') return null;
+    }
+    final rawConfig = source != null
+        ? (source['config'] ?? source['config_list'])
+        : (c['ech_config'] ?? c['ech_config_list']);
+    final config = _wrapEchPem(ProtocolValueNormalizer.stringList(rawConfig));
+    final path = ProtocolValueNormalizer.nonEmptyString(
+      source?['config_path'] ?? source?['configPath'] ?? c['ech_config_path'],
+    );
+    final query = ProtocolValueNormalizer.nonEmptyString(
+      source?['query_server_name'] ??
+          source?['queryServerName'] ??
+          c['ech_query_server_name'],
+    );
+    if (config.isEmpty && path == null && query == null) return null;
+    return {
+      'enabled': true,
+      if (config.isNotEmpty) 'config': config,
+      if (path != null) 'config_path': path,
+      if (query != null) 'query_server_name': query,
+    };
+  }
+
+  /// sing-box принимает `tls.ech.config` только как PEM-блок `ECH CONFIGS`,
+  /// а панели/Xray/Clash отдают base64 ECHConfigList — оборачиваем его сами.
+  static List<String> _wrapEchPem(List<String> values) {
+    if (values.isEmpty) return const <String>[];
+    final joined = values.join('\n').trim();
+    if (joined.contains('-----BEGIN ECH CONFIGS-----')) return [joined];
+    final compact =
+        values.map((value) => value.replaceAll(RegExp(r'\s+'), '')).join();
+    if (compact.isEmpty) return const <String>[];
+    final lines = <String>['-----BEGIN ECH CONFIGS-----'];
+    for (var i = 0; i < compact.length; i += 64) {
+      final end = i + 64 < compact.length ? i + 64 : compact.length;
+      lines.add(compact.substring(i, end));
+    }
+    lines.add('-----END ECH CONFIGS-----');
+    return lines;
   }
 
   /// Собирает TLS-секцию для `naive` outbound (Cronet).

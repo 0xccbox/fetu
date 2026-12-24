@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.telephony.TelephonyManager
 import android.util.Log
 import com.fetu.app.notification.NotificationPermission
 import com.fetu.app.notification.TunnelNotificationFactory
@@ -136,6 +137,8 @@ internal class ShellChannelHandler(
                     }
                 }
 
+                "getNetworkIdentity" -> result.success(networkIdentity())
+
                 else -> result.notImplemented()
             }
         }
@@ -154,6 +157,43 @@ internal class ShellChannelHandler(
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /**
+     * Оператор и MCC-MNC текущей сотовой сети без запроса опасных разрешений.
+     * На части прошивок доступ закрыт — возвращаем пустые поля, а не падаем:
+     * приложение откатывается на обезличенный отпечаток `cell:mobile`.
+     */
+    private fun networkIdentity(): Map<String, String?> {
+        val identity = mutableMapOf<String, String?>()
+        val telephony = activity.applicationContext
+            .getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+            ?: return identity
+        try {
+            identity["carrier"] = telephony.networkOperatorName
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        } catch (_: SecurityException) {
+        } catch (_: RuntimeException) {
+        }
+        try {
+            val mccMnc = listOf(telephony.networkOperator, telephony.simOperator)
+                .mapNotNull { it?.trim() }
+                .firstOrNull { it.length >= 5 && it.all(Char::isDigit) }
+            identity["mccMnc"] = mccMnc
+        } catch (_: SecurityException) {
+        } catch (_: RuntimeException) {
+        }
+        try {
+            if (identity["carrier"] == null) {
+                identity["carrier"] = telephony.simOperatorName
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+            }
+        } catch (_: SecurityException) {
+        } catch (_: RuntimeException) {
+        }
+        return identity
     }
 
     /** При ошибке скрытого быстрого действия показывает обычный экран приложения. */

@@ -117,7 +117,7 @@ Fetu понимает два класса подписок:
 | Таймауты | Подключение 10 с, приём/передача 20 с |
 | Попытки | До **3** на каждый URL. Повторяются сетевые ошибки/таймауты и статусы `429`, `502`, `503`, `504`. Пауза 400 мс, затем 800 мс; при `Retry-After` клиент ждёт его (не более 5 с) |
 | Редиректы | Только `301/302/303/307/308`, только на тот же origin и только `https`; не более 3 переходов |
-| Резервные адреса | `update.fallback_urls` (или `mirrors`) и заголовок `fallback-url` — **только тот же origin**, что и ссылка подписки. Иначе адрес игнорируется |
+| Резервные адреса | `update.fallback_urls` (или `mirrors`) и заголовок `fallback-url` — по умолчанию только тот же origin. Для подписки с проверенной Ed25519-подписью (`X-Fetu-Signature`) зеркала из `update.fallback_urls` могут быть на других HTTPS-доменах: так провайдер обходит SNI-блокировку основного домена. Без подписи чужой origin игнорируется |
 | `401` / `403` | Явный отказ по ключу/устройству: резервные адреса не пробуются, загрузка сразу завершается ошибкой |
 | Порядок зеркал | Сначала основной адрес, затем резервные; на каждом — до 3 попыток |
 
@@ -154,7 +154,7 @@ Fetu понимает два класса подписок:
 - **Ротация ключа:** новый ключ в `update.signature_public_key` принимается, только если тело ответа подписано **старым** закреплённым ключом; после успешной проверки новый ключ становится доверенным.
 - **Ручной импорт:** ключ из JSON без заголовка подписи не закрепляется, поэтому импортированные вручную подписки не ломаются.
 
-> **Важно для зеркал.** Перенести подписку на другой домен через `update.url` или `update.fallback_urls` нельзя: клиент принимает только тот же origin. Резервные адреса — это другие пути/ключи на том же сайте (например, `https://sub.example.com/u/token-2`).
+> **Зеркала.** Без подписи `update.url` и `update.fallback_urls` принимаются только на том же origin. Если подпись Ed25519 проверена, `update.fallback_urls` может указывать на другие HTTPS-хосты (основной `update.url` по-прежнему должен совпадать с origin ссылки). Все адреса `nodes[].domains[]` клиент использует как последовательный failover: active → backup → fallback, при равенстве — по `priority`.
 
 ---
 
@@ -361,17 +361,22 @@ Fetu понимает два класса подписок:
 |---|---|---|---|---|
 | `hysteria2` | UDP / QUIC | Работает, 1-й эшелон | `password` | `tls_sni`, `up_mbps`, `down_mbps`, `server_ports` / `ports` / `mport` (`"20000-30000"` или `"20000:30000"`), `hop_interval`, `alpn`, `tls_insecure`, `obfuscation: {"type":"salamander","password":"…"}` |
 | `amneziawg` | UDP | Работает, 1-й эшелон | `private_key` (или `client_private_key`), `peer_public_key` (или `server_public_key`) | `local_address` (по умолчанию `10.0.0.2/32`), `mtu`, `pre_shared_key`, `reserved`, `persistent_keepalive_interval`, `jc`, `jmin`, `jmax`, `s1`–`s4`, `h1`–`h4`, `i1`–`i5`, `id`, `ip`, `ib`, `header_protection_key`, `content_padding_addition`, `rekey_*`, `keepalive_timeout`, `max_handshake_attempts`, `random_trailers`, `disable_cookies` |
-| `vless` | TCP / WS / gRPC / HTTP / HTTPUpgrade / XHTTP | Работает; с блоком `reality` → **VLESS Reality**, 2-й эшелон | `uuid` | `flow` (для Reality+TCP по умолчанию `xtls-rprx-vision`), `transport`, `mode` (`auto`, `packet-up`, `stream-up`, `stream-one`), `path`, `host`, `service_name`, `headers`, `x_padding_bytes`, `xmux`, `extra`, `xhttp`, `no_grpc_header`, `tls_sni`, `utls_fingerprint`, `tls_fragment`, `fragment_fallback_delay`, `tls_record_fragment`, `encryption`, `tls_insecure`, `alpn` |
+| `vless` | TCP / WS / gRPC / HTTP / HTTPUpgrade / XHTTP | Работает; с блоком `reality` → **VLESS Reality**, 2-й эшелон | `uuid` | `flow` (для Reality+TCP по умолчанию `xtls-rprx-vision`), `transport`, `mode` (`auto`, `packet-up`, `stream-up`, `stream-one`), `path`, `host`, `service_name`, `headers`, `x_padding_bytes`, `xmux`, `extra`, `xhttp`, `no_grpc_header`, `tls_sni`, `utls_fingerprint`, `tls_fragment`, `fragment_fallback_delay`, `tls_record_fragment`, `encryption`, `tls_insecure`, `alpn`, `multiplex` / `mux`, `ech` |
 | `reality` (блок у VLESS) | — | Должен содержать `public_key` | — | `server_name` (SNI), `short_id`, `key_share` (`hybrid` / `classical`), `client_version` (`x.y.z`) |
-| `anytls` | TCP | Работает, стелс | `password` (непустой) | `tls_sni`, `utls_fingerprint`, `alpn`, `idle_session_check_interval`, `idle_session_timeout`, `min_idle_session` |
+| `anytls` | TCP | Работает, стелс | `password` (непустой) | `tls_sni`, `utls_fingerprint`, `alpn`, `idle_session_check_interval`, `idle_session_timeout`, `min_idle_session`, `ech` / `ech_config` |
 | `naive` | TCP / QUIC (Cronet) | Работает, 3-й эшелон | `username` | `password`, `tls_sni`, `quic`, `quic_congestion_control` (`bbr` / `bbr2` / `cubic` / `reno`), `insecure_concurrency`, `udp_over_tcp` (`true` или `{"enabled":true,"version":1\|2}`), `extra_headers` (заголовок → строка или список строк). TLS-параметры (fingerprint, alpn, fragment) ядром для Cronet запрещены и не передаются |
 | `shadowsocks` | TCP / UDP | Совместимость | `password` | `method` (по умолчанию `2022-blake3-aes-256-gcm`), `plugin`, `plugin_opts` |
 | `vmess` | TCP / WS / gRPC / HTTP / HTTPUpgrade / XHTTP | Совместимость | `uuid` | `alter_id` (по умолчанию `0`), `security` (по умолчанию `auto`), `transport`, `tls_enabled` (`true` / `"tls"` / `1`), `tls_sni`, `utls_fingerprint`, `alpn`, `tls_fragment`, `tls_record_fragment`, XHTTP-поля |
 | `tuic` | UDP / QUIC | Совместимость | `uuid`, `password` | `congestion_control` (по умолчанию `bbr`), `udp_relay_mode` (по умолчанию `native`), `zero_rtt_handshake`, `tls_sni`, `alpn` |
 | `shadowtls` | TCP | Совместимость | `shadowtls_password`, `password` (Shadowsocks), `method` (по умолчанию `aes-128-gcm`), `shadowtls_version` (по умолчанию `3`) | `tls_sni`, `utls_fingerprint`, `alpn`, `tls_fragment`, `tls_record_fragment` |
 | `wireguard` | UDP | Совместимость | `private_key`, `peer_public_key` | `pre_shared_key`, `local_address`, `mtu`, `reserved`, `persistent_keepalive_interval` (или `keepalive`), `listen_port`, `udp_timeout`, `workers` |
+| `trojan` | TCP / WS / gRPC / HTTP / HTTPUpgrade / XHTTP | Совместимость | `password` | `tls_sni`, `utls_fingerprint`, `alpn`, `tls_insecure`, `tls_fragment`, `tls_record_fragment`, `transport`, `path`, `host`, `service_name`, `mode`, `multiplex` / `mux`, `ech` |
 | `mieru` | TCP | **Не работает в текущем ядре** | — | Распознаётся парсером, но генерация конфига отклоняется, канал пропускается при failover. Не используйте |
-| `trojan` | — | **Не поддерживается** | — | Игнорируется: в JSON v2 канал не создаётся (узел с одним `trojan` останется без рабочих каналов), в URI/JSON/YAML панелей такие строки пропускаются |
+
+**ECH и multiplex (mux):**
+
+- `multiplex` (алиас `mux`) — объект `{"enabled": true, "protocol": "smux" | "yamux" | "h2mux", "max_connections": 4, "min_streams": 2, "max_streams": 16, "padding": true}`. Поддерживается для `vless`, `vmess`, `shadowsocks`, `trojan`; `mux: false` отключает секцию.
+- `ech` — объект `{"enabled": true, "config": ["<base64 ECHConfigList>"], "config_path": "/path", "query_server_name": "cloudflare-ech.com"}`; также принимаются плоские ключи `ech_config`, `ech_config_path`, `ech_query_server_name`. Клиент сам оборачивает base64 ECHConfigList в PEM-блок `ECH CONFIGS`, который требует ядро, и передаёт в `tls.ech` для TLS-протоколов (кроме `naive`). Поля сохраняются из JSON/YAML панелей и `trojan://`.
 
 **Детали VLESS Reality:**
 
@@ -752,10 +757,16 @@ sha256sum unblock.srs
 | Поле | Значения | Описание |
 |---|---|---|
 | `network_type` (или `kind`) | `wifi`, `cellular`, `ethernet`, `other`, `none` (псевдонимы `mobile`/`cell`, `eth`) | Тип сети |
-| `carrier` | Строка | Подстрока названия оператора или отпечатка сети (например, `MTS`, `250` для MCC). Совпадение без учёта регистра |
+| `country` (или `region`) | Строка | Код страны/региона устройства (`RU`, `IR`, `CN`) или его подстрока; сравнивается с локалью ОС без учёта регистра |
+| `carrier` | Строка | Подстрока названия оператора или MCC-MNC (`MTS`, `25001`, `43211`). На Android берётся из сети без запроса опасных разрешений; если ОС не отдала — отпечаток остаётся `cell:mobile` |
 | `recommended_protocol` (или `protocol`) | **Точное имя**: `hysteria2`, `amneziaWg`, `vlessReality`, `anytls`, `naive`, `shadowsocks`, `wireguard`, `vless`, `tuic`, `vmess`, `shadowTls`, `mieru` | Рекомендуемый протокол. Неизвестное имя игнорируется |
 | `mtu` | `1280`–`9000` | Рекомендуемый MTU TUN-интерфейса. Вне диапазона игнорируется |
-| `port` | `int` | **Зарезервировано**: разбирается, но сейчас не применяется |
+| `port` | `int` | Запасной порт подключения (1–65535): заменяет порт узла и убирает диапазоны `server_ports`/`mport` для этой сети |
+| `tls_fragment` (или `fragment`) | `bool` | Включает фрагментацию TLS ClientHello для VLESS/Reality/VMess/AnyTLS/ShadowTLS |
+| `record_fragment` | `bool` | Фрагментация записей TLS (вместе с `tls_fragment`) |
+| `utls_fingerprint` (или `fp`) | Строка (`chrome`, `firefox`, `safari`, `ios`…) | Отпечаток uTLS; применяется к тем же TLS-протоколам, NaiveProxy игнорирует |
+
+Подсказки применяются автоматически при смене сети и перед подключением: клиент пересобирает конфиг с новым портом/стелсом. Если блокировка TLS сохраняется, приложение само усиливает стелс (фрагментация → смена отпечатка) и только затем переходит на следующий протокол.
 
 - Проверяются правила по порядку; побеждает первое подходящее.
 - На сотовой сети в стелс-режиме UDP-подсказка игнорируется — клиент выбирает TCP-канал, даже если подсказка указывает Hysteria 2.
@@ -1337,7 +1348,7 @@ Remnawave, Marzban, 3x-UI, S-UI и другие панели уже отдают
 | `branding.logo`, `colors`, `company_name`, `terms_url`, `privacy_url` | Разбираются, не отображаются | Ссылки — через `branding.links` / `cabinet.links` |
 | `nodes[].ip_type`, `nodes[].domain_rotation` | Разбираются, не применяются | `load_percent`, `weight` — работают |
 | `features.cascade.inter_node_protection`, `domain_rotation`, `protocol_failover`, `server_selection` | Разбираются, не применяются | `relays`, `backup_relay_ids`, `attached_exit_nodes` |
-| `features.network_hints[].port` | Разбирается, не применяется | `recommended_protocol`, `mtu` |
+| `nodes[].domain_rotation` | Разбирается, не применяется: все адреса `domains[]` уже перебираются как failover | `domains[]` + `entries[]` |
 | `features.split_tunnel.rule_sets[].update_interval_sec`, `optional` | Разбираются, периодичность/обязательность не используются | Обновление `.srs` происходит при синхронизации подписки/подключении |
 | `node_badges_catalog`, `developer_meta` | Разбираются, в UI не выводятся; `diagnostic_webhook` отключён | Бейджи-заглушки «Автопилот» определяются по `id`/названию |
 | `account.billing.balance_formatted` | Не показывается | Плитка `cabinet.metrics` типа `text` |

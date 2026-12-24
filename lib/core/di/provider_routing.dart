@@ -12,8 +12,10 @@ import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/services/bootstrap_dns_selector.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
+import 'package:fetu/features/servers/models/network_snapshot.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/dns_settings.dart';
 import 'package:fetu/features/settings/models/strict_isolation_settings.dart';
@@ -26,6 +28,7 @@ import 'package:fetu/features/split_tunnel/services/isolation_policy_resolver.da
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_routing.dart';
+import 'package:fetu/features/subscription/models/subscription_network_hints.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/features/subscription/services/routing_provider_resolver.dart';
 import 'package:get_it/get_it.dart';
@@ -86,6 +89,45 @@ abstract final class ProviderRouting {
     final active = resolver.active(node, fallback: _lastOwner);
     _lastOwner = active;
     return active;
+  }
+
+  /// Подбирает достижимый шифрованный bootstrap-DNS для текущей сети.
+  ///
+  /// Возвращает `true`, если выбранный резолвер изменился и запущенный
+  /// конфиг нужно перезагрузить.
+  static Future<bool> refreshBootstrapDns(NetworkSnapshot? snapshot) async {
+    if (!_sl.isRegistered<VpnConnectionService>()) return false;
+    final active = resolve(_sl<VpnConnectionService>().routingNode);
+    final settings = _sl.isRegistered<SettingsController>()
+        ? _sl<SettingsController>()
+        : null;
+    final resolved = DnsResolutionService.resolve(
+      settings: settings?.dnsSettings ?? const DnsSettings(),
+      subscriptionDns: active?.subscription?.dns,
+    );
+    final selector = BootstrapDnsSelector.instance;
+    final before = selector.selected;
+    final after = await selector.refresh(
+      [
+        resolved.primary,
+        resolved.fallback,
+        DnsEndpoint.defaultPrimary,
+        DnsEndpoint.defaultFallback,
+      ],
+      cacheKey: snapshot?.fingerprint ?? 'default',
+    );
+    return before?.rawAddress != after?.rawAddress ||
+        before?.bootstrapIp != after?.bootstrapIp;
+  }
+
+  /// Подсказка сети активного провайдера для [node] и текущей сети.
+  static NetworkHintRule? hintFor(ServerNode? node, NetworkSnapshot snapshot) {
+    final active = resolve(node);
+    final subscription = active?.subscription ??
+        (_sl.isRegistered<SubscriptionController>()
+            ? _sl<SubscriptionController>().subscription
+            : null);
+    return subscription?.networkHints?.findBestHint(snapshot);
   }
 
   /// Перезагружает конфиг туннеля (Zero-Drop), если [provider] сейчас активен.
@@ -241,7 +283,12 @@ abstract final class ProviderRouting {
       fallbackDns: resolvedDns.fallback,
       ipv6Enabled: ipv6Enabled,
     );
-    return IsolationPolicyResolver.apply(baseSnapshot, strictSettings);
+    return IsolationPolicyResolver.apply(
+      baseSnapshot.copyWith(
+        bootstrapDns: BootstrapDnsSelector.instance.selected,
+      ),
+      strictSettings,
+    );
   }
 
   /// Загружает в [splitTunnelController] профили всех провайдеров,

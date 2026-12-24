@@ -21,6 +21,7 @@ class UriExtraProtocolParsers {
   static const List<String> schemes = [
     'vmess',
     'tuic',
+    'trojan',
     'wireguard',
     'wg',
     'amneziawg',
@@ -44,6 +45,7 @@ class UriExtraProtocolParsers {
     final lower = line.toLowerCase();
     if (lower.startsWith('vmess://')) return parseVmess(line);
     if (lower.startsWith('tuic://')) return parseTuic(line);
+    if (lower.startsWith('trojan://')) return parseTrojan(line);
     if (lower.startsWith('wireguard://') ||
         lower.startsWith('wg://') ||
         lower.startsWith('awg://') ||
@@ -239,6 +241,63 @@ class UriExtraProtocolParsers {
         if (insecure) 'tls_insecure': true,
         if (zeroRtt) 'zero_rtt_handshake': true,
       },
+    );
+  }
+
+  /// `trojan://password@host:port?security=tls&sni=...&type=ws&path=...#name`.
+  static SubscriptionNode? parseTrojan(String line) {
+    final uri = Uri.tryParse(line);
+    if (uri == null || uri.host.isEmpty) return null;
+    final password = UriParseUtils.safeDecode(uri.userInfo);
+    final host = UriParseUtils.normalizeHost(uri.host);
+    final port = uri.hasPort && uri.port > 0 ? uri.port : defaultTlsPort;
+    if (password.isEmpty || host.isEmpty) return null;
+    final p = uri.queryParameters;
+    final transport = PanelProtocolHelpers.normalizeTransport(
+      p['type'] ?? p['network'],
+    );
+    final sni = (p['sni'] ?? p['peer'] ?? p['serverName'] ?? '').trim();
+    final alpn = _splitList(p['alpn'] ?? '');
+    final fp = (p['fp'] ?? p['fingerprint'] ?? '').trim();
+    final insecure = UriParseUtils.isTruthyFlag(p['allowInsecure']) ||
+        UriParseUtils.isTruthyFlag(p['allow_insecure']) ||
+        UriParseUtils.isTruthyFlag(p['insecure']);
+    final fragment = UriParseUtils.isTruthyFlag(p['fragment']);
+    final recordFragment = p['record_fragment'] != null
+        ? UriParseUtils.isTruthyFlag(p['record_fragment'])
+        : null;
+    final credentials = <String, dynamic>{
+      'password': password,
+      if (sni.isNotEmpty) 'tls_sni': sni,
+      if (alpn.isNotEmpty) 'alpn': alpn,
+      if (fp.isNotEmpty) 'utls_fingerprint': fp,
+      if (insecure) 'tls_insecure': true,
+      if (fragment) 'tls_fragment': true,
+      if (recordFragment != null) 'tls_record_fragment': recordFragment,
+      if ((p['ech'] ?? p['ech_config'])?.trim() case final ech?
+          when ech.isNotEmpty)
+        'ech_config': ech.trim(),
+      if (UriParseUtils.isTruthyFlag(p['mux'] ?? p['multiplex']))
+        'multiplex': {'enabled': true},
+    };
+    PanelProtocolHelpers.applyTransportFields(
+      credentials,
+      transport: transport,
+      path: p['path'],
+      host: p['host'],
+      serviceName: p['serviceName'] ?? p['service_name'],
+      mode: p['mode'],
+    );
+    final name = UriNodeMerger.cleanNodeName(
+      UriParseUtils.extractName(uri, fallback: '$host:$port'),
+    );
+    return UriNodeMerger.buildSingleProtocolNode(
+      name: name,
+      host: host,
+      type: 'trojan',
+      port: port,
+      priority: PanelProtocolHelpers.priorityForType('trojan'),
+      credentials: credentials,
     );
   }
 

@@ -21,7 +21,6 @@ abstract final class PanelJsonSubscriptionParser {
     'urltest',
     'fallback',
     'loadbalance',
-    'trojan',
   };
 
   /// Пробует распознать декодированный JSON как профиль sing-box или Xray.
@@ -112,6 +111,7 @@ abstract final class PanelJsonSubscriptionParser {
       'anytls' ||
       'any-tls' =>
         _anyTls(out, name: name, host: host, port: port, tls: tls),
+      'trojan' => _trojan(out, name: name, host: host, port: port, tls: tls),
       'naive' => _naive(out, name: name, host: host, port: port, tls: tls),
       'shadowsocks' => _shadowsocks(out, name: name, host: host, port: port),
       'vmess' => _vmess(out, name: name, host: host, port: port, tls: tls),
@@ -259,6 +259,39 @@ abstract final class PanelJsonSubscriptionParser {
           'min_idle_session': minIdle,
         ..._tlsCreds(tls),
       },
+    );
+  }
+
+  static SubscriptionNode? _trojan(
+    Map<String, dynamic> out, {
+    required String name,
+    required String host,
+    required int port,
+    Map<String, dynamic>? tls,
+  }) {
+    final password = PanelProtocolHelpers.scalarString(out['password']);
+    if (password == null) return null;
+    final transportMap = PanelProtocolHelpers.asMap(out['transport']);
+    final transport =
+        PanelProtocolHelpers.normalizeTransport(transportMap?['type']);
+    final mux = PanelProtocolHelpers.asMap(out['multiplex']);
+    final credentials = <String, dynamic>{
+      'password': password,
+      if (mux != null) 'multiplex': mux,
+      ..._tlsCreds(tls),
+    };
+    PanelProtocolHelpers.applyTransportFields(
+      credentials,
+      transport: transport,
+      transportMap: transportMap,
+    );
+    return UriNodeMerger.buildSingleProtocolNode(
+      name: name,
+      host: host,
+      type: 'trojan',
+      port: port,
+      priority: PanelProtocolHelpers.priorityForType('trojan'),
+      credentials: credentials,
     );
   }
 
@@ -412,11 +445,15 @@ abstract final class PanelJsonSubscriptionParser {
     final alpn = ProtocolValueNormalizer.stringList(tls['alpn']);
     final utls = PanelProtocolHelpers.asMap(tls['utls']);
     final fp = ProtocolValueNormalizer.nonEmptyString(utls?['fingerprint']);
+    final ech = PanelProtocolHelpers.asMap(tls['ech']);
+    final echConfig = tls['ech_config'] ?? tls['ech_config_list'];
     return <String, dynamic>{
       if (sni != null) 'tls_sni': sni,
       if (PanelProtocolHelpers.truthy(tls['insecure'])) 'tls_insecure': true,
       if (alpn.isNotEmpty) 'alpn': alpn,
       if (fp != null) 'utls_fingerprint': fp,
+      if (ech != null && ech['enabled'] != false) 'ech': ech,
+      if (echConfig != null) 'ech_config': echConfig,
       if (PanelProtocolHelpers.truthy(tls['record_fragment']))
         'tls_record_fragment': true,
       if (PanelProtocolHelpers.truthy(tls['fragment'])) 'tls_fragment': true,

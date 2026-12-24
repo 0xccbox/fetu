@@ -87,6 +87,7 @@ class TunnelSwitchCoordinator {
       routing: _config.routing,
       tunMtu: _tunMtu(),
       killSwitchEnabled: _killSwitchEnabled(),
+      decorator: _config.decorateNode,
     );
     if (!switched) {
       if (recovering) _status.cancelRecovery();
@@ -147,6 +148,7 @@ class TunnelSwitchCoordinator {
         previousRelays: prevRelays,
         previousRelay: prevRelay,
         killSwitchEnabled: _killSwitchEnabled(),
+        decorator: _config.decorateNode,
       ),
     );
   }
@@ -165,6 +167,9 @@ class TunnelSwitchCoordinator {
     final previousRelays = _relayResolver.relayCandidates;
     final previousRelay = _relayResolver.currentRelayNode;
     final forceReload = _status.current == ConnectionState.error;
+    final nextCandidates = (candidates != null && candidates.isNotEmpty)
+        ? candidates
+        : previousCandidates;
     await _runLiveSwitch(
       previousNode: current,
       previousCandidates: previousCandidates,
@@ -176,9 +181,7 @@ class TunnelSwitchCoordinator {
         protocol: protocol,
         channelKey: channelKey,
         current: current,
-        candidates: (candidates != null && candidates.isNotEmpty)
-            ? candidates
-            : previousCandidates,
+        candidates: nextCandidates,
         currentRelay: _relayResolver.currentRelayNode,
         splitRules: _config.splitRules,
         ruleSets: _config.ruleSets,
@@ -186,6 +189,7 @@ class TunnelSwitchCoordinator {
         tunMtu: _tunMtu(),
         forceReload: forceReload,
         killSwitchEnabled: _killSwitchEnabled(),
+        decorator: _config.decorateNode,
       ),
     );
   }

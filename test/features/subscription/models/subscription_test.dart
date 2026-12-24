@@ -217,7 +217,7 @@ void main() {
           {'address': 'a.com'},
         ],
         'protocols': [
-          {'type': 'trojan', 'port': 443},
+          {'type': 'socks5', 'port': 443},
         ],
       });
       expect(() => unknownProtocol.toServerNode(), throwsStateError);
@@ -280,9 +280,33 @@ void main() {
         candidates.map((candidate) => candidate.protocol).toList(),
         [
           ProtocolType.naive,
+          ProtocolType.naive,
+          ProtocolType.naive,
+          ProtocolType.hysteria2,
+          ProtocolType.hysteria2,
           ProtocolType.hysteria2,
           ProtocolType.vlessReality,
+          ProtocolType.vlessReality,
+          ProtocolType.vlessReality,
         ],
+      );
+      expect(
+        candidates
+            .where((c) => c.protocol == ProtocolType.naive)
+            .map((c) => c.address)
+            .toSet(),
+        hasLength(3),
+        reason: 'все адреса узла становятся резервными кандидатами',
+      );
+
+      final fromBackup = node.toProtocolCandidates(
+        preferred: ProtocolType.hysteria2,
+        preferredEntryId: 'nl1-backup.vpn.net',
+      );
+      expect(
+        fromBackup.first.address,
+        'nl1-backup.vpn.net',
+        reason: 'рабочий резервный адрес остаётся первым',
       );
     });
 

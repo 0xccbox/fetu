@@ -274,6 +274,15 @@ class ServiceVpnChannel implements VpnMethodChannel {
   }
 
   @override
+  Future<bool?> probeTlsBypass({
+    required String host,
+    required int port,
+    required String sni,
+    int timeoutMs = 2000,
+  }) async =>
+      null;
+
+  @override
   Future<bool> isUnderlyingCaptivePortal() async => false;
 
   @override

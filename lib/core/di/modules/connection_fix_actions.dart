@@ -82,7 +82,10 @@ class ConnectionFixActions {
     if (_service.currentState.isActive) {
       final node = _service.currentNode;
       if (node == null) return false;
-      final candidates = _channelsWithCurrent(node, _service.availableChannels);
+      final candidates = _channelsWithCurrent(
+        node,
+        _service.protocolCandidates,
+      );
       final next = _nextChannel(candidates, node);
       if (next == null) return false;
       return _connection.switchProtocol(
@@ -287,7 +290,7 @@ class ConnectionFixActions {
     if (serviceNode != null) {
       final channels = _channelsWithCurrent(
         serviceNode,
-        _service.availableChannels,
+        _service.protocolCandidates,
       );
       if (channels.isNotEmpty) return (node: serviceNode, channels: channels);
     }

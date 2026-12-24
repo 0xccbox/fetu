@@ -63,10 +63,11 @@ void main() {
       expect((rules[2] as Map<String, dynamic>)['action'], 'reject');
       expect(route['final'], 'proxy');
       expect(route['auto_detect_interface'], isTrue);
-      expect(route['default_domain_resolver'], 'bootstrap-dns');
+      expect(route['default_domain_resolver'], 'bootstrap-doh');
     });
 
-    test('DNS-инвариант 1.12+: нет detour: direct, есть резервный remote-dns',
+    test(
+        'DNS-инвариант 1.12+: только bootstrap-doh идёт напрямую, есть резервный remote-dns',
         () {
       final config = decode(SingBoxConfigGenerator.generate(node));
       final dns = config['dns'] as Map<String, dynamic>;
@@ -78,10 +79,15 @@ void main() {
       expect(dns['strategy'], 'ipv4_only');
       expect(dns['final'], 'remote-dns-fallback');
       expect(
-        servers.any((s) => s['detour'] == 'direct'),
+        servers.any(
+          (s) => s['detour'] == 'direct' && s['tag'] != 'bootstrap-doh',
+        ),
         isFalse,
-        reason: 'sing-box 1.12+ запрещает detour: direct',
+        reason: 'напрямую допустим только шифрованный bootstrap-резолвер',
       );
+      final bootstrap = servers.firstWhere((s) => s['tag'] == 'bootstrap-doh');
+      expect(bootstrap['type'], 'https');
+      expect(bootstrap['detour'], 'direct');
       expect(
         servers.firstWhere((s) => s['tag'] == 'remote-dns')['detour'],
         'proxy',

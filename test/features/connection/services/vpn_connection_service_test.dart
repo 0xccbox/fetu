@@ -5,6 +5,7 @@ import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
+import 'package:fetu/features/subscription/models/subscription_network_hints.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../mocks/mock_vpn_method_channel.dart';
@@ -76,6 +77,32 @@ void main() {
     test('connect изменяет состояние на connected', () async {
       await service.connect(testNode);
       expect(service.currentState, ConnectionState.connected);
+    });
+
+    test('canary и каналы учитывают порт из сетевой подсказки', () async {
+      const hintedNode = ServerNode(
+        id: 'hinted',
+        name: 'Hinted',
+        countryCode: 'NL',
+        address: 'nl.example.com',
+        protocol: ProtocolType.vless,
+        channelKey: 'vless:tcp',
+        config: {'port': 443, 'uuid': 'u'},
+      );
+      final hinted = VpnConnectionService(
+        mode: VpnServiceMode.mock,
+        networkHintResolver: () async =>
+            const NetworkHintRule(recommendedPort: 8443),
+      );
+      addTearDown(hinted.dispose);
+
+      await hinted.connect(hintedNode);
+
+      expect(hinted.canaryTcpPort, 8443);
+      expect(hinted.availableChannels.single.config['port'], 8443);
+      expect(hinted.protocolCandidates.single.config['port'], 443);
+      hinted.setNetworkHint(null);
+      expect(hinted.canaryTcpPort, 443);
     });
 
     test('disconnect изменяет состояние на disconnected', () async {

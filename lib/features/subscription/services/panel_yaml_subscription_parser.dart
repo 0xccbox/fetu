@@ -1,7 +1,6 @@
 /// Преобразование секции `proxies:` из Clash/Mihomo YAML в [Subscription].
 ///
-/// Лексический разбор вынесен в [PanelYamlProxiesReader]. Протокол `trojan`
-/// намеренно игнорируется (требование продукта).
+/// Лексический разбор вынесен в [PanelYamlProxiesReader].
 library;
 
 import '../../../core/utils/protocol_value_normalizer.dart';
@@ -32,7 +31,7 @@ abstract final class PanelYamlSubscriptionParser {
   static SubscriptionNode? _buildNode(Map<String, dynamic> entry) {
     final type =
         ProtocolValueNormalizer.nonEmptyString(entry['type'])?.toLowerCase();
-    if (type == null || type == 'trojan') return null;
+    if (type == null) return null;
     final host = ProtocolValueNormalizer.nonEmptyString(entry['server']);
     final port = PanelProtocolHelpers.validPort(entry['port']);
     if (host == null || port == null) return null;
@@ -52,6 +51,8 @@ abstract final class PanelYamlSubscriptionParser {
       'tuic' => _tuic(entry, name: name, host: host, port: port, tls: tlsCreds),
       'anytls' =>
         _anyTls(entry, name: name, host: host, port: port, tls: tlsCreds),
+      'trojan' =>
+        _trojan(entry, name: name, host: host, port: port, tls: tlsCreds),
       'ss' || 'shadowsocks' => _ss(entry, name: name, host: host, port: port),
       'wireguard' => PanelWireGuardMapper.fromClashEntry(
           entry,
@@ -72,11 +73,15 @@ abstract final class PanelYamlSubscriptionParser {
       entry['client-fingerprint'] ?? entry['fingerprint'],
     );
     final insecure = PanelProtocolHelpers.truthy(entry['skip-cert-verify']);
+    final ech = PanelProtocolHelpers.asMap(
+      entry['ech-opts'] ?? entry['ech'] ?? entry['echOpts'],
+    );
     return <String, dynamic>{
       if (sni != null) 'tls_sni': sni,
       if (insecure) 'tls_insecure': true,
       if (alpn.isNotEmpty) 'alpn': alpn,
       if (fp != null) 'utls_fingerprint': fp,
+      if (ech != null) 'ech': ech,
     };
   }
 
@@ -249,6 +254,33 @@ abstract final class PanelYamlSubscriptionParser {
           'min_idle_session': minIdle,
         ...tls,
       },
+    );
+  }
+
+  static SubscriptionNode? _trojan(
+    Map<String, dynamic> entry, {
+    required String name,
+    required String host,
+    required int port,
+    required Map<String, dynamic> tls,
+  }) {
+    final password = PanelProtocolHelpers.scalarString(entry['password']);
+    if (password == null) return null;
+    final transport = PanelProtocolHelpers.normalizeTransport(entry['network']);
+    final mux = PanelProtocolHelpers.asMap(entry['smux'] ?? entry['multiplex']);
+    final credentials = <String, dynamic>{
+      'password': password,
+      if (mux != null) 'multiplex': mux,
+      ...tls,
+    };
+    _applyClashTransport(credentials, entry, transport);
+    return UriNodeMerger.buildSingleProtocolNode(
+      name: name,
+      host: host,
+      type: 'trojan',
+      port: port,
+      priority: PanelProtocolHelpers.priorityForType('trojan'),
+      credentials: credentials,
     );
   }
 

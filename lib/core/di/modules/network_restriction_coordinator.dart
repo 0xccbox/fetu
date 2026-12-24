@@ -30,6 +30,9 @@ class NetworkRestrictionCoordinator extends ChangeNotifier {
 
   NetworkRestriction _restriction = NetworkRestriction.none;
   Future<NetworkRestriction>? _running;
+  String? _preflightKey;
+  DateTime? _preflightAt;
+  NetworkRestriction? _preflightResult;
   int _generation = 0;
   bool _disposed = false;
 
@@ -38,6 +41,9 @@ class NetworkRestrictionCoordinator extends ChangeNotifier {
 
   /// Оператор пропускает только часть сайтов (подтверждено двумя замерами).
   bool get isWhitelist => _restriction == NetworkRestriction.operatorWhitelist;
+
+  /// DPI режет TLS-рукопожатие по SNI: помогает стелс/другой канал.
+  bool get isDpiFiltering => _restriction == NetworkRestriction.dpiFiltering;
 
   /// Идёт ли сейчас замер.
   bool get isChecking => _running != null;
@@ -58,6 +64,30 @@ class NetworkRestrictionCoordinator extends ChangeNotifier {
     _running = future;
     _notify();
     return future;
+  }
+
+  /// Быстрая предварительная разведка перед подключением без паузы
+  /// подтверждения белого списка: нужна только для выбора стартового стелса.
+  ///
+  /// Результат кэшируется по отпечатку сети, чтобы повторные подключения в
+  /// той же сети не ждали сетевых зондов.
+  Future<NetworkRestriction> preflight({
+    String? cacheKey,
+    Duration ttl = const Duration(minutes: 2),
+  }) async {
+    final now = DateTime.now();
+    if (cacheKey != null &&
+        cacheKey == _preflightKey &&
+        _preflightAt != null &&
+        now.difference(_preflightAt!) < ttl &&
+        _preflightResult != null) {
+      return _preflightResult!;
+    }
+    final result = await _detector.assess(confirmWhitelist: false);
+    _preflightKey = cacheKey;
+    _preflightAt = now;
+    _preflightResult = result;
+    return result;
   }
 
   void _onState(ConnectionState state) {

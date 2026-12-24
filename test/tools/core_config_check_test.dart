@@ -109,6 +109,26 @@ void main() {
       },
       skip: skipReason,
     );
+
+    test(
+      'ECH base64 оборачивается в PEM и проходит sing-box check',
+      () async {
+        final node = _node(
+          ProtocolType.vless,
+          {
+            'port': 443,
+            'uuid': _uuid,
+            'tls_sni': 'example.com',
+            'ech': {
+              'enabled': true,
+              'config': ['AEn+DQBF'],
+            },
+          },
+        );
+        await _checkConfig(corePath!, node);
+      },
+      skip: skipReason,
+    );
   });
 }
 
@@ -238,6 +258,15 @@ ServerNode _nodeFor(ProtocolType protocol) {
           'shadowtls_password': 'shadowtls-password',
           'shadowtls_version': 3,
           'tls_sni': 'www.microsoft.com',
+        },
+      ),
+    ProtocolType.trojan => _node(
+        protocol,
+        {
+          'port': 443,
+          'password': 'trojan-password',
+          'tls_sni': 'example.com',
+          'multiplex': {'enabled': true, 'protocol': 'smux'},
         },
       ),
     ProtocolType.mieru =>

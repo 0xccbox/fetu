@@ -23,7 +23,7 @@ abstract final class PanelProtocolHelpers {
         'anytls' || 'wireguard' => 2,
         'vless' => hasReality ? 3 : 5,
         'naive' => 4,
-        'shadowsocks' || 'vmess' || 'shadowtls' => 6,
+        'shadowsocks' || 'vmess' || 'shadowtls' || 'trojan' => 6,
         'tuic' => 7,
         _ => 8,
       };

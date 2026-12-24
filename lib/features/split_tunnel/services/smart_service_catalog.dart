@@ -14,6 +14,8 @@ import 'smart_search_matcher.dart';
 part 'smart_services_global_life.dart';
 part 'smart_services_global_media.dart';
 part 'smart_services_global_work.dart';
+part 'smart_services_cn.dart';
+part 'smart_services_ir.dart';
 part 'smart_services_ru_banks.dart';
 part 'smart_services_ru_media.dart';
 part 'smart_services_ru_shops.dart';
@@ -82,6 +84,8 @@ class SmartServiceCatalog {
       ..._ruBanksGovAndTelecom,
       ..._ruShopsAndServices,
       ..._ruMediaWorkAndEdu,
+      ..._irServices,
+      ..._cnServices,
     ],
   );
 

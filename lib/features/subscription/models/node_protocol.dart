@@ -207,6 +207,12 @@ class NodeProtocol {
       'zero_rtt_handshake',
       'shadowtls_password',
       'shadowtls_version',
+      'ech',
+      'ech_config',
+      'ech_config_path',
+      'ech_query_server_name',
+      'multiplex',
+      'mux',
     };
     final extracted = <String, dynamic>{
       for (final key in known)
@@ -278,6 +284,7 @@ class NodeProtocol {
       'tuic' => ProtocolType.tuic,
       'vmess' => ProtocolType.vmess,
       'shadowtls' => ProtocolType.shadowTls,
+      'trojan' => ProtocolType.trojan,
       _ => null,
     };
   }

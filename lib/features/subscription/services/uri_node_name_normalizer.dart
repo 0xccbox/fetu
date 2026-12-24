@@ -48,7 +48,7 @@ abstract final class UriNodeNameNormalizer {
       r'(?:vless|vmess|reality|xhttp|splithttp|httpupgrade|websocket|ws|grpc|'
       r'h2|http2|http|tcp|udp|tls|xtls|vision|rprx|hy2|hysteria2|hysteria|'
       r'anytls|any|tuic|naiveproxy|naive|shadowsocks|shadowtls|ss|wireguard|'
-      r'amneziawg|awg|wg|mieru|direct|cdn)';
+      r'amneziawg|awg|wg|mieru|trojan|direct|cdn)';
 
   static final RegExp _channelTokenWithBoundary = RegExp(
     r'(?<=^|[\s•·|/\\,;:\-–—+_(\[{])'

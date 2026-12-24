@@ -69,6 +69,7 @@ class SubscriptionStorageCodec {
           if (item is String) item,
       ],
       subscriptionUrl: url,
+      allowCrossOrigin: true,
     );
 
     final rawLastUpdated = record['last_updated_at'] as String?;
@@ -121,11 +122,16 @@ class SubscriptionStorageCodec {
         }),
       );
 
-  /// Оставляет только зеркала на источнике подписки. Сохранённые записи
-  /// могли получить зеркала от сервера, происхождение адресов не хранится.
+  /// Оставляет только безопасные зеркала подписки.
+  ///
+  /// По умолчанию — только тот же origin (защита от подмены ссылки чужим
+  /// сервером). [allowCrossOrigin] включается только для подписки с
+  /// проверенной Ed25519-подписью: провайдер сам подписал список зеркал,
+  /// поэтому их можно вынести на запасные домены для обхода SNI-блокировок.
   static List<String> sanitizeUrls(
     Iterable<String> rawUrls, {
     required String? subscriptionUrl,
+    bool allowCrossOrigin = false,
   }) {
     final source = SubscriptionUrlPolicy.parse(subscriptionUrl ?? '');
     if (source == null) return const [];
@@ -137,7 +143,7 @@ class SubscriptionStorageCodec {
         allowHttpInDebug: false,
       );
       if (uri != null &&
-          uri.origin == source.origin &&
+          (allowCrossOrigin || uri.origin == source.origin) &&
           seen.add(uri.toString())) {
         result.add(uri.toString());
       }

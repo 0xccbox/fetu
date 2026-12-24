@@ -1,0 +1,95 @@
+import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/services/bootstrap_dns_selector.dart';
+import 'package:fetu/features/connection/services/singbox_routing_builder.dart';
+import 'package:fetu/features/settings/models/dns_settings.dart';
+import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
+import 'package:fetu/features/subscription/models/subscription_network_hints.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('BootstrapDnsSelector', () {
+    test('выбирает первый достижимый резолвер по приоритету', () async {
+      final selector = BootstrapDnsSelector(
+        probe: (endpoint, _) async => endpoint.rawAddress.contains('quad9.net'),
+        timeout: const Duration(milliseconds: 50),
+      );
+      final selected = await selector.refresh([
+        DnsEndpoint.defaultPrimary,
+        DnsEndpoint.defaultFallback,
+      ]);
+      expect(selected, DnsEndpoint.defaultFallback);
+    });
+
+    test('если не ответил никто — возвращает null для локального fallback',
+        () async {
+      final selector = BootstrapDnsSelector(
+        probe: (_, __) async => false,
+        timeout: const Duration(milliseconds: 50),
+      );
+      final selected = await selector.refresh([
+        DnsEndpoint.defaultPrimary,
+        DnsEndpoint.defaultFallback,
+      ]);
+      expect(selected, isNull);
+    });
+
+    test('кэширует результат для той же сети и кандидатов', () async {
+      var calls = 0;
+      final selector = BootstrapDnsSelector(
+        probe: (_, __) async {
+          calls++;
+          return true;
+        },
+        timeout: const Duration(milliseconds: 50),
+      );
+      await selector.refresh([DnsEndpoint.defaultPrimary], cacheKey: 'wifi:1');
+      await selector.refresh([DnsEndpoint.defaultPrimary], cacheKey: 'wifi:1');
+      expect(calls, 1);
+    });
+  });
+
+  group('SingBoxBootstrapResolver в конфиге', () {
+    test('без проверенного резолвера остаётся локальный bootstrap-dns', () {
+      const routing = RoutingSnapshot();
+      final dns = SingBoxRoutingBuilder.buildDnsConfig(routing: routing);
+      final servers = (dns['servers'] as List).cast<Map<String, dynamic>>();
+      expect(servers.any((s) => s['tag'] == 'bootstrap-doh'), isFalse);
+      final route = SingBoxRoutingBuilder.buildRouteConfig(routing: routing);
+      expect(route['default_domain_resolver'], 'bootstrap-dns');
+    });
+
+    test('проверенный резолвер становится прямым bootstrap-doh', () {
+      const routing = RoutingSnapshot(
+        bootstrapDns: DnsEndpoint(
+          rawAddress: 'https://dns.quad9.net/dns-query',
+          bootstrapIp: '9.9.9.9',
+        ),
+      );
+      final dns = SingBoxRoutingBuilder.buildDnsConfig(routing: routing);
+      final servers = (dns['servers'] as List).cast<Map<String, dynamic>>();
+      final bootstrap = servers.firstWhere((s) => s['tag'] == 'bootstrap-doh');
+      expect(bootstrap['server'], '9.9.9.9');
+      expect(bootstrap['detour'], 'direct');
+      final route = SingBoxRoutingBuilder.buildRouteConfig(routing: routing);
+      expect(route['default_domain_resolver'], 'bootstrap-doh');
+    });
+  });
+
+  group('NetworkHintRule не мутирует исходный узел', () {
+    test('после снятия подсказки порт возвращается к исходному', () {
+      const hint = NetworkHintRule(recommendedPort: 8443, tlsFragment: true);
+      const base = ServerNode(
+        id: 'n1',
+        name: 'NL',
+        countryCode: 'NL',
+        address: 'nl.example.com',
+        protocol: ProtocolType.vless,
+        config: {'port': 443, 'uuid': 'u'},
+      );
+      final applied = hint.applyToNode(base);
+      expect(applied.config['port'], 8443);
+      expect(base.config['port'], 443);
+      expect(base.config['tls_fragment'], isNull);
+    });
+  });
+}

@@ -376,6 +376,30 @@ class VpnMethodChannel {
     }
   }
 
+  /// Выполняет TLS-рукопожатие в обход активного TUN (на физической сети).
+  ///
+  /// [host] — IP-адрес точки, [sni] — имя для SNI. `null` — платформа не
+  /// умеет обходить TUN или зонд не поддерживается.
+  Future<bool?> probeTlsBypass({
+    required String host,
+    required int port,
+    required String sni,
+    int timeoutMs = 2000,
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>('probeTlsBypass', {
+        'host': host,
+        'port': port,
+        'sni': sni,
+        'timeoutMs': timeoutMs,
+      });
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
   /// Проверяет средствами ОС (например, Android `NET_CAPABILITY_CAPTIVE_PORTAL`),
   /// требует ли текущая базовая физическая сеть авторизации на портале.
   Future<bool> isUnderlyingCaptivePortal() async {

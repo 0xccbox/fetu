@@ -1,12 +1,12 @@
 import 'dart:async';
-
 import 'package:flutter/foundation.dart';
-
 import '../../../core/platform/vpn_channel_factory.dart';
 import '../../../core/platform/vpn_method_channel.dart';
+import '../../subscription/models/subscription_network_hints.dart';
 import '../models/connection_metrics.dart';
 import '../models/connection_state.dart';
 import '../models/server_node.dart';
+import '../models/stealth_profile.dart';
 import 'cascade_relay_resolver.dart';
 import 'connection_native_events.dart';
 import 'latency_sampler.dart';
@@ -46,9 +46,11 @@ class VpnConnectionService {
   ConnectionNativeEvents? _nativeEvents;
   late final TunnelPlatformBridge _platformBridge;
   final MockTunnelSession _mock = MockTunnelSession();
+  final Future<NetworkHintRule?> Function()? _networkHintResolver;
 
   /// Создаёт сервис.
   VpnConnectionService({
+    Future<NetworkHintRule?> Function()? networkHintResolver,
     this.mode = VpnServiceMode.real,
     SplitRulesProvider? splitRulesProvider,
     RuleSetsProvider? ruleSetsProvider,
@@ -64,6 +66,7 @@ class VpnConnectionService {
   })  : _channel = channel ??
             (mode == VpnServiceMode.real ? defaultVpnChannel() : null),
         _killSwitchEnabled = killSwitchEnabled ?? (() => false),
+        _networkHintResolver = networkHintResolver,
         _config = TunnelConfigComposer(
           splitRulesProvider: splitRulesProvider,
           ruleSetsProvider: ruleSetsProvider,
@@ -159,7 +162,6 @@ class VpnConnectionService {
 
   /// Получить текущие метрики (длительность всегда синхронизируется с живой сессией).
   ConnectionMetrics get currentMetrics => _status.currentMetrics;
-
   void _adoptNodeAndCandidates(ServerNode? node, List<ServerNode> candidates) {
     _currentNode = node;
     _protocolCandidates = candidates;
@@ -168,49 +170,73 @@ class VpnConnectionService {
   /// Получить текущий узел подключения.
   ServerNode? get currentNode => _currentNode;
 
-  /// Узел, для которого собираются правила (при живой смене — целевой).
   ServerNode? get routingNode => _config.syncTarget ?? _currentNode;
 
-  /// Текущий входной каскадный узел (если используется мульти-каскад).
   ServerNode? get currentRelayNode => _relayResolver.currentRelayNode;
 
-  /// Все кандидаты протоколов текущей сессии (для паузы/возврата сессии).
   List<ServerNode> get protocolCandidates => _protocolCandidates;
 
-  /// Все кандидаты каскадных релеев текущей сессии.
   List<ServerNode> get relayCandidates => _relayResolver.relayCandidates;
 
-  /// Список доступных и поддерживаемых ядром протоколов для текущего узла.
   List<ProtocolType> get availableProtocols =>
       TunnelChannelInfo.available(_protocolCandidates);
 
-  /// Кандидаты каналов (протокол + транспорт), которые умеет собрать ядро.
   List<ServerNode> get availableChannels =>
-      TunnelChannelInfo.availableCandidates(_protocolCandidates);
+      TunnelChannelInfo.availableCandidates(_decoratedCandidates);
 
-  /// Порт первого доступного TCP-канала текущего узла (для canary-проверки).
   int? get canaryTcpPort =>
-      TunnelChannelInfo.canaryTcpPort(_protocolCandidates);
+      TunnelChannelInfo.canaryTcpPort(_decoratedCandidates);
 
-  /// Текущий размер MTU для TUN-интерфейса.
+  List<ServerNode> get _decoratedCandidates =>
+      [for (final node in _protocolCandidates) _config.decorateNode(node)];
+
   int? get currentTunMtu => _currentTunMtu;
 
-  /// Задаёт размер MTU для TUN-интерфейса.
   void setTunMtu(int? mtu) => _currentTunMtu = mtu;
 
-  /// Активен ли «Умный выбор сервера» для текущей сессии.
+  bool setNetworkHint(NetworkHintRule? hint) {
+    final previous = _config.networkHint;
+    if (previous == hint) return false;
+    _config.networkHint = hint;
+    _config.stealthLevel = 0;
+    return true;
+  }
+
+  Future<void> _refreshNetworkHint() async {
+    final resolver = _networkHintResolver;
+    if (resolver == null) return;
+    try {
+      setNetworkHint(await resolver());
+    } catch (_) {}
+  }
+
+  Future<bool> escalateStealth() => _operations.run(() async {
+        final current = _currentNode;
+        if (current == null ||
+            !StealthProfile.supports(current.protocol) ||
+            _config.stealthLevel >= StealthProfile.maxLevel) {
+          return false;
+        }
+        _config.stealthLevel++;
+        try {
+          final reloaded = await _rulesSync.escalateStealth();
+          if (!reloaded) _config.stealthLevel--;
+          return reloaded;
+        } catch (_) {
+          _config.stealthLevel--;
+          return false;
+        }
+      });
+
   bool get isSmartSession => _status.isSmartSession;
 
-  /// Причина выбора сервера от провайдера для текущей умной сессии.
   String? get smartReason => _status.smartReason;
 
-  /// Пересинхронизирует состояние с нативным сервисом (например, после фона).
   Future<bool> syncWithNativeState() =>
       _channel == null || mode == VpnServiceMode.mock || _operations.isBusy
           ? Future<bool>.value(false)
           : _operations.run(() => _status.syncWithNativeState(_channel));
 
-  /// Снимок сессии для сохранения (правило 6: восстановление после рестарта).
   TunnelSessionRecord? _sessionSnapshot() => TunnelSessionRecord.capture(
         node: _currentNode,
         candidates: _protocolCandidates,
@@ -221,7 +247,6 @@ class VpnConnectionService {
         connectedAt: _status.connectionStart,
       );
 
-  /// Повторно отправляет данные текущего узла в шторку (смена режима «Авто»).
   void refreshNotification() {
     if (_status.current.isActive) unawaited(_notification.push(_currentNode));
   }
@@ -233,7 +258,6 @@ class VpnConnectionService {
     _relayResolver.setCurrent(record.relay);
   }
 
-  /// Подключиться к VPN с указанным узлом, fallback-протоколами и каскадами.
   Future<void> connect(
     ServerNode node, {
     List<ServerNode> fallbackNodes = const <ServerNode>[],
@@ -246,6 +270,9 @@ class VpnConnectionService {
           throw StateError('Подключение уже активно или в процессе');
         }
         _status.resetStartForNewConnection();
+        _currentNode = node;
+        await _refreshNetworkHint();
+        _config.stealthLevel = 0;
         _protocolCandidates = fallbackNodes.isNotEmpty
             ? List.unmodifiable(fallbackNodes)
             : <ServerNode>[node];
@@ -255,7 +282,6 @@ class VpnConnectionService {
         _config.sync();
         _status.set(ConnectionState.connecting);
         _status.resetMetrics();
-        // Данные уведомления — до старта сервиса, чтобы имя узла было верным.
         unawaited(_notification.push(node));
         if (mode == VpnServiceMode.mock) {
           await _mock.connect((m) {
@@ -269,7 +295,6 @@ class VpnConnectionService {
         }
       });
 
-  /// Реальное подключение через Platform Channel (с пропуском неподдерживаемых конфигов).
   Future<void> _connectReal(ServerNode node) async {
     final killSwitch = _killSwitchEnabled();
     final channel = _channel!;
@@ -283,16 +308,15 @@ class VpnConnectionService {
         routing: _config.routing,
         tunMtu: _currentTunMtu,
         killSwitchEnabled: killSwitch,
+        decorator: _config.decorateNode,
       );
       _config.markNodeApplied(
         _currentNode,
         relayNode: _relayResolver.currentRelayNode,
         tunMtu: _currentTunMtu,
       );
-      // Failover мог заменить узел на резервный — синхронизируем уведомление.
       unawaited(_notification.push(_currentNode));
     } catch (e) {
-      // При до-туннельных ошибках Kill Switch не удерживаем.
       if (killSwitch &&
           !TunnelPlatformBridge.isPreTunnelError(e) &&
           channel.supportsPostCrashKillSwitch &&
@@ -311,7 +335,6 @@ class VpnConnectionService {
     _resetTunnelState();
   }
 
-  /// Отключиться от VPN.
   Future<void> disconnect() => _operations.run(() async {
         if (_status.current == ConnectionState.disconnected) return;
         _status.set(ConnectionState.disconnecting);
@@ -346,11 +369,9 @@ class VpnConnectionService {
     _relayResolver.clear();
   }
 
-  /// Переключает активный туннель на резервный каскадный узел без разрыва сессии.
   Future<bool> switchToBackupRelay() =>
       _operations.run(_switchCoordinator.switchToBackupRelay);
 
-  /// Переключает туннель на другой узел без `disconnect()`.
   Future<void> switchNode(
     ServerNode node, {
     List<ServerNode> fallbackNodes = const <ServerNode>[],
@@ -358,21 +379,17 @@ class VpnConnectionService {
     bool isSmart = false,
     String? smartReason,
   }) =>
-      _operations.run(
-        () => _switchCoordinator.switchNode(
+      _operations.run(() async {
+        await _refreshNetworkHint();
+        return _switchCoordinator.switchNode(
           node,
           fallbackNodes: fallbackNodes,
           relayCandidates: relayCandidates,
           isSmart: isSmart,
           smartReason: smartReason,
-        ),
-      );
+        );
+      });
 
-  /// Переключает канал активного узла; null — автоматический порядок.
-  ///
-  /// [channelKey] — точный канал (протокол + транспорт). [candidates] —
-  /// актуальный упорядоченный список каналов узла (например, после пересчёта
-  /// «Авто»); без него берётся список текущего подключения.
   Future<void> switchProtocol(
     ProtocolType? protocol, {
     String? channelKey,
@@ -386,34 +403,25 @@ class VpnConnectionService {
         ),
       );
 
-  /// Переключает точный канал по ключу (failover одного протокола).
   Future<void> switchChannel(String channelKey) =>
       _operations.run(() => _switchCoordinator.switchChannel(channelKey));
 
-  /// Переводит нативный слой в блокировку Kill Switch (`0.0.0.0/0` / WFP);
-  /// если платформа/режим не поддерживает удержание — честно закрывает мёртвый туннель.
   Future<void> engageKillSwitch() =>
       _operations.run(_platformBridge.engageKillSwitch);
 
-  /// Временно переключает нативный Kill Switch без перезаписи пользовательской настройки.
   Future<void> suspendNativeKillSwitch(bool enabled) =>
       _operations.run(() => _platformBridge.suspendKillSwitch(enabled));
 
-  /// Применяет переключение Kill Switch из настроек; при выключении из удержания
-  /// снимает блокировку, гасит сбойный TUN и возвращает обычный доступ в сеть.
   Future<void> setKillSwitchEnabled(bool enabled) =>
       _operations.run(() => _platformBridge.setKillSwitchEnabled(enabled));
 
-  /// Останавливает мёртвый нативный TUN, сохраняя честный статус error в UI.
   Future<void> abortDeadTunnel() =>
       _operations.run(_platformBridge.abortDeadTunnel);
 
-  /// Все каналы узла отказали посреди сессии: честная ошибка (инвариант #4).
   Future<void> handleChannelsExhausted() => _operations.run(
         () => _platformBridge.handleChannelsExhausted(_killSwitchEnabled()),
       );
 
-  /// Сбрасывает ошибку прошлого подключения, если туннель не удерживается Kill Switch.
   void clearError() {
     if (_status.current != ConnectionState.error || _status.isKillSwitchHold) {
       return;
@@ -422,11 +430,9 @@ class VpnConnectionService {
     _status.set(ConnectionState.disconnected);
   }
 
-  /// Обновляет интервал фоновых замеров задержки.
   void updateLatencyInterval(Duration interval) =>
       _status.updateLatencyInterval(interval);
 
-  /// Применяет режим «Строгая изоляция» через Zero-Drop reload и сброс сокетов.
   Future<void> applyStrictIsolation({required bool enabled}) => _operations.run(
         () => _rulesSync.applyStrictIsolation(
           effectiveKillSwitch: _killSwitchEnabled(),
@@ -434,7 +440,6 @@ class VpnConnectionService {
         ),
       );
 
-  /// Применяет новые правила раздельного туннелирования без разрыва (Zero-Drop).
   Future<void> applySplitRules({bool forceReload = false}) => _operations.run(
         () => _rulesSync.applyIfChanged(
           killSwitchEnabled: _killSwitchEnabled(),
@@ -442,7 +447,6 @@ class VpnConnectionService {
         ),
       );
 
-  /// Синхронизирует активный туннель с обновлённой подпиской.
   Future<void> syncSubscriptionUpdate({
     ServerNode? updatedNode,
     List<ServerNode> updatedCandidates = const <ServerNode>[],
@@ -457,13 +461,10 @@ class VpnConnectionService {
         ),
       );
 
-  /// Уведомляет привязанный платформенный канал об уходе ОС в сон.
   Future<void> notifySystemSuspend() => _platformBridge.notifySystemSuspend();
 
-  /// Уведомляет привязанный платформенный канал о выходе ОС из сна.
   Future<void> notifySystemResume() => _platformBridge.notifySystemResume();
 
-  /// Зонд TCP в обход активного TUN через привязанный канал.
   Future<bool?> probeTcpBypass({
     required String host,
     required int port,
@@ -475,14 +476,11 @@ class VpnConnectionService {
         timeoutMs: timeoutMs,
       );
 
-  /// Проверяет наличие системного Captive Portal через привязанный канал.
   Future<bool> isUnderlyingCaptivePortal() =>
       _platformBridge.isUnderlyingCaptivePortal();
 
-  /// Возвращает последние обезличенные строки ядра `sing-box`.
   Future<List<String>> getCoreLogs() => _platformBridge.getCoreLogs();
 
-  /// Аккуратно завершает локальный standalone-процесс ядра перед выходом из GUI.
   Future<void> shutdownForQuit(Duration timeout) =>
       _platformBridge.shutdownForQuit(
         isBusy: _operations.isBusy,
@@ -490,7 +488,6 @@ class VpnConnectionService {
         timeout: timeout,
       );
 
-  /// Освободить ресурсы.
   void dispose() {
     _notification.dispose();
     _status.dispose();

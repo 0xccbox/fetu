@@ -18,7 +18,6 @@ abstract final class PanelXrayJsonParser {
     'block',
     'dns',
     'loopback',
-    'trojan',
   };
 
   /// Извлекает узлы из одного Xray-конфига или списка Xray-конфигов.
@@ -74,9 +73,40 @@ abstract final class PanelXrayJsonParser {
       'shadowsocks' => _parseShadowsocks(settings, rawName),
       'hysteria2' || 'hy2' => _parseHysteria2(settings, stream, rawName),
       'tuic' => _parseTuic(settings, stream, rawName),
+      'trojan' => _parseTrojan(settings, stream, rawName),
       'wireguard' => _parseWireGuard(settings, rawName),
       _ => null,
     };
+  }
+
+  static SubscriptionNode? _parseTrojan(
+    Map<String, dynamic> settings,
+    Map<String, dynamic> stream,
+    String? rawName,
+  ) {
+    final servers = settings['servers'];
+    if (servers is! List || servers.isEmpty) return null;
+    final server = PanelProtocolHelpers.asMap(servers.first);
+    if (server == null) return null;
+    final host = ProtocolValueNormalizer.nonEmptyString(server['address']);
+    final port = PanelProtocolHelpers.validPort(server['port']);
+    final password = PanelProtocolHelpers.scalarString(server['password']);
+    if (host == null || port == null || password == null) return null;
+    final transport =
+        PanelProtocolHelpers.normalizeTransport(stream['network']);
+    final credentials = <String, dynamic>{
+      'password': password,
+      ..._parseTlsCredentials(stream),
+    };
+    _applyXrayTransport(credentials, stream, transport);
+    return UriNodeMerger.buildSingleProtocolNode(
+      name: UriNodeMerger.cleanNodeName(rawName ?? '$host:$port'),
+      host: host,
+      type: 'trojan',
+      port: port,
+      priority: PanelProtocolHelpers.priorityForType('trojan'),
+      credentials: credentials,
+    );
   }
 
   static SubscriptionNode? _parseVless(
@@ -361,11 +391,16 @@ abstract final class PanelXrayJsonParser {
     );
     final insecure =
         PanelProtocolHelpers.truthy(map['allowInsecure'] ?? map['insecure']);
+    final ech = map['echConfigList'] ??
+        map['ech_config_list'] ??
+        map['echConfig'] ??
+        map['ech_config'];
     return <String, dynamic>{
       if (sni != null) 'tls_sni': sni,
       if (insecure) 'tls_insecure': true,
       if (alpn.isNotEmpty) 'alpn': alpn,
       if (fp != null) 'utls_fingerprint': fp,
+      if (ech != null) 'ech_config': ech,
     };
   }
 

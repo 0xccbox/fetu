@@ -39,7 +39,8 @@ abstract final class UxTerminologyTranslator {
         ProtocolType.naive ||
         ProtocolType.mieru ||
         ProtocolType.vless ||
-        ProtocolType.shadowTls =>
+        ProtocolType.shadowTls ||
+        ProtocolType.trojan =>
           l10n.uxTermMaxStealth,
         ProtocolType.shadowsocks ||
         ProtocolType.vmess =>

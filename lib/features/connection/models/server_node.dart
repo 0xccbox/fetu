@@ -35,7 +35,8 @@ enum ProtocolType {
   vless(priority: 9, isUdp: false),
   tuic(priority: 10, isUdp: true),
   vmess(priority: 11, isUdp: false),
-  shadowTls(priority: 12, isUdp: false);
+  shadowTls(priority: 12, isUdp: false),
+  trojan(priority: 13, isUdp: false);
 
   const ProtocolType({
     required this.priority,
@@ -115,6 +116,8 @@ enum ProtocolType {
         return 'VMess';
       case ProtocolType.shadowTls:
         return 'ShadowTLS';
+      case ProtocolType.trojan:
+        return 'Trojan';
     }
   }
 }
@@ -135,6 +138,7 @@ extension ProtocolShortLabel on ProtocolType {
         ProtocolType.tuic => 'TUIC',
         ProtocolType.vmess => 'VMess',
         ProtocolType.shadowTls => 'STLS',
+        ProtocolType.trojan => 'Trojan',
       };
 }
 
