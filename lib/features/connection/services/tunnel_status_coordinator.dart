@@ -20,6 +20,8 @@ import 'tunnel_connectivity_verifier.dart';
 import 'tunnel_session_memory.dart';
 import 'tunnel_session_sync.dart';
 
+part 'tunnel_status_coordinator_lifecycle.dart';
+
 /// Снимок активной сессии для сохранения (null — сохранять нечего).
 typedef SessionSnapshotProvider = TunnelSessionRecord? Function();
 
@@ -93,6 +95,7 @@ class TunnelStatusCoordinator {
   String? _smartReason;
   int _verificationGeneration = 0;
   int _stateGeneration = 0;
+  bool _disposed = false;
 
   /// Поток изменений состояния подключения.
   Stream<ConnectionState> get stateStream => _stateController.stream;
@@ -114,6 +117,9 @@ class TunnelStatusCoordinator {
 
   /// Причина выбора сервера в активной умной сессии (если передана провайдером).
   String? get smartReason => _smartReason;
+
+  /// Освобождён ли координатор (поздние результаты операций нужно отбросить).
+  bool get isDisposed => _disposed;
 
   /// Фиксирует метаданные умного выбора для текущей сессии.
   void setSmartSession({required bool isSmart, String? reason}) {
@@ -185,6 +191,7 @@ class TunnelStatusCoordinator {
 
   /// Публичное изменение состояния (для операций сервиса).
   void set(ConnectionState next) {
+    if (_disposed) return;
     _stateGeneration++;
     final active =
         next == ConnectionState.connecting || next == ConnectionState.connected;
@@ -217,11 +224,15 @@ class TunnelStatusCoordinator {
   /// Отменяет незавершённое восстановление и возвращает статус `error`.
   void cancelRecovery() {
     _recoveryVerificationPending = false;
-    set(ConnectionState.error);
+    if (_current != ConnectionState.disconnected &&
+        _current != ConnectionState.disconnecting) {
+      set(ConnectionState.error);
+    }
   }
 
   /// Обрабатывает статус нативного слоя.
   void handleNativeState(ConnectionState nextState) {
+    if (_disposed) return;
     if (_preserveErrorOnDisconnect) {
       if (nextState == ConnectionState.disconnecting) return;
       if (nextState == ConnectionState.disconnected) {
@@ -295,27 +306,14 @@ class TunnelStatusCoordinator {
     set(ConnectionState.error);
   }
 
-  /// Завершает подключение мок-режима (без нативного ядра, верификации
-  /// и замеров задержки: сэмплер запускает реальные таймеры).
-  void completeMockConnected() {
-    set(ConnectionState.connected);
-    _connectionStart ??= DateTime.now();
-    _flushPendingRules();
-  }
-
-  /// Синхронизирует состояние при старте сервиса.
-  Future<void> syncInitialState(VpnMethodChannel channel) =>
-      _sessionSync.syncInitialState(channel);
-
-  /// Повторно сверяет состояние с нативным сервисом (например, при возврате из фона).
-  Future<bool> syncWithNativeState(VpnMethodChannel channel) =>
-      _sessionSync.syncWithNativeState(channel);
-
   /// Сохраняет снимок текущей сессии в персистентное хранилище.
   Future<void> persistSession() => _persistSession();
 
   /// Освобождает ресурсы.
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _stateGeneration++;
     _latencySampler.stop();
     _stateController.close();
     _coreErrorController.close();
@@ -323,6 +321,7 @@ class TunnelStatusCoordinator {
 
   /// Переводит туннель в «connected» и запускает сопровождение сессии.
   void _onTunnelConnected() {
+    if (_disposed) return;
     set(ConnectionState.connected);
     _connectionStart ??= DateTime.now();
     _latencySampler.start();
@@ -331,6 +330,7 @@ class TunnelStatusCoordinator {
   }
 
   void _startLatencySession({bool startSampler = true}) {
+    if (_disposed) return;
     _connectionStart ??= DateTime.now();
     if (startSampler) _latencySampler.start();
   }
@@ -361,7 +361,8 @@ class TunnelStatusCoordinator {
     if (verifier == null) return true;
     final gen = _verificationGeneration;
     final verified = await verifier.verify();
-    if (gen != _verificationGeneration ||
+    if (_disposed ||
+        gen != _verificationGeneration ||
         _current != ConnectionState.connecting) {
       return false;
     }
@@ -384,7 +385,7 @@ class TunnelStatusCoordinator {
     if (verifier == null) return true;
     final gen = _verificationGeneration;
     final ok = await verifier.verify();
-    if (gen != _verificationGeneration) return false;
+    if (_disposed || gen != _verificationGeneration) return false;
     if (_current != ConnectionState.connected &&
         _current != ConnectionState.connecting) {
       return false;
@@ -445,7 +446,8 @@ class TunnelStatusCoordinator {
     final gen = _verificationGeneration;
     final verified = await verifier.verify();
     // За время проверки состояние могло измениться (disconnect/failover).
-    if (gen != _verificationGeneration ||
+    if (_disposed ||
+        gen != _verificationGeneration ||
         _current != ConnectionState.connecting) {
       return;
     }

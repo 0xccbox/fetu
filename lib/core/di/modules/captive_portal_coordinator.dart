@@ -144,6 +144,7 @@ class CaptivePortalCoordinator extends ChangeNotifier {
         await _setKillSwitchEnabled(false);
       }
       await _vpnService.disconnect();
+      if (_disposed) return;
       _isPausedForLogin = true;
       _requiresExplicitConsent = false;
       _pausedAt = DateTime.now();
@@ -179,6 +180,7 @@ class CaptivePortalCoordinator extends ChangeNotifier {
       if (shouldRestoreKs) {
         await _setKillSwitchEnabled(true);
       }
+      if (_disposed) return;
       if (node != null &&
           _vpnService.currentState == ConnectionState.disconnected) {
         await _vpnService.connect(
@@ -218,6 +220,7 @@ class CaptivePortalCoordinator extends ChangeNotifier {
 
   /// Скрывает баннер без авто-переподключения, восстанавливая временный Kill Switch.
   void dismiss() {
+    if (_disposed) return;
     _stopRecheckTimer();
     _onPortalMonitorStateChanged?.call(false);
     final shouldRestoreKs = _restoreKillSwitchOnResume;
@@ -232,6 +235,7 @@ class CaptivePortalCoordinator extends ChangeNotifier {
   }
 
   void _startRecheckTimer() {
+    if (_disposed) return;
     _stopRecheckTimer();
     _recheckTimer = Timer.periodic(_recheckInterval, (_) {
       unawaited(_pollPortalStatus());

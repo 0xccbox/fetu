@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/failover/models/failover_event.dart';
 import 'package:fetu/features/failover/models/failover_strategy.dart';
@@ -480,6 +482,135 @@ void main() {
       expect(switched, [ProtocolType.vlessReality]);
       expect(custom.currentProtocol, ProtocolType.vlessReality);
       await custom.stop();
+    });
+  });
+
+  group('FailoverOrchestrator — остановка во время асинхронных операций', () {
+    late ProtocolHealthMonitor monitor;
+    late FailoverOrchestrator orchestrator;
+    const node = ServerNode(
+      id: 'test-node-1',
+      name: 'Test Server NY',
+      countryCode: 'US',
+      address: '1.2.3.4:8080',
+      protocol: ProtocolType.hysteria2,
+      config: {},
+    );
+
+    tearDown(() {
+      orchestrator.dispose();
+      monitor.dispose();
+    });
+
+    test('остановка во время canary-проверки не роняет оркестратор', () async {
+      final canaryStarted = Completer<void>();
+      final canaryGate = Completer<bool>();
+      monitor = ProtocolHealthMonitor(
+        healthProbe: (_) async => true,
+        canaryProbe: (_, __) {
+          if (!canaryStarted.isCompleted) canaryStarted.complete();
+          return canaryGate.future;
+        },
+      );
+      final switched = <ProtocolType>[];
+      orchestrator = FailoverOrchestrator(
+        healthMonitor: monitor,
+        onSwitchProtocol: (target) async => switched.add(target),
+      );
+
+      await orchestrator.start(
+        node,
+        ProtocolType.hysteria2,
+        startHealthTimer: false,
+      );
+      monitor.reportLogError('packet loss');
+      await canaryStarted.future.timeout(const Duration(seconds: 1));
+      await orchestrator.stop();
+
+      canaryGate.complete(true);
+      await pumpEventQueue();
+
+      expect(orchestrator.currentProtocol, isNull);
+      expect(switched, isEmpty);
+    });
+
+    test('новый старт во время canary не получает устаревший failover',
+        () async {
+      final canaryStarted = Completer<void>();
+      final canaryGate = Completer<bool>();
+      monitor = ProtocolHealthMonitor(
+        healthProbe: (_) async => true,
+        canaryProbe: (_, __) {
+          if (!canaryStarted.isCompleted) canaryStarted.complete();
+          return canaryGate.future;
+        },
+      );
+      final switched = <ProtocolType>[];
+      orchestrator = FailoverOrchestrator(
+        healthMonitor: monitor,
+        onSwitchProtocol: (target) async => switched.add(target),
+      );
+
+      await orchestrator.start(
+        node,
+        ProtocolType.hysteria2,
+        startHealthTimer: false,
+      );
+      monitor.reportLogError('packet loss');
+      await canaryStarted.future.timeout(const Duration(seconds: 1));
+      await orchestrator.stop();
+      await orchestrator.start(
+        node,
+        ProtocolType.hysteria2,
+        startHealthTimer: false,
+      );
+
+      canaryGate.complete(true);
+      await pumpEventQueue();
+
+      expect(orchestrator.currentProtocol, ProtocolType.hysteria2);
+      expect(switched, isEmpty);
+    });
+
+    test('устаревший failover не перетирает новую сессию после перезапуска',
+        () async {
+      final gate = Completer<void>();
+      final attempted = <ProtocolType>[];
+      final events = <FailoverEvent>[];
+      monitor = ProtocolHealthMonitor(
+        healthProbe: (_) async => true,
+        canaryProbe: (_, __) async => true,
+      );
+      orchestrator = FailoverOrchestrator(
+        healthMonitor: monitor,
+        onSwitchProtocol: (target) async {
+          attempted.add(target);
+          await gate.future;
+        },
+      );
+      orchestrator.failoverEvents.listen(events.add);
+
+      await orchestrator.start(
+        node,
+        ProtocolType.hysteria2,
+        startHealthTimer: false,
+      );
+      final pending = orchestrator.forceFailover();
+      await pumpEventQueue();
+      expect(attempted, [ProtocolType.amneziaWg]);
+
+      await orchestrator.stop();
+      await orchestrator.start(
+        node,
+        ProtocolType.hysteria2,
+        startHealthTimer: false,
+      );
+      gate.complete();
+      await pending;
+      await pumpEventQueue();
+
+      expect(orchestrator.currentProtocol, ProtocolType.hysteria2);
+      expect(events, isEmpty);
     });
   });
 

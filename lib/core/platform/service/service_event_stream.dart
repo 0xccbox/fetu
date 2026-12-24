@@ -127,17 +127,20 @@ final class ServiceEventStream {
     required Future<Map<String, dynamic>?> Function() fetchState,
     required bool Function() shouldSkipSnapshot,
     required void Function(Map<String, dynamic> snapshot) onSnapshot,
+    Duration reconnectDelay = ServiceConstants.eventReconnectDelay,
   })  : _dio = dio,
         _readEndpoint = readEndpoint,
         _fetchState = fetchState,
         _shouldSkipSnapshot = shouldSkipSnapshot,
-        _onSnapshot = onSnapshot;
+        _onSnapshot = onSnapshot,
+        _reconnectDelay = reconnectDelay;
 
   final Dio _dio;
   final ServiceEndpoint? Function() _readEndpoint;
   final Future<Map<String, dynamic>?> Function() _fetchState;
   final bool Function() _shouldSkipSnapshot;
   final void Function(Map<String, dynamic> snapshot) _onSnapshot;
+  final Duration _reconnectDelay;
 
   bool _running = false;
   bool _loopActive = false;
@@ -145,6 +148,7 @@ final class ServiceEventStream {
   bool _pollingInFlight = false;
   CancelToken? _cancelToken;
   Timer? _reconnectTimer;
+  Completer<bool>? _reconnectCompleter;
   Timer? _pollTimer;
 
   /// Активен ли мониторинг.
@@ -166,8 +170,7 @@ final class ServiceEventStream {
   /// Останавливает поток, таймеры и отменяет активное соединение.
   void stop() {
     _running = false;
-    _reconnectTimer?.cancel();
-    _reconnectTimer = null;
+    _completeReconnect(false);
     _pollTimer?.cancel();
     _pollTimer = null;
     _cancelToken?.cancel();
@@ -190,6 +193,10 @@ final class ServiceEventStream {
       }
     } finally {
       _loopActive = false;
+      if (_running && !_pollingFallback) {
+        _loopActive = true;
+        unawaited(_runLoop());
+      }
     }
   }
 
@@ -299,13 +306,27 @@ final class ServiceEventStream {
   Future<bool> _waitReconnect() {
     if (!_running || _pollingFallback) return Future<bool>.value(false);
     final completer = Completer<bool>();
-    _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(ServiceConstants.eventReconnectDelay, () {
+    _completeReconnect(false);
+    _reconnectCompleter = completer;
+    _reconnectTimer = Timer(_reconnectDelay, () {
       _reconnectTimer = null;
+      if (identical(_reconnectCompleter, completer)) {
+        _reconnectCompleter = null;
+      }
       if (!completer.isCompleted) {
         completer.complete(_running && !_pollingFallback);
       }
     });
     return completer.future;
+  }
+
+  void _completeReconnect(bool value) {
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    final completer = _reconnectCompleter;
+    _reconnectCompleter = null;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(value);
+    }
   }
 }

@@ -73,7 +73,7 @@ class TunnelSwitchCoordinator {
   /// Переключает активный туннель на резервный каскадный узел без разрыва.
   Future<bool> switchToBackupRelay() async {
     final node = _currentNode();
-    if (!canReloadTunnel || node == null) return false;
+    if (_status.isDisposed || !canReloadTunnel || node == null) return false;
     final recovering = _status.current == ConnectionState.error;
     if (recovering) _status.beginRecovery();
     _config.sync();
@@ -89,6 +89,7 @@ class TunnelSwitchCoordinator {
       killSwitchEnabled: _killSwitchEnabled(),
       decorator: _config.decorateNode,
     );
+    if (_status.isDisposed) return false;
     if (!switched) {
       if (recovering) _status.cancelRecovery();
       return false;
@@ -98,6 +99,7 @@ class TunnelSwitchCoordinator {
     final ok = recovering
         ? await _status.finishRecoveryIfNeeded(verifyTraffic: true)
         : await _status.verifyActiveConnection();
+    if (_status.isDisposed) return false;
     if (!ok) {
       _relayResolver.markFailed(_relayResolver.currentRelayNode ?? node);
       return false;
@@ -236,12 +238,14 @@ class TunnelSwitchCoordinator {
     void Function()? onRollback,
     required Future<LiveSwitchResult> Function() action,
   }) async {
+    if (_status.isDisposed) return;
     final recovering = _status.current == ConnectionState.error;
     if (recovering) _status.beginRecovery();
     _config.sync(target: syncTarget);
     try {
       await _adoptLiveSwitch(await action(), wasRecovering: recovering);
     } on LiveSwitchFailure catch (failure) {
+      if (_status.isDisposed) rethrow;
       onRollback?.call();
       _updateSelection(previousNode, previousCandidates);
       _restoreConfigContext(previousNode);
@@ -254,6 +258,7 @@ class TunnelSwitchCoordinator {
       }
       rethrow;
     } on StateError {
+      if (_status.isDisposed) rethrow;
       // Ядро уже приняло новый конфиг, но трафик через него не прошёл:
       // возвращаем не только выбор в памяти, но и прежний конфиг ядра,
       // иначе `currentNode` и туннель расходятся до следующего переключателя.
@@ -347,6 +352,7 @@ class TunnelSwitchCoordinator {
     LiveSwitchResult result, {
     bool wasRecovering = false,
   }) async {
+    if (_status.isDisposed) return;
     _updateSelection(result.node, result.candidates);
     _markApplied();
     // Узел и протокол могли измениться — обновляем подпись уведомления и память сессии.
@@ -358,6 +364,7 @@ class TunnelSwitchCoordinator {
     final ok = wasRecovering
         ? await _status.finishRecoveryIfNeeded(verifyTraffic: true)
         : await _status.verifyActiveConnection();
+    if (_status.isDisposed) return;
     if (!ok) {
       throw StateError(DiagnosticsConstants.trafficVerificationFailedError);
     }
