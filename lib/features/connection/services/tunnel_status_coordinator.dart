@@ -118,6 +118,9 @@ class TunnelStatusCoordinator {
   /// Причина выбора сервера в активной умной сессии (если передана провайдером).
   String? get smartReason => _smartReason;
 
+  /// Освобождён ли координатор (поздние результаты операций нужно отбросить).
+  bool get isDisposed => _disposed;
+
   /// Фиксирует метаданные умного выбора для текущей сессии.
   void setSmartSession({required bool isSmart, String? reason}) {
     _isSmartSession = isSmart;

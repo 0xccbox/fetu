@@ -18,6 +18,15 @@ const _node = ServerNode(
   config: {'port': 443, 'password': 'hy2-password'},
 );
 
+const _otherNode = ServerNode(
+  id: 'node-b',
+  name: 'B',
+  countryCode: 'FI',
+  address: '127.0.0.2',
+  protocol: ProtocolType.hysteria2,
+  config: {'port': 443, 'password': 'hy2-password'},
+);
+
 const _vless = ServerNode(
   id: 'node-a',
   name: 'A-Reality',
@@ -128,5 +137,46 @@ void main() {
     await expectLater(switching, throwsStateError);
     await pumpEventQueue();
     expect(service.currentState, ConnectionState.disconnected);
+  });
+
+  test('dispose во время live-переключения не откатывает конфиг после очистки',
+      () async {
+    final channel = MockVpnMethodChannel();
+    addTearDown(channel.dispose);
+    final secondProbeStarted = Completer<void>();
+    final secondProbeGate = Completer<bool>();
+    var probeCalls = 0;
+    final service = VpnConnectionService(
+      mode: VpnServiceMode.real,
+      channel: channel,
+      connectivityVerifier: TunnelConnectivityVerifier(
+        probe: (_) {
+          probeCalls++;
+          if (probeCalls == 1) return Future<bool>.value(true);
+          if (!secondProbeStarted.isCompleted) secondProbeStarted.complete();
+          return secondProbeGate.future;
+        },
+        attempts: 1,
+        retryDelay: Duration.zero,
+      ),
+      latencyFirstDelay: const Duration(hours: 1),
+    );
+
+    await service.connect(_node);
+    await pumpEventQueue();
+    expect(service.currentState, ConnectionState.connected);
+
+    final reloadsBefore = channel.reloadCalls;
+    final switching = service.switchNode(_otherNode);
+    await secondProbeStarted.future.timeout(const Duration(seconds: 1));
+    expect(channel.reloadCalls, reloadsBefore + 1);
+
+    service.dispose();
+    secondProbeGate.complete(true);
+    await switching;
+    await pumpEventQueue();
+
+    expect(channel.reloadCalls, reloadsBefore + 1);
+    expect(service.currentNode?.id, _otherNode.id);
   });
 }

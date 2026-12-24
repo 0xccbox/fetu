@@ -121,6 +121,56 @@ void main() {
     });
   });
 
+  group('BootstrapDnsSelector — возврат к закэшированной сети', () {
+    test('отменяет незавершённое обновление другой сети', () async {
+      final bStarted = Completer<void>();
+      final bGate = Completer<bool>();
+      final selector = BootstrapDnsSelector(
+        probe: (endpoint, _) {
+          if (endpoint.rawAddress == DnsEndpoint.defaultPrimary.rawAddress) {
+            return Future<bool>.value(true);
+          }
+          if (!bStarted.isCompleted) bStarted.complete();
+          return bGate.future;
+        },
+        timeout: const Duration(milliseconds: 50),
+      );
+
+      expect(
+        await selector.refresh(
+          [DnsEndpoint.defaultPrimary],
+          cacheKey: 'wifi:a',
+        ),
+        DnsEndpoint.defaultPrimary,
+      );
+
+      final pendingB = selector.refresh(
+        [DnsEndpoint.defaultFallback],
+        cacheKey: 'cellular:b',
+      );
+      await bStarted.future;
+
+      expect(
+        await selector.refresh(
+          [DnsEndpoint.defaultPrimary],
+          cacheKey: 'wifi:a',
+        ),
+        DnsEndpoint.defaultPrimary,
+      );
+
+      bGate.complete(true);
+      expect(await pendingB, DnsEndpoint.defaultPrimary);
+      expect(selector.selected, DnsEndpoint.defaultPrimary);
+      expect(
+        await selector.refresh(
+          [DnsEndpoint.defaultPrimary],
+          cacheKey: 'wifi:a',
+        ),
+        DnsEndpoint.defaultPrimary,
+      );
+    });
+  });
+
   group('SingBoxBootstrapResolver в конфиге', () {
     test('без проверенного резолвера остаётся локальный bootstrap-dns', () {
       const routing = RoutingSnapshot();

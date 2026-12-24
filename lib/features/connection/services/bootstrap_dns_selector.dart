@@ -64,6 +64,11 @@ class BootstrapDnsSelector {
         key == _cacheKey &&
         cachedAt != null &&
         DateTime.now().difference(cachedAt) < _cacheTtl) {
+      if (_inFlight != null && _inFlightKey != key) {
+        _generation++;
+        _inFlight = null;
+        _inFlightKey = null;
+      }
       return _selected;
     }
     if (!force && _inFlightKey == key && _inFlight != null) {
