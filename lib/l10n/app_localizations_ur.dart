@@ -2159,7 +2159,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get vpnDisclosureBody =>
-      'Fetu آپ کے منتخب سرور کے ذریعے انٹرنیٹ ٹریفک روٹ کرنے کے لیے Android کی VPN سروس استعمال کرتا ہے۔ پرووائیڈر آپ کا کنکشن IP پتہ دیکھتا ہے اور آپ کی ٹریفک سنبھالتا ہے۔ Fetu آپ کی براؤزنگ ہسٹری یا ٹریفک کا مواد ڈیولپر کو نہیں بھیجتا۔';
+      'Android VPN ٹریفک کو منتخب سرور سے گزارتا ہے۔ پرووائیڈر IP دیکھتا ہے؛ Fetu ہسٹری ڈیولپر کو نہیں بھیجتا۔';
 
   @override
   String get vpnDisclosureConfirm => 'جاری رکھیں';
@@ -3942,12 +3942,11 @@ class AppLocalizationsUr extends AppLocalizations {
       'ایپ ابھی محفوظ ڈیٹا لوڈ کر رہی ہے۔ ایک لمحے بعد دوبارہ کوشش کریں۔';
 
   @override
-  String get settingsCheckServersOnRefreshTitle =>
-      'تازہ کرتے وقت سرور چیک کریں';
+  String get settingsCheckServersOnRefreshTitle => 'سرور چیک';
 
   @override
   String get settingsCheckServersOnRefreshSubtitle =>
-      'فہرست خود تازہ کرنے کے فوراً بعد چلتا ہے۔ پس منظر میں سرور چیک نہیں ہوتے۔';
+      'اپ ڈیٹ کے بعد فعال سرور دکھائیں';
 
   @override
   String get homeTourStepServer =>

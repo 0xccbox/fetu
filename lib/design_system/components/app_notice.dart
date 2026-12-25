@@ -75,7 +75,8 @@ class _AppNoticeScope extends InheritedWidget {
 /// Короткие уведомления без пояснения показываются прямо в левой части шапки
 /// главного экрана через [AppNoticeHeaderSlot], если текст целиком помещается
 /// в одну строку. Длинные сообщения, сообщения с пояснением и уведомления на
-/// вложенных экранах отображаются той же капсулой сверху сразу под шапкой.
+/// вложенных экранах отображаются той же капсулой снизу над системной полосой
+/// жестов и клавиатурой, чтобы не перекрывать заголовок и верхние карточки.
 /// Уведомления не перехватывают нажатия и не забирают фокус.
 class AppNoticeHost extends StatefulWidget {
   /// Создаёт хост вокруг [child].
@@ -198,19 +199,19 @@ class _AppNoticeHostState extends State<AppNoticeHost> {
         children: [
           widget.child,
           Positioned(
-            top: 0,
+            bottom: 0,
             left: 0,
             right: 0,
             child: SafeArea(
-              bottom: false,
+              top: false,
               child: Padding(
-                // Padding внутри SafeArea складывается со статус-баром/вырезом,
-                // а SafeArea.minimum брал бы только максимум и перекрывал AppBar.
-                padding: const EdgeInsets.fromLTRB(
-                  16,
-                  kToolbarHeight + 6,
+                // Поднимаем капсулу над открытой клавиатурой и отступаем от
+                // нижнего края (полосы жестов), не перекрывая верх экрана.
+                padding: EdgeInsets.fromLTRB(
                   16,
                   0,
+                  16,
+                  16 + MediaQuery.viewInsetsOf(context).bottom,
                 ),
                 child: Center(
                   child: ConstrainedBox(
@@ -235,7 +236,7 @@ class _AppNoticeHostState extends State<AppNoticeHost> {
                               opacity: animation,
                               child: SlideTransition(
                                 position: Tween<Offset>(
-                                  begin: const Offset(0, -0.18),
+                                  begin: const Offset(0, 0.18),
                                   end: Offset.zero,
                                 ).animate(animation),
                                 child: child,

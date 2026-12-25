@@ -8,7 +8,6 @@ import '../../../design_system/design_system.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_mode.dart';
-import 'rule_l10n.dart';
 
 /// Показывает локализованную ошибку контроллера, если она есть.
 void showRoutingErrorIfAny(
@@ -46,11 +45,9 @@ Future<void> applyRoutingChange(
   if (context.mounted) showRoutingErrorIfAny(context, controller);
 }
 
-/// Применяет новый режим маршрутизации и коротко подтверждает результат.
-///
-/// На подключённом VPN напоминает обновить уже открытые страницы и
-/// приложения: живой reload применяет правила к новым соединениям, а
-/// загруженная страница может остаться со старым ответом.
+/// Применяет новый режим маршрутизации без дублирующего всплывающего окна:
+/// выбранная карточка сразу подсвечивается, а напоминание про открытые
+/// страницы показывается тихой строкой на экране при включённом VPN.
 Future<void> applyRoutingModeChange(
   BuildContext context,
   SplitTunnelController controller,
@@ -62,20 +59,8 @@ Future<void> applyRoutingModeChange(
   if (changed) unawaited(HapticFeedback.selectionClick());
   await controller.setRoutingMode(mode);
   if (!context.mounted) return;
-  // Пока шёл reload, пользователь мог выбрать другой режим: его подтверждение
-  // покажет следующий вызов, а устаревшее не должно вводить в заблуждение.
   if (controller.routingModeRevision != request) return;
   if (controller.errorCode != null) {
     showRoutingErrorIfAny(context, controller);
-    return;
   }
-  if (!changed) return;
-  final l10n = AppLocalizations.of(context)!;
-  AppNoticeHost.show(
-    context,
-    AppNoticeData(
-      message: l10n.routingModeEnabledNotice(mode.title(l10n)),
-      detail: controller.isVpnActive ? l10n.routingModeRefreshHint : null,
-    ),
-  );
 }

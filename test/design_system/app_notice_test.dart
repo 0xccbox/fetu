@@ -428,6 +428,8 @@ void main() {
     final noticeTop = tester.getTopLeft(find.text('Сохранено')).dy;
     expect(appBarBottom, 48 + kToolbarHeight);
     expect(noticeTop, greaterThan(appBarBottom));
+    // Вложенная капсула держится в нижней части экрана и не закрывает верх.
+    expect(noticeTop, greaterThan(422));
     await tester.pump(AppMotion.noticeLifetime);
     await tester.pumpAndSettle();
   });

@@ -2136,7 +2136,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get vpnDisclosureBody =>
-      'تستخدم Fetu خدمة VPN في أندرويد لتوجيه مرور الإنترنت عبر الخادم الذي اخترته. يرى المزوّد عنوان IP لاتصالك ويتعامل مع مرورك. لا ترسل Fetu سجل التصفح أو محتوى المرور إلى المطوّر.';
+      'يوجّه VPN أندرويد المرور عبر الخادم الذي اخترته. يرى المزوّد عنوان IP؛ ولا ترسل Fetu السجل للمطوّر.';
 
   @override
   String get vpnDisclosureConfirm => 'متابعة';
@@ -3900,11 +3900,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا يزال التطبيق يحمّل البيانات المحفوظة. حاول مرة أخرى بعد لحظة.';
 
   @override
-  String get settingsCheckServersOnRefreshTitle => 'فحص الخوادم عند التحديث';
+  String get settingsCheckServersOnRefreshTitle => 'فحص الخوادم';
 
   @override
   String get settingsCheckServersOnRefreshSubtitle =>
-      'يعمل مباشرة بعد التحديث اليدوي للقائمة. لا يتم فحص الخوادم في الخلفية.';
+      'إظهار الخوادم العاملة بعد التحديث';
 
   @override
   String get homeTourStepServer =>

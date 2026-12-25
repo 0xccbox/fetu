@@ -2160,7 +2160,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vpnDisclosureBody =>
-      'Fetu uses Android’s VPN service to route internet traffic through your selected server. The provider sees your connection IP address and handles your traffic. Fetu does not send your browsing history or traffic contents to the developer.';
+      'Android VPN routes traffic through your chosen server. The provider sees your IP; your history isn’t sent to the developer.';
 
   @override
   String get vpnDisclosureConfirm => 'Continue';
@@ -3935,11 +3935,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'The app is still loading saved data. Please try again in a moment.';
 
   @override
-  String get settingsCheckServersOnRefreshTitle => 'Check servers on refresh';
+  String get settingsCheckServersOnRefreshTitle => 'Server check';
 
   @override
   String get settingsCheckServersOnRefreshSubtitle =>
-      'Runs right after a manual list refresh. Servers are not probed in the background.';
+      'Show working servers after refresh';
 
   @override
   String get homeTourStepServer =>

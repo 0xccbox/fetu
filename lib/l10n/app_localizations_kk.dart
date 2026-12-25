@@ -2165,7 +2165,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get vpnDisclosureBody =>
-      'Fetu интернет трафигін таңдаған серверіңіз арқылы бағыттау үшін Android VPN қызметін пайдаланады. Провайдер байланыс IP мекенжайыңызды көреді және трафигіңізді өңдейді. Fetu шолу тарихыңызды немесе трафик мазмұнын әзірлеушіге жібермейді.';
+      'Android VPN трафикті таңдаған сервер арқылы өткізеді. Провайдер IP-ді көреді; Fetu тарихты әзірлеушіге жібермейді.';
 
   @override
   String get vpnDisclosureConfirm => 'Жалғастыру';
@@ -3956,12 +3956,11 @@ class AppLocalizationsKk extends AppLocalizations {
       'Қолданба сақталған деректерді әлі жүктеп жатыр. Бір секундтан кейін қайталап көріңіз.';
 
   @override
-  String get settingsCheckServersOnRefreshTitle =>
-      'Жаңарту кезінде серверлерді тексеру';
+  String get settingsCheckServersOnRefreshTitle => 'Серверлерді тексеру';
 
   @override
   String get settingsCheckServersOnRefreshSubtitle =>
-      'Тізімді қолмен жаңартқаннан кейін бірден орындалады. Фонда серверлер тексерілмейді.';
+      'Жаңартқан соң жұмыс істейтіндерін көрсету';
 
   @override
   String get homeTourStepServer =>

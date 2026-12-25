@@ -3871,7 +3871,7 @@ abstract class AppLocalizations {
   /// No description provided for @vpnDisclosureBody.
   ///
   /// In ru, this message translates to:
-  /// **'Fetu использует VPN Android, чтобы направлять интернет-трафик через выбранный сервер. Провайдер видит IP-адрес подключения и обрабатывает трафик. Fetu не отправляет разработчику историю посещений и содержимое трафика.'**
+  /// **'VPN Android ведёт трафик через выбранный сервер. Провайдер видит IP-адрес; Fetu не шлёт историю разработчику.'**
   String get vpnDisclosureBody;
 
   /// No description provided for @vpnDisclosureConfirm.
@@ -6973,13 +6973,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsCheckServersOnRefreshTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Проверять серверы при обновлении'**
+  /// **'Проверка серверов'**
   String get settingsCheckServersOnRefreshTitle;
 
   /// No description provided for @settingsCheckServersOnRefreshSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Сразу после ручного обновления списка. В фоне серверы не опрашиваются.'**
+  /// **'Показывать рабочие после обновления'**
   String get settingsCheckServersOnRefreshSubtitle;
 
   /// No description provided for @homeTourStepServer.

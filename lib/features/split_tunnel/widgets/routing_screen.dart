@@ -150,6 +150,16 @@ class _RoutingScreenState extends State<RoutingScreen> {
                               mode,
                             ),
                           ),
+                          if (controller.isVpnActive && !strict)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
+                              child: Text(
+                                l10n.routingModeRefreshHint,
+                                style: AppTypography.bodySmall.copyWith(
+                                  color: context.palette.textSecondary,
+                                ),
+                              ),
+                            ),
                           if (!strict && controller.mode == RoutingMode.smart)
                             RegionalDirectCard(
                               controller: controller,

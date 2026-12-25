@@ -2150,7 +2150,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get vpnDisclosureBody =>
-      'Fetu از سرویس VPN اندروید برای مسیریابی ترافیک اینترنت از سرور انتخابی شما استفاده می‌کند. ارائه‌دهنده آدرس IP اتصال شما را می‌بیند و ترافیک شما را مدیریت می‌کند. Fetu تاریخچه مرور یا محتوای ترافیک شما را برای توسعه‌دهنده نمی‌فرستد.';
+      'VPN اندروید ترافیک را از سرور انتخابی می‌گذراند. ارائه‌دهنده IP را می‌بیند؛ Fetu تاریخچه را به توسعه‌دهنده نمی‌فرستد.';
 
   @override
   String get vpnDisclosureConfirm => 'ادامه';
@@ -3926,12 +3926,11 @@ class AppLocalizationsFa extends AppLocalizations {
       'برنامه هنوز در حال بارگذاری اطلاعات ذخیره شده است. لحظه‌ای بعد دوباره امتحان کنید.';
 
   @override
-  String get settingsCheckServersOnRefreshTitle =>
-      'بررسی سرورها هنگام تازه‌سازی';
+  String get settingsCheckServersOnRefreshTitle => 'بررسی سرورها';
 
   @override
   String get settingsCheckServersOnRefreshSubtitle =>
-      'بلافاصله پس از تازه‌سازی دستی فهرست اجرا می‌شود. در پس‌زمینه سروری بررسی نمی‌شود.';
+      'نمایش سرورهای فعال پس از به‌روزرسانی';
 
   @override
   String get homeTourStepServer =>

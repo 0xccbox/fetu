@@ -125,10 +125,7 @@ class SettingsConnectionGroup extends StatelessWidget {
           onOpen: showSubscriptionAutoUpdatePopover,
         ),
         SettingsRow(
-          leading: SettingsIconBadge(
-            icon: Icons.fact_check_outlined,
-            active: view.checkServersOnRefresh,
-          ),
+          leading: const SettingsIconBadge(icon: Icons.fact_check_outlined),
           title: l10n.settingsCheckServersOnRefreshTitle,
           subtitle: l10n.settingsCheckServersOnRefreshSubtitle,
           toggled: view.checkServersOnRefresh,

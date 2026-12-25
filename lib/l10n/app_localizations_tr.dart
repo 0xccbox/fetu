@@ -2161,7 +2161,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get vpnDisclosureBody =>
-      'Fetu, internet trafiğini seçtiğiniz sunucudan yönlendirmek için Android\'in VPN hizmetini kullanır. Sağlayıcı bağlantı IP adresinizi görür ve trafiğinizi işler. Fetu tarama geçmişinizi veya trafik içeriğinizi geliştiriciye göndermez.';
+      'Android VPN trafiği seçtiğiniz sunucudan geçirir. Sağlayıcı IP’nizi görür; Fetu geçmişinizi geliştiriciye göndermez.';
 
   @override
   String get vpnDisclosureConfirm => 'Devam';
@@ -3949,12 +3949,11 @@ class AppLocalizationsTr extends AppLocalizations {
       'Uygulama kayıtlı verileri hâlâ yüklüyor. Bir saniye sonra tekrar deneyin.';
 
   @override
-  String get settingsCheckServersOnRefreshTitle =>
-      'Yenilemede sunucuları kontrol et';
+  String get settingsCheckServersOnRefreshTitle => 'Sunucu kontrolü';
 
   @override
   String get settingsCheckServersOnRefreshSubtitle =>
-      'Liste elle yenilendikten hemen sonra çalışır. Arka planda sunucular taranmaz.';
+      'Yenilemeden sonra çalışanları göster';
 
   @override
   String get homeTourStepServer =>
