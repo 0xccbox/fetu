@@ -4,7 +4,8 @@
 param(
     [Parameter(Mandatory = $true)] [string]$SourceRepository,
     [string]$AndroidSdk = $env:ANDROID_HOME,
-    [switch]$IncludeNaive
+    [switch]$IncludeNaive,
+    [switch]$WithoutNaive
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,11 +14,12 @@ $commit = '441a445bf73c86437e190bf23faeeafc1b4316a4'
 $ndkRevision = '26.3.11579264'
 $bindingGenerator = 'github.com/sagernet/gomobile@v0.1.12'
 $generatorChecksum = 'h1:XwzjZaclFF96deLqwAgK8gU3w0M2A8qxgDmhV+A0wjg='
-# Shared libbox tags live in tools/singbox_lx_libbox_tags.txt and match the
-# official lx.60 libbox feature set (without with_clash_api and with_lxd).
+# Shared libbox tags live in tools/singbox_lx_libbox_tags.txt (without unused OpenVPN,
+# OpenConnect, TrustTunnel, Tailscale tags, without with_clash_api and with_lxd).
+# NaiveProxy is included by default like the official AAR; -WithoutNaive omits it.
 $tagsFile = Join-Path $PSScriptRoot 'singbox_lx_libbox_tags.txt'
 $tags = (Get-Content -LiteralPath $tagsFile -Raw).Trim()
-if (-not $IncludeNaive) {
+if ($WithoutNaive -and -not $IncludeNaive) {
     $tags = (($tags -split ',') | Where-Object { $_ -ne 'with_naive_outbound' }) -join ','
 }
 $tags = "$tags,with_low_memory,grpcnotrace"

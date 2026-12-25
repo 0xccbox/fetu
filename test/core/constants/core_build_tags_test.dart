@@ -17,22 +17,15 @@ void main() {
     'with_lx_command',
     'with_lx_chain',
     'with_lx_idle_suspend',
+    'with_lx_impair',
+  };
+  const forbiddenTags = <String>{
+    'with_clash_api',
+    'with_lxd',
     'with_openvpn',
     'with_openconnect',
     'with_trusttunnel',
-    'with_lx_impair',
     'with_tailscale',
-    'ts_omit_logtail',
-    'ts_omit_ssh',
-    'ts_omit_drive',
-    'ts_omit_taildrop',
-    'ts_omit_webclient',
-    'ts_omit_doctor',
-    'ts_omit_capture',
-    'ts_omit_kube',
-    'ts_omit_aws',
-    'ts_omit_synology',
-    'ts_omit_bird',
   };
 
   String read(String path) => File(path).readAsStringSync();
@@ -42,8 +35,7 @@ void main() {
     final tags = raw.split(',').toSet();
     expect(raw.split(',').length, tags.length, reason: 'дубли тегов');
     expect(tags, requiredTags);
-    expect(tags.contains('with_clash_api'), isFalse);
-    expect(tags.contains('with_lxd'), isFalse);
+    expect(tags.intersection(forbiddenTags), isEmpty);
   });
 
   test('сборочные скрипты читают канонический набор тегов', () {
@@ -51,6 +43,12 @@ void main() {
     expect(android, contains('singbox_lx_libbox_tags.txt'));
     expect(android, contains('with_naive_outbound'));
     expect(android, contains('with_low_memory,grpcnotrace'));
+    // NaiveProxy включён по умолчанию как в официальном AAR; отключается явно.
+    expect(android, contains(r'[switch]$WithoutNaive'));
+    expect(
+      android,
+      contains(r'if ($WithoutNaive -and -not $IncludeNaive) {'),
+    );
 
     final ios = read('tools/build_ios_libbox.sh');
     expect(ios, contains('singbox_lx_libbox_tags.txt'));

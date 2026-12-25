@@ -1,0 +1,6 @@
+# Объявляет тег live, чтобы flutter test не выводил предупреждение «Unknown tag».
+# exclude_tags намеренно не задан: живые проверки сами пропускаются через skip
+# по переменным окружения и должны запускаться явно без дополнительных флагов.
+tags:
+  live:
+    description: Live tunnel tests that need real nodes and elevated privileges.

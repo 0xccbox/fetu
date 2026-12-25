@@ -21,8 +21,6 @@ dependencies:
   get_it: ^7.7.0
 
   # Local & Secure Storage
-  shared_preferences: ^2.2.3
-  hive: ^2.2.3
   hive_flutter: ^1.1.0
   flutter_secure_storage: ^9.2.2
 
@@ -31,12 +29,7 @@ dependencies:
   connectivity_plus: ^6.0.3
   network_info_plus: ^5.0.3
 
-  # Immutable Models & Serialization
-  freezed_annotation: ^2.4.2
-  json_annotation: ^4.9.0
-
   # Cryptography
-  encrypt: ^5.0.3
   crypto: ^3.0.3
   cryptography: ^2.9.0
 
@@ -46,7 +39,6 @@ dependencies:
   share_plus: ^9.0.0
   path_provider: ^2.1.3
   package_info_plus: ^8.0.0
-  device_info_plus: ^10.1.0
   archive: ^3.6.1
 
   # UI & Typography
@@ -64,14 +56,7 @@ dev_dependencies:
   integration_test:
     sdk: flutter
 
-  # Code Generation
-  build_runner: ^2.4.9
-  freezed: ^2.5.2
-  json_serializable: ^6.8.0
-  hive_generator: ^2.0.1
-
   # Testing & Linting
-  mockito: ^5.4.4
   flutter_lints: ^4.0.0
 
 flutter:
