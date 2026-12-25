@@ -39,12 +39,13 @@ class _TimelineStep extends StatelessWidget {
       _RouteTone.neutral => palette.textSecondary,
     };
     final cardBorder = switch (tone) {
-      _RouteTone.active => brand.withOpacity(0.35),
-      _RouteTone.warning => warning.withOpacity(0.35),
+      _RouteTone.active => brand.withValues(alpha: 0.35),
+      _RouteTone.warning => warning.withValues(alpha: 0.35),
       _RouteTone.neutral => palette.border,
     };
-    final lineColor =
-        tone == _RouteTone.active ? brand.withOpacity(0.22) : palette.border;
+    final lineColor = tone == _RouteTone.active
+        ? brand.withValues(alpha: 0.22)
+        : palette.border;
 
     return IntrinsicHeight(
       child: Row(
@@ -59,9 +60,9 @@ class _TimelineStep extends StatelessWidget {
                   height: 38,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: accent.withOpacity(0.12),
+                    color: accent.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
-                    border: Border.all(color: accent.withOpacity(0.35)),
+                    border: Border.all(color: accent.withValues(alpha: 0.35)),
                   ),
                   child: Icon(icon, size: 18, color: accent),
                 ),
@@ -290,11 +291,13 @@ class _InfoChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color:
-            data.highlighted ? brand.withOpacity(0.10) : palette.surfaceVariant,
+        color: data.highlighted
+            ? brand.withValues(alpha: 0.10)
+            : palette.surfaceVariant,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: data.highlighted ? brand.withOpacity(0.25) : palette.border,
+          color:
+              data.highlighted ? brand.withValues(alpha: 0.25) : palette.border,
         ),
       ),
       child: Row(

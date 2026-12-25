@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/server_name.dart';
 import '../../subscription/widgets/server_location.dart' show CountryFlag;
@@ -96,13 +96,13 @@ class ProtectionRouteHeader extends StatelessWidget {
             : l10n.routeSubtitleInactive;
 
     final borderColor = _protected
-        ? brand.withOpacity(brightness == Brightness.dark ? 0.55 : 0.6)
+        ? brand.withValues(alpha: brightness == Brightness.dark ? 0.55 : 0.6)
         : state == vpn.ConnectionState.error
-            ? error.withOpacity(0.5)
+            ? error.withValues(alpha: 0.5)
             : palette.border;
 
     final fillColor = _protected
-        ? brand.withOpacity(brightness == Brightness.dark ? 0.10 : 0.06)
+        ? brand.withValues(alpha: brightness == Brightness.dark ? 0.10 : 0.06)
         : palette.surface;
 
     final current = node;
@@ -120,9 +120,9 @@ class ProtectionRouteHeader extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: tone.withOpacity(0.14),
+              color: tone.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: tone.withOpacity(0.35)),
+              border: Border.all(color: tone.withValues(alpha: 0.35)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

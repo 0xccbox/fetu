@@ -1,6 +1,6 @@
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Два информационных блока «что видит провайдер» и «что видят сайты».
 class ProtectionRouteFacts extends StatelessWidget {
@@ -78,7 +78,7 @@ class _FactCard extends StatelessWidget {
             height: 34,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: brand.withOpacity(0.12),
+              color: brand.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, size: 18, color: brand),
