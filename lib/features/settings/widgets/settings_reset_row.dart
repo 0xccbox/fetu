@@ -49,11 +49,13 @@ class SettingsResetRow extends StatelessWidget {
       Navigator.of(context).popUntil((route) => route.isFirst);
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(l10n.settingsResetFailedMessage)),
-      );
+    AppNoticeHost.show(
+      context,
+      AppNoticeData(
+        message: l10n.settingsResetFailedMessage,
+        tone: AppNoticeTone.error,
+      ),
+    );
   }
 
   @override

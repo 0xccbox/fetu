@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/core/app/data_disclosure_dialog.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
+import 'package:fetu/design_system/components/app_notice.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -22,7 +23,6 @@ import '../controllers/connection_controller.dart';
 import '../controllers/home_selection_controller.dart';
 import '../controllers/node_protocol_preference_controller.dart';
 import '../models/connection_state.dart' as vpn;
-import 'connect_hint_sliver.dart';
 import 'provider_links_bar.dart';
 import 'server_health_actions.dart';
 import 'smart_selection_button.dart';
@@ -41,6 +41,8 @@ class HomeProviderSection extends StatelessWidget {
     required this.selection,
     required this.firstServerFocus,
     required this.sectionAnchor,
+    this.firstServerAnchorKey,
+    this.firstProtocolAnchorKey,
   });
 
   /// Номер провайдера (0 — основной).
@@ -54,6 +56,12 @@ class HomeProviderSection extends StatelessWidget {
 
   /// Якорь секции для прокрутки к серверам.
   final GlobalKey sectionAnchor;
+
+  /// Якорь первой строки сервера для живой подсказки.
+  final GlobalKey? firstServerAnchorKey;
+
+  /// Якорь первой капсулы выбора протокола (2+ канала) для живой подсказки.
+  final GlobalKey? firstProtocolAnchorKey;
 
   @override
   Widget build(BuildContext context) {
@@ -179,12 +187,8 @@ class HomeProviderSection extends StatelessWidget {
           restoreFailed: snapshot.restoreFailed,
           sessionOnly: snapshot.sessionOnly,
           smartSelectionWidget: smartButton,
-          connectHint: showHintHere
-              ? ConnectHintBanner(
-                  connected: state.isActive,
-                  hasServers: true,
-                )
-              : null,
+          firstServerAnchorKey: showHintHere ? firstServerAnchorKey : null,
+          firstProtocolAnchorKey: showHintHere ? firstProtocolAnchorKey : null,
           onSubmitUrl: subscription == null &&
                   !expired &&
                   !snapshot.restoreFailed &&
@@ -276,18 +280,20 @@ class HomeProviderSection extends StatelessWidget {
       return;
     }
     if (!context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
     final unavailableText =
         AppLocalizations.of(context)!.smartSelectionUnavailable;
-    messenger.hideCurrentSnackBar();
     final source = currentSubscription();
     if (source == null) return;
     final outcome = await selection.onSmartTap(source);
     if (outcome != SmartSelectOutcome.unavailable || !context.mounted) return;
     if (ModalRoute.of(context)?.isCurrent != true) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(unavailableText)));
+    AppNoticeHost.show(
+      context,
+      AppNoticeData(
+        message: unavailableText,
+        tone: AppNoticeTone.warning,
+      ),
+    );
   }
 }
 

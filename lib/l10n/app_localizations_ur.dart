@@ -1763,10 +1763,20 @@ class AppLocalizationsUr extends AppLocalizations {
       'ان سبسکرپشنز کے لیے کوئی اپ ڈیٹ لنک نہیں۔';
 
   @override
+  String providersRefreshWithHealth(int reachable, int total) {
+    return 'تازہ ہوا · $total میں سے $reachable';
+  }
+
+  @override
   String get serverHealthCheckAction => 'سرورز جانچیں';
 
   @override
   String get serverHealthCheckingShort => 'سرورز کی جانچ ہو رہی ہے…';
+
+  @override
+  String serverHealthCheckingCount(int count) {
+    return 'جانچ جاری: $count';
+  }
 
   @override
   String serverHealthChecking(int done, int total) {
@@ -3888,4 +3898,81 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get sensitiveContentCopyFailed =>
       'محفوظ طریقے سے کاپی نہیں ہو سکا — مواد کلپ بورڈ میں شامل نہیں ہوا۔';
+
+  @override
+  String get statusRestricted => 'محدود';
+
+  @override
+  String get homeErrorMore => 'مزید';
+
+  @override
+  String get homeErrorSheetTitle => 'آپ کیا کر سکتے ہیں';
+
+  @override
+  String get homeErrorActionFixTitle => 'خودکار طریقے سے درست کریں';
+
+  @override
+  String get homeErrorActionFixSubtitle =>
+      'نیٹ ورک جانچ کر دوسرا پروٹوکول اور DNS آزماتا ہے';
+
+  @override
+  String get homeErrorActionRetryTitle => 'دوبارہ کوشش کریں';
+
+  @override
+  String get homeErrorActionRetrySubtitle => 'اسی سرور سے دوبارہ جڑیں';
+
+  @override
+  String get homeErrorActionCheckServersTitle => 'تمام سرورز چیک کریں';
+
+  @override
+  String get homeErrorActionCheckServersSubtitle =>
+      'دستیاب سرورز کو سبز نقطے سے نمایاں کرتا ہے';
+
+  @override
+  String get homeErrorActionDismissTitle => 'سمجھ گیا، بند کریں';
+
+  @override
+  String get homeErrorActionDismissSubtitle => 'یہ پیغام چھپائیں';
+
+  @override
+  String get homeErrorActionUnlockKillSwitch => 'نیٹ ورک کھولیں';
+
+  @override
+  String get subStillLoading =>
+      'ایپ ابھی محفوظ ڈیٹا لوڈ کر رہی ہے۔ ایک لمحے بعد دوبارہ کوشش کریں۔';
+
+  @override
+  String get settingsCheckServersOnRefreshTitle =>
+      'تازہ کرتے وقت سرور چیک کریں';
+
+  @override
+  String get settingsCheckServersOnRefreshSubtitle =>
+      'فہرست خود تازہ کرنے کے فوراً بعد چلتا ہے۔ پس منظر میں سرور چیک نہیں ہوتے۔';
+
+  @override
+  String get homeTourStepServer =>
+      'VPN آن کرنے کے لیے کسی بھی سرور پر ٹیپ کریں۔ بند کرنے کے لیے دوبارہ ٹیپ کریں۔';
+
+  @override
+  String get homeTourStepProtocol =>
+      'جب کسی سرور پر کئی پروٹوکول دستیاب ہوں تو یہاں سے خود منتخب کر سکتے ہیں۔';
+
+  @override
+  String get homeTourStepRefreshTouch =>
+      'فہرست کو نیچے کھینچیں — سبسکرپشن تازہ ہوگی اور فوراً چیک ہوگا کہ کون سے سرور کام کر رہے ہیں۔';
+
+  @override
+  String get homeTourStepRefreshDesktop =>
+      'F5 (یا Ctrl+R) دبائیں — فہرست تازہ ہوگی اور فوراً چیک ہوگا کہ کون سے سرور کام کر رہے ہیں۔';
+
+  @override
+  String get homeTourNext => 'آگے';
+
+  @override
+  String get homeTourDone => 'سمجھ گیا';
+
+  @override
+  String homeTourStepCounter(int current, int total) {
+    return '$total میں سے $current';
+  }
 }

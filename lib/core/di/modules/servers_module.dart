@@ -11,6 +11,7 @@ import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
+import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
@@ -71,7 +72,31 @@ Future<void> registerServerServices() async {
     () => PingService(probeUrlsProvider: resolveActiveHealthCheckUrls),
   );
   sl.registerLazySingleton<ServerHealthController>(
-    () => ServerHealthController(pingService: sl<PingService>()),
+    () => ServerHealthController(
+      pingService: sl<PingService>(),
+      bypassTcpProbe: (host, port, timeout) =>
+          sl.isRegistered<VpnConnectionService>()
+              ? sl<VpnConnectionService>().probeTcpBypass(
+                  host: host,
+                  port: port,
+                  timeoutMs: timeout.inMilliseconds,
+                )
+              : defaultVpnChannel().probeTcpBypass(
+                  host: host,
+                  port: port,
+                  timeoutMs: timeout.inMilliseconds,
+                ),
+      bypassTlsProbe: (host, port, sni, timeout) =>
+          defaultVpnChannel().probeTlsBypass(
+        host: host,
+        port: port,
+        sni: sni,
+        timeoutMs: timeout.inMilliseconds,
+      ),
+      isTunnelActive: () =>
+          sl.isRegistered<VpnConnectionService>() &&
+          sl<VpnConnectionService>().currentState == ConnectionState.connected,
+    ),
   );
   sl.registerLazySingleton<SmartNodeScorer>(
     () => SmartNodeScorer(
@@ -86,6 +111,19 @@ Future<void> registerServerServices() async {
     roamingController: roamingController,
     lastServerMemory: lastServerMemory,
     subscriptionProvider: () => sl<SubscriptionController>().subscription,
+    onNodeOutcome: ({
+      required nodeId,
+      required nodeAddress,
+      required reachable,
+    }) {
+      if (sl.isRegistered<ServerHealthController>()) {
+        sl<ServerHealthController>().recordNodeOutcome(
+          nodeId: nodeId,
+          nodeAddress: nodeAddress,
+          reachable: reachable,
+        );
+      }
+    },
     allSubscriptionsProvider: () => sl.isRegistered<ProvidersController>()
         ? <Subscription>[
             for (final c in sl<ProvidersController>().all)
@@ -93,10 +131,28 @@ Future<void> registerServerServices() async {
           ]
         : const <Subscription>[],
   )..syncWithSubscription(subscriptionController.subscription);
+  void syncHealthNodes() {
+    if (!sl.isRegistered<ServerHealthController>() ||
+        !sl.isRegistered<ProvidersController>()) {
+      return;
+    }
+    final health = sl<ServerHealthController>();
+    final activeKeys = <String>{};
+    for (final provider in sl<ProvidersController>().all) {
+      if (!provider.isExpired && provider.nodes.isNotEmpty) {
+        activeKeys.add(provider.storageKey);
+        health.registerNodes(provider.storageKey, provider.nodes);
+      }
+    }
+    health.retainOwners(activeKeys);
+  }
+
+  syncHealthNodes();
   if (sl.isRegistered<ProvidersController>()) {
-    sl<ProvidersController>().addListener(
-      () => serverListController.syncWithSubscription(),
-    );
+    sl<ProvidersController>().addListener(() {
+      syncHealthNodes();
+      serverListController.syncWithSubscription();
+    });
   } else {
     subscriptionController.addListener(
       () => serverListController.syncWithSubscription(

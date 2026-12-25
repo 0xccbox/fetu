@@ -17,7 +17,16 @@ import '../models/exit_network_identity.dart';
 /// 3. Обнаружение Wi-Fi Captive Portal с 1-тап паузой / возвратом VPN.
 class HomeProtectionBanner extends StatelessWidget {
   /// Создаёт баннер.
-  const HomeProtectionBanner({super.key});
+  ///
+  /// [showGenericKillSwitch] позволяет скрыть общую карточку Kill Switch на
+  /// экранах, где её уже показывает [StatusDashboardCard] (без дубля).
+  const HomeProtectionBanner({
+    super.key,
+    this.showGenericKillSwitch = true,
+  });
+
+  /// Показывать ли общую карточку Kill Switch при отсутствии смены выходного IP.
+  final bool showGenericKillSwitch;
 
   @override
   Widget build(BuildContext context) {
@@ -57,13 +66,11 @@ class HomeProtectionBanner extends StatelessWidget {
     } catch (_) {}
 
     final showMismatch = mismatch != null;
-    final showGenericKillSwitch = isKillSwitchHold && !showMismatch;
+    final showKillSwitchCard =
+        showGenericKillSwitch && isKillSwitchHold && !showMismatch;
     final showCaptive = captiveState != null && captive != null;
 
-    if (!showMismatch &&
-        !showGenericKillSwitch &&
-        !showCaptive &&
-        !insecureTls) {
+    if (!showMismatch && !showKillSwitchCard && !showCaptive && !insecureTls) {
       return const SizedBox.shrink();
     }
 
@@ -92,7 +99,7 @@ class HomeProtectionBanner extends StatelessWidget {
                   : l10n.strictIsolationDismissBanner,
               onSecondary: () => strict!.dismissMismatchAndDisconnect(),
             ),
-          if (showGenericKillSwitch)
+          if (showKillSwitchCard)
             _AlertCard(
               icon: Icons.gpp_maybe_outlined,
               tint: AppColors.errorFor(brightness),
@@ -102,11 +109,11 @@ class HomeProtectionBanner extends StatelessWidget {
               onAction: () =>
                   context.read<ConnectionController>().disconnectFromUser(),
             ),
-          if ((showMismatch || showGenericKillSwitch) && showCaptive)
+          if ((showMismatch || showKillSwitchCard) && showCaptive)
             const SizedBox(height: 8),
           if (showCaptive)
             _buildCaptiveCard(context, l10n, captive, captiveState),
-          if ((showMismatch || showGenericKillSwitch || showCaptive) &&
+          if ((showMismatch || showKillSwitchCard || showCaptive) &&
               insecureTls)
             const SizedBox(height: 8),
           if (insecureTls)

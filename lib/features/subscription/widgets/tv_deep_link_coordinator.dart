@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:fetu/core/constants/subscription_constants.dart';
 import 'package:fetu/core/platform/deep_link_channel.dart';
+import 'package:fetu/design_system/components/app_notice.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -69,12 +70,12 @@ class TvDeepLinkCoordinator {
         endpoint: endpoint,
       );
       if (!sent || _disposed || !navContext.mounted) return;
-      final messenger = ScaffoldMessenger.maybeOf(navContext);
       final l10n = AppLocalizations.of(navContext);
-      if (messenger != null && l10n != null) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(l10n.subTvSendSuccess)));
+      if (l10n != null) {
+        AppNoticeHost.show(
+          navContext,
+          AppNoticeData(message: l10n.subTvSendSuccess),
+        );
       }
     } finally {
       _openingSheet = false;
@@ -93,14 +94,15 @@ class TvDeepLinkCoordinator {
       final (submitted: submitted, error: error) =
           await submitSubscriptionUrl(navContext, url);
       if (!submitted || _disposed || !navContext.mounted) return;
-      final messenger = ScaffoldMessenger.maybeOf(navContext);
       final l10n = AppLocalizations.of(navContext);
-      if (messenger == null || l10n == null) return;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(error ?? l10n.subImportLinkAdded)),
-        );
+      if (l10n == null) return;
+      AppNoticeHost.show(
+        navContext,
+        AppNoticeData(
+          message: error ?? l10n.subImportLinkAdded,
+          tone: error == null ? AppNoticeTone.success : AppNoticeTone.error,
+        ),
+      );
     } finally {
       _openingSheet = false;
     }

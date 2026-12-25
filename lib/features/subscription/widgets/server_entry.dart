@@ -31,6 +31,8 @@ class ServerEntry extends StatelessWidget {
     this.displayName,
     this.health,
     this.position = ServerRowPosition.middle,
+    this.rowAnchorKey,
+    this.protocolAnchorKey,
   });
 
   /// Узел из текущей подписки.
@@ -76,12 +78,18 @@ class ServerEntry extends StatelessWidget {
   /// Положение строки в группе серверов.
   final ServerRowPosition position;
 
+  /// Необязательный якорь строки для всплывающей подсказки тура.
+  final GlobalKey? rowAnchorKey;
+
+  /// Необязательный якорь капсулы выбора протокола для всплывающей подсказки.
+  final GlobalKey? protocolAnchorKey;
+
   @override
   Widget build(BuildContext context) {
     final singleLabel = channels.length == 1
         ? UxTerminologyTranslator.channelLabel(channels.single)
         : null;
-    return ServerSelectionTile(
+    final tile = ServerSelectionTile(
       node: node,
       active: active,
       selected: selected,
@@ -95,13 +103,16 @@ class ServerEntry extends StatelessWidget {
       health: health,
       position: position,
     );
+    return rowAnchorKey == null
+        ? tile
+        : KeyedSubtree(key: rowAnchorKey, child: tile);
   }
 
   /// Бейдж выбора канала для узлов с двумя и более каналами.
   Widget? _menuIfVisible(BuildContext context) {
     if (channels.length < 2) return null;
     final languageCode = Localizations.localeOf(context).languageCode;
-    return NodeProtocolMenu(
+    final menu = NodeProtocolMenu(
       nodeName:
           displayName ?? serverDisplayName(node, languageCode: languageCode),
       channels: channels,
@@ -109,5 +120,8 @@ class ServerEntry extends StatelessWidget {
       actual: actualChannel,
       onSelected: onChannelSelected,
     );
+    return protocolAnchorKey == null
+        ? menu
+        : KeyedSubtree(key: protocolAnchorKey, child: menu);
   }
 }

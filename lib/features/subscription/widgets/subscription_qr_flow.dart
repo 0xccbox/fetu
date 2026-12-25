@@ -1,6 +1,7 @@
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
+import 'package:fetu/design_system/components/app_notice.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -92,9 +93,10 @@ Future<SubscriptionQrOutcome> runSubscriptionQrAction(
     if (!context.mounted) return const SubscriptionQrCancelled();
     if (sent) {
       final l10n = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l10n.subTvSendSuccess)));
+      AppNoticeHost.show(
+        context,
+        AppNoticeData(message: l10n.subTvSendSuccess),
+      );
       return const SubscriptionQrSentToTv();
     }
     return const SubscriptionQrCancelled();

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../design_system/components/app_collapse.dart';
+import '../../../design_system/components/app_notice.dart';
 import '../../../design_system/components/focus_highlight_box.dart';
 import '../../../design_system/layout/adaptive_body.dart';
 import '../../../design_system/theme/app_palette.dart';
@@ -69,6 +70,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       _showMessage(
         context,
         AppLocalizations.of(context)!.cabinetErrUnavailable,
+        tone: AppNoticeTone.error,
       );
       return;
     }
@@ -92,10 +94,19 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     );
   }
 
-  void _showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  void _showMessage(
+    BuildContext context,
+    String message, {
+    AppNoticeTone tone = AppNoticeTone.success,
+  }) {
+    AppNoticeHost.show(
+      context,
+      AppNoticeData(
+        message: message,
+        tone: tone,
+        icon: tone == AppNoticeTone.success ? Icons.copy_rounded : null,
+      ),
+    );
   }
 
   Future<void> _copyValue(BuildContext context, String value) async {

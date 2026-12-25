@@ -9,12 +9,24 @@ library;
 import '../../connection/models/server_node.dart' show ProtocolType;
 import 'network_profile_memory.dart';
 
+/// Наблюдатель реального исхода подключения узла.
+typedef NodeOutcomeCallback = void Function({
+  required String nodeId,
+  required String nodeAddress,
+  required bool reachable,
+});
+
 /// Записывает успехи и сбои подключения для узла и протокола.
 class ConnectionOutcomeRecorder {
   /// Создаёт записывающий поверх памяти сети.
-  ConnectionOutcomeRecorder({NetworkProfileMemory? memory}) : _memory = memory;
+  ConnectionOutcomeRecorder({
+    NetworkProfileMemory? memory,
+    NodeOutcomeCallback? onNodeOutcome,
+  })  : _memory = memory,
+        _onNodeOutcome = onNodeOutcome;
 
   final NetworkProfileMemory? _memory;
+  final NodeOutcomeCallback? _onNodeOutcome;
   Future<void> _tail = Future<void>.value();
 
   /// Успех подтверждает узел в этой сети, сбрасывает его сбои и учитывает
@@ -25,6 +37,13 @@ class ConnectionOutcomeRecorder {
     String? nodeId,
     String? nodeAddress,
   }) {
+    if (nodeId != null) {
+      _notifyOutcome(
+        nodeId: nodeId,
+        nodeAddress: nodeAddress ?? '',
+        reachable: true,
+      );
+    }
     return _enqueue(() async {
       if (nodeId != null) {
         await _memory?.recordNodeSuccess(
@@ -42,6 +61,13 @@ class ConnectionOutcomeRecorder {
     String? nodeAddress,
     ProtocolType? protocol,
   }) {
+    if (nodeId != null) {
+      _notifyOutcome(
+        nodeId: nodeId,
+        nodeAddress: nodeAddress ?? '',
+        reachable: false,
+      );
+    }
     return _enqueue(() async {
       if (nodeId != null) {
         await _memory?.recordNodeFailure(
@@ -53,6 +79,22 @@ class ConnectionOutcomeRecorder {
         await _memory?.recordFailure(protocol: protocol);
       }
     });
+  }
+
+  void _notifyOutcome({
+    required String nodeId,
+    required String nodeAddress,
+    required bool reachable,
+  }) {
+    try {
+      _onNodeOutcome?.call(
+        nodeId: nodeId,
+        nodeAddress: nodeAddress,
+        reachable: reachable,
+      );
+    } catch (_) {
+      // Наблюдатель UI не должен срывать сохранение в память сети.
+    }
   }
 
   Future<void> _enqueue(Future<void> Function() action) {

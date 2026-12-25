@@ -1,3 +1,4 @@
+import 'package:fetu/design_system/components/app_notice.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/di/sl.dart';
@@ -69,8 +70,15 @@ class _ShellAccessRowsState extends State<ShellAccessRows>
       QuickTileResult.denied => null,
     };
     if (message == null) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    AppNoticeHost.show(
+      context,
+      AppNoticeData(
+        message: message,
+        tone: result == QuickTileResult.added
+            ? AppNoticeTone.success
+            : AppNoticeTone.info,
+      ),
+    );
   }
 
   @override

@@ -192,7 +192,7 @@ void main() {
             ...GlobalMaterialLocalizations.delegates,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsScreen(),
+          home: AppNoticeHost(child: SettingsScreen()),
         ),
       ),
     );

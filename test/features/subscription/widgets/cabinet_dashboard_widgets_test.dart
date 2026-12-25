@@ -1,3 +1,4 @@
+import 'package:fetu/design_system/components/app_notice.dart';
 import 'package:fetu/features/subscription/models/cabinet_dashboard.dart';
 import 'package:fetu/features/subscription/models/cabinet_shortcut.dart';
 import 'package:fetu/features/subscription/services/cabinet_dashboard_tidy.dart';
@@ -25,6 +26,8 @@ Future<void> _pump(
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, content) =>
+          AppNoticeHost(child: content ?? const SizedBox.shrink()),
       home: Scaffold(body: SingleChildScrollView(child: child)),
     ),
   );
@@ -383,7 +386,7 @@ void main() {
         (tester) async {
       await run(tester, 'javascript:alert(1)');
       expect(launched, isEmpty);
-      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.text('Не удалось открыть ссылку'), findsOneWidget);
     });
   });
 

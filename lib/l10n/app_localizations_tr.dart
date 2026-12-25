@@ -1766,10 +1766,20 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu abonelikler için güncelleme bağlantısı yok.';
 
   @override
+  String providersRefreshWithHealth(int reachable, int total) {
+    return 'Güncellendi · $reachable/$total';
+  }
+
+  @override
   String get serverHealthCheckAction => 'Sunucuları denetle';
 
   @override
   String get serverHealthCheckingShort => 'Sunucular denetleniyor…';
+
+  @override
+  String serverHealthCheckingCount(int count) {
+    return 'Kontrol: $count';
+  }
 
   @override
   String serverHealthChecking(int done, int total) {
@@ -3895,4 +3905,81 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get sensitiveContentCopyFailed =>
       'Güvenli kopyalama yapılamadı — panoya hiçbir şey eklenmedi.';
+
+  @override
+  String get statusRestricted => 'Kısıtlı';
+
+  @override
+  String get homeErrorMore => 'Diğer';
+
+  @override
+  String get homeErrorSheetTitle => 'Neler deneyebilirsiniz';
+
+  @override
+  String get homeErrorActionFixTitle => 'Otomatik onar';
+
+  @override
+  String get homeErrorActionFixSubtitle =>
+      'Ağı kontrol eder, başka bir protokol ve DNS dener';
+
+  @override
+  String get homeErrorActionRetryTitle => 'Tekrar dene';
+
+  @override
+  String get homeErrorActionRetrySubtitle => 'Aynı sunucuya yeniden bağlan';
+
+  @override
+  String get homeErrorActionCheckServersTitle => 'Tüm sunucuları kontrol et';
+
+  @override
+  String get homeErrorActionCheckServersSubtitle =>
+      'Ulaşılabilir sunucuları yeşil noktayla işaretler';
+
+  @override
+  String get homeErrorActionDismissTitle => 'Anladım, kapat';
+
+  @override
+  String get homeErrorActionDismissSubtitle => 'Bu mesajı gizle';
+
+  @override
+  String get homeErrorActionUnlockKillSwitch => 'Ağın kilidini aç';
+
+  @override
+  String get subStillLoading =>
+      'Uygulama kayıtlı verileri hâlâ yüklüyor. Bir saniye sonra tekrar deneyin.';
+
+  @override
+  String get settingsCheckServersOnRefreshTitle =>
+      'Yenilemede sunucuları kontrol et';
+
+  @override
+  String get settingsCheckServersOnRefreshSubtitle =>
+      'Liste elle yenilendikten hemen sonra çalışır. Arka planda sunucular taranmaz.';
+
+  @override
+  String get homeTourStepServer =>
+      'VPN\'i açmak için herhangi bir sunucuya dokunun. Kapatmak için tekrar dokunun.';
+
+  @override
+  String get homeTourStepProtocol =>
+      'Bir sunucuda birden fazla protokol varsa buradan elle seçim yapabilirsiniz.';
+
+  @override
+  String get homeTourStepRefreshTouch =>
+      'Listeyi aşağı çekin — aboneliği yenileyip hangi sunucuların çalıştığını hemen kontrol edelim.';
+
+  @override
+  String get homeTourStepRefreshDesktop =>
+      'F5 (veya Ctrl+R) tuşuna basın — listeyi yenileyip hangi sunucuların çalıştığını hemen kontrol edelim.';
+
+  @override
+  String get homeTourNext => 'İleri';
+
+  @override
+  String get homeTourDone => 'Anladım';
+
+  @override
+  String homeTourStepCounter(int current, int total) {
+    return '$current / $total';
+  }
 }

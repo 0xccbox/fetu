@@ -1,3 +1,4 @@
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
 import 'package:fetu/features/subscription/widgets/subscription_actions.dart';
@@ -38,12 +39,14 @@ void main() {
             ...GlobalMaterialLocalizations.delegates,
           ],
           supportedLocales: const [Locale('ru'), Locale('en')],
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => Center(
-                child: FilledButton(
-                  onPressed: () => resetProtectedStorageFlow(context),
-                  child: const Text('open'),
+          home: AppNoticeHost(
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: FilledButton(
+                    onPressed: () => resetProtectedStorageFlow(context),
+                    child: const Text('open'),
+                  ),
                 ),
               ),
             ),

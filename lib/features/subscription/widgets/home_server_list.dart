@@ -9,7 +9,6 @@ import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
 import 'home_server_list_header.dart';
 import 'server_entry.dart';
-import 'server_health_summary.dart';
 import 'server_list_skeleton.dart';
 import 'server_location.dart' show serverDisplayNamesIn;
 import 'server_selection_tile.dart' show ServerRowPosition;
@@ -82,6 +81,8 @@ class HomeServerList extends StatelessWidget {
     this.showSectionDivider = false,
     this.healthReport,
     this.onCheckServers,
+    this.firstServerAnchorKey,
+    this.firstProtocolAnchorKey,
   });
 
   /// Подписка, из которой берутся узлы, или null до импорта.
@@ -181,6 +182,12 @@ class HomeServerList extends StatelessWidget {
   /// Запуск проверки доступности серверов (не обновление подписки).
   final VoidCallback? onCheckServers;
 
+  /// Якорь первой строки сервера для живой подсказки.
+  final GlobalKey? firstServerAnchorKey;
+
+  /// Якорь первой капсулы выбора протокола (2+ канала) для живой подсказки.
+  final GlobalKey? firstProtocolAnchorKey;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -250,10 +257,6 @@ class HomeServerList extends StatelessWidget {
                 if (providerInfo != null) ...[
                   const SizedBox(height: 8),
                   providerInfo!,
-                ],
-                if (healthReport != null && !bareEmpty) ...[
-                  const SizedBox(height: 8),
-                  ServerHealthSummary(report: healthReport!, nodes: nodes),
                 ],
                 if (bannerStatus != null) ...[
                   const SizedBox(height: 6),
@@ -387,6 +390,8 @@ class HomeServerList extends StatelessWidget {
                       '${node.id}#${idCounts.update(node.id, (v) => v + 1, ifAbsent: () => 0)}',
                     ),
                 ];
+                final firstMultiProtocolIndex =
+                    nodes.indexWhere((n) => n.channels.length >= 2);
                 return SliverList.builder(
                   itemCount: nodes.length,
                   itemBuilder: (context, index) {
@@ -402,6 +407,10 @@ class HomeServerList extends StatelessWidget {
                         node: node,
                         focusNode:
                             attachFocus && index == 0 ? firstServerFocus : null,
+                        rowAnchorKey: index == 0 ? firstServerAnchorKey : null,
+                        protocolAnchorKey: index == firstMultiProtocolIndex
+                            ? firstProtocolAnchorKey
+                            : null,
                         active: identical(activeNode, node),
                         selected: identical(selectedNode, node),
                         displayName: displayNames[index],

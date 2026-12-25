@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../servers/controllers/network_roaming_controller.dart';
 import '../../servers/models/network_kind.dart';
@@ -40,6 +41,8 @@ class SettingsConnectionGroup extends StatelessWidget {
           SubscriptionDnsConfig? subDns,
           bool autoLaunch,
           bool autoUntrusted,
+          bool cellularStealth,
+          bool checkServersOnRefresh,
           SubscriptionAutoUpdateInterval subAuto,
         })>(
       (s) => (
@@ -47,14 +50,20 @@ class SettingsConnectionGroup extends StatelessWidget {
         subDns: s.activeSubscriptionDns,
         autoLaunch: s.autoConnectOnLaunch,
         autoUntrusted: s.autoConnectUntrustedWifi,
+        cellularStealth: s.cellularStealthOnly,
+        checkServersOnRefresh: s.checkServersOnRefresh,
         subAuto: s.subscriptionAutoUpdate,
       ),
     );
 
     var networkKind = NetworkKind.none;
+    var currentTrusted = false;
     try {
       networkKind = context.select<NetworkRoamingController, NetworkKind>(
         (r) => r.currentSnapshot.kind,
+      );
+      currentTrusted = context.select<NetworkRoamingController, bool>(
+        (r) => r.isCurrentNetworkTrusted,
       );
     } catch (_) {}
     final networkPillLabel = switch (networkKind) {
@@ -90,7 +99,7 @@ class SettingsConnectionGroup extends StatelessWidget {
           title: l10n.networkRoamingTitle,
           subtitle: l10n.networkRoamingSubtitle,
           valueLabel: networkPillLabel,
-          active: networkKind != NetworkKind.none,
+          active: currentTrusted || view.cellularStealth,
           onOpen: showNetworkRoamingPopover,
         ),
         SettingsRow(
@@ -114,6 +123,26 @@ class SettingsConnectionGroup extends StatelessWidget {
           valueLabel: subscriptionAutoUpdateShortLabel(l10n, view.subAuto),
           active: view.subAuto.isEnabled,
           onOpen: showSubscriptionAutoUpdatePopover,
+        ),
+        SettingsRow(
+          leading: SettingsIconBadge(
+            icon: Icons.fact_check_outlined,
+            active: view.checkServersOnRefresh,
+          ),
+          title: l10n.settingsCheckServersOnRefreshTitle,
+          subtitle: l10n.settingsCheckServersOnRefreshSubtitle,
+          toggled: view.checkServersOnRefresh,
+          trailing: ExcludeFocus(
+            child: ExcludeSemantics(
+              child: AppSwitch(
+                value: view.checkServersOnRefresh,
+                onChanged: null,
+              ),
+            ),
+          ),
+          onTap: () => settingsCtrl.setCheckServersOnRefresh(
+            !view.checkServersOnRefresh,
+          ),
         ),
       ],
     );

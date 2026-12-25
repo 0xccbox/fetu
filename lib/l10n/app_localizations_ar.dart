@@ -1745,10 +1745,20 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا توجد روابط تحديث لهذه الاشتراكات.';
 
   @override
+  String providersRefreshWithHealth(int reachable, int total) {
+    return 'تم التحديث · $reachable من $total';
+  }
+
+  @override
   String get serverHealthCheckAction => 'فحص الخوادم';
 
   @override
   String get serverHealthCheckingShort => 'جارٍ فحص الخوادم…';
+
+  @override
+  String serverHealthCheckingCount(int count) {
+    return 'جارٍ الفحص: $count';
+  }
 
   @override
   String serverHealthChecking(int done, int total) {
@@ -3846,4 +3856,80 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get sensitiveContentCopyFailed =>
       'تعذر النسخ بأمان — لم تتم إضافة أي محتوى إلى الحافظة.';
+
+  @override
+  String get statusRestricted => 'مقيّد';
+
+  @override
+  String get homeErrorMore => 'المزيد';
+
+  @override
+  String get homeErrorSheetTitle => 'ما يمكنك تجربته';
+
+  @override
+  String get homeErrorActionFixTitle => 'إصلاح تلقائي';
+
+  @override
+  String get homeErrorActionFixSubtitle =>
+      'يفحص الشبكة ويجرّب بروتوكولًا وDNS آخرين';
+
+  @override
+  String get homeErrorActionRetryTitle => 'إعادة المحاولة';
+
+  @override
+  String get homeErrorActionRetrySubtitle => 'الاتصال بنفس الخادم مرة أخرى';
+
+  @override
+  String get homeErrorActionCheckServersTitle => 'فحص جميع الخوادم';
+
+  @override
+  String get homeErrorActionCheckServersSubtitle =>
+      'يضع نقطة خضراء على الخوادم المتاحة';
+
+  @override
+  String get homeErrorActionDismissTitle => 'حسنًا، إغلاق';
+
+  @override
+  String get homeErrorActionDismissSubtitle => 'إخفاء هذه الرسالة';
+
+  @override
+  String get homeErrorActionUnlockKillSwitch => 'فتح الشبكة';
+
+  @override
+  String get subStillLoading =>
+      'لا يزال التطبيق يحمّل البيانات المحفوظة. حاول مرة أخرى بعد لحظة.';
+
+  @override
+  String get settingsCheckServersOnRefreshTitle => 'فحص الخوادم عند التحديث';
+
+  @override
+  String get settingsCheckServersOnRefreshSubtitle =>
+      'يعمل مباشرة بعد التحديث اليدوي للقائمة. لا يتم فحص الخوادم في الخلفية.';
+
+  @override
+  String get homeTourStepServer =>
+      'اضغط على أي خادم لتشغيل VPN. اضغط عليه مجددًا لإيقافه.';
+
+  @override
+  String get homeTourStepProtocol =>
+      'يمكنك اختيار بروتوكول آخر يدويًا هنا عندما يوفّر الخادم أكثر من بروتوكول.';
+
+  @override
+  String get homeTourStepRefreshTouch =>
+      'اسحب القائمة للأسفل لتحديث الاشتراك وفحص الخوادم المتاحة فورًا.';
+
+  @override
+  String get homeTourStepRefreshDesktop =>
+      'اضغط F5 (أو Ctrl+R) لتحديث القائمة وفحص الخوادم المتاحة فورًا.';
+
+  @override
+  String get homeTourNext => 'التالي';
+
+  @override
+  String get homeTourDone => 'حسنًا';
+
+  @override
+  String homeTourStepCounter(int current, int total) {
+    return '$current من $total';
+  }
 }

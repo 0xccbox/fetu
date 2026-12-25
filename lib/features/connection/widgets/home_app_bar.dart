@@ -65,8 +65,12 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
         );
 
     return AppBar(
+      automaticallyImplyLeading: false,
+      centerTitle: false,
+      titleSpacing: 16,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       scrolledUnderElevation: 0,
+      title: const AppNoticeHeaderSlot(),
       actions: [
         FocusTraversalGroup(
           policy: ReadingOrderTraversalPolicy(),

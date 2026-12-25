@@ -1757,10 +1757,20 @@ class AppLocalizationsFa extends AppLocalizations {
       'برای این اشتراک‌ها لینک به‌روزرسانی وجود ندارد.';
 
   @override
+  String providersRefreshWithHealth(int reachable, int total) {
+    return 'به‌روز شد · $reachable از $total';
+  }
+
+  @override
   String get serverHealthCheckAction => 'بررسی سرورها';
 
   @override
   String get serverHealthCheckingShort => 'در حال بررسی سرورها…';
+
+  @override
+  String serverHealthCheckingCount(int count) {
+    return 'در حال بررسی: $count';
+  }
 
   @override
   String serverHealthChecking(int done, int total) {
@@ -3872,4 +3882,81 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get sensitiveContentCopyFailed =>
       'کپی امن انجام نشد — چیزی به کلیپ‌بورد اضافه نشد.';
+
+  @override
+  String get statusRestricted => 'محدودشده';
+
+  @override
+  String get homeErrorMore => 'بیشتر';
+
+  @override
+  String get homeErrorSheetTitle => 'کارهایی که می‌توانید انجام دهید';
+
+  @override
+  String get homeErrorActionFixTitle => 'رفع خودکار مشکل';
+
+  @override
+  String get homeErrorActionFixSubtitle =>
+      'شبکه را بررسی می‌کند و پروتکل و DNS دیگری را می‌آزماید';
+
+  @override
+  String get homeErrorActionRetryTitle => 'تلاش دوباره';
+
+  @override
+  String get homeErrorActionRetrySubtitle => 'دوباره به همان سرور متصل شود';
+
+  @override
+  String get homeErrorActionCheckServersTitle => 'بررسی همه سرورها';
+
+  @override
+  String get homeErrorActionCheckServersSubtitle =>
+      'سرورهای در دسترس را با نقطه سبز مشخص می‌کند';
+
+  @override
+  String get homeErrorActionDismissTitle => 'متوجه شدم، بستن';
+
+  @override
+  String get homeErrorActionDismissSubtitle => 'پنهان کردن این پیام';
+
+  @override
+  String get homeErrorActionUnlockKillSwitch => 'باز کردن شبکه';
+
+  @override
+  String get subStillLoading =>
+      'برنامه هنوز در حال بارگذاری اطلاعات ذخیره شده است. لحظه‌ای بعد دوباره امتحان کنید.';
+
+  @override
+  String get settingsCheckServersOnRefreshTitle =>
+      'بررسی سرورها هنگام تازه‌سازی';
+
+  @override
+  String get settingsCheckServersOnRefreshSubtitle =>
+      'بلافاصله پس از تازه‌سازی دستی فهرست اجرا می‌شود. در پس‌زمینه سروری بررسی نمی‌شود.';
+
+  @override
+  String get homeTourStepServer =>
+      'برای روشن کردن VPN روی هر سروری بزنید. برای خاموش کردن دوباره روی آن بزنید.';
+
+  @override
+  String get homeTourStepProtocol =>
+      'اگر سروری چند پروتکل داشته باشد، از اینجا می‌توانید دستی انتخاب کنید.';
+
+  @override
+  String get homeTourStepRefreshTouch =>
+      'فهرست را پایین بکشید تا اشتراک تازه شود و فوراً بررسی کنیم کدام سرورها در دسترس‌اند.';
+
+  @override
+  String get homeTourStepRefreshDesktop =>
+      'کلید F5 (یا Ctrl+R) را بزنید تا فهرست تازه شود و فوراً بررسی کنیم کدام سرورها در دسترس‌اند.';
+
+  @override
+  String get homeTourNext => 'بعدی';
+
+  @override
+  String get homeTourDone => 'متوجه شدم';
+
+  @override
+  String homeTourStepCounter(int current, int total) {
+    return '$current از $total';
+  }
 }

@@ -1,3 +1,4 @@
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
@@ -123,11 +124,13 @@ void main() {
         ],
         supportedLocales: const [Locale('ru'), Locale('en')],
         locale: const Locale('ru'),
-        home: Scaffold(
-          body: ChangeNotifierProvider<DiagnosticsController>.value(
-            value: controller,
-            child: const SingleChildScrollView(
-              child: DiagnosticsReportSection(),
+        home: AppNoticeHost(
+          child: Scaffold(
+            body: ChangeNotifierProvider<DiagnosticsController>.value(
+              value: controller,
+              child: const SingleChildScrollView(
+                child: DiagnosticsReportSection(),
+              ),
             ),
           ),
         ),

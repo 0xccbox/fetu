@@ -1,5 +1,7 @@
 import 'package:fetu/core/app/data_disclosure_dialog.dart';
+import 'package:fetu/core/constants/server_constants.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
+import 'package:fetu/design_system/components/app_notice.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -35,10 +37,15 @@ String subscriptionErrorMessage(
       SubscriptionError.invalid => l10n.subErrorInvalid,
     };
 
-void _toast(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+void _toast(
+  BuildContext context,
+  String message, {
+  AppNoticeTone tone = AppNoticeTone.success,
+}) {
+  AppNoticeHost.show(
+    context,
+    AppNoticeData(message: message, tone: tone),
+  );
 }
 
 /// Сбрасывает повреждённое защищённое хранилище после подтверждения.
@@ -70,6 +77,7 @@ Future<void> resetProtectedStorageFlow(BuildContext context) async {
   _toast(
     context,
     ok ? l10n.subProtectedResetDone : l10n.subProtectedResetFailed,
+    tone: ok ? AppNoticeTone.success : AppNoticeTone.error,
   );
 }
 
@@ -79,6 +87,7 @@ void _toastError(BuildContext context, SubscriptionController controller) {
   _toast(
     context,
     subscriptionErrorMessage(AppLocalizations.of(context)!, code),
+    tone: AppNoticeTone.error,
   );
 }
 
@@ -102,11 +111,28 @@ Future<({bool submitted, String? error})> submitSubscriptionUrl(
   final l10n = AppLocalizations.of(context)!;
   bool isBusy() =>
       providers.isLoading || (!sessionOnly && controller.restoreFailed);
-  if (isBusy() ||
-      !await confirmSubscriptionDataDisclosure(context) ||
-      !context.mounted ||
-      isBusy()) {
+  if (!providers.isInitialized || !providers.primary.isInitialized) {
+    try {
+      await providers.ready.timeout(ServerConstants.readyWaitOnSubmit);
+    } catch (_) {}
+    if (!context.mounted) return (submitted: false, error: null);
+  }
+  if (isBusy()) {
+    return (
+      submitted: false,
+      error:
+          providers.isLoading ? l10n.subStillLoading : l10n.homeRestoreFailed,
+    );
+  }
+  if (!await confirmSubscriptionDataDisclosure(context) || !context.mounted) {
     return (submitted: false, error: null);
+  }
+  if (isBusy()) {
+    return (
+      submitted: false,
+      error:
+          providers.isLoading ? l10n.subStillLoading : l10n.homeRestoreFailed,
+    );
   }
   final SubscriptionError? code;
   if (sessionOnly) {
@@ -132,7 +158,14 @@ Future<void> addSubscriptionFlow(
 }) async {
   final providers = context.read<ProvidersController>();
   final controller = providers.primary;
-  if (providers.isLoading || (!sessionOnly && controller.restoreFailed)) {
+  if (providers.isLoading) {
+    final l10n = AppLocalizations.of(context)!;
+    _toast(context, l10n.subStillLoading, tone: AppNoticeTone.info);
+    return;
+  }
+  if (!sessionOnly && controller.restoreFailed) {
+    final l10n = AppLocalizations.of(context)!;
+    _toast(context, l10n.homeRestoreFailed, tone: AppNoticeTone.warning);
     return;
   }
   final url = await showAddSubscriptionSheet(context);
@@ -142,7 +175,9 @@ Future<void> addSubscriptionFlow(
     url,
     sessionOnly: sessionOnly,
   );
-  if (context.mounted && message != null) _toast(context, message);
+  if (context.mounted && message != null) {
+    _toast(context, message, tone: AppNoticeTone.error);
+  }
 }
 
 /// Подтверждает передачу данных до загрузки или обновления подписки.

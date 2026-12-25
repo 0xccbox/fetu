@@ -3189,6 +3189,12 @@ abstract class AppLocalizations {
   /// **'У подписок нет ссылки для обновления.'**
   String get providersRefreshEmptyHint;
 
+  /// No description provided for @providersRefreshWithHealth.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено · {reachable} из {total}'**
+  String providersRefreshWithHealth(int reachable, int total);
+
   /// No description provided for @serverHealthCheckAction.
   ///
   /// In ru, this message translates to:
@@ -3200,6 +3206,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Проверяем серверы…'**
   String get serverHealthCheckingShort;
+
+  /// No description provided for @serverHealthCheckingCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверяем: {count}'**
+  String serverHealthCheckingCount(int count);
 
   /// No description provided for @serverHealthChecking.
   ///
@@ -6879,6 +6891,138 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось безопасно скопировать — содержимое не попало в буфер.'**
   String get sensitiveContentCopyFailed;
+
+  /// No description provided for @statusRestricted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ограничение'**
+  String get statusRestricted;
+
+  /// No description provided for @homeErrorMore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ещё'**
+  String get homeErrorMore;
+
+  /// No description provided for @homeErrorSheetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что можно сделать'**
+  String get homeErrorSheetTitle;
+
+  /// No description provided for @homeErrorActionFixTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Починить автоматически'**
+  String get homeErrorActionFixTitle;
+
+  /// No description provided for @homeErrorActionFixSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сам проверит сеть, другой протокол и DNS'**
+  String get homeErrorActionFixSubtitle;
+
+  /// No description provided for @homeErrorActionRetryTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить попытку'**
+  String get homeErrorActionRetryTitle;
+
+  /// No description provided for @homeErrorActionRetrySubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключиться к тому же серверу ещё раз'**
+  String get homeErrorActionRetrySubtitle;
+
+  /// No description provided for @homeErrorActionCheckServersTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить все серверы'**
+  String get homeErrorActionCheckServersTitle;
+
+  /// No description provided for @homeErrorActionCheckServersSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подсветит живые серверы зелёной точкой'**
+  String get homeErrorActionCheckServersSubtitle;
+
+  /// No description provided for @homeErrorActionDismissTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Понятно, закрыть'**
+  String get homeErrorActionDismissTitle;
+
+  /// No description provided for @homeErrorActionDismissSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть это сообщение'**
+  String get homeErrorActionDismissSubtitle;
+
+  /// No description provided for @homeErrorActionUnlockKillSwitch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть сеть'**
+  String get homeErrorActionUnlockKillSwitch;
+
+  /// No description provided for @subStillLoading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложение ещё загружает данные. Попробуйте снова через секунду.'**
+  String get subStillLoading;
+
+  /// No description provided for @settingsCheckServersOnRefreshTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверять серверы при обновлении'**
+  String get settingsCheckServersOnRefreshTitle;
+
+  /// No description provided for @settingsCheckServersOnRefreshSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сразу после ручного обновления списка. В фоне серверы не опрашиваются.'**
+  String get settingsCheckServersOnRefreshSubtitle;
+
+  /// No description provided for @homeTourStepServer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите на любой сервер, чтобы включить VPN. Повторное нажатие выключит его.'**
+  String get homeTourStepServer;
+
+  /// No description provided for @homeTourStepProtocol.
+  ///
+  /// In ru, this message translates to:
+  /// **'Здесь можно вручную выбрать другой протокол, если у сервера их несколько.'**
+  String get homeTourStepProtocol;
+
+  /// No description provided for @homeTourStepRefreshTouch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Потяните список вниз — обновим подписку и сразу проверим, какие серверы работают.'**
+  String get homeTourStepRefreshTouch;
+
+  /// No description provided for @homeTourStepRefreshDesktop.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите F5 (или Ctrl+R) — обновим список и сразу проверим, какие серверы работают.'**
+  String get homeTourStepRefreshDesktop;
+
+  /// No description provided for @homeTourNext.
+  ///
+  /// In ru, this message translates to:
+  /// **'Далее'**
+  String get homeTourNext;
+
+  /// No description provided for @homeTourDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Понятно'**
+  String get homeTourDone;
+
+  /// No description provided for @homeTourStepCounter.
+  ///
+  /// In ru, this message translates to:
+  /// **'{current} из {total}'**
+  String homeTourStepCounter(int current, int total);
 }
 
 class _AppLocalizationsDelegate

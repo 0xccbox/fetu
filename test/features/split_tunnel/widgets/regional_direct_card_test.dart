@@ -38,11 +38,16 @@ void main() {
 
     final pack = RegionalPackCatalog.regionalPackFor('RU')!;
     expect(find.text('Россия — открывать напрямую'), findsOneWidget);
-    // Показаны конкретные файлы, которые скачиваются, а не общая фраза.
+    // Технические имена файлов скрыты по умолчанию в «Дополнительно», чтобы
+    // не перегружать экран маршрутизации.
+    expect(find.textContaining('geosite-category-ru.srs'), findsNothing);
+    expect(split.isPackEnabled(pack), isTrue);
+
+    await tester.tap(find.text('Дополнительно'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('geosite-category-ru.srs'), findsOneWidget);
     expect(find.textContaining('whitelist.srs'), findsOneWidget);
     expect(find.textContaining('SagerNet/sing-geosite'), findsOneWidget);
-    expect(split.isPackEnabled(pack), isTrue);
 
     await tester.tap(find.text('Россия — открывать напрямую'));
     await tester.pumpAndSettle();

@@ -7,6 +7,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../typography/app_typography.dart';
 
+part 'app_notice_header_slot.dart';
+
 /// Тон короткого внутриэкранного уведомления.
 enum AppNoticeTone {
   /// Действие выполнено.
@@ -45,6 +47,9 @@ class AppNoticeData {
   /// Своя иконка; null — иконка по тону.
   final IconData? icon;
 
+  /// Можно ли показывать уведомление компактной пилюлей внутри верхней шапки.
+  bool get canFitInHeader => detail == null;
+
   /// Тот же текст и тон: повтор не должен перезапускать появление.
   bool sameContent(AppNoticeData other) =>
       message == other.message &&
@@ -53,12 +58,25 @@ class AppNoticeData {
       icon == other.icon;
 }
 
+class _AppNoticeScope extends InheritedWidget {
+  const _AppNoticeScope({
+    required this.host,
+    required super.child,
+  });
+
+  final _AppNoticeHostState host;
+
+  @override
+  bool updateShouldNotify(_AppNoticeScope oldWidget) => oldWidget.host != host;
+}
+
 /// Хост микроуведомлений: один раз оборачивает навигатор приложения.
 ///
-/// Показывает одну лёгкую нижнюю капсулу поверх содержимого, не перехватывая
-/// нажатия и не забирая фокус. Новое уведомление заменяет предыдущее, повтор
-/// того же текста только продлевает показ. Без [AppNoticeHost] вызов
-/// [show] ничего не делает — изолированные виджет-тесты не ломаются.
+/// Короткие уведомления без пояснения показываются прямо в левой части шапки
+/// главного экрана через [AppNoticeHeaderSlot], если текст целиком помещается
+/// в одну строку. Длинные сообщения, сообщения с пояснением и уведомления на
+/// вложенных экранах отображаются той же капсулой сверху сразу под шапкой.
+/// Уведомления не перехватывают нажатия и не забирают фокус.
 class AppNoticeHost extends StatefulWidget {
   /// Создаёт хост вокруг [child].
   const AppNoticeHost({super.key, required this.child});
@@ -67,9 +85,26 @@ class AppNoticeHost extends StatefulWidget {
   final Widget child;
 
   /// Показывает короткое уведомление ближайшего [AppNoticeHost].
-  static void show(BuildContext context, AppNoticeData notice) {
-    if (!context.mounted) return;
-    context.findAncestorStateOfType<_AppNoticeHostState>()?._show(notice);
+  ///
+  /// Возвращает `true`, если хост найден и принял уведомление, иначе `false`.
+  static bool show(BuildContext context, AppNoticeData notice) {
+    if (!context.mounted) return false;
+    final host = context.findAncestorStateOfType<_AppNoticeHostState>();
+    if (host == null) return false;
+    host._show(notice);
+    return true;
+  }
+
+  /// Показывает уведомление через корневой активный [AppNoticeHost] без
+  /// привязки к локальному [BuildContext].
+  static bool showGlobal(AppNoticeData notice) {
+    for (final host in _AppNoticeHostState._instances) {
+      if (host.mounted) {
+        host._show(notice);
+        return true;
+      }
+    }
+    return false;
   }
 
   @override
@@ -77,175 +112,159 @@ class AppNoticeHost extends StatefulWidget {
 }
 
 class _AppNoticeHostState extends State<AppNoticeHost> {
-  AppNoticeData? _notice;
+  static final List<_AppNoticeHostState> _instances = [];
+
+  final ValueNotifier<({AppNoticeData? notice, bool inHeader})> _state =
+      ValueNotifier((notice: null, inHeader: false));
+  final List<_AppNoticeHeaderSlotState> _headerSlots = [];
   Timer? _hideTimer;
+  bool _placementSyncScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _instances.add(this);
+  }
+
+  _AppNoticeHeaderSlotState? get _activeHeaderSlot {
+    for (var i = _headerSlots.length - 1; i >= 0; i--) {
+      final slot = _headerSlots[i];
+      if (slot.isRouteActive) return slot;
+    }
+    return null;
+  }
+
+  void _registerSlot(_AppNoticeHeaderSlotState slot) {
+    if (!_headerSlots.contains(slot)) {
+      _headerSlots.add(slot);
+    }
+    _schedulePlacementSync();
+  }
+
+  void _unregisterSlot(_AppNoticeHeaderSlotState slot) {
+    _headerSlots.remove(slot);
+    _schedulePlacementSync();
+  }
+
+  void _schedulePlacementSync() {
+    if (_placementSyncScheduled || !mounted) return;
+    _placementSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _placementSyncScheduled = false;
+      if (!mounted) return;
+      final current = _state.value;
+      final notice = current.notice;
+      if (notice == null) return;
+      final nextInHeader = _activeHeaderSlot?.canFit(notice) ?? false;
+      if (nextInHeader != current.inHeader) {
+        _state.value = (notice: notice, inHeader: nextInHeader);
+      }
+    });
+  }
 
   void _show(AppNoticeData notice) {
-    final current = _notice;
-    if (current == null || !current.sameContent(notice)) {
-      setState(() => _notice = notice);
+    if (!mounted) return;
+    final current = _state.value;
+    final nextInHeader = _activeHeaderSlot?.canFit(notice) ?? false;
+    final same = current.notice != null &&
+        current.notice!.sameContent(notice) &&
+        current.inHeader == nextInHeader;
+    if (!same) {
+      _state.value = (notice: notice, inHeader: nextInHeader);
     }
     _hideTimer?.cancel();
     _hideTimer = Timer(AppMotion.noticeLifetime, () {
       if (!mounted) return;
-      setState(() => _notice = null);
+      _state.value = (notice: null, inHeader: false);
     });
   }
 
   @override
   void dispose() {
+    _instances.remove(this);
     _hideTimer?.cancel();
+    _headerSlots.clear();
+    _state.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final notice = _notice;
     final duration = AppMotion.resolve(context, AppMotion.standard);
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        widget.child,
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: keyboardInset,
-          child: SafeArea(
-            top: false,
-            minimum: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: IgnorePointer(
-                  child: AnimatedSwitcher(
-                    duration: duration,
-                    switchInCurve: AppMotion.enterCurve,
-                    switchOutCurve: AppMotion.exitCurve,
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, 0.18),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: child,
+    return _AppNoticeScope(
+      host: this,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          widget.child,
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                // Padding внутри SafeArea складывается со статус-баром/вырезом,
+                // а SafeArea.minimum брал бы только максимум и перекрывал AppBar.
+                padding: const EdgeInsets.fromLTRB(
+                  16,
+                  kToolbarHeight + 6,
+                  16,
+                  0,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: IgnorePointer(
+                      child: ValueListenableBuilder<
+                          ({AppNoticeData? notice, bool inHeader})>(
+                        valueListenable: _state,
+                        builder: (context, value, _) {
+                          final overlayNotice =
+                              value.inHeader ? null : value.notice;
+                          return AnimatedSwitcher(
+                            duration: duration,
+                            switchInCurve: AppMotion.enterCurve,
+                            switchOutCurve: AppMotion.exitCurve,
+                            // Убираем прежний элемент сразу, чтобы при переносе
+                            // между шапкой и оверлеем не было двойного показа.
+                            layoutBuilder: (currentChild, _) =>
+                                currentChild ?? const SizedBox.shrink(),
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0, -0.18),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                            ),
+                            child: overlayNotice == null
+                                ? const SizedBox.shrink(
+                                    key: ValueKey('notice-empty'),
+                                  )
+                                : _NoticeCard(
+                                    key: ValueKey(
+                                      '${overlayNotice.tone.name}|'
+                                      '${overlayNotice.message}|'
+                                      '${overlayNotice.detail ?? ''}|'
+                                      '${overlayNotice.icon?.fontFamily}|'
+                                      '${overlayNotice.icon?.codePoint}',
+                                    ),
+                                    notice: overlayNotice,
+                                  ),
+                          );
+                        },
                       ),
                     ),
-                    child: notice == null
-                        ? const SizedBox.shrink(key: ValueKey('notice-empty'))
-                        : _NoticeCard(
-                            key: ValueKey(
-                              '${notice.tone.name}|${notice.message}|'
-                              '${notice.detail ?? ''}|${notice.icon?.codePoint}',
-                            ),
-                            notice: notice,
-                          ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _NoticeCard extends StatelessWidget {
-  const _NoticeCard({super.key, required this.notice});
-
-  final AppNoticeData notice;
-
-  static IconData _iconFor(AppNoticeTone tone) => switch (tone) {
-        AppNoticeTone.success => Icons.check_rounded,
-        AppNoticeTone.info => Icons.info_outline_rounded,
-        AppNoticeTone.warning => Icons.warning_amber_rounded,
-        AppNoticeTone.error => Icons.error_outline_rounded,
-      };
-
-  static Color _colorFor(BuildContext context, AppNoticeTone tone) {
-    final brightness = Theme.of(context).brightness;
-    return switch (tone) {
-      AppNoticeTone.success => AppColors.brandFor(brightness),
-      AppNoticeTone.info => AppColors.infoFor(brightness),
-      AppNoticeTone.warning => AppColors.warningFor(brightness),
-      AppNoticeTone.error => AppColors.errorFor(brightness),
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final color = _colorFor(context, notice.tone);
-    final label = notice.detail == null
-        ? notice.message
-        : '${notice.message}. ${notice.detail}';
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: label,
-      child: ExcludeSemantics(
-        child: Container(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 10),
-          decoration: BoxDecoration(
-            color: palette.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: palette.border.withValues(alpha: 0.8)),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.shadowSoft,
-                blurRadius: 20,
-                offset: Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.13),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  notice.icon ?? _iconFor(notice.tone),
-                  size: 16,
-                  color: color,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      notice.message,
-                      style: AppTypography.labelMedium.copyWith(
-                        color: palette.textPrimary,
-                        fontWeight: FontWeight.w600,
-                        height: 1.25,
-                      ),
-                    ),
-                    if (notice.detail != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        notice.detail!,
-                        style: AppTypography.bodySmall.copyWith(
-                          color: palette.textSecondary,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }

@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/di/modules/connection_fix_coordinator.dart';
+import '../../../core/di/modules/strict_isolation_coordinator.dart';
 import '../../servers/controllers/server_health_controller.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../controllers/connection_controller.dart';
+import '../models/connection_error.dart';
 import '../models/connection_metrics.dart';
 import 'connection_error_actions.dart';
 import 'connection_fix_sheet.dart';
@@ -125,16 +127,28 @@ class ConnectionStatusPanel extends StatelessWidget {
     final canRetry = context.select<ConnectionController, bool>(
       (c) => c.canRetryLastConnection,
     );
+    final canFix = context.select<ConnectionController, bool>(
+      (c) => c.canStartConnectionFix,
+    );
     final fixBusy = context.select(
       (ConnectionFixCoordinator? coordinator) =>
           coordinator?.isRunning ?? false,
     );
+    // При смене выходного IP кнопку снятия Kill Switch уже показывает карточка
+    // подтверждения нового адреса ниже — не дублируем её в статусе.
+    final hasIpMismatch = context.select(
+      (StrictIsolationCoordinator? strict) => strict?.ipMismatch != null,
+    );
+    final canUnlockKillSwitch =
+        view.effectiveError == ConnectionError.killSwitchActive &&
+            !hasIpMismatch;
     final offer = ConnectionErrorOffer.of(
       error: view.effectiveError,
       canRetry: canRetry,
       canDismiss: true,
-      canFix: hasFix && connection.canStartConnectionFix,
+      canFix: hasFix && canFix,
       canCheckServers: hasHealthCheck && !needsSubscription,
+      canUnlockKillSwitch: canUnlockKillSwitch,
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
@@ -154,6 +168,9 @@ class ConnectionStatusPanel extends StatelessWidget {
             : null,
         onCheckServers: offer.checkServers
             ? () => unawaited(checkServersAndShowResult(context))
+            : null,
+        onUnlockKillSwitch: offer.unlockKillSwitch
+            ? () => unawaited(connection.disconnectFromUser())
             : null,
         fixBusy: fixBusy,
       ),
@@ -177,35 +194,47 @@ class CompactStatusBar extends StatelessWidget {
     // Активная сессия: та же карточка, что и в развёрнутом виде, но свёрнутая.
     if (view.active) return CollapsingStatusCard(view: view, t: 1);
     final failed = tone == StatusTone.error;
-    final color = tone.color(theme);
+    final isWarning = view.isWarning;
+    final warning = AppColors.warningFor(theme.brightness);
+    final color = isWarning ? warning : tone.color(theme);
     final isDark = theme.brightness == Brightness.dark;
     final brand = AppColors.brandFor(theme.brightness);
 
-    final icon = switch (tone) {
-      StatusTone.on => Icons.verified_user_rounded,
-      StatusTone.progress => Icons.sync_rounded,
-      StatusTone.error => Icons.gpp_maybe_rounded,
-      StatusTone.off => Icons.shield_outlined,
-    };
-    final fill = switch (tone) {
-      StatusTone.on => brand.withValues(alpha: isDark ? 0.14 : 0.10),
-      StatusTone.progress => brand.withValues(alpha: 0.08),
-      StatusTone.error => scheme.error.withValues(alpha: 0.08),
-      StatusTone.off => scheme.onSurface.withValues(alpha: 0.04),
-    };
-    final border = switch (tone) {
-      StatusTone.on => brand.withValues(alpha: isDark ? 0.65 : 0.72),
-      StatusTone.progress => brand.withValues(alpha: 0.45),
-      StatusTone.error => scheme.error.withValues(alpha: 0.55),
-      StatusTone.off => scheme.outlineVariant.withValues(alpha: 0.45),
-    };
+    final icon = isWarning
+        ? Icons.warning_amber_rounded
+        : switch (tone) {
+            StatusTone.on => Icons.verified_user_rounded,
+            StatusTone.progress => Icons.sync_rounded,
+            StatusTone.error => Icons.gpp_maybe_rounded,
+            StatusTone.off => Icons.shield_outlined,
+          };
+    final fill = isWarning
+        ? warning.withValues(alpha: isDark ? 0.12 : 0.08)
+        : switch (tone) {
+            StatusTone.on => brand.withValues(alpha: isDark ? 0.14 : 0.10),
+            StatusTone.progress => brand.withValues(alpha: 0.08),
+            StatusTone.error => scheme.error.withValues(alpha: 0.08),
+            StatusTone.off => scheme.onSurface.withValues(alpha: 0.04),
+          };
+    final border = isWarning
+        ? warning.withValues(alpha: 0.5)
+        : switch (tone) {
+            StatusTone.on => brand.withValues(alpha: isDark ? 0.65 : 0.72),
+            StatusTone.progress => brand.withValues(alpha: 0.45),
+            StatusTone.error => scheme.error.withValues(alpha: 0.5),
+            StatusTone.off => scheme.outlineVariant.withValues(alpha: 0.45),
+          };
 
     final title = AppAnimatedText(
       view.title(l10n),
       maxLines: 1,
       style: AppTypography.labelMedium.copyWith(
         fontWeight: FontWeight.w700,
-        color: failed ? scheme.error : scheme.onSurface,
+        color: isWarning
+            ? warning
+            : failed
+                ? scheme.error
+                : scheme.onSurface,
       ),
     );
 
@@ -241,7 +270,7 @@ class CompactStatusBar extends StatelessWidget {
                         maxLines: 2,
                         textAlign: TextAlign.center,
                         style: AppTypography.bodySmall.copyWith(
-                          color: scheme.error,
+                          color: scheme.onSurface,
                         ),
                       ),
                     ],

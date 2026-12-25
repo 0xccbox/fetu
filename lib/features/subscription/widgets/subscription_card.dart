@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../design_system/components/app_notice.dart';
 import '../../../../design_system/theme/app_colors.dart';
 import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
@@ -181,9 +182,13 @@ class SubscriptionCard extends StatelessWidget {
   ) async {
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && context.mounted) {
-      ScaffoldMessenger.maybeOf(context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l10n.subOpenLinkFailed)));
+      AppNoticeHost.show(
+        context,
+        AppNoticeData(
+          message: l10n.subOpenLinkFailed,
+          tone: AppNoticeTone.error,
+        ),
+      );
     }
   }
 

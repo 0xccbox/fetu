@@ -37,6 +37,7 @@ class ServerListController extends ChangeNotifier {
     LastServerMemory? lastServerMemory,
     ActiveSubscriptionProvider? subscriptionProvider,
     ActiveSubscriptionsProvider? allSubscriptionsProvider,
+    this.onNodeOutcome,
     @visibleForTesting ClockProvider? clock,
   })  : _pingService = pingService,
         _scorer = scorer,
@@ -50,13 +51,19 @@ class ServerListController extends ChangeNotifier {
 
   final PingService _pingService;
   final SmartNodeScorer _scorer;
+
+  /// Необязательный наблюдатель реального исхода подключения узла.
+  final NodeOutcomeCallback? onNodeOutcome;
   final ServerListService _listService;
   final NetworkProfileMemory? _networkMemory;
   final NetworkRoamingController? _roamingController;
   final LastServerMemory? _lastServer;
   final ActiveSubscriptionProvider? _subscriptionProvider;
   final ActiveSubscriptionsProvider? _allSubscriptionsProvider;
-  late final _outcomes = ConnectionOutcomeRecorder(memory: _networkMemory);
+  late final _outcomes = ConnectionOutcomeRecorder(
+    memory: _networkMemory,
+    onNodeOutcome: onNodeOutcome,
+  );
   final ClockProvider _clock;
   final Map<SubscriptionNode, ServerInfo> _cachedByNode = Map.identity();
   Subscription? _subscription;

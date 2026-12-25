@@ -158,9 +158,13 @@ class DiagnosticsCoreLogSection extends StatelessWidget {
   ) async {
     await copySensitiveText(text);
     if (!context.mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.diagnosticsCoreLogCopied)));
+    AppNoticeHost.show(
+      context,
+      AppNoticeData(
+        message: l10n.diagnosticsCoreLogCopied,
+        icon: Icons.copy_rounded,
+      ),
+    );
   }
 }
 

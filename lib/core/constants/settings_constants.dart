@@ -4,6 +4,10 @@ abstract final class SettingsConstants {
   static const String connectHintSeenStorageKey =
       'fetu.settings.connect_hint_seen';
 
+  /// Ключ флага «проверять доступность серверов после ручного обновления списка».
+  static const String checkServersOnRefreshStorageKey =
+      'fetu.settings.check_servers_on_refresh';
+
   /// Ключ хранения выбранного языка интерфейса (system/ru/en).
   static const String uiLanguageStorageKey = 'fetu.settings.ui_language';
 

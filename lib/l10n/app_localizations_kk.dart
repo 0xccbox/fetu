@@ -1768,10 +1768,20 @@ class AppLocalizationsKk extends AppLocalizations {
       'Бұл жазылымдар үшін жаңарту сілтемесі жоқ.';
 
   @override
+  String providersRefreshWithHealth(int reachable, int total) {
+    return 'Жаңартылды · $reachable/$total';
+  }
+
+  @override
   String get serverHealthCheckAction => 'Серверлерді тексеру';
 
   @override
   String get serverHealthCheckingShort => 'Серверлер тексерілуде…';
+
+  @override
+  String serverHealthCheckingCount(int count) {
+    return 'Тексеруде: $count';
+  }
 
   @override
   String serverHealthChecking(int done, int total) {
@@ -3902,4 +3912,81 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get sensitiveContentCopyFailed =>
       'Қауіпсіз көшіру мүмкін болмады — мазмұн буферге қосылмады.';
+
+  @override
+  String get statusRestricted => 'Шектеулі';
+
+  @override
+  String get homeErrorMore => 'Тағы';
+
+  @override
+  String get homeErrorSheetTitle => 'Не істеуге болады';
+
+  @override
+  String get homeErrorActionFixTitle => 'Автоматты түрде жөндеу';
+
+  @override
+  String get homeErrorActionFixSubtitle =>
+      'Желіні тексеріп, басқа протокол мен DNS қолданады';
+
+  @override
+  String get homeErrorActionRetryTitle => 'Қайталап көру';
+
+  @override
+  String get homeErrorActionRetrySubtitle => 'Сол серверге қайта қосылу';
+
+  @override
+  String get homeErrorActionCheckServersTitle => 'Барлық серверлерді тексеру';
+
+  @override
+  String get homeErrorActionCheckServersSubtitle =>
+      'Қолжетімді серверлерді жасыл нүктемен белгілейді';
+
+  @override
+  String get homeErrorActionDismissTitle => 'Түсінікті, жабу';
+
+  @override
+  String get homeErrorActionDismissSubtitle => 'Бұл хабарламаны жасыру';
+
+  @override
+  String get homeErrorActionUnlockKillSwitch => 'Желіні ашу';
+
+  @override
+  String get subStillLoading =>
+      'Қолданба сақталған деректерді әлі жүктеп жатыр. Бір секундтан кейін қайталап көріңіз.';
+
+  @override
+  String get settingsCheckServersOnRefreshTitle =>
+      'Жаңарту кезінде серверлерді тексеру';
+
+  @override
+  String get settingsCheckServersOnRefreshSubtitle =>
+      'Тізімді қолмен жаңартқаннан кейін бірден орындалады. Фонда серверлер тексерілмейді.';
+
+  @override
+  String get homeTourStepServer =>
+      'VPN қосу үшін кез келген серверді басыңыз. Өшіру үшін қайта басыңыз.';
+
+  @override
+  String get homeTourStepProtocol =>
+      'Серверде бірнеше хаттама болса, осы жерден қолмен таңдауға болады.';
+
+  @override
+  String get homeTourStepRefreshTouch =>
+      'Жазылымды жаңартып, қай серверлер жұмыс істейтінін бірден тексеру үшін тізімді төмен тартыңыз.';
+
+  @override
+  String get homeTourStepRefreshDesktop =>
+      'Тізімді жаңартып, қай серверлер жұмыс істейтінін бірден тексеру үшін F5 (немесе Ctrl+R) басыңыз.';
+
+  @override
+  String get homeTourNext => 'Келесі';
+
+  @override
+  String get homeTourDone => 'Түсінікті';
+
+  @override
+  String homeTourStepCounter(int current, int total) {
+    return '$total ішінен $current';
+  }
 }

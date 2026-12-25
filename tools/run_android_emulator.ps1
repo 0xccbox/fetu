@@ -61,10 +61,18 @@ function Get-EmulatorDevices($result) {
     }
 }
 
+# Возвращает ровно первый найденный путь команды (в PATH может быть несколько adb.exe, например от scrcpy).
+function Get-FirstExecutablePath {
+    param([string]$Name)
+
+    $command = Get-Command $Name -CommandType Application -ErrorAction Stop | Select-Object -First 1
+    return $command.Source
+}
+
 # Ищет emulator.exe не только в PATH, но и через ANDROID_HOME/ANDROID_SDK_ROOT и LOCALAPPDATA.
 function Get-EmulatorExecutable {
     $candidates = New-Object 'System.Collections.Generic.List[string]'
-    $command = Get-Command emulator.exe -CommandType Application -ErrorAction SilentlyContinue
+    $command = Get-Command emulator.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($command) { $candidates.Add($command.Source) }
     foreach ($root in @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT)) {
         if ($root) { $candidates.Add((Join-Path $root 'emulator\emulator.exe')) }
@@ -177,8 +185,15 @@ function Clear-AvdDefaultSnapshot {
     }
 }
 
-# Запускает первый AVD из списка на свободном порту и сразу проверяет,
-# что процесс не умер на старте. Возвращает serial, имя AVD и путь к логу.
+# По умолчанию предпочитает рутированный стенд RootLab_API36, иначе первый доступный AVD.
+function Select-PreferredAvdName([string[]]$Lines) {
+    $valid = @($Lines | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[a-zA-Z0-9_.-]+$' })
+    if ($valid -contains 'RootLab_API36') { return 'RootLab_API36' }
+    return ($valid | Select-Object -First 1)
+}
+
+# Запускает предпочтительный AVD (RootLab_API36 или первый из списка) на свободном порту
+# и сразу проверяет, что процесс не умер на старте. Возвращает serial, имя AVD и путь к логу.
 function Start-FetuAvd {
     param(
         [int]$TimeoutMs,
@@ -193,8 +208,7 @@ function Start-FetuAvd {
     if ($null -eq $avds -or $avds.ExitCode -ne 0) {
         throw 'Не удалось получить список AVD. Проверьте Android SDK.'
     }
-    $name = $avds.Lines | ForEach-Object { $_.Trim() } |
-        Where-Object { $_ -match '^[a-zA-Z0-9_.-]+$' } | Select-Object -First 1
+    $name = Select-PreferredAvdName $avds.Lines
     if (-not $name) { throw 'Не найден Android-эмулятор. Создайте AVD в Android Studio -> Device Manager.' }
 
     $avdDir = Resolve-FetuAvdDirectory -AvdName $name
@@ -464,8 +478,8 @@ if ($MyInvocation.InvocationName -ne '.') {
         if (-not (Test-FetuAndroidCores)) {
             throw 'Не хватает нативных ядер Android (см. список выше).'
         }
-        $adb = (Get-Command adb.exe -CommandType Application -ErrorAction Stop).Source
-        $flutter = (Get-Command flutter.bat -CommandType Application -ErrorAction Stop).Source
+        $adb = Get-FirstExecutablePath 'adb.exe'
+        $flutter = Get-FirstExecutablePath 'flutter.bat'
 
         Write-Host '[1/2] Подготовка Android-эмулятора...' -ForegroundColor Cyan
         $serial = Ensure-FetuEmulator -AdbPath $adb -NoSnapshot:$ColdBoot

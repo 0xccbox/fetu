@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/cabinet_constants.dart';
+import '../../../../design_system/components/app_notice.dart';
 import '../../../../design_system/components/app_sheet.dart';
 import '../../../../design_system/components/focus_highlight_box.dart';
 import '../../../../design_system/theme/app_palette.dart';
@@ -404,8 +405,12 @@ class _IssuedBox extends StatelessWidget {
                 onPressed: () async {
                   await copySensitiveText(url);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.subLinkCopiedSafely)),
+                    AppNoticeHost.show(
+                      context,
+                      AppNoticeData(
+                        message: l10n.subLinkCopiedSafely,
+                        icon: Icons.copy_rounded,
+                      ),
                     );
                   }
                 },

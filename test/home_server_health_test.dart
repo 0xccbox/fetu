@@ -91,14 +91,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Проверить серверы'), findsOneWidget);
     await tester.tap(find.text('Проверить серверы'));
-    await _waitForHealth(tester, 'Отвечают: 1');
+    await _waitForHealth(
+      tester,
+      'Отвечают: 1 · Не отвечают: 1 · Без проверки: 1',
+    );
 
-    expect(find.text('Отвечают: 1'), findsOneWidget);
-    expect(find.text('Не отвечают: 1'), findsOneWidget);
-    expect(find.text('Без проверки: 1'), findsOneWidget);
+    expect(
+      find.text('Отвечают: 1 · Не отвечают: 1 · Без проверки: 1'),
+      findsOneWidget,
+    );
     // Итог проверки не подменён сообщением об обновлении подписки.
     expect(find.text('Подписки обновлены'), findsNothing);
-    expect(find.textContaining('Отвечают: 1 из 3'), findsOneWidget);
+    // Отдельной плашки над «Умным выбором сервера» больше нет.
+    expect(find.text('Отвечают: 1'), findsNothing);
     final states = tester
         .widgetList<ServerHealthDot>(find.byType(ServerHealthDot))
         .map((dot) => dot.result?.state)
@@ -135,14 +140,23 @@ void main() {
     await tester.tap(serverRow('Berlin').hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('Ошибка'), findsOneWidget);
-    expect(find.text('Проверить серверы'), findsOneWidget);
     expect(find.text('Повторить'), findsOneWidget);
+    expect(find.text('Ещё'), findsOneWidget);
+    expect(find.text('Проверить серверы'), findsNothing);
 
-    await tester.tap(find.text('Проверить серверы'));
-    await _waitForHealth(tester, 'Отвечают: 1');
-    expect(find.text('Отвечают: 1'), findsOneWidget);
-    expect(find.text('Не отвечают: 1'), findsOneWidget);
-    expect(find.text('Без проверки: 1'), findsOneWidget);
+    await tester.tap(find.text('Ещё'));
+    await tester.pumpAndSettle();
+    expect(find.text('Проверить все серверы'), findsOneWidget);
+    await tester.tap(find.text('Проверить все серверы'));
+    await _waitForHealth(
+      tester,
+      'Отвечают: 1 · Не отвечают: 1 · Без проверки: 1',
+    );
+    expect(
+      find.text('Отвечают: 1 · Не отвечают: 1 · Без проверки: 1'),
+      findsOneWidget,
+    );
+    expect(find.text('Отвечают: 1'), findsNothing);
     expect(find.text('Ошибка'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

@@ -15,11 +15,10 @@ import 'rule_l10n.dart';
 
 /// Единый переключатель «Местные сайты и приложения — без VPN» для региона.
 ///
-/// Управляет и региональным прямым списком (сайты/банки), и на Android для
-/// России — исключением российских приложений из туннеля. Полные списки
-/// докачиваются сами после подключения VPN, а под переключателем видно, какие
-/// именно файлы и из каких репозиториев скачиваются.
-class RegionalDirectCard extends StatelessWidget {
+/// Сверху показывает только статус и число приложений, чтобы не перекрывать
+/// список правил; описание, предупреждение о видимости VPN и конкретные файлы
+/// `.srs` с репозиториями раскрываются в локальном блоке «Дополнительно».
+class RegionalDirectCard extends StatefulWidget {
   /// Создаёт карточку регионального прямого доступа.
   const RegionalDirectCard({
     super.key,
@@ -34,7 +33,16 @@ class RegionalDirectCard extends StatelessWidget {
   final bool strictIsolation;
 
   @override
+  State<RegionalDirectCard> createState() => _RegionalDirectCardState();
+}
+
+class _RegionalDirectCardState extends State<RegionalDirectCard> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final strictIsolation = widget.strictIsolation;
     final l10n = AppLocalizations.of(context)!;
     final region = RuleSetCatalogHelper.effectiveCatalogRegion(
       controller.regionCode,
@@ -77,18 +85,15 @@ class RegionalDirectCard extends StatelessWidget {
             rules: controller.rules,
           ).length
         : 0;
-    final hint = <String>[
-      statusHint,
-      if (enabled) desc,
-      if (enabled && bypassedApps > 0)
-        l10n.routingRegionalDirectAppsCount(bypassedApps),
-      if (enabled && bypassedApps > 0) l10n.routingRegionalDirectVpnVisible,
-    ].join('\n');
+    final shortHint = enabled && bypassedApps > 0
+        ? '$statusHint · ${l10n.routingRegionalDirectAppsCount(bypassedApps)}'
+        : statusHint;
+    final muted = context.palette.textSecondary;
 
     return RoutingSurfaceCard(
       borderColor: enabled ? brand.withValues(alpha: 0.35) : null,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -98,7 +103,7 @@ class RegionalDirectCard extends StatelessWidget {
               title: l10n.routingRegionalDirectTitle(
                 pack.regionCode.regionLabel(l10n),
               ),
-              hint: hint,
+              hint: shortHint,
               value: enabled,
               onChanged: strictIsolation
                   ? null
@@ -108,10 +113,89 @@ class RegionalDirectCard extends StatelessWidget {
                         () => controller.setPackEnabled(pack.id, value),
                       ),
             ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 12, end: 8),
-              child: PackSourcesSummary(
-                sources: pack.effectiveRuleSetSources,
+            Semantics(
+              button: true,
+              expanded: _expanded,
+              label: l10n.settingsAdvancedDisclosure,
+              excludeSemantics: true,
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: FocusHighlightBox(
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  borderRadius: BorderRadius.circular(12),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        12,
+                        4,
+                        8,
+                        4,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l10n.settingsAdvancedDisclosure,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption.copyWith(
+                                color: muted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          AnimatedRotation(
+                            turns: _expanded ? 0.5 : 0,
+                            duration:
+                                AppMotion.resolve(context, AppMotion.medium),
+                            curve: AppMotion.emphasizedCurve,
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            AppCollapse(
+              expanded: _expanded,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 2, 10, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (enabled) ...[
+                      Text(
+                        desc,
+                        style: AppTypography.caption.copyWith(
+                          color: muted,
+                          height: 1.35,
+                        ),
+                      ),
+                      if (bypassedApps > 0) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          l10n.routingRegionalDirectVpnVisible,
+                          style: AppTypography.caption.copyWith(
+                            color: muted,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                    ],
+                    PackSourcesSummary(sources: pack.effectiveRuleSetSources),
+                  ],
+                ),
               ),
             ),
           ],

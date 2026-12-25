@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/core/di/modules/desktop_tray_coordinator.dart';
 import 'package:fetu/core/platform/desktop_shell_channel.dart';
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart' as vpn;
@@ -392,9 +393,11 @@ void main() {
           ],
           supportedLocales: const [Locale('ru'), Locale('en')],
           locale: const Locale('ru'),
-          home: Scaffold(
-            body: SettingsCard(
-              child: DesktopIntegrationRows(controller: controller),
+          home: AppNoticeHost(
+            child: Scaffold(
+              body: SettingsCard(
+                child: DesktopIntegrationRows(controller: controller),
+              ),
             ),
           ),
         ),

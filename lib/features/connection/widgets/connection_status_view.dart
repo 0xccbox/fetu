@@ -151,6 +151,10 @@ class ConnectionStatusView {
   /// Можно ли отключить туннель прямо сейчас.
   bool get canDisconnect => state.isActive && !switching;
 
+  /// Ограничение оператора — не поломка Fetu: показываем янтарное предупреждение.
+  bool get isWarning =>
+      !active && effectiveError == ConnectionError.operatorRestricted;
+
   /// Тон индикатора.
   StatusTone get tone {
     // На активном туннеле идёт live-переключение через reloadConfig:
@@ -174,6 +178,7 @@ class ConnectionStatusView {
     if (preparing && !state.isTransitioning) {
       return l10n.connectionStagePreparing;
     }
+    if (isWarning) return l10n.statusRestricted;
     return switch (state) {
       vpn.ConnectionState.connecting => l10n.connectionStageSecuring,
       vpn.ConnectionState.disconnecting => l10n.statusDisconnecting,

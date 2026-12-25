@@ -332,4 +332,26 @@ try {
     $env:FETU_ANDROID_LIBBOX = $oldLibboxEnv
 }
 
+# --- Выбор предпочтительного AVD (RootLab_API36 по умолчанию) ---
+Assert-Equal (Select-PreferredAvdName @('Medium_Phone_API_37.0', 'RootLab_API36')) 'RootLab_API36'
+Assert-Equal (Select-PreferredAvdName @('Alpha_AVD', 'Beta_AVD')) 'Alpha_AVD'
+
+# --- Регрессия: несколько adb.exe в PATH (например SDK + scrcpy) не склеиваются в одну строку ---
+$dupPathRoot = Join-Path ([IO.Path]::GetTempPath()) ("fetu-path-test-" + [Guid]::NewGuid().ToString('N'))
+$dirA = Join-Path $dupPathRoot 'a'
+$dirB = Join-Path $dupPathRoot 'b'
+$oldPath = $env:PATH
+try {
+    New-Item -ItemType Directory -Force -Path $dirA, $dirB | Out-Null
+    $exeA = Join-Path $dirA 'fetu_dup_probe.exe'
+    $exeB = Join-Path $dirB 'fetu_dup_probe.exe'
+    Set-Content -LiteralPath $exeA -Value '' -Encoding ASCII
+    Set-Content -LiteralPath $exeB -Value '' -Encoding ASCII
+    $env:PATH = "$dirA;$dirB;$oldPath"
+    Assert-Equal (Get-FirstExecutablePath 'fetu_dup_probe.exe') $exeA
+} finally {
+    $env:PATH = $oldPath
+    if (Test-Path $dupPathRoot) { Remove-Item -LiteralPath $dupPathRoot -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 Write-Host 'Все проверки запуска Android-эмулятора прошли.'

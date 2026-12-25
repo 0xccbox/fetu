@@ -97,24 +97,29 @@ class _NotchBadge extends StatelessWidget {
   const _NotchBadge({
     required this.tone,
     required this.label,
+    this.isWarning = false,
   });
 
   final StatusTone tone;
   final String label;
+  final bool isWarning;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final color = tone.color(theme);
+    final color =
+        isWarning ? AppColors.warningFor(theme.brightness) : tone.color(theme);
     final active = tone == StatusTone.on;
 
-    final icon = switch (tone) {
-      StatusTone.on => Icons.verified_user_rounded,
-      StatusTone.progress => Icons.sync_rounded,
-      StatusTone.error => Icons.gpp_maybe_rounded,
-      StatusTone.off => Icons.shield_outlined,
-    };
+    final icon = isWarning
+        ? Icons.warning_amber_rounded
+        : switch (tone) {
+            StatusTone.on => Icons.verified_user_rounded,
+            StatusTone.progress => Icons.sync_rounded,
+            StatusTone.error => Icons.gpp_maybe_rounded,
+            StatusTone.off => Icons.shield_outlined,
+          };
 
     if (active) {
       final fg = AppColors.onBrandFor(theme.brightness);
@@ -140,7 +145,9 @@ class _NotchBadge extends StatelessWidget {
       icon: icon,
       label: label,
       fillColor: bgColor,
-      borderColor: scheme.onSurface.withValues(alpha: 0.14),
+      borderColor: isWarning
+          ? color.withValues(alpha: 0.35)
+          : scheme.onSurface.withValues(alpha: 0.14),
       iconColor: color,
       textColor: tone == StatusTone.off ? scheme.onSurface : color,
       bold: false,

@@ -21,6 +21,7 @@ import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:fetu/features/servers/services/ping_service.dart';
 import 'package:fetu/features/servers/services/smart_node_scorer.dart';
 import 'package:fetu/features/servers/services/smart_select_api_client.dart';
+import 'package:fetu/features/servers/services/tls_hello_probe.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
@@ -41,6 +42,7 @@ final GetIt sl = GetIt.instance;
 Future<void> setupTestDependencies({
   SubscriptionFetcher? fetcher,
   TcpPingProbe? tcpProbe,
+  TlsHelloProbe? tlsProbe,
   SmartSelectApiHandler? smartSelectHandler,
 }) async {
   // Виджет-тесты мокируют MethodChannel: на Windows-хосте не должен
@@ -188,7 +190,13 @@ Future<void> setupTestDependencies({
   sl.registerLazySingleton<SmartNodeScorer>(() => scorer);
   sl.registerLazySingleton<ServerListController>(() => serverListController);
   sl.registerLazySingleton<ServerHealthController>(
-    () => ServerHealthController(pingService: pingService),
+    () => ServerHealthController(
+      pingService: pingService,
+      tlsProbe: tlsProbe ??
+          (host, port, sni, timeout) async => tcpProbe == null
+              ? const Duration(milliseconds: 28)
+              : tcpProbe(host, port, timeout),
+    ),
   );
   sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
 

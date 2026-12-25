@@ -576,8 +576,12 @@
   "providersRefreshFailedHint": "Проверьте подключение и попробуйте ещё раз.",
   "providersRefreshEmpty": "Нечего обновлять",
   "providersRefreshEmptyHint": "У подписок нет ссылки для обновления.",
+  "providersRefreshWithHealth": "Обновлено · {reachable} из {total}",
+  "@providersRefreshWithHealth": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" } } },
   "serverHealthCheckAction": "Проверить серверы",
   "serverHealthCheckingShort": "Проверяем серверы…",
+  "serverHealthCheckingCount": "Проверяем: {count}",
+  "@serverHealthCheckingCount": { "placeholders": { "count": { "type": "int" } } },
   "serverHealthChecking": "Проверяем серверы… {done} из {total}",
   "@serverHealthChecking": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
   "serverHealthReachable": "Отвечают: {count}",
@@ -1365,5 +1369,33 @@
   "serverInsecureTlsTooltip": "Проверка TLS-сертификата отключена",
   "sensitiveContentUnavailable": "Защита экрана недоступна. Содержимое скрыто, чтобы сохранить приватность.",
   "sensitiveContentRetry": "Повторить",
-  "sensitiveContentCopyFailed": "Не удалось безопасно скопировать — содержимое не попало в буфер."
+  "sensitiveContentCopyFailed": "Не удалось безопасно скопировать — содержимое не попало в буфер.",
+  "statusRestricted": "Ограничение",
+  "homeErrorMore": "Ещё",
+  "homeErrorSheetTitle": "Что можно сделать",
+  "homeErrorActionFixTitle": "Починить автоматически",
+  "homeErrorActionFixSubtitle": "Сам проверит сеть, другой протокол и DNS",
+  "homeErrorActionRetryTitle": "Повторить попытку",
+  "homeErrorActionRetrySubtitle": "Подключиться к тому же серверу ещё раз",
+  "homeErrorActionCheckServersTitle": "Проверить все серверы",
+  "homeErrorActionCheckServersSubtitle": "Подсветит живые серверы зелёной точкой",
+  "homeErrorActionDismissTitle": "Понятно, закрыть",
+  "homeErrorActionDismissSubtitle": "Скрыть это сообщение",
+  "homeErrorActionUnlockKillSwitch": "Открыть сеть",
+  "subStillLoading": "Приложение ещё загружает данные. Попробуйте снова через секунду.",
+  "settingsCheckServersOnRefreshTitle": "Проверять серверы при обновлении",
+  "settingsCheckServersOnRefreshSubtitle": "Сразу после ручного обновления списка. В фоне серверы не опрашиваются.",
+  "homeTourStepServer": "Нажмите на любой сервер, чтобы включить VPN. Повторное нажатие выключит его.",
+  "homeTourStepProtocol": "Здесь можно вручную выбрать другой протокол, если у сервера их несколько.",
+  "homeTourStepRefreshTouch": "Потяните список вниз — обновим подписку и сразу проверим, какие серверы работают.",
+  "homeTourStepRefreshDesktop": "Нажмите F5 (или Ctrl+R) — обновим список и сразу проверим, какие серверы работают.",
+  "homeTourNext": "Далее",
+  "homeTourDone": "Понятно",
+  "homeTourStepCounter": "{current} из {total}",
+  "@homeTourStepCounter": {
+    "placeholders": {
+      "current": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  }
 }

@@ -1,15 +1,17 @@
 part of 'anchored_popover.dart';
 
-/// Маршрут мини-окна: прозрачный `PopupRoute` с затемнением 16% и анимацией
+/// Маршрут мини-окна: прозрачный `PopupRoute` с мягким затемнением и анимацией
 /// «вырастания» из угла якоря (масштаб 0.6 → 1 с лёгким перелётом).
 class _PopoverRoute<T> extends PopupRoute<T> {
   _PopoverRoute({
     required this.anchorRect,
     required this.screen,
     required this.padding,
+    required this.barrierAlpha,
     required this.barrierLabelText,
     required this.title,
     required this.subtitle,
+    this.subtitleMaxLines = 2,
     required this.builder,
     required this.estimatedHeight,
     required Duration transitionDuration,
@@ -21,9 +23,11 @@ class _PopoverRoute<T> extends PopupRoute<T> {
   final Rect anchorRect;
   final Size screen;
   final EdgeInsets padding;
+  final double barrierAlpha;
   final String barrierLabelText;
   final String title;
   final String? subtitle;
+  final int subtitleMaxLines;
   final WidgetBuilder builder;
   final double estimatedHeight;
   final Duration _transitionDuration;
@@ -48,7 +52,7 @@ class _PopoverRoute<T> extends PopupRoute<T> {
   }
 
   @override
-  Color? get barrierColor => AppColors.black.withValues(alpha: 0.16);
+  Color? get barrierColor => AppColors.black.withValues(alpha: barrierAlpha);
 
   @override
   bool get barrierDismissible => true;
@@ -112,6 +116,7 @@ class _PopoverRoute<T> extends PopupRoute<T> {
             child: _PopoverBody(
               title: title,
               subtitle: subtitle,
+              subtitleMaxLines: subtitleMaxLines,
               builder: builder,
             ),
           ),
@@ -230,11 +235,13 @@ class _PopoverBody extends StatelessWidget {
   const _PopoverBody({
     required this.title,
     required this.subtitle,
+    required this.subtitleMaxLines,
     required this.builder,
   });
 
   final String title;
   final String? subtitle;
+  final int subtitleMaxLines;
   final WidgetBuilder builder;
 
   @override
@@ -312,7 +319,7 @@ class _PopoverBody extends StatelessWidget {
                                     if (subtitle != null)
                                       Text(
                                         subtitle!,
-                                        maxLines: 2,
+                                        maxLines: subtitleMaxLines,
                                         overflow: TextOverflow.ellipsis,
                                         style: AppTypography.caption.copyWith(
                                           color: scheme.onSurfaceVariant,

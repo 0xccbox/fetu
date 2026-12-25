@@ -65,11 +65,13 @@ class _DesktopIntegrationRowsState extends State<DesktopIntegrationRows>
     final ok = await _controller.setEnabled(value);
     if (!ok && mounted) {
       final l10n = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(l10n.settingsDesktopAutostartFailed)),
-        );
+      AppNoticeHost.show(
+        context,
+        AppNoticeData(
+          message: l10n.settingsDesktopAutostartFailed,
+          tone: AppNoticeTone.error,
+        ),
+      );
     }
   }
 

@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/app/data_disclosure_dialog.dart';
+import '../../../core/constants/server_constants.dart';
 import '../../../core/di/modules/connection_fix_coordinator.dart';
+import '../../../core/di/modules/strict_isolation_coordinator.dart';
 import '../../../core/di/sl.dart';
 import '../../../core/platform/android_shell_channel.dart';
 import '../../../design_system/components/app_notice.dart';
@@ -15,6 +17,7 @@ import '../../../design_system/layout/app_breakpoints.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../servers/controllers/server_health_controller.dart';
 import '../../servers/controllers/server_list_controller.dart';
+import '../../settings/controllers/settings_controller.dart';
 import '../../settings/screens/settings_screen.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../../subscription/controllers/providers_controller.dart';
@@ -25,6 +28,7 @@ import '../controllers/connection_controller.dart';
 import '../controllers/home_selection_controller.dart';
 import '../controllers/node_protocol_preference_controller.dart';
 import '../controllers/quick_action_coordinator.dart';
+import '../models/connection_error.dart';
 import '../widgets/connection_error_actions.dart';
 import '../widgets/connection_status_panel.dart';
 import '../widgets/connection_status_view.dart';
@@ -32,7 +36,9 @@ import '../widgets/home_app_bar.dart';
 import '../widgets/home_connection_header.dart';
 import '../widgets/home_protection_banner.dart';
 import '../widgets/home_provider_section.dart';
+import '../widgets/home_tour_overlay.dart';
 import '../widgets/home_wide_row.dart';
+import '../widgets/server_health_actions.dart';
 
 /// Главный экран со сворачиваемой панелью подключения и списком серверов.
 ///
@@ -55,7 +61,11 @@ class _HomeScreenState extends State<HomeScreen> {
   final _mobileScroll = ScrollController();
   final _wideScroll = ScrollController();
   final _firstServer = FocusNode();
+  final _tourServerKey = GlobalKey();
+  final _tourProtocolKey = GlobalKey();
+  final _fallbackListTopKey = GlobalKey();
   final _sectionKeys = <String, GlobalKey>{};
+  late final AppLifecycleListener _lifecycle;
   late final HomeSelectionController _selection;
   QuickActionCoordinator? _quickActions;
   bool _hadServers = false;
@@ -68,6 +78,11 @@ class _HomeScreenState extends State<HomeScreen> {
       servers: context.read<ServerListController>(),
       protocolPreferences: context.read<NodeProtocolPreferenceController>(),
       connection: context.read<ConnectionController>(),
+    );
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) context.read<ServerHealthController?>()?.pruneExpired();
+      },
     );
     // Плитка, ярлыки и виджет будят приложение быстрым действием (Android).
     if (sl.isRegistered<AndroidShellChannel>()) {
@@ -83,6 +98,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     unawaited(_quickActions?.dispose());
     _selection.dispose();
     _mobileScroll.dispose();
@@ -120,7 +136,48 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     final summary = await providers.refreshAll();
     if (!mounted) return;
+    final checkAfterRefresh =
+        context.read<SettingsController>().checkServersOnRefresh;
+    if (!checkAfterRefresh) {
+      _showRefreshSummary(summary);
+      return;
+    }
+    final media = MediaQuery.of(context);
+    final priority = visibleProviderKeys(
+      _sectionKeys,
+      [
+        for (final c in providers.all)
+          if (!c.isExpired && c.nodes.isNotEmpty) c.storageKey,
+      ],
+      media.size.height,
+      topInset: media.padding.top + kToolbarHeight,
+    );
+    if (!summary.isEmpty && summary.failed == 0) {
+      // Объединяем обновление и проверку серверов в одну пилюлю в шапке.
+      unawaited(
+        checkServersAndShowResult(
+          context,
+          priorityOwners: priority,
+          reuseIfFreshWithin: ServerConstants.healthReuseWindow,
+          quiet: true,
+          refreshCompleted: true,
+        ),
+      );
+      return;
+    }
+    // При частичном/полном сбое не перетираем предупреждение зелёной пилюлей —
+    // точки на флагах всё равно тихо обновляются в фоне.
+    cancelPendingHealthNotice();
     _showRefreshSummary(summary);
+    unawaited(
+      checkServersAndShowResult(
+        context,
+        priorityOwners: priority,
+        reuseIfFreshWithin: ServerConstants.healthReuseWindow,
+        quiet: true,
+        showNotice: false,
+      ),
+    );
   }
 
   Future<void> _refreshAllSubscriptions() {
@@ -176,6 +233,22 @@ class _HomeScreenState extends State<HomeScreen> {
         (c) => !c.isExpired && c.nodes.isNotEmpty,
       ),
     );
+    final firstServerProviderIndex = context.select<ProvidersController, int>(
+      (providers) => providers.all.indexWhere(
+        (c) => !c.isExpired && c.nodes.isNotEmpty,
+      ),
+    );
+    final hasMultiProtocol = context.select<ProvidersController, bool>(
+      (providers) {
+        if (firstServerProviderIndex < 0 ||
+            firstServerProviderIndex >= providers.all.length) {
+          return false;
+        }
+        return providers.all[firstServerProviderIndex].nodes.any(
+          (node) => node.channels.length >= 2,
+        );
+      },
+    );
     final isLoading = context.select<ProvidersController, bool>(
       (providers) => providers.isLoading,
     );
@@ -207,14 +280,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final canFix = context.select<ConnectionController, bool>(
       (c) => c.canStartConnectionFix,
     );
+    final hasIpMismatch = context.select(
+      (StrictIsolationCoordinator? strict) => strict?.ipMismatch != null,
+    );
     // Действия карточки ошибки считаются один раз: от них зависит высота
-    // закреплённой шапки (кнопки переносятся на следующую строку).
+    // закреплённой шапки (кнопки могут перенестись на следующую строку).
     final errorOffer = ConnectionErrorOffer.of(
       error: errorCode,
       canRetry: canRetry,
       canDismiss: true,
       canFix: hasFixCoordinator && canFix,
       canCheckServers: hasHealthCheck && hasServers,
+      canUnlockKillSwitch:
+          errorCode == ConnectionError.killSwitchActive && !hasIpMismatch,
     );
     final errorMessage = errorCode == null
         ? null
@@ -231,10 +309,19 @@ class _HomeScreenState extends State<HomeScreen> {
           selection: _selection,
           firstServerFocus: _firstServer,
           sectionAnchor: _sectionKeys[controllers[i].storageKey]!,
+          firstServerAnchorKey:
+              i == firstServerProviderIndex ? _tourServerKey : null,
+          firstProtocolAnchorKey:
+              i == firstServerProviderIndex ? _tourProtocolKey : null,
         ),
       if (keyboardInset > 0)
         SliverToBoxAdapter(child: SizedBox(height: keyboardInset)),
     ];
+
+    final listTopAnchorKey = firstServerProviderIndex >= 0 &&
+            firstServerProviderIndex < controllers.length
+        ? _sectionKeys[controllers[firstServerProviderIndex].storageKey]!
+        : _fallbackListTopKey;
 
     return Shortcuts(
       shortcuts: const <ShortcutActivator, Intent>{
@@ -266,103 +353,117 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
         },
-        child: Scaffold(
-          resizeToAvoidBottomInset: false,
-          appBar: HomeAppBar(
-            onAddSubscription: isLoading ? null : onAdd,
-          ),
-          body: FocusTraversalGroup(
-            policy: ReadingOrderTraversalPolicy(),
-            child: SafeArea(
-              top: false,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final insets = MediaQuery.viewPaddingOf(context);
-                  final wide = constraints.maxWidth - insets.horizontal >
-                      AppBreakpoints.medium;
-                  final header = HomeHeaderGeometry.of(
-                    context,
-                    showsError: hasError,
-                    showsFix: errorOffer.fix,
-                    errorOffer: errorOffer,
-                    errorMessage: errorMessage,
-                    width: constraints.maxWidth,
-                  );
-                  final textScale =
-                      MediaQuery.textScalerOf(context).scale(16) / 16;
-                  final pinned = !wide &&
-                      constraints.maxHeight >=
-                          _pinnedBaseHeight +
-                              _pinnedHeightPerTextScale * textScale;
-
-                  const panel = ConnectionStatusPanel();
-                  const compact = CompactStatusBar();
-
-                  if (wide) {
-                    return HomeWideRow(
-                      left: FocusTraversalGroup(
-                        policy: ReadingOrderTraversalPolicy(),
-                        child: AppRefreshIndicator(
-                          onRefresh: _refreshAllSubscriptions,
-                          child: CustomScrollView(
-                            key: const PageStorageKey('wide-servers'),
-                            controller: _wideScroll,
-                            slivers: lists,
-                          ),
-                        ),
-                      ),
-                      middle: const VerticalDivider(width: 1),
-                      right: FocusTraversalGroup(
-                        policy: ReadingOrderTraversalPolicy(),
-                        child: const SingleChildScrollView(
-                          primary: false,
-                          child: Column(
-                            children: [
-                              panel,
-                              HomeProtectionBanner(),
-                            ],
-                          ),
-                        ),
-                      ),
+        child: HomeTourOverlay(
+          hasServers: hasServers,
+          hasMultiProtocol: hasMultiProtocol,
+          serverAnchorKey: _tourServerKey,
+          protocolAnchorKey: _tourProtocolKey,
+          listTopAnchorKey: listTopAnchorKey,
+          scrollControllers: [_mobileScroll, _wideScroll],
+          child: Scaffold(
+            resizeToAvoidBottomInset: false,
+            appBar: HomeAppBar(
+              onAddSubscription: isLoading ? null : onAdd,
+            ),
+            body: FocusTraversalGroup(
+              policy: ReadingOrderTraversalPolicy(),
+              child: SafeArea(
+                top: false,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final insets = MediaQuery.viewPaddingOf(context);
+                    final wide = constraints.maxWidth - insets.horizontal >
+                        AppBreakpoints.medium;
+                    final header = HomeHeaderGeometry.of(
+                      context,
+                      showsError: hasError,
+                      showsFix: errorOffer.fix,
+                      errorOffer: errorOffer,
+                      errorMessage: errorMessage,
+                      width: constraints.maxWidth,
                     );
-                  }
+                    final textScale =
+                        MediaQuery.textScalerOf(context).scale(16) / 16;
+                    final pinned = !wide &&
+                        constraints.maxHeight >=
+                            _pinnedBaseHeight +
+                                _pinnedHeightPerTextScale * textScale;
 
-                  return AppRefreshIndicator(
-                    onRefresh: _refreshAllSubscriptions,
-                    child: CustomScrollView(
-                      key: const PageStorageKey('mobile-home'),
-                      controller: _mobileScroll,
-                      slivers: [
-                        if (pinned)
-                          HomeConnectionHeader(
-                            geometry: header,
-                            expanded: panel,
-                            compact: compact,
-                          )
-                        else
-                          const SliverToBoxAdapter(child: panel),
-                        const SliverToBoxAdapter(child: HomeProtectionBanner()),
-                        ...lists,
-                        // Даже единственный сервер должен докручиваться до свёрнутой шапки.
-                        if (pinned)
-                          SliverLayoutBuilder(
-                            builder: (context, constraints) =>
-                                SliverToBoxAdapter(
-                              child: SizedBox(
-                                height: (constraints.viewportMainAxisExtent +
-                                        header.collapseExtent -
-                                        constraints.precedingScrollExtent)
-                                    .clamp(
-                                  0.0,
-                                  constraints.viewportMainAxisExtent,
+                    const panel = ConnectionStatusPanel();
+                    const compact = CompactStatusBar();
+
+                    if (wide) {
+                      return HomeWideRow(
+                        left: FocusTraversalGroup(
+                          policy: ReadingOrderTraversalPolicy(),
+                          child: AppRefreshIndicator(
+                            onRefresh: _refreshAllSubscriptions,
+                            child: CustomScrollView(
+                              key: const PageStorageKey('wide-servers'),
+                              controller: _wideScroll,
+                              slivers: lists,
+                            ),
+                          ),
+                        ),
+                        middle: const VerticalDivider(width: 1),
+                        right: FocusTraversalGroup(
+                          policy: ReadingOrderTraversalPolicy(),
+                          child: const SingleChildScrollView(
+                            primary: false,
+                            child: Column(
+                              children: [
+                                panel,
+                                HomeProtectionBanner(
+                                  showGenericKillSwitch: false,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    return AppRefreshIndicator(
+                      onRefresh: _refreshAllSubscriptions,
+                      child: CustomScrollView(
+                        key: const PageStorageKey('mobile-home'),
+                        controller: _mobileScroll,
+                        slivers: [
+                          if (pinned)
+                            HomeConnectionHeader(
+                              geometry: header,
+                              expanded: panel,
+                              compact: compact,
+                            )
+                          else
+                            const SliverToBoxAdapter(child: panel),
+                          const SliverToBoxAdapter(
+                            child: HomeProtectionBanner(
+                              showGenericKillSwitch: false,
+                            ),
+                          ),
+                          ...lists,
+                          // Даже единственный сервер должен докручиваться до свёрнутой шапки.
+                          if (pinned)
+                            SliverLayoutBuilder(
+                              builder: (context, constraints) =>
+                                  SliverToBoxAdapter(
+                                child: SizedBox(
+                                  height: (constraints.viewportMainAxisExtent +
+                                          header.collapseExtent -
+                                          constraints.precedingScrollExtent)
+                                      .clamp(
+                                    0.0,
+                                    constraints.viewportMainAxisExtent,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),

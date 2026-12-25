@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../design_system/components/app_notice.dart';
 import '../../l10n/app_localizations.dart';
 import '../app/app_messenger.dart';
 import 'platform_capabilities.dart';
@@ -32,13 +33,20 @@ Future<void> copySensitiveText(
 
 void _reportSensitiveCopyFailure() {
   Timer.run(() {
-    final messenger = appScaffoldMessengerKey.currentState;
     final context = appScaffoldMessengerKey.currentContext;
-    if (messenger == null || context == null || !context.mounted) return;
+    if (context == null || !context.mounted) return;
     final l10n = AppLocalizations.of(context);
     if (l10n == null) return;
+    final shown = AppNoticeHost.showGlobal(
+      AppNoticeData(
+        message: l10n.sensitiveContentCopyFailed,
+        tone: AppNoticeTone.error,
+      ),
+    );
+    if (shown) return;
+    final messenger = appScaffoldMessengerKey.currentState;
     messenger
-      ..hideCurrentSnackBar()
+      ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(content: Text(l10n.sensitiveContentCopyFailed)),
       );

@@ -18,22 +18,22 @@ void showRoutingErrorIfAny(
   final l10n = AppLocalizations.of(context)!;
   final code = controller.errorCode;
   if (code == null) return;
-  ScaffoldMessenger.maybeOf(context)
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content:
-            Text(UxTerminologyTranslator.splitTunnelErrorLabel(l10n, code)),
-      ),
-    );
+  AppNoticeHost.show(
+    context,
+    AppNoticeData(
+      message: UxTerminologyTranslator.splitTunnelErrorLabel(l10n, code),
+      tone: AppNoticeTone.error,
+    ),
+  );
 }
 
 /// Короткое подтверждение «Добавлено: …».
 void showRoutingAdded(BuildContext context, String target) {
   final l10n = AppLocalizations.of(context)!;
-  ScaffoldMessenger.maybeOf(context)
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(l10n.routingQuickAdded(target))));
+  AppNoticeHost.show(
+    context,
+    AppNoticeData(message: l10n.routingQuickAdded(target)),
+  );
 }
 
 /// Применяет изменение и показывает ошибку, если контроллер её вернул.

@@ -328,8 +328,12 @@ Future<void> openProviderLink(
     // Не выводим URL или детали исключения плагина в лог.
   }
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(AppLocalizations.of(context)!.homeLinkFailed)),
+  AppNoticeHost.show(
+    context,
+    AppNoticeData(
+      message: AppLocalizations.of(context)!.homeLinkFailed,
+      tone: AppNoticeTone.error,
+    ),
   );
 }
 

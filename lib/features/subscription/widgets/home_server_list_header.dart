@@ -156,6 +156,13 @@ class SubscriptionActionsCapsule extends StatelessWidget {
         enabled: enabled,
         tooltip: l10n.subTooltipMoreActions,
         color: scheme.surface,
+        elevation: 8,
+        shadowColor: AppColors.black.withValues(alpha: 0.32),
+        menuPadding: const EdgeInsets.symmetric(vertical: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(PopoverMetrics.radius),
+          side: BorderSide(color: scheme.onSurface.withValues(alpha: 0.10)),
+        ),
         position: PopupMenuPosition.under,
         onSelected: (action) => switch (action) {
           _SubscriptionAction.refresh => onRefresh?.call(),

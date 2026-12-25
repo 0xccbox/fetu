@@ -107,6 +107,16 @@ class SettingsService {
   Future<void> saveConnectHintSeen() =>
       _saveBool(SettingsConstants.connectHintSeenStorageKey, true);
 
+  /// Проверять ли серверы сразу после ручного обновления списка (по умолчанию `true`).
+  Future<bool> loadCheckServersOnRefresh() => _loadBool(
+        SettingsConstants.checkServersOnRefreshStorageKey,
+        defaultValue: true,
+      );
+
+  /// Сохраняет настройку проверки серверов при ручном обновлении списка.
+  Future<void> saveCheckServersOnRefresh(bool enabled) =>
+      _saveBool(SettingsConstants.checkServersOnRefreshStorageKey, enabled);
+
   /// Загружает состояние Kill Switch (по умолчанию `false`).
   Future<bool> loadKillSwitch() =>
       _loadBool(SettingsConstants.killSwitchStorageKey, defaultValue: false);

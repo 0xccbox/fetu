@@ -1765,10 +1765,20 @@ class AppLocalizationsRu extends AppLocalizations {
       'У подписок нет ссылки для обновления.';
 
   @override
+  String providersRefreshWithHealth(int reachable, int total) {
+    return 'Обновлено · $reachable из $total';
+  }
+
+  @override
   String get serverHealthCheckAction => 'Проверить серверы';
 
   @override
   String get serverHealthCheckingShort => 'Проверяем серверы…';
+
+  @override
+  String serverHealthCheckingCount(int count) {
+    return 'Проверяем: $count';
+  }
 
   @override
   String serverHealthChecking(int done, int total) {
@@ -3898,4 +3908,82 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get sensitiveContentCopyFailed =>
       'Не удалось безопасно скопировать — содержимое не попало в буфер.';
+
+  @override
+  String get statusRestricted => 'Ограничение';
+
+  @override
+  String get homeErrorMore => 'Ещё';
+
+  @override
+  String get homeErrorSheetTitle => 'Что можно сделать';
+
+  @override
+  String get homeErrorActionFixTitle => 'Починить автоматически';
+
+  @override
+  String get homeErrorActionFixSubtitle =>
+      'Сам проверит сеть, другой протокол и DNS';
+
+  @override
+  String get homeErrorActionRetryTitle => 'Повторить попытку';
+
+  @override
+  String get homeErrorActionRetrySubtitle =>
+      'Подключиться к тому же серверу ещё раз';
+
+  @override
+  String get homeErrorActionCheckServersTitle => 'Проверить все серверы';
+
+  @override
+  String get homeErrorActionCheckServersSubtitle =>
+      'Подсветит живые серверы зелёной точкой';
+
+  @override
+  String get homeErrorActionDismissTitle => 'Понятно, закрыть';
+
+  @override
+  String get homeErrorActionDismissSubtitle => 'Скрыть это сообщение';
+
+  @override
+  String get homeErrorActionUnlockKillSwitch => 'Открыть сеть';
+
+  @override
+  String get subStillLoading =>
+      'Приложение ещё загружает данные. Попробуйте снова через секунду.';
+
+  @override
+  String get settingsCheckServersOnRefreshTitle =>
+      'Проверять серверы при обновлении';
+
+  @override
+  String get settingsCheckServersOnRefreshSubtitle =>
+      'Сразу после ручного обновления списка. В фоне серверы не опрашиваются.';
+
+  @override
+  String get homeTourStepServer =>
+      'Нажмите на любой сервер, чтобы включить VPN. Повторное нажатие выключит его.';
+
+  @override
+  String get homeTourStepProtocol =>
+      'Здесь можно вручную выбрать другой протокол, если у сервера их несколько.';
+
+  @override
+  String get homeTourStepRefreshTouch =>
+      'Потяните список вниз — обновим подписку и сразу проверим, какие серверы работают.';
+
+  @override
+  String get homeTourStepRefreshDesktop =>
+      'Нажмите F5 (или Ctrl+R) — обновим список и сразу проверим, какие серверы работают.';
+
+  @override
+  String get homeTourNext => 'Далее';
+
+  @override
+  String get homeTourDone => 'Понятно';
+
+  @override
+  String homeTourStepCounter(int current, int total) {
+    return '$current из $total';
+  }
 }

@@ -37,9 +37,6 @@ Future<ProtocolChoice?> showNodeProtocolPopover(
           icon: Icons.auto_awesome_rounded,
           title: l10n.protocolAuto,
           hint: l10n.protocolAutoHint,
-          tag: actual == null && selected == null
-              ? l10n.protocolMenuCurrent
-              : null,
           checked: selected == null,
           autofocus: selected == null || !hasSelectedChannel,
           cascadeIndex: 0,

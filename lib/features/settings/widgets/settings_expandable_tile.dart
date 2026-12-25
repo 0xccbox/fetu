@@ -103,7 +103,7 @@ class _SettingsExpandableTileState extends State<SettingsExpandableTile>
                                 style: AppTypography.caption.copyWith(
                                   color: textSecondary,
                                 ),
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],

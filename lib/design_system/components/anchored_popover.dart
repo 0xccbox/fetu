@@ -60,6 +60,7 @@ Future<T?> showAnchoredPopover<T>(
   required WidgetBuilder builder,
   required double estimatedHeight,
   String? subtitle,
+  int subtitleMaxLines = 2,
 }) {
   final navigator = Navigator.of(anchor);
   final overlayBox =
@@ -79,6 +80,7 @@ Future<T?> showAnchoredPopover<T>(
   final effectivePadding = viewPadding.copyWith(
     bottom: math.max(viewPadding.bottom, viewInsets.bottom),
   );
+  final isDark = Theme.of(anchor).brightness == Brightness.dark;
   return navigator.push<T>(
     _PopoverRoute<T>(
       anchorRect: origin & box.size,
@@ -86,10 +88,12 @@ Future<T?> showAnchoredPopover<T>(
       // viewPaddingOf не обнуляется внутри SafeArea, а viewInsets не даёт
       // клавиатуре перекрыть окно.
       padding: effectivePadding,
+      barrierAlpha: isDark ? 0.48 : 0.26,
       barrierLabelText:
           MaterialLocalizations.of(anchor).modalBarrierDismissLabel,
       title: title,
       subtitle: subtitle,
+      subtitleMaxLines: subtitleMaxLines,
       builder: builder,
       estimatedHeight: scaledEstimate,
       transitionDuration: AppMotion.resolve(anchor, AppMotion.medium),

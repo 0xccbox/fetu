@@ -21,9 +21,9 @@ part 'status_dashboard_parts.dart';
 /// Обрамление карточки подсвечивается при активном VPN и мягко «дышит» пару
 /// циклов после успешного подключения (конечная анимация — не тратит батарею).
 /// Сверху по центру верхней границы расположен компактный ярлычок статуса
-/// («Защищено» / «Защищаем соединение» / «Отключено»). Внутри — отдача слева,
-/// время по центру, загрузка справа. Ошибка показывается плавно и сразу
-/// предлагает одно понятное действие: «Повторить» или «Понятно».
+/// («Защищено» / «Подключаемся…» / «Отключено»). Внутри — отдача слева,
+/// время по центру, загрузка справа. Ошибка показывается спокойно и предлагает
+/// одно главное действие по ситуации и кнопку «Ещё», если есть варианты.
 class StatusDashboardCard extends StatefulWidget {
   /// Создаёт дашборд по снимку состояния.
   const StatusDashboardCard({
@@ -34,6 +34,7 @@ class StatusDashboardCard extends StatefulWidget {
     this.onDismissError,
     this.onFix,
     this.onCheckServers,
+    this.onUnlockKillSwitch,
     this.fixBusy = false,
   });
 
@@ -52,8 +53,11 @@ class StatusDashboardCard extends StatefulWidget {
   /// Запуск пошаговой починки «Починить» (для сетевых ошибок).
   final VoidCallback? onFix;
 
-  /// Запуск проверки доступности серверов (для сетевых ошибок).
+  /// Запуск проверки доступности серверов (доступна из меню «Ещё»).
   final VoidCallback? onCheckServers;
+
+  /// Отключение и снятие удержания Kill Switch.
+  final VoidCallback? onUnlockKillSwitch;
 
   /// Идёт ли починка: кнопка «Починить» показывает занятость.
   final bool fixBusy;
@@ -97,7 +101,11 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
       _playGlow();
     } else {
       if (tone == StatusTone.error && oldTone == StatusTone.progress) {
-        HapticFeedback.heavyImpact();
+        if (widget.view.isWarning) {
+          HapticFeedback.selectionClick();
+        } else {
+          HapticFeedback.heavyImpact();
+        }
       }
       _stopGlow();
     }
@@ -143,20 +151,26 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
     final active = view.active;
     final isDark = theme.brightness == Brightness.dark;
     final brand = AppColors.brandFor(theme.brightness);
+    final isWarning = view.isWarning;
+    final warning = AppColors.warningFor(theme.brightness);
 
-    final borderColor = switch (tone) {
-      StatusTone.on => brand.withValues(alpha: isDark ? 0.55 : 0.60),
-      StatusTone.progress => brand.withValues(alpha: 0.45),
-      StatusTone.error => scheme.error.withValues(alpha: 0.55),
-      StatusTone.off => scheme.onSurface.withValues(alpha: 0.12),
-    };
+    final borderColor = isWarning
+        ? warning.withValues(alpha: 0.5)
+        : switch (tone) {
+            StatusTone.on => brand.withValues(alpha: isDark ? 0.55 : 0.60),
+            StatusTone.progress => brand.withValues(alpha: 0.45),
+            StatusTone.error => scheme.error.withValues(alpha: 0.5),
+            StatusTone.off => scheme.onSurface.withValues(alpha: 0.12),
+          };
 
-    final fillColor = switch (tone) {
-      StatusTone.on => brand.withValues(alpha: isDark ? 0.12 : 0.08),
-      StatusTone.progress => brand.withValues(alpha: 0.06),
-      StatusTone.error => scheme.error.withValues(alpha: 0.06),
-      StatusTone.off => scheme.onSurface.withValues(alpha: 0.03),
-    };
+    final fillColor = isWarning
+        ? warning.withValues(alpha: isDark ? 0.08 : 0.06)
+        : switch (tone) {
+            StatusTone.on => brand.withValues(alpha: isDark ? 0.12 : 0.08),
+            StatusTone.progress => brand.withValues(alpha: 0.06),
+            StatusTone.error => scheme.error.withValues(alpha: 0.06),
+            StatusTone.off => scheme.onSurface.withValues(alpha: 0.03),
+          };
 
     final timeValue = active
         ? ConnectionMetrics.formatDurationCompact(view.duration)
@@ -189,6 +203,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
       canDismiss: widget.onDismissError != null,
       canFix: widget.onFix != null,
       canCheckServers: widget.onCheckServers != null,
+      canUnlockKillSwitch: widget.onUnlockKillSwitch != null,
     );
 
     final card = AnimatedContainer(
@@ -235,8 +250,8 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
               )
             : KeyedSubtree(
                 key: ValueKey<String>(
-                  'idle-${tone.name}-${offer.actionCount}-'
-                  '${offer.fix}-${offer.checkServers}',
+                  'idle-${tone.name}-$isWarning-${offer.primaryAction.name}-'
+                  '${offer.showsMore}',
                 ),
                 child: _buildIdleBody(
                   context,
@@ -305,6 +320,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
                   child: _NotchBadge(
                     tone: tone,
                     label: statusText,
+                    isWarning: isWarning,
                   ),
                 ),
               ),
@@ -389,6 +405,8 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
         onFix: offer.fix ? widget.onFix : null,
         fixBusy: widget.fixBusy,
         onCheckServers: offer.checkServers ? widget.onCheckServers : null,
+        onUnlockKillSwitch:
+            offer.unlockKillSwitch ? widget.onUnlockKillSwitch : null,
       );
     }
     final icon = promptAdd

@@ -57,6 +57,7 @@ class SettingsController extends ChangeNotifier {
       SubscriptionAutoUpdateInterval.auto;
   String? _errorMessage;
   bool _connectHintSeen = false;
+  bool _checkServersOnRefresh = true;
   bool _killSwitchEnabled = false;
   bool _killSwitchChangeInProgress = false;
   bool _killSwitchChangeFailed = false;
@@ -93,6 +94,7 @@ class SettingsController extends ChangeNotifier {
     _language = await _service.loadLanguage();
     _subscriptionAutoUpdate = await _service.loadSubscriptionAutoUpdate();
     _connectHintSeen = await _service.loadConnectHintSeen();
+    _checkServersOnRefresh = await _service.loadCheckServersOnRefresh();
     _killSwitchEnabled = await _service.loadKillSwitch();
     _autoConnectOnLaunch = await _service.loadAutoConnectOnLaunch();
     _autoConnectUntrustedWifi = await _service.loadAutoConnectUntrustedWifi();
@@ -113,6 +115,9 @@ class SettingsController extends ChangeNotifier {
 
   /// Показана ли подсказка «нажмите на сервер, чтобы подключиться».
   bool get connectHintSeen => _connectHintSeen;
+
+  /// Запускать ли проверку доступности серверов после ручного обновления списка.
+  bool get checkServersOnRefresh => _checkServersOnRefresh;
 
   /// Поддерживается ли системный Kill Switch на текущей платформе/режиме.
   bool get isKillSwitchSupported => _killSwitchSupported();
@@ -206,6 +211,22 @@ class SettingsController extends ChangeNotifier {
       await _service.saveConnectHintSeen();
     } catch (_) {}
   }
+
+  /// Включает или выключает проверку серверов после ручного обновления списка.
+  Future<void> setCheckServersOnRefresh(bool enabled) =>
+      _runSetting<void>('check_servers_on_refresh', () async {
+        _errorMessage = null;
+        final previous = _checkServersOnRefresh;
+        _checkServersOnRefresh = enabled;
+        notifyListeners();
+        try {
+          await _service.saveCheckServersOnRefresh(enabled);
+        } catch (e) {
+          _checkServersOnRefresh = previous;
+          _errorMessage = 'Не удалось сохранить проверку при обновлении: $e';
+          notifyListeners();
+        }
+      });
 
   /// Включает или выключает Kill Switch и применяет состояние к активному туннелю.
   Future<void> setKillSwitch(bool enabled) => _runSerializedSecurity(() async {
@@ -378,6 +399,7 @@ class SettingsController extends ChangeNotifier {
         _subscriptionAutoUpdate = SubscriptionAutoUpdateInterval.auto;
         _errorMessage = null;
         _connectHintSeen = false;
+        _checkServersOnRefresh = true;
         _killSwitchEnabled = false;
         _killSwitchChangeInProgress = false;
         _killSwitchChangeFailed = false;

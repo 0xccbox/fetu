@@ -91,9 +91,9 @@ class _RoutingScreenState extends State<RoutingScreen> {
     } catch (_) {
       // Контроллер настроек недоступен в изолированном тесте.
     }
-    // Технические имена пакетов — вторичная подпись рядом с названием
-    // приложения, доступна всегда.
-    const showPackageIds = true;
+    // Технические имена пакетов скрыты по умолчанию для простоты экрана;
+    // если у приложения нет названия, строка покажет ID пакета сама.
+    const showPackageIds = false;
     final tabs = _tabs;
     final tab = tabs.contains(_tab) ? _tab! : tabs.first;
 
@@ -122,6 +122,7 @@ class _RoutingScreenState extends State<RoutingScreen> {
           child: FocusTraversalGroup(
             policy: ReadingOrderTraversalPolicy(),
             child: CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 AdaptiveSliverBody(
                   slivers: [

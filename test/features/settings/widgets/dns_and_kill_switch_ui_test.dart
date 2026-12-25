@@ -263,6 +263,8 @@ void main() {
       // реально включённых настроек/защиты.
       expect(dnsPill.active, isFalse);
 
+      await tester.ensureVisible(find.text('Защита от утечек'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Защита от утечек'));
       await tester.pumpAndSettle();
       expect(settings.killSwitchEnabled, isTrue);
@@ -324,6 +326,19 @@ void main() {
       expect(find.text('Отключиться и открыть сеть'), findsOneWidget);
       expect(find.text('Wi-Fi «Airport_Free» требует входа'), findsOneWidget);
       expect(find.text('Пауза VPN и войти'), findsOneWidget);
+
+      await tester.pumpWidget(
+        wrapWithRu(
+          connection: connection,
+          captive: captive,
+          child: const HomeProtectionBanner(showGenericKillSwitch: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Интернет остановлен для защиты'), findsNothing);
+      expect(find.text('Отключиться и открыть сеть'), findsNothing);
+      expect(find.text('Wi-Fi «Airport_Free» требует входа'), findsOneWidget);
     });
   });
 }

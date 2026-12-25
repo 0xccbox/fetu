@@ -3,6 +3,19 @@ abstract final class ServerConstants {
   /// Время жизни кэша пинга узлов (правило 22: 5 минут).
   static const Duration pingCacheTtl = Duration(minutes: 5);
 
+  /// Сколько ждать первичную загрузку хранилища перед отказом при ручном добавлении подписки.
+  static const Duration readyWaitOnSubmit = Duration(seconds: 4);
+
+  /// Таймаут TLS ClientHello-зонда при проверке доступности серверов.
+  static const Duration tlsProbeTimeout = Duration(seconds: 3);
+
+  /// Срок годности результата проверки доступности сервера (после него точка скрывается).
+  static const Duration healthResultTtl = Duration(minutes: 10);
+
+  /// Задержка перед показом промежуточного «Проверяем: N» при обновлении
+  /// больших списков серверов (для коротких списков виден сразу итог).
+  static const Duration slowHealthNoticeDelay = Duration(seconds: 4);
+
   /// Таймаут TCP-зонда до входного порта узла.
   static const Duration tcpPingTimeout = Duration(seconds: 3);
 
@@ -40,6 +53,14 @@ abstract final class ServerConstants {
 
   /// Максимум параллельных замеров узлов (до 4 потоков по спецификации).
   static const int maxConcurrentProbes = 4;
+
+  /// Общий лимит одновременных проверок доступности на всё приложение,
+  /// чтобы десятки серверов у нескольких провайдеров не душили слабую сеть.
+  static const int maxGlobalConcurrentProbes = 6;
+
+  /// Окно переиспользования свежих результатов при массовом обновлении вниз.
+  /// Ручная проверка через меню «⋯» всегда перепроверяет провайдера с нуля.
+  static const Duration healthReuseWindow = Duration(minutes: 2);
 
   /// Порог потери пакетов (%), после которого связка считается заблокированной.
   static const double maxPacketLossPercent = 15.0;

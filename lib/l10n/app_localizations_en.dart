@@ -1767,10 +1767,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'No update links for these subscriptions.';
 
   @override
+  String providersRefreshWithHealth(int reachable, int total) {
+    return 'Updated · $reachable of $total';
+  }
+
+  @override
   String get serverHealthCheckAction => 'Check servers';
 
   @override
   String get serverHealthCheckingShort => 'Checking servers…';
+
+  @override
+  String serverHealthCheckingCount(int count) {
+    return 'Checking: $count';
+  }
 
   @override
   String serverHealthChecking(int done, int total) {
@@ -3881,4 +3891,80 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sensitiveContentCopyFailed =>
       'Could not copy securely — nothing was added to the clipboard.';
+
+  @override
+  String get statusRestricted => 'Restricted';
+
+  @override
+  String get homeErrorMore => 'More';
+
+  @override
+  String get homeErrorSheetTitle => 'What you can try';
+
+  @override
+  String get homeErrorActionFixTitle => 'Fix automatically';
+
+  @override
+  String get homeErrorActionFixSubtitle =>
+      'Checks the network, tries another protocol and DNS';
+
+  @override
+  String get homeErrorActionRetryTitle => 'Try again';
+
+  @override
+  String get homeErrorActionRetrySubtitle => 'Connect to the same server again';
+
+  @override
+  String get homeErrorActionCheckServersTitle => 'Check all servers';
+
+  @override
+  String get homeErrorActionCheckServersSubtitle =>
+      'Marks reachable servers with a green dot';
+
+  @override
+  String get homeErrorActionDismissTitle => 'Got it, dismiss';
+
+  @override
+  String get homeErrorActionDismissSubtitle => 'Hide this message';
+
+  @override
+  String get homeErrorActionUnlockKillSwitch => 'Unlock network';
+
+  @override
+  String get subStillLoading =>
+      'The app is still loading saved data. Please try again in a moment.';
+
+  @override
+  String get settingsCheckServersOnRefreshTitle => 'Check servers on refresh';
+
+  @override
+  String get settingsCheckServersOnRefreshSubtitle =>
+      'Runs right after a manual list refresh. Servers are not probed in the background.';
+
+  @override
+  String get homeTourStepServer =>
+      'Tap any server to turn the VPN on. Tap it again to turn it off.';
+
+  @override
+  String get homeTourStepProtocol =>
+      'You can pick another protocol manually here when a server offers several.';
+
+  @override
+  String get homeTourStepRefreshTouch =>
+      'Pull the list down to refresh your subscription and immediately check which servers are reachable.';
+
+  @override
+  String get homeTourStepRefreshDesktop =>
+      'Press F5 (or Ctrl+R) to refresh the list and immediately check which servers are reachable.';
+
+  @override
+  String get homeTourNext => 'Next';
+
+  @override
+  String get homeTourDone => 'Got it';
+
+  @override
+  String homeTourStepCounter(int current, int total) {
+    return '$current of $total';
+  }
 }

@@ -272,10 +272,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Повторить'), findsNothing);
     expect(find.text('Понятно'), findsNothing);
+    expect(find.text('Ещё'), findsNothing);
+    expect(find.text('Открыть сеть'), findsNothing);
+  });
+
+  testWidgets('Kill Switch с обработчиком показывает «Открыть сеть»',
+      (tester) async {
+    var unlocked = 0;
+    await tester.pumpWidget(
+      _host(
+        StatusDashboardCard(
+          view: _view(
+            state: vpn.ConnectionState.error,
+            error: ConnectionError.killSwitchActive,
+          ),
+          onRetry: () {},
+          onDismissError: () {},
+          onUnlockKillSwitch: () => unlocked++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Открыть сеть'), findsOneWidget);
+    expect(find.text('Повторить'), findsNothing);
+    expect(find.text('Понятно'), findsNothing);
+    expect(find.text('Ещё'), findsNothing);
+    await tester.tap(find.text('Открыть сеть'));
+    expect(unlocked, 1);
   });
 
   testWidgets(
-      'ошибка показывает «Починить» рядом с «Повторить» на узком экране',
+      'ошибка с починкой и повтором показывает «Починить» и «Ещё» с шторкой',
       (tester) async {
     var retried = 0;
     var fixed = 0;
@@ -294,12 +321,98 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Повторить'), findsOneWidget);
     expect(find.text('Починить'), findsOneWidget);
+    expect(find.text('Ещё'), findsOneWidget);
+    expect(find.text('Повторить'), findsNothing);
     await tester.tap(find.text('Починить'));
     expect(fixed, 1);
     expect(retried, 0);
+
+    await tester.tap(find.text('Ещё'));
+    await tester.pumpAndSettle();
+    expect(find.text('Что можно сделать'), findsOneWidget);
+    expect(find.text('Починить автоматически'), findsOneWidget);
+    expect(find.text('Повторить попытку'), findsOneWidget);
+    await tester.tap(find.text('Повторить попытку'));
+    await tester.pumpAndSettle();
+    expect(retried, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('switchFailed показывает «Понятно» и проверку серверов в «Ещё»',
+      (tester) async {
+    var checked = 0;
+    var dismissed = 0;
+    await tester.pumpWidget(
+      _host(
+        StatusDashboardCard(
+          view: _view(
+            state: vpn.ConnectionState.error,
+            error: ConnectionError.switchFailed,
+          ),
+          onDismissError: () => dismissed++,
+          onCheckServers: () => checked++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Понятно'), findsOneWidget);
+    expect(find.text('Ещё'), findsOneWidget);
+    await tester.tap(find.text('Ещё'));
+    await tester.pumpAndSettle();
+    expect(find.text('Понятно, закрыть'), findsOneWidget);
+    expect(find.text('Проверить все серверы'), findsOneWidget);
+    await tester.tap(find.text('Проверить все серверы'));
+    await tester.pumpAndSettle();
+    expect(checked, 1);
+    expect(dismissed, 0);
+  });
+
+  testWidgets('при fixBusy кнопки «Починить» и «Ещё» недоступны',
+      (tester) async {
+    var fixed = 0;
+    await tester.pumpWidget(
+      _host(
+        StatusDashboardCard(
+          view: _view(
+            state: vpn.ConnectionState.error,
+            error: ConnectionError.connectFailed,
+          ),
+          onRetry: () {},
+          onFix: () => fixed++,
+          onCheckServers: () {},
+          fixBusy: true,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final fixSem = tester.widget<Semantics>(
+      find
+          .ancestor(
+            of: find.text('Починить'),
+            matching: find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.button == true,
+            ),
+          )
+          .first,
+    );
+    final moreSem = tester.widget<Semantics>(
+      find
+          .ancestor(
+            of: find.text('Ещё'),
+            matching: find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.button == true,
+            ),
+          )
+          .first,
+    );
+    expect(fixSem.properties.enabled, isFalse);
+    expect(fixSem.properties.onTap, isNull);
+    expect(moreSem.properties.enabled, isFalse);
+    expect(moreSem.properties.onTap, isNull);
+    expect(fixed, 0);
   });
 
   testWidgets('без обработчика починки кнопки «Починить» нет', (tester) async {
@@ -366,8 +479,9 @@ void main() {
   });
 
   testWidgets(
-      'ошибка с тремя действиями переносится и не переполняется на узком экране',
+      'ограничение оператора показывает янтарный статус и шторку всех действий',
       (tester) async {
+    var checked = 0;
     await tester.pumpWidget(
       _host(
         StatusDashboardCard(
@@ -378,7 +492,7 @@ void main() {
           onRetry: () {},
           onDismissError: () {},
           onFix: () {},
-          onCheckServers: () {},
+          onCheckServers: () => checked++,
         ),
         width: 320,
         textScale: 2,
@@ -386,10 +500,37 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Повторить'), findsOneWidget);
+    expect(find.text('Ограничение'), findsOneWidget);
     expect(find.text('Починить'), findsOneWidget);
-    expect(find.text('Проверить серверы'), findsOneWidget);
+    expect(find.text('Ещё'), findsOneWidget);
+    expect(find.text('Повторить'), findsNothing);
+    expect(find.text('Проверить серверы'), findsNothing);
     expect(find.text('Понятно'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Ещё'));
+    await tester.pumpAndSettle();
+    expect(find.text('Починить автоматически'), findsOneWidget);
+    expect(find.text('Повторить попытку'), findsOneWidget);
+    expect(find.text('Проверить все серверы'), findsOneWidget);
+    expect(
+      find.text('Подсветит живые серверы зелёной точкой'),
+      findsOneWidget,
+    );
+    final checkSem = tester.widget<Semantics>(
+      find
+          .ancestor(
+            of: find.text('Проверить все серверы'),
+            matching: find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.button == true,
+            ),
+          )
+          .first,
+    );
+    expect(checkSem.properties.enabled, isTrue);
+    await tester.tap(find.text('Проверить все серверы'));
+    await tester.pumpAndSettle();
+    expect(checked, 1);
     expect(tester.takeException(), isNull);
   });
 
@@ -400,10 +541,19 @@ void main() {
       for (final error in [
         ConnectionError.connectFailed,
         ConnectionError.operatorRestricted,
+        ConnectionError.killSwitchActive,
       ]) {
         final view = _view(
           state: vpn.ConnectionState.error,
           error: error,
+        );
+        final offer = ConnectionErrorOffer.of(
+          error: error,
+          canRetry: true,
+          canDismiss: true,
+          canFix: true,
+          canCheckServers: true,
+          canUnlockKillSwitch: true,
         );
         await tester.pumpWidget(
           _GeometryHost(
@@ -411,13 +561,7 @@ void main() {
             textScale: scale,
             view: view,
             error: error,
-            offer: ConnectionErrorOffer.of(
-              error: error,
-              canRetry: true,
-              canDismiss: true,
-              canFix: true,
-              canCheckServers: true,
-            ),
+            offer: offer,
           ),
         );
         await tester.pumpAndSettle();
@@ -426,8 +570,13 @@ void main() {
           isNull,
           reason: 'w=$width s=$scale error=$error',
         );
-        expect(find.text('Повторить'), findsOneWidget);
-        expect(find.text('Проверить серверы'), findsOneWidget);
+        if (error == ConnectionError.killSwitchActive) {
+          expect(find.text('Открыть сеть'), findsOneWidget);
+          expect(find.text('Ещё'), findsNothing);
+        } else {
+          expect(find.text('Починить'), findsOneWidget);
+          expect(find.text('Ещё'), findsOneWidget);
+        }
       }
     }
   });
@@ -467,6 +616,8 @@ class _GeometryHost extends StatelessWidget {
                   final message = switch (error) {
                     ConnectionError.operatorRestricted =>
                       l10n.connectionErrorOperatorRestricted,
+                    ConnectionError.killSwitchActive =>
+                      l10n.connectionErrorKillSwitchActive,
                     _ => l10n.connectionErrorConnectFailed,
                   };
                   final geo = HomeHeaderGeometry.of(
@@ -487,6 +638,8 @@ class _GeometryHost extends StatelessWidget {
                         onDismissError: offer.dismiss ? () {} : null,
                         onFix: offer.fix ? () {} : null,
                         onCheckServers: offer.checkServers ? () {} : null,
+                        onUnlockKillSwitch:
+                            offer.unlockKillSwitch ? () {} : null,
                       ),
                     ),
                   );

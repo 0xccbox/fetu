@@ -2,6 +2,7 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/security/safe_link_policy.dart';
+import '../../../../design_system/components/app_notice.dart';
 import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../../services/cabinet_link_opener.dart';
@@ -27,9 +28,13 @@ Future<void> openCabinetLink(
     opened = await service.open(link);
   }
   if (!opened && context.mounted) {
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.subOpenLinkFailed)));
+    AppNoticeHost.show(
+      context,
+      AppNoticeData(
+        message: l10n.subOpenLinkFailed,
+        tone: AppNoticeTone.error,
+      ),
+    );
   }
 }
 
