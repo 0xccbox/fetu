@@ -8,6 +8,7 @@ import '../models/routing_mode.dart';
 import '../models/rule_action.dart';
 import '../models/split_rule.dart';
 import '../services/domain_matcher.dart';
+import '../services/ip_matcher.dart';
 import '../services/smart_search_matcher.dart';
 import '../services/smart_service_catalog.dart';
 import 'quick_site_action_card.dart';
@@ -87,8 +88,28 @@ class _RoutingSitesTabState extends State<RoutingSitesTab> {
         if (item.service != null) item.service!.id,
     };
 
+    final rawQuery = _query.trim();
     final customCheck =
-        _query.trim().isNotEmpty ? controller.checkRoute(_query) : null;
+        rawQuery.isNotEmpty ? controller.checkRoute(rawQuery) : null;
+    final ipRuleInput = rawQuery.isNotEmpty && customCheck == null
+        ? IpMatcher.normalizeRuleValue(rawQuery)
+        : null;
+    var customPreview = customCheck;
+    var customTarget = customCheck?.domain;
+    if (customCheck == null && ipRuleInput != null) {
+      final preview = controller.checkRoute(ipRuleInput.split('/').first);
+      customTarget = ipRuleInput;
+      if (preview != null) {
+        customPreview = RouteCheckResult(
+          domain: ipRuleInput,
+          action: preview.action,
+          source: preview.source,
+          matchedRule: preview.matchedRule,
+          matchedPackId: preview.matchedPackId,
+          matchedPackTitle: preview.matchedPackTitle,
+        );
+      }
+    }
     final recognizedId = customCheck?.recognizedServiceId;
 
     final filteredConfigured = [
@@ -114,9 +135,10 @@ class _RoutingSitesTabState extends State<RoutingSitesTab> {
       if (svc != null) catalogServices = [svc, ...catalogServices];
     }
 
-    final showCustomDomain = customCheck != null &&
+    final showCustomDomain = customPreview != null &&
+        customTarget != null &&
         recognizedId == null &&
-        !_alreadyConfiguredDomain(grouped, customCheck.domain);
+        !_alreadyConfiguredDomain(grouped, customTarget);
 
     final remainingCount =
         SmartServiceCatalog.all.length - SmartServiceCatalog.featured.length;
@@ -138,17 +160,13 @@ class _RoutingSitesTabState extends State<RoutingSitesTab> {
           RoutingSectionHeader(l10n.routingSitesCustomSection),
           SiteRuleList(
             children: [
-              SiteActionTile(
-                key: ValueKey<String>('custom:${customCheck.domain}'),
-                title: customCheck.domain,
-                subtitle: _customCheckSubtitle(l10n, customCheck),
-                icon: Icons.add_link_rounded,
-                action: null,
-                routingMode: effectiveMode,
-                strictIsolation: strict,
-                enabled: !strict,
-                onSelected: (action) =>
-                    _addCustomSite(controller, customCheck.domain, action),
+              _buildCustomRuleTile(
+                l10n: l10n,
+                controller: controller,
+                target: customTarget,
+                preview: customPreview,
+                effectiveMode: effectiveMode,
+                strict: strict,
               ),
             ],
           ),
@@ -202,6 +220,26 @@ class _RoutingSitesTabState extends State<RoutingSitesTab> {
       ],
     );
   }
+
+  Widget _buildCustomRuleTile({
+    required AppLocalizations l10n,
+    required SplitTunnelController controller,
+    required String target,
+    required RouteCheckResult preview,
+    required RoutingMode effectiveMode,
+    required bool strict,
+  }) =>
+      SiteActionTile(
+        key: ValueKey<String>('custom:$target'),
+        title: target,
+        subtitle: _customCheckSubtitle(l10n, preview),
+        icon: Icons.add_link_rounded,
+        action: null,
+        routingMode: effectiveMode,
+        strictIsolation: strict,
+        enabled: !strict,
+        onSelected: (action) => _addCustomSite(controller, target, action),
+      );
 
   Widget _buildConfiguredTile({
     required AppLocalizations l10n,

@@ -48,7 +48,9 @@ class SmartSelectApiClient {
   /// при таймауте/сетевой ошибке — null (вызывающий уходит в локальный
   /// скоринг). Пустой `server_id` считается «нет рекомендации».
   Future<SmartSelectApiResponse?> select(SmartSelectApiRequest request) async {
-    final cacheKey = '${request.url}|${request.networkKind}';
+    final blocked = [...request.blockedProtocols]..sort();
+    final cacheKey =
+        '${request.url}|${request.networkKind}|${blocked.join(',')}';
     if (!request.bypassCache) {
       final cached = _cache[cacheKey];
       if (cached != null && cached.expiresAt.isAfter(_clock())) {
