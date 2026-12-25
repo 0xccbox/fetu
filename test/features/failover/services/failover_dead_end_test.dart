@@ -31,6 +31,7 @@ void main() {
     final orchestrator = FailoverOrchestrator(
       healthMonitor: monitor,
       deadEndWindow: const Duration(milliseconds: 80),
+      networkHandoverGrace: const Duration(milliseconds: 120),
     );
     orchestrator.bindDeadEndHandler(onDeadEnd);
     return orchestrator;
@@ -182,6 +183,12 @@ void main() {
       expect(deadEndCalls, 1);
 
       orchestrator.onNetworkRestored();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(
+        deadEndCalls,
+        1,
+        reason: 'в окне устаканивания новая эскалация ещё не запускается',
+      );
       await Future<void>.delayed(const Duration(milliseconds: 400));
       expect(deadEndCalls, 2, reason: 'после возврата сети цикл заново');
     });

@@ -77,6 +77,7 @@ class ProtocolHealthMonitor {
   ServerNode? _canaryTarget;
   bool _isChecking = false;
   bool _paused = false;
+  DateTime? _probesMutedUntil;
   int _generation = 0;
   int _checksSinceHeavyProbe = 0;
   final _healthController = StreamController<ProtocolHealth>.broadcast();
@@ -87,6 +88,7 @@ class ProtocolHealthMonitor {
   static const int _minProbesBeforeFail = 2;
   static const int _minCoreWarnCountBeforeFail = 2;
   static const Duration _coreWarnWindow = Duration(seconds: 15);
+  int _consecutiveHeavyFailures = 0;
 
   /// Stream изменения состояния здоровья протокола.
   Stream<ProtocolHealth> get healthStream => _healthController.stream;
@@ -188,6 +190,32 @@ class ProtocolHealthMonitor {
     });
   }
 
+  /// Немедленно проверяет текущий узел один раз (если не на паузе и не идёт другая проверка).
+  ///
+  /// Используется при восстановлении физической сети: после сброса соединений
+  /// ядра не нужно ждать очередного 5-секундного тика таймера.
+  Future<void> checkNow() async {
+    final node = _monitoredNode;
+    if (node == null || _paused || _probesMuted) return;
+    await _checkHealth(node);
+  }
+
+  /// Откладывает старт проб на [duration] без выставления `isPaused`: на время
+  /// перебиндинга сокетов ядром канал не считается мёртвым, но туннель активен.
+  void deferProbes(Duration duration) {
+    _probesMutedUntil = DateTime.now().add(duration);
+    _recentProbes.clear();
+    _coreWarnTimestamps.clear();
+    _consecutiveHeavyFailures = 0;
+  }
+
+  void clearDeferredProbes() {
+    _probesMutedUntil = null;
+  }
+
+  bool get _probesMuted =>
+      _probesMutedUntil != null && DateTime.now().isBefore(_probesMutedUntil!);
+
   /// Останавливает мониторинг.
   void stopMonitoring() {
     _generation++;
@@ -199,7 +227,7 @@ class ProtocolHealthMonitor {
   }
 
   Future<void> _checkHealth(ServerNode node) async {
-    if (_isChecking || _paused) return;
+    if (_isChecking || _paused || _probesMuted) return;
     _isChecking = true;
     final gen = _generation;
     try {
@@ -211,11 +239,17 @@ class ProtocolHealthMonitor {
       }
 
       if (result.heavy && !result.ok) {
-        // Замерший канал лёгкая проба не отличает: окно лёгких проб вернёт
-        // «здоров» уже через пару проверок. Провал тяжёлой — сразу сбой.
-        _updateHealth(ProtocolHealth.failed);
+        // Тяжёлая проба скачивает десятки КБ: сразу после смены сети одиночный
+        // срыв может быть временным. Сбой подтверждаем вторым провалом подряд.
+        _consecutiveHeavyFailures++;
+        if (_consecutiveHeavyFailures >= 2) {
+          _updateHealth(ProtocolHealth.failed);
+        } else {
+          _updateHealth(ProtocolHealth.degraded);
+        }
         return;
       }
+      if (result.ok) _consecutiveHeavyFailures = 0;
 
       final failures = _recentProbes.where((passed) => !passed).length;
       final failureRate =
@@ -232,7 +266,7 @@ class ProtocolHealthMonitor {
     } catch (_) {
       if (gen == _generation &&
           !_paused &&
-          _recentProbes.length >= _minProbesBeforeFail) {
+          _recentProbes.length >= _minProbesBeforeFail + 1) {
         _updateHealth(ProtocolHealth.failed);
       }
     } finally {
@@ -385,6 +419,7 @@ class ProtocolHealthMonitor {
   /// Предупреждения ядра (`core_warn:*`) требуют минимум 2 срабатывания в
   /// коротком окне (15 с), чтобы единичный недоступный сайт не вызывал failover.
   void reportLogError(String log) {
+    if (_probesMuted) return;
     final parsed = parseErrorFromLog(log);
     if (parsed == ProtocolHealth.unknown) return;
     if (log.toLowerCase().startsWith('core_warn:')) {

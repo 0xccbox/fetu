@@ -88,9 +88,12 @@ internal object LibboxTunConfigurator {
         logError: (String, Exception) -> Unit,
         onIpv4OnlyFallback: () -> Unit = {},
     ): ParcelFileDescriptor? = TunConfigurator.establishWithFallback(
-        initialIncludeIpv6 = !TunConfigurator.isKernelIpv6Disabled(),
+        initialIncludeIpv6 = TunConfigurator.shouldIncludeIpv6InTun(),
         logWarn = logWarn,
-        onIpv4OnlyFallback = onIpv4OnlyFallback,
+        onIpv4OnlyFallback = {
+            TunConfigurator.noteIpv6TunRejected()
+            onIpv4OnlyFallback()
+        },
     ) { includeIpv6 ->
         try {
             configureBuilder(vpnService, snapshot, includeIpv6, logWarn).establish()

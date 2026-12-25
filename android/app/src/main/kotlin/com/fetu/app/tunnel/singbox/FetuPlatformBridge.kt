@@ -12,6 +12,9 @@ import android.util.Log
 import com.fetu.app.tunnel.DefaultInterfaceState
 import com.fetu.app.tunnel.DefaultInterfaceTracker
 import com.fetu.app.tunnel.PhysicalNetworkSupport
+import com.fetu.app.tunnel.PhysicalNetworkSnapshotData
+import com.fetu.app.tunnel.PhysicalNetworkSwitchPolicy
+import com.fetu.app.tunnel.PhysicalRecoveryKind
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
 import io.nekohasekai.libbox.ConnectionOwner
@@ -33,11 +36,24 @@ import java.net.NetworkInterface
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /** Мост PlatformInterface для libbox (sing-box) на Android. */
 class FetuPlatformBridge(
     private val vpnService: VpnService,
     private val onTunOpened: (ParcelFileDescriptor) -> Unit,
+    /**
+     * События физической сети и лёгкое восстановление соединений ядра.
+     * Возвращает управление мгновенно; тяжёлые операции сам мост делает отложенно.
+     */
+    private val onPhysicalNetworkEvent: (action: String, snapshot: PhysicalNetworkSnapshotData?) -> Unit =
+        { _, _ -> },
+    private val onMonitorStateChanged: (active: Boolean) -> Unit = {},
+    private val coreResetNetwork: () -> Unit = {},
+    private val coreWake: () -> Unit = {},
+    private val coreRebindStaleEndpoints: () -> Unit = {},
 ) : PlatformInterface {
 
     private val connectivityManager =
@@ -48,6 +64,12 @@ class FetuPlatformBridge(
     private val monitorExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "FetuNetMonitor").apply { isDaemon = true }
     }
+    private val healExecutor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "FetuNetHeal").apply { isDaemon = true }
+    }
+    private val healLock = Any()
+    private var pendingReset: ScheduledFuture<*>? = null
+    private val switchPolicy = PhysicalNetworkSwitchPolicy()
     private val callbackLock = Any()
     private val underlyingLock = Any()
     private val interfaceTracker = DefaultInterfaceTracker<Network>()
@@ -59,7 +81,23 @@ class FetuPlatformBridge(
     private var underlyingNetwork: Network? = null
 
     @Volatile
+    private var lastReportedPhysicalSnapshot: PhysicalNetworkSnapshotData? = null
+
+    @Volatile
+    private var physicalNetworkLost = false
+
+    /** Активна ли сейчас регистрация `NOT_VPN` NetworkCallback (для честного режима в Dart). */
+    @Volatile
+    private var physicalMonitorActive = false
+
+    @Volatile
     private var isShutdown = false
+
+    /** Текущий обезличенный снимок физической сети (для сверки после старта Dart). */
+    fun currentPhysicalSnapshot(): Map<String, Any>? =
+        if (physicalNetworkLost) null else lastReportedPhysicalSnapshot?.toMap()
+
+    fun isPhysicalMonitorActive(): Boolean = physicalMonitorActive && !isShutdown
 
     override fun localDNSTransport(): LocalDNSTransport =
         AndroidLocalDnsTransport(::currentPhysicalNetwork, dnsExecutor)
@@ -149,6 +187,11 @@ class FetuPlatformBridge(
             if (isShutdown) return
             monitorToken = interfaceTracker.onMonitorStarted()
             if (monitorToken == 0L) return
+            synchronized(healLock) {
+                switchPolicy.onSessionReset(preserveLostState = physicalNetworkLost)
+                pendingReset?.cancel(false)
+                pendingReset = null
+            }
 
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
@@ -156,7 +199,7 @@ class FetuPlatformBridge(
                         if (defaultNetworkCallback !== this) return@enqueueMonitorWork
                         if (!isPhysicalInternetNetwork(network)) return@enqueueMonitorWork
                         val preferred = findNonVpnNetwork() ?: network
-                        notifyInterface(preferred, listener, monitorToken)
+                        notifyInterface(preferred, listener, monitorToken, allowRecover = true)
                     }
                 }
 
@@ -175,6 +218,7 @@ class FetuPlatformBridge(
                             listener,
                             monitorToken,
                             if (preferred == network) networkCapabilities else null,
+                            allowRecover = true,
                         )
                     }
                 }
@@ -195,13 +239,16 @@ class FetuPlatformBridge(
                 Log.w(TAG, "Failed to register network callback: ${e.javaClass.simpleName}")
                 defaultNetworkCallback = null
                 interfaceTracker.onMonitorClosed()
+                physicalMonitorActive = false
                 return
             }
+            physicalMonitorActive = true
+            runCatching { onMonitorStateChanged(true) }
         }
 
         enqueueMonitorWork(monitorToken) {
             val initialNetwork = findNonVpnNetwork() ?: return@enqueueMonitorWork
-            notifyInterface(initialNetwork, listener, monitorToken)
+            notifyInterface(initialNetwork, listener, monitorToken, allowRecover = true)
         }
     }
 
@@ -236,11 +283,21 @@ class FetuPlatformBridge(
         }
         val next = fallback
         if (next != null) {
-            notifyInterface(next, listener, monitorToken)
+            notifyInterface(next, listener, monitorToken, allowRecover = true)
         } else if (lostToken != null &&
             safeUpdateDefaultInterface(monitorToken, listener, "", -1, false, false)
         ) {
             interfaceTracker.commitInterfaceUpdate(DefaultInterfaceState.LOST, lostToken!!)
+        }
+        if (fallback == null && lostToken != null) {
+            physicalNetworkLost = true
+            synchronized(healLock) {
+                pendingReset?.cancel(false)
+                pendingReset = null
+                switchPolicy.onNetworkLost()
+            }
+            lastReportedPhysicalSnapshot = null
+            safeNotifyPhysicalEvent("lost", null)
         }
     }
 
@@ -294,6 +351,7 @@ class FetuPlatformBridge(
         listener: InterfaceUpdateListener,
         monitorToken: Long,
         capsOverride: NetworkCapabilities? = null,
+        allowRecover: Boolean = false,
     ) {
         if (isShutdown || !interfaceTracker.isMonitorActive(monitorToken)) return
         val linkProps = runCatching { connectivityManager.getLinkProperties(network) }.getOrNull()
@@ -329,9 +387,90 @@ class FetuPlatformBridge(
             isExpensive = isExpensive,
             isConstrained = isConstrained,
         )
-        val token = interfaceTracker.beginInterfaceUpdate(monitorToken, nextState) ?: return
-        if (safeUpdateDefaultInterface(monitorToken, listener, ifName, ifIndex, isExpensive, isConstrained)) {
-            interfaceTracker.commitInterfaceUpdate(nextState, token)
+        val transport = transportKindOf(caps)
+        // networkHandle/netId стабилен для сети, в отличие от identityHashCode
+        // Java-обёртки, которая при распаковке из Parcel создаётся заново.
+        val networkKey = "net_${network.hashCode()}"
+        val recovery: PhysicalRecoveryKind
+        val snapshot: PhysicalNetworkSnapshotData
+        synchronized(healLock) {
+            recovery = switchPolicy.onInterfaceApplied(networkKey, ifName, transport)
+            snapshot = switchPolicy.currentSnapshot() ?: return
+        }
+        val token = interfaceTracker.beginInterfaceUpdate(monitorToken, nextState)
+        if (token != null) {
+            if (safeUpdateDefaultInterface(monitorToken, listener, ifName, ifIndex, isExpensive, isConstrained)) {
+                interfaceTracker.commitInterfaceUpdate(nextState, token)
+            }
+        }
+        if (allowRecover) {
+            physicalNetworkLost = false
+            lastReportedPhysicalSnapshot = snapshot
+            val isRestore = recovery == PhysicalRecoveryKind.WAKE_REBIND_AND_RESET
+            // Событие смены/восстановления физической сети шлём ТОЛЬКО при реальном
+            // событии пути (REBIND / WAKE), но не при перезапуске монитора (INITIAL_APPLY):
+            // иначе каждый reloadConfig вызывал бы повторную «смену сети» в Dart.
+            when (recovery) {
+                PhysicalRecoveryKind.REBIND_AND_RESET ->
+                    safeNotifyPhysicalEvent("changed", snapshot)
+                PhysicalRecoveryKind.WAKE_REBIND_AND_RESET ->
+                    safeNotifyPhysicalEvent("restored", snapshot)
+                PhysicalRecoveryKind.INITIAL_APPLY ->
+                    safeNotifyPhysicalEvent("initial", snapshot)
+                PhysicalRecoveryKind.NONE -> Unit
+            }
+            if (recovery == PhysicalRecoveryKind.NONE && token != null) {
+                safeNotifyMonitorReady()
+            }
+            scheduleCoreRecovery(recovery, monitorToken)
+        }
+    }
+
+    private fun safeNotifyMonitorReady() {
+        if (!physicalMonitorActive) return
+        try {
+            onMonitorStateChanged(true)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun scheduleCoreRecovery(kind: PhysicalRecoveryKind, monitorToken: Long) {
+        if (kind == PhysicalRecoveryKind.NONE || kind == PhysicalRecoveryKind.INITIAL_APPLY || isShutdown) return
+        synchronized(healLock) {
+            if (isShutdown) return
+            if (kind == PhysicalRecoveryKind.WAKE_REBIND_AND_RESET) {
+                runCatching { coreWake() }
+            }
+            runCatching { coreRebindStaleEndpoints() }
+            pendingReset?.cancel(false)
+            val delayMs = if (kind == PhysicalRecoveryKind.WAKE_REBIND_AND_RESET) {
+                WAKE_RESET_DEBOUNCE_MS
+            } else {
+                SWITCH_RESET_DEBOUNCE_MS
+            }
+            pendingReset = try {
+                healExecutor.schedule({
+                    if (isShutdown || !interfaceTracker.isMonitorActive(monitorToken)) return@schedule
+                    runCatching { coreResetNetwork() }
+                }, delayMs, TimeUnit.MILLISECONDS)
+            } catch (_: RejectedExecutionException) {
+                null
+            }
+        }
+    }
+
+    private fun transportKindOf(caps: NetworkCapabilities): String = when {
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+        else -> "other"
+    }
+
+    private fun safeNotifyPhysicalEvent(action: String, snapshot: PhysicalNetworkSnapshotData?) {
+        try {
+            onPhysicalNetworkEvent(action, snapshot)
+        } catch (_: Exception) {
+            // Сетевой колбэк никогда не должен падать из-за слушателя событий.
         }
     }
 
@@ -370,7 +509,15 @@ class FetuPlatformBridge(
         synchronized(callbackLock) {
             unregisterCallbackLocked()
             interfaceTracker.onMonitorClosed()
+            physicalMonitorActive = false
         }
+        runCatching { onMonitorStateChanged(false) }
+        synchronized(healLock) {
+            pendingReset?.cancel(false)
+            pendingReset = null
+        }
+        physicalNetworkLost = false
+        lastReportedPhysicalSnapshot = null
         synchronized(underlyingLock) {
             underlyingNetwork = null
         }
@@ -490,8 +637,14 @@ class FetuPlatformBridge(
             isShutdown = true
             unregisterCallbackLocked()
             interfaceTracker.onShutdown()
+            physicalMonitorActive = false
             monitorExecutor.shutdownNow()
             dnsExecutor.shutdownNow()
+        }
+        synchronized(healLock) {
+            pendingReset?.cancel(false)
+            pendingReset = null
+            healExecutor.shutdownNow()
         }
         synchronized(underlyingLock) {
             underlyingNetwork = null
@@ -507,5 +660,7 @@ class FetuPlatformBridge(
 
     internal companion object {
         const val TAG = "FetuPlatformBridge"
+        internal const val SWITCH_RESET_DEBOUNCE_MS = 1_500L
+        internal const val WAKE_RESET_DEBOUNCE_MS = 1_200L
     }
 }

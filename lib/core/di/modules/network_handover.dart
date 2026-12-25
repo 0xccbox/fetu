@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/constants/failover_constants.dart';
 import 'package:fetu/core/di/modules/network_restriction_coordinator.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/provider_routing.dart';
@@ -14,98 +15,129 @@ import 'package:fetu/features/servers/models/network_profile.dart';
 import 'package:fetu/features/servers/models/network_snapshot.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/models/subscription_network_hints.dart';
-import 'package:flutter/foundation.dart';
+
+Future<void>? _handoverInFlight;
 
 /// Реакция на смену сети (Wi-Fi ↔ сотовая): подсказка провайдера, MTU,
 /// интервал замеров и при необходимости живое переключение канала.
+///
+/// На живом туннеле протокол НЕ меняется только из-за перехода Wi-Fi → сотовая
+/// (решение владельца): настройка `cellularStealthOnly` действует при новом
+/// подключении и выборе сервера, а работающий канал перебиндило ядро нативно.
+/// Меняем параметры одним проходом через очередь операций и только если итоговый
+/// JSON конфигурации действительно отличается от применённого.
 Future<void> handleNetworkHandover(
   NetworkSnapshot snapshot, {
   ProtocolType? targetProtocol,
   int? suggestedMtu,
 }) async {
-  if (snapshot.kind != NetworkKind.none &&
-      sl.isRegistered<ProvidersController>()) {
+  if (snapshot.kind == NetworkKind.none) return;
+  final previous = _handoverInFlight;
+  final completer = Completer<void>();
+  _handoverInFlight = completer.future;
+  try {
+    if (previous != null) {
+      try {
+        await previous;
+      } catch (_) {}
+    }
+    await _runHandover(
+      snapshot,
+      targetProtocol: targetProtocol,
+      suggestedMtu: suggestedMtu,
+    );
+    completer.complete();
+  } catch (error, stackTrace) {
+    completer.completeError(error, stackTrace);
+    rethrow;
+  } finally {
+    if (identical(_handoverInFlight, completer.future)) {
+      _handoverInFlight = null;
+    }
+  }
+}
+
+Future<void> _runHandover(
+  NetworkSnapshot snapshot, {
+  ProtocolType? targetProtocol,
+  int? suggestedMtu,
+}) async {
+  if (sl.isRegistered<ProvidersController>()) {
     unawaited(sl<ProvidersController>().checkAutoUpdatesIfDue());
   }
-  final bootstrapChanged = snapshot.kind != NetworkKind.none
-      ? await ProviderRouting.refreshBootstrapDns(snapshot)
-      : false;
-
-  var forceCellular = false;
   if (sl.isRegistered<NetworkRoamingController>()) {
-    final roaming = sl<NetworkRoamingController>();
-    await roaming.updateSnapshot(snapshot);
-    forceCellular = roaming.forceCellularStealth && snapshot.kind.isCellular;
+    unawaited(sl<NetworkRoamingController>().updateSnapshot(snapshot));
   }
 
   final service = sl.isRegistered<VpnConnectionService>()
       ? sl<VpnConnectionService>()
       : null;
-  var matchedHint = ProviderRouting.hintFor(service?.routingNode, snapshot);
-  if (sl.isRegistered<NetworkRestrictionCoordinator>()) {
-    final restriction = await sl<NetworkRestrictionCoordinator>().preflight(
-      cacheKey: snapshot.fingerprint,
-    );
-    if (restriction == NetworkRestriction.dpiFiltering) {
-      matchedHint = (matchedHint ?? const NetworkHintRule()).copyWith(
-        tlsFragment: true,
-        recordFragment: true,
-      );
-    }
+  if (service == null) return;
+  if (sl.isRegistered<FailoverOrchestrator>()) {
+    sl<FailoverOrchestrator>().notifyPhysicalPathChanged();
   }
+
+  // Bootstrap-DNS и проверка ограничений идут параллельно с жёстким бюджетом —
+  // смена сети не должна ждать последовательно по 6–10 секунд на каждый зонд.
+  var matchedHint = ProviderRouting.hintFor(service.routingNode, snapshot);
+  // Bootstrap-DNS обновляется фоном для следующих переключений: сам переход сети
+  // уже перебиндило ядро (`resetNetwork` / `rebindStaleEndpoints`), и менять ради
+  // него конфиг или MTU перезагрузкой туннеля на живом пути нельзя (только если
+  // явный хинт провайдера требует сменить протокол канала — решение владельца).
+  unawaited(
+    ProviderRouting.refreshBootstrapDns(snapshot)
+        .timeout(
+          FailoverConstants.networkHandoverDnsTimeout,
+          onTimeout: () => false,
+        )
+        .catchError((_) => false),
+  );
+  final preflightFuture = sl.isRegistered<NetworkRestrictionCoordinator>()
+      ? sl<NetworkRestrictionCoordinator>()
+          .preflight(cacheKey: snapshot.fingerprint)
+          .timeout(
+            FailoverConstants.networkHandoverPreflightTimeout,
+            onTimeout: () => NetworkRestriction.unknown,
+          )
+          .catchError((_) => NetworkRestriction.unknown)
+      : Future<NetworkRestriction>.value(NetworkRestriction.none);
+
+  final restriction = await preflightFuture;
+  if (restriction == NetworkRestriction.dpiFiltering) {
+    matchedHint = (matchedHint ?? const NetworkHintRule()).copyWith(
+      tlsFragment: true,
+      recordFragment: true,
+    );
+  }
+
   final effectiveProtocol = matchedHint?.recommendedProtocol ?? targetProtocol;
   final effectiveMtu = NetworkProfile.normalizeMtu(
     matchedHint?.mtu ?? suggestedMtu ?? snapshot.suggestedMtu,
   );
 
-  // Сначала обновляем MTU (в т.ч. сброс к default/null даже при выключенном роуминге),
-  // чтобы последующий reload или переключение протокола не держали устаревший MTU.
-  var mtuChanged = false;
-  var hintChanged = false;
-  if (service != null) {
-    service.updateLatencyInterval(snapshot.suggestedLatencyInterval);
-    mtuChanged = effectiveMtu != service.currentTunMtu;
-    service.setTunMtu(effectiveMtu);
-    hintChanged = service.setNetworkHint(matchedHint);
-  }
-  // На сотовой сети UDP-подсказка не должна обходить принудительный TCP.
-  final preferredProtocol = forceCellular && (effectiveProtocol?.isUdp ?? false)
-      ? null
-      : effectiveProtocol;
+  service.updateLatencyInterval(snapshot.suggestedLatencyInterval);
+  service.setTunMtu(effectiveMtu);
+  service.setNetworkHint(matchedHint);
 
-  final channelBefore = service?.currentNode?.candidateKey;
-  if (sl.isRegistered<FailoverOrchestrator>()) {
+  final current = service.currentNode;
+  final shouldSwitchChannel = effectiveProtocol != null &&
+      current != null &&
+      effectiveProtocol != current.protocol;
+
+  var switchedViaOrchestrator = false;
+  if (shouldSwitchChannel && sl.isRegistered<FailoverOrchestrator>()) {
     await sl<FailoverOrchestrator>().handleNetworkChange(
-      preferredProtocol: preferredProtocol,
-      forceTcp: forceCellular,
+      preferredProtocol: effectiveProtocol,
     );
+    switchedViaOrchestrator = true;
   }
 
-  if (service != null) {
-    final channelSwitched = channelBefore != null &&
-        service.currentNode?.candidateKey != channelBefore;
-    if (!channelSwitched &&
-        preferredProtocol != null &&
-        preferredProtocol != service.currentNode?.protocol) {
-      try {
-        await service.switchProtocol(preferredProtocol);
-      } catch (error) {
-        if (kDebugMode) {
-          debugPrint(
-            '[NetworkHandover] protocol switch skipped: ${error.runtimeType}',
-          );
-        }
-      }
-    } else if (!channelSwitched && mtuChanged) {
-      await service.applySplitRules(forceReload: bootstrapChanged);
-    } else if (!channelSwitched && hintChanged) {
-      await service.applySplitRules(forceReload: true);
-    } else if (!channelSwitched && bootstrapChanged) {
-      await service.applySplitRules(forceReload: true);
-    }
+  if (!switchedViaOrchestrator) {
+    // Не forceReload: `applyRulesIfChanged` сам сравнит итоговый JSON конфига и
+    // не тронет ядро, если ни MTU, ни hint, ни bootstrap-DNS не изменились.
+    await service.applySplitRules(forceReload: false);
   }
-  if (snapshot.kind != NetworkKind.none &&
-      sl.isRegistered<StrictIsolationCoordinator>() &&
+  if (sl.isRegistered<StrictIsolationCoordinator>() &&
       sl<StrictIsolationCoordinator>().isEnabled) {
     unawaited(sl<StrictIsolationCoordinator>().verifyExitIp());
   }

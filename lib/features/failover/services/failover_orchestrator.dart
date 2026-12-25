@@ -11,6 +11,8 @@ import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
 import 'package:flutter/foundation.dart';
 export 'package:fetu/features/failover/services/failover_channel_selector.dart'
     show ChannelSwitchHandler, ProtocolSwitchHandler;
+part 'failover_orchestrator_force.dart';
+part 'failover_orchestrator_network_stability.dart';
 part 'failover_orchestrator_refresh.dart';
 
 /// Колбэк переключения входного каскада на резервный (DI из композиционного корня).
@@ -31,20 +33,25 @@ class FailoverOrchestrator with ChangeNotifier {
     ProtocolSwitchHandler? onSwitchProtocol,
     RelayBackupSwitchHandler? onSwitchBackupRelay,
     @visibleForTesting Duration? deadEndWindow,
+    @visibleForTesting Duration? networkHandoverGrace,
   })  : _healthMonitor = healthMonitor ?? ProtocolHealthMonitor(),
         _strategy = strategy ?? FailoverStrategy.defaultStrategy,
         _onSwitchProtocol = onSwitchProtocol,
         _onSwitchBackupRelay = onSwitchBackupRelay,
         _deadEndWindow =
-            deadEndWindow ?? FailoverConstants.deadEndConfirmationWindow;
+            deadEndWindow ?? FailoverConstants.deadEndConfirmationWindow,
+        _networkHandoverGrace = networkHandoverGrace ??
+            FailoverConstants.networkHandoverGracePeriod;
   final ProtocolHealthMonitor _healthMonitor;
   final FailoverStrategy _strategy;
   final Duration _deadEndWindow;
+  final Duration _networkHandoverGrace;
   ProtocolSwitchHandler? _onSwitchProtocol;
   ChannelSwitchHandler? _onSwitchChannel;
   RelayBackupSwitchHandler? _onSwitchBackupRelay;
   ChannelsDeadEndHandler? _onDeadEnd;
   StealthEscalationHandler? _onEscalateStealth;
+  Future<bool> Function(Future<bool> Function())? _batchRunner;
   bool get _hasActiveSession =>
       !_disposed && _currentNode != null && _currentProtocol != null;
 
@@ -52,7 +59,7 @@ class FailoverOrchestrator with ChangeNotifier {
   late final FailoverDeadEndWatcher _deadEnd = FailoverDeadEndWatcher(
     window: _deadEndWindow,
     isSessionActive: () => _hasActiveSession,
-    isNetworkUnavailable: () => _networkUnavailable,
+    isNetworkUnavailable: () => _networkUnavailable || _isNetworkStabilizing,
     healthStillFailed: () => _healthMonitor.currentHealth.requiresFailover,
     probeNodeBypass: () => _healthMonitor.checkNodeBypassTcp(_currentNode!),
     probeReferenceConnectivity: _healthMonitor.probeReferenceConnectivity,
@@ -79,6 +86,11 @@ class FailoverOrchestrator with ChangeNotifier {
   bool _strictSameExitOnly = false;
   bool _disposed = false;
   int _startGeneration = 0;
+  Timer? _graceTimer;
+  DateTime? _handoverGraceUntil;
+
+  /// Идёт ли сейчас окно устаканивания сети после перехода/восстановления пути.
+  bool get isNetworkStabilizing => _isNetworkStabilizing;
   void _safeNotify() {
     if (_disposed) return;
     notifyListeners();
@@ -112,22 +124,9 @@ class FailoverOrchestrator with ChangeNotifier {
   /// Идёт ли процесс failover.
   bool get isFailoverInProgress => _isFailoverInProgress;
 
-  /// Задаёт обработчик переключения протокола (удобно при отложенной связке в DI).
-  void bindSwitchHandler(ProtocolSwitchHandler handler) =>
-      _onSwitchProtocol = handler;
-
-  /// Задаёт обработчик переключения точного канала.
-  void bindChannelSwitchHandler(ChannelSwitchHandler handler) =>
-      _onSwitchChannel = handler;
-
-  void bindRelaySwitchHandler(RelayBackupSwitchHandler handler) =>
-      _onSwitchBackupRelay = handler;
-
-  void bindDeadEndHandler(ChannelsDeadEndHandler handler) =>
-      _onDeadEnd = handler;
-
-  void bindStealthEscalationHandler(StealthEscalationHandler handler) =>
-      _onEscalateStealth = handler;
+  /// Привязывает обёртку статуса для цикла перебора (DI композиционного корня).
+  void bindBatchRunner(Future<bool> Function(Future<bool> Function()) runner) =>
+      _batchRunner = runner;
 
   Future<void> start(
     ServerNode initialNode,
@@ -138,6 +137,19 @@ class FailoverOrchestrator with ChangeNotifier {
     bool startHealthTimer = true,
   }) async {
     if (_disposed) return;
+    // «connected» приходит и после живого reloadConfig. Если сессия уже активна
+    // на том же узле — не пересоздаём монитор здоровья и не обнуляем пробник.
+    if (startHealthTimer &&
+        _hasActiveSession &&
+        !_networkUnavailable &&
+        _currentNode?.id == initialNode.id &&
+        _currentProtocol == protocol &&
+        !_isFailoverInProgress) {
+      _availableProtocols = availableProtocols;
+      _availableCandidates = availableCandidates;
+      _healthMonitor.updateMonitoredNode(initialNode);
+      return;
+    }
     final gen = ++_startGeneration;
     await _stopInternal();
     if (_disposed || gen != _startGeneration) return;
@@ -170,33 +182,17 @@ class FailoverOrchestrator with ChangeNotifier {
     _healthMonitor.activateTimer(_currentNode!);
   }
 
-  Future<bool> recoverFromTrafficFailure() async => !_hasActiveSession
-      ? false
-      : _performFailover(
-          reason: FailoverReason.timeout,
-          health: ProtocolHealth.failed,
-        );
+  Future<bool> recoverFromTrafficFailure() async {
+    if (!_hasActiveSession || _isNetworkStabilizing) return false;
+    return _performFailover(
+      reason: FailoverReason.timeout,
+      health: ProtocolHealth.failed,
+    );
+  }
 
   void onNetworkLost() {
     _networkUnavailable = true;
     _healthMonitor.pauseMonitoring();
-  }
-
-  void onNetworkRestored() {
-    if (_disposed) return;
-    _networkUnavailable = false;
-    _deadEnd.reset();
-    if (_currentProtocol == null || _currentNode == null) return;
-    _failedProtocols.clear();
-    _failedChannelKeys.clear();
-    _canWrapAfterRelaySwitch = false;
-    _healthMonitor.resumeMonitoring();
-    _safeNotify();
-  }
-
-  void reportCoreError(String message) {
-    if (_disposed || _networkUnavailable) return;
-    _healthMonitor.reportLogError(message);
   }
 
   Future<void> stop() async {
@@ -206,6 +202,7 @@ class FailoverOrchestrator with ChangeNotifier {
   }
 
   void _clearSessionState() {
+    _endNetworkGracePeriod();
     _currentNode = null;
     _currentProtocol = null;
     _currentChannelKey = null;
@@ -234,6 +231,7 @@ class FailoverOrchestrator with ChangeNotifier {
   Future<void> _onHealthChanged(ProtocolHealth health) async {
     if (_disposed ||
         _networkUnavailable ||
+        _isNetworkStabilizing ||
         _currentProtocol == null ||
         _currentNode == null) {
       return;
@@ -356,65 +354,69 @@ class FailoverOrchestrator with ChangeNotifier {
     required FailoverReason reason,
     required ProtocolHealth health,
     bool forceTcp = false,
-  }) =>
-      _runFailoverGuard(false, () async {
-        if (!_hasActiveSession) return false;
-        final gen = _startGeneration;
-        final fromProtocol = _currentProtocol!;
-        final switched = await FailoverChannelSelector.switchFirstAlive(
-          fromProtocol: fromProtocol,
-          currentChannelKey: _currentChannelKey,
-          availableCandidates: _availableCandidates,
-          availableProtocols: _availableProtocols,
-          failedChannelKeys: _failedChannelKeys,
-          failedProtocols: _failedProtocols,
-          strategy: _strategy,
-          canWrapAfterRelaySwitch: _canWrapAfterRelaySwitch,
-          forceTcp: forceTcp,
-          isAborted: () => !_isSessionCurrent(gen),
-          onSwitchProtocol: _onSwitchProtocol,
-          onSwitchChannel: _onSwitchChannel,
-          onApplied: (toProtocol, toChannelKey) => _applyChannelSwitch(
+  }) {
+    Future<bool> body() async {
+      if (!_hasActiveSession || _networkUnavailable) return false;
+      if (_isNetworkStabilizing) return false;
+      final gen = _startGeneration;
+      final fromProtocol = _currentProtocol!;
+      final switched = await FailoverChannelSelector.switchFirstAlive(
+        fromProtocol: fromProtocol,
+        currentChannelKey: _currentChannelKey,
+        availableCandidates: _availableCandidates,
+        availableProtocols: _availableProtocols,
+        failedChannelKeys: _failedChannelKeys,
+        failedProtocols: _failedProtocols,
+        strategy: _strategy,
+        canWrapAfterRelaySwitch: _canWrapAfterRelaySwitch,
+        forceTcp: forceTcp,
+        isAborted: () => !_isSessionCurrent(gen) || _networkUnavailable,
+        onSwitchProtocol: _onSwitchProtocol,
+        onSwitchChannel: _onSwitchChannel,
+        onApplied: (toProtocol, toChannelKey) => _applyChannelSwitch(
+          from: fromProtocol,
+          to: toProtocol,
+          channelKey: toChannelKey,
+          reason: reason,
+          health: health,
+          resetWrap: true,
+        ),
+      );
+      if (!_isSessionCurrent(gen) || _networkUnavailable) return false;
+      if (switched) return true;
+      final relaySwitched = await FailoverChannelSelector.trySwitchBackupRelay(
+        strictSameExitOnly: _strictSameExitOnly,
+        relayHandler: _onSwitchBackupRelay,
+        isAborted: () => !_isSessionCurrent(gen) || _networkUnavailable,
+        onSuccess: () {
+          _failedProtocols.clear();
+          _failedChannelKeys.clear();
+          _canWrapAfterRelaySwitch = true;
+          _healthMonitor.reset();
+          _emitFailoverEvent(
             from: fromProtocol,
-            to: toProtocol,
-            channelKey: toChannelKey,
+            to: _currentProtocol ?? fromProtocol,
             reason: reason,
             health: health,
-            resetWrap: true,
-          ),
-        );
-        if (!_isSessionCurrent(gen)) return false;
-        if (switched) return true;
-        final relaySwitched =
-            await FailoverChannelSelector.trySwitchBackupRelay(
-          strictSameExitOnly: _strictSameExitOnly,
-          relayHandler: _onSwitchBackupRelay,
-          isAborted: () => !_isSessionCurrent(gen),
-          onSuccess: () {
-            _failedProtocols.clear();
-            _failedChannelKeys.clear();
-            _canWrapAfterRelaySwitch = true;
-            _healthMonitor.reset();
-            _emitFailoverEvent(
-              from: fromProtocol,
-              to: _currentProtocol ?? fromProtocol,
-              reason: reason,
-              health: health,
-              errorDetails: 'cascade_relay_failover',
-            );
-            _deadEnd.cancel();
-          },
-        );
-        if (relaySwitched) return true;
-        if (!_isSessionCurrent(gen)) return false;
-        if (kDebugMode) {
-          debugPrint(
-            '[FailoverOrchestrator] Нет доступных протоколов для failover',
+            errorDetails: 'cascade_relay_failover',
           );
-        }
-        if (_onDeadEnd != null) _deadEnd.schedule();
-        return false;
-      });
+          _deadEnd.cancel();
+        },
+      );
+      if (relaySwitched) return true;
+      if (!_isSessionCurrent(gen) || _networkUnavailable) return false;
+      if (kDebugMode) {
+        debugPrint(
+          '[FailoverOrchestrator] Нет доступных протоколов для failover',
+        );
+      }
+      if (_onDeadEnd != null) _deadEnd.schedule();
+      return false;
+    }
+
+    final runner = _batchRunner;
+    return _runFailoverGuard(false, () => runner?.call(body) ?? body());
+  }
 
   Future<void> handleNetworkChange({
     ProtocolType? preferredProtocol,
@@ -432,12 +434,38 @@ class FailoverOrchestrator with ChangeNotifier {
       currentEntryId: _currentNode?.entryId,
     );
     if (target != null) {
-      await _switchToProtocolDirectly(
-        target.protocol,
-        channelKey: target.channelKey,
-        reason: FailoverReason.networkChange,
-        health: ProtocolHealth.healthy,
-      );
+      final gen = _startGeneration;
+      Future<bool> action() async {
+        try {
+          final key = await FailoverChannelSelector.switchDirectly(
+            target: target.protocol,
+            channelKey: target.channelKey,
+            availableCandidates: _availableCandidates,
+            onSwitchProtocol: _onSwitchProtocol,
+            onSwitchChannel: _onSwitchChannel,
+          );
+          if (!_isSessionCurrent(gen) || key == null || _networkUnavailable) {
+            return false;
+          }
+          _applyChannelSwitch(
+            from: _currentProtocol!,
+            to: target.protocol,
+            channelKey: key,
+            reason: FailoverReason.networkChange,
+            health: ProtocolHealth.healthy,
+          );
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      final switcher = _batchRunner;
+      if (switcher != null) {
+        await switcher(action);
+      } else {
+        await _runFailoverGuard<bool>(false, action);
+      }
     } else if (forceTcp && _strategy.isUdpProtocol(_currentProtocol!)) {
       await _performFailover(
         reason: FailoverReason.networkChange,
@@ -446,33 +474,6 @@ class FailoverOrchestrator with ChangeNotifier {
       );
     }
   }
-
-  Future<void> _switchToProtocolDirectly(
-    ProtocolType target, {
-    String? channelKey,
-    required FailoverReason reason,
-    required ProtocolHealth health,
-  }) =>
-      _runFailoverGuard<void>(null, () async {
-        final gen = _startGeneration;
-        try {
-          final resolvedKey = await FailoverChannelSelector.switchDirectly(
-            target: target,
-            channelKey: channelKey,
-            availableCandidates: _availableCandidates,
-            onSwitchProtocol: _onSwitchProtocol,
-            onSwitchChannel: _onSwitchChannel,
-          );
-          if (!_isSessionCurrent(gen) || resolvedKey == null) return;
-          _applyChannelSwitch(
-            from: _currentProtocol!,
-            to: target,
-            channelKey: resolvedKey,
-            reason: reason,
-            health: health,
-          );
-        } catch (_) {}
-      });
 
   Future<void> forceFailover() async {
     if (!_hasActiveSession) return;
@@ -485,6 +486,8 @@ class FailoverOrchestrator with ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _graceTimer?.cancel();
+    _graceTimer = null;
     _startGeneration++;
     _deadEnd.dispose();
     _clearSessionState();

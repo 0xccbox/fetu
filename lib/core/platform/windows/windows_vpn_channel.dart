@@ -104,6 +104,10 @@ class WindowsVpnChannel implements VpnMethodChannel {
   Stream<String> get errorStream => _errorController.stream;
 
   @override
+  Stream<PhysicalNetworkChange> get physicalNetworkStream =>
+      const Stream<PhysicalNetworkChange>.empty();
+
+  @override
   Future<bool> isVpnAvailable() async => _locateCore() != null;
 
   /// Права администратора нельзя получить внутри процесса: возвращает

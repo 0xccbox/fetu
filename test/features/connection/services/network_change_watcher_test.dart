@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:fetu/core/platform/physical_network_change.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/servers/models/network_kind.dart';
@@ -73,7 +74,8 @@ void main() {
       watcher.dispose();
     });
 
-    test('переход на Cellular рекомендует безопасный TCP и MTU', () async {
+    test('переход на Cellular сохраняет живой протокол и рекомендует MTU сети',
+        () async {
       final probe = _MockProbeService(() => mockProbeResult);
       final watcher = NetworkChangeWatcher(
         connectivityStream: connectivityController.stream,
@@ -103,10 +105,150 @@ void main() {
       await Future.delayed(const Duration(milliseconds: 80));
 
       expect(handedOverSnapshots, hasLength(1));
-      expect(handedOverProtocols.first, ProtocolType.vlessReality);
+      expect(handedOverProtocols.first, isNull);
       expect(handedOverMtus.first, 1360);
 
       watcher.dispose();
+    });
+
+    test('нативные физические события игнорируют шум VPN в connectivity_plus',
+        () async {
+      final physicalCtrl = StreamController<PhysicalNetworkChange>.broadcast();
+      addTearDown(physicalCtrl.close);
+      var lostCount = 0;
+      var restoredCount = 0;
+      final handedOver = <NetworkSnapshot>[];
+
+      final probe = _MockProbeService(
+        () => NetworkSnapshot(
+          kind: NetworkKind.wifi,
+          fingerprint: 'wifi:home',
+          timestamp: DateTime.now(),
+        ),
+      );
+      final watcher = NetworkChangeWatcher(
+        connectivityStream: connectivityController.stream,
+        physicalNetworkStream: physicalCtrl.stream,
+        probeService: probe,
+        debounceDuration: const Duration(milliseconds: 40),
+        onNetworkLost: () => lostCount++,
+        onNetworkRestored: () => restoredCount++,
+        onHandover: (snapshot, {targetProtocol, suggestedMtu}) async {
+          handedOver.add(snapshot);
+        },
+      )..start();
+      addTearDown(watcher.dispose);
+      watcher.updateTunnelState(isConnected: true);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      physicalCtrl.add(
+        const PhysicalNetworkChange(
+          action: PhysicalNetworkAction.changed,
+          kind: 'wifi',
+          networkKey: 'net_1',
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      handedOver.clear();
+      physicalCtrl.add(
+        const PhysicalNetworkChange(
+          action: PhysicalNetworkAction.lost,
+          kind: 'none',
+          networkKey: '',
+        ),
+      );
+      connectivityController.add([ConnectivityResult.none]);
+      connectivityController.add(
+        [ConnectivityResult.wifi, ConnectivityResult.vpn],
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(lostCount, 1, reason: 'потеря физической сети сообщена один раз');
+
+      physicalCtrl.add(
+        const PhysicalNetworkChange(
+          action: PhysicalNetworkAction.restored,
+          kind: 'wifi',
+          networkKey: 'net_1',
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+
+      expect(restoredCount, 1);
+      expect(lostCount, 1);
+      expect(handedOver, isEmpty);
+
+      // Повторное событие "changed" с тем же networkKey не вызывает лишний reload.
+      physicalCtrl.add(
+        const PhysicalNetworkChange(
+          action: PhysicalNetworkAction.changed,
+          kind: 'wifi',
+          networkKey: 'net_1',
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(handedOver, isEmpty);
+    });
+
+    test(
+        'нативное событие Wi-Fi → LTE передаёт MTU и тип сети без зондов через VPN',
+        () async {
+      final physicalCtrl = StreamController<PhysicalNetworkChange>.broadcast();
+      addTearDown(physicalCtrl.close);
+      var probeCalls = 0;
+      final probe = _MockProbeService(() {
+        probeCalls++;
+        return NetworkSnapshot(
+          kind: NetworkKind.other,
+          fingerprint: 'net:other',
+          timestamp: DateTime.now(),
+        );
+      });
+      NetworkSnapshot? last;
+      ProtocolType? lastTarget = ProtocolType.hysteria2;
+      final watcher = NetworkChangeWatcher(
+        connectivityStream: connectivityController.stream,
+        physicalNetworkStream: physicalCtrl.stream,
+        probeService: probe,
+        debounceDuration: const Duration(milliseconds: 40),
+        onHandover: (snapshot, {targetProtocol, suggestedMtu}) async {
+          last = snapshot;
+          lastTarget = targetProtocol;
+        },
+      )..start();
+      addTearDown(watcher.dispose);
+      watcher.updateTunnelState(
+        isConnected: true,
+        currentProtocol: ProtocolType.hysteria2,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      final baselineProbes = probeCalls;
+
+      physicalCtrl.add(
+        const PhysicalNetworkChange(
+          action: PhysicalNetworkAction.changed,
+          kind: 'wifi',
+          networkKey: 'net_wifi',
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      physicalCtrl.add(
+        const PhysicalNetworkChange(
+          action: PhysicalNetworkAction.changed,
+          kind: 'cellular',
+          networkKey: 'net_lte',
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(last, isNotNull);
+      expect(last!.kind, NetworkKind.cellular);
+      expect(last!.suggestedMtu, 1360);
+      expect(lastTarget, isNull);
+      expect(
+        probeCalls,
+        baselineProbes,
+        reason: 'при живом физическом источнике сеть берётся из события моста',
+      );
     });
 
     test('flap guard блокирует избыточные хэндоверы сверх лимита в минуту',

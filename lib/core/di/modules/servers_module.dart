@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
@@ -7,6 +8,8 @@ import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
+import 'package:fetu/core/platform/platform_capabilities.dart';
+import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -108,6 +111,13 @@ Future<void> registerServerServices() async {
         ? sl<NetworkProbeService>()
         : null,
     networkMemory: sl<NetworkProfileMemory>(),
+    physicalNetworkStream: Platform.isAndroid &&
+            PlatformCapabilities.current().supportsVpnMethodChannel
+        ? defaultVpnChannel().physicalNetworkStream
+        : null,
+    physicalCaptiveCheck: Platform.isAndroid
+        ? defaultVpnChannel().isUnderlyingCaptivePortal
+        : null,
   );
   networkWatcher.bindHandoverHandler(handleNetworkHandover);
   networkWatcher.bindLifecycleCallbacks(

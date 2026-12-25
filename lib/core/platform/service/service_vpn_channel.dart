@@ -81,6 +81,10 @@ class ServiceVpnChannel implements VpnMethodChannel {
   Stream<String> get errorStream => _errorController.stream;
 
   @override
+  Stream<PhysicalNetworkChange> get physicalNetworkStream =>
+      const Stream<PhysicalNetworkChange>.empty();
+
+  @override
   bool get supportsPostCrashKillSwitch =>
       _serviceReachable && _killSwitchSupported;
 

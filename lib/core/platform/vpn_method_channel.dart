@@ -14,9 +14,11 @@ import 'package:flutter/services.dart';
 
 import '../constants/protocol_constants.dart';
 import 'native_vpn_models.dart';
+import 'physical_network_change.dart';
 import 'vpn_lockdown_state.dart';
 
 export 'native_vpn_models.dart';
+export 'physical_network_change.dart';
 export 'vpn_lockdown_state.dart';
 
 /// Platform channel для VPN операций.
@@ -37,6 +39,10 @@ class VpnMethodChannel {
   /// Stream контроллер для ошибок VPN.
   final _errorController = StreamController<String>.broadcast();
 
+  /// Stream контроллер для событий физических сетей (`NOT_VPN`).
+  final _physicalNetworkController =
+      StreamController<PhysicalNetworkChange>.broadcast();
+
   /// Единственный экземпляр (синглтон).
   static final VpnMethodChannel instance = VpnMethodChannel._();
 
@@ -54,6 +60,10 @@ class VpnMethodChannel {
   /// Stream ошибок VPN.
   Stream<String> get errorStream => _errorController.stream;
 
+  /// Поток изменений физических сетей (не включает сам VPN-интерфейс).
+  Stream<PhysicalNetworkChange> get physicalNetworkStream =>
+      _physicalNetworkController.stream;
+
   /// Обработчик вызовов из нативного кода.
   Future<dynamic> _handleNativeCall(MethodCall call) async {
     switch (call.method) {
@@ -70,6 +80,11 @@ class VpnMethodChannel {
       case 'onError':
         final error = call.arguments as String;
         _errorController.add(error);
+        break;
+
+      case 'onPhysicalNetworkChanged':
+        final change = PhysicalNetworkChange.fromMap(call.arguments);
+        if (change != null) _physicalNetworkController.add(change);
         break;
 
       default:
@@ -476,5 +491,6 @@ class VpnMethodChannel {
     _statusController.close();
     _metricsController.close();
     _errorController.close();
+    _physicalNetworkController.close();
   }
 }

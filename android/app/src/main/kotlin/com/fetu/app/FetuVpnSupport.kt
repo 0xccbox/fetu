@@ -115,6 +115,31 @@ internal object FetuVpnSupport {
         }
     }
 
+    /**
+     * Обезличенное описание ошибки ядра для локального диагностического logcat:
+     * вырезает IP, домены, URL, UUID и секреты (инвариант приватности §4).
+     */
+    fun sanitizeCoreErrorDetail(raw: String?): String {
+        if (raw.isNullOrBlank()) return "no_message"
+        var s = raw.replace('\n', ' ').replace('\r', ' ')
+        s = s.replace(
+            Regex("""(https?|tls|wss?|quic|vless|hysteria2?|hy2|ss|trojan|anytls)://\S+""", RegexOption.IGNORE_CASE),
+            "[url]",
+        )
+        s = s.replace(
+            Regex("""\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"""),
+            "[uuid]",
+        )
+        s = s.replace(Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b"""), "[ip]")
+        s = s.replace(Regex("""(?:[0-9a-fA-F]{0,4}:){2,}[0-9a-fA-F:]+"""), "[ipv6]")
+        s = s.replace(
+            Regex("""\b(?:[a-zA-Z0-9-]+\.)+(?:com|net|org|ru|icu|cfd|xyz|me|io|link|dev|app|site|online|top|info|su|cc|co|uk|de|nl|lt|lv|us|eu)\b(?::\d+)?""", RegexOption.IGNORE_CASE),
+            "[host]",
+        )
+        s = s.replace(Regex("""\s+"""), " ").trim()
+        return if (s.length > 200) s.substring(0, 200) else s
+    }
+
     fun promoteToForeground(
         service: Service,
         notificationId: Int,

@@ -30,18 +30,42 @@ import io.nekohasekai.libbox.SystemProxyStatus
 internal class LibboxSingBoxEngine(
     private val vpnService: VpnService,
     private val callbacks: SingBoxEngine.Callbacks,
+    private val onPhysicalNetworkEvent: (action: String, snapshot: Map<String, Any>?) -> Unit =
+        { _, _ -> },
+    private val onMonitorStateChanged: (active: Boolean) -> Unit = {},
 ) : SingBoxEngine {
 
+    @Volatile
     private var bridge: FetuPlatformBridge? = null
+
+    @Volatile
     private var server: CommandServer? = null
+
+    @Volatile
     private var client: CommandClient? = null
 
+    private val engineLock = Any()
+
     override val isRunning: Boolean get() = server != null
+
+    fun currentPhysicalSnapshot(): Map<String, Any>? = bridge?.currentPhysicalSnapshot()
+
+    fun isPhysicalMonitorActive(): Boolean = bridge?.isPhysicalMonitorActive() == true
 
     override fun ensureStarted() {
         if (server != null) return
 
-        val bridge = FetuPlatformBridge(vpnService) { pfd -> callbacks.onTunOpened(pfd) }
+        val bridge = FetuPlatformBridge(
+            vpnService = vpnService,
+            onTunOpened = { pfd -> callbacks.onTunOpened(pfd) },
+            onPhysicalNetworkEvent = { action, snapshot ->
+                onPhysicalNetworkEvent(action, snapshot?.toMap())
+            },
+            coreResetNetwork = { safeWithServer { it.resetNetwork() } },
+            coreWake = { safeWithServer { it.wake() } },
+            coreRebindStaleEndpoints = { safeWithServer { it.rebindStaleEndpoints() } },
+            onMonitorStateChanged = onMonitorStateChanged,
+        )
         this.bridge = bridge
 
         val server = CommandServer(serverHandler, bridge)
@@ -76,25 +100,45 @@ internal class LibboxSingBoxEngine(
         checkNotNull(server).startOrReloadService(config, OverrideOptions())
     }
 
+    private fun safeWithServer(action: (CommandServer) -> Unit) {
+        synchronized(engineLock) {
+            val active = server ?: return
+            try {
+                action(active)
+            } catch (_: Exception) {
+                // Ядро могло закрыться параллельно на serviceExecutor.
+            }
+        }
+    }
+
+    override fun resetNetwork() = safeWithServer { it.resetNetwork() }
+
+    override fun wake() = safeWithServer { it.wake() }
+
+    override fun rebindStaleEndpoints() = safeWithServer { it.rebindStaleEndpoints() }
+
     override fun close() {
-        try {
-            client?.disconnect()
-        } catch (_: Exception) {
-        }
-        client = null
-
-        try {
-            server?.closeService()
-        } catch (_: Exception) {
-        }
-        try {
-            server?.close()
-        } catch (_: Exception) {
-        }
-        server = null
-
+        // Первым делом гасим мост, чтобы он перестал порождать фоновые wake/reset
+        // к закрываемому ниже CommandServer.
         bridge?.shutdown()
         bridge = null
+        synchronized(engineLock) {
+            try {
+                client?.disconnect()
+            } catch (_: Exception) {
+            }
+            client = null
+
+            try {
+                server?.closeService()
+            } catch (_: Exception) {
+            }
+            try {
+                server?.close()
+            } catch (_: Exception) {
+            }
+            server = null
+        }
     }
 
     /** Обработчик команд ядра: системный прокси не поддерживается, stop — полная остановка. */

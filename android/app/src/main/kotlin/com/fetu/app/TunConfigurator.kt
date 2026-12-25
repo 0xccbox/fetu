@@ -4,6 +4,7 @@ import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import java.io.File
 
 /**
@@ -30,6 +31,58 @@ internal object TunConfigurator {
         "/proc/sys/net/ipv6/conf/all/disable_ipv6",
         "/proc/sys/net/ipv6/conf/default/disable_ipv6",
     )
+    private const val IPV6_RETRY_AFTER_MS = 10L * 60L * 1_000L
+
+    /**
+     * Приложению на Android 11+ SELinux запрещает читать `/proc/sys/net/...`
+     * (`proc_net`), поэтому чтение `disable_ipv6` возвращает `null` даже при
+     * глобально выключенном IPv6. После первого отказа `establish()` с IPv6
+     * запоминаем это на время процесса и больше не создаём сбойный двухстековый
+     * интерфейс (иначе каждый `openTun` пересоздаёт TUN дважды и роняет потоки).
+     */
+    @Volatile
+    private var ipv6TunRejected: Boolean = false
+
+    /** Момент отказа (`elapsedRealtime`); отказ не «вечный» — перепроверяем раз в 10 минут. */
+    @Volatile
+    private var ipv6TunRejectedAtMs: Long = 0L
+
+    @Volatile
+    private var lastKnownNetworkKey: String? = null
+
+    /** Учитывает как sysctl (если читается), так и уже подтверждённый отказ IPv6. */
+    internal fun shouldIncludeIpv6InTun(
+        readSysctl: (String) -> String? = ::readProcFile,
+        nowMs: Long = SystemClock.elapsedRealtime(),
+    ): Boolean {
+        if (ipv6TunRejected &&
+            nowMs - ipv6TunRejectedAtMs > IPV6_RETRY_AFTER_MS
+        ) {
+            ipv6TunRejected = false
+        }
+        return !ipv6TunRejected && !isKernelIpv6Disabled(readSysctl)
+    }
+
+    /** Запоминает, что системный `VpnService` отклонил IPv6-интерфейс в этой сессии. */
+    internal fun noteIpv6TunRejected(nowMs: Long = SystemClock.elapsedRealtime()) {
+        ipv6TunRejected = true
+        ipv6TunRejectedAtMs = nowMs
+    }
+
+    /** На новой физической сети (новый ключ) даём IPv6 второй шанс: там он может работать. */
+    internal fun onPhysicalNetworkKeyChanged(networkKey: String) {
+        if (lastKnownNetworkKey != networkKey) {
+            lastKnownNetworkKey = networkKey
+            ipv6TunRejected = false
+        }
+    }
+
+    /** Сброс флага для unit-тестов. */
+    internal fun resetIpv6TunRejectionForTesting() {
+        ipv6TunRejected = false
+        ipv6TunRejectedAtMs = 0L
+        lastKnownNetworkKey = null
+    }
 
     /** Возвращает `true`, если IPv6 отключён на уровне ядра устройства. */
     fun isKernelIpv6Disabled(readSysctl: (String) -> String? = ::readProcFile): Boolean =
@@ -77,8 +130,9 @@ internal object TunConfigurator {
         logWarn: (String) -> Unit,
         logError: (String, Exception) -> Unit,
     ): ParcelFileDescriptor? = establishWithFallback(
-        initialIncludeIpv6 = !isKernelIpv6Disabled(),
+        initialIncludeIpv6 = shouldIncludeIpv6InTun(),
         logWarn = logWarn,
+        onIpv4OnlyFallback = ::noteIpv6TunRejected,
     ) { includeIpv6 ->
         try {
             val builder = newBuilder(vpnService, mtu, logWarn)

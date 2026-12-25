@@ -192,7 +192,7 @@ void main() {
       final servers = (dns['servers'] as List).cast<Map<String, dynamic>>();
       final bootstrap = servers.firstWhere((s) => s['tag'] == 'bootstrap-doh');
       expect(bootstrap['server'], '9.9.9.9');
-      expect(bootstrap['detour'], 'direct');
+      expect(bootstrap.containsKey('detour'), isFalse);
       final route = SingBoxRoutingBuilder.buildRouteConfig(routing: routing);
       expect(route['default_domain_resolver'], 'bootstrap-doh');
     });

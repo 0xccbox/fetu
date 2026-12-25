@@ -57,7 +57,9 @@ open class MainActivity : FlutterActivity() {
     private var statusCallback: ((String) -> Unit)? = null
     private var metricsCallback: ((Map<String, Any>) -> Unit)? = null
     private var errorCallback: ((String) -> Unit)? = null
-    private var reloadCallback: ((Boolean, String?) -> Unit)? = null
+    private var reloadCallback: ((Boolean, String?, String?, Boolean) -> Unit)? = null
+    private var pendingReloadId: String? = null
+    private var physicalNetworkCallback: ((String, Map<String, Any>) -> Unit)? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val killSwitchTimeouts = mutableMapOf<String, Runnable>()
 
@@ -223,17 +225,25 @@ open class MainActivity : FlutterActivity() {
                 channel?.invokeMethod("onError", error)
             }
         }
-        val onReload: (Boolean, String?) -> Unit = { success, error ->
-            runOnUiThread { resolvePendingReload(success, error) }
+        val onReload: (Boolean, String?, String?, Boolean) -> Unit = { success, error, id, restored ->
+            runOnUiThread { resolvePendingReload(success, error, id, restored) }
+        }
+        val onPhysicalNet: (String, Map<String, Any>) -> Unit = { _, payload ->
+            runOnUiThread {
+                channel?.invokeMethod("onPhysicalNetworkChanged", payload)
+            }
         }
         statusCallback = onStatus
         metricsCallback = onMetrics
         errorCallback = onErr
         reloadCallback = onReload
+        physicalNetworkCallback = onPhysicalNet
         FetuVpnService.onStatusChanged = onStatus
         FetuVpnService.onMetricsUpdated = onMetrics
         FetuVpnService.onError = onErr
         FetuVpnService.onReloadResult = onReload
+        FetuVpnService.onPhysicalNetworkChanged = onPhysicalNet
+        FetuVpnService.publishCurrentPhysicalMonitorState()
 
         shell.attach(flutterEngine)
 
@@ -441,6 +451,9 @@ open class MainActivity : FlutterActivity() {
 
                 "getStatus" -> result.success(FetuVpnService.currentStatus)
 
+                "getPhysicalNetworkSnapshot" ->
+                    result.success(FetuVpnService.physicalStateForChannel())
+
                 "getMetrics" -> result.success(FetuVpnService.currentMetricsMap())
 
                 "updateNotificationSession" -> {
@@ -520,26 +533,39 @@ open class MainActivity : FlutterActivity() {
             result.error("NOT_RUNNING", "VPN service is not running", null)
             return
         }
+        val reloadId = java.util.UUID.randomUUID().toString()
         val dispatched = dispatchToService(
             action = FetuVpnService.ACTION_RELOAD,
             config = config,
             killSwitch = killSwitch,
+            reloadId = reloadId,
         )
         if (dispatched) {
             pendingReloadResult = result
             pendingReloadAt = SystemClock.elapsedRealtime()
+            pendingReloadId = reloadId
         } else {
             result.error("DISPATCH_FAILED", "VPN service is unreachable", null)
         }
     }
 
-    private fun resolvePendingReload(success: Boolean, error: String?) {
+    private fun resolvePendingReload(
+        success: Boolean,
+        error: String?,
+        reloadId: String?,
+        restored: Boolean,
+    ) {
         val pending = pendingReloadResult ?: return
+        // Игнорируем запоздалый ответ от уже истёкшего по таймауту reload,
+        // если он адресован другому поколению запроса.
+        if (pendingReloadId != null && reloadId != pendingReloadId) return
         pendingReloadResult = null
+        pendingReloadId = null
         if (success) {
             pending.success(null)
         } else {
-            pending.error("RELOAD_FAILED", error ?: "live reload failed", null)
+            val code = if (restored) "RELOAD_RESTORED" else "RELOAD_FAILED"
+            pending.error(code, error ?: "live reload failed", null)
         }
     }
 
@@ -661,6 +687,7 @@ open class MainActivity : FlutterActivity() {
                 null,
             )
             pendingReloadResult = null
+            pendingReloadId = null
         }
         promptQueue.onVpnPromptChanged(pendingPermissionResult != null || pendingConnectResult != null)
     }
@@ -764,6 +791,7 @@ open class MainActivity : FlutterActivity() {
         live: String? = null,
         killSwitch: Boolean? = null,
         killSwitchRequest: String? = null,
+        reloadId: String? = null,
     ): Boolean {
         // Без разрешения на уведомления шторка VPN остаётся пустой (Android 13+).
         // Просим его после согласия на VPN, когда системный диалог уже закрыт,
@@ -791,6 +819,9 @@ open class MainActivity : FlutterActivity() {
                 }
                 if (killSwitchRequest != null) {
                     putExtra(FetuVpnService.EXTRA_KILL_SWITCH_REQUEST, killSwitchRequest)
+                }
+                if (reloadId != null) {
+                    putExtra(FetuVpnService.EXTRA_RELOAD_ID, reloadId)
                 }
             }
             val needsForeground = (action == FetuVpnService.ACTION_CONNECT ||
@@ -830,6 +861,7 @@ open class MainActivity : FlutterActivity() {
         pendingConnectResult = null
         pendingConnect = null
         pendingReloadResult = null
+        pendingReloadId = null
         pendingFileResult = null
         promptQueue.clear()
     }
@@ -849,10 +881,14 @@ open class MainActivity : FlutterActivity() {
             if (FetuVpnService.onReloadResult === reloadCallback) {
                 FetuVpnService.onReloadResult = null
             }
+            if (FetuVpnService.onPhysicalNetworkChanged === physicalNetworkCallback) {
+                FetuVpnService.onPhysicalNetworkChanged = null
+            }
             statusCallback = null
             metricsCallback = null
             errorCallback = null
             reloadCallback = null
+            physicalNetworkCallback = null
             channel = null
             shell.detach()
             // Переключаем чипы протоколов в уведомлении на Activity-фолбэк,

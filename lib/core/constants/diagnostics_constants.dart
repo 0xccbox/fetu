@@ -66,6 +66,19 @@ abstract final class DiagnosticsConstants {
   static const Duration connectivityVerificationRetryDelay =
       Duration(milliseconds: 750);
 
+  /// Таймаут одного быстрого зонда при переборе резервных каналов failover.
+  ///
+  /// В переборе не ждём 2×4 с на каждом мёртвом протоколе: один живой канал
+  /// отвечает за доли секунды, а общий перебор должен уложиться в десятки секунд.
+  static const Duration failoverSwitchProbeTimeout = Duration(seconds: 3);
+
+  /// Одна попытка на кандидата failover (канал уже показал сбой).
+  static const int failoverSwitchProbeAttempts = 1;
+
+  /// Пауза между попытками внутри одного быстрого failover-зонда.
+  static const Duration failoverSwitchProbeRetryDelay =
+      Duration(milliseconds: 300);
+
   /// Максимальное число строк в отчёте для UI-отображения.
   static const int reportMaxLines = 64;
 

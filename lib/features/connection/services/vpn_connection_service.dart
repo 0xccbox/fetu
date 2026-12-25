@@ -18,10 +18,13 @@ import 'tunnel_live_switcher.dart';
 import 'tunnel_notification_bridge.dart';
 import 'tunnel_operation_queue.dart';
 import 'tunnel_platform_bridge.dart';
+import 'tunnel_probe_switch_runner.dart';
 import 'tunnel_rules_sync.dart';
 import 'tunnel_session_memory.dart';
 import 'tunnel_status_coordinator.dart';
 import 'tunnel_switch_coordinator.dart';
+
+part 'vpn_connection_service_guard.dart';
 
 /// Режим работы VPN-сервиса (`real` — Platform Channel и ядро туннеля, `mock` — UI-мок).
 enum VpnServiceMode { real, mock }
@@ -40,6 +43,7 @@ class VpnConnectionService {
   static const TunnelLiveSwitcher _liveSwitcher = TunnelLiveSwitcher();
   late final TunnelRulesSync _rulesSync;
   late final TunnelSwitchCoordinator _switchCoordinator;
+  late final TunnelProbeSwitchRunner _probeSwitchRunner;
   final bool Function() _killSwitchEnabled;
   int? _currentTunMtu;
   Future<void> _initialSyncFuture = Future<void>.value();
@@ -124,6 +128,21 @@ class VpnConnectionService {
       killSwitchEnabled: _killSwitchEnabled,
       engageKillSwitch: _platformBridge.engageKillSwitch,
       updateSelection: _adoptNodeAndCandidates,
+    );
+    _probeSwitchRunner = TunnelProbeSwitchRunner(
+      config: _config,
+      status: _status,
+      notification: _notification,
+      relayResolver: _relayResolver,
+      channel: _channel,
+      isMock: mode == VpnServiceMode.mock,
+      currentNode: () => _currentNode,
+      currentRelay: () => _relayResolver.currentRelayNode,
+      candidates: () => _protocolCandidates,
+      tunMtu: () => _currentTunMtu,
+      killSwitchEnabled: _killSwitchEnabled,
+      updateSelection: _adoptNodeAndCandidates,
+      enqueue: _operations.run,
     );
     _nativeEvents = _platformBridge.attachNativeEvents(
       onInitialSync: (run) => _initialSyncFuture = run(),
@@ -406,21 +425,15 @@ class VpnConnectionService {
   Future<void> switchChannel(String channelKey) =>
       _operations.run(() => _switchCoordinator.switchChannel(channelKey));
 
-  Future<void> engageKillSwitch() =>
-      _operations.run(_platformBridge.engageKillSwitch);
+  Future<void> switchForFailover(
+    ProtocolType? protocol, [
+    String? channelKey,
+  ]) =>
+      _probeSwitchRunner.runQueued(protocol, channelKey);
 
-  Future<void> suspendNativeKillSwitch(bool enabled) =>
-      _operations.run(() => _platformBridge.suspendKillSwitch(enabled));
-
-  Future<void> setKillSwitchEnabled(bool enabled) =>
-      _operations.run(() => _platformBridge.setKillSwitchEnabled(enabled));
-
-  Future<void> abortDeadTunnel() =>
-      _operations.run(_platformBridge.abortDeadTunnel);
-
-  Future<void> handleChannelsExhausted() => _operations.run(
-        () => _platformBridge.handleChannelsExhausted(_killSwitchEnabled()),
-      );
+  /// Прогоняет один цикл перебора failover под статусным «конвертом» верификации.
+  Future<bool> runFailoverBatch(Future<bool> Function() body) =>
+      _probeSwitchRunner.runBatchQueued(body);
 
   void clearError() {
     if (_status.current != ConnectionState.error || _status.isKillSwitchHold) {
@@ -432,20 +445,6 @@ class VpnConnectionService {
 
   void updateLatencyInterval(Duration interval) =>
       _status.updateLatencyInterval(interval);
-
-  Future<void> applyStrictIsolation({required bool enabled}) => _operations.run(
-        () => _rulesSync.applyStrictIsolation(
-          effectiveKillSwitch: _killSwitchEnabled(),
-          enabled: enabled,
-        ),
-      );
-
-  Future<void> applySplitRules({bool forceReload = false}) => _operations.run(
-        () => _rulesSync.applyIfChanged(
-          killSwitchEnabled: _killSwitchEnabled(),
-          forceReload: forceReload,
-        ),
-      );
 
   Future<void> syncSubscriptionUpdate({
     ServerNode? updatedNode,

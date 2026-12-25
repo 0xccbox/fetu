@@ -87,7 +87,8 @@ void main() {
       );
       final bootstrap = servers.firstWhere((s) => s['tag'] == 'bootstrap-doh');
       expect(bootstrap['type'], 'https');
-      expect(bootstrap['detour'], 'direct');
+      expect(bootstrap.containsKey('detour'), isFalse);
+      expect(servers.any((s) => s['detour'] == 'direct'), isFalse);
       expect(
         servers.firstWhere((s) => s['tag'] == 'remote-dns')['detour'],
         'proxy',

@@ -136,4 +136,25 @@ class TunConfiguratorTest {
         assertTrue(TunConfigurator.shouldIncludeDns("172.19.0.2", includeIpv6 = false))
         assertFalse(TunConfigurator.shouldIncludeDns("fdfe:dcba:9876::2", includeIpv6 = false))
     }
+
+    @Test
+    fun rememberedIpv6Rejection_skipsIpv6EvenWhenSysctlUnreadable() {
+        TunConfigurator.resetIpv6TunRejectionForTesting()
+        try {
+            // На Android 11+ чтение /proc/sys запрещено SELinux -> вернётся null.
+            assertTrue(TunConfigurator.shouldIncludeIpv6InTun({ null }, nowMs = 1_000L))
+            TunConfigurator.noteIpv6TunRejected(nowMs = 1_000L)
+            assertFalse(TunConfigurator.shouldIncludeIpv6InTun({ null }, nowMs = 2_000L))
+            assertFalse(TunConfigurator.shouldIncludeIpv6InTun({ "0" }, nowMs = 2_000L))
+            // Через 10 минут или при смене сети IPv6 перепроверяется.
+            assertTrue(
+                TunConfigurator.shouldIncludeIpv6InTun(
+                    { null },
+                    nowMs = 1_000L + 11L * 60L * 1_000L,
+                )
+            )
+        } finally {
+            TunConfigurator.resetIpv6TunRejectionForTesting()
+        }
+    }
 }

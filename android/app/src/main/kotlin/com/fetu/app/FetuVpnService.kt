@@ -1,6 +1,8 @@
 package com.fetu.app
 
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
@@ -13,6 +15,7 @@ import android.util.Log
 import com.fetu.app.notification.TrafficAccumulator
 import com.fetu.app.notification.TunnelNotificationFactory
 import com.fetu.app.notification.TunnelNotificationPresenter
+import com.fetu.app.tunnel.singbox.LibboxSingBoxEngine
 import com.fetu.app.tunnel.SingBoxEngine
 import com.fetu.app.tunnel.singbox.SingBoxEngineFactory
 import java.util.concurrent.Executors
@@ -47,6 +50,9 @@ class FetuVpnService : VpnService() {
 
     @Volatile
     private var restoreStartId: Int = 0
+
+    @Volatile
+    private var activeReloadId: String? = null
 
     // Сервис владеет дескриптором. Запоминаем MTU только для полного TUN Kill Switch.
     private var fullTunMtu: Int? = null
@@ -114,6 +120,42 @@ class FetuVpnService : VpnService() {
         }
     }
 
+    private val screenWakeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_SCREEN_ON) return
+            serviceExecutor.execute {
+                if (activeInstance !== this@FetuVpnService) return@execute
+                val engine = singBoxEngine ?: return@execute
+                runCatching { engine.wake() }
+                runCatching { engine.rebindStaleEndpoints() }
+            }
+        }
+    }
+    private var screenWakeRegistered = false
+
+    private val onNativePhysicalNetwork: (String, Map<String, Any>?) -> Unit = { action, snapshot ->
+        if (action == "lost") {
+            latestPhysicalSnapshot.set(null)
+        } else if (snapshot != null) {
+            latestPhysicalSnapshot.set(snapshot)
+        }
+        onPhysicalNetworkChanged?.invoke(
+            action,
+            mapOf<String, Any>(
+                "action" to action,
+                "snapshot" to (snapshot ?: emptyMap<String, Any>()),
+            ),
+        )
+    }
+
+    private val onNativePhysicalMonitorState: (Boolean) -> Unit = { active ->
+        physicalMonitorActiveFlag.set(active)
+        onPhysicalNetworkChanged?.invoke(
+            "monitorState",
+            mapOf<String, Any>("action" to "monitorState", "monitorActive" to active),
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
         activeInstance = this
@@ -123,6 +165,7 @@ class FetuVpnService : VpnService() {
         appContext = applicationContext
         notifications.start()
         notifications.applySession(pendingSessionJson)
+        registerScreenWakeReceiver()
         // Предыдущий экземпляр мог оставить blackhole-TUN (Kill Switch): принимаем его,
         // чтобы сеть не открывалась в паузе между destroy и новым стартом.
         serviceExecutor.execute {
@@ -199,16 +242,18 @@ class FetuVpnService : VpnService() {
 
             ACTION_RELOAD -> {
                 val seq = commandSeq.incrementAndGet()
+                val reloadId = intent?.getStringExtra(EXTRA_RELOAD_ID)
+                activeReloadId = reloadId
                 if (config == null) {
-                    notifyReloadOutcome(success = false, error = "empty config")
+                    notifyReloadOutcome(success = false, error = "empty config", reloadId = reloadId)
                     return if (currentStatus == "disconnected") START_NOT_STICKY else START_STICKY
                 }
                 serviceExecutor.execute {
                     if (commandSeq.get() != seq) {
-                        notifyReloadOutcome(success = false, error = "superseded")
+                        notifyReloadOutcome(success = false, error = "superseded", reloadId = reloadId)
                         return@execute
                     }
-                    performReloadLocked(config, killSwitchExtra, seq, startId)
+                    performReloadLocked(config, killSwitchExtra, seq, startId, reloadId)
                 }
             }
 
@@ -428,10 +473,34 @@ class FetuVpnService : VpnService() {
     /** Создаёт ядро sing-box с мостом платформы и подпиской на метрики (однократно). */
     private fun ensureSingBoxEngineLocked(): SingBoxEngine {
         singBoxEngine?.let { return it }
-        val engine = SingBoxEngineFactory.create(this, singBoxCallbacks)
+        val engine = createSingBoxEngine()
         engine.ensureStarted()
         singBoxEngine = engine
         return engine
+    }
+
+    private fun createSingBoxEngine(): SingBoxEngine =
+        SingBoxEngineFactory.create(
+            this,
+            singBoxCallbacks,
+            onNativePhysicalNetwork,
+            onNativePhysicalMonitorState,
+        )
+
+    private fun registerScreenWakeReceiver() {
+        if (screenWakeRegistered) return
+        try {
+            registerReceiver(screenWakeReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))
+            screenWakeRegistered = true
+        } catch (_: Exception) {
+            Log.w(TAG, "Screen wake receiver unavailable")
+        }
+    }
+
+    private fun unregisterScreenWakeReceiver() {
+        if (!screenWakeRegistered) return
+        runCatching { unregisterReceiver(screenWakeReceiver) }
+        screenWakeRegistered = false
     }
 
     /** Запускает туннель с нуля; возвращает успех. */
@@ -442,8 +511,8 @@ class FetuVpnService : VpnService() {
         confirmStart: (() -> Boolean)? = null,
     ): Boolean {
         return try {
-            val engine = singBoxEngine
-                ?: SingBoxEngineFactory.create(this, singBoxCallbacks).also { singBoxEngine = it }
+        val engine = singBoxEngine
+            ?: createSingBoxEngine().also { singBoxEngine = it }
             engine.validate(configJson)
             val killSwitch = isKillSwitchEnabled(applicationContext)
             // При переподключении с активным Kill Switch не отпускаем старый tunPfd до открытия нового.
@@ -472,7 +541,11 @@ class FetuVpnService : VpnService() {
             notifications.refresh(force = true)
             true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start sing-box tunnel: ${e.javaClass.simpleName}")
+            Log.e(
+                TAG,
+                "Failed to start sing-box tunnel: ${e.javaClass.simpleName} " +
+                    FetuVpnSupport.sanitizeCoreErrorDetail(e.message),
+            )
             recordDiagnosticCode("CORE_START_FAILED")
             if (isKillSwitchEnabled(applicationContext) && enterBlackholeHoldLocked()) {
                 updateStatus("error")
@@ -545,10 +618,11 @@ class FetuVpnService : VpnService() {
         nextKillSwitch: Boolean?,
         seq: Long,
         startId: Int,
+        reloadId: String? = activeReloadId,
     ) {
         val engine = singBoxEngine
-        if (engine == null || !engine.isRunning || currentStatus != "connected") {
-            restartForReloadLocked(configJson, nextKillSwitch, seq, startId)
+        if (engine == null || !engine.isRunning) {
+            restartForReloadLocked(configJson, nextKillSwitch, seq, startId, reloadId)
             return
         }
 
@@ -559,7 +633,7 @@ class FetuVpnService : VpnService() {
         } catch (e: Exception) {
             Log.w(TAG, "Live reload rejected (invalid config): ${e.javaClass.simpleName}")
             recordDiagnosticCode("CORE_CONFIG_REJECTED")
-            notifyReloadOutcome(success = false, error = "CORE_CONFIG_REJECTED")
+            notifyReloadOutcome(success = false, error = "CORE_CONFIG_REJECTED", reloadId = reloadId)
             return
         }
 
@@ -571,12 +645,16 @@ class FetuVpnService : VpnService() {
                 lastGoodConfig = configJson
                 persistConfigLocked(configJson)
                 updateStatus("connected")
-                notifyReloadOutcome(success = true, error = null)
+                notifyReloadOutcome(success = true, error = null, reloadId = reloadId)
                 return
             }
             "KILL_SWITCH_SAVE_FAILED"
         } catch (e: Exception) {
-            Log.e(TAG, "Live reload failed: ${e.javaClass.simpleName}")
+            Log.e(
+                TAG,
+                "Live reload failed: ${e.javaClass.simpleName} " +
+                    FetuVpnSupport.sanitizeCoreErrorDetail(e.message),
+            )
             "CORE_RELOAD_FAILED"
         }
         recordDiagnosticCode(error)
@@ -598,18 +676,18 @@ class FetuVpnService : VpnService() {
         if (restored) {
             // Старый конфиг снова работает — туннель жив, сообщаем об отказе reload.
             updateStatus("connected")
-            notifyReloadOutcome(success = false, error = error)
+            notifyReloadOutcome(success = false, error = error, reloadId = reloadId, restored = true)
         } else if (isKillSwitchEnabled(applicationContext) && enterBlackholeHoldLocked()) {
             updateStatus("error")
             notifyKillSwitchHeld()
-            notifyReloadOutcome(success = false, error = error)
+            notifyReloadOutcome(success = false, error = error, reloadId = reloadId)
             notifications.refresh(force = true)
         } else {
             // Восстановить не удалось: честный статус ошибки и остановка.
             stopTunnelLocked(updateToDisconnected = false)
             updateStatus("error")
             onError?.invoke("reload_failed")
-            notifyReloadOutcome(success = false, error = error)
+            notifyReloadOutcome(success = false, error = error, reloadId = reloadId)
             stopSelf()
         }
     }
@@ -620,19 +698,20 @@ class FetuVpnService : VpnService() {
         nextKillSwitch: Boolean?,
         seq: Long,
         startId: Int,
+        reloadId: String? = activeReloadId,
     ) {
         if (!requireForeground(startId)) {
-            notifyReloadOutcome(success = false, error = "VPN_FOREGROUND_START_DENIED")
+            notifyReloadOutcome(success = false, error = "VPN_FOREGROUND_START_DENIED", reloadId = reloadId)
             return
         }
         if (activeInstance !== this || commandSeq.get() != seq) {
-            notifyReloadOutcome(success = false, error = "superseded")
+            notifyReloadOutcome(success = false, error = "superseded", reloadId = reloadId)
             return
         }
         val previousConfig = lastGoodConfig?.takeIf { hasActiveCoreLocked() }
         val enabledBeforeStart = nextKillSwitch == true && !isKillSwitchEnabled(applicationContext)
         if (enabledBeforeStart && !setKillSwitchEnabled(applicationContext, true)) {
-            notifyReloadOutcome(success = false, error = "KILL_SWITCH_SAVE_FAILED")
+            notifyReloadOutcome(success = false, error = "KILL_SWITCH_SAVE_FAILED", reloadId = reloadId)
             return
         }
 
@@ -647,7 +726,7 @@ class FetuVpnService : VpnService() {
             },
         )
         if (started) {
-            notifyReloadOutcome(success = true, error = null)
+            notifyReloadOutcome(success = true, error = null, reloadId = reloadId)
             return
         }
         if (!saved) {
@@ -671,7 +750,12 @@ class FetuVpnService : VpnService() {
         } else if (enabledBeforeStart) {
             saved = setKillSwitchEnabled(applicationContext, false)
         }
-        notifyReloadOutcome(success = false, error = if (saved) "tunnel start failed" else "KILL_SWITCH_SAVE_FAILED")
+        notifyReloadOutcome(
+            success = false,
+            error = if (saved) "tunnel start failed" else "KILL_SWITCH_SAVE_FAILED",
+            reloadId = reloadId,
+            restored = saved && currentStatus == "connected",
+        )
     }
 
     private fun saveReloadKillSwitchLocked(enabled: Boolean?): Boolean =
@@ -771,6 +855,7 @@ class FetuVpnService : VpnService() {
             activeInstance = null
         }
         notifications.stop()
+        unregisterScreenWakeReceiver()
         // Не блокируем main-поток: закрываем ядро и TUN в фоне на общем однопоточном
         // executor'е, чтобы следующий экземпляр сервиса запускался строго после очистки.
         serviceExecutor.execute {
@@ -818,8 +903,14 @@ class FetuVpnService : VpnService() {
     }
 
     /** Сообщает Flutter итог live-reload (успех или отказ с причиной). */
-    private fun notifyReloadOutcome(success: Boolean, error: String?) {
-        onReloadResult?.invoke(success, error)
+    private fun notifyReloadOutcome(
+        success: Boolean,
+        error: String?,
+        reloadId: String? = activeReloadId,
+        restored: Boolean = false,
+    ) {
+        val isRestored = restored || (error == "CORE_CONFIG_REJECTED" && currentStatus == "connected")
+        onReloadResult?.invoke(success, error, reloadId, isRestored)
     }
 
     companion object {
@@ -836,6 +927,7 @@ class FetuVpnService : VpnService() {
         const val EXTRA_CONFIG_TICKET = "configTicket"
         const val EXTRA_SESSION = "session"
         const val EXTRA_LIVE = "live"
+        const val EXTRA_RELOAD_ID = "reloadId"
         const val EXTRA_KILL_SWITCH = "killSwitch"
         internal const val EXTRA_KILL_SWITCH_REQUEST = "killSwitchRequest"
 
@@ -953,7 +1045,43 @@ class FetuVpnService : VpnService() {
 
         /** Итог live-reload для Flutter: (успех, причина отказа). */
         @Volatile
-        var onReloadResult: ((Boolean, String?) -> Unit)? = null
+        var onReloadResult: ((Boolean, String?, String?, Boolean) -> Unit)? = null
+
+        /** Подписка Flutter на события физической сети (без адресов и SSID). */
+        @Volatile
+        var onPhysicalNetworkChanged: ((String, Map<String, Any>) -> Unit)? = null
+
+        private val latestPhysicalSnapshot = AtomicReference<Map<String, Any>?>(null)
+        private val physicalMonitorActiveFlag = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        fun isPhysicalMonitorActive(): Boolean =
+            activeInstance?.singBoxEngine?.let {
+                (it as? LibboxSingBoxEngine)?.isPhysicalMonitorActive() == true
+            } ?: physicalMonitorActiveFlag.get()
+
+        /** Сообщает новому Flutter-слою текущее состояние физического монитора. */
+        fun publishCurrentPhysicalMonitorState() {
+            val active = isPhysicalMonitorActive()
+            val cb = activeInstance?.onNativePhysicalMonitorState
+            if (cb != null) {
+                cb(active)
+            } else {
+                onPhysicalNetworkChanged?.invoke(
+                    "monitorState",
+                    mapOf("action" to "monitorState", "monitorActive" to active),
+                )
+            }
+        }
+
+        /** Снимок физической сети для Dart (переживает пересоздание Activity). */
+        fun physicalStateForChannel(): Map<String, Any> = mapOf(
+            "monitorActive" to isPhysicalMonitorActive(),
+            "snapshot" to (
+                (activeInstance?.singBoxEngine as? LibboxSingBoxEngine)?.currentPhysicalSnapshot()
+                    ?: latestPhysicalSnapshot.get()
+                    ?: emptyMap<String, Any>()
+            ),
+        )
 
         private val serviceExecutor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "FetuVpnWorker").apply { isDaemon = true }

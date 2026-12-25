@@ -168,8 +168,10 @@ void registerTunnelServices() {
         sl<NodeProtocolPreferenceController>()
             .addListener(prefRefreshListener!);
       }
-      failover.bindSwitchHandler(service.switchProtocol);
-      failover.bindChannelSwitchHandler(service.switchChannel);
+      failover.bindSwitchHandler((p) => service.switchForFailover(p));
+      failover
+          .bindChannelSwitchHandler((k) => service.switchForFailover(null, k));
+      failover.bindBatchRunner(service.runFailoverBatch);
       failover.bindRelaySwitchHandler(service.switchToBackupRelay);
       failover.bindStealthEscalationHandler(service.escalateStealth);
       failover.bindDeadEndHandler(() async {
@@ -303,7 +305,10 @@ void registerTunnelServices() {
           } else if (state == ConnectionState.disconnected ||
               (state == ConnectionState.error && service.isKillSwitchActive)) {
             if (sl.isRegistered<NetworkChangeWatcher>()) {
-              sl<NetworkChangeWatcher>().updateTunnelState(isConnected: false);
+              sl<NetworkChangeWatcher>().updateTunnelState(
+                isConnected: false,
+                isKillSwitchSession: service.isKillSwitchActive,
+              );
             }
             unawaited(failover.stop());
           }

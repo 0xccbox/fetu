@@ -30,6 +30,8 @@ class MockVpnMethodChannel implements VpnMethodChannel {
   final _statusController = StreamController<NativeVpnStatus>.broadcast();
   final _metricsController = StreamController<NativeVpnMetrics>.broadcast();
   final _errorController = StreamController<String>.broadcast();
+  final _physicalNetworkController =
+      StreamController<PhysicalNetworkChange>.broadcast();
 
   @override
   Stream<NativeVpnStatus> get statusStream => _statusController.stream;
@@ -39,6 +41,10 @@ class MockVpnMethodChannel implements VpnMethodChannel {
 
   @override
   Stream<String> get errorStream => _errorController.stream;
+
+  @override
+  Stream<PhysicalNetworkChange> get physicalNetworkStream =>
+      _physicalNetworkController.stream;
 
   @override
   Future<bool> isVpnAvailable() async => true;
@@ -240,6 +246,11 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     return _isConnected;
   }
 
+  /// Эмитит нативное событие физической сети (для тестов).
+  void simulatePhysicalNetwork(PhysicalNetworkChange change) {
+    _physicalNetworkController.add(change);
+  }
+
   @override
   Future<NativeVpnMetrics?> getMetrics() async {
     if (!_isConnected) {
@@ -262,6 +273,7 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     _statusController.close();
     _metricsController.close();
     _errorController.close();
+    _physicalNetworkController.close();
   }
 
   // Утилитные методы для тестирования

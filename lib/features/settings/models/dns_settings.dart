@@ -186,12 +186,14 @@ class DnsEndpoint {
 
   /// Преобразует конечную точку в структуру сервера `dns.servers[]` sing-box 1.14+.
   ///
-  /// Все удалённые DNS маршрутизируются строго через [detour] (`'proxy'`),
+  /// Все удалённые DNS маршрутизируются строго через [detour] (`'proxy'`), либо
+  /// без `detour`, если [detour] == `null` (прямой путь для bootstrap-DNS — явный
+  /// `'detour': 'direct'` запрещён рантаймом sing-box 1.12+/1.14+),
   /// а доменные DoH/DoT без IP разрешаются через зашифрованный [domainResolver]
   /// (`'tunnel-resolver'`), исключая утечки в открытый DNS провайдера (правило 18).
   Map<String, dynamic> toSingBoxServer({
     required String tag,
-    String detour = 'proxy',
+    String? detour = 'proxy',
     String domainResolver = encryptedResolverTag,
   }) {
     final bareIp = InternetAddress.tryParse(_stripBrackets(rawAddress));
@@ -200,7 +202,7 @@ class DnsEndpoint {
         'type': 'udp',
         'tag': tag,
         'server': bareIp.address,
-        'detour': detour,
+        if (detour != null) 'detour': detour,
       };
     }
 
@@ -215,7 +217,7 @@ class DnsEndpoint {
       'type': scheme,
       'tag': tag,
       'server': connectServer,
-      'detour': detour,
+      if (detour != null) 'detour': detour,
     };
 
     if (uri.hasPort) {

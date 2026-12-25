@@ -3,8 +3,10 @@
 /// До поднятия туннеля домен узла нельзя резолвить через `remote-dns`
 /// (он идёт через proxy) и небезопасно резолвить через DNS оператора: в
 /// Иране и Китае он отравляется, в РФ подменяется. Отдельный DoH/DoT-сервер
-/// с IP-адресом и `detour: direct` резолвит имена узлов до установки
-/// туннеля и не зависит от локального DNS.
+/// с IP-адресом БЕЗ поля `detour` использует внутренний прямой диалер ядра:
+/// в sing-box 1.12+ явный `'detour': 'direct'` на `direct`-outbound падает
+/// в рантайме с `detour to an empty direct outbound makes no sense`
+/// (хотя `sing-box check` проходит).
 library;
 
 import 'dart:io' show InternetAddress;
@@ -53,7 +55,7 @@ class SingBoxBootstrapResolver {
   static Map<String, dynamic>? buildServer(RoutingSnapshot? routing) {
     final endpoint = endpointFor(routing);
     if (endpoint == null) return null;
-    return endpoint.toSingBoxServer(tag: tag, detour: 'direct');
+    return endpoint.toSingBoxServer(tag: tag, detour: null);
   }
 
   /// Тег для `route.default_domain_resolver`.

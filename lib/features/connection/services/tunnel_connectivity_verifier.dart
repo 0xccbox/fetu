@@ -77,4 +77,10 @@ class TunnelConnectivityVerifier {
     }
     return false;
   }
+
+  /// Один зонд с жёстким внешним пределом времени (на случай зависшего сокета).
+  Future<bool> probeOnce(Duration timeout) =>
+      Future<bool>.sync(() => _probe(timeout))
+          .timeout(timeout, onTimeout: () => false)
+          .then((value) => value == true, onError: (_) => false);
 }

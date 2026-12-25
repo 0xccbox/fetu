@@ -10,9 +10,12 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/platform/physical_network_change.dart';
 import '../../connection/models/server_node.dart';
 import '../../servers/services/network_probe_service.dart';
 import '../../servers/services/network_profile_memory.dart';
+
+part 'network_change_watcher_physical.dart';
 
 /// Колбэк выполнения сетевого хэндовера на активном туннеле.
 typedef NetworkHandoverHandler = Future<void> Function(
@@ -36,8 +39,15 @@ class NetworkChangeWatcher {
     ValueChanged<NetworkSnapshot>? onUntrustedWifiCandidate,
     Duration debounceDuration = const Duration(milliseconds: 2500),
     int maxHandoverPerMinute = 3,
+    Stream<PhysicalNetworkChange>? physicalNetworkStream,
+    bool enableCellularAutoTcp = false,
+    Future<bool> Function()? physicalCaptiveCheck,
+    Future<PhysicalNetworkChange?> Function()? physicalStateProvider,
   })  : _connectivityStream =
             connectivityStream ?? Connectivity().onConnectivityChanged,
+        _physicalNetworkStream = physicalNetworkStream,
+        _physicalCaptiveCheck = physicalCaptiveCheck,
+        _physicalStateProvider = physicalStateProvider,
         _probeService = probeService ?? NetworkProbeService(),
         _networkMemory = networkMemory,
         _onHandover = onHandover,
@@ -47,9 +57,13 @@ class NetworkChangeWatcher {
         _onCaptiveCleared = onCaptiveCleared,
         _onUntrustedWifiCandidate = onUntrustedWifiCandidate,
         _debounceDuration = debounceDuration,
-        _maxHandoverPerMinute = maxHandoverPerMinute;
+        _maxHandoverPerMinute = maxHandoverPerMinute,
+        _enableCellularAutoTcp = enableCellularAutoTcp;
 
   final Stream<List<ConnectivityResult>> _connectivityStream;
+  final Stream<PhysicalNetworkChange>? _physicalNetworkStream;
+  final Future<bool> Function()? _physicalCaptiveCheck;
+  final Future<PhysicalNetworkChange?> Function()? _physicalStateProvider;
   final NetworkProbeService _probeService;
   final NetworkProfileMemory? _networkMemory;
   NetworkHandoverHandler? _onHandover;
@@ -60,8 +74,10 @@ class NetworkChangeWatcher {
   ValueChanged<NetworkSnapshot>? _onUntrustedWifiCandidate;
   final Duration _debounceDuration;
   final int _maxHandoverPerMinute;
+  final bool _enableCellularAutoTcp;
 
   StreamSubscription<List<ConnectivityResult>>? _subscription;
+  StreamSubscription<PhysicalNetworkChange>? _physicalSubscription;
   Timer? _debounceTimer;
   NetworkSnapshot? _lastSnapshot;
   final List<DateTime> _recentHandoverTimestamps = <DateTime>[];
@@ -70,6 +86,10 @@ class NetworkChangeWatcher {
   bool _captiveMonitorActive = false;
   bool _watchWhenDisconnected = false;
   bool _wasNetworkLost = false;
+  bool _nativeMonitorActive = false;
+  bool _isKillSwitchSession = false;
+  String? _lastPhysicalKey;
+  String? _keyBeforeLoss;
   ProtocolType? _currentProtocol;
   List<ProtocolType> _availableProtocols = const <ProtocolType>[];
   int _generation = 0;
@@ -79,6 +99,9 @@ class NetworkChangeWatcher {
 
   /// Активен ли мониторинг.
   bool get isWatching => _subscription != null;
+
+  /// Жив ли сейчас нативный монитор физических сетей (`NOT_VPN`).
+  bool get hasPhysicalEventSource => _nativeMonitorActive;
 
   /// Задаёт обработчик сетевого хэндовера.
   void bindHandoverHandler(NetworkHandoverHandler handler) {
@@ -126,6 +149,7 @@ class NetworkChangeWatcher {
   void start() {
     stop();
     _subscription = _connectivityStream.listen(_onConnectivityChanged);
+    _startPhysicalSubscription();
     unawaited(_seedSnapshot());
   }
 
@@ -143,9 +167,15 @@ class NetworkChangeWatcher {
     _generation++;
     _subscription?.cancel();
     _subscription = null;
+    _physicalSubscription?.cancel();
+    _physicalSubscription = null;
     _debounceTimer?.cancel();
     _debounceTimer = null;
     _wasNetworkLost = false;
+    _lastPhysicalKey = null;
+    _keyBeforeLoss = null;
+    _nativeMonitorActive = false;
+    _isKillSwitchSession = false;
   }
 
   /// Обновляет текущее состояние туннеля для принятия решений о хэндовере.
@@ -153,9 +183,11 @@ class NetworkChangeWatcher {
     required bool isConnected,
     ProtocolType? currentProtocol,
     List<ProtocolType> availableProtocols = const <ProtocolType>[],
+    bool isKillSwitchSession = false,
   }) {
     final becameConnected = isConnected && !_isTunnelConnected;
     final becameDisconnected = !isConnected && _isTunnelConnected;
+    _isKillSwitchSession = isKillSwitchSession;
     _isTunnelConnected = isConnected;
     _currentProtocol = currentProtocol;
     _availableProtocols = availableProtocols;
@@ -172,11 +204,23 @@ class NetworkChangeWatcher {
   }
 
   void _onConnectivityChanged(List<ConnectivityResult> results) {
+    // Физический источник моста имеет приоритет только при реально работающем
+    // мониторе (`NOT_VPN` регистрируется при поднятом ядре) или на активной сессии.
+    if (hasPhysicalEventSource &&
+        (_isTunnelConnected || _isKillSwitchSession)) {
+      // На Android с живым мостом `connectivity_plus` смотрит на дефолтную сеть
+      // (VPN) и присылает ложные `vpn`/`none` при переключении сетей — её сигналы
+      // потери и таймеры не используем.
+      return;
+    }
     final lostNow =
         results.isEmpty || results.every((r) => r == ConnectivityResult.none);
     if (_isTunnelConnected && lostNow && !_wasNetworkLost) {
       _wasNetworkLost = true;
       _onNetworkLost?.call();
+    } else if (_isTunnelConnected && !lostNow && _wasNetworkLost) {
+      _wasNetworkLost = false;
+      _onNetworkRestored?.call();
     }
     if (!_isTunnelConnected &&
         !_captiveMonitorActive &&
@@ -262,10 +306,13 @@ class NetworkChangeWatcher {
       return;
     }
 
-    if (!_checkFlapGuard()) {
-      return; // Превышен лимит переключений в минуту (защита от флаппинга)
-    }
+    return _dispatchHandover(snapshot, generation: gen);
+  }
 
+  Future<void> _dispatchHandover(
+    NetworkSnapshot snapshot, {
+    required int generation,
+  }) async {
     ProtocolType? targetProtocol;
     final memory = _networkMemory;
     if (memory != null && _availableProtocols.isNotEmpty) {
@@ -274,18 +321,19 @@ class NetworkChangeWatcher {
         fingerprint: snapshot.fingerprint,
         snapshot: snapshot,
       );
-      if (gen != _generation || !_isTunnelConnected) return;
-    } else if (snapshot.kind.isCellular &&
+      if (generation != _generation || !_isTunnelConnected) return;
+    } else if (_enableCellularAutoTcp &&
+        snapshot.kind.isCellular &&
         _currentProtocol != null &&
         _currentProtocol!.isUdp) {
-      // На сотовой связи при отсутствии статистики переключаемся с UDP на проверенный TCP-стелс
       final firstTcp = _availableProtocols.where((p) => p.isTcp).firstOrNull;
       if (firstTcp != null) {
         targetProtocol = firstTcp;
       }
     }
 
-    if (gen != _generation || !_isTunnelConnected) return;
+    if (generation != _generation || !_isTunnelConnected) return;
+    if (!_checkFlapGuard()) return;
     _recentHandoverTimestamps.add(DateTime.now());
     try {
       await _onHandover?.call(

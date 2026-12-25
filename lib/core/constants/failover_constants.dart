@@ -47,6 +47,14 @@ abstract final class FailoverConstants {
   /// доступ»: одна потеря пакета не должна пугать человека.
   static const Duration restrictionConfirmDelay = Duration(seconds: 8);
 
+  /// Окно устаканивания сети после смены пути или возврата из потери.
+  ///
+  /// За это время ядро перебиндит endpoint'ы (`rebindStaleEndpoints`), сбросит
+  /// DNS/маршруты (`resetNetwork` через ~1,5 с в мосте) и ОС подтвердит
+  /// доступность интернета. Проверки здоровья и failover протоколов в этом окне
+  /// не запускаются, чтобы не сжигать живой канал на мёртвых старых сокетах.
+  static const Duration networkHandoverGracePeriod = Duration(seconds: 8);
+
   /// Во сколько раз общий предел времени на одну точку больше таймаута
   /// соединения. Имя домена сначала разрешается через DNS, и это время не
   /// входит в таймаут соединения, поэтому нужен запас.
@@ -77,4 +85,11 @@ abstract final class FailoverConstants {
   /// Пауза перед повторной проверкой, что текущий failover завершился:
   /// обновление подписки не должно перезапускать монитор посреди операции.
   static const Duration failoverIdlePollInterval = Duration(milliseconds: 100);
+
+  /// Общий предел времени на preflight ограничений сети при смене Wi-Fi ↔ сотовая.
+  static const Duration networkHandoverPreflightTimeout = Duration(seconds: 3);
+
+  /// Предел времени на обновление bootstrap-DNS при смене физической сети.
+  static const Duration networkHandoverDnsTimeout =
+      Duration(milliseconds: 1800);
 }

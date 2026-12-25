@@ -114,6 +114,11 @@ class TunnelLiveSwitcher {
         relayResolver.setCurrent(previousRelay);
         throw LiveSwitchFailure(error, rolledBack: true);
       }
+      if (_wasRestoredByNative(error)) {
+        relayResolver.reset(previousRelays);
+        relayResolver.setCurrent(previousRelay);
+        throw LiveSwitchFailure(error, rolledBack: true);
+      }
       final rolledBack = await _rollback(
         channel: channel,
         relayResolver: relayResolver,
@@ -135,6 +140,10 @@ class TunnelLiveSwitcher {
   ///
   /// [channelKey] — точный канал (протокол + транспорт); без него выбирается
   /// первый канал запрошенного протокола.
+  ///
+  /// [verifyTraffic] отключается в режиме быстрого перебора кандидатов failover:
+  /// там проверкой трафика владеет вызывающий координатор без промежуточного
+  /// отката к уже признанному мёртвым узлу.
   ///
   /// Throws: [LiveSwitchFailure] если переключение не удалось.
   Future<LiveSwitchResult> switchProtocol({
@@ -197,6 +206,9 @@ class TunnelLiveSwitcher {
       if (!reloadAttempted) {
         throw LiveSwitchFailure(error, rolledBack: true);
       }
+      if (_wasRestoredByNative(error)) {
+        throw LiveSwitchFailure(error, rolledBack: true);
+      }
       var rolledBack = false;
       try {
         await channel.reloadConfig(
@@ -251,6 +263,11 @@ class TunnelLiveSwitcher {
       a.protocol == b.protocol &&
       a.address == b.address &&
       jsonEncode(a.config) == jsonEncode(b.config);
+
+  /// Нативный `FetuVpnService` уже восстановил прежний рабочий конфиг сам —
+  /// повторный `reloadConfig` отката дал бы вторую перезагрузку подряд.
+  static bool _wasRestoredByNative(Object error) =>
+      error is VpnChannelException && error.code == 'RELOAD_RESTORED';
 
   /// Выбирает точный канал по ключу, иначе протокол, иначе порядок провайдера.
   static ServerNode? _resolveTarget({

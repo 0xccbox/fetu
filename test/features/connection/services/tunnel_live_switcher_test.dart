@@ -1,3 +1,4 @@
+import 'package:fetu/core/platform/vpn_method_channel.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/tunnel_live_switcher.dart';
@@ -107,6 +108,33 @@ void main() {
     expect(service.currentNode?.protocol, ProtocolType.hysteria2);
   });
 
+  test(
+      'RELOAD_RESTORED не делает второй reload отката (натив уже вернул конфиг)',
+      () async {
+    final restoredChannel = _RestoredByNativeChannel();
+    addTearDown(restoredChannel.dispose);
+    final localService = VpnConnectionService(channel: restoredChannel);
+    addTearDown(localService.dispose);
+    await localService.connect(
+      _firstNode,
+      fallbackNodes: const [_firstNode, _secondNode],
+    );
+    await pumpEventQueue();
+    restoredChannel.failNextWithRestored = true;
+
+    await expectLater(
+      localService.switchProtocol(ProtocolType.vlessReality),
+      throwsA(isA<LiveSwitchFailure>()),
+    );
+
+    expect(
+      restoredChannel.reloadAttempts,
+      1,
+      reason: 'прежний конфиг уже вернул нативный сервис — второго reload нет',
+    );
+    expect(localService.currentNode?.protocol, ProtocolType.hysteria2);
+  });
+
   test('«Авто» возвращает порядок провайдера, а не остаётся на текущем канале',
       () async {
     await service.connect(
@@ -212,6 +240,27 @@ void main() {
     expect(service.currentState, ConnectionState.error);
     expect(service.currentNode?.id, _firstNode.id);
   });
+}
+
+class _RestoredByNativeChannel extends MockVpnMethodChannel {
+  bool failNextWithRestored = false;
+  int reloadAttempts = 0;
+
+  @override
+  Future<void> reloadConfig(
+    String configJson, {
+    bool? killSwitchEnabled,
+  }) async {
+    reloadAttempts++;
+    if (failNextWithRestored) {
+      failNextWithRestored = false;
+      throw const VpnChannelException(
+        'native restored',
+        code: 'RELOAD_RESTORED',
+      );
+    }
+    return super.reloadConfig(configJson, killSwitchEnabled: killSwitchEnabled);
+  }
 }
 
 class _FailingReloadChannel extends MockVpnMethodChannel {

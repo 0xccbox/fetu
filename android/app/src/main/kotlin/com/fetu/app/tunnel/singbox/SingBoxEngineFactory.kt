@@ -45,9 +45,15 @@ internal object SingBoxEngineFactory {
         }
     }
 
-    fun create(vpnService: VpnService, callbacks: SingBoxEngine.Callbacks): SingBoxEngine {
+    fun create(
+        vpnService: VpnService,
+        callbacks: SingBoxEngine.Callbacks,
+        onPhysicalNetworkEvent: (action: String, snapshot: Map<String, Any>?) -> Unit =
+            { _, _ -> },
+        onMonitorStateChanged: (active: Boolean) -> Unit = {},
+    ): SingBoxEngine {
         check(ensureSetup(vpnService))
-        return LibboxSingBoxEngine(vpnService, callbacks)
+        return LibboxSingBoxEngine(vpnService, callbacks, onPhysicalNetworkEvent, onMonitorStateChanged)
     }
 }
 
