@@ -27,8 +27,6 @@ import '../../../helpers/test_setup.dart';
 class _NoopVpnService extends VpnConnectionService {
   _NoopVpnService() : super(mode: VpnServiceMode.mock);
 
-  bool failSplitRules = false;
-
   @override
   Future<void> connect(
     ServerNode node, {
@@ -40,16 +38,6 @@ class _NoopVpnService extends VpnConnectionService {
 
   @override
   Future<void> disconnect() async {}
-
-  @override
-  Future<void> applyStrictIsolation({required bool enabled}) async {}
-
-  @override
-  Future<void> applySplitRules({bool forceReload = false}) async {
-    if (failSplitRules) {
-      throw StateError('split_rules_failed');
-    }
-  }
 }
 
 Map<String, dynamic> _twoNodeSubscription() => minimalSubscription(
@@ -85,7 +73,6 @@ class _Harness {
     required this.subscription,
     required this.storage,
     required this.connection,
-    required this.noopService,
   });
 
   final HomeSelectionController selection;
@@ -96,9 +83,6 @@ class _Harness {
   final SubscriptionController subscription;
   final KeyValueStorage storage;
   final ConnectionController connection;
-  final _NoopVpnService? noopService;
-
-  void failRoutingReload() => noopService?.failSplitRules = true;
 
   Future<void> dispose() async {
     scenarios.dispose();
@@ -113,6 +97,7 @@ Future<_Harness> _buildHarness({
   String? storedScenarios,
   SmartSelectApiHandler? smartSelectHandler,
   bool activeMock = false,
+  bool failRulesReload = false,
 }) async {
   await setupTestDependencies(smartSelectHandler: smartSelectHandler);
   final services = GetIt.instance;
@@ -126,6 +111,15 @@ Future<_Harness> _buildHarness({
   final noopService = activeMock ? null : _NoopVpnService();
   final service =
       noopService ?? VpnConnectionService(mode: VpnServiceMode.mock);
+  if (failRulesReload) {
+    final failingRules = SplitTunnelController(
+      storage: storage,
+      onRulesChanged: () async => throw StateError('split_rules_failed'),
+    );
+    await failingRules.initialize();
+    await services.unregister<SplitTunnelController>();
+    services.registerSingleton<SplitTunnelController>(failingRules);
+  }
   await services.unregister<VpnConnectionService>();
   services.registerSingleton<VpnConnectionService>(service);
   await services.unregister<ConnectionController>();
@@ -160,7 +154,6 @@ Future<_Harness> _buildHarness({
     subscription: subscription,
     storage: storage,
     connection: connection,
-    noopService: noopService,
   );
 }
 
@@ -423,9 +416,8 @@ void main() {
 
   test('ошибка сохранения или reload правил помечает применение частичным',
       () async {
-    final h = await _buildHarness();
+    final h = await _buildHarness(failRulesReload: true);
     addTearDown(h.dispose);
-    h.failRoutingReload();
 
     final result = await h.scenarios.apply(ConnectionScenario.maximum);
 
