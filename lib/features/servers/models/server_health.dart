@@ -140,6 +140,18 @@ class ServerHealthResult {
     if (at == null) return false;
     return now.difference(at) < ttl;
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ServerHealthResult &&
+          state == other.state &&
+          latencyMs == other.latencyMs &&
+          checkedAt == other.checkedAt &&
+          method == other.method;
+
+  @override
+  int get hashCode => Object.hash(state, latencyMs, checkedAt, method);
 }
 
 /// Снимок проверки серверов одного провайдера.
@@ -182,5 +194,30 @@ class ServerHealthReport {
     final reference = now ?? _clock();
     if (!result.isFreshAt(reference, ttl: ttl)) return null;
     return result;
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! ServerHealthReport ||
+        inProgress != other.inProgress ||
+        checkedAt != other.checkedAt ||
+        ttl != other.ttl ||
+        results.length != other.results.length) {
+      return false;
+    }
+    for (final entry in results.entries) {
+      if (other.results[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode {
+    var entriesHash = 0;
+    for (final entry in results.entries) {
+      entriesHash ^= Object.hash(entry.key, entry.value);
+    }
+    return Object.hash(inProgress, checkedAt, ttl, results.length, entriesHash);
   }
 }

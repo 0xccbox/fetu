@@ -92,10 +92,19 @@ class ServerHealthController extends ChangeNotifier {
       });
     }
     if (merged.isEmpty) return null;
+    DateTime? checkedAt = base?.checkedAt;
+    if (checkedAt == null) {
+      for (final result in merged.values) {
+        final at = result.checkedAt;
+        if (at != null && (checkedAt == null || at.isAfter(checkedAt))) {
+          checkedAt = at;
+        }
+      }
+    }
     return ServerHealthReport(
       results: merged,
       inProgress: base?.inProgress ?? false,
-      checkedAt: base?.checkedAt ?? now,
+      checkedAt: checkedAt,
       ttl: _resultTtl,
       clock: _clock,
     );

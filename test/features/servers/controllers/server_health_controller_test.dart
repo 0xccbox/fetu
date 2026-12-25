@@ -622,4 +622,41 @@ void main() {
     controller.pruneExpired();
     expect(controller.reportFor('a'), isNull);
   });
+
+  test('reportFor возвращает равные снимки, пока данные провайдера не менялись',
+      () async {
+    var now = DateTime.utc(2026, 12, 25, 12);
+    final ping = PingService(
+      tcpProbe: (host, port, timeout) async => const Duration(milliseconds: 10),
+    );
+    final controller = ServerHealthController(
+      pingService: ping,
+      tlsProbe: _okTls,
+      clock: () => now,
+    );
+    addTearDown(controller.dispose);
+    final tcp = SubscriptionNode.fromJson(_tcpNode('tcp', 'tcp.example'));
+    final udp = SubscriptionNode.fromJson(udpOnlyNode(id: 'udp-live'));
+
+    await controller.checkServers(ownerKey: 'main', nodes: [tcp]);
+    final first = controller.reportFor('main')!;
+    now = now.add(const Duration(seconds: 1));
+    final second = controller.reportFor('main')!;
+    expect(second, equals(first));
+    expect(second.hashCode, first.hashCode);
+
+    // Для live-only отчёта без базовой проверки checkedAt тоже стабилен.
+    controller
+      ..registerNodes('live', [udp])
+      ..recordNodeOutcome(
+        nodeId: 'udp-live',
+        nodeAddress: udp.primaryAddress ?? '',
+        reachable: true,
+      );
+    final liveFirst = controller.reportFor('live')!;
+    now = now.add(const Duration(seconds: 5));
+    final liveSecond = controller.reportFor('live')!;
+    expect(liveSecond, equals(liveFirst));
+    expect(liveSecond.hashCode, liveFirst.hashCode);
+  });
 }
