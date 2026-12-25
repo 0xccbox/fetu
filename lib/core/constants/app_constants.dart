@@ -4,7 +4,7 @@ abstract final class AppConstants {
   static const String appName = 'Fetu';
 
   /// Версия приложения по умолчанию (до синхронизации с метаданными сборки ОС).
-  static const String appVersion = '1.8.9';
+  static const String appVersion = '1.8.10';
 
   /// URL API последнего официального релиза на GitHub.
   static const String latestReleaseApiUrl =

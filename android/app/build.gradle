@@ -249,6 +249,18 @@ flutter {
     source '../..'
 }
 
+// AGP 9 может пропускать v1 (JAR) при minSdk >= 24, если флаг задан только
+// в signingConfigs. Явно закрепляем v1+v2+v3 для release через Variant API.
+androidComponents {
+    onVariants(selector().withBuildType('release')) { variant ->
+        if (variant.signingConfig != null) {
+            variant.signingConfig.enableV1Signing.set(true)
+            variant.signingConfig.enableV2Signing.set(true)
+            variant.signingConfig.enableV3Signing.set(true)
+        }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

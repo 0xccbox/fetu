@@ -145,9 +145,18 @@ if ($isBundle) {
     if ($LASTEXITCODE -ne 0) {
         throw 'APK не прошёл проверку подписи apksigner.'
     }
+    # На minSdk 24 apksigner по умолчанию пропускает JAR-подпись (v1).
+    # Проверяем v1 отдельно через --min-sdk-version 23, чтобы Xiaomi/TV-файловые
+    # менеджеры гарантированно видели совместимую подпись.
+    $v1Certs = & $apksigner verify --verbose --min-sdk-version 23 $artifactPath
+    if ($LASTEXITCODE -ne 0) {
+        throw 'APK не прошёл проверку совместимой подписи apksigner (minSdk 23).'
+    }
     foreach ($scheme in @('v1', 'v2', 'v3')) {
-        if (-not ($certs -match "^Verified using $scheme scheme [^:]*: true\s*$")) {
-            throw "APK не прошёл проверку подписи по схеме $scheme."
+        $outputToCheck = if ($scheme -eq 'v1') { $v1Certs } else { $certs }
+        if (-not ($outputToCheck -match "^Verified using $scheme scheme [^:]*: true\s*$")) {
+            $summary = ($outputToCheck | Select-String '^Verified using ') -join '; '
+            throw "APK не прошёл проверку подписи по схеме $scheme. ($summary)"
         }
     }
     $fingerprints = @($certs | Select-String '^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-f]{64})\s*$')
