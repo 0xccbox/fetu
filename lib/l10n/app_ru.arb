@@ -2241,7 +2241,13 @@
   "routeChipKillSwitchOn": "Kill Switch включён",
   "routeChipKillSwitchOff": "Kill Switch выключен",
   "routeChipRouting": "Маршрут: {mode}",
-  "@routeChipRouting": {"placeholders": {"mode": {"type": "String"}}},
+  "@routeChipRouting": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
   "routeStepServer": "Сервер выхода",
   "routeServerNone": "Сервер не выбран",
   "routeExitIpLabel": "IP выхода",
@@ -2252,7 +2258,13 @@
   "routeExitCheckAction": "Проверить выход",
   "routeExitRecheckAction": "Проверить снова",
   "routeExitCheckedAt": "Проверено в {time}",
-  "@routeExitCheckedAt": {"placeholders": {"time": {"type": "String"}}},
+  "@routeExitCheckedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "routeExitCheckHint": "Проверка идёт через VPN и определяет адрес снаружи.",
   "routeExitCheckRequiresGlobal": "Проверка IP доступна, когда весь трафик без исключений идёт через VPN.",
   "routeServerCaption": "Сайты видят этот адрес и страну вместо ваших.",
@@ -2271,5 +2283,100 @@
   "routePrivacySitesTitle": "Сайты и сервисы",
   "routePrivacySitesBody": "IP и страну сервера выхода. Ваш настоящий IP и оператора связи — нет.",
   "routePrivacySitesBodySplit": "Для трафика через VPN — IP и страну сервера. Исключения и прямое подключение видят ваш настоящий IP.",
-  "routeSelectServerAction": "Выбрать сервер"
+  "routeSelectServerAction": "Выбрать сервер",
+  "scenariosTooltip": "Сценарии",
+  "scenariosSheetTitle": "Сценарии",
+  "scenariosSheetHint": "Один тап — маршрут, защита и сервер. Свои сценарии сохраняют текущие настройки.",
+  "scenariosPresetHomeTitle": "Дом",
+  "scenariosPresetHomeDesc": "Местные сайты и банки напрямую, остальное через VPN. Подключение автоматически.",
+  "scenariosPresetMaximumTitle": "Максимальная защита",
+  "scenariosPresetMaximumDesc": "Весь трафик через VPN и полная защита от утечек при обрыве.",
+  "scenariosPresetSelectiveTitle": "Только нужное",
+  "scenariosPresetSelectiveDesc": "Через VPN идёт только выбранное. Остальное — напрямую.",
+  "scenariosCustomFallbackTitle": "Сценарий",
+  "scenariosChipStrict": "Полная защита",
+  "scenariosChipServerSmart": "Умный выбор сервера",
+  "scenariosChipServerPinned": "Сервер: {name}",
+  "@scenariosChipServerPinned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scenariosChipServerPinnedGeneric": "Сохранённый сервер",
+  "scenariosChipServerLast": "Последний сервер",
+  "scenariosChipChannel": "Канал: {channel}",
+  "@scenariosChipChannel": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "scenariosCustomSection": "Мои сценарии",
+  "scenariosSaveCurrent": "Сохранить текущий",
+  "scenariosSaveTitle": "Новый сценарий",
+  "scenariosSaveHint": "Сохраним текущий режим маршрута, полную защиту и выбранный сервер с каналом.",
+  "scenariosNameLabel": "Название",
+  "scenariosNameHint": "Например: Работа или Игры",
+  "scenariosNameRequired": "Введите название сценария",
+  "scenariosDeleteTooltip": "Удалить сценарий",
+  "scenariosDeleteTitle": "Удалить сценарий?",
+  "scenariosDeleteBody": "Сценарий «{name}» будет удалён. Текущие настройки VPN не изменятся.",
+  "@scenariosDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scenariosDeletedNotice": "Сценарий удалён",
+  "scenariosSavedNotice": "Сценарий «{name}» сохранён",
+  "@scenariosSavedNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scenariosLimitReached": "Можно сохранить до {count} своих сценариев",
+  "@scenariosLimitReached": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scenariosActiveTooltip": "Совпадает с текущими настройками",
+  "scenariosAppliedNotice": "Сценарий «{name}» применён",
+  "@scenariosAppliedNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scenariosAppliedFallbackNotice": "Сценарий «{name}» применён. Выбранный сервер недоступен — подключаемся к другому.",
+  "@scenariosAppliedFallbackNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scenariosAppliedPartialNotice": "Сценарий «{name}» применён не полностью",
+  "@scenariosAppliedPartialNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scenariosPartialHint": "Часть настроек не удалось изменить. Проверьте защиту и маршрутизацию.",
+  "scenariosNoServersNotice": "Настройки сценария применены, но подключаться не к чему",
+  "scenariosNoServersHint": "Добавьте подписку с серверами и попробуйте снова.",
+  "scenariosBusyNotice": "Подождите: сейчас меняется подключение",
+  "scenariosBusyHint": "Попробуйте применить сценарий через пару секунд.",
+  "scenariosSmartFallbackNotice": "Умный выбор недоступен — подключаемся к последнему серверу"
 }

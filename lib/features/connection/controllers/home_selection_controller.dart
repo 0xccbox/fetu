@@ -240,6 +240,32 @@ class HomeSelectionController extends ChangeNotifier {
     }
   }
 
+  /// Запускает подключение узла из сценария, закрепляя его канал.
+  Future<void> connectScenarioNode(
+    SubscriptionNode node, {
+    String? channelKey,
+  }) async {
+    final source = sourceOf(node);
+    if (source == null) return;
+    final channel = node.resolveChannelPreference(channelKey);
+    if (connection.state.isActive && identical(current, node)) {
+      await chooseProtocol(node, channel);
+      if (_disposed) return;
+      if (connection.state.isActive &&
+          identical(current, node) &&
+          connection.isCurrentNodeSmart) {
+        select(node);
+      }
+      return;
+    }
+    await protocolPreferences.setChannelPreference(node.id, channel?.key);
+    await connectTo(node);
+  }
+
+  /// Подключает последний или первый сервер, когда сохранённый недоступен.
+  Future<void> connectScenarioFallback(SubscriptionNode node) =>
+      connectTo(node);
+
   /// Выбор канала узла: активному узлу — живое переключение.
   Future<void> chooseProtocol(
     SubscriptionNode node,

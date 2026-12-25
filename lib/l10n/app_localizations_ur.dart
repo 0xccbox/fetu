@@ -4536,4 +4536,147 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'سرور منتخب کریں';
+
+  @override
+  String get scenariosTooltip => 'منظرنامے';
+
+  @override
+  String get scenariosSheetTitle => 'منظرنامے';
+
+  @override
+  String get scenariosSheetHint =>
+      'ایک ٹیپ میں روٹنگ، تحفظ اور سرور۔ آپ کے منظرنامے موجودہ ترتیبات محفوظ رکھتے ہیں۔';
+
+  @override
+  String get scenariosPresetHomeTitle => 'گھر';
+
+  @override
+  String get scenariosPresetHomeDesc =>
+      'مقامی سائٹیں اور بینک براہ راست، باقی سب VPN سے۔ خودکار طور پر جڑتا ہے۔';
+
+  @override
+  String get scenariosPresetMaximumTitle => 'زیادہ سے زیادہ تحفظ';
+
+  @override
+  String get scenariosPresetMaximumDesc =>
+      'تمام ٹریفک VPN سے اور کنکشن ٹوٹنے پر مکمل تحفظ۔';
+
+  @override
+  String get scenariosPresetSelectiveTitle => 'صرف ضروری';
+
+  @override
+  String get scenariosPresetSelectiveDesc =>
+      'صرف منتخب چیزیں VPN سے جاتی ہیں۔ باقی براہ راست۔';
+
+  @override
+  String get scenariosCustomFallbackTitle => 'منظرنامہ';
+
+  @override
+  String get scenariosChipStrict => 'مکمل تحفظ';
+
+  @override
+  String get scenariosChipServerSmart => 'ہوشیار سرور انتخاب';
+
+  @override
+  String scenariosChipServerPinned(String name) {
+    return 'سرور: $name';
+  }
+
+  @override
+  String get scenariosChipServerPinnedGeneric => 'محفوظ سرور';
+
+  @override
+  String get scenariosChipServerLast => 'آخری سرور';
+
+  @override
+  String scenariosChipChannel(String channel) {
+    return 'چینل: $channel';
+  }
+
+  @override
+  String get scenariosCustomSection => 'میرے منظرنامے';
+
+  @override
+  String get scenariosSaveCurrent => 'موجودہ محفوظ کریں';
+
+  @override
+  String get scenariosSaveTitle => 'نیا منظرنامہ';
+
+  @override
+  String get scenariosSaveHint =>
+      'موجودہ روٹنگ موڈ، مکمل تحفظ اور منتخب سرور اس کے چینل کے ساتھ محفوظ کریں گے۔';
+
+  @override
+  String get scenariosNameLabel => 'نام';
+
+  @override
+  String get scenariosNameHint => 'مثلاً: کام یا گیمز';
+
+  @override
+  String get scenariosNameRequired => 'منظرنامے کا نام درج کریں';
+
+  @override
+  String get scenariosDeleteTooltip => 'منظرنامہ حذف کریں';
+
+  @override
+  String get scenariosDeleteTitle => 'منظرنامہ حذف کریں؟';
+
+  @override
+  String scenariosDeleteBody(String name) {
+    return '«$name» منظرنامہ حذف ہو جائے گا۔ موجودہ VPN ترتیبات تبدیل نہیں ہوں گی۔';
+  }
+
+  @override
+  String get scenariosDeletedNotice => 'منظرنامہ حذف ہو گیا';
+
+  @override
+  String scenariosSavedNotice(String name) {
+    return '«$name» منظرنامہ محفوظ ہو گیا';
+  }
+
+  @override
+  String scenariosLimitReached(int count) {
+    return 'آپ زیادہ سے زیادہ $count اپنے منظرنامے محفوظ کر سکتے ہیں';
+  }
+
+  @override
+  String get scenariosActiveTooltip => 'موجودہ ترتیبات سے میل کھاتا ہے';
+
+  @override
+  String scenariosAppliedNotice(String name) {
+    return '«$name» منظرنامہ لاگو ہو گیا';
+  }
+
+  @override
+  String scenariosAppliedFallbackNotice(String name) {
+    return '«$name» منظرنامہ لاگو ہو گیا۔ منتخب سرور دستیاب نہیں — دوسرے سے جڑ رہے ہیں۔';
+  }
+
+  @override
+  String scenariosAppliedPartialNotice(String name) {
+    return '«$name» منظرنامہ مکمل طور پر لاگو نہیں ہوا';
+  }
+
+  @override
+  String get scenariosPartialHint =>
+      'کچھ ترتیبات تبدیل نہیں ہو سکیں۔ تحفظ اور روٹنگ جانچیں۔';
+
+  @override
+  String get scenariosNoServersNotice =>
+      'منظرنامے کی ترتیبات لاگو ہو گئیں، لیکن جڑنے کے لیے کوئی سرور نہیں';
+
+  @override
+  String get scenariosNoServersHint =>
+      'سرور والی سبسکرپشن شامل کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get scenariosBusyNotice => 'انتظار کریں: کنکشن ابھی بدل رہا ہے';
+
+  @override
+  String get scenariosBusyHint =>
+      'چند سیکنڈ بعد منظرنامہ دوبارہ لاگو کرنے کی کوشش کریں۔';
+
+  @override
+  String get scenariosSmartFallbackNotice =>
+      'ہوشیار انتخاب دستیاب نہیں — آخری سرور سے جڑ رہے ہیں';
 }

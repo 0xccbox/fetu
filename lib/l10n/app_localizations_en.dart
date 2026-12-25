@@ -4532,4 +4532,148 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'Choose a server';
+
+  @override
+  String get scenariosTooltip => 'Scenarios';
+
+  @override
+  String get scenariosSheetTitle => 'Scenarios';
+
+  @override
+  String get scenariosSheetHint =>
+      'One tap for routing, protection and a server. Your scenarios keep the current setup.';
+
+  @override
+  String get scenariosPresetHomeTitle => 'Home';
+
+  @override
+  String get scenariosPresetHomeDesc =>
+      'Local sites and banks go direct, everything else via VPN. Connects automatically.';
+
+  @override
+  String get scenariosPresetMaximumTitle => 'Maximum protection';
+
+  @override
+  String get scenariosPresetMaximumDesc =>
+      'All traffic via VPN and full leak protection if the tunnel drops.';
+
+  @override
+  String get scenariosPresetSelectiveTitle => 'Only what you need';
+
+  @override
+  String get scenariosPresetSelectiveDesc =>
+      'Only selected sites and apps go via VPN. Everything else goes direct.';
+
+  @override
+  String get scenariosCustomFallbackTitle => 'Scenario';
+
+  @override
+  String get scenariosChipStrict => 'Full protection';
+
+  @override
+  String get scenariosChipServerSmart => 'Smart server pick';
+
+  @override
+  String scenariosChipServerPinned(String name) {
+    return 'Server: $name';
+  }
+
+  @override
+  String get scenariosChipServerPinnedGeneric => 'Saved server';
+
+  @override
+  String get scenariosChipServerLast => 'Last server';
+
+  @override
+  String scenariosChipChannel(String channel) {
+    return 'Channel: $channel';
+  }
+
+  @override
+  String get scenariosCustomSection => 'My scenarios';
+
+  @override
+  String get scenariosSaveCurrent => 'Save current';
+
+  @override
+  String get scenariosSaveTitle => 'New scenario';
+
+  @override
+  String get scenariosSaveHint =>
+      'We\'ll keep the current routing mode, full protection and the selected server with its channel.';
+
+  @override
+  String get scenariosNameLabel => 'Name';
+
+  @override
+  String get scenariosNameHint => 'For example: Work or Games';
+
+  @override
+  String get scenariosNameRequired => 'Enter a scenario name';
+
+  @override
+  String get scenariosDeleteTooltip => 'Delete scenario';
+
+  @override
+  String get scenariosDeleteTitle => 'Delete scenario?';
+
+  @override
+  String scenariosDeleteBody(String name) {
+    return 'The “$name” scenario will be deleted. Your current VPN settings won\'t change.';
+  }
+
+  @override
+  String get scenariosDeletedNotice => 'Scenario deleted';
+
+  @override
+  String scenariosSavedNotice(String name) {
+    return 'Scenario “$name” saved';
+  }
+
+  @override
+  String scenariosLimitReached(int count) {
+    return 'You can save up to $count custom scenarios';
+  }
+
+  @override
+  String get scenariosActiveTooltip => 'Matches current settings';
+
+  @override
+  String scenariosAppliedNotice(String name) {
+    return 'Scenario “$name” applied';
+  }
+
+  @override
+  String scenariosAppliedFallbackNotice(String name) {
+    return 'Scenario “$name” applied. The selected server is unavailable — connecting to another one.';
+  }
+
+  @override
+  String scenariosAppliedPartialNotice(String name) {
+    return 'Scenario “$name” was only partly applied';
+  }
+
+  @override
+  String get scenariosPartialHint =>
+      'Some settings couldn\'t be changed. Check protection and routing.';
+
+  @override
+  String get scenariosNoServersNotice =>
+      'Scenario settings applied, but there is no server to connect to';
+
+  @override
+  String get scenariosNoServersHint =>
+      'Add a subscription with servers and try again.';
+
+  @override
+  String get scenariosBusyNotice =>
+      'Hold on: the connection is changing right now';
+
+  @override
+  String get scenariosBusyHint =>
+      'Try applying the scenario again in a couple of seconds.';
+
+  @override
+  String get scenariosSmartFallbackNotice =>
+      'Smart pick is unavailable — connecting to the last server';
 }

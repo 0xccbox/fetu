@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../../settings/screens/settings_screen.dart';
 import '../../settings/widgets/protection_popover.dart';
-import '../screens/protection_route_screen.dart';
 
 /// Верхняя панель главного экрана: без заголовка, только действия.
 ///
@@ -14,10 +13,13 @@ import '../screens/protection_route_screen.dart';
 /// откуда оно приходит (из подписки провайдера).
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Создаёт панель действий без заголовка.
-  const HomeAppBar({super.key, this.onAddSubscription});
+  const HomeAppBar({super.key, this.onAddSubscription, this.onOpenScenarios});
 
   /// Быстрое добавление подписки из буфера обмена или по ссылке.
   final VoidCallback? onAddSubscription;
+
+  /// Открывает сценарии из меню щита защиты (без лишней кнопки в шапке).
+  final VoidCallback? onOpenScenarios;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -65,12 +67,6 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
         );
 
-    void openRoute() => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const ProtectionRouteScreen(),
-          ),
-        );
-
     return AppBar(
       automaticallyImplyLeading: false,
       centerTitle: false,
@@ -90,16 +86,14 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                   tooltip: l10n.subAddButton,
                   onPressed: onAddSubscription,
                 ),
-              IconButton(
-                icon: const Icon(Icons.route_rounded),
-                tooltip: l10n.homeTooltipRoute,
-                onPressed: openRoute,
-              ),
               Builder(
                 builder: (btnContext) => IconButton(
                   icon: Icon(shieldIcon, color: shieldColor),
                   tooltip: l10n.strictIsolationTooltip,
-                  onPressed: () => showProtectionPopover(btnContext),
+                  onPressed: () => showProtectionPopover(
+                    btnContext,
+                    onOpenScenarios: onOpenScenarios,
+                  ),
                 ),
               ),
               IconButton(

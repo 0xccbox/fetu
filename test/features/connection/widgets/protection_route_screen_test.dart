@@ -200,30 +200,48 @@ void main() {
     await _finish(tester, service, connection, route);
   });
 
-  testWidgets('кнопка в шапке открывает экран маршрута защиты', (tester) async {
+  testWidgets('меню щита открывает экран маршрута защиты без иконки в шапке',
+      (tester) async {
     _setView(tester);
     final service = VpnConnectionService(mode: VpnServiceMode.mock);
     final connection = ConnectionController(service);
     final route = ProtectionRouteController(
       exitProbe: ExitIpProbe(traceFetcher: (_, __) async => null),
     );
+    final settings = (await tester.runAsync(() async {
+      final controller = SettingsController(
+        service: SettingsService(storage: TestStorage()),
+      );
+      await controller.initialize();
+      return controller;
+    }))!;
 
     await tester.pumpWidget(
       _host(
         connection: connection,
         route: route,
+        settings: settings,
         home: const Scaffold(appBar: HomeAppBar()),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Protection route'), findsOneWidget);
-    await tester.tap(find.byTooltip('Protection route'));
+    expect(find.byIcon(Icons.route_rounded), findsNothing);
+    await tester.tap(find.byTooltip('Protection & privacy'));
+    await tester.pumpAndSettle();
+
+    final tile = find.widgetWithText(PopoverTile, 'Protection route');
+    expect(tile, findsOneWidget);
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
     await tester.pumpAndSettle();
 
     expect(find.byType(ProtectionRouteScreen), findsOneWidget);
     expect(find.text('Protection route'), findsOneWidget);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    settings.dispose();
     await _finish(tester, service, connection, route);
   });
 

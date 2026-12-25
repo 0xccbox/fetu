@@ -4489,4 +4489,147 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'اختيار خادم';
+
+  @override
+  String get scenariosTooltip => 'السيناريوهات';
+
+  @override
+  String get scenariosSheetTitle => 'السيناريوهات';
+
+  @override
+  String get scenariosSheetHint =>
+      'نقرة واحدة للمسار والحماية والخادم. تحفظ سيناريوهاتك الإعدادات الحالية.';
+
+  @override
+  String get scenariosPresetHomeTitle => 'المنزل';
+
+  @override
+  String get scenariosPresetHomeDesc =>
+      'المواقع والبنوك المحلية مباشرة، والباقي عبر VPN. يتصل تلقائيًا.';
+
+  @override
+  String get scenariosPresetMaximumTitle => 'أقصى حماية';
+
+  @override
+  String get scenariosPresetMaximumDesc =>
+      'كل حركة المرور عبر VPN وحماية كاملة عند انقطاع الاتصال.';
+
+  @override
+  String get scenariosPresetSelectiveTitle => 'المطلوب فقط';
+
+  @override
+  String get scenariosPresetSelectiveDesc =>
+      'فقط ما تختاره يمر عبر VPN، والباقي مباشرة.';
+
+  @override
+  String get scenariosCustomFallbackTitle => 'سيناريو';
+
+  @override
+  String get scenariosChipStrict => 'حماية كاملة';
+
+  @override
+  String get scenariosChipServerSmart => 'اختيار ذكي للخادم';
+
+  @override
+  String scenariosChipServerPinned(String name) {
+    return 'الخادم: $name';
+  }
+
+  @override
+  String get scenariosChipServerPinnedGeneric => 'خادم محفوظ';
+
+  @override
+  String get scenariosChipServerLast => 'آخر خادم';
+
+  @override
+  String scenariosChipChannel(String channel) {
+    return 'القناة: $channel';
+  }
+
+  @override
+  String get scenariosCustomSection => 'سيناريوهاتي';
+
+  @override
+  String get scenariosSaveCurrent => 'حفظ الحالي';
+
+  @override
+  String get scenariosSaveTitle => 'سيناريو جديد';
+
+  @override
+  String get scenariosSaveHint =>
+      'سنحفظ وضع التوجيه الحالي والحماية الكاملة والخادم المحدد مع قناته.';
+
+  @override
+  String get scenariosNameLabel => 'الاسم';
+
+  @override
+  String get scenariosNameHint => 'مثال: العمل أو الألعاب';
+
+  @override
+  String get scenariosNameRequired => 'أدخل اسم السيناريو';
+
+  @override
+  String get scenariosDeleteTooltip => 'حذف السيناريو';
+
+  @override
+  String get scenariosDeleteTitle => 'حذف السيناريو؟';
+
+  @override
+  String scenariosDeleteBody(String name) {
+    return 'سيتم حذف سيناريو «$name». لن تتغير إعدادات VPN الحالية.';
+  }
+
+  @override
+  String get scenariosDeletedNotice => 'تم حذف السيناريو';
+
+  @override
+  String scenariosSavedNotice(String name) {
+    return 'تم حفظ سيناريو «$name»';
+  }
+
+  @override
+  String scenariosLimitReached(int count) {
+    return 'يمكنك حفظ حتى $count سيناريوهات مخصصة';
+  }
+
+  @override
+  String get scenariosActiveTooltip => 'يطابق الإعدادات الحالية';
+
+  @override
+  String scenariosAppliedNotice(String name) {
+    return 'تم تطبيق سيناريو «$name»';
+  }
+
+  @override
+  String scenariosAppliedFallbackNotice(String name) {
+    return 'تم تطبيق سيناريو «$name». الخادم المحدد غير متاح — نتصل بآخر.';
+  }
+
+  @override
+  String scenariosAppliedPartialNotice(String name) {
+    return 'تم تطبيق سيناريو «$name» جزئيًا';
+  }
+
+  @override
+  String get scenariosPartialHint =>
+      'تعذر تغيير بعض الإعدادات. تحقق من الحماية والتوجيه.';
+
+  @override
+  String get scenariosNoServersNotice =>
+      'تم تطبيق إعدادات السيناريو، لكن لا يوجد خادم للاتصال به';
+
+  @override
+  String get scenariosNoServersHint =>
+      'أضف اشتراكًا يحتوي على خوادم وحاول مرة أخرى.';
+
+  @override
+  String get scenariosBusyNotice => 'انتظر: الاتصال يتغير الآن';
+
+  @override
+  String get scenariosBusyHint =>
+      'حاول تطبيق السيناريو مرة أخرى بعد بضع ثوانٍ.';
+
+  @override
+  String get scenariosSmartFallbackNotice =>
+      'الاختيار الذكي غير متاح — نتصل بآخر خادم';
 }

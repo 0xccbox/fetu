@@ -4547,4 +4547,147 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'Sunucu seç';
+
+  @override
+  String get scenariosTooltip => 'Senaryolar';
+
+  @override
+  String get scenariosSheetTitle => 'Senaryolar';
+
+  @override
+  String get scenariosSheetHint =>
+      'Tek dokunuşla yönlendirme, koruma ve sunucu. Kendi senaryolarınız mevcut ayarları saklar.';
+
+  @override
+  String get scenariosPresetHomeTitle => 'Ev';
+
+  @override
+  String get scenariosPresetHomeDesc =>
+      'Yerel siteler ve bankalar doğrudan, geri kalanı VPN\'den. Otomatik bağlanır.';
+
+  @override
+  String get scenariosPresetMaximumTitle => 'Maksimum koruma';
+
+  @override
+  String get scenariosPresetMaximumDesc =>
+      'Tüm trafik VPN\'den ve bağlantı kesilirse tam sızıntı koruması.';
+
+  @override
+  String get scenariosPresetSelectiveTitle => 'Yalnızca gerekli';
+
+  @override
+  String get scenariosPresetSelectiveDesc =>
+      'VPN\'den yalnızca seçilenler geçer. Geri kalanı doğrudan gider.';
+
+  @override
+  String get scenariosCustomFallbackTitle => 'Senaryo';
+
+  @override
+  String get scenariosChipStrict => 'Tam koruma';
+
+  @override
+  String get scenariosChipServerSmart => 'Akıllı sunucu seçimi';
+
+  @override
+  String scenariosChipServerPinned(String name) {
+    return 'Sunucu: $name';
+  }
+
+  @override
+  String get scenariosChipServerPinnedGeneric => 'Kayıtlı sunucu';
+
+  @override
+  String get scenariosChipServerLast => 'Son sunucu';
+
+  @override
+  String scenariosChipChannel(String channel) {
+    return 'Kanal: $channel';
+  }
+
+  @override
+  String get scenariosCustomSection => 'Senaryolarım';
+
+  @override
+  String get scenariosSaveCurrent => 'Mevcutu kaydet';
+
+  @override
+  String get scenariosSaveTitle => 'Yeni senaryo';
+
+  @override
+  String get scenariosSaveHint =>
+      'Mevcut yönlendirme modunu, tam korumayı ve seçili sunucuyu kanalıyla birlikte saklarız.';
+
+  @override
+  String get scenariosNameLabel => 'Ad';
+
+  @override
+  String get scenariosNameHint => 'Örneğin: İş veya Oyunlar';
+
+  @override
+  String get scenariosNameRequired => 'Senaryo adı girin';
+
+  @override
+  String get scenariosDeleteTooltip => 'Senaryoyu sil';
+
+  @override
+  String get scenariosDeleteTitle => 'Senaryo silinsin mi?';
+
+  @override
+  String scenariosDeleteBody(String name) {
+    return '«$name» senaryosu silinecek. Mevcut VPN ayarlarınız değişmeyecek.';
+  }
+
+  @override
+  String get scenariosDeletedNotice => 'Senaryo silindi';
+
+  @override
+  String scenariosSavedNotice(String name) {
+    return '«$name» senaryosu kaydedildi';
+  }
+
+  @override
+  String scenariosLimitReached(int count) {
+    return 'En fazla $count kendi senaryonuzu kaydedebilirsiniz';
+  }
+
+  @override
+  String get scenariosActiveTooltip => 'Mevcut ayarlarla eşleşiyor';
+
+  @override
+  String scenariosAppliedNotice(String name) {
+    return '«$name» senaryosu uygulandı';
+  }
+
+  @override
+  String scenariosAppliedFallbackNotice(String name) {
+    return '«$name» senaryosu uygulandı. Seçili sunucu kullanılamıyor — başka bir sunucuya bağlanılıyor.';
+  }
+
+  @override
+  String scenariosAppliedPartialNotice(String name) {
+    return '«$name» senaryosu kısmen uygulandı';
+  }
+
+  @override
+  String get scenariosPartialHint =>
+      'Bazı ayarlar değiştirilemedi. Koruma ve yönlendirmeyi kontrol edin.';
+
+  @override
+  String get scenariosNoServersNotice =>
+      'Senaryo ayarları uygulandı ancak bağlanılacak sunucu yok';
+
+  @override
+  String get scenariosNoServersHint =>
+      'Sunucu içeren bir abonelik ekleyip tekrar deneyin.';
+
+  @override
+  String get scenariosBusyNotice => 'Bekleyin: bağlantı şu anda değişiyor';
+
+  @override
+  String get scenariosBusyHint =>
+      'Senaryoyu birkaç saniye sonra tekrar uygulamayı deneyin.';
+
+  @override
+  String get scenariosSmartFallbackNotice =>
+      'Akıllı seçim kullanılamıyor — son sunucuya bağlanılıyor';
 }

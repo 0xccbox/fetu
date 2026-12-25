@@ -4554,4 +4554,147 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get routeSelectServerAction => 'Серверді таңдау';
+
+  @override
+  String get scenariosTooltip => 'Сценарийлер';
+
+  @override
+  String get scenariosSheetTitle => 'Сценарийлер';
+
+  @override
+  String get scenariosSheetHint =>
+      'Бір түрту — маршрут, қорғау және сервер. Өз сценарийлеріңіз ағымдағы параметрлерді сақтайды.';
+
+  @override
+  String get scenariosPresetHomeTitle => 'Үй';
+
+  @override
+  String get scenariosPresetHomeDesc =>
+      'Жергілікті сайттар мен банктер тікелей, қалғаны VPN арқылы. Автоматты қосылады.';
+
+  @override
+  String get scenariosPresetMaximumTitle => 'Ең жоғары қорғау';
+
+  @override
+  String get scenariosPresetMaximumDesc =>
+      'Барлық трафик VPN арқылы және байланыс үзілгенде толық қорғау.';
+
+  @override
+  String get scenariosPresetSelectiveTitle => 'Тек қажетті';
+
+  @override
+  String get scenariosPresetSelectiveDesc =>
+      'VPN арқылы тек таңдалғандары өтеді. Қалғаны тікелей.';
+
+  @override
+  String get scenariosCustomFallbackTitle => 'Сценарий';
+
+  @override
+  String get scenariosChipStrict => 'Толық қорғау';
+
+  @override
+  String get scenariosChipServerSmart => 'Серверді ақылды таңдау';
+
+  @override
+  String scenariosChipServerPinned(String name) {
+    return 'Сервер: $name';
+  }
+
+  @override
+  String get scenariosChipServerPinnedGeneric => 'Сақталған сервер';
+
+  @override
+  String get scenariosChipServerLast => 'Соңғы сервер';
+
+  @override
+  String scenariosChipChannel(String channel) {
+    return 'Арна: $channel';
+  }
+
+  @override
+  String get scenariosCustomSection => 'Менің сценарийлерім';
+
+  @override
+  String get scenariosSaveCurrent => 'Ағымдағыны сақтау';
+
+  @override
+  String get scenariosSaveTitle => 'Жаңа сценарий';
+
+  @override
+  String get scenariosSaveHint =>
+      'Ағымдағы маршрут режимі, толық қорғау және таңдалған сервер арнасымен сақталады.';
+
+  @override
+  String get scenariosNameLabel => 'Атауы';
+
+  @override
+  String get scenariosNameHint => 'Мысалы: Жұмыс немесе Ойындар';
+
+  @override
+  String get scenariosNameRequired => 'Сценарий атауын енгізіңіз';
+
+  @override
+  String get scenariosDeleteTooltip => 'Сценарийді жою';
+
+  @override
+  String get scenariosDeleteTitle => 'Сценарийді жою керек пе?';
+
+  @override
+  String scenariosDeleteBody(String name) {
+    return '«$name» сценарийі жойылады. VPN параметрлері өзгермейді.';
+  }
+
+  @override
+  String get scenariosDeletedNotice => 'Сценарий жойылды';
+
+  @override
+  String scenariosSavedNotice(String name) {
+    return '«$name» сценарийі сақталды';
+  }
+
+  @override
+  String scenariosLimitReached(int count) {
+    return '$count дейін өз сценарийіңізді сақтауға болады';
+  }
+
+  @override
+  String get scenariosActiveTooltip => 'Ағымдағы параметрлермен сәйкес';
+
+  @override
+  String scenariosAppliedNotice(String name) {
+    return '«$name» сценарийі қолданылды';
+  }
+
+  @override
+  String scenariosAppliedFallbackNotice(String name) {
+    return '«$name» сценарийі қолданылды. Таңдалған сервер қолжетімсіз — басқасына қосыламыз.';
+  }
+
+  @override
+  String scenariosAppliedPartialNotice(String name) {
+    return '«$name» сценарийі толық қолданылмады';
+  }
+
+  @override
+  String get scenariosPartialHint =>
+      'Кейбір параметрлерді өзгерту мүмкін болмады. Қорғау мен маршрутты тексеріңіз.';
+
+  @override
+  String get scenariosNoServersNotice =>
+      'Сценарий параметрлері қолданылды, бірақ қосылатын сервер жоқ';
+
+  @override
+  String get scenariosNoServersHint =>
+      'Серверлері бар жазылым қосып, қайта көріңіз.';
+
+  @override
+  String get scenariosBusyNotice => 'Күте тұрыңыз: қазір байланыс өзгеруде';
+
+  @override
+  String get scenariosBusyHint =>
+      'Сценарийді бірнеше секундтан кейін қайта қолданып көріңіз.';
+
+  @override
+  String get scenariosSmartFallbackNotice =>
+      'Ақылды таңдау қолжетімсіз — соңғы серверге қосыламыз';
 }

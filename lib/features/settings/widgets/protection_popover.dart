@@ -8,6 +8,7 @@ import '../../../../core/di/modules/system_lockdown_controller.dart';
 import '../../../../core/platform/vpn_lockdown_state.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../connection/screens/protection_route_screen.dart';
 import '../controllers/settings_controller.dart';
 import '../models/strict_isolation_status.dart';
 import '../services/ux_terminology_translator.dart';
@@ -21,7 +22,10 @@ import 'strict_isolation_status_card.dart';
 /// Технические строки (системная защита Android, IPv6, закрепление выходного
 /// IP) спрятаны в раскрывающийся блок «Дополнительно» — не мешают, но всегда
 /// доступны в один тап без смены режима.
-Future<void> showProtectionPopover(BuildContext anchor) {
+Future<void> showProtectionPopover(
+  BuildContext anchor, {
+  VoidCallback? onOpenScenarios,
+}) {
   final l10n = AppLocalizations.of(anchor)!;
   SettingsController? settings;
   try {
@@ -34,20 +38,24 @@ Future<void> showProtectionPopover(BuildContext anchor) {
   unawaited(lockdown?.refresh());
 
   final strictOn = settings?.strictIsolationEnabled ?? false;
-  // Две главные строки + «Дополнительно» + вложенная строка полной защиты.
-  var tiles = 3;
+  // Две главные строки + «Маршрут защиты» + «Дополнительно» + опциональные строки.
+  var tiles = 4;
   if (strictOn) tiles += 1;
+  if (onOpenScenarios != null) tiles += 1;
 
   return showAnchoredPopover<void>(
     anchor,
     title: l10n.settingsGroupProtection,
     estimatedHeight: PopoverMetrics.estimateHeight(tiles, extraHintLines: 4),
-    builder: (_) => const _ProtectionOptions(),
+    builder: (_) => _ProtectionOptions(onOpenScenarios: onOpenScenarios),
   );
 }
 
 class _ProtectionOptions extends StatefulWidget {
-  const _ProtectionOptions();
+  const _ProtectionOptions({this.onOpenScenarios});
+
+  /// Открывает шторку сценариев в контексте главного экрана (владельца выбора).
+  final VoidCallback? onOpenScenarios;
 
   @override
   State<_ProtectionOptions> createState() => _ProtectionOptionsState();
@@ -96,10 +104,13 @@ class _ProtectionOptionsState extends State<_ProtectionOptions> {
         (coordinator?.isKillSwitchHold ?? false) ||
         coordinator?.ipMismatch != null;
 
+    final scenariosCallback = widget.onOpenScenarios;
     var cascade = showStatusCard ? 1 : 0;
     final ksCascade = cascade++;
     final strictCascade = cascade++;
     final blockLanCascade = cascade++;
+    final routeCascade = cascade++;
+    final scenariosCascade = cascade++;
     final moreCascade = cascade++;
     final lockdownCascade = cascade++;
     final pinIpCascade = cascade++;
@@ -180,6 +191,32 @@ class _ProtectionOptionsState extends State<_ProtectionOptions> {
                   ),
                 )
               : const SizedBox.shrink(),
+        ),
+        if (scenariosCallback != null)
+          PopoverTile.action(
+            icon: Icons.style_outlined,
+            title: l10n.scenariosSheetTitle,
+            cascadeIndex: scenariosCascade,
+            onTap: () {
+              Navigator.of(context).pop();
+              scenariosCallback();
+            },
+          ),
+        PopoverTile.action(
+          icon: Icons.route_outlined,
+          title: l10n.routeTitle,
+          cascadeIndex: routeCascade,
+          onTap: () {
+            final navigator = Navigator.of(context);
+            Navigator.of(context).pop();
+            unawaited(
+              navigator.push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ProtectionRouteScreen(),
+                ),
+              ),
+            );
+          },
         ),
         PopoverTile.action(
           icon: Icons.tune_rounded,

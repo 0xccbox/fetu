@@ -38,6 +38,7 @@ import '../widgets/home_protection_banner.dart';
 import '../widgets/home_provider_section.dart';
 import '../widgets/home_tour_overlay.dart';
 import '../widgets/home_wide_row.dart';
+import '../widgets/scenario_flow.dart';
 import '../widgets/server_health_actions.dart';
 
 /// Главный экран со сворачиваемой панелью подключения и списком серверов.
@@ -67,6 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _sectionKeys = <String, GlobalKey>{};
   late final AppLifecycleListener _lifecycle;
   late final HomeSelectionController _selection;
+  late final ScenarioEntry _scenarios;
   QuickActionCoordinator? _quickActions;
   bool _hadServers = false;
 
@@ -79,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
       protocolPreferences: context.read<NodeProtocolPreferenceController>(),
       connection: context.read<ConnectionController>(),
     );
+    _scenarios = ScenarioEntry.create(context, _selection);
     _lifecycle = AppLifecycleListener(
       onResume: () {
         if (mounted) context.read<ServerHealthController?>()?.pruneExpired();
@@ -100,6 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _lifecycle.dispose();
     unawaited(_quickActions?.dispose());
+    _scenarios.dispose();
     _selection.dispose();
     _mobileScroll.dispose();
     _wideScroll.dispose();
@@ -364,6 +368,7 @@ class _HomeScreenState extends State<HomeScreen> {
             resizeToAvoidBottomInset: false,
             appBar: HomeAppBar(
               onAddSubscription: isLoading ? null : onAdd,
+              onOpenScenarios: () => _scenarios.open(context),
             ),
             body: FocusTraversalGroup(
               policy: ReadingOrderTraversalPolicy(),
