@@ -4375,4 +4375,161 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subBundleUseCustomMode => 'Custom password (case-sensitive)';
+
+  @override
+  String get homeTooltipRoute => 'Protection route';
+
+  @override
+  String get routeTitle => 'Protection route';
+
+  @override
+  String get routeSubtitleProtected =>
+      'Connection is protected. Here is the full path of your traffic.';
+
+  @override
+  String get routeSubtitleInactive =>
+      'VPN is off. Connect to a server and the route will come alive.';
+
+  @override
+  String get routeSubtitleBusy => 'Setting up the connection…';
+
+  @override
+  String get routeStepDevice => 'Your device';
+
+  @override
+  String get routeStepDeviceCaption => 'Apps and browser on this device';
+
+  @override
+  String get routeNetworkUnknown => 'Network unknown';
+
+  @override
+  String get routeStepTunnel => 'Fetu tunnel';
+
+  @override
+  String get routeTunnelActiveValue => 'Traffic is encrypted';
+
+  @override
+  String get routeTunnelInactiveValue => 'Tunnel is off';
+
+  @override
+  String get routeTunnelInactiveCaption =>
+      'Connect to a server to turn on protection.';
+
+  @override
+  String get routeTunnelCaption =>
+      'Traffic is encrypted to the server. The VPN provider sees your IP, traffic volume and the destinations you connect to; HTTPS content stays encrypted.';
+
+  @override
+  String get routeChipDns => 'DNS in tunnel';
+
+  @override
+  String get routeChipKillSwitchOn => 'Kill Switch on';
+
+  @override
+  String get routeChipKillSwitchOff => 'Kill Switch off';
+
+  @override
+  String routeChipRouting(String mode) {
+    return 'Route: $mode';
+  }
+
+  @override
+  String get routeStepServer => 'Exit server';
+
+  @override
+  String get routeServerNone => 'No server selected';
+
+  @override
+  String get routeExitIpLabel => 'Exit IP';
+
+  @override
+  String get routeExitCountryLabel => 'Exit country';
+
+  @override
+  String get routePingLabel => 'Latency';
+
+  @override
+  String get routeCheckingExit => 'Checking exit…';
+
+  @override
+  String get routeExitUnavailable => 'Could not check';
+
+  @override
+  String get routeExitCheckAction => 'Check exit';
+
+  @override
+  String get routeExitRecheckAction => 'Check again';
+
+  @override
+  String routeExitCheckedAt(String time) {
+    return 'Checked at $time';
+  }
+
+  @override
+  String get routeExitCheckHint =>
+      'The check runs through the VPN and detects your address from outside.';
+
+  @override
+  String get routeExitCheckRequiresGlobal =>
+      'Exit IP check is available only when all traffic goes through the VPN without exceptions.';
+
+  @override
+  String get routeServerCaption =>
+      'Sites see this address and country instead of yours.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'Sites routed through the VPN see this address and country.';
+
+  @override
+  String get routeServerOffCaption =>
+      'Without a connection, sites see your real address.';
+
+  @override
+  String get routeStepInternet => 'Sites and services';
+
+  @override
+  String get routeInternetProtectedValue => 'Your IP is hidden';
+
+  @override
+  String get routeInternetProtectedValueSplit => 'VPN traffic is protected';
+
+  @override
+  String get routeInternetExposedValue => 'Your IP is visible';
+
+  @override
+  String get routeInternetProtectedCaption =>
+      'They see the Fetu server, not you.';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'Sites excluded from the VPN see your real IP.';
+
+  @override
+  String get routeInternetExposedCaption =>
+      'Right now they see your real IP and provider.';
+
+  @override
+  String get routePrivacyTitle => 'Who sees what';
+
+  @override
+  String get routePrivacyProviderTitle => 'VPN provider';
+
+  @override
+  String get routePrivacyProviderBody =>
+      'Your network address, traffic volume and the destinations you connect to. HTTPS content stays encrypted.';
+
+  @override
+  String get routePrivacySitesTitle => 'Sites and services';
+
+  @override
+  String get routePrivacySitesBody =>
+      'The exit server\'s IP and country. Not your real IP or internet provider.';
+
+  @override
+  String get routePrivacySitesBodySplit =>
+      'For VPN-routed traffic — the server\'s IP and country. Excluded and direct connections see your real IP.';
+
+  @override
+  String get routeSelectServerAction => 'Choose a server';
 }

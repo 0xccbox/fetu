@@ -4336,4 +4336,157 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get subBundleUseCustomMode => 'كلمة مرور مخصصة (حساسة لحالة الأحرف)';
+
+  @override
+  String get homeTooltipRoute => 'مسار الحماية';
+
+  @override
+  String get routeTitle => 'مسار الحماية';
+
+  @override
+  String get routeSubtitleProtected =>
+      'الاتصال محمي. إليك المسار الكامل لبياناتك.';
+
+  @override
+  String get routeSubtitleInactive =>
+      'VPN متوقف. اتصل بخادم ليبدأ المسار بالعمل.';
+
+  @override
+  String get routeSubtitleBusy => 'جارٍ إنشاء الاتصال…';
+
+  @override
+  String get routeStepDevice => 'جهازك';
+
+  @override
+  String get routeStepDeviceCaption => 'التطبيقات والمتصفح على هذا الجهاز';
+
+  @override
+  String get routeNetworkUnknown => 'الشبكة غير معروفة';
+
+  @override
+  String get routeStepTunnel => 'نفق Fetu';
+
+  @override
+  String get routeTunnelActiveValue => 'تم تشفير البيانات';
+
+  @override
+  String get routeTunnelInactiveValue => 'النفق متوقف';
+
+  @override
+  String get routeTunnelInactiveCaption => 'اتصل بخادم لتشغيل الحماية.';
+
+  @override
+  String get routeTunnelCaption =>
+      'تُشفَّر البيانات حتى الخادم. يرى مزوّد VPN عنوان IP وحجم البيانات والوجهات التي تتصل بها؛ ويبقى محتوى HTTPS مشفّرًا.';
+
+  @override
+  String get routeChipDns => 'DNS داخل النفق';
+
+  @override
+  String get routeChipKillSwitchOn => 'Kill Switch مفعّل';
+
+  @override
+  String get routeChipKillSwitchOff => 'Kill Switch متوقف';
+
+  @override
+  String routeChipRouting(String mode) {
+    return 'المسار: $mode';
+  }
+
+  @override
+  String get routeStepServer => 'خادم الخروج';
+
+  @override
+  String get routeServerNone => 'لم يتم اختيار خادم';
+
+  @override
+  String get routeExitIpLabel => 'عنوان IP للخروج';
+
+  @override
+  String get routeExitCountryLabel => 'بلد الخروج';
+
+  @override
+  String get routePingLabel => 'زمن الاستجابة';
+
+  @override
+  String get routeCheckingExit => 'جارٍ فحص الخروج…';
+
+  @override
+  String get routeExitUnavailable => 'تعذّر الفحص';
+
+  @override
+  String get routeExitCheckAction => 'فحص الخروج';
+
+  @override
+  String get routeExitRecheckAction => 'فحص مرة أخرى';
+
+  @override
+  String routeExitCheckedAt(String time) {
+    return 'تم الفحص في $time';
+  }
+
+  @override
+  String get routeExitCheckHint => 'يتم الفحص عبر VPN ويحدد العنوان من الخارج.';
+
+  @override
+  String get routeExitCheckRequiresGlobal =>
+      'فحص عنوان IP للخروج متاح فقط عندما يمر كل البيانات عبر VPN دون استثناءات.';
+
+  @override
+  String get routeServerCaption =>
+      'ترى المواقع هذا العنوان والبلد بدلًا من عنوانك.';
+
+  @override
+  String get routeServerCaptionSplit =>
+      'المواقع التي تمر عبر VPN ترى هذا العنوان والبلد.';
+
+  @override
+  String get routeServerOffCaption => 'بدون اتصال، ترى المواقع عنوانك الحقيقي.';
+
+  @override
+  String get routeStepInternet => 'المواقع والخدمات';
+
+  @override
+  String get routeInternetProtectedValue => 'عنوان IP مخفي';
+
+  @override
+  String get routeInternetProtectedValueSplit => 'بيانات VPN محمية';
+
+  @override
+  String get routeInternetExposedValue => 'عنوان IP ظاهر';
+
+  @override
+  String get routeInternetProtectedCaption => 'إنها ترى خادم Fetu، لا تراك.';
+
+  @override
+  String get routeInternetProtectedCaptionSplit =>
+      'المواقع المستثناة ترى عنوان IP الحقيقي.';
+
+  @override
+  String get routeInternetExposedCaption =>
+      'الآن ترى عنوان IP الحقيقي ومزوّد الإنترنت.';
+
+  @override
+  String get routePrivacyTitle => 'من يرى ماذا';
+
+  @override
+  String get routePrivacyProviderTitle => 'مزوّد VPN';
+
+  @override
+  String get routePrivacyProviderBody =>
+      'عنوان شبكتك وحجم البيانات والوجهات التي تتصل بها. يبقى محتوى HTTPS مشفّرًا.';
+
+  @override
+  String get routePrivacySitesTitle => 'المواقع والخدمات';
+
+  @override
+  String get routePrivacySitesBody =>
+      'عنوان IP وبلد خادم الخروج. عنوانك الحقيقي ومزوّد الإنترنت لا.';
+
+  @override
+  String get routePrivacySitesBodySplit =>
+      'لبيانات المرور عبر VPN — عنوان IP الخادم وبلده. الاتصالات المباشرة والمستثناة ترى عنوان IP الحقيقي.';
+
+  @override
+  String get routeSelectServerAction => 'اختيار خادم';
 }
