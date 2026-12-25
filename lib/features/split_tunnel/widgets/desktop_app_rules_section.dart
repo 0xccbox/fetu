@@ -17,6 +17,7 @@ import '../services/smart_search_matcher.dart';
 import 'desktop_app_tile.dart';
 import 'routing_feedback.dart';
 import 'routing_section_parts.dart';
+import 'steam_direct_preset_card.dart';
 
 /// Вкладка «Приложения» на Windows/Linux: установленные программы с иконками,
 /// поиск по названию и алиасам, «Настроенные» сверху и переключатель
@@ -129,6 +130,22 @@ class _DesktopAppRulesSectionState extends State<DesktopAppRulesSection> {
                         ),
                       ),
                     ),
+                  ),
+                  ListenableBuilder(
+                    listenable: _picker,
+                    builder: (context, _) {
+                      if (_picker.searchQuery.trim().isNotEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: SteamDirectPresetCard(
+                          picker: _picker,
+                          routingMode: effectiveMode,
+                          strictIsolation: strict,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),

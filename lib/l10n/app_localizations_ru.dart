@@ -3844,6 +3844,25 @@ class AppLocalizationsRu extends AppLocalizations {
   String get desktopAppsRunningSubtitle => 'Запущено сейчас';
 
   @override
+  String get steamDirectPresetTitle => 'Steam и игры напрямую';
+
+  @override
+  String get steamDirectPresetSubtitleApplyGames =>
+      'Клиент, скачивание обновлений и игры из папок Steam пойдут без VPN.';
+
+  @override
+  String get steamDirectPresetSubtitleApplyClientOnly =>
+      'Клиент и службы Steam пойдут без VPN. Папку игр определить не удалось — её можно добавить в правиле Steam ниже.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveGames =>
+      'Клиент, обновления и игры из папок Steam идут мимо VPN.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveClientOnly =>
+      'Клиент Steam идёт мимо VPN. Папки игр в правило не входят.';
+
+  @override
   String get routingSitesCatalogSection => 'Популярные сайты';
 
   @override

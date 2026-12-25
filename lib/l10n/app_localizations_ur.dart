@@ -3831,6 +3831,25 @@ class AppLocalizationsUr extends AppLocalizations {
   String get desktopAppsRunningSubtitle => 'ابھی چل رہی';
 
   @override
+  String get steamDirectPresetTitle => 'Steam اور گیمز براہ راست';
+
+  @override
+  String get steamDirectPresetSubtitleApplyGames =>
+      'Steam کلائنٹ، اپڈیٹس ڈاؤن لوڈ اور Steam فولڈرز کی گیمز VPN کے بغیر چلیں گی۔';
+
+  @override
+  String get steamDirectPresetSubtitleApplyClientOnly =>
+      'Steam اور اس کی سروسز VPN کے بغیر چلیں گی۔ گیمز کا فولڈر نہیں ملا — اسے نیچے Steam کے اصول میں شامل کر سکتے ہیں۔';
+
+  @override
+  String get steamDirectPresetSubtitleActiveGames =>
+      'Steam کلائنٹ، اپڈیٹس اور Steam فولڈرز کی گیمز VPN سے باہر چل رہی ہیں۔';
+
+  @override
+  String get steamDirectPresetSubtitleActiveClientOnly =>
+      'Steam کلائنٹ VPN کے بغیر چل رہا ہے۔ گیمز کے فولڈر اس اصول میں شامل نہیں ہیں۔';
+
+  @override
   String get routingSitesCatalogSection => 'مشہور سائٹس';
 
   @override

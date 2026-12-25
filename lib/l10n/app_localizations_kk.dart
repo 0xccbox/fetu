@@ -3848,6 +3848,25 @@ class AppLocalizationsKk extends AppLocalizations {
   String get desktopAppsRunningSubtitle => 'Қазір жұмыс істеп тұр';
 
   @override
+  String get steamDirectPresetTitle => 'Steam және ойындар тікелей';
+
+  @override
+  String get steamDirectPresetSubtitleApplyGames =>
+      'Steam клиенті, жаңартуларды жүктеу және Steam папкаларындағы ойындар VPN-сыз жүреді.';
+
+  @override
+  String get steamDirectPresetSubtitleApplyClientOnly =>
+      'Steam клиенті мен қызметтері VPN-сыз жүреді. Ойындар папкасы табылмады — оны төмендегі Steam ережесіне қолмен қосуға болады.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveGames =>
+      'Steam клиенті, жаңартулар және Steam папкаларындағы ойындар VPN-сыз жүреді.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveClientOnly =>
+      'Steam клиенті VPN-сыз жүреді. Ойындар папкалары ережеге кірмейді.';
+
+  @override
   String get routingSitesCatalogSection => 'Танымал сайттар';
 
   @override

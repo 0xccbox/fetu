@@ -1,4 +1,5 @@
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
+import 'package:fetu/features/connection/widgets/home_tour_bubble.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -32,6 +33,8 @@ void main() {
   testWidgets(
       'тур проходит 3 шага (сервер → протокол → обновление) и сохраняется',
       (tester) async {
+    WidgetController.hitTestWarningShouldBeFatal = true;
+    addTearDown(() => WidgetController.hitTestWarningShouldBeFatal = false);
     await setUpHomeDependencies(showConnectHint: true);
     await bootHome(
       tester,
@@ -52,6 +55,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining(_stepRefreshPrefix), findsOneWidget);
     expect(find.text('3 of 3'), findsOneWidget);
+
+    // Облачко не перекрывает верх списка и первую строку сервера на шаге жеста.
+    final bubbleBottom = tester.getBottomLeft(find.byType(HomeTourBubble)).dy;
+    final listTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+    expect(bubbleBottom, lessThan(listTop + 160));
 
     // Скролл / протяжка вниз на шаге 3 не должна закрывать подсказку.
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 80));

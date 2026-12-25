@@ -286,8 +286,15 @@ class _HomeTourOverlayState extends State<HomeTourOverlay> {
       final spaceAbove = rect.top - topSafe;
       final maxTop = math.max(topSafe, size.height - minBubbleHeightReserve);
       if (kind == _HomeTourStepKind.refresh) {
-        top = (rect.bottom + 8).clamp(topSafe, maxTop).toDouble();
-        direction = TourArrowDirection.none;
+        // На сенсорном экране просим потянуть список вниз: облачко ставим НАД
+        // списком со стрелкой вниз, иначе оно закрывает верх списка и мешает жесту.
+        if (!isDesktop && spaceAbove >= minBubbleHeightReserve) {
+          bottom = math.max(margin, size.height - rect.top + 8).toDouble();
+          direction = TourArrowDirection.down;
+        } else {
+          top = (rect.bottom + 8).clamp(topSafe, maxTop).toDouble();
+          direction = TourArrowDirection.none;
+        }
       } else if (spaceBelow >= minBubbleHeightReserve ||
           spaceBelow >= spaceAbove) {
         top = (rect.bottom + 8).clamp(topSafe, maxTop).toDouble();

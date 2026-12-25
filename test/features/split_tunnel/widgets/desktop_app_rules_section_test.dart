@@ -3,6 +3,7 @@
 library;
 
 import 'package:fetu/core/platform/desktop_apps_channel.dart';
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/split_tunnel/controllers/desktop_app_picker_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
@@ -89,7 +90,9 @@ void main() {
     expect(find.text('steamwebhelper.exe'), findsOneWidget);
     expect(find.text(l10n.desktopAppsIncludeFolder), findsOneWidget);
 
-    await tester.tap(find.text(l10n.appsPickerActionDirect));
+    await tester.tap(
+      find.widgetWithText(PopoverTile, l10n.appsPickerActionDirect),
+    );
     await tester.pumpAndSettle();
 
     final rule = split.desktopAppRuleFor(const ['steam.exe']);

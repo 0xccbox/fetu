@@ -3842,6 +3842,25 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopAppsRunningSubtitle => 'Şu an çalışan';
 
   @override
+  String get steamDirectPresetTitle => 'Steam ve oyunlar doğrudan';
+
+  @override
+  String get steamDirectPresetSubtitleApplyGames =>
+      'Steam, güncelleme indirmeleri ve Steam klasörlerindeki oyunlar VPN\'i atlayarak bağlanır.';
+
+  @override
+  String get steamDirectPresetSubtitleApplyClientOnly =>
+      'Steam ve hizmetleri VPN\'i atlar. Oyun klasörü bulunamadı — aşağıdaki Steam kuralından ekleyebilirsiniz.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveGames =>
+      'Steam, güncellemeler ve Steam klasörlerindeki oyunlar VPN\'i atlıyor.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveClientOnly =>
+      'Steam VPN\'i atlıyor. Oyun klasörleri kuralla kapsanmıyor.';
+
+  @override
   String get routingSitesCatalogSection => 'Popüler siteler';
 
   @override

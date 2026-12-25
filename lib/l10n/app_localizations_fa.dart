@@ -3817,6 +3817,25 @@ class AppLocalizationsFa extends AppLocalizations {
   String get desktopAppsRunningSubtitle => 'در حال اجرا';
 
   @override
+  String get steamDirectPresetTitle => 'Steam و بازی‌ها به‌صورت مستقیم';
+
+  @override
+  String get steamDirectPresetSubtitleApplyGames =>
+      'کلاینت Steam، دانلود به‌روزرسانی‌ها و بازی‌های پوشه‌های Steam بدون VPN می‌روند.';
+
+  @override
+  String get steamDirectPresetSubtitleApplyClientOnly =>
+      'Steam و سرویس‌هایش بدون VPN می‌روند. پوشه بازی‌ها پیدا نشد — می‌توانید آن را در قانون Steam پایین‌تر اضافه کنید.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveGames =>
+      'کلاینت Steam، به‌روزرسانی‌ها و بازی‌های پوشه‌های Steam بدون VPN هستند.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveClientOnly =>
+      'کلاینت Steam بدون VPN است. پوشه‌های بازی در این قانون نیستند.';
+
+  @override
   String get routingSitesCatalogSection => 'سایت‌های محبوب';
 
   @override

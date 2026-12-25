@@ -6766,6 +6766,36 @@ abstract class AppLocalizations {
   /// **'Запущено сейчас'**
   String get desktopAppsRunningSubtitle;
 
+  /// No description provided for @steamDirectPresetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Steam и игры напрямую'**
+  String get steamDirectPresetTitle;
+
+  /// No description provided for @steamDirectPresetSubtitleApplyGames.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиент, скачивание обновлений и игры из папок Steam пойдут без VPN.'**
+  String get steamDirectPresetSubtitleApplyGames;
+
+  /// No description provided for @steamDirectPresetSubtitleApplyClientOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиент и службы Steam пойдут без VPN. Папку игр определить не удалось — её можно добавить в правиле Steam ниже.'**
+  String get steamDirectPresetSubtitleApplyClientOnly;
+
+  /// No description provided for @steamDirectPresetSubtitleActiveGames.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиент, обновления и игры из папок Steam идут мимо VPN.'**
+  String get steamDirectPresetSubtitleActiveGames;
+
+  /// No description provided for @steamDirectPresetSubtitleActiveClientOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиент Steam идёт мимо VPN. Папки игр в правило не входят.'**
+  String get steamDirectPresetSubtitleActiveClientOnly;
+
   /// No description provided for @routingSitesCatalogSection.
   ///
   /// In ru, this message translates to:

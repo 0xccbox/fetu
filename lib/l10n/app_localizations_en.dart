@@ -3826,6 +3826,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopAppsRunningSubtitle => 'Running now';
 
   @override
+  String get steamDirectPresetTitle => 'Steam and games direct';
+
+  @override
+  String get steamDirectPresetSubtitleApplyGames =>
+      'Steam, game downloads, and games in Steam library folders will bypass the VPN.';
+
+  @override
+  String get steamDirectPresetSubtitleApplyClientOnly =>
+      'Steam and its services will bypass the VPN. The games folder was not found — you can add it in the Steam rule below.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveGames =>
+      'Steam, updates, and games in Steam folders are bypassing the VPN.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveClientOnly =>
+      'Steam bypasses the VPN. Game folders are not included in the rule.';
+
+  @override
   String get routingSitesCatalogSection => 'Popular sites';
 
   @override

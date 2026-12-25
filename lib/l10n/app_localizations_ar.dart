@@ -3791,6 +3791,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopAppsRunningSubtitle => 'قيد التشغيل الآن';
 
   @override
+  String get steamDirectPresetTitle => 'Steam والألعاب مباشرة';
+
+  @override
+  String get steamDirectPresetSubtitleApplyGames =>
+      'سيمرّ Steam وتنزيل التحديثات والألعاب في مجلدات Steam دون المرور عبر VPN.';
+
+  @override
+  String get steamDirectPresetSubtitleApplyClientOnly =>
+      'سيمرّ Steam وخدماته دون VPN. لم يتم العثور على مجلد الألعاب — يمكنك إضافته في قاعدة Steam أدناه.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveGames =>
+      'يمرّ Steam والتحديثات والألعاب في مجلدات Steam دون المرور عبر VPN.';
+
+  @override
+  String get steamDirectPresetSubtitleActiveClientOnly =>
+      'يمرّ Steam دون VPN. مجلدات الألعاب غير مشمولة بالقاعدة.';
+
+  @override
   String get routingSitesCatalogSection => 'مواقع شائعة';
 
   @override
