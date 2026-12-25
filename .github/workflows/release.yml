@@ -17,7 +17,7 @@ permissions:
 env:
   # Версии, для которых владелец разрешил выпускать Windows-сборку без
   # подписи. Единый список для сборки и публикации, чтобы они не разошлись.
-  UNSIGNED_WINDOWS_TAGS: "v1.1.2 v1.1.3 v1.3.0 v1.4.0 v1.4.1 v1.4.2 v1.4.3 v1.4.4 v1.4.5 v1.5.0 v1.5.1 v1.5.2 v1.5.3 v1.5.4 v1.6.0 v1.7.0 v1.8.0 v1.8.1 v1.8.2 v1.8.3 v1.8.4 v1.8.5 v1.8.6 v1.8.7 v1.8.8"
+  UNSIGNED_WINDOWS_TAGS: "v1.1.2 v1.1.3 v1.3.0 v1.4.0 v1.4.1 v1.4.2 v1.4.3 v1.4.4 v1.4.5 v1.5.0 v1.5.1 v1.5.2 v1.5.3 v1.5.4 v1.6.0 v1.7.0 v1.8.0 v1.8.1 v1.8.2 v1.8.3 v1.8.4 v1.8.5 v1.8.6 v1.8.7 v1.8.8 v1.8.9"
 
 jobs:
   build_android:
@@ -110,8 +110,11 @@ jobs:
           aab="Fetu-${RELEASE_TAG}-google-play-arm64.aab"
           mkdir -p release-assets build/play-assets
 
+          # Flutter 3.50 regenerates GeneratedPluginRegistrant.java without
+          # dev_dependency plugins (integration_test) only when pub runs.
+          # Lockfile integrity is already enforced in the verify step above.
           sha256sum --check "$RUNNER_TEMP/android-cores.sha256"
-          flutter build apk --no-pub --release \
+          flutter build apk --release \
             --obfuscate --split-debug-info=build/symbols/android-apk \
             --target-platform android-arm64 --build-name="$RELEASE_VERSION"
           cp build/app/outputs/flutter-apk/app-release.apk "release-assets/$apk"
@@ -119,13 +122,13 @@ jobs:
           # Универсальный ARM-APK для Android TV: 64-битные и 32-битные приставки
           # ставят один и тот же файл (armeabi-v7a + arm64-v8a).
           sha256sum --check "$RUNNER_TEMP/android-cores.sha256"
-          flutter build apk --no-pub --release \
+          flutter build apk --release \
             --obfuscate --split-debug-info=build/symbols/android-tv-apk \
             --target-platform android-arm,android-arm64 --build-name="$RELEASE_VERSION"
           cp build/app/outputs/flutter-apk/app-release.apk "release-assets/$tv_apk"
 
           sha256sum --check "$RUNNER_TEMP/android-cores.sha256"
-          flutter build appbundle --no-pub --release \
+          flutter build appbundle --release \
             --obfuscate --split-debug-info=build/symbols/android-aab \
             --target-platform android-arm64 --build-name="$RELEASE_VERSION" \
             --dart-define=FETU_PLAY_BUILD=true
