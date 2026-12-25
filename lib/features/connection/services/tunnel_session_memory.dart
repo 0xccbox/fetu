@@ -9,6 +9,7 @@ library;
 
 import 'dart:convert';
 
+import '../../../core/diagnostics/core_event_log.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../models/server_node.dart';
 
@@ -135,6 +136,10 @@ class TunnelSessionMemory {
       );
     } catch (_) {
       // Хранилище недоступно — сессия просто не переживёт рестарт.
+      CoreEventLog.instance.recordSubsystemIssue(
+        'session_memory_save_failed',
+        level: CoreLogLevel.warn,
+      );
     }
   }
 
@@ -149,6 +154,10 @@ class TunnelSessionMemory {
         jsonDecode(raw) as Map<String, dynamic>,
       );
     } catch (_) {
+      CoreEventLog.instance.recordSubsystemIssue(
+        'session_memory_load_failed',
+        level: CoreLogLevel.warn,
+      );
       return null;
     }
   }

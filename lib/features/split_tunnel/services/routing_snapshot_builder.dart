@@ -4,6 +4,7 @@
 library;
 
 import '../../../core/constants/split_tunnel_constants.dart';
+import '../../../core/utils/unique_id.dart';
 import '../../connection/models/local_rule_set_ref.dart';
 import '../../settings/models/dns_settings.dart';
 import '../models/routing_mode.dart';
@@ -95,7 +96,10 @@ class RoutingSnapshotBuilder {
     SplitRulePlacement.insertInPlace(
       updated,
       SplitRule(
-        id: 'user:${DateTime.now().microsecondsSinceEpoch}',
+        id: uniqueTimestampId(
+          prefix: 'user:',
+          existingIds: current.map((r) => r.id),
+        ),
         type: RuleType.domainSuffix,
         pattern: domain,
         action: action,

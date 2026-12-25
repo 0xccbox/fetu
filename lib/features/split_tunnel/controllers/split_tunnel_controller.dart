@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/split_tunnel_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
+import '../../../core/utils/unique_id.dart';
 import '../../connection/models/config_generation_exception.dart';
 import '../../connection/models/local_rule_set_ref.dart';
 import '../../settings/models/dns_settings.dart';
@@ -367,10 +368,19 @@ class SplitTunnelController extends ChangeNotifier {
     final store = _store;
     if (store == null) return;
 
+    var needsDedupSave = false;
     try {
       final loaded = await store.loadRules();
       if (_disposed) return;
-      if (loaded != null) _rules = loaded;
+      if (loaded != null) {
+        final deduped = dedupeIds(
+          loaded,
+          idOf: (r) => r.id,
+          withId: (r, newId) => r.copyWith(id: newId),
+        );
+        needsDedupSave = !identical(deduped, loaded);
+        _rules = deduped;
+      }
     } catch (e) {
       if (_disposed) return;
       _setError(SplitTunnelError.loadFailed, 'Не удалось загрузить: $e');
@@ -390,7 +400,29 @@ class SplitTunnelController extends ChangeNotifier {
       );
       _disabledPackIds = cfg.disabledPackIds;
       _selectedProviderId = cfg.selectedProviderId;
-      _customRuleSets = cfg.customRuleSets;
+      _customRuleSets = dedupeIds(
+        cfg.customRuleSets,
+        idOf: (c) => c.id,
+        withId: (c, newId) => c.copyWith(id: newId),
+      );
+    }
+    if (needsDedupSave && !_disposed) {
+      // Пишем разведённые ID напрямую в хранилище без _commit: на старте VPN
+      // трогать не нужно, но старые дубли не должны пересчитываться при каждом входе.
+      await store.save(
+        rules: _rules,
+        config: StoredRoutingConfig(
+          mode: _mode,
+          regionCode: _regionCode,
+          bypassLocalNetwork: _bypassLocalNetwork,
+          splitDnsEnabled: _splitDnsEnabled,
+          hasUserConfig: _hasUserConfig,
+          enabledPackIds: _enabledPackIds,
+          disabledPackIds: _disabledPackIds,
+          selectedProviderId: _selectedProviderId,
+          customRuleSets: _customRuleSets,
+        ),
+      );
     }
     _notifySafe();
   }

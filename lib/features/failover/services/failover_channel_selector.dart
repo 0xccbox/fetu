@@ -81,7 +81,9 @@ class FailoverChannelSelector {
           (node.entryId?.trim().toLowerCase() ?? '') != door) {
         continue;
       }
-      if (node.protocol.isTcp && node.address.isNotEmpty) {
+      if (node.protocol.coreSupported &&
+          node.protocol.isTcp &&
+          node.address.isNotEmpty) {
         final port = node.config['port'] ?? node.config['server_port'];
         if (port is int && port > 0) return node;
       }
@@ -102,10 +104,13 @@ class FailoverChannelSelector {
     final wanted =
         _findOnDoor(availableCandidates, preferredChannelKey, currentEntryId) ??
             findCandidate(availableCandidates, preferredChannelKey);
-    if (wanted != null && !_sameChannel(currentChannelKey, wanted)) {
+    if (wanted != null &&
+        wanted.protocol.coreSupported &&
+        !_sameChannel(currentChannelKey, wanted)) {
       return (protocol: wanted.protocol, channelKey: wanted.candidateKey);
     }
     if (preferredProtocol != null &&
+        preferredProtocol.coreSupported &&
         preferredProtocol != currentProtocol &&
         (availableProtocols?.contains(preferredProtocol) ?? true)) {
       final onDoor = _findProtocolOnDoor(
@@ -206,6 +211,7 @@ class FailoverChannelSelector {
         );
       }
       bool isUsable(ServerNode candidate) =>
+          candidate.protocol.coreSupported &&
           !failedChannelKeys.contains(candidate.candidateKey) &&
           !(forceTcp && candidate.protocol.isUdp);
 
@@ -267,6 +273,7 @@ class FailoverChannelSelector {
     final ordered = availableProtocols ?? strategy.protocolOrder;
     final startIndex = ordered.indexOf(fromProtocol);
     bool isUsable(ProtocolType candidate) =>
+        candidate.coreSupported &&
         !failedProtocols.contains(candidate) &&
         !(forceTcp && strategy.isUdpProtocol(candidate));
 

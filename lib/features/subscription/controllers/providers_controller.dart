@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/subscription_constants.dart';
+import '../../../core/diagnostics/core_event_log.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../settings/models/subscription_auto_update_interval.dart';
 import '../models/provider_refresh_summary.dart';
@@ -66,6 +67,8 @@ class ProvidersController extends ChangeNotifier {
   final ProviderRemovedCallback? _onProviderRemoved;
   final ProviderResetCallback? _onResetProtectedStorage;
   final List<SubscriptionController> _extras = <SubscriptionController>[];
+  final Set<String> _usedExtraKeys = <String>{};
+  int _lastExtraStamp = 0;
   SubscriptionAutoUpdateInterval _autoUpdatePreference =
       SubscriptionAutoUpdateInterval.auto;
   List<SubscriptionController>? _allCache;
@@ -204,6 +207,9 @@ class ProvidersController extends ChangeNotifier {
       return;
     }
     for (final controller in initialized) {
+      _usedExtraKeys.add(controller.storageKey);
+    }
+    for (final controller in initialized) {
       final usable = controller.subscription != null ||
           controller.isExpired ||
           controller.restoreFailed;
@@ -241,10 +247,7 @@ class ProvidersController extends ChangeNotifier {
       return primary.errorCode;
     }
     if (!canAddExtra) return SubscriptionError.limitReached;
-    final controller = _createExtra(
-      '${SubscriptionConstants.extraKeyPrefix}'
-      '${_clock().microsecondsSinceEpoch}',
-    );
+    final controller = _createExtra(_nextExtraStorageKey());
     controller.setAutoUpdatePreference(_autoUpdatePreference);
     await controller.addFromUrl(url);
     final error = controller.errorCode;
@@ -280,6 +283,29 @@ class ProvidersController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Генерирует свободный ключ дополнительного провайдера синхронно до `await`.
+  ///
+  /// Даже если часы стоят на месте (один тик) или два `addFromUrl` идут
+  /// параллельно, ключ не совпадёт ни с существующими, ни с незавершёнными
+  /// записями, и одна подписка не перезапишет в хранилище другую.
+  String _nextExtraStorageKey() {
+    final taken = <String>{
+      primary.storageKey,
+      for (final c in _extras) c.storageKey,
+      ..._usedExtraKeys,
+    };
+    var stamp = _clock().microsecondsSinceEpoch;
+    if (stamp <= _lastExtraStamp) stamp = _lastExtraStamp + 1;
+    var candidate = '${SubscriptionConstants.extraKeyPrefix}$stamp';
+    while (taken.contains(candidate)) {
+      stamp++;
+      candidate = '${SubscriptionConstants.extraKeyPrefix}$stamp';
+    }
+    _lastExtraStamp = stamp;
+    _usedExtraKeys.add(candidate);
+    return candidate;
+  }
+
   static Set<String> _nodeIds(SubscriptionController controller) => {
         for (final node in controller.nodes) node.id,
       };
@@ -308,6 +334,7 @@ class ProvidersController extends ChangeNotifier {
     try {
       return await handler();
     } catch (_) {
+      CoreEventLog.instance.recordSubsystemIssue('providers_clear_failed');
       return false;
     }
   }
@@ -331,11 +358,22 @@ class ProvidersController extends ChangeNotifier {
       for (final key in keys) {
         try {
           await storage.delete(key: key);
-        } catch (_) {}
+        } catch (_) {
+          // Не удалённая запись может вернуться после перезапуска — фиксируем.
+          CoreEventLog.instance.recordSubsystemIssue(
+            'providers_clear_failed',
+            level: CoreLogLevel.warn,
+          );
+        }
       }
       try {
         await storage.delete(key: SubscriptionConstants.extraIndexKey);
-      } catch (_) {}
+      } catch (_) {
+        CoreEventLog.instance.recordSubsystemIssue(
+          'providers_clear_failed',
+          level: CoreLogLevel.warn,
+        );
+      }
     }
     final extras = List<SubscriptionController>.from(_extras);
     _extras.clear();

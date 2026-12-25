@@ -90,6 +90,48 @@ void main() {
       expect(log.entries.first.source, 'startup');
       expect(log.entries.first.level, CoreLogLevel.error);
     });
+
+    test('recordSubsystemIssue принимает только коды из закрытого списка', () {
+      final log = CoreEventLog();
+      log.recordSubsystemIssue('storage_open_failed');
+      log.recordSubsystemIssue(
+        'device_id_read_failed',
+        level: CoreLogLevel.warn,
+      );
+      log.recordSubsystemIssue('unknown_code_from_url_https://leak.example');
+      log.recordSubsystemIssue('192.168.1.5 token=abc');
+
+      expect(log.entries, hasLength(2));
+      expect(log.entries[0].source, 'subsystem');
+      expect(log.entries[0].message, 'storage_open_failed');
+      expect(log.entries[0].level, CoreLogLevel.error);
+      expect(log.entries[1].level, CoreLogLevel.warn);
+    });
+
+    test('recordSubsystemIssue схлопывает повторы одного кода в течение минуты',
+        () {
+      final log = CoreEventLog();
+      final t0 = DateTime(2026, 12, 26, 12, 0, 0);
+      log.recordSubsystemIssue('network_memory_save_failed', at: t0);
+      log.recordSubsystemIssue(
+        'network_memory_save_failed',
+        at: t0.add(const Duration(seconds: 20)),
+      );
+      log.recordSubsystemIssue(
+        'settings_rollback_failed',
+        at: t0.add(const Duration(seconds: 21)),
+      );
+      log.recordSubsystemIssue(
+        'network_memory_save_failed',
+        at: t0.add(const Duration(seconds: 61)),
+      );
+
+      expect(log.entries.map((e) => e.message), [
+        'network_memory_save_failed',
+        'settings_rollback_failed',
+        'network_memory_save_failed',
+      ]);
+    });
   });
 
   group('TunnelSessionMemory secure migration', () {

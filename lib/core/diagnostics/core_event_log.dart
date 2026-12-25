@@ -154,6 +154,49 @@ class CoreEventLog extends ChangeNotifier {
   /// Обезличенные ошибки инициализации контроллеров при запуске.
   List<String> get startupWarnings => List.unmodifiable(_startupWarnings);
 
+  /// Закрытый список кодов сбоев подсистем, разрешённых для записи в журнал.
+  ///
+  /// Произвольный текст исключений, пути, домены и IP сюда попасть не могут:
+  /// метод [recordSubsystemIssue] игнорирует всё, чего нет в этом наборе.
+  static const Set<String> subsystemIssueCodes = <String>{
+    'storage_open_failed',
+    'device_id_read_failed',
+    'device_id_write_failed',
+    'tv_check_failed',
+    'settings_save_failed',
+    'settings_rollback_failed',
+    'providers_clear_failed',
+    'app_reset_autostart_failed',
+    'app_reset_failed',
+    'network_memory_save_failed',
+    'session_memory_save_failed',
+    'session_memory_load_failed',
+  };
+
+  /// Минимальный интервал между одинаковыми кодами сбоев подсистем (антифлуд).
+  static const Duration subsystemIssueDedupWindow = Duration(minutes: 1);
+
+  final Map<String, DateTime> _lastSubsystemIssueAt = <String, DateTime>{};
+
+  /// Записывает сбой подсистемы по строго фиксированному коду из белого списка.
+  ///
+  /// Повтор того же кода чаще, чем раз в [subsystemIssueDedupWindow], схлопывается:
+  /// фоновая ошибка записи на заполненный диск не вытеснит события туннеля из буфера.
+  void recordSubsystemIssue(
+    String code, {
+    CoreLogLevel level = CoreLogLevel.error,
+    DateTime? at,
+  }) {
+    if (!subsystemIssueCodes.contains(code)) return;
+    final now = at ?? DateTime.now();
+    final last = _lastSubsystemIssueAt[code];
+    if (last != null && now.difference(last) < subsystemIssueDedupWindow) {
+      return;
+    }
+    _lastSubsystemIssueAt[code] = now;
+    _appendEntry('subsystem', level, code, now);
+  }
+
   /// Фиксирует сбой инициализации известного компонента.
   void recordInitFailure(String component, Object error) {
     const knownComponents = {
@@ -207,6 +250,15 @@ class CoreEventLog extends ChangeNotifier {
       _ => null,
     };
     if (message == null) return;
+    _appendEntry(source, level, message, at);
+  }
+
+  void _appendEntry(
+    String source,
+    CoreLogLevel level,
+    String message,
+    DateTime? at,
+  ) {
     _entries.addLast(
       CoreLogEntry(
         timestamp: at ?? DateTime.now(),
@@ -244,6 +296,7 @@ class CoreEventLog extends ChangeNotifier {
 
   /// Очищает журнал событий в памяти (ошибки старта сохраняются для отчёта).
   void clear() {
+    _lastSubsystemIssueAt.clear();
     if (_entries.isEmpty) return;
     _entries.clear();
     _notifySafe();
@@ -253,6 +306,7 @@ class CoreEventLog extends ChangeNotifier {
   void resetAll() {
     _entries.clear();
     _startupWarnings.clear();
+    _lastSubsystemIssueAt.clear();
     _notifySafe();
   }
 

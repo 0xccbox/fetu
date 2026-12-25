@@ -4,6 +4,7 @@
 /// размера файлов (`architecture_check`).
 library;
 
+import '../../../core/utils/unique_id.dart';
 import '../models/custom_rule_set.dart';
 import '../models/provider_routing_profile.dart';
 import '../models/routing_mode.dart';
@@ -257,7 +258,11 @@ abstract final class RuleSetCatalogHelper {
     final trimmedName = rawName?.trim() ?? '';
     return CustomRuleSetDraftResult.ok(
       CustomRuleSet(
-        id: 'custom:$timestampMicros',
+        id: uniqueTimestampId(
+          prefix: 'custom:',
+          existingIds: existing.map((e) => e.id),
+          nowMicros: timestampMicros,
+        ),
         name: trimmedName.isEmpty
             ? CustomRuleSet.inferNameFromUrl(normalizedUrl)
             : trimmedName,

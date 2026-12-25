@@ -50,7 +50,12 @@ Future<void> bootstrapFetuApp({
         sl.isRegistered<AndroidShellChannel>()) {
       try {
         isTelevision = await sl<AndroidShellChannel>().isTelevision();
-      } catch (_) {}
+      } on Object {
+        CoreEventLog.instance.recordSubsystemIssue(
+          'tv_check_failed',
+          level: CoreLogLevel.warn,
+        );
+      }
     }
     if (isTelevision) {
       FocusManager.instance.highlightStrategy =

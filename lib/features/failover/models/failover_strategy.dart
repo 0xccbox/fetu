@@ -12,7 +12,8 @@ class FailoverStrategy {
   });
 
   /// Порядок протоколов для failover (предпочтительный порядок, AGENTS.md правило 9)
-  /// По умолчанию: Hysteria2/AmneziaWG → VLESS Reality (TCP/XHTTP) → AnyTLS → NaiveProxy → (Mieru отклонён генератором)
+  /// По умолчанию: Hysteria2/AmneziaWG → VLESS Reality (TCP/XHTTP) → AnyTLS → NaiveProxy.
+  /// Mieru в порядок по умолчанию не входит: ядро его не поддерживает.
   final List<ProtocolType> protocolOrder;
 
   /// Таймаут handshake (Hysteria2: 10s, Reality: 15s)
@@ -38,7 +39,6 @@ class FailoverStrategy {
       ProtocolType.vlessReality,
       ProtocolType.anytls,
       ProtocolType.naive,
-      ProtocolType.mieru,
     ],
     handshakeTimeout: Duration(seconds: 10),
     packetLossThreshold: 0.5, // 50%
@@ -49,10 +49,11 @@ class FailoverStrategy {
   /// Получить следующий протокол для failover
   ProtocolType? getNextProtocol(ProtocolType current) {
     final index = protocolOrder.indexOf(current);
-    if (index == -1 || index >= protocolOrder.length - 1) {
-      return null; // Текущий протокол не найден или это последний
+    if (index == -1) return null;
+    for (var i = index + 1; i < protocolOrder.length; i++) {
+      if (protocolOrder[i].coreSupported) return protocolOrder[i];
     }
-    return protocolOrder[index + 1];
+    return null;
   }
 
   /// Является ли протокол UDP

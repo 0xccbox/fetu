@@ -4,6 +4,7 @@ import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/failover/models/failover_event.dart';
 import 'package:fetu/features/failover/models/failover_strategy.dart';
 import 'package:fetu/features/failover/models/protocol_health.dart';
+import 'package:fetu/features/failover/services/failover_channel_selector.dart';
 import 'package:fetu/features/failover/services/failover_orchestrator.dart';
 import 'package:fetu/features/failover/services/protocol_health_monitor.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,9 +96,98 @@ void main() {
           ProtocolType.vlessReality,
           ProtocolType.anytls,
           ProtocolType.naive,
-          ProtocolType.mieru,
         ],
       );
+      expect(
+        FailoverStrategy.defaultStrategy.getNextProtocol(ProtocolType.naive),
+        isNull,
+      );
+      expect(
+        FailoverStrategy.defaultStrategy.protocolOrder,
+        isNot(contains(ProtocolType.mieru)),
+      );
+    });
+
+    test('селектор failover пропускает протоколы без поддержки ядра', () async {
+      const reality = ServerNode(
+        id: 'n',
+        name: 'N',
+        countryCode: 'NL',
+        address: '203.0.113.10',
+        protocol: ProtocolType.vlessReality,
+        config: {'port': 443},
+      );
+      const mieru = ServerNode(
+        id: 'n',
+        name: 'N Mieru',
+        countryCode: 'NL',
+        address: '203.0.113.10',
+        protocol: ProtocolType.mieru,
+        channelKey: 'mieru-tcp',
+        config: {'port': 8443},
+      );
+      const anytls = ServerNode(
+        id: 'n',
+        name: 'N AnyTLS',
+        countryCode: 'NL',
+        address: '203.0.113.10',
+        protocol: ProtocolType.anytls,
+        config: {'port': 443},
+      );
+
+      final byCandidates = FailoverChannelSelector.selectNext(
+        fromProtocol: ProtocolType.vlessReality,
+        currentChannelKey: reality.candidateKey,
+        availableCandidates: const [reality, mieru, anytls],
+        availableProtocols: null,
+        failedChannelKeys: <String>{},
+        failedProtocols: <ProtocolType>{},
+        strategy: FailoverStrategy.defaultStrategy,
+        canWrapAfterRelaySwitch: false,
+        forceTcp: false,
+      );
+      expect(byCandidates?.protocol, ProtocolType.anytls);
+
+      final byProtocols = FailoverChannelSelector.selectNext(
+        fromProtocol: ProtocolType.vlessReality,
+        currentChannelKey: null,
+        availableCandidates: null,
+        availableProtocols: const [
+          ProtocolType.vlessReality,
+          ProtocolType.mieru,
+          ProtocolType.anytls,
+        ],
+        failedChannelKeys: <String>{},
+        failedProtocols: <ProtocolType>{},
+        strategy: FailoverStrategy.defaultStrategy,
+        canWrapAfterRelaySwitch: false,
+        forceTcp: false,
+      );
+      expect(byProtocols?.protocol, ProtocolType.anytls);
+
+      expect(
+        FailoverChannelSelector.resolveCanaryTarget(const [mieru]),
+        isNull,
+      );
+
+      final switchedKeys = <String>[];
+      final switched = await FailoverChannelSelector.switchFirstAlive(
+        fromProtocol: ProtocolType.vlessReality,
+        currentChannelKey: reality.candidateKey,
+        availableCandidates: const [reality, mieru, anytls],
+        availableProtocols: null,
+        failedChannelKeys: <String>{},
+        failedProtocols: <ProtocolType>{},
+        strategy: FailoverStrategy.defaultStrategy,
+        canWrapAfterRelaySwitch: false,
+        forceTcp: false,
+        isAborted: () => false,
+        onApplied: (_, __) {},
+        onSwitchChannel: (key) async => switchedKeys.add(key),
+      );
+      expect(switched, isTrue);
+      expect(switchedKeys, isNot(contains('mieru-tcp')));
+      expect(switchedKeys, isNot(contains('mieru')));
     });
 
     test('должен правильно определять UDP протоколы', () {

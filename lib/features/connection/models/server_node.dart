@@ -73,15 +73,16 @@ enum ProtocolType {
     final sorted = ProtocolType.values.toList()
       ..sort((a, b) => a.priority.compareTo(b.priority));
     final currentIndex = sorted.indexOf(this);
-    if (currentIndex == -1 || currentIndex >= sorted.length - 1) {
-      return null;
+    if (currentIndex == -1) return null;
+    for (var i = currentIndex + 1; i < sorted.length; i++) {
+      if (sorted[i].coreSupported) return sorted[i];
     }
-    return sorted[currentIndex + 1];
+    return null;
   }
 
-  /// Получить все TCP fallback протоколы
+  /// Получить все TCP fallback протоколы, поддерживаемые ядром
   static List<ProtocolType> get tcpFallbacks =>
-      ProtocolType.values.where((p) => p.isTcp).toList()
+      ProtocolType.values.where((p) => p.isTcp && p.coreSupported).toList()
         ..sort((a, b) => a.priority.compareTo(b.priority));
 
   /// Получить все UDP протоколы

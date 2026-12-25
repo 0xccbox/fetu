@@ -8,6 +8,7 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/split_tunnel_constants.dart';
+import '../../../core/utils/unique_id.dart';
 import '../models/rule_action.dart';
 import '../models/rule_type.dart';
 import '../models/split_rule.dart';
@@ -59,6 +60,7 @@ abstract final class SplitRuleEdits {
     required RuleType type,
     required String pattern,
     required RuleAction action,
+    int? nowMicros,
   }) {
     final error = SplitRuleValidator.validate(
       type: type,
@@ -71,7 +73,11 @@ abstract final class SplitRuleEdits {
       SplitRulePlacement.insert(
         rules,
         SplitRule(
-          id: 'user:${DateTime.now().microsecondsSinceEpoch}',
+          id: uniqueTimestampId(
+            prefix: 'user:',
+            existingIds: rules.map((r) => r.id),
+            nowMicros: nowMicros,
+          ),
           type: type,
           pattern: SplitRuleValidator.normalizePattern(type, pattern),
           action: action,

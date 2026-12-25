@@ -137,7 +137,13 @@ class AppResetCoordinator extends ChangeNotifier {
         } else if (DesktopShellChannel.isDesktopPlatform) {
           await _desktopShell?.setAutostartEnabled(false);
         }
-      } catch (_) {}
+      } on Object {
+        // Сброс продолжается, но невыполненный сброс автозапуска фиксируем.
+        (_eventLog ?? CoreEventLog.instance).recordSubsystemIssue(
+          'app_reset_autostart_failed',
+          level: CoreLogLevel.warn,
+        );
+      }
 
       // 5. Сбрасываем состояние контроллеров в памяти к первому запуску.
       _dataDisclosures?.reset();
@@ -159,6 +165,8 @@ class AppResetCoordinator extends ChangeNotifier {
       _diagnostics?.refresh();
       return true;
     } on Object {
+      (_eventLog ?? CoreEventLog.instance)
+          .recordSubsystemIssue('app_reset_failed');
       return false;
     } finally {
       _isResetting = false;

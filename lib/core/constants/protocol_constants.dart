@@ -39,9 +39,6 @@ abstract final class ProtocolConstants {
   /// Таймаут рукопожатия для NaiveProxy (TCP HTTP/2).
   static const Duration naiveProxyHandshakeTimeout = Duration(seconds: 10);
 
-  /// Таймаут рукопожатия для Mieru (TCP).
-  static const Duration mieruHandshakeTimeout = Duration(seconds: 10);
-
   /// Порог потерь пакетов (в процентах) для ухода с UDP на TCP-стелс.
   static const double maxUdpPacketLossPercent = 15.0;
 

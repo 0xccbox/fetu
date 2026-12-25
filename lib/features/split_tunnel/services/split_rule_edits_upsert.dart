@@ -90,7 +90,10 @@ RuleEdit _upsertUserIp(
     SplitRulePlacement.insertInPlace(
       updated,
       SplitRule(
-        id: 'user:ip:${DateTime.now().microsecondsSinceEpoch}',
+        id: uniqueTimestampId(
+          prefix: 'user:ip:',
+          existingIds: rules.map((r) => r.id),
+        ),
         type: RuleType.ipCidr,
         pattern: normalized,
         action: action,
@@ -108,7 +111,10 @@ RuleEdit _upsertUserIp(
     SplitRulePlacement.insert(
       rules,
       SplitRule(
-        id: 'user:ip:${DateTime.now().microsecondsSinceEpoch}',
+        id: uniqueTimestampId(
+          prefix: 'user:ip:',
+          existingIds: rules.map((r) => r.id),
+        ),
         type: RuleType.ipCidr,
         pattern: normalized,
         action: action,

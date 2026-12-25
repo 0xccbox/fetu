@@ -11,6 +11,7 @@ import 'dart:io';
 import 'dart:math';
 
 import '../constants/subscription_constants.dart';
+import '../diagnostics/core_event_log.dart';
 import '../storage/key_value_storage.dart';
 
 /// Поставщик анонимного ID установки и HWID-заголовков запроса подписки.
@@ -43,6 +44,7 @@ class DeviceIdentity {
     if (cached != null) return cached;
 
     final storage = _storage;
+    var readFailed = false;
     if (storage != null) {
       try {
         final stored = await storage.read(
@@ -51,21 +53,25 @@ class DeviceIdentity {
         if (stored != null && stored.trim().isNotEmpty) {
           return _cachedId = stored.trim();
         }
-      } catch (_) {
-        // Хранилище недоступно — используем ID на время сессии.
+      } on Object {
+        // Хранилище временно недоступно — НЕ записываем новый ID поверх
+        // возможного сохранённого HWID, чтобы не сжечь слот устройства у провайдера.
+        readFailed = true;
+        CoreEventLog.instance.recordSubsystemIssue('device_id_read_failed');
       }
     }
 
     final created = _generate();
     _cachedId = created;
-    if (storage != null) {
+    if (storage != null && !readFailed) {
       try {
         await storage.write(
           key: SubscriptionConstants.deviceIdStorageKey,
           value: created,
         );
-      } catch (_) {
-        // Не удалось сохранить — ID будет создан заново при следующем запуске.
+      } on Object {
+        // Не удалось сохранить — ID живёт до конца сессии в памяти.
+        CoreEventLog.instance.recordSubsystemIssue('device_id_write_failed');
       }
     }
     return created;

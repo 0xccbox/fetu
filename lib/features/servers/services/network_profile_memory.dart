@@ -7,6 +7,7 @@ library;
 import 'dart:convert';
 
 import '../../../core/constants/server_constants.dart';
+import '../../../core/diagnostics/core_event_log.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../connection/models/server_node.dart';
 import '../models/network_kind.dart';
@@ -356,7 +357,12 @@ class NetworkProfileMemory {
         key: ServerConstants.networkMemoryStorageKey,
         value: encoded,
       );
-    } catch (_) {}
+    } catch (_) {
+      CoreEventLog.instance.recordSubsystemIssue(
+        'network_memory_save_failed',
+        level: CoreLogLevel.warn,
+      );
+    }
   }
 
   static NetworkKind _inferKind(String fingerprint) {

@@ -1,3 +1,4 @@
+import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -6,19 +7,31 @@ import 'package:hive_flutter/hive_flutter.dart';
 /// Использует Hive как быстрое и надёжное локальное хранилище без шифрования.
 /// Для критически важных данных (пароли, ключи) используй [FlutterSecureStorage].
 final class HiveStorage implements KeyValueStorage {
+  /// Создаёт хранилище. [initHive] и [openBox] подменяются только в тестах.
+  HiveStorage({
+    Future<void> Function()? initHive,
+    Future<Box<String>> Function(String name)? openBox,
+  })  : _initHive = initHive ?? Hive.initFlutter,
+        _openBox = openBox ?? Hive.openBox<String>;
+
+  final Future<void> Function() _initHive;
+  final Future<Box<String>> Function(String name) _openBox;
+
   late final Box<String> _box;
 
   /// Инициализирует Hive и открывает основной бокс для хранения настроек.
   ///
-  /// При повреждении локального файла бокса пересоздаёт его, чтобы не
-  /// блокировать запуск приложения.
+  /// Никогда не удаляет файл автоматически при ошибке открытия: иначе временный
+  /// сбой блокировки или повреждение стирало бы все настройки и правила. Вместо
+  /// этого ошибка уходит в `bootstrapFetuApp`, который показывает экран
+  /// восстановления с явным выбором пользователя (повторить или сбросить кэш).
   Future<void> init() async {
-    await Hive.initFlutter();
+    await _initHive();
     try {
-      _box = await Hive.openBox<String>('app_storage');
-    } catch (_) {
-      await Hive.deleteBoxFromDisk('app_storage');
-      _box = await Hive.openBox<String>('app_storage');
+      _box = await _openBox('app_storage');
+    } on Object {
+      CoreEventLog.instance.recordSubsystemIssue('storage_open_failed');
+      rethrow;
     }
   }
 

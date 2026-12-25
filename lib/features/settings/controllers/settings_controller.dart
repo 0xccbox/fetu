@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/diagnostics/core_event_log.dart';
 import '../../subscription/models/subscription_dns.dart';
 import '../models/app_language_mode.dart';
 import '../models/dns_settings.dart';
@@ -248,9 +249,13 @@ class SettingsController extends ChangeNotifier {
           );
           _killSwitchEnabled = enabled;
         } catch (_) {
+          CoreEventLog.instance.recordSubsystemIssue('settings_save_failed');
           try {
             await _service.saveKillSwitch(previous);
-          } catch (_) {}
+          } catch (_) {
+            CoreEventLog.instance
+                .recordSubsystemIssue('settings_rollback_failed');
+          }
           _killSwitchChangeFailed = true;
           _errorMessage = 'Не удалось применить Kill Switch';
         } finally {
@@ -383,7 +388,10 @@ class SettingsController extends ChangeNotifier {
           _strictIsolation = previous;
           try {
             await _service.saveStrictIsolationSettings(previous);
-          } catch (_) {}
+          } catch (_) {
+            CoreEventLog.instance
+                .recordSubsystemIssue('settings_rollback_failed');
+          }
           _errorMessage = 'Не удалось сохранить строгую изоляцию: $e';
           notifyListeners();
         }
