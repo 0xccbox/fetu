@@ -129,6 +129,39 @@
   "appLockForgotCancel": "ری سیٹ نہ کریں",
   "appLockResetFailed": "ری سیٹ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
   "appLockStorageError": "PIN محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  "appLockEntryTitle": "ایپ لاک",
+  "appLockEntrySubtitleOff": "فنگر پرنٹ، فون لاک یا ذاتی PIN",
+  "appLockEntrySubtitleDevice": "فنگر پرنٹ یا فون لاک",
+  "appLockEntrySubtitlePin": "ذاتی PIN",
+  "appLockEntrySubtitlePinAndBio": "PIN اور فنگر پرنٹ",
+  "appLockModeDeviceTitle": "فنگر پرنٹ یا فون لاک",
+  "appLockModeDeviceSubtitle": "الگ PIN کے بغیر تیز لاگ اِن",
+  "appLockModePinTitle": "Fetu کا اپنا PIN",
+  "appLockModePinSubtitle": "صرف Fetu کے لیے الگ کوڈ",
+  "appLockDeviceAuthActiveTitle": "فون لاک فعال ہے",
+  "appLockDeviceAuthActiveBody": "ایپ فنگر پرنٹ یا فون اسکرین لاک سے کھلتی ہے۔",
+  "appLockDeviceAuthDisable": "لاک بند کریں",
+  "appLockSwitchToPin": "اپنے PIN پر جائیں",
+  "appLockBiometricToggleTitle": "فنگر پرنٹ سے کھولیں",
+  "appLockBiometricToggleSubtitle": "PIN لکھے بغیر Fetu جلدی کھولیں",
+  "appLockBiometricPromptTitle": "Fetu کھولیں",
+  "appLockBiometricPromptSubtitle": "جاری رکھنے کے لیے تصدیق کریں",
+  "appLockDevicePromptSubtitle": "فنگر پرنٹ یا فون لاک استعمال کریں",
+  "appLockUsePinInstead": "PIN درج کریں",
+  "appLockUseDeviceCode": "فون لاک",
+  "appLockBiometricButton": "فنگر پرنٹ سے کھولیں",
+  "appLockDeviceAuthTitle": "Fetu مقفل ہے",
+  "appLockDeviceAuthHint": "فنگر پرنٹ یا فون لاک سے تصدیق کریں",
+  "appLockUnlockWithDevice": "کھولیں",
+  "appLockBiometricLockout": "بہت زیادہ کوششیں ہو گئیں۔ کچھ دیر انتظار کریں یا متبادل طریقہ استعمال کریں۔",
+  "appLockBiometricUnavailable": "فنگر پرنٹ اس وقت دستیاب نہیں۔ PIN درج کریں یا فون کی ترتیبات چیک کریں۔",
+  "appLockDeviceAuthUnavailable": "فون کا اسکرین لاک بند ہے۔ اسے ترتیبات میں فعال کریں یا Fetu لاک ہٹا دیں۔",
+  "appLockDeviceAuthRemove": "Fetu لاک ہٹا دیں",
+  "appLockRetry": "دوبارہ کوشش کریں",
+  "appLockAuthCancelled": "تصدیق منسوخ ہو گئی۔",
+  "appLockAuthFailed": "تصدیق نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+  "appLockReturnDelayTitle": "واپسی پر لاک پوچھیں",
+  "appLockSheetIntroModes": "لاک صرف Fetu کی اسکرین کو ڈھانپتا ہے۔ VPN، ٹائل، وجیٹ اور اطلاعات کام کرتے رہتے ہیں۔",
   "homeUseForSession": "اس سیشن کے لیے شامل کریں",
   "subProtectedResetAction": "محفوظ اسٹوریج ری سیٹ کریں",
   "subProtectedResetTitle": "محفوظ اسٹوریج ری سیٹ کریں؟",
@@ -515,22 +548,79 @@
   "providersRefreshEmpty": "اپ ڈیٹ کے لیے کچھ نہیں",
   "providersRefreshEmptyHint": "ان سبسکرپشنز کے لیے کوئی اپ ڈیٹ لنک نہیں۔",
   "providersRefreshWithHealth": "تازہ ہوا · {total} میں سے {reachable}",
-  "@providersRefreshWithHealth": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" } } },
+  "@providersRefreshWithHealth": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthCheckAction": "سرورز جانچیں",
   "serverHealthCheckingShort": "سرورز کی جانچ ہو رہی ہے…",
   "serverHealthCheckingCount": "جانچ جاری: {count}",
-  "@serverHealthCheckingCount": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthCheckingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthChecking": "سرورز کی جانچ ہو رہی ہے… {total} میں سے {done}",
-  "@serverHealthChecking": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@serverHealthChecking": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthReachable": "جواب دے رہے ہیں: {count}",
-  "@serverHealthReachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthReachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnreachable": "جواب نہیں دے رہے: {count}",
-  "@serverHealthUnreachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnreachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnsupported": "جانچ نہیں ہو سکتے: {count}",
-  "@serverHealthUnsupported": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnsupported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthNoticeTitle": "سرورز کی جانچ",
   "serverHealthNoticeSummary": "جواب دے رہے ہیں: {total} میں سے {reachable}۔ جواب نہیں دے رہے: {unreachable}۔ جانچ نہیں ہو سکتے: {unsupported}۔",
-  "@serverHealthNoticeSummary": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" }, "unreachable": { "type": "int" }, "unsupported": { "type": "int" } } },
+  "@serverHealthNoticeSummary": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "unreachable": {
+        "type": "int"
+      },
+      "unsupported": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthLegendHint": "سبز نقطہ یعنی سرور جواب دیتا ہے، سرخ نقطہ یعنی نہیں دیتا۔",
   "serverHealthNodeReachable": "سرور جواب دے رہا ہے",
   "serverHealthNodeUnreachable": "سرور جواب نہیں دے رہا",
@@ -1159,5 +1249,92 @@
   "homeTourStepRefreshDesktop": "F5 (یا Ctrl+R) دبائیں — فہرست تازہ ہوگی اور فوراً چیک ہوگا کہ کون سے سرور کام کر رہے ہیں۔",
   "homeTourNext": "آگے",
   "homeTourDone": "سمجھ گیا",
-  "homeTourStepCounter": "{total} میں سے {current}"
+  "homeTourStepCounter": "{total} میں سے {current}",
+  "actionClose": "بند کریں",
+  "actionDone": "مکمل",
+  "subShareAction": "شیئر کریں",
+  "subShareSheetTitle": "سبسکرپشنز شیئر کریں",
+  "subShareSheetHint": "فراہم کنندگان چنیں اور بھیجنے کا طریقہ منتخب کریں۔",
+  "subShareSelectAll": "سب",
+  "subShareClearSelection": "صاف کریں",
+  "subSharePickAtLeastOne": "کم از کم ایک فراہم کنندہ منتخب کریں۔",
+  "subShareDeviceTv": "ٹی وی",
+  "subShareDeviceDesktop": "کمپیوٹر",
+  "subShareDeviceTablet": "ٹیبلٹ",
+  "subShareDevicePhone": "فون",
+  "subShareConnectedTo": "منسلک: {device}",
+  "subShareFreeSlots": "خالی جگہیں: {count}",
+  "subShareLimitHint": "کچھ سبسکرپشنز نہیں آئیں گی (حد 9 فراہم کنندگان)۔",
+  "subShareWillUpdateBadge": "اپ ڈیٹ ہوگا",
+  "subShareNewKeyBadge": "الگ کلید",
+  "subShareSharedLinkBadge": "مشترکہ لنک",
+  "subShareNearbyFound": "قریب: {device}",
+  "subShareNearbySendAction": "سبسکرپشنز بھیجنے کے لیے ٹیپ کریں",
+  "subShareNearbyReceiveAction": "سبسکرپشنز حاصل کرنے کے لیے ٹیپ کریں",
+  "subShareScanReceiverButton": "وصول کنندہ QR اسکین کریں",
+  "subShareShowQrButton": "شیئر QR دکھائیں",
+  "subShareNotReceiverQr": "یہ وصول کرنے والا QR نہیں ہے۔ دوسرے آلے پر «فون سے وصول کریں» کھولیں۔",
+  "subSharePullTitle": "سبسکرپشنز شیئر کریں",
+  "subSharePullCount": "منتخب: {count}",
+  "subSharePullHint": "منتخب سبسکرپشنز لینے کے لیے دوسرے آلے سے اسکین کریں۔",
+  "subShareVisibleNearby": "گھریلو Wi-Fi پر قریب بھی نظر آ رہا ہے",
+  "subShareWindowsFirewallHint": "اگر کنکٹ نہ ہو تو Windows فائر وال میں Fetu کو اجازت دیں۔",
+  "subShareSwitchToReceive": "کیمرہ نہیں؟ QR دکھائیں",
+  "subShareSwitchToScan": "کیمرے سے اسکین کریں",
+  "subSharePickOnSenderHint": "دوسرے آلے پر فراہم کنندگان چن کر بھیجیں۔",
+  "subShareSendingTitle": "سبسکرپشنز بھیجی جا رہی ہیں…",
+  "subShareReceivingTitle": "سبسکرپشنز موصول ہو رہی ہیں…",
+  "subShareDoneTitle": "مکمل",
+  "subShareStatusWaiting": "انتظار",
+  "subShareStatusLoading": "لوڈ ہو رہا ہے…",
+  "subShareStatusAdded": "شامل ہوگیا",
+  "subShareStatusUpdated": "اپ ڈیٹ ہوگیا",
+  "subShareStatusLimit": "جگہ نہیں",
+  "subShareStatusFailed": "ناکام",
+  "subShareSasTitle": "کوڈ کی تصدیق کریں",
+  "subShareSasHintSender": "اگر دوسرے اسکرین پر یہی 4 ہندسے ہیں تو تصدیق کریں۔",
+  "subShareSasHintReceiver": "«{device}» منسلک ہونا چاہتا ہے۔ کوڈ ملائیں۔",
+  "subShareSasConfirm": "کوڈ درست ہے",
+  "subShareSasApprove": "اجازت دیں",
+  "subShareSasDeclined": "دوسرے آلے پر کنکشن مسترد ہوگیا۔",
+  "subShareDiagOffline": "Wi-Fi یا ایتھرنیٹ نہیں ہے۔ گھریلو نیٹ ورک سے جڑیں۔",
+  "subShareDiagCellular": "فون موبائل ڈیٹا پر ہے۔ بھیجنے کے لیے Wi-Fi آن کریں۔",
+  "subShareDiagIsolated": "نیٹ ورک آلات کے درمیان رابطہ روک رہا ہے۔ ایک ہی Wi-Fi، فائر وال چیک کریں یا .fetu فائل بھیجیں۔",
+  "subBundleExportTitle": "خفیہ .fetu فائل",
+  "subBundleExportHint": "{count} سبسکرپشن خفیہ ہوگی۔ فائل اور کوڈ الگ بھیجیں۔",
+  "subBundleCodeLabel": "تحفظ کا کوڈ",
+  "subBundleRegenerateCode": "نیا کوڈ",
+  "subBundleCodeCopied": "کوڈ کاپی ہوگیا",
+  "subBundleCodeTip": "اس کوڈ کے بغیر فائل نہیں کھل سکتی۔",
+  "subBundleCodeTooShort": "کم از کم 8 حروف۔",
+  "subBundleSaveButton": ".fetu فائل کے طور پر محفوظ کریں",
+  "subBundleSaved": ".fetu فائل تیار ہے",
+  "subBundleCreateFailed": ".fetu فائل نہیں بن سکی۔",
+  "subBundleUnlockTitle": "محفوظ .fetu فائل",
+  "subBundleUnlockHint": "کھولنے کے لیے تحفظ کا کوڈ درج کریں۔",
+  "subBundleUnlockButton": "کھولیں",
+  "subBundleWrongCode": "غلط کوڈ یا خراب فائل۔",
+  "subMultiFoundTitle": "ملی ہوئی سبسکرپشنز: {count}",
+  "subMultiImportButton": "شامل کریں ({count})",
+  "subErrorLimitReached": "حد پوری ہوگئی (9 فراہم کنندگان)۔ پہلے ایک ہٹائیں۔",
+  "subShareDiagVpn": "VPN آن ہے اور مقامی Wi-Fi منتقلی روک سکتا ہے۔ عارضی طور پر بند کریں یا .fetu فائل بھیجیں۔",
+  "subShareInterrupted": "رابطہ منقطع ہوگیا۔ دوبارہ کوشش کریں یا .fetu فائل بھیجیں۔",
+  "subShareSasTimeout": "تصدیق کا وقت ختم ہوگیا یا رابطہ منقطع ہوگیا۔",
+  "subShareStatusCancelled": "منسوخ",
+  "subShareExpiredBadge": "ختم شدہ",
+  "subShareSendToDeviceButton": "بھیجیں",
+  "subShareRetry": "دوبارہ کوشش کریں",
+  "subShareReceiveMore": "مزید وصول کریں",
+  "subShareConfirmBatchTitle": "سبسکرپشنز شامل کریں؟",
+  "subShareConfirmBatchBody": "\"{device}\" سے {count} سبسکرپشنز موصول ہوئیں۔",
+  "subShareConfirmPublicHost": "پتہ آپ کے گھریلو نیٹ ورک سے باہر ہے: {address}۔ پھر بھی جڑیں؟",
+  "subShareLookalikeShort": "مشکوک مماثل ڈومین",
+  "subBundleSavedUnconfirmed": "سسٹم شیئر میں بھیج دیا گیا۔ کوڈ الگ بھیجیں۔",
+  "subBundleCodeReminder": "فائل کوڈ: {code}",
+  "subBundleCustomPassHint": "یہی کوڈ رکھیں یا اپنا پاس ورڈ لکھیں (8+ حروف)۔",
+  "subBundleShowCode": "کوڈ دکھائیں",
+  "subBundleHideCode": "کوڈ چھپائیں",
+  "subBundleFileTooLarge": "فائل بہت بڑی ہے (256 KB کی حد)۔",
+  "subMultiImportSummary": "شامل: {added}، ناکام: {failed}",
+  "subBundleUseCustomMode": "حسب ضرورت پاس ورڈ (حروف کے فرق سمیت)"
 }

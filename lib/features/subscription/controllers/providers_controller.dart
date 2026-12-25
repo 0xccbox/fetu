@@ -15,9 +15,9 @@ import '../../../core/constants/subscription_constants.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../settings/models/subscription_auto_update_interval.dart';
 import '../models/provider_refresh_summary.dart';
+import '../models/share_models.dart';
 import '../models/subscription_error.dart';
 import '../services/subscription_index_codec.dart';
-import '../services/vpn_subscription_url.dart';
 import 'subscription_controller.dart';
 
 /// Создаёт контроллер дополнительного провайдера с записью под [storageKey].
@@ -226,9 +226,12 @@ class ProvidersController extends ChangeNotifier {
   /// Повторный адрес обновляет существующего провайдера. Возвращает код
   /// ошибки или null при успехе.
   Future<SubscriptionError?> addFromUrl(String url) async {
-    final clean = VpnSubscriptionUrl.sanitizeUrl(url);
+    final canonical = canonicalSubscriptionUrl(url);
     for (final existing in all) {
-      if (clean.isNotEmpty && existing.subscriptionUrl == clean) {
+      final currentUrl = existing.subscriptionUrl;
+      if (canonical.isNotEmpty &&
+          currentUrl != null &&
+          canonicalSubscriptionUrl(currentUrl) == canonical) {
         await existing.refresh();
         return existing.errorCode;
       }
@@ -237,7 +240,7 @@ class ProvidersController extends ChangeNotifier {
       await primary.addFromUrl(url);
       return primary.errorCode;
     }
-    if (!canAddExtra) return SubscriptionError.loadFailed;
+    if (!canAddExtra) return SubscriptionError.limitReached;
     final controller = _createExtra(
       '${SubscriptionConstants.extraKeyPrefix}'
       '${_clock().microsecondsSinceEpoch}',

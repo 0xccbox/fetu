@@ -103,6 +103,7 @@ class FocusHighlightBox extends StatefulWidget {
     required this.child,
     this.borderRadius = const BorderRadius.all(Radius.circular(14)),
     this.borderWidth = 2.0,
+    this.borderColor,
     this.alwaysShowWhenFocused = false,
     this.observedFocusNode,
   });
@@ -115,6 +116,9 @@ class FocusHighlightBox extends StatefulWidget {
 
   /// Толщина рамки фокуса.
   final double borderWidth;
+
+  /// Цвет рамки фокуса (по умолчанию — бренд-акцент темы).
+  final Color? borderColor;
 
   /// Показывать ли рамку при любом фокусе, даже в touch/mouse-режиме.
   final bool alwaysShowWhenFocused;
@@ -213,11 +217,12 @@ class _FocusHighlightBoxState extends State<FocusHighlightBox> {
     final show = _hasFocus && visibleByInput;
     final Decoration decoration;
     if (show) {
-      final brand = AppColors.brandFor(Theme.of(context).brightness);
+      final color = widget.borderColor ??
+          AppColors.brandFor(Theme.of(context).brightness);
       decoration = BoxDecoration(
         borderRadius: widget.borderRadius,
         border: Border.all(
-          color: brand,
+          color: color,
           width: widget.borderWidth,
         ),
       );

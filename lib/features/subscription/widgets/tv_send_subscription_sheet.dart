@@ -1,4 +1,10 @@
+import 'dart:async';
+
+import 'package:fetu/core/di/sl.dart';
+import 'package:fetu/core/platform/android_shell_channel.dart';
+import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
+import 'package:fetu/core/platform/subscription_file_channel.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -6,25 +12,32 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/providers_controller.dart';
+import '../controllers/tv_send_session_controller.dart';
+import '../models/share_models.dart';
 import '../services/device_key_issuer.dart';
+import '../services/lan_share_session.dart';
+import '../services/share_provider_labels.dart';
 import '../services/subscription_url_policy.dart';
 import '../services/tv_share_protocol.dart';
-import '../services/tv_share_transport.dart';
 import '../services/vpn_subscription_url.dart';
+import 'bundle_passphrase_sheet.dart';
+import 'share_device_icon.dart';
+import 'share_provider_tile.dart';
+import 'tv_send_options_section.dart';
 
-/// Функция отправки URL на ТВ (переопределяется в тестах).
-typedef TvUrlSenderFn = Future<void> Function({
-  required TvShareEndpoint endpoint,
-  required String subscriptionUrl,
-});
+export '../controllers/tv_send_session_controller.dart' show TvUrlSenderFn;
 
-/// Открывает шторку выбора и отправки подписки с телефона на ТВ.
+/// Открывает живую шторку выбора провайдеров и отправки на ТВ/ПК/телефон.
 Future<bool> showTvSendSubscriptionSheet(
   BuildContext context, {
-  required TvShareEndpoint endpoint,
+  TvShareEndpoint? endpoint,
+  NearbyShareDevice? nearbyDevice,
+  Set<String>? initialSelectedIds,
   TvUrlSenderFn? sender,
+  Future<EncryptedShareSession> Function()? sessionConnector,
   DeviceKeyIssuer? issuer,
 }) async {
+  assert(endpoint != null || nearbyDevice != null);
   final sent = await showAppSheet<bool>(
     context,
     isScrollControlled: true,
@@ -32,7 +45,10 @@ Future<bool> showTvSendSubscriptionSheet(
     builder: (_) => FetuSensitiveContent(
       child: TvSendSubscriptionSheet(
         endpoint: endpoint,
+        nearbyDevice: nearbyDevice,
+        initialSelectedIds: initialSelectedIds,
         sender: sender,
+        sessionConnector: sessionConnector,
         issuer: issuer,
       ),
     ),
@@ -40,23 +56,35 @@ Future<bool> showTvSendSubscriptionSheet(
   return sent ?? false;
 }
 
-/// Шторка подтверждения отправки подписки (или отдельного ключа) на телевизор.
+/// Тонкая шторка отправки одного или нескольких провайдеров по `FTV2` / v1.
 class TvSendSubscriptionSheet extends StatefulWidget {
-  /// Создаёт шторку для точки подключения [endpoint].
+  /// Создаёт шторку для [endpoint] (QR) или [nearbyDevice] (автопоиск рядом).
   const TvSendSubscriptionSheet({
     super.key,
-    required this.endpoint,
+    this.endpoint,
+    this.nearbyDevice,
+    this.initialSelectedIds,
     this.sender,
+    this.sessionConnector,
     this.issuer,
   });
 
-  /// Данные приёмника на телевизоре из QR-кода.
-  final TvShareEndpoint endpoint;
+  /// Данные приёмника из QR-кода.
+  final TvShareEndpoint? endpoint;
 
-  /// Опциональный отправитель для тестов.
+  /// Найденное в домашней сети устройство.
+  final NearbyShareDevice? nearbyDevice;
+
+  /// Предварительно отмеченные ID провайдеров.
+  final Set<String>? initialSelectedIds;
+
+  /// Опциональный отправитель для тестов и старого режима v1.
   final TvUrlSenderFn? sender;
 
-  /// Опциональный выдавальщик отдельных ключей (тесты).
+  /// Опциональный поставщик открытой сессии `FTV2` (для widget-тестов).
+  final Future<EncryptedShareSession> Function()? sessionConnector;
+
+  /// Опциональный клиент выдачи отдельных ключей.
   final DeviceKeyIssuer? issuer;
 
   @override
@@ -67,362 +95,394 @@ class TvSendSubscriptionSheet extends StatefulWidget {
 class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
   final _customController = TextEditingController();
   final _nameController = TextEditingController();
-  late final List<({String name, String url})> _options;
-  late final DeviceKeyIssuer _issuer = widget.issuer ?? DeviceKeyIssuer();
-  final String _idempotencyKey = DeviceKeyIssuer.newIdempotencyKey();
-  int _selectedIndex = 0; // -1 = свой URL
-  bool _sending = false;
-  // Отдельный ключ из свободного места тарифа вместо копии своего ключа.
-  bool _issueNew = true;
-  List<ReplaceableDevice> _replaceable = const [];
-  int? _replaceId;
-  String? _error;
+  TvSendSessionController? _controller;
+  String? _lastPeerName;
+  bool _userEditedName = false;
+  String? _savedBundleCode;
 
   @override
-  void initState() {
-    super.initState();
-    _options = _collectSubscriptions();
-    if (_options.isEmpty) _selectedIndex = -1;
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller != null) return;
+    final l10n = AppLocalizations.of(context)!;
+    final isTv = sl.isRegistered<AndroidShellChannel>() &&
+        (sl<AndroidShellChannel>().cachedIsTelevision ?? false);
+    final myKind = DeviceRoleInfo.resolveKind(
+      capabilities: PlatformCapabilities.current(),
+      isTelevision: isTv,
+      shortestSide: MediaQuery.sizeOf(context).shortestSide,
+    );
+    final targetKind = widget.endpoint?.deviceKind ??
+        widget.nearbyDevice?.kind ??
+        ShareDeviceKind.tv;
+    _nameController.text = shareDeviceDefaultName(l10n, targetKind);
+
+    final controller = TvSendSessionController(
+      options: _collectOptions(),
+      localName: shareDeviceDefaultName(l10n, myKind),
+      localKind: myKind,
+      endpoint: widget.endpoint,
+      nearbyDevice: widget.nearbyDevice,
+      initialSelectedIds: widget.initialSelectedIds,
+      sender: widget.sender,
+      sessionConnector: widget.sessionConnector,
+      issuer: widget.issuer,
+    );
+    controller.addListener(_syncRemoteName);
+    _controller = controller;
+    unawaited(controller.connectIfLive());
+  }
+
+  void _syncRemoteName() {
+    if (_userEditedName || _lastPeerName != null) return;
+    final name = _controller?.remoteHello?.name.trim() ?? '';
+    if (name.isNotEmpty) {
+      _lastPeerName = name;
+      _nameController.text = name;
+    }
   }
 
   @override
   void dispose() {
+    _controller?.removeListener(_syncRemoteName);
+    _controller?.dispose();
     _customController.dispose();
     _nameController.dispose();
     super.dispose();
   }
 
-  /// Ключ выбранной подписки, если сервер умеет выдавать из него отдельные ключи.
-  OwnKeyRef? get _ownKey =>
-      _selectedIndex >= 0 && _selectedIndex < _options.length
-          ? OwnKeyRef.tryParse(_options[_selectedIndex].url)
-          : null;
-
-  List<({String name, String url})> _collectSubscriptions() {
-    ProvidersController? providers;
+  List<ShareableProvider> _collectOptions() {
     try {
-      providers = context.read<ProvidersController>();
+      return collectShareableProviders(context.read<ProvidersController>());
     } catch (_) {
-      return const [];
+      return const <ShareableProvider>[];
     }
-    return [
-      for (final controller in providers.all)
-        if ((controller.subscriptionUrl ?? '').trim().isNotEmpty)
-          (
-            name: (controller.subscription?.name ?? '').trim(),
-            url: controller.subscriptionUrl!.trim(),
-          ),
-    ];
   }
+
+  String _errorMessage(AppLocalizations l10n, TvSendSessionController c) =>
+      switch (c.error!) {
+        TvSendError.emptyUrl => l10n.subUrlEmpty,
+        TvSendError.invalidScheme => l10n.subUrlScheme,
+        TvSendError.noneSelected => l10n.subSharePickAtLeastOne,
+        TvSendError.noFreeSlot => l10n.subTvNoFreeSlot,
+        TvSendError.pickReplace => l10n.subTvPickReplace,
+        TvSendError.issueNotAllowed => l10n.subTvIssueNotAllowed,
+        TvSendError.issueUnavailable => l10n.subTvIssueUnavailable,
+        TvSendError.rejected => l10n.subTvSendRejected,
+        TvSendError.sasDeclined => l10n.subShareSasDeclined,
+        TvSendError.sasTimeout => l10n.subShareSasTimeout,
+        TvSendError.network => shareNetworkDiagnosisMessage(l10n, c.diagnosis),
+      };
 
   Future<void> _pasteCustom() async {
     final url = await SubscriptionUrlPolicy.readFromClipboard();
     if (!mounted) return;
-    setState(() {
-      if (url == null) {
-        _error = AppLocalizations.of(context)!.subClipboardEmpty;
-      } else {
-        _selectedIndex = -1;
-        _customController.text = url;
-        _error = null;
-      }
-    });
+    if (url == null) {
+      AppNoticeHost.show(
+        context,
+        AppNoticeData(
+          message: AppLocalizations.of(context)!.subClipboardEmpty,
+          tone: AppNoticeTone.warning,
+        ),
+      );
+      return;
+    }
+    _controller!.setCustomMode(true);
+    _customController.text = url;
   }
 
   Future<void> _send() async {
-    if (_sending) return;
+    final closeAfter = await _controller!.send(
+      customUrlRaw: _customController.text,
+      deviceName: _nameController.text,
+    );
+    if (closeAfter && mounted) Navigator.of(context).pop(true);
+  }
+
+  Future<void> _saveAsBundle() async {
     final l10n = AppLocalizations.of(context)!;
-    var rawUrl = _selectedIndex >= 0
-        ? _options[_selectedIndex].url
-        : VpnSubscriptionUrl.sanitizeUrl(_customController.text);
-    if (rawUrl.isEmpty) {
-      setState(() => _error = l10n.subUrlEmpty);
-      return;
-    }
-    if (!SubscriptionUrlPolicy.isAllowed(rawUrl)) {
-      setState(() => _error = l10n.subUrlScheme);
-      return;
-    }
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
-    final own = _ownKey;
-    if (_issueNew && own != null) {
-      if (_replaceable.isNotEmpty && _replaceId == null) {
-        setState(() {
-          _sending = false;
-          _error = l10n.subTvPickReplace;
-        });
-        return;
-      }
-      try {
-        final issued = await _issuer.issue(
-          own: own,
-          idempotencyKey: _idempotencyKey,
-          deviceName: _nameController.text.trim(),
-          replaceKeyId: _replaceId,
-        );
-        rawUrl = issued.url;
-      } on DeviceKeyIssueException catch (e) {
-        if (!mounted) return;
-        setState(() {
-          _sending = false;
-          if (e.failure == DeviceKeyIssueFailure.noFreeSlot) {
-            _replaceable = e.replaceable;
-            _replaceId = null;
-            _error = l10n.subTvNoFreeSlot;
-          } else if (e.failure == DeviceKeyIssueFailure.notAllowed) {
-            _error = l10n.subTvIssueNotAllowed;
-          } else {
-            _error = l10n.subTvIssueUnavailable;
-          }
-        });
-        return;
-      }
-    }
-    try {
-      final send = widget.sender ?? TvShareSender.sendUrl;
-      await send(endpoint: widget.endpoint, subscriptionUrl: rawUrl);
-      if (mounted) Navigator.of(context).pop(true);
-    } on TvShareException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _sending = false;
-        _error = e.kind == TvShareErrorKind.rejected
-            ? l10n.subTvSendRejected
-            : l10n.subTvSendUnreachable;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _sending = false;
-        _error = l10n.subTvSendUnreachable;
-      });
-    }
+    final items = _controller!.selectedForBundle(_customController.text);
+    if (items == null) return;
+    final created = await showBundleExportSheet(context, items: items);
+    if (created == null || !mounted) return;
+    final status = await exportSubscriptionBundleFile(
+      contents: created.contents,
+    );
+    if (!mounted) return;
+    if (status == SubscriptionBundleExportStatus.cancelled) return;
+    final ok = status != SubscriptionBundleExportStatus.failed;
+    if (ok) setState(() => _savedBundleCode = created.code);
+    AppNoticeHost.show(
+      context,
+      AppNoticeData(
+        message: switch (status) {
+          SubscriptionBundleExportStatus.saved => l10n.subBundleSaved,
+          SubscriptionBundleExportStatus.unconfirmed =>
+            l10n.subBundleSavedUnconfirmed,
+          SubscriptionBundleExportStatus.failed => l10n.subBundleCreateFailed,
+          SubscriptionBundleExportStatus.cancelled => '',
+        },
+        tone: ok ? AppNoticeTone.success : AppNoticeTone.error,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final controller = _controller!;
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final brand = AppColors.brandFor(theme.brightness);
-    return RadioGroup<int>(
-      groupValue: _selectedIndex,
-      onChanged: (value) {
-        if (_sending) return;
-        setState(() {
-          _selectedIndex = value ?? _selectedIndex;
-          _error = null;
-        });
-      },
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          0,
-          20,
-          16 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(l10n.subTvSendTitle, style: AppTypography.h3),
-            const SizedBox(height: 4),
-            Text(
-              l10n.subTvSendHint,
-              style: AppTypography.bodySmall
-                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+    final targetKind = widget.endpoint?.deviceKind ??
+        widget.nearbyDevice?.kind ??
+        ShareDeviceKind.tv;
+    final targetLabel = widget.endpoint?.allHostsDisplay ??
+        (widget.nearbyDevice?.name.isNotEmpty == true
+            ? widget.nearbyDevice!.name
+            : shareDeviceDefaultName(l10n, targetKind));
+    final sendLabel = targetKind == ShareDeviceKind.tv
+        ? l10n.subTvSendButton
+        : l10n.subShareSendToDeviceButton;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        if (controller.needsPublicHostConfirm) {
+          return TvSendPublicHostGate(
+            hostsDisplay: widget.endpoint!.allHostsDisplay,
+            onCancel: () => Navigator.of(context).pop(false),
+            onConfirm: () => unawaited(controller.confirmPublicHost()),
+          );
+        }
+        if (controller.sasCode != null) {
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + bottomInset),
+            child: ShareSasCodeView(
+              code: controller.sasCode!,
+              title: l10n.subShareSasTitle,
+              hint: l10n.subShareSasHintSender,
+              confirmLabel: l10n.subShareSasConfirm,
+              cancelLabel: l10n.actionCancel,
+              waitingRemote: controller.waitingSasApproval,
+              onConfirm: () => unawaited(controller.confirmSas()),
+              onCancel: () {
+                unawaited(controller.cancelSas());
+                Navigator.of(context).pop(false);
+              },
             ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.subTvTargetAddress(widget.endpoint.displayAddress),
-              style: AppTypography.labelMedium,
-            ),
-            if (!widget.endpoint.isPrivateNetwork) ...[
-              const SizedBox(height: 4),
-              Text(
-                l10n.subTvTargetPublicWarning,
-                style: AppTypography.bodySmall
-                    .copyWith(color: theme.colorScheme.error),
-              ),
-            ],
-            const SizedBox(height: 12),
-            for (var i = 0; i < _options.length; i++)
-              FocusHighlightBox(
-                borderRadius: BorderRadius.circular(12),
-                child: RadioListTile<int>(
-                  autofocus: i == 0,
-                  value: i,
-                  enabled: !_sending,
-                  contentPadding: EdgeInsets.zero,
-                  activeColor: brand,
-                  title: Text(
-                    _options[i].name.isEmpty
-                        ? l10n.subDefaultTitle
-                        : _options[i].name,
-                    style: AppTypography.labelMedium,
-                  ),
-                ),
-              ),
-            if (_options.isNotEmpty)
-              FocusHighlightBox(
-                borderRadius: BorderRadius.circular(12),
-                child: RadioListTile<int>(
-                  value: -1,
-                  enabled: !_sending,
-                  contentPadding: EdgeInsets.zero,
-                  activeColor: brand,
-                  title: Text(
-                    l10n.subTvSendOtherUrl,
-                    style: AppTypography.labelMedium,
-                  ),
-                ),
-              ),
-            if (_selectedIndex == -1) ...[
-              const SizedBox(height: 6),
-              DpadSingleLineFieldScope(
-                controller: _customController,
-                child: TextField(
-                  controller: _customController,
-                  enabled: !_sending,
-                  keyboardType: TextInputType.url,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.deny(
-                      VpnSubscriptionUrl.controlCharsPattern,
-                    ),
-                  ],
-                  decoration: InputDecoration(
-                    labelText: l10n.subDialogFieldLabel,
-                    hintText: l10n.subDialogFieldHint,
-                    suffixIcon: Tooltip(
-                      message: l10n.subPasteTooltip,
-                      child: IconButton(
-                        onPressed: _sending ? null : _pasteCustom,
-                        icon: const Icon(Icons.content_paste_rounded, size: 18),
+          );
+        }
+
+        final allSelected = controller.options.isNotEmpty &&
+            controller.selectedIds.length == controller.options.length;
+        final hello = controller.remoteHello;
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+          ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + bottomInset),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child:
+                            Text(l10n.subTvSendTitle, style: AppTypography.h3),
                       ),
                     ),
-                  ),
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
-                  },
+                    if (controller.options.length > 1)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: controller.sending
+                            ? null
+                            : controller.toggleSelectAll,
+                        child: Text(
+                          allSelected
+                              ? l10n.subShareClearSelection
+                              : l10n.subShareSelectAll,
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-            ],
-            if (_ownKey != null) ...[
-              const SizedBox(height: 8),
-              FocusHighlightBox(
-                borderRadius: BorderRadius.circular(12),
-                child: CheckboxListTile(
-                  value: _issueNew,
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  activeColor: brand,
-                  title: Text(
-                    l10n.subTvIssueNewTitle,
-                    style: AppTypography.labelMedium,
-                  ),
-                  subtitle: Text(
-                    l10n.subTvIssueNewHint,
-                    style: AppTypography.caption
-                        .copyWith(color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                  onChanged: _sending
-                      ? null
-                      : (v) => setState(() {
-                            _issueNew = v ?? true;
-                            _replaceable = const [];
-                            _replaceId = null;
-                            _error = null;
-                          }),
+                Text(
+                  l10n.subTvSendHint,
+                  style: AppTypography.bodySmall
+                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
-              ),
-              if (_issueNew)
-                DpadSingleLineFieldScope(
-                  controller: _nameController,
-                  child: TextField(
-                    controller: _nameController,
-                    enabled: !_sending,
-                    maxLength: 40,
-                    decoration: InputDecoration(
-                      labelText: l10n.subTvDeviceNameLabel,
-                      hintText: l10n.subTvDeviceNameHint,
-                    ),
+                const SizedBox(height: 6),
+                Text(
+                  hello != null
+                      ? '${l10n.subShareConnectedTo(hello.name.isEmpty ? targetLabel : hello.name)} · ${l10n.subShareFreeSlots(hello.freeSlots)}'
+                      : l10n.subTvTargetAddress(targetLabel),
+                  style: AppTypography.caption.copyWith(
+                    color: controller.sessionConnected
+                        ? brand
+                        : theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              if (_issueNew && _replaceable.isNotEmpty) ...[
-                Text(l10n.subTvPickReplace, style: AppTypography.labelMedium),
-                RadioGroup<int>(
-                  groupValue: _replaceId,
-                  onChanged: (value) {
-                    if (_sending) return;
-                    setState(() {
-                      _replaceId = value;
-                      _error = null;
-                    });
-                  },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final device in _replaceable)
-                        FocusHighlightBox(
-                          borderRadius: BorderRadius.circular(12),
-                          child: RadioListTile<int>(
-                            value: device.id,
-                            enabled: !_sending,
-                            contentPadding: EdgeInsets.zero,
-                            activeColor: brand,
-                            title: Text(
-                              device.alias,
-                              style: AppTypography.bodySmall,
+                const SizedBox(height: 10),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final provider in controller.options)
+                          ShareProviderTile(
+                            provider: provider,
+                            selected: !controller.customMode &&
+                                controller.selectedIds.contains(provider.id),
+                            enabled: !controller.sending,
+                            willUpdate: controller.willUpdate(provider),
+                            status: controller.statusOf(provider.id),
+                            errorCode: controller.errorCodeOf(provider.id),
+                            onChanged: (checked) =>
+                                controller.toggleProvider(provider.id, checked),
+                          ),
+                        if (controller.options.isNotEmpty)
+                          FocusHighlightBox(
+                            borderRadius: BorderRadius.circular(12),
+                            child: CheckboxListTile(
+                              value: controller.customMode,
+                              enabled: !controller.sending,
+                              activeColor: brand,
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              title: Text(
+                                l10n.subTvSendOtherUrl,
+                                style: AppTypography.labelMedium,
+                              ),
+                              onChanged: (v) =>
+                                  controller.setCustomMode(v ?? false),
                             ),
                           ),
-                        ),
-                    ],
+                        if (controller.customMode) ...[
+                          const SizedBox(height: 6),
+                          DpadSingleLineFieldScope(
+                            controller: _customController,
+                            child: TextField(
+                              controller: _customController,
+                              enabled: !controller.sending,
+                              keyboardType: TextInputType.url,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.deny(
+                                  VpnSubscriptionUrl.controlCharsPattern,
+                                ),
+                              ],
+                              decoration: InputDecoration(
+                                labelText: l10n.subDialogFieldLabel,
+                                hintText: l10n.subDialogFieldHint,
+                                suffixIcon: Tooltip(
+                                  message: l10n.subPasteTooltip,
+                                  child: IconButton(
+                                    onPressed: controller.sending
+                                        ? null
+                                        : _pasteCustom,
+                                    icon: const Icon(
+                                      Icons.content_paste_rounded,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              onChanged: (_) => controller.clearError(),
+                            ),
+                          ),
+                        ],
+                        if (controller.hasSelectedOwnKey)
+                          TvSendOwnKeyOptions(
+                            controller: controller,
+                            nameController: _nameController,
+                            onNameEdited: () => _userEditedName = true,
+                          ),
+                        if (_savedBundleCode != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            l10n.subBundleCodeReminder(_savedBundleCode!),
+                            style: AppTypography.caption.copyWith(
+                              fontFamily: AppTypography.monoFamily,
+                              color: brand,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
-              ],
-            ] else if (_options.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                l10n.subTvSendOneDeviceNote,
-                style: AppTypography.caption
-                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ],
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _error!,
-                style: AppTypography.bodySmall
-                    .copyWith(color: theme.colorScheme.error),
-              ),
-            ],
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(48, 52),
-                shape: const StadiumBorder(),
-              ),
-              onPressed: _sending ? null : _send,
-              icon: _sending
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: theme.colorScheme.onPrimary,
+                if (controller.error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _errorMessage(l10n, controller),
+                    style: AppTypography.bodySmall
+                        .copyWith(color: theme.colorScheme.error),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                if (controller.didSendBatch) ...[
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 52),
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: Text(l10n.actionDone),
+                  ),
+                  const SizedBox(height: 6),
+                  TextButton(
+                    style:
+                        TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    onPressed: controller.sending ? null : _send,
+                    child: Text(sendLabel),
+                  ),
+                ] else ...[
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 52),
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: controller.sending ? null : _send,
+                    icon: controller.sending
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: theme.colorScheme.onPrimary,
+                            ),
+                          )
+                        : Icon(shareDeviceIcon(targetKind), size: 19),
+                    label: Text(sendLabel),
+                  ),
+                  if (controller.error != null &&
+                      controller.options.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        shape: const StadiumBorder(),
                       ),
-                    )
-                  : const Icon(Icons.tv_rounded),
-              label: Text(l10n.subTvSendButton),
+                      onPressed: controller.sending ? null : _saveAsBundle,
+                      icon: const Icon(Icons.lock_outline_rounded, size: 18),
+                      label: Text(l10n.subBundleSaveButton),
+                    ),
+                  ],
+                ],
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

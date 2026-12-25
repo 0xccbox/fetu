@@ -14,61 +14,117 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 import '../../../core/constants/subscription_constants.dart';
+import '../models/share_models.dart';
+import 'lan_ipv4_selector.dart';
 import 'subscription_url_policy.dart';
 import 'vpn_subscription_url.dart';
 
-/// Данные подключения к локальному приёмнику телевизора из QR-кода.
+/// Данные подключения к локальному устройству Fetu из QR-кода.
 class TvShareEndpoint {
   /// Создаёт точку подключения.
   const TvShareEndpoint({
     required this.host,
     required this.port,
     required this.key,
+    this.hosts = const <String>[],
+    this.version = 1,
+    this.mode = ShareQrMode.push,
+    this.deviceName = '',
+    this.deviceKind = ShareDeviceKind.tv,
   });
 
-  /// Локальный IPv4-адрес телевизора в домашней сети.
+  /// Основной локальный IPv4-адрес устройства.
   final String host;
 
-  /// Порт открытого приёмника на телевизоре.
+  /// Все локальные IPv4-адреса устройства (для быстрого автоподбора рабочего).
+  final List<String> hosts;
+
+  /// Порт открытого приёмника/раздатчика.
   final int port;
 
   /// Одноразовый 32-байтный ключ AES-256-GCM.
   final Uint8List key;
 
+  /// Версия QR-формата (`1` — одиночная ссылка, `2` — живая сессия).
+  final int version;
+
+  /// Режим QR: `push` (принимает ссылки) или `pull` (раздаёт выбранные).
+  final ShareQrMode mode;
+
+  /// Короткое имя устройства, показавшего QR.
+  final String deviceName;
+
+  /// Тип устройства, показавшего QR.
+  final ShareDeviceKind deviceKind;
+
+  /// Упорядоченный список уникальных IPv4-кандидатов с основным адресом первым.
+  List<String> get candidateHosts {
+    final result = <String>[];
+    final seen = <String>{};
+    for (final raw in [host, ...hosts]) {
+      final clean = raw.trim();
+      final addr = InternetAddress.tryParse(clean);
+      if (addr != null &&
+          addr.type == InternetAddressType.IPv4 &&
+          seen.add(clean)) {
+        result.add(clean);
+      }
+      if (result.length >= SubscriptionConstants.tvShareMaxHosts) break;
+    }
+    return result;
+  }
+
   /// Кодирует точку подключения в компактный deep-link URI (`fetu://tv?...`).
-  String toUriString() => Uri(
-        scheme: TvShareProtocol.scheme,
-        host: TvShareProtocol.host,
-        queryParameters: {
-          'h': host,
-          'p': port.toString(),
-          'k': encodedKey,
-        },
-      ).toString();
+  ///
+  /// Совместим со старыми сканерами v1: обязательные `h`, `p`, `k` сохраняются.
+  String toUriString() {
+    final extras = candidateHosts.where((h) => h != host).toList();
+    final safeName = sanitizeShareLabel(deviceName, maxRunes: 32);
+    return Uri(
+      scheme: TvShareProtocol.scheme,
+      host: TvShareProtocol.host,
+      queryParameters: <String, String>{
+        'h': host,
+        'p': port.toString(),
+        'k': encodedKey,
+        if (version >= 2) 'v': version.toString(),
+        if (extras.isNotEmpty) 'hs': extras.join(','),
+        if (mode == ShareQrMode.pull) 'm': 'pull',
+        if (safeName.isNotEmpty) 'n': safeName,
+        if (version >= 2) 'd': DeviceRoleInfo.wireCode(deviceKind),
+      },
+    ).toString();
+  }
 
   /// Адрес для показа пользователю в формате `host:port`.
   String get displayAddress => '$host:$port';
 
-  /// Относится ли [host] к частной/локальной сети (RFC1918, link-local, loopback).
-  ///
-  /// Публичный адрес в `fetu://tv` — признак попытки увести подписку на чужой
-  /// хост (аудит H-4): UI предупреждает об этом перед отправкой.
-  bool get isPrivateNetwork {
-    final parts = host.split('.').map(int.tryParse).toList();
-    if (parts.length != 4 || parts.any((p) => p == null)) return false;
-    final a = parts[0]!;
-    final b = parts[1]!;
-    return a == 10 ||
-        a == 127 ||
-        (a == 172 && b >= 16 && b <= 31) ||
-        (a == 192 && b == 168) ||
-        (a == 169 && b == 254);
+  /// Показывает все адреса цели (если в `hs` есть запасные/внешние IP).
+  String get allHostsDisplay {
+    final all = candidateHosts;
+    if (all.isEmpty) return displayAddress;
+    if (all.length == 1) return '${all.first}:$port';
+    return '${all.join(', ')}:$port';
   }
+
+  /// Список не-RFC1918 адресов (включая loopback, link-local и внешние IP).
+  List<String> get nonPrivateHosts =>
+      candidateHosts.where((ip) => !isPrivateIpv4(ip)).toList(growable: false);
+
+  /// Относятся ли ВСЕ адреса к частной домашней сети RFC1918.
+  ///
+  /// Внешний, loopback (`127/8`) или link-local (`169.254/16`) адрес в
+  /// `fetu://tv` — признак подмены: UI блокирует автоотправку до подтверждения.
+  bool get isPrivateNetwork =>
+      candidateHosts.isNotEmpty && candidateHosts.every(isPrivateIpv4);
+
+  /// Строгая проверка частной домашней сети RFC1918 (`10/8`, `172.16/12`, `192.168/16`).
+  static bool isPrivateIpv4(String ip) => isRfc1918Ipv4(ip);
 
   /// Одноразовый ключ в компактном Base64Url без `=`.
   String get encodedKey => base64UrlEncode(key).replaceAll('=', '');
 
-  /// Разбирает QR-код Fetu. Старый HTTP-адрес читается как данные QR
+  /// Разбирает QR-код Fetu v1/v2. Старый HTTP-адрес читается как данные QR
   /// для зашифрованного обмена со старым приёмником.
   static TvShareEndpoint? tryParse(String raw) {
     try {
@@ -94,6 +150,7 @@ class TvShareEndpoint {
       final addr = InternetAddress.tryParse(host);
       if (addr == null ||
           addr.type != InternetAddressType.IPv4 ||
+          !_isUsableEndpointIpv4(host) ||
           port == null ||
           port < 1 ||
           port > 65535 ||
@@ -102,13 +159,56 @@ class TvShareEndpoint {
       }
       final key = VpnSubscriptionUrl.decodeBase64(keyRaw);
       if (key.length != TvShareProtocol.keyLengthBytes) return null;
-      return TvShareEndpoint(host: host, port: port, key: key);
+      final extraHosts = <String>[host];
+      final hsRaw = uri.queryParameters['hs']?.trim() ?? '';
+      if (hsRaw.isNotEmpty) {
+        for (final piece in hsRaw.split(',')) {
+          final candidate = piece.trim();
+          final parsed = InternetAddress.tryParse(candidate);
+          if (parsed != null &&
+              parsed.type == InternetAddressType.IPv4 &&
+              _isUsableEndpointIpv4(candidate) &&
+              !extraHosts.contains(candidate)) {
+            extraHosts.add(candidate);
+          }
+          if (extraHosts.length >= SubscriptionConstants.tvShareMaxHosts) break;
+        }
+      }
+      final parsedVersion = int.tryParse(uri.queryParameters['v'] ?? '') ?? 1;
+      final mode = uri.queryParameters['m'] == 'pull'
+          ? ShareQrMode.pull
+          : ShareQrMode.push;
+      final name = sanitizeShareLabel(
+        uri.queryParameters['n'] ?? '',
+        maxRunes: 32,
+      );
+      final rawKind = uri.queryParameters['d'];
+      final kind = (rawKind == null || rawKind.isEmpty)
+          ? ShareDeviceKind.tv
+          : DeviceRoleInfo.parseKind(rawKind);
+      return TvShareEndpoint(
+        host: host,
+        hosts: extraHosts,
+        port: port,
+        key: key,
+        version: parsedVersion >= 2 ? parsedVersion : 1,
+        mode: mode,
+        deviceName: name,
+        deviceKind: kind,
+      );
     } on FormatException {
       return null;
     } on VpnSubscriptionUrlException {
       return null;
     }
   }
+}
+
+bool _isUsableEndpointIpv4(String ip) {
+  if (!isCanonicalIpv4(ip)) return false;
+  final first = int.parse(ip.substring(0, ip.indexOf('.')));
+  // Отклоняем `0.0.0.0/8` и multicast/reserved `224.0.0.0+`.
+  return first > 0 && first < 224;
 }
 
 /// Упаковка, шифрование и проверка кадров протокола передачи на ТВ.

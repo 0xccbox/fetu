@@ -422,6 +422,114 @@ class AppLocalizationsKk extends AppLocalizations {
   String get appLockStorageError => 'PIN сақталмады. Қайталаңыз.';
 
   @override
+  String get appLockEntryTitle => 'Кіруді құлыптау';
+
+  @override
+  String get appLockEntrySubtitleOff =>
+      'Саусақ ізі, телефон коды немесе өз PIN';
+
+  @override
+  String get appLockEntrySubtitleDevice => 'Саусақ ізі немесе телефон коды';
+
+  @override
+  String get appLockEntrySubtitlePin => 'Өз PIN коды';
+
+  @override
+  String get appLockEntrySubtitlePinAndBio => 'PIN және саусақ ізі';
+
+  @override
+  String get appLockModeDeviceTitle => 'Саусақ ізі немесе телефон коды';
+
+  @override
+  String get appLockModeDeviceSubtitle => 'Бөлек PIN-сіз жылдам кіру';
+
+  @override
+  String get appLockModePinTitle => 'Өз Fetu PIN коды';
+
+  @override
+  String get appLockModePinSubtitle => 'Тек Fetu үшін бөлек код';
+
+  @override
+  String get appLockDeviceAuthActiveTitle => 'Телефон қорғанысы қосулы';
+
+  @override
+  String get appLockDeviceAuthActiveBody =>
+      'Кіру саусақ ізімен немесе телефон экранының кодымен ашылады.';
+
+  @override
+  String get appLockDeviceAuthDisable => 'Қорғанысты өшіру';
+
+  @override
+  String get appLockSwitchToPin => 'Өз PIN-ге ауысу';
+
+  @override
+  String get appLockBiometricToggleTitle => 'Саусақ ізімен кіру';
+
+  @override
+  String get appLockBiometricToggleSubtitle =>
+      'PIN енгізбей Fetu-ді жылдам ашу';
+
+  @override
+  String get appLockBiometricPromptTitle => 'Fetu-ді ашу';
+
+  @override
+  String get appLockBiometricPromptSubtitle => 'Жалғастыру үшін растаңыз';
+
+  @override
+  String get appLockDevicePromptSubtitle =>
+      'Саусақ ізін немесе телефон кодын қолданыңыз';
+
+  @override
+  String get appLockUsePinInstead => 'PIN енгізу';
+
+  @override
+  String get appLockUseDeviceCode => 'Телефон коды';
+
+  @override
+  String get appLockBiometricButton => 'Саусақ ізімен кіру';
+
+  @override
+  String get appLockDeviceAuthTitle => 'Fetu қорғалған';
+
+  @override
+  String get appLockDeviceAuthHint =>
+      'Саусақ ізімен немесе телефон кодымен растаңыз';
+
+  @override
+  String get appLockUnlockWithDevice => 'Ашу';
+
+  @override
+  String get appLockBiometricLockout =>
+      'Әрекет тым көп. Күте тұрыңыз немесе қосалқы тәсілді қолданыңыз.';
+
+  @override
+  String get appLockBiometricUnavailable =>
+      'Саусақ ізі қазір қолжетімсіз. PIN енгізіңіз немесе телефон баптауын тексеріңіз.';
+
+  @override
+  String get appLockDeviceAuthUnavailable =>
+      'Телефонда экран құлпы өшірулі. Оны баптаудан қосыңыз немесе Fetu қорғанысын алыңыз.';
+
+  @override
+  String get appLockDeviceAuthRemove => 'Fetu қорғанысын алу';
+
+  @override
+  String get appLockRetry => 'Қайталау';
+
+  @override
+  String get appLockAuthCancelled => 'Тексеру тоқтатылды.';
+
+  @override
+  String get appLockAuthFailed => 'Тексеру сәтсіз аяқталды. Қайталаңыз.';
+
+  @override
+  String get appLockReturnDelayTitle => 'Оралғаннан кейін қорғанысты сұрау';
+
+  @override
+  String get appLockSheetIntroModes =>
+      'Құлыптау тек Fetu экранын жабады. VPN, тақташа, виджет және хабарландырулар жұмыс істей береді.';
+
+  @override
   String get homeUseForSession => 'Осы сессияға қосу';
 
   @override
@@ -3988,4 +4096,305 @@ class AppLocalizationsKk extends AppLocalizations {
   String homeTourStepCounter(int current, int total) {
     return '$total ішінен $current';
   }
+
+  @override
+  String get actionClose => 'Жабу';
+
+  @override
+  String get actionDone => 'Дайын';
+
+  @override
+  String get subShareAction => 'Бөлісу';
+
+  @override
+  String get subShareSheetTitle => 'Жазылымдармен бөлісу';
+
+  @override
+  String get subShareSheetHint =>
+      'Провайдерлерді белгілеп, жіберу тәсілін таңдаңыз.';
+
+  @override
+  String get subShareSelectAll => 'Бәрі';
+
+  @override
+  String get subShareClearSelection => 'Тазалау';
+
+  @override
+  String get subSharePickAtLeastOne => 'Кемінде бір провайдер таңдаңыз.';
+
+  @override
+  String get subShareDeviceTv => 'Теледидар';
+
+  @override
+  String get subShareDeviceDesktop => 'Компьютер';
+
+  @override
+  String get subShareDeviceTablet => 'Планшет';
+
+  @override
+  String get subShareDevicePhone => 'Телефон';
+
+  @override
+  String subShareConnectedTo(String device) {
+    return 'Қосылды: $device';
+  }
+
+  @override
+  String subShareFreeSlots(int count) {
+    return 'Бос орын: $count';
+  }
+
+  @override
+  String get subShareLimitHint => 'Кейбір жазылым сыймайды (9 провайдер шегі).';
+
+  @override
+  String get subShareWillUpdateBadge => 'Жаңартылады';
+
+  @override
+  String get subShareNewKeyBadge => 'Бөлек кілт';
+
+  @override
+  String get subShareSharedLinkBadge => 'Ортақ сілтеме';
+
+  @override
+  String subShareNearbyFound(String device) {
+    return 'Жақын маңда: $device';
+  }
+
+  @override
+  String get subShareNearbySendAction => 'Жазылым жіберу үшін түртіңіз';
+
+  @override
+  String get subShareNearbyReceiveAction => 'Жазылым қабылдау үшін түртіңіз';
+
+  @override
+  String get subShareScanReceiverButton => 'Құрылғы QR-кодын сканерлеу';
+
+  @override
+  String get subShareShowQrButton => 'Тарату QR-кодын көрсету';
+
+  @override
+  String get subShareNotReceiverQr =>
+      'Бұл қабылдау QR-коды емес. Басқа құрылғыда «Телефоннан қабылдау» бөлімін ашыңыз.';
+
+  @override
+  String get subSharePullTitle => 'Жазылым тарату';
+
+  @override
+  String subSharePullCount(int count) {
+    return 'Таңдалды: $count';
+  }
+
+  @override
+  String get subSharePullHint =>
+      'Таңдалған жазылымдарды алу үшін басқа құрылғымен сканерлеңіз.';
+
+  @override
+  String get subShareVisibleNearby =>
+      'Үй Wi-Fi желісінде жақын маңда да көрінеді';
+
+  @override
+  String get subShareWindowsFirewallHint =>
+      'Қосылмаса, Windows брандмауэрінде Fetu-ге рұқсат беріңіз.';
+
+  @override
+  String get subShareSwitchToReceive => 'Камера жоқ па? QR көрсету';
+
+  @override
+  String get subShareSwitchToScan => 'Камерамен сканерлеу';
+
+  @override
+  String get subSharePickOnSenderHint =>
+      'Басқа құрылғыда провайдерлерді таңдап, «Жіберу» түймесін басыңыз.';
+
+  @override
+  String get subShareSendingTitle => 'Жазылымдар жіберілуде…';
+
+  @override
+  String get subShareReceivingTitle => 'Жазылымдар алынуда…';
+
+  @override
+  String get subShareDoneTitle => 'Дайын';
+
+  @override
+  String get subShareStatusWaiting => 'Күтуде';
+
+  @override
+  String get subShareStatusLoading => 'Жүктелуде…';
+
+  @override
+  String get subShareStatusAdded => 'Қосылды';
+
+  @override
+  String get subShareStatusUpdated => 'Жаңартылды';
+
+  @override
+  String get subShareStatusLimit => 'Орын жоқ';
+
+  @override
+  String get subShareStatusFailed => 'Қате';
+
+  @override
+  String get subShareSasTitle => 'Кодты тексеріңіз';
+
+  @override
+  String get subShareSasHintSender =>
+      'Екінші экранда дәл осы 4 цифр болса — растаңыз.';
+
+  @override
+  String subShareSasHintReceiver(String device) {
+    return '«$device» қосылғысы келеді. Кодты тексеріңіз.';
+  }
+
+  @override
+  String get subShareSasConfirm => 'Код сәйкес';
+
+  @override
+  String get subShareSasApprove => 'Рұқсат беру';
+
+  @override
+  String get subShareSasDeclined => 'Қосылу екінші құрылғыда қабылданбады.';
+
+  @override
+  String get subShareDiagOffline =>
+      'Wi-Fi немесе кабель жоқ. Үй желісіне қосылыңыз.';
+
+  @override
+  String get subShareDiagCellular =>
+      'Телефон мобильді желіде. Жіберу үшін Wi-Fi қосыңыз.';
+
+  @override
+  String get subShareDiagIsolated =>
+      'Желі құрылғылар арасындағы байланысты бұғаттайды. Бір Wi-Fi желісін, брандмауэрді тексеріңіз немесе .fetu файлын жіберіңіз.';
+
+  @override
+  String get subBundleExportTitle => 'Шифрланған .fetu файлы';
+
+  @override
+  String subBundleExportHint(int count) {
+    return '$count жазылым шифрланады. Файл мен кодты бөлек жіберіңіз.';
+  }
+
+  @override
+  String get subBundleCodeLabel => 'Қорғау коды';
+
+  @override
+  String get subBundleRegenerateCode => 'Жаңа код';
+
+  @override
+  String get subBundleCodeCopied => 'Код көшірілді';
+
+  @override
+  String get subBundleCodeTip => 'Бұл кодсыз файл ашылмайды.';
+
+  @override
+  String get subBundleCodeTooShort => 'Кемінде 8 таңба.';
+
+  @override
+  String get subBundleSaveButton => '.fetu файлы ретінде сақтау';
+
+  @override
+  String get subBundleSaved => '.fetu файлы дайын';
+
+  @override
+  String get subBundleCreateFailed => '.fetu файлын жасау мүмкін болмады.';
+
+  @override
+  String get subBundleUnlockTitle => 'Қорғалған .fetu файлы';
+
+  @override
+  String get subBundleUnlockHint => 'Ашу үшін қорғау кодын енгізіңіз.';
+
+  @override
+  String get subBundleUnlockButton => 'Ашу';
+
+  @override
+  String get subBundleWrongCode => 'Код қате немесе файл бүлінген.';
+
+  @override
+  String subMultiFoundTitle(int count) {
+    return 'Табылған жазылым: $count';
+  }
+
+  @override
+  String subMultiImportButton(int count) {
+    return 'Қосу ($count)';
+  }
+
+  @override
+  String get subErrorLimitReached =>
+      'Шекке жетті (9 провайдер). Алдымен біреуін өшіріңіз.';
+
+  @override
+  String get subShareDiagVpn =>
+      'VPN қосулы — ол Wi-Fi арқылы жіберуге кедергі келтіруі мүмкін. Уақытша өшіріңіз немесе .fetu файлын жіберіңіз.';
+
+  @override
+  String get subShareInterrupted =>
+      'Байланыс үзілді. Қайталап көріңіз немесе .fetu файлымен жіберіңіз.';
+
+  @override
+  String get subShareSasTimeout =>
+      'Тексеру уақыты бітті немесе байланыс үзілді.';
+
+  @override
+  String get subShareStatusCancelled => 'Болдырылмады';
+
+  @override
+  String get subShareExpiredBadge => 'Мерзімі біткен';
+
+  @override
+  String get subShareSendToDeviceButton => 'Жіберу';
+
+  @override
+  String get subShareRetry => 'Қайталау';
+
+  @override
+  String get subShareReceiveMore => 'Тағы қабылдау';
+
+  @override
+  String get subShareConfirmBatchTitle => 'Жазылымдарды қосу керек пе?';
+
+  @override
+  String subShareConfirmBatchBody(String device, int count) {
+    return '«$device» құрылғысынан $count жазылым алынды.';
+  }
+
+  @override
+  String subShareConfirmPublicHost(String address) {
+    return 'Мекенжай үй желісінен тыс: $address. Бәрібір қосылу керек пе?';
+  }
+
+  @override
+  String get subShareLookalikeShort => 'Күмәнді ұқсас домен';
+
+  @override
+  String get subBundleSavedUnconfirmed =>
+      'Жүйеге берілді. Кодты бөлек жіберіңіз.';
+
+  @override
+  String subBundleCodeReminder(String code) {
+    return 'Файл коды: $code';
+  }
+
+  @override
+  String get subBundleCustomPassHint =>
+      'Осы кодты қалдырыңыз немесе өз құпиясөзіңізді жазыңыз (8+ таңба).';
+
+  @override
+  String get subBundleShowCode => 'Кодты көрсету';
+
+  @override
+  String get subBundleHideCode => 'Кодты жасыру';
+
+  @override
+  String get subBundleFileTooLarge => 'Файл тым үлкен (256 КБ шегі).';
+
+  @override
+  String subMultiImportSummary(int added, int failed) {
+    return 'Қосылды: $added, қате: $failed';
+  }
+
+  @override
+  String get subBundleUseCustomMode => 'Өз құпиясөзі (регистр ескеріледі)';
 }

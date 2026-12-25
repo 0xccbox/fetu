@@ -20,7 +20,7 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import java.security.KeyStore
 import java.security.MessageDigest
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import com.fetu.app.notification.NotificationPermission
@@ -28,7 +28,7 @@ import com.fetu.app.tunnel.singbox.SingBoxCore
 import com.fetu.app.tunnel.singbox.SingBoxEngineFactory
 
 /** Связывает Flutter Platform Channel с нативным VPN-сервисом sing-box. */
-open class MainActivity : FlutterActivity() {
+open class MainActivity : FlutterFragmentActivity() {
 
     /** Скрытый хост быстрого действия: окно не показывается на экране. */
     internal open val silentQuickHost: Boolean get() = false
@@ -67,6 +67,9 @@ open class MainActivity : FlutterActivity() {
     private val shell = ShellChannelHandler(this) { live ->
         dispatchToService(FetuVpnService.ACTION_UPDATE_SESSION, null, null, live)
     }
+
+    /** Системная проверка отпечатка и блокировки экрана устройства. */
+    private val biometricAuth = BiometricAuthHelper(this) { silentQuickHost }
 
     private var resumed = false
     private var sensitiveContent = false
@@ -246,6 +249,7 @@ open class MainActivity : FlutterActivity() {
         FetuVpnService.publishCurrentPhysicalMonitorState()
 
         shell.attach(flutterEngine)
+        biometricAuth.attach(flutterEngine)
 
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -694,6 +698,7 @@ open class MainActivity : FlutterActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (biometricAuth.onActivityResult(requestCode, resultCode)) return
         if (requestCode == REQUEST_PICK_SUBSCRIPTION) {
             val pending = pendingFileResult
             if (pending == null) return
@@ -891,6 +896,7 @@ open class MainActivity : FlutterActivity() {
             physicalNetworkCallback = null
             channel = null
             shell.detach()
+            biometricAuth.detach()
             // Переключаем чипы протоколов в уведомлении на Activity-фолбэк,
             // так как живой движок Flutter больше не привязан.
             if (FetuVpnService.currentStatus == "connected" ||

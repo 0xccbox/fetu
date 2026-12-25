@@ -1,6 +1,5 @@
 {
   "@@locale": "ru",
-
   "statusDisconnected": "Отключено",
   "statusConnecting": "Подключается",
   "statusConnected": "Подключено",
@@ -10,7 +9,6 @@
   "actionSave": "Сохранить",
   "actionApply": "Применить",
   "actionRefresh": "Обновить",
-
   "notificationStatusConnected": "VPN активен",
   "notificationStatusConnecting": "Подключение…",
   "notificationStop": "Стоп",
@@ -43,7 +41,6 @@
   "settingsAutostartConfigure": "Настроить",
   "notificationPingUnit": "мс",
   "notificationQualityBad": "Нет связи",
-
   "homeTooltipSubscription": "Подписка",
   "homeTooltipAnnouncement": "Объявление",
   "homeTooltipSplitTunnel": "Раздельное туннелирование",
@@ -110,7 +107,13 @@
   "appLockInvalidPin": "PIN — это 4–8 цифр",
   "appLockWrongPin": "Неверный PIN",
   "appLockBlocked": "Слишком много попыток. Попробуйте через {seconds} с.",
-  "@appLockBlocked": { "placeholders": { "seconds": { "type": "int" } } },
+  "@appLockBlocked": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "appLockContinue": "Далее",
   "appLockSave": "Сохранить",
   "appLockCancel": "Отмена",
@@ -125,7 +128,16 @@
   "appLockEnterPin": "Введите PIN",
   "appLockUnlock": "Открыть",
   "appLockPinDigits": "Введено {count} из {max} цифр",
-  "@appLockPinDigits": { "placeholders": { "count": { "type": "int" }, "max": { "type": "int" } } },
+  "@appLockPinDigits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "appLockBackspace": "Стереть цифру",
   "appLockForgotPin": "Забыли PIN?",
   "appLockForgotTitle": "Сбросить приложение?",
@@ -134,6 +146,39 @@
   "appLockForgotCancel": "Не сбрасывать",
   "appLockResetFailed": "Сброс не удался. Попробуйте ещё раз.",
   "appLockStorageError": "Не удалось сохранить PIN. Попробуйте ещё раз.",
+  "appLockEntryTitle": "Блокировка входа",
+  "appLockEntrySubtitleOff": "Отпечаток, код телефона или свой PIN",
+  "appLockEntrySubtitleDevice": "Отпечаток или код телефона",
+  "appLockEntrySubtitlePin": "Свой PIN-код",
+  "appLockEntrySubtitlePinAndBio": "PIN-код и отпечаток",
+  "appLockModeDeviceTitle": "Отпечаток или код телефона",
+  "appLockModeDeviceSubtitle": "Быстрый вход без отдельного PIN",
+  "appLockModePinTitle": "Свой PIN-код Fetu",
+  "appLockModePinSubtitle": "Отдельный код только для Fetu",
+  "appLockDeviceAuthActiveTitle": "Включена защита телефона",
+  "appLockDeviceAuthActiveBody": "Вход открывается отпечатком или кодом экрана телефона.",
+  "appLockDeviceAuthDisable": "Выключить защиту",
+  "appLockSwitchToPin": "Перейти на свой PIN",
+  "appLockBiometricToggleTitle": "Вход по отпечатку",
+  "appLockBiometricToggleSubtitle": "Быстро открывать Fetu вместо ввода PIN",
+  "appLockBiometricPromptTitle": "Открыть Fetu",
+  "appLockBiometricPromptSubtitle": "Подтвердите, чтобы продолжить",
+  "appLockDevicePromptSubtitle": "Используйте отпечаток или код телефона",
+  "appLockUsePinInstead": "Ввести PIN",
+  "appLockUseDeviceCode": "Код телефона",
+  "appLockBiometricButton": "Войти по отпечатку",
+  "appLockDeviceAuthTitle": "Fetu защищена",
+  "appLockDeviceAuthHint": "Подтвердите отпечатком или кодом телефона",
+  "appLockUnlockWithDevice": "Разблокировать",
+  "appLockBiometricLockout": "Слишком много попыток. Подождите или используйте запасной способ.",
+  "appLockBiometricUnavailable": "Отпечаток сейчас недоступен. Введите PIN или проверьте настройки телефона.",
+  "appLockDeviceAuthUnavailable": "На телефоне отключена блокировка экрана. Включите её в настройках или снимите защиту Fetu.",
+  "appLockDeviceAuthRemove": "Снять защиту Fetu",
+  "appLockRetry": "Повторить",
+  "appLockAuthCancelled": "Проверка отменена.",
+  "appLockAuthFailed": "Не удалось выполнить проверку. Попробуйте ещё раз.",
+  "appLockReturnDelayTitle": "Запрашивать защиту после возврата",
+  "appLockSheetIntroModes": "Блокировка закрывает только экран Fetu. VPN, плитка, виджет и уведомления продолжают работать.",
   "homeUseForSession": "Добавить на этот сеанс",
   "subProtectedResetAction": "Сбросить защищённое хранилище",
   "subProtectedResetTitle": "Сбросить защищённое хранилище?",
@@ -168,9 +213,13 @@
   "serverCountryKazakhstan": "Казахстан",
   "serverCountrySingapore": "Сингапур",
   "homeProtectionMode": "Режим защиты: {mode}",
-  "@homeProtectionMode": { "placeholders": { "mode": { "type": "String" } } },
-
-
+  "@homeProtectionMode": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
   "settingsTitle": "Настройки",
   "settingsSectionInterface": "Интерфейс",
   "settingsSectionAppearance": "Оформление",
@@ -207,7 +256,13 @@
   "settingsFactsVersionTitle": "Версия",
   "settingsFactsSignatureTitle": "Отпечаток подписи APK",
   "settingsFactsSignatureValue": "SHA-256: {value}",
-  "@settingsFactsSignatureValue": { "placeholders": { "value": { "type": "String" } } },
+  "@settingsFactsSignatureValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "settingsFactsSignatureHint": "Сверьте с отпечатком, опубликованным в релизе.",
   "settingsFactsSignatureLoading": "Получаем отпечаток…",
   "settingsFactsSignatureUnavailable": "Отпечаток недоступен.",
@@ -218,13 +273,20 @@
   "settingsGroupConnection": "Сеть и подключение",
   "settingsGroupConnectionHint": "Автоподключение, DNS, подписки",
   "settingsGroupProtection": "Защита и приватность",
-  "settingsGroupProtectionHint": "Защита от утечек и полная защита",  "settingsGroupRouting": "Маршруты",
+  "settingsGroupProtectionHint": "Защита от утечек и полная защита",
+  "settingsGroupRouting": "Маршруты",
   "settingsGroupSystem": "Система",
   "settingsGroupSystemHint": "Уведомления, плитка, энергосбережение",
   "settingsGroupSystemDesktopHint": "Автозапуск при входе",
   "settingsGroupSystemResetHint": "Сброс данных приложения",
   "settingsVersion": "Версия {version}",
-  "@settingsVersion": { "placeholders": { "version": { "type": "String" } } },
+  "@settingsVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "settingsResetTitle": "Полный сброс приложения",
   "settingsResetSubtitle": "Удалить подписки, настройки, кэш правил и начать с нуля",
   "settingsResetButton": "Сбросить",
@@ -232,12 +294,10 @@
   "settingsResetConfirmBody": "Будут отключены VPN и автозапуск, а также удалены все подписки, правила маршрутизации, кэши и настройки. Отменить это действие нельзя.",
   "settingsResetConfirmAction": "Сбросить всё",
   "settingsResetFailedMessage": "Не удалось полностью сбросить данные. Попробуйте ещё раз.",
-
   "uxTermSmartAccess": "Умный доступ",
   "uxTermMaxStealth": "Максимальная скрытность",
   "uxTermClassicProtection": "Классическая защита",
   "uxTermCascade": "Двойная защита маршрута",
-
   "failoverTitle": "Переключение протокола",
   "failoverReasonTimeout": "Канал не отвечает — включили запасной",
   "failoverReasonPacketLoss": "Связь стала нестабильной — включили запасной канал",
@@ -246,8 +306,13 @@
   "failoverReasonManual": "Ручное переключение",
   "failoverReasonNetworkChange": "Сеть сменилась — адаптировали канал под нового оператора",
   "failoverSwitchedTo": "Переключение на {protocol}…",
-  "@failoverSwitchedTo": { "placeholders": { "protocol": { "type": "String" } } },
-
+  "@failoverSwitchedTo": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
   "connectionErrorNodeMissing": "Сервер не выбран. Выберите сервер в списке.",
   "connectionErrorConnectFailed": "Не удалось подключиться. Проверьте интернет или выберите другой сервер.",
   "connectionErrorSwitchFailed": "Не удалось переключить сервер или канал. Туннель остался прежним — попробуйте другой сервер.",
@@ -267,10 +332,22 @@
   "connectionStageDisconnectingHint": "Подождите, завершаем отключение.",
   "connectionStageSwitchingHint": "Защита не прерывается, пока новый сервер проверяется.",
   "homeSwitchedTo": "Переключено на {name}",
-  "@homeSwitchedTo": { "placeholders": { "name": { "type": "String" } } },
+  "@homeSwitchedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "homeUndo": "Отменить",
   "homeServerActive": "Подключено · {ms} мс",
-  "@homeServerActive": { "placeholders": { "ms": { "type": "int" } } },
+  "@homeServerActive": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
   "homeServerActiveNoPing": "Подключено",
   "homeSubscriptionMenu": "Действия с подпиской",
   "homeSelectServer": "Выбрать сервер",
@@ -281,13 +358,17 @@
   "smartSelectionFinding": "Подбираем лучший сервер…",
   "smartSelectionUnavailable": "Не удалось подобрать сервер. Попробуйте ещё раз или выберите вручную.",
   "connectionErrorDisconnectFailed": "Не удалось отключиться. Попробуйте ещё раз.",
-
   "metricTime": "Время",
   "metricPing": "Ping",
   "metricTraffic": "Трафик",
   "serverHealthScoreValue": "Рейтинг {score}",
-  "@serverHealthScoreValue": { "placeholders": { "score": { "type": "int" } } },
-
+  "@serverHealthScoreValue": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
   "splitTitle": "Раздельное туннелирование",
   "splitTooltipAddRule": "Добавить правило",
   "splitSectionPresets": "Готовые наборы",
@@ -321,14 +402,32 @@
   "ruleActionBlock": "Блокировать",
   "ruleSourcePreset": "набор",
   "ruleEnabledSemantic": "Правило {pattern} активно",
-  "@ruleEnabledSemantic": { "placeholders": { "pattern": { "type": "String" } } },
+  "@ruleEnabledSemantic": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
   "ruleDisabledSemantic": "Правило {pattern} выключено",
-  "@ruleDisabledSemantic": { "placeholders": { "pattern": { "type": "String" } } },
+  "@ruleDisabledSemantic": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
   "splitTooltipDeleteRule": "Удалить правило",
   "splitTooltipApplyPreset": "Применить набор",
   "splitTooltipRemovePreset": "Убрать набор",
   "presetDomainsSuffix": "{count} дом.",
-  "@presetDomainsSuffix": { "placeholders": { "count": { "type": "int" } } },
+  "@presetDomainsSuffix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "presetRuDirectTitle": "Российские сайты",
   "presetRuDirectDescription": "RU-ресурсы идут напрямую, без туннеля",
   "presetBlockedProxyTitle": "Заблокированные ресурсы",
@@ -337,7 +436,6 @@
   "presetAdsBlockDescription": "Блокировка рекламных доменов",
   "presetSocialProxyTitle": "Социальные сети",
   "presetSocialProxyDescription": "Соцсети всегда через туннель",
-
   "splitErrorLoadFailed": "Не удалось загрузить правила",
   "splitErrorSaveFailed": "Не удалось сохранить правила",
   "splitErrorRuleNotFound": "Правило не найдено",
@@ -359,10 +457,27 @@
   "splitErrorReloadFailed": "Правила сохранены, но применить их к активному соединению не удалось",
   "splitErrorRulesAfterReconnect": "Правила сохранены и заработают после переподключения: текущее подключение их не принимает",
   "splitErrorRulesUnsupportedByCore": "Правила сохранены, но с ними подключение не заработает: ядро выбрано вручную и эти правила не умеет. Выберите другое ядро в Настройках или уберите эти правила",
-  "@splitErrorLimitReached": { "placeholders": { "limit": { "type": "int" } } },
-  "@splitErrorPatternTooShort": { "placeholders": { "min": { "type": "int" } } },
-  "@splitErrorPatternTooLong": { "placeholders": { "max": { "type": "int" } } },
-
+  "@splitErrorLimitReached": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "@splitErrorPatternTooShort": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "@splitErrorPatternTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "subTooltipRefresh": "Обновить подписку",
   "subTooltipAdd": "Добавить подписку",
   "subTooltipRemove": "Удалить подписку",
@@ -401,7 +516,13 @@
   "subTvSendTitle": "Отправить на телевизор",
   "subTvSendHint": "Выберите подписку для телевизора или вставьте отдельный ключ.",
   "subTvTargetAddress": "Адрес ТВ: {address}",
-  "@subTvTargetAddress": { "placeholders": { "address": { "type": "String" } } },
+  "@subTvTargetAddress": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
   "subTvTargetPublicWarning": "Этот адрес не из вашей домашней сети. Отправляйте, только если уверены, что это ваш ТВ.",
   "subImportLinkLookalikeWarning": "Внимание: в адресе необычные символы, он может подделывать другой сайт. Добавляйте, только если доверяете источнику.",
   "subTvSendOtherUrl": "Отправить другую ссылку",
@@ -455,15 +576,65 @@
   "nodeConnect": "Подключить",
   "subTooltipHideAnnouncement": "Скрыть объявление",
   "subTooltipCopy": "Копировать",
-  "@subCopied": { "placeholders": { "value": { "type": "String" } } },
-  "@subConnectingTo": { "placeholders": { "node": { "type": "String" } } },
-  "@subConnectFailed": { "placeholders": { "node": { "type": "String" } } },
-  "@subProviderRulesApplied": { "placeholders": { "count": { "type": "int" } } },
-  "@accountDevices": { "placeholders": { "used": { "type": "int" }, "max": { "type": "int" } } },
-  "@accountBalance": { "placeholders": { "value": { "type": "String" } } },
-  "@accountValidUntil": { "placeholders": { "date": { "type": "String" } } },
-  "@providerRulesTitle": { "placeholders": { "count": { "type": "int" } } },
-
+  "@subCopied": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@subConnectingTo": {
+    "placeholders": {
+      "node": {
+        "type": "String"
+      }
+    }
+  },
+  "@subConnectFailed": {
+    "placeholders": {
+      "node": {
+        "type": "String"
+      }
+    }
+  },
+  "@subProviderRulesApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@accountDevices": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "@accountBalance": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@accountValidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@providerRulesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subErrorEnterUrl": "Введите URL подписки",
   "subErrorNoUpdateUrl": "URL обновления не задан",
   "subErrorNetwork": "Сеть недоступна или сервер подписки не ответил",
@@ -479,7 +650,6 @@
   "subErrorNoNodes": "Нет доступных серверов",
   "subErrorInvalid": "Некорректная подписка",
   "subErrorSignature": "Подпись подписки невалидна",
-
   "realDelaySectionTitle": "Проверка соединения",
   "realDelayReady": "Замер отклика через активный VPN",
   "realDelayProbing": "Проверяем соединение…",
@@ -493,7 +663,13 @@
   "telemetryPlatform": "Платформа",
   "telemetryNetwork": "Сеть",
   "telemetryNetworkCaptive": "{network} (нужна авторизация)",
-  "@telemetryNetworkCaptive": { "placeholders": { "network": { "type": "String" } } },
+  "@telemetryNetworkCaptive": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      }
+    }
+  },
   "telemetryRoutingMode": "Маршрутизация",
   "telemetryLastError": "Последняя ошибка",
   "telemetryLatency": "Задержка (ping)",
@@ -506,7 +682,13 @@
   "telemetrySubscription": "Подписка",
   "telemetrySubscriptionValue": "{provider} · {nodes, plural, one{{nodes} сервер} few{{nodes} сервера} many{{nodes} серверов} other{{nodes} серв.}}",
   "telemetrySubscriptionNodesOnly": "{nodes, plural, one{{nodes} сервер} few{{nodes} сервера} many{{nodes} серверов} other{{nodes} серв.}}",
-  "@telemetrySubscriptionNodesOnly": { "placeholders": { "nodes": { "type": "int" } } },
+  "@telemetrySubscriptionNodesOnly": {
+    "placeholders": {
+      "nodes": {
+        "type": "int"
+      }
+    }
+  },
   "telemetryNoValue": "—",
   "reportSection": "Диагностический отчёт",
   "reportCopy": "Скопировать",
@@ -514,38 +696,120 @@
   "reportCopied": "Отчёт скопирован",
   "reportNote": "Отчёт не содержит адресов серверов и другой приватной информации",
   "tunnelModeMock": "тест (mock)",
-  "@realDelayValue": { "placeholders": { "ms": { "type": "int" } } },
-  "@telemetryLatencyValue": { "placeholders": { "ms": { "type": "int" } } },
-  "@telemetrySplitRulesValue": { "placeholders": { "active": { "type": "int" }, "total": { "type": "int" } } },
-  "@telemetrySubscriptionValue": { "placeholders": { "provider": { "type": "String" }, "nodes": { "type": "int" } } },
-
+  "@realDelayValue": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "@telemetryLatencyValue": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "@telemetrySplitRulesValue": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@telemetrySubscriptionValue": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "nodes": {
+        "type": "int"
+      }
+    }
+  },
   "reportLineGenerated": "Отчёт от {date}",
   "reportLineApp": "Приложение: Fetu {version}",
   "reportLinePlatform": "Платформа: {platform}",
-  "@reportLinePlatform": { "placeholders": { "platform": { "type": "String" } } },
+  "@reportLinePlatform": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
   "reportLineTunnel": "Туннель: {state}, протокол: {protocol}",
   "reportLineTunnelNoProtocol": "Туннель: {state}",
   "reportLineError": "Ошибка: {error}",
-  "@reportLineError": { "placeholders": { "error": { "type": "String" } } },
+  "@reportLineError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "reportLineMetrics": "Метрики: ↓ {down} / ↑ {up}, ping {ping} мс",
   "reportLineRealDelay": "Задержка (HTTP 204): {value} мс",
   "reportLineRealDelayMissing": "Задержка (HTTP 204): не измерялась",
   "reportLineNetwork": "Сеть: {network}",
-  "@reportLineNetwork": { "placeholders": { "network": { "type": "String" } } },
+  "@reportLineNetwork": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      }
+    }
+  },
   "reportLineRoutingMode": "Маршрутизация: {mode} ({active} активных правил из {total})",
-  "@reportLineRoutingMode": { "placeholders": { "mode": { "type": "String" }, "active": { "type": "int" }, "total": { "type": "int" } } },
+  "@reportLineRoutingMode": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "active": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "reportLineRules": "Маршрутизация: {active} активных правил из {total}",
   "reportLineSubscription": "Подписка: {provider}, серверов: {nodes}",
   "reportLineSubscriptionNodesOnly": "Подписка: серверов: {nodes}",
-  "@reportLineSubscriptionNodesOnly": { "placeholders": { "nodes": { "type": "int" } } },
+  "@reportLineSubscriptionNodesOnly": {
+    "placeholders": {
+      "nodes": {
+        "type": "int"
+      }
+    }
+  },
   "reportLineSubscriptionExpires": "Подписка действительна до: {date}",
   "reportLineNoSubscription": "Подписка: не добавлена",
   "reportLineCore": "Ядро: {mode}",
   "reportLineCoreChoices": "Выбор ядра: {entries}",
-  "@reportLineCoreChoices": { "placeholders": { "entries": { "type": "String" } } },
+  "@reportLineCoreChoices": {
+    "placeholders": {
+      "entries": {
+        "type": "String"
+      }
+    }
+  },
   "coreJournalEntry": "{core} ({reason}) — {count}",
-  "@coreJournalEntry": { "placeholders": { "core": { "type": "String" }, "reason": { "type": "String" }, "count": { "type": "int" } } },
-
+  "@coreJournalEntry": {
+    "placeholders": {
+      "core": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "routingSectionMode": "Что идёт через VPN?",
   "routingTabApps": "Приложения",
   "routingTabSites": "Сайты",
@@ -555,7 +819,13 @@
   "routingSitesHintExcept": "Проверьте сайт или добавьте своё правило поверх общего режима.",
   "routingSitesHintOnly": "Добавьте сайты, которые должны идти через VPN. Остальные — напрямую.",
   "routingSummaryExceptions": "Исключений: {count}",
-  "@routingSummaryExceptions": { "placeholders": { "count": { "type": "int" } } },
+  "@routingSummaryExceptions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "routingStrictNote": "Включена полная защита: весь интернет идёт через VPN при любом режиме.",
   "routingModeGlobalTitle": "Всё через VPN",
   "routingModeGlobalDesc": "Весь интернет под защитой",
@@ -567,45 +837,115 @@
   "routingModeSmartShort": "Кроме местного",
   "routingModeSelectiveShort": "Выбранное",
   "routingModeEnabledNotice": "Режим «{mode}» включён",
-  "@routingModeEnabledNotice": { "placeholders": { "mode": { "type": "String" } } },
+  "@routingModeEnabledNotice": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
   "routingModeRefreshHint": "Открытые страницы и приложения обновите вручную.",
   "providersRefreshDone": "Подписки обновлены",
   "providersRefreshPartial": "Обновлено {updated} из {total}",
-  "@providersRefreshPartial": { "placeholders": { "updated": { "type": "int" }, "total": { "type": "int" } } },
+  "@providersRefreshPartial": {
+    "placeholders": {
+      "updated": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "providersRefreshFailed": "Не удалось обновить подписки",
   "providersRefreshFailedHint": "Проверьте подключение и попробуйте ещё раз.",
   "providersRefreshEmpty": "Нечего обновлять",
   "providersRefreshEmptyHint": "У подписок нет ссылки для обновления.",
   "providersRefreshWithHealth": "Обновлено · {reachable} из {total}",
-  "@providersRefreshWithHealth": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" } } },
+  "@providersRefreshWithHealth": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthCheckAction": "Проверить серверы",
   "serverHealthCheckingShort": "Проверяем серверы…",
   "serverHealthCheckingCount": "Проверяем: {count}",
-  "@serverHealthCheckingCount": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthCheckingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthChecking": "Проверяем серверы… {done} из {total}",
-  "@serverHealthChecking": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@serverHealthChecking": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthReachable": "Отвечают: {count}",
-  "@serverHealthReachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthReachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnreachable": "Не отвечают: {count}",
-  "@serverHealthUnreachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnreachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnsupported": "Без проверки: {count}",
-  "@serverHealthUnsupported": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnsupported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthNoticeTitle": "Проверка серверов",
   "serverHealthNoticeSummary": "Отвечают: {reachable} из {total}. Не отвечают: {unreachable}. Без проверки: {unsupported}.",
-  "@serverHealthNoticeSummary": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" }, "unreachable": { "type": "int" }, "unsupported": { "type": "int" } } },
+  "@serverHealthNoticeSummary": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "unreachable": {
+        "type": "int"
+      },
+      "unsupported": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthLegendHint": "Зелёная точка — сервер отвечает, красная — не отвечает.",
   "serverHealthNodeReachable": "Сервер отвечает",
   "serverHealthNodeUnreachable": "Сервер не отвечает",
   "serverHealthNodeUnsupported": "Сервер нельзя проверить без подключения",
   "serverHealthNodeChecking": "Проверяем сервер",
-
   "routingSectionPacks": "Готовые пакеты",
   "routingSectionProviderPacks": "От вашего провайдера",
   "routingSectionSmartOptions": "Умные настройки",
   "routingSectionQuickAdd": "Проверить или добавить сайт",
   "routingSectionExceptions": "Мои исключения",
   "routingSectionAdvanced": "Расширенные правила",
-
   "routingRegionLabel": "Ваша страна",
   "routingRegionGlobal": "Весь мир",
   "routingRegionRu": "Россия",
@@ -615,13 +955,18 @@
   "routingRegionKz": "Казахстан",
   "routingRegionBy": "Беларусь",
   "routingRegionAe": "ОАЭ",
-
   "routingBypassLanTitle": "Домашняя сеть напрямую",
   "routingBypassLanDesc": "Роутер, принтеры и умный дом",
   "routingSplitDnsTitle": "Умный DNS",
   "routingSplitDnsDesc": "Ускоряет местные сайты и банки, сохраняя защиту остальных запросов",
   "routingRegionalDirectTitle": "{region} — открывать напрямую",
-  "@routingRegionalDirectTitle": { "placeholders": { "region": { "type": "String" } } },
+  "@routingRegionalDirectTitle": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      }
+    }
+  },
   "routingRegionalDirectDesc": "Местные сайты и сервисы работают без VPN. Остальное — через VPN.",
   "routingRegionalDirectDescApps": "Сайты и приложения работают без VPN. Остальное — через VPN.",
   "routingRegionalDirectReady": "Полные списки загружены",
@@ -630,10 +975,15 @@
   "routingRegionalDirectFailed": "Списки докачаются при следующем подключении VPN",
   "routingRegionalDirectOff": "Выключено: весь трафик идёт через VPN",
   "routingRegionalDirectAppsCount": "Приложений идут напрямую: {count}",
-  "@routingRegionalDirectAppsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@routingRegionalDirectAppsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "routingRegionalDirectVpnVisible": "Часть приложений всё равно может видеть, что VPN включён.",
   "routingPackFilesTitle": "Файлы:",
-
   "routingPackRegionTitle": "Сайты и банки ({region}) — напрямую",
   "routingPackRegionDesc": "GitHub · RoscomVPN и SagerNet (банки, Госуслуги, .ru)",
   "routingPackAdsTitle": "Блокировка рекламы и трекеров",
@@ -645,13 +995,11 @@
   "routingPackProviderInlineTitle": "Правила провайдера",
   "routingPackProviderInlineDesc": "Список маршрутизации из вашей подписки",
   "routingPackProviderDefaultDesc": "Автообновляемый список от провайдера",
-
   "routingPackStatusReady": ".srs готов",
   "routingPackStatusPending": "загрузится при подключении",
   "routingPackStatusLkg": "из кэша (LKG)",
   "routingPackStatusFailed": "ошибка загрузки",
   "routingPackStatusInline": "встроенный",
-
   "routingQuickInputHint": "Найти или добавить сайт (sber.ru, ютуб)",
   "routingCheckResultProxy": "{domain} сейчас идёт через VPN",
   "routingCheckResultDirect": "{domain} сейчас идёт напрямую",
@@ -665,7 +1013,6 @@
   "routingServiceGroupHint": "Распознан сервис {service} — будут добавлены все {count} доменов и CDN",
   "routingQuickAdded": "Добавлено: {target}",
   "routingEmptyExceptions": "Пока пусто. Добавьте сайт выше.",
-
   "networkRoamingTitle": "Сети и роуминг",
   "networkRoamingSubtitle": "Умная смена сети и Wi-Fi",
   "networkRoamingAutoNote": "Выбор сети, канала и MTU Fetu делает сам",
@@ -682,12 +1029,12 @@
   "networkRoamingSmartDesc": "Плавно переключает Wi-Fi и мобильный интернет",
   "networkRoamingCellularStealthTitle": "Защита в мобильной сети",
   "networkRoamingCellularStealthDesc": "Надёжный канал, если UDP блокируют",
-  "networkRoamingTrustedTitle": "Доверенная сеть",
+  "networkRoamingTrustedTitle": "Доверенная сеть сейчас",
   "networkRoamingTrustedDesc": "Пометить эту сеть как доверенную",
   "networkRoamingMakeTrusted": "Сделать доверенной",
   "networkRoamingIsTrusted": "Доверенная сеть (активна)",
   "networkRoamingMtuLabel": "MTU: {mtu}",
-  "networkRoamingMtuAuto": "Авто (1360 сотовая / 1500 Wi-Fi)",
+  "networkRoamingMtuAuto": "Авто",
   "networkRoamingCaptiveDetected": "Внимание: обнаружен портал авторизации Wi-Fi",
   "networkRoamingHistoryTitle": "История и память сетей",
   "networkRoamingHistoryEmpty": "История подключений пуста",
@@ -695,27 +1042,150 @@
   "networkRoamingHistoryCleared": "История сетей очищена",
   "networkRoamingStatusActive": "Вкл",
   "networkRoamingStatusOff": "Выкл",
-
-  "@networkRoamingMtuLabel": { "placeholders": { "mtu": { "type": "int" } } },
-
-  "@routingPackRegionTitle": { "placeholders": { "region": { "type": "String" } } },
-  "@routingCheckResultProxy": { "placeholders": { "domain": { "type": "String" } } },
-  "@routingCheckResultDirect": { "placeholders": { "domain": { "type": "String" } } },
-  "@routingCheckResultBlock": { "placeholders": { "domain": { "type": "String" } } },
-  "@routingCheckSourcePack": { "placeholders": { "pack": { "type": "String" } } },
-  "@routingServiceGroupHint": { "placeholders": { "service": { "type": "String" }, "count": { "type": "int" } } },
-  "@routingQuickAdded": { "placeholders": { "target": { "type": "String" } } },
-  "@reportLineGenerated": { "placeholders": { "date": { "type": "String" } } },
-  "@reportLineApp": { "placeholders": { "version": { "type": "String" } } },
-  "@reportLineTunnel": { "placeholders": { "state": { "type": "String" }, "protocol": { "type": "String" } } },
-  "@reportLineTunnelNoProtocol": { "placeholders": { "state": { "type": "String" } } },
-  "@reportLineMetrics": { "placeholders": { "down": { "type": "String" }, "up": { "type": "String" }, "ping": { "type": "String" } } },
-  "@reportLineRealDelay": { "placeholders": { "value": { "type": "int" } } },
-  "@reportLineRules": { "placeholders": { "active": { "type": "int" }, "total": { "type": "int" } } },
-  "@reportLineSubscription": { "placeholders": { "provider": { "type": "String" }, "nodes": { "type": "int" } } },
-  "@reportLineSubscriptionExpires": { "placeholders": { "date": { "type": "String" } } },
-  "@reportLineCore": { "placeholders": { "mode": { "type": "String" } } },
-
+  "@networkRoamingMtuLabel": {
+    "placeholders": {
+      "mtu": {
+        "type": "int"
+      }
+    }
+  },
+  "@routingPackRegionTitle": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      }
+    }
+  },
+  "@routingCheckResultProxy": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "@routingCheckResultDirect": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "@routingCheckResultBlock": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "@routingCheckSourcePack": {
+    "placeholders": {
+      "pack": {
+        "type": "String"
+      }
+    }
+  },
+  "@routingServiceGroupHint": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@routingQuickAdded": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "@reportLineGenerated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@reportLineApp": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@reportLineTunnel": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      },
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "@reportLineTunnelNoProtocol": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "@reportLineMetrics": {
+    "placeholders": {
+      "down": {
+        "type": "String"
+      },
+      "up": {
+        "type": "String"
+      },
+      "ping": {
+        "type": "String"
+      }
+    }
+  },
+  "@reportLineRealDelay": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "@reportLineRules": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@reportLineSubscription": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "nodes": {
+        "type": "int"
+      }
+    }
+  },
+  "@reportLineSubscriptionExpires": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@reportLineCore": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
   "appNameFull": "Fetu",
   "settingsAboutCoreTitle": "Сетевое ядро",
   "settingsAboutProtocolsTitle": "Протоколы",
@@ -731,13 +1201,28 @@
   "aboutLicensesTitle": "Лицензии открытого кода",
   "networkKindWifi": "Сеть Wi-Fi",
   "networkKindWifiNamed": "Wi-Fi ({ssid})",
-  "@networkKindWifiNamed": { "placeholders": { "ssid": { "type": "String" } } },
+  "@networkKindWifiNamed": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
   "networkKindCellular": "Мобильный интернет",
   "networkKindEthernet": "Проводная сеть",
   "networkKindOther": "Другая сеть",
   "networkKindNone": "Нет подключения",
   "networkRoamingHistoryBest": "Лучший: {protocol} · {count} замеров",
-  "@networkRoamingHistoryBest": { "placeholders": { "protocol": { "type": "String" }, "count": { "type": "int" } } },
+  "@networkRoamingHistoryBest": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeConnectHint": "Нажмите на сервер — VPN включится. Нажмите на него ещё раз — отключится.",
   "homeConnectHintGotIt": "Понятно",
   "homeStatPing": "Пинг",
@@ -747,7 +1232,13 @@
   "routingSectionLists": "Готовые списки",
   "routingSectionMySites": "Мои сайты",
   "routingSectionProviderNamed": "Списки {name}",
-  "@routingSectionProviderNamed": { "placeholders": { "name": { "type": "String" } } },
+  "@routingSectionProviderNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "routingListsHintGlobal": "Весь трафик идёт через VPN. Здесь можно включить блокировку рекламы.",
   "routingListsHintSmart": "Включённые списки идут напрямую или блокируются, всё остальное — через VPN.",
   "routingListsHintSelective": "Через VPN идёт только то, что включено в списках, и ваши сайты. Остальное — напрямую.",
@@ -776,24 +1267,65 @@
   "subAutoUpdate24hShort": "24 ч",
   "subAutoUpdate24hTitle": "Каждые 24 часа",
   "subAutoUpdateLastUpdated": "Обновлено: {time}",
-  "@subAutoUpdateLastUpdated": { "placeholders": { "time": { "type": "String" } } },
+  "@subAutoUpdateLastUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "subUpdatedJustNow": "Обновлено только что",
   "subUpdatedOneMinuteAgo": "Обновлено минуту назад",
   "subUpdatedMinutesAgo": "Обновлено {minutes, plural, one{{minutes} минуту назад} few{{minutes} минуты назад} many{{minutes} минут назад} other{{minutes} мин. назад}}",
-  "@subUpdatedMinutesAgo": { "placeholders": { "minutes": { "type": "int" } } },
+  "@subUpdatedMinutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "subUpdatedOneHourAgo": "Обновлено час назад",
   "subUpdatedHoursAgo": "Обновлено {hours, plural, one{{hours} час назад} few{{hours} часа назад} many{{hours} часов назад} other{{hours} ч. назад}}",
-  "@subUpdatedHoursAgo": { "placeholders": { "hours": { "type": "int" } } },
+  "@subUpdatedHoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "subUpdatedYesterday": "Обновлено вчера",
   "subUpdatedDaysAgo": "Обновлено {days, plural, one{{days} день назад} few{{days} дня назад} many{{days} дней назад} other{{days} дн. назад}}",
-  "@subUpdatedDaysAgo": { "placeholders": { "days": { "type": "int" } } },
+  "@subUpdatedDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "subUpdatedMinutesAgoShort": "Обновлено {minutes} мин назад",
-  "@subUpdatedMinutesAgoShort": { "placeholders": { "minutes": { "type": "int" } } },
+  "@subUpdatedMinutesAgoShort": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "subUpdatedHoursAgoShort": "Обновлено {hours} ч назад",
-  "@subUpdatedHoursAgoShort": { "placeholders": { "hours": { "type": "int" } } },
+  "@subUpdatedHoursAgoShort": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "subUpdatedDaysAgoShort": "Обновлено {days} дн назад",
-  "@subUpdatedDaysAgoShort": { "placeholders": { "days": { "type": "int" } } },
-
+  "@subUpdatedDaysAgoShort": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "connectionErrorKillSwitchActive": "Интернет остановлен для защиты: VPN оборвался, чтобы ваш IP не утёк. Переподключитесь или выключите блокировку в настройках.",
   "connectionErrorKillSwitchUnavailable": "Не получилось включить блокировку сети. Переподключитесь или проверьте настройки VPN в системе.",
   "connectionErrorOperatorRestricted": "Оператор сейчас пропускает только часть сайтов. Это не поломка Fetu: попробуйте Wi‑Fi или другой вход, если провайдер его даёт.",
@@ -823,7 +1355,13 @@
   "networkRoamingCaptiveAutoPauseDesc": "VPN встанет на паузу на портале входа в Wi-Fi и вернётся сам",
   "captiveBannerTitle": "Сеть Wi-Fi требует авторизации",
   "captiveBannerNamedTitle": "Wi-Fi «{ssid}» требует входа",
-  "@captiveBannerNamedTitle": { "placeholders": { "ssid": { "type": "String" } } },
+  "@captiveBannerNamedTitle": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
   "captiveBannerSubtitleNeedPause": "Вход на портал не откроется через VPN. Поставьте защиту на паузу на время авторизации.",
   "captiveBannerSubtitleKillSwitch": "Kill Switch активен. Нажмите ниже, чтобы временно поставить защиту на паузу для входа в Wi-Fi.",
   "captiveBannerActionPause": "Пауза VPN и войти",
@@ -832,14 +1370,19 @@
   "captiveBannerSubtitlePaused": "VPN на паузе на время авторизации в Wi-Fi — защита вернётся автоматически после входа.",
   "captiveBannerActionResume": "Вернуть VPN",
   "captiveBannerDismiss": "Скрыть",
-
   "settingsDnsTitle": "DNS и фильтрация",
   "settingsDnsSubtitle": "Фильтр рекламы и слежки",
   "dnsSheetTitle": "DNS-серверы и защита",
   "dnsSheetSubtitle": "Защищает адреса сайтов от провайдера и чужих Wi-Fi",
   "dnsActiveCardLabel": "Сейчас работает",
   "dnsFallbackSummary": "Запасной: {name}",
-  "@dnsFallbackSummary": { "placeholders": { "name": { "type": "String" } } },
+  "@dnsFallbackSummary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "dnsSourceSubscription": "Работает DNS из подписки",
   "dnsSourceUser": "Ваш выбор",
   "dnsSourceCustom": "Ваш адрес",
@@ -858,9 +1401,21 @@
   "dnsJurisdictionRuEu": "Россия / ЕС",
   "dnsJurisdictionOwn": "Свой",
   "dnsSubscriptionPresentOverridden": "В подписке есть свой DNS ({name}), но сейчас используется ваш выбор.",
-  "@dnsSubscriptionPresentOverridden": { "placeholders": { "name": { "type": "String" } } },
+  "@dnsSubscriptionPresentOverridden": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "dnsSubscriptionPresentActive": "Сейчас используется DNS из подписки ({name}). Переключите режим выше, чтобы выбрать свой.",
-  "@dnsSubscriptionPresentActive": { "placeholders": { "name": { "type": "String" } } },
+  "@dnsSubscriptionPresentActive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "dnsConflictTitle": "Чей DNS главнее",
   "dnsConflictAlwaysUser": "Мой выбор",
   "dnsConflictAlwaysUserHint": "Всегда используется сервер, выбранный ниже",
@@ -1019,7 +1574,6 @@
   "settingsAutoConnectLaunchHint": "Сразу подключаться к последнему серверу",
   "settingsAutoConnectUntrustedTitle": "В недоверенных Wi-Fi сетях",
   "settingsAutoConnectUntrustedHint": "VPN включится в любом незнакомом Wi-Fi",
-  "networkRoamingTrustedTitle": "Доверенная сеть сейчас",
   "networkRoamingTrustedHint": "Не запускать автоподключение в этой сети ({name})",
   "@networkRoamingTrustedHint": {
     "placeholders": {
@@ -1030,7 +1584,6 @@
   },
   "networkRoamingNoNetwork": "Сеть не определена",
   "networkRoamingMtuTitle": "Размер MTU",
-  "networkRoamingMtuAuto": "Авто",
   "networkRoamingMtuValue": "{mtu} байт",
   "@networkRoamingMtuValue": {
     "placeholders": {
@@ -1194,7 +1747,13 @@
   "cabinetGroupOther": "Ссылки",
   "cabinetLinkConfirmTitle": "Открыть внешнюю ссылку?",
   "cabinetLinkConfirmBody": "Вы переходите на сайт {host}. Он откроется в браузере, не в Fetu. Не вводите пароли и данные карты, если не уверены в этом сайте.",
-  "@cabinetLinkConfirmBody": { "placeholders": { "host": { "type": "String" } } },
+  "@cabinetLinkConfirmBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "cabinetLinkConfirmIdn": "Внимание: в адресе необычные символы — сайт может имитировать другой.",
   "cabinetLinkOpen": "Открыть",
   "cabinetDevicesTitle": "Устройства",
@@ -1202,13 +1761,25 @@
   "cabinetDevicesManage": "Управление устройствами",
   "cabinetDeviceCurrent": "Это устройство",
   "cabinetDeviceLastSeen": "Был в сети: {date}",
-  "@cabinetDeviceLastSeen": { "placeholders": { "date": { "type": "String" } } },
+  "@cabinetDeviceLastSeen": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "cabinetDeviceRename": "Переименовать",
   "cabinetDeviceRenameTitle": "Название устройства",
   "cabinetDeviceRemove": "Удалить",
   "cabinetDeviceRemoveTitle": "Удалить устройство?",
   "cabinetDeviceRemoveBody": "«{name}» потеряет доступ к VPN, а место в тарифе освободится.",
-  "@cabinetDeviceRemoveBody": { "placeholders": { "name": { "type": "String" } } },
+  "@cabinetDeviceRemoveBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "cabinetDeviceAdd": "Добавить устройство",
   "cabinetDeviceAddHint": "Создаст отдельный ключ для телевизора или другого устройства.",
   "cabinetDeviceIssued": "Ключ создан",
@@ -1223,25 +1794,48 @@
   "cabinetDevicePickReplace": "Все места тарифа заняты. Выберите устройство, место которого получит новое",
   "cabinetDeviceReplace": "Заменить",
   "cabinetTrafficLeft": "Осталось {amount}",
-  "@cabinetTrafficLeft": { "placeholders": { "amount": { "type": "String" } } },
+  "@cabinetTrafficLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "cabinetQuotaExhausted": "Лимит исчерпан",
   "cabinetDaysLeft": "{days, plural, one{остался {days} день} few{осталось {days} дня} many{осталось {days} дней} other{осталось {days} дн.}}",
-  "@cabinetDaysLeft": { "placeholders": { "days": { "type": "int" } } },
+  "@cabinetDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "cabinetExpiresToday": "истекает сегодня",
   "cabinetExpiredNote": "истекла",
-
   "routingStrictActiveTitle": "Строгая защита активна",
   "routingStrictActiveBody": "Весь трафик идёт только через VPN. Местные исключения временно на паузе — работает лишь блокировка рекламы.",
   "routingSectionProviders": "Правила сервисов",
   "routingProviderAutoTitle": "Авто (по активному VPN)",
   "routingProviderAutoDescActive": "Сейчас работают правила: {name}",
-  "@routingProviderAutoDescActive": { "placeholders": { "name": { "type": "String" } } },
+  "@routingProviderAutoDescActive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "routingProviderAutoDescEmpty": "Подхватывает правила того сервиса, к которому вы подключены",
   "routingProviderBadgeActive": "Активен",
   "routingProviderBadgePinned": "Выбран вручную",
   "routingProviderPinAction": "Выбрать",
   "routingProviderDetailsLabel": "Что внутри ({count})",
-  "@routingProviderDetailsLabel": { "placeholders": { "count": { "type": "int" } } },
+  "@routingProviderDetailsLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "routingProviderNoRulesDesc": "Этот сервис не передаёт свои списки — работают готовые базы Fetu",
   "routingPackDownloadAction": "Скачать",
   "routingPackRefreshAction": "Обновить",
@@ -1254,9 +1848,21 @@
   "routingProviderSummaryFailed": "Загрузится при подключении VPN",
   "routingProviderSummaryDisabled": "Список этого сервиса выключен",
   "routingProviderRemoveTooltip": "Удалить список",
-  "routingSectionGeoBases": "Готовые списки · GitHub",  "routingGeoNeedVpnNote": "Подключите VPN, чтобы скачать базу",
-  "routingGeoSummaryReady": "Скачано с GitHub: {ready} из {total}",  "@routingGeoSummaryReady": { "placeholders": { "ready": { "type": "int" }, "total": { "type": "int" } } },
-  "routingGeoSummaryNeedDownload": "Загрузятся сами после подключения VPN",  "routingGeoSummaryFailed": "Подключите VPN, чтобы загрузить базы",
+  "routingSectionGeoBases": "Готовые списки · GitHub",
+  "routingGeoNeedVpnNote": "Подключите VPN, чтобы скачать базу",
+  "routingGeoSummaryReady": "Скачано с GitHub: {ready} из {total}",
+  "@routingGeoSummaryReady": {
+    "placeholders": {
+      "ready": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "routingGeoSummaryNeedDownload": "Загрузятся сами после подключения VPN",
+  "routingGeoSummaryFailed": "Подключите VPN, чтобы загрузить базы",
   "routingGeoStatusReady": "Скачано",
   "routingGeoStatusLkg": "Из кэша",
   "routingRegionSelectHint": "Выберите страну, чтобы банки и местные сайты шли напрямую",
@@ -1283,7 +1889,13 @@
   "routingCustomErrDuplicate": "Эта ссылка уже добавлена",
   "routingCustomErrLimit": "Достигнут лимит своих списков",
   "routingCustomSizeKb": "{kb} КБ",
-  "@routingCustomSizeKb": { "placeholders": { "kb": { "type": "int" } } },
+  "@routingCustomSizeKb": {
+    "placeholders": {
+      "kb": {
+        "type": "int"
+      }
+    }
+  },
   "routingCustomRefreshTooltip": "Обновить файл",
   "routingCustomDeleteTooltip": "Удалить список",
   "routingRuleAlreadyViaVpn": "Сейчас и так через VPN",
@@ -1306,9 +1918,21 @@
   "desktopAppsCatalogSection": "Программы",
   "desktopAppsRunningSection": "Запущенные сейчас",
   "desktopAppsProcessCount": "Процессов: {count}",
-  "@desktopAppsProcessCount": { "placeholders": { "count": { "type": "int" } } },
+  "@desktopAppsProcessCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "desktopAppsMoreProcesses": "+ ещё {count}",
-  "@desktopAppsMoreProcesses": { "placeholders": { "count": { "type": "int" } } },
+  "@desktopAppsMoreProcesses": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "desktopAppsRuleCovers": "В правило войдёт",
   "desktopAppsIncludeFolder": "Все процессы из папки программы",
   "desktopAppsIncludeFolderHint": "Службы, обновления и игры из папки программы",
@@ -1316,9 +1940,24 @@
   "routingSitesCatalogSection": "Популярные сайты",
   "routingSitesCustomSection": "Новый сайт",
   "routingSitesCatalogFooter": "В поиске ещё {count}+ сайтов — введите название, домен или с опечаткой",
-  "@routingSitesCatalogFooter": { "placeholders": { "count": { "type": "int" } } },
+  "@routingSitesCatalogFooter": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "routingSiteGroupSub": "{domain} · {count} адр.",
-  "@routingSiteGroupSub": { "placeholders": { "domain": { "type": "String" }, "count": { "type": "int" } } },
+  "@routingSiteGroupSub": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "routingSiteActionDefaultHint": "По выбранному режиму (убрать правило)",
   "routingSiteNoCatalogMatch": "В каталоге не найдено — введите домен целиком (например, site.ru)",
   "realDelaySuccess": "Соединение работает",
@@ -1327,7 +1966,13 @@
   "diagnosticsReportShow": "Показать текст отчёта",
   "diagnosticsReportHide": "Скрыть текст отчёта",
   "diagnosticsLogShowAll": "Показать все ({count})",
-  "@diagnosticsLogShowAll": { "placeholders": { "count": { "type": "int" } } },
+  "@diagnosticsLogShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "diagnosticsLogCollapse": "Свернуть журнал",
   "diagnosticsLevelInfo": "Инфо",
   "diagnosticsLevelWarn": "Предупреждение",
@@ -1394,8 +2039,189 @@
   "homeTourStepCounter": "{current} из {total}",
   "@homeTourStepCounter": {
     "placeholders": {
-      "current": { "type": "int" },
-      "total": { "type": "int" }
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
-  }
+  },
+  "actionClose": "Закрыть",
+  "actionDone": "Готово",
+  "subShareAction": "Поделиться",
+  "subShareSheetTitle": "Поделиться подписками",
+  "subShareSheetHint": "Отметьте нужных провайдеров и выберите способ.",
+  "subShareSelectAll": "Все",
+  "subShareClearSelection": "Снять",
+  "subSharePickAtLeastOne": "Выберите хотя бы одного провайдера.",
+  "subShareDeviceTv": "Телевизор",
+  "subShareDeviceDesktop": "Компьютер",
+  "subShareDeviceTablet": "Планшет",
+  "subShareDevicePhone": "Телефон",
+  "subShareConnectedTo": "Подключено: {device}",
+  "@subShareConnectedTo": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "subShareFreeSlots": "Свободно мест: {count}",
+  "@subShareFreeSlots": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subShareLimitHint": "Часть подписок не поместится (лимит 9 провайдеров).",
+  "subShareWillUpdateBadge": "Обновится",
+  "subShareNewKeyBadge": "Отдельный ключ",
+  "subShareSharedLinkBadge": "Общая ссылка",
+  "subShareNearbyFound": "Рядом: {device}",
+  "@subShareNearbyFound": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "subShareNearbySendAction": "Нажмите, чтобы отправить подписки",
+  "subShareNearbyReceiveAction": "Нажмите, чтобы принять подписки",
+  "subShareScanReceiverButton": "Сканировать QR устройства",
+  "subShareShowQrButton": "Показать QR раздачи",
+  "subShareNotReceiverQr": "Это не QR для приёма. Откройте «Принять с телефона» на другом устройстве.",
+  "subSharePullTitle": "Раздача подписок",
+  "subSharePullCount": "Выбрано: {count}",
+  "@subSharePullCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subSharePullHint": "Отсканируйте код другим устройством — оно заберёт выбранные подписки.",
+  "subShareVisibleNearby": "Также видно рядом в домашней Wi-Fi",
+  "subShareWindowsFirewallHint": "Если не подключается — разрешите Fetu в брандмауэре Windows.",
+  "subShareSwitchToReceive": "Нет камеры? Показать QR",
+  "subShareSwitchToScan": "У меня есть камера — сканировать",
+  "subSharePickOnSenderHint": "Выберите провайдеров на втором устройстве и нажмите «Отправить».",
+  "subShareSendingTitle": "Отправляем подписки…",
+  "subShareReceivingTitle": "Получаем подписки…",
+  "subShareDoneTitle": "Готово",
+  "subShareStatusWaiting": "Ждёт",
+  "subShareStatusLoading": "Загрузка…",
+  "subShareStatusAdded": "Добавлено",
+  "subShareStatusUpdated": "Обновлено",
+  "subShareStatusLimit": "Нет места",
+  "subShareStatusFailed": "Ошибка",
+  "subShareSasTitle": "Сверьте код",
+  "subShareSasHintSender": "Если эти же 4 цифры на втором экране — подтвердите.",
+  "subShareSasHintReceiver": "Устройство «{device}» хочет подключиться. Сверьте код.",
+  "@subShareSasHintReceiver": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "subShareSasConfirm": "Код совпадает",
+  "subShareSasApprove": "Разрешить",
+  "subShareSasDeclined": "Подключение отклонено на втором устройстве.",
+  "subShareDiagOffline": "Нет Wi-Fi или кабеля. Подключитесь к домашней сети.",
+  "subShareDiagCellular": "Телефон на мобильной сети. Включите Wi-Fi для отправки.",
+  "subShareDiagIsolated": "Сеть блокирует связь между устройствами. Проверьте один Wi-Fi, брандмауэр или отправьте файлом .fetu.",
+  "subBundleExportTitle": "Файл-пакет .fetu",
+  "subBundleExportHint": "Зашифруем {count} подп. Передайте файл и код отдельно.",
+  "@subBundleExportHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subBundleCodeLabel": "Код защиты",
+  "subBundleRegenerateCode": "Новый код",
+  "subBundleCodeCopied": "Код скопирован",
+  "subBundleCodeTip": "Без этого кода файл открыть нельзя.",
+  "subBundleCodeTooShort": "Минимум 8 символов.",
+  "subBundleSaveButton": "Сохранить файлом .fetu",
+  "subBundleSaved": "Файл .fetu готов",
+  "subBundleCreateFailed": "Не удалось создать файл .fetu.",
+  "subBundleUnlockTitle": "Защищённый файл .fetu",
+  "subBundleUnlockHint": "Введите код защиты, чтобы открыть подписки.",
+  "subBundleUnlockButton": "Открыть",
+  "subBundleWrongCode": "Неверный код или файл повреждён.",
+  "subMultiFoundTitle": "Найдено подписок: {count}",
+  "@subMultiFoundTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subMultiImportButton": "Добавить ({count})",
+  "@subMultiImportButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subErrorLimitReached": "Достигнут лимит (9 провайдеров). Удалите лишнего.",
+  "subShareDiagVpn": "Включён VPN — он может мешать обмену по Wi-Fi. Выключите его на минуту или сохраните файлом .fetu.",
+  "subShareInterrupted": "Связь прервалась. Попробуйте ещё раз или передайте файлом .fetu.",
+  "subShareSasTimeout": "Время проверки истекло или связь прервалась.",
+  "subShareStatusCancelled": "Отменено",
+  "subShareExpiredBadge": "Истекла",
+  "subShareSendToDeviceButton": "Отправить",
+  "subShareRetry": "Повторить",
+  "subShareReceiveMore": "Принять ещё",
+  "subShareConfirmBatchTitle": "Добавить подписки?",
+  "subShareConfirmBatchBody": "От «{device}» получено подписок: {count}.",
+  "@subShareConfirmBatchBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subShareConfirmPublicHost": "Адрес вне домашней сети: {address}. Всё равно подключиться?",
+  "@subShareConfirmPublicHost": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "subShareLookalikeShort": "Подозрительный домен",
+  "subBundleSavedUnconfirmed": "Передано системе. Отправьте код отдельно.",
+  "subBundleCodeReminder": "Код файла: {code}",
+  "@subBundleCodeReminder": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "subBundleCustomPassHint": "Можно оставить этот код или ввести свой пароль (8+ символов).",
+  "subBundleShowCode": "Показать код",
+  "subBundleHideCode": "Скрыть код",
+  "subBundleFileTooLarge": "Файл слишком большой (лимит 256 КБ).",
+  "subMultiImportSummary": "Добавлено: {added}, ошибок: {failed}",
+  "@subMultiImportSummary": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "subBundleUseCustomMode": "Свой пароль (учитывать регистр)"
 }

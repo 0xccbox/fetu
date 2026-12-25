@@ -1,6 +1,5 @@
 {
   "@@locale": "en",
-
   "statusDisconnected": "Disconnected",
   "statusConnecting": "Connecting",
   "statusConnected": "Connected",
@@ -10,7 +9,6 @@
   "actionSave": "Save",
   "actionApply": "Apply",
   "actionRefresh": "Refresh",
-
   "notificationStatusConnected": "VPN is on",
   "notificationStatusConnecting": "Connecting…",
   "notificationStop": "Stop",
@@ -43,7 +41,6 @@
   "settingsAutostartConfigure": "Configure",
   "notificationPingUnit": "ms",
   "notificationQualityBad": "No connection",
-
   "homeTooltipSubscription": "Subscription",
   "homeTooltipAnnouncement": "Announcement",
   "homeTooltipSplitTunnel": "Split tunneling",
@@ -110,7 +107,13 @@
   "appLockInvalidPin": "PIN must be 4–8 digits",
   "appLockWrongPin": "Wrong PIN",
   "appLockBlocked": "Too many attempts. Try again in {seconds} s.",
-  "@appLockBlocked": { "placeholders": { "seconds": { "type": "int" } } },
+  "@appLockBlocked": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "appLockContinue": "Next",
   "appLockSave": "Save",
   "appLockCancel": "Cancel",
@@ -125,7 +128,16 @@
   "appLockEnterPin": "Enter your PIN",
   "appLockUnlock": "Unlock",
   "appLockPinDigits": "{count} of {max} digits entered",
-  "@appLockPinDigits": { "placeholders": { "count": { "type": "int" }, "max": { "type": "int" } } },
+  "@appLockPinDigits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "appLockBackspace": "Delete digit",
   "appLockForgotPin": "Forgot PIN?",
   "appLockForgotTitle": "Reset the app?",
@@ -134,6 +146,39 @@
   "appLockForgotCancel": "Don't reset",
   "appLockResetFailed": "Could not reset. Try again.",
   "appLockStorageError": "Could not save the PIN. Try again.",
+  "appLockEntryTitle": "App lock",
+  "appLockEntrySubtitleOff": "Fingerprint, phone lock, or your own PIN",
+  "appLockEntrySubtitleDevice": "Fingerprint or phone lock",
+  "appLockEntrySubtitlePin": "Custom PIN",
+  "appLockEntrySubtitlePinAndBio": "PIN and fingerprint",
+  "appLockModeDeviceTitle": "Fingerprint or phone lock",
+  "appLockModeDeviceSubtitle": "Quick unlock without a separate PIN",
+  "appLockModePinTitle": "Custom Fetu PIN",
+  "appLockModePinSubtitle": "A separate code just for Fetu",
+  "appLockDeviceAuthActiveTitle": "Phone lock enabled",
+  "appLockDeviceAuthActiveBody": "Unlock using your fingerprint or phone screen lock.",
+  "appLockDeviceAuthDisable": "Turn off lock",
+  "appLockSwitchToPin": "Switch to custom PIN",
+  "appLockBiometricToggleTitle": "Unlock with fingerprint",
+  "appLockBiometricToggleSubtitle": "Open Fetu quickly instead of typing the PIN",
+  "appLockBiometricPromptTitle": "Unlock Fetu",
+  "appLockBiometricPromptSubtitle": "Confirm to continue",
+  "appLockDevicePromptSubtitle": "Use your fingerprint or phone lock",
+  "appLockUsePinInstead": "Use PIN",
+  "appLockUseDeviceCode": "Phone lock",
+  "appLockBiometricButton": "Unlock with fingerprint",
+  "appLockDeviceAuthTitle": "Fetu is locked",
+  "appLockDeviceAuthHint": "Confirm with your fingerprint or phone lock",
+  "appLockUnlockWithDevice": "Unlock",
+  "appLockBiometricLockout": "Too many attempts. Wait a moment or use the backup option.",
+  "appLockBiometricUnavailable": "Fingerprint is unavailable right now. Enter your PIN or check phone settings.",
+  "appLockDeviceAuthUnavailable": "Phone screen lock is turned off. Enable it in settings or remove Fetu’s lock.",
+  "appLockDeviceAuthRemove": "Remove Fetu lock",
+  "appLockRetry": "Try again",
+  "appLockAuthCancelled": "Verification canceled.",
+  "appLockAuthFailed": "Verification failed. Try again.",
+  "appLockReturnDelayTitle": "Ask for lock after returning",
+  "appLockSheetIntroModes": "Locking only covers the Fetu screen. VPN, tile, widget, and notifications keep working.",
   "homeUseForSession": "Add for this session",
   "subProtectedResetAction": "Reset secure storage",
   "subProtectedResetTitle": "Reset secure storage?",
@@ -168,8 +213,6 @@
   "serverCountryKazakhstan": "Kazakhstan",
   "serverCountrySingapore": "Singapore",
   "homeProtectionMode": "Protection mode: {mode}",
-
-
   "settingsTitle": "Settings",
   "settingsSectionInterface": "Interface",
   "settingsSectionAppearance": "Appearance",
@@ -206,7 +249,13 @@
   "settingsFactsVersionTitle": "Version",
   "settingsFactsSignatureTitle": "APK signing fingerprint",
   "settingsFactsSignatureValue": "SHA-256: {value}",
-  "@settingsFactsSignatureValue": { "placeholders": { "value": { "type": "String" } } },
+  "@settingsFactsSignatureValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "settingsFactsSignatureHint": "Compare with the fingerprint published in the release.",
   "settingsFactsSignatureLoading": "Reading the fingerprint…",
   "settingsFactsSignatureUnavailable": "Fingerprint is unavailable.",
@@ -217,7 +266,8 @@
   "settingsGroupConnection": "Network & connection",
   "settingsGroupConnectionHint": "Auto-connect, DNS, subscriptions",
   "settingsGroupProtection": "Protection & privacy",
-  "settingsGroupProtectionHint": "Leak protection and full protection",  "settingsGroupRouting": "Routes",
+  "settingsGroupProtectionHint": "Leak protection and full protection",
+  "settingsGroupRouting": "Routes",
   "settingsGroupSystem": "System",
   "settingsGroupSystemHint": "Notifications, tile, battery saver",
   "settingsGroupSystemDesktopHint": "Launch at login",
@@ -230,12 +280,10 @@
   "settingsResetConfirmBody": "VPN and autostart will turn off, and all subscriptions, routing rules, caches, and settings will be permanently erased.",
   "settingsResetConfirmAction": "Erase everything",
   "settingsResetFailedMessage": "Could not reset all data. Try again.",
-
   "uxTermSmartAccess": "Smart access",
   "uxTermMaxStealth": "Maximum stealth",
   "uxTermClassicProtection": "Classic protection",
   "uxTermCascade": "Dual route protection",
-
   "failoverTitle": "Protocol switch",
   "failoverReasonTimeout": "The channel stopped responding — switched to a backup",
   "failoverReasonPacketLoss": "The connection became unstable — switched to a backup channel",
@@ -244,7 +292,6 @@
   "failoverReasonManual": "Manual switch",
   "failoverReasonNetworkChange": "Network changed — adapted connection to carrier",
   "failoverSwitchedTo": "Switching to {protocol}…",
-
   "connectionErrorNodeMissing": "No server selected. Pick one from the list.",
   "connectionErrorConnectFailed": "Could not connect. Check your internet or pick another server.",
   "connectionErrorSwitchFailed": "Could not switch the server or channel. The previous tunnel is still active — try another server.",
@@ -264,10 +311,22 @@
   "connectionStageDisconnectingHint": "Please wait, finishing disconnecting.",
   "connectionStageSwitchingHint": "Protection stays on while the new server is checked.",
   "homeSwitchedTo": "Switched to {name}",
-  "@homeSwitchedTo": { "placeholders": { "name": { "type": "String" } } },
+  "@homeSwitchedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "homeUndo": "Undo",
   "homeServerActive": "Connected · {ms} ms",
-  "@homeServerActive": { "placeholders": { "ms": { "type": "int" } } },
+  "@homeServerActive": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
   "homeServerActiveNoPing": "Connected",
   "homeSubscriptionMenu": "Subscription actions",
   "homeSelectServer": "Select a server",
@@ -278,12 +337,10 @@
   "smartSelectionFinding": "Finding the best server…",
   "smartSelectionUnavailable": "Could not recommend a server. Try again or choose manually.",
   "connectionErrorDisconnectFailed": "Could not disconnect. Try again.",
-
   "metricTime": "Time",
   "metricPing": "Ping",
   "metricTraffic": "Traffic",
   "serverHealthScoreValue": "Score {score}",
-
   "splitTitle": "Split tunneling",
   "splitTooltipAddRule": "Add rule",
   "splitSectionPresets": "Preset sets",
@@ -330,7 +387,6 @@
   "presetAdsBlockDescription": "Blocks advertising domains",
   "presetSocialProxyTitle": "Social networks",
   "presetSocialProxyDescription": "Social networks always via tunnel",
-
   "splitErrorLoadFailed": "Could not load rules",
   "splitErrorSaveFailed": "Could not save rules",
   "splitErrorRuleNotFound": "Rule not found",
@@ -352,7 +408,6 @@
   "splitErrorReloadFailed": "Rules were saved, but could not be applied to the active connection",
   "splitErrorRulesAfterReconnect": "Rules saved. They take effect after you reconnect: the current connection cannot apply them",
   "splitErrorRulesUnsupportedByCore": "Rules saved, but the VPN will not connect with them: the engine you picked cannot apply them. Choose another engine in Settings or remove these rules",
-
   "subTooltipRefresh": "Refresh subscription",
   "subTooltipAdd": "Add subscription",
   "subTooltipRemove": "Remove subscription",
@@ -391,7 +446,13 @@
   "subTvSendTitle": "Send to TV",
   "subTvSendHint": "Choose a subscription for your TV or paste a separate key.",
   "subTvTargetAddress": "TV address: {address}",
-  "@subTvTargetAddress": { "placeholders": { "address": { "type": "String" } } },
+  "@subTvTargetAddress": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
   "subTvTargetPublicWarning": "This address is not in your home network. Send only if you are sure it is your TV.",
   "subImportLinkLookalikeWarning": "Warning: the address contains unusual characters and may imitate another site. Add only if you trust the source.",
   "subTvSendOtherUrl": "Send another link",
@@ -445,7 +506,6 @@
   "nodeConnect": "Connect",
   "subTooltipHideAnnouncement": "Hide announcement",
   "subTooltipCopy": "Copy",
-
   "subErrorEnterUrl": "Enter the subscription URL",
   "subErrorNoUpdateUrl": "Update URL is not set",
   "subErrorNetwork": "Network unavailable or the subscription server did not respond",
@@ -461,7 +521,6 @@
   "subErrorNoNodes": "No available servers",
   "subErrorInvalid": "Invalid subscription",
   "subErrorSignature": "Subscription signature is invalid",
-
   "realDelaySectionTitle": "Connection check",
   "realDelayReady": "Measure response time via active VPN",
   "realDelayProbing": "Checking connection…",
@@ -494,7 +553,6 @@
   "reportCopied": "Report copied",
   "reportNote": "The report contains no server addresses or other private information",
   "tunnelModeMock": "mock",
-
   "reportLineGenerated": "Report of {date}",
   "reportLineApp": "App: Fetu {version}",
   "reportLinePlatform": "Platform: {platform}",
@@ -514,7 +572,6 @@
   "reportLineCore": "Core: {mode}",
   "reportLineCoreChoices": "Core choices: {entries}",
   "coreJournalEntry": "{core} ({reason}): {count}",
-
   "routingSectionMode": "What goes through VPN?",
   "routingTabApps": "Apps",
   "routingTabSites": "Sites",
@@ -524,7 +581,13 @@
   "routingSitesHintExcept": "Check a site or add a custom rule that overrides your general mode.",
   "routingSitesHintOnly": "Add sites that should go through VPN. All others go direct.",
   "routingSummaryExceptions": "Exceptions: {count}",
-  "@routingSummaryExceptions": { "placeholders": { "count": { "type": "int" } } },
+  "@routingSummaryExceptions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "routingStrictNote": "Full protection is on: all internet goes through the VPN in any mode.",
   "routingModeGlobalTitle": "Everything via VPN",
   "routingModeGlobalDesc": "All your internet is protected",
@@ -536,45 +599,115 @@
   "routingModeSmartShort": "Except local",
   "routingModeSelectiveShort": "Selected",
   "routingModeEnabledNotice": "Switched to “{mode}”",
-  "@routingModeEnabledNotice": { "placeholders": { "mode": { "type": "String" } } },
+  "@routingModeEnabledNotice": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
   "routingModeRefreshHint": "Refresh open pages and apps to see the change.",
   "providersRefreshDone": "Subscriptions updated",
   "providersRefreshPartial": "{updated} of {total} updated",
-  "@providersRefreshPartial": { "placeholders": { "updated": { "type": "int" }, "total": { "type": "int" } } },
+  "@providersRefreshPartial": {
+    "placeholders": {
+      "updated": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "providersRefreshFailed": "Couldn't update subscriptions",
   "providersRefreshFailedHint": "Check your connection and try again.",
   "providersRefreshEmpty": "Nothing to update",
   "providersRefreshEmptyHint": "No update links for these subscriptions.",
   "providersRefreshWithHealth": "Updated · {reachable} of {total}",
-  "@providersRefreshWithHealth": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" } } },
+  "@providersRefreshWithHealth": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthCheckAction": "Check servers",
   "serverHealthCheckingShort": "Checking servers…",
   "serverHealthCheckingCount": "Checking: {count}",
-  "@serverHealthCheckingCount": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthCheckingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthChecking": "Checking servers… {done} of {total}",
-  "@serverHealthChecking": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@serverHealthChecking": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthReachable": "Answering: {count}",
-  "@serverHealthReachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthReachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnreachable": "Not answering: {count}",
-  "@serverHealthUnreachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnreachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnsupported": "Not checked: {count}",
-  "@serverHealthUnsupported": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnsupported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthNoticeTitle": "Server check",
   "serverHealthNoticeSummary": "Answering: {reachable} of {total}. Not answering: {unreachable}. Not checked: {unsupported}.",
-  "@serverHealthNoticeSummary": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" }, "unreachable": { "type": "int" }, "unsupported": { "type": "int" } } },
+  "@serverHealthNoticeSummary": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "unreachable": {
+        "type": "int"
+      },
+      "unsupported": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthLegendHint": "A green dot means the server answers; a red dot means it does not.",
   "serverHealthNodeReachable": "Server answers",
   "serverHealthNodeUnreachable": "Server does not answer",
   "serverHealthNodeUnsupported": "Cannot check without connecting",
   "serverHealthNodeChecking": "Checking server",
-
   "routingSectionPacks": "Ready-made packs",
   "routingSectionProviderPacks": "From your provider",
   "routingSectionSmartOptions": "Smart options",
   "routingSectionQuickAdd": "Check or add a website",
   "routingSectionExceptions": "My exceptions",
   "routingSectionAdvanced": "Advanced rules",
-
   "routingRegionLabel": "Your country",
   "routingRegionGlobal": "Worldwide",
   "routingRegionRu": "Russia",
@@ -584,13 +717,18 @@
   "routingRegionKz": "Kazakhstan",
   "routingRegionBy": "Belarus",
   "routingRegionAe": "UAE",
-
   "routingBypassLanTitle": "Local network direct",
   "routingBypassLanDesc": "Router, printers and smart home",
   "routingSplitDnsTitle": "Smart DNS",
   "routingSplitDnsDesc": "Speeds up local sites and banks while keeping protected queries encrypted",
   "routingRegionalDirectTitle": "{region} — open directly",
-  "@routingRegionalDirectTitle": { "placeholders": { "region": { "type": "String" } } },
+  "@routingRegionalDirectTitle": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      }
+    }
+  },
   "routingRegionalDirectDesc": "Local sites and services work without VPN. Everything else goes through VPN.",
   "routingRegionalDirectDescApps": "Sites and apps work without VPN. Everything else goes through VPN.",
   "routingRegionalDirectReady": "Full lists are downloaded",
@@ -599,10 +737,15 @@
   "routingRegionalDirectFailed": "Lists will download on the next VPN connection",
   "routingRegionalDirectOff": "Off: all traffic goes through VPN",
   "routingRegionalDirectAppsCount": "Apps going directly: {count}",
-  "@routingRegionalDirectAppsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@routingRegionalDirectAppsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "routingRegionalDirectVpnVisible": "Some apps may still see that the VPN is on.",
   "routingPackFilesTitle": "Files:",
-
   "routingPackRegionTitle": "Local sites & banks ({region}) — direct",
   "routingPackRegionDesc": "GitHub · RoscomVPN & SagerNet (banks & local services)",
   "routingPackAdsTitle": "Ads & trackers blocker",
@@ -614,13 +757,11 @@
   "routingPackProviderInlineTitle": "Provider rules",
   "routingPackProviderInlineDesc": "Routing list from your subscription",
   "routingPackProviderDefaultDesc": "Auto-updated rule pack from your provider",
-
   "routingPackStatusReady": ".srs ready",
   "routingPackStatusPending": "syncs on connect",
   "routingPackStatusLkg": "cached (LKG)",
   "routingPackStatusFailed": "sync failed",
   "routingPackStatusInline": "built-in",
-
   "routingQuickInputHint": "Find or add site (sber.ru, youtube)",
   "routingCheckResultProxy": "{domain} currently goes via VPN",
   "routingCheckResultDirect": "{domain} currently goes direct",
@@ -634,7 +775,6 @@
   "routingServiceGroupHint": "Detected {service} — all {count} domains and CDNs will be added",
   "routingQuickAdded": "Added: {target}",
   "routingEmptyExceptions": "Nothing here yet. Add a site above.",
-
   "networkRoamingTitle": "Networks & roaming",
   "networkRoamingSubtitle": "Smart network switching",
   "networkRoamingAutoNote": "Fetu picks the network, channel and MTU on its own",
@@ -651,12 +791,12 @@
   "networkRoamingSmartDesc": "Smoothly switches between Wi-Fi and mobile data",
   "networkRoamingCellularStealthTitle": "Mobile network protection",
   "networkRoamingCellularStealthDesc": "Reliable channel when UDP is blocked",
-  "networkRoamingTrustedTitle": "Trusted network",
+  "networkRoamingTrustedTitle": "Trust current network",
   "networkRoamingTrustedDesc": "Mark this network as trusted",
   "networkRoamingMakeTrusted": "Mark as trusted",
   "networkRoamingIsTrusted": "Trusted network (active)",
   "networkRoamingMtuLabel": "MTU: {mtu}",
-  "networkRoamingMtuAuto": "Auto (1360 cellular / 1500 Wi-Fi)",
+  "networkRoamingMtuAuto": "Auto",
   "networkRoamingCaptiveDetected": "Warning: Wi-Fi captive portal detected",
   "networkRoamingHistoryTitle": "Network history & memory",
   "networkRoamingHistoryEmpty": "No network history recorded yet",
@@ -664,7 +804,6 @@
   "networkRoamingHistoryCleared": "Network memory cleared",
   "networkRoamingStatusActive": "On",
   "networkRoamingStatusOff": "Off",
-
   "appNameFull": "Fetu",
   "settingsAboutCoreTitle": "Network core",
   "settingsAboutProtocolsTitle": "Protocols",
@@ -732,7 +871,6 @@
   "subUpdatedMinutesAgoShort": "Updated {minutes} min ago",
   "subUpdatedHoursAgoShort": "Updated {hours} hr ago",
   "subUpdatedDaysAgoShort": "Updated {days}d ago",
-
   "connectionErrorKillSwitchActive": "Internet stopped for your safety: the VPN dropped, so your IP won't leak. Reconnect or turn off the block in settings.",
   "connectionErrorKillSwitchUnavailable": "Could not turn on network blocking. Reconnect or check the system VPN settings.",
   "connectionErrorOperatorRestricted": "Your network is only letting part of the internet through right now. This is not a Fetu fault: try Wi‑Fi or another entry point if your provider offers one.",
@@ -770,7 +908,6 @@
   "captiveBannerSubtitlePaused": "VPN is paused for Wi-Fi login — protection will resume automatically once access opens.",
   "captiveBannerActionResume": "Resume VPN",
   "captiveBannerDismiss": "Dismiss",
-
   "settingsDnsTitle": "DNS & filtering",
   "settingsDnsSubtitle": "Ads and tracking filter",
   "dnsSheetTitle": "DNS Servers & Protection",
@@ -954,7 +1091,6 @@
   "settingsAutoConnectLaunchHint": "Connect to the last server right away",
   "settingsAutoConnectUntrustedTitle": "On untrusted Wi-Fi networks",
   "settingsAutoConnectUntrustedHint": "VPN turns on in any unfamiliar Wi-Fi",
-  "networkRoamingTrustedTitle": "Trust current network",
   "networkRoamingTrustedHint": "Skip auto-connect on this network ({name})",
   "@networkRoamingTrustedHint": {
     "placeholders": {
@@ -965,7 +1101,6 @@
   },
   "networkRoamingNoNetwork": "No active network",
   "networkRoamingMtuTitle": "Custom MTU",
-  "networkRoamingMtuAuto": "Auto",
   "networkRoamingMtuValue": "{mtu} bytes",
   "@networkRoamingMtuValue": {
     "placeholders": {
@@ -1159,7 +1294,6 @@
   "cabinetDaysLeft": "{days, plural, one{{days} day left} other{{days} days left}}",
   "cabinetExpiresToday": "expires today",
   "cabinetExpiredNote": "expired",
-
   "routingStrictActiveTitle": "Strict protection is active",
   "routingStrictActiveBody": "All traffic goes through VPN only. Local bypass rules are paused — only ad blocking stays active.",
   "routingSectionProviders": "Service rules",
@@ -1182,8 +1316,11 @@
   "routingProviderSummaryFailed": "Loads when VPN connects",
   "routingProviderSummaryDisabled": "Service list disabled",
   "routingProviderRemoveTooltip": "Remove list",
-  "routingSectionGeoBases": "Ready-made lists · GitHub",  "routingGeoNeedVpnNote": "Connect to VPN to download this list",
-  "routingGeoSummaryReady": "Downloaded from GitHub: {ready} of {total}",  "routingGeoSummaryNeedDownload": "Download automatically after VPN connects",  "routingGeoSummaryFailed": "Connect to VPN to download these lists",
+  "routingSectionGeoBases": "Ready-made lists · GitHub",
+  "routingGeoNeedVpnNote": "Connect to VPN to download this list",
+  "routingGeoSummaryReady": "Downloaded from GitHub: {ready} of {total}",
+  "routingGeoSummaryNeedDownload": "Download automatically after VPN connects",
+  "routingGeoSummaryFailed": "Connect to VPN to download these lists",
   "routingGeoStatusReady": "Downloaded",
   "routingGeoStatusLkg": "From cache",
   "routingRegionSelectHint": "Choose your country so local sites and banks go direct",
@@ -1232,9 +1369,21 @@
   "desktopAppsCatalogSection": "Programs",
   "desktopAppsRunningSection": "Running now",
   "desktopAppsProcessCount": "Processes: {count}",
-  "@desktopAppsProcessCount": { "placeholders": { "count": { "type": "int" } } },
+  "@desktopAppsProcessCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "desktopAppsMoreProcesses": "+{count} more",
-  "@desktopAppsMoreProcesses": { "placeholders": { "count": { "type": "int" } } },
+  "@desktopAppsMoreProcesses": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "desktopAppsRuleCovers": "Included in the rule",
   "desktopAppsIncludeFolder": "All processes in the app folder",
   "desktopAppsIncludeFolderHint": "Services, updates and games from the app folder",
@@ -1314,5 +1463,92 @@
   "homeTourStepRefreshDesktop": "Press F5 (or Ctrl+R) to refresh the list and immediately check which servers are reachable.",
   "homeTourNext": "Next",
   "homeTourDone": "Got it",
-  "homeTourStepCounter": "{current} of {total}"
+  "homeTourStepCounter": "{current} of {total}",
+  "actionClose": "Close",
+  "actionDone": "Done",
+  "subShareAction": "Share",
+  "subShareSheetTitle": "Share subscriptions",
+  "subShareSheetHint": "Pick providers and choose how to send.",
+  "subShareSelectAll": "All",
+  "subShareClearSelection": "Clear",
+  "subSharePickAtLeastOne": "Select at least one provider.",
+  "subShareDeviceTv": "TV",
+  "subShareDeviceDesktop": "Computer",
+  "subShareDeviceTablet": "Tablet",
+  "subShareDevicePhone": "Phone",
+  "subShareConnectedTo": "Connected: {device}",
+  "subShareFreeSlots": "Free slots: {count}",
+  "subShareLimitHint": "Some subscriptions won't fit (9-provider limit).",
+  "subShareWillUpdateBadge": "Will update",
+  "subShareNewKeyBadge": "Separate key",
+  "subShareSharedLinkBadge": "Shared link",
+  "subShareNearbyFound": "Nearby: {device}",
+  "subShareNearbySendAction": "Tap to send subscriptions",
+  "subShareNearbyReceiveAction": "Tap to receive subscriptions",
+  "subShareScanReceiverButton": "Scan receiver QR",
+  "subShareShowQrButton": "Show share QR",
+  "subShareNotReceiverQr": "Not a receive QR. Open 'Receive from phone' on the other device.",
+  "subSharePullTitle": "Share subscriptions",
+  "subSharePullCount": "Selected: {count}",
+  "subSharePullHint": "Scan with another device to pull the selected subscriptions.",
+  "subShareVisibleNearby": "Also visible nearby on home Wi-Fi",
+  "subShareWindowsFirewallHint": "If it won't connect, allow Fetu in Windows Firewall.",
+  "subShareSwitchToReceive": "No camera? Show QR",
+  "subShareSwitchToScan": "Use camera to scan",
+  "subSharePickOnSenderHint": "Select providers on the other device and tap Send.",
+  "subShareSendingTitle": "Sending subscriptions…",
+  "subShareReceivingTitle": "Receiving subscriptions…",
+  "subShareDoneTitle": "Done",
+  "subShareStatusWaiting": "Waiting",
+  "subShareStatusLoading": "Loading…",
+  "subShareStatusAdded": "Added",
+  "subShareStatusUpdated": "Updated",
+  "subShareStatusLimit": "No space",
+  "subShareStatusFailed": "Failed",
+  "subShareSasTitle": "Check code",
+  "subShareSasHintSender": "Confirm if the same 4 digits show on the other screen.",
+  "subShareSasHintReceiver": "\"{device}\" wants to connect. Verify the code.",
+  "subShareSasConfirm": "Code matches",
+  "subShareSasApprove": "Allow",
+  "subShareSasDeclined": "Connection declined on the other device.",
+  "subShareDiagOffline": "No Wi-Fi or Ethernet. Join your home network.",
+  "subShareDiagCellular": "Phone is on mobile data. Turn on Wi-Fi to send.",
+  "subShareDiagIsolated": "Network blocks device-to-device traffic. Check same Wi-Fi, firewall, or send a .fetu file.",
+  "subBundleExportTitle": "Encrypted .fetu file",
+  "subBundleExportHint": "Encrypts {count} subscription(s). Share the file and code separately.",
+  "subBundleCodeLabel": "Protection code",
+  "subBundleRegenerateCode": "New code",
+  "subBundleCodeCopied": "Code copied",
+  "subBundleCodeTip": "The file cannot be opened without this code.",
+  "subBundleCodeTooShort": "At least 8 characters.",
+  "subBundleSaveButton": "Save as .fetu file",
+  "subBundleSaved": ".fetu file ready",
+  "subBundleCreateFailed": "Could not create .fetu file.",
+  "subBundleUnlockTitle": "Protected .fetu file",
+  "subBundleUnlockHint": "Enter the protection code to unlock.",
+  "subBundleUnlockButton": "Unlock",
+  "subBundleWrongCode": "Wrong code or damaged file.",
+  "subMultiFoundTitle": "Found subscriptions: {count}",
+  "subMultiImportButton": "Add ({count})",
+  "subErrorLimitReached": "Limit reached (9 providers). Remove one first.",
+  "subShareDiagVpn": "VPN is on and may block local Wi-Fi transfer. Pause it briefly or send a .fetu file.",
+  "subShareInterrupted": "Connection dropped. Retry or send a .fetu file.",
+  "subShareSasTimeout": "Verification timed out or connection dropped.",
+  "subShareStatusCancelled": "Cancelled",
+  "subShareExpiredBadge": "Expired",
+  "subShareSendToDeviceButton": "Send",
+  "subShareRetry": "Retry",
+  "subShareReceiveMore": "Receive more",
+  "subShareConfirmBatchTitle": "Add subscriptions?",
+  "subShareConfirmBatchBody": "Received {count} subscription(s) from \"{device}\".",
+  "subShareConfirmPublicHost": "Address is outside your home network: {address}. Connect anyway?",
+  "subShareLookalikeShort": "Suspicious lookalike domain",
+  "subBundleSavedUnconfirmed": "Sent to system share. Send the code separately.",
+  "subBundleCodeReminder": "File code: {code}",
+  "subBundleCustomPassHint": "Keep this code or enter your own password (8+ chars).",
+  "subBundleShowCode": "Show code",
+  "subBundleHideCode": "Hide code",
+  "subBundleFileTooLarge": "File is too large (256 KB limit).",
+  "subMultiImportSummary": "Added: {added}, failed: {failed}",
+  "subBundleUseCustomMode": "Custom password (case-sensitive)"
 }

@@ -423,6 +423,114 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось сохранить PIN. Попробуйте ещё раз.';
 
   @override
+  String get appLockEntryTitle => 'Блокировка входа';
+
+  @override
+  String get appLockEntrySubtitleOff => 'Отпечаток, код телефона или свой PIN';
+
+  @override
+  String get appLockEntrySubtitleDevice => 'Отпечаток или код телефона';
+
+  @override
+  String get appLockEntrySubtitlePin => 'Свой PIN-код';
+
+  @override
+  String get appLockEntrySubtitlePinAndBio => 'PIN-код и отпечаток';
+
+  @override
+  String get appLockModeDeviceTitle => 'Отпечаток или код телефона';
+
+  @override
+  String get appLockModeDeviceSubtitle => 'Быстрый вход без отдельного PIN';
+
+  @override
+  String get appLockModePinTitle => 'Свой PIN-код Fetu';
+
+  @override
+  String get appLockModePinSubtitle => 'Отдельный код только для Fetu';
+
+  @override
+  String get appLockDeviceAuthActiveTitle => 'Включена защита телефона';
+
+  @override
+  String get appLockDeviceAuthActiveBody =>
+      'Вход открывается отпечатком или кодом экрана телефона.';
+
+  @override
+  String get appLockDeviceAuthDisable => 'Выключить защиту';
+
+  @override
+  String get appLockSwitchToPin => 'Перейти на свой PIN';
+
+  @override
+  String get appLockBiometricToggleTitle => 'Вход по отпечатку';
+
+  @override
+  String get appLockBiometricToggleSubtitle =>
+      'Быстро открывать Fetu вместо ввода PIN';
+
+  @override
+  String get appLockBiometricPromptTitle => 'Открыть Fetu';
+
+  @override
+  String get appLockBiometricPromptSubtitle => 'Подтвердите, чтобы продолжить';
+
+  @override
+  String get appLockDevicePromptSubtitle =>
+      'Используйте отпечаток или код телефона';
+
+  @override
+  String get appLockUsePinInstead => 'Ввести PIN';
+
+  @override
+  String get appLockUseDeviceCode => 'Код телефона';
+
+  @override
+  String get appLockBiometricButton => 'Войти по отпечатку';
+
+  @override
+  String get appLockDeviceAuthTitle => 'Fetu защищена';
+
+  @override
+  String get appLockDeviceAuthHint =>
+      'Подтвердите отпечатком или кодом телефона';
+
+  @override
+  String get appLockUnlockWithDevice => 'Разблокировать';
+
+  @override
+  String get appLockBiometricLockout =>
+      'Слишком много попыток. Подождите или используйте запасной способ.';
+
+  @override
+  String get appLockBiometricUnavailable =>
+      'Отпечаток сейчас недоступен. Введите PIN или проверьте настройки телефона.';
+
+  @override
+  String get appLockDeviceAuthUnavailable =>
+      'На телефоне отключена блокировка экрана. Включите её в настройках или снимите защиту Fetu.';
+
+  @override
+  String get appLockDeviceAuthRemove => 'Снять защиту Fetu';
+
+  @override
+  String get appLockRetry => 'Повторить';
+
+  @override
+  String get appLockAuthCancelled => 'Проверка отменена.';
+
+  @override
+  String get appLockAuthFailed =>
+      'Не удалось выполнить проверку. Попробуйте ещё раз.';
+
+  @override
+  String get appLockReturnDelayTitle => 'Запрашивать защиту после возврата';
+
+  @override
+  String get appLockSheetIntroModes =>
+      'Блокировка закрывает только экран Fetu. VPN, плитка, виджет и уведомления продолжают работать.';
+
+  @override
   String get homeUseForSession => 'Добавить на этот сеанс';
 
   @override
@@ -3985,4 +4093,307 @@ class AppLocalizationsRu extends AppLocalizations {
   String homeTourStepCounter(int current, int total) {
     return '$current из $total';
   }
+
+  @override
+  String get actionClose => 'Закрыть';
+
+  @override
+  String get actionDone => 'Готово';
+
+  @override
+  String get subShareAction => 'Поделиться';
+
+  @override
+  String get subShareSheetTitle => 'Поделиться подписками';
+
+  @override
+  String get subShareSheetHint =>
+      'Отметьте нужных провайдеров и выберите способ.';
+
+  @override
+  String get subShareSelectAll => 'Все';
+
+  @override
+  String get subShareClearSelection => 'Снять';
+
+  @override
+  String get subSharePickAtLeastOne => 'Выберите хотя бы одного провайдера.';
+
+  @override
+  String get subShareDeviceTv => 'Телевизор';
+
+  @override
+  String get subShareDeviceDesktop => 'Компьютер';
+
+  @override
+  String get subShareDeviceTablet => 'Планшет';
+
+  @override
+  String get subShareDevicePhone => 'Телефон';
+
+  @override
+  String subShareConnectedTo(String device) {
+    return 'Подключено: $device';
+  }
+
+  @override
+  String subShareFreeSlots(int count) {
+    return 'Свободно мест: $count';
+  }
+
+  @override
+  String get subShareLimitHint =>
+      'Часть подписок не поместится (лимит 9 провайдеров).';
+
+  @override
+  String get subShareWillUpdateBadge => 'Обновится';
+
+  @override
+  String get subShareNewKeyBadge => 'Отдельный ключ';
+
+  @override
+  String get subShareSharedLinkBadge => 'Общая ссылка';
+
+  @override
+  String subShareNearbyFound(String device) {
+    return 'Рядом: $device';
+  }
+
+  @override
+  String get subShareNearbySendAction => 'Нажмите, чтобы отправить подписки';
+
+  @override
+  String get subShareNearbyReceiveAction => 'Нажмите, чтобы принять подписки';
+
+  @override
+  String get subShareScanReceiverButton => 'Сканировать QR устройства';
+
+  @override
+  String get subShareShowQrButton => 'Показать QR раздачи';
+
+  @override
+  String get subShareNotReceiverQr =>
+      'Это не QR для приёма. Откройте «Принять с телефона» на другом устройстве.';
+
+  @override
+  String get subSharePullTitle => 'Раздача подписок';
+
+  @override
+  String subSharePullCount(int count) {
+    return 'Выбрано: $count';
+  }
+
+  @override
+  String get subSharePullHint =>
+      'Отсканируйте код другим устройством — оно заберёт выбранные подписки.';
+
+  @override
+  String get subShareVisibleNearby => 'Также видно рядом в домашней Wi-Fi';
+
+  @override
+  String get subShareWindowsFirewallHint =>
+      'Если не подключается — разрешите Fetu в брандмауэре Windows.';
+
+  @override
+  String get subShareSwitchToReceive => 'Нет камеры? Показать QR';
+
+  @override
+  String get subShareSwitchToScan => 'У меня есть камера — сканировать';
+
+  @override
+  String get subSharePickOnSenderHint =>
+      'Выберите провайдеров на втором устройстве и нажмите «Отправить».';
+
+  @override
+  String get subShareSendingTitle => 'Отправляем подписки…';
+
+  @override
+  String get subShareReceivingTitle => 'Получаем подписки…';
+
+  @override
+  String get subShareDoneTitle => 'Готово';
+
+  @override
+  String get subShareStatusWaiting => 'Ждёт';
+
+  @override
+  String get subShareStatusLoading => 'Загрузка…';
+
+  @override
+  String get subShareStatusAdded => 'Добавлено';
+
+  @override
+  String get subShareStatusUpdated => 'Обновлено';
+
+  @override
+  String get subShareStatusLimit => 'Нет места';
+
+  @override
+  String get subShareStatusFailed => 'Ошибка';
+
+  @override
+  String get subShareSasTitle => 'Сверьте код';
+
+  @override
+  String get subShareSasHintSender =>
+      'Если эти же 4 цифры на втором экране — подтвердите.';
+
+  @override
+  String subShareSasHintReceiver(String device) {
+    return 'Устройство «$device» хочет подключиться. Сверьте код.';
+  }
+
+  @override
+  String get subShareSasConfirm => 'Код совпадает';
+
+  @override
+  String get subShareSasApprove => 'Разрешить';
+
+  @override
+  String get subShareSasDeclined =>
+      'Подключение отклонено на втором устройстве.';
+
+  @override
+  String get subShareDiagOffline =>
+      'Нет Wi-Fi или кабеля. Подключитесь к домашней сети.';
+
+  @override
+  String get subShareDiagCellular =>
+      'Телефон на мобильной сети. Включите Wi-Fi для отправки.';
+
+  @override
+  String get subShareDiagIsolated =>
+      'Сеть блокирует связь между устройствами. Проверьте один Wi-Fi, брандмауэр или отправьте файлом .fetu.';
+
+  @override
+  String get subBundleExportTitle => 'Файл-пакет .fetu';
+
+  @override
+  String subBundleExportHint(int count) {
+    return 'Зашифруем $count подп. Передайте файл и код отдельно.';
+  }
+
+  @override
+  String get subBundleCodeLabel => 'Код защиты';
+
+  @override
+  String get subBundleRegenerateCode => 'Новый код';
+
+  @override
+  String get subBundleCodeCopied => 'Код скопирован';
+
+  @override
+  String get subBundleCodeTip => 'Без этого кода файл открыть нельзя.';
+
+  @override
+  String get subBundleCodeTooShort => 'Минимум 8 символов.';
+
+  @override
+  String get subBundleSaveButton => 'Сохранить файлом .fetu';
+
+  @override
+  String get subBundleSaved => 'Файл .fetu готов';
+
+  @override
+  String get subBundleCreateFailed => 'Не удалось создать файл .fetu.';
+
+  @override
+  String get subBundleUnlockTitle => 'Защищённый файл .fetu';
+
+  @override
+  String get subBundleUnlockHint =>
+      'Введите код защиты, чтобы открыть подписки.';
+
+  @override
+  String get subBundleUnlockButton => 'Открыть';
+
+  @override
+  String get subBundleWrongCode => 'Неверный код или файл повреждён.';
+
+  @override
+  String subMultiFoundTitle(int count) {
+    return 'Найдено подписок: $count';
+  }
+
+  @override
+  String subMultiImportButton(int count) {
+    return 'Добавить ($count)';
+  }
+
+  @override
+  String get subErrorLimitReached =>
+      'Достигнут лимит (9 провайдеров). Удалите лишнего.';
+
+  @override
+  String get subShareDiagVpn =>
+      'Включён VPN — он может мешать обмену по Wi-Fi. Выключите его на минуту или сохраните файлом .fetu.';
+
+  @override
+  String get subShareInterrupted =>
+      'Связь прервалась. Попробуйте ещё раз или передайте файлом .fetu.';
+
+  @override
+  String get subShareSasTimeout =>
+      'Время проверки истекло или связь прервалась.';
+
+  @override
+  String get subShareStatusCancelled => 'Отменено';
+
+  @override
+  String get subShareExpiredBadge => 'Истекла';
+
+  @override
+  String get subShareSendToDeviceButton => 'Отправить';
+
+  @override
+  String get subShareRetry => 'Повторить';
+
+  @override
+  String get subShareReceiveMore => 'Принять ещё';
+
+  @override
+  String get subShareConfirmBatchTitle => 'Добавить подписки?';
+
+  @override
+  String subShareConfirmBatchBody(String device, int count) {
+    return 'От «$device» получено подписок: $count.';
+  }
+
+  @override
+  String subShareConfirmPublicHost(String address) {
+    return 'Адрес вне домашней сети: $address. Всё равно подключиться?';
+  }
+
+  @override
+  String get subShareLookalikeShort => 'Подозрительный домен';
+
+  @override
+  String get subBundleSavedUnconfirmed =>
+      'Передано системе. Отправьте код отдельно.';
+
+  @override
+  String subBundleCodeReminder(String code) {
+    return 'Код файла: $code';
+  }
+
+  @override
+  String get subBundleCustomPassHint =>
+      'Можно оставить этот код или ввести свой пароль (8+ символов).';
+
+  @override
+  String get subBundleShowCode => 'Показать код';
+
+  @override
+  String get subBundleHideCode => 'Скрыть код';
+
+  @override
+  String get subBundleFileTooLarge => 'Файл слишком большой (лимит 256 КБ).';
+
+  @override
+  String subMultiImportSummary(int added, int failed) {
+    return 'Добавлено: $added, ошибок: $failed';
+  }
+
+  @override
+  String get subBundleUseCustomMode => 'Свой пароль (учитывать регистр)';
 }

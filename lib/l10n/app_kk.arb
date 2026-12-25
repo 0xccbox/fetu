@@ -129,6 +129,39 @@
   "appLockForgotCancel": "Қалпына келтірмеу",
   "appLockResetFailed": "Қалпына келтіру мүмкін болмады. Қайталаңыз.",
   "appLockStorageError": "PIN сақталмады. Қайталаңыз.",
+  "appLockEntryTitle": "Кіруді құлыптау",
+  "appLockEntrySubtitleOff": "Саусақ ізі, телефон коды немесе өз PIN",
+  "appLockEntrySubtitleDevice": "Саусақ ізі немесе телефон коды",
+  "appLockEntrySubtitlePin": "Өз PIN коды",
+  "appLockEntrySubtitlePinAndBio": "PIN және саусақ ізі",
+  "appLockModeDeviceTitle": "Саусақ ізі немесе телефон коды",
+  "appLockModeDeviceSubtitle": "Бөлек PIN-сіз жылдам кіру",
+  "appLockModePinTitle": "Өз Fetu PIN коды",
+  "appLockModePinSubtitle": "Тек Fetu үшін бөлек код",
+  "appLockDeviceAuthActiveTitle": "Телефон қорғанысы қосулы",
+  "appLockDeviceAuthActiveBody": "Кіру саусақ ізімен немесе телефон экранының кодымен ашылады.",
+  "appLockDeviceAuthDisable": "Қорғанысты өшіру",
+  "appLockSwitchToPin": "Өз PIN-ге ауысу",
+  "appLockBiometricToggleTitle": "Саусақ ізімен кіру",
+  "appLockBiometricToggleSubtitle": "PIN енгізбей Fetu-ді жылдам ашу",
+  "appLockBiometricPromptTitle": "Fetu-ді ашу",
+  "appLockBiometricPromptSubtitle": "Жалғастыру үшін растаңыз",
+  "appLockDevicePromptSubtitle": "Саусақ ізін немесе телефон кодын қолданыңыз",
+  "appLockUsePinInstead": "PIN енгізу",
+  "appLockUseDeviceCode": "Телефон коды",
+  "appLockBiometricButton": "Саусақ ізімен кіру",
+  "appLockDeviceAuthTitle": "Fetu қорғалған",
+  "appLockDeviceAuthHint": "Саусақ ізімен немесе телефон кодымен растаңыз",
+  "appLockUnlockWithDevice": "Ашу",
+  "appLockBiometricLockout": "Әрекет тым көп. Күте тұрыңыз немесе қосалқы тәсілді қолданыңыз.",
+  "appLockBiometricUnavailable": "Саусақ ізі қазір қолжетімсіз. PIN енгізіңіз немесе телефон баптауын тексеріңіз.",
+  "appLockDeviceAuthUnavailable": "Телефонда экран құлпы өшірулі. Оны баптаудан қосыңыз немесе Fetu қорғанысын алыңыз.",
+  "appLockDeviceAuthRemove": "Fetu қорғанысын алу",
+  "appLockRetry": "Қайталау",
+  "appLockAuthCancelled": "Тексеру тоқтатылды.",
+  "appLockAuthFailed": "Тексеру сәтсіз аяқталды. Қайталаңыз.",
+  "appLockReturnDelayTitle": "Оралғаннан кейін қорғанысты сұрау",
+  "appLockSheetIntroModes": "Құлыптау тек Fetu экранын жабады. VPN, тақташа, виджет және хабарландырулар жұмыс істей береді.",
   "homeUseForSession": "Осы сессияға қосу",
   "subProtectedResetAction": "Қауіпсіз сақтауды қалпына келтіру",
   "subProtectedResetTitle": "Қауіпсіз сақтау қалпына келтірілсін бе?",
@@ -515,22 +548,79 @@
   "providersRefreshEmpty": "Жаңартатын ештеңе жоқ",
   "providersRefreshEmptyHint": "Бұл жазылымдар үшін жаңарту сілтемесі жоқ.",
   "providersRefreshWithHealth": "Жаңартылды · {reachable}/{total}",
-  "@providersRefreshWithHealth": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" } } },
+  "@providersRefreshWithHealth": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthCheckAction": "Серверлерді тексеру",
   "serverHealthCheckingShort": "Серверлер тексерілуде…",
   "serverHealthCheckingCount": "Тексеруде: {count}",
-  "@serverHealthCheckingCount": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthCheckingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthChecking": "Серверлер тексерілуде… {total} ішінен {done}",
-  "@serverHealthChecking": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@serverHealthChecking": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthReachable": "Жауап береді: {count}",
-  "@serverHealthReachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthReachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnreachable": "Жауап бермейді: {count}",
-  "@serverHealthUnreachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnreachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnsupported": "Тексерілмейді: {count}",
-  "@serverHealthUnsupported": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnsupported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthNoticeTitle": "Серверлерді тексеру",
   "serverHealthNoticeSummary": "Жауап береді: {total} ішінен {reachable}. Жауап бермейді: {unreachable}. Тексерілмейді: {unsupported}.",
-  "@serverHealthNoticeSummary": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" }, "unreachable": { "type": "int" }, "unsupported": { "type": "int" } } },
+  "@serverHealthNoticeSummary": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "unreachable": {
+        "type": "int"
+      },
+      "unsupported": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthLegendHint": "Жасыл нүкте — сервер жауап береді, қызыл нүкте — бермейді.",
   "serverHealthNodeReachable": "Сервер жауап береді",
   "serverHealthNodeUnreachable": "Сервер жауап бермейді",
@@ -1159,5 +1249,92 @@
   "homeTourStepRefreshDesktop": "Тізімді жаңартып, қай серверлер жұмыс істейтінін бірден тексеру үшін F5 (немесе Ctrl+R) басыңыз.",
   "homeTourNext": "Келесі",
   "homeTourDone": "Түсінікті",
-  "homeTourStepCounter": "{total} ішінен {current}"
+  "homeTourStepCounter": "{total} ішінен {current}",
+  "actionClose": "Жабу",
+  "actionDone": "Дайын",
+  "subShareAction": "Бөлісу",
+  "subShareSheetTitle": "Жазылымдармен бөлісу",
+  "subShareSheetHint": "Провайдерлерді белгілеп, жіберу тәсілін таңдаңыз.",
+  "subShareSelectAll": "Бәрі",
+  "subShareClearSelection": "Тазалау",
+  "subSharePickAtLeastOne": "Кемінде бір провайдер таңдаңыз.",
+  "subShareDeviceTv": "Теледидар",
+  "subShareDeviceDesktop": "Компьютер",
+  "subShareDeviceTablet": "Планшет",
+  "subShareDevicePhone": "Телефон",
+  "subShareConnectedTo": "Қосылды: {device}",
+  "subShareFreeSlots": "Бос орын: {count}",
+  "subShareLimitHint": "Кейбір жазылым сыймайды (9 провайдер шегі).",
+  "subShareWillUpdateBadge": "Жаңартылады",
+  "subShareNewKeyBadge": "Бөлек кілт",
+  "subShareSharedLinkBadge": "Ортақ сілтеме",
+  "subShareNearbyFound": "Жақын маңда: {device}",
+  "subShareNearbySendAction": "Жазылым жіберу үшін түртіңіз",
+  "subShareNearbyReceiveAction": "Жазылым қабылдау үшін түртіңіз",
+  "subShareScanReceiverButton": "Құрылғы QR-кодын сканерлеу",
+  "subShareShowQrButton": "Тарату QR-кодын көрсету",
+  "subShareNotReceiverQr": "Бұл қабылдау QR-коды емес. Басқа құрылғыда «Телефоннан қабылдау» бөлімін ашыңыз.",
+  "subSharePullTitle": "Жазылым тарату",
+  "subSharePullCount": "Таңдалды: {count}",
+  "subSharePullHint": "Таңдалған жазылымдарды алу үшін басқа құрылғымен сканерлеңіз.",
+  "subShareVisibleNearby": "Үй Wi-Fi желісінде жақын маңда да көрінеді",
+  "subShareWindowsFirewallHint": "Қосылмаса, Windows брандмауэрінде Fetu-ге рұқсат беріңіз.",
+  "subShareSwitchToReceive": "Камера жоқ па? QR көрсету",
+  "subShareSwitchToScan": "Камерамен сканерлеу",
+  "subSharePickOnSenderHint": "Басқа құрылғыда провайдерлерді таңдап, «Жіберу» түймесін басыңыз.",
+  "subShareSendingTitle": "Жазылымдар жіберілуде…",
+  "subShareReceivingTitle": "Жазылымдар алынуда…",
+  "subShareDoneTitle": "Дайын",
+  "subShareStatusWaiting": "Күтуде",
+  "subShareStatusLoading": "Жүктелуде…",
+  "subShareStatusAdded": "Қосылды",
+  "subShareStatusUpdated": "Жаңартылды",
+  "subShareStatusLimit": "Орын жоқ",
+  "subShareStatusFailed": "Қате",
+  "subShareSasTitle": "Кодты тексеріңіз",
+  "subShareSasHintSender": "Екінші экранда дәл осы 4 цифр болса — растаңыз.",
+  "subShareSasHintReceiver": "«{device}» қосылғысы келеді. Кодты тексеріңіз.",
+  "subShareSasConfirm": "Код сәйкес",
+  "subShareSasApprove": "Рұқсат беру",
+  "subShareSasDeclined": "Қосылу екінші құрылғыда қабылданбады.",
+  "subShareDiagOffline": "Wi-Fi немесе кабель жоқ. Үй желісіне қосылыңыз.",
+  "subShareDiagCellular": "Телефон мобильді желіде. Жіберу үшін Wi-Fi қосыңыз.",
+  "subShareDiagIsolated": "Желі құрылғылар арасындағы байланысты бұғаттайды. Бір Wi-Fi желісін, брандмауэрді тексеріңіз немесе .fetu файлын жіберіңіз.",
+  "subBundleExportTitle": "Шифрланған .fetu файлы",
+  "subBundleExportHint": "{count} жазылым шифрланады. Файл мен кодты бөлек жіберіңіз.",
+  "subBundleCodeLabel": "Қорғау коды",
+  "subBundleRegenerateCode": "Жаңа код",
+  "subBundleCodeCopied": "Код көшірілді",
+  "subBundleCodeTip": "Бұл кодсыз файл ашылмайды.",
+  "subBundleCodeTooShort": "Кемінде 8 таңба.",
+  "subBundleSaveButton": ".fetu файлы ретінде сақтау",
+  "subBundleSaved": ".fetu файлы дайын",
+  "subBundleCreateFailed": ".fetu файлын жасау мүмкін болмады.",
+  "subBundleUnlockTitle": "Қорғалған .fetu файлы",
+  "subBundleUnlockHint": "Ашу үшін қорғау кодын енгізіңіз.",
+  "subBundleUnlockButton": "Ашу",
+  "subBundleWrongCode": "Код қате немесе файл бүлінген.",
+  "subMultiFoundTitle": "Табылған жазылым: {count}",
+  "subMultiImportButton": "Қосу ({count})",
+  "subErrorLimitReached": "Шекке жетті (9 провайдер). Алдымен біреуін өшіріңіз.",
+  "subShareDiagVpn": "VPN қосулы — ол Wi-Fi арқылы жіберуге кедергі келтіруі мүмкін. Уақытша өшіріңіз немесе .fetu файлын жіберіңіз.",
+  "subShareInterrupted": "Байланыс үзілді. Қайталап көріңіз немесе .fetu файлымен жіберіңіз.",
+  "subShareSasTimeout": "Тексеру уақыты бітті немесе байланыс үзілді.",
+  "subShareStatusCancelled": "Болдырылмады",
+  "subShareExpiredBadge": "Мерзімі біткен",
+  "subShareSendToDeviceButton": "Жіберу",
+  "subShareRetry": "Қайталау",
+  "subShareReceiveMore": "Тағы қабылдау",
+  "subShareConfirmBatchTitle": "Жазылымдарды қосу керек пе?",
+  "subShareConfirmBatchBody": "«{device}» құрылғысынан {count} жазылым алынды.",
+  "subShareConfirmPublicHost": "Мекенжай үй желісінен тыс: {address}. Бәрібір қосылу керек пе?",
+  "subShareLookalikeShort": "Күмәнді ұқсас домен",
+  "subBundleSavedUnconfirmed": "Жүйеге берілді. Кодты бөлек жіберіңіз.",
+  "subBundleCodeReminder": "Файл коды: {code}",
+  "subBundleCustomPassHint": "Осы кодты қалдырыңыз немесе өз құпиясөзіңізді жазыңыз (8+ таңба).",
+  "subBundleShowCode": "Кодты көрсету",
+  "subBundleHideCode": "Кодты жасыру",
+  "subBundleFileTooLarge": "Файл тым үлкен (256 КБ шегі).",
+  "subMultiImportSummary": "Қосылды: {added}, қате: {failed}",
+  "subBundleUseCustomMode": "Өз құпиясөзі (регистр ескеріледі)"
 }

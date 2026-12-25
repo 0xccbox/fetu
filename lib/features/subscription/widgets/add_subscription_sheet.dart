@@ -5,6 +5,7 @@ import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'subscription_actions.dart';
 import 'subscription_url_form.dart';
 
 /// Открывает нижнюю шторку добавления подписки и возвращает URL.
@@ -62,6 +63,33 @@ class AddSubscriptionSheet extends StatelessWidget {
               if (confirmed && context.mounted) {
                 Navigator.of(context).pop<String>(url);
               }
+              return null;
+            },
+            onSubmitMany: (urls) async {
+              if (urls.isEmpty) return null;
+              if (urls.length == 1) {
+                final confirmed = await confirmDataDisclosure(
+                  context,
+                  DataDisclosure.subscription,
+                );
+                if (confirmed && context.mounted) {
+                  Navigator.of(context).pop<String>(urls.first);
+                }
+                return null;
+              }
+              final confirmed = await confirmDataDisclosure(
+                context,
+                DataDisclosure.subscription,
+              );
+              if (!confirmed || !context.mounted) return null;
+              String? lastError;
+              for (final url in urls) {
+                final res = await submitSubscriptionUrl(context, url);
+                if (res.error != null) lastError = res.error;
+                if (!context.mounted) return null;
+              }
+              if (lastError != null) return lastError;
+              if (context.mounted) Navigator.of(context).pop();
               return null;
             },
             onSentToTv: () {

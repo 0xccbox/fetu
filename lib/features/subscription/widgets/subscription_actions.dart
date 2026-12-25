@@ -9,9 +9,11 @@ import 'package:provider/provider.dart';
 import '../../connection/controllers/connection_controller.dart';
 import '../controllers/providers_controller.dart';
 import '../controllers/subscription_controller.dart';
+import '../models/share_models.dart';
 import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
 import '../services/node_lookup.dart';
+import '../services/subscription_url_policy.dart';
 import 'add_subscription_sheet.dart';
 
 /// Локализованное сообщение об ошибке подписки.
@@ -35,6 +37,7 @@ String subscriptionErrorMessage(
       SubscriptionError.noNodes => l10n.subErrorNoNodes,
       SubscriptionError.signature => l10n.subErrorSignature,
       SubscriptionError.invalid => l10n.subErrorInvalid,
+      SubscriptionError.limitReached => l10n.subErrorLimitReached,
     };
 
 void _toast(
@@ -183,6 +186,51 @@ Future<void> addSubscriptionFlow(
 /// Подтверждает передачу данных до загрузки или обновления подписки.
 Future<bool> confirmSubscriptionDataDisclosure(BuildContext context) =>
     confirmDataDisclosure(context, DataDisclosure.subscription);
+
+/// Всегда спрашивает явное подтверждение перед загрузкой пакета подписок с
+/// другого устройства, показывая источник и предупреждение о похожих доменах.
+Future<bool> confirmIncomingSubscriptionBatch(
+  BuildContext context, {
+  required String sourceLabel,
+  required List<ShareItemPayload> items,
+}) {
+  final l10n = AppLocalizations.of(context)!;
+  final origins = <String>{};
+  var hasLookalike = false;
+  for (final item in items) {
+    final uri = SubscriptionUrlPolicy.parse(item.url, allowHttpInDebug: false);
+    if (uri != null) {
+      origins.add(uri.origin);
+      if (SubscriptionUrlPolicy.isLookalikeHost(uri.host)) {
+        hasLookalike = true;
+      }
+    }
+  }
+  final scheme = Theme.of(context).colorScheme;
+  return confirmDataDisclosure(
+    context,
+    DataDisclosure.subscription,
+    title: l10n.subShareConfirmBatchTitle,
+    confirmLabel: l10n.subImportLinkConfirm,
+    details: [
+      Text(l10n.subShareConfirmBatchBody(sourceLabel, items.length)),
+      if (origins.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text(
+          origins.join('\n'),
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
+      ],
+      if (hasLookalike) ...[
+        const SizedBox(height: 10),
+        Text(
+          l10n.subShareLookalikeShort,
+          style: TextStyle(color: scheme.error),
+        ),
+      ],
+    ],
+  );
+}
 
 /// Обновление текущей или выбранной подписки по сохранённой ссылке.
 Future<void> refreshSubscriptionFlow(

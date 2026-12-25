@@ -16,6 +16,7 @@ import '../../subscription/models/subscription.dart';
 import '../../subscription/models/subscription_error.dart';
 import '../../subscription/screens/subscription_screen.dart';
 import '../../subscription/services/node_lookup.dart';
+import '../../subscription/widgets/device_share_sheet.dart';
 import '../../subscription/widgets/home_server_list.dart';
 import '../../subscription/widgets/server_location.dart';
 import '../../subscription/widgets/subscription_actions.dart';
@@ -262,6 +263,13 @@ class HomeProviderSection extends StatelessWidget {
                       context,
                       providerKey: c.storageKey,
                     ),
+                  )
+              : null,
+          onShare: !expired &&
+                  subscription != null &&
+                  (c.subscriptionUrl ?? '').trim().isNotEmpty
+              ? () => unawaited(
+                    showDeviceShareSheet(context, initialProvider: c),
                   )
               : null,
           healthReport: healthReport,

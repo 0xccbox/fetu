@@ -33,30 +33,59 @@ abstract final class SubscriptionUrlRules {
   /// Понимает ссылку целиком, ссылку внутри текста и `fetu://import?url=…`.
   /// `http` и мусор отклоняет; возвращает очищенный адрес или `null`.
   static String? extractLink(String raw) {
+    final links = extractAllLinks(raw, maxCount: 1);
+    return links.isEmpty ? null : links.first;
+  }
+
+  /// Достаёт все уникальные HTTPS-ссылки подписки из текста, списка или файла.
+  ///
+  /// Поддерживает сообщения ботов со смайликами, списки в столбик и
+  /// `fetu://import?url=…`. Порядок первого появления сохраняется.
+  static List<String> extractAllLinks(String raw, {int maxCount = 32}) {
+    final results = <String>[];
+    final seen = <String>{};
+    void addIfValid(String? candidate) {
+      if (candidate == null || results.length >= maxCount) return;
+      final link = _validLink(candidate);
+      if (link != null && seen.add(link)) results.add(link);
+    }
+
     // Не чистим весь файл от переводов строк: «URL\nпояснение» иначе склеился
-    // бы в один неверный адрес. Сначала пробуем строку целиком, затем ищем
-    // отдельные URL в тексте.
-    final direct = _validLink(raw);
-    if (direct != null) return direct;
-    final importPattern = RegExp(r"fetu://import\?[^\s<>']+");
+    // бы в один неверный адрес. Сначала проверяем строку целиком.
+    addIfValid(raw);
+    if (results.isNotEmpty) return results;
+
+    // Сначала берём явные `fetu://import?url=…` — если они есть, возвращаем
+    // только их, чтобы соседние ссылки на сайт/инструкцию не попадали в чек-лист.
+    final importPattern = RegExp(
+      r'''fetu://import\?[^\s\u00A0,<>'")\]`*_~»”]+''',
+      caseSensitive: false,
+    );
     for (final match in importPattern.allMatches(raw)) {
+      if (results.length >= maxCount) break;
       try {
-        final uri = Uri.tryParse(match.group(0)!);
-        final url = uri?.queryParameters['url'];
-        if (url == null) continue;
-        final link = _validLink(url);
-        if (link != null) return link;
+        final uri = Uri.tryParse(_trimTrailingPunctuation(match.group(0)!));
+        addIfValid(uri?.queryParameters['url']);
       } on FormatException {
         continue;
       }
     }
-    final urlPattern = RegExp(r'https://[^\s<>"]+');
+    if (results.isNotEmpty) return results;
+    final urlPattern = RegExp(
+      r'''https://[^\s\u00A0,<>'")\]`*_~»”]+''',
+      caseSensitive: false,
+    );
     for (final match in urlPattern.allMatches(raw)) {
-      final candidate = _trimTrailingPunctuation(match.group(0)!);
-      final link = _validLink(candidate);
-      if (link != null) return link;
+      if (results.length >= maxCount) break;
+      addIfValid(_trimTrailingPunctuation(match.group(0)!));
     }
-    return null;
+    return results;
+  }
+
+  /// Вытаскивает короткий безопасный домен из URL для подписи в списке.
+  static String displayHost(String url) {
+    final uri = Uri.tryParse(url.trim());
+    return uri?.host ?? '';
   }
 
   static String? _validLink(String raw) {
@@ -71,7 +100,7 @@ abstract final class SubscriptionUrlRules {
 
   static String _trimTrailingPunctuation(String value) {
     var end = value.length;
-    const trailing = '.,;:!?)]}\'';
+    const trailing = '.,;:!?)]}\'"`*_~»”';
     while (end > 0 && trailing.contains(value[end - 1])) {
       end--;
     }

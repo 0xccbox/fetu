@@ -111,7 +111,7 @@ void main() {
         'deepLinks': true,
         'desktopShell': true,
         'androidShell': false,
-        'filePicker': false,
+        'filePicker': true,
         'sensitive': false,
         'secureStorage': false,
         'appSignature': false,

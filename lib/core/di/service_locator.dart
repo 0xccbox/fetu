@@ -18,6 +18,7 @@ import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/network/device_identity.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
+import 'package:fetu/core/platform/biometric_auth_channel.dart';
 import 'package:fetu/core/platform/desktop_shell_channel.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/core/platform/secure_storage_channel.dart';
@@ -321,7 +322,10 @@ Future<void> setupDependencies() async {
       settingsStorage: sl<KeyValueStorage>(),
     ),
   );
-  final appLockController = AppLockController(service: sl<AppLockService>());
+  final appLockController = AppLockController(
+    service: sl<AppLockService>(),
+    deviceAuth: BiometricAuthChannel(),
+  );
   await appLockController.initialize();
   sl.registerSingleton<AppLockController>(
     appLockController,

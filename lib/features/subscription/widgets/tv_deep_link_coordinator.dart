@@ -10,8 +10,10 @@ import 'package:fetu/design_system/components/app_notice.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/share_models.dart';
 import '../services/subscription_import_link.dart';
 import '../services/tv_share_protocol.dart';
+import 'share_pull_receive_dialog.dart';
 import 'subscription_actions.dart';
 import 'subscription_import_dialog.dart';
 import 'tv_send_subscription_sheet.dart';
@@ -65,6 +67,10 @@ class TvDeepLinkCoordinator {
     try {
       final navContext = await _waitForNavigatorContext();
       if (_disposed || navContext == null || !navContext.mounted) return;
+      if (endpoint.mode == ShareQrMode.pull) {
+        await showSharePullReceiveDialog(navContext, endpoint: endpoint);
+        return;
+      }
       final sent = await showTvSendSubscriptionSheet(
         navContext,
         endpoint: endpoint,

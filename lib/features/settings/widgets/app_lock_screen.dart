@@ -5,6 +5,7 @@ import 'package:fetu/core/di/modules/app_reset_coordinator.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/settings/controllers/app_lock_controller.dart';
 import 'package:fetu/features/settings/models/app_lock_state.dart';
+import 'package:fetu/features/settings/widgets/app_lock_action_button.dart';
 import 'package:fetu/features/settings/widgets/pin_pad.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,8 +13,9 @@ import 'package:provider/provider.dart';
 
 /// Экран блокировки поверх всего приложения.
 ///
-/// Показывается вместо содержимого Fetu, пока не введён верный PIN. Туннель,
-/// плитка, виджет и уведомления при этом продолжают работать.
+/// Показывается вместо содержимого Fetu, пока пользователь не подтвердит
+/// вход отпечатком/кодом телефона или собственным PIN. Туннель, плитка,
+/// виджет и уведомления при этом продолжают работать.
 class AppLockScreen extends StatefulWidget {
   /// Создаёт экран блокировки.
   const AppLockScreen({super.key});
@@ -25,6 +27,7 @@ class AppLockScreen extends StatefulWidget {
 class _AppLockScreenState extends State<AppLockScreen> {
   String _pin = '';
   bool _submitting = false;
+  bool _autoPrompted = false;
   AppLockResult? _lastResult;
   bool _confirmReset = false;
   bool _resetting = false;
@@ -34,8 +37,17 @@ class _AppLockScreenState extends State<AppLockScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_countdown == null && context.read<AppLockController>().isBlocked) {
+    final controller = context.read<AppLockController>();
+    if (_countdown == null && controller.isBlocked) {
       _startCountdown();
+    }
+    if (!_autoPrompted &&
+        (controller.isDeviceAuthActive ||
+            controller.canUnlockPinWithBiometric)) {
+      _autoPrompted = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_triggerSystemAuth());
+      });
     }
   }
 
@@ -79,6 +91,47 @@ class _AppLockScreenState extends State<AppLockScreen> {
     }
   }
 
+  Future<void> _triggerSystemAuth() async {
+    if (_submitting) return;
+    final controller = context.read<AppLockController>();
+    final l10n = AppLocalizations.of(context)!;
+    final isDeviceMode = controller.isDeviceAuthActive;
+    final prompt = DeviceAuthPrompt(
+      title: l10n.appLockBiometricPromptTitle,
+      subtitle: isDeviceMode
+          ? l10n.appLockDevicePromptSubtitle
+          : l10n.appLockBiometricPromptSubtitle,
+      negativeButton:
+          isDeviceMode ? l10n.appLockUseDeviceCode : l10n.appLockUsePinInstead,
+    );
+    setState(() {
+      _submitting = true;
+      _lastResult = null;
+      _resetFailed = false;
+    });
+    final result = await controller.unlockWithSystemAuth(prompt);
+    if (!mounted) return;
+    setState(() {
+      _submitting = false;
+      _lastResult = result == AppLockResult.success ? null : result;
+    });
+  }
+
+  Future<void> _removeUnavailableDeviceAuth() async {
+    if (_submitting) return;
+    final controller = context.read<AppLockController>();
+    setState(() {
+      _submitting = true;
+      _lastResult = null;
+    });
+    final result = await controller.clearUnavailableDeviceAuth();
+    if (!mounted) return;
+    setState(() {
+      _submitting = false;
+      _lastResult = result == AppLockResult.success ? null : result;
+    });
+  }
+
   Future<void> _confirmForgotReset() async {
     final coordinator = context.read<AppResetCoordinator?>();
     if (coordinator == null || _resetting) return;
@@ -105,14 +158,13 @@ class _AppLockScreenState extends State<AppLockScreen> {
       (AppResetCoordinator? coordinator) => coordinator != null,
     );
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final brightness = theme.brightness;
+    final isDark = brightness == Brightness.dark;
+    final brand = AppColors.brandFor(brightness);
     final palette = context.palette;
-    final blocked = controller.isBlocked;
-    final canSubmit = !_submitting &&
-        !blocked &&
-        _pin.length >= AppLockConstants.minPinLength &&
-        _pin.length <= AppLockConstants.maxPinLength;
-    final message = _message(l10n, controller);
+    final isDeviceMode = controller.isDeviceAuthActive;
+    final badgeBg =
+        isDark ? AppColors.brandContainerDark : AppColors.brandContainerLight;
 
     return Material(
       color: theme.scaffoldBackgroundColor,
@@ -121,82 +173,54 @@ class _AppLockScreenState extends State<AppLockScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
+              constraints: const BoxConstraints(maxWidth: 360),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.lock_outline_rounded,
-                    size: 42,
-                    color: scheme.primary,
+                  Container(
+                    width: 64,
+                    height: 64,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: brand.withValues(alpha: 0.22)),
+                    ),
+                    child: Icon(
+                      isDeviceMode
+                          ? Icons.fingerprint_rounded
+                          : Icons.lock_outline_rounded,
+                      size: 32,
+                      color: brand,
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   Text(
-                    l10n.appLockTitle,
+                    isDeviceMode
+                        ? l10n.appLockDeviceAuthTitle
+                        : l10n.appLockTitle,
                     textAlign: TextAlign.center,
-                    style: AppTypography.h3,
+                    style: AppTypography.h3.copyWith(
+                      color: palette.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    l10n.appLockEnterPin,
+                    isDeviceMode
+                        ? l10n.appLockDeviceAuthHint
+                        : l10n.appLockEnterPin,
                     textAlign: TextAlign.center,
-                    style: AppTypography.bodyMedium
-                        .copyWith(color: palette.textSecondary),
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: palette.textSecondary,
+                    ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 22),
                   if (_confirmReset)
                     _buildResetConfirm(l10n, palette)
-                  else ...[
-                    if (message != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          message,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.bodyMedium
-                              .copyWith(color: scheme.error),
-                        ),
-                      ),
-                    PinPad(
-                      length: _pin.length,
-                      enabled: !_submitting && !blocked,
-                      onDigit: (digit) {
-                        if (_pin.length >= AppLockConstants.maxPinLength) {
-                          return;
-                        }
-                        setState(() {
-                          _pin += digit;
-                          _lastResult = null;
-                        });
-                      },
-                      onBackspace: () {
-                        if (_pin.isEmpty) return;
-                        setState(() {
-                          _pin = _pin.substring(0, _pin.length - 1);
-                          _lastResult = null;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    PrimaryButton(
-                      state: _submitting
-                          ? ConnectionButtonState.loading
-                          : ConnectionButtonState.idle,
-                      label: l10n.appLockUnlock,
-                      onPressed: canSubmit ? _submit : null,
-                    ),
-                    if (hasReset)
-                      TextButton(
-                        onPressed: _submitting
-                            ? null
-                            : () => setState(() {
-                                  _confirmReset = true;
-                                  _pin = '';
-                                  _lastResult = null;
-                                }),
-                        child: Text(l10n.appLockForgotPin),
-                      ),
-                  ],
+                  else if (isDeviceMode)
+                    _buildDeviceAuthBody(l10n, controller, palette)
+                  else
+                    _buildPinBody(l10n, controller, palette, hasReset),
                 ],
               ),
             ),
@@ -206,7 +230,129 @@ class _AppLockScreenState extends State<AppLockScreen> {
     );
   }
 
+  Widget _buildDeviceAuthBody(
+    AppLocalizations l10n,
+    AppLockController controller,
+    AppPalette palette,
+  ) {
+    final unavailable = _lastResult == AppLockResult.biometricUnavailable &&
+        controller.isDeviceAuthConfirmedMissing;
+    final message = unavailable
+        ? l10n.appLockDeviceAuthUnavailable
+        : _systemAuthMessage(l10n);
+    final errorColor = AppColors.errorFor(Theme.of(context).brightness);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (message != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: AppTypography.bodyMedium.copyWith(
+                  color: unavailable ? palette.textSecondary : errorColor,
+                ),
+              ),
+            ),
+          ),
+        AppLockActionButton(
+          loading: _submitting,
+          icon: Icons.fingerprint_rounded,
+          label: unavailable ? l10n.appLockRetry : l10n.appLockUnlockWithDevice,
+          onPressed: _submitting ? null : () => unawaited(_triggerSystemAuth()),
+        ),
+        if (unavailable) ...[
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: _submitting
+                ? null
+                : () => unawaited(_removeUnavailableDeviceAuth()),
+            child: Text(l10n.appLockDeviceAuthRemove),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildPinBody(
+    AppLocalizations l10n,
+    AppLockController controller,
+    AppPalette palette,
+    bool hasReset,
+  ) {
+    final blocked = controller.isBlocked;
+    final canSubmit = !_submitting &&
+        !blocked &&
+        _pin.length >= AppLockConstants.minPinLength &&
+        _pin.length <= AppLockConstants.maxPinLength;
+    final message = _message(l10n, controller);
+    final errorColor = AppColors.errorFor(Theme.of(context).brightness);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (message != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: AppTypography.bodyMedium.copyWith(color: errorColor),
+              ),
+            ),
+          ),
+        PinPad(
+          length: _pin.length,
+          enabled: !_submitting && !blocked,
+          biometricTooltip: l10n.appLockBiometricButton,
+          onBiometric: controller.canUnlockPinWithBiometric
+              ? () => unawaited(_triggerSystemAuth())
+              : null,
+          onDigit: (digit) {
+            if (_pin.length >= AppLockConstants.maxPinLength) return;
+            setState(() {
+              _pin += digit;
+              _lastResult = null;
+            });
+          },
+          onBackspace: () {
+            if (_pin.isEmpty) return;
+            setState(() {
+              _pin = _pin.substring(0, _pin.length - 1);
+              _lastResult = null;
+            });
+          },
+        ),
+        const SizedBox(height: 18),
+        AppLockActionButton(
+          loading: _submitting,
+          label: l10n.appLockUnlock,
+          onPressed: canSubmit ? _submit : null,
+        ),
+        if (hasReset) ...[
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: _submitting
+                ? null
+                : () => setState(() {
+                      _confirmReset = true;
+                      _pin = '';
+                      _lastResult = null;
+                    }),
+            child: Text(l10n.appLockForgotPin),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildResetConfirm(AppLocalizations l10n, AppPalette palette) {
+    final danger = AppColors.errorFor(Theme.of(context).brightness);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -223,8 +369,10 @@ class _AppLockScreenState extends State<AppLockScreen> {
               AppTypography.bodyMedium.copyWith(color: palette.textSecondary),
         ),
         const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             TextButton(
               onPressed: _resetting
@@ -235,8 +383,8 @@ class _AppLockScreenState extends State<AppLockScreen> {
                       }),
               child: Text(l10n.appLockForgotCancel),
             ),
-            const SizedBox(width: 8),
             TextButton(
+              style: TextButton.styleFrom(foregroundColor: danger),
               onPressed: _resetting ? null : _confirmForgotReset,
               child: Text(l10n.appLockForgotConfirm),
             ),
@@ -245,6 +393,14 @@ class _AppLockScreenState extends State<AppLockScreen> {
       ],
     );
   }
+
+  String? _systemAuthMessage(AppLocalizations l10n) => switch (_lastResult) {
+        AppLockResult.biometricLockout => l10n.appLockBiometricLockout,
+        AppLockResult.biometricUnavailable => l10n.appLockAuthFailed,
+        AppLockResult.cancelled => l10n.appLockAuthCancelled,
+        AppLockResult.storageError => l10n.appLockAuthFailed,
+        _ => null,
+      };
 
   String? _message(AppLocalizations l10n, AppLockController controller) {
     if (_resetFailed) return l10n.appLockResetFailed;
@@ -258,6 +414,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
       AppLockResult.wrongPin => l10n.appLockWrongPin,
       AppLockResult.invalidPin => l10n.appLockInvalidPin,
       AppLockResult.blocked => l10n.appLockWrongPin,
+      AppLockResult.biometricLockout => l10n.appLockBiometricLockout,
+      AppLockResult.biometricUnavailable => l10n.appLockBiometricUnavailable,
+      AppLockResult.storageError => l10n.appLockAuthFailed,
       _ => null,
     };
   }

@@ -129,6 +129,39 @@
   "appLockForgotCancel": "عدم الإعادة",
   "appLockResetFailed": "تعذرت إعادة التعيين. حاول مجددًا.",
   "appLockStorageError": "تعذر حفظ PIN. حاول مجددًا.",
+  "appLockEntryTitle": "قفل الدخول",
+  "appLockEntrySubtitleOff": "بصمة أو قفل الهاتف أو رمز PIN خاص",
+  "appLockEntrySubtitleDevice": "البصمة أو قفل الهاتف",
+  "appLockEntrySubtitlePin": "رمز PIN خاص",
+  "appLockEntrySubtitlePinAndBio": "رمز PIN والبصمة",
+  "appLockModeDeviceTitle": "البصمة أو قفل الهاتف",
+  "appLockModeDeviceSubtitle": "دخول سريع بدون رمز PIN منفصل",
+  "appLockModePinTitle": "رمز PIN خاص بـ Fetu",
+  "appLockModePinSubtitle": "رمز منفصل لتطبيق Fetu فقط",
+  "appLockDeviceAuthActiveTitle": "حماية الهاتف مفعّلة",
+  "appLockDeviceAuthActiveBody": "يُفتح التطبيق بالبصمة أو بقفل شاشة الهاتف.",
+  "appLockDeviceAuthDisable": "إيقاف القفل",
+  "appLockSwitchToPin": "التبديل إلى رمز PIN خاص",
+  "appLockBiometricToggleTitle": "الدخول بالبصمة",
+  "appLockBiometricToggleSubtitle": "افتح Fetu بسرعة بدلًا من إدخال رمز PIN",
+  "appLockBiometricPromptTitle": "فتح Fetu",
+  "appLockBiometricPromptSubtitle": "أكّد هويتك للمتابعة",
+  "appLockDevicePromptSubtitle": "استخدم البصمة أو قفل الهاتف",
+  "appLockUsePinInstead": "إدخال PIN",
+  "appLockUseDeviceCode": "قفل الهاتف",
+  "appLockBiometricButton": "الدخول بالبصمة",
+  "appLockDeviceAuthTitle": "تطبيق Fetu مقفل",
+  "appLockDeviceAuthHint": "أكّد بالبصمة أو بقفل الهاتف",
+  "appLockUnlockWithDevice": "فتح القفل",
+  "appLockBiometricLockout": "محاولات كثيرة جدًا. انتظر قليلًا أو استخدم الطريقة البديلة.",
+  "appLockBiometricUnavailable": "البصمة غير متاحة حاليًا. أدخل رمز PIN أو تحقق من إعدادات الهاتف.",
+  "appLockDeviceAuthUnavailable": "قفل شاشة الهاتف معطّل. فعّله في الإعدادات أو أزل قفل Fetu.",
+  "appLockDeviceAuthRemove": "إزالة قفل Fetu",
+  "appLockRetry": "إعادة المحاولة",
+  "appLockAuthCancelled": "تم إلغاء التحقق.",
+  "appLockAuthFailed": "فشل التحقق. حاول مجددًا.",
+  "appLockReturnDelayTitle": "طلب القفل بعد العودة",
+  "appLockSheetIntroModes": "يغطي القفل شاشة Fetu فقط. يستمر VPN والمربع والأداة والإشعارات في العمل.",
   "homeUseForSession": "إضافة لهذه الجلسة",
   "subProtectedResetAction": "إعادة تعيين التخزين الآمن",
   "subProtectedResetTitle": "إعادة تعيين التخزين الآمن؟",
@@ -515,22 +548,79 @@
   "providersRefreshEmpty": "لا شيء لتحديثه",
   "providersRefreshEmptyHint": "لا توجد روابط تحديث لهذه الاشتراكات.",
   "providersRefreshWithHealth": "تم التحديث · {reachable} من {total}",
-  "@providersRefreshWithHealth": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" } } },
+  "@providersRefreshWithHealth": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthCheckAction": "فحص الخوادم",
   "serverHealthCheckingShort": "جارٍ فحص الخوادم…",
   "serverHealthCheckingCount": "جارٍ الفحص: {count}",
-  "@serverHealthCheckingCount": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthCheckingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthChecking": "جارٍ فحص الخوادم… {done} من {total}",
-  "@serverHealthChecking": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@serverHealthChecking": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthReachable": "تستجيب: {count}",
-  "@serverHealthReachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthReachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnreachable": "لا تستجيب: {count}",
-  "@serverHealthUnreachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnreachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnsupported": "غير مفحوصة: {count}",
-  "@serverHealthUnsupported": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnsupported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthNoticeTitle": "فحص الخوادم",
   "serverHealthNoticeSummary": "تستجيب: {reachable} من {total}. لا تستجيب: {unreachable}. غير مفحوصة: {unsupported}.",
-  "@serverHealthNoticeSummary": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" }, "unreachable": { "type": "int" }, "unsupported": { "type": "int" } } },
+  "@serverHealthNoticeSummary": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "unreachable": {
+        "type": "int"
+      },
+      "unsupported": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthLegendHint": "النقطة الخضراء تعني أن الخادم يستجيب، والحمراء تعني أنه لا يستجيب.",
   "serverHealthNodeReachable": "الخادم يستجيب",
   "serverHealthNodeUnreachable": "الخادم لا يستجيب",
@@ -1159,5 +1249,92 @@
   "homeTourStepRefreshDesktop": "اضغط F5 (أو Ctrl+R) لتحديث القائمة وفحص الخوادم المتاحة فورًا.",
   "homeTourNext": "التالي",
   "homeTourDone": "حسنًا",
-  "homeTourStepCounter": "{current} من {total}"
+  "homeTourStepCounter": "{current} من {total}",
+  "actionClose": "إغلاق",
+  "actionDone": "تم",
+  "subShareAction": "مشاركة",
+  "subShareSheetTitle": "مشاركة الاشتراكات",
+  "subShareSheetHint": "حدد المزوّدين واختر طريقة الإرسال.",
+  "subShareSelectAll": "الكل",
+  "subShareClearSelection": "مسح",
+  "subSharePickAtLeastOne": "اختر مزوّداً واحداً على الأقل.",
+  "subShareDeviceTv": "تلفاز",
+  "subShareDeviceDesktop": "حاسوب",
+  "subShareDeviceTablet": "جهاز لوحي",
+  "subShareDevicePhone": "هاتف",
+  "subShareConnectedTo": "متصل: {device}",
+  "subShareFreeSlots": "الأماكن المتاحة: {count}",
+  "subShareLimitHint": "بعض الاشتراكات لن تتسع (الحد 9 مزوّدين).",
+  "subShareWillUpdateBadge": "سيتم تحديثه",
+  "subShareNewKeyBadge": "مفتاح منفصل",
+  "subShareSharedLinkBadge": "رابط مشترك",
+  "subShareNearbyFound": "بالقرب: {device}",
+  "subShareNearbySendAction": "اضغط لإرسال الاشتراكات",
+  "subShareNearbyReceiveAction": "اضغط لاستلام الاشتراكات",
+  "subShareScanReceiverButton": "مسح رمز QR للجهاز",
+  "subShareShowQrButton": "عرض رمز QR للمشاركة",
+  "subShareNotReceiverQr": "هذا ليس رمز استلام. افتح «استلام من الهاتف» على الجهاز الآخر.",
+  "subSharePullTitle": "مشاركة الاشتراكات",
+  "subSharePullCount": "المحدد: {count}",
+  "subSharePullHint": "امسح الرمز بجهاز آخر لاستلام الاشتراكات المحددة.",
+  "subShareVisibleNearby": "ظاهر أيضاً بالقرب على شبكة Wi-Fi المنزلية",
+  "subShareWindowsFirewallHint": "إذا تعذر الاتصال، اسمح لـ Fetu في جدار حماية Windows.",
+  "subShareSwitchToReceive": "لا توجد كاميرا؟ اعرض QR",
+  "subShareSwitchToScan": "المسح بالكاميرا",
+  "subSharePickOnSenderHint": "اختر المزوّدين على الجهاز الآخر واضغط «إرسال».",
+  "subShareSendingTitle": "جارٍ إرسال الاشتراكات…",
+  "subShareReceivingTitle": "جارٍ استلام الاشتراكات…",
+  "subShareDoneTitle": "تم",
+  "subShareStatusWaiting": "بالانتظار",
+  "subShareStatusLoading": "جارٍ التحميل…",
+  "subShareStatusAdded": "تمت الإضافة",
+  "subShareStatusUpdated": "تم التحديث",
+  "subShareStatusLimit": "لا مساحة",
+  "subShareStatusFailed": "فشل",
+  "subShareSasTitle": "تحقق من الرمز",
+  "subShareSasHintSender": "أكد إذا ظهرت نفس الأرقام الأربعة على الشاشة الأخرى.",
+  "subShareSasHintReceiver": "يريد «{device}» الاتصال. تحقق من الرمز.",
+  "subShareSasConfirm": "الرمز متطابق",
+  "subShareSasApprove": "سماح",
+  "subShareSasDeclined": "رُفض الاتصال على الجهاز الآخر.",
+  "subShareDiagOffline": "لا يوجد Wi-Fi أو إيثرنت. اتصل بالشبكة المنزلية.",
+  "subShareDiagCellular": "الهاتف على بيانات الجوال. فعّل Wi-Fi للإرسال.",
+  "subShareDiagIsolated": "تمنع الشبكة التواصل بين الأجهزة. تحقق من نفس Wi-Fi أو جدار الحماية أو أرسل ملف .fetu.",
+  "subBundleExportTitle": "ملف .fetu مشفر",
+  "subBundleExportHint": "يُشفّر {count} اشتراكاً. أرسل الملف والرمز بشكل منفصل.",
+  "subBundleCodeLabel": "رمز الحماية",
+  "subBundleRegenerateCode": "رمز جديد",
+  "subBundleCodeCopied": "تم نسخ الرمز",
+  "subBundleCodeTip": "لا يمكن فتح الملف بدون هذا الرمز.",
+  "subBundleCodeTooShort": "8 أحرف على الأقل.",
+  "subBundleSaveButton": "حفظ كملف .fetu",
+  "subBundleSaved": "ملف .fetu جاهز",
+  "subBundleCreateFailed": "تعذر إنشاء ملف .fetu.",
+  "subBundleUnlockTitle": "ملف .fetu محمي",
+  "subBundleUnlockHint": "أدخل رمز الحماية لفتح الاشتراكات.",
+  "subBundleUnlockButton": "فتح",
+  "subBundleWrongCode": "رمز خاطئ أو ملف تالف.",
+  "subMultiFoundTitle": "تم العثور على {count} اشتراك",
+  "subMultiImportButton": "إضافة ({count})",
+  "subErrorLimitReached": "تم بلوغ الحد (9 مزوّدين). احذف واحداً أولاً.",
+  "subShareDiagVpn": "الـ VPN مفعّل وقد يعيق النقل عبر Wi-Fi المحلي. أوقفه مؤقتاً أو أرسل ملف .fetu.",
+  "subShareInterrupted": "انقطع الاتصال. أعد المحاولة أو أرسل ملف .fetu.",
+  "subShareSasTimeout": "انتهت مهلة التحقق أو انقطع الاتصال.",
+  "subShareStatusCancelled": "أُلغي",
+  "subShareExpiredBadge": "منتهية",
+  "subShareSendToDeviceButton": "إرسال",
+  "subShareRetry": "إعادة المحاولة",
+  "subShareReceiveMore": "استلام المزيد",
+  "subShareConfirmBatchTitle": "إضافة الاشتراكات؟",
+  "subShareConfirmBatchBody": "تم استلام {count} اشتراك من \"{device}\".",
+  "subShareConfirmPublicHost": "العنوان خارج شبكتك المنزلية: {address}. هل تريد المتابعة؟",
+  "subShareLookalikeShort": "نطاق مشابه مشبوه",
+  "subBundleSavedUnconfirmed": "أُرسل إلى المشاركة. أرسل الرمز بشكل منفصل.",
+  "subBundleCodeReminder": "رمز الملف: {code}",
+  "subBundleCustomPassHint": "احتفظ بهذا الرمز أو أدخل كلمة مرور خاصة (8+ أحرف).",
+  "subBundleShowCode": "إظهار الرمز",
+  "subBundleHideCode": "إخفاء الرمز",
+  "subBundleFileTooLarge": "الملف كبير جداً (الحد 256 كيلوبايت).",
+  "subMultiImportSummary": "أُضيف: {added}، أخطاء: {failed}",
+  "subBundleUseCustomMode": "كلمة مرور مخصصة (حساسة لحالة الأحرف)"
 }

@@ -1,4 +1,5 @@
 import 'package:fetu/core/constants/app_lock_constants.dart';
+import 'package:fetu/core/platform/biometric_auth_channel.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/features/settings/controllers/app_lock_controller.dart';
@@ -8,6 +9,40 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/fake_secure_storage.dart';
 import '../../../helpers/test_storage.dart';
+
+class _FakeDeviceAuth implements DeviceAuthClient {
+  BiometricCapability capability = const BiometricCapability(
+    biometricAvailable: true,
+    deviceCredentialAvailable: true,
+    deviceAuthAvailable: true,
+  );
+  BiometricAuthOutcome nextOutcome = BiometricAuthOutcome.success;
+  bool? lastAllowDeviceCredential;
+  int callCount = 0;
+  void Function()? duringPrompt;
+
+  @override
+  Future<BiometricCapability> getCapabilities() async => capability;
+
+  @override
+  Future<BiometricAuthOutcome> authenticate({
+    required bool allowDeviceCredential,
+    required String title,
+    String? subtitle,
+    required String negativeButton,
+  }) async {
+    callCount++;
+    lastAllowDeviceCredential = allowDeviceCredential;
+    duringPrompt?.call();
+    return nextOutcome;
+  }
+}
+
+const _prompt = DeviceAuthPrompt(
+  title: 'Unlock Fetu',
+  subtitle: 'Confirm',
+  negativeButton: 'Cancel',
+);
 
 class _WriteFailingStorage implements KeyValueStorage {
   @override
@@ -303,5 +338,165 @@ void main() {
       AppLockConstants.failureDelay(100),
       AppLockConstants.failureDelayMax,
     );
+  });
+
+  test('старый JSON настроек без mode читается как PIN без биометрии', () {
+    final parsed = AppLockSettings.tryFromJsonString(
+      '{"enabled":true,"return_delay":"fiveMinutes","hide_in_recents":true}',
+    );
+    expect(parsed, isNotNull);
+    expect(parsed!.enabled, isTrue);
+    expect(parsed.mode, AppLockMode.pin);
+    expect(parsed.biometricWithPin, isFalse);
+    expect(parsed.returnDelay, AppLockReturnDelay.fiveMinutes);
+    expect(parsed.hideInRecents, isTrue);
+  });
+
+  test('режим deviceAuth работает без PIN и переживает перезапуск', () async {
+    final auth = _FakeDeviceAuth();
+    final first = AppLockController(
+      service: service,
+      deviceAuth: auth,
+      now: () => now,
+    );
+    await first.initialize();
+    expect(first.canUseDeviceAuth, isTrue);
+
+    auth.nextOutcome = BiometricAuthOutcome.cancelled;
+    expect(await first.enableDeviceAuth(_prompt), AppLockResult.cancelled);
+    expect(first.isDeviceAuthActive, isFalse);
+
+    auth.nextOutcome = BiometricAuthOutcome.success;
+    expect(await first.enableDeviceAuth(_prompt), AppLockResult.success);
+    expect(first.isDeviceAuthActive, isTrue);
+    expect(first.hasPin, isFalse);
+    expect(first.locked, isFalse);
+    expect(auth.lastAllowDeviceCredential, isTrue);
+
+    final second = AppLockController(
+      service: service,
+      deviceAuth: auth,
+      now: () => now,
+    );
+    await second.initialize();
+    expect(second.isDeviceAuthActive, isTrue);
+    expect(second.locked, isTrue);
+
+    auth.nextOutcome = BiometricAuthOutcome.lockout;
+    expect(
+      await second.unlockWithSystemAuth(_prompt),
+      AppLockResult.biometricLockout,
+    );
+    expect(second.locked, isTrue);
+
+    auth.nextOutcome = BiometricAuthOutcome.success;
+    expect(await second.unlockWithSystemAuth(_prompt), AppLockResult.success);
+    expect(second.locked, isFalse);
+  });
+
+  test('системный диалог отпечатка не вызывает самоблокировку при возврате',
+      () async {
+    final auth = _FakeDeviceAuth();
+    final controller = AppLockController(
+      service: service,
+      deviceAuth: auth,
+      now: () => now,
+    );
+    await controller.initialize();
+    await controller.enableDeviceAuth(_prompt);
+    await controller.setReturnDelay(AppLockReturnDelay.immediate);
+
+    auth.duringPrompt = () {
+      controller.noteHidden();
+      now = now.add(const Duration(seconds: 5));
+      controller.noteResumed();
+    };
+    expect(await controller.verifyDeviceAuth(_prompt), AppLockResult.success);
+    expect(controller.locked, isFalse);
+  });
+
+  test('отпечаток поверх PIN строго запрещает запасной код телефона', () async {
+    final auth = _FakeDeviceAuth();
+    final controller = AppLockController(
+      service: service,
+      deviceAuth: auth,
+      now: () => now,
+    );
+    await controller.initialize();
+    await controller.enablePin('1234');
+
+    expect(
+      await controller.setBiometricWithPin(true, prompt: _prompt),
+      AppLockResult.success,
+    );
+    expect(auth.lastAllowDeviceCredential, isFalse);
+    expect(controller.canUnlockPinWithBiometric, isTrue);
+
+    controller.lockNow();
+    auth.nextOutcome = BiometricAuthOutcome.success;
+    expect(
+      await controller.unlockWithSystemAuth(_prompt),
+      AppLockResult.success,
+    );
+    expect(auth.lastAllowDeviceCredential, isFalse);
+    expect(controller.locked, isFalse);
+  });
+
+  test('clearUnavailableDeviceAuth снимает защиту только если её нет у ОС',
+      () async {
+    final auth = _FakeDeviceAuth();
+    final controller = AppLockController(
+      service: service,
+      deviceAuth: auth,
+      now: () => now,
+    );
+    await controller.initialize();
+    await controller.enableDeviceAuth(_prompt);
+    controller.lockNow();
+
+    expect(
+      await controller.clearUnavailableDeviceAuth(),
+      AppLockResult.biometricUnavailable,
+    );
+    expect(controller.locked, isTrue);
+
+    auth.capability = BiometricCapability.unknown;
+    expect(
+      await controller.clearUnavailableDeviceAuth(),
+      AppLockResult.biometricUnavailable,
+    );
+    expect(controller.locked, isTrue);
+
+    auth.capability = BiometricCapability.unavailable;
+    expect(
+      await controller.clearUnavailableDeviceAuth(),
+      AppLockResult.success,
+    );
+    expect(controller.settings.enabled, isFalse);
+    expect(controller.locked, isFalse);
+  });
+
+  test('переключение режимов требует подтверждения текущего способа', () async {
+    final auth = _FakeDeviceAuth();
+    final controller = AppLockController(
+      service: service,
+      deviceAuth: auth,
+      now: () => now,
+    );
+    await controller.initialize();
+    await controller.enablePin('1234');
+    expect(
+      await controller.enableDeviceAuth(_prompt),
+      AppLockResult.alreadyConfigured,
+    );
+    await controller.disablePin('1234');
+
+    await controller.enableDeviceAuth(_prompt);
+    expect(await controller.submitPin('1234'), AppLockResult.notConfigured);
+    expect(await controller.enablePin('5678'), AppLockResult.alreadyConfigured);
+    expect(await controller.verifyDeviceAuth(_prompt), AppLockResult.success);
+    expect(await controller.enablePin('5678'), AppLockResult.success);
+    expect(controller.isPinActive, isTrue);
+    expect(controller.settings.biometricWithPin, isFalse);
   });
 }

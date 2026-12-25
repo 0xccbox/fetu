@@ -21,6 +21,8 @@ add_executable(${BINARY_NAME} WIN32
   "power_monitor.h"
   "single_instance.cpp"
   "single_instance.h"
+  "subscription_files.cpp"
+  "subscription_files.h"
   "tray_icon.cpp"
   "tray_icon.h"
   "utils.cpp"
@@ -49,7 +51,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
-target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "shell32.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "shell32.lib" "comdlg32.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "ole32.lib" "shlwapi.lib" "uuid.lib" "version.lib" "windowscodecs.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 

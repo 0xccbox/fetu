@@ -422,6 +422,114 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockStorageError => 'Could not save the PIN. Try again.';
 
   @override
+  String get appLockEntryTitle => 'App lock';
+
+  @override
+  String get appLockEntrySubtitleOff =>
+      'Fingerprint, phone lock, or your own PIN';
+
+  @override
+  String get appLockEntrySubtitleDevice => 'Fingerprint or phone lock';
+
+  @override
+  String get appLockEntrySubtitlePin => 'Custom PIN';
+
+  @override
+  String get appLockEntrySubtitlePinAndBio => 'PIN and fingerprint';
+
+  @override
+  String get appLockModeDeviceTitle => 'Fingerprint or phone lock';
+
+  @override
+  String get appLockModeDeviceSubtitle => 'Quick unlock without a separate PIN';
+
+  @override
+  String get appLockModePinTitle => 'Custom Fetu PIN';
+
+  @override
+  String get appLockModePinSubtitle => 'A separate code just for Fetu';
+
+  @override
+  String get appLockDeviceAuthActiveTitle => 'Phone lock enabled';
+
+  @override
+  String get appLockDeviceAuthActiveBody =>
+      'Unlock using your fingerprint or phone screen lock.';
+
+  @override
+  String get appLockDeviceAuthDisable => 'Turn off lock';
+
+  @override
+  String get appLockSwitchToPin => 'Switch to custom PIN';
+
+  @override
+  String get appLockBiometricToggleTitle => 'Unlock with fingerprint';
+
+  @override
+  String get appLockBiometricToggleSubtitle =>
+      'Open Fetu quickly instead of typing the PIN';
+
+  @override
+  String get appLockBiometricPromptTitle => 'Unlock Fetu';
+
+  @override
+  String get appLockBiometricPromptSubtitle => 'Confirm to continue';
+
+  @override
+  String get appLockDevicePromptSubtitle =>
+      'Use your fingerprint or phone lock';
+
+  @override
+  String get appLockUsePinInstead => 'Use PIN';
+
+  @override
+  String get appLockUseDeviceCode => 'Phone lock';
+
+  @override
+  String get appLockBiometricButton => 'Unlock with fingerprint';
+
+  @override
+  String get appLockDeviceAuthTitle => 'Fetu is locked';
+
+  @override
+  String get appLockDeviceAuthHint =>
+      'Confirm with your fingerprint or phone lock';
+
+  @override
+  String get appLockUnlockWithDevice => 'Unlock';
+
+  @override
+  String get appLockBiometricLockout =>
+      'Too many attempts. Wait a moment or use the backup option.';
+
+  @override
+  String get appLockBiometricUnavailable =>
+      'Fingerprint is unavailable right now. Enter your PIN or check phone settings.';
+
+  @override
+  String get appLockDeviceAuthUnavailable =>
+      'Phone screen lock is turned off. Enable it in settings or remove Fetu’s lock.';
+
+  @override
+  String get appLockDeviceAuthRemove => 'Remove Fetu lock';
+
+  @override
+  String get appLockRetry => 'Try again';
+
+  @override
+  String get appLockAuthCancelled => 'Verification canceled.';
+
+  @override
+  String get appLockAuthFailed => 'Verification failed. Try again.';
+
+  @override
+  String get appLockReturnDelayTitle => 'Ask for lock after returning';
+
+  @override
+  String get appLockSheetIntroModes =>
+      'Locking only covers the Fetu screen. VPN, tile, widget, and notifications keep working.';
+
+  @override
   String get homeUseForSession => 'Add for this session';
 
   @override
@@ -3967,4 +4075,304 @@ class AppLocalizationsEn extends AppLocalizations {
   String homeTourStepCounter(int current, int total) {
     return '$current of $total';
   }
+
+  @override
+  String get actionClose => 'Close';
+
+  @override
+  String get actionDone => 'Done';
+
+  @override
+  String get subShareAction => 'Share';
+
+  @override
+  String get subShareSheetTitle => 'Share subscriptions';
+
+  @override
+  String get subShareSheetHint => 'Pick providers and choose how to send.';
+
+  @override
+  String get subShareSelectAll => 'All';
+
+  @override
+  String get subShareClearSelection => 'Clear';
+
+  @override
+  String get subSharePickAtLeastOne => 'Select at least one provider.';
+
+  @override
+  String get subShareDeviceTv => 'TV';
+
+  @override
+  String get subShareDeviceDesktop => 'Computer';
+
+  @override
+  String get subShareDeviceTablet => 'Tablet';
+
+  @override
+  String get subShareDevicePhone => 'Phone';
+
+  @override
+  String subShareConnectedTo(String device) {
+    return 'Connected: $device';
+  }
+
+  @override
+  String subShareFreeSlots(int count) {
+    return 'Free slots: $count';
+  }
+
+  @override
+  String get subShareLimitHint =>
+      'Some subscriptions won\'t fit (9-provider limit).';
+
+  @override
+  String get subShareWillUpdateBadge => 'Will update';
+
+  @override
+  String get subShareNewKeyBadge => 'Separate key';
+
+  @override
+  String get subShareSharedLinkBadge => 'Shared link';
+
+  @override
+  String subShareNearbyFound(String device) {
+    return 'Nearby: $device';
+  }
+
+  @override
+  String get subShareNearbySendAction => 'Tap to send subscriptions';
+
+  @override
+  String get subShareNearbyReceiveAction => 'Tap to receive subscriptions';
+
+  @override
+  String get subShareScanReceiverButton => 'Scan receiver QR';
+
+  @override
+  String get subShareShowQrButton => 'Show share QR';
+
+  @override
+  String get subShareNotReceiverQr =>
+      'Not a receive QR. Open \'Receive from phone\' on the other device.';
+
+  @override
+  String get subSharePullTitle => 'Share subscriptions';
+
+  @override
+  String subSharePullCount(int count) {
+    return 'Selected: $count';
+  }
+
+  @override
+  String get subSharePullHint =>
+      'Scan with another device to pull the selected subscriptions.';
+
+  @override
+  String get subShareVisibleNearby => 'Also visible nearby on home Wi-Fi';
+
+  @override
+  String get subShareWindowsFirewallHint =>
+      'If it won\'t connect, allow Fetu in Windows Firewall.';
+
+  @override
+  String get subShareSwitchToReceive => 'No camera? Show QR';
+
+  @override
+  String get subShareSwitchToScan => 'Use camera to scan';
+
+  @override
+  String get subSharePickOnSenderHint =>
+      'Select providers on the other device and tap Send.';
+
+  @override
+  String get subShareSendingTitle => 'Sending subscriptions…';
+
+  @override
+  String get subShareReceivingTitle => 'Receiving subscriptions…';
+
+  @override
+  String get subShareDoneTitle => 'Done';
+
+  @override
+  String get subShareStatusWaiting => 'Waiting';
+
+  @override
+  String get subShareStatusLoading => 'Loading…';
+
+  @override
+  String get subShareStatusAdded => 'Added';
+
+  @override
+  String get subShareStatusUpdated => 'Updated';
+
+  @override
+  String get subShareStatusLimit => 'No space';
+
+  @override
+  String get subShareStatusFailed => 'Failed';
+
+  @override
+  String get subShareSasTitle => 'Check code';
+
+  @override
+  String get subShareSasHintSender =>
+      'Confirm if the same 4 digits show on the other screen.';
+
+  @override
+  String subShareSasHintReceiver(String device) {
+    return '\"$device\" wants to connect. Verify the code.';
+  }
+
+  @override
+  String get subShareSasConfirm => 'Code matches';
+
+  @override
+  String get subShareSasApprove => 'Allow';
+
+  @override
+  String get subShareSasDeclined => 'Connection declined on the other device.';
+
+  @override
+  String get subShareDiagOffline =>
+      'No Wi-Fi or Ethernet. Join your home network.';
+
+  @override
+  String get subShareDiagCellular =>
+      'Phone is on mobile data. Turn on Wi-Fi to send.';
+
+  @override
+  String get subShareDiagIsolated =>
+      'Network blocks device-to-device traffic. Check same Wi-Fi, firewall, or send a .fetu file.';
+
+  @override
+  String get subBundleExportTitle => 'Encrypted .fetu file';
+
+  @override
+  String subBundleExportHint(int count) {
+    return 'Encrypts $count subscription(s). Share the file and code separately.';
+  }
+
+  @override
+  String get subBundleCodeLabel => 'Protection code';
+
+  @override
+  String get subBundleRegenerateCode => 'New code';
+
+  @override
+  String get subBundleCodeCopied => 'Code copied';
+
+  @override
+  String get subBundleCodeTip => 'The file cannot be opened without this code.';
+
+  @override
+  String get subBundleCodeTooShort => 'At least 8 characters.';
+
+  @override
+  String get subBundleSaveButton => 'Save as .fetu file';
+
+  @override
+  String get subBundleSaved => '.fetu file ready';
+
+  @override
+  String get subBundleCreateFailed => 'Could not create .fetu file.';
+
+  @override
+  String get subBundleUnlockTitle => 'Protected .fetu file';
+
+  @override
+  String get subBundleUnlockHint => 'Enter the protection code to unlock.';
+
+  @override
+  String get subBundleUnlockButton => 'Unlock';
+
+  @override
+  String get subBundleWrongCode => 'Wrong code or damaged file.';
+
+  @override
+  String subMultiFoundTitle(int count) {
+    return 'Found subscriptions: $count';
+  }
+
+  @override
+  String subMultiImportButton(int count) {
+    return 'Add ($count)';
+  }
+
+  @override
+  String get subErrorLimitReached =>
+      'Limit reached (9 providers). Remove one first.';
+
+  @override
+  String get subShareDiagVpn =>
+      'VPN is on and may block local Wi-Fi transfer. Pause it briefly or send a .fetu file.';
+
+  @override
+  String get subShareInterrupted =>
+      'Connection dropped. Retry or send a .fetu file.';
+
+  @override
+  String get subShareSasTimeout =>
+      'Verification timed out or connection dropped.';
+
+  @override
+  String get subShareStatusCancelled => 'Cancelled';
+
+  @override
+  String get subShareExpiredBadge => 'Expired';
+
+  @override
+  String get subShareSendToDeviceButton => 'Send';
+
+  @override
+  String get subShareRetry => 'Retry';
+
+  @override
+  String get subShareReceiveMore => 'Receive more';
+
+  @override
+  String get subShareConfirmBatchTitle => 'Add subscriptions?';
+
+  @override
+  String subShareConfirmBatchBody(String device, int count) {
+    return 'Received $count subscription(s) from \"$device\".';
+  }
+
+  @override
+  String subShareConfirmPublicHost(String address) {
+    return 'Address is outside your home network: $address. Connect anyway?';
+  }
+
+  @override
+  String get subShareLookalikeShort => 'Suspicious lookalike domain';
+
+  @override
+  String get subBundleSavedUnconfirmed =>
+      'Sent to system share. Send the code separately.';
+
+  @override
+  String subBundleCodeReminder(String code) {
+    return 'File code: $code';
+  }
+
+  @override
+  String get subBundleCustomPassHint =>
+      'Keep this code or enter your own password (8+ chars).';
+
+  @override
+  String get subBundleShowCode => 'Show code';
+
+  @override
+  String get subBundleHideCode => 'Hide code';
+
+  @override
+  String get subBundleFileTooLarge => 'File is too large (256 KB limit).';
+
+  @override
+  String subMultiImportSummary(int added, int failed) {
+    return 'Added: $added, failed: $failed';
+  }
+
+  @override
+  String get subBundleUseCustomMode => 'Custom password (case-sensitive)';
 }

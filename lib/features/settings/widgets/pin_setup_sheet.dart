@@ -1,20 +1,17 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:fetu/core/constants/app_lock_constants.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/settings/controllers/app_lock_controller.dart';
 import 'package:fetu/features/settings/models/app_lock_state.dart';
-import 'package:fetu/features/settings/widgets/dns_filter_chip.dart';
+import 'package:fetu/features/settings/widgets/app_lock_action_button.dart';
+import 'package:fetu/features/settings/widgets/app_lock_menu_content.dart';
 import 'package:fetu/features/settings/widgets/pin_pad.dart';
-import 'package:fetu/features/settings/widgets/settings_card.dart';
-import 'package:fetu/features/settings/widgets/settings_row.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Открывает шторку настройки PIN-кода.
+/// Открывает шторку настройки защиты входа (отпечаток/код телефона или PIN).
 Future<void> showPinSetupSheet(BuildContext context) => showAppSheet<void>(
       context,
       isScrollControlled: true,
@@ -25,7 +22,7 @@ enum _PinAction { set, change, disable }
 
 enum _PinStep { menu, current, newPin, confirm }
 
-/// Шторка PIN: включение, смена, выключение и задержка возврата.
+/// Шторка защиты приложения: выбор режима, настройка PIN и отпечатка.
 class PinSetupSheet extends StatefulWidget {
   /// Создаёт шторку.
   const PinSetupSheet({super.key});
@@ -44,17 +41,30 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
   bool _mismatch = false;
   AppLockResult? _error;
   Timer? _countdown;
+  AppLockController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(context.read<AppLockController>().refreshCapabilities());
+      }
+    });
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_countdown == null && context.read<AppLockController>().isBlocked) {
+    _controller = context.read<AppLockController>();
+    if (_countdown == null && _controller!.isBlocked) {
       _startCountdown();
     }
   }
 
   @override
   void dispose() {
+    _controller?.clearDeviceSwitchApproval();
     _countdown?.cancel();
     super.dispose();
   }
@@ -85,6 +95,7 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
   }
 
   void _backToMenu() {
+    context.read<AppLockController>().clearDeviceSwitchApproval();
     setState(() {
       _step = _PinStep.menu;
       _currentPin = '';
@@ -92,6 +103,96 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
       _pin = '';
       _error = null;
       _mismatch = false;
+    });
+  }
+
+  DeviceAuthPrompt _devicePrompt(AppLocalizations l10n) => DeviceAuthPrompt(
+        title: l10n.appLockBiometricPromptTitle,
+        subtitle: l10n.appLockDevicePromptSubtitle,
+        negativeButton: l10n.appLockUseDeviceCode,
+      );
+
+  Future<void> _enableDeviceAuth() async {
+    if (_busy) return;
+    final controller = context.read<AppLockController>();
+    final l10n = AppLocalizations.of(context)!;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await controller.enableDeviceAuth(_devicePrompt(l10n));
+    if (!mounted) return;
+    if (result == AppLockResult.success) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = result == AppLockResult.cancelled ? null : result;
+    });
+  }
+
+  Future<void> _disableDeviceAuth() async {
+    if (_busy) return;
+    final controller = context.read<AppLockController>();
+    final l10n = AppLocalizations.of(context)!;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await controller.disableDeviceAuth(_devicePrompt(l10n));
+    if (!mounted) return;
+    if (result == AppLockResult.success) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = result == AppLockResult.cancelled ? null : result;
+    });
+  }
+
+  Future<void> _switchToPinFromDevice() async {
+    if (_busy) return;
+    final controller = context.read<AppLockController>();
+    final l10n = AppLocalizations.of(context)!;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final check = await controller.verifyDeviceAuth(_devicePrompt(l10n));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (check == AppLockResult.success) {
+      _startAction(_PinAction.set);
+      return;
+    }
+    setState(() => _error = check == AppLockResult.cancelled ? null : check);
+  }
+
+  Future<void> _toggleBiometricWithPin(bool value) async {
+    if (_busy) return;
+    final controller = context.read<AppLockController>();
+    final l10n = AppLocalizations.of(context)!;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await controller.setBiometricWithPin(
+      value,
+      prompt: DeviceAuthPrompt(
+        title: l10n.appLockBiometricPromptTitle,
+        subtitle: l10n.appLockBiometricPromptSubtitle,
+        negativeButton: l10n.appLockCancel,
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error =
+          result == AppLockResult.success || result == AppLockResult.cancelled
+              ? null
+              : result;
     });
   }
 
@@ -195,7 +296,6 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final controller = context.watch<AppLockController>();
-    final theme = Theme.of(context);
     final palette = context.palette;
     final blocked = controller.isBlocked;
     final message = _message(l10n, controller);
@@ -204,7 +304,7 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -213,7 +313,7 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      l10n.appLockSheetTitle,
+                      l10n.appLockGroupTitle,
                       style: AppTypography.h3,
                     ),
                   ),
@@ -225,29 +325,35 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
                 ],
               ),
               if (_step == _PinStep.menu)
-                _buildMenu(context, l10n, controller)
+                AppLockMenuContent(
+                  controller: controller,
+                  busy: _busy,
+                  feedback: message,
+                  onEnableDeviceAuth: () => unawaited(_enableDeviceAuth()),
+                  onDisableDeviceAuth: () => unawaited(_disableDeviceAuth()),
+                  onSwitchToPinFromDevice: () =>
+                      unawaited(_switchToPinFromDevice()),
+                  onSetPin: () => _startAction(_PinAction.set),
+                  onChangePin: () => _startAction(_PinAction.change),
+                  onDisablePin: () => _startAction(_PinAction.disable),
+                  onToggleBiometricWithPin: (value) =>
+                      unawaited(_toggleBiometricWithPin(value)),
+                )
               else
-                _buildInput(
-                  context,
-                  l10n,
-                  controller,
-                  palette,
-                  message,
-                  blocked,
-                ),
+                _buildInput(context, l10n, palette, message, blocked),
               if (_step != _PinStep.menu) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 TextButton(
                   onPressed: _busy ? null : _backToMenu,
                   child: Text(l10n.appLockCancel),
                 ),
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
                 l10n.appLockSheetHonest,
                 textAlign: TextAlign.center,
                 style: AppTypography.caption.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: palette.textSecondary,
                 ),
               ),
             ],
@@ -257,115 +363,9 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
     );
   }
 
-  Widget _buildMenu(
-    BuildContext context,
-    AppLocalizations l10n,
-    AppLockController controller,
-  ) {
-    final settings = controller.settings;
-    final isAndroid = !kIsWeb && Platform.isAndroid;
-    final blocked = controller.isBlocked;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          l10n.appLockSheetIntro,
-          style: AppTypography.bodySmall.copyWith(
-            color: context.palette.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 14),
-        if (blocked) ...[
-          _errorText(l10n, controller),
-          const SizedBox(height: 8),
-        ],
-        if (settings.enabled) ...[
-          PrimaryButton(
-            state: ConnectionButtonState.idle,
-            label: l10n.appLockChangePin,
-            onPressed: _busy ? null : () => _startAction(_PinAction.change),
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: _busy ? null : () => _startAction(_PinAction.disable),
-            child: Text(l10n.appLockDisablePin),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            l10n.appLockReturnTitle,
-            style: AppTypography.labelMedium,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final value in AppLockReturnDelay.values)
-                DnsFilterChip(
-                  label: _returnDelayLabel(l10n, value),
-                  selected: settings.returnDelay == value,
-                  onTap: () => unawaited(controller.setReturnDelay(value)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SettingsRow(
-            leading: const SettingsIconBadge(
-              icon: Icons.lock_clock_outlined,
-            ),
-            title: l10n.appLockLockNow,
-            onTap: () {
-              Navigator.of(context).maybePop();
-              controller.lockNow();
-            },
-          ),
-        ] else
-          PrimaryButton(
-            state: ConnectionButtonState.idle,
-            label: l10n.appLockSetPin,
-            onPressed: _busy ? null : () => _startAction(_PinAction.set),
-          ),
-        if (isAndroid) ...[
-          const SizedBox(height: 8),
-          SettingsRow(
-            leading: const SettingsIconBadge(
-              icon: Icons.visibility_off_outlined,
-            ),
-            title: l10n.appLockHideRecentsTitle,
-            subtitle: l10n.appLockHideRecentsSubtitle,
-            toggled: settings.hideInRecents,
-            trailing: ExcludeFocus(
-              child: ExcludeSemantics(
-                child: AppSwitch(
-                  value: settings.hideInRecents,
-                  onChanged: (value) =>
-                      unawaited(controller.setHideInRecents(value)),
-                ),
-              ),
-            ),
-            onTap: () => unawaited(
-              controller.setHideInRecents(!settings.hideInRecents),
-            ),
-          ),
-        ],
-        if (settings.enabled) ...[
-          const SizedBox(height: 12),
-          Text(
-            l10n.appLockForgotSettingsHint,
-            style: AppTypography.caption.copyWith(
-              color: context.palette.textSecondary,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
   Widget _buildInput(
     BuildContext context,
     AppLocalizations l10n,
-    AppLockController controller,
     AppPalette palette,
     String? message,
     bool blocked,
@@ -374,7 +374,7 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
       _PinStep.current => l10n.appLockAskCurrent,
       _PinStep.newPin => l10n.appLockAskNew,
       _PinStep.confirm => l10n.appLockAskConfirm,
-      _PinStep.menu => l10n.appLockSheetTitle,
+      _PinStep.menu => l10n.appLockGroupTitle,
     };
     final buttonLabel = switch (_step) {
       _PinStep.current when _action == _PinAction.disable =>
@@ -393,15 +393,13 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
       _PinStep.confirm => canContinue ? _submitConfirm : null,
       _PinStep.menu => null,
     };
+    final errorColor = AppColors.errorFor(Theme.of(context).brightness);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: AppTypography.h4,
-        ),
+        const SizedBox(height: 6),
+        Text(title, textAlign: TextAlign.center, style: AppTypography.h4),
         if (_step == _PinStep.newPin) ...[
           const SizedBox(height: 4),
           Text(
@@ -411,15 +409,16 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
                 AppTypography.bodySmall.copyWith(color: palette.textSecondary),
           ),
         ],
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
         if (message != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: AppTypography.bodyMedium.copyWith(
-                color: Theme.of(context).colorScheme.error,
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: AppTypography.bodyMedium.copyWith(color: errorColor),
               ),
             ),
           ),
@@ -431,6 +430,7 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
             setState(() {
               _pin += digit;
               _mismatch = false;
+              _error = null;
             });
           },
           onBackspace: () {
@@ -438,30 +438,17 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
             setState(() {
               _pin = _pin.substring(0, _pin.length - 1);
               _mismatch = false;
+              _error = null;
             });
           },
         ),
-        const SizedBox(height: 8),
-        PrimaryButton(
-          state: _busy
-              ? ConnectionButtonState.loading
-              : ConnectionButtonState.idle,
+        const SizedBox(height: 16),
+        AppLockActionButton(
+          loading: _busy,
           label: buttonLabel,
           onPressed: onPressed,
         ),
       ],
-    );
-  }
-
-  Widget _errorText(AppLocalizations l10n, AppLockController controller) {
-    final seconds =
-        (controller.retryRemaining.inMilliseconds / 1000).ceil().clamp(1, 999);
-    return Text(
-      l10n.appLockBlocked(seconds),
-      textAlign: TextAlign.center,
-      style: AppTypography.bodyMedium.copyWith(
-        color: Theme.of(context).colorScheme.error,
-      ),
     );
   }
 
@@ -476,20 +463,13 @@ class _PinSetupSheetState extends State<PinSetupSheet> {
     return switch (_error) {
       AppLockResult.wrongPin => l10n.appLockWrongPin,
       AppLockResult.invalidPin => l10n.appLockInvalidPin,
+      AppLockResult.biometricLockout => l10n.appLockBiometricLockout,
+      AppLockResult.biometricUnavailable => controller.isPinActive
+          ? l10n.appLockBiometricUnavailable
+          : l10n.appLockDeviceAuthUnavailable,
       AppLockResult.storageError => l10n.appLockStorageError,
       AppLockResult.blocked => l10n.appLockWrongPin,
       _ => null,
     };
   }
-
-  String _returnDelayLabel(
-    AppLocalizations l10n,
-    AppLockReturnDelay value,
-  ) =>
-      switch (value) {
-        AppLockReturnDelay.immediate => l10n.appLockReturnImmediate,
-        AppLockReturnDelay.oneMinute => l10n.appLockReturn1m,
-        AppLockReturnDelay.fiveMinutes => l10n.appLockReturn5m,
-        AppLockReturnDelay.fifteenMinutes => l10n.appLockReturn15m,
-      };
 }

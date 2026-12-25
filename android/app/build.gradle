@@ -145,6 +145,11 @@ android {
 
     signingConfigs {
         release {
+            // Подписи v1+v2+v3: чистый Android 9 принимает v2/v3, но часть
+            // прошивок Xiaomi и файловых менеджеров на ТВ проверяет JAR-подпись v1.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
             if (releaseStoreFile != null) {
                 storeFile = releaseStoreFile
                 storePassword = releaseSigning.getProperty('storePassword')
@@ -185,6 +190,12 @@ android {
     }
 
     packaging {
+        jniLibs {
+            // Для прямых release-APK сжимаем нативные библиотеки (extractNativeLibs=true):
+            // универсальный TV-APK падает с ~204 МБ до ~78 МБ, что критично для ТВ-стиков
+            // на 8 ГБ. AAB для Google Play и debug/profile остаются без сжатия.
+            useLegacyPackaging = !buildingBundle && !buildingDebugOrProfile
+        }
         resources {
             excludes += [
                 'META-INF/LICENSE*',
@@ -246,5 +257,6 @@ kotlin {
 
 dependencies {
     implementation files(libboxFile)
+    implementation 'androidx.biometric:biometric:1.1.0'
     testImplementation 'junit:junit:4.13.2'
 }

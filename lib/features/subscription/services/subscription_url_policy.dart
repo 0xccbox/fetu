@@ -37,17 +37,23 @@ abstract final class SubscriptionUrlPolicy {
   /// Telegram-боты и сайты часто копируют ссылку вместе с пояснением,
   /// поэтому извлекаем HTTPS/fetu://import из текста, а не только целиком.
   static Future<String?> readFromClipboard() async {
+    final links = await readAllFromClipboard();
+    return links.isEmpty ? null : links.first;
+  }
+
+  /// Все уникальные ссылки подписки из буфера обмена (или пустой список).
+  static Future<List<String>> readAllFromClipboard() async {
     try {
       final data = await Clipboard.getData(Clipboard.kTextPlain);
       final text = data?.text?.trim();
-      if (text == null || text.isEmpty) return null;
+      if (text == null || text.isEmpty) return const <String>[];
       final flattened = text.replaceAll(RegExp(r'[\r\n\t]+'), ' ');
       final cleaned = VpnSubscriptionUrl.sanitizeUrl(flattened);
-      if (cleaned.isEmpty) return null;
-      return SubscriptionUrlRules.extractLink(cleaned);
+      if (cleaned.isEmpty) return const <String>[];
+      return SubscriptionUrlRules.extractAllLinks(cleaned);
     } catch (_) {
       // Буфер обмена недоступен: пользователь может ввести ссылку вручную.
-      return null;
+      return const <String>[];
     }
   }
 }

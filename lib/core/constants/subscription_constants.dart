@@ -127,8 +127,14 @@ class SubscriptionConstants {
   // ПЕРЕДАЧА ПОДПИСКИ НА ТВ ПО QR-КОДУ (локальная сеть)
   // --------------------------------------------------------------------------
 
-  /// Максимум байт одного кадра при передаче подписки на ТВ.
-  static const int tvShareMaxFrameBytes = 8192;
+  /// Максимум байт одного кадра при передаче подписки на ТВ (хватает на пакет).
+  static const int tvShareMaxFrameBytes = 32768;
+
+  /// Максимум провайдеров в одном пакете передачи (основной + дополнительные).
+  static const int tvShareMaxBatchSize = maxExtraProviders + 1;
+
+  /// Максимум IPv4-адресов в одном QR-коде передачи.
+  static const int tvShareMaxHosts = 6;
 
   /// Максимум одновременных подключений к локальному приёмнику.
   static const int tvShareMaxClients = 4;
@@ -136,9 +142,57 @@ class SubscriptionConstants {
   /// Таймаут подключения телефона к локальному приёмнику телевизора.
   static const Duration tvShareConnectTimeout = Duration(seconds: 6);
 
+  /// Быстрый таймаут параллельного подбора рабочего LAN-адреса.
+  static const Duration tvShareRaceConnectTimeout =
+      Duration(milliseconds: 2200);
+
   /// Таймаут чтения кадра приёмником телевизора.
   static const Duration tvShareReadTimeout = Duration(seconds: 6);
 
+  /// Таймаут чтения сообщения в уже открытой живой сессии.
+  static const Duration tvShareSessionIdleTimeout = Duration(minutes: 5);
+
   /// Таймаут ожидания подтверждения от телевизора.
   static const Duration tvShareAckTimeout = Duration(seconds: 4);
+
+  /// Максимум одновременных незавершённых подключений с одного локального IP.
+  static const int tvShareMaxPendingPerIp = 2;
+
+  /// Пауза для IP после серии неудачных SAS-рукопожатий (без блокировки остальных).
+  static const Duration tvShareSasCooldown = Duration(seconds: 15);
+
+  /// Таймаут ожидания подтверждения 4-значного кода при автопоиске рядом.
+  static const Duration tvShareSasTimeout = Duration(seconds: 60);
+
+  /// Максимум неудачных попыток подтверждения кода на один IP до короткой паузы.
+  static const int tvShareMaxSasAttempts = 3;
+
+  /// UDP-порт локального автопоиска устройств Fetu рядом в домашней сети.
+  static const int lanDiscoveryPort = 45454;
+
+  /// Как часто устройство сообщает о себе в локальной сети, пока окно открыто.
+  static const Duration lanDiscoveryInterval = Duration(milliseconds: 1200);
+
+  /// Через сколько секунд молчания убрать устройство из списка «Рядом».
+  static const Duration lanDiscoveryStaleAfter = Duration(seconds: 5);
+
+  /// Предел размера UDP-маяка автопоиска (защита от мусора в сети).
+  static const int lanDiscoveryMaxBeaconBytes = 512;
+
+  /// Предел размера зашифрованного файла-пакета `.fetu`.
+  static const int bundleMaxBytes = 256 * 1024;
+
+  /// Верхний предел предпросмотра файла `.fetu`, чтобы файлы 256–512 КБ
+  /// распознавались как слишком большой пакет, а не сканировались как текст.
+  static const int bundleInspectMaxBytes = 512 * 1024;
+
+  /// Число итераций PBKDF2-SHA256 для защиты файла `.fetu` от перебора.
+  /// Баланс: ~0.4–0.9 с в отдельном isolate на слабых Android TV (без зависания UI).
+  static const int bundlePbkdf2Iterations = 150000;
+
+  /// Минимальная длина кода/пароля защиты файла `.fetu`.
+  static const int bundleMinPassphraseLength = 8;
+
+  /// Длина автоматически сгенерированного кода защиты `.fetu` (60 бит энтропии).
+  static const int bundleGeneratedCodeLength = 12;
 }

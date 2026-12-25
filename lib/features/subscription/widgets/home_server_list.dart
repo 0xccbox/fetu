@@ -81,6 +81,7 @@ class HomeServerList extends StatelessWidget {
     this.showSectionDivider = false,
     this.healthReport,
     this.onCheckServers,
+    this.onShare,
     this.firstServerAnchorKey,
     this.firstProtocolAnchorKey,
   });
@@ -182,6 +183,9 @@ class HomeServerList extends StatelessWidget {
   /// Запуск проверки доступности серверов (не обновление подписки).
   final VoidCallback? onCheckServers;
 
+  /// Открывает шторку отправки/раздачи этого провайдера на другое устройство.
+  final VoidCallback? onShare;
+
   /// Якорь первой строки сервера для живой подсказки.
   final GlobalKey? firstServerAnchorKey;
 
@@ -251,6 +255,9 @@ class HomeServerList extends StatelessWidget {
                     onRefresh: onRefresh,
                     onRemove: onRemove,
                     onCheckServers: onCheckServers,
+                    onShare: subscription != null && !expired && !restoreFailed
+                        ? onShare
+                        : null,
                   ),
                 // Название провайдера всегда сверху: сообщение и ссылки
                 // относятся именно к нему, а не к предыдущей секции.

@@ -97,6 +97,67 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test('строгая проверка RFC1918, смешанный hs-список и emoji в имени', () {
+      expect(TvShareEndpoint.isPrivateIpv4('10.0.0.1'), isTrue);
+      expect(TvShareEndpoint.isPrivateIpv4('172.16.0.1'), isTrue);
+      expect(TvShareEndpoint.isPrivateIpv4('172.31.255.254'), isTrue);
+      expect(TvShareEndpoint.isPrivateIpv4('192.168.1.10'), isTrue);
+      expect(TvShareEndpoint.isPrivateIpv4('127.0.0.1'), isFalse);
+      expect(TvShareEndpoint.isPrivateIpv4('169.254.10.2'), isFalse);
+      expect(TvShareEndpoint.isPrivateIpv4('0.0.0.0'), isFalse);
+      expect(TvShareEndpoint.isPrivateIpv4('224.0.0.1'), isFalse);
+      expect(TvShareEndpoint.isPrivateIpv4('192.168.01.1'), isFalse);
+
+      final mixed = TvShareEndpoint(
+        host: '192.168.1.2',
+        hosts: const <String>['192.168.1.2', '8.8.8.8'],
+        port: 45678,
+        key: sampleKey,
+        version: 2,
+        deviceName: '${'🔐' * 20}TV',
+      );
+      expect(mixed.isPrivateNetwork, isFalse);
+      expect(mixed.nonPrivateHosts, <String>['8.8.8.8']);
+      expect(mixed.allHostsDisplay, contains('8.8.8.8'));
+      final parsed = TvShareEndpoint.tryParse(mixed.toUriString());
+      expect(parsed, isNotNull);
+      expect(parsed!.deviceName.runes.length, lessThanOrEqualTo(32));
+    });
+
+    test('отбрасывает сотовые 10.x и деприоритизирует VPN-адаптеры', () {
+      final ranked = TvShareReceiver.rankLanIpv4Candidates([
+        (interfaceName: 'rmnet_data0', address: '10.123.45.67'),
+        (interfaceName: 'fetu0', address: '10.0.0.2'),
+        (interfaceName: 'wg0', address: '10.8.0.2'),
+        (interfaceName: 'wlan0', address: '192.168.1.44'),
+        (interfaceName: 'public0', address: '203.0.113.9'),
+      ]);
+      expect(ranked, isNot(contains('10.123.45.67')));
+      expect(ranked, isNot(contains('203.0.113.9')));
+      expect(ranked.first, '192.168.1.44');
+    });
+
+    test('приёмник v2 по умолчанию отклоняет устаревший кадр v1', () async {
+      final receiver = await TvShareReceiver.start(
+        resolveIp: () async => InternetAddress.loopbackIPv4.address,
+        bindAddress: InternetAddress.loopbackIPv4,
+      );
+      addTearDown(receiver.close);
+      await expectLater(
+        TvShareSender.sendUrl(
+          endpoint: receiver.endpoint,
+          subscriptionUrl: 'https://subscriptions.example/sub/v1-blocked',
+        ),
+        throwsA(
+          isA<TvShareException>().having(
+            (e) => e.kind,
+            'kind',
+            TvShareErrorKind.rejected,
+          ),
+        ),
+      );
+    });
   });
 
   group('TvShareTransport', () {
@@ -106,6 +167,7 @@ void main() {
       final receiver = await TvShareReceiver.start(
         resolveIp: () async => InternetAddress.loopbackIPv4.address,
         bindAddress: InternetAddress.loopbackIPv4,
+        allowLegacyV1: true,
       );
       addTearDown(receiver.close);
 
@@ -138,6 +200,7 @@ void main() {
         () async {
       final receiver = await TvShareReceiver.start(
         resolveIp: () async => InternetAddress.loopbackIPv4.address,
+        allowLegacyV1: true,
       );
       addTearDown(receiver.close);
       for (final method in ['GET', 'POST']) {
@@ -172,6 +235,7 @@ void main() {
         receiver = await TvShareReceiver.start(
           resolveIp: () async => InternetAddress.loopbackIPv4.address,
           bindAddress: InternetAddress.loopbackIPv4,
+          allowLegacyV1: true,
         );
       });
       addTearDown(receiver.close);

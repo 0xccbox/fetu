@@ -6,6 +6,9 @@ abstract final class AppLockConstants {
   /// Минимальная длина PIN.
   static const int minPinLength = 4;
 
+  /// Канал системной проверки биометрии и блокировки устройства.
+  static const String biometricChannelName = 'com.fetu.app/biometric';
+
   /// Максимальная длина PIN.
   static const int maxPinLength = 8;
 

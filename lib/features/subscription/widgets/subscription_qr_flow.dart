@@ -5,11 +5,14 @@ import 'package:fetu/design_system/components/app_notice.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/share_models.dart';
 import '../services/subscription_import_link.dart';
 import '../services/subscription_url_policy.dart';
 import '../services/tv_share_protocol.dart';
 import '../services/vpn_subscription_url.dart';
 import 'qr_scanner_screen.dart';
+import 'share_pull_receive_dialog.dart';
+import 'subscription_import_dialog.dart';
 import 'tv_qr_receive_dialog.dart';
 import 'tv_send_subscription_sheet.dart';
 
@@ -42,20 +45,21 @@ final class SubscriptionQrCancelled extends SubscriptionQrOutcome {
   final String? error;
 }
 
-/// Определяет, показывать ли режим приёмника ТВ вместо сканера камеры.
+/// Определяет, показывать ли режим приёмника по умолчанию вместо сканера камеры.
 Future<bool> shouldUseTvShareReceiver({
   Future<bool> Function()? tvDetector,
 }) async {
   if (tvDetector != null) return tvDetector();
   final capabilities = PlatformCapabilities.current();
   if (capabilities.isWeb) return false;
+  var isTv = false;
   if (capabilities.isAndroid && sl.isRegistered<AndroidShellChannel>()) {
-    if (await sl<AndroidShellChannel>().isTelevision()) return true;
+    isTv = await sl<AndroidShellChannel>().isTelevision();
   }
-  // На десктопах без мобильного сканера камеры показываем приём по QR.
-  return !(capabilities.isAndroid ||
-      capabilities.isIOS ||
-      capabilities.isMacOS);
+  return DeviceRoleInfo.defaultsToReceiver(
+    capabilities: capabilities,
+    isTelevision: isTv,
+  );
 }
 
 /// Ссылка подписки из содержимого QR-кода: прямая HTTPS-ссылка или
@@ -86,6 +90,16 @@ Future<SubscriptionQrOutcome> runSubscriptionQrAction(
 
   final tvEndpoint = TvShareEndpoint.tryParse(raw);
   if (tvEndpoint != null) {
+    if (tvEndpoint.mode == ShareQrMode.pull) {
+      final received = await showSharePullReceiveDialog(
+        context,
+        endpoint: tvEndpoint,
+      );
+      if (!context.mounted) return const SubscriptionQrCancelled();
+      return received
+          ? const SubscriptionQrSentToTv()
+          : const SubscriptionQrCancelled();
+    }
     final sent = await showTvSendSubscriptionSheet(
       context,
       endpoint: tvEndpoint,
@@ -100,6 +114,17 @@ Future<SubscriptionQrOutcome> runSubscriptionQrAction(
       return const SubscriptionQrSentToTv();
     }
     return const SubscriptionQrCancelled();
+  }
+
+  final importUrl = SubscriptionImportLink.tryParse(raw);
+  if (importUrl != null) {
+    final confirmed = await showSubscriptionImportDialog(
+      context,
+      url: importUrl,
+    );
+    return confirmed
+        ? SubscriptionQrUrl(importUrl)
+        : const SubscriptionQrCancelled();
   }
 
   final clean = resolveScannedSubscriptionUrl(raw);

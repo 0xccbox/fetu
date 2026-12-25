@@ -129,6 +129,39 @@
   "appLockForgotCancel": "بازنشانی نکن",
   "appLockResetFailed": "بازنشانی نشد. دوباره تلاش کنید.",
   "appLockStorageError": "پین ذخیره نشد. دوباره تلاش کنید.",
+  "appLockEntryTitle": "قفل ورود",
+  "appLockEntrySubtitleOff": "اثر انگشت، قفل گوشی یا پین اختصاصی",
+  "appLockEntrySubtitleDevice": "اثر انگشت یا قفل گوشی",
+  "appLockEntrySubtitlePin": "پین اختصاصی",
+  "appLockEntrySubtitlePinAndBio": "پین و اثر انگشت",
+  "appLockModeDeviceTitle": "اثر انگشت یا قفل گوشی",
+  "appLockModeDeviceSubtitle": "ورود سریع بدون نیاز به پین جداگانه",
+  "appLockModePinTitle": "پین اختصاصی Fetu",
+  "appLockModePinSubtitle": "کد جداگانه فقط برای Fetu",
+  "appLockDeviceAuthActiveTitle": "قفل گوشی فعال است",
+  "appLockDeviceAuthActiveBody": "ورود با اثر انگشت یا قفل صفحه گوشی باز می‌شود.",
+  "appLockDeviceAuthDisable": "خاموش کردن قفل",
+  "appLockSwitchToPin": "تغییر به پین اختصاصی",
+  "appLockBiometricToggleTitle": "ورود با اثر انگشت",
+  "appLockBiometricToggleSubtitle": "باز کردن سریع Fetu به‌جای وارد کردن پین",
+  "appLockBiometricPromptTitle": "باز کردن Fetu",
+  "appLockBiometricPromptSubtitle": "برای ادامه تأیید کنید",
+  "appLockDevicePromptSubtitle": "از اثر انگشت یا قفل گوشی استفاده کنید",
+  "appLockUsePinInstead": "وارد کردن پین",
+  "appLockUseDeviceCode": "قفل گوشی",
+  "appLockBiometricButton": "ورود با اثر انگشت",
+  "appLockDeviceAuthTitle": "Fetu قفل است",
+  "appLockDeviceAuthHint": "با اثر انگشت یا قفل گوشی تأیید کنید",
+  "appLockUnlockWithDevice": "باز کردن",
+  "appLockBiometricLockout": "تلاش‌های زیادی انجام شد. کمی صبر کنید یا از روش جایگزین استفاده کنید.",
+  "appLockBiometricUnavailable": "اثر انگشت اکنون در دسترس نیست. پین را وارد کنید یا تنظیمات گوشی را بررسی کنید.",
+  "appLockDeviceAuthUnavailable": "قفل صفحه گوشی خاموش است. آن را در تنظیمات فعال کنید یا قفل Fetu را بردارید.",
+  "appLockDeviceAuthRemove": "حذف قفل Fetu",
+  "appLockRetry": "تلاش دوباره",
+  "appLockAuthCancelled": "تأیید لغو شد.",
+  "appLockAuthFailed": "تأیید انجام نشد. دوباره تلاش کنید.",
+  "appLockReturnDelayTitle": "درخواست قفل پس از بازگشت",
+  "appLockSheetIntroModes": "قفل فقط صفحه Fetu را می‌پوشاند. VPN، کاشی، ویجت و اعلان‌ها همچنان کار می‌کنند.",
   "homeUseForSession": "افزودن برای این نشست",
   "subProtectedResetAction": "بازنشانی فضای ذخیره‌سازی امن",
   "subProtectedResetTitle": "فضای ذخیره‌سازی امن بازنشانی شود؟",
@@ -515,22 +548,79 @@
   "providersRefreshEmpty": "چیزی برای به‌روزرسانی نیست",
   "providersRefreshEmptyHint": "برای این اشتراک‌ها لینک به‌روزرسانی وجود ندارد.",
   "providersRefreshWithHealth": "به‌روز شد · {reachable} از {total}",
-  "@providersRefreshWithHealth": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" } } },
+  "@providersRefreshWithHealth": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthCheckAction": "بررسی سرورها",
   "serverHealthCheckingShort": "در حال بررسی سرورها…",
   "serverHealthCheckingCount": "در حال بررسی: {count}",
-  "@serverHealthCheckingCount": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthCheckingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthChecking": "در حال بررسی سرورها… {done} از {total}",
-  "@serverHealthChecking": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@serverHealthChecking": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthReachable": "پاسخ می‌دهند: {count}",
-  "@serverHealthReachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthReachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnreachable": "پاسخ نمی‌دهند: {count}",
-  "@serverHealthUnreachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnreachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnsupported": "بررسی‌نشده: {count}",
-  "@serverHealthUnsupported": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnsupported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthNoticeTitle": "بررسی سرورها",
   "serverHealthNoticeSummary": "پاسخ می‌دهند: {reachable} از {total}. پاسخ نمی‌دهند: {unreachable}. بررسی‌نشده: {unsupported}.",
-  "@serverHealthNoticeSummary": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" }, "unreachable": { "type": "int" }, "unsupported": { "type": "int" } } },
+  "@serverHealthNoticeSummary": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "unreachable": {
+        "type": "int"
+      },
+      "unsupported": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthLegendHint": "نقطهٔ سبز یعنی سرور پاسخ می‌دهد؛ نقطهٔ قرمز یعنی پاسخ نمی‌دهد.",
   "serverHealthNodeReachable": "سرور پاسخ می‌دهد",
   "serverHealthNodeUnreachable": "سرور پاسخ نمی‌دهد",
@@ -1159,5 +1249,92 @@
   "homeTourStepRefreshDesktop": "کلید F5 (یا Ctrl+R) را بزنید تا فهرست تازه شود و فوراً بررسی کنیم کدام سرورها در دسترس‌اند.",
   "homeTourNext": "بعدی",
   "homeTourDone": "متوجه شدم",
-  "homeTourStepCounter": "{current} از {total}"
+  "homeTourStepCounter": "{current} از {total}",
+  "actionClose": "بستن",
+  "actionDone": "انجام شد",
+  "subShareAction": "اشتراک‌گذاری",
+  "subShareSheetTitle": "اشتراک‌گذاری اشتراک‌ها",
+  "subShareSheetHint": "سرویس‌ها را انتخاب کنید و روش ارسال را برگزینید.",
+  "subShareSelectAll": "همه",
+  "subShareClearSelection": "پاک کردن",
+  "subSharePickAtLeastOne": "حداقل یک سرویس را انتخاب کنید.",
+  "subShareDeviceTv": "تلویزیون",
+  "subShareDeviceDesktop": "رایانه",
+  "subShareDeviceTablet": "تبلت",
+  "subShareDevicePhone": "گوشی",
+  "subShareConnectedTo": "متصل: {device}",
+  "subShareFreeSlots": "جای خالی: {count}",
+  "subShareLimitHint": "برخی اشتراک‌ها جا نمی‌شوند (سقف ۹ سرویس).",
+  "subShareWillUpdateBadge": "به‌روزرسانی می‌شود",
+  "subShareNewKeyBadge": "کلید جداگانه",
+  "subShareSharedLinkBadge": "لینک مشترک",
+  "subShareNearbyFound": "نزدیک: {device}",
+  "subShareNearbySendAction": "برای ارسال اشتراک‌ها ضربه بزنید",
+  "subShareNearbyReceiveAction": "برای دریافت اشتراک‌ها ضربه بزنید",
+  "subShareScanReceiverButton": "اسکن QR گیرنده",
+  "subShareShowQrButton": "نمایش QR اشتراک‌گذاری",
+  "subShareNotReceiverQr": "این کد QR دریافت نیست. روی دستگاه دیگر «دریافت از گوشی» را باز کنید.",
+  "subSharePullTitle": "اشتراک‌گذاری اشتراک‌ها",
+  "subSharePullCount": "انتخاب‌شده: {count}",
+  "subSharePullHint": "برای دریافت اشتراک‌های انتخاب‌شده با دستگاه دیگر اسکن کنید.",
+  "subShareVisibleNearby": "در شبکه Wi-Fi خانه نیز قابل مشاهده است",
+  "subShareWindowsFirewallHint": "اگر متصل نشد، به Fetu در فایروال ویندوز اجازه دهید.",
+  "subShareSwitchToReceive": "دوربین ندارید؟ نمایش QR",
+  "subShareSwitchToScan": "اسکن با دوربین",
+  "subSharePickOnSenderHint": "سرویس‌ها را روی دستگاه دیگر انتخاب و ارسال کنید.",
+  "subShareSendingTitle": "در حال ارسال اشتراک‌ها…",
+  "subShareReceivingTitle": "در حال دریافت اشتراک‌ها…",
+  "subShareDoneTitle": "انجام شد",
+  "subShareStatusWaiting": "در انتظار",
+  "subShareStatusLoading": "در حال بارگذاری…",
+  "subShareStatusAdded": "اضافه شد",
+  "subShareStatusUpdated": "به‌روز شد",
+  "subShareStatusLimit": "جا نیست",
+  "subShareStatusFailed": "خطا",
+  "subShareSasTitle": "تأیید کد",
+  "subShareSasHintSender": "اگر همان ۴ رقم روی صفحه دیگر است، تأیید کنید.",
+  "subShareSasHintReceiver": "«{device}» می‌خواهد متصل شود. کد را بررسی کنید.",
+  "subShareSasConfirm": "کد یکسان است",
+  "subShareSasApprove": "اجازه دادن",
+  "subShareSasDeclined": "اتصال در دستگاه دیگر رد شد.",
+  "subShareDiagOffline": "اتصال Wi-Fi یا کابل برقرار نیست. به شبکه خانگی متصل شوید.",
+  "subShareDiagCellular": "گوشی روی اینترنت همراه است. برای ارسال، Wi-Fi را روشن کنید.",
+  "subShareDiagIsolated": "شبکه ارتباط بین دستگاه‌ها را می‌بندد. یکسان بودن Wi-Fi و فایروال را بررسی کنید یا فایل .fetu بفرستید.",
+  "subBundleExportTitle": "فایل رمزگذاری‌شده .fetu",
+  "subBundleExportHint": "{count} اشتراک رمزگذاری می‌شود. فایل و کد را جدا بفرستید.",
+  "subBundleCodeLabel": "کد محافظت",
+  "subBundleRegenerateCode": "کد جدید",
+  "subBundleCodeCopied": "کد کپی شد",
+  "subBundleCodeTip": "بدون این کد فایل باز نمی‌شود.",
+  "subBundleCodeTooShort": "حداقل ۸ نویسه.",
+  "subBundleSaveButton": "ذخیره به‌صورت فایل .fetu",
+  "subBundleSaved": "فایل .fetu آماده است",
+  "subBundleCreateFailed": "ایجاد فایل .fetu ناموفق بود.",
+  "subBundleUnlockTitle": "فایل محافظت‌شده .fetu",
+  "subBundleUnlockHint": "برای باز کردن اشتراک‌ها کد محافظت را وارد کنید.",
+  "subBundleUnlockButton": "باز کردن",
+  "subBundleWrongCode": "کد نادرست یا فایل خراب است.",
+  "subMultiFoundTitle": "اشتراک یافت‌شده: {count}",
+  "subMultiImportButton": "افزودن ({count})",
+  "subErrorLimitReached": "سقف پر شده است (9 ارائه‌دهنده). یکی را حذف کنید.",
+  "subShareDiagVpn": "VPN روشن است و ممکن است انتقال Wi-Fi محلی را مسدود کند. آن را موقتاً خاموش کنید یا فایل .fetu بفرستید.",
+  "subShareInterrupted": "اتصال قطع شد. دوباره تلاش کنید یا فایل .fetu بفرستید.",
+  "subShareSasTimeout": "زمان تأیید تمام شد یا اتصال قطع شد.",
+  "subShareStatusCancelled": "لغو شد",
+  "subShareExpiredBadge": "منقضی",
+  "subShareSendToDeviceButton": "ارسال",
+  "subShareRetry": "تلاش مجدد",
+  "subShareReceiveMore": "دریافت بیشتر",
+  "subShareConfirmBatchTitle": "افزودن اشتراک‌ها؟",
+  "subShareConfirmBatchBody": "{count} اشتراک از «{device}» دریافت شد.",
+  "subShareConfirmPublicHost": "نشانی خارج از شبکه خانگی است: {address}. ادامه می‌دهید؟",
+  "subShareLookalikeShort": "دامنه مشابه مشکوک",
+  "subBundleSavedUnconfirmed": "به اشتراک‌گذاری فرستاده شد. کد را جدا بفرستید.",
+  "subBundleCodeReminder": "کد فایل: {code}",
+  "subBundleCustomPassHint": "همین کد را نگه دارید یا گذرواژه خودتان را وارد کنید (8+ کاراکتر).",
+  "subBundleShowCode": "نمایش کد",
+  "subBundleHideCode": "پنهان کردن کد",
+  "subBundleFileTooLarge": "فایل بیش از حد بزرگ است (حداکثر 256 کیلوبایت).",
+  "subMultiImportSummary": "افزوده‌شده: {added}، خطا: {failed}",
+  "subBundleUseCustomMode": "گذرواژه دلخواه (حساس به حروف)"
 }

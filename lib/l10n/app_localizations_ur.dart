@@ -422,6 +422,110 @@ class AppLocalizationsUr extends AppLocalizations {
   String get appLockStorageError => 'PIN محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔';
 
   @override
+  String get appLockEntryTitle => 'ایپ لاک';
+
+  @override
+  String get appLockEntrySubtitleOff => 'فنگر پرنٹ، فون لاک یا ذاتی PIN';
+
+  @override
+  String get appLockEntrySubtitleDevice => 'فنگر پرنٹ یا فون لاک';
+
+  @override
+  String get appLockEntrySubtitlePin => 'ذاتی PIN';
+
+  @override
+  String get appLockEntrySubtitlePinAndBio => 'PIN اور فنگر پرنٹ';
+
+  @override
+  String get appLockModeDeviceTitle => 'فنگر پرنٹ یا فون لاک';
+
+  @override
+  String get appLockModeDeviceSubtitle => 'الگ PIN کے بغیر تیز لاگ اِن';
+
+  @override
+  String get appLockModePinTitle => 'Fetu کا اپنا PIN';
+
+  @override
+  String get appLockModePinSubtitle => 'صرف Fetu کے لیے الگ کوڈ';
+
+  @override
+  String get appLockDeviceAuthActiveTitle => 'فون لاک فعال ہے';
+
+  @override
+  String get appLockDeviceAuthActiveBody =>
+      'ایپ فنگر پرنٹ یا فون اسکرین لاک سے کھلتی ہے۔';
+
+  @override
+  String get appLockDeviceAuthDisable => 'لاک بند کریں';
+
+  @override
+  String get appLockSwitchToPin => 'اپنے PIN پر جائیں';
+
+  @override
+  String get appLockBiometricToggleTitle => 'فنگر پرنٹ سے کھولیں';
+
+  @override
+  String get appLockBiometricToggleSubtitle => 'PIN لکھے بغیر Fetu جلدی کھولیں';
+
+  @override
+  String get appLockBiometricPromptTitle => 'Fetu کھولیں';
+
+  @override
+  String get appLockBiometricPromptSubtitle => 'جاری رکھنے کے لیے تصدیق کریں';
+
+  @override
+  String get appLockDevicePromptSubtitle => 'فنگر پرنٹ یا فون لاک استعمال کریں';
+
+  @override
+  String get appLockUsePinInstead => 'PIN درج کریں';
+
+  @override
+  String get appLockUseDeviceCode => 'فون لاک';
+
+  @override
+  String get appLockBiometricButton => 'فنگر پرنٹ سے کھولیں';
+
+  @override
+  String get appLockDeviceAuthTitle => 'Fetu مقفل ہے';
+
+  @override
+  String get appLockDeviceAuthHint => 'فنگر پرنٹ یا فون لاک سے تصدیق کریں';
+
+  @override
+  String get appLockUnlockWithDevice => 'کھولیں';
+
+  @override
+  String get appLockBiometricLockout =>
+      'بہت زیادہ کوششیں ہو گئیں۔ کچھ دیر انتظار کریں یا متبادل طریقہ استعمال کریں۔';
+
+  @override
+  String get appLockBiometricUnavailable =>
+      'فنگر پرنٹ اس وقت دستیاب نہیں۔ PIN درج کریں یا فون کی ترتیبات چیک کریں۔';
+
+  @override
+  String get appLockDeviceAuthUnavailable =>
+      'فون کا اسکرین لاک بند ہے۔ اسے ترتیبات میں فعال کریں یا Fetu لاک ہٹا دیں۔';
+
+  @override
+  String get appLockDeviceAuthRemove => 'Fetu لاک ہٹا دیں';
+
+  @override
+  String get appLockRetry => 'دوبارہ کوشش کریں';
+
+  @override
+  String get appLockAuthCancelled => 'تصدیق منسوخ ہو گئی۔';
+
+  @override
+  String get appLockAuthFailed => 'تصدیق نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get appLockReturnDelayTitle => 'واپسی پر لاک پوچھیں';
+
+  @override
+  String get appLockSheetIntroModes =>
+      'لاک صرف Fetu کی اسکرین کو ڈھانپتا ہے۔ VPN، ٹائل، وجیٹ اور اطلاعات کام کرتے رہتے ہیں۔';
+
+  @override
   String get homeUseForSession => 'اس سیشن کے لیے شامل کریں';
 
   @override
@@ -3974,4 +4078,306 @@ class AppLocalizationsUr extends AppLocalizations {
   String homeTourStepCounter(int current, int total) {
     return '$total میں سے $current';
   }
+
+  @override
+  String get actionClose => 'بند کریں';
+
+  @override
+  String get actionDone => 'مکمل';
+
+  @override
+  String get subShareAction => 'شیئر کریں';
+
+  @override
+  String get subShareSheetTitle => 'سبسکرپشنز شیئر کریں';
+
+  @override
+  String get subShareSheetHint =>
+      'فراہم کنندگان چنیں اور بھیجنے کا طریقہ منتخب کریں۔';
+
+  @override
+  String get subShareSelectAll => 'سب';
+
+  @override
+  String get subShareClearSelection => 'صاف کریں';
+
+  @override
+  String get subSharePickAtLeastOne => 'کم از کم ایک فراہم کنندہ منتخب کریں۔';
+
+  @override
+  String get subShareDeviceTv => 'ٹی وی';
+
+  @override
+  String get subShareDeviceDesktop => 'کمپیوٹر';
+
+  @override
+  String get subShareDeviceTablet => 'ٹیبلٹ';
+
+  @override
+  String get subShareDevicePhone => 'فون';
+
+  @override
+  String subShareConnectedTo(String device) {
+    return 'منسلک: $device';
+  }
+
+  @override
+  String subShareFreeSlots(int count) {
+    return 'خالی جگہیں: $count';
+  }
+
+  @override
+  String get subShareLimitHint =>
+      'کچھ سبسکرپشنز نہیں آئیں گی (حد 9 فراہم کنندگان)۔';
+
+  @override
+  String get subShareWillUpdateBadge => 'اپ ڈیٹ ہوگا';
+
+  @override
+  String get subShareNewKeyBadge => 'الگ کلید';
+
+  @override
+  String get subShareSharedLinkBadge => 'مشترکہ لنک';
+
+  @override
+  String subShareNearbyFound(String device) {
+    return 'قریب: $device';
+  }
+
+  @override
+  String get subShareNearbySendAction => 'سبسکرپشنز بھیجنے کے لیے ٹیپ کریں';
+
+  @override
+  String get subShareNearbyReceiveAction =>
+      'سبسکرپشنز حاصل کرنے کے لیے ٹیپ کریں';
+
+  @override
+  String get subShareScanReceiverButton => 'وصول کنندہ QR اسکین کریں';
+
+  @override
+  String get subShareShowQrButton => 'شیئر QR دکھائیں';
+
+  @override
+  String get subShareNotReceiverQr =>
+      'یہ وصول کرنے والا QR نہیں ہے۔ دوسرے آلے پر «فون سے وصول کریں» کھولیں۔';
+
+  @override
+  String get subSharePullTitle => 'سبسکرپشنز شیئر کریں';
+
+  @override
+  String subSharePullCount(int count) {
+    return 'منتخب: $count';
+  }
+
+  @override
+  String get subSharePullHint =>
+      'منتخب سبسکرپشنز لینے کے لیے دوسرے آلے سے اسکین کریں۔';
+
+  @override
+  String get subShareVisibleNearby => 'گھریلو Wi-Fi پر قریب بھی نظر آ رہا ہے';
+
+  @override
+  String get subShareWindowsFirewallHint =>
+      'اگر کنکٹ نہ ہو تو Windows فائر وال میں Fetu کو اجازت دیں۔';
+
+  @override
+  String get subShareSwitchToReceive => 'کیمرہ نہیں؟ QR دکھائیں';
+
+  @override
+  String get subShareSwitchToScan => 'کیمرے سے اسکین کریں';
+
+  @override
+  String get subSharePickOnSenderHint =>
+      'دوسرے آلے پر فراہم کنندگان چن کر بھیجیں۔';
+
+  @override
+  String get subShareSendingTitle => 'سبسکرپشنز بھیجی جا رہی ہیں…';
+
+  @override
+  String get subShareReceivingTitle => 'سبسکرپشنز موصول ہو رہی ہیں…';
+
+  @override
+  String get subShareDoneTitle => 'مکمل';
+
+  @override
+  String get subShareStatusWaiting => 'انتظار';
+
+  @override
+  String get subShareStatusLoading => 'لوڈ ہو رہا ہے…';
+
+  @override
+  String get subShareStatusAdded => 'شامل ہوگیا';
+
+  @override
+  String get subShareStatusUpdated => 'اپ ڈیٹ ہوگیا';
+
+  @override
+  String get subShareStatusLimit => 'جگہ نہیں';
+
+  @override
+  String get subShareStatusFailed => 'ناکام';
+
+  @override
+  String get subShareSasTitle => 'کوڈ کی تصدیق کریں';
+
+  @override
+  String get subShareSasHintSender =>
+      'اگر دوسرے اسکرین پر یہی 4 ہندسے ہیں تو تصدیق کریں۔';
+
+  @override
+  String subShareSasHintReceiver(String device) {
+    return '«$device» منسلک ہونا چاہتا ہے۔ کوڈ ملائیں۔';
+  }
+
+  @override
+  String get subShareSasConfirm => 'کوڈ درست ہے';
+
+  @override
+  String get subShareSasApprove => 'اجازت دیں';
+
+  @override
+  String get subShareSasDeclined => 'دوسرے آلے پر کنکشن مسترد ہوگیا۔';
+
+  @override
+  String get subShareDiagOffline =>
+      'Wi-Fi یا ایتھرنیٹ نہیں ہے۔ گھریلو نیٹ ورک سے جڑیں۔';
+
+  @override
+  String get subShareDiagCellular =>
+      'فون موبائل ڈیٹا پر ہے۔ بھیجنے کے لیے Wi-Fi آن کریں۔';
+
+  @override
+  String get subShareDiagIsolated =>
+      'نیٹ ورک آلات کے درمیان رابطہ روک رہا ہے۔ ایک ہی Wi-Fi، فائر وال چیک کریں یا .fetu فائل بھیجیں۔';
+
+  @override
+  String get subBundleExportTitle => 'خفیہ .fetu فائل';
+
+  @override
+  String subBundleExportHint(int count) {
+    return '$count سبسکرپشن خفیہ ہوگی۔ فائل اور کوڈ الگ بھیجیں۔';
+  }
+
+  @override
+  String get subBundleCodeLabel => 'تحفظ کا کوڈ';
+
+  @override
+  String get subBundleRegenerateCode => 'نیا کوڈ';
+
+  @override
+  String get subBundleCodeCopied => 'کوڈ کاپی ہوگیا';
+
+  @override
+  String get subBundleCodeTip => 'اس کوڈ کے بغیر فائل نہیں کھل سکتی۔';
+
+  @override
+  String get subBundleCodeTooShort => 'کم از کم 8 حروف۔';
+
+  @override
+  String get subBundleSaveButton => '.fetu فائل کے طور پر محفوظ کریں';
+
+  @override
+  String get subBundleSaved => '.fetu فائل تیار ہے';
+
+  @override
+  String get subBundleCreateFailed => '.fetu فائل نہیں بن سکی۔';
+
+  @override
+  String get subBundleUnlockTitle => 'محفوظ .fetu فائل';
+
+  @override
+  String get subBundleUnlockHint => 'کھولنے کے لیے تحفظ کا کوڈ درج کریں۔';
+
+  @override
+  String get subBundleUnlockButton => 'کھولیں';
+
+  @override
+  String get subBundleWrongCode => 'غلط کوڈ یا خراب فائل۔';
+
+  @override
+  String subMultiFoundTitle(int count) {
+    return 'ملی ہوئی سبسکرپشنز: $count';
+  }
+
+  @override
+  String subMultiImportButton(int count) {
+    return 'شامل کریں ($count)';
+  }
+
+  @override
+  String get subErrorLimitReached =>
+      'حد پوری ہوگئی (9 فراہم کنندگان)۔ پہلے ایک ہٹائیں۔';
+
+  @override
+  String get subShareDiagVpn =>
+      'VPN آن ہے اور مقامی Wi-Fi منتقلی روک سکتا ہے۔ عارضی طور پر بند کریں یا .fetu فائل بھیجیں۔';
+
+  @override
+  String get subShareInterrupted =>
+      'رابطہ منقطع ہوگیا۔ دوبارہ کوشش کریں یا .fetu فائل بھیجیں۔';
+
+  @override
+  String get subShareSasTimeout =>
+      'تصدیق کا وقت ختم ہوگیا یا رابطہ منقطع ہوگیا۔';
+
+  @override
+  String get subShareStatusCancelled => 'منسوخ';
+
+  @override
+  String get subShareExpiredBadge => 'ختم شدہ';
+
+  @override
+  String get subShareSendToDeviceButton => 'بھیجیں';
+
+  @override
+  String get subShareRetry => 'دوبارہ کوشش کریں';
+
+  @override
+  String get subShareReceiveMore => 'مزید وصول کریں';
+
+  @override
+  String get subShareConfirmBatchTitle => 'سبسکرپشنز شامل کریں؟';
+
+  @override
+  String subShareConfirmBatchBody(String device, int count) {
+    return '\"$device\" سے $count سبسکرپشنز موصول ہوئیں۔';
+  }
+
+  @override
+  String subShareConfirmPublicHost(String address) {
+    return 'پتہ آپ کے گھریلو نیٹ ورک سے باہر ہے: $address۔ پھر بھی جڑیں؟';
+  }
+
+  @override
+  String get subShareLookalikeShort => 'مشکوک مماثل ڈومین';
+
+  @override
+  String get subBundleSavedUnconfirmed =>
+      'سسٹم شیئر میں بھیج دیا گیا۔ کوڈ الگ بھیجیں۔';
+
+  @override
+  String subBundleCodeReminder(String code) {
+    return 'فائل کوڈ: $code';
+  }
+
+  @override
+  String get subBundleCustomPassHint =>
+      'یہی کوڈ رکھیں یا اپنا پاس ورڈ لکھیں (8+ حروف)۔';
+
+  @override
+  String get subBundleShowCode => 'کوڈ دکھائیں';
+
+  @override
+  String get subBundleHideCode => 'کوڈ چھپائیں';
+
+  @override
+  String get subBundleFileTooLarge => 'فائل بہت بڑی ہے (256 KB کی حد)۔';
+
+  @override
+  String subMultiImportSummary(int added, int failed) {
+    return 'شامل: $added، ناکام: $failed';
+  }
+
+  @override
+  String get subBundleUseCustomMode => 'حسب ضرورت پاس ورڈ (حروف کے فرق سمیت)';
 }

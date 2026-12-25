@@ -53,4 +53,40 @@ void main() {
       expect(SubscriptionUrlRules.extractLink(''), isNull);
     });
   });
+
+  group('SubscriptionUrlRules.extractAllLinks', () {
+    test('вытаскивает несколько уникальных HTTPS из сообщения бота', () {
+      const text = 'Привет! 👋\n'
+          'Основная: https://one.example/sub/a,\n'
+          'Дубль: https://one.example/sub/a.\n'
+          'Вторая: `https://two.example/sub/b`\n'
+          'Небезопасная: http://bad.example/sub\n'
+          'Третья: https://three.example/sub/c!';
+      expect(
+        SubscriptionUrlRules.extractAllLinks(text),
+        <String>[
+          'https://one.example/sub/a',
+          'https://two.example/sub/b',
+          'https://three.example/sub/c',
+        ],
+      );
+    });
+
+    test('fetu://import отсеивает соседние ссылки на сайт и документацию', () {
+      const text = 'Инструкция: https://docs.example/help\n'
+          'Подписка: fetu://import?url=https%3A%2F%2Fsame.example%2Ftok\n'
+          'https://same.example/tok';
+      expect(
+        SubscriptionUrlRules.extractAllLinks(text),
+        <String>['https://same.example/tok'],
+      );
+    });
+
+    test('displayHost возвращает домен без пути и секрета', () {
+      expect(
+        SubscriptionUrlRules.displayHost('https://vpn.example.com/sub/secret'),
+        'vpn.example.com',
+      );
+    });
+  });
 }

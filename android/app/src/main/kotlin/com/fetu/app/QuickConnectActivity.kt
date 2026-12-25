@@ -1,7 +1,7 @@
 package com.fetu.app
 
+import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
 import io.flutter.embedding.android.RenderMode
-import io.flutter.embedding.android.TransparencyMode
 
 /**
  * Невидимый Flutter-хост для быстрых действий (виджет, плитка, ярлыки).
@@ -14,8 +14,9 @@ class QuickConnectActivity : MainActivity() {
 
     override val silentQuickHost: Boolean get() = true
 
+    /** Прозрачный режим на `FlutterFragmentActivity` автоматически включает `TextureView`. */
+    override fun getBackgroundMode(): BackgroundMode = BackgroundMode.transparent
+
     /** TextureView, чтобы `window.alpha = 0` скрывал и Flutter-поверхность. */
     override fun getRenderMode(): RenderMode = RenderMode.texture
-
-    override fun getTransparencyMode(): TransparencyMode = TransparencyMode.transparent
 }

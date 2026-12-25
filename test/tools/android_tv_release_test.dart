@@ -23,6 +23,17 @@ void main() {
       expect(gradle, contains('def buildingBundle'));
       expect(gradle, contains("releaseAbis = ['arm64-v8a']"));
       expect(gradle, contains('releaseAbis = requestedReleaseAbis.findAll'));
+      // Для прямых release-APK включены сжатие нативных библиотек и подписи v1+v2+v3
+      // (совместимость со старыми Android TV / Xiaomi на Android 9 и малым объёмом памяти).
+      expect(gradle, contains('enableV1Signing = true'));
+      expect(gradle, contains('enableV2Signing = true'));
+      expect(gradle, contains('enableV3Signing = true'));
+      expect(
+        gradle,
+        contains(
+          'useLegacyPackaging = !buildingBundle && !buildingDebugOrProfile',
+        ),
+      );
     });
 
     test('Gradle-проверка ядра знает ELF32 для armeabi-v7a и 16 КБ для arm64',
@@ -75,6 +86,7 @@ void main() {
       );
       expect(verifier, contains(r'[string[]]$ExpectedAbis'));
       expect(verifier, contains(r'$wantedAbis'));
+      expect(verifier, contains(r"foreach ($scheme in @('v1', 'v2', 'v3'))"));
       for (final library in ['libbox.so', 'libflutter.so', 'libapp.so']) {
         expect(verifier, contains(library));
       }

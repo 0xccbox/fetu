@@ -25,7 +25,7 @@ class VpnSubscriptionUrl {
   /// Управляющие и невидимые символы (включая NUL `\u0000`), которые могут
   /// попасть при копировании URL из буфера обмена.
   static final RegExp controlCharsPattern = RegExp(
-    r'[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060\uFEFF]',
+    r'[\u0000-\u001F\u007F-\u009F\u061C\u200B-\u200F\u2028-\u202E\u2060\u2066-\u2069\uFEFF]',
   );
 
   /// Очищает URL подписки от NUL-байтов, управляющих/невидимых символов и

@@ -1,114 +1,272 @@
-/// Контроллер блокировки приложения PIN-кодом.
+/// Контроллер блокировки приложения (отпечаток/код телефона или свой PIN).
 library;
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/constants/app_lock_constants.dart';
+import '../../../core/platform/biometric_auth_channel.dart';
 import '../models/app_lock_state.dart';
 import '../services/app_lock_service.dart';
+import 'app_lock_attempts.dart';
 
 /// Держит состояние блокировки для интерфейса и приложения.
 ///
-/// PIN закрывает только экран Fetu: туннель, плитка, виджет и уведомления
-/// продолжают работать. Холодный старт запирает приложение сразу; после
-/// возврата из фона — по выбранной задержке.
+/// Блокировка закрывает только экран Fetu: туннель, плитка, виджет и
+/// уведомления продолжают работать. Холодный старт запирает приложение сразу;
+/// после возврата из фона — по выбранной задержке.
 class AppLockController extends ChangeNotifier {
-  /// Создаёт контроллер поверх [service].
+  /// Создаёт контроллер поверх [service] и необязательного [deviceAuth].
   AppLockController({
     required AppLockService service,
+    DeviceAuthClient? deviceAuth,
     DateTime Function()? now,
   })  : _service = service,
-        _now = now ?? DateTime.now;
+        _deviceAuth = deviceAuth,
+        _now = now ?? DateTime.now,
+        _attempts = AppLockAttempts(service, now ?? DateTime.now);
 
   final AppLockService _service;
+  final DeviceAuthClient? _deviceAuth;
   final DateTime Function() _now;
+  final AppLockAttempts _attempts;
 
   AppLockSettings _settings = const AppLockSettings();
+  BiometricCapability _capability = BiometricCapability.unavailable;
   bool _hasPin = false;
   bool _locked = false;
   bool _ready = false;
   bool _disposed = false;
-  int _failedAttempts = 0;
-  DateTime? _retryAt;
+  int _authPromptsInFlight = 0;
+  bool _deviceSwitchVerified = false;
   DateTime? _hiddenAt;
 
-  /// Загружены ли настройки и наличие PIN.
+  /// Загружены ли настройки и возможности биометрии.
   bool get isReady => _ready;
 
   /// Закрыт ли сейчас экран приложения.
   bool get locked => _locked;
 
-  /// Задан ли PIN.
+  /// Задан ли собственный PIN Fetu.
   bool get hasPin => _hasPin;
+
+  /// Доступна ли на устройстве сильная биометрия (`BIOMETRIC_STRONG`).
+  bool get canUseStrongBiometric => _capability.biometricAvailable;
+
+  /// Доступен ли режим «Отпечаток / блокировка телефона».
+  bool get canUseDeviceAuth => _capability.deviceAuthAvailable;
+
+  /// Достоверно ли подтверждено ОС, что блокировка телефона отключена.
+  bool get isDeviceAuthConfirmedMissing =>
+      _capability.statusKnown && !_capability.deviceAuthAvailable;
+
+  /// Активен ли режим входа через системный отпечаток / блокировку телефона.
+  bool get isDeviceAuthActive =>
+      _settings.enabled && _settings.mode == AppLockMode.deviceAuth;
+
+  /// Активен ли режим собственного PIN Fetu.
+  bool get isPinActive =>
+      _settings.enabled && _settings.mode == AppLockMode.pin;
+
+  /// Показывать ли кнопку отпечатка поверх экрана ввода PIN.
+  bool get canUnlockPinWithBiometric =>
+      isPinActive &&
+      _settings.biometricWithPin &&
+      _capability.biometricAvailable;
 
   /// Текущие настройки блокировки.
   AppLockSettings get settings => _settings;
 
   /// Сколько неудачных попыток подряд.
-  int get failedAttempts => _failedAttempts;
+  int get failedAttempts => _attempts.failedAttempts;
 
   /// Сколько ещё ждать перед следующей попыткой (ноль — можно пробовать).
-  Duration get retryRemaining {
-    final retryAt = _retryAt;
-    if (retryAt == null) return Duration.zero;
-    final left = retryAt.difference(_now());
-    return left.isNegative ? Duration.zero : left;
-  }
+  Duration get retryRemaining => _attempts.retryRemaining;
 
   /// Действует ли сейчас задержка после ошибок.
-  bool get isBlocked => retryRemaining > Duration.zero;
+  bool get isBlocked => _attempts.isBlocked;
 
-  /// Загружает настройки и решает, запирать ли приложение на старте.
+  /// Загружает настройки, возможности биометрии и решает, запирать ли старт.
   Future<void> initialize() async {
     var settingsUnavailable = false;
     try {
       _settings = await _service.loadSettings();
     } on Object {
-      // Не смогли прочитать/разобрать настройки: не снимаем защиту молча.
       settingsUnavailable = true;
       _settings = const AppLockSettings(enabled: true);
     }
     _hasPin = await _service.hasPin();
-    _failedAttempts = await _service.loadFailedAttempts();
-    _retryAt = await _service.loadRetryAt();
-    // Настройка «включено» — источник истины: даже если хеш PIN не прочитался,
-    // приложение остаётся закрытым (fail-closed). Выход — полный сброс.
+    await _attempts.initialize();
+    await refreshCapabilities(notify: false);
     _locked = settingsUnavailable || _settings.enabled;
     _ready = true;
     _safeNotify();
   }
 
+  /// Перечитывает доступность отпечатка и блокировки экрана у ОС.
+  Future<BiometricCapability> refreshCapabilities({bool notify = true}) async {
+    final client = _deviceAuth;
+    if (client == null) {
+      _capability = BiometricCapability.unavailable;
+    } else {
+      try {
+        _capability = await client.getCapabilities();
+      } on Object {
+        _capability = BiometricCapability.unknown;
+      }
+    }
+    if (notify) _safeNotify();
+    return _capability;
+  }
+
   /// Проверяет PIN на экране блокировки.
   Future<AppLockResult> submitPin(String pin) async {
     if (!_settings.enabled) return AppLockResult.success;
+    if (_settings.mode == AppLockMode.deviceAuth) {
+      return AppLockResult.notConfigured;
+    }
     if (!isValidPin(pin)) return AppLockResult.invalidPin;
     if (isBlocked) return AppLockResult.blocked;
-    final ok = await _verify(pin);
-    if (ok) {
-      await _resetAttempts();
+    if (await _verify(pin)) {
       _hasPin = true;
-      _locked = false;
-      _safeNotify();
+      await _finishUnlock();
       return AppLockResult.success;
     }
-    await _registerFailure();
+    await _attempts.recordFailure();
     _safeNotify();
     return AppLockResult.wrongPin;
   }
 
-  /// Задаёт PIN впервые (когда PIN ещё не настроен).
+  /// Открывает экран блокировки системным отпечатком (или кодом телефона).
+  Future<AppLockResult> unlockWithSystemAuth(DeviceAuthPrompt prompt) async {
+    if (!_settings.enabled) return AppLockResult.success;
+    final allowCredential = _settings.mode == AppLockMode.deviceAuth;
+    if (!allowCredential && !_settings.biometricWithPin) {
+      return AppLockResult.biometricUnavailable;
+    }
+    final result = await _runSystemPrompt(
+      allowDeviceCredential: allowCredential,
+      prompt: prompt,
+    );
+    if (result == AppLockResult.success) {
+      await _finishUnlock();
+    } else if (result == AppLockResult.biometricUnavailable) {
+      await refreshCapabilities(notify: false);
+      _safeNotify();
+    }
+    return result;
+  }
+
+  /// Проверяет личность через ОС и разрешает разовый переход на свой PIN.
+  Future<AppLockResult> verifyDeviceAuth(DeviceAuthPrompt prompt) async {
+    final result = await _runSystemPrompt(
+      allowDeviceCredential: true,
+      prompt: prompt,
+    );
+    _deviceSwitchVerified = result == AppLockResult.success;
+    return result;
+  }
+
+  /// Сбрасывает разовое разрешение на переход с `deviceAuth` на PIN.
+  void clearDeviceSwitchApproval() {
+    _deviceSwitchVerified = false;
+  }
+
+  /// Включает режим «Отпечаток / блокировка телефона» без отдельного PIN.
+  Future<AppLockResult> enableDeviceAuth(DeviceAuthPrompt prompt) async {
+    if (isPinActive) return AppLockResult.alreadyConfigured;
+    await refreshCapabilities(notify: false);
+    if (!_capability.deviceAuthAvailable) {
+      return AppLockResult.biometricUnavailable;
+    }
+    final check = await _runSystemPrompt(
+      allowDeviceCredential: true,
+      prompt: prompt,
+    );
+    if (check != AppLockResult.success) return check;
+    final next = _settings.copyWith(
+      enabled: true,
+      mode: AppLockMode.deviceAuth,
+      biometricWithPin: false,
+    );
+    if (!await _saveSettings(next)) return AppLockResult.storageError;
+    if (_hasPin) {
+      try {
+        await _service.clearPin();
+      } on Object {
+        // Старый хеш вне режима PIN не используется; сотрётся позже.
+      }
+      _hasPin = false;
+    }
+    _settings = next;
+    _deviceSwitchVerified = false;
+    await _finishUnlock();
+    return AppLockResult.success;
+  }
+
+  /// Выключает режим «Отпечаток / блокировка телефона» после проверки ОС.
+  Future<AppLockResult> disableDeviceAuth(DeviceAuthPrompt prompt) async {
+    if (!isDeviceAuthActive) return AppLockResult.success;
+    final check = await _runSystemPrompt(
+      allowDeviceCredential: true,
+      prompt: prompt,
+    );
+    if (check != AppLockResult.success) return check;
+    return _persistDisableWithoutPin();
+  }
+
+  /// Снимает защиту `deviceAuth`, только если ОС явно подтвердила (без сбоев),
+  /// что блокировка экрана телефона отключена и проверять больше нечего.
+  Future<AppLockResult> clearUnavailableDeviceAuth() async {
+    if (!isDeviceAuthActive) return AppLockResult.notConfigured;
+    await refreshCapabilities(notify: false);
+    if (!_capability.statusKnown || _capability.deviceAuthAvailable) {
+      return AppLockResult.biometricUnavailable;
+    }
+    return _persistDisableWithoutPin();
+  }
+
+  /// Включает или выключает сильный отпечаток поверх собственного PIN Fetu.
+  Future<AppLockResult> setBiometricWithPin(
+    bool value, {
+    required DeviceAuthPrompt prompt,
+  }) async {
+    if (!isPinActive) return AppLockResult.notConfigured;
+    if (_settings.biometricWithPin == value) return AppLockResult.success;
+    if (value) {
+      await refreshCapabilities(notify: false);
+      if (!_capability.biometricAvailable) {
+        return AppLockResult.biometricUnavailable;
+      }
+      final check = await _runSystemPrompt(
+        allowDeviceCredential: false,
+        prompt: prompt,
+      );
+      if (check != AppLockResult.success) return check;
+    }
+    final next = _settings.copyWith(biometricWithPin: value);
+    if (!await _saveSettings(next)) return AppLockResult.storageError;
+    _settings = next;
+    _safeNotify();
+    return AppLockResult.success;
+  }
+
+  /// Задаёт PIN впервые (или после подтверждённого перехода с `deviceAuth`).
   Future<AppLockResult> enablePin(String pin) async {
     if (!isValidPin(pin)) return AppLockResult.invalidPin;
-    if (_hasPin && _settings.enabled) return AppLockResult.alreadyConfigured;
+    if (_hasPin && isPinActive) return AppLockResult.alreadyConfigured;
+    if (isDeviceAuthActive && !_deviceSwitchVerified) {
+      return AppLockResult.alreadyConfigured;
+    }
     try {
       await _service.setPin(pin);
     } on Object {
       return AppLockResult.storageError;
     }
-    final next = _settings.copyWith(enabled: true);
-    try {
-      await _service.saveSettings(next);
-    } on Object {
+    final next = _settings.copyWith(
+      enabled: true,
+      mode: AppLockMode.pin,
+      biometricWithPin: false,
+    );
+    if (!await _saveSettings(next)) {
       try {
         await _service.clearPin();
       } on Object {
@@ -118,17 +276,14 @@ class AppLockController extends ChangeNotifier {
     }
     _settings = next;
     _hasPin = true;
-    _locked = false;
-    await _resetAttempts();
-    _safeNotify();
+    _deviceSwitchVerified = false;
+    await _finishUnlock();
     return AppLockResult.success;
   }
 
   /// Проверяет текущий PIN до ввода нового (для ранней ошибки в мастере).
-  ///
-  /// Учитывает формат, задержку после неудач и увеличивает счётчик ошибок.
   Future<AppLockResult> verifyCurrentPin(String pin) async {
-    if (!_hasPin || !_settings.enabled) return AppLockResult.notConfigured;
+    if (!_hasPin || !isPinActive) return AppLockResult.notConfigured;
     return _checkCurrent(pin);
   }
 
@@ -137,7 +292,7 @@ class AppLockController extends ChangeNotifier {
     required String currentPin,
     required String newPin,
   }) async {
-    if (!_hasPin || !_settings.enabled) return AppLockResult.notConfigured;
+    if (!_hasPin || !isPinActive) return AppLockResult.notConfigured;
     if (!isValidPin(newPin)) return AppLockResult.invalidPin;
     final checked = await _checkCurrent(currentPin);
     if (checked != AppLockResult.success) return checked;
@@ -146,48 +301,27 @@ class AppLockController extends ChangeNotifier {
     } on Object {
       return AppLockResult.storageError;
     }
-    await _resetAttempts();
+    await _attempts.reset();
     _safeNotify();
     return AppLockResult.success;
   }
 
   /// Выключает PIN с проверкой текущего.
   Future<AppLockResult> disablePin(String currentPin) async {
-    if (!_hasPin) {
-      final next = _settings.copyWith(enabled: false);
-      try {
-        await _service.saveSettings(next);
-      } on Object {
-        return AppLockResult.storageError;
-      }
-      _settings = next;
-      _locked = false;
-      await _resetAttempts();
-      _safeNotify();
-      return AppLockResult.success;
-    }
+    if (!_hasPin) return _persistDisableWithoutPin();
     final checked = await _checkCurrent(currentPin);
     if (checked != AppLockResult.success) return checked;
     final previous = _settings;
-    final next = previous.copyWith(enabled: false);
-    // Сначала выключаем настройку, потом стираем хеш: если запись настройки
-    // не удалась, PIN и защита остаются как были.
-    try {
-      await _service.saveSettings(next);
-    } on Object {
-      return AppLockResult.storageError;
-    }
+    final next = previous.copyWith(
+      enabled: false,
+      mode: AppLockMode.pin,
+      biometricWithPin: false,
+    );
+    if (!await _saveSettings(next)) return AppLockResult.storageError;
     try {
       await _service.clearPin();
     } on Object {
-      // Хеш не стёрся — возвращаем настройку, чтобы не осталась несогласованность
-      // «выключено, но PIN есть». Если и откат не записался, следующий старт
-      // будет без PIN: пользователь сможет задать его заново.
-      try {
-        await _service.saveSettings(previous);
-      } on Object {
-        // Настройка осталась выключенной; хеш можно перезаписать при включении.
-      }
+      await _saveSettings(previous);
       _settings = previous;
       _hasPin = true;
       _locked = false;
@@ -196,21 +330,18 @@ class AppLockController extends ChangeNotifier {
     }
     _settings = next;
     _hasPin = false;
+    _hiddenAt = null;
     _locked = false;
-    await _resetAttempts();
+    await _attempts.reset();
     _safeNotify();
     return AppLockResult.success;
   }
 
-  /// Порог, после которого спрашивать PIN при возврате в приложение.
+  /// Порог, после которого спрашивать защиту при возврате в приложение.
   Future<void> setReturnDelay(AppLockReturnDelay delay) async {
     if (_settings.returnDelay == delay) return;
     final next = _settings.copyWith(returnDelay: delay);
-    try {
-      await _service.saveSettings(next);
-    } on Object {
-      return;
-    }
+    if (!await _saveSettings(next)) return;
     _settings = next;
     _safeNotify();
   }
@@ -219,25 +350,24 @@ class AppLockController extends ChangeNotifier {
   Future<void> setHideInRecents(bool value) async {
     if (_settings.hideInRecents == value) return;
     final next = _settings.copyWith(hideInRecents: value);
-    try {
-      await _service.saveSettings(next);
-    } on Object {
-      return;
-    }
+    if (!await _saveSettings(next)) return;
     _settings = next;
     _safeNotify();
   }
 
   /// Запереть приложение прямо сейчас (кнопка в настройках).
   void lockNow() {
-    if (!_settings.enabled || !_hasPin || _locked) return;
+    _deviceSwitchVerified = false;
+    if (!_canLockNow || _locked) return;
     _locked = true;
     _safeNotify();
   }
 
-  /// Приложение ушло в фон: запоминаем момент.
+  /// Приложение ушло в фон: запоминаем момент (кроме системного диалога ОС).
   void noteHidden() {
-    if (!_settings.enabled || !_hasPin) return;
+    if (_authPromptsInFlight > 0) return;
+    _deviceSwitchVerified = false;
+    if (!_canLockNow) return;
     _hiddenAt = _now();
   }
 
@@ -245,7 +375,12 @@ class AppLockController extends ChangeNotifier {
   void noteResumed() {
     final hiddenAt = _hiddenAt;
     _hiddenAt = null;
-    if (hiddenAt == null || !_settings.enabled || !_hasPin || _locked) return;
+    if (_authPromptsInFlight > 0 ||
+        hiddenAt == null ||
+        !_canLockNow ||
+        _locked) {
+      return;
+    }
     if (_now().difference(hiddenAt) >= _settings.returnDelay.duration) {
       _locked = true;
       _safeNotify();
@@ -253,16 +388,81 @@ class AppLockController extends ChangeNotifier {
   }
 
   /// После полного сброса приложения: сбрасываем состояние в памяти.
-  ///
-  /// Хранилища уже очищены координатором сброса; повторно писать в них нельзя.
   void resetAfterStorageClear() {
     _settings = const AppLockSettings();
     _hasPin = false;
     _locked = false;
-    _failedAttempts = 0;
-    _retryAt = null;
+    _deviceSwitchVerified = false;
+    _attempts.clearInMemory();
     _hiddenAt = null;
     _safeNotify();
+  }
+
+  bool get _canLockNow =>
+      _settings.enabled &&
+      (_settings.mode == AppLockMode.deviceAuth || _hasPin);
+
+  Future<void> _finishUnlock() async {
+    await _attempts.reset();
+    _hiddenAt = null;
+    _locked = false;
+    _safeNotify();
+  }
+
+  Future<bool> _saveSettings(AppLockSettings next) async {
+    try {
+      await _service.saveSettings(next);
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<AppLockResult> _persistDisableWithoutPin() async {
+    final next = _settings.copyWith(
+      enabled: false,
+      mode: AppLockMode.pin,
+      biometricWithPin: false,
+    );
+    if (!await _saveSettings(next)) return AppLockResult.storageError;
+    _settings = next;
+    _hiddenAt = null;
+    _locked = false;
+    await _attempts.reset();
+    _safeNotify();
+    return AppLockResult.success;
+  }
+
+  Future<AppLockResult> _runSystemPrompt({
+    required bool allowDeviceCredential,
+    required DeviceAuthPrompt prompt,
+  }) async {
+    final client = _deviceAuth;
+    if (client == null) return AppLockResult.biometricUnavailable;
+    if (_authPromptsInFlight > 0) return AppLockResult.cancelled;
+    _authPromptsInFlight++;
+    _hiddenAt = null;
+    try {
+      final outcome = await client.authenticate(
+        allowDeviceCredential: allowDeviceCredential,
+        title: prompt.title,
+        subtitle: prompt.subtitle,
+        negativeButton: prompt.negativeButton,
+      );
+      return switch (outcome) {
+        BiometricAuthOutcome.success => AppLockResult.success,
+        BiometricAuthOutcome.cancelled => AppLockResult.cancelled,
+        BiometricAuthOutcome.lockout => AppLockResult.biometricLockout,
+        BiometricAuthOutcome.unavailable => AppLockResult.biometricUnavailable,
+        BiometricAuthOutcome.busy => AppLockResult.cancelled,
+        BiometricAuthOutcome.error => AppLockResult.storageError,
+      };
+    } on Object {
+      return AppLockResult.storageError;
+    } finally {
+      if (_authPromptsInFlight > 0) _authPromptsInFlight--;
+      _hiddenAt = null;
+    }
   }
 
   Future<bool> _verify(String pin) async {
@@ -277,36 +477,13 @@ class AppLockController extends ChangeNotifier {
     if (!isValidPin(pin)) return AppLockResult.invalidPin;
     if (isBlocked) return AppLockResult.blocked;
     if (await _verify(pin)) {
-      await _resetAttempts();
+      await _attempts.reset();
       _safeNotify();
       return AppLockResult.success;
     }
-    await _registerFailure();
+    await _attempts.recordFailure();
     _safeNotify();
     return AppLockResult.wrongPin;
-  }
-
-  Future<void> _registerFailure() async {
-    _failedAttempts++;
-    final delay = AppLockConstants.failureDelay(_failedAttempts);
-    _retryAt = delay > Duration.zero ? _now().add(delay) : null;
-    try {
-      await _service.saveFailedAttempts(_failedAttempts);
-      await _service.saveRetryAt(_retryAt);
-    } on Object {
-      // Счётчик в памяти всё равно ограничивает перебор до перезапуска.
-    }
-  }
-
-  Future<void> _resetAttempts() async {
-    _failedAttempts = 0;
-    _retryAt = null;
-    try {
-      await _service.saveFailedAttempts(0);
-      await _service.saveRetryAt(null);
-    } on Object {
-      // Сброс счётчика не должен мешать входу.
-    }
   }
 
   void _safeNotify() {

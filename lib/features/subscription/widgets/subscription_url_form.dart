@@ -4,40 +4,44 @@ import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/core/platform/sensitive_content.dart';
-import 'package:fetu/core/platform/subscription_file_channel.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/share_models.dart';
 import '../services/subscription_url_policy.dart';
-import '../services/subscription_url_rules.dart';
 import '../services/vpn_subscription_url.dart';
+import 'share_nearby_strip.dart';
+import 'share_pull_receive_dialog.dart';
 import 'subscription_qr_flow.dart';
+import 'subscription_url_import_actions.dart';
+import 'tv_send_subscription_sheet.dart';
 
-/// Общая форма ввода ссылки подписки со вставкой из буфера, загрузкой и QR.
-///
-/// Используется как на пустом стартовом экране (единое окно без лишней шторки),
-/// так и внутри шторки добавления дополнительной подписки.
-/// На телефоне показывает «Сканировать QR-код», на телевизоре — «Поделиться с ТВ».
+/// Общая форма ввода ссылки подписки: умная вставка, файл/пакет `.fetu`,
+/// автопоиск устройств рядом, QR-сканер или приём с телефона.
 class SubscriptionUrlForm extends StatefulWidget {
   /// Создаёт форму; [onSubmit] возвращает локализованную ошибку или null.
   const SubscriptionUrlForm({
     super.key,
     required this.onSubmit,
+    this.onSubmitMany,
     this.onSentToTv,
     this.tvModeOverride,
     this.qrAction,
     this.enabled = true,
   });
 
-  /// Колбэк загрузки подписки по очищенному и проверенному URL.
+  /// Колбэк загрузки одной подписки по очищенному и проверенному URL.
   final Future<String?> Function(String url) onSubmit;
 
-  /// Колбэк после успешной отправки подписки с телефона на ТВ (закрыть шторку).
+  /// Колбэк загрузки нескольких выбранных ссылок (если не задан — вызывает [onSubmit]).
+  final Future<String?> Function(List<String> urls)? onSubmitMany;
+
+  /// Колбэк после успешной отправки/приёма через другое устройство.
   final VoidCallback? onSentToTv;
 
-  /// Переопределение режима ТВ/телефон (для тестов).
+  /// Переопределение режима приёма/сканирования (для тестов).
   final bool? tvModeOverride;
 
   /// Переопределение обработчика QR-кнопки (для тестов).
@@ -85,16 +89,22 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
     }
   }
 
-  /// Синхронно берёт уже известный признак ТВ, чтобы первый фокус сразу
-  /// встал на «Поделиться с ТВ», а не на «Вставить из буфера».
   bool? _cachedTvMode() {
     final capabilities = PlatformCapabilities.current();
     if (capabilities.isWeb) return false;
     if (!capabilities.isAndroid) {
-      return !(capabilities.isIOS || capabilities.isMacOS);
+      return DeviceRoleInfo.defaultsToReceiver(
+        capabilities: capabilities,
+        isTelevision: false,
+      );
     }
     if (sl.isRegistered<AndroidShellChannel>()) {
-      return sl<AndroidShellChannel>().cachedIsTelevision;
+      final isTv = sl<AndroidShellChannel>().cachedIsTelevision;
+      if (isTv == null) return null;
+      return DeviceRoleInfo.defaultsToReceiver(
+        capabilities: capabilities,
+        isTelevision: isTv,
+      );
     }
     return null;
   }
@@ -137,44 +147,105 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
     super.dispose();
   }
 
-  /// Вставляет ссылку из буфера и сразу запускает загрузку; при неудаче показывает ошибку.
+  bool get _allowNearbyDiscovery =>
+      widget.tvModeOverride == null && widget.qrAction == null;
+
+  Future<void> _applyPickResult(ImportPickResult result) async {
+    if (!mounted) return;
+    switch (result) {
+      case ImportPickCancelled():
+        return;
+      case ImportPickError(:final message):
+        setState(() => _urlError = message);
+      case ImportPickUrls(:final urls):
+        if (urls.length == 1) {
+          setState(() {
+            _urlController.text = urls.first;
+            _urlError = null;
+          });
+          await _submit();
+          return;
+        }
+        setState(() {
+          _urlError = null;
+          _submitting = true;
+        });
+        String? error;
+        var added = 0;
+        var failed = 0;
+        if (widget.onSubmitMany != null) {
+          error = await widget.onSubmitMany!(urls);
+        } else {
+          for (final url in urls) {
+            final nextErr = await widget.onSubmit(url);
+            if (nextErr == null) {
+              added++;
+            } else {
+              failed++;
+              error = nextErr;
+            }
+            if (!mounted) return;
+          }
+          if (failed > 0 && added > 0) {
+            final l10n = AppLocalizations.of(context)!;
+            AppNoticeHost.show(
+              context,
+              AppNoticeData(
+                message: l10n.subMultiImportSummary(added, failed),
+                tone: AppNoticeTone.warning,
+              ),
+            );
+          }
+        }
+        if (!mounted) return;
+        setState(() {
+          _submitting = false;
+          if (error != null) _urlError = error;
+        });
+    }
+  }
+
+  /// Вставляет ссылку (или открывает чек-лист, если в тексте бота несколько ссылок).
   Future<void> _pasteAndSubmit() async {
     if (!widget.enabled || _submitting) return;
-    final url = await SubscriptionUrlPolicy.readFromClipboard();
-    if (!mounted) return;
-    if (url == null) {
-      final l10n = AppLocalizations.of(context)!;
-      setState(() => _urlError = l10n.subClipboardEmpty);
-      return;
-    }
-    setState(() {
-      _urlController.text = url;
-      _urlError = null;
-    });
-    await _submit();
+    await _applyPickResult(await pickUrlsFromClipboard(context));
   }
 
   void _clearUrl() {
     _urlController.clear();
-    if (_urlError != null) {
-      setState(() => _urlError = null);
-    }
+    if (_urlError != null) setState(() => _urlError = null);
   }
 
   Future<void> _pickSubscriptionFile() async {
     if (!widget.enabled || _submitting) return;
-    final raw = await pickSubscriptionFileText();
-    if (!mounted || raw == null) return;
-    final url = SubscriptionUrlRules.extractLink(raw);
-    if (url == null) {
-      setState(() => _urlError = AppLocalizations.of(context)!.subFileInvalid);
+    await _applyPickResult(await pickUrlsFromFile(context));
+  }
+
+  Future<void> _handleNearbyTap(NearbyShareDevice device) async {
+    if (!widget.enabled || _submitting) return;
+    if (device.role == ShareDeviceRole.receive) {
+      final sent = await showTvSendSubscriptionSheet(
+        context,
+        nearbyDevice: device,
+      );
+      if (!mounted) return;
+      if (sent) {
+        AppNoticeHost.show(
+          context,
+          AppNoticeData(
+            message: AppLocalizations.of(context)!.subTvSendSuccess,
+          ),
+        );
+        widget.onSentToTv?.call();
+      }
       return;
     }
-    setState(() {
-      _urlController.text = url;
-      _urlError = null;
-    });
-    await _submit();
+    final received = await showSharePullReceiveDialog(
+      context,
+      nearbyDevice: device,
+    );
+    if (!mounted) return;
+    if (received) widget.onSentToTv?.call();
   }
 
   Future<void> _handleQrAction() async {
@@ -192,9 +263,7 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
       case SubscriptionQrSentToTv():
         widget.onSentToTv?.call();
       case SubscriptionQrCancelled(:final error):
-        if (error != null) {
-          setState(() => _urlError = error);
-        }
+        if (error != null) setState(() => _urlError = error);
     }
   }
 
@@ -232,6 +301,7 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
     final brand = AppColors.brandFor(theme.brightness);
     final interactive = widget.enabled && !_submitting;
     final fieldRadius = BorderRadius.circular(14);
+    final capabilities = PlatformCapabilities.current();
 
     return FocusTraversalGroup(
       policy: ReadingOrderTraversalPolicy(),
@@ -243,6 +313,8 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_allowNearbyDiscovery)
+                ShareNearbyStrip(onDeviceTap: _handleNearbyTap),
               DpadSingleLineFieldScope(
                 controller: _urlController,
                 child: TextField(
@@ -352,7 +424,7 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
                   textAlign: TextAlign.center,
                 ),
               ),
-              if (PlatformCapabilities.current().isAndroid) ...[
+              if (capabilities.supportsSubscriptionFilePicker) ...[
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -374,6 +446,30 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
                   ),
                 ),
               ],
+              if (!_tvMode ||
+                  (capabilities.prefersCameraQrScanner &&
+                      !(sl.isRegistered<AndroidShellChannel>() &&
+                          (sl<AndroidShellChannel>().cachedIsTelevision ??
+                              false))))
+                Align(
+                  alignment: Alignment.center,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: interactive
+                        ? () => setState(() => _tvMode = !_tvMode)
+                        : null,
+                    child: Text(
+                      _tvMode
+                          ? l10n.subShareSwitchToScan
+                          : l10n.subShareSwitchToReceive,
+                      style: AppTypography.caption.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
             ],
           );
         },

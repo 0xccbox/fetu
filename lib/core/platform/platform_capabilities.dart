@@ -112,8 +112,11 @@ class PlatformCapabilities {
   /// Android shell (быстрые действия, ТВ-фокус): Android.
   bool get supportsAndroidShell => isAndroid;
 
-  /// Системный выбор файла подписки (SAF): Android.
-  bool get supportsSubscriptionFilePicker => isAndroid;
+  /// Системный выбор файла подписки: Android (SAF) и Windows (диалог Win32).
+  bool get supportsSubscriptionFilePicker => isAndroid || isWindows;
+
+  /// Есть ли на платформе удобный встроенный сканер QR-камерой.
+  bool get prefersCameraQrScanner => isAndroid || isIOS;
 
   /// Скрытие содержимого от скриншотов и безопасная копия: Android.
   bool get supportsSensitiveContent => isAndroid;
@@ -123,6 +126,9 @@ class PlatformCapabilities {
 
   /// Отпечаток сертификата подписи APK: Android.
   bool get supportsAppSignature => isAndroid;
+
+  /// Системная проверка биометрии / блокировки экрана: Android.
+  bool get supportsDeviceAuth => isAndroid;
 
   /// Человекочитаемое имя платформы для диагностического отчёта.
   String get platformLabel => switch (kind) {

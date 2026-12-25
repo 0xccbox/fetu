@@ -1,15 +1,15 @@
 import 'dart:async';
-import 'dart:io';
 
+import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/settings/controllers/app_lock_controller.dart';
+import 'package:fetu/features/settings/models/app_lock_state.dart';
 import 'package:fetu/features/settings/widgets/pin_setup_sheet.dart';
 import 'package:fetu/features/settings/widgets/settings_card.dart';
 import 'package:fetu/features/settings/widgets/settings_group.dart';
 import 'package:fetu/features/settings/widgets/settings_row.dart';
 import 'package:fetu/features/settings/widgets/settings_value_pill.dart';
 import 'package:fetu/l10n/app_localizations.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -27,7 +27,18 @@ class AppLockSettingsGroup extends StatelessWidget {
     if (controller == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context)!;
     final settings = controller.settings;
-    final isAndroid = !kIsWeb && Platform.isAndroid;
+    final isAndroid = PlatformCapabilities.current().supportsSensitiveContent;
+    final subtitle = switch ((settings.enabled, settings.mode)) {
+      (false, _) => l10n.appLockEntrySubtitleOff,
+      (true, AppLockMode.deviceAuth) => l10n.appLockEntrySubtitleDevice,
+      (true, AppLockMode.pin) when settings.biometricWithPin =>
+        l10n.appLockEntrySubtitlePinAndBio,
+      (true, AppLockMode.pin) => l10n.appLockEntrySubtitlePin,
+    };
+    final entryIcon =
+        settings.enabled && settings.mode == AppLockMode.deviceAuth
+            ? Icons.fingerprint_rounded
+            : Icons.pin_outlined;
     return SettingsGroup(
       icon: Icons.lock_outline_rounded,
       title: l10n.appLockGroupTitle,
@@ -35,11 +46,9 @@ class AppLockSettingsGroup extends StatelessWidget {
       divider: divider,
       rows: [
         SettingsRow(
-          leading: const SettingsIconBadge(icon: Icons.pin_outlined),
-          title: l10n.appLockPinTitle,
-          subtitle: settings.enabled
-              ? l10n.appLockPinSubtitleOn
-              : l10n.appLockPinSubtitleOff,
+          leading: SettingsIconBadge(icon: entryIcon),
+          title: l10n.appLockEntryTitle,
+          subtitle: subtitle,
           trailing: ExcludeFocus(
             child: ExcludeSemantics(
               child: SettingsValuePill(

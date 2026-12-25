@@ -142,8 +142,13 @@ if ($isBundle) {
     & $zipalign -c -P 16 4 $artifactPath
     if ($LASTEXITCODE -ne 0) { throw 'В APK нарушено выравнивание нативных библиотек на 16 КБ.' }
     $certs = & $apksigner verify --verbose --print-certs $artifactPath
-    if ($LASTEXITCODE -ne 0 -or -not ($certs -match '^Verified using v[23][^:]*: true\s*$')) {
-        throw 'APK не прошёл проверку подписи по схеме v2 или v3.'
+    if ($LASTEXITCODE -ne 0) {
+        throw 'APK не прошёл проверку подписи apksigner.'
+    }
+    foreach ($scheme in @('v1', 'v2', 'v3')) {
+        if (-not ($certs -match "^Verified using $scheme scheme [^:]*: true\s*$")) {
+            throw "APK не прошёл проверку подписи по схеме $scheme."
+        }
     }
     $fingerprints = @($certs | Select-String '^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-f]{64})\s*$')
     if ($fingerprints.Count -ne 1 -or $fingerprints[0].Matches[0].Groups[1].Value -ne $ExpectedSignerSha256 -or

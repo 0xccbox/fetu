@@ -22,6 +22,7 @@ import '../widgets/dashboard/cabinet_devices_sheet.dart';
 import '../widgets/dashboard/cabinet_link_flow.dart';
 import '../widgets/dashboard/dashboard_message_card.dart';
 import '../widgets/dashboard/dashboard_summary_card.dart';
+import '../widgets/device_share_sheet.dart';
 import '../widgets/home_server_list_header.dart';
 import '../widgets/provider_card_tile.dart';
 import '../widgets/subscription_actions.dart';
@@ -175,6 +176,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         : () => refreshSubscriptionFlow(
                               context,
                               target: controller,
+                            ),
+                    onShare: subscription == null ||
+                            controller.isExpired ||
+                            (controller.subscriptionUrl ?? '').trim().isEmpty
+                        ? null
+                        : () => showDeviceShareSheet(
+                              context,
+                              initialProvider: controller,
                             ),
                     onRemove: subscription == null
                         ? null

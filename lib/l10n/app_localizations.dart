@@ -879,6 +879,204 @@ abstract class AppLocalizations {
   /// **'Не удалось сохранить PIN. Попробуйте ещё раз.'**
   String get appLockStorageError;
 
+  /// No description provided for @appLockEntryTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блокировка входа'**
+  String get appLockEntryTitle;
+
+  /// No description provided for @appLockEntrySubtitleOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отпечаток, код телефона или свой PIN'**
+  String get appLockEntrySubtitleOff;
+
+  /// No description provided for @appLockEntrySubtitleDevice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отпечаток или код телефона'**
+  String get appLockEntrySubtitleDevice;
+
+  /// No description provided for @appLockEntrySubtitlePin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свой PIN-код'**
+  String get appLockEntrySubtitlePin;
+
+  /// No description provided for @appLockEntrySubtitlePinAndBio.
+  ///
+  /// In ru, this message translates to:
+  /// **'PIN-код и отпечаток'**
+  String get appLockEntrySubtitlePinAndBio;
+
+  /// No description provided for @appLockModeDeviceTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отпечаток или код телефона'**
+  String get appLockModeDeviceTitle;
+
+  /// No description provided for @appLockModeDeviceSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстрый вход без отдельного PIN'**
+  String get appLockModeDeviceSubtitle;
+
+  /// No description provided for @appLockModePinTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свой PIN-код Fetu'**
+  String get appLockModePinTitle;
+
+  /// No description provided for @appLockModePinSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отдельный код только для Fetu'**
+  String get appLockModePinSubtitle;
+
+  /// No description provided for @appLockDeviceAuthActiveTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включена защита телефона'**
+  String get appLockDeviceAuthActiveTitle;
+
+  /// No description provided for @appLockDeviceAuthActiveBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вход открывается отпечатком или кодом экрана телефона.'**
+  String get appLockDeviceAuthActiveBody;
+
+  /// No description provided for @appLockDeviceAuthDisable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключить защиту'**
+  String get appLockDeviceAuthDisable;
+
+  /// No description provided for @appLockSwitchToPin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перейти на свой PIN'**
+  String get appLockSwitchToPin;
+
+  /// No description provided for @appLockBiometricToggleTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вход по отпечатку'**
+  String get appLockBiometricToggleTitle;
+
+  /// No description provided for @appLockBiometricToggleSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстро открывать Fetu вместо ввода PIN'**
+  String get appLockBiometricToggleSubtitle;
+
+  /// No description provided for @appLockBiometricPromptTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть Fetu'**
+  String get appLockBiometricPromptTitle;
+
+  /// No description provided for @appLockBiometricPromptSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подтвердите, чтобы продолжить'**
+  String get appLockBiometricPromptSubtitle;
+
+  /// No description provided for @appLockDevicePromptSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Используйте отпечаток или код телефона'**
+  String get appLockDevicePromptSubtitle;
+
+  /// No description provided for @appLockUsePinInstead.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ввести PIN'**
+  String get appLockUsePinInstead;
+
+  /// No description provided for @appLockUseDeviceCode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Код телефона'**
+  String get appLockUseDeviceCode;
+
+  /// No description provided for @appLockBiometricButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Войти по отпечатку'**
+  String get appLockBiometricButton;
+
+  /// No description provided for @appLockDeviceAuthTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Fetu защищена'**
+  String get appLockDeviceAuthTitle;
+
+  /// No description provided for @appLockDeviceAuthHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подтвердите отпечатком или кодом телефона'**
+  String get appLockDeviceAuthHint;
+
+  /// No description provided for @appLockUnlockWithDevice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разблокировать'**
+  String get appLockUnlockWithDevice;
+
+  /// No description provided for @appLockBiometricLockout.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слишком много попыток. Подождите или используйте запасной способ.'**
+  String get appLockBiometricLockout;
+
+  /// No description provided for @appLockBiometricUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отпечаток сейчас недоступен. Введите PIN или проверьте настройки телефона.'**
+  String get appLockBiometricUnavailable;
+
+  /// No description provided for @appLockDeviceAuthUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'На телефоне отключена блокировка экрана. Включите её в настройках или снимите защиту Fetu.'**
+  String get appLockDeviceAuthUnavailable;
+
+  /// No description provided for @appLockDeviceAuthRemove.
+  ///
+  /// In ru, this message translates to:
+  /// **'Снять защиту Fetu'**
+  String get appLockDeviceAuthRemove;
+
+  /// No description provided for @appLockRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get appLockRetry;
+
+  /// No description provided for @appLockAuthCancelled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверка отменена.'**
+  String get appLockAuthCancelled;
+
+  /// No description provided for @appLockAuthFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось выполнить проверку. Попробуйте ещё раз.'**
+  String get appLockAuthFailed;
+
+  /// No description provided for @appLockReturnDelayTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запрашивать защиту после возврата'**
+  String get appLockReturnDelayTitle;
+
+  /// No description provided for @appLockSheetIntroModes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блокировка закрывает только экран Fetu. VPN, плитка, виджет и уведомления продолжают работать.'**
+  String get appLockSheetIntroModes;
+
   /// No description provided for @homeUseForSession.
   ///
   /// In ru, this message translates to:
@@ -7023,6 +7221,528 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{current} из {total}'**
   String homeTourStepCounter(int current, int total);
+
+  /// No description provided for @actionClose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть'**
+  String get actionClose;
+
+  /// No description provided for @actionDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово'**
+  String get actionDone;
+
+  /// No description provided for @subShareAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поделиться'**
+  String get subShareAction;
+
+  /// No description provided for @subShareSheetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поделиться подписками'**
+  String get subShareSheetTitle;
+
+  /// No description provided for @subShareSheetHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отметьте нужных провайдеров и выберите способ.'**
+  String get subShareSheetHint;
+
+  /// No description provided for @subShareSelectAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все'**
+  String get subShareSelectAll;
+
+  /// No description provided for @subShareClearSelection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Снять'**
+  String get subShareClearSelection;
+
+  /// No description provided for @subSharePickAtLeastOne.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите хотя бы одного провайдера.'**
+  String get subSharePickAtLeastOne;
+
+  /// No description provided for @subShareDeviceTv.
+  ///
+  /// In ru, this message translates to:
+  /// **'Телевизор'**
+  String get subShareDeviceTv;
+
+  /// No description provided for @subShareDeviceDesktop.
+  ///
+  /// In ru, this message translates to:
+  /// **'Компьютер'**
+  String get subShareDeviceDesktop;
+
+  /// No description provided for @subShareDeviceTablet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Планшет'**
+  String get subShareDeviceTablet;
+
+  /// No description provided for @subShareDevicePhone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Телефон'**
+  String get subShareDevicePhone;
+
+  /// No description provided for @subShareConnectedTo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключено: {device}'**
+  String subShareConnectedTo(String device);
+
+  /// No description provided for @subShareFreeSlots.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свободно мест: {count}'**
+  String subShareFreeSlots(int count);
+
+  /// No description provided for @subShareLimitHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Часть подписок не поместится (лимит 9 провайдеров).'**
+  String get subShareLimitHint;
+
+  /// No description provided for @subShareWillUpdateBadge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновится'**
+  String get subShareWillUpdateBadge;
+
+  /// No description provided for @subShareNewKeyBadge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отдельный ключ'**
+  String get subShareNewKeyBadge;
+
+  /// No description provided for @subShareSharedLinkBadge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Общая ссылка'**
+  String get subShareSharedLinkBadge;
+
+  /// No description provided for @subShareNearbyFound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Рядом: {device}'**
+  String subShareNearbyFound(String device);
+
+  /// No description provided for @subShareNearbySendAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите, чтобы отправить подписки'**
+  String get subShareNearbySendAction;
+
+  /// No description provided for @subShareNearbyReceiveAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите, чтобы принять подписки'**
+  String get subShareNearbyReceiveAction;
+
+  /// No description provided for @subShareScanReceiverButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сканировать QR устройства'**
+  String get subShareScanReceiverButton;
+
+  /// No description provided for @subShareShowQrButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать QR раздачи'**
+  String get subShareShowQrButton;
+
+  /// No description provided for @subShareNotReceiverQr.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это не QR для приёма. Откройте «Принять с телефона» на другом устройстве.'**
+  String get subShareNotReceiverQr;
+
+  /// No description provided for @subSharePullTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Раздача подписок'**
+  String get subSharePullTitle;
+
+  /// No description provided for @subSharePullCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрано: {count}'**
+  String subSharePullCount(int count);
+
+  /// No description provided for @subSharePullHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отсканируйте код другим устройством — оно заберёт выбранные подписки.'**
+  String get subSharePullHint;
+
+  /// No description provided for @subShareVisibleNearby.
+  ///
+  /// In ru, this message translates to:
+  /// **'Также видно рядом в домашней Wi-Fi'**
+  String get subShareVisibleNearby;
+
+  /// No description provided for @subShareWindowsFirewallHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Если не подключается — разрешите Fetu в брандмауэре Windows.'**
+  String get subShareWindowsFirewallHint;
+
+  /// No description provided for @subShareSwitchToReceive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет камеры? Показать QR'**
+  String get subShareSwitchToReceive;
+
+  /// No description provided for @subShareSwitchToScan.
+  ///
+  /// In ru, this message translates to:
+  /// **'У меня есть камера — сканировать'**
+  String get subShareSwitchToScan;
+
+  /// No description provided for @subSharePickOnSenderHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите провайдеров на втором устройстве и нажмите «Отправить».'**
+  String get subSharePickOnSenderHint;
+
+  /// No description provided for @subShareSendingTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправляем подписки…'**
+  String get subShareSendingTitle;
+
+  /// No description provided for @subShareReceivingTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Получаем подписки…'**
+  String get subShareReceivingTitle;
+
+  /// No description provided for @subShareDoneTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово'**
+  String get subShareDoneTitle;
+
+  /// No description provided for @subShareStatusWaiting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ждёт'**
+  String get subShareStatusWaiting;
+
+  /// No description provided for @subShareStatusLoading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузка…'**
+  String get subShareStatusLoading;
+
+  /// No description provided for @subShareStatusAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавлено'**
+  String get subShareStatusAdded;
+
+  /// No description provided for @subShareStatusUpdated.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновлено'**
+  String get subShareStatusUpdated;
+
+  /// No description provided for @subShareStatusLimit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет места'**
+  String get subShareStatusLimit;
+
+  /// No description provided for @subShareStatusFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ошибка'**
+  String get subShareStatusFailed;
+
+  /// No description provided for @subShareSasTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сверьте код'**
+  String get subShareSasTitle;
+
+  /// No description provided for @subShareSasHintSender.
+  ///
+  /// In ru, this message translates to:
+  /// **'Если эти же 4 цифры на втором экране — подтвердите.'**
+  String get subShareSasHintSender;
+
+  /// No description provided for @subShareSasHintReceiver.
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройство «{device}» хочет подключиться. Сверьте код.'**
+  String subShareSasHintReceiver(String device);
+
+  /// No description provided for @subShareSasConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Код совпадает'**
+  String get subShareSasConfirm;
+
+  /// No description provided for @subShareSasApprove.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разрешить'**
+  String get subShareSasApprove;
+
+  /// No description provided for @subShareSasDeclined.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключение отклонено на втором устройстве.'**
+  String get subShareSasDeclined;
+
+  /// No description provided for @subShareDiagOffline.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет Wi-Fi или кабеля. Подключитесь к домашней сети.'**
+  String get subShareDiagOffline;
+
+  /// No description provided for @subShareDiagCellular.
+  ///
+  /// In ru, this message translates to:
+  /// **'Телефон на мобильной сети. Включите Wi-Fi для отправки.'**
+  String get subShareDiagCellular;
+
+  /// No description provided for @subShareDiagIsolated.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть блокирует связь между устройствами. Проверьте один Wi-Fi, брандмауэр или отправьте файлом .fetu.'**
+  String get subShareDiagIsolated;
+
+  /// No description provided for @subBundleExportTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл-пакет .fetu'**
+  String get subBundleExportTitle;
+
+  /// No description provided for @subBundleExportHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Зашифруем {count} подп. Передайте файл и код отдельно.'**
+  String subBundleExportHint(int count);
+
+  /// No description provided for @subBundleCodeLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Код защиты'**
+  String get subBundleCodeLabel;
+
+  /// No description provided for @subBundleRegenerateCode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новый код'**
+  String get subBundleRegenerateCode;
+
+  /// No description provided for @subBundleCodeCopied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Код скопирован'**
+  String get subBundleCodeCopied;
+
+  /// No description provided for @subBundleCodeTip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без этого кода файл открыть нельзя.'**
+  String get subBundleCodeTip;
+
+  /// No description provided for @subBundleCodeTooShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Минимум 8 символов.'**
+  String get subBundleCodeTooShort;
+
+  /// No description provided for @subBundleSaveButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить файлом .fetu'**
+  String get subBundleSaveButton;
+
+  /// No description provided for @subBundleSaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл .fetu готов'**
+  String get subBundleSaved;
+
+  /// No description provided for @subBundleCreateFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось создать файл .fetu.'**
+  String get subBundleCreateFailed;
+
+  /// No description provided for @subBundleUnlockTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защищённый файл .fetu'**
+  String get subBundleUnlockTitle;
+
+  /// No description provided for @subBundleUnlockHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите код защиты, чтобы открыть подписки.'**
+  String get subBundleUnlockHint;
+
+  /// No description provided for @subBundleUnlockButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть'**
+  String get subBundleUnlockButton;
+
+  /// No description provided for @subBundleWrongCode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Неверный код или файл повреждён.'**
+  String get subBundleWrongCode;
+
+  /// No description provided for @subMultiFoundTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Найдено подписок: {count}'**
+  String subMultiFoundTitle(int count);
+
+  /// No description provided for @subMultiImportButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить ({count})'**
+  String subMultiImportButton(int count);
+
+  /// No description provided for @subErrorLimitReached.
+  ///
+  /// In ru, this message translates to:
+  /// **'Достигнут лимит (9 провайдеров). Удалите лишнего.'**
+  String get subErrorLimitReached;
+
+  /// No description provided for @subShareDiagVpn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включён VPN — он может мешать обмену по Wi-Fi. Выключите его на минуту или сохраните файлом .fetu.'**
+  String get subShareDiagVpn;
+
+  /// No description provided for @subShareInterrupted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Связь прервалась. Попробуйте ещё раз или передайте файлом .fetu.'**
+  String get subShareInterrupted;
+
+  /// No description provided for @subShareSasTimeout.
+  ///
+  /// In ru, this message translates to:
+  /// **'Время проверки истекло или связь прервалась.'**
+  String get subShareSasTimeout;
+
+  /// No description provided for @subShareStatusCancelled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменено'**
+  String get subShareStatusCancelled;
+
+  /// No description provided for @subShareExpiredBadge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Истекла'**
+  String get subShareExpiredBadge;
+
+  /// No description provided for @subShareSendToDeviceButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить'**
+  String get subShareSendToDeviceButton;
+
+  /// No description provided for @subShareRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get subShareRetry;
+
+  /// No description provided for @subShareReceiveMore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Принять ещё'**
+  String get subShareReceiveMore;
+
+  /// No description provided for @subShareConfirmBatchTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить подписки?'**
+  String get subShareConfirmBatchTitle;
+
+  /// No description provided for @subShareConfirmBatchBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'От «{device}» получено подписок: {count}.'**
+  String subShareConfirmBatchBody(String device, int count);
+
+  /// No description provided for @subShareConfirmPublicHost.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес вне домашней сети: {address}. Всё равно подключиться?'**
+  String subShareConfirmPublicHost(String address);
+
+  /// No description provided for @subShareLookalikeShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подозрительный домен'**
+  String get subShareLookalikeShort;
+
+  /// No description provided for @subBundleSavedUnconfirmed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Передано системе. Отправьте код отдельно.'**
+  String get subBundleSavedUnconfirmed;
+
+  /// No description provided for @subBundleCodeReminder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Код файла: {code}'**
+  String subBundleCodeReminder(String code);
+
+  /// No description provided for @subBundleCustomPassHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Можно оставить этот код или ввести свой пароль (8+ символов).'**
+  String get subBundleCustomPassHint;
+
+  /// No description provided for @subBundleShowCode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать код'**
+  String get subBundleShowCode;
+
+  /// No description provided for @subBundleHideCode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть код'**
+  String get subBundleHideCode;
+
+  /// No description provided for @subBundleFileTooLarge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл слишком большой (лимит 256 КБ).'**
+  String get subBundleFileTooLarge;
+
+  /// No description provided for @subMultiImportSummary.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавлено: {added}, ошибок: {failed}'**
+  String subMultiImportSummary(int added, int failed);
+
+  /// No description provided for @subBundleUseCustomMode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свой пароль (учитывать регистр)'**
+  String get subBundleUseCustomMode;
 }
 
 class _AppLocalizationsDelegate

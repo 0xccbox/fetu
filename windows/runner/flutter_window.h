@@ -10,6 +10,7 @@
 #include "desktop_apps.h"
 #include "desktop_shell.h"
 #include "power_monitor.h"
+#include "subscription_files.h"
 #include "tray_icon.h"
 #include "win32_window.h"
 
@@ -64,6 +65,9 @@ class FlutterWindow : public Win32Window {
 
   // etu:// links from the browser (add a subscription, send to TV).
   std::unique_ptr<DeepLinkBridge> deep_link_;
+
+  // Native file picker / saver for subscriptions and .fetu bundles.
+  std::unique_ptr<SubscriptionFilesBridge> subscription_files_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

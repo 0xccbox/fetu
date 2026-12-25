@@ -1,6 +1,7 @@
 import 'package:fetu/core/app/data_disclosure_dialog.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/subscription/widgets/subscription_import_dialog.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -213,4 +214,89 @@ void main() {
     await press(tester, 'Отмена');
     expect(results, [false, true, false]);
   });
+
+  testWidgets(
+    'диалог VPN использует цвета темы, без рамки фокуса в touch-режиме',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          darkTheme: darkTheme,
+          themeMode: ThemeMode.dark,
+          locale: const Locale('ru'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                key: const Key('trigger'),
+                onPressed: () => confirmAndroidVpnDisclosure(context),
+                child: const Text('Открыть'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await trigger(tester);
+      final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+      expect(dialog.backgroundColor, AppColors.darkSurface);
+      expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
+      expect(find.byType(FocusHighlightBox), findsNWidgets(2));
+
+      final cancelButton =
+          tester.widget<OutlinedButton>(find.byType(OutlinedButton));
+      final cancelSide =
+          cancelButton.style?.side?.resolve({WidgetState.focused});
+      expect(cancelSide?.color, AppColors.darkBorder);
+
+      final confirmButton =
+          tester.widget<FilledButton>(find.byType(FilledButton));
+      final confirmBg = confirmButton.style?.backgroundColor?.resolve({});
+      expect(confirmBg, AppColors.brand);
+      expect(tester.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
+
+  testWidgets(
+    'диалог VPN без переполнений на узком экране, крупном шрифте и RTL',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 640),
+            textScaler: TextScaler.linear(1.5),
+          ),
+          child: MaterialApp(
+            theme: lightTheme,
+            locale: const Locale('ur'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  key: const Key('trigger'),
+                  onPressed: () => confirmAndroidVpnDisclosure(context),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await trigger(tester);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
 }

@@ -421,6 +421,114 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appLockStorageError => 'PIN kaydedilemedi. Tekrar deneyin.';
 
   @override
+  String get appLockEntryTitle => 'Uygulama kilidi';
+
+  @override
+  String get appLockEntrySubtitleOff =>
+      'Parmak izi, telefon kilidi veya özel PIN';
+
+  @override
+  String get appLockEntrySubtitleDevice => 'Parmak izi veya telefon kilidi';
+
+  @override
+  String get appLockEntrySubtitlePin => 'Özel PIN';
+
+  @override
+  String get appLockEntrySubtitlePinAndBio => 'PIN ve parmak izi';
+
+  @override
+  String get appLockModeDeviceTitle => 'Parmak izi veya telefon kilidi';
+
+  @override
+  String get appLockModeDeviceSubtitle => 'Ayrı PIN olmadan hızlı giriş';
+
+  @override
+  String get appLockModePinTitle => 'Özel Fetu PIN';
+
+  @override
+  String get appLockModePinSubtitle => 'Yalnızca Fetu için ayrı kod';
+
+  @override
+  String get appLockDeviceAuthActiveTitle => 'Telefon kilidi etkin';
+
+  @override
+  String get appLockDeviceAuthActiveBody =>
+      'Giriş parmak izi veya telefon ekran kilidiyle açılır.';
+
+  @override
+  String get appLockDeviceAuthDisable => 'Kilidi kapat';
+
+  @override
+  String get appLockSwitchToPin => 'Özel PIN’e geç';
+
+  @override
+  String get appLockBiometricToggleTitle => 'Parmak iziyle aç';
+
+  @override
+  String get appLockBiometricToggleSubtitle =>
+      'PIN yazmadan Fetu’yu hızlıca açın';
+
+  @override
+  String get appLockBiometricPromptTitle => 'Fetu’yu aç';
+
+  @override
+  String get appLockBiometricPromptSubtitle => 'Devam etmek için doğrulayın';
+
+  @override
+  String get appLockDevicePromptSubtitle =>
+      'Parmak izi veya telefon kilidini kullanın';
+
+  @override
+  String get appLockUsePinInstead => 'PIN gir';
+
+  @override
+  String get appLockUseDeviceCode => 'Telefon kilidi';
+
+  @override
+  String get appLockBiometricButton => 'Parmak iziyle aç';
+
+  @override
+  String get appLockDeviceAuthTitle => 'Fetu kilitli';
+
+  @override
+  String get appLockDeviceAuthHint =>
+      'Parmak izi veya telefon kilidiyle doğrulayın';
+
+  @override
+  String get appLockUnlockWithDevice => 'Kilidi aç';
+
+  @override
+  String get appLockBiometricLockout =>
+      'Çok fazla deneme. Bekleyin veya yedek yöntemi kullanın.';
+
+  @override
+  String get appLockBiometricUnavailable =>
+      'Parmak izi şu an kullanılamıyor. PIN girin veya telefon ayarlarını kontrol edin.';
+
+  @override
+  String get appLockDeviceAuthUnavailable =>
+      'Telefon ekran kilidi kapalı. Ayarlardan açın veya Fetu kilidini kaldırın.';
+
+  @override
+  String get appLockDeviceAuthRemove => 'Fetu kilidini kaldır';
+
+  @override
+  String get appLockRetry => 'Tekrar dene';
+
+  @override
+  String get appLockAuthCancelled => 'Doğrulama iptal edildi.';
+
+  @override
+  String get appLockAuthFailed => 'Doğrulama başarısız oldu. Tekrar deneyin.';
+
+  @override
+  String get appLockReturnDelayTitle => 'Döndükten sonra kilidi sor';
+
+  @override
+  String get appLockSheetIntroModes =>
+      'Kilit yalnızca Fetu ekranını kapatır. VPN, kutucuk, widget ve bildirimler çalışmaya devam eder.';
+
+  @override
   String get homeUseForSession => 'Bu oturum için ekle';
 
   @override
@@ -3981,4 +4089,305 @@ class AppLocalizationsTr extends AppLocalizations {
   String homeTourStepCounter(int current, int total) {
     return '$current / $total';
   }
+
+  @override
+  String get actionClose => 'Kapat';
+
+  @override
+  String get actionDone => 'Tamam';
+
+  @override
+  String get subShareAction => 'Paylaş';
+
+  @override
+  String get subShareSheetTitle => 'Abonelikleri paylaş';
+
+  @override
+  String get subShareSheetHint =>
+      'Sağlayıcıları seçin ve gönderme yöntemini belirleyin.';
+
+  @override
+  String get subShareSelectAll => 'Tümü';
+
+  @override
+  String get subShareClearSelection => 'Temizle';
+
+  @override
+  String get subSharePickAtLeastOne => 'En az bir sağlayıcı seçin.';
+
+  @override
+  String get subShareDeviceTv => 'TV';
+
+  @override
+  String get subShareDeviceDesktop => 'Bilgisayar';
+
+  @override
+  String get subShareDeviceTablet => 'Tablet';
+
+  @override
+  String get subShareDevicePhone => 'Telefon';
+
+  @override
+  String subShareConnectedTo(String device) {
+    return 'Bağlandı: $device';
+  }
+
+  @override
+  String subShareFreeSlots(int count) {
+    return 'Boş yer: $count';
+  }
+
+  @override
+  String get subShareLimitHint =>
+      'Bazı abonelikler sığmayacak (9 sağlayıcı sınırı).';
+
+  @override
+  String get subShareWillUpdateBadge => 'Güncellenecek';
+
+  @override
+  String get subShareNewKeyBadge => 'Ayrı anahtar';
+
+  @override
+  String get subShareSharedLinkBadge => 'Ortak bağlantı';
+
+  @override
+  String subShareNearbyFound(String device) {
+    return 'Yakında: $device';
+  }
+
+  @override
+  String get subShareNearbySendAction => 'Abonelik göndermek için dokunun';
+
+  @override
+  String get subShareNearbyReceiveAction => 'Abonelik almak için dokunun';
+
+  @override
+  String get subShareScanReceiverButton => 'Alıcı QR kodunu tara';
+
+  @override
+  String get subShareShowQrButton => 'Paylaşım QR kodu göster';
+
+  @override
+  String get subShareNotReceiverQr =>
+      'Bu bir alma QR kodu değil. Diğer cihazda \'Telefondan al\'ı açın.';
+
+  @override
+  String get subSharePullTitle => 'Abonelik paylaşımı';
+
+  @override
+  String subSharePullCount(int count) {
+    return 'Seçili: $count';
+  }
+
+  @override
+  String get subSharePullHint =>
+      'Seçili abonelikleri almak için diğer cihazla tarayın.';
+
+  @override
+  String get subShareVisibleNearby => 'Ev Wi-Fi ağında yakında da görünür';
+
+  @override
+  String get subShareWindowsFirewallHint =>
+      'Bağlanmazsa Windows Güvenlik Duvarı\'nda Fetu\'ya izin verin.';
+
+  @override
+  String get subShareSwitchToReceive => 'Kamera yok mu? QR göster';
+
+  @override
+  String get subShareSwitchToScan => 'Kamerayla tara';
+
+  @override
+  String get subSharePickOnSenderHint =>
+      'Diğer cihazda sağlayıcıları seçin ve Gönder\'e dokunun.';
+
+  @override
+  String get subShareSendingTitle => 'Abonelikler gönderiliyor…';
+
+  @override
+  String get subShareReceivingTitle => 'Abonelikler alınıyor…';
+
+  @override
+  String get subShareDoneTitle => 'Tamamlandı';
+
+  @override
+  String get subShareStatusWaiting => 'Bekliyor';
+
+  @override
+  String get subShareStatusLoading => 'Yükleniyor…';
+
+  @override
+  String get subShareStatusAdded => 'Eklendi';
+
+  @override
+  String get subShareStatusUpdated => 'Güncellendi';
+
+  @override
+  String get subShareStatusLimit => 'Yer yok';
+
+  @override
+  String get subShareStatusFailed => 'Hata';
+
+  @override
+  String get subShareSasTitle => 'Kodu doğrula';
+
+  @override
+  String get subShareSasHintSender =>
+      'Diğer ekranda aynı 4 hane görünüyorsa onaylayın.';
+
+  @override
+  String subShareSasHintReceiver(String device) {
+    return '\"$device\" bağlanmak istiyor. Kodu doğrulayın.';
+  }
+
+  @override
+  String get subShareSasConfirm => 'Kod eşleşiyor';
+
+  @override
+  String get subShareSasApprove => 'İzin ver';
+
+  @override
+  String get subShareSasDeclined => 'Bağlantı diğer cihazda reddedildi.';
+
+  @override
+  String get subShareDiagOffline =>
+      'Wi-Fi veya Ethernet yok. Ev ağınıza bağlanın.';
+
+  @override
+  String get subShareDiagCellular =>
+      'Telefon mobil veride. Göndermek için Wi-Fi\'yi açın.';
+
+  @override
+  String get subShareDiagIsolated =>
+      'Ağ cihazlar arası bağlantıyı engelliyor. Aynı Wi-Fi\'yi, güvenlik duvarını kontrol edin veya .fetu dosyası gönderin.';
+
+  @override
+  String get subBundleExportTitle => 'Şifreli .fetu dosyası';
+
+  @override
+  String subBundleExportHint(int count) {
+    return '$count abonelik şifrelenir. Dosyayı ve kodu ayrı paylaşın.';
+  }
+
+  @override
+  String get subBundleCodeLabel => 'Koruma kodu';
+
+  @override
+  String get subBundleRegenerateCode => 'Yeni kod';
+
+  @override
+  String get subBundleCodeCopied => 'Kod kopyalandı';
+
+  @override
+  String get subBundleCodeTip => 'Bu kod olmadan dosya açılamaz.';
+
+  @override
+  String get subBundleCodeTooShort => 'En az 8 karakter.';
+
+  @override
+  String get subBundleSaveButton => '.fetu dosyası kaydet';
+
+  @override
+  String get subBundleSaved => '.fetu dosyası hazır';
+
+  @override
+  String get subBundleCreateFailed => '.fetu dosyası oluşturulamadı.';
+
+  @override
+  String get subBundleUnlockTitle => 'Korumalı .fetu dosyası';
+
+  @override
+  String get subBundleUnlockHint => 'Açmak için koruma kodunu girin.';
+
+  @override
+  String get subBundleUnlockButton => 'Aç';
+
+  @override
+  String get subBundleWrongCode => 'Yanlış kod veya bozuk dosya.';
+
+  @override
+  String subMultiFoundTitle(int count) {
+    return 'Bulunan abonelik: $count';
+  }
+
+  @override
+  String subMultiImportButton(int count) {
+    return 'Ekle ($count)';
+  }
+
+  @override
+  String get subErrorLimitReached =>
+      'Sınıra ulaşıldı (9 sağlayıcı). Önce birini silin.';
+
+  @override
+  String get subShareDiagVpn =>
+      'VPN açık; yerel Wi-Fi aktarımını engelleyebilir. Kısa süre kapatın veya .fetu dosyası gönderin.';
+
+  @override
+  String get subShareInterrupted =>
+      'Bağlantı kesildi. Tekrar deneyin veya .fetu dosyası gönderin.';
+
+  @override
+  String get subShareSasTimeout =>
+      'Doğrulama süresi doldu veya bağlantı kesildi.';
+
+  @override
+  String get subShareStatusCancelled => 'İptal edildi';
+
+  @override
+  String get subShareExpiredBadge => 'Süresi doldu';
+
+  @override
+  String get subShareSendToDeviceButton => 'Gönder';
+
+  @override
+  String get subShareRetry => 'Tekrar dene';
+
+  @override
+  String get subShareReceiveMore => 'Daha fazla al';
+
+  @override
+  String get subShareConfirmBatchTitle => 'Abonelikler eklensin mi?';
+
+  @override
+  String subShareConfirmBatchBody(String device, int count) {
+    return '\"$device\" cihazından $count abonelik alındı.';
+  }
+
+  @override
+  String subShareConfirmPublicHost(String address) {
+    return 'Adres ev ağınızın dışında: $address. Yine de bağlanılsın mı?';
+  }
+
+  @override
+  String get subShareLookalikeShort => 'Şüpheli benzer alan adı';
+
+  @override
+  String get subBundleSavedUnconfirmed =>
+      'Sistem paylaşımına aktarıldı. Kodu ayrı gönderin.';
+
+  @override
+  String subBundleCodeReminder(String code) {
+    return 'Dosya kodu: $code';
+  }
+
+  @override
+  String get subBundleCustomPassHint =>
+      'Bu kodu koruyun veya kendi şifrenizi girin (8+ karakter).';
+
+  @override
+  String get subBundleShowCode => 'Kodu göster';
+
+  @override
+  String get subBundleHideCode => 'Kodu gizle';
+
+  @override
+  String get subBundleFileTooLarge => 'Dosya çok büyük (256 KB sınırı).';
+
+  @override
+  String subMultiImportSummary(int added, int failed) {
+    return 'Eklenen: $added, hata: $failed';
+  }
+
+  @override
+  String get subBundleUseCustomMode => 'Özel şifre (büyük/küçük harf duyarlı)';
 }

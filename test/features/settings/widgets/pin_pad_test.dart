@@ -48,6 +48,55 @@ void main() {
     await tester.tap(find.byTooltip('Стереть цифру'));
     await tester.pump();
     expect(value, isEmpty);
+    expect(find.byIcon(Icons.fingerprint_rounded), findsNothing);
     semantics.dispose();
+  });
+
+  testWidgets('клавиатура показывает кнопку отпечатка слева внизу', (
+    tester,
+  ) async {
+    var tapped = 0;
+    await tester.pumpWidget(
+      _host(
+        PinPad(
+          length: 0,
+          onDigit: (_) {},
+          onBackspace: () {},
+          onBiometric: () => tapped++,
+        ),
+      ),
+    );
+
+    final bioButton = find.byIcon(Icons.fingerprint_rounded);
+    expect(bioButton, findsOneWidget);
+    await tester.tap(bioButton);
+    await tester.pump();
+    expect(tapped, 1);
+  });
+
+  testWidgets('в RTL-локали цифры 1-2-3 остаются слева направо',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ur'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 300,
+              child: PinPad(
+                length: 0,
+                onDigit: (_) {},
+                onBackspace: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final oneDx = tester.getTopLeft(find.text('1')).dx;
+    final threeDx = tester.getTopLeft(find.text('3')).dx;
+    expect(oneDx, lessThan(threeDx));
   });
 }

@@ -414,6 +414,111 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appLockStorageError => 'تعذر حفظ PIN. حاول مجددًا.';
 
   @override
+  String get appLockEntryTitle => 'قفل الدخول';
+
+  @override
+  String get appLockEntrySubtitleOff => 'بصمة أو قفل الهاتف أو رمز PIN خاص';
+
+  @override
+  String get appLockEntrySubtitleDevice => 'البصمة أو قفل الهاتف';
+
+  @override
+  String get appLockEntrySubtitlePin => 'رمز PIN خاص';
+
+  @override
+  String get appLockEntrySubtitlePinAndBio => 'رمز PIN والبصمة';
+
+  @override
+  String get appLockModeDeviceTitle => 'البصمة أو قفل الهاتف';
+
+  @override
+  String get appLockModeDeviceSubtitle => 'دخول سريع بدون رمز PIN منفصل';
+
+  @override
+  String get appLockModePinTitle => 'رمز PIN خاص بـ Fetu';
+
+  @override
+  String get appLockModePinSubtitle => 'رمز منفصل لتطبيق Fetu فقط';
+
+  @override
+  String get appLockDeviceAuthActiveTitle => 'حماية الهاتف مفعّلة';
+
+  @override
+  String get appLockDeviceAuthActiveBody =>
+      'يُفتح التطبيق بالبصمة أو بقفل شاشة الهاتف.';
+
+  @override
+  String get appLockDeviceAuthDisable => 'إيقاف القفل';
+
+  @override
+  String get appLockSwitchToPin => 'التبديل إلى رمز PIN خاص';
+
+  @override
+  String get appLockBiometricToggleTitle => 'الدخول بالبصمة';
+
+  @override
+  String get appLockBiometricToggleSubtitle =>
+      'افتح Fetu بسرعة بدلًا من إدخال رمز PIN';
+
+  @override
+  String get appLockBiometricPromptTitle => 'فتح Fetu';
+
+  @override
+  String get appLockBiometricPromptSubtitle => 'أكّد هويتك للمتابعة';
+
+  @override
+  String get appLockDevicePromptSubtitle => 'استخدم البصمة أو قفل الهاتف';
+
+  @override
+  String get appLockUsePinInstead => 'إدخال PIN';
+
+  @override
+  String get appLockUseDeviceCode => 'قفل الهاتف';
+
+  @override
+  String get appLockBiometricButton => 'الدخول بالبصمة';
+
+  @override
+  String get appLockDeviceAuthTitle => 'تطبيق Fetu مقفل';
+
+  @override
+  String get appLockDeviceAuthHint => 'أكّد بالبصمة أو بقفل الهاتف';
+
+  @override
+  String get appLockUnlockWithDevice => 'فتح القفل';
+
+  @override
+  String get appLockBiometricLockout =>
+      'محاولات كثيرة جدًا. انتظر قليلًا أو استخدم الطريقة البديلة.';
+
+  @override
+  String get appLockBiometricUnavailable =>
+      'البصمة غير متاحة حاليًا. أدخل رمز PIN أو تحقق من إعدادات الهاتف.';
+
+  @override
+  String get appLockDeviceAuthUnavailable =>
+      'قفل شاشة الهاتف معطّل. فعّله في الإعدادات أو أزل قفل Fetu.';
+
+  @override
+  String get appLockDeviceAuthRemove => 'إزالة قفل Fetu';
+
+  @override
+  String get appLockRetry => 'إعادة المحاولة';
+
+  @override
+  String get appLockAuthCancelled => 'تم إلغاء التحقق.';
+
+  @override
+  String get appLockAuthFailed => 'فشل التحقق. حاول مجددًا.';
+
+  @override
+  String get appLockReturnDelayTitle => 'طلب القفل بعد العودة';
+
+  @override
+  String get appLockSheetIntroModes =>
+      'يغطي القفل شاشة Fetu فقط. يستمر VPN والمربع والأداة والإشعارات في العمل.';
+
+  @override
   String get homeUseForSession => 'إضافة لهذه الجلسة';
 
   @override
@@ -3932,4 +4037,303 @@ class AppLocalizationsAr extends AppLocalizations {
   String homeTourStepCounter(int current, int total) {
     return '$current من $total';
   }
+
+  @override
+  String get actionClose => 'إغلاق';
+
+  @override
+  String get actionDone => 'تم';
+
+  @override
+  String get subShareAction => 'مشاركة';
+
+  @override
+  String get subShareSheetTitle => 'مشاركة الاشتراكات';
+
+  @override
+  String get subShareSheetHint => 'حدد المزوّدين واختر طريقة الإرسال.';
+
+  @override
+  String get subShareSelectAll => 'الكل';
+
+  @override
+  String get subShareClearSelection => 'مسح';
+
+  @override
+  String get subSharePickAtLeastOne => 'اختر مزوّداً واحداً على الأقل.';
+
+  @override
+  String get subShareDeviceTv => 'تلفاز';
+
+  @override
+  String get subShareDeviceDesktop => 'حاسوب';
+
+  @override
+  String get subShareDeviceTablet => 'جهاز لوحي';
+
+  @override
+  String get subShareDevicePhone => 'هاتف';
+
+  @override
+  String subShareConnectedTo(String device) {
+    return 'متصل: $device';
+  }
+
+  @override
+  String subShareFreeSlots(int count) {
+    return 'الأماكن المتاحة: $count';
+  }
+
+  @override
+  String get subShareLimitHint => 'بعض الاشتراكات لن تتسع (الحد 9 مزوّدين).';
+
+  @override
+  String get subShareWillUpdateBadge => 'سيتم تحديثه';
+
+  @override
+  String get subShareNewKeyBadge => 'مفتاح منفصل';
+
+  @override
+  String get subShareSharedLinkBadge => 'رابط مشترك';
+
+  @override
+  String subShareNearbyFound(String device) {
+    return 'بالقرب: $device';
+  }
+
+  @override
+  String get subShareNearbySendAction => 'اضغط لإرسال الاشتراكات';
+
+  @override
+  String get subShareNearbyReceiveAction => 'اضغط لاستلام الاشتراكات';
+
+  @override
+  String get subShareScanReceiverButton => 'مسح رمز QR للجهاز';
+
+  @override
+  String get subShareShowQrButton => 'عرض رمز QR للمشاركة';
+
+  @override
+  String get subShareNotReceiverQr =>
+      'هذا ليس رمز استلام. افتح «استلام من الهاتف» على الجهاز الآخر.';
+
+  @override
+  String get subSharePullTitle => 'مشاركة الاشتراكات';
+
+  @override
+  String subSharePullCount(int count) {
+    return 'المحدد: $count';
+  }
+
+  @override
+  String get subSharePullHint =>
+      'امسح الرمز بجهاز آخر لاستلام الاشتراكات المحددة.';
+
+  @override
+  String get subShareVisibleNearby =>
+      'ظاهر أيضاً بالقرب على شبكة Wi-Fi المنزلية';
+
+  @override
+  String get subShareWindowsFirewallHint =>
+      'إذا تعذر الاتصال، اسمح لـ Fetu في جدار حماية Windows.';
+
+  @override
+  String get subShareSwitchToReceive => 'لا توجد كاميرا؟ اعرض QR';
+
+  @override
+  String get subShareSwitchToScan => 'المسح بالكاميرا';
+
+  @override
+  String get subSharePickOnSenderHint =>
+      'اختر المزوّدين على الجهاز الآخر واضغط «إرسال».';
+
+  @override
+  String get subShareSendingTitle => 'جارٍ إرسال الاشتراكات…';
+
+  @override
+  String get subShareReceivingTitle => 'جارٍ استلام الاشتراكات…';
+
+  @override
+  String get subShareDoneTitle => 'تم';
+
+  @override
+  String get subShareStatusWaiting => 'بالانتظار';
+
+  @override
+  String get subShareStatusLoading => 'جارٍ التحميل…';
+
+  @override
+  String get subShareStatusAdded => 'تمت الإضافة';
+
+  @override
+  String get subShareStatusUpdated => 'تم التحديث';
+
+  @override
+  String get subShareStatusLimit => 'لا مساحة';
+
+  @override
+  String get subShareStatusFailed => 'فشل';
+
+  @override
+  String get subShareSasTitle => 'تحقق من الرمز';
+
+  @override
+  String get subShareSasHintSender =>
+      'أكد إذا ظهرت نفس الأرقام الأربعة على الشاشة الأخرى.';
+
+  @override
+  String subShareSasHintReceiver(String device) {
+    return 'يريد «$device» الاتصال. تحقق من الرمز.';
+  }
+
+  @override
+  String get subShareSasConfirm => 'الرمز متطابق';
+
+  @override
+  String get subShareSasApprove => 'سماح';
+
+  @override
+  String get subShareSasDeclined => 'رُفض الاتصال على الجهاز الآخر.';
+
+  @override
+  String get subShareDiagOffline =>
+      'لا يوجد Wi-Fi أو إيثرنت. اتصل بالشبكة المنزلية.';
+
+  @override
+  String get subShareDiagCellular =>
+      'الهاتف على بيانات الجوال. فعّل Wi-Fi للإرسال.';
+
+  @override
+  String get subShareDiagIsolated =>
+      'تمنع الشبكة التواصل بين الأجهزة. تحقق من نفس Wi-Fi أو جدار الحماية أو أرسل ملف .fetu.';
+
+  @override
+  String get subBundleExportTitle => 'ملف .fetu مشفر';
+
+  @override
+  String subBundleExportHint(int count) {
+    return 'يُشفّر $count اشتراكاً. أرسل الملف والرمز بشكل منفصل.';
+  }
+
+  @override
+  String get subBundleCodeLabel => 'رمز الحماية';
+
+  @override
+  String get subBundleRegenerateCode => 'رمز جديد';
+
+  @override
+  String get subBundleCodeCopied => 'تم نسخ الرمز';
+
+  @override
+  String get subBundleCodeTip => 'لا يمكن فتح الملف بدون هذا الرمز.';
+
+  @override
+  String get subBundleCodeTooShort => '8 أحرف على الأقل.';
+
+  @override
+  String get subBundleSaveButton => 'حفظ كملف .fetu';
+
+  @override
+  String get subBundleSaved => 'ملف .fetu جاهز';
+
+  @override
+  String get subBundleCreateFailed => 'تعذر إنشاء ملف .fetu.';
+
+  @override
+  String get subBundleUnlockTitle => 'ملف .fetu محمي';
+
+  @override
+  String get subBundleUnlockHint => 'أدخل رمز الحماية لفتح الاشتراكات.';
+
+  @override
+  String get subBundleUnlockButton => 'فتح';
+
+  @override
+  String get subBundleWrongCode => 'رمز خاطئ أو ملف تالف.';
+
+  @override
+  String subMultiFoundTitle(int count) {
+    return 'تم العثور على $count اشتراك';
+  }
+
+  @override
+  String subMultiImportButton(int count) {
+    return 'إضافة ($count)';
+  }
+
+  @override
+  String get subErrorLimitReached =>
+      'تم بلوغ الحد (9 مزوّدين). احذف واحداً أولاً.';
+
+  @override
+  String get subShareDiagVpn =>
+      'الـ VPN مفعّل وقد يعيق النقل عبر Wi-Fi المحلي. أوقفه مؤقتاً أو أرسل ملف .fetu.';
+
+  @override
+  String get subShareInterrupted =>
+      'انقطع الاتصال. أعد المحاولة أو أرسل ملف .fetu.';
+
+  @override
+  String get subShareSasTimeout => 'انتهت مهلة التحقق أو انقطع الاتصال.';
+
+  @override
+  String get subShareStatusCancelled => 'أُلغي';
+
+  @override
+  String get subShareExpiredBadge => 'منتهية';
+
+  @override
+  String get subShareSendToDeviceButton => 'إرسال';
+
+  @override
+  String get subShareRetry => 'إعادة المحاولة';
+
+  @override
+  String get subShareReceiveMore => 'استلام المزيد';
+
+  @override
+  String get subShareConfirmBatchTitle => 'إضافة الاشتراكات؟';
+
+  @override
+  String subShareConfirmBatchBody(String device, int count) {
+    return 'تم استلام $count اشتراك من \"$device\".';
+  }
+
+  @override
+  String subShareConfirmPublicHost(String address) {
+    return 'العنوان خارج شبكتك المنزلية: $address. هل تريد المتابعة؟';
+  }
+
+  @override
+  String get subShareLookalikeShort => 'نطاق مشابه مشبوه';
+
+  @override
+  String get subBundleSavedUnconfirmed =>
+      'أُرسل إلى المشاركة. أرسل الرمز بشكل منفصل.';
+
+  @override
+  String subBundleCodeReminder(String code) {
+    return 'رمز الملف: $code';
+  }
+
+  @override
+  String get subBundleCustomPassHint =>
+      'احتفظ بهذا الرمز أو أدخل كلمة مرور خاصة (8+ أحرف).';
+
+  @override
+  String get subBundleShowCode => 'إظهار الرمز';
+
+  @override
+  String get subBundleHideCode => 'إخفاء الرمز';
+
+  @override
+  String get subBundleFileTooLarge => 'الملف كبير جداً (الحد 256 كيلوبايت).';
+
+  @override
+  String subMultiImportSummary(int added, int failed) {
+    return 'أُضيف: $added، أخطاء: $failed';
+  }
+
+  @override
+  String get subBundleUseCustomMode => 'كلمة مرور مخصصة (حساسة لحالة الأحرف)';
 }

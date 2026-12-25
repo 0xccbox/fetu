@@ -129,6 +129,39 @@
   "appLockForgotCancel": "Sıfırlama",
   "appLockResetFailed": "Sıfırlanamadı. Tekrar deneyin.",
   "appLockStorageError": "PIN kaydedilemedi. Tekrar deneyin.",
+  "appLockEntryTitle": "Uygulama kilidi",
+  "appLockEntrySubtitleOff": "Parmak izi, telefon kilidi veya özel PIN",
+  "appLockEntrySubtitleDevice": "Parmak izi veya telefon kilidi",
+  "appLockEntrySubtitlePin": "Özel PIN",
+  "appLockEntrySubtitlePinAndBio": "PIN ve parmak izi",
+  "appLockModeDeviceTitle": "Parmak izi veya telefon kilidi",
+  "appLockModeDeviceSubtitle": "Ayrı PIN olmadan hızlı giriş",
+  "appLockModePinTitle": "Özel Fetu PIN",
+  "appLockModePinSubtitle": "Yalnızca Fetu için ayrı kod",
+  "appLockDeviceAuthActiveTitle": "Telefon kilidi etkin",
+  "appLockDeviceAuthActiveBody": "Giriş parmak izi veya telefon ekran kilidiyle açılır.",
+  "appLockDeviceAuthDisable": "Kilidi kapat",
+  "appLockSwitchToPin": "Özel PIN’e geç",
+  "appLockBiometricToggleTitle": "Parmak iziyle aç",
+  "appLockBiometricToggleSubtitle": "PIN yazmadan Fetu’yu hızlıca açın",
+  "appLockBiometricPromptTitle": "Fetu’yu aç",
+  "appLockBiometricPromptSubtitle": "Devam etmek için doğrulayın",
+  "appLockDevicePromptSubtitle": "Parmak izi veya telefon kilidini kullanın",
+  "appLockUsePinInstead": "PIN gir",
+  "appLockUseDeviceCode": "Telefon kilidi",
+  "appLockBiometricButton": "Parmak iziyle aç",
+  "appLockDeviceAuthTitle": "Fetu kilitli",
+  "appLockDeviceAuthHint": "Parmak izi veya telefon kilidiyle doğrulayın",
+  "appLockUnlockWithDevice": "Kilidi aç",
+  "appLockBiometricLockout": "Çok fazla deneme. Bekleyin veya yedek yöntemi kullanın.",
+  "appLockBiometricUnavailable": "Parmak izi şu an kullanılamıyor. PIN girin veya telefon ayarlarını kontrol edin.",
+  "appLockDeviceAuthUnavailable": "Telefon ekran kilidi kapalı. Ayarlardan açın veya Fetu kilidini kaldırın.",
+  "appLockDeviceAuthRemove": "Fetu kilidini kaldır",
+  "appLockRetry": "Tekrar dene",
+  "appLockAuthCancelled": "Doğrulama iptal edildi.",
+  "appLockAuthFailed": "Doğrulama başarısız oldu. Tekrar deneyin.",
+  "appLockReturnDelayTitle": "Döndükten sonra kilidi sor",
+  "appLockSheetIntroModes": "Kilit yalnızca Fetu ekranını kapatır. VPN, kutucuk, widget ve bildirimler çalışmaya devam eder.",
   "homeUseForSession": "Bu oturum için ekle",
   "subProtectedResetAction": "Güvenli depolamayı sıfırla",
   "subProtectedResetTitle": "Güvenli depolama sıfırlansın mı?",
@@ -515,22 +548,79 @@
   "providersRefreshEmpty": "Güncellenecek bir şey yok",
   "providersRefreshEmptyHint": "Bu abonelikler için güncelleme bağlantısı yok.",
   "providersRefreshWithHealth": "Güncellendi · {reachable}/{total}",
-  "@providersRefreshWithHealth": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" } } },
+  "@providersRefreshWithHealth": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthCheckAction": "Sunucuları denetle",
   "serverHealthCheckingShort": "Sunucular denetleniyor…",
   "serverHealthCheckingCount": "Kontrol: {count}",
-  "@serverHealthCheckingCount": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthCheckingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthChecking": "Sunucular denetleniyor… {total} sunucudan {done}",
-  "@serverHealthChecking": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@serverHealthChecking": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthReachable": "Yanıt verenler: {count}",
-  "@serverHealthReachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthReachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnreachable": "Yanıt vermeyenler: {count}",
-  "@serverHealthUnreachable": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnreachable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthUnsupported": "Denetlenemeyen: {count}",
-  "@serverHealthUnsupported": { "placeholders": { "count": { "type": "int" } } },
+  "@serverHealthUnsupported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthNoticeTitle": "Sunucu denetimi",
   "serverHealthNoticeSummary": "Yanıt veren: {total} sunucudan {reachable}. Yanıt vermeyen: {unreachable}. Denetlenemeyen: {unsupported}.",
-  "@serverHealthNoticeSummary": { "placeholders": { "reachable": { "type": "int" }, "total": { "type": "int" }, "unreachable": { "type": "int" }, "unsupported": { "type": "int" } } },
+  "@serverHealthNoticeSummary": {
+    "placeholders": {
+      "reachable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "unreachable": {
+        "type": "int"
+      },
+      "unsupported": {
+        "type": "int"
+      }
+    }
+  },
   "serverHealthLegendHint": "Yeşil nokta sunucunun yanıt verdiğini, kırmızı nokta vermediğini gösterir.",
   "serverHealthNodeReachable": "Sunucu yanıt veriyor",
   "serverHealthNodeUnreachable": "Sunucu yanıt vermiyor",
@@ -1159,5 +1249,92 @@
   "homeTourStepRefreshDesktop": "F5 (veya Ctrl+R) tuşuna basın — listeyi yenileyip hangi sunucuların çalıştığını hemen kontrol edelim.",
   "homeTourNext": "İleri",
   "homeTourDone": "Anladım",
-  "homeTourStepCounter": "{current} / {total}"
+  "homeTourStepCounter": "{current} / {total}",
+  "actionClose": "Kapat",
+  "actionDone": "Tamam",
+  "subShareAction": "Paylaş",
+  "subShareSheetTitle": "Abonelikleri paylaş",
+  "subShareSheetHint": "Sağlayıcıları seçin ve gönderme yöntemini belirleyin.",
+  "subShareSelectAll": "Tümü",
+  "subShareClearSelection": "Temizle",
+  "subSharePickAtLeastOne": "En az bir sağlayıcı seçin.",
+  "subShareDeviceTv": "TV",
+  "subShareDeviceDesktop": "Bilgisayar",
+  "subShareDeviceTablet": "Tablet",
+  "subShareDevicePhone": "Telefon",
+  "subShareConnectedTo": "Bağlandı: {device}",
+  "subShareFreeSlots": "Boş yer: {count}",
+  "subShareLimitHint": "Bazı abonelikler sığmayacak (9 sağlayıcı sınırı).",
+  "subShareWillUpdateBadge": "Güncellenecek",
+  "subShareNewKeyBadge": "Ayrı anahtar",
+  "subShareSharedLinkBadge": "Ortak bağlantı",
+  "subShareNearbyFound": "Yakında: {device}",
+  "subShareNearbySendAction": "Abonelik göndermek için dokunun",
+  "subShareNearbyReceiveAction": "Abonelik almak için dokunun",
+  "subShareScanReceiverButton": "Alıcı QR kodunu tara",
+  "subShareShowQrButton": "Paylaşım QR kodu göster",
+  "subShareNotReceiverQr": "Bu bir alma QR kodu değil. Diğer cihazda 'Telefondan al'ı açın.",
+  "subSharePullTitle": "Abonelik paylaşımı",
+  "subSharePullCount": "Seçili: {count}",
+  "subSharePullHint": "Seçili abonelikleri almak için diğer cihazla tarayın.",
+  "subShareVisibleNearby": "Ev Wi-Fi ağında yakında da görünür",
+  "subShareWindowsFirewallHint": "Bağlanmazsa Windows Güvenlik Duvarı'nda Fetu'ya izin verin.",
+  "subShareSwitchToReceive": "Kamera yok mu? QR göster",
+  "subShareSwitchToScan": "Kamerayla tara",
+  "subSharePickOnSenderHint": "Diğer cihazda sağlayıcıları seçin ve Gönder'e dokunun.",
+  "subShareSendingTitle": "Abonelikler gönderiliyor…",
+  "subShareReceivingTitle": "Abonelikler alınıyor…",
+  "subShareDoneTitle": "Tamamlandı",
+  "subShareStatusWaiting": "Bekliyor",
+  "subShareStatusLoading": "Yükleniyor…",
+  "subShareStatusAdded": "Eklendi",
+  "subShareStatusUpdated": "Güncellendi",
+  "subShareStatusLimit": "Yer yok",
+  "subShareStatusFailed": "Hata",
+  "subShareSasTitle": "Kodu doğrula",
+  "subShareSasHintSender": "Diğer ekranda aynı 4 hane görünüyorsa onaylayın.",
+  "subShareSasHintReceiver": "\"{device}\" bağlanmak istiyor. Kodu doğrulayın.",
+  "subShareSasConfirm": "Kod eşleşiyor",
+  "subShareSasApprove": "İzin ver",
+  "subShareSasDeclined": "Bağlantı diğer cihazda reddedildi.",
+  "subShareDiagOffline": "Wi-Fi veya Ethernet yok. Ev ağınıza bağlanın.",
+  "subShareDiagCellular": "Telefon mobil veride. Göndermek için Wi-Fi'yi açın.",
+  "subShareDiagIsolated": "Ağ cihazlar arası bağlantıyı engelliyor. Aynı Wi-Fi'yi, güvenlik duvarını kontrol edin veya .fetu dosyası gönderin.",
+  "subBundleExportTitle": "Şifreli .fetu dosyası",
+  "subBundleExportHint": "{count} abonelik şifrelenir. Dosyayı ve kodu ayrı paylaşın.",
+  "subBundleCodeLabel": "Koruma kodu",
+  "subBundleRegenerateCode": "Yeni kod",
+  "subBundleCodeCopied": "Kod kopyalandı",
+  "subBundleCodeTip": "Bu kod olmadan dosya açılamaz.",
+  "subBundleCodeTooShort": "En az 8 karakter.",
+  "subBundleSaveButton": ".fetu dosyası kaydet",
+  "subBundleSaved": ".fetu dosyası hazır",
+  "subBundleCreateFailed": ".fetu dosyası oluşturulamadı.",
+  "subBundleUnlockTitle": "Korumalı .fetu dosyası",
+  "subBundleUnlockHint": "Açmak için koruma kodunu girin.",
+  "subBundleUnlockButton": "Aç",
+  "subBundleWrongCode": "Yanlış kod veya bozuk dosya.",
+  "subMultiFoundTitle": "Bulunan abonelik: {count}",
+  "subMultiImportButton": "Ekle ({count})",
+  "subErrorLimitReached": "Sınıra ulaşıldı (9 sağlayıcı). Önce birini silin.",
+  "subShareDiagVpn": "VPN açık; yerel Wi-Fi aktarımını engelleyebilir. Kısa süre kapatın veya .fetu dosyası gönderin.",
+  "subShareInterrupted": "Bağlantı kesildi. Tekrar deneyin veya .fetu dosyası gönderin.",
+  "subShareSasTimeout": "Doğrulama süresi doldu veya bağlantı kesildi.",
+  "subShareStatusCancelled": "İptal edildi",
+  "subShareExpiredBadge": "Süresi doldu",
+  "subShareSendToDeviceButton": "Gönder",
+  "subShareRetry": "Tekrar dene",
+  "subShareReceiveMore": "Daha fazla al",
+  "subShareConfirmBatchTitle": "Abonelikler eklensin mi?",
+  "subShareConfirmBatchBody": "\"{device}\" cihazından {count} abonelik alındı.",
+  "subShareConfirmPublicHost": "Adres ev ağınızın dışında: {address}. Yine de bağlanılsın mı?",
+  "subShareLookalikeShort": "Şüpheli benzer alan adı",
+  "subBundleSavedUnconfirmed": "Sistem paylaşımına aktarıldı. Kodu ayrı gönderin.",
+  "subBundleCodeReminder": "Dosya kodu: {code}",
+  "subBundleCustomPassHint": "Bu kodu koruyun veya kendi şifrenizi girin (8+ karakter).",
+  "subBundleShowCode": "Kodu göster",
+  "subBundleHideCode": "Kodu gizle",
+  "subBundleFileTooLarge": "Dosya çok büyük (256 KB sınırı).",
+  "subMultiImportSummary": "Eklenen: {added}, hata: {failed}",
+  "subBundleUseCustomMode": "Özel şifre (büyük/küçük harf duyarlı)"
 }
