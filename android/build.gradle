@@ -13,6 +13,17 @@ subprojects {
     project.evaluationDependsOn(':app')
 }
 
+// Старые Android-плагины объявляют compileSdk 34, а flutter_plugin_android_lifecycle
+// из Flutter 3.50 требует минимум 35. Поднимаем compileSdk всем библиотечным
+// модулям до compileSdk приложения, не трогая их исходники в pub-кэше.
+gradle.beforeProject { project ->
+    project.afterEvaluate {
+        if (project.name != 'app' && project.hasProperty('android')) {
+            project.android.compileSdkVersion 36
+        }
+    }
+}
+
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }

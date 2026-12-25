@@ -84,6 +84,12 @@ def requestedReleaseAbis = targetPlatforms.collect { platformAbis[it] }.unique()
 def buildingBundle = gradle.startParameter.taskNames.any {
     it.toLowerCase(Locale.ROOT).split(':').last().startsWith('bundle')
 }
+def requestedVariantTasks = gradle.startParameter.taskNames.collect {
+    it.toLowerCase(Locale.ROOT).split(':').last()
+}
+def buildingDebugOrProfile = requestedVariantTasks.any {
+    it.contains('debug') || it.contains('profile')
+}
 def releaseAbis
 if (buildingBundle) {
     if (!requestedReleaseAbis.contains('arm64-v8a')) {
@@ -92,17 +98,22 @@ if (buildingBundle) {
     releaseAbis = ['arm64-v8a']
 } else {
     releaseAbis = requestedReleaseAbis.findAll { it == 'arm64-v8a' || it == 'armeabi-v7a' }
-    if (releaseAbis.isEmpty()) {
+    if (releaseAbis.isEmpty() && !buildingDebugOrProfile) {
         throw new GradleException('Release APK Fetu собирается только под ARM (android-arm64, android-arm). Для эмулятора x86 используйте debug-сборку.')
     }
 }
+
+// Flutter 3.50 сам выставляет defaultConfig.ndk.abiFilters на все платформы,
+// поэтому в AGP 9 фильтр buildType складывается с ним и перестаёт ограничивать
+// ABI. Задаём итоговый набор ABI в defaultConfig под собираемый вариант.
+def selectedAbis = buildingDebugOrProfile ? developmentAbis : releaseAbis
 
 android {
     namespace "com.fetu.app"
     compileSdk 36
     buildToolsVersion '36.0.0'
-    // Требуется плагином flutter_zxing (ZXing-C++ собирается из исходников).
-    ndkVersion '27.0.12077973'
+    // Требуется плагинами (flutter_zxing, camera_android_camerax и др.).
+    ndkVersion '28.2.13676358'
 
     // F-Droid `check apk` отвергает DEPENDENCY METADATA в APK Signing Block
     // («Found extra signing block»). В AAB блок остаётся как раньше.
@@ -112,12 +123,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
-    }
-
-    kotlinOptions {
-        jvmTarget = '1.8'
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     sourceSets {
@@ -130,6 +137,10 @@ android {
         targetSdk 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
+        ndk {
+            abiFilters.clear()
+            abiFilters.addAll(selectedAbis)
+        }
     }
 
     signingConfigs {
@@ -225,6 +236,12 @@ gradle.taskGraph.whenReady { graph ->
 
 flutter {
     source '../..'
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
 }
 
 dependencies {
