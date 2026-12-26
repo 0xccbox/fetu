@@ -38,7 +38,7 @@ class _NotchPill extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 24),
+          constraints: const BoxConstraints(minHeight: 26),
           child: AnimatedSize(
             duration: AppMotion.resolve(context, AppMotion.medium),
             curve: AppMotion.emphasizedCurve,
@@ -46,7 +46,7 @@ class _NotchPill extends StatelessWidget {
             child: AnimatedContainer(
               duration: AppMotion.resolve(context, AppMotion.standard),
               curve: AppMotion.standardCurve,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
               decoration: BoxDecoration(
                 color: fillColor,
                 borderRadius: BorderRadius.circular(14),
@@ -98,11 +98,13 @@ class _NotchBadge extends StatelessWidget {
     required this.tone,
     required this.label,
     this.isWarning = false,
+    this.isPause = false,
   });
 
   final StatusTone tone;
   final String label;
   final bool isWarning;
+  final bool isPause;
 
   @override
   Widget build(BuildContext context) {
@@ -112,14 +114,16 @@ class _NotchBadge extends StatelessWidget {
         isWarning ? AppColors.warningFor(theme.brightness) : tone.color(theme);
     final active = tone == StatusTone.on;
 
-    final icon = isWarning
-        ? Icons.warning_amber_rounded
-        : switch (tone) {
-            StatusTone.on => Icons.verified_user_rounded,
-            StatusTone.progress => Icons.sync_rounded,
-            StatusTone.error => Icons.gpp_maybe_rounded,
-            StatusTone.off => Icons.shield_outlined,
-          };
+    final icon = isPause
+        ? Icons.pause_circle_outline_rounded
+        : isWarning
+            ? Icons.warning_amber_rounded
+            : switch (tone) {
+                StatusTone.on => Icons.verified_user_rounded,
+                StatusTone.progress => Icons.sync_rounded,
+                StatusTone.error => Icons.gpp_maybe_rounded,
+                StatusTone.off => Icons.shield_outlined,
+              };
 
     if (active) {
       final fg = AppColors.onBrandFor(theme.brightness);
@@ -335,6 +339,77 @@ class _StatColumn extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Строка метрик активной сессии: отдача слева, время по центру, загрузка справа.
+class _ActiveMetricsRow extends StatelessWidget {
+  const _ActiveMetricsRow({
+    required this.uploadSpeed,
+    required this.downloadSpeed,
+    required this.timeValue,
+    required this.trafficText,
+    required this.showsTemplates,
+  });
+
+  final String uploadSpeed;
+  final String downloadSpeed;
+  final String timeValue;
+  final String trafficText;
+  final bool showsTemplates;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        8,
+        14,
+        8,
+        showsTemplates ? 12 + HomeHeaderGeometry.expandedTemplateInner : 12,
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Expanded(
+              child: _StatColumn(
+                icon: Icons.north_rounded,
+                label: l10n.telemetryUpload,
+                value: uploadSpeed,
+              ),
+            ),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              indent: 6,
+              endIndent: 6,
+              color: colorScheme.onSurface.withValues(alpha: 0.10),
+            ),
+            Expanded(
+              child: _TimerColumn(
+                value: timeValue,
+                traffic: trafficText,
+              ),
+            ),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              indent: 6,
+              endIndent: 6,
+              color: colorScheme.onSurface.withValues(alpha: 0.10),
+            ),
+            Expanded(
+              child: _StatColumn(
+                icon: Icons.south_rounded,
+                label: l10n.telemetryDownload,
+                value: downloadSpeed,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

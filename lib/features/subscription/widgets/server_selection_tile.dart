@@ -276,6 +276,15 @@ class _ServerSelectionTileState extends State<ServerSelectionTile> {
                                                   widget.busy || connecting,
                                               loadingColor: brand,
                                               health: widget.health,
+                                              highlighted: highlighted,
+                                              dotRingColor: highlighted
+                                                  ? Color.alphaBlend(
+                                                      rowFill,
+                                                      theme
+                                                          .scaffoldBackgroundColor,
+                                                    )
+                                                  : theme
+                                                      .scaffoldBackgroundColor,
                                             ),
                                             const SizedBox(width: 12),
                                             Expanded(

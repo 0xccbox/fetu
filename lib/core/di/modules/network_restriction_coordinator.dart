@@ -30,9 +30,12 @@ class NetworkRestrictionCoordinator extends ChangeNotifier {
 
   NetworkRestriction _restriction = NetworkRestriction.none;
   Future<NetworkRestriction>? _running;
+  Future<NetworkRestriction>? _preflightInFlight;
+  String? _preflightInFlightKey;
   String? _preflightKey;
   DateTime? _preflightAt;
   NetworkRestriction? _preflightResult;
+  int _preflightGeneration = 0;
   int _generation = 0;
   bool _disposed = false;
 
@@ -69,25 +72,55 @@ class NetworkRestrictionCoordinator extends ChangeNotifier {
   /// Быстрая предварительная разведка перед подключением без паузы
   /// подтверждения белого списка: нужна только для выбора стартового стелса.
   ///
-  /// Результат кэшируется по отпечатку сети, чтобы повторные подключения в
-  /// той же сети не ждали сетевых зондов.
+  /// Результат кэшируется по отпечатку сети, а параллельные вызовы для одной
+  /// сети делят один запрос (single-flight). Кратковременный `unknown`
+  /// (таймаут) не затирает уже подтверждённое ограничение той же сети.
   Future<NetworkRestriction> preflight({
     String? cacheKey,
     Duration ttl = const Duration(minutes: 2),
-  }) async {
+  }) {
     final now = DateTime.now();
     if (cacheKey != null &&
         cacheKey == _preflightKey &&
         _preflightAt != null &&
         now.difference(_preflightAt!) < ttl &&
         _preflightResult != null) {
-      return _preflightResult!;
+      return Future<NetworkRestriction>.value(_preflightResult!);
     }
-    final result = await _detector.assess(confirmWhitelist: false);
-    _preflightKey = cacheKey;
-    _preflightAt = now;
-    _preflightResult = result;
-    return result;
+    final inFlight = _preflightInFlight;
+    if (inFlight != null && _preflightInFlightKey == cacheKey) {
+      return inFlight;
+    }
+    final generation = ++_preflightGeneration;
+    final future = _detector.assess(confirmWhitelist: false).then((result) {
+      // Устаревший ответ старой сети не должен затирать кэш новой.
+      if (generation != _preflightGeneration) return result;
+      final keepPrevious = result == NetworkRestriction.unknown &&
+          cacheKey != null &&
+          cacheKey == _preflightKey &&
+          _preflightResult != null &&
+          _preflightResult != NetworkRestriction.none &&
+          _preflightResult != NetworkRestriction.unknown;
+      if (keepPrevious) return _preflightResult!;
+      _preflightKey = cacheKey;
+      _preflightAt = DateTime.now();
+      _preflightResult = result;
+      return result;
+    });
+    _preflightInFlight = future;
+    _preflightInFlightKey = cacheKey;
+    void clearInFlight() {
+      if (identical(_preflightInFlight, future)) {
+        _preflightInFlight = null;
+        _preflightInFlightKey = null;
+      }
+    }
+
+    future.then<void>(
+      (_) => clearInFlight(),
+      onError: (Object _) => clearInFlight(),
+    );
+    return future;
   }
 
   void _onState(ConnectionState state) {

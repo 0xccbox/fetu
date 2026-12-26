@@ -146,6 +146,118 @@ void main() {
       );
       expect(badBackref.error, SplitTunnelError.invalidPathPattern);
     });
+
+    test(
+        'смешанное правило разделяется: чужой процесс сохраняет своё действие и маску',
+        () {
+      const mixed = SplitRule(
+        id: 'user:process:steam.exe',
+        type: RuleType.process,
+        pattern: 'steamwebhelper.exe, MyCustomTool.exe',
+        action: RuleAction.proxy,
+        enabled: false,
+        pathRegex: r'(?i)^D:\\Tools\\',
+      );
+      final edit = SplitRuleEdits.setDesktopAppRule(
+        const [mixed],
+        processNames: const ['steam.exe', 'steamwebhelper.exe'],
+        action: RuleAction.direct,
+        pathRegex: steamPath,
+      );
+
+      expect(edit.error, isNull);
+      final result = edit.rules!;
+      expect(result, hasLength(2));
+      expect(
+        result.map((r) => r.id).toSet(),
+        hasLength(result.length),
+        reason: 'id правил после разделения не должны совпадать',
+      );
+
+      final otherRule = result.singleWhere(
+        (r) =>
+            SplitRule.splitProcessNames(r.pattern).contains('MyCustomTool.exe'),
+      );
+      expect(otherRule.action, RuleAction.proxy);
+      expect(otherRule.enabled, isFalse);
+      expect(otherRule.pathRegex, r'(?i)^D:\\Tools\\');
+      expect(otherRule.pattern, 'MyCustomTool.exe');
+
+      final steamRule = result.singleWhere(
+        (r) => SplitRule.splitProcessNames(r.pattern).contains('steam.exe'),
+      );
+      expect(steamRule.action, RuleAction.direct);
+      expect(steamRule.enabled, isTrue);
+      expect(steamRule.pathRegex, steamPath);
+      expect(
+        SplitRule.splitProcessNames(steamRule.pattern),
+        containsAll(<String>['steam.exe', 'steamwebhelper.exe']),
+      );
+      expect(steamRule.pattern, isNot(contains('MyCustomTool.exe')));
+    });
+
+    test('сброс (action == null) не удаляет чужие процессы из общего правила',
+        () {
+      const mixed = SplitRule(
+        id: 'user:process:steam.exe',
+        type: RuleType.process,
+        pattern: 'steamwebhelper.exe, MyCustomTool.exe',
+        action: RuleAction.proxy,
+        pathRegex: r'(?i)^D:\\Tools\\',
+      );
+      final removed = SplitRuleEdits.setDesktopAppRule(
+        const [mixed],
+        processNames: const ['steam.exe', 'steamwebhelper.exe'],
+        action: null,
+      );
+
+      expect(removed.isUnchanged, isFalse);
+      final left = removed.rules!.single;
+      expect(left.pattern, 'MyCustomTool.exe');
+      expect(left.action, RuleAction.proxy);
+      expect(left.pathRegex, r'(?i)^D:\\Tools\\');
+      expect(left.id, mixed.id);
+
+      // Повторное включение Steam после сброса тоже даёт уникальные id.
+      final reapplied = SplitRuleEdits.setDesktopAppRule(
+        removed.rules!,
+        processNames: const ['steam.exe', 'steamwebhelper.exe'],
+        action: RuleAction.direct,
+        pathRegex: steamPath,
+      );
+      final ids = reapplied.rules!.map((r) => r.id).toList();
+      expect(ids.toSet(), hasLength(ids.length));
+      expect(reapplied.rules, hasLength(2));
+    });
+
+    test(
+        'desktopAppRuleFor отдаёт правило основного процесса, а не службы первой',
+        () async {
+      final storage = TestStorage();
+      final split = SplitTunnelController(storage: storage);
+      await split.initialize();
+      addTearDown(split.dispose);
+
+      await split.setDesktopAppRule(
+        processNames: const ['steamwebhelper.exe'],
+        action: RuleAction.block,
+      );
+      await split.setDesktopAppRule(
+        processNames: const ['steam.exe'],
+        action: RuleAction.direct,
+      );
+
+      expect(
+        split.desktopAppRuleFor(
+          const ['steam.exe', 'steamwebhelper.exe'],
+        )?.action,
+        RuleAction.direct,
+      );
+      expect(
+        split.actionForDesktopApp(const ['steam.exe', 'steamwebhelper.exe']),
+        RuleAction.direct,
+      );
+    });
   });
 
   group('SplitTunnelController desktop app rules', () {
@@ -182,9 +294,20 @@ void main() {
         steamPath,
       );
 
+      // Точечный сброс только основного процесса не трогает вспомогательный.
       expect(
         await restored.setDesktopAppRule(
           processNames: const ['steam.exe'],
+          action: null,
+        ),
+        isTrue,
+      );
+      expect(restored.appRules, hasLength(1));
+      expect(restored.appRules.single.pattern, 'steamwebhelper.exe');
+
+      expect(
+        await restored.setDesktopAppRule(
+          processNames: const ['steamwebhelper.exe'],
           action: null,
         ),
         isTrue,

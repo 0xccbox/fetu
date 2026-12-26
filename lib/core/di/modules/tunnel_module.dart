@@ -49,7 +49,9 @@ import 'package:fetu/features/subscription/models/subscription_network_hints.dar
 import 'package:fetu/features/subscription/services/subscription_updater.dart';
 
 import 'di_locale.dart';
+import 'tunnel_node_success.dart';
 import 'tunnel_startup_recovery.dart';
+import 'tunnel_traffic_probe.dart';
 
 /// Регистрирует службу туннеля и контроллер подключения.
 ///
@@ -97,29 +99,26 @@ void registerTunnelServices() {
                   null,
           availableChannels: service.availableChannels,
         ),
-        // Верификация реального трафика до показа «Подключено»: гонка нескольких
-        // независимых endpoints (подписка + резервные), любой 204/200 = канал жив.
-        // Если провайдер дал `heavy_check_urls`, канал подтверждается объёмом
-        // скачанного: лёгкая проба проходит и через «замерзший» канал, который
-        // отдаёт первые 14–24 КБ и замирает.
+        // Верификация реального трафика до показа «Подключено»: двухэтапная
+        // отменяемая гонка (`heavy_check_urls` первыми, лёгкие `204`-пробы
+        // только после отказа всех тяжёлых). Уважает таймаут вызывающего
+        // (в т. ч. 3 с на failover) и отменяет запросы при истечении бюджета.
         connectivityVerifier: TunnelConnectivityVerifier(
-          probe: (timeout) async {
-            final heavyUrls = resolveActiveHeavyCheckUrls();
-            if (heavyUrls.isNotEmpty) {
-              final heavyOk = await TunnelConnectivityVerifier.raceProbes([
-                for (final url in heavyUrls)
-                  () => heavyProbe.probe(
-                        url,
-                        DiagnosticsConstants.heavyProbeTimeout,
-                      ),
-              ]);
-              if (heavyOk) return true;
-            }
-            return TunnelConnectivityVerifier.raceProbes([
-              for (final url in resolveActiveHealthCheckUrls())
-                () async => await realDelayProbe.probe(url, timeout) != null,
-            ]);
-          },
+          probe: (timeout) => probeTunnelTraffic(
+            timeout: timeout,
+            heavyUrls: resolveActiveHeavyCheckUrls(),
+            healthCheckUrls: resolveActiveHealthCheckUrls(),
+            heavyProbe: heavyProbe,
+            realDelayProbe: realDelayProbe,
+          ),
+          cancellableProbe: (timeout, attempt) => probeTunnelTraffic(
+            timeout: timeout,
+            heavyUrls: resolveActiveHeavyCheckUrls(),
+            healthCheckUrls: resolveActiveHealthCheckUrls(),
+            heavyProbe: heavyProbe,
+            realDelayProbe: realDelayProbe,
+            attempt: attempt,
+          ),
         ),
         // Восстановление узла после рестарта приложения при живом VPN (зашифровано).
         sessionMemory: sl<TunnelSessionMemory>(),
@@ -131,11 +130,17 @@ void registerTunnelServices() {
           if (snapshot == null || snapshot.kind == NetworkKind.none) {
             snapshot = await sl<NetworkProfileMemory>().currentSnapshot();
           }
-          await ProviderRouting.refreshBootstrapDns(snapshot);
+          final restrictionFuture =
+              sl.isRegistered<NetworkRestrictionCoordinator>()
+                  ? sl<NetworkRestrictionCoordinator>()
+                      .preflight(cacheKey: snapshot.fingerprint)
+                  : Future<NetworkRestriction>.value(NetworkRestriction.none);
+          await Future.wait<Object?>([
+            ProviderRouting.refreshBootstrapDns(snapshot),
+            restrictionFuture,
+          ]);
           final hint = ProviderRouting.hintFor(service.routingNode, snapshot);
-          if (!sl.isRegistered<NetworkRestrictionCoordinator>()) return hint;
-          final restriction = await sl<NetworkRestrictionCoordinator>()
-              .preflight(cacheKey: snapshot.fingerprint);
+          final restriction = await restrictionFuture;
           if (restriction != NetworkRestriction.dpiFiltering) return hint;
           return (hint ?? const NetworkHintRule()).copyWith(
             tlsFragment: true,
@@ -272,16 +277,7 @@ void registerTunnelServices() {
                 ),
               );
             }
-            if (sl.isRegistered<ServerListController>()) {
-              unawaited(
-                sl<ServerListController>().recordConnectionSuccess(
-                  protocol: node.protocol,
-                  relayId: service.currentRelayNode?.id,
-                  nodeId: node.id,
-                  nodeAddress: node.address,
-                ),
-              );
-            }
+            recordTunnelNodeSuccess(service, node);
             unawaited(
               sl<BackgroundProtectionService>().maybePromptAfterFirstConnect(),
             );
@@ -323,6 +319,12 @@ void registerTunnelServices() {
           CoreEventLog.instance.recordCoreLine(error);
           if (error == DiagnosticsConstants.trafficVerificationFailedError) {
             unawaited(recovery.handleVerificationFailure());
+            return;
+          }
+          if (error == DiagnosticsConstants.connectTimeoutError) {
+            // Сторож уже остановил зависший старт: перебор каналов не должен
+            // «оживить» туннель после ошибки.
+            unawaited(failover.stop());
             return;
           }
           failover.reportCoreError(error);
@@ -450,16 +452,9 @@ void registerTunnelServices() {
             availableProtocols: service.availableProtocols,
           );
         }
-        if (sl.isRegistered<ServerListController>()) {
-          unawaited(
-            sl<ServerListController>().recordConnectionSuccess(
-              protocol: node.protocol,
-              relayId: service.currentRelayNode?.id,
-              nodeId: node.id,
-              nodeAddress: node.address,
-            ),
-          );
-        }
+        // Живая смена узла/канала не даёт `connected` в поток состояния, поэтому
+        // успех пишем и здесь; повторы схлопывает окно дедупликации.
+        recordTunnelNodeSuccess(service, node);
       });
       return controller;
     },

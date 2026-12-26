@@ -20,6 +20,7 @@ class HomeHeaderGeometry {
     BuildContext context, {
     required bool showsError,
     bool showsFix = false,
+    bool showsTemplates = false,
     ConnectionErrorOffer? errorOffer,
     String? errorMessage,
     double? width,
@@ -35,6 +36,8 @@ class HomeHeaderGeometry {
       compactActive,
       showsError ? 20.0 + 48.0 * scale : 0.0,
     );
+    final bottomReserve = showsTemplates ? expandedTemplateBottom : 0.0;
+    final innerReserve = showsTemplates ? expandedTemplateInner : 0.0;
     // Обычные состояния — фиксированная высота, чтобы список не прыгал.
     // Ошибка измеряется по фактическому тексту и кнопкам: они переносятся на
     // следующую строку, а не обрезаются.
@@ -48,23 +51,44 @@ class HomeHeaderGeometry {
         offer: errorOffer,
         cardWidth: cardWidth,
       );
-      budget = 34.0 + math.max(72.0, bodyHeight) + 2.0;
+      budget = expandedCardTop +
+          math.max(72.0, bodyHeight + innerReserve) +
+          bottomReserve +
+          6.0;
     } else {
       final fixRow = showsError && showsFix ? 52.0 * scale : 0.0;
-      budget = 10.0 + (82.0 + 26.0 * scale) + 6.0 + fixRow;
+      budget = expandedCardTop +
+          math.max(
+            82.0 + innerReserve,
+            34.0 + 52.0 * scale + innerReserve,
+          ) +
+          bottomReserve +
+          4.0 +
+          fixRow;
     }
     final expanded = math.max(compact + 1.0, budget);
     return HomeHeaderGeometry._(
       expanded: expanded,
       compact: compact,
       textScale: scale,
-      cardHeight: math.max(72.0, 31.0 + 40.0 * scale),
+      cardHeight: math.max(
+        72.0 + innerReserve,
+        31.0 + 40.0 * scale + innerReserve,
+      ),
       miniCardHeight: miniCard,
     );
   }
 
   /// Отступ верхней грани карточки в развёрнутом виде (под бейджем).
-  static const double expandedCardTop = 18;
+  static const double expandedCardTop = 12;
+
+  /// Нижний отступ под врезанную полосу шаблонов (сохраняет зону нажатия 48 dp).
+  static const double expandedTemplateBottom = 24;
+
+  /// Дополнительный запас внутри нижней части карточки над зоной нажатия
+  /// полосы шаблонов (48 dp / 2 = 24 dp; с нижним отступом кнопок 2–4 dp
+  /// пересечений нет).
+  static const double expandedTemplateInner = 22;
 
   /// Отступ верхней грани карточки в свёрнутом виде.
   static const double miniCardTop = 13;

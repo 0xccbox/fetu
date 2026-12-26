@@ -451,5 +451,45 @@ void main() {
       await future;
       expect(connection.state, vpn.ConnectionState.connected);
     });
+
+    test('живой хэндовер не меняет MTU ради дефолтного suggestedMtu сети',
+        () async {
+      await sl.reset(dispose: true);
+      addTearDown(() => sl.reset(dispose: true));
+
+      final h = await buildHarness();
+      final service = VpnConnectionService(
+        mode: VpnServiceMode.mock,
+        latencyFirstDelay: const Duration(hours: 1),
+      );
+      service.setTunMtu(1500);
+      await service.connect(
+        const ServerNode(
+          id: 'n1',
+          name: 'Node',
+          countryCode: 'DE',
+          address: '198.51.100.1',
+          protocol: ProtocolType.vlessReality,
+          config: {
+            'port': 443,
+            'uuid': '00000000-0000-0000-0000-000000000001',
+          },
+        ),
+      );
+      sl.registerSingleton<NetworkRoamingController>(h.roaming);
+      sl.registerSingleton<VpnConnectionService>(service);
+      addTearDown(service.dispose);
+
+      await handleNetworkHandover(
+        NetworkSnapshot(
+          kind: NetworkKind.cellular,
+          fingerprint: 'phys:lte_1',
+          suggestedMtu: 1360,
+          timestamp: DateTime.now(),
+        ),
+      );
+
+      expect(service.currentTunMtu, 1500);
+    });
   });
 }

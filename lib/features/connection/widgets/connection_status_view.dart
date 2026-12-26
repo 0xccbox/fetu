@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/di/modules/network_restriction_coordinator.dart';
+import '../../../core/di/modules/strict_isolation_coordinator.dart';
 import '../../settings/services/ux_terminology_translator.dart';
 import '../controllers/connection_controller.dart';
 import '../models/connection_error.dart';
@@ -46,6 +47,7 @@ class ConnectionStatusView {
     required this.error,
     required this.switching,
     this.preparing = false,
+    this.ipMismatch = false,
     required this.duration,
     required this.download,
     required this.upload,
@@ -60,6 +62,9 @@ class ConnectionStatusView {
     final restricted = context.select(
       (NetworkRestrictionCoordinator? r) => r?.isWhitelist ?? false,
     );
+    final hasMismatch = context.select(
+      (StrictIsolationCoordinator? s) => s?.ipMismatch != null,
+    );
     return context.select((ConnectionController c) {
       final metrics = c.metrics;
       final active = c.state.isActive;
@@ -68,6 +73,7 @@ class ConnectionStatusView {
         error: withRestriction(c.errorCode, restricted),
         switching: c.switchingNodeId != null,
         preparing: c.isPreparing,
+        ipMismatch: hasMismatch,
         duration: active ? metrics.connectionDuration : 0,
         download: active ? metrics.downloadSpeed : 0,
         upload: active ? metrics.uploadSpeed : 0,
@@ -120,6 +126,9 @@ class ConnectionStatusView {
   /// Идёт подбор маршрута/узла до запуска нативного туннеля.
   final bool preparing;
 
+  /// Полная защита остановила интернет из-за смены выходного адреса.
+  final bool ipMismatch;
+
   /// Длительность сессии, секунды.
   final int duration;
 
@@ -151,9 +160,17 @@ class ConnectionStatusView {
   /// Можно ли отключить туннель прямо сейчас.
   bool get canDisconnect => state.isActive && !switching;
 
-  /// Ограничение оператора — не поломка Fetu: показываем янтарное предупреждение.
+  /// Сработала защита (Kill Switch или смена адреса): интернет поставлен на
+  /// паузу ради безопасности — это не поломка, а янтарный статус «На паузе».
+  bool get isProtectionPause =>
+      !active &&
+      (ipMismatch || effectiveError == ConnectionError.killSwitchActive);
+
+  /// Ограничение оператора и пауза защиты — не поломка Fetu: янтарный тон.
   bool get isWarning =>
-      !active && effectiveError == ConnectionError.operatorRestricted;
+      !active &&
+      (effectiveError == ConnectionError.operatorRestricted ||
+          isProtectionPause);
 
   /// Тон индикатора.
   StatusTone get tone {
@@ -164,6 +181,7 @@ class ConnectionStatusView {
     if (state.isTransitioning || preparing) {
       return StatusTone.progress;
     }
+    if (ipMismatch) return StatusTone.error;
     if (state == vpn.ConnectionState.error) return StatusTone.error;
     return error != null ? StatusTone.error : StatusTone.off;
   }
@@ -178,6 +196,7 @@ class ConnectionStatusView {
     if (preparing && !state.isTransitioning) {
       return l10n.connectionStagePreparing;
     }
+    if (isProtectionPause) return l10n.statusPaused;
     if (isWarning) return l10n.statusRestricted;
     return switch (state) {
       vpn.ConnectionState.connecting => l10n.connectionStageSecuring,
@@ -215,6 +234,7 @@ class ConnectionStatusView {
       other.error == error &&
       other.switching == switching &&
       other.preparing == preparing &&
+      other.ipMismatch == ipMismatch &&
       other.duration == duration &&
       other.download == download &&
       other.upload == upload &&
@@ -227,6 +247,7 @@ class ConnectionStatusView {
         error,
         switching,
         preparing,
+        ipMismatch,
         duration,
         download,
         upload,

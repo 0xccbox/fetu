@@ -198,8 +198,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeRestoreFailed => 'Could not read the saved subscription';
 
   @override
-  String get homeRestoreHint =>
-      'Secure storage is unavailable. Try loading it again.';
+  String get homeRestoreHint => 'Could not open key storage. Tap Retry.';
 
   @override
   String get homeRetry => 'Retry';
@@ -1338,8 +1337,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subTvReceiveTitle => 'Receive from phone via QR';
 
   @override
-  String get subTvReceiveHint =>
-      'Open “Scan QR code” in Fetu on your phone and point the camera at this screen.';
+  String get subTvReceiveHint => 'Open Fetu on your phone and scan this code.';
 
   @override
   String get subTvReceiveWaiting => 'Waiting for subscription from phone…';
@@ -2258,7 +2256,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subscriptionDisclosureBody =>
-      'When Fetu loads or refreshes a subscription, including automatic refreshes, it sends the provider the subscription link, a random installation ID, and operating system information. This lets the provider deliver the subscription and count the device.';
+      'When loading or updating, Fetu sends the provider your subscription link, a random install ID, and OS version.';
 
   @override
   String get subscriptionDisclosureConfirm => 'Allow';
@@ -2484,7 +2482,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionErrorKillSwitchActive =>
-      'Internet stopped for your safety: the VPN dropped, so your IP won\'t leak. Reconnect or turn off the block in settings.';
+      'VPN dropped — internet paused to protect your IP.';
 
   @override
   String get connectionErrorKillSwitchUnavailable =>
@@ -3439,11 +3437,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cabinetGroupOther => 'Links';
 
   @override
-  String get cabinetLinkConfirmTitle => 'Open external link?';
+  String get cabinetLinkConfirmTitle => 'Open site in browser?';
 
   @override
   String cabinetLinkConfirmBody(String host) {
-    return 'You are going to $host. It opens in your browser, not in Fetu. Do not enter passwords or card details unless you trust this site.';
+    return '$host will open outside Fetu. Do not enter passwords or card details unless you trust this site.';
   }
 
   @override
@@ -4132,6 +4130,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subShareDevicePhone => 'Phone';
 
   @override
+  String get subShareSendTitleDesktop => 'Send to computer';
+
+  @override
+  String get subShareSendTitleTablet => 'Send to tablet';
+
+  @override
+  String get subShareSendTitlePhone => 'Send to phone';
+
+  @override
+  String get subShareManualLink => 'Paste link manually';
+
+  @override
+  String get subShareBackToList => 'Choose from list';
+
+  @override
+  String subShareFromDevice(String device) {
+    return 'From $device';
+  }
+
+  @override
   String subShareConnectedTo(String device) {
     return 'Connected: $device';
   }
@@ -4184,8 +4202,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get subSharePullHint =>
-      'Scan with another device to pull the selected subscriptions.';
+  String get subSharePullHint => 'Scan this code with another device.';
 
   @override
   String get subShareVisibleNearby => 'Also visible nearby on home Wi-Fi';
@@ -4396,303 +4413,101 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subBundleUseCustomMode => 'Custom password (case-sensitive)';
 
   @override
-  String get homeTooltipRoute => 'Protection route';
+  String get templateGroupSemantics => 'Protection preset';
 
   @override
-  String get routeTitle => 'Protection route';
+  String get templateSmartShort => 'Local direct';
 
   @override
-  String get routeSubtitleProtected =>
-      'Connection is protected. Here is the full path of your traffic.';
+  String get templateMaxShort => 'Maximum';
 
   @override
-  String get routeSubtitleInactive =>
-      'VPN is off. Connect to a server and the route will come alive.';
+  String get templateListShort => 'My list';
 
   @override
-  String get routeSubtitleBusy => 'Setting up the connection…';
+  String get templateSmartTitle => 'Local direct';
 
   @override
-  String get routeStepDevice => 'Your device';
+  String get templateSmartDescActive =>
+      'Banks and local sites go direct; everything else uses VPN.';
 
   @override
-  String get routeStepDeviceCaption => 'Apps and browser on this device';
+  String get templateSmartDescPending =>
+      'Applies when you connect: banks and local sites go direct, everything else uses VPN.';
 
   @override
-  String get routeNetworkUnknown => 'Network unknown';
+  String get templateMaxTitle => 'Full protection';
 
   @override
-  String get routeStepTunnel => 'Fetu tunnel';
+  String get templateMaxDescActive =>
+      'All traffic goes strictly through VPN, with no exceptions or leaks.';
 
   @override
-  String get routeTunnelActiveValue => 'Traffic is encrypted';
+  String get templateMaxDescPending =>
+      'Applies when you connect: all traffic strictly through VPN, with no exceptions.';
 
   @override
-  String get routeTunnelInactiveValue => 'Tunnel is off';
+  String get templateListTitle => 'My list';
 
   @override
-  String get routeTunnelInactiveCaption =>
-      'Connect to a server to turn on protection.';
+  String get templateListDescActive =>
+      'Only your selected sites and apps go through VPN.';
 
   @override
-  String get routeTunnelCaption =>
-      'Traffic is encrypted to the server. The VPN provider sees your IP, traffic volume and the destinations you connect to; HTTPS content stays encrypted.';
+  String get templateListDescPending =>
+      'Applies when you connect: only your selected sites and apps go through VPN.';
 
   @override
-  String get routeChipDns => 'DNS in tunnel';
+  String get templateListEmptyHint =>
+      'Your list is empty — add sites or apps in Routing settings, otherwise nothing will use VPN.';
 
   @override
-  String get routeChipKillSwitchOn => 'Kill Switch on';
+  String get templatePartialHint =>
+      'Some settings could not be changed. Check protection and routing.';
 
   @override
-  String get routeChipKillSwitchOff => 'Kill Switch off';
+  String get statusPaused => 'Paused';
 
   @override
-  String routeChipRouting(String mode) {
-    return 'Route: $mode';
-  }
+  String get templateSmartNoticeActive => 'Banks and local bypass VPN';
 
   @override
-  String get routeStepServer => 'Exit server';
+  String get templateSmartNoticePending => 'Local sites will go direct';
 
   @override
-  String get routeServerNone => 'No server selected';
+  String get templateMaxNoticeActive => 'All traffic via VPN';
 
   @override
-  String get routeExitIpLabel => 'Exit IP';
+  String get templateMaxNoticePending => 'Everything will use VPN';
 
   @override
-  String get routeExitCountryLabel => 'Exit country';
+  String get templateListNoticeActive => 'Only your list via VPN';
 
   @override
-  String get routePingLabel => 'Latency';
+  String get templateListNoticePending => 'Only your list will use VPN';
 
   @override
-  String get routeCheckingExit => 'Checking exit…';
+  String get pauseActionContinue => 'Continue';
 
   @override
-  String get routeExitUnavailable => 'Could not check';
+  String get pauseActionOpenNetwork => 'Open network';
 
   @override
-  String get routeExitCheckAction => 'Check exit';
+  String get pauseActionDismiss => 'Dismiss';
 
   @override
-  String get routeExitRecheckAction => 'Check again';
+  String get pauseActionReconnect => 'Reconnect';
 
   @override
-  String routeExitCheckedAt(String time) {
-    return 'Checked at $time';
-  }
+  String get pauseMismatchActive => 'Address changed — internet paused.';
 
   @override
-  String get routeExitCheckHint =>
-      'The check runs through the VPN and detects your address from outside.';
+  String get pauseMismatchDisconnected =>
+      'Address changed — confirm the new one.';
 
   @override
-  String get routeExitCheckRequiresGlobal =>
-      'Exit IP check is available only when all traffic goes through the VPN without exceptions.';
+  String get protectionShieldKillSwitchMaxHint => 'Active with Maximum mode';
 
   @override
-  String get routeServerCaption =>
-      'Sites see this address and country instead of yours.';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'Sites routed through the VPN see this address and country.';
-
-  @override
-  String get routeServerOffCaption =>
-      'Without a connection, sites see your real address.';
-
-  @override
-  String get routeStepInternet => 'Sites and services';
-
-  @override
-  String get routeInternetProtectedValue => 'Your IP is hidden';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'VPN traffic is protected';
-
-  @override
-  String get routeInternetExposedValue => 'Your IP is visible';
-
-  @override
-  String get routeInternetProtectedCaption =>
-      'They see the Fetu server, not you.';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'Sites excluded from the VPN see your real IP.';
-
-  @override
-  String get routeInternetExposedCaption =>
-      'Right now they see your real IP and provider.';
-
-  @override
-  String get routePrivacyTitle => 'Who sees what';
-
-  @override
-  String get routePrivacyProviderTitle => 'VPN provider';
-
-  @override
-  String get routePrivacyProviderBody =>
-      'Your network address, traffic volume and the destinations you connect to. HTTPS content stays encrypted.';
-
-  @override
-  String get routePrivacySitesTitle => 'Sites and services';
-
-  @override
-  String get routePrivacySitesBody =>
-      'The exit server\'s IP and country. Not your real IP or internet provider.';
-
-  @override
-  String get routePrivacySitesBodySplit =>
-      'For VPN-routed traffic — the server\'s IP and country. Excluded and direct connections see your real IP.';
-
-  @override
-  String get routeSelectServerAction => 'Choose a server';
-
-  @override
-  String get scenariosTooltip => 'Scenarios';
-
-  @override
-  String get scenariosSheetTitle => 'Scenarios';
-
-  @override
-  String get scenariosSheetHint =>
-      'One tap for routing, protection and a server. Your scenarios keep the current setup.';
-
-  @override
-  String get scenariosPresetHomeTitle => 'Home';
-
-  @override
-  String get scenariosPresetHomeDesc =>
-      'Local sites and banks go direct, everything else via VPN. Connects automatically.';
-
-  @override
-  String get scenariosPresetMaximumTitle => 'Maximum protection';
-
-  @override
-  String get scenariosPresetMaximumDesc =>
-      'All traffic via VPN and full leak protection if the tunnel drops.';
-
-  @override
-  String get scenariosPresetSelectiveTitle => 'Only what you need';
-
-  @override
-  String get scenariosPresetSelectiveDesc =>
-      'Only selected sites and apps go via VPN. Everything else goes direct.';
-
-  @override
-  String get scenariosCustomFallbackTitle => 'Scenario';
-
-  @override
-  String get scenariosChipStrict => 'Full protection';
-
-  @override
-  String get scenariosChipServerSmart => 'Smart server pick';
-
-  @override
-  String scenariosChipServerPinned(String name) {
-    return 'Server: $name';
-  }
-
-  @override
-  String get scenariosChipServerPinnedGeneric => 'Saved server';
-
-  @override
-  String get scenariosChipServerLast => 'Last server';
-
-  @override
-  String scenariosChipChannel(String channel) {
-    return 'Channel: $channel';
-  }
-
-  @override
-  String get scenariosCustomSection => 'My scenarios';
-
-  @override
-  String get scenariosSaveCurrent => 'Save current';
-
-  @override
-  String get scenariosSaveTitle => 'New scenario';
-
-  @override
-  String get scenariosSaveHint =>
-      'We\'ll keep the current routing mode, full protection and the selected server with its channel.';
-
-  @override
-  String get scenariosNameLabel => 'Name';
-
-  @override
-  String get scenariosNameHint => 'For example: Work or Games';
-
-  @override
-  String get scenariosNameRequired => 'Enter a scenario name';
-
-  @override
-  String get scenariosDeleteTooltip => 'Delete scenario';
-
-  @override
-  String get scenariosDeleteTitle => 'Delete scenario?';
-
-  @override
-  String scenariosDeleteBody(String name) {
-    return 'The “$name” scenario will be deleted. Your current VPN settings won\'t change.';
-  }
-
-  @override
-  String get scenariosDeletedNotice => 'Scenario deleted';
-
-  @override
-  String scenariosSavedNotice(String name) {
-    return 'Scenario “$name” saved';
-  }
-
-  @override
-  String scenariosLimitReached(int count) {
-    return 'You can save up to $count custom scenarios';
-  }
-
-  @override
-  String get scenariosActiveTooltip => 'Matches current settings';
-
-  @override
-  String scenariosAppliedNotice(String name) {
-    return 'Scenario “$name” applied';
-  }
-
-  @override
-  String scenariosAppliedFallbackNotice(String name) {
-    return 'Scenario “$name” applied. The selected server is unavailable — connecting to another one.';
-  }
-
-  @override
-  String scenariosAppliedPartialNotice(String name) {
-    return 'Scenario “$name” was only partly applied';
-  }
-
-  @override
-  String get scenariosPartialHint =>
-      'Some settings couldn\'t be changed. Check protection and routing.';
-
-  @override
-  String get scenariosNoServersNotice =>
-      'Scenario settings applied, but there is no server to connect to';
-
-  @override
-  String get scenariosNoServersHint =>
-      'Add a subscription with servers and try again.';
-
-  @override
-  String get scenariosBusyNotice =>
-      'Hold on: the connection is changing right now';
-
-  @override
-  String get scenariosBusyHint =>
-      'Try applying the scenario again in a couple of seconds.';
-
-  @override
-  String get scenariosSmartFallbackNotice =>
-      'Smart pick is unavailable — connecting to the last server';
+  String get protectionPrivacyDetailsTitle => 'Check details';
 }

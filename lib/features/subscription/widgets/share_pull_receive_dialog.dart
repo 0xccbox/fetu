@@ -7,7 +7,6 @@ import 'package:fetu/core/constants/subscription_constants.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
-import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,11 +32,9 @@ Future<bool> showSharePullReceiveDialog(
   final ok = await showDialog<bool>(
     context: context,
     barrierDismissible: true,
-    builder: (_) => FetuSensitiveContent(
-      child: _SharePullReceiveDialog(
-        endpoint: endpoint,
-        nearbyDevice: nearbyDevice,
-      ),
+    builder: (_) => _SharePullReceiveDialog(
+      endpoint: endpoint,
+      nearbyDevice: nearbyDevice,
     ),
   );
   return ok ?? false;
@@ -398,19 +395,26 @@ class _SharePullReceiveDialogState extends State<_SharePullReceiveDialog> {
                   const SizedBox(height: 14),
                   Wrap(
                     spacing: 8,
+                    runSpacing: 8,
                     alignment: WrapAlignment.center,
                     children: [
                       FilledButton(
+                        autofocus: true,
                         style: FilledButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          shape: const StadiumBorder(),
+                          minimumSize: const Size(112, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                         onPressed: () => unawaited(_connect()),
                         child: Text(l10n.subShareRetry),
                       ),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(48, 48),
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(112, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                         onPressed: () => Navigator.of(context).pop(false),
                         child: Text(l10n.actionClose),

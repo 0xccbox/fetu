@@ -4,9 +4,11 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/cabinet_constants.dart';
+import '../../../../design_system/components/anchored_popover.dart';
 import '../../../../design_system/components/app_notice.dart';
 import '../../../../design_system/components/app_sheet.dart';
 import '../../../../design_system/components/focus_highlight_box.dart';
+import '../../../../design_system/components/popover_tile.dart';
 import '../../../../design_system/theme/app_palette.dart';
 import '../../../../design_system/typography/app_typography.dart';
 import '../../controllers/cabinet_devices_controller.dart';
@@ -26,13 +28,9 @@ Future<void> showCabinetDevicesSheet(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: context.palette.surface,
-    builder: (_) => FetuSensitiveContent(
-      child: Builder(
-        builder: (_) => _DevicesSheet(
-          controller: CabinetDevicesController(client)..load(),
-          config: config,
-        ),
-      ),
+    builder: (_) => _DevicesSheet(
+      controller: CabinetDevicesController(client)..load(),
+      config: config,
     ),
   );
 }
@@ -326,39 +324,60 @@ class _DeviceTile extends StatelessWidget {
       subtitle: subtitle.isEmpty ? null : Text(subtitle),
       trailing: !canRename && !canRemove
           ? null
-          : PopupMenuButton<VoidCallback>(
-              enabled: enabled,
-              onSelected: (action) => action(),
-              itemBuilder: (_) => [
-                if (canRename)
-                  PopupMenuItem(
-                    value: onRename,
-                    child: AncestorFocusHighlightBox(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            Expanded(child: Text(l10n.cabinetDeviceRename)),
-                          ],
-                        ),
-                      ),
-                    ),
+          : Builder(
+              builder: (btnContext) => FocusHighlightBox(
+                borderRadius: BorderRadius.circular(12),
+                child: IconButton(
+                  tooltip: device.name,
+                  onPressed: !enabled
+                      ? null
+                      : () async {
+                          final chosen =
+                              await showAnchoredPopover<VoidCallback>(
+                            btnContext,
+                            title: device.name,
+                            estimatedHeight: PopoverMetrics.estimateHeight(
+                              (canRename ? 1 : 0) + (canRemove ? 1 : 0),
+                            ),
+                            builder: (popoverContext) => Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (canRename)
+                                  PopoverTile.action(
+                                    icon: Icons.edit_outlined,
+                                    title: l10n.cabinetDeviceRename,
+                                    autofocus: true,
+                                    cascadeIndex: 0,
+                                    onTap: () => Navigator.pop(
+                                      popoverContext,
+                                      onRename,
+                                    ),
+                                  ),
+                                if (canRemove)
+                                  PopoverTile.action(
+                                    icon: Icons.delete_outline_rounded,
+                                    title: l10n.cabinetDeviceRemove,
+                                    destructive: true,
+                                    autofocus: !canRename,
+                                    cascadeIndex: canRename ? 1 : 0,
+                                    onTap: () => Navigator.pop(
+                                      popoverContext,
+                                      onRemove,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                          chosen?.call();
+                        },
+                  icon: const Icon(Icons.more_vert_rounded, size: 20),
+                  style: const ButtonStyle(
+                    side: WidgetStatePropertyAll(BorderSide.none),
+                    minimumSize: WidgetStatePropertyAll(Size(48, 48)),
                   ),
-                if (canRemove)
-                  PopupMenuItem(
-                    value: onRemove,
-                    child: AncestorFocusHighlightBox(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            Expanded(child: Text(l10n.cabinetDeviceRemove)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+                ),
+              ),
             ),
     );
   }

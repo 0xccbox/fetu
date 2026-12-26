@@ -99,13 +99,16 @@ abstract final class AppComponentThemes {
   static ProgressIndicatorThemeData progressTheme(Brightness brightness) =>
       ProgressIndicatorThemeData(color: AppColors.brandFor(brightness));
 
-  /// Основная приподнятая кнопка с рамкой фокуса.
+  /// Основная приподнятая кнопка с контрастной рамкой фокуса.
   static ElevatedButtonThemeData elevatedButtonTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     return ElevatedButtonThemeData(
       style: focusableButtonStyle(
         brightness,
         radius: 8,
+        focusBorderColor:
+            isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+        focusBorderWidth: 2.5,
         base: ElevatedButton.styleFrom(
           backgroundColor:
               isDark ? AppColors.accentCool : AppColors.brandOnLight,
@@ -118,18 +121,23 @@ abstract final class AppComponentThemes {
     );
   }
 
-  /// Заполненная кнопка с рамкой фокуса.
-  static FilledButtonThemeData filledButtonTheme(Brightness brightness) =>
-      FilledButtonThemeData(
-        style: focusableButtonStyle(
-          brightness,
-          base: FilledButton.styleFrom(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
+  /// Заполненная кнопка с контрастной рамкой фокуса (видима на бренд-заливке).
+  static FilledButtonThemeData filledButtonTheme(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    return FilledButtonThemeData(
+      style: focusableButtonStyle(
+        brightness,
+        focusBorderColor:
+            isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+        focusBorderWidth: 2.5,
+        base: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
-      );
+      ),
+    );
+  }
 
   /// Контурная кнопка с рамкой фокуса.
   static OutlinedButtonThemeData outlinedButtonTheme(Brightness brightness) {
@@ -157,11 +165,13 @@ abstract final class AppComponentThemes {
     Brightness brightness, {
     ButtonStyle? base,
     double radius = 14,
+    Color? focusBorderColor,
+    double focusBorderWidth = 2,
   }) {
-    final brand = AppColors.brandFor(brightness);
+    final ringColor = focusBorderColor ?? AppColors.brandFor(brightness);
     final side = WidgetStateProperty.resolveWith<BorderSide?>((states) {
       if (states.contains(WidgetState.focused)) {
-        return BorderSide(color: brand, width: 2);
+        return BorderSide(color: ringColor, width: focusBorderWidth);
       }
       return base?.side?.resolve(states);
     });

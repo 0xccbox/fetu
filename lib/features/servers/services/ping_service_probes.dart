@@ -10,12 +10,13 @@ extension _PingServiceProbes on PingService {
     required bool forceRefresh,
     required int generation,
   }) async {
-    final key = '$host:$port';
+    final useBypass = _useBypassTcpProbe;
+    final key = useBypass ? 'bypass:$host:$port' : 'direct:$host:$port';
     if (!forceRefresh) {
       final cached = _endpointRtt.get(key);
       if (cached != null) return cached;
     }
-    final elapsed = await _tcpProbe(host, port, timeout);
+    final elapsed = await _measureTcpRtt(host, port, timeout);
     if (elapsed != null) {
       if (generation == _cacheGeneration) {
         _endpointRtt.put(key, elapsed);
@@ -25,6 +26,27 @@ extension _PingServiceProbes on PingService {
       _endpointRtt.remove(key);
     }
     return elapsed;
+  }
+
+  /// Замеряет RTT TCP-порта: при активном TUN — в обход туннеля, иначе напрямую.
+  ///
+  /// Если обход вернул `false`, порт честно недоступен — повторный `Socket.connect`
+  /// сквозь TUN дал бы ложный успех. Fallback на [_tcpProbe] допустим только
+  /// при `null` (платформа не поддерживает обход).
+  Future<Duration?> _measureTcpRtt(
+    String host,
+    int port,
+    Duration timeout,
+  ) async {
+    final bypass = _bypassTcpProbe;
+    if (bypass != null && _isTunnelActive?.call() == true) {
+      final stopwatch = Stopwatch()..start();
+      final opened = await bypass(host, port, timeout);
+      if (opened != null) {
+        return opened ? stopwatch.elapsed : null;
+      }
+    }
+    return _tcpProbe(host, port, timeout);
   }
 
   Future<Duration?> _probeTcpEndpoints(

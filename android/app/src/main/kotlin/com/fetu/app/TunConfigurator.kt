@@ -40,6 +40,8 @@ internal object TunConfigurator {
      * запоминаем это на время процесса и больше не создаём сбойный двухстековый
      * интерфейс (иначе каждый `openTun` пересоздаёт TUN дважды и роняет потоки).
      */
+    private val stateLock = Any()
+
     @Volatile
     private var ipv6TunRejected: Boolean = false
 
@@ -54,23 +56,29 @@ internal object TunConfigurator {
     internal fun shouldIncludeIpv6InTun(
         readSysctl: (String) -> String? = ::readProcFile,
         nowMs: Long = SystemClock.elapsedRealtime(),
-    ): Boolean {
+    ): Boolean = synchronized(stateLock) {
         if (ipv6TunRejected &&
             nowMs - ipv6TunRejectedAtMs > IPV6_RETRY_AFTER_MS
         ) {
             ipv6TunRejected = false
         }
-        return !ipv6TunRejected && !isKernelIpv6Disabled(readSysctl)
+        !ipv6TunRejected && !isKernelIpv6Disabled(readSysctl)
     }
 
     /** Запоминает, что системный `VpnService` отклонил IPv6-интерфейс в этой сессии. */
-    internal fun noteIpv6TunRejected(nowMs: Long = SystemClock.elapsedRealtime()) {
+    internal fun noteIpv6TunRejected(
+        nowMs: Long = SystemClock.elapsedRealtime(),
+        networkKey: String? = null,
+    ) = synchronized(stateLock) {
+        if (networkKey != null && lastKnownNetworkKey != null && networkKey != lastKnownNetworkKey) {
+            return@synchronized
+        }
         ipv6TunRejected = true
         ipv6TunRejectedAtMs = nowMs
     }
 
     /** На новой физической сети (новый ключ) даём IPv6 второй шанс: там он может работать. */
-    internal fun onPhysicalNetworkKeyChanged(networkKey: String) {
+    internal fun onPhysicalNetworkKeyChanged(networkKey: String) = synchronized(stateLock) {
         if (lastKnownNetworkKey != networkKey) {
             lastKnownNetworkKey = networkKey
             ipv6TunRejected = false
@@ -78,7 +86,7 @@ internal object TunConfigurator {
     }
 
     /** Сброс флага для unit-тестов. */
-    internal fun resetIpv6TunRejectionForTesting() {
+    internal fun resetIpv6TunRejectionForTesting() = synchronized(stateLock) {
         ipv6TunRejected = false
         ipv6TunRejectedAtMs = 0L
         lastKnownNetworkKey = null

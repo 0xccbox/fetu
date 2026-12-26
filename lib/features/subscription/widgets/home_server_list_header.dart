@@ -120,12 +120,10 @@ class HomeServerListActionsRow extends StatelessWidget {
   }
 }
 
-/// Действие подписки, скрытое в меню «Ещё».
-enum _SubscriptionAction { refresh, checkServers, share, manage, remove }
-
 /// Кнопка меню действий шапки серверов: обновление, проверка, раздача, кабинет и удаление — в «⋯».
 ///
-/// Общие для главного экрана и экрана профиля: одинаковые иконки, размер и цвет.
+/// Открывает то же компактное окошко [showAnchoredPopover], что и выбор канала
+/// («Hysteria 2 / AnyTLS») и меню щита — единый формат во всём приложении.
 /// У кнопки зона нажатия 48×48 dp — требование A11y.
 class SubscriptionActionsCapsule extends StatelessWidget {
   /// Создаёт блок кнопок; кнопка без колбэка не показывается.
@@ -146,100 +144,99 @@ class SubscriptionActionsCapsule extends StatelessWidget {
   final VoidCallback? onCheckServers;
   final VoidCallback? onShare;
 
+  Future<void> _openMenu(BuildContext anchor) async {
+    final l10n = AppLocalizations.of(anchor)!;
+    final items = <({
+      IconData icon,
+      String title,
+      VoidCallback action,
+      bool destructive,
+    })>[
+      if (onRefresh != null)
+        (
+          icon: Icons.refresh_rounded,
+          title: l10n.subTooltipRefresh,
+          action: onRefresh!,
+          destructive: false,
+        ),
+      if (onCheckServers != null)
+        (
+          icon: Icons.fact_check_outlined,
+          title: l10n.serverHealthCheckAction,
+          action: onCheckServers!,
+          destructive: false,
+        ),
+      if (onShare != null)
+        (
+          icon: Icons.share_outlined,
+          title: l10n.subShareAction,
+          action: onShare!,
+          destructive: false,
+        ),
+      if (onManage != null)
+        (
+          icon: Icons.person_outline_rounded,
+          title: l10n.subTooltipCabinet,
+          action: onManage!,
+          destructive: false,
+        ),
+      if (onRemove != null)
+        (
+          icon: Icons.delete_outline_rounded,
+          title: l10n.subActionRemove,
+          action: onRemove!,
+          destructive: true,
+        ),
+    ];
+    if (items.isEmpty) return;
+
+    final chosen = await showAnchoredPopover<VoidCallback>(
+      anchor,
+      title: l10n.subTooltipMoreActions,
+      estimatedHeight: PopoverMetrics.estimateHeight(items.length),
+      builder: (popoverContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < items.length; i++)
+            PopoverTile.action(
+              icon: items[i].icon,
+              title: items[i].title,
+              destructive: items[i].destructive,
+              autofocus: i == 0,
+              cascadeIndex: i,
+              onTap: () => Navigator.pop(popoverContext, items[i].action),
+            ),
+        ],
+      ),
+    );
+    chosen?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final scheme = Theme.of(context).colorScheme;
-    final overflow = <_SubscriptionAction>[
-      if (onRefresh != null) _SubscriptionAction.refresh,
-      if (onCheckServers != null) _SubscriptionAction.checkServers,
-      if (onShare != null) _SubscriptionAction.share,
-      if (onManage != null) _SubscriptionAction.manage,
-      if (onRemove != null) _SubscriptionAction.remove,
-    ];
-    if (overflow.isEmpty) return const SizedBox.shrink();
-    return FocusHighlightBox(
-      borderRadius: BorderRadius.circular(12),
-      child: PopupMenuButton<_SubscriptionAction>(
-        enabled: enabled,
-        tooltip: l10n.subTooltipMoreActions,
-        color: scheme.surface,
-        elevation: 8,
-        shadowColor: AppColors.black.withValues(alpha: 0.32),
-        menuPadding: const EdgeInsets.symmetric(vertical: 6),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(PopoverMetrics.radius),
-          side: BorderSide(color: scheme.onSurface.withValues(alpha: 0.10)),
-        ),
-        position: PopupMenuPosition.under,
-        onSelected: (action) => switch (action) {
-          _SubscriptionAction.refresh => onRefresh?.call(),
-          _SubscriptionAction.checkServers => onCheckServers?.call(),
-          _SubscriptionAction.share => onShare?.call(),
-          _SubscriptionAction.manage => onManage?.call(),
-          _SubscriptionAction.remove => onRemove?.call(),
-        },
-        itemBuilder: (context) => [
-          for (final action in overflow)
-            PopupMenuItem<_SubscriptionAction>(
-              value: action,
-              child: AncestorFocusHighlightBox(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
-                      Icon(
-                        switch (action) {
-                          _SubscriptionAction.refresh => Icons.refresh_rounded,
-                          _SubscriptionAction.checkServers =>
-                            Icons.fact_check_outlined,
-                          _SubscriptionAction.share => Icons.share_outlined,
-                          _SubscriptionAction.manage =>
-                            Icons.person_outline_rounded,
-                          _SubscriptionAction.remove =>
-                            Icons.delete_outline_rounded,
-                        },
-                        size: 20,
-                        color: action == _SubscriptionAction.remove
-                            ? scheme.error
-                            : scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Text(
-                          switch (action) {
-                            _SubscriptionAction.refresh =>
-                              l10n.subTooltipRefresh,
-                            _SubscriptionAction.checkServers =>
-                              l10n.serverHealthCheckAction,
-                            _SubscriptionAction.share => l10n.subShareAction,
-                            _SubscriptionAction.manage =>
-                              l10n.subTooltipCabinet,
-                            _SubscriptionAction.remove => l10n.subActionRemove,
-                          },
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodyMedium.copyWith(
-                            fontSize: 14,
-                            color: action == _SubscriptionAction.remove
-                                ? scheme.error
-                                : scheme.onSurface,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Icon(
+    final hasAny = onRefresh != null ||
+        onCheckServers != null ||
+        onShare != null ||
+        onManage != null ||
+        onRemove != null;
+    if (!hasAny) return const SizedBox.shrink();
+    return Builder(
+      builder: (btnContext) => FocusHighlightBox(
+        borderRadius: BorderRadius.circular(12),
+        child: IconButton(
+          tooltip: l10n.subTooltipMoreActions,
+          onPressed: enabled ? () => _openMenu(btnContext) : null,
+          icon: Icon(
             Icons.more_horiz_rounded,
             size: 20,
             color: enabled ? scheme.onSurfaceVariant : scheme.outline,
+          ),
+          style: const ButtonStyle(
+            side: WidgetStatePropertyAll(BorderSide.none),
+            minimumSize: WidgetStatePropertyAll(Size(48, 48)),
           ),
         ),
       ),

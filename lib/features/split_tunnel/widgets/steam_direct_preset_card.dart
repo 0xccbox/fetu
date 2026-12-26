@@ -95,6 +95,15 @@ class _SteamDirectPresetCardState extends State<SteamDirectPresetCard> {
 
   @override
   Widget build(BuildContext context) {
+    // Карточка обязана перестраиваться по завершении сканирования папок
+    // независимо от того, обернули ли её внешним ListenableBuilder.
+    return ListenableBuilder(
+      listenable: widget.picker,
+      builder: (context, _) => _buildCard(context),
+    );
+  }
+
+  Widget _buildCard(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final brand = AppColors.brandFor(theme.brightness);
@@ -103,8 +112,14 @@ class _SteamDirectPresetCardState extends State<SteamDirectPresetCard> {
     final rule = split.desktopAppRuleFor(target.processNames);
     final hasEnabledRule = rule != null && rule.enabled;
     final isDirectActive = hasEnabledRule && rule.action == RuleAction.direct;
-    final folderCovered =
-        (rule?.pathRegex?.isNotEmpty ?? false) || target.folderKnown;
+    // Обещать обход VPN для игр можно только по маске папки, уже сохранённой
+    // в самом правиле, а не по факту нахождения папки в каталоге после нажатия.
+    final hasFolderOnRule = rule?.pathRegex?.isNotEmpty ?? false;
+    final willApplyFolder =
+        (target.pathRegex?.isNotEmpty ?? false) || hasFolderOnRule;
+    final canAddFolderNow = isDirectActive &&
+        !hasFolderOnRule &&
+        (target.pathRegex?.isNotEmpty ?? false);
 
     final String subtitle;
     final Widget trailing;
@@ -112,7 +127,7 @@ class _SteamDirectPresetCardState extends State<SteamDirectPresetCard> {
       subtitle = l10n.strictIsolationToggleHint;
       trailing = const RuleActionPill(action: null, highlighted: false);
     } else if (isDirectActive) {
-      subtitle = folderCovered
+      subtitle = hasFolderOnRule
           ? l10n.steamDirectPresetSubtitleActiveGames
           : l10n.steamDirectPresetSubtitleActiveClientOnly;
       trailing = Wrap(
@@ -120,6 +135,15 @@ class _SteamDirectPresetCardState extends State<SteamDirectPresetCard> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           const RuleActionPill(action: RuleAction.direct, highlighted: true),
+          if (canAddFolderNow)
+            TextButton(
+              onPressed: _busy ? null : () => _save(direct: true),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: brand,
+              ),
+              child: Text(l10n.appsPickerActionDirect),
+            ),
           TextButton(
             onPressed: _busy ? null : () => _save(direct: false),
             style: TextButton.styleFrom(
@@ -135,7 +159,7 @@ class _SteamDirectPresetCardState extends State<SteamDirectPresetCard> {
       trailing =
           const RuleActionPill(action: RuleAction.direct, highlighted: false);
     } else {
-      subtitle = folderCovered
+      subtitle = willApplyFolder
           ? l10n.steamDirectPresetSubtitleApplyGames
           : l10n.steamDirectPresetSubtitleApplyClientOnly;
       trailing = TextButton(

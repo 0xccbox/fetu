@@ -3,9 +3,11 @@
 /// Выделен из [SubscriptionController] для соблюдения SRP и лимита строк (AGENTS.md #1).
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import '../../../core/constants/subscription_constants.dart';
+import '../../../core/diagnostics/core_event_log.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
@@ -52,6 +54,30 @@ class StoredSubscriptionRecord {
 /// Утилиты хранения подписок, санитизации URL и маппинга ошибок.
 class SubscriptionStorageCodec {
   const SubscriptionStorageCodec._();
+
+  /// Читает сохранённую запись с одним автоповтором при временном сбое Keystore.
+  ///
+  /// При окончательной неудаче пишет обезличенный код в [CoreEventLog] и
+  /// пробрасывает исключение дальше: хранилище никогда не стирается молча.
+  static Future<String?> readRawWithRetry(
+    KeyValueStorage storage, {
+    required String key,
+  }) async {
+    try {
+      return await storage.read(key: key);
+    } catch (_) {
+      await Future<void>.delayed(SubscriptionConstants.storageReadRetryDelay);
+      try {
+        return await storage.read(key: key);
+      } catch (retryError) {
+        final code = retryError is TimeoutException
+            ? 'subscription_read_timeout'
+            : 'subscription_read_failed';
+        CoreEventLog.instance.recordSubsystemIssue(code);
+        rethrow;
+      }
+    }
+  }
 
   /// Читает сохранённую запись подписки из [storage].
   static StoredSubscriptionRecord? decodeRecord(String? rawJson) {

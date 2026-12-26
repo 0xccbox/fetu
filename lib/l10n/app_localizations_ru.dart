@@ -199,7 +199,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeRestoreHint =>
-      'Защищённое хранилище недоступно. Повторите загрузку.';
+      'Не удалось открыть хранилище ключей. Нажмите «Повторить».';
 
   @override
   String get homeRetry => 'Повторить';
@@ -1332,7 +1332,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subTvReceiveHint =>
-      'Откройте «Сканировать QR-код» в Fetu на телефоне и наведите камеру на экран.';
+      'Откройте Fetu на телефоне и отсканируйте этот код.';
 
   @override
   String get subTvReceiveWaiting => 'Ожидаем подписку с телефона…';
@@ -2257,7 +2257,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subscriptionDisclosureBody =>
-      'При загрузке и обновлении, в том числе автоматически, Fetu отправляет провайдеру ссылку подписки, случайный идентификатор установки и сведения об операционной системе. Это нужно, чтобы получить подписку и учесть устройство.';
+      'При загрузке и обновлении Fetu передаёт провайдеру ссылку подписки, случайный идентификатор установки и версию ОС.';
 
   @override
   String get subscriptionDisclosureConfirm => 'Разрешить';
@@ -2489,7 +2489,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get connectionErrorKillSwitchActive =>
-      'Интернет остановлен для защиты: VPN оборвался, чтобы ваш IP не утёк. Переподключитесь или выключите блокировку в настройках.';
+      'VPN оборвался — интернет на паузе, IP не утёк.';
 
   @override
   String get connectionErrorKillSwitchUnavailable =>
@@ -3454,11 +3454,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get cabinetGroupOther => 'Ссылки';
 
   @override
-  String get cabinetLinkConfirmTitle => 'Открыть внешнюю ссылку?';
+  String get cabinetLinkConfirmTitle => 'Открыть сайт в браузере?';
 
   @override
   String cabinetLinkConfirmBody(String host) {
-    return 'Вы переходите на сайт $host. Он откроется в браузере, не в Fetu. Не вводите пароли и данные карты, если не уверены в этом сайте.';
+    return 'Ссылка $host откроется вне Fetu. Не вводите пароли и данные карты, если не уверены в сайте.';
   }
 
   @override
@@ -4151,6 +4151,26 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subShareDevicePhone => 'Телефон';
 
   @override
+  String get subShareSendTitleDesktop => 'Отправить на компьютер';
+
+  @override
+  String get subShareSendTitleTablet => 'Отправить на планшет';
+
+  @override
+  String get subShareSendTitlePhone => 'Отправить на телефон';
+
+  @override
+  String get subShareManualLink => 'Вставить ссылку вручную';
+
+  @override
+  String get subShareBackToList => 'Выбрать из списка';
+
+  @override
+  String subShareFromDevice(String device) {
+    return 'От «$device»';
+  }
+
+  @override
   String subShareConnectedTo(String device) {
     return 'Подключено: $device';
   }
@@ -4203,8 +4223,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get subSharePullHint =>
-      'Отсканируйте код другим устройством — оно заберёт выбранные подписки.';
+  String get subSharePullHint => 'Отсканируйте код другим устройством.';
 
   @override
   String get subShareVisibleNearby => 'Также видно рядом в домашней Wi-Fi';
@@ -4417,303 +4436,101 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subBundleUseCustomMode => 'Свой пароль (учитывать регистр)';
 
   @override
-  String get homeTooltipRoute => 'Маршрут защиты';
+  String get templateGroupSemantics => 'Шаблон защиты';
 
   @override
-  String get routeTitle => 'Маршрут защиты';
+  String get templateSmartShort => 'Местные напрямую';
 
   @override
-  String get routeSubtitleProtected =>
-      'Соединение защищено. Вот весь путь вашего трафика.';
+  String get templateMaxShort => 'Максимум';
 
   @override
-  String get routeSubtitleInactive =>
-      'VPN выключен. Подключитесь к серверу, и маршрут оживёт.';
+  String get templateListShort => 'Мой список';
 
   @override
-  String get routeSubtitleBusy => 'Соединение устанавливается…';
+  String get templateSmartTitle => 'Местные напрямую';
 
   @override
-  String get routeStepDevice => 'Ваше устройство';
+  String get templateSmartDescActive =>
+      'Банки и местные сайты напрямую, остальное через VPN.';
 
   @override
-  String get routeStepDeviceCaption =>
-      'Приложения и браузер на этом устройстве';
+  String get templateSmartDescPending =>
+      'Включится при подключении: банки и местные сайты напрямую, остальное через VPN.';
 
   @override
-  String get routeNetworkUnknown => 'Сеть не определена';
+  String get templateMaxTitle => 'Полная защита';
 
   @override
-  String get routeStepTunnel => 'Туннель Fetu';
+  String get templateMaxDescActive =>
+      'Весь интернет идёт только через VPN, без исключений и утечек.';
 
   @override
-  String get routeTunnelActiveValue => 'Трафик зашифрован';
+  String get templateMaxDescPending =>
+      'Включится при подключении: весь интернет только через VPN, без исключений.';
 
   @override
-  String get routeTunnelInactiveValue => 'Туннель выключен';
+  String get templateListTitle => 'Мой список';
 
   @override
-  String get routeTunnelInactiveCaption =>
-      'Подключитесь к серверу, чтобы включить защиту.';
+  String get templateListDescActive =>
+      'Через VPN идут только выбранные вами сайты и приложения.';
 
   @override
-  String get routeTunnelCaption =>
-      'Трафик зашифрован до сервера. VPN-провайдер видит ваш IP, объём и адреса назначения, но не содержимое HTTPS.';
+  String get templateListDescPending =>
+      'Включится при подключении: через VPN пойдут только выбранные сайты и приложения.';
 
   @override
-  String get routeChipDns => 'DNS в туннеле';
+  String get templateListEmptyHint =>
+      'Список пока пуст — добавьте сайты или приложения в настройках маршрутизации, иначе через VPN ничего не пойдёт.';
 
   @override
-  String get routeChipKillSwitchOn => 'Kill Switch включён';
-
-  @override
-  String get routeChipKillSwitchOff => 'Kill Switch выключен';
-
-  @override
-  String routeChipRouting(String mode) {
-    return 'Маршрут: $mode';
-  }
-
-  @override
-  String get routeStepServer => 'Сервер выхода';
-
-  @override
-  String get routeServerNone => 'Сервер не выбран';
-
-  @override
-  String get routeExitIpLabel => 'IP выхода';
-
-  @override
-  String get routeExitCountryLabel => 'Страна выхода';
-
-  @override
-  String get routePingLabel => 'Задержка';
-
-  @override
-  String get routeCheckingExit => 'Проверяем выход…';
-
-  @override
-  String get routeExitUnavailable => 'Не удалось проверить';
-
-  @override
-  String get routeExitCheckAction => 'Проверить выход';
-
-  @override
-  String get routeExitRecheckAction => 'Проверить снова';
-
-  @override
-  String routeExitCheckedAt(String time) {
-    return 'Проверено в $time';
-  }
-
-  @override
-  String get routeExitCheckHint =>
-      'Проверка идёт через VPN и определяет адрес снаружи.';
-
-  @override
-  String get routeExitCheckRequiresGlobal =>
-      'Проверка IP доступна, когда весь трафик без исключений идёт через VPN.';
-
-  @override
-  String get routeServerCaption =>
-      'Сайты видят этот адрес и страну вместо ваших.';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'Сайты, которые идут через VPN, видят этот адрес и страну.';
-
-  @override
-  String get routeServerOffCaption =>
-      'Без подключения сайты видят ваш настоящий адрес.';
-
-  @override
-  String get routeStepInternet => 'Сайты и сервисы';
-
-  @override
-  String get routeInternetProtectedValue => 'Ваш IP скрыт';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'VPN-трафик защищён';
-
-  @override
-  String get routeInternetExposedValue => 'Ваш IP виден';
-
-  @override
-  String get routeInternetProtectedCaption =>
-      'Они видят сервер Fetu, а не вас.';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'Сайты из исключений видят ваш настоящий IP.';
-
-  @override
-  String get routeInternetExposedCaption =>
-      'Сейчас они видят ваш настоящий IP и оператора.';
-
-  @override
-  String get routePrivacyTitle => 'Кто что видит';
-
-  @override
-  String get routePrivacyProviderTitle => 'VPN-провайдер';
-
-  @override
-  String get routePrivacyProviderBody =>
-      'Ваш сетевой адрес, объём трафика и адреса, куда вы подключаетесь. Содержимое HTTPS-соединений защищено шифрованием.';
-
-  @override
-  String get routePrivacySitesTitle => 'Сайты и сервисы';
-
-  @override
-  String get routePrivacySitesBody =>
-      'IP и страну сервера выхода. Ваш настоящий IP и оператора связи — нет.';
-
-  @override
-  String get routePrivacySitesBodySplit =>
-      'Для трафика через VPN — IP и страну сервера. Исключения и прямое подключение видят ваш настоящий IP.';
-
-  @override
-  String get routeSelectServerAction => 'Выбрать сервер';
-
-  @override
-  String get scenariosTooltip => 'Сценарии';
-
-  @override
-  String get scenariosSheetTitle => 'Сценарии';
-
-  @override
-  String get scenariosSheetHint =>
-      'Один тап — маршрут, защита и сервер. Свои сценарии сохраняют текущие настройки.';
-
-  @override
-  String get scenariosPresetHomeTitle => 'Дом';
-
-  @override
-  String get scenariosPresetHomeDesc =>
-      'Местные сайты и банки напрямую, остальное через VPN. Подключение автоматически.';
-
-  @override
-  String get scenariosPresetMaximumTitle => 'Максимальная защита';
-
-  @override
-  String get scenariosPresetMaximumDesc =>
-      'Весь трафик через VPN и полная защита от утечек при обрыве.';
-
-  @override
-  String get scenariosPresetSelectiveTitle => 'Только нужное';
-
-  @override
-  String get scenariosPresetSelectiveDesc =>
-      'Через VPN идёт только выбранное. Остальное — напрямую.';
-
-  @override
-  String get scenariosCustomFallbackTitle => 'Сценарий';
-
-  @override
-  String get scenariosChipStrict => 'Полная защита';
-
-  @override
-  String get scenariosChipServerSmart => 'Умный выбор сервера';
-
-  @override
-  String scenariosChipServerPinned(String name) {
-    return 'Сервер: $name';
-  }
-
-  @override
-  String get scenariosChipServerPinnedGeneric => 'Сохранённый сервер';
-
-  @override
-  String get scenariosChipServerLast => 'Последний сервер';
-
-  @override
-  String scenariosChipChannel(String channel) {
-    return 'Канал: $channel';
-  }
-
-  @override
-  String get scenariosCustomSection => 'Мои сценарии';
-
-  @override
-  String get scenariosSaveCurrent => 'Сохранить текущий';
-
-  @override
-  String get scenariosSaveTitle => 'Новый сценарий';
-
-  @override
-  String get scenariosSaveHint =>
-      'Сохраним текущий режим маршрута, полную защиту и выбранный сервер с каналом.';
-
-  @override
-  String get scenariosNameLabel => 'Название';
-
-  @override
-  String get scenariosNameHint => 'Например: Работа или Игры';
-
-  @override
-  String get scenariosNameRequired => 'Введите название сценария';
-
-  @override
-  String get scenariosDeleteTooltip => 'Удалить сценарий';
-
-  @override
-  String get scenariosDeleteTitle => 'Удалить сценарий?';
-
-  @override
-  String scenariosDeleteBody(String name) {
-    return 'Сценарий «$name» будет удалён. Текущие настройки VPN не изменятся.';
-  }
-
-  @override
-  String get scenariosDeletedNotice => 'Сценарий удалён';
-
-  @override
-  String scenariosSavedNotice(String name) {
-    return 'Сценарий «$name» сохранён';
-  }
-
-  @override
-  String scenariosLimitReached(int count) {
-    return 'Можно сохранить до $count своих сценариев';
-  }
-
-  @override
-  String get scenariosActiveTooltip => 'Совпадает с текущими настройками';
-
-  @override
-  String scenariosAppliedNotice(String name) {
-    return 'Сценарий «$name» применён';
-  }
-
-  @override
-  String scenariosAppliedFallbackNotice(String name) {
-    return 'Сценарий «$name» применён. Выбранный сервер недоступен — подключаемся к другому.';
-  }
-
-  @override
-  String scenariosAppliedPartialNotice(String name) {
-    return 'Сценарий «$name» применён не полностью';
-  }
-
-  @override
-  String get scenariosPartialHint =>
+  String get templatePartialHint =>
       'Часть настроек не удалось изменить. Проверьте защиту и маршрутизацию.';
 
   @override
-  String get scenariosNoServersNotice =>
-      'Настройки сценария применены, но подключаться не к чему';
+  String get statusPaused => 'На паузе';
 
   @override
-  String get scenariosNoServersHint =>
-      'Добавьте подписку с серверами и попробуйте снова.';
+  String get templateSmartNoticeActive => 'Банки и местные мимо VPN';
 
   @override
-  String get scenariosBusyNotice => 'Подождите: сейчас меняется подключение';
+  String get templateSmartNoticePending => 'Местные пойдут напрямую';
 
   @override
-  String get scenariosBusyHint =>
-      'Попробуйте применить сценарий через пару секунд.';
+  String get templateMaxNoticeActive => 'Весь трафик через VPN';
 
   @override
-  String get scenariosSmartFallbackNotice =>
-      'Умный выбор недоступен — подключаемся к последнему серверу';
+  String get templateMaxNoticePending => 'Всё пойдёт через VPN';
+
+  @override
+  String get templateListNoticeActive => 'Через VPN только список';
+
+  @override
+  String get templateListNoticePending => 'Пойдёт только ваш список';
+
+  @override
+  String get pauseActionContinue => 'Продолжить';
+
+  @override
+  String get pauseActionOpenNetwork => 'Открыть сеть';
+
+  @override
+  String get pauseActionDismiss => 'Скрыть';
+
+  @override
+  String get pauseActionReconnect => 'Подключить';
+
+  @override
+  String get pauseMismatchActive => 'Адрес сменился — интернет на паузе.';
+
+  @override
+  String get pauseMismatchDisconnected => 'Адрес сменился — подтвердите новый.';
+
+  @override
+  String get protectionShieldKillSwitchMaxHint =>
+      'Активна с режимом «Максимум»';
+
+  @override
+  String get protectionPrivacyDetailsTitle => 'Детали проверки';
 }

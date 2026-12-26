@@ -19,10 +19,6 @@ abstract final class SettingsConstants {
   static const String nodeProtocolChoiceStorageKey =
       'fetu.settings.node_protocol_choices';
 
-  /// Ключ хранения пользовательских сценариев защиты.
-  static const String connectionScenariosStorageKey =
-      'fetu.settings.connection_scenarios';
-
   /// Ключ хранения флага Kill Switch (блокировка трафика при сбое VPN).
   static const String killSwitchStorageKey = 'fetu.settings.kill_switch';
 

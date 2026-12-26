@@ -215,7 +215,9 @@ class SubscriptionNode {
   List<NodeProtocol> get _sortedProtocols {
     final cached = _sortedProtocolsCache[this];
     if (cached != null) return cached;
-    final sorted = protocols.where((p) => p.protocolType != null).toList()
+    final sorted = protocols
+        .where((p) => p.protocolType?.coreSupported == true)
+        .toList()
       ..sort(_compareByPriority);
     final result = List<NodeProtocol>.unmodifiable(sorted);
     _sortedProtocolsCache[this] = result;
@@ -451,16 +453,19 @@ class SubscriptionNode {
   }
 
   /// Находит точный протокол по ключу канала либо по типу.
+  /// Возвращает только `coreSupported`: устаревший сохранённый ключ `mieru`
+  /// не должен уводить подключение на канал, который ядро не собирает.
   NodeProtocol? _resolveProtocol({
     NodeProtocol? protocol,
     String? channelKey,
   }) {
     final wanted = channelKey?.trim();
     if (wanted != null && wanted.isNotEmpty) {
-      for (final candidate in protocols) {
+      for (final candidate in _sortedProtocols) {
         if (candidate.channelKey == wanted) return candidate;
       }
     }
+    if (protocol?.protocolType?.coreSupported != true) return null;
     return protocol;
   }
 

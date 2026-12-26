@@ -203,7 +203,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(loads, 1);
-    expect(find.byType(FetuSensitiveContent), findsOneWidget);
+    expect(find.byType(FetuSensitiveContent), findsNothing);
     expect(find.text(ru.diagnosticsEventCoreWarning), findsOneWidget);
     // В интерфейсе нет сырых строк нативного лога и адресов.
     expect(find.textContaining('handshake'), findsNothing);

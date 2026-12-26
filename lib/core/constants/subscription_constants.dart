@@ -127,6 +127,12 @@ class SubscriptionConstants {
   // ПЕРЕДАЧА ПОДПИСКИ НА ТВ ПО QR-КОДУ (локальная сеть)
   // --------------------------------------------------------------------------
 
+  /// Задержка перед однократным автоповтором чтения подписки (медленный Keystore на ТВ).
+  static const Duration storageReadRetryDelay = Duration(milliseconds: 600);
+
+  /// Максимум кодов стран в превью провайдера при обмене между устройствами.
+  static const int tvShareMaxCountriesPreview = 12;
+
   /// Максимум байт одного кадра при передаче подписки на ТВ (хватает на пакет).
   static const int tvShareMaxFrameBytes = 32768;
 

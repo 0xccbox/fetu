@@ -7,7 +7,6 @@ import 'dart:math' as math;
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
-import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,9 +26,7 @@ Future<void> showSharePullQrDialog(
     showDialog<void>(
       context: context,
       barrierDismissible: true,
-      builder: (_) => FetuSensitiveContent(
-        child: SharePullQrDialog(items: items, starter: starter),
-      ),
+      builder: (_) => SharePullQrDialog(items: items, starter: starter),
     );
 
 /// Диалог, показывающий одноразовый QR раздачи выбранных провайдеров.
@@ -90,21 +87,21 @@ class _SharePullQrDialogState extends State<SharePullQrDialog> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final brand = AppColors.brandFor(theme.brightness);
-    final narrow = AppBreakpoints.isCompact(MediaQuery.sizeOf(context).width);
+    final screen = MediaQuery.sizeOf(context);
+    final horizontal = screen.width >= 600;
+    final narrow = AppBreakpoints.isCompact(screen.width);
     return Dialog(
       insetPadding: EdgeInsets.symmetric(
-        horizontal: narrow ? 16 : 36,
-        vertical: 20,
+        horizontal: narrow ? 16 : 32,
+        vertical: 16,
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: _isTv ? 480 : 380),
+        constraints: BoxConstraints(
+          maxWidth: horizontal ? 620 : 360,
+          maxHeight: screen.height * 0.88,
+        ),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            narrow ? 18 : 24,
-            20,
-            narrow ? 18 : 24,
-            16,
-          ),
+          padding: EdgeInsets.all(horizontal ? 24 : 20),
           child: ListenableBuilder(
             listenable: controller,
             builder: (context, _) => AnimatedSwitcher(
@@ -112,7 +109,7 @@ class _SharePullQrDialogState extends State<SharePullQrDialog> {
               child: switch (controller.stage) {
                 PullShareStage.starting => const Padding(
                     key: ValueKey('pull-start'),
-                    padding: EdgeInsets.symmetric(vertical: 48),
+                    padding: EdgeInsets.symmetric(vertical: 40),
                     child: Center(child: CircularProgressIndicator()),
                   ),
                 PullShareStage.error =>
@@ -136,8 +133,9 @@ class _SharePullQrDialogState extends State<SharePullQrDialog> {
                     context,
                     controller,
                     l10n,
-                    theme,
                     brand,
+                    horizontal: horizontal,
+                    screenHeight: screen.height,
                   ),
                 PullShareStage.sending ||
                 PullShareStage.done ||
@@ -172,22 +170,30 @@ class _SharePullQrDialogState extends State<SharePullQrDialog> {
             style: AppTypography.bodySmall
                 .copyWith(color: AppColors.errorFor(theme.brightness)),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Wrap(
-            spacing: 8,
+            spacing: 10,
+            runSpacing: 8,
             alignment: WrapAlignment.center,
             children: [
               FilledButton(
                 autofocus: true,
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  shape: const StadiumBorder(),
+                  minimumSize: const Size(112, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 onPressed: () => unawaited(controller.retry()),
                 child: Text(l10n.subShareRetry),
               ),
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(112, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text(l10n.actionClose),
               ),
@@ -200,102 +206,133 @@ class _SharePullQrDialogState extends State<SharePullQrDialog> {
     BuildContext context,
     SharePullHostController controller,
     AppLocalizations l10n,
-    ThemeData theme,
-    Color brand,
-  ) =>
-      Column(
-        key: const ValueKey('pull-wait'),
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              l10n.subSharePullTitle,
-              textAlign: TextAlign.center,
-              style: AppTypography.h3,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            l10n.subSharePullCount(widget.items.length),
-            textAlign: TextAlign.center,
-            style: AppTypography.caption.copyWith(color: brand),
-          ),
-          const SizedBox(height: 14),
-          if (controller.qrPayload != null)
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final cap = _isTv ? 280.0 : 200.0;
-                final available = constraints.maxWidth.isFinite
-                    ? constraints.maxWidth - 32
-                    : cap;
-                final qrSize = math.max(120.0, math.min(cap, available));
-                return Semantics(
-                  image: true,
-                  label: l10n.subSharePullTitle,
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant,
-                      ),
-                    ),
-                    child: SizedBox.square(
-                      dimension: qrSize,
-                      child: QrImageView(
-                        data: controller.qrPayload!,
-                        version: QrVersions.auto,
-                        size: qrSize,
-                        backgroundColor: AppColors.white,
-                        eyeStyle: const QrEyeStyle(
-                          eyeShape: QrEyeShape.square,
-                          color: AppColors.lightTextPrimary,
-                        ),
-                        dataModuleStyle: const QrDataModuleStyle(
-                          dataModuleShape: QrDataModuleShape.square,
-                          color: AppColors.lightTextPrimary,
-                        ),
-                      ),
-                    ),
+    Color brand, {
+    required bool horizontal,
+    required double screenHeight,
+  }) {
+    final palette = context.palette;
+    final qrDim = math
+        .min(
+          horizontal ? 216.0 : 196.0,
+          screenHeight * (horizontal ? 0.44 : 0.34),
+        )
+        .clamp(124.0, 216.0);
+    final qrCard = controller.qrPayload == null
+        ? const SizedBox.shrink()
+        : Semantics(
+            image: true,
+            label: l10n.subSharePullTitle,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: palette.border),
+              ),
+              child: SizedBox.square(
+                dimension: qrDim,
+                child: QrImageView(
+                  data: controller.qrPayload!,
+                  version: QrVersions.auto,
+                  size: qrDim,
+                  backgroundColor: AppColors.white,
+                  eyeStyle: const QrEyeStyle(
+                    eyeShape: QrEyeShape.square,
+                    color: AppColors.lightTextPrimary,
                   ),
-                );
-              },
+                  dataModuleStyle: const QrDataModuleStyle(
+                    dataModuleShape: QrDataModuleShape.square,
+                    color: AppColors.lightTextPrimary,
+                  ),
+                ),
+              ),
             ),
-          const SizedBox(height: 14),
-          Text(
-            l10n.subSharePullHint,
-            textAlign: TextAlign.center,
-            style: AppTypography.bodySmall
-                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          );
+
+    final info = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          horizontal ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            l10n.subSharePullTitle,
+            textAlign: horizontal ? TextAlign.start : TextAlign.center,
+            style: AppTypography.h3.copyWith(color: palette.textPrimary),
           ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.subSharePullHint,
+          textAlign: horizontal ? TextAlign.start : TextAlign.center,
+          style: AppTypography.bodySmall.copyWith(color: palette.textSecondary),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: brand.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.wifi_tethering_rounded, size: 14, color: brand),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  l10n.subShareVisibleNearby,
-                  style: AppTypography.caption.copyWith(color: brand),
+                  l10n.subSharePullCount(widget.items.length),
+                  style: AppTypography.caption.copyWith(
+                    color: brand,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              autofocus: true,
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.actionCancel),
+        ),
+        const SizedBox(height: 18),
+        OutlinedButton(
+          autofocus: true,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(120, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
           ),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.actionCancel),
+        ),
+      ],
+    );
+
+    if (horizontal) {
+      return Row(
+        key: const ValueKey('pull-wait'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (controller.qrPayload != null) ...[
+            qrCard,
+            const SizedBox(width: 24),
+          ],
+          Expanded(child: info),
         ],
       );
+    }
+    return Column(
+      key: const ValueKey('pull-wait'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (controller.qrPayload != null) ...[
+          qrCard,
+          const SizedBox(height: 16),
+        ],
+        info,
+      ],
+    );
+  }
 
   Widget _progressBody(
     BuildContext context,
@@ -303,8 +340,12 @@ class _SharePullQrDialogState extends State<SharePullQrDialog> {
     AppLocalizations l10n,
     ThemeData theme,
   ) {
+    final palette = context.palette;
     final interrupted = controller.stage == PullShareStage.interrupted;
     final done = controller.stage == PullShareStage.done;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
     return Column(
       key: const ValueKey('pull-prog'),
       mainAxisSize: MainAxisSize.min,
@@ -315,7 +356,7 @@ class _SharePullQrDialogState extends State<SharePullQrDialog> {
           child: Text(
             done ? l10n.subShareDoneTitle : l10n.subShareSendingTitle,
             textAlign: TextAlign.center,
-            style: AppTypography.h3,
+            style: AppTypography.h3.copyWith(color: palette.textPrimary),
           ),
         ),
         if (interrupted) ...[
@@ -338,7 +379,9 @@ class _SharePullQrDialogState extends State<SharePullQrDialog> {
                     item.name.isEmpty ? l10n.subDefaultTitle : item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.labelMedium,
+                    style: AppTypography.labelMedium.copyWith(
+                      color: palette.textPrimary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -349,20 +392,23 @@ class _SharePullQrDialogState extends State<SharePullQrDialog> {
               ],
             ),
           ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         if (interrupted) ...[
           FilledButton(
             autofocus: true,
             style: FilledButton.styleFrom(
               minimumSize: const Size(48, 48),
-              shape: const StadiumBorder(),
+              shape: shape,
             ),
             onPressed: () => unawaited(controller.retry()),
             child: Text(l10n.subShareRetry),
           ),
-          const SizedBox(height: 6),
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: shape,
+            ),
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l10n.actionClose),
           ),
@@ -371,7 +417,7 @@ class _SharePullQrDialogState extends State<SharePullQrDialog> {
             autofocus: true,
             style: FilledButton.styleFrom(
               minimumSize: const Size(48, 48),
-              shape: const StadiumBorder(),
+              shape: shape,
             ),
             onPressed: () => Navigator.of(context).pop(),
             child: Text(done ? l10n.actionDone : l10n.actionClose),

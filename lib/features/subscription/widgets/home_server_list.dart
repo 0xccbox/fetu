@@ -212,8 +212,8 @@ class HomeServerList extends StatelessWidget {
         showSectionDivider
             ? 4
             : providerInfo != null
-                ? 8
-                : (bareEmpty ? 10 : 16),
+                ? 4
+                : 8,
         16,
         16,
       ),
@@ -315,20 +315,28 @@ class HomeServerList extends StatelessWidget {
                         .copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ],
-                if (onManage != null && (expired || restoreFailed)) ...[
+                if (onManage != null && expired) ...[
                   const SizedBox(height: 4),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Tooltip(
                       message: l10n.homeTooltipSubscription,
                       excludeFromSemantics: true,
-                      child: OutlinedButton.icon(
-                        onPressed: onManage,
-                        icon: const Icon(
-                          Icons.card_membership_outlined,
-                          size: 18,
+                      child: FocusHighlightBox(
+                        borderRadius: BorderRadius.circular(14),
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(
+                              color: theme.colorScheme.outline,
+                            ),
+                          ),
+                          onPressed: onManage,
+                          icon: const Icon(
+                            Icons.card_membership_outlined,
+                            size: 18,
+                          ),
+                          label: Text(l10n.homeTooltipSubscription),
                         ),
-                        label: Text(l10n.homeTooltipSubscription),
                       ),
                     ),
                   ),

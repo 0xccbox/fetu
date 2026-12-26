@@ -85,6 +85,14 @@ class RealDelayProbe {
     );
   }
 
+  /// Отменяемый зонд конкретного [url] для внешней гонки [raceProbes].
+  Future<Duration?> probeCancellable(
+    Uri url,
+    Duration timeout,
+    ProbeAttempt attempt,
+  ) =>
+      _probeCandidate(url, timeout, attempt);
+
   Future<Duration?> _probeCandidate(
     Uri url,
     Duration timeout,

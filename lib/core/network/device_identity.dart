@@ -48,47 +48,63 @@ class DeviceIdentity {
   Future<String> installId() {
     final cached = _cachedId;
     if (cached != null) return Future<String>.value(cached);
-    return _installIdInFlight ??=
-        _loadOrCreateInstallId(_idEpoch).whenComplete(() {
-      _installIdInFlight = null;
+    final existing = _installIdInFlight;
+    if (existing != null) return existing;
+    late final Future<String> flight;
+    flight = _loadOrCreateInstallId(_idEpoch).whenComplete(() {
+      // Сброс мог уже назначить новый общий запрос — не стираем его ссылку.
+      if (identical(_installIdInFlight, flight)) {
+        _installIdInFlight = null;
+      }
     });
+    _installIdInFlight = flight;
+    return flight;
   }
 
   Future<String> _loadOrCreateInstallId(int epoch) async {
     final storage = _storage;
     var readFailed = false;
+    var staleEpoch = false;
     if (storage != null) {
       try {
         final stored = await storage.read(
           key: SubscriptionConstants.deviceIdStorageKey,
         );
-        if (stored != null && stored.trim().isNotEmpty) {
-          if (epoch == _idEpoch) _cachedId = stored.trim();
-          return stored.trim();
+        // Сброс во время ожидания: выходим из try/catch и присоединяемся к
+        // актуальному запросу, чтобы старый ответ не попал в кэш/хранилище.
+        if (epoch != _idEpoch) {
+          staleEpoch = true;
+        } else if (stored != null && stored.trim().isNotEmpty) {
+          _cachedId = stored.trim();
+          return _cachedId!;
         }
       } on Object {
-        // Хранилище временно недоступно — НЕ записываем новый ID поверх
-        // возможного сохранённого HWID, чтобы не сжечь слот устройства у провайдера.
-        readFailed = true;
-        CoreEventLog.instance.recordSubsystemIssue('device_id_read_failed');
+        if (epoch != _idEpoch) {
+          staleEpoch = true;
+        } else {
+          // Хранилище временно недоступно — НЕ записываем новый ID поверх
+          // возможного сохранённого HWID, чтобы не сжечь слот устройства у провайдера.
+          readFailed = true;
+          CoreEventLog.instance.recordSubsystemIssue('device_id_read_failed');
+        }
       }
+      if (staleEpoch) return installId();
     }
 
     final created = _generate();
-    if (epoch == _idEpoch) {
-      _cachedId = created;
-      if (storage != null && !readFailed) {
-        try {
-          await storage.write(
-            key: SubscriptionConstants.deviceIdStorageKey,
-            value: created,
-          );
-        } on Object {
-          // Не удалось сохранить — ID живёт до конца сессии в памяти.
-          CoreEventLog.instance.recordSubsystemIssue('device_id_write_failed');
-        }
+    _cachedId = created;
+    if (storage != null && !readFailed) {
+      try {
+        await storage.write(
+          key: SubscriptionConstants.deviceIdStorageKey,
+          value: created,
+        );
+      } on Object {
+        // Не удалось сохранить — ID живёт до конца сессии в памяти.
+        CoreEventLog.instance.recordSubsystemIssue('device_id_write_failed');
       }
     }
+    if (epoch != _idEpoch) return installId();
     return created;
   }
 
@@ -153,11 +169,15 @@ class DeviceIdentity {
   Future<void> clearStored() async {
     reset();
     final storage = _storage;
-    if (storage == null) return;
-    try {
-      await storage.delete(key: SubscriptionConstants.deviceIdStorageKey);
-    } catch (_) {
-      // Новый ID будет создан при следующем запросе.
+    if (storage != null) {
+      try {
+        await storage.delete(key: SubscriptionConstants.deviceIdStorageKey);
+      } catch (_) {
+        // Новый ID будет создан при следующем запросе.
+      }
     }
+    // Пока шло удаление, параллельный installId() мог прочитать старый ID
+    // и положить его в кэш — очищаем повторно уже после удаления.
+    reset();
   }
 }

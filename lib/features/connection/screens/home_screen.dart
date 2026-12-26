@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../core/app/data_disclosure_dialog.dart';
 import '../../../core/constants/server_constants.dart';
 import '../../../core/di/modules/connection_fix_coordinator.dart';
+import '../../../core/di/modules/protection_template_controller.dart';
 import '../../../core/di/modules/strict_isolation_coordinator.dart';
 import '../../../core/di/sl.dart';
 import '../../../core/platform/android_shell_channel.dart';
@@ -19,7 +20,6 @@ import '../../servers/controllers/server_health_controller.dart';
 import '../../servers/controllers/server_list_controller.dart';
 import '../../settings/controllers/settings_controller.dart';
 import '../../settings/screens/settings_screen.dart';
-import '../../settings/services/ux_terminology_translator.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../../subscription/controllers/subscription_controller.dart';
 import '../../subscription/models/provider_refresh_summary.dart';
@@ -28,8 +28,6 @@ import '../controllers/connection_controller.dart';
 import '../controllers/home_selection_controller.dart';
 import '../controllers/node_protocol_preference_controller.dart';
 import '../controllers/quick_action_coordinator.dart';
-import '../models/connection_error.dart';
-import '../widgets/connection_error_actions.dart';
 import '../widgets/connection_status_panel.dart';
 import '../widgets/connection_status_view.dart';
 import '../widgets/home_app_bar.dart';
@@ -38,7 +36,7 @@ import '../widgets/home_protection_banner.dart';
 import '../widgets/home_provider_section.dart';
 import '../widgets/home_tour_overlay.dart';
 import '../widgets/home_wide_row.dart';
-import '../widgets/scenario_flow.dart';
+import '../widgets/protection_pause_offer.dart';
 import '../widgets/server_health_actions.dart';
 
 /// Главный экран со сворачиваемой панелью подключения и списком серверов.
@@ -68,7 +66,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final _sectionKeys = <String, GlobalKey>{};
   late final AppLifecycleListener _lifecycle;
   late final HomeSelectionController _selection;
-  late final ScenarioEntry _scenarios;
   QuickActionCoordinator? _quickActions;
   bool _hadServers = false;
 
@@ -81,7 +78,6 @@ class _HomeScreenState extends State<HomeScreen> {
       protocolPreferences: context.read<NodeProtocolPreferenceController>(),
       connection: context.read<ConnectionController>(),
     );
-    _scenarios = ScenarioEntry.create(context, _selection);
     _lifecycle = AppLifecycleListener(
       onResume: () {
         if (mounted) context.read<ServerHealthController?>()?.pruneExpired();
@@ -103,7 +99,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _lifecycle.dispose();
     unawaited(_quickActions?.dispose());
-    _scenarios.dispose();
     _selection.dispose();
     _mobileScroll.dispose();
     _wideScroll.dispose();
@@ -284,23 +279,20 @@ class _HomeScreenState extends State<HomeScreen> {
     final canFix = context.select<ConnectionController, bool>(
       (c) => c.canStartConnectionFix,
     );
-    final hasIpMismatch = context.select(
-      (StrictIsolationCoordinator? strict) => strict?.ipMismatch != null,
+    final mismatch = context.select(
+      (StrictIsolationCoordinator? strict) => strict?.ipMismatch,
     );
-    // Действия карточки ошибки считаются один раз: от них зависит высота
-    // закреплённой шапки (кнопки могут перенестись на следующую строку).
-    final errorOffer = ConnectionErrorOffer.of(
-      error: errorCode,
+    final hasIpMismatch = mismatch != null;
+    final headerError = resolveHeaderErrorInfo(
+      l10n,
+      errorCode: errorCode,
+      mismatch: mismatch,
       canRetry: canRetry,
-      canDismiss: true,
       canFix: hasFixCoordinator && canFix,
       canCheckServers: hasHealthCheck && hasServers,
-      canUnlockKillSwitch:
-          errorCode == ConnectionError.killSwitchActive && !hasIpMismatch,
     );
-    final errorMessage = errorCode == null
-        ? null
-        : UxTerminologyTranslator.connectionErrorLabel(l10n, errorCode);
+    final errorOffer = headerError.offer;
+    final errorMessage = headerError.message;
     final onAdd =
         primaryRestoreFailed ? null : () => addSubscriptionFlow(context);
 
@@ -368,7 +360,6 @@ class _HomeScreenState extends State<HomeScreen> {
             resizeToAvoidBottomInset: false,
             appBar: HomeAppBar(
               onAddSubscription: isLoading ? null : onAdd,
-              onOpenScenarios: () => _scenarios.open(context),
             ),
             body: FocusTraversalGroup(
               policy: ReadingOrderTraversalPolicy(),
@@ -379,10 +370,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     final insets = MediaQuery.viewPaddingOf(context);
                     final wide = constraints.maxWidth - insets.horizontal >
                         AppBreakpoints.medium;
+                    final hasTemplates = context.select(
+                      (ProtectionTemplateController? c) => c != null,
+                    );
+                    final activeTemplate = context.select(
+                      (ProtectionTemplateController? c) => c?.active,
+                    );
                     final header = HomeHeaderGeometry.of(
                       context,
-                      showsError: hasError,
+                      showsError: hasError || hasIpMismatch,
                       showsFix: errorOffer.fix,
+                      showsTemplates: hasTemplates,
                       errorOffer: errorOffer,
                       errorMessage: errorMessage,
                       width: constraints.maxWidth,
@@ -420,6 +418,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 panel,
                                 HomeProtectionBanner(
                                   showGenericKillSwitch: false,
+                                  showProtectionPauses: false,
                                 ),
                               ],
                             ),
@@ -439,12 +438,15 @@ class _HomeScreenState extends State<HomeScreen> {
                               geometry: header,
                               expanded: panel,
                               compact: compact,
+                              showsTemplates: hasTemplates,
+                              activeTemplate: activeTemplate,
                             )
                           else
                             const SliverToBoxAdapter(child: panel),
                           const SliverToBoxAdapter(
                             child: HomeProtectionBanner(
                               showGenericKillSwitch: false,
+                              showProtectionPauses: false,
                             ),
                           ),
                           ...lists,

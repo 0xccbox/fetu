@@ -69,7 +69,24 @@ Future<void> registerServerServices() async {
   sl.registerLazySingleton<NetworkRoamingController>(() => roamingController);
   sl.registerSingleton<LastServerMemory>(lastServerMemory);
   sl.registerLazySingleton<PingService>(
-    () => PingService(probeUrlsProvider: resolveActiveHealthCheckUrls),
+    () => PingService(
+      probeUrlsProvider: resolveActiveHealthCheckUrls,
+      bypassTcpProbe: (host, port, timeout) =>
+          sl.isRegistered<VpnConnectionService>()
+              ? sl<VpnConnectionService>().probeTcpBypass(
+                  host: host,
+                  port: port,
+                  timeoutMs: timeout.inMilliseconds,
+                )
+              : defaultVpnChannel().probeTcpBypass(
+                  host: host,
+                  port: port,
+                  timeoutMs: timeout.inMilliseconds,
+                ),
+      isTunnelActive: () =>
+          sl.isRegistered<VpnConnectionService>() &&
+          sl<VpnConnectionService>().currentState.isActive,
+    ),
   );
   sl.registerLazySingleton<ServerHealthController>(
     () => ServerHealthController(

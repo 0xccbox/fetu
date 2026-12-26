@@ -23,6 +23,7 @@ extension _HomeSelectionConnectQueue on HomeSelectionController {
     }
     _pin(source, node, smart, protocol);
     final revision = _revision;
+    final cancelGen = connection.cancelGeneration;
     // Запуск закрепляет выбор, даже если подключение завершится ошибкой.
     unawaited(servers.rememberServer(node));
     if (!connection.state.isActive) {
@@ -30,9 +31,13 @@ extension _HomeSelectionConnectQueue on HomeSelectionController {
     }
     try {
       // Подбор канала «Авто» — сетевой зонд; если за это время пользователь
-      // выбрал другой узел, подключение отменяется.
+      // выбрал другой узел или нажал «Отмена», подключение отменяется.
       final resolvedCandidates = candidates ?? await candidatesFor(node);
-      if (_disposed || _revision != revision) return;
+      if (_disposed ||
+          _revision != revision ||
+          connection.cancelGeneration != cancelGen) {
+        return;
+      }
       final state = connection.state;
       if (state.isActive) {
         // Пока подбирали канал, прежняя попытка успела подключиться:
@@ -99,6 +104,16 @@ extension _HomeSelectionConnectQueue on HomeSelectionController {
 
   void _onConnectionChanged() {
     if (_disposed) return;
+    // Явная отмена пользователем гасит и отложенный выбор, и цепочку
+    // «Умного выбора»: иначе они сами запустили бы следующий сервер.
+    if (connection.cancelGeneration != _seenCancelGeneration) {
+      _seenCancelGeneration = connection.cancelGeneration;
+      // Отмену, которую цепочка сделала сама (узел завис), она переживает.
+      if (!_selfCancelling) {
+        _smartChainId++;
+        _cancelQueued();
+      }
+    }
     final state = connection.state;
     final previous = _lastConnectionState;
     _lastConnectionState = state;

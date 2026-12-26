@@ -196,18 +196,21 @@ void main() {
     await tester.tap(find.byTooltip('Защита и приватность'));
     await tester.pumpAndSettle();
 
-    // Сверху только две понятные строки; техника — в «Дополнительно».
+    // Сверху нет дубля «Полной защиты» (она на дашборде как «Максимум»)
+    // и нет тревожных чипов: техника — в «Дополнительно».
     expect(find.text('Обычная защита'), findsNothing);
     expect(find.text('Защита от утечек'), findsOneWidget);
-    expect(find.text('Полная защита'), findsOneWidget);
+    expect(find.text('Полная защита'), findsNothing);
     expect(find.text('Новые адреса (IPv6)'), findsNothing);
     expect(find.text('Системная защита Android'), findsNothing);
     expect(find.text('Закрыть домашнюю сеть'), findsNothing);
     expect(find.text('Следить за адресом'), findsNothing);
+    expect(find.byType(ProtectionEnvironmentChips), findsNothing);
 
-    await tester.tap(find.text('Полная защита'));
+    await env.settings.setStrictIsolationEnabled(true);
     await tester.pumpAndSettle();
     expect(env.settings.strictIsolationEnabled, isTrue);
+    expect(find.text('Активна с режимом «Максимум»'), findsOneWidget);
     expect(find.text('Закрыть домашнюю сеть'), findsOneWidget);
     expect(find.text('Следить за адресом'), findsNothing);
     expect(find.byType(ProtectionEnvironmentChips), findsNothing);

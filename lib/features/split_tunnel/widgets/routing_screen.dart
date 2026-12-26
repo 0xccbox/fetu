@@ -1,8 +1,10 @@
+import 'package:fetu/core/di/modules/protection_template_controller.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/desktop_apps_channel.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
 import 'package:fetu/design_system/design_system.dart';
+import 'package:fetu/features/connection/models/protection_template.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -78,6 +80,48 @@ class _RoutingScreenState extends State<RoutingScreen> {
         RoutingTab.lists,
       ];
 
+  Future<void> _selectRoutingMode(
+    BuildContext context,
+    SplitTunnelController controller,
+    RoutingMode mode, {
+    required bool strict,
+  }) async {
+    if (strict && mode == RoutingMode.global) return;
+    if (strict && mode != RoutingMode.global) {
+      if (sl.isRegistered<ProtectionTemplateController>()) {
+        final template = mode == RoutingMode.selective
+            ? ProtectionTemplate.selective
+            : ProtectionTemplate.smart;
+        final res = await sl<ProtectionTemplateController>().select(template);
+        if (context.mounted && res.partial) {
+          final l10n = AppLocalizations.of(context)!;
+          AppNoticeHost.show(
+            context,
+            AppNoticeData(
+              message: l10n.templatePartialHint,
+              tone: AppNoticeTone.warning,
+            ),
+          );
+        }
+        return;
+      }
+      await applyRoutingModeChange(context, controller, mode);
+      if (context.mounted &&
+          controller.mode == mode &&
+          controller.errorCode == null) {
+        SettingsController? settings;
+        try {
+          settings = context.read<SettingsController>();
+        } catch (_) {
+          // Контроллер настроек недоступен в изолированном тесте.
+        }
+        await settings?.setStrictIsolationEnabled(false);
+      }
+      return;
+    }
+    await applyRoutingModeChange(context, controller, mode);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -139,15 +183,16 @@ class _RoutingScreenState extends State<RoutingScreen> {
                               ),
                               isNotice: code.isNotice,
                             ),
-                          if (strict) const StrictIsolationRoutingBanner(),
                           RoutingSectionHeader(l10n.routingSectionMode),
                           RoutingModeSelector(
-                            selected: controller.mode,
-                            lockedToGlobal: strict,
-                            onSelected: (mode) => applyRoutingModeChange(
+                            selected:
+                                strict ? RoutingMode.global : controller.mode,
+                            lockedToGlobal: false,
+                            onSelected: (mode) => _selectRoutingMode(
                               context,
                               controller,
                               mode,
+                              strict: strict,
                             ),
                           ),
                           if (controller.isVpnActive && !strict)

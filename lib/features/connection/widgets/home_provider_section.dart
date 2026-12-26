@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:fetu/core/app/data_disclosure_dialog.dart';
-import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/components/app_notice.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -248,9 +247,7 @@ class HomeProviderSection extends StatelessWidget {
                   (index == 0 && (expired || c.restoreFailed))
               ? () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => FetuSensitiveContent(
-                        child: SubscriptionScreen(controller: c),
-                      ),
+                      builder: (_) => SubscriptionScreen(controller: c),
                     ),
                   )
               : null,

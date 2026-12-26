@@ -114,10 +114,20 @@ Future<void> _runHandover(
   final effectiveMtu = NetworkProfile.normalizeMtu(
     matchedHint?.mtu ?? suggestedMtu ?? snapshot.suggestedMtu,
   );
+  // На живом туннеле не меняем MTU ради дефолтного значения сети (1500 ↔ 1360)
+  // и не перетираем текущий DPI/стелс-хинт таймаутом `unknown`: ядро уже
+  // перебиндило сокеты нативно, а смена этих полей в JSON вызывает reloadConfig.
+  final isLive = service.currentState.isActive;
+  final updateTunMtuNow = !isLive || matchedHint?.mtu != null;
+  final updateHintNow = !isLive || restriction != NetworkRestriction.unknown;
 
   service.updateLatencyInterval(snapshot.suggestedLatencyInterval);
-  service.setTunMtu(effectiveMtu);
-  service.setNetworkHint(matchedHint);
+  if (updateTunMtuNow) {
+    service.setTunMtu(effectiveMtu);
+  }
+  if (updateHintNow) {
+    service.setNetworkHint(matchedHint);
+  }
 
   final current = service.currentNode;
   final shouldSwitchChannel = effectiveProtocol != null &&

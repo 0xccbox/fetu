@@ -22,6 +22,14 @@ String serverDisplayName(
   return _localizedCountryDisplayName(base, node.country, languageCode);
 }
 
+/// Локализованное название страны по ISO-2 коду (или сам код, если неизвестен).
+String countryDisplayName(String code, String languageCode) {
+  final normalized = normalizeCountryCode(code);
+  if (normalized == null) return code;
+  final names = _countryNamesFor(normalized);
+  return names[languageCode] ?? names['en'] ?? normalized;
+}
+
 String _localizedCountryDisplayName(
   String base,
   String? country,

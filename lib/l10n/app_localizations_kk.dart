@@ -198,7 +198,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get homeRestoreHint =>
-      'Қауіпсіз сақтау орны қолжетімсіз. Қайта жүктеп көріңіз.';
+      'Кілттер қоймасы ашылмады. «Қайталау» батырмасын басыңыз.';
 
   @override
   String get homeRetry => 'Қайталау';
@@ -1339,7 +1339,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get subTvReceiveHint =>
-      'Телефоныңызда Fetu ішінде «QR кодты сканерлеу» ашып, камераны осы экранға бағыттаңыз.';
+      'Телефоныңызда Fetu ашып, осы кодты сканерлеңіз.';
 
   @override
   String get subTvReceiveWaiting => 'Телефоннан жазылым күтілуде…';
@@ -2263,7 +2263,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get subscriptionDisclosureBody =>
-      'Fetu жазылымды жүктегенде немесе жаңартқанда, соның ішінде автоматты жаңартуларда, провайдерге жазылым сілтемесін, кездейсоқ орнату идентификаторын және операциялық жүйе ақпаратын жібереді. Бұл провайдерге жазылымды жеткізуге және құрылғыны санауға мүмкіндік береді.';
+      'Жүктеу және жаңарту кезінде Fetu провайдерге жазылым сілтемесін, кездейсоқ орнату ID және ОЖ нұсқасын жібереді.';
 
   @override
   String get subscriptionDisclosureConfirm => 'Рұқсат ету';
@@ -2489,7 +2489,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get connectionErrorKillSwitchActive =>
-      'Қауіпсіздігіңіз үшін интернет тоқтатылды: VPN үзілді, IP-іңіз ағып кетпейді. Қайта қосылыңыз немесе параметрлерден блоктауды өшіріңіз.';
+      'VPN үзілді — IP қорғау үшін интернет кідіртілді.';
 
   @override
   String get connectionErrorKillSwitchUnavailable =>
@@ -3454,11 +3454,11 @@ class AppLocalizationsKk extends AppLocalizations {
   String get cabinetGroupOther => 'Сілтемелер';
 
   @override
-  String get cabinetLinkConfirmTitle => 'Сыртқы сілтеме ашылсын ба?';
+  String get cabinetLinkConfirmTitle => 'Сайтты браузерде ашу керек пе?';
 
   @override
   String cabinetLinkConfirmBody(String host) {
-    return 'Сіз $host мекенжайына өтіп барасыз. Ол браузеріңізде ашылады, Fetu-де емес. Бұл сайтқа сенбесеңіз, құпиясөз немесе карта деректерін енгізбеңіз.';
+    return '$host сілтемесі Fetu-дан тыс ашылады. Сенімді болмасаңыз, құпиясөз не карта деректерін енгізбеңіз.';
   }
 
   @override
@@ -4154,6 +4154,26 @@ class AppLocalizationsKk extends AppLocalizations {
   String get subShareDevicePhone => 'Телефон';
 
   @override
+  String get subShareSendTitleDesktop => 'Компьютерге жіберу';
+
+  @override
+  String get subShareSendTitleTablet => 'Планшетке жіберу';
+
+  @override
+  String get subShareSendTitlePhone => 'Телефонға жіберу';
+
+  @override
+  String get subShareManualLink => 'Сілтемені қолмен қою';
+
+  @override
+  String get subShareBackToList => 'Тізімнен таңдау';
+
+  @override
+  String subShareFromDevice(String device) {
+    return '«$device» құрылғысынан';
+  }
+
+  @override
   String subShareConnectedTo(String device) {
     return 'Қосылды: $device';
   }
@@ -4205,8 +4225,7 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String get subSharePullHint =>
-      'Таңдалған жазылымдарды алу үшін басқа құрылғымен сканерлеңіз.';
+  String get subSharePullHint => 'Бұл кодты басқа құрылғымен сканерлеңіз.';
 
   @override
   String get subShareVisibleNearby =>
@@ -4418,302 +4437,102 @@ class AppLocalizationsKk extends AppLocalizations {
   String get subBundleUseCustomMode => 'Өз құпиясөзі (регистр ескеріледі)';
 
   @override
-  String get homeTooltipRoute => 'Қорғаныс бағыты';
+  String get templateGroupSemantics => 'Қорғаныс үлгісі';
 
   @override
-  String get routeTitle => 'Қорғаныс бағыты';
+  String get templateSmartShort => 'Жергілікті тікелей';
 
   @override
-  String get routeSubtitleProtected =>
-      'Байланыс қорғалған. Трафигіңіздің толық жолы осы.';
+  String get templateMaxShort => 'Максимум';
 
   @override
-  String get routeSubtitleInactive =>
-      'VPN өшірулі. Серверге қосылыңыз, сонда бағыт жанданады.';
+  String get templateListShort => 'Тізімім';
 
   @override
-  String get routeSubtitleBusy => 'Байланыс орнатылуда…';
+  String get templateSmartTitle => 'Жергілікті тікелей';
 
   @override
-  String get routeStepDevice => 'Сіздің құрылғыңыз';
+  String get templateSmartDescActive =>
+      'Банктер мен жергілікті сайттар тікелей, қалғаны VPN арқылы өтеді.';
 
   @override
-  String get routeStepDeviceCaption => 'Осы құрылғыдағы қосымшалар мен браузер';
+  String get templateSmartDescPending =>
+      'Қосылғанда қолданылады: банктер мен жергілікті сайттар тікелей, қалғаны VPN арқылы.';
 
   @override
-  String get routeNetworkUnknown => 'Желі анықталмаған';
+  String get templateMaxTitle => 'Толық қорғаныс';
 
   @override
-  String get routeStepTunnel => 'Fetu туннелі';
+  String get templateMaxDescActive =>
+      'Барлық интернет трафигі ерекшеліктерсіз және ағып кетусіз тек VPN арқылы өтеді.';
 
   @override
-  String get routeTunnelActiveValue => 'Трафик шифрланған';
+  String get templateMaxDescPending =>
+      'Қосылғанда қолданылады: барлық трафик ерекшеліктерсіз тек VPN арқылы.';
 
   @override
-  String get routeTunnelInactiveValue => 'Туннель өшірулі';
+  String get templateListTitle => 'Менің тізімім';
 
   @override
-  String get routeTunnelInactiveCaption =>
-      'Қорғанысты қосу үшін серверге қосылыңыз.';
+  String get templateListDescActive =>
+      'VPN арқылы тек сіз таңдаған сайттар мен қолданбалар өтеді.';
 
   @override
-  String get routeTunnelCaption =>
-      'Трафик серверге дейін шифрланған. VPN провайдері IP, көлем мен қосылатын мекенжайларды көреді; HTTPS мазмұны шифрланған күйде қалады.';
+  String get templateListDescPending =>
+      'Қосылғанда қолданылады: VPN арқылы тек таңдалған сайттар мен қолданбалар өтеді.';
 
   @override
-  String get routeChipDns => 'Туннельдегі DNS';
+  String get templateListEmptyHint =>
+      'Тізім әзірге бос — бағыттау баптауларында сайт не қолданба қосыңыз, әйтпесе VPN арқылы ештеңе өтпейді.';
 
   @override
-  String get routeChipKillSwitchOn => 'Kill Switch қосулы';
+  String get templatePartialHint =>
+      'Кейбір баптауларды өзгерту мүмкін болмады. Қорғаныс пен бағыттауды тексеріңіз.';
 
   @override
-  String get routeChipKillSwitchOff => 'Kill Switch өшірулі';
+  String get statusPaused => 'Үзілісте';
 
   @override
-  String routeChipRouting(String mode) {
-    return 'Бағыт: $mode';
-  }
+  String get templateSmartNoticeActive => 'Банктер мен жергілікті тікелей';
 
   @override
-  String get routeStepServer => 'Шығыс сервері';
+  String get templateSmartNoticePending => 'Жергілікті сайттар тікелей өтеді';
 
   @override
-  String get routeServerNone => 'Сервер таңдалмаған';
+  String get templateMaxNoticeActive => 'Барлық трафик VPN арқылы';
 
   @override
-  String get routeExitIpLabel => 'Шығыс IP';
+  String get templateMaxNoticePending => 'Барлығы VPN арқылы өтеді';
 
   @override
-  String get routeExitCountryLabel => 'Шығыс елі';
+  String get templateListNoticeActive => 'VPN арқылы тек тізім';
 
   @override
-  String get routePingLabel => 'Кідіріс';
+  String get templateListNoticePending => 'Тек тізіміңіз VPN арқылы өтеді';
 
   @override
-  String get routeCheckingExit => 'Шығысты тексеру…';
+  String get pauseActionContinue => 'Жалғастыру';
 
   @override
-  String get routeExitUnavailable => 'Тексеру сәтсіз';
+  String get pauseActionOpenNetwork => 'Желіні ашу';
 
   @override
-  String get routeExitCheckAction => 'Шығысты тексеру';
+  String get pauseActionDismiss => 'Жабу';
 
   @override
-  String get routeExitRecheckAction => 'Қайта тексеру';
+  String get pauseActionReconnect => 'Қайта қосу';
 
   @override
-  String routeExitCheckedAt(String time) {
-    return '$time тексерілді';
-  }
+  String get pauseMismatchActive => 'Мекенжай өзгерді — интернет кідіртілді.';
 
   @override
-  String get routeExitCheckHint =>
-      'Тексеру VPN арқылы өтеді және мекенжайды сырттан анықтайды.';
+  String get pauseMismatchDisconnected =>
+      'Мекенжай өзгерді — жаңасын растаңыз.';
 
   @override
-  String get routeExitCheckRequiresGlobal =>
-      'IP тексеруі барлық трафик ерекшеліксіз VPN арқылы жүргенде ғана қолжетімді.';
+  String get protectionShieldKillSwitchMaxHint =>
+      '«Максимум» режимімен белсенді';
 
   @override
-  String get routeServerCaption =>
-      'Сайттар сіздің орныңызға осы мекенжай мен елді көреді.';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'VPN арқылы жүретін сайттар осы мекенжай мен елді көреді.';
-
-  @override
-  String get routeServerOffCaption =>
-      'Қосылмасаңыз, сайттар нақты мекенжайыңызды көреді.';
-
-  @override
-  String get routeStepInternet => 'Сайттар мен қызметтер';
-
-  @override
-  String get routeInternetProtectedValue => 'IP жасырылған';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'VPN трафигі қорғалған';
-
-  @override
-  String get routeInternetExposedValue => 'IP көрінеді';
-
-  @override
-  String get routeInternetProtectedCaption =>
-      'Олар сізді емес, Fetu серверін көреді.';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'Ерекшеліктегі сайттар нақты IP-іңізді көреді.';
-
-  @override
-  String get routeInternetExposedCaption =>
-      'Қазір олар нақты IP мен операторыңызды көреді.';
-
-  @override
-  String get routePrivacyTitle => 'Кім нені көреді';
-
-  @override
-  String get routePrivacyProviderTitle => 'VPN провайдері';
-
-  @override
-  String get routePrivacyProviderBody =>
-      'Желілік мекенжайыңыз, трафик көлемі және қосылатын мекенжайлар. HTTPS мазмұны шифрлаумен қорғалған.';
-
-  @override
-  String get routePrivacySitesTitle => 'Сайттар мен қызметтер';
-
-  @override
-  String get routePrivacySitesBody =>
-      'Шығыс сервердің IP және елі. Нақты IP пен интернет провайдеріңіз — жоқ.';
-
-  @override
-  String get routePrivacySitesBodySplit =>
-      'VPN арқылы жүретін трафик үшін — сервердің IP және елі. Ерекшеліктер мен тікелей байланыс нақты IP-іңізді көреді.';
-
-  @override
-  String get routeSelectServerAction => 'Серверді таңдау';
-
-  @override
-  String get scenariosTooltip => 'Сценарийлер';
-
-  @override
-  String get scenariosSheetTitle => 'Сценарийлер';
-
-  @override
-  String get scenariosSheetHint =>
-      'Бір түрту — маршрут, қорғау және сервер. Өз сценарийлеріңіз ағымдағы параметрлерді сақтайды.';
-
-  @override
-  String get scenariosPresetHomeTitle => 'Үй';
-
-  @override
-  String get scenariosPresetHomeDesc =>
-      'Жергілікті сайттар мен банктер тікелей, қалғаны VPN арқылы. Автоматты қосылады.';
-
-  @override
-  String get scenariosPresetMaximumTitle => 'Ең жоғары қорғау';
-
-  @override
-  String get scenariosPresetMaximumDesc =>
-      'Барлық трафик VPN арқылы және байланыс үзілгенде толық қорғау.';
-
-  @override
-  String get scenariosPresetSelectiveTitle => 'Тек қажетті';
-
-  @override
-  String get scenariosPresetSelectiveDesc =>
-      'VPN арқылы тек таңдалғандары өтеді. Қалғаны тікелей.';
-
-  @override
-  String get scenariosCustomFallbackTitle => 'Сценарий';
-
-  @override
-  String get scenariosChipStrict => 'Толық қорғау';
-
-  @override
-  String get scenariosChipServerSmart => 'Серверді ақылды таңдау';
-
-  @override
-  String scenariosChipServerPinned(String name) {
-    return 'Сервер: $name';
-  }
-
-  @override
-  String get scenariosChipServerPinnedGeneric => 'Сақталған сервер';
-
-  @override
-  String get scenariosChipServerLast => 'Соңғы сервер';
-
-  @override
-  String scenariosChipChannel(String channel) {
-    return 'Арна: $channel';
-  }
-
-  @override
-  String get scenariosCustomSection => 'Менің сценарийлерім';
-
-  @override
-  String get scenariosSaveCurrent => 'Ағымдағыны сақтау';
-
-  @override
-  String get scenariosSaveTitle => 'Жаңа сценарий';
-
-  @override
-  String get scenariosSaveHint =>
-      'Ағымдағы маршрут режимі, толық қорғау және таңдалған сервер арнасымен сақталады.';
-
-  @override
-  String get scenariosNameLabel => 'Атауы';
-
-  @override
-  String get scenariosNameHint => 'Мысалы: Жұмыс немесе Ойындар';
-
-  @override
-  String get scenariosNameRequired => 'Сценарий атауын енгізіңіз';
-
-  @override
-  String get scenariosDeleteTooltip => 'Сценарийді жою';
-
-  @override
-  String get scenariosDeleteTitle => 'Сценарийді жою керек пе?';
-
-  @override
-  String scenariosDeleteBody(String name) {
-    return '«$name» сценарийі жойылады. VPN параметрлері өзгермейді.';
-  }
-
-  @override
-  String get scenariosDeletedNotice => 'Сценарий жойылды';
-
-  @override
-  String scenariosSavedNotice(String name) {
-    return '«$name» сценарийі сақталды';
-  }
-
-  @override
-  String scenariosLimitReached(int count) {
-    return '$count дейін өз сценарийіңізді сақтауға болады';
-  }
-
-  @override
-  String get scenariosActiveTooltip => 'Ағымдағы параметрлермен сәйкес';
-
-  @override
-  String scenariosAppliedNotice(String name) {
-    return '«$name» сценарийі қолданылды';
-  }
-
-  @override
-  String scenariosAppliedFallbackNotice(String name) {
-    return '«$name» сценарийі қолданылды. Таңдалған сервер қолжетімсіз — басқасына қосыламыз.';
-  }
-
-  @override
-  String scenariosAppliedPartialNotice(String name) {
-    return '«$name» сценарийі толық қолданылмады';
-  }
-
-  @override
-  String get scenariosPartialHint =>
-      'Кейбір параметрлерді өзгерту мүмкін болмады. Қорғау мен маршрутты тексеріңіз.';
-
-  @override
-  String get scenariosNoServersNotice =>
-      'Сценарий параметрлері қолданылды, бірақ қосылатын сервер жоқ';
-
-  @override
-  String get scenariosNoServersHint =>
-      'Серверлері бар жазылым қосып, қайта көріңіз.';
-
-  @override
-  String get scenariosBusyNotice => 'Күте тұрыңыз: қазір байланыс өзгеруде';
-
-  @override
-  String get scenariosBusyHint =>
-      'Сценарийді бірнеше секундтан кейін қайта қолданып көріңіз.';
-
-  @override
-  String get scenariosSmartFallbackNotice =>
-      'Ақылды таңдау қолжетімсіз — соңғы серверге қосыламыз';
+  String get protectionPrivacyDetailsTitle => 'Тексеру деректері';
 }

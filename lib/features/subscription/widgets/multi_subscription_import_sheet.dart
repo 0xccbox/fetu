@@ -1,7 +1,6 @@
 /// Шторка выбора нескольких найденных подписок (текст бота, файл или `.fetu`).
 library;
 
-import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,11 +18,9 @@ Future<List<String>?> showMultiSubscriptionImportSheet(
       context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => FetuSensitiveContent(
-        child: MultiSubscriptionImportSheet(
-          candidates: candidates,
-          freeSlots: freeSlots,
-        ),
+      builder: (_) => MultiSubscriptionImportSheet(
+        candidates: candidates,
+        freeSlots: freeSlots,
       ),
     );
 

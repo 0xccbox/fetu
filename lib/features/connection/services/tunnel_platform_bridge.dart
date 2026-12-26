@@ -207,8 +207,10 @@ class TunnelPlatformBridge {
       );
       return;
     }
-    await abortDeadTunnel();
+    // Сначала переводим в error с кодом причины (иначе abortDeadTunnel()
+    // выйдет на статусе `connected` и оставит мёртвый TUN открытым).
     _status.handleNativeError(DiagnosticsConstants.channelsExhaustedError);
+    await abortDeadTunnel();
   }
 
   /// Является ли ошибка до-туннельной (нет прав/ядра/невалидный конфиг),

@@ -103,4 +103,94 @@ void main() {
     expect(coordinator.isWhitelist, isTrue);
     coordinator.dispose();
   });
+
+  test('параллельные preflight для одной сети делят один запрос', () async {
+    final coordinator = build();
+    final a = coordinator.preflight(cacheKey: 'phys:net_1');
+    final b = coordinator.preflight(cacheKey: 'phys:net_1');
+    expect(identical(a, b), isTrue);
+    await a;
+    coordinator.dispose();
+  });
+
+  test('preflight unknown не затирает подтверждённое ограничение той же сети',
+      () async {
+    var mode = 'whitelist';
+    final probe = PhysicalConnectivityProbe(
+      probePoint: (point, _) async {
+        if (mode == 'unknown') return null;
+        return point == ru;
+      },
+      systemState: () async => null,
+      networkPoints: const <ProbePoint>[],
+      timeout: const Duration(milliseconds: 50),
+      systemTimeout: const Duration(milliseconds: 50),
+    );
+    final coordinator = NetworkRestrictionCoordinator(
+      detector: NetworkRestrictionDetector(
+        probe: probe,
+        domesticPoints: const <ProbePoint>[ru],
+        foreignPoints: const <ProbePoint>[world],
+        confirmDelay: Duration.zero,
+        wait: (_) async {},
+      ),
+      states: states.stream,
+      currentState: () => ConnectionState.disconnected,
+    );
+    addTearDown(coordinator.dispose);
+
+    final first = await coordinator.preflight(
+      cacheKey: 'phys:net_1',
+      ttl: Duration.zero,
+    );
+    expect(first, NetworkRestriction.operatorWhitelist);
+
+    mode = 'unknown';
+    final second = await coordinator.preflight(
+      cacheKey: 'phys:net_1',
+      ttl: Duration.zero,
+    );
+    expect(second, NetworkRestriction.operatorWhitelist);
+  });
+
+  test('устаревший preflight старой сети не перезаписывает кэш новой',
+      () async {
+    final gateA = Completer<bool>();
+    final probe = PhysicalConnectivityProbe(
+      probePoint: (point, _) async {
+        if (whitelist) {
+          await gateA.future;
+          return point == ru;
+        }
+        return true;
+      },
+      systemState: () async => null,
+      networkPoints: const <ProbePoint>[],
+      timeout: const Duration(milliseconds: 50),
+      systemTimeout: const Duration(milliseconds: 50),
+    );
+    final coordinator = NetworkRestrictionCoordinator(
+      detector: NetworkRestrictionDetector(
+        probe: probe,
+        domesticPoints: const <ProbePoint>[ru],
+        foreignPoints: const <ProbePoint>[world],
+        confirmDelay: Duration.zero,
+        wait: (_) async {},
+      ),
+      states: states.stream,
+      currentState: () => ConnectionState.disconnected,
+    );
+    addTearDown(coordinator.dispose);
+
+    final reqA = coordinator.preflight(cacheKey: 'netA');
+    whitelist = false;
+    final resB = await coordinator.preflight(cacheKey: 'netB');
+    expect(resB, NetworkRestriction.none);
+
+    gateA.complete(true);
+    await reqA;
+
+    final cachedB = await coordinator.preflight(cacheKey: 'netB');
+    expect(cachedB, NetworkRestriction.none);
+  });
 }

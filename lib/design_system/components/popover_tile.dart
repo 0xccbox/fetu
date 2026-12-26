@@ -30,6 +30,7 @@ class PopoverTile extends StatelessWidget {
     this.tag,
     this.hintColor,
     this.active = false,
+    this.destructive = false,
     this.value,
     this.onTap,
     this.cascadeIndex = 0,
@@ -92,6 +93,7 @@ class PopoverTile extends StatelessWidget {
     String? hint,
     required VoidCallback? onTap,
     bool busy = false,
+    bool destructive = false,
     Color? hintColor,
     int cascadeIndex = 0,
     bool autofocus = false,
@@ -104,6 +106,7 @@ class PopoverTile extends StatelessWidget {
         hint: hint,
         hintColor: hintColor,
         active: busy,
+        destructive: destructive,
         onTap: onTap,
         cascadeIndex: cascadeIndex,
         autofocus: autofocus,
@@ -148,6 +151,10 @@ class PopoverTile extends StatelessWidget {
   /// Выбрана / включена / идёт работа — подсвечивает строку зелёным.
   final bool active;
 
+  /// Опасное действие (например, удаление) — подсвечивает значок и заголовок
+  /// цветом ошибки.
+  final bool destructive;
+
   /// Значение справа для информационных строк.
   final String? value;
 
@@ -168,7 +175,7 @@ class PopoverTile extends StatelessWidget {
     // Переключатели (toggle) уже подсвечивают сам тумблер — не заливаем всю строку зелёным.
     final rowHighlighted =
         active && (_kind == _TileKind.option || _kind == _TileKind.info);
-    final badgeHighlighted = rowHighlighted || isBusy;
+    final badgeHighlighted = (rowHighlighted || isBusy) && !destructive;
 
     final tile = Semantics(
       inMutuallyExclusiveGroup: _kind == _TileKind.option,
@@ -213,7 +220,11 @@ class PopoverTile extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        _Badge(icon: icon, active: badgeHighlighted),
+                        _Badge(
+                          icon: icon,
+                          active: badgeHighlighted,
+                          destructive: destructive,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(child: _Texts(tile: this, brand: brand)),
                         const SizedBox(width: 8),
@@ -241,30 +252,44 @@ class PopoverTile extends StatelessWidget {
 
 /// Круглый значок слева: серый в покое, зелёный у активной строки.
 class _Badge extends StatelessWidget {
-  const _Badge({required this.icon, required this.active});
+  const _Badge({
+    required this.icon,
+    required this.active,
+    this.destructive = false,
+  });
 
   final IconData icon;
   final bool active;
+  final bool destructive;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final brand = AppColors.brandFor(theme.brightness);
+    final error = AppColors.errorFor(theme.brightness);
+    final bg = destructive
+        ? error.withValues(alpha: 0.12)
+        : active
+            ? brand.withValues(alpha: 0.16)
+            : scheme.onSurface.withValues(alpha: 0.06);
+    final fg = destructive
+        ? error
+        : active
+            ? brand
+            : scheme.onSurfaceVariant;
     return AnimatedContainer(
       duration: AppMotion.resolve(context, AppMotion.standard),
       width: 32,
       height: 32,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: active
-            ? brand.withValues(alpha: 0.16)
-            : scheme.onSurface.withValues(alpha: 0.06),
+        color: bg,
       ),
       child: Icon(
         icon,
         size: 18,
-        color: active ? brand : scheme.onSurfaceVariant,
+        color: fg,
       ),
     );
   }
@@ -295,6 +320,9 @@ class _Texts extends StatelessWidget {
               style: AppTypography.labelMedium.copyWith(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w600,
+                color: tile.destructive
+                    ? AppColors.errorFor(Theme.of(context).brightness)
+                    : null,
               ),
             ),
             if (tile.tag != null)

@@ -6,6 +6,9 @@
 /// переставиться из-за разной задержки определения сети.
 library;
 
+import 'package:meta/meta.dart';
+
+import '../../../core/constants/protocol_constants.dart';
 import '../../connection/models/server_node.dart' show ProtocolType;
 import 'network_profile_memory.dart';
 
@@ -22,12 +25,32 @@ class ConnectionOutcomeRecorder {
   ConnectionOutcomeRecorder({
     NetworkProfileMemory? memory,
     NodeOutcomeCallback? onNodeOutcome,
+    @visibleForTesting DateTime Function()? clock,
   })  : _memory = memory,
-        _onNodeOutcome = onNodeOutcome;
+        _onNodeOutcome = onNodeOutcome,
+        _clock = clock ?? DateTime.now;
 
   final NetworkProfileMemory? _memory;
   final NodeOutcomeCallback? _onNodeOutcome;
+  final DateTime Function() _clock;
+  final Map<String, DateTime> _lastNodeSuccessAt = <String, DateTime>{};
   Future<void> _tail = Future<void>.value();
+
+  /// Ключ узла в конкретной сети: успех в другой сети считается отдельно.
+  Future<String> _successKey(String nodeId, String? nodeAddress) async {
+    final fingerprint = await _memory?.currentFingerprint() ?? '';
+    return '$fingerprint|$nodeId@${(nodeAddress ?? '').toLowerCase()}';
+  }
+
+  /// Чистый предикат для тестов: можно ли записывать повторный успех узла
+  /// при последнем времени успеха [lastAt] и текущем времени [now].
+  @visibleForTesting
+  static bool shouldRecordRepeatedNodeSuccess(
+    DateTime? lastAt,
+    DateTime now,
+  ) =>
+      lastAt == null ||
+      now.difference(lastAt).abs() >= ProtocolConstants.nodeSuccessDedupWindow;
 
   /// Успех подтверждает узел в этой сети, сбрасывает его сбои и учитывает
   /// успешную работу протокола.
@@ -46,10 +69,15 @@ class ConnectionOutcomeRecorder {
     }
     return _enqueue(() async {
       if (nodeId != null) {
-        await _memory?.recordNodeSuccess(
-          nodeId: nodeId,
-          nodeAddress: nodeAddress ?? '',
-        );
+        final key = await _successKey(nodeId, nodeAddress);
+        final now = _clock();
+        if (shouldRecordRepeatedNodeSuccess(_lastNodeSuccessAt[key], now)) {
+          _lastNodeSuccessAt[key] = now;
+          await _memory?.recordNodeSuccess(
+            nodeId: nodeId,
+            nodeAddress: nodeAddress ?? '',
+          );
+        }
       }
       await _memory?.recordSuccess(protocol: protocol, relayId: relayId);
     });
@@ -70,6 +98,7 @@ class ConnectionOutcomeRecorder {
     }
     return _enqueue(() async {
       if (nodeId != null) {
+        _lastNodeSuccessAt.remove(await _successKey(nodeId, nodeAddress));
         await _memory?.recordNodeFailure(
           nodeId: nodeId,
           nodeAddress: nodeAddress ?? '',

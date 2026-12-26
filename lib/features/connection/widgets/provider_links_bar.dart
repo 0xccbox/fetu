@@ -7,6 +7,7 @@ import '../../../core/security/safe_link_policy.dart';
 import '../../subscription/models/cabinet_content.dart';
 import '../../subscription/models/subscription.dart';
 import '../../subscription/models/subscription_branding.dart';
+import 'external_link_confirm_sheet.dart';
 import 'provider_quick_links.dart';
 
 /// Сообщение провайдера над списком серверов и ссылки провайдера.
@@ -284,43 +285,12 @@ Future<void> openProviderLink(
   );
   if (link == null) return;
   if (link.needsConfirmation) {
-    final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.cabinetLinkConfirmTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SelectableText(
-              link.displayHost,
-              style: AppTypography.labelMedium.copyWith(
-                color: dialogContext.palette.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(l10n.cabinetLinkConfirmBody(link.displayHost)),
-            if (link.isInternational) ...[
-              const SizedBox(height: 8),
-              Text(l10n.cabinetLinkConfirmIdn),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.cabinetLinkOpen),
-          ),
-        ],
-      ),
+    final confirmed = await showExternalLinkConfirmSheet(
+      context,
+      displayHost: link.displayHost,
+      isInternational: link.isInternational,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
   }
   try {
     if (await launchUrl(link.uri, mode: LaunchMode.externalApplication)) return;

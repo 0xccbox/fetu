@@ -5,10 +5,11 @@ import '../../servers/models/server_health.dart';
 import 'server_health_dot.dart';
 import 'server_location.dart' show CountryFlag;
 
-/// Плитка с флагом страны и точкой доступности сервера в углу.
+/// Мягкая скруглённая капсула с флагом страны и тихой точкой доступности.
 ///
-/// При подключении/переключении показывает компактный спиннер поверх флага,
-/// чтобы правая часть строки не прыгала.
+/// Форма (`borderRadius: 12`) повторяет капсулу протокола справа («Авто ▾»).
+/// Когда строка сервера уже подсвечена (подключён или подключается), внутренняя
+/// подложка под флагом убирается, чтобы не было двойного выделения.
 class ServerFlagTile extends StatelessWidget {
   /// Создаёт плитку флага.
   const ServerFlagTile({
@@ -17,6 +18,8 @@ class ServerFlagTile extends StatelessWidget {
     this.loading = false,
     this.loadingColor,
     this.health,
+    this.highlighted = false,
+    this.dotRingColor,
   });
 
   /// Код страны или название для локального флага.
@@ -31,17 +34,25 @@ class ServerFlagTile extends StatelessWidget {
   /// Результат проверки доступности; null — точку не показывать.
   final ServerHealthResult? health;
 
+  /// Подсвечена ли сама строка сервера (убирает вложенную подложку флага).
+  final bool highlighted;
+
+  /// Цвет выреза вокруг точки доступности (фон строки).
+  final Color? dotRingColor;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final flag = CountryFlag(country: country, size: 19);
     return AnimatedContainer(
       duration: AppMotion.resolve(context, AppMotion.medium),
-      width: 36,
-      height: 36,
+      width: 40,
+      height: 30,
       decoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(11),
+        color: highlighted
+            ? AppColors.transparent
+            : scheme.onSurface.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Stack(
         clipBehavior: Clip.none,
@@ -53,7 +64,7 @@ class ServerFlagTile extends StatelessWidget {
                     children: [
                       Opacity(opacity: 0.22, child: flag),
                       SizedBox.square(
-                        dimension: 16,
+                        dimension: 15,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           color: loadingColor ?? scheme.primary,
@@ -65,9 +76,12 @@ class ServerFlagTile extends StatelessWidget {
           ),
           if (!loading && health != null)
             PositionedDirectional(
-              end: -2,
-              bottom: -2,
-              child: ServerHealthDot(result: health),
+              start: -2.5,
+              top: -2.5,
+              child: ServerHealthDot(
+                result: health,
+                ringColor: dotRingColor,
+              ),
             ),
         ],
       ),

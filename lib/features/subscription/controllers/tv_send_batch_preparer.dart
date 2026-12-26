@@ -125,6 +125,7 @@ TvBatchPrepResult selectProvidersForBundle({
         name: p.name,
         url: p.url,
         serverCount: p.serverCount,
+        countries: p.countries,
       ),
   ]);
 }
@@ -227,6 +228,7 @@ Future<TvBatchPrepResult> prepareTvShareBatch({
         name: provider.name,
         url: targetUrl,
         serverCount: provider.serverCount,
+        countries: provider.countries,
         issuedNewKey: issued,
       ),
     );

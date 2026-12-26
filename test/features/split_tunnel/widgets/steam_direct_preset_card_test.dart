@@ -190,6 +190,76 @@ void main() {
     );
   });
 
+  testWidgets(
+      'нажатие до конца сканирования не обещает папки игр и предлагает добавить их после',
+      (tester) async {
+    final split = SplitTunnelController(storage: TestStorage());
+    await split.initialize();
+    final picker = _steamPicker();
+    addTearDown(() {
+      picker.dispose();
+      split.dispose();
+    });
+
+    await tester.pumpWidget(
+      _ruHost(
+        SliverToBoxAdapter(
+          child: SteamDirectPresetCard(
+            picker: picker,
+            routingMode: RoutingMode.smart,
+            strictIsolation: false,
+          ),
+        ),
+        split: split,
+      ),
+    );
+    final l10n = await _l10n(tester);
+
+    // Папка ещё не известна (picker.load() не вызывался) — ставится правило только на клиент.
+    expect(picker.apps, isEmpty);
+    await tester.tap(
+      find.widgetWithText(TextButton, l10n.appsPickerActionDirect),
+    );
+    await tester.pumpAndSettle();
+    expect(split.desktopAppRuleFor(const ['steam.exe']), isNotNull);
+    expect(split.desktopAppRuleFor(const ['steam.exe'])?.pathRegex, isNull);
+
+    // Сканирование завершилось, папка нашлась, но в правиле её по-прежнему нет.
+    await tester.runAsync(() => picker.load());
+    await tester.pumpAndSettle();
+    expect(
+      resolveSteamPresetTarget(picker).folderKnown,
+      isTrue,
+      reason:
+          'apps=${picker.apps.map((e) => (e.label, e.pathRegex)).toList()}, '
+          'target=${resolveSteamPresetTarget(picker)}',
+    );
+    expect(split.desktopAppRuleFor(const ['steam.exe'])?.pathRegex, isNull);
+    expect(
+      find.text(l10n.steamDirectPresetSubtitleActiveGames),
+      findsNothing,
+      reason:
+          'нельзя писать про папки игр, если маска папки не сохранена в правиле',
+    );
+    expect(
+      find.text(l10n.steamDirectPresetSubtitleActiveClientOnly),
+      findsOneWidget,
+    );
+
+    // Карточка даёт дополнить правило найденной папкой без сброса.
+    await tester.tap(
+      find.widgetWithText(TextButton, l10n.appsPickerActionDirect),
+    );
+    await tester.pumpAndSettle();
+    final upgraded = split.desktopAppRuleFor(const ['steam.exe']);
+    expect(upgraded, isNotNull);
+    expect(upgraded!.pathRegex, isNotNull);
+    expect(
+      find.text(l10n.steamDirectPresetSubtitleActiveGames),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('режим «только выбранные»: дублирующее правило не создаётся',
       (tester) async {
     final split = SplitTunnelController(storage: TestStorage());

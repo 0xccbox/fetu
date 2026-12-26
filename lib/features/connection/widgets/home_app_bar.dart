@@ -13,13 +13,10 @@ import '../../settings/widgets/protection_popover.dart';
 /// откуда оно приходит (из подписки провайдера).
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Создаёт панель действий без заголовка.
-  const HomeAppBar({super.key, this.onAddSubscription, this.onOpenScenarios});
+  const HomeAppBar({super.key, this.onAddSubscription});
 
   /// Быстрое добавление подписки из буфера обмена или по ссылке.
   final VoidCallback? onAddSubscription;
-
-  /// Открывает сценарии из меню щита защиты (без лишней кнопки в шапке).
-  final VoidCallback? onOpenScenarios;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -50,8 +47,8 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     final Color? shieldColor;
     final IconData shieldIcon;
     if (hasMismatch || killSwitchHold) {
-      shieldColor = AppColors.errorFor(brightness);
-      shieldIcon = Icons.gpp_maybe_rounded;
+      shieldColor = AppColors.warningFor(brightness);
+      shieldIcon = Icons.pause_circle_outline_rounded;
     } else if (strictActive) {
       shieldColor = AppColors.brandFor(brightness);
       shieldIcon = Icons.verified_user_rounded;
@@ -67,6 +64,9 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
         );
 
+    const iconButtonStyle = ButtonStyle(
+      side: WidgetStatePropertyAll(BorderSide.none),
+    );
     return AppBar(
       automaticallyImplyLeading: false,
       centerTitle: false,
@@ -81,25 +81,34 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (onAddSubscription != null)
-                IconButton(
-                  icon: const Icon(Icons.add_rounded),
-                  tooltip: l10n.subAddButton,
-                  onPressed: onAddSubscription,
+                FocusHighlightBox(
+                  borderRadius: BorderRadius.circular(24),
+                  child: IconButton(
+                    style: iconButtonStyle,
+                    icon: const Icon(Icons.add_rounded),
+                    tooltip: l10n.subAddButton,
+                    onPressed: onAddSubscription,
+                  ),
                 ),
               Builder(
-                builder: (btnContext) => IconButton(
-                  icon: Icon(shieldIcon, color: shieldColor),
-                  tooltip: l10n.strictIsolationTooltip,
-                  onPressed: () => showProtectionPopover(
-                    btnContext,
-                    onOpenScenarios: onOpenScenarios,
+                builder: (btnContext) => FocusHighlightBox(
+                  borderRadius: BorderRadius.circular(24),
+                  child: IconButton(
+                    style: iconButtonStyle,
+                    icon: Icon(shieldIcon, color: shieldColor),
+                    tooltip: l10n.strictIsolationTooltip,
+                    onPressed: () => showProtectionPopover(btnContext),
                   ),
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.settings_outlined),
-                tooltip: l10n.homeTooltipSettings,
-                onPressed: openSettings,
+              FocusHighlightBox(
+                borderRadius: BorderRadius.circular(24),
+                child: IconButton(
+                  style: iconButtonStyle,
+                  icon: const Icon(Icons.settings_outlined),
+                  tooltip: l10n.homeTooltipSettings,
+                  onPressed: openSettings,
+                ),
               ),
             ],
           ),

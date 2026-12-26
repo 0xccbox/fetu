@@ -62,4 +62,32 @@ abstract final class ProtocolConstants {
   /// бы до перезапуска приложения. Таймаут возвращает сервис в рабочее
   /// состояние честной ошибкой.
   static const Duration nativeConnectTimeout = Duration(seconds: 60);
+
+  /// Общий предел времени состояния `connecting` (включая верификацию трафика
+  /// и внутренний перебор каналов одним выбранным узлом). Дольше — сторож
+  /// останавливает зависший старт, чтобы UI не висел бесконечно без отмены.
+  static const Duration connectWatchdogTimeout = Duration(seconds: 45);
+
+  /// Предел ожидания стартовой предпроверки сети (DNS/ограничения оператора)
+  /// до выставления статуса `connecting`.
+  static const Duration connectPreflightTimeout = Duration(seconds: 4);
+
+  /// Максимум узлов, которые перебирает «Умный выбор» за один запуск, если
+  /// лучшие кандидаты не проходят проверку реального трафика.
+  static const int smartConnectMaxNodeAttempts = 3;
+
+  /// Лимит ожидания одного умного кандидата при старте с выключенным VPN,
+  /// прежде чем перейти к следующему лучшему узлу.
+  static const Duration smartNodeAttemptConnectTimeout = Duration(seconds: 25);
+
+  /// Период опроса исхода запуска узла в цепочке «Умного выбора».
+  static const Duration smartAttemptPollInterval = Duration(milliseconds: 150);
+
+  /// Сколько цепочка «Умного выбора» ждёт завершения собственной отмены
+  /// (переход нативного слоя `disconnecting` → `disconnected`).
+  static const Duration smartSelfCancelSettleTimeout = Duration(seconds: 3);
+
+  /// Минимальный интервал между записями успеха одного и того же узла+адреса
+  /// в историю надёжности сети. Защищает от накрутки бонуса фоновыми reload.
+  static const Duration nodeSuccessDedupWindow = Duration(hours: 6);
 }

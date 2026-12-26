@@ -468,7 +468,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeRestoreHint.
   ///
   /// In ru, this message translates to:
-  /// **'Защищённое хранилище недоступно. Повторите загрузку.'**
+  /// **'Не удалось открыть хранилище ключей. Нажмите «Повторить».'**
   String get homeRestoreHint;
 
   /// No description provided for @homeRetry.
@@ -2520,7 +2520,7 @@ abstract class AppLocalizations {
   /// No description provided for @subTvReceiveHint.
   ///
   /// In ru, this message translates to:
-  /// **'Откройте «Сканировать QR-код» в Fetu на телефоне и наведите камеру на экран.'**
+  /// **'Откройте Fetu на телефоне и отсканируйте этот код.'**
   String get subTvReceiveHint;
 
   /// No description provided for @subTvReceiveWaiting.
@@ -4051,7 +4051,7 @@ abstract class AppLocalizations {
   /// No description provided for @subscriptionDisclosureBody.
   ///
   /// In ru, this message translates to:
-  /// **'При загрузке и обновлении, в том числе автоматически, Fetu отправляет провайдеру ссылку подписки, случайный идентификатор установки и сведения об операционной системе. Это нужно, чтобы получить подписку и учесть устройство.'**
+  /// **'При загрузке и обновлении Fetu передаёт провайдеру ссылку подписки, случайный идентификатор установки и версию ОС.'**
   String get subscriptionDisclosureBody;
 
   /// No description provided for @subscriptionDisclosureConfirm.
@@ -4411,7 +4411,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionErrorKillSwitchActive.
   ///
   /// In ru, this message translates to:
-  /// **'Интернет остановлен для защиты: VPN оборвался, чтобы ваш IP не утёк. Переподключитесь или выключите блокировку в настройках.'**
+  /// **'VPN оборвался — интернет на паузе, IP не утёк.'**
   String get connectionErrorKillSwitchActive;
 
   /// No description provided for @connectionErrorKillSwitchUnavailable.
@@ -6097,13 +6097,13 @@ abstract class AppLocalizations {
   /// No description provided for @cabinetLinkConfirmTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Открыть внешнюю ссылку?'**
+  /// **'Открыть сайт в браузере?'**
   String get cabinetLinkConfirmTitle;
 
   /// No description provided for @cabinetLinkConfirmBody.
   ///
   /// In ru, this message translates to:
-  /// **'Вы переходите на сайт {host}. Он откроется в браузере, не в Fetu. Не вводите пароли и данные карты, если не уверены в этом сайте.'**
+  /// **'Ссылка {host} откроется вне Fetu. Не вводите пароли и данные карты, если не уверены в сайте.'**
   String cabinetLinkConfirmBody(String host);
 
   /// No description provided for @cabinetLinkConfirmIdn.
@@ -7324,6 +7324,42 @@ abstract class AppLocalizations {
   /// **'Телефон'**
   String get subShareDevicePhone;
 
+  /// No description provided for @subShareSendTitleDesktop.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить на компьютер'**
+  String get subShareSendTitleDesktop;
+
+  /// No description provided for @subShareSendTitleTablet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить на планшет'**
+  String get subShareSendTitleTablet;
+
+  /// No description provided for @subShareSendTitlePhone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить на телефон'**
+  String get subShareSendTitlePhone;
+
+  /// No description provided for @subShareManualLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставить ссылку вручную'**
+  String get subShareManualLink;
+
+  /// No description provided for @subShareBackToList.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать из списка'**
+  String get subShareBackToList;
+
+  /// No description provided for @subShareFromDevice.
+  ///
+  /// In ru, this message translates to:
+  /// **'От «{device}»'**
+  String subShareFromDevice(String device);
+
   /// No description provided for @subShareConnectedTo.
   ///
   /// In ru, this message translates to:
@@ -7411,7 +7447,7 @@ abstract class AppLocalizations {
   /// No description provided for @subSharePullHint.
   ///
   /// In ru, this message translates to:
-  /// **'Отсканируйте код другим устройством — оно заберёт выбранные подписки.'**
+  /// **'Отсканируйте код другим устройством.'**
   String get subSharePullHint;
 
   /// No description provided for @subShareVisibleNearby.
@@ -7774,515 +7810,185 @@ abstract class AppLocalizations {
   /// **'Свой пароль (учитывать регистр)'**
   String get subBundleUseCustomMode;
 
-  /// No description provided for @homeTooltipRoute.
+  /// No description provided for @templateGroupSemantics.
   ///
   /// In ru, this message translates to:
-  /// **'Маршрут защиты'**
-  String get homeTooltipRoute;
+  /// **'Шаблон защиты'**
+  String get templateGroupSemantics;
 
-  /// No description provided for @routeTitle.
+  /// No description provided for @templateSmartShort.
   ///
   /// In ru, this message translates to:
-  /// **'Маршрут защиты'**
-  String get routeTitle;
+  /// **'Местные напрямую'**
+  String get templateSmartShort;
 
-  /// No description provided for @routeSubtitleProtected.
+  /// No description provided for @templateMaxShort.
   ///
   /// In ru, this message translates to:
-  /// **'Соединение защищено. Вот весь путь вашего трафика.'**
-  String get routeSubtitleProtected;
+  /// **'Максимум'**
+  String get templateMaxShort;
 
-  /// No description provided for @routeSubtitleInactive.
+  /// No description provided for @templateListShort.
   ///
   /// In ru, this message translates to:
-  /// **'VPN выключен. Подключитесь к серверу, и маршрут оживёт.'**
-  String get routeSubtitleInactive;
+  /// **'Мой список'**
+  String get templateListShort;
 
-  /// No description provided for @routeSubtitleBusy.
+  /// No description provided for @templateSmartTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Соединение устанавливается…'**
-  String get routeSubtitleBusy;
+  /// **'Местные напрямую'**
+  String get templateSmartTitle;
 
-  /// No description provided for @routeStepDevice.
+  /// No description provided for @templateSmartDescActive.
   ///
   /// In ru, this message translates to:
-  /// **'Ваше устройство'**
-  String get routeStepDevice;
+  /// **'Банки и местные сайты напрямую, остальное через VPN.'**
+  String get templateSmartDescActive;
 
-  /// No description provided for @routeStepDeviceCaption.
+  /// No description provided for @templateSmartDescPending.
   ///
   /// In ru, this message translates to:
-  /// **'Приложения и браузер на этом устройстве'**
-  String get routeStepDeviceCaption;
+  /// **'Включится при подключении: банки и местные сайты напрямую, остальное через VPN.'**
+  String get templateSmartDescPending;
 
-  /// No description provided for @routeNetworkUnknown.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сеть не определена'**
-  String get routeNetworkUnknown;
-
-  /// No description provided for @routeStepTunnel.
-  ///
-  /// In ru, this message translates to:
-  /// **'Туннель Fetu'**
-  String get routeStepTunnel;
-
-  /// No description provided for @routeTunnelActiveValue.
-  ///
-  /// In ru, this message translates to:
-  /// **'Трафик зашифрован'**
-  String get routeTunnelActiveValue;
-
-  /// No description provided for @routeTunnelInactiveValue.
-  ///
-  /// In ru, this message translates to:
-  /// **'Туннель выключен'**
-  String get routeTunnelInactiveValue;
-
-  /// No description provided for @routeTunnelInactiveCaption.
-  ///
-  /// In ru, this message translates to:
-  /// **'Подключитесь к серверу, чтобы включить защиту.'**
-  String get routeTunnelInactiveCaption;
-
-  /// No description provided for @routeTunnelCaption.
-  ///
-  /// In ru, this message translates to:
-  /// **'Трафик зашифрован до сервера. VPN-провайдер видит ваш IP, объём и адреса назначения, но не содержимое HTTPS.'**
-  String get routeTunnelCaption;
-
-  /// No description provided for @routeChipDns.
-  ///
-  /// In ru, this message translates to:
-  /// **'DNS в туннеле'**
-  String get routeChipDns;
-
-  /// No description provided for @routeChipKillSwitchOn.
-  ///
-  /// In ru, this message translates to:
-  /// **'Kill Switch включён'**
-  String get routeChipKillSwitchOn;
-
-  /// No description provided for @routeChipKillSwitchOff.
-  ///
-  /// In ru, this message translates to:
-  /// **'Kill Switch выключен'**
-  String get routeChipKillSwitchOff;
-
-  /// No description provided for @routeChipRouting.
-  ///
-  /// In ru, this message translates to:
-  /// **'Маршрут: {mode}'**
-  String routeChipRouting(String mode);
-
-  /// No description provided for @routeStepServer.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сервер выхода'**
-  String get routeStepServer;
-
-  /// No description provided for @routeServerNone.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сервер не выбран'**
-  String get routeServerNone;
-
-  /// No description provided for @routeExitIpLabel.
-  ///
-  /// In ru, this message translates to:
-  /// **'IP выхода'**
-  String get routeExitIpLabel;
-
-  /// No description provided for @routeExitCountryLabel.
-  ///
-  /// In ru, this message translates to:
-  /// **'Страна выхода'**
-  String get routeExitCountryLabel;
-
-  /// No description provided for @routePingLabel.
-  ///
-  /// In ru, this message translates to:
-  /// **'Задержка'**
-  String get routePingLabel;
-
-  /// No description provided for @routeCheckingExit.
-  ///
-  /// In ru, this message translates to:
-  /// **'Проверяем выход…'**
-  String get routeCheckingExit;
-
-  /// No description provided for @routeExitUnavailable.
-  ///
-  /// In ru, this message translates to:
-  /// **'Не удалось проверить'**
-  String get routeExitUnavailable;
-
-  /// No description provided for @routeExitCheckAction.
-  ///
-  /// In ru, this message translates to:
-  /// **'Проверить выход'**
-  String get routeExitCheckAction;
-
-  /// No description provided for @routeExitRecheckAction.
-  ///
-  /// In ru, this message translates to:
-  /// **'Проверить снова'**
-  String get routeExitRecheckAction;
-
-  /// No description provided for @routeExitCheckedAt.
-  ///
-  /// In ru, this message translates to:
-  /// **'Проверено в {time}'**
-  String routeExitCheckedAt(String time);
-
-  /// No description provided for @routeExitCheckHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Проверка идёт через VPN и определяет адрес снаружи.'**
-  String get routeExitCheckHint;
-
-  /// No description provided for @routeExitCheckRequiresGlobal.
-  ///
-  /// In ru, this message translates to:
-  /// **'Проверка IP доступна, когда весь трафик без исключений идёт через VPN.'**
-  String get routeExitCheckRequiresGlobal;
-
-  /// No description provided for @routeServerCaption.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сайты видят этот адрес и страну вместо ваших.'**
-  String get routeServerCaption;
-
-  /// No description provided for @routeServerCaptionSplit.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сайты, которые идут через VPN, видят этот адрес и страну.'**
-  String get routeServerCaptionSplit;
-
-  /// No description provided for @routeServerOffCaption.
-  ///
-  /// In ru, this message translates to:
-  /// **'Без подключения сайты видят ваш настоящий адрес.'**
-  String get routeServerOffCaption;
-
-  /// No description provided for @routeStepInternet.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сайты и сервисы'**
-  String get routeStepInternet;
-
-  /// No description provided for @routeInternetProtectedValue.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ваш IP скрыт'**
-  String get routeInternetProtectedValue;
-
-  /// No description provided for @routeInternetProtectedValueSplit.
-  ///
-  /// In ru, this message translates to:
-  /// **'VPN-трафик защищён'**
-  String get routeInternetProtectedValueSplit;
-
-  /// No description provided for @routeInternetExposedValue.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ваш IP виден'**
-  String get routeInternetExposedValue;
-
-  /// No description provided for @routeInternetProtectedCaption.
-  ///
-  /// In ru, this message translates to:
-  /// **'Они видят сервер Fetu, а не вас.'**
-  String get routeInternetProtectedCaption;
-
-  /// No description provided for @routeInternetProtectedCaptionSplit.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сайты из исключений видят ваш настоящий IP.'**
-  String get routeInternetProtectedCaptionSplit;
-
-  /// No description provided for @routeInternetExposedCaption.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сейчас они видят ваш настоящий IP и оператора.'**
-  String get routeInternetExposedCaption;
-
-  /// No description provided for @routePrivacyTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Кто что видит'**
-  String get routePrivacyTitle;
-
-  /// No description provided for @routePrivacyProviderTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'VPN-провайдер'**
-  String get routePrivacyProviderTitle;
-
-  /// No description provided for @routePrivacyProviderBody.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ваш сетевой адрес, объём трафика и адреса, куда вы подключаетесь. Содержимое HTTPS-соединений защищено шифрованием.'**
-  String get routePrivacyProviderBody;
-
-  /// No description provided for @routePrivacySitesTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сайты и сервисы'**
-  String get routePrivacySitesTitle;
-
-  /// No description provided for @routePrivacySitesBody.
-  ///
-  /// In ru, this message translates to:
-  /// **'IP и страну сервера выхода. Ваш настоящий IP и оператора связи — нет.'**
-  String get routePrivacySitesBody;
-
-  /// No description provided for @routePrivacySitesBodySplit.
-  ///
-  /// In ru, this message translates to:
-  /// **'Для трафика через VPN — IP и страну сервера. Исключения и прямое подключение видят ваш настоящий IP.'**
-  String get routePrivacySitesBodySplit;
-
-  /// No description provided for @routeSelectServerAction.
-  ///
-  /// In ru, this message translates to:
-  /// **'Выбрать сервер'**
-  String get routeSelectServerAction;
-
-  /// No description provided for @scenariosTooltip.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сценарии'**
-  String get scenariosTooltip;
-
-  /// No description provided for @scenariosSheetTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сценарии'**
-  String get scenariosSheetTitle;
-
-  /// No description provided for @scenariosSheetHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Один тап — маршрут, защита и сервер. Свои сценарии сохраняют текущие настройки.'**
-  String get scenariosSheetHint;
-
-  /// No description provided for @scenariosPresetHomeTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Дом'**
-  String get scenariosPresetHomeTitle;
-
-  /// No description provided for @scenariosPresetHomeDesc.
-  ///
-  /// In ru, this message translates to:
-  /// **'Местные сайты и банки напрямую, остальное через VPN. Подключение автоматически.'**
-  String get scenariosPresetHomeDesc;
-
-  /// No description provided for @scenariosPresetMaximumTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Максимальная защита'**
-  String get scenariosPresetMaximumTitle;
-
-  /// No description provided for @scenariosPresetMaximumDesc.
-  ///
-  /// In ru, this message translates to:
-  /// **'Весь трафик через VPN и полная защита от утечек при обрыве.'**
-  String get scenariosPresetMaximumDesc;
-
-  /// No description provided for @scenariosPresetSelectiveTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Только нужное'**
-  String get scenariosPresetSelectiveTitle;
-
-  /// No description provided for @scenariosPresetSelectiveDesc.
-  ///
-  /// In ru, this message translates to:
-  /// **'Через VPN идёт только выбранное. Остальное — напрямую.'**
-  String get scenariosPresetSelectiveDesc;
-
-  /// No description provided for @scenariosCustomFallbackTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сценарий'**
-  String get scenariosCustomFallbackTitle;
-
-  /// No description provided for @scenariosChipStrict.
+  /// No description provided for @templateMaxTitle.
   ///
   /// In ru, this message translates to:
   /// **'Полная защита'**
-  String get scenariosChipStrict;
+  String get templateMaxTitle;
 
-  /// No description provided for @scenariosChipServerSmart.
+  /// No description provided for @templateMaxDescActive.
   ///
   /// In ru, this message translates to:
-  /// **'Умный выбор сервера'**
-  String get scenariosChipServerSmart;
+  /// **'Весь интернет идёт только через VPN, без исключений и утечек.'**
+  String get templateMaxDescActive;
 
-  /// No description provided for @scenariosChipServerPinned.
+  /// No description provided for @templateMaxDescPending.
   ///
   /// In ru, this message translates to:
-  /// **'Сервер: {name}'**
-  String scenariosChipServerPinned(String name);
+  /// **'Включится при подключении: весь интернет только через VPN, без исключений.'**
+  String get templateMaxDescPending;
 
-  /// No description provided for @scenariosChipServerPinnedGeneric.
+  /// No description provided for @templateListTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Сохранённый сервер'**
-  String get scenariosChipServerPinnedGeneric;
+  /// **'Мой список'**
+  String get templateListTitle;
 
-  /// No description provided for @scenariosChipServerLast.
+  /// No description provided for @templateListDescActive.
   ///
   /// In ru, this message translates to:
-  /// **'Последний сервер'**
-  String get scenariosChipServerLast;
+  /// **'Через VPN идут только выбранные вами сайты и приложения.'**
+  String get templateListDescActive;
 
-  /// No description provided for @scenariosChipChannel.
+  /// No description provided for @templateListDescPending.
   ///
   /// In ru, this message translates to:
-  /// **'Канал: {channel}'**
-  String scenariosChipChannel(String channel);
+  /// **'Включится при подключении: через VPN пойдут только выбранные сайты и приложения.'**
+  String get templateListDescPending;
 
-  /// No description provided for @scenariosCustomSection.
+  /// No description provided for @templateListEmptyHint.
   ///
   /// In ru, this message translates to:
-  /// **'Мои сценарии'**
-  String get scenariosCustomSection;
+  /// **'Список пока пуст — добавьте сайты или приложения в настройках маршрутизации, иначе через VPN ничего не пойдёт.'**
+  String get templateListEmptyHint;
 
-  /// No description provided for @scenariosSaveCurrent.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сохранить текущий'**
-  String get scenariosSaveCurrent;
-
-  /// No description provided for @scenariosSaveTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Новый сценарий'**
-  String get scenariosSaveTitle;
-
-  /// No description provided for @scenariosSaveHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сохраним текущий режим маршрута, полную защиту и выбранный сервер с каналом.'**
-  String get scenariosSaveHint;
-
-  /// No description provided for @scenariosNameLabel.
-  ///
-  /// In ru, this message translates to:
-  /// **'Название'**
-  String get scenariosNameLabel;
-
-  /// No description provided for @scenariosNameHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Например: Работа или Игры'**
-  String get scenariosNameHint;
-
-  /// No description provided for @scenariosNameRequired.
-  ///
-  /// In ru, this message translates to:
-  /// **'Введите название сценария'**
-  String get scenariosNameRequired;
-
-  /// No description provided for @scenariosDeleteTooltip.
-  ///
-  /// In ru, this message translates to:
-  /// **'Удалить сценарий'**
-  String get scenariosDeleteTooltip;
-
-  /// No description provided for @scenariosDeleteTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Удалить сценарий?'**
-  String get scenariosDeleteTitle;
-
-  /// No description provided for @scenariosDeleteBody.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сценарий «{name}» будет удалён. Текущие настройки VPN не изменятся.'**
-  String scenariosDeleteBody(String name);
-
-  /// No description provided for @scenariosDeletedNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сценарий удалён'**
-  String get scenariosDeletedNotice;
-
-  /// No description provided for @scenariosSavedNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сценарий «{name}» сохранён'**
-  String scenariosSavedNotice(String name);
-
-  /// No description provided for @scenariosLimitReached.
-  ///
-  /// In ru, this message translates to:
-  /// **'Можно сохранить до {count} своих сценариев'**
-  String scenariosLimitReached(int count);
-
-  /// No description provided for @scenariosActiveTooltip.
-  ///
-  /// In ru, this message translates to:
-  /// **'Совпадает с текущими настройками'**
-  String get scenariosActiveTooltip;
-
-  /// No description provided for @scenariosAppliedNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сценарий «{name}» применён'**
-  String scenariosAppliedNotice(String name);
-
-  /// No description provided for @scenariosAppliedFallbackNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сценарий «{name}» применён. Выбранный сервер недоступен — подключаемся к другому.'**
-  String scenariosAppliedFallbackNotice(String name);
-
-  /// No description provided for @scenariosAppliedPartialNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сценарий «{name}» применён не полностью'**
-  String scenariosAppliedPartialNotice(String name);
-
-  /// No description provided for @scenariosPartialHint.
+  /// No description provided for @templatePartialHint.
   ///
   /// In ru, this message translates to:
   /// **'Часть настроек не удалось изменить. Проверьте защиту и маршрутизацию.'**
-  String get scenariosPartialHint;
+  String get templatePartialHint;
 
-  /// No description provided for @scenariosNoServersNotice.
+  /// No description provided for @statusPaused.
   ///
   /// In ru, this message translates to:
-  /// **'Настройки сценария применены, но подключаться не к чему'**
-  String get scenariosNoServersNotice;
+  /// **'На паузе'**
+  String get statusPaused;
 
-  /// No description provided for @scenariosNoServersHint.
+  /// No description provided for @templateSmartNoticeActive.
   ///
   /// In ru, this message translates to:
-  /// **'Добавьте подписку с серверами и попробуйте снова.'**
-  String get scenariosNoServersHint;
+  /// **'Банки и местные мимо VPN'**
+  String get templateSmartNoticeActive;
 
-  /// No description provided for @scenariosBusyNotice.
+  /// No description provided for @templateSmartNoticePending.
   ///
   /// In ru, this message translates to:
-  /// **'Подождите: сейчас меняется подключение'**
-  String get scenariosBusyNotice;
+  /// **'Местные пойдут напрямую'**
+  String get templateSmartNoticePending;
 
-  /// No description provided for @scenariosBusyHint.
+  /// No description provided for @templateMaxNoticeActive.
   ///
   /// In ru, this message translates to:
-  /// **'Попробуйте применить сценарий через пару секунд.'**
-  String get scenariosBusyHint;
+  /// **'Весь трафик через VPN'**
+  String get templateMaxNoticeActive;
 
-  /// No description provided for @scenariosSmartFallbackNotice.
+  /// No description provided for @templateMaxNoticePending.
   ///
   /// In ru, this message translates to:
-  /// **'Умный выбор недоступен — подключаемся к последнему серверу'**
-  String get scenariosSmartFallbackNotice;
+  /// **'Всё пойдёт через VPN'**
+  String get templateMaxNoticePending;
+
+  /// No description provided for @templateListNoticeActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через VPN только список'**
+  String get templateListNoticeActive;
+
+  /// No description provided for @templateListNoticePending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пойдёт только ваш список'**
+  String get templateListNoticePending;
+
+  /// No description provided for @pauseActionContinue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить'**
+  String get pauseActionContinue;
+
+  /// No description provided for @pauseActionOpenNetwork.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть сеть'**
+  String get pauseActionOpenNetwork;
+
+  /// No description provided for @pauseActionDismiss.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть'**
+  String get pauseActionDismiss;
+
+  /// No description provided for @pauseActionReconnect.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключить'**
+  String get pauseActionReconnect;
+
+  /// No description provided for @pauseMismatchActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес сменился — интернет на паузе.'**
+  String get pauseMismatchActive;
+
+  /// No description provided for @pauseMismatchDisconnected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес сменился — подтвердите новый.'**
+  String get pauseMismatchDisconnected;
+
+  /// No description provided for @protectionShieldKillSwitchMaxHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Активна с режимом «Максимум»'**
+  String get protectionShieldKillSwitchMaxHint;
+
+  /// No description provided for @protectionPrivacyDetailsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Детали проверки'**
+  String get protectionPrivacyDetailsTitle;
 }
 
 class _AppLocalizationsDelegate

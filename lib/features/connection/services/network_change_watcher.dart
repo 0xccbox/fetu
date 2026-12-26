@@ -213,6 +213,15 @@ class NetworkChangeWatcher {
       // потери и таймеры не используем.
       return;
     }
+    final nonNone = results.where((r) => r != ConnectivityResult.none);
+    final isVpnOnly =
+        nonNone.isNotEmpty && nonNone.every((r) => r == ConnectivityResult.vpn);
+    if (isVpnOnly && (_isTunnelConnected || _isKillSwitchSession)) {
+      // На Windows/Linux `connectivity_plus` может присылать только свой
+      // адаптер `vpn` без физического NIC: это не новая сеть `net:other`
+      // и не повод менять MTU 1500 → 1420 с перезапуском `sing-box.exe`.
+      return;
+    }
     final lostNow =
         results.isEmpty || results.every((r) => r == ConnectivityResult.none);
     if (_isTunnelConnected && lostNow && !_wasNetworkLost) {

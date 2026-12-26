@@ -6,15 +6,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/di/modules/connection_fix_coordinator.dart';
+import '../../../core/di/modules/protection_template_controller.dart';
 import '../../../core/di/modules/strict_isolation_coordinator.dart';
 import '../../servers/controllers/server_health_controller.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../controllers/connection_controller.dart';
 import '../models/connection_error.dart';
 import '../models/connection_metrics.dart';
+import '../models/connection_state.dart' as vpn;
 import 'connection_error_actions.dart';
 import 'connection_fix_sheet.dart';
 import 'connection_status_view.dart';
+import 'protection_pause_offer.dart';
+import 'protection_template_feedback.dart';
 import 'server_health_actions.dart';
 import 'status_dashboard_card.dart';
 
@@ -111,6 +115,7 @@ class ConnectionStatusPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final view = ConnectionStatusView.watch(context);
     // Без серверов подсказка «нажмите на сервер» бессмысленна — зовём добавить.
     final needsSubscription = context.select(
@@ -134,14 +139,38 @@ class ConnectionStatusPanel extends StatelessWidget {
       (ConnectionFixCoordinator? coordinator) =>
           coordinator?.isRunning ?? false,
     );
-    // При смене выходного IP кнопку снятия Kill Switch уже показывает карточка
-    // подтверждения нового адреса ниже — не дублируем её в статусе.
-    final hasIpMismatch = context.select(
-      (StrictIsolationCoordinator? strict) => strict?.ipMismatch != null,
+    final strict = context.read<StrictIsolationCoordinator?>();
+    final mismatch = context.select(
+      (StrictIsolationCoordinator? s) => s?.ipMismatch,
     );
-    final canUnlockKillSwitch =
-        view.effectiveError == ConnectionError.killSwitchActive &&
-            !hasIpMismatch;
+    final hasIpMismatch = mismatch != null;
+    final isKillSwitchHold =
+        view.effectiveError == ConnectionError.killSwitchActive;
+    final canUnlockKillSwitch = isKillSwitchHold && !hasIpMismatch;
+    final templateCtrl = context.read<ProtectionTemplateController?>();
+    final activeTemplate = context.select(
+      (ProtectionTemplateController? c) => c?.active,
+    );
+    final pauseSpec = ProtectionPauseSpec.resolve(
+      l10n,
+      active: view.active,
+      errorCode: view.effectiveError,
+      mismatch: mismatch,
+      canRetry: canRetry,
+    );
+    final onPausePrimary = pauseSpec == null
+        ? null
+        : pauseSpec.isMismatch && strict != null
+            ? () => unawaited(strict.confirmNewExitAndReconnect())
+            : canRetry
+                ? () => unawaited(connection.retryLastConnection())
+                : () => unawaited(connection.disconnectFromUser());
+    final onPauseSecondary =
+        pauseSpec == null || pauseSpec.secondaryLabel == null
+            ? null
+            : pauseSpec.isMismatch && strict != null
+                ? () => unawaited(strict.dismissMismatchAndDisconnect())
+                : () => unawaited(connection.disconnectFromUser());
     final offer = ConnectionErrorOffer.of(
       error: view.effectiveError,
       canRetry: canRetry,
@@ -151,7 +180,7 @@ class ConnectionStatusPanel extends StatelessWidget {
       canUnlockKillSwitch: canUnlockKillSwitch,
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       child: StatusDashboardCard(
         view: view,
         needsSubscription: needsSubscription,
@@ -172,7 +201,33 @@ class ConnectionStatusPanel extends StatelessWidget {
         onUnlockKillSwitch: offer.unlockKillSwitch
             ? () => unawaited(connection.disconnectFromUser())
             : null,
+        onCancelConnecting: view.tone == StatusTone.progress &&
+                (view.state == vpn.ConnectionState.connecting || view.preparing)
+            ? () => unawaited(connection.cancelConnecting())
+            : null,
         fixBusy: fixBusy,
+        activeTemplate: activeTemplate,
+        pauseMessage: pauseSpec?.message,
+        pauseRoute: pauseSpec?.routeSummary,
+        pausePrimaryLabel: pauseSpec?.primaryLabel,
+        pausePrimaryIcon: pauseSpec?.primaryIcon,
+        onPausePrimary: onPausePrimary,
+        pauseSecondaryLabel: pauseSpec?.secondaryLabel,
+        pauseSecondaryIcon: pauseSpec?.secondaryIcon,
+        onPauseSecondary: onPauseSecondary,
+        onSelectTemplate: templateCtrl == null
+            ? null
+            : (template) {
+                unawaited(() async {
+                  final result = await templateCtrl.select(template);
+                  if (context.mounted &&
+                      (result.changed ||
+                          result.partial ||
+                          result.selectiveEmpty)) {
+                    showProtectionTemplateNotice(context, result);
+                  }
+                }());
+              },
       ),
     );
   }

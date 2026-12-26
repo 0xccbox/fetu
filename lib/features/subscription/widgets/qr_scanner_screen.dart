@@ -1,4 +1,3 @@
-import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter_zxing/flutter_zxing.dart';
@@ -9,7 +8,7 @@ Future<String?> showQrScannerScreen(BuildContext context) =>
     Navigator.of(context).push<String>(
       MaterialPageRoute<String>(
         fullscreenDialog: true,
-        builder: (_) => const FetuSensitiveContent(child: QrScannerScreen()),
+        builder: (_) => const QrScannerScreen(),
       ),
     );
 

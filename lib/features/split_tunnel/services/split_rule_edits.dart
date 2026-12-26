@@ -13,9 +13,9 @@ import '../models/rule_action.dart';
 import '../models/rule_type.dart';
 import '../models/split_rule.dart';
 import '../models/split_tunnel_error.dart';
+import 'desktop_process_rule_edit.dart';
 import 'ip_matcher.dart';
 import 'preset_rule_sets.dart';
-import 'process_name_list.dart';
 import 'routing_snapshot_builder.dart';
 import 'smart_service_catalog.dart';
 import 'split_rule_placement.dart';
@@ -315,92 +315,15 @@ abstract final class SplitRuleEdits {
     required RuleAction? action,
     String? pathRegex,
   }) {
-    final normalizedNames = ProcessNameList.merge(processNames);
-    if (normalizedNames.isEmpty) {
-      return const RuleEdit.failed(SplitTunnelError.patternEmpty);
-    }
-    final wantedKeys = {for (final name in normalizedNames) name.toLowerCase()};
-    final wantedPath = pathRegex?.trim();
-    final matching = <SplitRule>[];
-    final cleaned = <SplitRule>[];
-
-    for (final rule in rules) {
-      if (rule.builtin || rule.type != RuleType.process) {
-        cleaned.add(rule);
-        continue;
-      }
-      final keys = {
-        for (final name in SplitRule.splitProcessNames(rule.pattern))
-          name.toLowerCase(),
-      };
-      if (keys.any(wantedKeys.contains)) {
-        matching.add(rule);
-      } else {
-        cleaned.add(rule);
-      }
-    }
-
-    if (action == null) {
-      return matching.isEmpty
-          ? const RuleEdit.unchanged()
-          : RuleEdit.changed(cleaned);
-    }
-
-    final existing = matching.isEmpty ? null : matching.first;
-    final mergedNames = ProcessNameList.merge([
-      if (existing != null) ...SplitRule.splitProcessNames(existing.pattern),
-      for (final rule in matching.skip(existing == null ? 0 : 1))
-        ...SplitRule.splitProcessNames(rule.pattern),
-      ...normalizedNames,
-    ]);
-    final pattern = SplitRuleValidator.normalizePattern(
-      RuleType.process,
-      mergedNames.join(', '),
+    final result = DesktopProcessRuleEdit.apply(
+      rules,
+      processNames: processNames,
+      action: action,
+      pathRegex: pathRegex,
     );
-    final effectivePath = pathRegex == null
-        ? existing?.pathRegex
-        : (wantedPath!.isEmpty ? null : wantedPath);
-    final error = SplitRuleValidator.validate(
-      type: RuleType.process,
-      pattern: pattern,
-      existingRules: cleaned,
-      ignoreRuleId: existing?.id,
-      pathRegex: effectivePath,
-      willBeEnabled: true,
-    );
-    if (error != null) return RuleEdit.failed(error);
-
-    if (existing != null) {
-      final updatedRule = existing.copyWith(
-        pattern: pattern,
-        action: action,
-        enabled: true,
-        pathRegex: effectivePath,
-        clearPathRegex: effectivePath == null,
-      );
-      final matchingIds = {for (final rule in matching) rule.id};
-      final updated = [
-        for (final rule in rules)
-          if (rule.id == existing.id)
-            updatedRule
-          else if (!matchingIds.contains(rule.id))
-            rule,
-      ];
-      return matching.length == 1 && updatedRule == existing
-          ? const RuleEdit.unchanged()
-          : RuleEdit.changed(updated);
-    }
-
-    return RuleEdit.changed([
-      ...cleaned,
-      SplitRule(
-        id: 'user:process:${normalizedNames.first.toLowerCase()}',
-        type: RuleType.process,
-        pattern: pattern,
-        action: action,
-        pathRegex: effectivePath,
-      ),
-    ]);
+    if (result.error != null) return RuleEdit.failed(result.error!);
+    if (result.rules == null) return const RuleEdit.unchanged();
+    return RuleEdit.changed(result.rules!);
   }
 
   /// Применяет пресет [presetId] (идемпотентно).

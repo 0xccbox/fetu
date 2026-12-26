@@ -1,7 +1,7 @@
 import 'package:fetu/core/app/data_disclosure_dialog.dart';
 import 'package:fetu/core/constants/server_constants.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
-import 'package:fetu/design_system/components/app_notice.dart';
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +15,7 @@ import '../models/subscription_node.dart';
 import '../services/node_lookup.dart';
 import '../services/subscription_url_policy.dart';
 import 'add_subscription_sheet.dart';
+import 'share_country_preview.dart';
 
 /// Локализованное сообщение об ошибке подписки.
 String subscriptionErrorMessage(
@@ -188,44 +189,110 @@ Future<bool> confirmSubscriptionDataDisclosure(BuildContext context) =>
     confirmDataDisclosure(context, DataDisclosure.subscription);
 
 /// Всегда спрашивает явное подтверждение перед загрузкой пакета подписок с
-/// другого устройства, показывая источник и предупреждение о похожих доменах.
+/// другого устройства. Для обычных ссылок показывает название и страны (без
+/// домена/IP); домен выводится только при подозрении на подделку (фишинг).
 Future<bool> confirmIncomingSubscriptionBatch(
   BuildContext context, {
   required String sourceLabel,
   required List<ShareItemPayload> items,
 }) {
   final l10n = AppLocalizations.of(context)!;
-  final origins = <String>{};
-  var hasLookalike = false;
+  final suspiciousHosts = <String>{};
   for (final item in items) {
-    final uri = SubscriptionUrlPolicy.parse(item.url, allowHttpInDebug: false);
-    if (uri != null) {
-      origins.add(uri.origin);
-      if (SubscriptionUrlPolicy.isLookalikeHost(uri.host)) {
-        hasLookalike = true;
-      }
+    final uri = SubscriptionUrlPolicy.parse(item.url);
+    if (uri != null && SubscriptionUrlPolicy.isLookalikeHost(uri.host)) {
+      suspiciousHosts.add(uri.host);
     }
   }
-  final scheme = Theme.of(context).colorScheme;
+  final palette = context.palette;
+  final brightness = Theme.of(context).brightness;
+  final brand = AppColors.brandFor(brightness);
+  final errorColor = AppColors.errorFor(brightness);
   return confirmDataDisclosure(
     context,
     DataDisclosure.subscription,
-    title: l10n.subShareConfirmBatchTitle,
+    title: items.length == 1
+        ? l10n.subImportLinkTitle
+        : l10n.subShareConfirmBatchTitle,
     confirmLabel: l10n.subImportLinkConfirm,
     details: [
-      Text(l10n.subShareConfirmBatchBody(sourceLabel, items.length)),
-      if (origins.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        Text(
-          origins.join('\n'),
-          style: TextStyle(color: scheme.onSurfaceVariant),
+      Text(
+        l10n.subShareFromDevice(sourceLabel),
+        style: AppTypography.bodySmall.copyWith(color: palette.textSecondary),
+      ),
+      const SizedBox(height: 10),
+      for (final item in items)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: palette.surfaceVariant.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: palette.border),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: brand.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(Icons.dns_outlined, size: 18, color: brand),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        item.name.trim().isEmpty
+                            ? l10n.subDefaultTitle
+                            : item.name.trim(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.labelMedium.copyWith(
+                          color: palette.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (item.countries.isNotEmpty ||
+                          item.serverCount > 0) ...[
+                        const SizedBox(height: 3),
+                        ShareCountryPreview(
+                          countries: item.countries,
+                          serverCount: item.serverCount,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-      ],
-      if (hasLookalike) ...[
-        const SizedBox(height: 10),
-        Text(
-          l10n.subShareLookalikeShort,
-          style: TextStyle(color: scheme.error),
+      if (suspiciousHosts.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.subShareLookalikeShort,
+              style: AppTypography.bodySmall.copyWith(color: errorColor),
+            ),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                suspiciousHosts.join(', '),
+                style: AppTypography.caption.copyWith(color: errorColor),
+              ),
+            ),
+          ],
         ),
       ],
     ],

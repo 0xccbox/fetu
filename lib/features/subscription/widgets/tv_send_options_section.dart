@@ -6,6 +6,8 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../controllers/tv_send_session_controller.dart';
+import '../models/share_models.dart';
+import 'share_device_icon.dart';
 
 /// Блокирующее подтверждение, если в `fetu://tv` указан адрес вне домашней сети.
 class TvSendPublicHostGate extends StatelessWidget {
@@ -77,93 +79,137 @@ class TvSendPublicHostGate extends StatelessWidget {
   }
 }
 
-/// Настройки выпуска отдельного ключа `hk_` и замены занятого слота тарифа.
-class TvSendOwnKeyOptions extends StatelessWidget {
-  /// Создаёт секцию опций отдельного ключа.
-  const TvSendOwnKeyOptions({
+/// Выбор устройства для замены, когда все места тарифа уже заняты.
+///
+/// Выпуск отдельного ключа `hk_` выполняется автоматически без галочки и
+/// поля имени; этот блок появляется только при ответе сервера `no_free_slot`.
+class TvSendReplaceSlotSection extends StatelessWidget {
+  /// Создаёт секцию выбора устройства для замены.
+  const TvSendReplaceSlotSection({
     super.key,
     required this.controller,
-    required this.nameController,
-    required this.onNameEdited,
   });
 
   /// Контроллер текущей сессии отправки.
   final TvSendSessionController controller;
 
-  /// Контроллер имени принимающего устройства.
-  final TextEditingController nameController;
-
-  /// Отмечает ручную правку имени, чтобы `hello.name` не перезаписал ввод.
-  final VoidCallback onNameEdited;
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final brand = AppColors.brandFor(theme.brightness);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 8),
-        FocusHighlightBox(
-          borderRadius: BorderRadius.circular(12),
-          child: CheckboxListTile(
-            value: controller.issueNew,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            activeColor: brand,
-            title: Text(
-              l10n.subTvIssueNewTitle,
-              style: AppTypography.labelMedium,
-            ),
-            subtitle: Text(
-              l10n.subTvIssueNewHint,
-              style: AppTypography.caption
-                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            onChanged: controller.sending
-                ? null
-                : (v) => controller.setIssueNew(v ?? true),
-          ),
+    final palette = context.palette;
+    final brand = AppColors.brandFor(Theme.of(context).brightness);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+        decoration: BoxDecoration(
+          color: palette.surfaceVariant.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: palette.border),
         ),
-        if (controller.issueNew)
-          DpadSingleLineFieldScope(
-            controller: nameController,
-            child: TextField(
-              controller: nameController,
-              enabled: !controller.sending,
-              maxLength: 40,
-              onChanged: (_) => onNameEdited(),
-              decoration: InputDecoration(
-                labelText: l10n.subTvDeviceNameLabel,
-                hintText: l10n.subTvDeviceNameHint,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.subTvPickReplace,
+              style: AppTypography.labelMedium.copyWith(
+                color: palette.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            RadioGroup<int>(
+              groupValue: controller.replaceId,
+              onChanged: (value) {
+                if (!controller.sending) controller.setReplaceId(value);
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final device in controller.replaceable)
+                    FocusHighlightBox(
+                      borderRadius: BorderRadius.circular(10),
+                      child: RadioListTile<int>(
+                        value: device.id,
+                        enabled: !controller.sending,
+                        contentPadding: EdgeInsets.zero,
+                        activeColor: brand,
+                        title: Text(
+                          device.alias,
+                          style: AppTypography.bodySmall.copyWith(
+                            color: palette.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Компактная плашка статуса цели («Подключено: Телевизор» / «Компьютер»).
+class TvSendTargetStatusPill extends StatelessWidget {
+  /// Создаёт плашку состояния подключения к устройству.
+  const TvSendTargetStatusPill({
+    super.key,
+    required this.kind,
+    required this.label,
+    required this.connected,
+  });
+
+  /// Тип устройства для иконки до подключения.
+  final ShareDeviceKind kind;
+
+  /// Отображаемая строка.
+  final String label;
+
+  /// Подключена ли живая сессия.
+  final bool connected;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final brand = AppColors.brandFor(Theme.of(context).brightness);
+    final fg = connected ? brand : palette.textSecondary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: connected
+            ? brand.withValues(alpha: 0.12)
+            : palette.surfaceVariant.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (connected)
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: brand, shape: BoxShape.circle),
+            )
+          else
+            Icon(shareDeviceIcon(kind), size: 14, color: fg),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
-        if (controller.issueNew && controller.replaceable.isNotEmpty) ...[
-          Text(l10n.subTvPickReplace, style: AppTypography.labelMedium),
-          RadioGroup<int>(
-            groupValue: controller.replaceId,
-            onChanged: (value) {
-              if (!controller.sending) controller.setReplaceId(value);
-            },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final device in controller.replaceable)
-                  RadioListTile<int>(
-                    value: device.id,
-                    enabled: !controller.sending,
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: brand,
-                    title: Text(device.alias, style: AppTypography.bodySmall),
-                  ),
-              ],
-            ),
-          ),
         ],
-      ],
+      ),
     );
   }
 }

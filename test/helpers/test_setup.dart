@@ -1,3 +1,4 @@
+import 'package:fetu/core/di/modules/protection_template_controller.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/network/http_connection_pool.dart';
 import 'package:fetu/core/platform/vpn_channel_factory.dart';
@@ -6,7 +7,6 @@ import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/design_system/typography/app_typography.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
-import 'package:fetu/features/connection/controllers/protection_route_controller.dart';
 import 'package:fetu/features/connection/services/exit_ip_probe.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
@@ -108,12 +108,6 @@ Future<void> setupTestDependencies({
   sl.registerLazySingleton<ConnectionController>(
     () => ConnectionController(sl<VpnConnectionService>()),
   );
-  sl.registerLazySingleton<ProtectionRouteController>(
-    () => ProtectionRouteController(
-      exitProbe: ExitIpProbe(traceFetcher: (_, __) async => null),
-    ),
-    dispose: (c) => c.dispose(),
-  );
   sl.registerLazySingleton<StrictIsolationCoordinator>(
     () => StrictIsolationCoordinator(
       settings: settingsController,
@@ -132,6 +126,16 @@ Future<void> setupTestDependencies({
   );
   await splitTunnelController.initialize();
   sl.registerLazySingleton<SplitTunnelController>(() => splitTunnelController);
+  sl.registerLazySingleton<ProtectionTemplateController>(
+    () => ProtectionTemplateController(
+      settings: settingsController,
+      splitTunnel: splitTunnelController,
+      isTunnelActive: () =>
+          sl.isRegistered<VpnConnectionService>() &&
+          sl<VpnConnectionService>().currentState.isActive,
+    ),
+    dispose: (c) => c.dispose(),
+  );
 
   // 7. Регистрируем контроллер подписок (test-хранилище, без сети).
   final subscriptionController = SubscriptionController(

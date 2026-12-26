@@ -120,6 +120,33 @@ void main() {
       expect(border.top.color, AppColors.brandOnLight);
       expect(border.top.width, 2);
       expect(border.top.style, BorderStyle.solid);
+      final shadows = decoration.boxShadow;
+      expect(
+        shadows == null || shadows.every((s) => s.blurStyle == BlurStyle.outer),
+        isTrue,
+      );
+    });
+
+    test('filled и elevated кнопки используют контрастную рамку фокуса', () {
+      for (final brightness in Brightness.values) {
+        final expectedColor = brightness == Brightness.dark
+            ? AppColors.darkTextPrimary
+            : AppColors.lightTextPrimary;
+        final focused = {WidgetState.focused};
+        final filledSide = AppComponentThemes.filledButtonTheme(brightness)
+            .style
+            ?.side
+            ?.resolve(focused);
+        final elevatedSide = AppComponentThemes.elevatedButtonTheme(brightness)
+            .style
+            ?.side
+            ?.resolve(focused);
+        expect(filledSide?.color, expectedColor);
+        expect(filledSide?.width, 2.5);
+        expect(filledSide?.color, isNot(AppColors.brandFor(brightness)));
+        expect(elevatedSide?.color, expectedColor);
+        expect(elevatedSide?.width, 2.5);
+      }
     });
   });
 }

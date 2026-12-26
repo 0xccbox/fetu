@@ -50,9 +50,12 @@ void main() {
     expect(find.byType(PopupMenuButton<ProviderLink>), findsNothing);
     expect(find.byType(AnimatedContainer), findsNWidgets(3));
 
-    // Три капсулы стоят симметрично относительно центра.
+    // Три капсулы стоят симметрично относительно центра и равной ширины.
     final first = tester.getRect(find.byType(AnimatedContainer).at(0));
+    final second = tester.getRect(find.byType(AnimatedContainer).at(1));
     final last = tester.getRect(find.byType(AnimatedContainer).at(2));
+    expect(first.width, moreOrLessEquals(second.width, epsilon: 0.5));
+    expect(second.width, moreOrLessEquals(last.width, epsilon: 0.5));
     expect(
       (first.left + last.right) / 2,
       moreOrLessEquals(_screenCenterX, epsilon: 0.5),

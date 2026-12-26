@@ -7,6 +7,7 @@ import 'package:fetu/core/di/modules/desktop_tray_coordinator.dart';
 import 'package:fetu/core/di/modules/diagnostics_module.dart';
 import 'package:fetu/core/di/modules/network_handover.dart';
 import 'package:fetu/core/di/modules/probe_urls_resolver.dart';
+import 'package:fetu/core/di/modules/protection_template_controller.dart';
 import 'package:fetu/core/di/modules/servers_module.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/modules/subscription_module.dart';
@@ -32,9 +33,7 @@ import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/design_system/theme/theme_controller.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
-import 'package:fetu/features/connection/controllers/protection_route_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
-import 'package:fetu/features/connection/services/exit_ip_probe.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
 import 'package:fetu/features/connection/services/tunnel_session_memory.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -154,10 +153,6 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<HttpConnectionPool>(
     () => HttpConnectionPool.instance,
   );
-  sl.registerLazySingleton<ProtectionRouteController>(
-    () => ProtectionRouteController(exitProbe: ExitIpProbe()),
-    dispose: (c) => c.dispose(),
-  );
   sl.registerLazySingleton<ThemeController>(() => themeController);
   sl.registerLazySingleton<SettingsController>(() => settingsController);
   sl.registerLazySingleton<NetworkProbeService>(() => networkProbeService);
@@ -242,6 +237,16 @@ Future<void> setupDependencies() async {
         sl<VpnConnectionService>().currentState == ConnectionState.connected,
   );
   sl.registerLazySingleton<SplitTunnelController>(() => splitTunnelController);
+  sl.registerLazySingleton<ProtectionTemplateController>(
+    () => ProtectionTemplateController(
+      settings: settingsController,
+      splitTunnel: splitTunnelController,
+      isTunnelActive: () =>
+          sl.isRegistered<VpnConnectionService>() &&
+          sl<VpnConnectionService>().currentState.isActive,
+    ),
+    dispose: (c) => c.dispose(),
+  );
 
   await Future.wait<void>([
     _safeInit('appVersion', AppVersionResolver.initialize),

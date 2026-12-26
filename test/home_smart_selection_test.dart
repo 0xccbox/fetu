@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/connection/widgets/connection_status_panel.dart';
 import 'package:fetu/features/connection/widgets/smart_selection_button.dart';
@@ -100,8 +101,7 @@ void main() {
       );
       await bootHome(tester, const Size(390, 820), subscription: fixture);
       final more = find.byWidgetPredicate(
-        (widget) =>
-            widget is PopupMenuButton && widget.tooltip == 'More actions',
+        (widget) => widget is IconButton && widget.tooltip == 'More actions',
       );
       final scroll = tester.state<ScrollableState>(verticalScrollable).position;
       scroll.jumpTo(scroll.maxScrollExtent);
@@ -125,6 +125,7 @@ void main() {
         await tester.tap(more.hitTestable());
         await tester.pumpAndSettle();
         final refreshItem = find.text('Refresh subscription');
+        expect(find.byType(PopoverTile), findsWidgets);
         expect(refreshItem, findsOneWidget);
         expect(find.text('Account & plan'), findsOneWidget);
         expect(find.text('Remove subscription'), findsOneWidget);
@@ -145,8 +146,8 @@ void main() {
         expect(more.hitTestable(), findsOneWidget);
         expect(tester.getCenter(more), moreCenterBefore);
         expect(
-          tester.widget<PopupMenuButton<Object?>>(more).enabled,
-          isFalse,
+          tester.widget<IconButton>(more).onPressed,
+          isNull,
         );
         void expectStatusAboveSmart(String text, {bool isError = false}) {
           final status = find.text(text);
@@ -204,7 +205,7 @@ void main() {
               : 'Network unavailable or the subscription server did not respond',
           isError: !succeeds,
         );
-        expect(tester.widget<PopupMenuButton<Object?>>(more).enabled, isTrue);
+        expect(tester.widget<IconButton>(more).onPressed, isNotNull);
         if (succeeds) {
           expect(subscriptions.subscription?.name, 'Updated VPN');
         } else {

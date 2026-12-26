@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
-import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/core/platform/subscription_file_channel.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
@@ -42,15 +41,13 @@ Future<bool> showTvSendSubscriptionSheet(
     context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => FetuSensitiveContent(
-      child: TvSendSubscriptionSheet(
-        endpoint: endpoint,
-        nearbyDevice: nearbyDevice,
-        initialSelectedIds: initialSelectedIds,
-        sender: sender,
-        sessionConnector: sessionConnector,
-        issuer: issuer,
-      ),
+    builder: (_) => TvSendSubscriptionSheet(
+      endpoint: endpoint,
+      nearbyDevice: nearbyDevice,
+      initialSelectedIds: initialSelectedIds,
+      sender: sender,
+      sessionConnector: sessionConnector,
+      issuer: issuer,
     ),
   );
   return sent ?? false;
@@ -94,11 +91,23 @@ class TvSendSubscriptionSheet extends StatefulWidget {
 
 class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
   final _customController = TextEditingController();
-  final _nameController = TextEditingController();
   TvSendSessionController? _controller;
-  String? _lastPeerName;
-  bool _userEditedName = false;
   String? _savedBundleCode;
+
+  ShareDeviceKind get _targetKind =>
+      widget.endpoint?.deviceKind ??
+      widget.nearbyDevice?.kind ??
+      ShareDeviceKind.tv;
+
+  String _targetName(AppLocalizations l10n, SharePeerHello? hello) {
+    final fromHello = hello?.name.trim() ?? '';
+    if (fromHello.isNotEmpty) return fromHello;
+    final fromNearby = widget.nearbyDevice?.name.trim() ?? '';
+    if (fromNearby.isNotEmpty) return fromNearby;
+    final fromEndpoint = widget.endpoint?.deviceName.trim() ?? '';
+    if (fromEndpoint.isNotEmpty) return fromEndpoint;
+    return shareDeviceDefaultName(l10n, _targetKind);
+  }
 
   @override
   void didChangeDependencies() {
@@ -112,11 +121,6 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
       isTelevision: isTv,
       shortestSide: MediaQuery.sizeOf(context).shortestSide,
     );
-    final targetKind = widget.endpoint?.deviceKind ??
-        widget.nearbyDevice?.kind ??
-        ShareDeviceKind.tv;
-    _nameController.text = shareDeviceDefaultName(l10n, targetKind);
-
     final controller = TvSendSessionController(
       options: _collectOptions(),
       localName: shareDeviceDefaultName(l10n, myKind),
@@ -128,26 +132,14 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
       sessionConnector: widget.sessionConnector,
       issuer: widget.issuer,
     );
-    controller.addListener(_syncRemoteName);
     _controller = controller;
     unawaited(controller.connectIfLive());
   }
 
-  void _syncRemoteName() {
-    if (_userEditedName || _lastPeerName != null) return;
-    final name = _controller?.remoteHello?.name.trim() ?? '';
-    if (name.isNotEmpty) {
-      _lastPeerName = name;
-      _nameController.text = name;
-    }
-  }
-
   @override
   void dispose() {
-    _controller?.removeListener(_syncRemoteName);
     _controller?.dispose();
     _customController.dispose();
-    _nameController.dispose();
     super.dispose();
   }
 
@@ -192,9 +184,10 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
   }
 
   Future<void> _send() async {
+    final l10n = AppLocalizations.of(context)!;
     final closeAfter = await _controller!.send(
       customUrlRaw: _customController.text,
-      deviceName: _nameController.text,
+      deviceName: _targetName(l10n, _controller!.remoteHello),
     );
     if (closeAfter && mounted) Navigator.of(context).pop(true);
   }
@@ -208,8 +201,7 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
     final status = await exportSubscriptionBundleFile(
       contents: created.contents,
     );
-    if (!mounted) return;
-    if (status == SubscriptionBundleExportStatus.cancelled) return;
+    if (!mounted || status == SubscriptionBundleExportStatus.cancelled) return;
     final ok = status != SubscriptionBundleExportStatus.failed;
     if (ok) setState(() => _savedBundleCode = created.code);
     AppNoticeHost.show(
@@ -231,25 +223,24 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
   Widget build(BuildContext context) {
     final controller = _controller!;
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final brand = AppColors.brandFor(theme.brightness);
-    final targetKind = widget.endpoint?.deviceKind ??
-        widget.nearbyDevice?.kind ??
-        ShareDeviceKind.tv;
-    final targetLabel = widget.endpoint?.allHostsDisplay ??
-        (widget.nearbyDevice?.name.isNotEmpty == true
-            ? widget.nearbyDevice!.name
-            : shareDeviceDefaultName(l10n, targetKind));
-    final sendLabel = targetKind == ShareDeviceKind.tv
+    final palette = context.palette;
+    final brightness = Theme.of(context).brightness;
+    final brand = AppColors.brandFor(brightness);
+    final errorColor = AppColors.errorFor(brightness);
+    final sendLabel = _targetKind == ShareDeviceKind.tv
         ? l10n.subTvSendButton
         : l10n.subShareSendToDeviceButton;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final actionShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
 
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         if (controller.needsPublicHostConfirm) {
           return TvSendPublicHostGate(
+            title: shareSendTitle(l10n, _targetKind),
             hostsDisplay: widget.endpoint!.allHostsDisplay,
             onCancel: () => Navigator.of(context).pop(false),
             onConfirm: () => unawaited(controller.confirmPublicHost()),
@@ -276,13 +267,14 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
 
         final allSelected = controller.options.isNotEmpty &&
             controller.selectedIds.length == controller.options.length;
-        final hello = controller.remoteHello;
+        final targetName = _targetName(l10n, controller.remoteHello);
+
         return ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(context).height * 0.88,
           ),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + bottomInset),
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 18 + bottomInset),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -292,81 +284,69 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child:
-                            Text(l10n.subTvSendTitle, style: AppTypography.h3),
+                        child: Text(
+                          shareSendTitle(l10n, _targetKind),
+                          style: AppTypography.h3.copyWith(
+                            color: palette.textPrimary,
+                          ),
+                        ),
                       ),
                     ),
-                    if (controller.options.length > 1)
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                        ),
-                        onPressed: controller.sending
-                            ? null
-                            : controller.toggleSelectAll,
-                        child: Text(
-                          allSelected
-                              ? l10n.subShareClearSelection
-                              : l10n.subShareSelectAll,
+                    if (controller.options.length > 1 && !controller.customMode)
+                      FocusHighlightBox(
+                        borderRadius: BorderRadius.circular(12),
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ).copyWith(
+                            side: const WidgetStatePropertyAll(BorderSide.none),
+                          ),
+                          onPressed: controller.sending
+                              ? null
+                              : controller.toggleSelectAll,
+                          child: Text(
+                            allSelected
+                                ? l10n.subShareClearSelection
+                                : l10n.subShareSelectAll,
+                          ),
                         ),
                       ),
                   ],
                 ),
-                Text(
-                  l10n.subTvSendHint,
-                  style: AppTypography.bodySmall
-                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
                 const SizedBox(height: 6),
-                Text(
-                  hello != null
-                      ? '${l10n.subShareConnectedTo(hello.name.isEmpty ? targetLabel : hello.name)} · ${l10n.subShareFreeSlots(hello.freeSlots)}'
-                      : l10n.subTvTargetAddress(targetLabel),
-                  style: AppTypography.caption.copyWith(
-                    color: controller.sessionConnected
-                        ? brand
-                        : theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TvSendTargetStatusPill(
+                    kind: _targetKind,
+                    label: controller.sessionConnected
+                        ? l10n.subShareConnectedTo(targetName)
+                        : targetName,
+                    connected: controller.sessionConnected,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 Flexible(
                   child: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (final provider in controller.options)
-                          ShareProviderTile(
-                            provider: provider,
-                            selected: !controller.customMode &&
-                                controller.selectedIds.contains(provider.id),
-                            enabled: !controller.sending,
-                            willUpdate: controller.willUpdate(provider),
-                            status: controller.statusOf(provider.id),
-                            errorCode: controller.errorCodeOf(provider.id),
-                            onChanged: (checked) =>
-                                controller.toggleProvider(provider.id, checked),
-                          ),
-                        if (controller.options.isNotEmpty)
-                          FocusHighlightBox(
-                            borderRadius: BorderRadius.circular(12),
-                            child: CheckboxListTile(
-                              value: controller.customMode,
+                        if (!controller.customMode)
+                          for (final provider in controller.options)
+                            ShareProviderTile(
+                              provider: provider,
+                              selected:
+                                  controller.selectedIds.contains(provider.id),
                               enabled: !controller.sending,
-                              activeColor: brand,
-                              contentPadding: EdgeInsets.zero,
-                              controlAffinity: ListTileControlAffinity.leading,
-                              title: Text(
-                                l10n.subTvSendOtherUrl,
-                                style: AppTypography.labelMedium,
+                              willUpdate: controller.willUpdate(provider),
+                              status: controller.statusOf(provider.id),
+                              errorCode: controller.errorCodeOf(provider.id),
+                              onChanged: (checked) => controller.toggleProvider(
+                                provider.id,
+                                checked,
                               ),
-                              onChanged: (v) =>
-                                  controller.setCustomMode(v ?? false),
                             ),
-                          ),
-                        if (controller.customMode) ...[
-                          const SizedBox(height: 6),
+                        if (controller.customMode)
                           DpadSingleLineFieldScope(
                             controller: _customController,
                             child: TextField(
@@ -399,15 +379,10 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
                               onChanged: (_) => controller.clearError(),
                             ),
                           ),
-                        ],
-                        if (controller.hasSelectedOwnKey)
-                          TvSendOwnKeyOptions(
-                            controller: controller,
-                            nameController: _nameController,
-                            onNameEdited: () => _userEditedName = true,
-                          ),
+                        if (controller.replaceable.isNotEmpty)
+                          TvSendReplaceSlotSection(controller: controller),
                         if (_savedBundleCode != null) ...[
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           Text(
                             l10n.subBundleCodeReminder(_savedBundleCode!),
                             style: AppTypography.caption.copyWith(
@@ -421,27 +396,28 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
                   ),
                 ),
                 if (controller.error != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Text(
                     _errorMessage(l10n, controller),
-                    style: AppTypography.bodySmall
-                        .copyWith(color: theme.colorScheme.error),
+                    style: AppTypography.bodySmall.copyWith(color: errorColor),
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 if (controller.didSendBatch) ...[
                   FilledButton(
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(48, 52),
-                      shape: const StadiumBorder(),
+                      shape: actionShape,
                     ),
                     onPressed: () => Navigator.of(context).pop(true),
                     child: Text(l10n.actionDone),
                   ),
                   const SizedBox(height: 6),
                   TextButton(
-                    style:
-                        TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      shape: actionShape,
+                    ),
                     onPressed: controller.sending ? null : _send,
                     child: Text(sendLabel),
                   ),
@@ -449,7 +425,7 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(48, 52),
-                      shape: const StadiumBorder(),
+                      shape: actionShape,
                     ),
                     onPressed: controller.sending ? null : _send,
                     icon: controller.sending
@@ -458,19 +434,45 @@ class _TvSendSubscriptionSheetState extends State<TvSendSubscriptionSheet> {
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: theme.colorScheme.onPrimary,
+                              color: AppColors.onBrandFor(brightness),
                             ),
                           )
-                        : Icon(shareDeviceIcon(targetKind), size: 19),
+                        : Icon(shareDeviceIcon(_targetKind), size: 19),
                     label: Text(sendLabel),
                   ),
+                  if (controller.options.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 44),
+                        foregroundColor: palette.textSecondary,
+                        shape: actionShape,
+                      ),
+                      onPressed: controller.sending
+                          ? null
+                          : () =>
+                              controller.setCustomMode(!controller.customMode),
+                      icon: Icon(
+                        controller.customMode
+                            ? Icons.list_rounded
+                            : Icons.link_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        controller.customMode
+                            ? l10n.subShareBackToList
+                            : l10n.subShareManualLink,
+                        style: AppTypography.labelMedium,
+                      ),
+                    ),
+                  ],
                   if (controller.error != null &&
                       controller.options.isNotEmpty) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(48, 48),
-                        shape: const StadiumBorder(),
+                        shape: actionShape,
                       ),
                       onPressed: controller.sending ? null : _saveAsBundle,
                       icon: const Icon(Icons.lock_outline_rounded, size: 18),

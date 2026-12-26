@@ -8,24 +8,18 @@ import '../../../../core/di/modules/system_lockdown_controller.dart';
 import '../../../../core/platform/vpn_lockdown_state.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../connection/screens/protection_route_screen.dart';
 import '../controllers/settings_controller.dart';
 import '../models/strict_isolation_status.dart';
 import '../services/ux_terminology_translator.dart';
-import 'protection_mode_feedback.dart';
 import 'protection_state.dart';
 import 'strict_isolation_status_card.dart';
 
-/// Открывает единое мини-окно «Защита и приватность» рядом с [anchor].
+/// Открывает спокойное мини-окно «Защита и приватность» рядом с [anchor].
 ///
-/// Сверху — две понятные вещи: «Защита от утечек» и «Полная защита».
-/// Технические строки (системная защита Android, IPv6, закрепление выходного
-/// IP) спрятаны в раскрывающийся блок «Дополнительно» — не мешают, но всегда
-/// доступны в один тап без смены режима.
-Future<void> showProtectionPopover(
-  BuildContext anchor, {
-  VoidCallback? onOpenScenarios,
-}) {
+/// Не дублирует выбор режима «Максимум» (он уже на дашборде главной) и не
+/// пугает обычного человека техническими чипами пояса/языка/типа IP: они
+/// спрятаны в «Дополнительно» вместе с IPv6 и слежением за адресом.
+Future<void> showProtectionPopover(BuildContext anchor) {
   final l10n = AppLocalizations.of(anchor)!;
   SettingsController? settings;
   try {
@@ -38,24 +32,20 @@ Future<void> showProtectionPopover(
   unawaited(lockdown?.refresh());
 
   final strictOn = settings?.strictIsolationEnabled ?? false;
-  // Две главные строки + «Маршрут защиты» + «Дополнительно» + опциональные строки.
-  var tiles = 4;
+  // «Защита от утечек» + «Дополнительно» (+ «Закрыть домашнюю сеть» при Максимуме).
+  var tiles = 2;
   if (strictOn) tiles += 1;
-  if (onOpenScenarios != null) tiles += 1;
 
   return showAnchoredPopover<void>(
     anchor,
     title: l10n.settingsGroupProtection,
-    estimatedHeight: PopoverMetrics.estimateHeight(tiles, extraHintLines: 4),
-    builder: (_) => _ProtectionOptions(onOpenScenarios: onOpenScenarios),
+    estimatedHeight: PopoverMetrics.estimateHeight(tiles, extraHintLines: 3),
+    builder: (_) => const _ProtectionOptions(),
   );
 }
 
 class _ProtectionOptions extends StatefulWidget {
-  const _ProtectionOptions({this.onOpenScenarios});
-
-  /// Открывает шторку сценариев в контексте главного экрана (владельца выбора).
-  final VoidCallback? onOpenScenarios;
+  const _ProtectionOptions();
 
   @override
   State<_ProtectionOptions> createState() => _ProtectionOptionsState();
@@ -81,7 +71,6 @@ class _ProtectionOptionsState extends State<_ProtectionOptions> {
     try {
       lockdown = context.watch<SystemLockdownController>();
     } catch (_) {}
-
     final state = ProtectionState.resolve(
       settings: ctrl,
       strict: coordinator,
@@ -98,125 +87,80 @@ class _ProtectionOptionsState extends State<_ProtectionOptions> {
       readiness: coordinator?.readiness,
     );
 
-    // Спокойная карточка «Обычная защита» не занимает место: показываем её
-    // только при полной защите или реальных тревожных состояниях.
-    final showStatusCard = iso.enabled ||
-        (coordinator?.isKillSwitchHold ?? false) ||
+    // Наверху показываем карточку только при реальной паузе защиты;
+    // детали пояса/языка/типа IP убраны в «Дополнительно», чтобы не пугать.
+    final isUrgent = (coordinator?.isKillSwitchHold ?? false) ||
         coordinator?.ipMismatch != null;
 
-    final scenariosCallback = widget.onOpenScenarios;
-    var cascade = showStatusCard ? 1 : 0;
+    var cascade = isUrgent ? 1 : 0;
     final ksCascade = cascade++;
-    final strictCascade = cascade++;
     final blockLanCascade = cascade++;
-    final routeCascade = cascade++;
-    final scenariosCascade = cascade++;
     final moreCascade = cascade++;
     final lockdownCascade = cascade++;
     final pinIpCascade = cascade++;
     final ipv6Cascade = cascade++;
+    final detailsCascade = cascade++;
+
+    final ksHint = iso.enabled
+        ? l10n.protectionShieldKillSwitchMaxHint
+        : state.killSwitchHint(l10n);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showStatusCard)
+        if (isUrgent)
           StrictIsolationStatusCard(
             status: status,
             killSwitchActive: state.killSwitchOn,
             killSwitchHold: coordinator?.isKillSwitchHold ?? false,
             readiness: coordinator?.readiness,
-            showEnvironmentChips:
-                iso.enabled && (coordinator?.isTunnelConnected ?? false),
+            showEnvironmentChips: false,
             cascadeIndex: 0,
             onVerify: coordinator == null
                 ? null
                 : () => unawaited(coordinator!.verifyExitIp()),
           ),
-        PopoverTile.toggle(
-          icon: Icons.gpp_good_outlined,
-          title: UxTerminologyTranslator.killSwitchTitle(l10n),
-          hint: state.killSwitchHint(l10n),
-          value: state.killSwitchOn,
-          autofocus: true,
-          cascadeIndex: ksCascade,
-          onChanged: state.canToggleKillSwitch ? ctrl.setKillSwitch : null,
-        ),
-        PopoverTile.toggle(
-          icon: Icons.verified_user_outlined,
-          title: l10n.settingsStrictIsolationTitle,
-          hint: l10n.settingsStrictIsolationSubtitle,
-          value: iso.enabled,
-          cascadeIndex: strictCascade,
-          onChanged: (value) {
-            unawaited(
-              applyStrictIsolationWithNotice(
-                context,
-                ctrl,
-                enabled: value,
-                tunnelActive: coordinator?.isTunnelConnected ?? false,
-                change: () async {
-                  if (coordinator != null) {
-                    await coordinator.setEnabled(value);
-                  } else {
-                    await ctrl.setStrictIsolationEnabled(value);
-                  }
-                },
-              ),
-            );
-          },
-        ),
+        if (iso.enabled)
+          PopoverTile.action(
+            icon: Icons.verified_user_rounded,
+            title: UxTerminologyTranslator.killSwitchTitle(l10n),
+            hint: ksHint,
+            cascadeIndex: ksCascade,
+            onTap: () {},
+          )
+        else
+          PopoverTile.toggle(
+            icon: Icons.gpp_good_outlined,
+            title: UxTerminologyTranslator.killSwitchTitle(l10n),
+            hint: ksHint,
+            value: state.killSwitchOn,
+            autofocus: true,
+            cascadeIndex: ksCascade,
+            onChanged: state.canToggleKillSwitch ? ctrl.setKillSwitch : null,
+          ),
         AppCollapse(
           expanded: iso.enabled,
           child: iso.enabled
-              ? Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 10),
-                  child: PopoverTile.toggle(
-                    icon: Icons.router_outlined,
-                    title: l10n.strictIsolationBlockLanTitle,
-                    hint: l10n.strictIsolationBlockLanHint,
-                    value: iso.blockLan,
-                    cascadeIndex: blockLanCascade,
-                    onChanged: (value) {
-                      if (coordinator != null) {
-                        unawaited(coordinator.setBlockLan(value));
-                      } else {
-                        unawaited(
-                          ctrl.setStrictIsolationSettings(
-                            iso.copyWith(blockLan: value),
-                          ),
-                        );
-                      }
-                    },
-                  ),
+              ? PopoverTile.toggle(
+                  icon: Icons.router_outlined,
+                  title: l10n.strictIsolationBlockLanTitle,
+                  hint: l10n.strictIsolationBlockLanHint,
+                  value: iso.blockLan,
+                  cascadeIndex: blockLanCascade,
+                  onChanged: (value) {
+                    if (coordinator != null) {
+                      unawaited(coordinator.setBlockLan(value));
+                    } else {
+                      unawaited(
+                        ctrl.setStrictIsolationSettings(
+                          iso.copyWith(blockLan: value),
+                        ),
+                      );
+                    }
+                  },
                 )
               : const SizedBox.shrink(),
-        ),
-        if (scenariosCallback != null)
-          PopoverTile.action(
-            icon: Icons.style_outlined,
-            title: l10n.scenariosSheetTitle,
-            cascadeIndex: scenariosCascade,
-            onTap: () {
-              Navigator.of(context).pop();
-              scenariosCallback();
-            },
-          ),
-        PopoverTile.action(
-          icon: Icons.route_outlined,
-          title: l10n.routeTitle,
-          cascadeIndex: routeCascade,
-          onTap: () {
-            final navigator = Navigator.of(context);
-            Navigator.of(context).pop();
-            unawaited(
-              navigator.push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ProtectionRouteScreen(),
-                ),
-              ),
-            );
-          },
         ),
         PopoverTile.action(
           icon: Icons.tune_rounded,
@@ -268,6 +212,21 @@ class _ProtectionOptionsState extends State<_ProtectionOptions> {
                   cascadeIndex: ipv6Cascade,
                   onChanged: state.ipv6Locked ? null : ctrl.setIpv6Enabled,
                 ),
+                if (iso.enabled) ...[
+                  const SizedBox(height: 4),
+                  StrictIsolationStatusCard(
+                    status: status,
+                    killSwitchActive: state.killSwitchOn,
+                    killSwitchHold: coordinator?.isKillSwitchHold ?? false,
+                    readiness: coordinator?.readiness,
+                    showEnvironmentChips:
+                        coordinator?.isTunnelConnected ?? false,
+                    cascadeIndex: detailsCascade,
+                    onVerify: coordinator == null
+                        ? null
+                        : () => unawaited(coordinator!.verifyExitIp()),
+                  ),
+                ],
               ],
             ),
           ),

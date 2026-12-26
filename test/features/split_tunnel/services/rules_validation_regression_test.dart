@@ -255,9 +255,15 @@ void main() {
         'steam.exe',
         ...List.generate(20, (i) => 'very-long-helper-${i * 123456789}.exe'),
       ];
+      // В перечне цели оба процесса Steam: лимиты длины/числа имён не должны
+      // вытеснить steamwebhelper.exe, а не перечисленные чужие не склеиваются.
       final merged = SplitRuleEdits.setDesktopAppRule(
         created.rules!,
-        processNames: longNames,
+        processNames: [
+          'steam.exe',
+          'steamwebhelper.exe',
+          ...longNames.skip(1),
+        ],
         action: RuleAction.direct,
       );
       expect(merged.rules!.single.pattern, startsWith('steam.exe'));

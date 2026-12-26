@@ -2,6 +2,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../models/protection_template.dart';
 import 'connection_status_view.dart';
 import 'home_header_geometry.dart';
 import 'status_dashboard_card.dart' show CollapsingStatusCard;
@@ -14,6 +15,8 @@ class HomeConnectionHeader extends StatelessWidget {
     required this.geometry,
     required this.expanded,
     required this.compact,
+    this.showsTemplates = false,
+    this.activeTemplate,
   });
 
   /// Геометрия состояний шапки.
@@ -25,6 +28,12 @@ class HomeConnectionHeader extends StatelessWidget {
   /// Компактная полоса статуса и таймера.
   final Widget compact;
 
+  /// Нужно ли плавно растворять нижнюю полосу шаблонов при прокрутке.
+  final bool showsTemplates;
+
+  /// Активный шаблон защиты.
+  final ProtectionTemplate? activeTemplate;
+
   @override
   Widget build(BuildContext context) => SliverPersistentHeader(
         pinned: true,
@@ -32,6 +41,8 @@ class HomeConnectionHeader extends StatelessWidget {
           geometry: geometry,
           expanded: expanded,
           compact: compact,
+          showsTemplates: showsTemplates,
+          activeTemplate: activeTemplate,
         ),
       );
 }
@@ -41,11 +52,15 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.geometry,
     required this.expanded,
     required this.compact,
+    required this.showsTemplates,
+    required this.activeTemplate,
   });
 
   final HomeHeaderGeometry geometry;
   final Widget expanded;
   final Widget compact;
+  final bool showsTemplates;
+  final ProtectionTemplate? activeTemplate;
 
   @override
   double get minExtent => geometry.compact;
@@ -65,6 +80,8 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
       geometry: geometry,
       expanded: expanded,
       compact: compact,
+      showsTemplates: showsTemplates,
+      activeTemplate: activeTemplate,
       t: t,
       overlapsContent: overlapsContent,
     );
@@ -75,7 +92,9 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
       maxExtent != oldDelegate.maxExtent ||
       minExtent != oldDelegate.minExtent ||
       expanded != oldDelegate.expanded ||
-      compact != oldDelegate.compact;
+      compact != oldDelegate.compact ||
+      showsTemplates != oldDelegate.showsTemplates ||
+      activeTemplate != oldDelegate.activeTemplate;
 }
 
 /// Тело шапки: живая сессия плавно «сжимается», остальные состояния — кроссфейд.
@@ -84,6 +103,8 @@ class _HeaderBody extends StatelessWidget {
     required this.geometry,
     required this.expanded,
     required this.compact,
+    required this.showsTemplates,
+    required this.activeTemplate,
     required this.t,
     required this.overlapsContent,
   });
@@ -91,6 +112,8 @@ class _HeaderBody extends StatelessWidget {
   final HomeHeaderGeometry geometry;
   final Widget expanded;
   final Widget compact;
+  final bool showsTemplates;
+  final ProtectionTemplate? activeTemplate;
   final double t;
   final bool overlapsContent;
 
@@ -115,7 +138,12 @@ class _HeaderBody extends StatelessWidget {
         children: [
           if (morph)
             Positioned.fill(
-              child: CollapsingStatusCard(view: view, t: t),
+              child: CollapsingStatusCard(
+                view: view,
+                t: t,
+                showsTemplates: showsTemplates,
+                activeTemplate: activeTemplate,
+              ),
             )
           else ...[
             if (expandedOpacity > 0)

@@ -3,6 +3,7 @@ library;
 
 import '../controllers/providers_controller.dart';
 import '../controllers/subscription_controller.dart';
+import '../models/share_countries.dart';
 import '../models/share_models.dart';
 import 'device_key_issuer.dart';
 import 'subscription_url_rules.dart';
@@ -49,6 +50,7 @@ ShareableProvider? shareableProviderOf(
     url: url,
     domain: domain,
     serverCount: controller.nodes.length,
+    countries: sanitizeShareCountries(controller.nodes.map((n) => n.country)),
     supportsDeviceKey: OwnKeyRef.tryParse(url) != null,
     isPrimary: isPrimary,
     isExpired: controller.isExpired,

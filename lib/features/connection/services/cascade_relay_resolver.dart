@@ -166,6 +166,9 @@ class CascadeRelayResolver {
       '${relay.id}:${relay.address}:${relay.protocol.name}';
 
   /// Собирает первичный план и подключается с автоматическим фолбэком релеев.
+  ///
+  /// [isAborted] останавливает перебор и запрещает мутацию общего состояния
+  /// резолвера, если попытку уже отменили или сменили новой.
   Future<ServerNode> connectCandidates({
     required VpnMethodChannel channel,
     required ServerNode node,
@@ -176,6 +179,7 @@ class CascadeRelayResolver {
     int? tunMtu,
     bool? killSwitchEnabled,
     ServerNode Function(ServerNode node)? decorator,
+    bool Function()? isAborted,
   }) {
     final candidates = [
       node,
@@ -199,6 +203,7 @@ class CascadeRelayResolver {
       tunMtu: tunMtu,
       killSwitchEnabled: killSwitchEnabled,
       decorator: decorator,
+      isAborted: isAborted,
     );
   }
 
@@ -212,8 +217,12 @@ class CascadeRelayResolver {
     int? tunMtu,
     bool? killSwitchEnabled,
     ServerNode Function(ServerNode node)? decorator,
+    bool Function()? isAborted,
   }) async {
-    setCurrent(plan.relayNode);
+    bool aborted() => isAborted?.call() == true;
+    final snapshotRelays = List<ServerNode>.of(_relayCandidates);
+    final failedSigs = <String>{};
+    if (!aborted()) setCurrent(plan.relayNode);
     try {
       await channel.connect(
         plan.configJson,
@@ -221,13 +230,18 @@ class CascadeRelayResolver {
       );
       return plan.exitNode;
     } on VpnChannelException catch (e) {
-      if (_isFatalConnectError(e.code)) rethrow;
+      if (aborted() || _isFatalConnectError(e.code)) rethrow;
       final failedRelay = plan.relayNode;
-      if (failedRelay == null || _relayCandidates.length < 2) rethrow;
+      if (failedRelay == null || snapshotRelays.length < 2) rethrow;
+      failedSigs.add(signature(failedRelay));
       markFailed(failedRelay);
       while (true) {
-        final next = buildBackupPlan(
+        if (aborted()) rethrow;
+        final next = _buildBackupFromSnapshot(
           exitNode: plan.exitNode,
+          relayCandidates: snapshotRelays,
+          failedSignatures: failedSigs,
+          currentRelay: failedRelay,
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,
@@ -235,19 +249,61 @@ class CascadeRelayResolver {
           decorator: decorator,
         );
         if (next == null) rethrow;
+        if (aborted()) rethrow;
         try {
           await channel.connect(
             next.configJson,
             killSwitchEnabled: killSwitchEnabled,
           );
-          setCurrent(next.relayNode);
+          if (!aborted()) setCurrent(next.relayNode);
           return next.exitNode;
         } on VpnChannelException catch (err) {
-          if (_isFatalConnectError(err.code)) rethrow;
-          if (next.relayNode != null) markFailed(next.relayNode!);
+          if (aborted() || _isFatalConnectError(err.code)) rethrow;
+          if (next.relayNode != null) {
+            final sig = signature(next.relayNode!);
+            failedSigs.add(sig);
+            markFailed(next.relayNode!);
+          }
         }
       }
     }
+  }
+
+  RelayConnectionPlan? _buildBackupFromSnapshot({
+    required ServerNode exitNode,
+    required List<ServerNode> relayCandidates,
+    required Set<String> failedSignatures,
+    required ServerNode currentRelay,
+    required List<SplitRule> splitRules,
+    required List<LocalRuleSetRef> ruleSets,
+    RoutingSnapshot? routing,
+    int? tunMtu,
+    ServerNode Function(ServerNode node)? decorator,
+  }) {
+    final currentSig = signature(currentRelay);
+    for (final relay in relayCandidates) {
+      final sig = signature(relay);
+      if (sig == currentSig || failedSignatures.contains(sig)) continue;
+      if (!TunnelConfigComposer.canGenerate(relay)) continue;
+      try {
+        final configJson = TunnelConfigComposer.generateConfig(
+          decorator?.call(exitNode) ?? exitNode,
+          relayNode: decorator?.call(relay) ?? relay,
+          splitRules: splitRules,
+          ruleSets: ruleSets,
+          routing: routing,
+          tunMtu: tunMtu,
+        );
+        return RelayConnectionPlan(
+          exitNode: exitNode,
+          relayNode: relay,
+          configJson: configJson,
+        );
+      } on ConfigGenerationException {
+        failedSignatures.add(sig);
+      }
+    }
+    return null;
   }
 
   static bool _isFatalConnectError(String? code) => const {

@@ -70,6 +70,76 @@ extension ConnectionControllerRetry on ConnectionController {
     );
   }
 
+  /// Мгновенно отменяет идущее подключение или подготовку маршрута из UI.
+  ///
+  /// Сбрасывает флаги занятости сразу, останавливает нативное ядро в обход
+  /// очереди и не выставляет ошибку (это осознанный выбор пользователя).
+  Future<void> cancelConnecting() async {
+    _cancelGeneration++;
+    _startToken++;
+    _preparing = false;
+    _starting = false;
+    _errorMessage = null;
+    _errorCode = null;
+    _pendingCoreErrorCode = null;
+    _lastConnectAttempt = null;
+    _notifyRetryChanged();
+    await _service.cancelConnecting();
+  }
+
+  /// Подключает выбранный узел; [origin] используется только для индикации.
+  Future<void> connectFromSelection(
+    ServerNode Function() resolveNode, {
+    List<ServerNode> Function()? resolveCandidates,
+    List<ServerNode> Function()? resolveRelays,
+    Object? origin,
+    bool isSmart = false,
+    String? smartReason,
+  }) async {
+    if (state.isActive || state.isTransitioning || _starting) return;
+    final token = ++_startToken;
+    _starting = true;
+    try {
+      final ServerNode node;
+      final List<ServerNode> candidates;
+      final List<ServerNode> relays;
+      try {
+        node = resolveNode();
+        candidates = resolveCandidates?.call() ?? const <ServerNode>[];
+        relays = resolveRelays?.call() ?? const <ServerNode>[];
+      } catch (e) {
+        _errorMessage = null;
+        _errorCode = ConnectionError.connectFailed;
+        if (kDebugMode) {
+          debugPrint('[ConnectionController] invalid node: ${e.runtimeType}');
+        }
+        _notifyRetryChanged();
+        return;
+      }
+      await connect(
+        node,
+        origin: origin,
+        isSmart: isSmart,
+        smartReason: smartReason,
+        fallbackNodes: candidates,
+        relayCandidates: relays,
+      );
+    } catch (_) {
+      // connect уже выставил локализуемый код ошибки.
+    } finally {
+      // Токен защищает от гонки: поздний конец отменённой попытки не должен
+      // снимать флаг у новой, уже начавшейся.
+      if (token == _startToken) _starting = false;
+    }
+  }
+
+  /// Сообщает сторожу подключения, на переднем ли плане приложение.
+  ///
+  /// В фоне (системный диалог разрешения VPN на Android) время ожидания не
+  /// считается: иначе сторож оборвал бы подключение при открытом диалоге.
+  void setAppInForeground(bool inForeground) =>
+      _service.setConnectWatchdogSuspended(!inForeground);
+
   /// Сбрасывает ошибку последнего подключения (кроме активного Kill Switch).
   void clearError() {
     if (_errorCode == ConnectionError.killSwitchActive ||

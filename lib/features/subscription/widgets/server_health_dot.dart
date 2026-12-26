@@ -11,10 +11,13 @@ import '../../servers/models/server_health.dart';
 /// показывается: сводка над списком объясняет эти случаи текстом.
 class ServerHealthDot extends StatefulWidget {
   /// Создаёт точку по результату проверки; null — не показывать.
-  const ServerHealthDot({super.key, this.result});
+  const ServerHealthDot({super.key, this.result, this.ringColor});
 
   /// Последний результат проверки узла.
   final ServerHealthResult? result;
+
+  /// Цвет контура-выреза вокруг точки (подстраивается под фон выделенной строки).
+  final Color? ringColor;
 
   @override
   State<ServerHealthDot> createState() => _ServerHealthDotState();
@@ -93,10 +96,12 @@ class _ServerHealthDotState extends State<ServerHealthDot>
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final reachable = state == ServerHealthState.reachable;
+    // Приглушённая точка «жив» не перетягивает внимание с активного сервера;
+    // явный цвет остаётся только для недоступных узлов.
     final color = reachable
-        ? AppColors.brandFor(theme.brightness)
-        : theme.colorScheme.error;
-    final ring = theme.scaffoldBackgroundColor;
+        ? AppColors.brandFor(theme.brightness).withValues(alpha: 0.62)
+        : theme.colorScheme.error.withValues(alpha: 0.88);
+    final ring = widget.ringColor ?? theme.scaffoldBackgroundColor;
     final label = reachable
         ? l10n.serverHealthNodeReachable
         : l10n.serverHealthNodeUnreachable;
@@ -108,14 +113,14 @@ class _ServerHealthDotState extends State<ServerHealthDot>
             animation: _pulse,
             builder: (context, _) {
               final opacity =
-                  reachable ? 1.0 : 0.42 + 0.58 * (1 - _pulse.value);
+                  reachable ? 1.0 : 0.48 + 0.52 * (1 - _pulse.value);
               return Container(
-                width: 11,
-                height: 11,
+                width: 8.5,
+                height: 8.5,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: color.withValues(alpha: opacity),
-                  border: Border.all(color: ring, width: 1.6),
+                  color: color.withValues(alpha: color.a * opacity),
+                  border: Border.all(color: ring, width: 1.5),
                 ),
               );
             },

@@ -16,6 +16,7 @@ class ConnectionErrorActionPill extends StatefulWidget {
     this.semanticLabel,
     this.primary = false,
     this.busy = false,
+    this.expand = false,
   });
 
   /// Подпись на капсуле.
@@ -38,6 +39,9 @@ class ConnectionErrorActionPill extends StatefulWidget {
 
   /// Показывать ли индикатор выполнения вместо [icon].
   final bool busy;
+
+  /// Растягивать ли капсулу на всю ширину родителя (для пары равных кнопок).
+  final bool expand;
 
   /// Горизонтальный внутренний отступ капсулы (общий с расчётом высоты).
   static const double hPad = 12;
@@ -93,22 +97,48 @@ class _ConnectionErrorActionPillState extends State<ConnectionErrorActionPill> {
     final pressed = enabled && _pressed;
     final hovered = enabled && _hovered;
 
-    final baseAlpha =
-        widget.primary ? (isDark ? 0.13 : 0.09) : (isDark ? 0.06 : 0.05);
-    final fillAlpha = pressed
-        ? baseAlpha + 0.08
-        : hovered
-            ? baseAlpha + 0.04
-            : baseAlpha;
-    final fill = scheme.onSurface.withValues(alpha: fillAlpha);
+    final fill = widget.primary
+        ? (isDark
+            ? scheme.onSurface.withValues(
+                alpha: pressed
+                    ? 0.22
+                    : hovered
+                        ? 0.19
+                        : 0.15,
+              )
+            : (pressed
+                ? Color.alphaBlend(
+                    scheme.onSurface.withValues(alpha: 0.08),
+                    scheme.surface,
+                  )
+                : scheme.surface))
+        : scheme.onSurface.withValues(
+            alpha: pressed
+                ? 0.10
+                : hovered
+                    ? 0.06
+                    : (isDark ? 0.04 : 0.0),
+          );
     final foreground =
         widget.primary ? scheme.onSurface : scheme.onSurfaceVariant;
     final border = widget.primary
         ? BorderSide(
-            color: scheme.onSurface.withValues(alpha: isDark ? 0.22 : 0.18),
+            color: scheme.onSurface.withValues(alpha: isDark ? 0.24 : 0.16),
             width: 0.9,
           )
-        : BorderSide.none;
+        : BorderSide(
+            color: scheme.onSurface.withValues(alpha: isDark ? 0.16 : 0.14),
+            width: 0.8,
+          );
+    final shadows = widget.primary && !isDark
+        ? [
+            BoxShadow(
+              color: scheme.shadow.withValues(alpha: 0.06),
+              blurRadius: 3,
+              offset: const Offset(0, 1),
+            ),
+          ]
+        : null;
 
     final leading = widget.busy
         ? SizedBox.square(
@@ -161,7 +191,7 @@ class _ConnectionErrorActionPillState extends State<ConnectionErrorActionPill> {
                   minHeight: ConnectionErrorActionPill.touchHeight,
                 ),
                 child: Center(
-                  widthFactor: 1,
+                  widthFactor: widget.expand ? null : 1,
                   child: AnimatedScale(
                     scale: pressed &&
                             MediaQuery.maybeDisableAnimationsOf(context) != true
@@ -172,12 +202,14 @@ class _ConnectionErrorActionPillState extends State<ConnectionErrorActionPill> {
                     child: AnimatedContainer(
                       duration: AppMotion.resolve(context, AppMotion.fast),
                       curve: AppMotion.standardCurve,
+                      width: widget.expand ? double.infinity : null,
                       padding: const EdgeInsets.symmetric(
                         horizontal: ConnectionErrorActionPill.hPad,
                         vertical: ConnectionErrorActionPill.vPad,
                       ),
                       decoration: ShapeDecoration(
                         color: fill,
+                        shadows: shadows,
                         shape: StadiumBorder(side: border),
                       ),
                       child: FittedBox(
@@ -185,6 +217,7 @@ class _ConnectionErrorActionPillState extends State<ConnectionErrorActionPill> {
                         alignment: AlignmentDirectional.center,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             if (leading != null) ...[
                               leading,
@@ -197,7 +230,12 @@ class _ConnectionErrorActionPillState extends State<ConnectionErrorActionPill> {
                               maxLines: 1,
                               softWrap: false,
                               style: ConnectionErrorActionPill.textStyle()
-                                  .copyWith(color: foreground),
+                                  .copyWith(
+                                color: foreground,
+                                fontWeight: widget.primary
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                              ),
                             ),
                             if (widget.trailingIcon != null) ...[
                               const SizedBox(

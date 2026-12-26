@@ -225,6 +225,15 @@ class _FocusHighlightBoxState extends State<FocusHighlightBox> {
           color: color,
           width: widget.borderWidth,
         ),
+        boxShadow: isAlwaysTraditional
+            ? [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.32),
+                  blurRadius: 10,
+                  blurStyle: BlurStyle.outer,
+                ),
+              ]
+            : null,
       );
     } else {
       decoration = const BoxDecoration();

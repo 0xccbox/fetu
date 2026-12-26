@@ -60,6 +60,16 @@ typedef TcpPingProbe = Future<Duration?> Function(
   Duration timeout,
 );
 
+/// TCP-зонд в обход активного VPN-туннеля.
+///
+/// `true` — порт открылся в обход TUN, `false` — порт недоступен в обход TUN,
+/// `null` — платформа не поддерживает обход (допустим fallback на обычный TCP).
+typedef BypassTcpPingProbe = Future<bool?> Function(
+  String host,
+  int port,
+  Duration timeout,
+);
+
 /// Инъектируемый Real-Delay HTTP 204 зонд через общий HTTP-пул (для тестов).
 typedef RealDelay204Probe = Future<Duration?> Function(
   Uri url,
@@ -73,7 +83,8 @@ typedef _ProbeKey = ({
   String nodeId,
   String? host,
   String ports,
-  bool realDelay
+  bool realDelay,
+  bool bypass,
 });
 
 /// Измеритель задержек серверов с кэшем на 5 минут.
@@ -85,13 +96,17 @@ class PingService {
     @visibleForTesting TcpPingProbe? tcpProbe,
     @visibleForTesting RealDelay204Probe? realDelayProbe,
     @visibleForTesting ClockProvider? clock,
+    BypassTcpPingProbe? bypassTcpProbe,
+    bool Function()? isTunnelActive,
   })  : _cacheTtl = cacheTtl,
         _probeUrlsProvider = probeUrlsProvider ?? _defaultProbeUrls,
         _tcpProbe = tcpProbe ?? _defaultTcpProbe,
         _realDelayProbe = realDelayProbe ?? _defaultRealDelay204Probe,
         _cancellableRealDelay = realDelayProbe == null,
         _clock = clock ?? DateTime.now,
-        _endpointRtt = EndpointRttCache(clock: clock ?? DateTime.now);
+        _endpointRtt = EndpointRttCache(clock: clock ?? DateTime.now),
+        _bypassTcpProbe = bypassTcpProbe,
+        _isTunnelActive = isTunnelActive;
 
   final Duration _cacheTtl;
   final List<Uri> Function() _probeUrlsProvider;
@@ -100,6 +115,16 @@ class PingService {
   final bool _cancellableRealDelay;
   final ClockProvider _clock;
   final EndpointRttCache _endpointRtt;
+
+  /// Зонд TCP-порта в обход TUN: используется только при активном туннеле.
+  final BypassTcpPingProbe? _bypassTcpProbe;
+
+  /// Возвращает `true`, когда TUN активен и прямой [Socket.connect] идёт сквозь него.
+  final bool Function()? _isTunnelActive;
+
+  /// Активен ли туннель и доступен ли зонд в обход него для TCP-замеров.
+  bool get _useBypassTcpProbe =>
+      _bypassTcpProbe != null && _isTunnelActive?.call() == true;
 
   static List<Uri> _defaultProbeUrls() => [
         for (final raw in DiagnosticsConstants.connectivityProbeUrls)
@@ -122,6 +147,7 @@ class PingService {
           host: node.primaryAddress,
           ports: _endpointsKey(_tcpEndpoints(node)),
           realDelay: false,
+          bypass: _useBypassTcpProbe,
         ),
       );
 
@@ -174,6 +200,7 @@ class PingService {
       host: host,
       ports: _endpointsKey(endpoints),
       realDelay: realDelay,
+      bypass: _useBypassTcpProbe,
     );
     final generation = _cacheGeneration;
     bool isCurrent() =>

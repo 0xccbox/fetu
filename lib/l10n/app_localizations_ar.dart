@@ -193,7 +193,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get homeRestoreHint =>
-      'التخزين الآمن غير متاح. حاول التحميل مرة أخرى.';
+      'تعذّر فتح تخزين المفاتيح. اضغط «إعادة المحاولة».';
 
   @override
   String get homeRetry => 'إعادة المحاولة';
@@ -1315,8 +1315,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subTvReceiveTitle => 'استلام من الهاتف عبر QR';
 
   @override
-  String get subTvReceiveHint =>
-      'افتح «مسح رمز QR» في Fetu على هاتفك ووجّه الكاميرا نحو هذه الشاشة.';
+  String get subTvReceiveHint => 'افتح Fetu على هاتفك وامسح هذا الرمز.';
 
   @override
   String get subTvReceiveWaiting => 'بانتظار الاشتراك من الهاتف…';
@@ -2231,7 +2230,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get subscriptionDisclosureBody =>
-      'عندما تحمّل Fetu اشتراكًا أو تحدّثه، بما في ذلك التحديثات التلقائية، ترسل إلى المزوّد رابط الاشتراك ومعرّف التثبيت العشوائي ومعلومات نظام التشغيل. يتيح ذلك للمزوّد تسليم الاشتراك وعدّ الجهاز.';
+      'عند التحميل أو التحديث، ترسل Fetu للمزوّد رابط الاشتراك ومعرّف تثبيت عشوائيًا وإصدار النظام.';
 
   @override
   String get subscriptionDisclosureConfirm => 'السماح';
@@ -2457,7 +2456,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get connectionErrorKillSwitchActive =>
-      'توقف الإنترنت لسلامتك: سقط VPN، حتى لا يتسرب عنوان IP الخاص بك. أعد الاتصال أو أوقف الحظر من الإعدادات.';
+      'انقطع VPN — أُوقف الإنترنت لحماية عنوان IP.';
 
   @override
   String get connectionErrorKillSwitchUnavailable =>
@@ -3407,11 +3406,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cabinetGroupOther => 'الروابط';
 
   @override
-  String get cabinetLinkConfirmTitle => 'فتح رابط خارجي؟';
+  String get cabinetLinkConfirmTitle => 'فتح الموقع في المتصفح؟';
 
   @override
   String cabinetLinkConfirmBody(String host) {
-    return 'أنت متجه إلى $host. سيُفتح في متصفحك، لا في Fetu. لا تُدخل كلمات مرور أو بيانات بطاقات إلا إذا كنت تثق بهذا الموقع.';
+    return 'سيُفتح $host خارج Fetu. لا تُدخل كلمات المرور أو بيانات البطاقة ما لم تثق بالموقع.';
   }
 
   @override
@@ -4094,6 +4093,26 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subShareDevicePhone => 'هاتف';
 
   @override
+  String get subShareSendTitleDesktop => 'إرسال إلى الكمبيوتر';
+
+  @override
+  String get subShareSendTitleTablet => 'إرسال إلى الجهاز اللوحي';
+
+  @override
+  String get subShareSendTitlePhone => 'إرسال إلى الهاتف';
+
+  @override
+  String get subShareManualLink => 'لصق رابط يدويًا';
+
+  @override
+  String get subShareBackToList => 'الاختيار من القائمة';
+
+  @override
+  String subShareFromDevice(String device) {
+    return 'من «$device»';
+  }
+
+  @override
   String subShareConnectedTo(String device) {
     return 'متصل: $device';
   }
@@ -4145,8 +4164,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get subSharePullHint =>
-      'امسح الرمز بجهاز آخر لاستلام الاشتراكات المحددة.';
+  String get subSharePullHint => 'امسح هذا الرمز بجهاز آخر.';
 
   @override
   String get subShareVisibleNearby =>
@@ -4357,298 +4375,101 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subBundleUseCustomMode => 'كلمة مرور مخصصة (حساسة لحالة الأحرف)';
 
   @override
-  String get homeTooltipRoute => 'مسار الحماية';
+  String get templateGroupSemantics => 'نمط الحماية';
 
   @override
-  String get routeTitle => 'مسار الحماية';
+  String get templateSmartShort => 'المحلي مباشر';
 
   @override
-  String get routeSubtitleProtected =>
-      'الاتصال محمي. إليك المسار الكامل لبياناتك.';
+  String get templateMaxShort => 'القصوى';
 
   @override
-  String get routeSubtitleInactive =>
-      'VPN متوقف. اتصل بخادم ليبدأ المسار بالعمل.';
+  String get templateListShort => 'قائمتي';
 
   @override
-  String get routeSubtitleBusy => 'جارٍ إنشاء الاتصال…';
+  String get templateSmartTitle => 'المحلي مباشر';
 
   @override
-  String get routeStepDevice => 'جهازك';
+  String get templateSmartDescActive =>
+      'البنوك والمواقع المحلية تتصل مباشرة، والباقي عبر VPN.';
 
   @override
-  String get routeStepDeviceCaption => 'التطبيقات والمتصفح على هذا الجهاز';
+  String get templateSmartDescPending =>
+      'سيُطبّق عند الاتصال: البنوك والمواقع المحلية مباشرة والباقي عبر VPN.';
 
   @override
-  String get routeNetworkUnknown => 'الشبكة غير معروفة';
+  String get templateMaxTitle => 'حماية كاملة';
 
   @override
-  String get routeStepTunnel => 'نفق Fetu';
+  String get templateMaxDescActive =>
+      'كل حركة الإنترنت تمر عبر VPN فقط دون استثناءات أو تسريب.';
 
   @override
-  String get routeTunnelActiveValue => 'تم تشفير البيانات';
+  String get templateMaxDescPending =>
+      'سيُطبّق عند الاتصال: كل حركة الإنترنت عبر VPN فقط دون استثناءات.';
 
   @override
-  String get routeTunnelInactiveValue => 'النفق متوقف';
+  String get templateListTitle => 'قائمتي';
 
   @override
-  String get routeTunnelInactiveCaption => 'اتصل بخادم لتشغيل الحماية.';
+  String get templateListDescActive =>
+      'المواقع والتطبيقات التي اخترتها فقط تمر عبر VPN.';
 
   @override
-  String get routeTunnelCaption =>
-      'تُشفَّر البيانات حتى الخادم. يرى مزوّد VPN عنوان IP وحجم البيانات والوجهات التي تتصل بها؛ ويبقى محتوى HTTPS مشفّرًا.';
+  String get templateListDescPending =>
+      'سيُطبّق عند الاتصال: المواقع والتطبيقات المختارة فقط تمر عبر VPN.';
 
   @override
-  String get routeChipDns => 'DNS داخل النفق';
+  String get templateListEmptyHint =>
+      'القائمة فارغة حاليًا — أضف مواقع أو تطبيقات من إعدادات التوجيه وإلا فلن يمر شيء عبر VPN.';
 
   @override
-  String get routeChipKillSwitchOn => 'Kill Switch مفعّل';
+  String get templatePartialHint =>
+      'تعذر تغيير بعض الإعدادات. تحقّق من الحماية والتوجيه.';
 
   @override
-  String get routeChipKillSwitchOff => 'Kill Switch متوقف';
+  String get statusPaused => 'متوقف مؤقتًا';
 
   @override
-  String routeChipRouting(String mode) {
-    return 'المسار: $mode';
-  }
+  String get templateSmartNoticeActive => 'البنوك والمحلي خارج VPN';
 
   @override
-  String get routeStepServer => 'خادم الخروج';
+  String get templateSmartNoticePending => 'المواقع المحلية ستتصل مباشرة';
 
   @override
-  String get routeServerNone => 'لم يتم اختيار خادم';
+  String get templateMaxNoticeActive => 'كل الترافيك عبر VPN';
 
   @override
-  String get routeExitIpLabel => 'عنوان IP للخروج';
+  String get templateMaxNoticePending => 'سيمر كل شيء عبر VPN';
 
   @override
-  String get routeExitCountryLabel => 'بلد الخروج';
+  String get templateListNoticeActive => 'القائمة فقط عبر VPN';
 
   @override
-  String get routePingLabel => 'زمن الاستجابة';
+  String get templateListNoticePending => 'ستمر قائمتك فقط عبر VPN';
 
   @override
-  String get routeCheckingExit => 'جارٍ فحص الخروج…';
+  String get pauseActionContinue => 'متابعة';
 
   @override
-  String get routeExitUnavailable => 'تعذّر الفحص';
+  String get pauseActionOpenNetwork => 'فتح الشبكة';
 
   @override
-  String get routeExitCheckAction => 'فحص الخروج';
+  String get pauseActionDismiss => 'إخفاء';
 
   @override
-  String get routeExitRecheckAction => 'فحص مرة أخرى';
+  String get pauseActionReconnect => 'إعادة الاتصال';
 
   @override
-  String routeExitCheckedAt(String time) {
-    return 'تم الفحص في $time';
-  }
+  String get pauseMismatchActive => 'تغيّر العنوان — الإنترنت متوقف.';
 
   @override
-  String get routeExitCheckHint => 'يتم الفحص عبر VPN ويحدد العنوان من الخارج.';
+  String get pauseMismatchDisconnected =>
+      'تغيّر العنوان — أكّد العنوان الجديد.';
 
   @override
-  String get routeExitCheckRequiresGlobal =>
-      'فحص عنوان IP للخروج متاح فقط عندما يمر كل البيانات عبر VPN دون استثناءات.';
+  String get protectionShieldKillSwitchMaxHint => 'مفعّلة مع وضع القصوى';
 
   @override
-  String get routeServerCaption =>
-      'ترى المواقع هذا العنوان والبلد بدلًا من عنوانك.';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'المواقع التي تمر عبر VPN ترى هذا العنوان والبلد.';
-
-  @override
-  String get routeServerOffCaption => 'بدون اتصال، ترى المواقع عنوانك الحقيقي.';
-
-  @override
-  String get routeStepInternet => 'المواقع والخدمات';
-
-  @override
-  String get routeInternetProtectedValue => 'عنوان IP مخفي';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'بيانات VPN محمية';
-
-  @override
-  String get routeInternetExposedValue => 'عنوان IP ظاهر';
-
-  @override
-  String get routeInternetProtectedCaption => 'إنها ترى خادم Fetu، لا تراك.';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'المواقع المستثناة ترى عنوان IP الحقيقي.';
-
-  @override
-  String get routeInternetExposedCaption =>
-      'الآن ترى عنوان IP الحقيقي ومزوّد الإنترنت.';
-
-  @override
-  String get routePrivacyTitle => 'من يرى ماذا';
-
-  @override
-  String get routePrivacyProviderTitle => 'مزوّد VPN';
-
-  @override
-  String get routePrivacyProviderBody =>
-      'عنوان شبكتك وحجم البيانات والوجهات التي تتصل بها. يبقى محتوى HTTPS مشفّرًا.';
-
-  @override
-  String get routePrivacySitesTitle => 'المواقع والخدمات';
-
-  @override
-  String get routePrivacySitesBody =>
-      'عنوان IP وبلد خادم الخروج. عنوانك الحقيقي ومزوّد الإنترنت لا.';
-
-  @override
-  String get routePrivacySitesBodySplit =>
-      'لبيانات المرور عبر VPN — عنوان IP الخادم وبلده. الاتصالات المباشرة والمستثناة ترى عنوان IP الحقيقي.';
-
-  @override
-  String get routeSelectServerAction => 'اختيار خادم';
-
-  @override
-  String get scenariosTooltip => 'السيناريوهات';
-
-  @override
-  String get scenariosSheetTitle => 'السيناريوهات';
-
-  @override
-  String get scenariosSheetHint =>
-      'نقرة واحدة للمسار والحماية والخادم. تحفظ سيناريوهاتك الإعدادات الحالية.';
-
-  @override
-  String get scenariosPresetHomeTitle => 'المنزل';
-
-  @override
-  String get scenariosPresetHomeDesc =>
-      'المواقع والبنوك المحلية مباشرة، والباقي عبر VPN. يتصل تلقائيًا.';
-
-  @override
-  String get scenariosPresetMaximumTitle => 'أقصى حماية';
-
-  @override
-  String get scenariosPresetMaximumDesc =>
-      'كل حركة المرور عبر VPN وحماية كاملة عند انقطاع الاتصال.';
-
-  @override
-  String get scenariosPresetSelectiveTitle => 'المطلوب فقط';
-
-  @override
-  String get scenariosPresetSelectiveDesc =>
-      'فقط ما تختاره يمر عبر VPN، والباقي مباشرة.';
-
-  @override
-  String get scenariosCustomFallbackTitle => 'سيناريو';
-
-  @override
-  String get scenariosChipStrict => 'حماية كاملة';
-
-  @override
-  String get scenariosChipServerSmart => 'اختيار ذكي للخادم';
-
-  @override
-  String scenariosChipServerPinned(String name) {
-    return 'الخادم: $name';
-  }
-
-  @override
-  String get scenariosChipServerPinnedGeneric => 'خادم محفوظ';
-
-  @override
-  String get scenariosChipServerLast => 'آخر خادم';
-
-  @override
-  String scenariosChipChannel(String channel) {
-    return 'القناة: $channel';
-  }
-
-  @override
-  String get scenariosCustomSection => 'سيناريوهاتي';
-
-  @override
-  String get scenariosSaveCurrent => 'حفظ الحالي';
-
-  @override
-  String get scenariosSaveTitle => 'سيناريو جديد';
-
-  @override
-  String get scenariosSaveHint =>
-      'سنحفظ وضع التوجيه الحالي والحماية الكاملة والخادم المحدد مع قناته.';
-
-  @override
-  String get scenariosNameLabel => 'الاسم';
-
-  @override
-  String get scenariosNameHint => 'مثال: العمل أو الألعاب';
-
-  @override
-  String get scenariosNameRequired => 'أدخل اسم السيناريو';
-
-  @override
-  String get scenariosDeleteTooltip => 'حذف السيناريو';
-
-  @override
-  String get scenariosDeleteTitle => 'حذف السيناريو؟';
-
-  @override
-  String scenariosDeleteBody(String name) {
-    return 'سيتم حذف سيناريو «$name». لن تتغير إعدادات VPN الحالية.';
-  }
-
-  @override
-  String get scenariosDeletedNotice => 'تم حذف السيناريو';
-
-  @override
-  String scenariosSavedNotice(String name) {
-    return 'تم حفظ سيناريو «$name»';
-  }
-
-  @override
-  String scenariosLimitReached(int count) {
-    return 'يمكنك حفظ حتى $count سيناريوهات مخصصة';
-  }
-
-  @override
-  String get scenariosActiveTooltip => 'يطابق الإعدادات الحالية';
-
-  @override
-  String scenariosAppliedNotice(String name) {
-    return 'تم تطبيق سيناريو «$name»';
-  }
-
-  @override
-  String scenariosAppliedFallbackNotice(String name) {
-    return 'تم تطبيق سيناريو «$name». الخادم المحدد غير متاح — نتصل بآخر.';
-  }
-
-  @override
-  String scenariosAppliedPartialNotice(String name) {
-    return 'تم تطبيق سيناريو «$name» جزئيًا';
-  }
-
-  @override
-  String get scenariosPartialHint =>
-      'تعذر تغيير بعض الإعدادات. تحقق من الحماية والتوجيه.';
-
-  @override
-  String get scenariosNoServersNotice =>
-      'تم تطبيق إعدادات السيناريو، لكن لا يوجد خادم للاتصال به';
-
-  @override
-  String get scenariosNoServersHint =>
-      'أضف اشتراكًا يحتوي على خوادم وحاول مرة أخرى.';
-
-  @override
-  String get scenariosBusyNotice => 'انتظر: الاتصال يتغير الآن';
-
-  @override
-  String get scenariosBusyHint =>
-      'حاول تطبيق السيناريو مرة أخرى بعد بضع ثوانٍ.';
-
-  @override
-  String get scenariosSmartFallbackNotice =>
-      'الاختيار الذكي غير متاح — نتصل بآخر خادم';
+  String get protectionPrivacyDetailsTitle => 'تفاصيل الفحص';
 }

@@ -7,6 +7,7 @@ import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
 import 'package:fetu/core/di/modules/connection_fix_coordinator.dart';
 import 'package:fetu/core/di/modules/network_restriction_coordinator.dart';
+import 'package:fetu/core/di/modules/protection_template_controller.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/modules/system_lockdown_controller.dart';
 import 'package:fetu/core/di/service_locator.dart';
@@ -16,7 +17,6 @@ import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
-import 'package:fetu/features/connection/controllers/protection_route_controller.dart';
 import 'package:fetu/features/connection/screens/home_screen.dart';
 import 'package:fetu/features/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:fetu/features/servers/controllers/network_roaming_controller.dart';
@@ -115,12 +115,18 @@ class _FetuAppState extends State<FetuApp> with WidgetsBindingObserver {
   }
 
   void _handleAppHidden() {
+    if (sl.isRegistered<ConnectionController>()) {
+      sl<ConnectionController>().setAppInForeground(false);
+    }
     if (sl.isRegistered<AppLockController>()) {
       sl<AppLockController>().noteHidden();
     }
   }
 
   void _handleResume() {
+    if (sl.isRegistered<ConnectionController>()) {
+      sl<ConnectionController>().setAppInForeground(true);
+    }
     if (sl.isRegistered<AppLockController>()) {
       sl<AppLockController>().noteResumed();
     }
@@ -209,9 +215,9 @@ class _FetuAppState extends State<FetuApp> with WidgetsBindingObserver {
           ChangeNotifierProvider<ConnectionFixCoordinator>.value(
             value: sl<ConnectionFixCoordinator>(),
           ),
-        if (sl.isRegistered<ProtectionRouteController>())
-          ChangeNotifierProvider<ProtectionRouteController>.value(
-            value: sl<ProtectionRouteController>(),
+        if (sl.isRegistered<ProtectionTemplateController>())
+          ChangeNotifierProvider<ProtectionTemplateController>.value(
+            value: sl<ProtectionTemplateController>(),
           ),
         if (sl.isRegistered<StrictIsolationCoordinator>())
           ChangeNotifierProvider<StrictIsolationCoordinator>.value(

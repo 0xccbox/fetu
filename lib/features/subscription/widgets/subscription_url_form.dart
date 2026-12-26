@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
-import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -292,8 +291,7 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      FetuSensitiveContent(child: _buildForm(context));
+  Widget build(BuildContext context) => _buildForm(context);
 
   Widget _buildForm(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -407,7 +405,6 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(48, 48),
                   shape: const StadiumBorder(),
-                  side: BorderSide(color: theme.colorScheme.outlineVariant),
                 ),
                 onPressed: interactive ? _handleQrAction : null,
                 icon: Icon(
@@ -430,7 +427,6 @@ class _SubscriptionUrlFormState extends State<SubscriptionUrlForm> {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(48, 48),
                     shape: const StadiumBorder(),
-                    side: BorderSide(color: theme.colorScheme.outlineVariant),
                   ),
                   onPressed: interactive ? _pickSubscriptionFile : null,
                   icon: Icon(

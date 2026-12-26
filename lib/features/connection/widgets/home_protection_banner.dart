@@ -8,6 +8,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../controllers/connection_controller.dart';
 import '../models/connection_error.dart';
 import '../models/exit_network_identity.dart';
+import 'connection_error_action_pill.dart';
 
 /// Информационный и управляющий баннер безопасности на главном экране.
 ///
@@ -23,10 +24,15 @@ class HomeProtectionBanner extends StatelessWidget {
   const HomeProtectionBanner({
     super.key,
     this.showGenericKillSwitch = true,
+    this.showProtectionPauses = true,
   });
 
   /// Показывать ли общую карточку Kill Switch при отсутствии смены выходного IP.
   final bool showGenericKillSwitch;
+
+  /// Показывать ли паузы защиты (смену IP и Kill Switch). На главном экране
+  /// они живут прямо внутри дашборда, чтобы не было двух карточек подряд.
+  final bool showProtectionPauses;
 
   @override
   Widget build(BuildContext context) {
@@ -65,9 +71,11 @@ class HomeProtectionBanner extends StatelessWidget {
       );
     } catch (_) {}
 
-    final showMismatch = mismatch != null;
-    final showKillSwitchCard =
-        showGenericKillSwitch && isKillSwitchHold && !showMismatch;
+    final showMismatch = showProtectionPauses && mismatch != null;
+    final showKillSwitchCard = showProtectionPauses &&
+        showGenericKillSwitch &&
+        isKillSwitchHold &&
+        !showMismatch;
     final showCaptive = captiveState != null && captive != null;
 
     if (!showMismatch && !showKillSwitchCard && !showCaptive && !insecureTls) {
@@ -259,25 +267,20 @@ class _AlertCard extends StatelessWidget {
             ),
           ),
           if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             Wrap(
               spacing: 8,
-              runSpacing: 8,
+              runSpacing: 4,
               children: [
-                FilledButton.tonal(
+                ConnectionErrorActionPill(
+                  primary: true,
+                  label: actionLabel!,
                   onPressed: onAction,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
-                  child: Text(actionLabel!),
                 ),
                 if (secondaryLabel != null && onSecondary != null)
-                  TextButton(
+                  ConnectionErrorActionPill(
+                    label: secondaryLabel!,
                     onPressed: onSecondary,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    child: Text(secondaryLabel!),
                   ),
               ],
             ),

@@ -60,7 +60,7 @@
   "homeStatusEmptyHint": "Серверы пока не добавлены",
   "homeRenewHint": "Обновите подписку у провайдера или добавьте новую.",
   "homeRestoreFailed": "Не удалось прочитать сохранённую подписку",
-  "homeRestoreHint": "Защищённое хранилище недоступно. Повторите загрузку.",
+  "homeRestoreHint": "Не удалось открыть хранилище ключей. Нажмите «Повторить».",
   "homeRetry": "Повторить",
   "homeFix": "Починить",
   "homeFixProgressTitle": "Чиним подключение",
@@ -510,7 +510,7 @@
   "subQrInvalid": "Этот QR-код не содержит ссылку на подписку",
   "subQrCameraDenied": "Нет доступа к камере. Разрешите камеру в настройках.",
   "subTvReceiveTitle": "Принять с телефона по QR",
-  "subTvReceiveHint": "Откройте «Сканировать QR-код» в Fetu на телефоне и наведите камеру на экран.",
+  "subTvReceiveHint": "Откройте Fetu на телефоне и отсканируйте этот код.",
   "subTvReceiveWaiting": "Ожидаем подписку с телефона…",
   "subTvReceiveNoNetwork": "Подключите устройство к домашней Wi-Fi или проводной сети",
   "subTvSendTitle": "Отправить на телевизор",
@@ -1193,7 +1193,7 @@
   "aboutPrivacyTitle": "Политика конфиденциальности",
   "legalLinkUnavailable": "Не удалось открыть документ в браузере.",
   "subscriptionDisclosureTitle": "Данные для подписки",
-  "subscriptionDisclosureBody": "При загрузке и обновлении, в том числе автоматически, Fetu отправляет провайдеру ссылку подписки, случайный идентификатор установки и сведения об операционной системе. Это нужно, чтобы получить подписку и учесть устройство.",
+  "subscriptionDisclosureBody": "При загрузке и обновлении Fetu передаёт провайдеру ссылку подписки, случайный идентификатор установки и версию ОС.",
   "subscriptionDisclosureConfirm": "Разрешить",
   "vpnDisclosureTitle": "Как работает VPN",
   "vpnDisclosureBody": "VPN Android ведёт трафик через выбранный сервер. Провайдер видит IP-адрес; Fetu не шлёт историю разработчику.",
@@ -1326,7 +1326,7 @@
       }
     }
   },
-  "connectionErrorKillSwitchActive": "Интернет остановлен для защиты: VPN оборвался, чтобы ваш IP не утёк. Переподключитесь или выключите блокировку в настройках.",
+  "connectionErrorKillSwitchActive": "VPN оборвался — интернет на паузе, IP не утёк.",
   "connectionErrorKillSwitchUnavailable": "Не получилось включить блокировку сети. Переподключитесь или проверьте настройки VPN в системе.",
   "connectionErrorOperatorRestricted": "Оператор сейчас пропускает только часть сайтов. Это не поломка Fetu: попробуйте Wi‑Fi или другой вход, если провайдер его даёт.",
   "connectionErrorChannelsExhausted": "Все каналы сервера перестали отвечать. Переподключитесь или выберите другой сервер.",
@@ -1745,8 +1745,8 @@
   "cabinetGroupSocial": "Мы в соцсетях",
   "cabinetGroupDocs": "Документы",
   "cabinetGroupOther": "Ссылки",
-  "cabinetLinkConfirmTitle": "Открыть внешнюю ссылку?",
-  "cabinetLinkConfirmBody": "Вы переходите на сайт {host}. Он откроется в браузере, не в Fetu. Не вводите пароли и данные карты, если не уверены в этом сайте.",
+  "cabinetLinkConfirmTitle": "Открыть сайт в браузере?",
+  "cabinetLinkConfirmBody": "Ссылка {host} откроется вне Fetu. Не вводите пароли и данные карты, если не уверены в сайте.",
   "@cabinetLinkConfirmBody": {
     "placeholders": {
       "host": {
@@ -2064,6 +2064,19 @@
   "subShareDeviceDesktop": "Компьютер",
   "subShareDeviceTablet": "Планшет",
   "subShareDevicePhone": "Телефон",
+  "subShareSendTitleDesktop": "Отправить на компьютер",
+  "subShareSendTitleTablet": "Отправить на планшет",
+  "subShareSendTitlePhone": "Отправить на телефон",
+  "subShareManualLink": "Вставить ссылку вручную",
+  "subShareBackToList": "Выбрать из списка",
+  "subShareFromDevice": "От «{device}»",
+  "@subShareFromDevice": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
   "subShareConnectedTo": "Подключено: {device}",
   "@subShareConnectedTo": {
     "placeholders": {
@@ -2106,7 +2119,7 @@
       }
     }
   },
-  "subSharePullHint": "Отсканируйте код другим устройством — оно заберёт выбранные подписки.",
+  "subSharePullHint": "Отсканируйте код другим устройством.",
   "subShareVisibleNearby": "Также видно рядом в домашней Wi-Fi",
   "subShareWindowsFirewallHint": "Если не подключается — разрешите Fetu в брандмауэре Windows.",
   "subShareSwitchToReceive": "Нет камеры? Показать QR",
@@ -2229,159 +2242,34 @@
     }
   },
   "subBundleUseCustomMode": "Свой пароль (учитывать регистр)",
-  "homeTooltipRoute": "Маршрут защиты",
-  "routeTitle": "Маршрут защиты",
-  "routeSubtitleProtected": "Соединение защищено. Вот весь путь вашего трафика.",
-  "routeSubtitleInactive": "VPN выключен. Подключитесь к серверу, и маршрут оживёт.",
-  "routeSubtitleBusy": "Соединение устанавливается…",
-  "routeStepDevice": "Ваше устройство",
-  "routeStepDeviceCaption": "Приложения и браузер на этом устройстве",
-  "routeNetworkUnknown": "Сеть не определена",
-  "routeStepTunnel": "Туннель Fetu",
-  "routeTunnelActiveValue": "Трафик зашифрован",
-  "routeTunnelInactiveValue": "Туннель выключен",
-  "routeTunnelInactiveCaption": "Подключитесь к серверу, чтобы включить защиту.",
-  "routeTunnelCaption": "Трафик зашифрован до сервера. VPN-провайдер видит ваш IP, объём и адреса назначения, но не содержимое HTTPS.",
-  "routeChipDns": "DNS в туннеле",
-  "routeChipKillSwitchOn": "Kill Switch включён",
-  "routeChipKillSwitchOff": "Kill Switch выключен",
-  "routeChipRouting": "Маршрут: {mode}",
-  "@routeChipRouting": {
-    "placeholders": {
-      "mode": {
-        "type": "String"
-      }
-    }
-  },
-  "routeStepServer": "Сервер выхода",
-  "routeServerNone": "Сервер не выбран",
-  "routeExitIpLabel": "IP выхода",
-  "routeExitCountryLabel": "Страна выхода",
-  "routePingLabel": "Задержка",
-  "routeCheckingExit": "Проверяем выход…",
-  "routeExitUnavailable": "Не удалось проверить",
-  "routeExitCheckAction": "Проверить выход",
-  "routeExitRecheckAction": "Проверить снова",
-  "routeExitCheckedAt": "Проверено в {time}",
-  "@routeExitCheckedAt": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "routeExitCheckHint": "Проверка идёт через VPN и определяет адрес снаружи.",
-  "routeExitCheckRequiresGlobal": "Проверка IP доступна, когда весь трафик без исключений идёт через VPN.",
-  "routeServerCaption": "Сайты видят этот адрес и страну вместо ваших.",
-  "routeServerCaptionSplit": "Сайты, которые идут через VPN, видят этот адрес и страну.",
-  "routeServerOffCaption": "Без подключения сайты видят ваш настоящий адрес.",
-  "routeStepInternet": "Сайты и сервисы",
-  "routeInternetProtectedValue": "Ваш IP скрыт",
-  "routeInternetProtectedValueSplit": "VPN-трафик защищён",
-  "routeInternetExposedValue": "Ваш IP виден",
-  "routeInternetProtectedCaption": "Они видят сервер Fetu, а не вас.",
-  "routeInternetProtectedCaptionSplit": "Сайты из исключений видят ваш настоящий IP.",
-  "routeInternetExposedCaption": "Сейчас они видят ваш настоящий IP и оператора.",
-  "routePrivacyTitle": "Кто что видит",
-  "routePrivacyProviderTitle": "VPN-провайдер",
-  "routePrivacyProviderBody": "Ваш сетевой адрес, объём трафика и адреса, куда вы подключаетесь. Содержимое HTTPS-соединений защищено шифрованием.",
-  "routePrivacySitesTitle": "Сайты и сервисы",
-  "routePrivacySitesBody": "IP и страну сервера выхода. Ваш настоящий IP и оператора связи — нет.",
-  "routePrivacySitesBodySplit": "Для трафика через VPN — IP и страну сервера. Исключения и прямое подключение видят ваш настоящий IP.",
-  "routeSelectServerAction": "Выбрать сервер",
-  "scenariosTooltip": "Сценарии",
-  "scenariosSheetTitle": "Сценарии",
-  "scenariosSheetHint": "Один тап — маршрут, защита и сервер. Свои сценарии сохраняют текущие настройки.",
-  "scenariosPresetHomeTitle": "Дом",
-  "scenariosPresetHomeDesc": "Местные сайты и банки напрямую, остальное через VPN. Подключение автоматически.",
-  "scenariosPresetMaximumTitle": "Максимальная защита",
-  "scenariosPresetMaximumDesc": "Весь трафик через VPN и полная защита от утечек при обрыве.",
-  "scenariosPresetSelectiveTitle": "Только нужное",
-  "scenariosPresetSelectiveDesc": "Через VPN идёт только выбранное. Остальное — напрямую.",
-  "scenariosCustomFallbackTitle": "Сценарий",
-  "scenariosChipStrict": "Полная защита",
-  "scenariosChipServerSmart": "Умный выбор сервера",
-  "scenariosChipServerPinned": "Сервер: {name}",
-  "@scenariosChipServerPinned": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "scenariosChipServerPinnedGeneric": "Сохранённый сервер",
-  "scenariosChipServerLast": "Последний сервер",
-  "scenariosChipChannel": "Канал: {channel}",
-  "@scenariosChipChannel": {
-    "placeholders": {
-      "channel": {
-        "type": "String"
-      }
-    }
-  },
-  "scenariosCustomSection": "Мои сценарии",
-  "scenariosSaveCurrent": "Сохранить текущий",
-  "scenariosSaveTitle": "Новый сценарий",
-  "scenariosSaveHint": "Сохраним текущий режим маршрута, полную защиту и выбранный сервер с каналом.",
-  "scenariosNameLabel": "Название",
-  "scenariosNameHint": "Например: Работа или Игры",
-  "scenariosNameRequired": "Введите название сценария",
-  "scenariosDeleteTooltip": "Удалить сценарий",
-  "scenariosDeleteTitle": "Удалить сценарий?",
-  "scenariosDeleteBody": "Сценарий «{name}» будет удалён. Текущие настройки VPN не изменятся.",
-  "@scenariosDeleteBody": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "scenariosDeletedNotice": "Сценарий удалён",
-  "scenariosSavedNotice": "Сценарий «{name}» сохранён",
-  "@scenariosSavedNotice": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "scenariosLimitReached": "Можно сохранить до {count} своих сценариев",
-  "@scenariosLimitReached": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "scenariosActiveTooltip": "Совпадает с текущими настройками",
-  "scenariosAppliedNotice": "Сценарий «{name}» применён",
-  "@scenariosAppliedNotice": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "scenariosAppliedFallbackNotice": "Сценарий «{name}» применён. Выбранный сервер недоступен — подключаемся к другому.",
-  "@scenariosAppliedFallbackNotice": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "scenariosAppliedPartialNotice": "Сценарий «{name}» применён не полностью",
-  "@scenariosAppliedPartialNotice": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "scenariosPartialHint": "Часть настроек не удалось изменить. Проверьте защиту и маршрутизацию.",
-  "scenariosNoServersNotice": "Настройки сценария применены, но подключаться не к чему",
-  "scenariosNoServersHint": "Добавьте подписку с серверами и попробуйте снова.",
-  "scenariosBusyNotice": "Подождите: сейчас меняется подключение",
-  "scenariosBusyHint": "Попробуйте применить сценарий через пару секунд.",
-  "scenariosSmartFallbackNotice": "Умный выбор недоступен — подключаемся к последнему серверу"
+  "templateGroupSemantics": "Шаблон защиты",
+  "templateSmartShort": "Местные напрямую",
+  "templateMaxShort": "Максимум",
+  "templateListShort": "Мой список",
+  "templateSmartTitle": "Местные напрямую",
+  "templateSmartDescActive": "Банки и местные сайты напрямую, остальное через VPN.",
+  "templateSmartDescPending": "Включится при подключении: банки и местные сайты напрямую, остальное через VPN.",
+  "templateMaxTitle": "Полная защита",
+  "templateMaxDescActive": "Весь интернет идёт только через VPN, без исключений и утечек.",
+  "templateMaxDescPending": "Включится при подключении: весь интернет только через VPN, без исключений.",
+  "templateListTitle": "Мой список",
+  "templateListDescActive": "Через VPN идут только выбранные вами сайты и приложения.",
+  "templateListDescPending": "Включится при подключении: через VPN пойдут только выбранные сайты и приложения.",
+  "templateListEmptyHint": "Список пока пуст — добавьте сайты или приложения в настройках маршрутизации, иначе через VPN ничего не пойдёт.",
+  "templatePartialHint": "Часть настроек не удалось изменить. Проверьте защиту и маршрутизацию.",
+  "statusPaused": "На паузе",
+  "templateSmartNoticeActive": "Банки и местные мимо VPN",
+  "templateSmartNoticePending": "Местные пойдут напрямую",
+  "templateMaxNoticeActive": "Весь трафик через VPN",
+  "templateMaxNoticePending": "Всё пойдёт через VPN",
+  "templateListNoticeActive": "Через VPN только список",
+  "templateListNoticePending": "Пойдёт только ваш список",
+  "pauseActionContinue": "Продолжить",
+  "pauseActionOpenNetwork": "Открыть сеть",
+  "pauseActionDismiss": "Скрыть",
+  "pauseActionReconnect": "Подключить",
+  "pauseMismatchActive": "Адрес сменился — интернет на паузе.",
+  "pauseMismatchDisconnected": "Адрес сменился — подтвердите новый.",
+  "protectionShieldKillSwitchMaxHint": "Активна с режимом «Максимум»",
+  "protectionPrivacyDetailsTitle": "Детали проверки"
 }

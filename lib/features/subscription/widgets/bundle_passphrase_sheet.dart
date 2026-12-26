@@ -20,9 +20,7 @@ Future<({String contents, String code})?> showBundleExportSheet(
       context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => FetuSensitiveContent(
-        child: _BundleExportSheet(items: items),
-      ),
+      builder: (_) => _BundleExportSheet(items: items),
     );
 
 /// Открывает шторку ввода кода и расшифровки файла `.fetu`.
@@ -34,9 +32,7 @@ Future<DecryptedSubscriptionBundle?> showBundleUnlockSheet(
       context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => FetuSensitiveContent(
-        child: _BundleUnlockSheet(rawBundle: rawBundle),
-      ),
+      builder: (_) => _BundleUnlockSheet(rawBundle: rawBundle),
     );
 
 class _BundleExportSheet extends StatefulWidget {

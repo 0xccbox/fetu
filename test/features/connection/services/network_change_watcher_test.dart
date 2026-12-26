@@ -410,6 +410,45 @@ void main() {
       expect(handoverCalls, 1);
       expect(watcher.lastSnapshot?.fingerprint, 'cell:recovered');
     });
+
+    test('чистый сигнал vpn без физического NIC не вызывает хэндовер на ПК',
+        () async {
+      var probeCalls = 0;
+      var handoverCalls = 0;
+      final probe = _MockProbeService(() {
+        probeCalls++;
+        return NetworkSnapshot(
+          kind: NetworkKind.other,
+          fingerprint: 'net:other',
+          suggestedMtu: 1420,
+          timestamp: DateTime.now(),
+        );
+      });
+      final watcher = NetworkChangeWatcher(
+        connectivityStream: connectivityController.stream,
+        probeService: probe,
+        debounceDuration: const Duration(milliseconds: 20),
+        onHandover: (snapshot, {targetProtocol, suggestedMtu}) async {
+          handoverCalls++;
+        },
+      )..start();
+      addTearDown(watcher.dispose);
+      watcher.updateTunnelState(
+        isConnected: true,
+        currentProtocol: ProtocolType.vlessReality,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      probeCalls = 0;
+
+      connectivityController.add(const [ConnectivityResult.vpn]);
+      connectivityController.add(
+        const [ConnectivityResult.vpn, ConnectivityResult.none],
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      expect(probeCalls, 0);
+      expect(handoverCalls, 0);
+    });
   });
 }
 

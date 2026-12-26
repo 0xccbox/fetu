@@ -268,16 +268,19 @@ class _NoticeCard extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: Container(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 10),
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 14, 8),
             decoration: BoxDecoration(
               color: palette.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: palette.border.withValues(alpha: 0.8)),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: palette.border.withValues(alpha: 0.6),
+                width: 0.9,
+              ),
               boxShadow: const [
                 BoxShadow(
                   color: AppColors.shadowSoft,
-                  blurRadius: 20,
-                  offset: Offset(0, 6),
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
                 ),
               ],
             ),
@@ -285,19 +288,19 @@ class _NoticeCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 28,
-                  height: 28,
+                  width: 24,
+                  height: 24,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.13),
+                    color: color.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     notice.icon ?? _noticeIconFor(notice.tone),
-                    size: 16,
+                    size: 14,
                     color: color,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 9),
                 Flexible(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -306,18 +309,20 @@ class _NoticeCard extends StatelessWidget {
                       Text(
                         notice.message,
                         style: AppTypography.labelMedium.copyWith(
+                          fontSize: 12.5,
                           color: palette.textPrimary,
                           fontWeight: FontWeight.w600,
-                          height: 1.25,
+                          height: 1.2,
                         ),
                       ),
                       if (notice.detail != null) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 1),
                         Text(
                           notice.detail!,
                           style: AppTypography.bodySmall.copyWith(
+                            fontSize: 11.5,
                             color: palette.textSecondary,
-                            height: 1.3,
+                            height: 1.25,
                           ),
                         ),
                       ],

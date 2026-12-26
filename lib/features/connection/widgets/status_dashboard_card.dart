@@ -8,10 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/connection_metrics.dart';
+import '../models/protection_template.dart';
+import 'connection_cancel_body.dart';
 import 'connection_error_actions.dart';
 import 'connection_error_body.dart';
 import 'connection_status_view.dart';
+import 'dashboard_template_bar.dart';
 import 'home_header_geometry.dart';
+import 'protection_pause_body.dart';
 
 part 'collapsing_status_card.dart';
 part 'status_dashboard_parts.dart';
@@ -35,7 +39,18 @@ class StatusDashboardCard extends StatefulWidget {
     this.onFix,
     this.onCheckServers,
     this.onUnlockKillSwitch,
+    this.onCancelConnecting,
     this.fixBusy = false,
+    this.activeTemplate,
+    this.onSelectTemplate,
+    this.pauseMessage,
+    this.pauseRoute,
+    this.pausePrimaryLabel,
+    this.pausePrimaryIcon,
+    this.onPausePrimary,
+    this.pauseSecondaryLabel,
+    this.pauseSecondaryIcon,
+    this.onPauseSecondary,
   });
 
   /// Снимок состояния туннеля.
@@ -61,6 +76,39 @@ class StatusDashboardCard extends StatefulWidget {
 
   /// Идёт ли починка: кнопка «Починить» показывает занятость.
   final bool fixBusy;
+
+  /// Отмена идущего подключения/подготовки; null — кнопка «Отмена» не рисуется.
+  final VoidCallback? onCancelConnecting;
+
+  /// Активный шаблон защиты (null — ручной режим без полной защиты).
+  final ProtectionTemplate? activeTemplate;
+
+  /// Выбор шаблона нажатием или горизонтальным свайпом.
+  final ValueChanged<ProtectionTemplate>? onSelectTemplate;
+
+  /// Короткое сообщение для паузы защиты (смена IP или Kill Switch).
+  final String? pauseMessage;
+
+  /// Короткая пара адресов для паузы при смене IP (`RU (…) → PL (…)`).
+  final String? pauseRoute;
+
+  /// Главное действие паузы («Продолжить» / «Подключить»).
+  final String? pausePrimaryLabel;
+
+  /// Иконка главного действия паузы.
+  final IconData? pausePrimaryIcon;
+
+  /// Обработчик главного действия паузы.
+  final VoidCallback? onPausePrimary;
+
+  /// Вторичное действие паузы («Открыть сеть» / «Скрыть»).
+  final String? pauseSecondaryLabel;
+
+  /// Иконка вторичного действия паузы.
+  final IconData? pauseSecondaryIcon;
+
+  /// Обработчик вторичного действия паузы.
+  final VoidCallback? onPauseSecondary;
 
   @override
   State<StatusDashboardCard> createState() => _StatusDashboardCardState();
@@ -179,18 +227,20 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
 
     // Подсказка выключенного состояния; ошибка и этапы подключения — как есть.
     final promptAdd = widget.needsSubscription && tone == StatusTone.off;
-    final String hintText;
+    final String rawHintText;
     if (promptAdd) {
-      hintText = l10n.homeStatusEmptyHint;
+      rawHintText = l10n.homeStatusEmptyHint;
     } else if (view.disconnecting) {
-      hintText = l10n.connectionStageDisconnectingHint;
+      rawHintText = l10n.connectionStageDisconnectingHint;
     } else if (view.switching) {
-      hintText = l10n.connectionStageSwitchingHint;
+      rawHintText = l10n.connectionStageSwitchingHint;
     } else if (tone == StatusTone.progress) {
-      hintText = l10n.connectionStageHint;
+      rawHintText = l10n.connectionStageHint;
     } else {
-      hintText = view.subtitle(l10n) ?? l10n.homeStatusOffHint;
+      rawHintText = view.subtitle(l10n) ?? l10n.homeStatusOffHint;
     }
+    final hasPause = !active && widget.pauseMessage != null;
+    final hintText = hasPause ? widget.pauseMessage! : rawHintText;
 
     final statusText = tone == StatusTone.off && promptAdd
         ? l10n.statusDisconnected
@@ -206,10 +256,14 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
       canUnlockKillSwitch: widget.onUnlockKillSwitch != null,
     );
 
+    final showsTemplates = widget.onSelectTemplate != null;
     final card = AnimatedContainer(
       duration: AppMotion.resolve(context, AppMotion.medium),
       curve: AppMotion.emphasizedCurve,
-      constraints: const BoxConstraints(minHeight: 72),
+      constraints: BoxConstraints(
+        minHeight:
+            showsTemplates ? 72 + HomeHeaderGeometry.expandedTemplateInner : 72,
+      ),
       decoration: BoxDecoration(
         color: fillColor,
         borderRadius: BorderRadius.circular(20),
@@ -239,19 +293,19 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
             ? KeyedSubtree(
                 key: const ValueKey<String>('active'),
                 child: ExcludeSemantics(
-                  child: _buildActiveBody(
-                    context,
-                    l10n: l10n,
-                    view: view,
+                  child: _ActiveMetricsRow(
+                    uploadSpeed: ConnectionMetrics.formatSpeed(view.upload),
+                    downloadSpeed: ConnectionMetrics.formatSpeed(view.download),
                     timeValue: timeValue,
                     trafficText: trafficText,
+                    showsTemplates: showsTemplates,
                   ),
                 ),
               )
             : KeyedSubtree(
                 key: ValueKey<String>(
-                  'idle-${tone.name}-$isWarning-${offer.primaryAction.name}-'
-                  '${offer.showsMore}',
+                  'idle-${tone.name}-$isWarning-$hasPause-'
+                  '${offer.primaryAction.name}-${offer.showsMore}',
                 ),
                 child: _buildIdleBody(
                   context,
@@ -261,6 +315,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
                   promptAdd: promptAdd,
                   hintText: hintText,
                   offer: offer,
+                  showsTemplates: showsTemplates,
                 ),
               ),
       ),
@@ -299,89 +354,54 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
               '${l10n.telemetryDownload}: ${ConnectionMetrics.formatSpeed(view.download)}, '
               '$trafficText'
           : '$statusText. $hintText',
-      child: Align(
-        alignment: Alignment.topCenter,
-        heightFactor: 1.0,
-        child: Stack(
+      child: ProtectionTemplateSwipeScope(
+        activeTemplate: widget.activeTemplate,
+        onSelect: widget.onSelectTemplate,
+        child: Align(
           alignment: Alignment.topCenter,
-          clipBehavior: Clip.none,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 12),
-              child: glowingCard,
-            ),
-            // Маленький аккуратный бейдж статуса сверху по центру.
-            Positioned(
-              top: 0,
-              left: 16,
-              right: 16,
-              child: Center(
-                child: ExcludeSemantics(
-                  child: _NotchBadge(
-                    tone: tone,
-                    label: statusText,
-                    isWarning: isWarning,
+          heightFactor: 1.0,
+          child: Stack(
+            alignment: Alignment.topCenter,
+            clipBehavior: Clip.none,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(
+                  top: HomeHeaderGeometry.expandedCardTop,
+                  bottom: showsTemplates
+                      ? HomeHeaderGeometry.expandedTemplateBottom
+                      : 0,
+                ),
+                child: glowingCard,
+              ),
+              // Маленький аккуратный бейдж статуса сверху по центру.
+              Positioned(
+                top: 0,
+                left: 16,
+                right: 16,
+                child: Center(
+                  child: ExcludeSemantics(
+                    child: _NotchBadge(
+                      tone: tone,
+                      label: statusText,
+                      isWarning: isWarning,
+                      isPause: view.isProtectionPause,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActiveBody(
-    BuildContext context, {
-    required AppLocalizations l10n,
-    required ConnectionStatusView view,
-    required String timeValue,
-    required String trafficText,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            // 3. Слева: Отдача
-            Expanded(
-              child: _StatColumn(
-                icon: Icons.north_rounded,
-                label: l10n.telemetryUpload,
-                value: ConnectionMetrics.formatSpeed(view.upload),
-              ),
-            ),
-            VerticalDivider(
-              width: 1,
-              thickness: 1,
-              indent: 6,
-              endIndent: 6,
-              color: colorScheme.onSurface.withValues(alpha: 0.10),
-            ),
-            // 2. По центру: время и общий трафик внутри карточки.
-            Expanded(
-              child: _TimerColumn(
-                value: timeValue,
-                traffic: trafficText,
-              ),
-            ),
-            VerticalDivider(
-              width: 1,
-              thickness: 1,
-              indent: 6,
-              endIndent: 6,
-              color: colorScheme.onSurface.withValues(alpha: 0.10),
-            ),
-            // 3. Справа: Загрузка
-            Expanded(
-              child: _StatColumn(
-                icon: Icons.south_rounded,
-                label: l10n.telemetryDownload,
-                value: ConnectionMetrics.formatSpeed(view.download),
-              ),
-            ),
-          ],
+              if (showsTemplates)
+                Positioned(
+                  bottom: 0,
+                  left: 10,
+                  right: 10,
+                  child: DashboardTemplateBar(
+                    activeTemplate: widget.activeTemplate,
+                    tunnelActive: active,
+                    onSelect: widget.onSelectTemplate!,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -395,18 +415,48 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
     required bool promptAdd,
     required String hintText,
     required ConnectionErrorOffer offer,
+    required bool showsTemplates,
   }) {
+    final extraBottom =
+        showsTemplates ? HomeHeaderGeometry.expandedTemplateInner : 0.0;
+    if (widget.pauseMessage != null && !widget.view.active) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: extraBottom),
+        child: ProtectionPauseBody(
+          message: widget.pauseMessage!,
+          route: widget.pauseRoute,
+          primaryLabel: widget.pausePrimaryLabel,
+          primaryIcon: widget.pausePrimaryIcon,
+          onPrimary: widget.onPausePrimary,
+          secondaryLabel: widget.pauseSecondaryLabel,
+          secondaryIcon: widget.pauseSecondaryIcon,
+          onSecondary: widget.onPauseSecondary,
+        ),
+      );
+    }
     if (tone == StatusTone.error) {
-      return ConnectionErrorBody(
-        message: hintText,
-        offer: offer,
-        onRetry: offer.retry ? widget.onRetry : null,
-        onDismiss: offer.dismiss ? widget.onDismissError : null,
-        onFix: offer.fix ? widget.onFix : null,
-        fixBusy: widget.fixBusy,
-        onCheckServers: offer.checkServers ? widget.onCheckServers : null,
-        onUnlockKillSwitch:
-            offer.unlockKillSwitch ? widget.onUnlockKillSwitch : null,
+      return Padding(
+        padding: EdgeInsets.only(bottom: extraBottom),
+        child: ConnectionErrorBody(
+          message: hintText,
+          offer: offer,
+          onRetry: offer.retry ? widget.onRetry : null,
+          onDismiss: offer.dismiss ? widget.onDismissError : null,
+          onFix: offer.fix ? widget.onFix : null,
+          fixBusy: widget.fixBusy,
+          onCheckServers: offer.checkServers ? widget.onCheckServers : null,
+          onUnlockKillSwitch:
+              offer.unlockKillSwitch ? widget.onUnlockKillSwitch : null,
+        ),
+      );
+    }
+    if (tone == StatusTone.progress && widget.onCancelConnecting != null) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: extraBottom),
+        child: ConnectionCancelBody(
+          hintText: hintText,
+          onCancel: widget.onCancelConnecting,
+        ),
       );
     }
     final icon = promptAdd
@@ -424,7 +474,7 @@ class _StatusDashboardCardState extends State<StatusDashboardCard>
     return ExcludeSemantics(
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          padding: EdgeInsets.fromLTRB(16, 15, 16, 15 + extraBottom),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

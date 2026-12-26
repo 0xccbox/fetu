@@ -111,6 +111,7 @@ class _DisclosureDialogView extends StatelessWidget {
       backgroundColor: palette.surface,
       surfaceTintColor: AppColors.transparent,
       elevation: 0,
+      constraints: const BoxConstraints(maxWidth: 460),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppComponentThemes.dialogRadius),

@@ -262,7 +262,13 @@ void main() {
 
       expect(
         () => SingBoxConfigGenerator.generate(mieruNode),
-        throwsA(isA<ConfigGenerationException>()),
+        throwsA(
+          isA<ConfigGenerationException>().having(
+            (e) => e.failure,
+            'failure',
+            ConfigGenerationFailure.unsupportedProtocol,
+          ),
+        ),
         reason: 'в sing-box-lx нет outbound mieru — канал пропускается',
       );
       expect(SingBoxConfigGenerator.canGenerate(mieruNode), isFalse);

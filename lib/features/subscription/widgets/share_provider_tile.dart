@@ -6,6 +6,7 @@ import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/share_models.dart';
+import 'share_country_preview.dart';
 import 'share_device_icon.dart';
 
 /// Компактная строка выбора провайдера для отправки, раздачи или экспорта.
@@ -46,32 +47,27 @@ class ShareProviderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final brand = AppColors.brandFor(theme.brightness);
-    final warning = AppColors.warningFor(theme.brightness);
+    final palette = context.palette;
+    final brightness = Theme.of(context).brightness;
+    final brand = AppColors.brandFor(brightness);
+    final warning = AppColors.warningFor(brightness);
     final title = provider.name.trim().isEmpty
         ? l10n.subDefaultTitle
         : provider.name.trim();
-    final meta = <String>[
-      if (provider.serverCount > 0)
-        l10n.subCabinetNodesCount(provider.serverCount),
-      if (provider.domain.isNotEmpty && provider.domain != title)
-        provider.domain,
-    ];
+    final hasLiveBadges = status != null || provider.isExpired || willUpdate;
+    final radius = BorderRadius.circular(14);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 8),
       child: FocusHighlightBox(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: radius,
         child: Material(
           color: selected
               ? brand.withValues(alpha: 0.08)
-              : theme.colorScheme.onSurface.withValues(alpha: 0.03),
+              : palette.surfaceVariant.withValues(alpha: 0.45),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: radius,
             side: BorderSide(
-              color: selected
-                  ? brand.withValues(alpha: 0.5)
-                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+              color: selected ? brand.withValues(alpha: 0.55) : palette.border,
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -80,55 +76,54 @@ class ShareProviderTile extends StatelessWidget {
             enabled: enabled,
             activeColor: brand,
             controlAffinity: ListTileControlAffinity.leading,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             onChanged: enabled ? (v) => onChanged(v ?? false) : null,
             title: Text(
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTypography.labelMedium,
+              style: AppTypography.labelMedium.copyWith(
+                color: palette.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (meta.isNotEmpty)
-                  Text(
-                    meta.join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption
-                        .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                if (provider.countries.isNotEmpty ||
+                    provider.serverCount > 0) ...[
+                  const SizedBox(height: 3),
+                  ShareCountryPreview(
+                    countries: provider.countries,
+                    serverCount: provider.serverCount,
                   ),
-                const SizedBox(height: 3),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (status != null)
-                      ShareStatusChip(status: status!, errorCode: errorCode)
-                    else ...[
-                      if (provider.isExpired)
-                        _BadgePill(
-                          label: l10n.subShareExpiredBadge,
-                          color: warning,
-                        ),
-                      if (willUpdate)
-                        _BadgePill(
-                          label: l10n.subShareWillUpdateBadge,
-                          color: brand,
-                        ),
-                      _BadgePill(
-                        label: provider.supportsDeviceKey
-                            ? l10n.subShareNewKeyBadge
-                            : l10n.subShareSharedLinkBadge,
-                        color: provider.supportsDeviceKey
-                            ? brand
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
+                ],
+                if (hasLiveBadges) ...[
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (status != null)
+                        ShareStatusChip(status: status!, errorCode: errorCode)
+                      else ...[
+                        if (provider.isExpired)
+                          _BadgePill(
+                            label: l10n.subShareExpiredBadge,
+                            color: warning,
+                          ),
+                        if (willUpdate)
+                          _BadgePill(
+                            label: l10n.subShareWillUpdateBadge,
+                            color: brand,
+                          ),
+                      ],
                     ],
-                  ],
-                ),
+                  ),
+                ],
               ],
             ),
           ),

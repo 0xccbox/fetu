@@ -1,5 +1,4 @@
 import 'package:fetu/design_system/design_system.dart';
-import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/split_tunnel_constants.dart';
@@ -138,60 +137,6 @@ class RoutingHint extends StatelessWidget {
         text,
         style: AppTypography.caption.copyWith(
           color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-}
-
-/// Мягкая информационная карточка строгой изоляции.
-class StrictIsolationRoutingBanner extends StatelessWidget {
-  /// Создаёт баннер строгой изоляции.
-  const StrictIsolationRoutingBanner({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final brand = AppColors.brandFor(Theme.of(context).brightness);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: brand.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: brand.withValues(alpha: 0.28)),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const RoutingIconBadge(
-              icon: Icons.verified_user_rounded,
-              active: true,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.routingStrictActiveTitle,
-                    style: AppTypography.labelMedium.copyWith(
-                      color: context.palette.textPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    l10n.routingStrictActiveBody,
-                    style: AppTypography.caption.copyWith(
-                      color: context.palette.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );

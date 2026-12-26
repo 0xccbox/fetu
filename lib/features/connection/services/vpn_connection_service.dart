@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../../../core/constants/protocol_constants.dart';
 import '../../../core/platform/vpn_channel_factory.dart';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../subscription/models/subscription_network_hints.dart';
@@ -25,6 +26,7 @@ import 'tunnel_status_coordinator.dart';
 import 'tunnel_switch_coordinator.dart';
 
 part 'vpn_connection_service_guard.dart';
+part 'vpn_connection_service_ops.dart';
 
 /// Режим работы VPN-сервиса (`real` — Platform Channel и ядро туннеля, `mock` — UI-мок).
 enum VpnServiceMode { real, mock }
@@ -45,6 +47,13 @@ class VpnConnectionService {
   late final TunnelSwitchCoordinator _switchCoordinator;
   late final TunnelProbeSwitchRunner _probeSwitchRunner;
   final bool Function() _killSwitchEnabled;
+  final Duration _connectPreflightTimeout;
+  int _connectGeneration = 0;
+  int _activeConnectAttemptId = 0;
+  Completer<void>? _activeConnectAbort;
+  Future<void>? _pendingAbortDisconnect;
+  bool _killSwitchHoldPending = false;
+  bool _disposed = false;
   int? _currentTunMtu;
   Future<void> _initialSyncFuture = Future<void>.value();
   ConnectionNativeEvents? _nativeEvents;
@@ -67,9 +76,13 @@ class VpnConnectionService {
     TunnelConnectivityVerifier? connectivityVerifier,
     TunnelSessionMemory? sessionMemory,
     bool Function()? killSwitchEnabled,
+    Duration connectPreflightTimeout =
+        ProtocolConstants.connectPreflightTimeout,
+    Duration connectWatchdogTimeout = ProtocolConstants.connectWatchdogTimeout,
   })  : _channel = channel ??
             (mode == VpnServiceMode.real ? defaultVpnChannel() : null),
         _killSwitchEnabled = killSwitchEnabled ?? (() => false),
+        _connectPreflightTimeout = connectPreflightTimeout,
         _networkHintResolver = networkHintResolver,
         _config = TunnelConfigComposer(
           splitRulesProvider: splitRulesProvider,
@@ -89,6 +102,8 @@ class VpnConnectionService {
       snapshotProvider: _sessionSnapshot,
       sessionRestorer: _adoptRestoredSession,
       onRulesFlush: applySplitRules,
+      onConnectTimeout: _handleConnectWatchdogTimeout,
+      connectWatchdogTimeout: connectWatchdogTimeout,
     );
     _platformBridge = TunnelPlatformBridge(
       channel: _channel,
@@ -171,20 +186,16 @@ class VpnConnectionService {
 
   /// Активна ли сейчас блокировка Kill Switch на состоянии `error`.
   bool get isKillSwitchActive => _status.isKillSwitchHold;
-
-  /// Поддерживается ли системный post-crash Kill Switch на текущей платформе/канале.
   bool get isKillSwitchSupported => _platformBridge.isKillSwitchSupported;
 
   /// Детальная доступность Kill Switch (отличает отсутствие службы от сбоя связи).
   KillSwitchAvailability get killSwitchAvailability =>
       _platformBridge.killSwitchAvailability;
 
+  /// Поддерживается ли системный post-crash Kill Switch на платформе/канале.
+
   /// Получить текущие метрики (длительность всегда синхронизируется с живой сессией).
   ConnectionMetrics get currentMetrics => _status.currentMetrics;
-  void _adoptNodeAndCandidates(ServerNode? node, List<ServerNode> candidates) {
-    _currentNode = node;
-    _protocolCandidates = candidates;
-  }
 
   /// Получить текущий узел подключения.
   ServerNode? get currentNode => _currentNode;
@@ -221,13 +232,7 @@ class VpnConnectionService {
     return true;
   }
 
-  Future<void> _refreshNetworkHint() async {
-    final resolver = _networkHintResolver;
-    if (resolver == null) return;
-    try {
-      setNetworkHint(await resolver());
-    } catch (_) {}
-  }
+  Future<void> _refreshNetworkHint() => refreshNetworkHintBounded();
 
   Future<bool> escalateStealth() => _operations.run(() async {
         final current = _currentNode;
@@ -283,75 +288,50 @@ class VpnConnectionService {
     List<ServerNode> relayCandidates = const <ServerNode>[],
     bool isSmart = false,
     String? smartReason,
-  }) =>
-      _operations.run(() async {
-        if (_status.current.isTransitioning || _status.current.isActive) {
-          throw StateError('Подключение уже активно или в процессе');
-        }
-        _status.resetStartForNewConnection();
-        _currentNode = node;
-        await _refreshNetworkHint();
-        _config.stealthLevel = 0;
-        _protocolCandidates = fallbackNodes.isNotEmpty
-            ? List.unmodifiable(fallbackNodes)
-            : <ServerNode>[node];
-        _relayResolver.reset(relayCandidates);
-        _currentNode = node;
-        _status.setSmartSession(isSmart: isSmart, reason: smartReason);
-        _config.sync();
-        _status.set(ConnectionState.connecting);
-        _status.resetMetrics();
-        unawaited(_notification.push(node));
-        if (mode == VpnServiceMode.mock) {
-          await _mock.connect((m) {
-            if (_status.current == ConnectionState.connected) {
-              _status.setMetrics(m);
-            }
-          });
-          _status.completeMockConnected();
-        } else {
-          await _connectReal(node);
-        }
-      });
-
-  Future<void> _connectReal(ServerNode node) async {
-    final killSwitch = _killSwitchEnabled();
-    final channel = _channel!;
-    try {
-      _currentNode = await _relayResolver.connectCandidates(
-        channel: channel,
-        node: node,
-        protocolCandidates: _protocolCandidates,
-        splitRules: _config.splitRules,
-        ruleSets: _config.ruleSets,
-        routing: _config.routing,
-        tunMtu: _currentTunMtu,
-        killSwitchEnabled: killSwitch,
-        decorator: _config.decorateNode,
-      );
-      _config.markNodeApplied(
-        _currentNode,
-        relayNode: _relayResolver.currentRelayNode,
-        tunMtu: _currentTunMtu,
-      );
-      unawaited(_notification.push(_currentNode));
-    } catch (e) {
-      if (killSwitch &&
-          !TunnelPlatformBridge.isPreTunnelError(e) &&
-          channel.supportsPostCrashKillSwitch &&
-          await channel.enterKillSwitchHold()) {
-        _status.engageKillSwitch();
-      } else {
-        _resetTunnelState(clearCandidates: false);
-        _status.set(ConnectionState.error);
+  }) {
+    // Штамп снимается при вызове, до очереди: отмена или сторож увеличивают
+    // поколение, и попытка, ждавшая очереди, уже не стартует.
+    final requested = _connectGeneration;
+    return _operations.run(() async {
+      if (requested != _connectGeneration || _disposed) return;
+      final pendingDisconnect = _pendingAbortDisconnect;
+      if (pendingDisconnect != null) {
+        await pendingDisconnect;
+        if (requested != _connectGeneration || _disposed) return;
       }
-      rethrow;
-    }
-  }
-
-  void _completeDisconnect() {
-    _status.set(ConnectionState.disconnected);
-    _resetTunnelState();
+      if (_status.current.isTransitioning || _status.current.isActive) {
+        throw StateError('Подключение уже активно или в процессе');
+      }
+      _status.resetStartForNewConnection();
+      _currentNode = node;
+      await _refreshNetworkHint();
+      if (requested != _connectGeneration) return;
+      _config.stealthLevel = 0;
+      _protocolCandidates = fallbackNodes.isNotEmpty
+          ? List.unmodifiable(fallbackNodes)
+          : <ServerNode>[node];
+      _relayResolver.reset(relayCandidates);
+      _currentNode = node;
+      _status.setSmartSession(isSmart: isSmart, reason: smartReason);
+      _config.sync();
+      _status.set(ConnectionState.connecting);
+      _status.resetMetrics();
+      unawaited(_notification.push(node));
+      if (mode == VpnServiceMode.mock) {
+        await _mock.connect((m) {
+          if (_status.current == ConnectionState.connected) {
+            _status.setMetrics(m);
+          }
+        });
+        if (requested != _connectGeneration) {
+          await _mock.disconnect();
+          return;
+        }
+        _status.completeMockConnected();
+      } else {
+        await _connectReal(node, requested);
+      }
+    });
   }
 
   Future<void> disconnect() => _operations.run(() async {
@@ -379,35 +359,8 @@ class VpnConnectionService {
         }
       });
 
-  void _resetTunnelState({bool clearCandidates = true}) {
-    _config.resetApplied();
-    _status.resetMetrics();
-    _currentNode = null;
-    _status.setSmartSession(isSmart: false);
-    if (clearCandidates) _protocolCandidates = const <ServerNode>[];
-    _relayResolver.clear();
-  }
-
   Future<bool> switchToBackupRelay() =>
       _operations.run(_switchCoordinator.switchToBackupRelay);
-
-  Future<void> switchNode(
-    ServerNode node, {
-    List<ServerNode> fallbackNodes = const <ServerNode>[],
-    List<ServerNode> relayCandidates = const <ServerNode>[],
-    bool isSmart = false,
-    String? smartReason,
-  }) =>
-      _operations.run(() async {
-        await _refreshNetworkHint();
-        return _switchCoordinator.switchNode(
-          node,
-          fallbackNodes: fallbackNodes,
-          relayCandidates: relayCandidates,
-          isSmart: isSmart,
-          smartReason: smartReason,
-        );
-      });
 
   Future<void> switchProtocol(
     ProtocolType? protocol, {
@@ -475,10 +428,23 @@ class VpnConnectionService {
         timeoutMs: timeoutMs,
       );
 
-  Future<bool> isUnderlyingCaptivePortal() =>
-      _platformBridge.isUnderlyingCaptivePortal();
-
-  Future<List<String>> getCoreLogs() => _platformBridge.getCoreLogs();
+  Future<void> switchNode(
+    ServerNode node, {
+    List<ServerNode> fallbackNodes = const <ServerNode>[],
+    List<ServerNode> relayCandidates = const <ServerNode>[],
+    bool isSmart = false,
+    String? smartReason,
+  }) =>
+      _operations.run(() async {
+        await _refreshNetworkHint();
+        return _switchCoordinator.switchNode(
+          node,
+          fallbackNodes: fallbackNodes,
+          relayCandidates: relayCandidates,
+          isSmart: isSmart,
+          smartReason: smartReason,
+        );
+      });
 
   Future<void> shutdownForQuit(Duration timeout) =>
       _platformBridge.shutdownForQuit(
@@ -487,7 +453,15 @@ class VpnConnectionService {
         timeout: timeout,
       );
 
+  Future<bool> isUnderlyingCaptivePortal() =>
+      _platformBridge.isUnderlyingCaptivePortal();
+
+  Future<List<String>> getCoreLogs() => _platformBridge.getCoreLogs();
+
   void dispose() {
+    _disposed = true;
+    _connectGeneration++;
+    _abortActiveConnect();
     _notification.dispose();
     _status.dispose();
     _nativeEvents?.dispose();

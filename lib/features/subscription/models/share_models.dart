@@ -9,9 +9,11 @@ import 'package:meta/meta.dart';
 import '../../../core/platform/device_role_info.dart';
 import '../services/subscription_url_policy.dart';
 import '../services/vpn_subscription_url.dart';
+import 'share_countries.dart';
 
 export '../../../core/platform/device_role_info.dart'
     show DeviceRoleInfo, ShareDeviceKind, ShareDeviceRole;
+export 'share_bundle_models.dart';
 
 /// Удаляет управляющие, невидимые и BiDi-символы и безопасно обрезает по рунам.
 String sanitizeShareLabel(String raw, {int maxRunes = 40}) {
@@ -167,6 +169,7 @@ class ShareableProvider {
     required this.domain,
     required this.serverCount,
     required this.supportsDeviceKey,
+    this.countries = const <String>[],
     this.isPrimary = false,
     this.isExpired = false,
   });
@@ -185,6 +188,9 @@ class ShareableProvider {
 
   /// Число серверов в подписке.
   final int serverCount;
+
+  /// Коды стран серверов (ISO-2) для понятного предпросмотра без IP и ссылок.
+  final List<String> countries;
 
   /// Поддерживает ли сервер выдачу отдельного ключа для нового устройства.
   final bool supportsDeviceKey;
@@ -209,6 +215,7 @@ class ShareItemPayload {
     required this.name,
     required this.url,
     this.serverCount = 0,
+    this.countries = const <String>[],
     this.issuedNewKey = false,
   });
 
@@ -224,6 +231,9 @@ class ShareItemPayload {
   /// Число серверов (для предпросмотра).
   final int serverCount;
 
+  /// Коды стран (ISO-2) для предпросмотра на принимающем экране без IP/домена.
+  final List<String> countries;
+
   /// Была ли ссылка выдана как отдельный ключ для принимающего устройства.
   final bool issuedNewKey;
 
@@ -233,6 +243,7 @@ class ShareItemPayload {
         'name': name,
         'url': url,
         'servers': serverCount,
+        if (countries.isNotEmpty) 'countries': countries,
         'new_key': issuedNewKey,
       };
 
@@ -254,11 +265,15 @@ class ShareItemPayload {
         raw['name'] is String ? sanitizeShareLabel(raw['name'] as String) : '';
     final servers = raw['servers'] is num ? (raw['servers'] as num).toInt() : 0;
     final newKey = raw['new_key'] == true;
+    final countries = raw['countries'] is List
+        ? sanitizeShareCountries(raw['countries'] as List)
+        : const <String>[];
     return ShareItemPayload(
       id: id,
       name: name,
       url: url,
       serverCount: servers.clamp(0, 10000),
+      countries: countries,
       issuedNewKey: newKey,
     );
   }
@@ -430,62 +445,4 @@ class SharePeerHello {
       existingFingerprints: fps,
     );
   }
-}
-
-/// Кандидат подписки для умного чек-листа импорта (текст / файл / `.fetu`).
-@immutable
-class ImportCandidateItem {
-  /// Создаёт кандидата на добавление.
-  const ImportCandidateItem({
-    required this.url,
-    this.name = '',
-    this.serverCount = 0,
-    this.alreadyAdded = false,
-  });
-
-  /// Проверенный HTTPS-адрес.
-  final String url;
-
-  /// Необязательное имя (из файла `.fetu` или домена).
-  final String name;
-
-  /// Число серверов (из `.fetu`, если известно).
-  final int serverCount;
-
-  /// Совпадает ли с уже добавленной подпиской («Обновится»).
-  final bool alreadyAdded;
-}
-
-/// Содержимое расшифрованного файла `.fetu`.
-@immutable
-class DecryptedSubscriptionBundle {
-  /// Создаёт результат расшифровки.
-  const DecryptedSubscriptionBundle({
-    required this.items,
-    required this.createdAt,
-  });
-
-  /// Выбранные провайдеры из файла.
-  final List<ShareItemPayload> items;
-
-  /// Когда файл был создан.
-  final DateTime createdAt;
-}
-
-/// Короткий итог диагностики домашней сети при сбое передачи.
-enum ShareNetworkDiagnosis {
-  /// Сбой не связан с сетью или причина неизвестна.
-  unknown,
-
-  /// Нет ни Wi-Fi, ни Ethernet.
-  offline,
-
-  /// Телефон сидит только на мобильной сети.
-  cellularOnly,
-
-  /// Обе стороны в локальной сети, но роутер или брандмауэр режет связь.
-  isolatedOrFirewall,
-
-  /// Включён VPN, который может перехватывать или блокировать локальный обмен.
-  vpnActive,
 }

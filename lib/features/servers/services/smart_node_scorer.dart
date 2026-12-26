@@ -35,10 +35,16 @@ class SmartSelectionResult {
     this.reasonText,
     this.protocolHint,
     this.relayHint,
+    this.rankedServers = const <ServerInfo>[],
   });
 
   /// Выбранный сервер с оценкой качества.
   final ServerInfo server;
+
+  /// Лучшие пригодные кандидаты по убыванию рейтинга (первый обычно равен
+  /// [server]); нужен «Умному выбору», чтобы при смерти каналов первого узла
+  /// перейти к следующему серверу, а не откатываться к старому.
+  final List<ServerInfo> rankedServers;
 
   /// Полный список оценённых серверов для кэширования пингов в UI.
   final List<ServerInfo> scoredServers;
@@ -306,8 +312,17 @@ class SmartNodeScorer {
               health?.inFailureCooldown != true &&
               !hasTcpAlternative &&
               (SmartSelectionRanking.isEligible(match) || cascadeOverride)) {
+            final localPool = _rankLocalPool(
+              scored,
+              preferTcpTransport: preferTcpTransport,
+            );
             return SmartSelectionResult(
               server: match,
+              rankedServers: List.unmodifiable([
+                match,
+                for (final info in localPool)
+                  if (!identical(info, match)) info,
+              ]),
               fromProviderApi: true,
               scoredServers: scored,
               reason: 'provider_api',
@@ -330,11 +345,25 @@ class SmartNodeScorer {
     }
 
     if (!isCurrent()) return null;
+    final pool = _rankLocalPool(scored, preferTcpTransport: preferTcpTransport);
+    if (pool.isEmpty) return null;
+    return SmartSelectionResult(
+      server: pool.first,
+      rankedServers: List.unmodifiable(pool),
+      fromProviderApi: false,
+      scoredServers: scored,
+      reason: 'smart_score',
+    );
+  }
+
+  /// Локальный порядок пригодных кандидатов с учётом кулдауна и TCP на сотовой.
+  static List<ServerInfo> _rankLocalPool(
+    List<ServerInfo> scored, {
+    required bool preferTcpTransport,
+  }) {
     final ranked = SmartSelectionRanking.sortBestFirst(
       scored.where(SmartSelectionRanking.isEligible),
     );
-    // Свежий сбой (по сохранённому профилю этой сети) уступает любому
-    // рабочему кандидату; если рабочих нет — остаётся последним шансом.
     final healthyRanked = [
       for (final info in ranked)
         if (info.healthScore?.inFailureCooldown != true) info,
@@ -347,13 +376,7 @@ class SmartNodeScorer {
       ];
       if (tcpPool.isNotEmpty) pool = tcpPool;
     }
-    if (pool.isEmpty) return null;
-    return SmartSelectionResult(
-      server: pool.first,
-      fromProviderApi: false,
-      scoredServers: scored,
-      reason: 'smart_score',
-    );
+    return pool;
   }
 
   /// Запрос рекомендации провайдера; любой сбой — локальный скоринг.

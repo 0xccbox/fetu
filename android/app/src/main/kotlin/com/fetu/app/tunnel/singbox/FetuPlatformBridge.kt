@@ -9,6 +9,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import com.fetu.app.TunConfigurator
 import com.fetu.app.tunnel.DefaultInterfaceState
 import com.fetu.app.tunnel.DefaultInterfaceTracker
 import com.fetu.app.tunnel.PhysicalNetworkSupport
@@ -115,6 +116,9 @@ class FetuPlatformBridge(
     }
 
     override fun openTun(options: TunOptions): Int {
+        currentPhysicalNetwork()?.let { net ->
+            TunConfigurator.onPhysicalNetworkKeyChanged("net_${net.hashCode()}")
+        }
         val snapshot = LibboxTunConfigurator.snapshot(options)
         val pfd = LibboxTunConfigurator.establishTun(
             vpnService = vpnService,
@@ -391,6 +395,7 @@ class FetuPlatformBridge(
         // networkHandle/netId стабилен для сети, в отличие от identityHashCode
         // Java-обёртки, которая при распаковке из Parcel создаётся заново.
         val networkKey = "net_${network.hashCode()}"
+        TunConfigurator.onPhysicalNetworkKeyChanged(networkKey)
         val recovery: PhysicalRecoveryKind
         val snapshot: PhysicalNetworkSnapshotData
         synchronized(healLock) {

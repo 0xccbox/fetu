@@ -27,6 +27,11 @@ class MockVpnMethodChannel implements VpnMethodChannel {
     _failNextConnect = true;
   }
 
+  /// Отправляет подписчикам произвольный нативный статус (для тестов гонок,
+  /// например «поздний connected после отмены»).
+  void emitNativeStatus(NativeVpnStatus status) =>
+      _statusController.add(status);
+
   final _statusController = StreamController<NativeVpnStatus>.broadcast();
   final _metricsController = StreamController<NativeVpnMetrics>.broadcast();
   final _errorController = StreamController<String>.broadcast();

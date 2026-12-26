@@ -38,9 +38,7 @@ Future<void> showDeviceShareSheet(
       context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => FetuSensitiveContent(
-        child: DeviceShareSheet(initialProvider: initialProvider),
-      ),
+      builder: (_) => DeviceShareSheet(initialProvider: initialProvider),
     );
 
 /// Шторка выбора провайдеров и способа передачи на другое устройство.
@@ -105,6 +103,7 @@ class _DeviceShareSheetState extends State<DeviceShareSheet> {
               name: p.name,
               url: p.url,
               serverCount: p.serverCount,
+              countries: p.countries,
             ),
       ];
 

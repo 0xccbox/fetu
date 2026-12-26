@@ -17,7 +17,10 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
   try {
     final String? raw;
     try {
-      raw = await storage.read(key: controller._storageKey);
+      raw = await SubscriptionStorageCodec.readRawWithRetry(
+        storage,
+        key: controller._storageKey,
+      );
     } catch (_) {
       controller._restoreFailed = true;
       controller._errorMessage = 'Не удалось прочитать подписку';

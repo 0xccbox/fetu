@@ -10,6 +10,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/diagnostics_constants.dart';
+import '../../../core/constants/protocol_constants.dart';
+import '../../../core/network/probe_race.dart';
 import '../../../core/platform/vpn_method_channel.dart';
 import '../../diagnostics/services/real_delay_probe.dart';
 import '../models/connection_metrics.dart';
@@ -47,6 +49,8 @@ class TunnelStatusCoordinator {
     required SessionSnapshotProvider snapshotProvider,
     required SessionRestorer sessionRestorer,
     required RulesFlushCallback onRulesFlush,
+    Future<void> Function()? onConnectTimeout,
+    Duration connectWatchdogTimeout = ProtocolConstants.connectWatchdogTimeout,
   })  : _connectivityVerifier = connectivityVerifier,
         _sessionMemory = sessionMemory,
         _snapshotProvider = snapshotProvider,
@@ -70,7 +74,15 @@ class TunnelStatusCoordinator {
       startLatencySession: _startLatencySession,
       applyNativeMetrics: recordNativeMetrics,
     );
+    _onConnectTimeout = onConnectTimeout;
+    _connectWatchdogTimeout = connectWatchdogTimeout;
   }
+
+  Future<void> Function()? _onConnectTimeout;
+  Duration _connectWatchdogTimeout = ProtocolConstants.connectWatchdogTimeout;
+  Timer? _connectWatchdogTimer;
+  bool _watchdogSuspended = false;
+  bool _ignoreNativeConnected = false;
 
   final _stateController = StreamController<ConnectionState>.broadcast();
   final _coreErrorController = StreamController<String>.broadcast();
@@ -201,12 +213,17 @@ class TunnelStatusCoordinator {
       _isKillSwitchHold = false;
     }
     if (next == ConnectionState.connecting || off) _verificationGeneration++;
+    // Явный новый запуск или полное отключение снимают «забор» отмены.
+    if (next == ConnectionState.connecting || off) {
+      _ignoreNativeConnected = false;
+    }
     if (off) _clearTelemetry(clearStart: true);
     if (next != ConnectionState.connecting) {
       _recoveryVerificationPending = false;
     }
     if (_current == next) return;
     _current = next;
+    _syncConnectWatchdog();
     if (!_stateController.isClosed) _stateController.add(next);
   }
 
@@ -233,6 +250,13 @@ class TunnelStatusCoordinator {
   /// Обрабатывает статус нативного слоя.
   void handleNativeState(ConnectionState nextState) {
     if (_disposed) return;
+    // Запуск, который отменили или оборвал сторож, не должен «включить» VPN.
+    if (_ignoreNativeConnected) {
+      if (nextState == ConnectionState.connected) return;
+      if (nextState == ConnectionState.disconnected) {
+        _ignoreNativeConnected = false;
+      }
+    }
     if (_preserveErrorOnDisconnect) {
       if (nextState == ConnectionState.disconnecting) return;
       if (nextState == ConnectionState.disconnected) {
@@ -242,6 +266,8 @@ class TunnelStatusCoordinator {
       _preserveErrorOnDisconnect = false;
     }
     if (nextState == ConnectionState.connected) {
+      _connectWatchdogTimer?.cancel();
+      _connectWatchdogTimer = null;
       if (_recoveryVerificationPending) {
         // Восстановление из error само запустит зонд трафика после reloadConfig.
         return;
@@ -313,6 +339,8 @@ class TunnelStatusCoordinator {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _connectWatchdogTimer?.cancel();
+    _connectWatchdogTimer = null;
     _stateGeneration++;
     _latencySampler.stop();
     _stateController.close();
@@ -335,15 +363,8 @@ class TunnelStatusCoordinator {
     if (startSampler) _latencySampler.start();
   }
 
-  void _clearTelemetry({bool clearStart = false}) {
-    _latencySampler.stop();
-    _measuredLatency = null;
-    if (clearStart) {
-      _connectionStart = null;
-      _metrics = const ConnectionMetrics.empty();
-      _pendingRulesFlush = false;
-    }
-  }
+  void _clearTelemetry({bool clearStart = false}) =>
+      clearLatencyAndMetrics(clearStart: clearStart);
 
   void _emitCoreError(String code) {
     if (!_coreErrorController.isClosed) _coreErrorController.add(code);
@@ -398,28 +419,6 @@ class TunnelStatusCoordinator {
     return true;
   }
 
-  /// Завершает восстановление после reload, при необходимости проверяя трафик.
-  Future<bool> finishRecoveryIfNeeded({required bool verifyTraffic}) async {
-    final wasRecovering =
-        _recoveryVerificationPending || _current == ConnectionState.error;
-    if (!wasRecovering) return true;
-    if (!verifyTraffic || !hasConnectivityVerifier) {
-      completeVerifiedConnection();
-      if (_current != ConnectionState.connected) {
-        set(ConnectionState.connected);
-      }
-      return true;
-    }
-    if (_current != ConnectionState.connecting) beginRecovery();
-    final ok = await this.verifyTraffic();
-    if (!ok) {
-      cancelRecovery();
-      return false;
-    }
-    completeVerifiedConnection();
-    return true;
-  }
-
   /// Закрывает мёртвый нативный TUN, сохраняя честный статус ошибки для UI.
   Future<void> disconnectPreservingError(
     Future<void> Function() disconnectNative,
@@ -444,11 +443,29 @@ class TunnelStatusCoordinator {
       return;
     }
     final gen = _verificationGeneration;
-    final verified = await verifier.verify();
+    // Жёсткий внешний бюджет верификации: вложенные пробы не должны
+    // растягивать «Подключаемся…» дольше расчётного лимита всех попыток.
+    final retries = verifier.attempts > 1 ? verifier.attempts - 1 : 0;
+    final perAttemptMs =
+        verifier.timeoutMs + verifier.extraProbeBudget.inMilliseconds;
+    final verifyBudget = Duration(
+      milliseconds: (perAttemptMs * verifier.attempts) +
+          verifier.retryDelay.inMilliseconds * retries +
+          2000,
+    );
+    final verifyAttempt = ProbeAttempt();
+    final verified = await verifier.verify(attempt: verifyAttempt).timeout(
+      verifyBudget,
+      onTimeout: () {
+        verifyAttempt.cancel();
+        return false;
+      },
+    );
     // За время проверки состояние могло измениться (disconnect/failover).
     if (_disposed ||
         gen != _verificationGeneration ||
         _current != ConnectionState.connecting) {
+      verifyAttempt.cancel();
       return;
     }
     if (verified) {
@@ -460,31 +477,9 @@ class TunnelStatusCoordinator {
     _failTrafficVerification();
   }
 
-  /// Сохраняет активную сессию для восстановления после рестарта приложения.
-  Future<void> _persistSession() async {
-    final memory = _sessionMemory;
-    if (memory == null) return;
-    final record = _snapshotProvider();
-    if (record == null) return;
-    await memory.save(record);
-  }
+  Future<void> _persistSession() => persistActiveSession();
 
-  /// Восстанавливает сессию из персистентности; true — удалось.
-  Future<bool> _restoreSession() async {
-    final memory = _sessionMemory;
-    if (memory == null) return false;
-    final record = await memory.load();
-    if (record == null) return false;
-    if (_connectionStart == null &&
-        record.connectedAt != null &&
-        !record.connectedAt!.isAfter(DateTime.now())) {
-      _connectionStart = record.connectedAt;
-    }
-    _isSmartSession = record.isSmart;
-    _smartReason = record.smartReason;
-    _sessionRestorer(record);
-    return true;
-  }
+  Future<bool> _restoreSession() => restorePersistedSession();
 
   /// Применяет отложенные изменения правил после подключения.
   void _flushPendingRules() {

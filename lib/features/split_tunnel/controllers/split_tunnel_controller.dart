@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/split_tunnel_constants.dart';
+import '../../../core/diagnostics/core_event_log.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../../core/utils/unique_id.dart';
 import '../../connection/models/config_generation_exception.dart';
@@ -26,6 +27,7 @@ import '../models/rule_set_source_spec.dart';
 import '../models/rule_type.dart';
 import '../models/split_rule.dart';
 import '../models/split_tunnel_error.dart';
+import '../services/desktop_process_rule_edit.dart';
 import '../services/regional_pack_catalog.dart';
 import '../services/route_checker.dart';
 import '../services/routing_snapshot_builder.dart';
@@ -209,22 +211,9 @@ class SplitTunnelController extends ChangeNotifier {
     return null;
   }
 
-  /// Правило программы компьютера, покрывающее любой из [processNames].
-  SplitRule? desktopAppRuleFor(Iterable<String> processNames) {
-    final wanted = {
-      for (final name in processNames) name.trim().toLowerCase(),
-    }..remove('');
-    if (wanted.isEmpty) return null;
-    for (final rule in _rules) {
-      if (rule.builtin || rule.type != RuleType.process) continue;
-      final keys = {
-        for (final name in SplitRule.splitProcessNames(rule.pattern))
-          name.toLowerCase(),
-      };
-      if (keys.any(wanted.contains)) return rule;
-    }
-    return null;
-  }
+  /// Правило программы компьютера по её процессам (прежде всего основному).
+  SplitRule? desktopAppRuleFor(Iterable<String> processNames) =>
+      DesktopProcessRuleEdit.ruleFor(_rules, processNames);
 
   /// Выбранное действие для программы компьютера по её процессам.
   RuleAction? actionForDesktopApp(Iterable<String> processNames) {
@@ -400,29 +389,36 @@ class SplitTunnelController extends ChangeNotifier {
       );
       _disabledPackIds = cfg.disabledPackIds;
       _selectedProviderId = cfg.selectedProviderId;
-      _customRuleSets = dedupeIds(
+      final dedupedSets = dedupeIds(
         cfg.customRuleSets,
         idOf: (c) => c.id,
         withId: (c, newId) => c.copyWith(id: newId),
       );
+      if (!identical(dedupedSets, cfg.customRuleSets)) needsDedupSave = true;
+      _customRuleSets = dedupedSets;
     }
     if (needsDedupSave && !_disposed) {
       // Пишем разведённые ID напрямую в хранилище без _commit: на старте VPN
       // трогать не нужно, но старые дубли не должны пересчитываться при каждом входе.
-      await store.save(
-        rules: _rules,
-        config: StoredRoutingConfig(
-          mode: _mode,
-          regionCode: _regionCode,
-          bypassLocalNetwork: _bypassLocalNetwork,
-          splitDnsEnabled: _splitDnsEnabled,
-          hasUserConfig: _hasUserConfig,
-          enabledPackIds: _enabledPackIds,
-          disabledPackIds: _disabledPackIds,
-          selectedProviderId: _selectedProviderId,
-          customRuleSets: _customRuleSets,
-        ),
-      );
+      try {
+        await store.save(
+          rules: _rules,
+          config: StoredRoutingConfig(
+            mode: _mode,
+            regionCode: _regionCode,
+            bypassLocalNetwork: _bypassLocalNetwork,
+            splitDnsEnabled: _splitDnsEnabled,
+            hasUserConfig: _hasUserConfig,
+            enabledPackIds: _enabledPackIds,
+            disabledPackIds: _disabledPackIds,
+            selectedProviderId: _selectedProviderId,
+            customRuleSets: _customRuleSets,
+          ),
+        );
+      } catch (_) {
+        // В памяти ID уже разведены — сбой записи не должен ронять запуск.
+        CoreEventLog.instance.recordSubsystemIssue('settings_save_failed');
+      }
     }
     _notifySafe();
   }

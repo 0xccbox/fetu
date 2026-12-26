@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/subscription/services/subscription_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -327,6 +328,90 @@ void main() {
           ),
         ),
       );
+    });
+
+    test(
+        'mieru-only узел отбрасывается, а в смешанном узле mieru не попадает ни в каналы, ни в кандидаты',
+        () async {
+      final onlyMieru = minimalSubscription(
+        nodes: [
+          {
+            'id': 'mieru-only',
+            'name': 'Mieru only',
+            'domains': [
+              {'address': 'mieru.example.com', 'priority': 1},
+            ],
+            'protocols': [
+              {
+                'type': 'mieru',
+                'port': 8964,
+                'username': 'u',
+                'password': 'p',
+                'priority': 1,
+              },
+            ],
+          },
+        ],
+      );
+      await expectLater(
+        SubscriptionParser.parse(asJson(onlyMieru)),
+        throwsA(
+          isA<SubscriptionParseException>().having(
+            (e) => e.kind,
+            'kind',
+            SubscriptionParseErrorKind.noNodes,
+          ),
+        ),
+      );
+
+      final mixedNode = validNode(id: 'mixed');
+      final protocols = (mixedNode['protocols'] as List<dynamic>).cast<Map>();
+      mixedNode['protocols'] = <Map<String, dynamic>>[
+        {
+          'type': 'mieru',
+          'port': 8964,
+          'username': 'u',
+          'password': 'p',
+          'priority': 0,
+        },
+        ...protocols.cast<Map<String, dynamic>>(),
+      ];
+      final raw = minimalSubscription(nodes: [mixedNode, validNode(id: 'ok')]);
+      final sub = await SubscriptionParser.parse(asJson(raw));
+      final mixed = sub.nodes.firstWhere((n) => n.id == 'mixed');
+
+      expect(mixed.channels, isNotEmpty);
+      expect(
+        mixed.supportedProtocolTypes,
+        isNot(contains(ProtocolType.mieru)),
+      );
+      expect(
+        mixed.channels.map((c) => c.protocol),
+        isNot(contains(ProtocolType.mieru)),
+      );
+      expect(
+        mixed.toProtocolCandidates().map((s) => s.protocol),
+        isNot(contains(ProtocolType.mieru)),
+      );
+      expect(
+        mixed
+            .toProtocolCandidates(preferred: ProtocolType.mieru)
+            .first
+            .protocol,
+        isNot(ProtocolType.mieru),
+      );
+      final mieruProto = mixed.protocols.firstWhere(
+        (p) => p.protocolType == ProtocolType.mieru,
+      );
+      expect(
+        mixed.toServerNode(protocol: mieruProto).protocol,
+        isNot(ProtocolType.mieru),
+      );
+      expect(
+        mixed.toServerNode(channelKey: 'mieru').protocol,
+        isNot(ProtocolType.mieru),
+      );
+      expect(mixed.bestProtocol?.protocolType, isNot(ProtocolType.mieru));
     });
 
     test('Base64 с не-UTF8 именем узла не ломает всю подписку', () async {

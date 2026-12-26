@@ -171,6 +171,8 @@ class CoreEventLog extends ChangeNotifier {
     'network_memory_save_failed',
     'session_memory_save_failed',
     'session_memory_load_failed',
+    'subscription_read_timeout',
+    'subscription_read_failed',
   };
 
   /// Минимальный интервал между одинаковыми кодами сбоев подсистем (антифлуд).

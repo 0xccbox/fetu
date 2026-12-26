@@ -361,13 +361,13 @@ void main() {
     testWidgets('доверенный домен открывается сразу', (tester) async {
       await run(tester, 'https://cabinet.myvpn.example/pay');
       expect(launched.single.host, 'cabinet.myvpn.example');
-      expect(find.text('Открыть внешнюю ссылку?'), findsNothing);
+      expect(find.text('Открыть сайт в браузере?'), findsNothing);
     });
 
     testWidgets('чужой домен: диалог с адресом, «Отмена» не открывает',
         (tester) async {
       await run(tester, 'https://unknown-site.com/x');
-      expect(find.text('Открыть внешнюю ссылку?'), findsOneWidget);
+      expect(find.text('Открыть сайт в браузере?'), findsOneWidget);
       expect(find.text('unknown-site.com'), findsOneWidget);
       expect(launched, isEmpty);
       await tester.tap(find.text('Отмена'));

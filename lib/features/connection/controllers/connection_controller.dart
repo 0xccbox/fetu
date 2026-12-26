@@ -26,6 +26,8 @@ class ConnectionController extends ChangeNotifier {
   ConnectionError? _errorCode;
   ConnectionError? _pendingCoreErrorCode;
   bool _starting = false;
+  int _startToken = 0;
+  int _cancelGeneration = 0;
   bool _preparing = false;
   bool _switching = false;
   String? _switchingNodeId;
@@ -146,6 +148,12 @@ class ConnectionController extends ChangeNotifier {
   /// Идёт запуск подключения, включая ожидание очереди операций туннеля.
   bool get isStartingConnection => _starting;
 
+  /// Счётчик явных отмен подключения: растёт при каждом `cancelConnecting()`.
+  ///
+  /// Долгие сценарии (перебор серверов «Умного выбора», отложенный выбор)
+  /// запоминают его и прекращают работу, если пользователь нажал «Отмена».
+  int get cancelGeneration => _cancelGeneration;
+
   /// Есть ли активная или переходная сессия на уровне сервиса.
   bool get hasActiveSession => _service.hasActiveSession;
 
@@ -192,6 +200,10 @@ class ConnectionController extends ChangeNotifier {
         _errorMessage ??= 'Не удалось подключиться';
         _pendingCoreErrorCode = null;
         _lastConnectedSelection = null;
+        // Ошибка (в том числе от сторожа) снимает «идёт запуск»: иначе зависший
+        // `connect()` блокировал бы «Повторить» до своего завершения.
+        _starting = false;
+        _startToken++;
         _metricsTicker.sync();
       case ConnectionState.disconnected:
         _errorCode = null;
@@ -237,12 +249,15 @@ class ConnectionController extends ChangeNotifier {
         isSmart: isSmart,
         smartReason: smartReason,
       );
-      _saveSelection(
-        _service.currentNode ?? node,
-        origin,
-        isSmart: isSmart,
-        smartReason: smartReason,
-      );
+      // Попытку могли отменить или остановить сторожем: выбор не запоминаем.
+      if (_service.currentState.hasSession) {
+        _saveSelection(
+          _service.currentNode ?? node,
+          origin,
+          isSmart: isSmart,
+          smartReason: smartReason,
+        );
+      }
       notifyListeners();
     } catch (e) {
       _lastConnectedSelection = previousSelection;
@@ -432,49 +447,6 @@ class ConnectionController extends ChangeNotifier {
       _errorMessage = null;
       _errorCode = ConnectionError.nodeMissing;
       notifyListeners();
-    }
-  }
-
-  /// Подключает выбранный узел; [origin] используется только для индикации.
-  Future<void> connectFromSelection(
-    ServerNode Function() resolveNode, {
-    List<ServerNode> Function()? resolveCandidates,
-    List<ServerNode> Function()? resolveRelays,
-    Object? origin,
-    bool isSmart = false,
-    String? smartReason,
-  }) async {
-    if (state.isActive || state.isTransitioning || _starting) return;
-    _starting = true;
-    try {
-      final ServerNode node;
-      final List<ServerNode> candidates;
-      final List<ServerNode> relays;
-      try {
-        node = resolveNode();
-        candidates = resolveCandidates?.call() ?? const <ServerNode>[];
-        relays = resolveRelays?.call() ?? const <ServerNode>[];
-      } catch (e) {
-        _errorMessage = null;
-        _errorCode = ConnectionError.connectFailed;
-        if (kDebugMode) {
-          debugPrint('[ConnectionController] invalid node: ${e.runtimeType}');
-        }
-        notifyListeners();
-        return;
-      }
-      await connect(
-        node,
-        origin: origin,
-        isSmart: isSmart,
-        smartReason: smartReason,
-        fallbackNodes: candidates,
-        relayCandidates: relays,
-      );
-    } catch (_) {
-      // connect уже выставил локализуемый код ошибки.
-    } finally {
-      _starting = false;
     }
   }
 

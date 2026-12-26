@@ -198,7 +198,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get homeRestoreHint =>
-      'محفوظ اسٹوریج دستیاب نہیں۔ دوبارہ لوڈ کرنے کی کوشش کریں۔';
+      'کلید اسٹوریج نہیں کھل سکا۔ «دوبارہ کوشش کریں» دبائیں۔';
 
   @override
   String get homeRetry => 'دوبارہ کوشش کریں';
@@ -1331,7 +1331,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get subTvReceiveHint =>
-      'اپنے فون پر Fetu میں “QR کوڈ اسکین کریں” کھولیں اور کیمرہ اس اسکرین پر رکھیں۔';
+      'اپنے فون پر Fetu کھولیں اور یہ کوڈ اسکین کریں۔';
 
   @override
   String get subTvReceiveWaiting => 'فون سے سبسکرپشن کا انتظار ہے…';
@@ -2253,7 +2253,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get subscriptionDisclosureBody =>
-      'جب Fetu سبسکرپشن لوڈ یا تازہ کرتا ہے، بشمول خودکار تازگی، تو یہ پرووائیڈر کو سبسکرپشن لنک، بے ترتیب انسٹالیشن ID اور آپریٹنگ سسٹم کی معلومات بھیجتا ہے۔ اس سے پرووائیڈر سبسکرپشن فراہم کرتا ہے اور ڈیوائس شمار کرتا ہے۔';
+      'لوڈ یا اپ ڈیٹ کرتے وقت Fetu پرووائیڈر کو سبسکرپشن لنک، بے ترتیب انسٹال ID اور OS ورژن بھیجتا ہے۔';
 
   @override
   String get subscriptionDisclosureConfirm => 'اجازت دیں';
@@ -2479,7 +2479,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get connectionErrorKillSwitchActive =>
-      'آپ کی حفاظت کے لیے انٹرنیٹ روک دیا گیا: وی پی این گر گیا، تاکہ آپ کا IP لیک نہ ہو۔ دوبارہ کنیکٹ کریں یا ترتیبات میں بلاک بند کریں۔';
+      'VPN منقطع ہوا — IP کے تحفظ کے لیے انٹرنیٹ روک دیا گیا۔';
 
   @override
   String get connectionErrorKillSwitchUnavailable =>
@@ -3440,11 +3440,11 @@ class AppLocalizationsUr extends AppLocalizations {
   String get cabinetGroupOther => 'لنکس';
 
   @override
-  String get cabinetLinkConfirmTitle => 'بیرونی لنک کھولیں؟';
+  String get cabinetLinkConfirmTitle => 'سائٹ براؤزر میں کھولیں؟';
 
   @override
   String cabinetLinkConfirmBody(String host) {
-    return 'آپ $host پر جا رہے ہیں۔ یہ آپ کے براؤزر میں کھلے گا، Fetu میں نہیں۔ اس سائٹ پر بھروسہ نہ ہو تو پاس ورڈ یا کارڈ کی تفصیلات درج نہ کریں۔';
+    return '$host ایپ کے باہر کھلے گا۔ جب تک اعتماد نہ ہو پاس ورڈ یا کارڈ کی تفصیلات درج نہ کریں۔';
   }
 
   @override
@@ -4136,6 +4136,26 @@ class AppLocalizationsUr extends AppLocalizations {
   String get subShareDevicePhone => 'فون';
 
   @override
+  String get subShareSendTitleDesktop => 'کمپیوٹر پر بھیجیں';
+
+  @override
+  String get subShareSendTitleTablet => 'ٹیبلیٹ پر بھیجیں';
+
+  @override
+  String get subShareSendTitlePhone => 'فون پر بھیجیں';
+
+  @override
+  String get subShareManualLink => 'لنک خود پیسٹ کریں';
+
+  @override
+  String get subShareBackToList => 'فہرست سے منتخب کریں';
+
+  @override
+  String subShareFromDevice(String device) {
+    return '«$device» سے';
+  }
+
+  @override
   String subShareConnectedTo(String device) {
     return 'منسلک: $device';
   }
@@ -4189,8 +4209,7 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get subSharePullHint =>
-      'منتخب سبسکرپشنز لینے کے لیے دوسرے آلے سے اسکین کریں۔';
+  String get subSharePullHint => 'اس کوڈ کو کسی دوسرے آلے سے اسکین کریں۔';
 
   @override
   String get subShareVisibleNearby => 'گھریلو Wi-Fi پر قریب بھی نظر آ رہا ہے';
@@ -4401,301 +4420,102 @@ class AppLocalizationsUr extends AppLocalizations {
   String get subBundleUseCustomMode => 'حسب ضرورت پاس ورڈ (حروف کے فرق سمیت)';
 
   @override
-  String get homeTooltipRoute => 'حفاظت کا راستہ';
+  String get templateGroupSemantics => 'حفاظتی سانچہ';
 
   @override
-  String get routeTitle => 'حفاظت کا راستہ';
+  String get templateSmartShort => 'مقامی براہِ راست';
 
   @override
-  String get routeSubtitleProtected =>
-      'کنکشن محفوظ ہے۔ آپ کے ٹریفک کا پورا راستہ یہ ہے۔';
+  String get templateMaxShort => 'زیادہ سے زیادہ';
 
   @override
-  String get routeSubtitleInactive =>
-      'VPN بند ہے۔ سرور سے جڑیں تاکہ راستہ زندہ ہو۔';
+  String get templateListShort => 'میری فہرست';
 
   @override
-  String get routeSubtitleBusy => 'کنکشن قائم ہو رہا ہے…';
+  String get templateSmartTitle => 'مقامی براہِ راست';
 
   @override
-  String get routeStepDevice => 'آپ کا ڈیوائس';
+  String get templateSmartDescActive =>
+      'بینک اور مقامی سائٹس براہِ راست، باقی سب VPN سے گزریں گے۔';
 
   @override
-  String get routeStepDeviceCaption => 'اس ڈیوائس پر ایپس اور براؤزر';
+  String get templateSmartDescPending =>
+      'منسلک ہونے پر لاگو ہوگا: بینک اور مقامی سائٹس براہِ راست، باقی سب VPN سے۔';
 
   @override
-  String get routeNetworkUnknown => 'نیٹ ورک معلوم نہیں';
+  String get templateMaxTitle => 'مکمل حفاظت';
 
   @override
-  String get routeStepTunnel => 'Fetu ٹنل';
+  String get templateMaxDescActive =>
+      'تمام ٹریفک بغیر کسی استثنا یا لیک کے صرف VPN سے گزرتا ہے۔';
 
   @override
-  String get routeTunnelActiveValue => 'ٹریفک مخفی ہے';
+  String get templateMaxDescPending =>
+      'منسلک ہونے پر لاگو ہوگا: تمام ٹریفک بغیر کسی استثنا کے صرف VPN سے۔';
 
   @override
-  String get routeTunnelInactiveValue => 'ٹنل بند ہے';
+  String get templateListTitle => 'میری فہرست';
 
   @override
-  String get routeTunnelInactiveCaption =>
-      'حفاظت شروع کرنے کے لیے سرور سے جڑیں۔';
+  String get templateListDescActive =>
+      'صرف آپ کی منتخب کردہ سائٹس اور ایپس VPN سے گزرتی ہیں۔';
 
   @override
-  String get routeTunnelCaption =>
-      'ٹریفک سرور تک مخفی ہوتا ہے۔ VPN فراہم کنندہ آپ کا IP، ٹریفک کا حجم اور جن مقامات سے آپ جڑتے ہیں وہ دیکھتا ہے؛ HTTPS کا مواد مخفی رہتا ہے۔';
+  String get templateListDescPending =>
+      'منسلک ہونے پر لاگو ہوگا: صرف منتخب سائٹس اور ایپس VPN سے گزریں گی۔';
 
   @override
-  String get routeChipDns => 'ٹنل میں DNS';
+  String get templateListEmptyHint =>
+      'فہرست فی الحال خالی ہے — راؤٹنگ کی ترتیبات میں سائٹس یا ایپس شامل کریں، ورنہ کچھ بھی VPN سے نہیں گزرے گا۔';
 
   @override
-  String get routeChipKillSwitchOn => 'Kill Switch آن';
+  String get templatePartialHint =>
+      'کچھ ترتیبات تبدیل نہیں ہو سکیں۔ حفاظت اور راؤٹنگ چیک کریں۔';
 
   @override
-  String get routeChipKillSwitchOff => 'Kill Switch آف';
+  String get statusPaused => 'عارضی طور پر بند';
 
   @override
-  String routeChipRouting(String mode) {
-    return 'راستہ: $mode';
-  }
+  String get templateSmartNoticeActive => 'بینک اور مقامی VPN سے باہر';
 
   @override
-  String get routeStepServer => 'خروج سرور';
+  String get templateSmartNoticePending => 'مقامی سائٹس براہِ راست جائیں گی';
 
   @override
-  String get routeServerNone => 'کوئی سرور منتخب نہیں';
+  String get templateMaxNoticeActive => 'تمام ٹریفک VPN سے';
 
   @override
-  String get routeExitIpLabel => 'خروجی IP';
+  String get templateMaxNoticePending => 'سب کچھ VPN سے گزرے گا';
 
   @override
-  String get routeExitCountryLabel => 'خروجی ملک';
+  String get templateListNoticeActive => 'صرف فہرست VPN سے';
 
   @override
-  String get routePingLabel => 'تاخیر';
+  String get templateListNoticePending => 'صرف آپ کی فہرست VPN سے گزرے گی';
 
   @override
-  String get routeCheckingExit => 'خروج چیک ہو رہا ہے…';
+  String get pauseActionContinue => 'جاری رکھیں';
 
   @override
-  String get routeExitUnavailable => 'چیک ناکام رہا';
+  String get pauseActionOpenNetwork => 'نیٹ ورک کھولیں';
 
   @override
-  String get routeExitCheckAction => 'خروج چیک کریں';
+  String get pauseActionDismiss => 'چھپائیں';
 
   @override
-  String get routeExitRecheckAction => 'دوبارہ چیک کریں';
+  String get pauseActionReconnect => 'دوبارہ جوڑیں';
 
   @override
-  String routeExitCheckedAt(String time) {
-    return '$time پر چیک کیا گیا';
-  }
+  String get pauseMismatchActive => 'پتہ بدل گیا — انٹرنیٹ بند ہے۔';
 
   @override
-  String get routeExitCheckHint =>
-      'چیک VPN کے ذریعے ہوتا ہے اور پتہ باہر سے معلوم کرتا ہے۔';
+  String get pauseMismatchDisconnected =>
+      'پتہ بدل گیا — نئے پتے کی تصدیق کریں۔';
 
   @override
-  String get routeExitCheckRequiresGlobal =>
-      'خروجی IP کا چیک صرف اس وقت دستیاب ہے جب تمام ٹریفک بغیر کسی استثنا کے VPN سے گزرے۔';
+  String get protectionShieldKillSwitchMaxHint =>
+      'زیادہ سے زیادہ موڈ کے ساتھ فعال';
 
   @override
-  String get routeServerCaption => 'سائٹس آپ کی جگہ یہ پتہ اور ملک دیکھتی ہیں۔';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'جو سائٹس VPN سے گزرتی ہیں وہ یہ پتہ اور ملک دیکھتی ہیں۔';
-
-  @override
-  String get routeServerOffCaption =>
-      'بغیر کنکشن سائٹس آپ کا اصل پتہ دیکھتی ہیں۔';
-
-  @override
-  String get routeStepInternet => 'سائٹس اور سروسز';
-
-  @override
-  String get routeInternetProtectedValue => 'آپ کا IP پوشیدہ ہے';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'VPN ٹریفک محفوظ ہے';
-
-  @override
-  String get routeInternetExposedValue => 'آپ کا IP نظر آ رہا ہے';
-
-  @override
-  String get routeInternetProtectedCaption =>
-      'وہ Fetu سرور دیکھتے ہیں، آپ کو نہیں۔';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'مستثنیٰ سائٹس آپ کا اصل IP دیکھتی ہیں۔';
-
-  @override
-  String get routeInternetExposedCaption =>
-      'اب وہ آپ کا اصل IP اور انٹرنیٹ فراہم کنندہ دیکھتے ہیں۔';
-
-  @override
-  String get routePrivacyTitle => 'کون کیا دیکھتا ہے';
-
-  @override
-  String get routePrivacyProviderTitle => 'VPN فراہم کنندہ';
-
-  @override
-  String get routePrivacyProviderBody =>
-      'آپ کا نیٹ ورک پتہ، ٹریفک کا حجم اور جن مقامات سے آپ جڑتے ہیں۔ HTTPS کا مواد مخفی رہتا ہے۔';
-
-  @override
-  String get routePrivacySitesTitle => 'سائٹس اور سروسز';
-
-  @override
-  String get routePrivacySitesBody =>
-      'خروجی سرور کا IP اور ملک۔ آپ کا اصل IP اور انٹرنیٹ فراہم کنندہ نہیں۔';
-
-  @override
-  String get routePrivacySitesBodySplit =>
-      'VPN سے گزرنے والے ٹریفک کے لیے — سرور کا IP اور ملک۔ براہِ راست اور مستثنیٰ کنکشن آپ کا اصل IP دیکھتے ہیں۔';
-
-  @override
-  String get routeSelectServerAction => 'سرور منتخب کریں';
-
-  @override
-  String get scenariosTooltip => 'منظرنامے';
-
-  @override
-  String get scenariosSheetTitle => 'منظرنامے';
-
-  @override
-  String get scenariosSheetHint =>
-      'ایک ٹیپ میں روٹنگ، تحفظ اور سرور۔ آپ کے منظرنامے موجودہ ترتیبات محفوظ رکھتے ہیں۔';
-
-  @override
-  String get scenariosPresetHomeTitle => 'گھر';
-
-  @override
-  String get scenariosPresetHomeDesc =>
-      'مقامی سائٹیں اور بینک براہ راست، باقی سب VPN سے۔ خودکار طور پر جڑتا ہے۔';
-
-  @override
-  String get scenariosPresetMaximumTitle => 'زیادہ سے زیادہ تحفظ';
-
-  @override
-  String get scenariosPresetMaximumDesc =>
-      'تمام ٹریفک VPN سے اور کنکشن ٹوٹنے پر مکمل تحفظ۔';
-
-  @override
-  String get scenariosPresetSelectiveTitle => 'صرف ضروری';
-
-  @override
-  String get scenariosPresetSelectiveDesc =>
-      'صرف منتخب چیزیں VPN سے جاتی ہیں۔ باقی براہ راست۔';
-
-  @override
-  String get scenariosCustomFallbackTitle => 'منظرنامہ';
-
-  @override
-  String get scenariosChipStrict => 'مکمل تحفظ';
-
-  @override
-  String get scenariosChipServerSmart => 'ہوشیار سرور انتخاب';
-
-  @override
-  String scenariosChipServerPinned(String name) {
-    return 'سرور: $name';
-  }
-
-  @override
-  String get scenariosChipServerPinnedGeneric => 'محفوظ سرور';
-
-  @override
-  String get scenariosChipServerLast => 'آخری سرور';
-
-  @override
-  String scenariosChipChannel(String channel) {
-    return 'چینل: $channel';
-  }
-
-  @override
-  String get scenariosCustomSection => 'میرے منظرنامے';
-
-  @override
-  String get scenariosSaveCurrent => 'موجودہ محفوظ کریں';
-
-  @override
-  String get scenariosSaveTitle => 'نیا منظرنامہ';
-
-  @override
-  String get scenariosSaveHint =>
-      'موجودہ روٹنگ موڈ، مکمل تحفظ اور منتخب سرور اس کے چینل کے ساتھ محفوظ کریں گے۔';
-
-  @override
-  String get scenariosNameLabel => 'نام';
-
-  @override
-  String get scenariosNameHint => 'مثلاً: کام یا گیمز';
-
-  @override
-  String get scenariosNameRequired => 'منظرنامے کا نام درج کریں';
-
-  @override
-  String get scenariosDeleteTooltip => 'منظرنامہ حذف کریں';
-
-  @override
-  String get scenariosDeleteTitle => 'منظرنامہ حذف کریں؟';
-
-  @override
-  String scenariosDeleteBody(String name) {
-    return '«$name» منظرنامہ حذف ہو جائے گا۔ موجودہ VPN ترتیبات تبدیل نہیں ہوں گی۔';
-  }
-
-  @override
-  String get scenariosDeletedNotice => 'منظرنامہ حذف ہو گیا';
-
-  @override
-  String scenariosSavedNotice(String name) {
-    return '«$name» منظرنامہ محفوظ ہو گیا';
-  }
-
-  @override
-  String scenariosLimitReached(int count) {
-    return 'آپ زیادہ سے زیادہ $count اپنے منظرنامے محفوظ کر سکتے ہیں';
-  }
-
-  @override
-  String get scenariosActiveTooltip => 'موجودہ ترتیبات سے میل کھاتا ہے';
-
-  @override
-  String scenariosAppliedNotice(String name) {
-    return '«$name» منظرنامہ لاگو ہو گیا';
-  }
-
-  @override
-  String scenariosAppliedFallbackNotice(String name) {
-    return '«$name» منظرنامہ لاگو ہو گیا۔ منتخب سرور دستیاب نہیں — دوسرے سے جڑ رہے ہیں۔';
-  }
-
-  @override
-  String scenariosAppliedPartialNotice(String name) {
-    return '«$name» منظرنامہ مکمل طور پر لاگو نہیں ہوا';
-  }
-
-  @override
-  String get scenariosPartialHint =>
-      'کچھ ترتیبات تبدیل نہیں ہو سکیں۔ تحفظ اور روٹنگ جانچیں۔';
-
-  @override
-  String get scenariosNoServersNotice =>
-      'منظرنامے کی ترتیبات لاگو ہو گئیں، لیکن جڑنے کے لیے کوئی سرور نہیں';
-
-  @override
-  String get scenariosNoServersHint =>
-      'سرور والی سبسکرپشن شامل کریں اور دوبارہ کوشش کریں۔';
-
-  @override
-  String get scenariosBusyNotice => 'انتظار کریں: کنکشن ابھی بدل رہا ہے';
-
-  @override
-  String get scenariosBusyHint =>
-      'چند سیکنڈ بعد منظرنامہ دوبارہ لاگو کرنے کی کوشش کریں۔';
-
-  @override
-  String get scenariosSmartFallbackNotice =>
-      'ہوشیار انتخاب دستیاب نہیں — آخری سرور سے جڑ رہے ہیں';
+  String get protectionPrivacyDetailsTitle => 'جانچ کی تفصیلات';
 }

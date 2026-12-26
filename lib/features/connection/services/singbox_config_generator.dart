@@ -163,6 +163,7 @@ class SingBoxConfigGenerator {
         node.protocol.unsupportedReason ??
             '${node.protocol.displayName} is not supported by the sing-box-lx core',
         protocol: node.protocol,
+        failure: ConfigGenerationFailure.unsupportedProtocol,
       );
     }
     if (node.protocol == ProtocolType.shadowTls) {

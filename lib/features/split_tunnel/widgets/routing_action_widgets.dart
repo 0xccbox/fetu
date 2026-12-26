@@ -127,90 +127,64 @@ class RoutingCardActionsMenu extends StatelessWidget {
   /// Колбэк удаления списка/кэша.
   final VoidCallback onDelete;
 
+  Future<void> _openMenu(BuildContext anchor) async {
+    final chosen = await showAnchoredPopover<VoidCallback>(
+      anchor,
+      title: actionsTooltip,
+      estimatedHeight: PopoverMetrics.estimateHeight(onRefresh != null ? 2 : 1),
+      builder: (popoverContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (onRefresh != null)
+            PopoverTile.action(
+              icon: Icons.refresh_rounded,
+              title: refreshLabel,
+              autofocus: true,
+              cascadeIndex: 0,
+              onTap: () => Navigator.pop(popoverContext, onRefresh!),
+            ),
+          PopoverTile.action(
+            icon: Icons.delete_outline_rounded,
+            title: deleteLabel,
+            destructive: true,
+            autofocus: onRefresh == null,
+            cascadeIndex: onRefresh != null ? 1 : 0,
+            onTap: () => Navigator.pop(popoverContext, onDelete),
+          ),
+        ],
+      ),
+    );
+    chosen?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final canOpen = enabled && !busy;
     final muted = context.palette.textSecondary;
-    return PopupMenuButton<_CardMenuAction>(
-      tooltip: actionsTooltip,
-      enabled: canOpen,
-      padding: EdgeInsets.zero,
-      iconSize: 20,
-      icon: busy
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Icon(
-              Icons.more_vert_rounded,
-              size: 20,
-              color: enabled ? muted : muted.withValues(alpha: 0.4),
-            ),
-      color: theme.colorScheme.surface,
-      surfaceTintColor: AppColors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.35)),
-      ),
-      onSelected: (action) {
-        switch (action) {
-          case _CardMenuAction.refresh:
-            onRefresh?.call();
-          case _CardMenuAction.delete:
-            onDelete();
-        }
-      },
-      itemBuilder: (_) => [
-        if (onRefresh != null)
-          PopupMenuItem<_CardMenuAction>(
-            value: _CardMenuAction.refresh,
-            height: 48,
-            child: AncestorFocusHighlightBox(
-              child: Row(
-                children: [
-                  Icon(Icons.refresh_rounded, size: 18, color: muted),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      refreshLabel,
-                      style: AppTypography.bodySmall.copyWith(
-                        color: context.palette.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        PopupMenuItem<_CardMenuAction>(
-          value: _CardMenuAction.delete,
-          height: 48,
-          child: AncestorFocusHighlightBox(
-            child: Row(
-              children: [
-                Icon(
-                  Icons.delete_outline_rounded,
-                  size: 18,
-                  color: AppColors.errorFor(theme.brightness),
+    return Builder(
+      builder: (btnContext) => FocusHighlightBox(
+        borderRadius: BorderRadius.circular(12),
+        child: IconButton(
+          tooltip: actionsTooltip,
+          onPressed: canOpen ? () => _openMenu(btnContext) : null,
+          icon: busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(
+                  Icons.more_vert_rounded,
+                  size: 20,
+                  color: enabled ? muted : muted.withValues(alpha: 0.4),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    deleteLabel,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.errorFor(theme.brightness),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          style: const ButtonStyle(
+            side: WidgetStatePropertyAll(BorderSide.none),
+            minimumSize: WidgetStatePropertyAll(Size(48, 48)),
           ),
         ),
-      ],
+      ),
     );
   }
 }
-
-enum _CardMenuAction { refresh, delete }

@@ -8,13 +8,25 @@ part of 'status_dashboard_card.dart';
 /// строка трафика растворяются, время остаётся на месте.
 class CollapsingStatusCard extends StatelessWidget {
   /// Создаёт карточку в положении сворачивания [t] (0..1).
-  const CollapsingStatusCard({super.key, required this.view, required this.t});
+  const CollapsingStatusCard({
+    super.key,
+    required this.view,
+    required this.t,
+    this.showsTemplates = false,
+    this.activeTemplate,
+  });
 
   /// Снимок состояния туннеля (ожидается активный).
   final ConnectionStatusView view;
 
   /// Прогресс сворачивания от 0 (развёрнуто) до 1 (свёрнуто).
   final double t;
+
+  /// Плавно скрывать нижнюю полосу шаблонов при сворачивании.
+  final bool showsTemplates;
+
+  /// Активный шаблон защиты для визуальной непрерывности при прокрутке.
+  final ProtectionTemplate? activeTemplate;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +35,11 @@ class CollapsingStatusCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final brand = AppColors.brandFor(theme.brightness);
-    final geo = HomeHeaderGeometry.of(context, showsError: false);
+    final geo = HomeHeaderGeometry.of(
+      context,
+      showsError: false,
+      showsTemplates: showsTemplates,
+    );
 
     final e = Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
     // Боковые показатели и трафик гаснут в первой половине движения.
@@ -170,6 +186,28 @@ class CollapsingStatusCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (showsTemplates && fade > 0)
+                  Positioned(
+                    top: cardTop +
+                        cardHeight -
+                        DashboardTemplateBar.touchHeight / 2,
+                    left: 26,
+                    right: 26,
+                    child: ExcludeFocus(
+                      child: ExcludeSemantics(
+                        child: IgnorePointer(
+                          child: Opacity(
+                            opacity: fade,
+                            child: DashboardTemplateBar(
+                              activeTemplate: activeTemplate,
+                              tunnelActive: true,
+                              onSelect: _noopTemplate,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           );
@@ -200,4 +238,6 @@ class CollapsingStatusCard extends StatelessWidget {
                 ),
               ),
       );
+
+  static void _noopTemplate(ProtectionTemplate _) {}
 }

@@ -306,7 +306,9 @@ class SubscriptionParser {
     final usableNodes = <SubscriptionNode>[];
     for (final node in subscription.nodes) {
       if (node.protocols.isEmpty) continue;
-      if (node.protocols.every((protocol) => protocol.protocolType == null)) {
+      if (node.protocols.every(
+        (protocol) => protocol.protocolType?.coreSupported != true,
+      )) {
         continue;
       }
       if (node.protocols.length > SubscriptionConstants.maxProtocolsPerNode) {

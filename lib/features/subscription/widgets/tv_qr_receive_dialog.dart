@@ -5,7 +5,6 @@ import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/platform/device_role_info.dart';
 import 'package:fetu/core/platform/platform_capabilities.dart';
-import 'package:fetu/core/platform/sensitive_content.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,9 +31,7 @@ Future<String?> showTvQrReceiveDialog(
     showDialog<String>(
       context: context,
       barrierDismissible: true,
-      builder: (_) => FetuSensitiveContent(
-        child: TvQrReceiveDialog(starter: starter),
-      ),
+      builder: (_) => TvQrReceiveDialog(starter: starter),
     );
 
 /// Диалог приёма подписки на экране телевизора, ПК или телефона без камеры.
@@ -113,21 +110,21 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final brand = AppColors.brandFor(theme.brightness);
-    final narrow = AppBreakpoints.isCompact(MediaQuery.sizeOf(context).width);
+    final screen = MediaQuery.sizeOf(context);
+    final horizontal = screen.width >= 600;
+    final narrow = AppBreakpoints.isCompact(screen.width);
     return Dialog(
       insetPadding: EdgeInsets.symmetric(
-        horizontal: narrow ? 16 : 36,
-        vertical: 20,
+        horizontal: narrow ? 16 : 32,
+        vertical: 16,
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: _isTv ? 480 : 380),
+        constraints: BoxConstraints(
+          maxWidth: horizontal ? 620 : 360,
+          maxHeight: screen.height * 0.88,
+        ),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            narrow ? 18 : 24,
-            20,
-            narrow ? 18 : 24,
-            16,
-          ),
+          padding: EdgeInsets.all(horizontal ? 24 : 20),
           child: ListenableBuilder(
             listenable: controller,
             builder: (context, _) => AnimatedSwitcher(
@@ -135,7 +132,7 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
               child: switch (controller.stage) {
                 ReceiveStage.starting => const Padding(
                     key: ValueKey('rx-start'),
-                    padding: EdgeInsets.symmetric(vertical: 48),
+                    padding: EdgeInsets.symmetric(vertical: 40),
                     child: Center(child: CircularProgressIndicator()),
                   ),
                 ReceiveStage.error =>
@@ -157,8 +154,14 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
                   ),
                 ReceiveStage.connected =>
                   _buildConnected(context, controller, l10n, theme, brand),
-                ReceiveStage.waiting =>
-                  _buildWaiting(context, controller, l10n, theme, brand),
+                ReceiveStage.waiting => _buildWaiting(
+                    context,
+                    controller,
+                    l10n,
+                    brand,
+                    horizontal: horizontal,
+                    screenHeight: screen.height,
+                  ),
               },
             ),
           ),
@@ -185,29 +188,37 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
               style: AppTypography.h3,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             l10n.subTvReceiveNoNetwork,
             textAlign: TextAlign.center,
-            style: AppTypography.bodyMedium
+            style: AppTypography.bodySmall
                 .copyWith(color: AppColors.errorFor(theme.brightness)),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Wrap(
-            spacing: 8,
+            spacing: 10,
+            runSpacing: 8,
             alignment: WrapAlignment.center,
             children: [
               FilledButton(
                 autofocus: true,
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  shape: const StadiumBorder(),
+                  minimumSize: const Size(112, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 onPressed: () => unawaited(controller.retry()),
                 child: Text(l10n.subShareRetry),
               ),
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(112, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text(l10n.actionClose),
               ),
@@ -220,73 +231,77 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
     BuildContext context,
     ShareReceiverController controller,
     AppLocalizations l10n,
-    ThemeData theme,
-    Color brand,
-  ) =>
-      Column(
-        key: const ValueKey('rx-wait'),
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              l10n.subTvReceiveTitle,
-              textAlign: TextAlign.center,
-              style: AppTypography.h3,
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (controller.qrPayload != null)
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final cap = _isTv ? 280.0 : 200.0;
-                final available = constraints.maxWidth.isFinite
-                    ? constraints.maxWidth - 32
-                    : cap;
-                final qrSize = math.max(120.0, math.min(cap, available));
-                return Semantics(
-                  image: true,
-                  label: l10n.subTvReceiveTitle,
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant,
-                      ),
-                    ),
-                    child: SizedBox.square(
-                      dimension: qrSize,
-                      child: QrImageView(
-                        data: controller.qrPayload!,
-                        version: QrVersions.auto,
-                        size: qrSize,
-                        backgroundColor: AppColors.white,
-                        eyeStyle: const QrEyeStyle(
-                          eyeShape: QrEyeShape.square,
-                          color: AppColors.lightTextPrimary,
-                        ),
-                        dataModuleStyle: const QrDataModuleStyle(
-                          dataModuleShape: QrDataModuleShape.square,
-                          color: AppColors.lightTextPrimary,
-                        ),
-                      ),
-                    ),
+    Color brand, {
+    required bool horizontal,
+    required double screenHeight,
+  }) {
+    final palette = context.palette;
+    final qrDim = math
+        .min(
+          horizontal ? 216.0 : 196.0,
+          screenHeight * (horizontal ? 0.44 : 0.34),
+        )
+        .clamp(124.0, 216.0);
+    final qrCard = controller.qrPayload == null
+        ? const SizedBox.shrink()
+        : Semantics(
+            image: true,
+            label: l10n.subTvReceiveTitle,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: palette.border),
+              ),
+              child: SizedBox.square(
+                dimension: qrDim,
+                child: QrImageView(
+                  data: controller.qrPayload!,
+                  version: QrVersions.auto,
+                  size: qrDim,
+                  backgroundColor: AppColors.white,
+                  eyeStyle: const QrEyeStyle(
+                    eyeShape: QrEyeShape.square,
+                    color: AppColors.lightTextPrimary,
                   ),
-                );
-              },
+                  dataModuleStyle: const QrDataModuleStyle(
+                    dataModuleShape: QrDataModuleShape.square,
+                    color: AppColors.lightTextPrimary,
+                  ),
+                ),
+              ),
             ),
-          const SizedBox(height: 14),
-          Text(
-            l10n.subTvReceiveHint,
-            textAlign: TextAlign.center,
-            style: AppTypography.bodySmall
-                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          );
+
+    final info = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          horizontal ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            l10n.subTvReceiveTitle,
+            textAlign: horizontal ? TextAlign.start : TextAlign.center,
+            style: AppTypography.h3.copyWith(color: palette.textPrimary),
           ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.subTvReceiveHint,
+          textAlign: horizontal ? TextAlign.start : TextAlign.center,
+          style: AppTypography.bodySmall.copyWith(color: palette.textSecondary),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: brand.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
                 width: 12,
@@ -308,48 +323,56 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
               ),
             ],
           ),
-          if (widget.starter == null) ...[
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.wifi_tethering_rounded,
-                  size: 14,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    l10n.subShareVisibleNearby,
-                    style: AppTypography.caption
-                        .copyWith(color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (PlatformCapabilities.current().isWindows) ...[
-            const SizedBox(height: 6),
-            Text(
-              l10n.subShareWindowsFirewallHint,
-              textAlign: TextAlign.center,
-              style: AppTypography.caption
-                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ],
-          const SizedBox(height: 12),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              autofocus: true,
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.actionCancel),
-            ),
+        ),
+        if (PlatformCapabilities.current().isWindows) ...[
+          const SizedBox(height: 10),
+          Text(
+            l10n.subShareWindowsFirewallHint,
+            textAlign: horizontal ? TextAlign.start : TextAlign.center,
+            style: AppTypography.caption.copyWith(color: palette.textSecondary),
           ),
         ],
+        const SizedBox(height: 18),
+        OutlinedButton(
+          autofocus: true,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(120, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.actionCancel),
+        ),
+      ],
+    );
+
+    if (horizontal) {
+      return Row(
+        key: const ValueKey('rx-wait'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (controller.qrPayload != null) ...[
+            qrCard,
+            const SizedBox(width: 24),
+          ],
+          Expanded(child: info),
+        ],
       );
+    }
+    return Column(
+      key: const ValueKey('rx-wait'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (controller.qrPayload != null) ...[
+          qrCard,
+          const SizedBox(height: 16),
+        ],
+        info,
+      ],
+    );
+  }
 
   Widget _buildConnected(
     BuildContext context,
@@ -358,6 +381,7 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
     ThemeData theme,
     Color brand,
   ) {
+    final palette = context.palette;
     final peer = controller.peerName.isEmpty
         ? shareDeviceDefaultName(l10n, controller.peerKind)
         : controller.peerName;
@@ -376,26 +400,25 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
                 header: true,
                 child: Text(
                   l10n.subShareConnectedTo(peer),
-                  style: AppTypography.h3,
+                  style: AppTypography.h3.copyWith(color: palette.textPrimary),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         if (controller.items.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
+            padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
               l10n.subSharePickOnSenderHint,
               textAlign: TextAlign.center,
               style: AppTypography.bodySmall
-                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  .copyWith(color: palette.textSecondary),
             ),
           )
-        else ...[
-          const SizedBox(height: 8),
+        else
           for (final item in controller.items)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -406,7 +429,9 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
                       item.name.isEmpty ? l10n.subDefaultTitle : item.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.labelMedium,
+                      style: AppTypography.labelMedium.copyWith(
+                        color: palette.textPrimary,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -417,13 +442,14 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
                 ],
               ),
             ),
-        ],
         const SizedBox(height: 16),
         FilledButton(
           autofocus: true,
           style: FilledButton.styleFrom(
             minimumSize: const Size(48, 48),
-            shape: const StadiumBorder(),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
           onPressed: controller.isReceivingBatch
               ? null
@@ -435,7 +461,12 @@ class _TvQrReceiveDialogState extends State<TvQrReceiveDialog> {
         if (!controller.isReceivingBatch && controller.items.isNotEmpty) ...[
           const SizedBox(height: 6),
           TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
             onPressed: controller.receiveMore,
             child: Text(l10n.subShareReceiveMore),
           ),

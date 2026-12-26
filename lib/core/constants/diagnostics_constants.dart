@@ -96,6 +96,10 @@ abstract final class DiagnosticsConstants {
   /// («тихая смерть сервера»): UI обязан показать честный сбой.
   static const String channelsExhaustedError = 'channels_exhausted';
 
+  /// Код ошибки, когда сторож остановил подключение, зависшее в `connecting`
+  /// дольше предела: фоновый failover должен прекратить перебор каналов.
+  static const String connectTimeoutError = 'connect_timeout';
+
   /// Нативный слой не подтвердил удержание всего трафика при сбое.
   static const String killSwitchUnavailableError = 'kill_switch_unavailable';
 

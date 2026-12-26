@@ -198,7 +198,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get homeRestoreHint =>
-      'Güvenli depolama kullanılamıyor. Yeniden yüklemeyi deneyin.';
+      'Anahtar deposu açılamadı. «Yeniden dene»ye dokunun.';
 
   @override
   String get homeRetry => 'Tekrar dene';
@@ -1336,7 +1336,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get subTvReceiveHint =>
-      'Telefonunuzda Fetu\'da “QR kod tara”yı açın ve kamerayı bu ekrana doğrultun.';
+      'Telefonunuzda Fetu’yu açın ve bu kodu tarayın.';
 
   @override
   String get subTvReceiveWaiting => 'Telefondan abonelik bekleniyor…';
@@ -2259,7 +2259,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get subscriptionDisclosureBody =>
-      'Fetu bir aboneliği yüklediğinde veya yenilediğinde (otomatik yenilemeler dahil), sağlayıcıya abonelik bağlantısını, rastgele kurulum kimliğini ve işletim sistemi bilgisini gönderir. Bu, sağlayıcının aboneliği teslim etmesini ve cihazı saymasını sağlar.';
+      'Yükleme veya güncellemede Fetu sağlayıcıya abonelik bağlantısını, rastgele kurulum kimliğini ve OS sürümünü gönderir.';
 
   @override
   String get subscriptionDisclosureConfirm => 'İzin ver';
@@ -2485,7 +2485,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get connectionErrorKillSwitchActive =>
-      'Güvenliğiniz için internet durduruldu: VPN düştü, böylece IP\'niz sızmayacak. Yeniden bağlanın veya ayarlardan engellemeyi kapatın.';
+      'VPN koptu — IP korunması için internet duraklatıldı.';
 
   @override
   String get connectionErrorKillSwitchUnavailable =>
@@ -3450,11 +3450,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get cabinetGroupOther => 'Bağlantılar';
 
   @override
-  String get cabinetLinkConfirmTitle => 'Harici bağlantı açılsın mı?';
+  String get cabinetLinkConfirmTitle => 'Site tarayıcıda açılsın mı?';
 
   @override
   String cabinetLinkConfirmBody(String host) {
-    return '$host adresine gidiyorsunuz. Fetu\'da değil, tarayıcınızda açılacak. Bu siteye güvenmiyorsanız şifre veya kart bilgisi girmeyin.';
+    return '$host Fetu dışında açılır. Siteye güvenmiyorsanız parola veya kart bilgisi girmeyin.';
   }
 
   @override
@@ -4147,6 +4147,26 @@ class AppLocalizationsTr extends AppLocalizations {
   String get subShareDevicePhone => 'Telefon';
 
   @override
+  String get subShareSendTitleDesktop => 'Bilgisayara gönder';
+
+  @override
+  String get subShareSendTitleTablet => 'Tablete gönder';
+
+  @override
+  String get subShareSendTitlePhone => 'Telefona gönder';
+
+  @override
+  String get subShareManualLink => 'Bağlantıyı elle yapıştır';
+
+  @override
+  String get subShareBackToList => 'Listeden seç';
+
+  @override
+  String subShareFromDevice(String device) {
+    return '«$device» cihazından';
+  }
+
+  @override
   String subShareConnectedTo(String device) {
     return 'Bağlandı: $device';
   }
@@ -4199,8 +4219,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get subSharePullHint =>
-      'Seçili abonelikleri almak için diğer cihazla tarayın.';
+  String get subSharePullHint => 'Bu kodu başka bir cihazla tarayın.';
 
   @override
   String get subShareVisibleNearby => 'Ev Wi-Fi ağında yakında da görünür';
@@ -4411,302 +4430,100 @@ class AppLocalizationsTr extends AppLocalizations {
   String get subBundleUseCustomMode => 'Özel şifre (büyük/küçük harf duyarlı)';
 
   @override
-  String get homeTooltipRoute => 'Koruma rotası';
+  String get templateGroupSemantics => 'Koruma şablonu';
 
   @override
-  String get routeTitle => 'Koruma rotası';
+  String get templateSmartShort => 'Yerel doğrudan';
 
   @override
-  String get routeSubtitleProtected =>
-      'Bağlantı korunuyor. Trafiğinizin tüm yolu burada.';
+  String get templateMaxShort => 'Maksimum';
 
   @override
-  String get routeSubtitleInactive =>
-      'VPN kapalı. Bir sunucuya bağlanın, rota canlansın.';
+  String get templateListShort => 'Listem';
 
   @override
-  String get routeSubtitleBusy => 'Bağlantı kuruluyor…';
+  String get templateSmartTitle => 'Yerel doğrudan';
 
   @override
-  String get routeStepDevice => 'Cihazınız';
+  String get templateSmartDescActive =>
+      'Bankalar ve yerel siteler doğrudan, geri kalanı VPN üzerinden gider.';
 
   @override
-  String get routeStepDeviceCaption => 'Bu cihazdaki uygulamalar ve tarayıcı';
+  String get templateSmartDescPending =>
+      'Bağlanınca uygulanır: bankalar ve yerel siteler doğrudan, geri kalanı VPN üzerinden.';
 
   @override
-  String get routeNetworkUnknown => 'Ağ belirlenemedi';
+  String get templateMaxTitle => 'Tam koruma';
 
   @override
-  String get routeStepTunnel => 'Fetu tüneli';
+  String get templateMaxDescActive =>
+      'Tüm trafik istisna ve sızıntı olmadan yalnızca VPN üzerinden geçer.';
 
   @override
-  String get routeTunnelActiveValue => 'Trafik şifrelendi';
+  String get templateMaxDescPending =>
+      'Bağlanınca uygulanır: tüm trafik istisnasız yalnızca VPN üzerinden.';
 
   @override
-  String get routeTunnelInactiveValue => 'Tünel kapalı';
+  String get templateListTitle => 'Listem';
 
   @override
-  String get routeTunnelInactiveCaption =>
-      'Korumayı açmak için bir sunucuya bağlanın.';
+  String get templateListDescActive =>
+      'Yalnızca seçtiğiniz site ve uygulamalar VPN üzerinden gider.';
 
   @override
-  String get routeTunnelCaption =>
-      'Trafik sunucuya kadar şifrelidir. VPN sağlayıcınız IP\'nizi, trafik hacmini ve bağlandığınız hedefleri görür; HTTPS içeriği şifreli kalır.';
+  String get templateListDescPending =>
+      'Bağlanınca uygulanır: yalnızca seçilen site ve uygulamalar VPN üzerinden gider.';
 
   @override
-  String get routeChipDns => 'Tüneldeki DNS';
+  String get templateListEmptyHint =>
+      'Liste şimdilik boş — Yönlendirme ayarlarından site veya uygulama ekleyin, yoksa hiçbir şey VPN’den geçmez.';
 
   @override
-  String get routeChipKillSwitchOn => 'Kill Switch açık';
-
-  @override
-  String get routeChipKillSwitchOff => 'Kill Switch kapalı';
-
-  @override
-  String routeChipRouting(String mode) {
-    return 'Rota: $mode';
-  }
-
-  @override
-  String get routeStepServer => 'Çıkış sunucusu';
-
-  @override
-  String get routeServerNone => 'Sunucu seçilmedi';
-
-  @override
-  String get routeExitIpLabel => 'Çıkış IP\'si';
-
-  @override
-  String get routeExitCountryLabel => 'Çıkış ülkesi';
-
-  @override
-  String get routePingLabel => 'Gecikme';
-
-  @override
-  String get routeCheckingExit => 'Çıkış kontrol ediliyor…';
-
-  @override
-  String get routeExitUnavailable => 'Kontrol edilemedi';
-
-  @override
-  String get routeExitCheckAction => 'Çıkışı kontrol et';
-
-  @override
-  String get routeExitRecheckAction => 'Tekrar kontrol et';
-
-  @override
-  String routeExitCheckedAt(String time) {
-    return 'Kontrol edildi: $time';
-  }
-
-  @override
-  String get routeExitCheckHint =>
-      'Kontrol VPN üzerinden yapılır ve adresi dışarıdan belirler.';
-
-  @override
-  String get routeExitCheckRequiresGlobal =>
-      'Çıkış IP kontrolü yalnızca tüm trafik istisnasız VPN üzerinden gittiğinde kullanılabilir.';
-
-  @override
-  String get routeServerCaption =>
-      'Siteler sizin yerinize bu adresi ve ülkeyi görür.';
-
-  @override
-  String get routeServerCaptionSplit =>
-      'VPN üzerinden giden siteler bu adresi ve ülkeyi görür.';
-
-  @override
-  String get routeServerOffCaption =>
-      'Bağlantı olmadan siteler gerçek adresinizi görür.';
-
-  @override
-  String get routeStepInternet => 'Siteler ve servisler';
-
-  @override
-  String get routeInternetProtectedValue => 'IP\'niz gizli';
-
-  @override
-  String get routeInternetProtectedValueSplit => 'VPN trafiği korunuyor';
-
-  @override
-  String get routeInternetExposedValue => 'IP\'niz görünür';
-
-  @override
-  String get routeInternetProtectedCaption =>
-      'Sizi değil, Fetu sunucusunu görürler.';
-
-  @override
-  String get routeInternetProtectedCaptionSplit =>
-      'VPN dışındaki siteler gerçek IP\'nizi görür.';
-
-  @override
-  String get routeInternetExposedCaption =>
-      'Şu anda gerçek IP\'nizi ve sağlayıcınızı görürler.';
-
-  @override
-  String get routePrivacyTitle => 'Kim ne görür';
-
-  @override
-  String get routePrivacyProviderTitle => 'VPN sağlayıcısı';
-
-  @override
-  String get routePrivacyProviderBody =>
-      'Ağ adresiniz, trafik hacmi ve bağlandığınız hedefler. HTTPS içeriği şifreli kalır.';
-
-  @override
-  String get routePrivacySitesTitle => 'Siteler ve servisler';
-
-  @override
-  String get routePrivacySitesBody =>
-      'Çıkış sunucusunun IP\'si ve ülkesi. Gerçek IP\'niz ve internet sağlayıcınız — hayır.';
-
-  @override
-  String get routePrivacySitesBodySplit =>
-      'VPN üzerinden giden trafik için — sunucunun IP\'si ve ülkesi. Hariç tutulan ve doğrudan bağlantılar gerçek IP\'nizi görür.';
-
-  @override
-  String get routeSelectServerAction => 'Sunucu seç';
-
-  @override
-  String get scenariosTooltip => 'Senaryolar';
-
-  @override
-  String get scenariosSheetTitle => 'Senaryolar';
-
-  @override
-  String get scenariosSheetHint =>
-      'Tek dokunuşla yönlendirme, koruma ve sunucu. Kendi senaryolarınız mevcut ayarları saklar.';
-
-  @override
-  String get scenariosPresetHomeTitle => 'Ev';
-
-  @override
-  String get scenariosPresetHomeDesc =>
-      'Yerel siteler ve bankalar doğrudan, geri kalanı VPN\'den. Otomatik bağlanır.';
-
-  @override
-  String get scenariosPresetMaximumTitle => 'Maksimum koruma';
-
-  @override
-  String get scenariosPresetMaximumDesc =>
-      'Tüm trafik VPN\'den ve bağlantı kesilirse tam sızıntı koruması.';
-
-  @override
-  String get scenariosPresetSelectiveTitle => 'Yalnızca gerekli';
-
-  @override
-  String get scenariosPresetSelectiveDesc =>
-      'VPN\'den yalnızca seçilenler geçer. Geri kalanı doğrudan gider.';
-
-  @override
-  String get scenariosCustomFallbackTitle => 'Senaryo';
-
-  @override
-  String get scenariosChipStrict => 'Tam koruma';
-
-  @override
-  String get scenariosChipServerSmart => 'Akıllı sunucu seçimi';
-
-  @override
-  String scenariosChipServerPinned(String name) {
-    return 'Sunucu: $name';
-  }
-
-  @override
-  String get scenariosChipServerPinnedGeneric => 'Kayıtlı sunucu';
-
-  @override
-  String get scenariosChipServerLast => 'Son sunucu';
-
-  @override
-  String scenariosChipChannel(String channel) {
-    return 'Kanal: $channel';
-  }
-
-  @override
-  String get scenariosCustomSection => 'Senaryolarım';
-
-  @override
-  String get scenariosSaveCurrent => 'Mevcutu kaydet';
-
-  @override
-  String get scenariosSaveTitle => 'Yeni senaryo';
-
-  @override
-  String get scenariosSaveHint =>
-      'Mevcut yönlendirme modunu, tam korumayı ve seçili sunucuyu kanalıyla birlikte saklarız.';
-
-  @override
-  String get scenariosNameLabel => 'Ad';
-
-  @override
-  String get scenariosNameHint => 'Örneğin: İş veya Oyunlar';
-
-  @override
-  String get scenariosNameRequired => 'Senaryo adı girin';
-
-  @override
-  String get scenariosDeleteTooltip => 'Senaryoyu sil';
-
-  @override
-  String get scenariosDeleteTitle => 'Senaryo silinsin mi?';
-
-  @override
-  String scenariosDeleteBody(String name) {
-    return '«$name» senaryosu silinecek. Mevcut VPN ayarlarınız değişmeyecek.';
-  }
-
-  @override
-  String get scenariosDeletedNotice => 'Senaryo silindi';
-
-  @override
-  String scenariosSavedNotice(String name) {
-    return '«$name» senaryosu kaydedildi';
-  }
-
-  @override
-  String scenariosLimitReached(int count) {
-    return 'En fazla $count kendi senaryonuzu kaydedebilirsiniz';
-  }
-
-  @override
-  String get scenariosActiveTooltip => 'Mevcut ayarlarla eşleşiyor';
-
-  @override
-  String scenariosAppliedNotice(String name) {
-    return '«$name» senaryosu uygulandı';
-  }
-
-  @override
-  String scenariosAppliedFallbackNotice(String name) {
-    return '«$name» senaryosu uygulandı. Seçili sunucu kullanılamıyor — başka bir sunucuya bağlanılıyor.';
-  }
-
-  @override
-  String scenariosAppliedPartialNotice(String name) {
-    return '«$name» senaryosu kısmen uygulandı';
-  }
-
-  @override
-  String get scenariosPartialHint =>
+  String get templatePartialHint =>
       'Bazı ayarlar değiştirilemedi. Koruma ve yönlendirmeyi kontrol edin.';
 
   @override
-  String get scenariosNoServersNotice =>
-      'Senaryo ayarları uygulandı ancak bağlanılacak sunucu yok';
+  String get statusPaused => 'Duraklatıldı';
 
   @override
-  String get scenariosNoServersHint =>
-      'Sunucu içeren bir abonelik ekleyip tekrar deneyin.';
+  String get templateSmartNoticeActive => 'Banka ve yerel VPN dışı';
 
   @override
-  String get scenariosBusyNotice => 'Bekleyin: bağlantı şu anda değişiyor';
+  String get templateSmartNoticePending => 'Yerel siteler doğrudan gider';
 
   @override
-  String get scenariosBusyHint =>
-      'Senaryoyu birkaç saniye sonra tekrar uygulamayı deneyin.';
+  String get templateMaxNoticeActive => 'Tüm trafik VPN üzerinden';
 
   @override
-  String get scenariosSmartFallbackNotice =>
-      'Akıllı seçim kullanılamıyor — son sunucuya bağlanılıyor';
+  String get templateMaxNoticePending => 'Her şey VPN’den geçecek';
+
+  @override
+  String get templateListNoticeActive => 'VPN’den yalnızca liste';
+
+  @override
+  String get templateListNoticePending => 'Yalnızca listeniz VPN’den geçer';
+
+  @override
+  String get pauseActionContinue => 'Devam et';
+
+  @override
+  String get pauseActionOpenNetwork => 'Ağı aç';
+
+  @override
+  String get pauseActionDismiss => 'Gizle';
+
+  @override
+  String get pauseActionReconnect => 'Yeniden bağlan';
+
+  @override
+  String get pauseMismatchActive => 'Adres değişti — internet duraklatıldı.';
+
+  @override
+  String get pauseMismatchDisconnected => 'Adres değişti — yenisini onaylayın.';
+
+  @override
+  String get protectionShieldKillSwitchMaxHint => 'Maksimum moduyla etkin';
+
+  @override
+  String get protectionPrivacyDetailsTitle => 'Denetim ayrıntıları';
 }

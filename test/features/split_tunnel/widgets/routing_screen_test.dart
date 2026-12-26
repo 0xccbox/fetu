@@ -3,6 +3,8 @@
 // (и авто/ручной выбор среди нескольких), готовые геобазы с кнопкой
 // скачивания, свои .srs-ссылки и обход домашней сети.
 
+import 'package:fetu/core/di/modules/protection_template_controller.dart';
+import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/design_system/design_system.dart';
@@ -119,21 +121,63 @@ void main() {
       expect(res.split.mode, RoutingMode.selective);
     });
 
-    testWidgets('при строгой изоляции экран честно блокирует режимы и обходы',
+    testWidgets('при строгой изоляции баннер скрыт, а обходы заблокированы',
         (tester) async {
-      final res = await pumpScreen(tester, strictIsolation: true);
+      await pumpScreen(tester, strictIsolation: true);
 
-      expect(find.text('Строгая защита активна'), findsOneWidget);
-      // Попытка тапнуть «Только выбранное» не меняет режим.
-      await tester.tap(find.text('Только выбранное'), warnIfMissed: false);
-      await tester.pumpAndSettle();
-      expect(res.split.mode, RoutingMode.smart);
+      expect(find.text('Строгая защита активна'), findsNothing);
 
       await openLists(tester);
       // В режиме «Всё через VPN»/строгой изоляции обходные базы и домашняя сеть не показаны.
       expect(find.text('Блокировка рекламы и трекеров'), findsNothing);
       expect(find.text('Домашняя сеть напрямую'), findsNothing);
       expect(find.text('Сайты и банки (Россия) — напрямую'), findsNothing);
+    });
+
+    testWidgets(
+        'при строгой изоляции выбор режима переключает режим и снимает полную защиту',
+        (tester) async {
+      final res = await pumpScreen(tester, strictIsolation: true);
+
+      await tester.tap(find.text('Только выбранное'));
+      await tester.pumpAndSettle();
+      expect(res.split.mode, RoutingMode.selective);
+      expect(res.settings.strictIsolationEnabled, isFalse);
+
+      // Возврат в строгую защиту и выбор «Всё, кроме местного» тоже работает.
+      await res.settings.setStrictIsolationEnabled(true);
+      await tester.pumpAndSettle();
+      expect(find.text('Строгая защита активна'), findsNothing);
+      await tester.tap(find.text('Всё, кроме местного'));
+      await tester.pumpAndSettle();
+      expect(res.split.mode, RoutingMode.smart);
+      expect(res.settings.strictIsolationEnabled, isFalse);
+    });
+
+    testWidgets(
+        'при зарегистрированном ProtectionTemplateController снятие строгой защиты идёт через него',
+        (tester) async {
+      final res = await pumpScreen(tester, strictIsolation: true);
+      final templates = ProtectionTemplateController(
+        settings: res.settings,
+        splitTunnel: res.split,
+        isTunnelActive: () => false,
+      );
+      if (sl.isRegistered<ProtectionTemplateController>()) {
+        await sl.unregister<ProtectionTemplateController>();
+      }
+      sl.registerSingleton<ProtectionTemplateController>(templates);
+      addTearDown(() async {
+        if (sl.isRegistered<ProtectionTemplateController>()) {
+          await sl.unregister<ProtectionTemplateController>();
+        }
+        templates.dispose();
+      });
+
+      await tester.tap(find.text('Только выбранное'));
+      await tester.pumpAndSettle();
+      expect(res.split.mode, RoutingMode.selective);
+      expect(res.settings.strictIsolationEnabled, isFalse);
     });
 
     testWidgets('вкладки без Android: только «Сайты» и «Списки»',

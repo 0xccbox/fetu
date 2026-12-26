@@ -288,7 +288,9 @@ class _HomeTourOverlayState extends State<HomeTourOverlay> {
       if (kind == _HomeTourStepKind.refresh) {
         // На сенсорном экране просим потянуть список вниз: облачко ставим НАД
         // списком со стрелкой вниз, иначе оно закрывает верх списка и мешает жесту.
-        if (!isDesktop && spaceAbove >= minBubbleHeightReserve) {
+        // Компактная шапка даёт ~146 dp над заголовком списка, этого хватает для облачка.
+        const minRefreshAboveReserve = 140.0;
+        if (!isDesktop && spaceAbove >= minRefreshAboveReserve) {
           bottom = math.max(margin, size.height - rect.top + 8).toDouble();
           direction = TourArrowDirection.down;
         } else {

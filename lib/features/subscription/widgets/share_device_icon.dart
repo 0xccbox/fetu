@@ -24,6 +24,15 @@ String shareDeviceDefaultName(AppLocalizations l10n, ShareDeviceKind kind) =>
       ShareDeviceKind.phone => l10n.subShareDevicePhone,
     };
 
+/// Заголовок шторки отправки под реальный тип принимающего устройства.
+String shareSendTitle(AppLocalizations l10n, ShareDeviceKind kind) =>
+    switch (kind) {
+      ShareDeviceKind.tv => l10n.subTvSendTitle,
+      ShareDeviceKind.desktop => l10n.subShareSendTitleDesktop,
+      ShareDeviceKind.tablet => l10n.subShareSendTitleTablet,
+      ShareDeviceKind.phone => l10n.subShareSendTitlePhone,
+    };
+
 /// Короткий совет по факту диагностики локальной сети.
 String shareNetworkDiagnosisMessage(
   AppLocalizations l10n,
