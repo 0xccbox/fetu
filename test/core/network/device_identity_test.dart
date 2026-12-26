@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:fetu/core/constants/subscription_constants.dart';
@@ -13,12 +14,17 @@ class _MemoryStorage implements KeyValueStorage {
   bool failReads;
   bool failWrites;
   int writeCalls = 0;
+  int readCalls = 0;
+  Completer<void>? readGate;
 
   @override
   Future<void> delete({required String key}) async => data.remove(key);
 
   @override
   Future<String?> read({required String key}) async {
+    readCalls++;
+    final gate = readGate;
+    if (gate != null) await gate.future;
     if (failReads) {
       throw StateError('storage read failure at secret-host.example');
     }
@@ -124,6 +130,72 @@ void main() {
       final messages =
           CoreEventLog.instance.entries.map((e) => e.message).join(' ');
       expect(messages, contains('device_id_write_failed'));
+    });
+
+    test(
+        'параллельные installId при первом запуске делят один ID и одну запись',
+        () async {
+      final gate = Completer<void>();
+      final storage = _MemoryStorage()..readGate = gate;
+      final identity = DeviceIdentity(storage: storage, random: Random(11));
+
+      final pending = List.generate(6, (_) => identity.installId());
+      await Future<void>.delayed(Duration.zero);
+      gate.complete();
+      final ids = await Future.wait(pending);
+
+      expect(
+        ids.toSet(),
+        hasLength(1),
+        reason: 'один общий HWID на все запросы',
+      );
+      expect(
+        storage.writeCalls,
+        1,
+        reason: 'хранилище не перезаписывается гонкой',
+      );
+      expect(await identity.installId(), ids.first);
+      final h1 = await identity.headers();
+      final h2 = await identity.headers();
+      expect(h1[SubscriptionConstants.hwidHeader], ids.first);
+      expect(h2[SubscriptionConstants.hwidHeader], ids.first);
+    });
+
+    test('параллельные installId при сбое чтения делят один сессионный ID',
+        () async {
+      final gate = Completer<void>();
+      final storage = _MemoryStorage(failReads: true)..readGate = gate;
+      final identity = DeviceIdentity(storage: storage, random: Random(12));
+
+      final pending = List.generate(5, (_) => identity.installId());
+      await Future<void>.delayed(Duration.zero);
+      gate.complete();
+      final ids = await Future.wait(pending);
+
+      expect(ids.toSet(), hasLength(1));
+      expect(storage.writeCalls, 0);
+      expect(await identity.installId(), ids.first);
+    });
+
+    test('reset и clearStored во время чтения отменяют запись устаревшего ID',
+        () async {
+      final gate = Completer<void>();
+      final storage = _MemoryStorage()..readGate = gate;
+      final identity = DeviceIdentity(storage: storage, random: Random(13));
+
+      final staleFuture = identity.installId();
+      await Future<void>.delayed(Duration.zero);
+      await identity.clearStored();
+      gate.complete();
+      final staleId = await staleFuture;
+
+      final freshId = await identity.installId();
+      expect(freshId, isNot(staleId));
+      expect(
+        storage.data[SubscriptionConstants.deviceIdStorageKey],
+        freshId,
+        reason: 'старый запрос не должен записать удалённый ID поверх сброса',
+      );
     });
   });
 }

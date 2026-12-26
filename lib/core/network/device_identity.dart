@@ -35,14 +35,26 @@ class DeviceIdentity {
   final String? _osName;
   final String? _osVersion;
   String? _cachedId;
+  Future<String>? _installIdInFlight;
+  int _idEpoch = 0;
   Map<String, String>? _cachedStaticHeaders;
   static final RegExp _nonPrintable = RegExp(r'[^\x20-\x7E]');
 
   /// Возвращает сохранённый ID установки или создаёт новый.
-  Future<String> installId() async {
+  ///
+  /// Параллельные вызовы делят один запрос чтения (`_installIdInFlight`):
+  /// иначе несколько одновременных запросов подписки на старте или при сбое
+  /// хранилища получили бы разные `x-hwid` и сожгли бы лишние слоты устройств.
+  Future<String> installId() {
     final cached = _cachedId;
-    if (cached != null) return cached;
+    if (cached != null) return Future<String>.value(cached);
+    return _installIdInFlight ??=
+        _loadOrCreateInstallId(_idEpoch).whenComplete(() {
+      _installIdInFlight = null;
+    });
+  }
 
+  Future<String> _loadOrCreateInstallId(int epoch) async {
     final storage = _storage;
     var readFailed = false;
     if (storage != null) {
@@ -51,7 +63,8 @@ class DeviceIdentity {
           key: SubscriptionConstants.deviceIdStorageKey,
         );
         if (stored != null && stored.trim().isNotEmpty) {
-          return _cachedId = stored.trim();
+          if (epoch == _idEpoch) _cachedId = stored.trim();
+          return stored.trim();
         }
       } on Object {
         // Хранилище временно недоступно — НЕ записываем новый ID поверх
@@ -62,16 +75,18 @@ class DeviceIdentity {
     }
 
     final created = _generate();
-    _cachedId = created;
-    if (storage != null && !readFailed) {
-      try {
-        await storage.write(
-          key: SubscriptionConstants.deviceIdStorageKey,
-          value: created,
-        );
-      } on Object {
-        // Не удалось сохранить — ID живёт до конца сессии в памяти.
-        CoreEventLog.instance.recordSubsystemIssue('device_id_write_failed');
+    if (epoch == _idEpoch) {
+      _cachedId = created;
+      if (storage != null && !readFailed) {
+        try {
+          await storage.write(
+            key: SubscriptionConstants.deviceIdStorageKey,
+            value: created,
+          );
+        } on Object {
+          // Не удалось сохранить — ID живёт до конца сессии в памяти.
+          CoreEventLog.instance.recordSubsystemIssue('device_id_write_failed');
+        }
       }
     }
     return created;
@@ -128,11 +143,15 @@ class DeviceIdentity {
   }
 
   /// Сбрасывает кэшированный идентификатор установки для перегенерации после сброса.
-  void reset() => _cachedId = null;
+  void reset() {
+    _idEpoch++;
+    _installIdInFlight = null;
+    _cachedId = null;
+  }
 
   /// Забывает сохранённый ID и удаляет его из хранилища.
   Future<void> clearStored() async {
-    _cachedId = null;
+    reset();
     final storage = _storage;
     if (storage == null) return;
     try {
