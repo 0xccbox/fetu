@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/di/modules/protection_template_controller.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/core/di/modules/system_lockdown_controller.dart';
 import 'package:fetu/core/platform/vpn_method_channel.dart';
@@ -139,6 +140,7 @@ void main() {
     required SplitTunnelController split,
     required DiagnosticsController diag,
     SystemLockdownController? lockdown,
+    ProtectionTemplateController? templates,
     PreferredSizeWidget? appBar,
     required Widget body,
   }) =>
@@ -151,6 +153,10 @@ void main() {
           if (lockdown != null)
             ChangeNotifierProvider<SystemLockdownController>.value(
               value: lockdown,
+            ),
+          if (templates != null)
+            ChangeNotifierProvider<ProtectionTemplateController>.value(
+              value: templates,
             ),
           ChangeNotifierProvider<ConnectionController>.value(value: connection),
           ChangeNotifierProvider<ThemeController>.value(value: theme),
@@ -169,10 +175,18 @@ void main() {
       );
 
   testWidgets(
-      'HomeAppBar открывает единое окно защиты без Text в AppBar и раскрывает «Дополнительно»',
+      'HomeAppBar открывает единый конструктор из 3 переключателей без IPv6 и чипов',
       (tester) async {
     final env = await createEnv();
-    addTearDown(env.channel.dispose);
+    final templates = ProtectionTemplateController(
+      settings: env.settings,
+      splitTunnel: env.split,
+      isTunnelActive: () => env.strict.isTunnelConnected,
+    );
+    addTearDown(() {
+      templates.dispose();
+      env.channel.dispose();
+    });
 
     await tester.pumpWidget(
       wrapRu(
@@ -182,6 +196,7 @@ void main() {
         theme: env.theme,
         split: env.split,
         diag: env.diag,
+        templates: templates,
         appBar: const HomeAppBar(),
         body: const SizedBox.shrink(),
       ),
@@ -196,37 +211,35 @@ void main() {
     await tester.tap(find.byTooltip('Защита и приватность'));
     await tester.pumpAndSettle();
 
-    // Сверху нет дубля «Полной защиты» (она на дашборде как «Максимум»)
-    // и нет тревожных чипов: техника — в «Дополнительно».
-    expect(find.text('Обычная защита'), findsNothing);
+    // Во всех режимах видны все 3 переключателя одного формата, без IPv6/чипов.
+    expect(find.text('Режим: Местные напрямую'), findsOneWidget);
     expect(find.text('Защита от утечек'), findsOneWidget);
+    expect(find.text('Следить за адресом'), findsOneWidget);
+    expect(find.text('Скрыть от устройств в Wi-Fi'), findsOneWidget);
+    expect(find.text('Дополнительно'), findsNothing);
     expect(find.text('Полная защита'), findsNothing);
     expect(find.text('Новые адреса (IPv6)'), findsNothing);
-    expect(find.text('Системная защита Android'), findsNothing);
-    expect(find.text('Закрыть домашнюю сеть'), findsNothing);
-    expect(find.text('Следить за адресом'), findsNothing);
+    expect(find.text('Если Fetu закроет телефон'), findsNothing);
     expect(find.byType(ProtectionEnvironmentChips), findsNothing);
 
+    // Переключатели работают и вне «Максимума».
+    await tester.tap(find.text('Следить за адресом'));
+    await tester.tap(find.text('Скрыть от устройств в Wi-Fi'));
+    await tester.pumpAndSettle();
+    expect(env.settings.strictIsolationEnabled, isFalse);
+    expect(env.settings.strictIsolationSettings.pinExitIpAlways, isTrue);
+    expect(env.settings.strictIsolationSettings.blockLanAlways, isTrue);
+
+    // В «Максимуме» нет мёртвой стрелки: защита от утечек показана ярким замкнутым тумблером.
     await env.settings.setStrictIsolationEnabled(true);
     await tester.pumpAndSettle();
     expect(env.settings.strictIsolationEnabled, isTrue);
-    expect(find.text('Активна с режимом «Максимум»'), findsOneWidget);
-    expect(find.text('Закрыть домашнюю сеть'), findsOneWidget);
-    expect(find.text('Следить за адресом'), findsNothing);
+    expect(find.text('Включено режимом «Максимум»'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+    expect(find.text('Дополнительно'), findsNothing);
+    expect(find.text('Новые адреса (IPv6)'), findsNothing);
     expect(find.byType(ProtectionEnvironmentChips), findsNothing);
-
-    // Контроль IP, IPv6 и окружение — в раскрывающемся «Дополнительно».
-    unawaited(env.connection.connect(deNode, fallbackNodes: const [deNode]));
-    await tester.pump(const Duration(milliseconds: 250));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Дополнительно'));
-    await tester.tap(find.text('Дополнительно'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Следить за адресом'), findsOneWidget);
-    expect(find.text('Новые адреса (IPv6)'), findsOneWidget);
-    expect(find.byType(ProtectionEnvironmentChips), findsOneWidget);
-    expect(find.text('IP закреплён'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     env.strict.dispose();
@@ -300,32 +313,42 @@ void main() {
     await tester.tap(find.text('Защита и приватность'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Полная защита'), findsOneWidget);
     expect(find.text('Защита от утечек'), findsOneWidget);
+    expect(find.text('Следить за адресом'), findsOneWidget);
+    expect(find.text('Скрыть от устройств в Wi-Fi'), findsOneWidget);
+    expect(find.text('Полная защита'), findsOneWidget);
     expect(find.text('Новые адреса (IPv6)'), findsNothing);
-    expect(find.text('Закрыть домашнюю сеть'), findsNothing);
 
     await tester.tap(find.text('Полная защита'));
     await tester.pumpAndSettle();
 
     expect(env.settings.strictIsolationEnabled, isTrue);
-    expect(find.text('Закрыть домашнюю сеть'), findsOneWidget);
     expect(
-      find.text('Включено автоматически полной защитой'),
+      find.text('Включено режимом «Максимум»'),
       findsOneWidget,
     );
     expect(find.textContaining('Полная защита'), findsWidgets);
 
-    // Технические строки — в локальном блоке «Дополнительно».
+    // Технические строки и проверка окружения — в локальном блоке «Дополнительно».
     expect(find.text('Новые адреса (IPv6)'), findsNothing);
+    unawaited(env.connection.connect(deNode, fallbackNodes: const [deNode]));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Дополнительно'));
     await tester.tap(find.text('Дополнительно'));
     await tester.pumpAndSettle();
     expect(find.text('Новые адреса (IPv6)'), findsOneWidget);
     expect(
-      find.text('Выключено полной защитой — так нет утечек'),
+      find.text('Отключено режимом «Максимум»'),
       findsOneWidget,
     );
+    expect(find.text('Проверка адреса и окружения'), findsOneWidget);
+    await tester.ensureVisible(find.text('Проверка адреса и окружения'));
+    await tester.tap(find.text('Проверка адреса и окружения'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProtectionEnvironmentChips), findsOneWidget);
+    expect(find.text('IP закреплён'), findsOneWidget);
+    expect(find.text('Тип IP не указан'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     env.strict.dispose();
@@ -440,7 +463,7 @@ void main() {
       androidEnv.channel.dispose();
     });
 
-    // Строка Android — в локальном блоке «Дополнительно».
+    // В щите строка Android видна сразу; в настройках — в «Дополнительно».
     await tester.pumpWidget(
       wrapRu(
         settings: androidEnv.settings,
@@ -457,11 +480,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Защита и приватность'));
     await tester.pumpAndSettle();
-    expect(find.text('Системная защита Android'), findsNothing);
-    await tester.ensureVisible(find.text('Дополнительно'));
-    await tester.tap(find.text('Дополнительно'));
-    await tester.pumpAndSettle();
-    expect(find.text('Системная защита Android'), findsOneWidget);
+    expect(find.text('Если Fetu закроет телефон'), findsNothing);
 
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
@@ -480,11 +499,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Защита и приватность'));
     await tester.pumpAndSettle();
-    expect(find.text('Системная защита Android'), findsNothing);
+    expect(find.text('Если Fetu закроет телефон'), findsNothing);
     await tester.ensureVisible(find.text('Дополнительно'));
     await tester.tap(find.text('Дополнительно'));
     await tester.pumpAndSettle();
-    expect(find.text('Системная защита Android'), findsOneWidget);
+    expect(find.text('Если Fetu закроет телефон'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     androidEnv.strict.dispose();
@@ -680,6 +699,7 @@ void main() {
     final label =
         tester.getSemantics(find.byType(StrictIsolationStatusCard)).label;
     expect(label, contains('IP закреплён'));
+    expect(label, isNot(contains('Тип IP не указан')));
     semanticsHandle.dispose();
 
     // 2. При включённой изоляции удержание Kill Switch не прячется за спокойным статусом.

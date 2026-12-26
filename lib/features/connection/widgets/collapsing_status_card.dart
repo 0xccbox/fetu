@@ -42,8 +42,8 @@ class CollapsingStatusCard extends StatelessWidget {
     );
 
     final e = Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
-    // Боковые показатели и трафик гаснут в первой половине движения.
-    final fade = (1 - e * 2.4).clamp(0.0, 1.0);
+    // Боковые показатели, трафик и полоса шаблонов плавно гаснут.
+    final fade = (1 - e * 1.65).clamp(0.0, 1.0);
 
     final cardTop = lerpDouble(
       HomeHeaderGeometry.expandedCardTop,

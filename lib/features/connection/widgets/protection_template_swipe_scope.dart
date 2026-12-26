@@ -11,6 +11,8 @@ class ProtectionTemplateSwipeScope extends StatefulWidget {
     required this.activeTemplate,
     required this.onSelect,
     required this.child,
+    this.distanceThreshold = 24,
+    this.velocityThreshold = 120,
   });
 
   /// Текущий шаблон.
@@ -19,7 +21,13 @@ class ProtectionTemplateSwipeScope extends StatefulWidget {
   /// Колбэк выбора нового шаблона.
   final ValueChanged<ProtectionTemplate>? onSelect;
 
-  /// Дочерний дашборд.
+  /// Минимальная дистанция свайпа в dp.
+  final double distanceThreshold;
+
+  /// Минимальная скорость взмаха в px/s.
+  final double velocityThreshold;
+
+  /// Дочерний виджет.
   final Widget child;
 
   @override
@@ -29,8 +37,6 @@ class ProtectionTemplateSwipeScope extends StatefulWidget {
 
 class _ProtectionTemplateSwipeScopeState
     extends State<ProtectionTemplateSwipeScope> {
-  static const double _distanceThreshold = 24;
-  static const double _velocityThreshold = 120;
   double? _startX;
   double _dragDx = 0;
 
@@ -54,9 +60,9 @@ class _ProtectionTemplateSwipeScopeState
     if (callback == null) return;
     final velocity = details.primaryVelocity ?? 0;
     final double signal;
-    if (velocity.abs() >= _velocityThreshold) {
+    if (velocity.abs() >= widget.velocityThreshold) {
       signal = velocity;
-    } else if (dx.abs() >= _distanceThreshold) {
+    } else if (dx.abs() >= widget.distanceThreshold) {
       signal = dx;
     } else {
       return;

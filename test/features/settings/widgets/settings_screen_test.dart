@@ -1,6 +1,7 @@
 // Тесты экрана настроек: короткие названия и капсулы, мини-окна темы,
 // языка, режима и маршрутизации (выбор применяется в один тап).
 
+import 'package:fetu/core/constants/protocol_constants.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
 import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/design_system/design_system.dart';
@@ -153,10 +154,14 @@ void main() {
         'Сеть и подключение',
         'Защита и приватность',
         'Помощь и диагностика',
-        'О приложении',
       ]) {
         expect(find.text(group), findsOneWidget);
       }
+      // Аккордеон «О приложении» и «Что видит Fetu» убраны; кнопка проверки
+      // обновлений вынесена отдельной строкой.
+      expect(find.text('О приложении'), findsNothing);
+      expect(find.text('Что видит Fetu'), findsNothing);
+      expect(find.text('Проверить обновления'), findsOneWidget);
       // Маршрутизация — не группа, а переход на отдельный экран со сводкой.
       expect(find.text('Маршрутизация'), findsOneWidget);
       expect(find.text('Кроме местного'), findsOneWidget);
@@ -203,8 +208,8 @@ void main() {
       // Капсулы только там, где есть выбор или переход (тема, язык, сплит, DNS, автоподключение, роуминг, автообновление),
       // а переключатели защиты — в единых тумблерах AppSwitch.
       expect(find.byType(SettingsValuePill), findsNWidgets(7));
-      // На виду три тумблера: проверка серверов при обновлении, утечки и полная защита.
-      expect(find.byType(AppSwitch), findsNWidgets(3));
+      // На виду пять тумблеров: проверка серверов при обновлении, три защиты и полная защита.
+      expect(find.byType(AppSwitch), findsNWidgets(5));
       // «Помощь и диагностика» всегда на виду.
       expect(find.byIcon(Icons.help_outline_rounded), findsOneWidget);
       expect(
@@ -244,47 +249,40 @@ void main() {
       expect(find.text('Тема'), findsOneWidget);
     });
 
-    testWidgets('«О приложении» раскрывается на месте, без отдельной шторки',
-        (tester) async {
+    testWidgets(
+        'обновления вынесены отдельно, а документы и ядро — в компактном низу '
+        'без дублирования', (tester) async {
       await _pumpSettings(tester);
-
-      expect(find.text('О приложении'), findsOneWidget);
-      expect(find.textContaining('Fetu · v'), findsOneWidget);
-
-      await tester.tap(find.text('О приложении'));
-      await tester.pumpAndSettle();
 
       final l10n =
           AppLocalizations.of(tester.element(find.byType(SettingsScreen)))!;
-      expect(find.byType(SettingsScreen), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('Условия использования'), findsOneWidget);
-      expect(find.text('Политика конфиденциальности'), findsOneWidget);
+      expect(find.text('О приложении'), findsNothing);
+      expect(find.text('Что видит Fetu'), findsNothing);
       expect(find.text('Проверить обновления'), findsOneWidget);
-      expect(find.text('Что видит Fetu'), findsOneWidget);
-      expect(find.text('Технические сведения'), findsOneWidget);
+
+      // Один раз внизу: версия приложения и версия ядра.
       expect(
-        find.text(l10n.settingsVersion(AppVersionResolver.fullVersion)),
+        find.text(
+          'Fetu ${AppVersionResolver.fullVersion} · '
+          '${ProtocolConstants.singBoxDisplayName} '
+          '${ProtocolConstants.singBoxVersion}',
+        ),
         findsOneWidget,
       );
+      expect(find.text('Условия использования'), findsOneWidget);
+      expect(find.text('Политика конфиденциальности'), findsOneWidget);
+      expect(find.text('Лицензии открытого кода'), findsOneWidget);
 
-      // «Что видит Fetu» — вложенное раскрытие в той же карточке, не шторка.
-      await tester.ensureVisible(find.text('Что видит Fetu'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Что видит Fetu'));
-      await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text(l10n.settingsFactsTelemetryTitle), findsOneWidget);
-      expect(find.text(l10n.settingsFactsTelemetryValue), findsOneWidget);
-      expect(find.text(l10n.settingsFactsStoredTitle), findsOneWidget);
-
-      // Технические сведения (ядро и протоколы) — тоже на месте.
+      // Протоколы скрыты под аккуратным раскрытием «Технические сведения».
+      expect(find.text(l10n.settingsAboutProtocolsTitle), findsNothing);
       await tester.ensureVisible(find.text('Технические сведения'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Технические сведения'));
       await tester.pumpAndSettle();
-      expect(find.text(l10n.settingsAboutCoreTitle), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
       expect(find.text(l10n.settingsAboutProtocolsTitle), findsOneWidget);
+      // Ядро повторно не дублируется внутри раскрытого блока.
+      expect(find.text(l10n.settingsAboutCoreTitle), findsNothing);
     });
 
     testWidgets('тема переключается в мини-окне', (tester) async {

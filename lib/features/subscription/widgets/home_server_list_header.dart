@@ -109,6 +109,7 @@ class HomeServerListActionsRow extends StatelessWidget {
         ),
         SubscriptionActionsCapsule(
           enabled: enabled,
+          subtitle: label,
           onManage: onManage,
           onRefresh: onRefresh,
           onRemove: onRemove,
@@ -130,6 +131,7 @@ class SubscriptionActionsCapsule extends StatelessWidget {
   const SubscriptionActionsCapsule({
     super.key,
     required this.enabled,
+    this.subtitle,
     this.onManage,
     this.onRefresh,
     this.onRemove,
@@ -138,6 +140,7 @@ class SubscriptionActionsCapsule extends StatelessWidget {
   });
 
   final bool enabled;
+  final String? subtitle;
   final VoidCallback? onManage;
   final VoidCallback? onRefresh;
   final VoidCallback? onRemove;
@@ -149,43 +152,55 @@ class SubscriptionActionsCapsule extends StatelessWidget {
     final items = <({
       IconData icon,
       String title,
+      String hint,
       VoidCallback action,
       bool destructive,
+      bool showChevron,
     })>[
       if (onRefresh != null)
         (
           icon: Icons.refresh_rounded,
           title: l10n.subTooltipRefresh,
+          hint: l10n.subActionRefreshHint,
           action: onRefresh!,
           destructive: false,
+          showChevron: false,
         ),
       if (onCheckServers != null)
         (
           icon: Icons.fact_check_outlined,
           title: l10n.serverHealthCheckAction,
+          hint: l10n.serverHealthCheckHint,
           action: onCheckServers!,
           destructive: false,
+          showChevron: false,
         ),
       if (onShare != null)
         (
           icon: Icons.share_outlined,
           title: l10n.subShareAction,
+          hint: l10n.subShareActionHint,
           action: onShare!,
           destructive: false,
+          showChevron: true,
         ),
       if (onManage != null)
         (
           icon: Icons.person_outline_rounded,
           title: l10n.subTooltipCabinet,
+          hint: l10n.subTooltipCabinetHint,
           action: onManage!,
           destructive: false,
+          showChevron: true,
         ),
       if (onRemove != null)
         (
           icon: Icons.delete_outline_rounded,
           title: l10n.subActionRemove,
+          hint: l10n.subActionRemoveHint,
           action: onRemove!,
           destructive: true,
+          showChevron: false,
         ),
     ];
     if (items.isEmpty) return;
@@ -193,20 +208,39 @@ class SubscriptionActionsCapsule extends StatelessWidget {
     final chosen = await showAnchoredPopover<VoidCallback>(
       anchor,
       title: l10n.subTooltipMoreActions,
-      estimatedHeight: PopoverMetrics.estimateHeight(items.length),
+      subtitle: subtitle,
+      estimatedHeight: PopoverMetrics.estimateHeight(
+        items.length,
+        extraHintLines: items.length,
+      ),
       builder: (popoverContext) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var i = 0; i < items.length; i++)
+          for (var i = 0; i < items.length; i++) ...[
+            if (items[i].destructive && i > 0)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                child: Divider(
+                  height: 1,
+                  color: Theme.of(popoverContext)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.08),
+                ),
+              ),
             PopoverTile.action(
               icon: items[i].icon,
               title: items[i].title,
+              hint: items[i].hint,
               destructive: items[i].destructive,
+              showChevron: items[i].showChevron,
               autofocus: i == 0,
               cascadeIndex: i,
               onTap: () => Navigator.pop(popoverContext, items[i].action),
             ),
+          ],
         ],
       ),
     );

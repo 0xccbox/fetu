@@ -30,7 +30,9 @@ class PopoverTile extends StatelessWidget {
     this.tag,
     this.hintColor,
     this.active = false,
+    this.locked = false,
     this.destructive = false,
+    this.showChevron = true,
     this.value,
     this.onTap,
     this.cascadeIndex = 0,
@@ -70,6 +72,7 @@ class PopoverTile extends StatelessWidget {
     String? hint,
     required bool value,
     required ValueChanged<bool>? onChanged,
+    bool locked = false,
     int cascadeIndex = 0,
     bool autofocus = false,
   }) =>
@@ -80,7 +83,8 @@ class PopoverTile extends StatelessWidget {
         title: title,
         hint: hint,
         active: value,
-        onTap: onChanged == null ? null : () => onChanged(!value),
+        locked: locked,
+        onTap: (locked || onChanged == null) ? null : () => onChanged(!value),
         cascadeIndex: cascadeIndex,
         autofocus: autofocus,
       );
@@ -94,6 +98,7 @@ class PopoverTile extends StatelessWidget {
     required VoidCallback? onTap,
     bool busy = false,
     bool destructive = false,
+    bool showChevron = true,
     Color? hintColor,
     int cascadeIndex = 0,
     bool autofocus = false,
@@ -107,6 +112,7 @@ class PopoverTile extends StatelessWidget {
         hintColor: hintColor,
         active: busy,
         destructive: destructive,
+        showChevron: showChevron,
         onTap: onTap,
         cascadeIndex: cascadeIndex,
         autofocus: autofocus,
@@ -151,9 +157,16 @@ class PopoverTile extends StatelessWidget {
   /// Выбрана / включена / идёт работа — подсвечивает строку зелёным.
   final bool active;
 
+  /// Переключатель зафиксирован текущим режимом (остаётся ярким с замком).
+  final bool locked;
+
   /// Опасное действие (например, удаление) — подсвечивает значок и заголовок
   /// цветом ошибки.
   final bool destructive;
+
+  /// Показывать ли правую стрелку у действия (выключается для мгновенных
+  /// действий вроде обновления или удаления).
+  final bool showChevron;
 
   /// Значение справа для информационных строк.
   final String? value;
@@ -175,7 +188,9 @@ class PopoverTile extends StatelessWidget {
     // Переключатели (toggle) уже подсвечивают сам тумблер — не заливаем всю строку зелёным.
     final rowHighlighted =
         active && (_kind == _TileKind.option || _kind == _TileKind.info);
-    final badgeHighlighted = (rowHighlighted || isBusy) && !destructive;
+    final isActiveToggle = _kind == _TileKind.toggle && active;
+    final badgeHighlighted =
+        (rowHighlighted || isBusy || isActiveToggle) && !destructive;
 
     final tile = Semantics(
       inMutuallyExclusiveGroup: _kind == _TileKind.option,
@@ -227,8 +242,12 @@ class PopoverTile extends StatelessWidget {
                         ),
                         const SizedBox(width: 10),
                         Expanded(child: _Texts(tile: this, brand: brand)),
-                        const SizedBox(width: 8),
-                        _Trailing(tile: this, brand: brand),
+                        if (_kind != _TileKind.action ||
+                            active ||
+                            showChevron) ...[
+                          const SizedBox(width: 8),
+                          _Trailing(tile: this, brand: brand),
+                        ],
                       ],
                     ),
                   ),
@@ -379,27 +398,45 @@ class _Trailing extends StatelessWidget {
         // Нажатие обрабатывает вся строка, сам переключатель только показывает.
         return ExcludeSemantics(
           child: IgnorePointer(
-            child: AppSwitch(
-              value: tile.active,
-              enabled: tile.onTap != null,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (tile.locked) ...[
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                AppSwitch(
+                  value: tile.active,
+                  enabled: tile.onTap != null,
+                  locked: tile.locked,
+                ),
+              ],
             ),
           ),
         );
       case _TileKind.action:
-        return tile.active
-            ? SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: brand,
-                ),
-              )
-            : Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: scheme.onSurfaceVariant,
-              );
+        if (tile.active) {
+          return SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: brand,
+            ),
+          );
+        }
+        if (!tile.showChevron) return const SizedBox.shrink();
+        return Icon(
+          Icons.chevron_right_rounded,
+          size: 20,
+          color: tile.destructive
+              ? AppColors.errorFor(Theme.of(context).brightness)
+              : scheme.onSurfaceVariant,
+        );
       case _TileKind.info:
         return ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 112),

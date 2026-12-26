@@ -48,4 +48,12 @@ abstract final class SettingsConstants {
   /// защита от отката к старому `released_at`.
   static const String updateSeenReleasedAtStorageKey =
       'fetu.settings.update_seen_released_at';
+
+  /// Время (UTC) последней успешной проверки обновлений приложения.
+  static const String updateLastCheckedAtStorageKey =
+      'fetu.settings.update_last_checked_at';
+
+  /// Версия обновления, уведомление о которой пользователь отложил («Позже»).
+  static const String updateDismissedVersionStorageKey =
+      'fetu.settings.update_dismissed_version';
 }

@@ -1422,7 +1422,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAdvancedDisclosureSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'IPv6, системная защита, закрепление адреса'**
+  /// **'IPv6, защита Android, проверка адреса'**
   String get settingsAdvancedDisclosureSubtitle;
 
   /// No description provided for @settingsDiagnosticsSubtitle.
@@ -4459,7 +4459,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Перекроет интернет, если VPN внезапно упадёт'**
+  /// **'Остановит интернет, если VPN оборвётся'**
   String get settingsKillSwitchSubtitle;
 
   /// No description provided for @settingsKillSwitchNeedsService.
@@ -4483,7 +4483,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchForcedHint.
   ///
   /// In ru, this message translates to:
-  /// **'Включено автоматически полной защитой'**
+  /// **'Включено режимом «Максимум»'**
   String get settingsKillSwitchForcedHint;
 
   /// No description provided for @settingsKillSwitchToggleTitle.
@@ -4507,7 +4507,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchSystemTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Системная защита Android'**
+  /// **'Если Fetu закроет телефон'**
   String get settingsKillSwitchSystemTitle;
 
   /// No description provided for @settingsKillSwitchSystemShortLocked.
@@ -4531,19 +4531,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKillSwitchSystemHintLocked.
   ///
   /// In ru, this message translates to:
-  /// **'Включена: Android не пустит в интернет без VPN, даже если Fetu закрыт. Fetu сам восстановит подключение, когда сможет.'**
+  /// **'Вкл · защита работает, даже если Fetu закрыт'**
   String get settingsKillSwitchSystemHintLocked;
 
   /// No description provided for @settingsKillSwitchSystemHintAlwaysOn.
   ///
   /// In ru, this message translates to:
-  /// **'Включена частично: Android перезапустит Fetu, но без «Блокировки подключений без VPN» интернет может пройти мимо. Включите её в настройках Android.'**
+  /// **'Частично · включите блокировку без VPN в Android'**
   String get settingsKillSwitchSystemHintAlwaysOn;
 
   /// No description provided for @settingsKillSwitchSystemHintOff.
   ///
   /// In ru, this message translates to:
-  /// **'Выключена: защита работает, только пока Fetu запущен. Включите «Постоянный VPN» и «Блокировку подключений без VPN» в настройках Android.'**
+  /// **'Выкл · защищает только пока Fetu открыт'**
   String get settingsKillSwitchSystemHintOff;
 
   /// No description provided for @settingsKillSwitchSystemAppBypassTitle.
@@ -5491,13 +5491,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsIpv6Subtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Обычно не нужен. Включайте, только если сайт не открывается'**
+  /// **'Утечки IPv6 уже закрыты. Включайте, только если сайт не открывается'**
   String get settingsIpv6Subtitle;
 
   /// No description provided for @settingsIpv6LockedStrict.
   ///
   /// In ru, this message translates to:
-  /// **'Выключено полной защитой — так нет утечек'**
+  /// **'Отключено режимом «Максимум»'**
   String get settingsIpv6LockedStrict;
 
   /// No description provided for @settingsAutoConnectTitle.
@@ -5689,7 +5689,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsStrictIsolationSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Весь интернет — только через VPN. Без исключений и утечек'**
+  /// **'Весь интернет — только через VPN. Включает все три защиты'**
   String get settingsStrictIsolationSubtitle;
 
   /// No description provided for @strictIsolationStatusActive.
@@ -5731,13 +5731,13 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationBlockLanTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Закрыть домашнюю сеть'**
+  /// **'Скрыть от устройств в Wi-Fi'**
   String get strictIsolationBlockLanTitle;
 
   /// No description provided for @strictIsolationBlockLanHint.
   ///
   /// In ru, this message translates to:
-  /// **'Роутер, принтеры и другие устройства в Wi-Fi станут не видны'**
+  /// **'Принтеры и ТВ не видны; интернет дома работает'**
   String get strictIsolationBlockLanHint;
 
   /// No description provided for @strictIsolationPinIpTitle.
@@ -5749,7 +5749,7 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationPinIpHint.
   ///
   /// In ru, this message translates to:
-  /// **'Остановит интернет, если сайты увидят другой адрес или страну'**
+  /// **'Остановит интернет, если сменится адрес или страна'**
   String get strictIsolationPinIpHint;
 
   /// No description provided for @strictIsolationStatusOffTitle.
@@ -5815,7 +5815,7 @@ abstract class AppLocalizations {
   /// No description provided for @protectionEnvExitTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Выход и окружение'**
+  /// **'Проверка адреса и окружения'**
   String get protectionEnvExitTitle;
 
   /// No description provided for @protectionEnvDisconnectedHint.
@@ -5893,7 +5893,7 @@ abstract class AppLocalizations {
   /// No description provided for @routingBypassLanStrictHint.
   ///
   /// In ru, this message translates to:
-  /// **'Управляется в разделе «Полная защита»'**
+  /// **'Управляется в «Защита и приватность»'**
   String get routingBypassLanStrictHint;
 
   /// No description provided for @strictIsolationStatusWaitingTitle.
@@ -5935,19 +5935,19 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationStatusWarnTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Защита работает, но есть замечания'**
+  /// **'Защита работает'**
   String get strictIsolationStatusWarnTitle;
 
   /// No description provided for @strictIsolationStatusWarnDeviceHint.
   ///
   /// In ru, this message translates to:
-  /// **'Часовой пояс или язык устройства не совпадают со страной VPN'**
+  /// **'Пояс или язык телефона отличаются от страны сервера — это не утечка'**
   String get strictIsolationStatusWarnDeviceHint;
 
   /// No description provided for @strictIsolationStatusWarnDatacenterHint.
   ///
   /// In ru, this message translates to:
-  /// **'Этот сервер стоит в дата-центре — сайты могут чаще просить подтвердить вход'**
+  /// **'Сервер в дата-центре — редкие сайты могут чаще просить капчу'**
   String get strictIsolationStatusWarnDatacenterHint;
 
   /// No description provided for @strictIsolationStatusUnverifiedTitle.
@@ -6001,7 +6001,7 @@ abstract class AppLocalizations {
   /// No description provided for @strictIsolationMismatchSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Было: {prev}, стало: {next}. Полная защита держит интернет на паузе, пока вы не подтвердите новый адрес.'**
+  /// **'Было: {prev}, стало: {next}. Интернет на паузе, пока вы не подтвердите новый адрес.'**
   String strictIsolationMismatchSubtitle(String prev, String next);
 
   /// No description provided for @strictIsolationMismatchDisconnectedSubtitle.
@@ -7981,7 +7981,7 @@ abstract class AppLocalizations {
   /// No description provided for @protectionShieldKillSwitchMaxHint.
   ///
   /// In ru, this message translates to:
-  /// **'Активна с режимом «Максимум»'**
+  /// **'Включено режимом «Максимум»'**
   String get protectionShieldKillSwitchMaxHint;
 
   /// No description provided for @protectionPrivacyDetailsTitle.
@@ -7989,6 +7989,144 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Детали проверки'**
   String get protectionPrivacyDetailsTitle;
+
+  /// No description provided for @protectionShieldModeSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Режим: {mode}'**
+  String protectionShieldModeSubtitle(String mode);
+
+  /// No description provided for @protectionSummaryCustom.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита усилена'**
+  String get protectionSummaryCustom;
+
+  /// No description provided for @subActionRefreshHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузить свежий список серверов'**
+  String get subActionRefreshHint;
+
+  /// No description provided for @serverHealthCheckHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать, какие серверы отвечают'**
+  String get serverHealthCheckHint;
+
+  /// No description provided for @subShareActionHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Передать подписку на другое устройство'**
+  String get subShareActionHint;
+
+  /// No description provided for @subTooltipCabinetHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплата, трафик и устройства'**
+  String get subTooltipCabinetHint;
+
+  /// No description provided for @subActionRemoveHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать провайдера с устройства'**
+  String get subActionRemoveHint;
+
+  /// No description provided for @settingsUpdateActionCheck.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить'**
+  String get settingsUpdateActionCheck;
+
+  /// No description provided for @settingsUpdateActionRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get settingsUpdateActionRetry;
+
+  /// No description provided for @settingsUpdateDownloadShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачать'**
+  String get settingsUpdateDownloadShort;
+
+  /// No description provided for @settingsUpdateTapToDownload.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите, чтобы скачать'**
+  String get settingsUpdateTapToDownload;
+
+  /// No description provided for @updateBannerTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вышла версия {version}'**
+  String updateBannerTitle(String version);
+
+  /// No description provided for @updateBannerSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступно обновление приложения'**
+  String get updateBannerSubtitle;
+
+  /// No description provided for @updateBannerSubtitleVerified.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подпись проверена · можно обновиться'**
+  String get updateBannerSubtitleVerified;
+
+  /// No description provided for @updateBannerAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить'**
+  String get updateBannerAction;
+
+  /// No description provided for @updateBannerDismiss.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть уведомление об обновлении'**
+  String get updateBannerDismiss;
+
+  /// No description provided for @updateSheetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступно обновление'**
+  String get updateSheetTitle;
+
+  /// No description provided for @updateSheetBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Откроется официальная страница релиза — настройки и подписки сохранятся.'**
+  String get updateSheetBody;
+
+  /// No description provided for @updateSheetVerifiedBadge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подпись метаданных проверена'**
+  String get updateSheetVerifiedBadge;
+
+  /// No description provided for @updateSheetFallbackNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачайте файл для вашего устройства со страницы релиза GitHub.'**
+  String get updateSheetFallbackNote;
+
+  /// No description provided for @updateSheetLater.
+  ///
+  /// In ru, this message translates to:
+  /// **'Позже'**
+  String get updateSheetLater;
+
+  /// No description provided for @settingsSignatureCopyTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скопировать отпечаток'**
+  String get settingsSignatureCopyTooltip;
+
+  /// No description provided for @settingsSignatureCopied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отпечаток скопирован'**
+  String get settingsSignatureCopied;
 }
 
 class _AppLocalizationsDelegate

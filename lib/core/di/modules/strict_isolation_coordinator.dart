@@ -16,6 +16,8 @@ import 'package:fetu/features/settings/models/strict_isolation_settings.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:flutter/foundation.dart';
 
+part 'strict_isolation_coordinator_hold.dart';
+
 /// Резолвер метаданных подписки для активного [ServerNode] (тип IP и страна).
 typedef StrictSubscriptionNodeResolver = SubscriptionNode? Function(
   ServerNode? node,
@@ -81,11 +83,14 @@ class StrictIsolationCoordinator extends ChangeNotifier {
   /// Активен ли режим строгой изоляции.
   bool get isEnabled => _settings.strictIsolationEnabled;
 
-  /// Закрывать ли локальную сеть в строгом режиме.
-  bool get blockLan => _settings.strictIsolationSettings.blockLan;
+  /// Закрывать ли локальную сеть в текущем режиме.
+  bool get blockLan => _settings.strictIsolationSettings.effectiveBlockLan;
 
-  /// Проверять и закреплять ли выходной IP/страну.
-  bool get pinExitIp => _settings.strictIsolationSettings.pinExitIp;
+  /// Проверять и закреплять ли выходной IP/страну в текущем режиме.
+  bool get pinExitIp => _settings.strictIsolationSettings.effectivePinExitIp;
+
+  /// Нужно ли проверять выходной IP (в «Максимуме» или при включённом слежении).
+  bool get _shouldMonitorExit => isEnabled || pinExitIp;
 
   /// Закреплённый выходной адрес и страна (null — ещё не определён).
   ExitNetworkIdentity? get pinnedExit => _pinnedExit;
@@ -123,7 +128,7 @@ class StrictIsolationCoordinator extends ChangeNotifier {
 
   /// Запускает наблюдение за состоянием туннеля и событиями failover.
   void start() {
-    _failover.setStrictSameExitOnly(isEnabled);
+    _failover.setStrictSameExitOnly(pinExitIp);
     if (_stateSub == null) _settings.addListener(_safeNotify);
     _stateSub ??= _vpnService.stateStream.listen(_handleTunnelState);
     _failoverSub ??= _failover.failoverEvents.listen(_handleFailover);
@@ -132,7 +137,7 @@ class StrictIsolationCoordinator extends ChangeNotifier {
     unawaited(_syncInitialReadiness());
     if (_vpnService.currentState == ConnectionState.connected) {
       _captureActiveSelection();
-      if (isEnabled) {
+      if (_shouldMonitorExit) {
         _startRecheckTimer();
         unawaited(verifyExitIp());
       }
@@ -143,52 +148,59 @@ class StrictIsolationCoordinator extends ChangeNotifier {
   Future<void> setEnabled(bool enabled) =>
       _settings.setStrictIsolationEnabled(enabled);
 
-  /// Переключает блокировку локальной сети внутри строгой изоляции.
+  /// Переключает блокировку локальной сети для текущего режима.
   Future<void> setBlockLan(bool enabled) =>
       _settings.setStrictIsolationSettings(
-        _settings.strictIsolationSettings.copyWith(blockLan: enabled),
+        _settings.strictIsolationSettings.withEffectiveBlockLan(enabled),
       );
 
-  /// Переключает закрепление выходного IP/страны внутри строгой изоляции.
+  /// Переключает закрепление выходного IP/страны для текущего режима.
   Future<void> setPinExitIp(bool enabled) =>
       _settings.setStrictIsolationSettings(
-        _settings.strictIsolationSettings.copyWith(pinExitIp: enabled),
+        _settings.strictIsolationSettings.withEffectivePinExitIp(enabled),
       );
 
   /// Применяет изменившуюся политику к активному туннелю и failover.
   Future<void> applySettings(StrictIsolationSettings settings) async {
     if (_disposed) return;
     final prev = _lastAppliedSettings;
+    final hadMismatch = _ipMismatch != null;
+    final pinActive = settings.effectivePinExitIp;
+    // Не сбрасываем активное удержание при смене blockLan, пока слежение включено.
+    final holdActive = hadMismatch && pinActive;
     final needsTunnelReload = prev == null ||
         prev.enabled != settings.enabled ||
-        (settings.enabled && prev.blockLan != settings.blockLan);
+        prev.effectiveBlockLan != settings.effectiveBlockLan;
     final gen = ++_settingsGeneration;
-
-    if (needsTunnelReload) {
+    if (needsTunnelReload && !holdActive) {
       await _vpnService.applyStrictIsolation(enabled: settings.enabled);
     }
     if (_disposed || gen != _settingsGeneration) return;
     _lastAppliedSettings = settings;
-    _failover.setStrictSameExitOnly(isEnabled);
-
-    if (!settings.enabled) {
+    final monitorExit = settings.enabled || pinActive;
+    _failover.setStrictSameExitOnly(pinActive);
+    if (!monitorExit) {
       _stopRecheckTimer();
       _probeGeneration++;
-      // Фоновая проверка IP больше не нужна — гасим и её индикатор.
       _isCheckingExit = false;
       _pinnedExit = null;
       _pinnedNodeId = null;
       _ipMismatch = null;
       _clearHeldSession();
-    } else if (!settings.pinExitIp) {
+    } else if (!pinActive) {
+      _probeGeneration++;
       _pinnedExit = null;
       _ipMismatch = null;
     }
-
-    if (isEnabled && _vpnService.currentState == ConnectionState.connected) {
+    if (hadMismatch && !pinActive) {
+      await _releaseMismatchHold();
+      if (_disposed || gen != _settingsGeneration) return;
+    }
+    if (monitorExit &&
+        _ipMismatch == null &&
+        _vpnService.currentState == ConnectionState.connected) {
       _captureActiveSelection();
       _startRecheckTimer();
-      // Проверка IP идёт фоном: подтверждение включения не должно её ждать.
       unawaited(verifyExitIp());
     } else {
       _rebuildReadiness();
@@ -210,7 +222,8 @@ class StrictIsolationCoordinator extends ChangeNotifier {
       _pinnedNodeId = nodeId;
       _rebuildReadiness();
     }
-    if (isEnabled && _vpnService.currentState == ConnectionState.connected) {
+    if (_shouldMonitorExit &&
+        _vpnService.currentState == ConnectionState.connected) {
       unawaited(verifyExitIp());
     }
   }
@@ -257,13 +270,18 @@ class StrictIsolationCoordinator extends ChangeNotifier {
       _pinnedNodeId = activeNode.id;
     }
 
-    if (isEnabled && pinExitIp) {
+    if (_shouldMonitorExit && pinExitIp) {
       final previous = _pinnedExit;
       if (previous == null) {
         _pinnedExit = exit;
         _log('exit_pinned country=${exit.countryCode}');
       } else if (!previous.matches(exit)) {
-        await _engageIpMismatchHold(previous: previous, current: exit);
+        await _engageIpMismatchHold(
+          previous: previous,
+          current: exit,
+          expectedProbeGen: gen,
+          nodeId: startNodeId,
+        );
         return;
       }
     }
@@ -329,7 +347,7 @@ class StrictIsolationCoordinator extends ChangeNotifier {
   void _refreshAndReverifyIfConnected() {
     if (_disposed) return;
     _rebuildReadiness();
-    if (isEnabled &&
+    if (_shouldMonitorExit &&
         !_connection.isSwitching &&
         _ipMismatch == null &&
         _vpnService.currentState == ConnectionState.connected) {
@@ -352,7 +370,7 @@ class StrictIsolationCoordinator extends ChangeNotifier {
       _ipMismatch = null;
       _captureActiveSelection();
       _rebuildReadiness();
-      if (isEnabled) {
+      if (_shouldMonitorExit) {
         _startRecheckTimer();
         unawaited(verifyExitIp());
       }
@@ -385,7 +403,7 @@ class StrictIsolationCoordinator extends ChangeNotifier {
 
   void _handleFailover(FailoverEvent _) {
     if (_disposed ||
-        !isEnabled ||
+        !_shouldMonitorExit ||
         _vpnService.currentState != ConnectionState.connected) {
       return;
     }
@@ -396,49 +414,11 @@ class StrictIsolationCoordinator extends ChangeNotifier {
     });
   }
 
-  Future<void> _engageIpMismatchHold({
-    required ExitNetworkIdentity previous,
-    required ExitNetworkIdentity current,
-  }) async {
-    _stopRecheckTimer();
-    _captureActiveSelection();
-    _ipMismatch = ExitIpMismatch(
-      previous: previous,
-      current: current,
-      detectedAt: DateTime.now(),
-    );
-    _log(
-      'exit_changed ${previous.countryCode}->${current.countryCode}',
-      CoreLogLevel.warn,
-    );
-    _rebuildReadiness();
-    await _failover.stop();
-    await _vpnService.engageKillSwitch();
-  }
-
-  void _captureActiveSelection() {
-    final node = _vpnService.currentNode;
-    if (node == null) return;
-    _heldNode = node;
-    _heldCandidates = List.unmodifiable(_vpnService.protocolCandidates);
-    _heldRelays = List.unmodifiable(_vpnService.relayCandidates);
-    _heldIsSmart = _vpnService.isSmartSession;
-    _heldSmartReason = _vpnService.smartReason;
-  }
-
-  void _clearHeldSession() {
-    _heldNode = null;
-    _heldCandidates = const <ServerNode>[];
-    _heldRelays = const <ServerNode>[];
-    _heldIsSmart = false;
-    _heldSmartReason = null;
-  }
-
   void _startRecheckTimer() {
     _recheckTimer?.cancel();
     _recheckTimer = Timer.periodic(_recheckInterval, (_) {
       if (_disposed ||
-          !isEnabled ||
+          !_shouldMonitorExit ||
           _vpnService.currentState != ConnectionState.connected ||
           _isCheckingExit) {
         return;
@@ -459,7 +439,7 @@ class StrictIsolationCoordinator extends ChangeNotifier {
       settings: _settings.strictIsolationSettings,
       serverCountryCode: node?.countryCode,
       exitIdentity: _lastExit ?? _pinnedExit,
-      isPinned: isEnabled && pinExitIp && _pinnedExit != null,
+      isPinned: pinExitIp && _pinnedExit != null,
       subscriptionNode: subNode,
       killSwitchSupported: isKillSwitchSupported,
     );

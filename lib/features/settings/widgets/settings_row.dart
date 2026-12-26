@@ -20,6 +20,7 @@ class SettingsRow extends StatelessWidget {
     this.autofocus = false,
     this.toggled,
     this.enabled = true,
+    this.semanticEnabled,
     this.subtitleColor,
   });
 
@@ -50,6 +51,9 @@ class SettingsRow extends StatelessWidget {
   /// Доступна ли строка для нажатия.
   final bool enabled;
 
+  /// Явное состояние доступности для screen reader (например, при locked).
+  final bool? semanticEnabled;
+
   @override
   Widget build(BuildContext context) {
     final textPrimary = context.palette.textPrimary;
@@ -59,7 +63,8 @@ class SettingsRow extends StatelessWidget {
       child: Semantics(
         button: toggled == null && onTap != null,
         toggled: toggled,
-        enabled: enabled && (onTap != null || toggled != null),
+        enabled:
+            semanticEnabled ?? (enabled && (onTap != null || toggled != null)),
         child: FocusHighlightBox(
           borderRadius: BorderRadius.circular(12),
           child: AppPressScale(

@@ -117,18 +117,25 @@ class _HeaderBody extends StatelessWidget {
   final double t;
   final bool overlapsContent;
 
+  // Короткая «мёртвая зона» в начале скролла: случайные микродвижения при
+  // свайпе вправо-влево или тапе по серверу не трясут и не сжимают карточку.
+  static const double _morphStartT = 0.08;
+
   @override
   Widget build(BuildContext context) {
     final view = ConnectionStatusView.watch(context);
     final theme = Theme.of(context);
+    final effectiveT =
+        ((t - _morphStartT) / (1.0 - _morphStartT)).clamp(0.0, 1.0);
+    final easedT = Curves.easeInOutCubic.transform(effectiveT);
     // Для активной сессии между крайними точками карточка сжимается сама.
-    final morph = view.active && t > 0 && t < 1;
+    final morph = view.active && effectiveT > 0 && t < 1;
 
-    final expandedOpacity =
-        1.0 - const Interval(0.15, 0.52, curve: Curves.easeOut).transform(t);
-    final compactOpacity =
-        const Interval(0.50, 0.85, curve: Curves.easeInOut).transform(t);
-    final showCompact = t >= 0.50;
+    final expandedOpacity = 1.0 -
+        const Interval(0.18, 0.58, curve: Curves.easeOut).transform(effectiveT);
+    final compactOpacity = const Interval(0.48, 0.88, curve: Curves.easeInOut)
+        .transform(effectiveT);
+    final showCompact = effectiveT >= 0.50;
 
     return Material(
       color: theme.scaffoldBackgroundColor,
@@ -140,7 +147,7 @@ class _HeaderBody extends StatelessWidget {
             Positioned.fill(
               child: CollapsingStatusCard(
                 view: view,
-                t: t,
+                t: effectiveT,
                 showsTemplates: showsTemplates,
                 activeTemplate: activeTemplate,
               ),
@@ -156,9 +163,9 @@ class _HeaderBody extends StatelessWidget {
                   opacity: expandedOpacity,
                   interactive: !showCompact,
                   child: Transform.translate(
-                    offset: Offset(0, -18 * t),
+                    offset: Offset(0, -12 * easedT),
                     child: Transform.scale(
-                      scale: lerpDouble(1, 0.88, t)!,
+                      scale: lerpDouble(1, 0.94, easedT)!,
                       alignment: Alignment.topCenter,
                       child: expanded,
                     ),

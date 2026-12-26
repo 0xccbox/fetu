@@ -39,7 +39,13 @@ abstract final class IsolationPolicyResolver {
     RoutingSnapshot base,
     StrictIsolationSettings settings,
   ) {
-    if (!settings.enabled) return base;
+    if (!settings.enabled) {
+      if (!settings.blockLanAlways) return base;
+      return base.copyWith(
+        bypassLocalNetwork: false,
+        blockLocalNetwork: true,
+      );
+    }
 
     final blockUserRules =
         effectiveActiveRules(base.userRules, strictIsolation: true);
@@ -50,6 +56,7 @@ abstract final class IsolationPolicyResolver {
     return base.copyWith(
       mode: effectiveMode(base.mode, strictIsolation: true),
       bypassLocalNetwork: !settings.blockLan,
+      blockLocalNetwork: settings.blockLan,
       splitDnsEnabled: false,
       userRules: blockUserRules,
       packRules: blockPackRules,

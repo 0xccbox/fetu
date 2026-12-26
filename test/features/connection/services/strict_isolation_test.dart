@@ -497,5 +497,163 @@ void main() {
       expect(vpn.currentState, ConnectionState.disconnected);
       expect(coordinator.ipMismatch, isNull);
     });
+
+    test(
+        'blockLanAlways и pinExitIpAlways работают вне «Максимума» и не ломают старый JSON',
+        () async {
+      // Старый JSON без новых полей — оба флага false, чтобы ничего внезапно не сломалось.
+      final legacy = StrictIsolationSettings.fromJsonString(
+        '{"enabled":false,"blockLan":true,"pinExitIp":true}',
+      );
+      expect(legacy.blockLanAlways, isFalse);
+      expect(legacy.pinExitIpAlways, isFalse);
+      expect(legacy.effectiveBlockLan, isFalse);
+      expect(legacy.effectivePinExitIp, isFalse);
+
+      // В обычном режиме blockLanAlways закрывает LAN раньше пользовательских direct-правил.
+      const base = RoutingSnapshot(
+        mode: RoutingMode.smart,
+        bypassLocalNetwork: true,
+        splitDnsEnabled: true,
+        userRules: [
+          SplitRule(
+            id: 'u1',
+            type: RuleType.domainSuffix,
+            pattern: 'bank.ru',
+            action: RuleAction.direct,
+          ),
+          SplitRule(
+            id: 'u_lan',
+            type: RuleType.ipCidr,
+            pattern: '192.168.1.1/32',
+            action: RuleAction.direct,
+          ),
+        ],
+      );
+      final lanBlocked = IsolationPolicyResolver.apply(
+        base,
+        legacy.copyWith(blockLanAlways: true),
+      );
+      expect(lanBlocked.mode, RoutingMode.smart);
+      expect(lanBlocked.strictIsolation, isFalse);
+      expect(lanBlocked.splitDnsEnabled, isTrue);
+      expect(lanBlocked.bypassLocalNetwork, isFalse);
+      expect(lanBlocked.blockLocalNetwork, isTrue);
+      expect(lanBlocked.userRules.map((r) => r.id), ['u1', 'u_lan']);
+
+      final decoded = jsonDecode(
+        SingBoxConfigGenerator.generate(deHy2, routing: lanBlocked),
+      ) as Map<String, dynamic>;
+      final rules =
+          ((decoded['route'] as Map<String, dynamic>)['rules'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+      final rejectIdx = rules.indexWhere(
+        (r) => r['ip_is_private'] == true && r['action'] == 'reject',
+      );
+      final userLanIdx = rules.indexWhere(
+        (r) =>
+            (r['ip_cidr'] as List?)?.contains('192.168.1.1/32') == true &&
+            r['outbound'] == 'direct',
+      );
+      expect(rejectIdx, greaterThanOrEqualTo(0));
+      expect(userLanIdx, greaterThan(rejectIdx));
+      expect(
+        rules.any(
+          (r) => r['ip_is_private'] == true && r['outbound'] == 'direct',
+        ),
+        isFalse,
+      );
+
+      // Вход и выход из «Максимума» сохраняют выбор пользователя для обычного режима.
+      var traceText = 'ip=203.0.113.10\nloc=DE\n';
+      final channel = MockVpnMethodChannel();
+      late VpnConnectionService vpn;
+      late StrictIsolationCoordinator coordinator;
+      late SettingsController settings;
+      settings = SettingsController(
+        service: SettingsService(storage: TestStorage()),
+        onKillSwitchApplied: (v) => vpn.setKillSwitchEnabled(v),
+        onStrictIsolationApplied: (s) => coordinator.applySettings(s),
+        killSwitchSupported: () => vpn.isKillSwitchSupported,
+      );
+      await settings.initialize();
+      vpn = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: channel,
+        killSwitchEnabled: () => settings.effectiveKillSwitchEnabled,
+        connectivityVerifier: TunnelConnectivityVerifier(
+          probe: (_) async => true,
+          attempts: 1,
+          retryDelay: Duration.zero,
+        ),
+        latencyFirstDelay: const Duration(hours: 1),
+      );
+      final connection = ConnectionController(vpn);
+      final failover = FailoverOrchestrator(
+        healthMonitor: ProtocolHealthMonitor(
+          healthProbe: (_) async => true,
+          canaryProbe: (_, __) async => true,
+        ),
+      );
+      coordinator = StrictIsolationCoordinator(
+        settings: settings,
+        vpnService: vpn,
+        connection: connection,
+        failover: failover,
+        exitProbe: ExitIpProbe(traceFetcher: (_, __) async => traceText),
+      )..start();
+      addTearDown(() {
+        coordinator.dispose();
+        connection.dispose();
+        channel.dispose();
+      });
+
+      await connection.connect(deHy2, fallbackNodes: const [deHy2]);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+
+      await coordinator.setPinExitIp(true);
+      await coordinator.setBlockLan(true);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(settings.strictIsolationEnabled, isFalse);
+      expect(settings.strictIsolationSettings.pinExitIpAlways, isTrue);
+      expect(settings.strictIsolationSettings.blockLanAlways, isTrue);
+      expect(failover.strictSameExitOnly, isTrue);
+      expect(coordinator.pinnedExit?.countryCode, 'DE');
+
+      // Вход и выход из «Максимума» не затирают обычные настройки,
+      // а выключение pinExitIp в «Максимуме» снимает ограничение failover.
+      await settings.setStrictIsolationEnabled(true);
+      await coordinator.setBlockLan(false);
+      await coordinator.setPinExitIp(false);
+      expect(failover.strictSameExitOnly, isFalse);
+      await settings.setStrictIsolationEnabled(false);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(settings.strictIsolationSettings.blockLan, isFalse);
+      expect(settings.strictIsolationSettings.blockLanAlways, isTrue);
+      expect(settings.strictIsolationSettings.pinExitIpAlways, isTrue);
+      expect(coordinator.pinnedExit?.countryCode, 'DE');
+
+      // Смена IP вне «Максимума» при включённом слежении ставит удержание.
+      traceText = 'ip=198.51.100.77\nloc=NL\n';
+      await coordinator.verifyExitIp();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(coordinator.ipMismatch?.current.countryCode, 'NL');
+      expect(vpn.currentState, ConnectionState.error);
+      expect(vpn.isKillSwitchActive, isTrue);
+
+      // Смена blockLanAlways во время удержания НЕ открывает сеть.
+      await coordinator.setBlockLan(false);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(vpn.currentState, ConnectionState.error);
+      expect(vpn.isKillSwitchActive, isTrue);
+      expect(coordinator.ipMismatch, isNotNull);
+
+      // Выключение слежения за IP во время удержания чисто снимает паузу.
+      await coordinator.setPinExitIp(false);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(coordinator.ipMismatch, isNull);
+      expect(vpn.currentState, ConnectionState.disconnected);
+      expect(vpn.isKillSwitchActive, isFalse);
+    });
   });
 }

@@ -398,19 +398,15 @@ class SingBoxRoutingBuilder {
           'ip_cidr': ['::/0'],
           'action': 'reject',
         },
-      // Домены подписки всегда идут напрямую, чтобы обновление не ломалось через туннель.
+      // Домены подписки идут напрямую, чтобы обновление не ломалось через туннель.
       if (bypassDomains.isNotEmpty)
-        {
-          'domain_suffix': bypassDomains,
-          'outbound': 'direct',
-        },
+        {'domain_suffix': bypassDomains, 'outbound': 'direct'},
+      if (!bypassLocal &&
+          (strictIsolation || (routing?.blockLocalNetwork ?? false)))
+        const {'ip_is_private': true, 'action': 'reject'},
       // Слой 1 (высший приоритет): личные правила пользователя.
       ...RuleEngine.buildRouteRulesCapped(userRules),
-      // Автозащита локальной сети (роутер, принтеры, умный дом, AirPlay/Cast).
-      if (bypassLocal)
-        const {'ip_is_private': true, 'outbound': 'direct'}
-      else if (strictIsolation)
-        const {'ip_is_private': true, 'action': 'reject'},
+      if (bypassLocal) const {'ip_is_private': true, 'outbound': 'direct'},
       ...layer2Rules,
     ];
     return {

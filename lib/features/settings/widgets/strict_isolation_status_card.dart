@@ -212,8 +212,9 @@ class StrictIsolationStatusCard extends StatelessWidget {
           Icons.check_circle_rounded,
         );
       case StrictIsolationStatusKind.warning:
+        // Заметки об окружении — не сбой защиты; показываем спокойно без тревоги.
         return _Tone(
-          AppColors.warningFor(brightness),
+          scheme.onSurfaceVariant,
           Icons.info_outline_rounded,
         );
       case StrictIsolationStatusKind.unverified:

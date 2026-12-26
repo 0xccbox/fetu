@@ -710,7 +710,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAdvancedDisclosureSubtitle =>
-      'IPv6, system protection, IP pinning';
+      'IPv6, Android protection, address check';
 
   @override
   String get settingsDiagnosticsSubtitle => 'Connection check, status & report';
@@ -2510,8 +2510,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsKillSwitchTitle => 'Leak protection';
 
   @override
-  String get settingsKillSwitchSubtitle =>
-      'Blocks internet if the VPN drops unexpectedly';
+  String get settingsKillSwitchSubtitle => 'Stops internet if the VPN drops';
 
   @override
   String get settingsKillSwitchNeedsService =>
@@ -2526,8 +2525,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Not supported on this platform';
 
   @override
-  String get settingsKillSwitchForcedHint =>
-      'Enabled automatically by Full protection';
+  String get settingsKillSwitchForcedHint => 'Enabled by Maximum mode';
 
   @override
   String get settingsKillSwitchToggleTitle => 'Block network without VPN';
@@ -2540,7 +2538,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not change the network block. Try again.';
 
   @override
-  String get settingsKillSwitchSystemTitle => 'Android system protection';
+  String get settingsKillSwitchSystemTitle => 'If the phone closes Fetu';
 
   @override
   String get settingsKillSwitchSystemShortLocked => 'On';
@@ -2553,15 +2551,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSystemHintLocked =>
-      'On: Android blocks internet without VPN even when Fetu is closed. Fetu will restore the connection as soon as it can.';
+      'On · stays protected even if Fetu is closed';
 
   @override
   String get settingsKillSwitchSystemHintAlwaysOn =>
-      'Partial: Android restarts Fetu, but without “Block connections without VPN” internet may bypass it. Turn it on in Android settings.';
+      'Partial · turn on “Block without VPN” in Android';
 
   @override
   String get settingsKillSwitchSystemHintOff =>
-      'Off: protection works only while Fetu is running. Enable “Always-on VPN” and “Block connections without VPN” in Android settings.';
+      'Off · protects only while Fetu is running';
 
   @override
   String get settingsKillSwitchSystemAppBypassTitle => 'Direct apps';
@@ -3091,11 +3089,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsIpv6Subtitle =>
-      'Usually unnecessary. Turn on only if a site won\'t open';
+      'IPv6 leaks are already blocked. Turn on only if a site won\'t open';
 
   @override
-  String get settingsIpv6LockedStrict =>
-      'Disabled by Full protection to prevent leaks';
+  String get settingsIpv6LockedStrict => 'Disabled by Maximum mode';
 
   @override
   String get settingsAutoConnectTitle => 'Auto-connect';
@@ -3202,7 +3199,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsStrictIsolationSubtitle =>
-      'All internet goes through the VPN only. No exceptions, no leaks';
+      'All internet through VPN only. Turns on all three protections';
 
   @override
   String get strictIsolationStatusActive => 'Active';
@@ -3226,18 +3223,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your routing rules are active again.';
 
   @override
-  String get strictIsolationBlockLanTitle => 'Close home network';
+  String get strictIsolationBlockLanTitle => 'Hide from Wi-Fi devices';
 
   @override
   String get strictIsolationBlockLanHint =>
-      'Hides your router, printers and other Wi-Fi devices';
+      'Printers and TVs are hidden; home internet keeps working';
 
   @override
   String get strictIsolationPinIpTitle => 'Watch your address';
 
   @override
   String get strictIsolationPinIpHint =>
-      'Stops internet if sites see a different address or country';
+      'Stops internet if your address or country changes';
 
   @override
   String get strictIsolationStatusOffTitle => 'Standard protection';
@@ -3274,7 +3271,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get protectionSummaryIpv6On => 'IPv6 on';
 
   @override
-  String get protectionEnvExitTitle => 'Exit & environment';
+  String get protectionEnvExitTitle => 'Address & environment check';
 
   @override
   String get protectionEnvDisconnectedHint =>
@@ -3323,7 +3320,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get routingBypassLanStrictHint => 'Controlled in “Full protection”';
+  String get routingBypassLanStrictHint =>
+      'Controlled in “Protection & privacy”';
 
   @override
   String get strictIsolationStatusWaitingTitle => 'Full protection ready';
@@ -3347,15 +3345,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get strictIsolationStatusWarnTitle => 'Protected, with a few notes';
+  String get strictIsolationStatusWarnTitle => 'Protection is active';
 
   @override
   String get strictIsolationStatusWarnDeviceHint =>
-      'Device time zone or language doesn\'t match the VPN country';
+      'Device time zone or language differs from the server country — not a leak';
 
   @override
   String get strictIsolationStatusWarnDatacenterHint =>
-      'This server is in a data center — sites may ask for extra checks';
+      'Data center server — some sites may ask for extra checks';
 
   @override
   String get strictIsolationStatusUnverifiedTitle => 'Full protection is on';
@@ -3386,7 +3384,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String strictIsolationMismatchSubtitle(String prev, String next) {
-    return 'Was: $prev, now: $next. Full protection holds the internet until you confirm the new address.';
+    return 'Was: $prev, now: $next. Internet is paused until you confirm the new address.';
   }
 
   @override
@@ -4506,8 +4504,84 @@ class AppLocalizationsEn extends AppLocalizations {
       'Address changed — confirm the new one.';
 
   @override
-  String get protectionShieldKillSwitchMaxHint => 'Active with Maximum mode';
+  String get protectionShieldKillSwitchMaxHint => 'Enabled by Maximum mode';
 
   @override
   String get protectionPrivacyDetailsTitle => 'Check details';
+
+  @override
+  String protectionShieldModeSubtitle(String mode) {
+    return 'Mode: $mode';
+  }
+
+  @override
+  String get protectionSummaryCustom => 'Extra protection on';
+
+  @override
+  String get subActionRefreshHint => 'Download a fresh list of servers';
+
+  @override
+  String get serverHealthCheckHint => 'See which servers are responding';
+
+  @override
+  String get subShareActionHint => 'Send this subscription to another device';
+
+  @override
+  String get subTooltipCabinetHint => 'Plan, traffic, and devices';
+
+  @override
+  String get subActionRemoveHint => 'Remove this provider from the device';
+
+  @override
+  String get settingsUpdateActionCheck => 'Check';
+
+  @override
+  String get settingsUpdateActionRetry => 'Retry';
+
+  @override
+  String get settingsUpdateDownloadShort => 'Download';
+
+  @override
+  String get settingsUpdateTapToDownload => 'Tap to download';
+
+  @override
+  String updateBannerTitle(String version) {
+    return 'Version $version is out';
+  }
+
+  @override
+  String get updateBannerSubtitle => 'An app update is available';
+
+  @override
+  String get updateBannerSubtitleVerified =>
+      'Signature verified · ready to update';
+
+  @override
+  String get updateBannerAction => 'Update';
+
+  @override
+  String get updateBannerDismiss => 'Dismiss update notice';
+
+  @override
+  String get updateSheetTitle => 'Update available';
+
+  @override
+  String get updateSheetBody =>
+      'The official release page will open — your settings and subscriptions will stay intact.';
+
+  @override
+  String get updateSheetVerifiedBadge => 'Release metadata signature verified';
+
+  @override
+  String get updateSheetFallbackNote =>
+      'Download the file for your device from the GitHub release page.';
+
+  @override
+  String get updateSheetLater => 'Later';
+
+  @override
+  String get settingsSignatureCopyTooltip => 'Copy fingerprint';
+
+  @override
+  String get settingsSignatureCopied => 'Fingerprint copied';
 }

@@ -710,7 +710,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsAdvancedDisclosureSubtitle =>
-      'IPv6, системная защита, закрепление адреса';
+      'IPv6, защита Android, проверка адреса';
 
   @override
   String get settingsDiagnosticsSubtitle => 'Проверка сети, статус и отчёт';
@@ -2518,7 +2518,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSubtitle =>
-      'Перекроет интернет, если VPN внезапно упадёт';
+      'Остановит интернет, если VPN оборвётся';
 
   @override
   String get settingsKillSwitchNeedsService =>
@@ -2533,8 +2533,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не поддерживается на этой системе';
 
   @override
-  String get settingsKillSwitchForcedHint =>
-      'Включено автоматически полной защитой';
+  String get settingsKillSwitchForcedHint => 'Включено режимом «Максимум»';
 
   @override
   String get settingsKillSwitchToggleTitle => 'Блокировка сети без VPN';
@@ -2547,7 +2546,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось изменить блокировку. Попробуйте ещё раз.';
 
   @override
-  String get settingsKillSwitchSystemTitle => 'Системная защита Android';
+  String get settingsKillSwitchSystemTitle => 'Если Fetu закроет телефон';
 
   @override
   String get settingsKillSwitchSystemShortLocked => 'Вкл';
@@ -2560,15 +2559,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSystemHintLocked =>
-      'Включена: Android не пустит в интернет без VPN, даже если Fetu закрыт. Fetu сам восстановит подключение, когда сможет.';
+      'Вкл · защита работает, даже если Fetu закрыт';
 
   @override
   String get settingsKillSwitchSystemHintAlwaysOn =>
-      'Включена частично: Android перезапустит Fetu, но без «Блокировки подключений без VPN» интернет может пройти мимо. Включите её в настройках Android.';
+      'Частично · включите блокировку без VPN в Android';
 
   @override
   String get settingsKillSwitchSystemHintOff =>
-      'Выключена: защита работает, только пока Fetu запущен. Включите «Постоянный VPN» и «Блокировку подключений без VPN» в настройках Android.';
+      'Выкл · защищает только пока Fetu открыт';
 
   @override
   String get settingsKillSwitchSystemAppBypassTitle => 'Приложения напрямую';
@@ -3106,11 +3105,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsIpv6Subtitle =>
-      'Обычно не нужен. Включайте, только если сайт не открывается';
+      'Утечки IPv6 уже закрыты. Включайте, только если сайт не открывается';
 
   @override
-  String get settingsIpv6LockedStrict =>
-      'Выключено полной защитой — так нет утечек';
+  String get settingsIpv6LockedStrict => 'Отключено режимом «Максимум»';
 
   @override
   String get settingsAutoConnectTitle => 'Автоподключение';
@@ -3217,7 +3215,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsStrictIsolationSubtitle =>
-      'Весь интернет — только через VPN. Без исключений и утечек';
+      'Весь интернет — только через VPN. Включает все три защиты';
 
   @override
   String get strictIsolationStatusActive => 'Активна';
@@ -3241,18 +3239,18 @@ class AppLocalizationsRu extends AppLocalizations {
       'Снова действуют ваши правила маршрутизации.';
 
   @override
-  String get strictIsolationBlockLanTitle => 'Закрыть домашнюю сеть';
+  String get strictIsolationBlockLanTitle => 'Скрыть от устройств в Wi-Fi';
 
   @override
   String get strictIsolationBlockLanHint =>
-      'Роутер, принтеры и другие устройства в Wi-Fi станут не видны';
+      'Принтеры и ТВ не видны; интернет дома работает';
 
   @override
   String get strictIsolationPinIpTitle => 'Следить за адресом';
 
   @override
   String get strictIsolationPinIpHint =>
-      'Остановит интернет, если сайты увидят другой адрес или страну';
+      'Остановит интернет, если сменится адрес или страна';
 
   @override
   String get strictIsolationStatusOffTitle => 'Обычная защита';
@@ -3289,7 +3287,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get protectionSummaryIpv6On => 'IPv6 вкл';
 
   @override
-  String get protectionEnvExitTitle => 'Выход и окружение';
+  String get protectionEnvExitTitle => 'Проверка адреса и окружения';
 
   @override
   String get protectionEnvDisconnectedHint =>
@@ -3339,7 +3337,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get routingBypassLanStrictHint =>
-      'Управляется в разделе «Полная защита»';
+      'Управляется в «Защита и приватность»';
 
   @override
   String get strictIsolationStatusWaitingTitle => 'Полная защита готова';
@@ -3363,16 +3361,15 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get strictIsolationStatusWarnTitle =>
-      'Защита работает, но есть замечания';
+  String get strictIsolationStatusWarnTitle => 'Защита работает';
 
   @override
   String get strictIsolationStatusWarnDeviceHint =>
-      'Часовой пояс или язык устройства не совпадают со страной VPN';
+      'Пояс или язык телефона отличаются от страны сервера — это не утечка';
 
   @override
   String get strictIsolationStatusWarnDatacenterHint =>
-      'Этот сервер стоит в дата-центре — сайты могут чаще просить подтвердить вход';
+      'Сервер в дата-центре — редкие сайты могут чаще просить капчу';
 
   @override
   String get strictIsolationStatusUnverifiedTitle => 'Полная защита включена';
@@ -3403,7 +3400,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String strictIsolationMismatchSubtitle(String prev, String next) {
-    return 'Было: $prev, стало: $next. Полная защита держит интернет на паузе, пока вы не подтвердите новый адрес.';
+    return 'Было: $prev, стало: $next. Интернет на паузе, пока вы не подтвердите новый адрес.';
   }
 
   @override
@@ -4528,9 +4525,84 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pauseMismatchDisconnected => 'Адрес сменился — подтвердите новый.';
 
   @override
-  String get protectionShieldKillSwitchMaxHint =>
-      'Активна с режимом «Максимум»';
+  String get protectionShieldKillSwitchMaxHint => 'Включено режимом «Максимум»';
 
   @override
   String get protectionPrivacyDetailsTitle => 'Детали проверки';
+
+  @override
+  String protectionShieldModeSubtitle(String mode) {
+    return 'Режим: $mode';
+  }
+
+  @override
+  String get protectionSummaryCustom => 'Защита усилена';
+
+  @override
+  String get subActionRefreshHint => 'Загрузить свежий список серверов';
+
+  @override
+  String get serverHealthCheckHint => 'Показать, какие серверы отвечают';
+
+  @override
+  String get subShareActionHint => 'Передать подписку на другое устройство';
+
+  @override
+  String get subTooltipCabinetHint => 'Оплата, трафик и устройства';
+
+  @override
+  String get subActionRemoveHint => 'Убрать провайдера с устройства';
+
+  @override
+  String get settingsUpdateActionCheck => 'Проверить';
+
+  @override
+  String get settingsUpdateActionRetry => 'Повторить';
+
+  @override
+  String get settingsUpdateDownloadShort => 'Скачать';
+
+  @override
+  String get settingsUpdateTapToDownload => 'Нажмите, чтобы скачать';
+
+  @override
+  String updateBannerTitle(String version) {
+    return 'Вышла версия $version';
+  }
+
+  @override
+  String get updateBannerSubtitle => 'Доступно обновление приложения';
+
+  @override
+  String get updateBannerSubtitleVerified =>
+      'Подпись проверена · можно обновиться';
+
+  @override
+  String get updateBannerAction => 'Обновить';
+
+  @override
+  String get updateBannerDismiss => 'Скрыть уведомление об обновлении';
+
+  @override
+  String get updateSheetTitle => 'Доступно обновление';
+
+  @override
+  String get updateSheetBody =>
+      'Откроется официальная страница релиза — настройки и подписки сохранятся.';
+
+  @override
+  String get updateSheetVerifiedBadge => 'Подпись метаданных проверена';
+
+  @override
+  String get updateSheetFallbackNote =>
+      'Скачайте файл для вашего устройства со страницы релиза GitHub.';
+
+  @override
+  String get updateSheetLater => 'Позже';
+
+  @override
+  String get settingsSignatureCopyTooltip => 'Скопировать отпечаток';
+
+  @override
+  String get settingsSignatureCopied => 'Отпечаток скопирован';
 }

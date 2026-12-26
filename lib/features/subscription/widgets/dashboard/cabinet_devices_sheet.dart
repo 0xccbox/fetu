@@ -347,6 +347,7 @@ class _DeviceTile extends StatelessWidget {
                                   PopoverTile.action(
                                     icon: Icons.edit_outlined,
                                     title: l10n.cabinetDeviceRename,
+                                    showChevron: false,
                                     autofocus: true,
                                     cascadeIndex: 0,
                                     onTap: () => Navigator.pop(
@@ -359,6 +360,7 @@ class _DeviceTile extends StatelessWidget {
                                     icon: Icons.delete_outline_rounded,
                                     title: l10n.cabinetDeviceRemove,
                                     destructive: true,
+                                    showChevron: false,
                                     autofocus: !canRename,
                                     cascadeIndex: canRename ? 1 : 0,
                                     onTap: () => Navigator.pop(

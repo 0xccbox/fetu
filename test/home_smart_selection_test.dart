@@ -127,8 +127,17 @@ void main() {
         final refreshItem = find.text('Refresh subscription');
         expect(find.byType(PopoverTile), findsWidgets);
         expect(refreshItem, findsOneWidget);
+        expect(
+          find.text('Download a fresh list of servers'),
+          findsOneWidget,
+        );
         expect(find.text('Account & plan'), findsOneWidget);
+        expect(find.text('Plan, traffic, and devices'), findsOneWidget);
         expect(find.text('Remove subscription'), findsOneWidget);
+        expect(
+          find.text('Remove this provider from the device'),
+          findsOneWidget,
+        );
         expect(
           tester.getTopLeft(refreshItem).dy,
           lessThan(tester.getTopLeft(find.text('Account & plan')).dy),

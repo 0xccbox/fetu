@@ -706,7 +706,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get settingsAdvancedDisclosure => 'جدید';
 
   @override
-  String get settingsAdvancedDisclosureSubtitle => 'IPv6، سسٹم تحفظ، IP پننگ';
+  String get settingsAdvancedDisclosureSubtitle =>
+      'IPv6، Android تحفظ، پتہ جانچ';
 
   @override
   String get settingsDiagnosticsSubtitle => 'کنکشن جانچ، حالت اور رپورٹ';
@@ -2508,7 +2509,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSubtitle =>
-      'وی پی این غیر متوقع طور پر گرنے پر انٹرنیٹ بلاک کرتا ہے';
+      'اگر VPN منقطع ہو تو انٹرنیٹ روک دیتا ہے';
 
   @override
   String get settingsKillSwitchNeedsService =>
@@ -2523,8 +2524,7 @@ class AppLocalizationsUr extends AppLocalizations {
       'اس پلیٹ فارم پر سپورٹڈ نہیں';
 
   @override
-  String get settingsKillSwitchForcedHint =>
-      'مکمل تحفظ نے خودکار طور پر فعال کیا';
+  String get settingsKillSwitchForcedHint => '«زیادہ سے زیادہ» موڈ سے فعال';
 
   @override
   String get settingsKillSwitchToggleTitle =>
@@ -2538,7 +2538,7 @@ class AppLocalizationsUr extends AppLocalizations {
       'نیٹ ورک بلاک تبدیل نہیں ہو سکا۔ دوبارہ کوشش کریں۔';
 
   @override
-  String get settingsKillSwitchSystemTitle => 'Android سسٹم تحفظ';
+  String get settingsKillSwitchSystemTitle => 'اگر فون Fetu کو بند کر دے';
 
   @override
   String get settingsKillSwitchSystemShortLocked => 'آن';
@@ -2551,15 +2551,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSystemHintLocked =>
-      'آن: Android وی پی این کے بغیر انٹرنیٹ بلاک کرتا ہے چاہے Fetu بند ہو۔ Fetu جتنی جلدی ہو سکے کنکشن بحال کرے گا۔';
+      'آن · Fetu بند ہونے پر بھی تحفظ جاری';
 
   @override
   String get settingsKillSwitchSystemHintAlwaysOn =>
-      'جزوی: Android Fetu دوبارہ شروع کرتا ہے، مگر “وی پی این کے بغیر کنکشن بلاک کریں” کے بغیر انٹرنیٹ اسے بائی پاس کر سکتا ہے۔ اسے Android ترتیبات میں آن کریں۔';
+      'جزوی · Android میں VPN کے بغیر بلاک آن کریں';
 
   @override
   String get settingsKillSwitchSystemHintOff =>
-      'آف: تحفظ صرف اس وقت کام کرتا ہے جب Fetu چل رہا ہو۔ Android ترتیبات میں “ہمیشہ آن VPN” اور “وی پی این کے بغیر کنکشن بلاک کریں” فعال کریں۔';
+      'آف · صرف Fetu کھلا ہونے تک تحفظ';
 
   @override
   String get settingsKillSwitchSystemAppBypassTitle => 'براہ راست ایپس';
@@ -3093,11 +3093,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get settingsIpv6Subtitle =>
-      'عام طور پر غیر ضروری۔ صرف اس وقت آن کریں جب کوئی سائٹ نہ کھلے';
+      'IPv6 لیک پہلے سے بند ہیں۔ صرف تب آن کریں جب کوئی سائٹ نہ کھلے';
 
   @override
-  String get settingsIpv6LockedStrict =>
-      'لیک روکنے کے لیے مکمل تحفظ نے غیر فعال کیا';
+  String get settingsIpv6LockedStrict => '«زیادہ سے زیادہ» موڈ سے بند';
 
   @override
   String get settingsAutoConnectTitle => 'خودکار کنکشن';
@@ -3205,7 +3204,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get settingsStrictIsolationSubtitle =>
-      'تمام انٹرنیٹ صرف وی پی این سے جاتا ہے۔ کوئی استثنا نہیں، کوئی لیک نہیں';
+      'تمام انٹرنیٹ صرف VPN سے۔ تینوں تحفظات آن کرتا ہے';
 
   @override
   String get strictIsolationStatusActive => 'فعال';
@@ -3229,18 +3228,18 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کے روٹنگ رولز دوبارہ فعال ہیں۔';
 
   @override
-  String get strictIsolationBlockLanTitle => 'گھریلو نیٹ ورک بند کریں';
+  String get strictIsolationBlockLanTitle => 'Wi-Fi آلات سے چھپائیں';
 
   @override
   String get strictIsolationBlockLanHint =>
-      'آپ کا روٹر، پرنٹرز اور دیگر Wi-Fi ڈیوائسز چھپاتا ہے';
+      'پرنٹر اور ٹی وی نظر نہیں آتے؛ گھر کا انٹرنیٹ چلتا رہتا ہے';
 
   @override
   String get strictIsolationPinIpTitle => 'اپنے پتے کی نگرانی کریں';
 
   @override
   String get strictIsolationPinIpHint =>
-      'اگر سائٹس کو مختلف پتہ یا ملک نظر آئے تو انٹرنیٹ روک دیتا ہے';
+      'پتہ یا ملک بدلنے پر انٹرنیٹ روک دیتا ہے';
 
   @override
   String get strictIsolationStatusOffTitle => 'معیاری تحفظ';
@@ -3277,7 +3276,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get protectionSummaryIpv6On => 'IPv6 آن';
 
   @override
-  String get protectionEnvExitTitle => 'ایگزٹ اور ماحول';
+  String get protectionEnvExitTitle => 'پتہ اور ماحول کی جانچ';
 
   @override
   String get protectionEnvDisconnectedHint =>
@@ -3326,7 +3325,8 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get routingBypassLanStrictHint => '“مکمل تحفظ” میں کنٹرول ہوتا ہے';
+  String get routingBypassLanStrictHint =>
+      '«تحفظ اور رازداری» میں کنٹرول ہوتا ہے';
 
   @override
   String get strictIsolationStatusWaitingTitle => 'مکمل تحفظ تیار';
@@ -3350,15 +3350,15 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get strictIsolationStatusWarnTitle => 'محفوظ، مگر چند نوٹس کے ساتھ';
+  String get strictIsolationStatusWarnTitle => 'تحفظ فعال ہے';
 
   @override
   String get strictIsolationStatusWarnDeviceHint =>
-      'ڈیوائس کا ٹائم زون یا زبان وی پی این کے ملک سے میل نہیں کھاتی';
+      'فون کا ٹائم زون یا زبان سرور کے ملک سے مختلف ہے — یہ لیک نہیں ہے';
 
   @override
   String get strictIsolationStatusWarnDatacenterHint =>
-      'یہ سرور ڈیٹا سینٹر میں ہے — سائٹس اضافی جانچ مانگ سکتی ہیں';
+      'ڈیٹا سینٹر سرور — کچھ سائٹس اضافی تصدیق مانگ سکتی ہیں';
 
   @override
   String get strictIsolationStatusUnverifiedTitle => 'مکمل تحفظ آن ہے';
@@ -3389,7 +3389,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String strictIsolationMismatchSubtitle(String prev, String next) {
-    return 'پہلے: $prev، اب: $next۔ مکمل تحفظ انٹرنیٹ کو روکے رکھتا ہے جب تک آپ نئے پتے کی تصدیق نہ کریں۔';
+    return 'پہلے: $prev، اب: $next۔ نیا پتہ تصدیق کرنے تک انٹرنیٹ رکا ہوا ہے۔';
   }
 
   @override
@@ -4514,8 +4514,84 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get protectionShieldKillSwitchMaxHint =>
-      'زیادہ سے زیادہ موڈ کے ساتھ فعال';
+      '«زیادہ سے زیادہ» موڈ سے فعال';
 
   @override
   String get protectionPrivacyDetailsTitle => 'جانچ کی تفصیلات';
+
+  @override
+  String protectionShieldModeSubtitle(String mode) {
+    return 'موڈ: $mode';
+  }
+
+  @override
+  String get protectionSummaryCustom => 'اضافی تحفظ آن';
+
+  @override
+  String get subActionRefreshHint => 'سرورز کی تازہ فہرست ڈاؤن لوڈ کریں';
+
+  @override
+  String get serverHealthCheckHint => 'دیکھیں کون سے سرور جواب دے رہے ہیں';
+
+  @override
+  String get subShareActionHint => 'سبسکرپشن دوسرے ڈیوائس پر بھیجیں';
+
+  @override
+  String get subTooltipCabinetHint => 'پلان، ٹریفک اور ڈیوائسز';
+
+  @override
+  String get subActionRemoveHint => 'اس پرووائیڈر کو ڈیوائس سے ہٹائیں';
+
+  @override
+  String get settingsUpdateActionCheck => 'چیک کریں';
+
+  @override
+  String get settingsUpdateActionRetry => 'دوبارہ';
+
+  @override
+  String get settingsUpdateDownloadShort => 'ڈاؤن لوڈ';
+
+  @override
+  String get settingsUpdateTapToDownload => 'ڈاؤن لوڈ کے لیے ٹیپ کریں';
+
+  @override
+  String updateBannerTitle(String version) {
+    return 'ورژن $version دستیاب ہے';
+  }
+
+  @override
+  String get updateBannerSubtitle => 'ایپ کی نئی اپ ڈیٹ دستیاب ہے';
+
+  @override
+  String get updateBannerSubtitleVerified => 'دستخط تصدیق شدہ · اپ ڈیٹ کریں';
+
+  @override
+  String get updateBannerAction => 'اپ ڈیٹ';
+
+  @override
+  String get updateBannerDismiss => 'اپ ڈیٹ اطلاع چھپائیں';
+
+  @override
+  String get updateSheetTitle => 'اپ ڈیٹ دستیاب ہے';
+
+  @override
+  String get updateSheetBody =>
+      'آفیشل ریلیز صفحہ کھلے گا — آپ کی ترتیبات اور سبسکرپشن محفوظ رہیں گی۔';
+
+  @override
+  String get updateSheetVerifiedBadge =>
+      'ریلیز میٹا ڈیٹا کے دستخط کی تصدیق ہو گئی';
+
+  @override
+  String get updateSheetFallbackNote =>
+      'GitHub ریلیز صفحے سے اپنے ڈیوائس کی فائل ڈاؤن لوڈ کریں۔';
+
+  @override
+  String get updateSheetLater => 'بعد میں';
+
+  @override
+  String get settingsSignatureCopyTooltip => 'فنگر پرنٹ کاپی کریں';
+
+  @override
+  String get settingsSignatureCopied => 'فنگر پرنٹ کاپی ہو گیا';
 }

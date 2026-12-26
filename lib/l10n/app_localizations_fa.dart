@@ -706,7 +706,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get settingsAdvancedDisclosureSubtitle =>
-      'IPv6، محافظت سیستم، تثبیت IP';
+      'IPv6، محافظت اندروید، بررسی نشانی';
 
   @override
   String get settingsDiagnosticsSubtitle => 'بررسی اتصال، وضعیت و گزارش';
@@ -2502,7 +2502,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSubtitle =>
-      'اگر VPN غیرمنتظره قطع شود اینترنت را مسدود می‌کند';
+      'اگر VPN قطع شود اینترنت را متوقف می‌کند';
 
   @override
   String get settingsKillSwitchNeedsService =>
@@ -2517,8 +2517,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'در این پلتفرم پشتیبانی نمی‌شود';
 
   @override
-  String get settingsKillSwitchForcedHint =>
-      'به‌طور خودکار توسط محافظت کامل فعال شد';
+  String get settingsKillSwitchForcedHint => 'با حالت «حداکثر» فعال است';
 
   @override
   String get settingsKillSwitchToggleTitle => 'مسدود کردن شبکه بدون VPN';
@@ -2531,7 +2530,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'تغییر مسدودسازی شبکه انجام نشد. دوباره تلاش کنید.';
 
   @override
-  String get settingsKillSwitchSystemTitle => 'محافظت سیستم اندروید';
+  String get settingsKillSwitchSystemTitle => 'اگر گوشی Fetu را ببندد';
 
   @override
   String get settingsKillSwitchSystemShortLocked => 'روشن';
@@ -2544,15 +2543,15 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSystemHintLocked =>
-      'روشن: اندروید حتی وقتی Fetu بسته است اینترنت بدون VPN را مسدود می‌کند. Fetu اتصال را در اسرع وقت بازمی‌گرداند.';
+      'روشن · حتی با بسته شدن Fetu محافظت فعال است';
 
   @override
   String get settingsKillSwitchSystemHintAlwaysOn =>
-      'جزئی: اندروید Fetu را دوباره راه‌اندازی می‌کند، اما بدون «مسدود کردن اتصالات بدون VPN» اینترنت ممکن است از آن عبور کند. آن را در تنظیمات اندروید روشن کنید.';
+      'ناقص · مسدودسازی بدون VPN را در اندروید روشن کنید';
 
   @override
   String get settingsKillSwitchSystemHintOff =>
-      'خاموش: محافظت فقط وقتی Fetu در حال اجراست کار می‌کند. در تنظیمات اندروید «VPN همیشه روشن» و «مسدود کردن اتصالات بدون VPN» را فعال کنید.';
+      'خاموش · فقط هنگام باز بودن Fetu محافظت می‌کند';
 
   @override
   String get settingsKillSwitchSystemAppBypassTitle => 'برنامه‌های مستقیم';
@@ -3084,11 +3083,10 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get settingsIpv6Subtitle =>
-      'معمولاً لازم نیست. فقط اگر سایتی باز نشد روشن کنید';
+      'نشت IPv6 از قبل مسدود است. فقط اگر سایتی باز نمی‌شود روشن کنید';
 
   @override
-  String get settingsIpv6LockedStrict =>
-      'برای جلوگیری از نشت توسط محافظت کامل غیرفعال شد';
+  String get settingsIpv6LockedStrict => 'با حالت «حداکثر» خاموش است';
 
   @override
   String get settingsAutoConnectTitle => 'اتصال خودکار';
@@ -3195,7 +3193,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get settingsStrictIsolationSubtitle =>
-      'همه اینترنت فقط از VPN می‌رود. بدون استثنا، بدون نشت';
+      'کل اینترنت فقط از طریق VPN. هر سه محافظت را فعال می‌کند';
 
   @override
   String get strictIsolationStatusActive => 'فعال';
@@ -3219,18 +3217,18 @@ class AppLocalizationsFa extends AppLocalizations {
       'قوانین مسیریابی شما دوباره فعال شدند.';
 
   @override
-  String get strictIsolationBlockLanTitle => 'بستن شبکه خانه';
+  String get strictIsolationBlockLanTitle => 'پنهان از دستگاه‌های Wi-Fi';
 
   @override
   String get strictIsolationBlockLanHint =>
-      'روتر، چاپگرها و دیگر دستگاه‌های Wi-Fi شما را پنهان می‌کند';
+      'چاپگر و تلویزیون دیده نمی‌شوند؛ اینترنت خانه کار می‌کند';
 
   @override
   String get strictIsolationPinIpTitle => 'مراقب آدرس شما';
 
   @override
   String get strictIsolationPinIpHint =>
-      'اگر سایت‌ها آدرس یا کشور دیگری ببینند اینترنت را متوقف می‌کند';
+      'اگر نشانی یا کشور تغییر کند اینترنت را متوقف می‌کند';
 
   @override
   String get strictIsolationStatusOffTitle => 'محافظت استاندارد';
@@ -3267,7 +3265,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get protectionSummaryIpv6On => 'IPv6 روشن';
 
   @override
-  String get protectionEnvExitTitle => 'خروجی و محیط';
+  String get protectionEnvExitTitle => 'بررسی نشانی و محیط';
 
   @override
   String get protectionEnvDisconnectedHint =>
@@ -3316,7 +3314,8 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
-  String get routingBypassLanStrictHint => 'در «محافظت کامل» کنترل می‌شود';
+  String get routingBypassLanStrictHint =>
+      'در «محافظت و حریم خصوصی» کنترل می‌شود';
 
   @override
   String get strictIsolationStatusWaitingTitle => 'محافظت کامل آماده است';
@@ -3340,15 +3339,15 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
-  String get strictIsolationStatusWarnTitle => 'محافظت‌شده، با چند نکته';
+  String get strictIsolationStatusWarnTitle => 'محافظت فعال است';
 
   @override
   String get strictIsolationStatusWarnDeviceHint =>
-      'منطقه زمانی یا زبان دستگاه با کشور VPN مطابقت ندارد';
+      'منطقه زمانی یا زبان گوشی با کشور سرور فرق دارد — نشتی نیست';
 
   @override
   String get strictIsolationStatusWarnDatacenterHint =>
-      'این سرور در مرکز داده است — سایت‌ها ممکن است بررسی بیشتری بخواهند';
+      'سرور دیتاسنتر — ممکن است برخی سایت‌ها تأیید اضافی بخواهند';
 
   @override
   String get strictIsolationStatusUnverifiedTitle => 'محافظت کامل روشن است';
@@ -3379,7 +3378,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String strictIsolationMismatchSubtitle(String prev, String next) {
-    return 'قبلاً: $prev، اکنون: $next. محافظت کامل اینترنت را تا تأیید آدرس جدید نگه می‌دارد.';
+    return 'قبلاً: $prev، اکنون: $next. تا تأیید نشانی جدید، اینترنت متوقف است.';
   }
 
   @override
@@ -4498,8 +4497,84 @@ class AppLocalizationsFa extends AppLocalizations {
       'نشانی تغییر کرد — نشانی جدید را تأیید کنید.';
 
   @override
-  String get protectionShieldKillSwitchMaxHint => 'همراه حالت حداکثر فعال است';
+  String get protectionShieldKillSwitchMaxHint => 'با حالت «حداکثر» فعال است';
 
   @override
   String get protectionPrivacyDetailsTitle => 'جزئیات بررسی';
+
+  @override
+  String protectionShieldModeSubtitle(String mode) {
+    return 'حالت: $mode';
+  }
+
+  @override
+  String get protectionSummaryCustom => 'محافظت بیشتر فعال';
+
+  @override
+  String get subActionRefreshHint => 'دریافت فهرست تازه سرورها';
+
+  @override
+  String get serverHealthCheckHint => 'نمایش سرورهایی که پاسخ می‌دهند';
+
+  @override
+  String get subShareActionHint => 'ارسال اشتراک به دستگاه دیگر';
+
+  @override
+  String get subTooltipCabinetHint => 'طرح، ترافیک و دستگاه‌ها';
+
+  @override
+  String get subActionRemoveHint => 'حذف این سرویس‌دهنده از دستگاه';
+
+  @override
+  String get settingsUpdateActionCheck => 'بررسی';
+
+  @override
+  String get settingsUpdateActionRetry => 'تلاش مجدد';
+
+  @override
+  String get settingsUpdateDownloadShort => 'دانلود';
+
+  @override
+  String get settingsUpdateTapToDownload => 'برای دانلود ضربه بزنید';
+
+  @override
+  String updateBannerTitle(String version) {
+    return 'نسخه $version منتشر شد';
+  }
+
+  @override
+  String get updateBannerSubtitle => 'به‌روزرسانی جدید برنامه موجود است';
+
+  @override
+  String get updateBannerSubtitleVerified =>
+      'امضا تأیید شد · آماده به‌روزرسانی';
+
+  @override
+  String get updateBannerAction => 'به‌روزرسانی';
+
+  @override
+  String get updateBannerDismiss => 'بستن اعلان به‌روزرسانی';
+
+  @override
+  String get updateSheetTitle => 'به‌روزرسانی موجود است';
+
+  @override
+  String get updateSheetBody =>
+      'صفحه رسمی انتشار باز می‌شود — تنظیمات و اشتراک‌های شما حفظ می‌شوند.';
+
+  @override
+  String get updateSheetVerifiedBadge => 'امضای فراداده انتشار تأیید شد';
+
+  @override
+  String get updateSheetFallbackNote =>
+      'فایل مناسب دستگاه خود را از صفحه انتشار GitHub دانلود کنید.';
+
+  @override
+  String get updateSheetLater => 'بعداً';
+
+  @override
+  String get settingsSignatureCopyTooltip => 'کپی اثر انگشت';
+
+  @override
+  String get settingsSignatureCopied => 'اثر انگشت کپی شد';
 }

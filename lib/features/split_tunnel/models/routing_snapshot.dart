@@ -20,6 +20,7 @@ class RoutingSnapshot {
   const RoutingSnapshot({
     this.mode = RoutingMode.global,
     this.bypassLocalNetwork = true,
+    this.blockLocalNetwork = false,
     this.splitDnsEnabled = true,
     this.userRules = const <SplitRule>[],
     this.packRules = const <SplitRule>[],
@@ -41,6 +42,9 @@ class RoutingSnapshot {
 
   /// Автоматически пускать приватные/локальные подсети (роутер, принтеры, умный дом) напрямую.
   final bool bypassLocalNetwork;
+
+  /// Явно запрещать обращения к локальной сети (Wi-Fi устройствам) в любом режиме.
+  final bool blockLocalNetwork;
 
   /// Разделять DNS: direct-домены и direct-наборы резолвить через локальный DNS,
   /// остальное — через защищённый DoH внутри туннеля.
@@ -96,6 +100,7 @@ class RoutingSnapshot {
   RoutingSnapshot copyWith({
     RoutingMode? mode,
     bool? bypassLocalNetwork,
+    bool? blockLocalNetwork,
     bool? splitDnsEnabled,
     List<SplitRule>? userRules,
     List<SplitRule>? packRules,
@@ -114,6 +119,7 @@ class RoutingSnapshot {
       RoutingSnapshot(
         mode: mode ?? this.mode,
         bypassLocalNetwork: bypassLocalNetwork ?? this.bypassLocalNetwork,
+        blockLocalNetwork: blockLocalNetwork ?? this.blockLocalNetwork,
         splitDnsEnabled: splitDnsEnabled ?? this.splitDnsEnabled,
         userRules: userRules ?? this.userRules,
         packRules: packRules ?? this.packRules,

@@ -57,9 +57,8 @@ class _RoamingOptions extends StatelessWidget {
     try {
       split = context.watch<SplitTunnelController>();
     } catch (_) {}
-    final strict = settings?.strictIsolationEnabled ?? false;
-    final strictBlockLan =
-        strict && (settings?.strictIsolationSettings.blockLan ?? true);
+    final lanBlocked =
+        settings?.strictIsolationSettings.effectiveBlockLan ?? false;
 
     final snapshot = controller.currentSnapshot;
     final hasNetwork =
@@ -73,13 +72,13 @@ class _RoamingOptions extends StatelessWidget {
           PopoverTile.toggle(
             icon: Icons.router_outlined,
             title: l10n.routingBypassLanTitle,
-            hint: strict
+            hint: lanBlocked
                 ? l10n.routingBypassLanStrictHint
                 : l10n.routingBypassLanDesc,
-            value: strict ? !strictBlockLan : split.bypassLocalNetwork,
+            value: lanBlocked ? false : split.bypassLocalNetwork,
             autofocus: true,
             cascadeIndex: 0,
-            onChanged: strict
+            onChanged: lanBlocked
                 ? null
                 : (v) => unawaited(split!.setBypassLocalNetwork(v)),
           ),

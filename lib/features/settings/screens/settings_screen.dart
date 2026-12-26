@@ -11,17 +11,18 @@ import '../../../../l10n/app_localizations.dart';
 import '../../diagnostics/widgets/diagnostics_panel.dart';
 import '../controllers/settings_controller.dart';
 import '../models/app_language_mode.dart';
-import '../widgets/about_settings_group.dart';
 import '../widgets/app_lock_settings_group.dart';
 import '../widgets/background_protection_rows.dart';
 import '../widgets/desktop_integration_rows.dart';
 import '../widgets/language_popover.dart';
 import '../widgets/settings_connection_group.dart';
+import '../widgets/settings_footer.dart';
 import '../widgets/settings_group.dart';
 import '../widgets/settings_popover_row.dart';
 import '../widgets/settings_protection_group.dart';
 import '../widgets/settings_reset_row.dart';
 import '../widgets/settings_routing_tile.dart';
+import '../widgets/settings_update_tile.dart';
 import '../widgets/shell_access_rows.dart';
 import '../widgets/theme_popover.dart';
 
@@ -29,14 +30,13 @@ import '../widgets/theme_popover.dart';
 ///
 /// Группы по смыслу, как в большинстве VPN-приложений: внешний вид, сеть и
 /// подключение, защита и приватность, маршрутизация, система, помощь и
-/// диагностика.
+/// диагностика. Ниже — отдельная строка проверки обновлений и компактный
+/// нижний колонтитул с версией, ядром, документами и техническими деталями.
 /// Каждая группа раскрывается независимо и при открытии экрана всегда свёрнута.
 /// Быстрые значения (тема, язык, режим, маршрутизация) выбираются мини-окном
 /// рядом с капсулой; сложные редакторы (DNS, приложения, маршрутизация)
-/// открываются своей рабочей областью. «Помощь и диагностика» и «О приложении»
-/// раскрываются на месте: проверка, отчёт, журнал, обновления, факты о
-/// приватности и документы живут внутри общей карточки настроек.
-/// Полный сброс живёт внутри группы «Система», а не отдельной карточкой внизу.
+/// открываются своей рабочей областью. «Помощь и диагностика» раскрывается на
+/// месте. Полный сброс живёт внутри группы «Система», а не отдельной карточкой.
 class SettingsScreen extends StatelessWidget {
   /// Создаёт экран настроек.
   const SettingsScreen({super.key});
@@ -206,8 +206,11 @@ List<Widget> _screenSections({
       rows: const [DiagnosticsPanel()],
     ),
 
-    // 7. О приложении: обычная раскрывающаяся группа — обновления, факты о
-    // приватности, документы и технические сведения без отдельной шторки.
-    SettingsAboutGroup(divider: divider),
+    // 7. Проверка обновлений — отдельная строка без раскрытия.
+    const SettingsUpdateTile(),
+
+    // 8. Нижний колонтитул: версия и ядро (один раз), мелкие документы
+    // и скрытые по умолчанию технические подробности.
+    const SettingsFooter(),
   ];
 }

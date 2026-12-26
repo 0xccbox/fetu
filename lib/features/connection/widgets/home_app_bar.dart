@@ -13,10 +13,17 @@ import '../../settings/widgets/protection_popover.dart';
 /// откуда оно приходит (из подписки провайдера).
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Создаёт панель действий без заголовка.
-  const HomeAppBar({super.key, this.onAddSubscription});
+  const HomeAppBar({
+    super.key,
+    this.onAddSubscription,
+    this.showSettingsBadge = false,
+  });
 
   /// Быстрое добавление подписки из буфера обмена или по ссылке.
   final VoidCallback? onAddSubscription;
+
+  /// Показывать ли точку на иконке настроек (например, при новом обновлении).
+  final bool showSettingsBadge;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -28,6 +35,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     var strictActive = false;
     var hasMismatch = false;
     var killSwitchActive = false;
+    var extraProtectionActive = false;
     var killSwitchHold = false;
     try {
       strictActive = context.select<StrictIsolationCoordinator, bool>(
@@ -38,6 +46,9 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       );
       killSwitchActive = context.select<StrictIsolationCoordinator, bool>(
         (c) => c.effectiveKillSwitchEnabled,
+      );
+      extraProtectionActive = context.select<StrictIsolationCoordinator, bool>(
+        (c) => c.blockLan || c.pinExitIp,
       );
       killSwitchHold = context.select<StrictIsolationCoordinator, bool>(
         (c) => c.isKillSwitchHold,
@@ -52,7 +63,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     } else if (strictActive) {
       shieldColor = AppColors.brandFor(brightness);
       shieldIcon = Icons.verified_user_rounded;
-    } else if (killSwitchActive) {
+    } else if (killSwitchActive || extraProtectionActive) {
       shieldColor = AppColors.brandFor(brightness);
       shieldIcon = Icons.shield_rounded;
     } else {
@@ -103,11 +114,41 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
               FocusHighlightBox(
                 borderRadius: BorderRadius.circular(24),
-                child: IconButton(
-                  style: iconButtonStyle,
-                  icon: const Icon(Icons.settings_outlined),
-                  tooltip: l10n.homeTooltipSettings,
-                  onPressed: openSettings,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    IconButton(
+                      style: iconButtonStyle,
+                      icon: const Icon(Icons.settings_outlined),
+                      tooltip: showSettingsBadge
+                          ? '${l10n.homeTooltipSettings} · '
+                              '${l10n.updateSheetTitle}'
+                          : l10n.homeTooltipSettings,
+                      onPressed: openSettings,
+                    ),
+                    if (showSettingsBadge)
+                      PositionedDirectional(
+                        top: 10,
+                        end: 10,
+                        child: IgnorePointer(
+                          child: ExcludeSemantics(
+                            child: Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(
+                                color: AppColors.brandFor(brightness),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color:
+                                      Theme.of(context).scaffoldBackgroundColor,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],

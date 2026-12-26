@@ -711,7 +711,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get settingsAdvancedDisclosureSubtitle =>
-      'IPv6, жүйе қорғауы, IP бекіту';
+      'IPv6, Android қорғауы, мекенжай тексеру';
 
   @override
   String get settingsDiagnosticsSubtitle => 'Байланыс тексерісі, күй және есеп';
@@ -2518,8 +2518,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get settingsKillSwitchTitle => 'Ағып кетуден қорғау';
 
   @override
-  String get settingsKillSwitchSubtitle =>
-      'VPN кенеттен үзілсе интернетті блоктайды';
+  String get settingsKillSwitchSubtitle => 'VPN үзілсе интернетті тоқтатады';
 
   @override
   String get settingsKillSwitchNeedsService =>
@@ -2534,8 +2533,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'Бұл платформада қолдау көрсетілмейді';
 
   @override
-  String get settingsKillSwitchForcedHint =>
-      'Толық қорғаумен автоматты түрде қосылды';
+  String get settingsKillSwitchForcedHint => '«Максимум» режимімен қосылды';
 
   @override
   String get settingsKillSwitchToggleTitle => 'VPN-сіз желіні блоктау';
@@ -2548,7 +2546,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'Желі блогын өзгерту мүмкін болмады. Қайталаңыз.';
 
   @override
-  String get settingsKillSwitchSystemTitle => 'Android жүйелік қорғауы';
+  String get settingsKillSwitchSystemTitle => 'Телефон Fetu-ді жапса';
 
   @override
   String get settingsKillSwitchSystemShortLocked => 'Қосулы';
@@ -2561,15 +2559,15 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSystemHintLocked =>
-      'Қосулы: Android Fetu жабық болса да VPN-сіз интернетті блоктайды. Fetu байланысты мүмкіндігінше тез қалпына келтіреді.';
+      'Қосулы · Fetu жабық болса да қорғайды';
 
   @override
   String get settingsKillSwitchSystemHintAlwaysOn =>
-      'Ішінара: Android Fetu-ді қайта іске қосады, бірақ «VPN-сіз қосылымдарды блоктау» болмаса интернет оны айналып өтуі мүмкін. Оны Android параметрлерінен қосыңыз.';
+      'Ішінара · Android-те VPN-сіз блоктауды қосыңыз';
 
   @override
   String get settingsKillSwitchSystemHintOff =>
-      'Өшірулі: қорғау тек Fetu жұмыс істеп тұрғанда әрекет етеді. Android параметрлерінде «Әрқашан қосулы VPN» және «VPN-сіз қосылымдарды блоктау» қосыңыз.';
+      'Өшірулі · тек Fetu ашық кезде қорғайды';
 
   @override
   String get settingsKillSwitchSystemAppBypassTitle => 'Тікелей қолданбалар';
@@ -3108,11 +3106,10 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get settingsIpv6Subtitle =>
-      'Әдетте қажет емес. Тек сайт ашылмаса қосыңыз';
+      'IPv6 ағып кетуі жабық. Тек сайт ашылмаса қосыңыз';
 
   @override
-  String get settingsIpv6LockedStrict =>
-      'Ағып кетуді болдырмау үшін Толық қорғаумен өшірілді';
+  String get settingsIpv6LockedStrict => '«Максимум» режимімен өшірілді';
 
   @override
   String get settingsAutoConnectTitle => 'Автоқосылу';
@@ -3219,7 +3216,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get settingsStrictIsolationSubtitle =>
-      'Бүкіл интернет тек VPN арқылы өтеді. Ерекшелік жоқ, ағып кету жоқ';
+      'Бүкіл интернет тек VPN арқылы. Үш қорғауды да қосады';
 
   @override
   String get strictIsolationStatusActive => 'Белсенді';
@@ -3243,18 +3240,18 @@ class AppLocalizationsKk extends AppLocalizations {
       'Бағыттау ережелеріңіз қайта белсенді.';
 
   @override
-  String get strictIsolationBlockLanTitle => 'Үй желісін жабу';
+  String get strictIsolationBlockLanTitle => 'Wi-Fi құрылғыларынан жасыру';
 
   @override
   String get strictIsolationBlockLanHint =>
-      'Роутеріңізді, принтерлерді және басқа Wi-Fi құрылғыларын жасырады';
+      'Принтер мен ТВ көрінбейді; үйдегі интернет істей береді';
 
   @override
   String get strictIsolationPinIpTitle => 'Мекенжайыңызды бақылау';
 
   @override
   String get strictIsolationPinIpHint =>
-      'Сайттар басқа мекенжай немесе елді көрсе, интернетті тоқтатады';
+      'Мекенжай немесе ел өзгерсе интернетті тоқтатады';
 
   @override
   String get strictIsolationStatusOffTitle => 'Стандартты қорғау';
@@ -3291,7 +3288,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get protectionSummaryIpv6On => 'IPv6 қосулы';
 
   @override
-  String get protectionEnvExitTitle => 'Шығыс және орта';
+  String get protectionEnvExitTitle => 'Мекенжай мен орта тексеру';
 
   @override
   String get protectionEnvDisconnectedHint =>
@@ -3340,7 +3337,8 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String get routingBypassLanStrictHint => '«Толық қорғау» ішінде басқарылады';
+  String get routingBypassLanStrictHint =>
+      '«Қорғау және құпиялылық» ішінде басқарылады';
 
   @override
   String get strictIsolationStatusWaitingTitle => 'Толық қорғау дайын';
@@ -3364,15 +3362,15 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
-  String get strictIsolationStatusWarnTitle => 'Қорғалған, біраз ескертпемен';
+  String get strictIsolationStatusWarnTitle => 'Қорғау жұмыс істейді';
 
   @override
   String get strictIsolationStatusWarnDeviceHint =>
-      'Құрылғының уақыт белдеуі немесе тілі VPN еліне сәйкес емес';
+      'Құрылғы белдеуі немесе тілі сервер елінен өзгеше — бұл ағып кету емес';
 
   @override
   String get strictIsolationStatusWarnDatacenterHint =>
-      'Бұл сервер деректер орталығында — сайттар қосымша тексеру сұрауы мүмкін';
+      'Деректер орталығы сервері — кей сайттар қосымша тексеру сұрауы мүмкін';
 
   @override
   String get strictIsolationStatusUnverifiedTitle => 'Толық қорғау қосулы';
@@ -3403,7 +3401,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String strictIsolationMismatchSubtitle(String prev, String next) {
-    return 'Бұрын: $prev, қазір: $next. Толық қорғау жаңа мекенжайды растағанша интернетті ұстап тұрады.';
+    return 'Бұрын: $prev, қазір: $next. Жаңа мекенжайды растағанша интернет үзілді.';
   }
 
   @override
@@ -4531,8 +4529,85 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get protectionShieldKillSwitchMaxHint =>
-      '«Максимум» режимімен белсенді';
+      '«Максимум» режимімен қосылды';
 
   @override
   String get protectionPrivacyDetailsTitle => 'Тексеру деректері';
+
+  @override
+  String protectionShieldModeSubtitle(String mode) {
+    return 'Режим: $mode';
+  }
+
+  @override
+  String get protectionSummaryCustom => 'Қорғау күшейтілді';
+
+  @override
+  String get subActionRefreshHint => 'Серверлердің жаңа тізімін жүктеу';
+
+  @override
+  String get serverHealthCheckHint => 'Қай серверлер жауап беретінін көрсету';
+
+  @override
+  String get subShareActionHint => 'Жазылымды басқа құрылғыға жіберу';
+
+  @override
+  String get subTooltipCabinetHint => 'Тариф, трафик және құрылғылар';
+
+  @override
+  String get subActionRemoveHint => 'Провайдерді құрылғыдан өшіру';
+
+  @override
+  String get settingsUpdateActionCheck => 'Тексеру';
+
+  @override
+  String get settingsUpdateActionRetry => 'Қайталау';
+
+  @override
+  String get settingsUpdateDownloadShort => 'Жүктеу';
+
+  @override
+  String get settingsUpdateTapToDownload => 'Жүктеу үшін басыңыз';
+
+  @override
+  String updateBannerTitle(String version) {
+    return '$version нұсқасы шықты';
+  }
+
+  @override
+  String get updateBannerSubtitle => 'Қолданбаның жаңартуы қолжетімді';
+
+  @override
+  String get updateBannerSubtitleVerified =>
+      'Қолтаңба расталды · жаңартуға болады';
+
+  @override
+  String get updateBannerAction => 'Жаңарту';
+
+  @override
+  String get updateBannerDismiss => 'Жаңарту хабарламасын жасыру';
+
+  @override
+  String get updateSheetTitle => 'Жаңарту қолжетімді';
+
+  @override
+  String get updateSheetBody =>
+      'Ресми релиз беті ашылады — баптаулар мен жазылымдар сақталады.';
+
+  @override
+  String get updateSheetVerifiedBadge =>
+      'Релиз метадеректерінің қолтаңбасы расталды';
+
+  @override
+  String get updateSheetFallbackNote =>
+      'Құрылғыңызға сай файлды GitHub релиз бетінен жүктеңіз.';
+
+  @override
+  String get updateSheetLater => 'Кейінірек';
+
+  @override
+  String get settingsSignatureCopyTooltip => 'Ізді көшіру';
+
+  @override
+  String get settingsSignatureCopied => 'Із көшірілді';
 }

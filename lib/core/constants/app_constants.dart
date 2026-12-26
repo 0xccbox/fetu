@@ -4,7 +4,7 @@ abstract final class AppConstants {
   static const String appName = 'Fetu';
 
   /// Версия приложения по умолчанию (до синхронизации с метаданными сборки ОС).
-  static const String appVersion = '1.8.10';
+  static const String appVersion = '1.8.11';
 
   /// URL API последнего официального релиза на GitHub.
   static const String latestReleaseApiUrl =
@@ -34,6 +34,16 @@ abstract final class AppConstants {
 
   /// Таймаут проверки обновлений приложения.
   static const Duration updateCheckTimeout = Duration(seconds: 8);
+
+  /// Как часто выполнять тихую фоновую проверку обновлений.
+  static const Duration updateAutoCheckInterval = Duration(hours: 24);
+
+  /// Повтор фоновой проверки в памяти после сетевой ошибки.
+  static const Duration updateAutoCheckRetryDelay = Duration(hours: 1);
+
+  /// Пауза после первого кадра перед фоновой проверкой обновлений, чтобы
+  /// не конкурировать с запуском интерфейса и автоподключением VPN.
+  static const Duration updateAutoCheckDelay = Duration(seconds: 3);
 
   /// Текущая поддерживаемая версия схемы JSON-подписки.
   static const int subscriptionSchemaVersion = 2;

@@ -18,6 +18,7 @@ class AppSwitch extends StatefulWidget {
     required this.value,
     this.onChanged,
     this.enabled = true,
+    this.locked = false,
   });
 
   /// Текущее состояние переключателя.
@@ -29,6 +30,9 @@ class AppSwitch extends StatefulWidget {
 
   /// Активен ли переключатель (при `false` визуально приглушён).
   final bool enabled;
+
+  /// Заблокирован ли переключатель режимом (остаётся ярким, без выцветания).
+  final bool locked;
 
   @override
   State<AppSwitch> createState() => _AppSwitchState();
@@ -44,8 +48,15 @@ class _AppSwitchState extends State<AppSwitch> {
   bool _pressed = false;
 
   void _setPressed(bool value) {
-    if (!widget.enabled || _pressed == value) return;
+    if (value && !widget.enabled) return;
+    if (_pressed == value) return;
     setState(() => _pressed = value);
+  }
+
+  @override
+  void didUpdateWidget(covariant AppSwitch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled && _pressed) _pressed = false;
   }
 
   @override
@@ -62,7 +73,11 @@ class _AppSwitchState extends State<AppSwitch> {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) == true;
 
     final track = Opacity(
-      opacity: widget.enabled ? 1.0 : 0.42,
+      opacity: widget.locked
+          ? 0.85
+          : widget.enabled
+              ? 1.0
+              : 0.42,
       child: AnimatedScale(
         scale: _pressed && !reduceMotion ? 0.92 : 1.0,
         duration: AppMotion.resolve(context, AppMotion.fast),
@@ -114,7 +129,7 @@ class _AppSwitchState extends State<AppSwitch> {
       ),
     );
 
-    if (widget.onChanged == null) return track;
+    if (widget.onChanged == null || widget.locked) return track;
 
     return FocusHighlightBox(
       borderRadius: BorderRadius.circular(24),

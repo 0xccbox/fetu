@@ -243,7 +243,7 @@
   "settingsSplitSubtitle": "Что идёт через VPN, а что напрямую",
   "settingsSectionHelp": "Помощь и диагностика",
   "settingsAdvancedDisclosure": "Дополнительно",
-  "settingsAdvancedDisclosureSubtitle": "IPv6, системная защита, закрепление адреса",
+  "settingsAdvancedDisclosureSubtitle": "IPv6, защита Android, проверка адреса",
   "settingsDiagnosticsSubtitle": "Проверка сети, статус и отчёт",
   "settingsFactsTitle": "Что видит Fetu",
   "settingsFactsSubtitle": "Факты о приватности и приложении",
@@ -1334,21 +1334,21 @@
   "killSwitchBannerSubtitle": "VPN неожиданно оборвался, поэтому интернет выключен — ваш настоящий IP не утечёт. Переподключитесь или отключите защиту.",
   "killSwitchBannerUnlockAction": "Отключиться и открыть сеть",
   "settingsKillSwitchTitle": "Защита от утечек",
-  "settingsKillSwitchSubtitle": "Перекроет интернет, если VPN внезапно упадёт",
+  "settingsKillSwitchSubtitle": "Остановит интернет, если VPN оборвётся",
   "settingsKillSwitchNeedsService": "Нужна установка «Для всех пользователей» — запустите установщик Fetu ещё раз",
   "settingsKillSwitchServiceUnavailable": "Служба Fetu не отвечает. Перезапустите программу или компьютер",
   "settingsKillSwitchUnsupportedPlatform": "Не поддерживается на этой системе",
-  "settingsKillSwitchForcedHint": "Включено автоматически полной защитой",
+  "settingsKillSwitchForcedHint": "Включено режимом «Максимум»",
   "settingsKillSwitchToggleTitle": "Блокировка сети без VPN",
   "settingsKillSwitchChangePending": "Применяем настройку…",
   "settingsKillSwitchChangeFailed": "Не удалось изменить блокировку. Попробуйте ещё раз.",
-  "settingsKillSwitchSystemTitle": "Системная защита Android",
+  "settingsKillSwitchSystemTitle": "Если Fetu закроет телефон",
   "settingsKillSwitchSystemShortLocked": "Вкл",
   "settingsKillSwitchSystemShortPartial": "Частично",
   "settingsKillSwitchSystemShortOff": "Выкл",
-  "settingsKillSwitchSystemHintLocked": "Включена: Android не пустит в интернет без VPN, даже если Fetu закрыт. Fetu сам восстановит подключение, когда сможет.",
-  "settingsKillSwitchSystemHintAlwaysOn": "Включена частично: Android перезапустит Fetu, но без «Блокировки подключений без VPN» интернет может пройти мимо. Включите её в настройках Android.",
-  "settingsKillSwitchSystemHintOff": "Выключена: защита работает, только пока Fetu запущен. Включите «Постоянный VPN» и «Блокировку подключений без VPN» в настройках Android.",
+  "settingsKillSwitchSystemHintLocked": "Вкл · защита работает, даже если Fetu закрыт",
+  "settingsKillSwitchSystemHintAlwaysOn": "Частично · включите блокировку без VPN в Android",
+  "settingsKillSwitchSystemHintOff": "Выкл · защищает только пока Fetu открыт",
   "settingsKillSwitchSystemAppBypassTitle": "Приложения напрямую",
   "settingsKillSwitchSystemAppBypassValue": "Перестанут работать",
   "networkRoamingCaptiveAutoPauseTitle": "Авто-пауза для входа в Wi-Fi",
@@ -1562,8 +1562,8 @@
   "settingsLanBypassTitle": "Локальная сеть",
   "settingsLanBypassSubtitle": "Роутер и принтер — напрямую, без VPN",
   "settingsIpv6Title": "Новые адреса (IPv6)",
-  "settingsIpv6Subtitle": "Обычно не нужен. Включайте, только если сайт не открывается",
-  "settingsIpv6LockedStrict": "Выключено полной защитой — так нет утечек",
+  "settingsIpv6Subtitle": "Утечки IPv6 уже закрыты. Включайте, только если сайт не открывается",
+  "settingsIpv6LockedStrict": "Отключено режимом «Максимум»",
   "settingsAutoConnectTitle": "Автоподключение",
   "settingsAutoConnectSubtitle": "Подключать VPN сразу",
   "settingsAutoConnectOff": "Вручную",
@@ -1616,17 +1616,17 @@
   "appsPickerGooglePlayNote": "Показаны приложения с выходом в сеть (совместимо с Google Play).",
   "strictIsolationTooltip": "Защита и приватность",
   "settingsStrictIsolationTitle": "Полная защита",
-  "settingsStrictIsolationSubtitle": "Весь интернет — только через VPN. Без исключений и утечек",
+  "settingsStrictIsolationSubtitle": "Весь интернет — только через VPN. Включает все три защиты",
   "strictIsolationStatusActive": "Активна",
   "strictIsolationStatusOff": "Выкл",
   "strictIsolationToggleTitle": "Полная защита",
   "strictIsolationToggleHint": "Весь интернет идёт через VPN, без исключений",
   "strictIsolationNoticePendingHint": "Защита сработает при подключении VPN.",
   "strictIsolationNoticeOffHint": "Снова действуют ваши правила маршрутизации.",
-  "strictIsolationBlockLanTitle": "Закрыть домашнюю сеть",
-  "strictIsolationBlockLanHint": "Роутер, принтеры и другие устройства в Wi-Fi станут не видны",
+  "strictIsolationBlockLanTitle": "Скрыть от устройств в Wi-Fi",
+  "strictIsolationBlockLanHint": "Принтеры и ТВ не видны; интернет дома работает",
   "strictIsolationPinIpTitle": "Следить за адресом",
-  "strictIsolationPinIpHint": "Остановит интернет, если сайты увидят другой адрес или страну",
+  "strictIsolationPinIpHint": "Остановит интернет, если сменится адрес или страна",
   "strictIsolationStatusOffTitle": "Обычная защита",
   "strictIsolationStatusOffHint": "Домашняя сеть и ваши правила работают как обычно",
   "protectionStatusKillSwitchTitle": "Блокировка сети включена",
@@ -1637,7 +1637,7 @@
   "protectionSummaryStrict": "Полная защита",
   "protectionSummaryIpv6Off": "IPv6 выкл",
   "protectionSummaryIpv6On": "IPv6 вкл",
-  "protectionEnvExitTitle": "Выход и окружение",
+  "protectionEnvExitTitle": "Проверка адреса и окружения",
   "protectionEnvDisconnectedHint": "Подключитесь к VPN, чтобы проверить внешний IP и окружение",
   "protectionEnvConnectedHint": "Тип IP, часовой пояс и язык устройства — нажмите для проверки",
   "protectionEnvExitCheck": "Проверить",
@@ -1684,7 +1684,7 @@
       }
     }
   },
-  "routingBypassLanStrictHint": "Управляется в разделе «Полная защита»",
+  "routingBypassLanStrictHint": "Управляется в «Защита и приватность»",
   "strictIsolationStatusWaitingTitle": "Полная защита готова",
   "strictIsolationStatusWaitingHint": "Подключитесь к VPN — защита включится сама",
   "strictIsolationStatusCheckingTitle": "Проверяем защиту…",
@@ -1698,9 +1698,9 @@
       }
     }
   },
-  "strictIsolationStatusWarnTitle": "Защита работает, но есть замечания",
-  "strictIsolationStatusWarnDeviceHint": "Часовой пояс или язык устройства не совпадают со страной VPN",
-  "strictIsolationStatusWarnDatacenterHint": "Этот сервер стоит в дата-центре — сайты могут чаще просить подтвердить вход",
+  "strictIsolationStatusWarnTitle": "Защита работает",
+  "strictIsolationStatusWarnDeviceHint": "Пояс или язык телефона отличаются от страны сервера — это не утечка",
+  "strictIsolationStatusWarnDatacenterHint": "Сервер в дата-центре — редкие сайты могут чаще просить капчу",
   "strictIsolationStatusUnverifiedTitle": "Полная защита включена",
   "strictIsolationStatusUnverifiedHint": "Нажмите, чтобы проверить ваш адрес в интернете",
   "strictIsolationStatusMismatchTitle": "Адрес изменился",
@@ -1709,7 +1709,7 @@
   "strictIsolationVerifyNow": "Проверить ещё раз",
   "strictIsolationMismatchTitle": "Ваш адрес в интернете изменился",
   "strictIsolationDismissBanner": "Закрыть уведомление",
-  "strictIsolationMismatchSubtitle": "Было: {prev}, стало: {next}. Полная защита держит интернет на паузе, пока вы не подтвердите новый адрес.",
+  "strictIsolationMismatchSubtitle": "Было: {prev}, стало: {next}. Интернет на паузе, пока вы не подтвердите новый адрес.",
   "@strictIsolationMismatchSubtitle": {
     "placeholders": {
       "prev": {
@@ -2270,6 +2270,43 @@
   "pauseActionReconnect": "Подключить",
   "pauseMismatchActive": "Адрес сменился — интернет на паузе.",
   "pauseMismatchDisconnected": "Адрес сменился — подтвердите новый.",
-  "protectionShieldKillSwitchMaxHint": "Активна с режимом «Максимум»",
-  "protectionPrivacyDetailsTitle": "Детали проверки"
+  "protectionShieldKillSwitchMaxHint": "Включено режимом «Максимум»",
+  "protectionPrivacyDetailsTitle": "Детали проверки",
+  "protectionShieldModeSubtitle": "Режим: {mode}",
+  "@protectionShieldModeSubtitle": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "protectionSummaryCustom": "Защита усилена",
+  "subActionRefreshHint": "Загрузить свежий список серверов",
+  "serverHealthCheckHint": "Показать, какие серверы отвечают",
+  "subShareActionHint": "Передать подписку на другое устройство",
+  "subTooltipCabinetHint": "Оплата, трафик и устройства",
+  "subActionRemoveHint": "Убрать провайдера с устройства",
+  "settingsUpdateActionCheck": "Проверить",
+  "settingsUpdateActionRetry": "Повторить",
+  "settingsUpdateDownloadShort": "Скачать",
+  "settingsUpdateTapToDownload": "Нажмите, чтобы скачать",
+  "updateBannerTitle": "Вышла версия {version}",
+  "@updateBannerTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateBannerSubtitle": "Доступно обновление приложения",
+  "updateBannerSubtitleVerified": "Подпись проверена · можно обновиться",
+  "updateBannerAction": "Обновить",
+  "updateBannerDismiss": "Скрыть уведомление об обновлении",
+  "updateSheetTitle": "Доступно обновление",
+  "updateSheetBody": "Откроется официальная страница релиза — настройки и подписки сохранятся.",
+  "updateSheetVerifiedBadge": "Подпись метаданных проверена",
+  "updateSheetFallbackNote": "Скачайте файл для вашего устройства со страницы релиза GitHub.",
+  "updateSheetLater": "Позже",
+  "settingsSignatureCopyTooltip": "Скопировать отпечаток",
+  "settingsSignatureCopied": "Отпечаток скопирован"
 }

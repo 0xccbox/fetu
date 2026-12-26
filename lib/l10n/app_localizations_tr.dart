@@ -710,7 +710,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsAdvancedDisclosureSubtitle =>
-      'IPv6, sistem koruması, IP sabitleme';
+      'IPv6, Android koruması, adres kontrolü';
 
   @override
   String get settingsDiagnosticsSubtitle => 'Bağlantı kontrolü, durum ve rapor';
@@ -2513,8 +2513,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsKillSwitchTitle => 'Sızıntı koruması';
 
   @override
-  String get settingsKillSwitchSubtitle =>
-      'VPN beklenmedik şekilde düşerse interneti engeller';
+  String get settingsKillSwitchSubtitle => 'VPN koparsa interneti durdurur';
 
   @override
   String get settingsKillSwitchNeedsService =>
@@ -2529,8 +2528,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu platformda desteklenmiyor';
 
   @override
-  String get settingsKillSwitchForcedHint =>
-      'Tam koruma tarafından otomatik etkinleştirildi';
+  String get settingsKillSwitchForcedHint => 'Maksimum moduyla etkin';
 
   @override
   String get settingsKillSwitchToggleTitle => 'VPN olmadan ağı engelle';
@@ -2543,7 +2541,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Ağ engellemesi değiştirilemedi. Tekrar deneyin.';
 
   @override
-  String get settingsKillSwitchSystemTitle => 'Android sistem koruması';
+  String get settingsKillSwitchSystemTitle => 'Telefon Fetu\'yu kapatırsa';
 
   @override
   String get settingsKillSwitchSystemShortLocked => 'Açık';
@@ -2556,15 +2554,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSystemHintLocked =>
-      'Açık: Android, Fetu kapalı olsa bile VPN olmadan interneti engeller. Fetu bağlantıyı en kısa sürede geri yükler.';
+      'Açık · Fetu kapalıyken de korur';
 
   @override
   String get settingsKillSwitchSystemHintAlwaysOn =>
-      'Kısmi: Android Fetu\'yu yeniden başlatır, ancak “VPN olmadan bağlantıları engelle” olmadan internet onu atlatabilir. Android ayarlarından açın.';
+      'Kısmi · Android\'de VPN\'siz engellemeyi açın';
 
   @override
   String get settingsKillSwitchSystemHintOff =>
-      'Kapalı: koruma yalnızca Fetu çalışırken geçerlidir. Android ayarlarında “Her zaman açık VPN” ve “VPN olmadan bağlantıları engelle”yi etkinleştirin.';
+      'Kapalı · yalnız Fetu açıkken korur';
 
   @override
   String get settingsKillSwitchSystemAppBypassTitle => 'Doğrudan uygulamalar';
@@ -3103,11 +3101,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsIpv6Subtitle =>
-      'Genellikle gereksizdir. Yalnızca bir site açılmıyorsa etkinleştirin';
+      'IPv6 sızıntıları zaten engelli. Yalnız bir site açılmıyorsa açın';
 
   @override
-  String get settingsIpv6LockedStrict =>
-      'Sızıntıyı önlemek için Tam koruma tarafından devre dışı bırakıldı';
+  String get settingsIpv6LockedStrict => 'Maksimum moduyla kapalı';
 
   @override
   String get settingsAutoConnectTitle => 'Otomatik bağlan';
@@ -3215,7 +3212,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsStrictIsolationSubtitle =>
-      'Tüm internet yalnızca VPN\'den geçer. İstisna yok, sızıntı yok';
+      'Tüm internet yalnız VPN üzerinden. Üç korumayı birden açar';
 
   @override
   String get strictIsolationStatusActive => 'Etkin';
@@ -3239,18 +3236,18 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yönlendirme kurallarınız yeniden etkin.';
 
   @override
-  String get strictIsolationBlockLanTitle => 'Ev ağını kapat';
+  String get strictIsolationBlockLanTitle => 'Wi-Fi cihazlarından gizle';
 
   @override
   String get strictIsolationBlockLanHint =>
-      'Yönlendiricinizi, yazıcıları ve diğer Wi-Fi cihazlarını gizler';
+      'Yazıcı ve TV görünmez; ev interneti çalışmaya devam eder';
 
   @override
   String get strictIsolationPinIpTitle => 'Adresinizi izleyin';
 
   @override
   String get strictIsolationPinIpHint =>
-      'Siteler farklı bir adres veya ülke görürse interneti durdurur';
+      'Adres veya ülke değişirse interneti durdurur';
 
   @override
   String get strictIsolationStatusOffTitle => 'Standart koruma';
@@ -3287,7 +3284,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get protectionSummaryIpv6On => 'IPv6 açık';
 
   @override
-  String get protectionEnvExitTitle => 'Çıkış ve ortam';
+  String get protectionEnvExitTitle => 'Adres ve ortam kontrolü';
 
   @override
   String get protectionEnvDisconnectedHint =>
@@ -3336,7 +3333,8 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get routingBypassLanStrictHint => '“Tam koruma”da yönetilir';
+  String get routingBypassLanStrictHint =>
+      '“Koruma ve gizlilik” içinde yönetilir';
 
   @override
   String get strictIsolationStatusWaitingTitle => 'Tam koruma hazır';
@@ -3360,15 +3358,15 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get strictIsolationStatusWarnTitle => 'Korumalı, birkaç notla';
+  String get strictIsolationStatusWarnTitle => 'Koruma etkin';
 
   @override
   String get strictIsolationStatusWarnDeviceHint =>
-      'Cihaz saat dilimi veya dili VPN ülkesiyle uyuşmuyor';
+      'Cihaz saat dilimi veya dili sunucu ülkesinden farklı — bu sızıntı değil';
 
   @override
   String get strictIsolationStatusWarnDatacenterHint =>
-      'Bu sunucu bir veri merkezinde — siteler ek kontrol isteyebilir';
+      'Veri merkezi sunucusu — bazı siteler ek doğrulama isteyebilir';
 
   @override
   String get strictIsolationStatusUnverifiedTitle => 'Tam koruma açık';
@@ -3399,7 +3397,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String strictIsolationMismatchSubtitle(String prev, String next) {
-    return 'Önce: $prev, şimdi: $next. Tam koruma, yeni adresi onaylayana kadar interneti tutar.';
+    return 'Önce: $prev, şimdi: $next. Yeni adresi onaylayana kadar internet duraklatıldı.';
   }
 
   @override
@@ -4526,4 +4524,80 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get protectionPrivacyDetailsTitle => 'Denetim ayrıntıları';
+
+  @override
+  String protectionShieldModeSubtitle(String mode) {
+    return 'Mod: $mode';
+  }
+
+  @override
+  String get protectionSummaryCustom => 'Ek koruma açık';
+
+  @override
+  String get subActionRefreshHint => 'Güncel sunucu listesini indir';
+
+  @override
+  String get serverHealthCheckHint => 'Hangi sunucuların yanıt verdiğini gör';
+
+  @override
+  String get subShareActionHint => 'Aboneliği başka bir cihaza aktar';
+
+  @override
+  String get subTooltipCabinetHint => 'Plan, trafik ve cihazlar';
+
+  @override
+  String get subActionRemoveHint => 'Bu sağlayıcıyı cihazdan kaldır';
+
+  @override
+  String get settingsUpdateActionCheck => 'Denetle';
+
+  @override
+  String get settingsUpdateActionRetry => 'Tekrar dene';
+
+  @override
+  String get settingsUpdateDownloadShort => 'İndir';
+
+  @override
+  String get settingsUpdateTapToDownload => 'İndirmek için dokunun';
+
+  @override
+  String updateBannerTitle(String version) {
+    return 'Sürüm $version çıktı';
+  }
+
+  @override
+  String get updateBannerSubtitle => 'Uygulama güncellemesi mevcut';
+
+  @override
+  String get updateBannerSubtitleVerified =>
+      'İmza doğrulandı · güncellenebilir';
+
+  @override
+  String get updateBannerAction => 'Güncelle';
+
+  @override
+  String get updateBannerDismiss => 'Güncelleme bildirimini kapat';
+
+  @override
+  String get updateSheetTitle => 'Güncelleme mevcut';
+
+  @override
+  String get updateSheetBody =>
+      'Resmî sürüm sayfası açılacak — ayarlarınız ve abonelikleriniz korunur.';
+
+  @override
+  String get updateSheetVerifiedBadge => 'Sürüm üst verisi imzası doğrulandı';
+
+  @override
+  String get updateSheetFallbackNote =>
+      'Cihazınıza uygun dosyayı GitHub sürüm sayfasından indirin.';
+
+  @override
+  String get updateSheetLater => 'Daha sonra';
+
+  @override
+  String get settingsSignatureCopyTooltip => 'Parmak izini kopyala';
+
+  @override
+  String get settingsSignatureCopied => 'Parmak izi kopyalandı';
 }

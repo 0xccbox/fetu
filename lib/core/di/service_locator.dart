@@ -324,6 +324,7 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<AppUpdateController>(
     () => AppUpdateController(
       checker: AppUpdateChecker(storage: sl<KeyValueStorage>()),
+      storage: sl<KeyValueStorage>(),
     ),
   );
   // 7.9. Блокировка приложения PIN-кодом: хеш — в защищённом хранилище.

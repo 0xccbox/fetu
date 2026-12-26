@@ -23,9 +23,10 @@ import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/services/app_update_checker.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
 import 'package:fetu/features/settings/services/signed_manifest_source.dart';
-import 'package:fetu/features/settings/widgets/about_settings_group.dart';
 import 'package:fetu/features/settings/widgets/auto_connect_popover.dart';
+import 'package:fetu/features/settings/widgets/settings_footer.dart';
 import 'package:fetu/features/settings/widgets/settings_protection_group.dart';
+import 'package:fetu/features/settings/widgets/settings_update_tile.dart';
 import 'package:fetu/features/split_tunnel/controllers/app_picker_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
@@ -120,8 +121,8 @@ void main() {
     });
 
     testWidgets(
-        '«О приложении» показывает версию и проверяет обновления на месте',
-        (tester) async {
+        'отдельная кнопка обновлений проверяет сразу без раскрытия и '
+        'нижний блок не дублирует версию', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(() {
@@ -129,11 +130,16 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      Future<void> pumpGroup(AppUpdateController controller) async {
+      Future<void> pumpSection(AppUpdateController controller) async {
         await tester.pumpWidget(
           _ruHost(
             const SingleChildScrollView(
-              child: SettingsAboutGroup(divider: Divider(height: 1)),
+              child: Column(
+                children: [
+                  SettingsUpdateTile(playBuild: false),
+                  SettingsFooter(),
+                ],
+              ),
             ),
             providers: [
               ChangeNotifierProvider<AppUpdateController>.value(
@@ -143,28 +149,25 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final l10n = AppLocalizations.of(
-          tester.element(find.byType(SettingsAboutGroup)),
-        )!;
-        if (find.text(l10n.settingsUpdateCheckButton).evaluate().isEmpty) {
-          await tester.tap(find.text(l10n.settingsSectionAbout));
-          await tester.pumpAndSettle();
-        }
       }
 
-      final updateCtrl = AppUpdateController();
+      final updateCtrl = AppUpdateController(playBuild: false);
       addTearDown(updateCtrl.dispose);
-      await pumpGroup(updateCtrl);
+      await pumpSection(updateCtrl);
 
       final l10n =
-          AppLocalizations.of(tester.element(find.byType(SettingsAboutGroup)))!;
+          AppLocalizations.of(tester.element(find.byType(SettingsUpdateTile)))!;
+      // Версия указана ровно один раз — в нижнем колонтитуле вместе с ядром.
       expect(
-        find.text(l10n.settingsVersion(AppVersionResolver.fullVersion)),
+        find.textContaining('Fetu ${AppVersionResolver.fullVersion}'),
         findsOneWidget,
       );
       expect(find.text(l10n.settingsUpdateCheckButton), findsOneWidget);
+      expect(find.text(l10n.settingsUpdateActionCheck), findsOneWidget);
+      expect(find.text(l10n.settingsFactsTitle), findsNothing);
 
       final availCtrl = AppUpdateController(
+        playBuild: false,
         checker: AppUpdateChecker(
           currentVersionProvider: () => '1.0.5',
           signedManifestSource: _legacyOnlyManifestSource(),
@@ -176,14 +179,18 @@ void main() {
       );
       addTearDown(availCtrl.dispose);
 
-      await pumpGroup(availCtrl);
+      await pumpSection(availCtrl);
       await tester.tap(find.text(l10n.settingsUpdateCheckButton));
       await tester.pumpAndSettle();
 
+      // Строка сразу переходит в режим скачивания — второй строки нет.
       expect(find.text(l10n.settingsUpdateAvailable('1.3.0')), findsOneWidget);
-      expect(find.text(l10n.settingsUpdateDownload), findsOneWidget);
+      expect(find.text(l10n.settingsUpdateDownloadShort), findsOneWidget);
+      expect(find.text(l10n.settingsUpdateTapToDownload), findsOneWidget);
+      expect(find.text(l10n.settingsUpdateDownload), findsNothing);
 
       final errCtrl = AppUpdateController(
+        playBuild: false,
         checker: AppUpdateChecker(
           currentVersionProvider: () => '1.0.5',
           signedManifestSource: _legacyOnlyManifestSource(),
@@ -192,11 +199,12 @@ void main() {
       );
       addTearDown(errCtrl.dispose);
 
-      await pumpGroup(errCtrl);
+      await pumpSection(errCtrl);
       await tester.tap(find.text(l10n.settingsUpdateCheckButton));
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.settingsUpdateError), findsOneWidget);
+      expect(find.text(l10n.settingsUpdateActionRetry), findsOneWidget);
     });
   });
 

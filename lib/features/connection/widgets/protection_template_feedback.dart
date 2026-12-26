@@ -1,8 +1,24 @@
+import 'dart:async';
+
+import 'package:fetu/core/di/modules/protection_template_controller.dart';
 import 'package:fetu/design_system/components/app_notice.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/protection_template.dart';
+
+/// Применяет выбранный шаблон [template] и при необходимости показывает уведомление.
+Future<void> applyProtectionTemplateWithNotice(
+  BuildContext context,
+  ProtectionTemplateController controller,
+  ProtectionTemplate template,
+) async {
+  final result = await controller.select(template);
+  if (context.mounted &&
+      (result.changed || result.partial || result.selectiveEmpty)) {
+    showProtectionTemplateNotice(context, result);
+  }
+}
 
 /// Показывает понятное микроуведомление после переключения шаблона на дашборде.
 void showProtectionTemplateNotice(

@@ -140,6 +140,7 @@ class RoutingCardActionsMenu extends StatelessWidget {
             PopoverTile.action(
               icon: Icons.refresh_rounded,
               title: refreshLabel,
+              showChevron: false,
               autofocus: true,
               cascadeIndex: 0,
               onTap: () => Navigator.pop(popoverContext, onRefresh!),
@@ -148,6 +149,7 @@ class RoutingCardActionsMenu extends StatelessWidget {
             icon: Icons.delete_outline_rounded,
             title: deleteLabel,
             destructive: true,
+            showChevron: false,
             autofocus: onRefresh == null,
             cascadeIndex: onRefresh != null ? 1 : 0,
             onTap: () => Navigator.pop(popoverContext, onDelete),

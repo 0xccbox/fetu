@@ -182,7 +182,7 @@ abstract final class EnvironmentReadinessChecker {
       strictRulesActive: settings.enabled,
       killSwitchForced: settings.enabled,
       killSwitchSupported: killSwitchSupported,
-      lanBlocked: settings.enabled && settings.blockLan,
+      lanBlocked: settings.effectiveBlockLan,
     );
   }
 

@@ -1,3 +1,4 @@
+import 'package:fetu/core/di/modules/protection_template_controller.dart';
 import 'package:fetu/core/di/modules/strict_isolation_coordinator.dart';
 import 'package:fetu/design_system/components/app_refresh_indicator.dart';
 import 'package:fetu/features/connection/models/connection_error.dart';
@@ -6,6 +7,7 @@ import 'package:fetu/features/connection/models/protection_template.dart';
 import 'package:fetu/features/connection/widgets/connection_status_view.dart';
 import 'package:fetu/features/connection/widgets/dashboard_template_bar.dart';
 import 'package:fetu/features/connection/widgets/home_header_geometry.dart';
+import 'package:fetu/features/connection/widgets/home_mobile_scroll.dart';
 import 'package:fetu/features/connection/widgets/status_dashboard_card.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/widgets/protection_popover.dart';
@@ -349,7 +351,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Защита от утечек'), findsOneWidget);
-    expect(find.text('Дополнительно'), findsOneWidget);
+    expect(find.text('Следить за адресом'), findsOneWidget);
+    expect(find.text('Скрыть от устройств в Wi-Fi'), findsOneWidget);
+    expect(find.text('Дополнительно'), findsNothing);
+    expect(find.text('Новые адреса (IPv6)'), findsNothing);
+    expect(find.text('Если Fetu закроет телефон'), findsNothing);
+    expect(find.text('Системная защита Android'), findsNothing);
     expect(find.text('Полная защита'), findsNothing);
     expect(find.text('Защита работает, но есть замечания'), findsNothing);
     expect(find.text('Маршрут защиты'), findsNothing);
@@ -517,5 +524,69 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(picks, [ProtectionTemplate.selective]);
+  });
+
+  testWidgets('свайп поверх списка серверов в HomeMobileScroll меняет режим',
+      (tester) async {
+    await setupTestDependencies();
+    final templates = sl<ProtectionTemplateController>();
+    addTearDown(() async => sl.reset());
+
+    await templates.select(ProtectionTemplate.smart);
+    expect(templates.active, ProtectionTemplate.smart);
+
+    final scrollCtrl = ScrollController();
+    addTearDown(scrollCtrl.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<ProtectionTemplateController>.value(
+        value: templates,
+        child: MaterialApp(
+          locale: const Locale('ru'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => SizedBox(
+                width: 390,
+                height: 780,
+                child: HomeMobileScroll(
+                  controller: scrollCtrl,
+                  onRefresh: () async {},
+                  pinned: false,
+                  header: HomeHeaderGeometry.of(
+                    context,
+                    showsError: false,
+                    showsTemplates: true,
+                  ),
+                  expandedPanel: const SizedBox(height: 120),
+                  compactBar: const SizedBox(height: 44),
+                  hasTemplates: true,
+                  activeTemplate: templates.active,
+                  banner: const SizedBox.shrink(),
+                  lists: [
+                    SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (_, i) => SizedBox(
+                          height: 64,
+                          child: Center(child: Text('Сервер $i')),
+                        ),
+                        childCount: 8,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Горизонтальный свайп вправо прямо поверх списка серверов -> «Максимум».
+    await tester.drag(find.text('Сервер 2'), const Offset(90, 0));
+    await tester.pumpAndSettle();
+    expect(templates.active, ProtectionTemplate.maximum);
   });
 }

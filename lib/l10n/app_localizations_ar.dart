@@ -695,7 +695,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsAdvancedDisclosureSubtitle =>
-      'IPv6، حماية النظام، تثبيت IP';
+      'IPv6، حماية أندرويد، فحص العنوان';
 
   @override
   String get settingsDiagnosticsSubtitle => 'فحص الاتصال والحالة والتقرير';
@@ -2484,8 +2484,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsKillSwitchTitle => 'الحماية من التسريب';
 
   @override
-  String get settingsKillSwitchSubtitle =>
-      'يحظر الإنترنت إذا سقط VPN بشكل غير متوقع';
+  String get settingsKillSwitchSubtitle => 'يوقف الإنترنت إذا انقطع VPN';
 
   @override
   String get settingsKillSwitchNeedsService =>
@@ -2500,8 +2499,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'غير مدعوم على هذه المنصة';
 
   @override
-  String get settingsKillSwitchForcedHint =>
-      'مُفعَّل تلقائيًا بواسطة الحماية الكاملة';
+  String get settingsKillSwitchForcedHint => 'مفعّلة بواسطة وضع القصوى';
 
   @override
   String get settingsKillSwitchToggleTitle => 'حظر الشبكة بدون VPN';
@@ -2514,7 +2512,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر تغيير حظر الشبكة. حاول مجددًا.';
 
   @override
-  String get settingsKillSwitchSystemTitle => 'حماية نظام أندرويد';
+  String get settingsKillSwitchSystemTitle => 'إذا أغلق الهاتف Fetu';
 
   @override
   String get settingsKillSwitchSystemShortLocked => 'تشغيل';
@@ -2527,15 +2525,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsKillSwitchSystemHintLocked =>
-      'تشغيل: يحظر أندرويد الإنترنت بدون VPN حتى عندما تكون Fetu مغلقة. ستستعيد Fetu الاتصال في أقرب وقت ممكن.';
+      'تشغيل · تبقى الحماية حتى عند إغلاق Fetu';
 
   @override
   String get settingsKillSwitchSystemHintAlwaysOn =>
-      'جزئي: يعيد أندرويد تشغيل Fetu، لكن بدون «حظر الاتصالات بدون VPN» قد يتجاوز الإنترنت الحماية. فعّله من إعدادات أندرويد.';
+      'جزئي · فعّل حظر الاتصالات بدون VPN في أندرويد';
 
   @override
   String get settingsKillSwitchSystemHintOff =>
-      'إيقاف: تعمل الحماية فقط أثناء تشغيل Fetu. فعّل «VPN دائم التشغيل» و«حظر الاتصالات بدون VPN» من إعدادات أندرويد.';
+      'إيقاف · يحمي فقط أثناء تشغيل Fetu';
 
   @override
   String get settingsKillSwitchSystemAppBypassTitle => 'التطبيقات المباشرة';
@@ -3063,11 +3061,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsIpv6Subtitle =>
-      'عادةً غير ضرورية. فعّلها فقط إذا لم يُفتح موقع';
+      'تسرّبات IPv6 محظورة بالفعل. فعّلها فقط إذا لم يُفتح موقع';
 
   @override
-  String get settingsIpv6LockedStrict =>
-      'معطّل بواسطة الحماية الكاملة لمنع التسريب';
+  String get settingsIpv6LockedStrict => 'معطّل بواسطة وضع القصوى';
 
   @override
   String get settingsAutoConnectTitle => 'الاتصال التلقائي';
@@ -3174,7 +3171,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsStrictIsolationSubtitle =>
-      'كل الإنترنت يمر عبر VPN فقط. بلا استثناءات، بلا تسريبات';
+      'كل الإنترنت عبر VPN فقط. يفعّل الحمايات الثلاث معًا';
 
   @override
   String get strictIsolationStatusActive => 'نشط';
@@ -3196,18 +3193,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get strictIsolationNoticeOffHint => 'عادت قواعد التوجيه إلى العمل.';
 
   @override
-  String get strictIsolationBlockLanTitle => 'إغلاق الشبكة المنزلية';
+  String get strictIsolationBlockLanTitle => 'الإخفاء عن أجهزة Wi-Fi';
 
   @override
   String get strictIsolationBlockLanHint =>
-      'يخفي الراوتر والطابعات وأجهزة Wi-Fi الأخرى';
+      'تختفي الطابعات والتلفاز؛ ويبقى إنترنت المنزل يعمل';
 
   @override
   String get strictIsolationPinIpTitle => 'راقب عنوانك';
 
   @override
   String get strictIsolationPinIpHint =>
-      'يوقف الإنترنت إذا رأت المواقع عنوانًا أو بلدًا مختلفًا';
+      'يوقف الإنترنت إذا تغيّر العنوان أو البلد';
 
   @override
   String get strictIsolationStatusOffTitle => 'حماية قياسية';
@@ -3243,7 +3240,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get protectionSummaryIpv6On => 'IPv6 مفعّل';
 
   @override
-  String get protectionEnvExitTitle => 'الخروج والبيئة';
+  String get protectionEnvExitTitle => 'فحص العنوان والبيئة';
 
   @override
   String get protectionEnvDisconnectedHint =>
@@ -3292,7 +3289,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get routingBypassLanStrictHint => 'يُتحكَّم به في «الحماية الكاملة»';
+  String get routingBypassLanStrictHint => 'يُتحكَّم به في «الحماية والخصوصية»';
 
   @override
   String get strictIsolationStatusWaitingTitle => 'الحماية الكاملة جاهزة';
@@ -3316,15 +3313,15 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get strictIsolationStatusWarnTitle => 'محمي، مع بعض الملاحظات';
+  String get strictIsolationStatusWarnTitle => 'الحماية تعمل';
 
   @override
   String get strictIsolationStatusWarnDeviceHint =>
-      'المنطقة الزمنية أو لغة الجهاز لا تطابق بلد VPN';
+      'تختلف المنطقة الزمنية أو لغة الهاتف عن بلد الخادم — ليس تسرّبًا';
 
   @override
   String get strictIsolationStatusWarnDatacenterHint =>
-      'هذا الخادم في مركز بيانات — قد تطلب المواقع فحوصات إضافية';
+      'خادم في مركز بيانات — قد تطلب بعض المواقع تحققًا إضافيًا';
 
   @override
   String get strictIsolationStatusUnverifiedTitle => 'الحماية الكاملة مفعّلة';
@@ -3355,7 +3352,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String strictIsolationMismatchSubtitle(String prev, String next) {
-    return 'سابقًا: $prev، الآن: $next. تمسك الحماية الكاملة بالإنترنت حتى تؤكد العنوان الجديد.';
+    return 'سابقًا: $prev، الآن: $next. الإنترنت متوقف مؤقتًا حتى تؤكد العنوان الجديد.';
   }
 
   @override
@@ -4468,8 +4465,83 @@ class AppLocalizationsAr extends AppLocalizations {
       'تغيّر العنوان — أكّد العنوان الجديد.';
 
   @override
-  String get protectionShieldKillSwitchMaxHint => 'مفعّلة مع وضع القصوى';
+  String get protectionShieldKillSwitchMaxHint => 'مفعّلة بواسطة وضع القصوى';
 
   @override
   String get protectionPrivacyDetailsTitle => 'تفاصيل الفحص';
+
+  @override
+  String protectionShieldModeSubtitle(String mode) {
+    return 'الوضع: $mode';
+  }
+
+  @override
+  String get protectionSummaryCustom => 'حماية إضافية مفعّلة';
+
+  @override
+  String get subActionRefreshHint => 'تنزيل أحدث قائمة للخوادم';
+
+  @override
+  String get serverHealthCheckHint => 'إظهار الخوادم التي تستجيب الآن';
+
+  @override
+  String get subShareActionHint => 'إرسال الاشتراك إلى جهاز آخر';
+
+  @override
+  String get subTooltipCabinetHint => 'الخطة وحركة البيانات والأجهزة';
+
+  @override
+  String get subActionRemoveHint => 'إزالة هذا المزوّد من الجهاز';
+
+  @override
+  String get settingsUpdateActionCheck => 'تحقق';
+
+  @override
+  String get settingsUpdateActionRetry => 'إعادة';
+
+  @override
+  String get settingsUpdateDownloadShort => 'تنزيل';
+
+  @override
+  String get settingsUpdateTapToDownload => 'اضغط للتنزيل';
+
+  @override
+  String updateBannerTitle(String version) {
+    return 'الإصدار $version متاح';
+  }
+
+  @override
+  String get updateBannerSubtitle => 'يتوفر تحديث جديد للتطبيق';
+
+  @override
+  String get updateBannerSubtitleVerified => 'التوقيع موثّق · يمكنك التحديث';
+
+  @override
+  String get updateBannerAction => 'تحديث';
+
+  @override
+  String get updateBannerDismiss => 'إخفاء إشعار التحديث';
+
+  @override
+  String get updateSheetTitle => 'يتوفر تحديث';
+
+  @override
+  String get updateSheetBody =>
+      'ستُفتح صفحة الإصدار الرسمية — ستبقى إعداداتك واشتراكاتك محفوظة.';
+
+  @override
+  String get updateSheetVerifiedBadge => 'تم التحقق من توقيع بيانات الإصدار';
+
+  @override
+  String get updateSheetFallbackNote =>
+      'نزّل الملف المناسب لجهازك من صفحة الإصدار على GitHub.';
+
+  @override
+  String get updateSheetLater => 'لاحقاً';
+
+  @override
+  String get settingsSignatureCopyTooltip => 'نسخ البصمة';
+
+  @override
+  String get settingsSignatureCopied => 'تم نسخ البصمة';
 }

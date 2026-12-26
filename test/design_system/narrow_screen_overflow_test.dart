@@ -15,9 +15,14 @@ import 'package:fetu/features/diagnostics/models/diagnostic_report.dart';
 import 'package:fetu/features/diagnostics/services/diagnostic_report_builder.dart';
 import 'package:fetu/features/diagnostics/services/real_delay_probe.dart';
 import 'package:fetu/features/servers/models/network_kind.dart';
+import 'package:fetu/features/settings/controllers/app_update_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
+import 'package:fetu/features/settings/services/app_update_checker.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
+import 'package:fetu/features/settings/services/signed_manifest_source.dart';
+import 'package:fetu/features/settings/widgets/app_update_banner.dart';
+import 'package:fetu/features/settings/widgets/app_update_sheet.dart';
 import 'package:fetu/features/settings/widgets/dns_settings_sheet.dart';
 import 'package:fetu/features/settings/widgets/settings_value_pill.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
@@ -199,7 +204,6 @@ void main() {
       'Сеть и подключение',
       'Защита и приватность',
       'Помощь и диагностика',
-      'О приложении',
     ]) {
       await tester.scrollUntilVisible(
         find.text(group),
@@ -220,19 +224,18 @@ void main() {
       }
     }
 
-    // Вложенные раскрытия «О приложении» тоже должны переживать узкий экран.
-    for (final title in ['Что видит Fetu', 'Технические сведения']) {
-      await tester.scrollUntilVisible(
-        find.text(title),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(find.text(title));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(title));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    }
+    // Отдельная строка обновлений и раскрытые технические сведения внизу
+    // тоже должны переживать узкий экран с двукратным шрифтом.
+    await tester.scrollUntilVisible(
+      find.text('Технические сведения'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Технические сведения'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Технические сведения'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     // PopoverTile с длинным тегом в узком мини-окне.
     await tester.pumpWidget(
@@ -379,7 +382,7 @@ void main() {
   });
 
   testWidgets(
-      '320dp + textScaler 2.0: раскрытые «Помощь и диагностика» и «О приложении» без overflow',
+      '320dp + textScaler 2.0: раскрытые «Помощь и диагностика», нижний блок и баннер обновления без overflow',
       (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -495,18 +498,46 @@ void main() {
       expect(tester.takeException(), isNull, reason: label);
     }
 
-    await openGroup('О приложении');
-    for (final title in ['Что видит Fetu', 'Технические сведения']) {
-      await tester.scrollUntilVisible(
-        find.text(title),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(find.text(title));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(title));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: title);
-    }
+    await tester.scrollUntilVisible(
+      find.text('Технические сведения'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Технические сведения'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Технические сведения'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'Технические сведения');
+
+    // Баннер и шторка обновления на 320dp + 200% шрифте.
+    final updateCtrl = AppUpdateController(
+      playBuild: false,
+      checker: AppUpdateChecker(
+        currentVersionProvider: () => '1.8.10',
+        signedManifestSource:
+            SignedManifestSource(fetchBytes: (_, __) async => null),
+        fetchJson: (_) async => {
+          'tag_name': 'v1.9.0',
+          'html_url': 'https://github.com/0xccbox/fetu/releases/tag/v1.9.0',
+        },
+      ),
+    );
+    addTearDown(updateCtrl.dispose);
+    await updateCtrl.checkNow();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppUpdateController>.value(
+        value: updateCtrl,
+        child: _narrowHost(const AppUpdateBanner()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'AppUpdateBanner');
+
+    await tester.pumpWidget(
+      _narrowHost(AppUpdateSheet(controller: updateCtrl)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'AppUpdateSheet');
   });
 }

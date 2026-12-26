@@ -31,7 +31,7 @@ import '../controllers/quick_action_coordinator.dart';
 import '../widgets/connection_status_panel.dart';
 import '../widgets/connection_status_view.dart';
 import '../widgets/home_app_bar.dart';
-import '../widgets/home_connection_header.dart';
+import '../widgets/home_mobile_scroll.dart';
 import '../widgets/home_protection_banner.dart';
 import '../widgets/home_provider_section.dart';
 import '../widgets/home_tour_overlay.dart';
@@ -46,7 +46,17 @@ import '../widgets/server_health_actions.dart';
 /// Логика выбора и подключения — в [HomeSelectionController].
 class HomeScreen extends StatefulWidget {
   /// Создаёт главный экран приложения.
-  const HomeScreen({super.key});
+  const HomeScreen({
+    super.key,
+    this.bottomBanner,
+    this.settingsHasUpdate = false,
+  });
+
+  /// Ненавязчивый баннер в нижней зоне экрана (например, об обновлении).
+  final Widget? bottomBanner;
+
+  /// Показывать ли акцентную точку на иконке настроек.
+  final bool settingsHasUpdate;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -360,7 +370,9 @@ class _HomeScreenState extends State<HomeScreen> {
             resizeToAvoidBottomInset: false,
             appBar: HomeAppBar(
               onAddSubscription: isLoading ? null : onAdd,
+              showSettingsBadge: widget.settingsHasUpdate,
             ),
+            bottomNavigationBar: widget.bottomBanner,
             body: FocusTraversalGroup(
               policy: ReadingOrderTraversalPolicy(),
               child: SafeArea(
@@ -427,47 +439,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       );
                     }
 
-                    return AppRefreshIndicator(
+                    return HomeMobileScroll(
+                      controller: _mobileScroll,
                       onRefresh: _refreshAllSubscriptions,
-                      child: CustomScrollView(
-                        key: const PageStorageKey('mobile-home'),
-                        controller: _mobileScroll,
-                        slivers: [
-                          if (pinned)
-                            HomeConnectionHeader(
-                              geometry: header,
-                              expanded: panel,
-                              compact: compact,
-                              showsTemplates: hasTemplates,
-                              activeTemplate: activeTemplate,
-                            )
-                          else
-                            const SliverToBoxAdapter(child: panel),
-                          const SliverToBoxAdapter(
-                            child: HomeProtectionBanner(
-                              showGenericKillSwitch: false,
-                              showProtectionPauses: false,
-                            ),
-                          ),
-                          ...lists,
-                          // Даже единственный сервер должен докручиваться до свёрнутой шапки.
-                          if (pinned)
-                            SliverLayoutBuilder(
-                              builder: (context, constraints) =>
-                                  SliverToBoxAdapter(
-                                child: SizedBox(
-                                  height: (constraints.viewportMainAxisExtent +
-                                          header.collapseExtent -
-                                          constraints.precedingScrollExtent)
-                                      .clamp(
-                                    0.0,
-                                    constraints.viewportMainAxisExtent,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                      pinned: pinned,
+                      header: header,
+                      expandedPanel: panel,
+                      compactBar: compact,
+                      hasTemplates: hasTemplates,
+                      activeTemplate: activeTemplate,
+                      lists: lists,
                     );
                   },
                 ),

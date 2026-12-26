@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fetu/core/app/app_messenger.dart';
 import 'package:fetu/core/app/locale_resolution.dart';
+import 'package:fetu/core/constants/app_constants.dart';
 import 'package:fetu/core/di/modules/app_reset_coordinator.dart';
 import 'package:fetu/core/di/modules/auto_connect_coordinator.dart';
 import 'package:fetu/core/di/modules/captive_portal_coordinator.dart';
@@ -27,6 +28,7 @@ import 'package:fetu/features/settings/controllers/app_update_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/models/app_language_mode.dart';
 import 'package:fetu/features/settings/widgets/app_lock_screen.dart';
+import 'package:fetu/features/settings/widgets/app_update_banner.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
@@ -53,6 +55,7 @@ class _FetuAppState extends State<FetuApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycleListener;
   TvDeepLinkCoordinator? _deepLinkCoordinator;
+  Timer? _updateCheckTimer;
   late bool _isTelevision = widget.initialIsTelevision;
 
   @override
@@ -82,6 +85,12 @@ class _FetuAppState extends State<FetuApp> with WidgetsBindingObserver {
       if (sl.isRegistered<SettingsController>() &&
           sl.isRegistered<AutoConnectCoordinator>()) {
         unawaited(sl<AutoConnectCoordinator>().runOnLaunchIfNeeded());
+      }
+      if (sl.isRegistered<AppUpdateController>() && !AppConstants.playBuild) {
+        _updateCheckTimer = Timer(AppConstants.updateAutoCheckDelay, () {
+          if (!mounted) return;
+          unawaited(sl<AppUpdateController>().checkInBackgroundIfDue());
+        });
       }
     });
   }
@@ -143,10 +152,14 @@ class _FetuAppState extends State<FetuApp> with WidgetsBindingObserver {
     if (sl.isRegistered<ProvidersController>()) {
       unawaited(sl<ProvidersController>().checkAutoUpdatesIfDue());
     }
+    if (sl.isRegistered<AppUpdateController>() && !AppConstants.playBuild) {
+      unawaited(sl<AppUpdateController>().checkInBackgroundIfDue());
+    }
   }
 
   @override
   void dispose() {
+    _updateCheckTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_deepLinkCoordinator?.dispose());
     _lifecycleListener.dispose();
@@ -324,10 +337,26 @@ class _FetuAppState extends State<FetuApp> with WidgetsBindingObserver {
               );
             },
             // Один интерфейс для всех: приложение сразу открывает главный экран.
-            home: const HomeScreen(),
+            home: const _HomeEntry(),
           );
         },
       ),
+    );
+  }
+}
+
+/// Точка входа на главный экран с ненавязчивым уведомлением об обновлении.
+class _HomeEntry extends StatelessWidget {
+  const _HomeEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    final hasUpdate = context.select(
+      (AppUpdateController? controller) => controller?.hasUpdate ?? false,
+    );
+    return HomeScreen(
+      bottomBanner: const AppUpdateBanner(),
+      settingsHasUpdate: hasUpdate,
     );
   }
 }

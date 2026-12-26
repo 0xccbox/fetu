@@ -217,17 +217,13 @@ class ConnectionStatusPanel extends StatelessWidget {
         onPauseSecondary: onPauseSecondary,
         onSelectTemplate: templateCtrl == null
             ? null
-            : (template) {
-                unawaited(() async {
-                  final result = await templateCtrl.select(template);
-                  if (context.mounted &&
-                      (result.changed ||
-                          result.partial ||
-                          result.selectiveEmpty)) {
-                    showProtectionTemplateNotice(context, result);
-                  }
-                }());
-              },
+            : (template) => unawaited(
+                  applyProtectionTemplateWithNotice(
+                    context,
+                    templateCtrl,
+                    template,
+                  ),
+                ),
       ),
     );
   }

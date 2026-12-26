@@ -62,15 +62,16 @@ class ProtectionEnvironmentChips extends StatelessWidget {
             label: l10n.protectionEnvIpPinned,
             tone: _ChipTone.brand,
           ),
-        (
-          icon: Icons.dns_outlined,
-          label: _ipKindLabel(l10n, readiness.nodeIpKind),
-          tone: switch (readiness.nodeIpKind) {
-            NodeIpKind.residential || NodeIpKind.isp => _ChipTone.brand,
-            NodeIpKind.datacenter => _ChipTone.warning,
-            NodeIpKind.unknown => _ChipTone.neutral,
-          },
-        ),
+        if (readiness.nodeIpKind != NodeIpKind.unknown)
+          (
+            icon: Icons.dns_outlined,
+            label: _ipKindLabel(l10n, readiness.nodeIpKind),
+            tone: switch (readiness.nodeIpKind) {
+              NodeIpKind.residential || NodeIpKind.isp => _ChipTone.brand,
+              NodeIpKind.datacenter => _ChipTone.warning,
+              NodeIpKind.unknown => _ChipTone.neutral,
+            },
+          ),
         if (readiness.expectedCountryCode != null &&
             readiness.timezoneMatches != null)
           (

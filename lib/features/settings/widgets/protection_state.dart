@@ -1,17 +1,18 @@
+import '../../../../core/di/modules/protection_template_controller.dart';
 import '../../../../core/di/modules/strict_isolation_coordinator.dart';
 import '../../../../core/di/modules/system_lockdown_controller.dart';
 import '../../../../core/platform/vpn_lockdown_state.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../connection/models/connection_state.dart';
+import '../../connection/models/protection_template.dart';
 import '../controllers/settings_controller.dart';
 import '../models/strict_isolation_settings.dart';
 
-/// Единый снимок состояния «Защиты и приватности» для поповера на главной
+/// Единый снимок состояния «Защиты и приватности» для поповера щита
 /// и группы в настройках.
 ///
-/// Считает доступность Kill Switch, состояние блокировки IPv6 и подсказки
-/// в одном месте, чтобы на главной и в настройках всегда были одни и те же
-/// строки и тексты.
+/// Обеспечивает одинаковый порядок, состояния трёх независимых переключателей
+/// и тексты в обоих местах.
 class ProtectionState {
   const ProtectionState._({
     required this.iso,
@@ -48,7 +49,7 @@ class ProtectionState {
     );
   }
 
-  /// Настройки полной защиты (вкл, домашняя сеть, слежение за адресом).
+  /// Настройки изоляции и дополнительных защит для всех режимов.
   final StrictIsolationSettings iso;
 
   /// Поддерживает ли платформа Kill Switch.
@@ -72,18 +73,48 @@ class ProtectionState {
   /// Состояние системной защиты Android (если доступна).
   final VpnLockdownState? system;
 
-  /// Включена ли полная защита.
+  /// Включён ли режим «Максимум» (полная защита).
   bool get strictOn => iso.enabled;
+
+  /// Зафиксирована ли защита от утечек режимом «Максимум».
+  bool get killSwitchLocked => iso.enabled && ksSupported;
 
   /// Можно ли переключить Kill Switch вручную.
   bool get canToggleKillSwitch =>
       ksSupported && !iso.enabled && !killSwitchPending;
 
-  /// Работают ли новые адреса по факту (полная защита их выключает).
+  /// Работает ли сейчас слежение за выходным адресом и страной.
+  bool get pinExitIpOn => iso.effectivePinExitIp;
+
+  /// Работает ли сейчас скрытие от устройств в Wi-Fi.
+  bool get blockLanOn => iso.effectiveBlockLan;
+
+  /// Включена ли хотя бы одна дополнительная защита поверх режима.
+  bool get hasAnyProtection => killSwitchOn || pinExitIpOn || blockLanOn;
+
+  /// Работают ли новые адреса по факту (режим «Максимум» их отключает).
   bool get effectiveIpv6 => ipv6On && !iso.enabled;
 
-  /// Заблокированы ли новые адреса полной защитой.
+  /// Заблокированы ли новые адреса режимом «Максимум».
   bool get ipv6Locked => iso.enabled;
+
+  /// Понятное название активного режима для подзаголовка окна щита.
+  String? modeSubtitle(
+    AppLocalizations l10n,
+    ProtectionTemplateController? templates,
+  ) {
+    if (strictOn) {
+      return l10n.protectionShieldModeSubtitle(l10n.templateMaxShort);
+    }
+    if (templates == null) return null;
+    final name = switch (templates.active) {
+      ProtectionTemplate.smart => l10n.templateSmartShort,
+      ProtectionTemplate.maximum => l10n.templateMaxShort,
+      ProtectionTemplate.selective => l10n.templateListShort,
+      null => l10n.routingModeGlobalTitle,
+    };
+    return l10n.protectionShieldModeSubtitle(name);
+  }
 
   /// Понятное объяснение состояния Kill Switch.
   String killSwitchHint(AppLocalizations l10n) {
@@ -99,12 +130,12 @@ class ProtectionState {
       };
     }
     if (killSwitchPending) return l10n.settingsKillSwitchChangePending;
-    if (iso.enabled) return l10n.settingsKillSwitchForcedHint;
+    if (iso.enabled) return l10n.protectionShieldKillSwitchMaxHint;
     if (killSwitchFailed) return l10n.settingsKillSwitchChangeFailed;
     return l10n.settingsKillSwitchSubtitle;
   }
 
-  /// Объяснение для системной защиты Android по её состоянию [system].
+  /// Короткое объяснение системной защиты Android по её состоянию [system].
   String lockdownHint(AppLocalizations l10n, VpnLockdownState system) =>
       system.lockdown
           ? l10n.settingsKillSwitchSystemHintLocked
