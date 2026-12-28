@@ -354,13 +354,18 @@ class SubscriptionHttpFetcher {
         DioExceptionType.connectionTimeout ||
         DioExceptionType.sendTimeout ||
         DioExceptionType.receiveTimeout ||
-        DioExceptionType.connectionError ||
-        DioExceptionType.unknown =>
+        DioExceptionType.connectionError =>
           true,
+        DioExceptionType.unknown => !_looksCancelled(e),
         DioExceptionType.badResponse =>
           _isRetryableStatus(e.response?.statusCode ?? 0),
         _ => false,
       };
+
+  /// Отмена могла прийти как `unknown` из адаптера: её нельзя повторять (A59).
+  static bool _looksCancelled(DioException e) =>
+      (e.requestOptions.cancelToken?.isCancelled ?? false) ||
+      (e.message?.toLowerCase().contains('cancel') ?? false);
 
   static SubscriptionFetchException _classifyStatus(int status) {
     if (status == 401 || status == 403) {

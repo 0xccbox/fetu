@@ -43,6 +43,28 @@ void main() {
       expect(result.resolvedUrl, 'https://primary.example/sub/tok');
     });
 
+    test('отменённый запрос не повторяется даже с типом unknown', () async {
+      var calls = 0;
+      final cancel = CancelToken()..cancel('user cancelled');
+      final fetcher = SubscriptionHttpFetcher(
+        sleep: (_) async {},
+        httpGet: (url, _) async {
+          calls++;
+          throw DioException(
+            requestOptions: RequestOptions(path: url, cancelToken: cancel),
+            type: DioExceptionType.unknown,
+          );
+        },
+      );
+
+      await expectLater(
+        fetcher.fetch('https://primary.example/sub/tok'),
+        throwsA(isA<SubscriptionFetchException>()),
+      );
+
+      expect(calls, 1);
+    });
+
     test('переходит на fallback URL при недоступности основного домена',
         () async {
       final requested = <String>[];

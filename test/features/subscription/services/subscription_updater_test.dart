@@ -324,5 +324,44 @@ void main() {
       expect(updater.status, SubscriptionUpdateStatus.succeeded);
       expect(updater.nextDueAt, now.add(const Duration(hours: 1)));
     });
+
+    test('перенастройка во время backoff сохраняет паузу и не дёргает сервер',
+        () async {
+      var now = DateTime(2026, 12, 6, 12, 0);
+      var calls = 0;
+      final updater = SubscriptionUpdater(
+        clock: () => now,
+        onRefresh: () async {
+          calls++;
+          throw StateError('offline');
+        },
+      );
+      addTearDown(updater.dispose);
+      final subscription = Subscription.fromJson({
+        ...minimalSubscription(),
+        'update': const {
+          'url': 'https://provider.example/sub',
+          'interval': 3600,
+        },
+      });
+      updater.configure(subscription);
+      expect(await updater.triggerNow(), isFalse);
+      final retryAt = now.add(const Duration(minutes: 2));
+      expect(updater.nextDueAt, retryAt);
+      expect(updater.consecutiveFailures, 1);
+
+      now = now.add(const Duration(seconds: 30));
+      updater.configure(subscription, lastUpdatedAt: DateTime(2020));
+
+      expect(updater.consecutiveFailures, 1);
+      expect(updater.nextDueAt, retryAt);
+      expect(await updater.checkDueIfNeeded(), isFalse);
+      expect(calls, 1);
+
+      now = retryAt.add(const Duration(seconds: 1));
+      expect(await updater.checkDueIfNeeded(), isFalse);
+      expect(calls, 2);
+      expect(updater.consecutiveFailures, 2);
+    });
   });
 }

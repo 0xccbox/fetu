@@ -116,6 +116,17 @@ class SubscriptionUpdater {
     }
 
     final now = _clock();
+    // Идёт пауза после сбоев: перенастройка (например, после смены настроек)
+    // не должна сбрасывать backoff и немедленно дёргать сервер (A43).
+    final pendingRetryAt = _nextDueAt;
+    if (_consecutiveFailures > 0 &&
+        pendingRetryAt != null &&
+        pendingRetryAt.isAfter(now)) {
+      if (_activeInterval != interval || _timer == null || _isPeriodic) {
+        _scheduleRetry(pendingRetryAt.difference(now), interval);
+      }
+      return;
+    }
     final reference = lastUpdatedAt ?? _lastSuccessAt;
 
     if (reference == null) {
