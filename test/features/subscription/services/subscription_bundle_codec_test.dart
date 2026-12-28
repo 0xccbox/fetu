@@ -49,6 +49,52 @@ void main() {
       expect(unlocked.items[1].serverCount, 4);
     });
 
+    test('итерации вне диапазона: понятная ошибка, границы приняты (A45)',
+        () async {
+      expect(SubscriptionBundleCodec.isSupportedIterations(10000), isTrue);
+      expect(SubscriptionBundleCodec.isSupportedIterations(300000), isTrue);
+      expect(SubscriptionBundleCodec.isSupportedIterations(9999), isFalse);
+      expect(SubscriptionBundleCodec.isSupportedIterations(300001), isFalse);
+
+      await expectLater(
+        SubscriptionBundleCodec.encrypt(
+          items: sampleItems,
+          passphrase: 'ABCD-EFGH-JKLM',
+          iterations: 9999,
+        ),
+        throwsA(
+          isA<SubscriptionBundleException>().having(
+            (e) => e.error,
+            'error',
+            SubscriptionBundleError.unsupportedParameters,
+          ),
+        ),
+      );
+
+      // Подменяем iter в готовом конверте: расшифровка не должна молча
+      // считать файл «повреждённым» без причины.
+      final encoded = await SubscriptionBundleCodec.encrypt(
+        items: sampleItems,
+        passphrase: 'ABCD-EFGH-JKLM',
+        iterations: 10000,
+      );
+      final map = jsonDecode(encoded) as Map<String, dynamic>;
+      map['iter'] = 5000;
+      await expectLater(
+        SubscriptionBundleCodec.decrypt(
+          raw: jsonEncode(map),
+          passphrase: 'ABCD-EFGH-JKLM',
+        ),
+        throwsA(
+          isA<SubscriptionBundleException>().having(
+            (e) => e.error,
+            'error',
+            SubscriptionBundleError.unsupportedParameters,
+          ),
+        ),
+      );
+    });
+
     test('отклоняет неверный код и подменённые заголовки/MAC (AAD)', () async {
       final encoded = await SubscriptionBundleCodec.encrypt(
         items: sampleItems,

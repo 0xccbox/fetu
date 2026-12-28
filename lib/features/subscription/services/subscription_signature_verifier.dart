@@ -79,6 +79,7 @@ abstract final class SubscriptionSignatureVerifier {
       throw _signatureError(
         'Подписанная подписка пришла без заголовка '
         '${SubscriptionSignatureVerifier.signatureHeaderName}',
+        SubscriptionParseErrorKind.signatureMissing,
       );
     }
 
@@ -155,9 +156,9 @@ abstract final class SubscriptionSignatureVerifier {
     return true;
   }
 
-  static SubscriptionParseException _signatureError(String message) =>
-      SubscriptionParseException(
-        message,
-        SubscriptionParseErrorKind.signature,
-      );
+  static SubscriptionParseException _signatureError(
+    String message, [
+    SubscriptionParseErrorKind kind = SubscriptionParseErrorKind.signature,
+  ]) =>
+      SubscriptionParseException(message, kind);
 }

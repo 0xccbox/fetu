@@ -1561,6 +1561,14 @@ class AppLocalizationsUr extends AppLocalizations {
   String get subErrorSignature => 'سبسکرپشن کا دستخط غلط ہے';
 
   @override
+  String get subErrorSignatureRequired =>
+      'اپ ڈیٹ بغیر دستخط کے آیا۔ اپنے فراہم کنندہ کے نئے لنک سے سبسکرپشن دوبارہ درآمد کریں۔';
+
+  @override
+  String get subBundleUnsupportedParameters =>
+      'یہ سبسکرپشن فائل غیر معاون انکرپشن پیرامیٹرز استعمال کرتی ہے۔';
+
+  @override
   String get realDelaySectionTitle => 'کنکشن جانچ';
 
   @override

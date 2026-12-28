@@ -469,6 +469,8 @@
   "subErrorNoNodes": "کوئی دستیاب سرور نہیں",
   "subErrorInvalid": "غلط سبسکرپشن",
   "subErrorSignature": "سبسکرپشن کا دستخط غلط ہے",
+  "subErrorSignatureRequired": "اپ ڈیٹ بغیر دستخط کے آیا۔ اپنے فراہم کنندہ کے نئے لنک سے سبسکرپشن دوبارہ درآمد کریں۔",
+  "subBundleUnsupportedParameters": "یہ سبسکرپشن فائل غیر معاون انکرپشن پیرامیٹرز استعمال کرتی ہے۔",
   "realDelaySectionTitle": "کنکشن جانچ",
   "realDelayReady": "فعال وی پی این کے ذریعے جوابی وقت ناپیں",
   "realDelayProbing": "کنکشن چیک ہو رہا ہے…",

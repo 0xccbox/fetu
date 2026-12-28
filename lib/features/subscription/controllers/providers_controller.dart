@@ -259,28 +259,56 @@ class ProvidersController extends ChangeNotifier {
     _extras.add(controller);
     _allCache = null;
     final indexSaved = await _saveIndex();
+    if (!indexSaved) {
+      // Индекс не записался: после перезапуска провайдера не было бы, значит
+      // не показываем его и сейчас (B40).
+      _extras.remove(controller);
+      _allCache = null;
+      controller.removeListener(notifyListeners);
+      controller.dispose();
+      notifyListeners();
+      return SubscriptionError.saveFailed;
+    }
     notifyListeners();
     if (error != null) return error;
-    return indexSaved ? null : SubscriptionError.saveFailed;
+    return null;
   }
 
   /// Удаляет провайдера; основной слот просто освобождается.
-  Future<void> remove(SubscriptionController controller) async {
+  ///
+  /// Возвращает `true`, если провайдер убран из памяти и индекса; `false` —
+  /// если запись индекса не удалась и провайдер оставлен на месте (B40).
+  Future<bool> remove(SubscriptionController controller) async {
     if (identical(controller, primary)) {
       final removedIds = _nodeIds(primary);
       await primary.remove();
-      await _notifyRemoved(removedIds);
-      return;
+      final removed = primary.subscription == null;
+      if (removed) await _notifyRemoved(removedIds);
+      return removed;
     }
-    if (!_extras.remove(controller)) return;
-    _allCache = null;
-    controller.removeListener(notifyListeners);
+    if (!_extras.contains(controller)) return true;
+    final index = _extras.indexOf(controller);
     final removedIds = _nodeIds(controller);
+    // Сначала убираем ключ из индекса, затем запись подписки: если запись
+    // индекса не удалась, провайдер остаётся в памяти и на экране (B40).
+    final previous = List<SubscriptionController>.from(_extras);
+    _extras.removeAt(index);
+    _allCache = null;
+    final indexSaved = await _saveIndex();
+    if (!indexSaved) {
+      _extras
+        ..clear()
+        ..addAll(previous);
+      _allCache = null;
+      notifyListeners();
+      return false;
+    }
+    controller.removeListener(notifyListeners);
     await controller.remove();
     await _notifyRemoved(removedIds);
     controller.dispose();
-    await _saveIndex();
     notifyListeners();
+    return true;
   }
 
   /// Генерирует свободный ключ дополнительного провайдера синхронно до `await`.

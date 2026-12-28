@@ -184,6 +184,23 @@ void main() {
       controller_.dispose();
     });
 
+    test('неудачное обновление не подменяет URL (C3)', () async {
+      // Подписка без URL в теле: адрес берём только из сохранённой ссылки.
+      final body = minimalSubscription();
+      body.remove('update');
+      fetchedResponse = asJson(body);
+      final controller_ = controller();
+      await controller_.addFromUrl('https://provider/sub');
+      expect(controller_.subscriptionUrl, 'https://provider/sub');
+
+      // Обновление по тому же адресу падает — URL остаётся прежним.
+      fetchedResponse = '';
+      await controller_.refresh();
+      expect(controller_.errorCode, isNotNull);
+      expect(controller_.subscriptionUrl, 'https://provider/sub');
+      controller_.dispose();
+    });
+
     test('refresh обновляет данные по сохранённому URL', () async {
       fetchedResponse = asJson(minimalSubscription());
       final controller_ = controller();

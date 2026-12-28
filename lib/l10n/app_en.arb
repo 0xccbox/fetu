@@ -521,6 +521,8 @@
   "subErrorNoNodes": "No available servers",
   "subErrorInvalid": "Invalid subscription",
   "subErrorSignature": "Subscription signature is invalid",
+  "subErrorSignatureRequired": "The update arrived without a signature. Re-import the subscription using a fresh link from your provider.",
+  "subBundleUnsupportedParameters": "This subscription file uses unsupported encryption parameters.",
   "realDelaySectionTitle": "Connection check",
   "realDelayReady": "Measure response time via active VPN",
   "realDelayProbing": "Checking connection…",

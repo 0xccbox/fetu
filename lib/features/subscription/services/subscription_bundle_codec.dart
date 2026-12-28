@@ -35,6 +35,9 @@ enum SubscriptionBundleError {
 
   /// Неверный код защиты или файл изменён.
   wrongPassphrase,
+
+  /// Параметры шифрования файла вне поддерживаемого диапазона.
+  unsupportedParameters,
 }
 
 /// Типизированная ошибка работы с пакетом `.fetu`.
@@ -56,6 +59,15 @@ abstract final class SubscriptionBundleCodec {
 
   /// Текущая версия формата конверта.
   static const int formatVersion = 2;
+
+  /// Наименьшее число итераций PBKDF2, которое принимает расшифровка.
+  static const int minIterations = 10000;
+
+  /// Наибольшее число итераций PBKDF2, которое принимает расшифровка.
+  static const int maxIterations = 300000;
+
+  /// Версии конверта, которые умеет открывать расшифровка.
+  static const List<int> supportedVersions = [1, formatVersion];
 
   /// Алгоритм вывода ключа.
   static const String kdfTag = 'pbkdf2-sha256';
@@ -124,6 +136,10 @@ abstract final class SubscriptionBundleCodec {
     return !inString && depth == 0;
   }
 
+  /// Проверяет, поддерживает ли расшифровка число итераций [iterations].
+  static bool isSupportedIterations(int iterations) =>
+      iterations >= minIterations && iterations <= maxIterations;
+
   /// Генерирует стойкий 12-символьный код защиты (~60 бит энтропии).
   static String generateNumericCode([Random? random]) {
     final rng = random ?? Random.secure();
@@ -167,6 +183,11 @@ abstract final class SubscriptionBundleCodec {
     int iterations = SubscriptionConstants.bundlePbkdf2Iterations,
     DateTime? now,
   }) async {
+    if (!isSupportedIterations(iterations)) {
+      throw const SubscriptionBundleException(
+        SubscriptionBundleError.unsupportedParameters,
+      );
+    }
     final mode = isGeneratedCode ? modeCode : modePassphrase;
     final cleanPass = isGeneratedCode
         ? normalizePassphrase(passphrase)
@@ -367,8 +388,14 @@ Future<({SubscriptionBundleError? error, Map<String, dynamic>? payload})>
     return (error: SubscriptionBundleError.weakPassphrase, payload: null);
   }
   final iterations = map['iter'];
-  if (iterations is! int || iterations < 10000 || iterations > 300000) {
+  if (iterations is! int) {
     return (error: SubscriptionBundleError.invalidFormat, payload: null);
+  }
+  if (!SubscriptionBundleCodec.isSupportedIterations(iterations)) {
+    return (
+      error: SubscriptionBundleError.unsupportedParameters,
+      payload: null,
+    );
   }
   final salt = SubscriptionBundleCodec._tryDecodeB64Url(map['salt']);
   final nonce = SubscriptionBundleCodec._tryDecodeB64Url(map['nonce']);

@@ -2919,6 +2919,18 @@ abstract class AppLocalizations {
   /// **'Подпись подписки невалидна'**
   String get subErrorSignature;
 
+  /// No description provided for @subErrorSignatureRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновление пришло без подписи. Переимпортируйте подписку по новой ссылке от провайдера.'**
+  String get subErrorSignatureRequired;
+
+  /// No description provided for @subBundleUnsupportedParameters.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка, которую вы открываете, зашифрована неподдерживаемыми параметрами.'**
+  String get subBundleUnsupportedParameters;
+
   /// No description provided for @realDelaySectionTitle.
   ///
   /// In ru, this message translates to:

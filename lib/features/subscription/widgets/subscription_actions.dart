@@ -37,6 +37,7 @@ String subscriptionErrorMessage(
       SubscriptionError.outdatedVersion => l10n.subErrorOutdatedVersion,
       SubscriptionError.noNodes => l10n.subErrorNoNodes,
       SubscriptionError.signature => l10n.subErrorSignature,
+      SubscriptionError.signatureRequired => l10n.subErrorSignatureRequired,
       SubscriptionError.invalid => l10n.subErrorInvalid,
       SubscriptionError.limitReached => l10n.subErrorLimitReached,
     };
@@ -357,7 +358,17 @@ Future<void> removeSubscriptionFlow(
       (connection.state.isActive && (ownsTunnel || orphanActive))) {
     if (!await connection.disconnectFromUser()) return;
   }
-  await providers.remove(provider);
+  final removed = await providers.remove(provider);
+  if (!removed) {
+    if (context.mounted) {
+      _toast(
+        context,
+        subscriptionErrorMessage(l10n, SubscriptionError.saveFailed),
+        tone: AppNoticeTone.error,
+      );
+    }
+    return;
+  }
   final hasRemainingServers = providers.all.any(
     (c) => !c.isExpired && c.nodes.isNotEmpty,
   );

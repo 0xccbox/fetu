@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show Locale;
 
 import 'package:cryptography/cryptography.dart';
 import 'package:dio/dio.dart';
@@ -8,6 +9,9 @@ import 'package:fetu/features/subscription/services/subscription_fetcher.dart';
 import 'package:fetu/features/subscription/services/subscription_load_pipeline.dart';
 import 'package:fetu/features/subscription/services/subscription_parser.dart';
 import 'package:fetu/features/subscription/services/subscription_signature_verifier.dart';
+import 'package:fetu/features/subscription/services/subscription_storage_codec.dart';
+import 'package:fetu/features/subscription/widgets/subscription_actions.dart';
+import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/subscription_fixtures.dart';
@@ -139,9 +143,27 @@ void main() {
           isA<SubscriptionParseException>().having(
             (error) => error.kind,
             'kind',
-            SubscriptionParseErrorKind.signature,
+            SubscriptionParseErrorKind.signatureMissing,
           ),
         ),
+      );
+    });
+
+    test(
+        'отсутствие обязательной подписи даёт подсказку переимпортировать '
+        'подписку (A48)', () async {
+      const error = SubscriptionParseException(
+        'no signature',
+        SubscriptionParseErrorKind.signatureMissing,
+      );
+      expect(
+        SubscriptionStorageCodec.mapParseError(error.kind),
+        SubscriptionError.signatureRequired,
+      );
+      final l10n = await AppLocalizations.delegate.load(const Locale('ru'));
+      expect(
+        subscriptionErrorMessage(l10n, SubscriptionError.signatureRequired),
+        contains('Переимпортируйте'),
       );
     });
 

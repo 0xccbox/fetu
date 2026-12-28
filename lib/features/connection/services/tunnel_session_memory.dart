@@ -9,6 +9,7 @@ library;
 
 import 'dart:convert';
 
+import '../../../core/constants/network_constants.dart';
 import '../../../core/diagnostics/core_event_log.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../models/server_node.dart';
@@ -130,9 +131,20 @@ class TunnelSessionMemory {
     final storage = _storage;
     if (storage == null) return;
     try {
+      final encoded = jsonEncode(record._encode());
+      if (utf8.encode(encoded).length >
+          NetworkConstants.maxSessionMemoryBytes) {
+        // Слишком большой снимок не пишем: он всё равно может не влезть в
+        // защищённое хранилище и вытеснит полезные данные (C41).
+        CoreEventLog.instance.recordSubsystemIssue(
+          'session_memory_save_failed',
+          level: CoreLogLevel.warn,
+        );
+        return;
+      }
       await storage.write(
         key: _kSessionKey,
-        value: jsonEncode(record._encode()),
+        value: encoded,
       );
     } catch (_) {
       // Хранилище недоступно — сессия просто не переживёт рестарт.

@@ -1561,6 +1561,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subErrorSignature => 'Подпись подписки невалидна';
 
   @override
+  String get subErrorSignatureRequired =>
+      'Обновление пришло без подписи. Переимпортируйте подписку по новой ссылке от провайдера.';
+
+  @override
+  String get subBundleUnsupportedParameters =>
+      'Подписка, которую вы открываете, зашифрована неподдерживаемыми параметрами.';
+
+  @override
   String get realDelaySectionTitle => 'Проверка соединения';
 
   @override

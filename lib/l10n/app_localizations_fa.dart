@@ -1557,6 +1557,14 @@ class AppLocalizationsFa extends AppLocalizations {
   String get subErrorSignature => 'امضای اشتراک نامعتبر است';
 
   @override
+  String get subErrorSignatureRequired =>
+      'به‌روزرسانی بدون امضا رسید. اشتراک را با پیوند تازه از ارائه‌دهنده دوباره وارد کنید.';
+
+  @override
+  String get subBundleUnsupportedParameters =>
+      'این فایل اشتراک از پارامترهای رمزنگاری پشتیبانی‌نشده استفاده می‌کند.';
+
+  @override
   String get realDelaySectionTitle => 'بررسی اتصال';
 
   @override

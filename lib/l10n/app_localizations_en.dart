@@ -1566,6 +1566,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subErrorSignature => 'Subscription signature is invalid';
 
   @override
+  String get subErrorSignatureRequired =>
+      'The update arrived without a signature. Re-import the subscription using a fresh link from your provider.';
+
+  @override
+  String get subBundleUnsupportedParameters =>
+      'This subscription file uses unsupported encryption parameters.';
+
+  @override
   String get realDelaySectionTitle => 'Connection check';
 
   @override

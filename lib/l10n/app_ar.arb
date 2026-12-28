@@ -469,6 +469,8 @@
   "subErrorNoNodes": "لا توجد خوادم متاحة",
   "subErrorInvalid": "اشتراك غير صالح",
   "subErrorSignature": "توقيع الاشتراك غير صالح",
+  "subErrorSignatureRequired": "وصل التحديث بدون توقيع. أعد استيراد الاشتراك عبر رابط جديد من مزوّدك.",
+  "subBundleUnsupportedParameters": "يستخدم ملف الاشتراك هذا معاملات تشفير غير مدعومة.",
   "realDelaySectionTitle": "فحص الاتصال",
   "realDelayReady": "قياس زمن الاستجابة عبر VPN النشط",
   "realDelayProbing": "جارٍ فحص الاتصال…",

@@ -277,12 +277,16 @@ class SubscriptionController extends ChangeNotifier {
         SubscriptionError.noUpdateUrl,
       );
     }
+    final previousUrl = _subscriptionUrl;
+    final previousFallbacks = _fallbackUrls;
+    final generationBefore = _generation;
     _subscriptionUrl = url;
     final fallbacks = SubscriptionStorageCodec.sanitizeUrls(
       [..._fallbackUrls, ...?_subscription?.update?.fallbackUrls],
       subscriptionUrl: url,
       allowCrossOrigin: _signatureVerified,
     );
+    _fallbackUrls = fallbacks;
     await _load(
       url: url,
       rawProvider: () => SubscriptionLoadPipeline.fetchRaw(
@@ -295,6 +299,16 @@ class SubscriptionController extends ChangeNotifier {
       showRefreshStatus: showStatus,
       trustedSignaturePublicKey: _subscription?.update?.signaturePublicKey,
     );
+    // Неудачное обновление не должно подменять адрес, по которому пользователь
+    // сможет повторить загрузку: возвращаем прежний (C3).
+    if (!_disposed &&
+        _generation == generationBefore &&
+        _errorCode != null &&
+        _subscriptionUrl == url) {
+      _subscriptionUrl = previousUrl;
+      _fallbackUrls = previousFallbacks;
+      _notify();
+    }
   }
 
   @override

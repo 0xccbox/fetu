@@ -21,6 +21,10 @@ abstract final class NetworkConstants {
   /// Максимум редиректов.
   static const int maxRedirects = 3;
 
+  /// Максимальный размер сохраняемой активной сессии туннеля в байтах UTF-8.
+  /// Защита защищённого хранилища от разрастания списка кандидатов.
+  static const int maxSessionMemoryBytes = 256 * 1024;
+
   /// Заголовок `User-Agent`. Не менять: панели подписок могут выбирать по нему формат.
   static const String userAgent = 'Fetu/1.0.0 (dart:io)';
 }

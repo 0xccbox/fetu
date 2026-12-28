@@ -1569,6 +1569,14 @@ class AppLocalizationsKk extends AppLocalizations {
   String get subErrorSignature => 'Жазылым қолтаңбасы жарамсыз';
 
   @override
+  String get subErrorSignatureRequired =>
+      'Жаңарту қолтаңбасыз келді. Провайдеріңізден жаңа сілтеме арқылы жазылымды қайта импорттаңыз.';
+
+  @override
+  String get subBundleUnsupportedParameters =>
+      'Бұл жазылым файлы қолдау көрсетілмейтін шифрлау параметрлерін пайдаланады.';
+
+  @override
   String get realDelaySectionTitle => 'Байланыс тексерісі';
 
   @override

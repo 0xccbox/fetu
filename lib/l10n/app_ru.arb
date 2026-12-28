@@ -650,6 +650,8 @@
   "subErrorNoNodes": "Нет доступных серверов",
   "subErrorInvalid": "Некорректная подписка",
   "subErrorSignature": "Подпись подписки невалидна",
+  "subErrorSignatureRequired": "Обновление пришло без подписи. Переимпортируйте подписку по новой ссылке от провайдера.",
+  "subBundleUnsupportedParameters": "Подписка, которую вы открываете, зашифрована неподдерживаемыми параметрами.",
   "realDelaySectionTitle": "Проверка соединения",
   "realDelayReady": "Замер отклика через активный VPN",
   "realDelayProbing": "Проверяем соединение…",

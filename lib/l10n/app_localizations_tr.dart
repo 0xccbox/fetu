@@ -1566,6 +1566,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get subErrorSignature => 'Abonelik imzası geçersiz';
 
   @override
+  String get subErrorSignatureRequired =>
+      'Güncelleme imzasız geldi. Sağlayıcınızdan gelen yeni bir bağlantıyla aboneliği yeniden içe aktarın.';
+
+  @override
+  String get subBundleUnsupportedParameters =>
+      'Bu abonelik dosyası desteklenmeyen şifreleme parametreleri kullanıyor.';
+
+  @override
   String get realDelaySectionTitle => 'Bağlantı kontrolü';
 
   @override

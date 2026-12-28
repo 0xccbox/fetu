@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fetu/core/constants/subscription_constants.dart';
 import 'package:fetu/features/settings/models/subscription_auto_update_interval.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
@@ -42,9 +43,12 @@ class _FailWritesStorage extends TestStorage {
 
   final String failPart;
 
+  /// Можно включить сбой уже после успешного добавления провайдеров.
+  bool failing = true;
+
   @override
   Future<void> write({required String key, required String value}) async {
-    if (key.contains(failPart)) throw StateError('storage full');
+    if (failing && key.contains(failPart)) throw StateError('storage full');
     return super.write(key: key, value: value);
   }
 }
@@ -243,6 +247,39 @@ void main() {
     addTearDown(indexFail.dispose);
     await indexFail.addFromUrl(_urlA);
     expect(await indexFail.addFromUrl(_urlB), SubscriptionError.saveFailed);
+  });
+
+  test('сбой записи индекса при удалении оставляет провайдера (B40)', () async {
+    final indexStorage = _FailWritesStorage('subscription.extra.index.v1');
+    final controller = ProvidersController(
+      primary: build(),
+      storage: indexStorage,
+      createExtra: (key) => SubscriptionController(
+        storage: indexStorage,
+        fetcher: (url) async => responses[url] ?? 'broken',
+        storageKey: key,
+      ),
+      clock: () => DateTime.fromMicrosecondsSinceEpoch(++tick),
+    );
+    addTearDown(controller.dispose);
+    indexStorage.failing = false;
+    await controller.addFromUrl(_urlA);
+    await controller.addFromUrl(_urlB);
+    indexStorage.failing = true;
+    final extra = controller.extras.single;
+    final before = await indexStorage.read(
+      key: SubscriptionConstants.extraIndexKey,
+    );
+
+    final removed = await controller.remove(extra);
+
+    expect(removed, isFalse);
+    expect(controller.extras, contains(same(extra)));
+    expect(controller.all, hasLength(2));
+    expect(
+      await indexStorage.read(key: SubscriptionConstants.extraIndexKey),
+      before,
+    );
   });
 
   test('удаление дополнительного провайдера чистит хранилище', () async {

@@ -469,6 +469,8 @@
   "subErrorNoNodes": "سرور در دسترس نیست",
   "subErrorInvalid": "اشتراک نامعتبر",
   "subErrorSignature": "امضای اشتراک نامعتبر است",
+  "subErrorSignatureRequired": "به‌روزرسانی بدون امضا رسید. اشتراک را با پیوند تازه از ارائه‌دهنده دوباره وارد کنید.",
+  "subBundleUnsupportedParameters": "این فایل اشتراک از پارامترهای رمزنگاری پشتیبانی‌نشده استفاده می‌کند.",
   "realDelaySectionTitle": "بررسی اتصال",
   "realDelayReady": "اندازه‌گیری زمان پاسخ از طریق VPN فعال",
   "realDelayProbing": "در حال بررسی اتصال…",

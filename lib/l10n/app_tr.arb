@@ -469,6 +469,8 @@
   "subErrorNoNodes": "Kullanılabilir sunucu yok",
   "subErrorInvalid": "Geçersiz abonelik",
   "subErrorSignature": "Abonelik imzası geçersiz",
+  "subErrorSignatureRequired": "Güncelleme imzasız geldi. Sağlayıcınızdan gelen yeni bir bağlantıyla aboneliği yeniden içe aktarın.",
+  "subBundleUnsupportedParameters": "Bu abonelik dosyası desteklenmeyen şifreleme parametreleri kullanıyor.",
   "realDelaySectionTitle": "Bağlantı kontrolü",
   "realDelayReady": "Etkin VPN üzerinden yanıt süresini ölçün",
   "realDelayProbing": "Bağlantı kontrol ediliyor…",

@@ -138,6 +138,30 @@ void main() {
       expect(await memory.load(), isNull);
     });
 
+    test('слишком большой снимок сессии не пишется (C41)', () async {
+      final storage = _FakeStorage();
+      final memory = TunnelSessionMemory(storage: storage);
+      const huge = ServerNode(
+        id: 'node-b',
+        name: 'B',
+        countryCode: 'DE',
+        address: '127.0.0.1',
+        protocol: ProtocolType.hysteria2,
+        config: {'port': 443, 'password': 'x'},
+      );
+      final record = TunnelSessionRecord(
+        node: huge,
+        candidates: List<ServerNode>.filled(
+          12000,
+          huge,
+        ),
+      );
+
+      await memory.save(record);
+
+      expect(await storage.read(key: 'connection.active_session'), isNull);
+    });
+
     test('save/load сохраняет entryId двери', () async {
       final storage = _FakeStorage();
       final memory = TunnelSessionMemory(storage: storage);

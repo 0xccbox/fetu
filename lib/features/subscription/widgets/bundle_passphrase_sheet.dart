@@ -311,6 +311,8 @@ class _BundleUnlockSheetState extends State<_BundleUnlockSheet> {
           SubscriptionBundleError.tooLarge => l10n.subBundleFileTooLarge,
           SubscriptionBundleError.empty => l10n.subFileInvalid,
           SubscriptionBundleError.invalidFormat => l10n.subFileInvalid,
+          SubscriptionBundleError.unsupportedParameters =>
+            l10n.subBundleUnsupportedParameters,
         };
       });
     } catch (_) {

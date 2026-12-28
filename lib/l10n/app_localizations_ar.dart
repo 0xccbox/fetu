@@ -1543,6 +1543,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subErrorSignature => 'توقيع الاشتراك غير صالح';
 
   @override
+  String get subErrorSignatureRequired =>
+      'وصل التحديث بدون توقيع. أعد استيراد الاشتراك عبر رابط جديد من مزوّدك.';
+
+  @override
+  String get subBundleUnsupportedParameters =>
+      'يستخدم ملف الاشتراك هذا معاملات تشفير غير مدعومة.';
+
+  @override
   String get realDelaySectionTitle => 'فحص الاتصال';
 
   @override

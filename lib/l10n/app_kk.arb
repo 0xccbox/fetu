@@ -469,6 +469,8 @@
   "subErrorNoNodes": "Қолжетімді сервер жоқ",
   "subErrorInvalid": "Жарамсыз жазылым",
   "subErrorSignature": "Жазылым қолтаңбасы жарамсыз",
+  "subErrorSignatureRequired": "Жаңарту қолтаңбасыз келді. Провайдеріңізден жаңа сілтеме арқылы жазылымды қайта импорттаңыз.",
+  "subBundleUnsupportedParameters": "Бұл жазылым файлы қолдау көрсетілмейтін шифрлау параметрлерін пайдаланады.",
   "realDelaySectionTitle": "Байланыс тексерісі",
   "realDelayReady": "Белсенді VPN арқылы жауап уақытын өлшеу",
   "realDelayProbing": "Байланыс тексерілуде…",

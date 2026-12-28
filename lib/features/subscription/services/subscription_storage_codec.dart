@@ -307,5 +307,7 @@ class SubscriptionStorageCodec {
         SubscriptionParseErrorKind.expired => SubscriptionError.expired,
         SubscriptionParseErrorKind.noNodes => SubscriptionError.noNodes,
         SubscriptionParseErrorKind.signature => SubscriptionError.signature,
+        SubscriptionParseErrorKind.signatureMissing =>
+          SubscriptionError.signatureRequired,
       };
 }
