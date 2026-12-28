@@ -12,6 +12,7 @@ import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
 import 'panel_protocol_helpers.dart';
+import 'subscription_parser.dart' show SubscriptionParseException;
 import 'uri_extra_protocol_parsers.dart';
 import 'uri_node_merger.dart';
 import 'uri_parse_utils.dart';
@@ -51,11 +52,8 @@ class UriSubscriptionParser {
         .map(VpnSubscriptionUrl.sanitizeUrl)
         .where((line) => line.isNotEmpty && !line.startsWith('#'));
 
-    const maxRaw = SubscriptionConstants.maxNodesPerSubscription *
-        SubscriptionConstants.maxProtocolsPerNode;
     final parsed = <SubscriptionNode>[];
     for (final line in lines) {
-      if (parsed.length >= maxRaw) break;
       final node = _parseLine(line);
       if (node != null) parsed.add(node);
     }
@@ -65,6 +63,14 @@ class UriSubscriptionParser {
     // результат не зависит от порядка строк подписки.
     final realNodes = PanelProtocolHelpers.stripDummyInfoNodes(parsed);
     final nodes = UriNodeMerger.mergeByIdentity(realNodes);
+    // Лимит считаем по итоговым узлам после слияния, иначе обрезка сырого
+    // списка теряла бы протоколы одного сервера ещё до склейки (A30).
+    if (nodes.length > SubscriptionConstants.maxNodesPerSubscription) {
+      throw SubscriptionParseException(
+        'Слишком много узлов (${nodes.length} > '
+        '${SubscriptionConstants.maxNodesPerSubscription})',
+      );
+    }
 
     return Subscription(
       version: 2,

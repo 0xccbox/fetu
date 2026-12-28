@@ -136,6 +136,20 @@ Future<void> dropStaleRuleSetCache(
 final Expando<({Subscription? source, List<SubscriptionNode> nodes})>
     _nodesCache = Expando('subscriptionNodes');
 
+/// Запускает или повторяет первичную загрузку контроллера (B76).
+///
+/// Повторный вызов во время идущей загрузки возвращает тот же Future, а после
+/// её завершения начинает новую попытку и обновляет [ready].
+Future<void> _initializeController(SubscriptionController controller) {
+  final pending = controller._initialLoad;
+  if (pending != null && !controller._initialized) return pending;
+  final load = _initializeSubscription(controller).whenComplete(() {
+    controller._initialized = true;
+  });
+  controller._initialLoad = load;
+  return load;
+}
+
 /// Ручное обновление во время фонового не запускает второй запрос, но
 /// дожидается текущего и показывает его итог (B39).
 Future<void> _awaitRunningRefresh(SubscriptionController controller) async {

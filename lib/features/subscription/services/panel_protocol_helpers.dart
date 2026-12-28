@@ -6,6 +6,7 @@ import '../../../core/utils/protocol_value_normalizer.dart';
 import '../../connection/models/node_channel.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
+import 'subscription_parser.dart' show SubscriptionParseException;
 import 'uri_node_merger.dart';
 
 /// Утилиты нормализации протоколов, портов и сборки списка узлов для парсеров панелей.
@@ -252,15 +253,19 @@ abstract final class PanelProtocolHelpers {
           ? Subscription(version: 2, name: name, nodes: const [])
           : null;
     }
-    const maxRaw = SubscriptionConstants.maxNodesPerSubscription *
-        SubscriptionConstants.maxProtocolsPerNode;
-    final bounded =
-        realNodes.length > maxRaw ? realNodes.sublist(0, maxRaw) : realNodes;
-    final merged = UriNodeMerger.mergeByIdentity(bounded);
+    final merged = UriNodeMerger.mergeByIdentity(realNodes);
     if (merged.isEmpty) {
       return allowEmpty
           ? Subscription(version: 2, name: name, nodes: const [])
           : null;
+    }
+    // Лимит проверяем по итоговым узлам после слияния протоколов сервера:
+    // обрезка сырых записей могла отбросить каналы одного узла (A30).
+    if (merged.length > SubscriptionConstants.maxNodesPerSubscription) {
+      throw SubscriptionParseException(
+        'Слишком много узлов (${merged.length} > '
+        '${SubscriptionConstants.maxNodesPerSubscription})',
+      );
     }
     return Subscription(
       version: 2,

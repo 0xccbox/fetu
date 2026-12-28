@@ -33,6 +33,19 @@ class _ScriptedRuleSetManager extends RuleSetCacheManager {
   }
 }
 
+class _GatedReadStorage extends TestStorage {
+  Completer<void>? gate;
+  bool failRead = false;
+
+  @override
+  Future<String?> read({required String key}) async {
+    final pending = gate;
+    if (pending != null) await pending.future;
+    if (failRead) throw StateError('storage unavailable');
+    return super.read(key: key);
+  }
+}
+
 class _DeleteFailingStorage extends TestStorage {
   bool failDelete = true;
 
@@ -102,6 +115,60 @@ void main() {
       other.dispose();
       await second.initialize();
       expect(second.subscription?.name, 'Reloaded VPN');
+    });
+
+    test(
+        'повторный initialize во время загрузки возвращает тот же Future '
+        '(B76)', () async {
+      fetchedResponse = asJson(minimalSubscription());
+      final source = controller();
+      await source.addFromUrl('https://provider/sub');
+      source.dispose();
+
+      final gated = _GatedReadStorage();
+      await gated.write(
+        key: SubscriptionConstants.storageKey,
+        value: await storage.read(key: SubscriptionConstants.storageKey) ?? '',
+      );
+      gated.gate = Completer<void>();
+      final c =
+          SubscriptionController(storage: gated, fetcher: (_) async => '');
+      addTearDown(c.dispose);
+
+      final first = c.initialize();
+      final second = c.initialize();
+      expect(identical(first, second), isTrue);
+      gated.gate!.complete();
+      await Future.wait([first, second]);
+      expect(c.isInitialized, isTrue);
+    });
+
+    test('после сбоя чтения initialize пробует снова и обновляет ready (B76)',
+        () async {
+      fetchedResponse = asJson(minimalSubscription());
+      final source = controller();
+      await source.addFromUrl('https://provider/sub');
+      source.dispose();
+
+      final gated = _GatedReadStorage();
+      await gated.write(
+        key: SubscriptionConstants.storageKey,
+        value: await storage.read(key: SubscriptionConstants.storageKey) ?? '',
+      );
+      gated.failRead = true;
+      final c =
+          SubscriptionController(storage: gated, fetcher: (_) async => '');
+      addTearDown(c.dispose);
+
+      await c.initialize();
+      expect(c.restoreFailed, isTrue);
+      expect(c.subscription, isNull);
+
+      gated.failRead = false;
+      await c.initialize();
+      await c.ready;
+      expect(c.restoreFailed, isFalse);
+      expect(c.subscription, isNotNull);
     });
 
     test('initialize без записи — пустое состояние', () async {

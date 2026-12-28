@@ -23,6 +23,8 @@ import 'ping_service.dart';
 import 'smart_select_api_client.dart';
 import 'smart_selection_ranking.dart';
 
+part 'smart_provider_node_matcher.dart';
+
 /// Результат умного выбора сервера.
 @immutable
 class SmartSelectionResult {
@@ -284,9 +286,9 @@ class SmartNodeScorer {
           );
         }
         if (response.hasServer) {
-          // Ответ по ID нельзя однозначно сопоставить с дубликатом в подписке.
-          final match =
-              scored.where((info) => info.id == response.serverId).singleOrNull;
+          // При дубликатах id выбираем лучший из них детерминированно,
+          // а не игнорируем ответ провайдера целиком (C13).
+          final match = _matchProviderNode(scored, response.serverId);
           final health = match?.healthScore;
           final isStealthUdp = preferTcpTransport &&
               match != null &&

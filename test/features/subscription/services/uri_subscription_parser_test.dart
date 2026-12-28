@@ -1,8 +1,9 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/singbox_config_generator.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
+import 'package:fetu/features/subscription/services/subscription_parser.dart';
 import 'package:fetu/features/subscription/services/uri_node_merger.dart';
 import 'package:fetu/features/subscription/services/uri_node_name_normalizer.dart';
 import 'package:fetu/features/subscription/services/uri_subscription_parser.dart';
@@ -883,6 +884,103 @@ void main() {
       final beforeKeys = before.nodes.map(keyOf).toSet();
       final afterKeys = after.nodes.map(keyOf).toSet();
       expect(afterKeys, beforeKeys);
+    });
+
+    test(
+        'id различает транспорт, SNI, flow и ключ Reality на одном адресе (A31)',
+        () {
+      const baseHost = 'same.example';
+      final tcp = UriSubscriptionParser.tryParse(
+        'vless://11111111-1111-1111-1111-111111111111@$baseHost:443'
+        '?security=reality&pbk=PubKeyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+        '&sni=a.example&flow=xtls-rprx-vision&type=tcp&encryption=none#Alpha',
+      )!;
+      final xhttp = UriSubscriptionParser.tryParse(
+        'vless://11111111-1111-1111-1111-111111111111@$baseHost:443'
+        '?security=reality&pbk=PubKeyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+        '&sni=a.example&flow=xtls-rprx-vision&type=xhttp&encryption=none#Beta',
+      )!;
+      final otherSni = UriSubscriptionParser.tryParse(
+        'vless://11111111-1111-1111-1111-111111111111@$baseHost:443'
+        '?security=reality&pbk=PubKeyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+        '&sni=b.example&flow=xtls-rprx-vision&type=tcp&encryption=none#Gamma',
+      )!;
+      final otherFlow = UriSubscriptionParser.tryParse(
+        'vless://11111111-1111-1111-1111-111111111111@$baseHost:443'
+        '?security=reality&pbk=PubKeyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+        '&sni=a.example&type=tcp&encryption=none#Delta',
+      )!;
+
+      final ids = {
+        tcp.nodes.single.id,
+        xhttp.nodes.single.id,
+        otherSni.nodes.single.id,
+        otherFlow.nodes.single.id,
+      };
+      expect(ids, hasLength(4), reason: 'разные каналы — разные id');
+
+      final combined = UriSubscriptionParser.tryParse(
+        [
+          'vless://11111111-1111-1111-1111-111111111111@$baseHost:443'
+              '?security=reality&pbk=PubKeyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+              '&sni=a.example&flow=xtls-rprx-vision&type=tcp&encryption=none#Alpha',
+          'vless://11111111-1111-1111-1111-111111111111@$baseHost:443'
+              '?security=reality&pbk=PubKeyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+              '&sni=b.example&flow=xtls-rprx-vision&type=tcp&encryption=none#Gamma',
+        ].join('\n'),
+      )!;
+      expect(combined.nodes, hasLength(2));
+    });
+
+    test('обрезка сырых строк не теряет узлы многоканальной подписки (A30)',
+        () {
+      const uuid = '11111111-1111-1111-1111-111111111111';
+      final lines = <String>[];
+      for (var i = 0; i < 190; i++) {
+        final host = 'm$i.example.com';
+        final name = Uri.encodeComponent('Member $i');
+        for (var k = 0; k < 10; k++) {
+          lines.add(
+            'vless://$uuid@$host:443?security=tls&sni=$host&type=tcp#$name',
+          );
+        }
+      }
+      expect(lines.length, 1900);
+
+      final sub = UriSubscriptionParser.tryParse(lines.join('\n'));
+
+      expect(sub, isNotNull);
+      expect(sub!.nodes, hasLength(190));
+      expect(sub.nodes.every((n) => n.protocols.length == 1), isTrue);
+    });
+
+    test('лимит узлов действует после слияния одинаковых строк (A30)', () {
+      const uuid = '11111111-1111-1111-1111-111111111111';
+      final lines = [
+        for (var i = 0; i < 210; i++)
+          'vless://$uuid@x$i.example.com:443?security=tls&sni=x$i.example.com'
+              '&type=tcp#X$i',
+      ];
+      expect(
+        () => UriSubscriptionParser.tryParse(lines.join('\n')),
+        throwsA(isA<SubscriptionParseException>()),
+      );
+    });
+
+    test('200 разных узлов с 10 повторами каждого не обрезаются (A30)', () {
+      const uuid = '11111111-1111-1111-1111-111111111111';
+      final lines = <String>[];
+      for (var i = 0; i < 200; i++) {
+        final host = 'z$i.example.com';
+        final name = Uri.encodeComponent('Z $i');
+        for (var k = 0; k < 10; k++) {
+          lines.add(
+            'vless://$uuid@$host:443?security=tls&sni=$host&type=tcp#$name',
+          );
+        }
+      }
+      final sub = UriSubscriptionParser.tryParse(lines.join('\n'))!;
+      expect(sub.nodes, hasLength(200));
     });
 
     test(

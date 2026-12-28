@@ -1,10 +1,11 @@
-﻿/// Дедупликация, нормализация имён и группировка серверов из URI-подписок.
+/// Дедупликация, нормализация имён и группировка серверов из URI-подписок.
 ///
 /// Склеивает разные каналы одного физического сервера: только на одном и том же
 /// адресе (IP/хосте) и с совпадающим корнем имени. Одинаковые имена на разных
 /// адресах — это разные серверы, по названию их не объединяем.
 library;
 
+import '../../connection/models/node_channel.dart';
 import '../models/node_domain_entry.dart';
 import '../models/node_protocol.dart';
 import '../models/subscription_node.dart';
@@ -189,7 +190,23 @@ class UriNodeMerger {
     Map<String, dynamic> reality = const <String, dynamic>{},
   }) {
     return SubscriptionNode(
-      id: stableNodeId(host: host, port: port, type: type),
+      id: stableNodeId(
+        host: host,
+        port: port,
+        type: type,
+        transport: credentials['transport'] is String
+            ? credentials['transport'] as String
+            : null,
+        sni: credentials['tls_sni'] is String
+            ? credentials['tls_sni'] as String
+            : null,
+        flow: credentials['flow'] is String
+            ? credentials['flow'] as String
+            : null,
+        realityKey: reality['public_key'] is String
+            ? reality['public_key'] as String
+            : null,
+      ),
       name: name,
       country: extractCountryCode(name),
       domains: [
@@ -212,14 +229,37 @@ class UriNodeMerger {
     );
   }
 
-  /// Детерминированный id узла на основе `host:port:type` (FNV-1a).
+  /// Детерминированный id узла на основе `host:port:type` и параметров
+  /// канала: транспорт, SNI, flow и ключ Reality различают узлы на одном
+  /// адресе (A31). Пароли и UUID в хэш не входят.
   static String stableNodeId({
     required String host,
     required int port,
     required String type,
+    String? transport,
+    String? sni,
+    String? flow,
+    String? realityKey,
   }) {
+    final explicitTransport = NodeChannelKey.normalizeTransport(transport);
+    // Для VLESS/VMess отсутствие поля транспорта означает обычный TCP:
+    // явный `tcp` и пустое значение должны давать один и тот же id.
+    final normalizedType = NodeProtocol.normalizeType(type);
+    final normalizedTransport = explicitTransport ??
+        (normalizedType == 'vless' || normalizedType == 'vmess' ? 'tcp' : null);
+    final normalizedSni = (sni ?? '').trim().toLowerCase();
+    final normalizedFlow = (flow ?? '').trim();
+    final normalizedReality = (realityKey ?? '').trim();
+    final material = <Object?>[
+      '$host:$port',
+      type,
+      normalizedTransport,
+      normalizedSni,
+      normalizedFlow,
+      normalizedReality,
+    ].join('|');
     var hash = 0xcbf29ce484222325;
-    for (final code in '$host:$port'.codeUnits) {
+    for (final code in material.codeUnits) {
       hash ^= code;
       hash *= 0x100000001b3;
     }

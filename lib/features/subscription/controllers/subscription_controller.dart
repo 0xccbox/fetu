@@ -214,12 +214,11 @@ class SubscriptionController extends ChangeNotifier {
   bool get isInitialized => _initialized;
 
   /// Загружает сохранённую подписку (повторный вызов — попытка после сбоя).
-  Future<void> initialize() {
-    final load =
-        _initializeSubscription(this).whenComplete(() => _initialized = true);
-    _initialLoad ??= load;
-    return load;
-  }
+  ///
+  /// Повторный вызов во время идущей загрузки возвращает тот же Future, а
+  /// после её завершения (успеха или сбоя) начинает новую попытку и
+  /// обновляет [ready], чтобы ожидающие видели актуальный результат (B76).
+  Future<void> initialize() => _initializeController(this);
 
   /// Активные локальные `.srs`-наборы текущей подписки.
   List<LocalRuleSetRef> get activeRuleSets => _ruleSets.ruleSets;

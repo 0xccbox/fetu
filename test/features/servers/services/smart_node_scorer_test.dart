@@ -424,7 +424,8 @@ void main() {
       expect(result, isNotNull);
       expect(result!.scoredServers.map((info) => info.latencyMs), [180, 20]);
       expect(result.server.node, same(fast));
-      expect(result.fromProviderApi, isFalse);
+      // C13: при дубликатах id ответ провайдера применяется к лучшему узлу.
+      expect(result.fromProviderApi, isTrue);
     });
 
     test('использует ответ smart_selection_url провайдера и fallback при сбое',
@@ -565,5 +566,46 @@ void main() {
       controller.setSearchQuery('berlin');
       expect(controller.filteredServers.map((s) => s.id), ['de-1']);
     });
+  });
+
+  test('при дубликатах id ответ провайдера выбирает лучший узел (C13)',
+      () async {
+    // Два узла с одинаковым id, но разными адресами и разной задержкой.
+    final slow = SubscriptionNode.fromJson({
+      ...validNode(id: 'dup'),
+      'domains': const [
+        {'address': 'slow.example.com', 'priority': 1, 'type': 'domain'},
+      ],
+    });
+    final fast = SubscriptionNode.fromJson({
+      ...validNode(id: 'dup'),
+      'domains': const [
+        {'address': 'fast.example.com', 'priority': 1, 'type': 'domain'},
+      ],
+    });
+    final scorer = SmartNodeScorer(
+      pingService: PingService(
+        tcpProbe: (host, _, __) async => host == 'fast.example.com'
+            ? const Duration(milliseconds: 20)
+            : const Duration(milliseconds: 300),
+      ),
+      apiClient: _apiClient((_) async => _response('dup')),
+    );
+
+    final result = await scorer.selectBestNode(
+      [slow, fast],
+      smartSelectionUrl: 'https://api.example/smart',
+    );
+
+    expect(result, isNotNull);
+    expect(result!.fromProviderApi, isTrue);
+    expect(result.server.node.primaryAddress, 'fast.example.com');
+
+    // Порядок входа не меняет выбор.
+    final reversed = await scorer.selectBestNode(
+      [fast, slow],
+      smartSelectionUrl: 'https://api.example/smart',
+    );
+    expect(reversed?.server.node.primaryAddress, 'fast.example.com');
   });
 }
