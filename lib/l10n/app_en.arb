@@ -1055,6 +1055,7 @@
   },
   "settingsUpdateDownload": "Download update",
   "settingsUpdateError": "Could not check for updates",
+  "settingsUpdateOpenReleases": "Open releases page",
   "subTooltipCabinet": "Account & plan",
   "subCabinetFallbackSummary": "Subscription summary",
   "subCabinetNodesCount": "Servers in subscription: {count}",

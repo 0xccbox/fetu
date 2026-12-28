@@ -951,6 +951,7 @@
   "settingsUpdateAvailable": "{version} sürümü mevcut",
   "settingsUpdateDownload": "Güncellemeyi indir",
   "settingsUpdateError": "Güncellemeler kontrol edilemedi",
+  "settingsUpdateOpenReleases": "Sürümler sayfasını aç",
   "subTooltipCabinet": "Hesap ve plan",
   "subCabinetFallbackSummary": "Abonelik özeti",
   "subCabinetNodesCount": "Abonelikteki sunucular: {count}",

@@ -1,14 +1,11 @@
-/// Проверка новых версий Fetu: подписанный манифест, затем запасной GitHub API.
+/// Проверка новых версий Fetu только по подписанному манифесту.
 library;
-
-import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/settings_constants.dart';
-import '../../../core/network/bounded_body_reader.dart';
 import '../../../core/network/http_connection_pool.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../../../core/utils/app_version.dart';
@@ -37,10 +34,6 @@ enum AppUpdateStatus {
 enum AppUpdateCheckSource {
   /// Подписанный манифест: подпись, схема и ссылки проверены.
   signedManifest,
-
-  /// Запасной старый путь через GitHub Releases API: только версия и
-  /// страница релиза, без доверия к скачиваемым файлам.
-  releasePageFallback,
 
   /// Проверка не удалась.
   none,
@@ -89,11 +82,9 @@ class AppUpdateCheckResult {
 
 /// Загружает метаданные последнего релиза и сравнивает с установленной версией.
 ///
-/// Сначала проверяется подписанный манифест (GitHub → jsDelivr). Старый путь
-/// через GitHub Releases API остаётся только запасным: он умеет сказать лишь
-/// «есть новая версия, откройте страницу», но не «обновлений нет». Если не
-/// подтвердилась ни одна подпись и старый путь ничего не показал, возвращается
-/// ошибка, а не ложное «установлена последняя версия».
+/// Единственный источник — подписанный манифест (GitHub → jsDelivr). Если
+/// подпись не подтвердилась ни в одном источнике, возвращается ошибка, а не
+/// предложение версии из неподписанного GitHub API и не ложное «обновлений нет».
 class AppUpdateChecker {
   /// Создаёт чекер обновлений на общем HTTP-пуле (правило 3).
   ///
@@ -102,30 +93,23 @@ class AppUpdateChecker {
   AppUpdateChecker({
     Dio? client,
     String Function()? currentVersionProvider,
-    @visibleForTesting Future<Object?> Function(String apiUrl)? fetchJson,
     SignedManifestSource? signedManifestSource,
     KeyValueStorage? storage,
-  })  : _client = client ?? HttpConnectionPool.instance.client,
-        _currentVersionProvider =
-            currentVersionProvider ?? (() => AppVersionResolver.version),
-        _fetchJson = fetchJson,
+  })  : _currentVersionProvider =
+            currentVersionProvider ?? (() => AppVersionResolver.fullVersion),
         _storage = storage,
         _signedSource = signedManifestSource ??
             SignedManifestSource(
               client: client ?? HttpConnectionPool.instance.client,
             );
 
-  final Dio _client;
   final String Function() _currentVersionProvider;
-  final Future<Object?> Function(String apiUrl)? _fetchJson;
   final SignedManifestSource _signedSource;
   final KeyValueStorage? _storage;
   DateTime? _lastSeenReleasedAt;
 
-  /// Проверяет последний релиз: подписанный манифест, затем запасной API.
-  Future<AppUpdateCheckResult> checkLatest({
-    String apiUrl = AppConstants.latestReleaseApiUrl,
-  }) async {
+  /// Проверяет последний релиз по подписанному манифесту.
+  Future<AppUpdateCheckResult> checkLatest() async {
     final checkedAt = DateTime.now();
     final current = _currentVersionProvider();
 
@@ -149,18 +133,8 @@ class AppUpdateChecker {
       );
     }
 
-    final legacy = await _legacyNewerVersion(apiUrl);
-    if (legacy != null) {
-      return AppUpdateCheckResult(
-        status: AppUpdateStatus.available,
-        latestVersion: legacy.version,
-        releaseUrl: legacy.url,
-        checkedAt: checkedAt,
-        source: AppUpdateCheckSource.releasePageFallback,
-      );
-    }
-    // Подпись не подтверждена, и старый путь не показал новую версию:
-    // честный статус — «не удалось безопасно проверить», не «обновлений нет».
+    // Подпись не подтвердилась: честный статус — «не удалось безопасно
+    // проверить», не «обновлений нет» и не предложение неподписанной версии.
     return AppUpdateCheckResult(
       status: AppUpdateStatus.error,
       checkedAt: checkedAt,
@@ -206,68 +180,6 @@ class AppUpdateChecker {
     }
     return _lastSeenReleasedAt;
   }
-
-  /// Запасной путь: только «есть более новая версия» и ссылка на страницу.
-  Future<({String version, String url})?> _legacyNewerVersion(
-    String apiUrl,
-  ) async {
-    try {
-      final Object? data;
-      if (_fetchJson != null) {
-        data = await _fetchJson(apiUrl);
-      } else {
-        data = await _fetchReleaseMetadata(apiUrl);
-      }
-      if (data is! Map<Object?, Object?>) return null;
-      final rawTag =
-          (data['tag_name'] as String?) ?? (data['name'] as String?) ?? '';
-      final latestVersion = _normalizeTag(rawTag);
-      if (latestVersion == null) return null;
-      final current = _currentVersionProvider();
-      if (!AppVersionResolver.isNewerVersion(current, latestVersion)) {
-        return null;
-      }
-      final safeUrl =
-          _safeReleaseUrl(data['html_url'] as String?, latestVersion);
-      return (version: latestVersion, url: safeUrl);
-    } on Object {
-      return null;
-    }
-  }
-
-  Future<Object?> _fetchReleaseMetadata(String apiUrl) async {
-    final cancel = CancelToken();
-    try {
-      final response = await _client.get<ResponseBody>(
-        apiUrl,
-        cancelToken: cancel,
-        options: Options(
-          headers: const {
-            'Accept': 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-          },
-          followRedirects: false,
-          sendTimeout: AppConstants.updateCheckTimeout,
-          receiveTimeout: AppConstants.updateCheckTimeout,
-          responseType: ResponseType.stream,
-        ),
-      );
-      final stream = response.data;
-      if (stream == null) return null;
-      final bytes = await readBoundedBody(
-        stream,
-        AppConstants.updateResponseMaxBytes,
-      ).timeout(AppConstants.updateCheckTimeout);
-      return jsonDecode(utf8.decode(bytes));
-    } finally {
-      cancel.cancel();
-    }
-  }
-
-  static final _versionPattern = RegExp(r'^v?(\d+\.\d+\.\d+)$');
-
-  static String? _normalizeTag(String raw) =>
-      _versionPattern.firstMatch(raw.trim())?.group(1);
 
   static String _safeReleaseUrl(String? raw, String version) {
     final uri = Uri.tryParse(raw?.trim() ?? '');

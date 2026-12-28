@@ -951,6 +951,7 @@
   "settingsUpdateAvailable": "الإصدار {version} متاح",
   "settingsUpdateDownload": "تنزيل التحديث",
   "settingsUpdateError": "تعذر التحقق من التحديثات",
+  "settingsUpdateOpenReleases": "افتح صفحة الإصدارات",
   "subTooltipCabinet": "الحساب والخطة",
   "subCabinetFallbackSummary": "ملخص الاشتراك",
   "subCabinetNodesCount": "الخوادم في الاشتراك: {count}",

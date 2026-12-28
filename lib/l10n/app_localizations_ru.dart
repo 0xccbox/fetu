@@ -3069,6 +3069,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsUpdateError => 'Не удалось проверить обновления';
 
   @override
+  String get settingsUpdateOpenReleases => 'Открыть страницу релизов';
+
+  @override
   String get subTooltipCabinet => 'Кабинет и тариф';
 
   @override

@@ -951,6 +951,7 @@
   "settingsUpdateAvailable": "{version} нұсқасы қолжетімді",
   "settingsUpdateDownload": "Жаңартуды жүктеп алу",
   "settingsUpdateError": "Жаңартуларды тексеру мүмкін болмады",
+  "settingsUpdateOpenReleases": "Релиздер бетін ашу",
   "subTooltipCabinet": "Тіркелгі және жоспар",
   "subCabinetFallbackSummary": "Жазылым қорытындысы",
   "subCabinetNodesCount": "Жазылымдағы серверлер: {count}",

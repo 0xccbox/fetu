@@ -3057,6 +3057,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get settingsUpdateError => 'اپ ڈیٹ چیک نہیں ہو سکا';
 
   @override
+  String get settingsUpdateOpenReleases => 'ریلیز صفحہ کھولیں';
+
+  @override
   String get subTooltipCabinet => 'اکاؤنٹ اور پلان';
 
   @override

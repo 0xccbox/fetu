@@ -101,7 +101,10 @@ class UpdateManifest {
       }
       final releasedAt = DateTime.tryParse(releasedRaw);
       if (releasedAt == null || !releasedAt.isUtc) return null;
-      if (notesUrl is! String || notesUrl.trim().isEmpty) return null;
+      if (notesUrl is! String ||
+          !UpdateTrustConstants.isAllowedReleaseNotesUrl(notesUrl, version)) {
+        return null;
+      }
       if (assetsRaw is! List || assetsRaw.isEmpty) return null;
 
       final assets = <UpdateManifestAsset>[];

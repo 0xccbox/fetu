@@ -112,7 +112,7 @@ class _SettingsUpdateTileState extends State<SettingsUpdateTile> {
                           : l10n.settingsUpdateActionCheck,
                     );
 
-          return SettingsRow(
+          final row = SettingsRow(
             leading: SettingsIconBadge(icon: icon, active: iconActive),
             title: title,
             subtitle: subtitle,
@@ -126,6 +126,24 @@ class _SettingsUpdateTileState extends State<SettingsUpdateTile> {
                 : available
                     ? () => openExternalHttps(controller.downloadUrl)
                     : controller.checkNow,
+          );
+          if (result.status != AppUpdateStatus.error) return row;
+          // Подписанный список недоступен: версию не предлагаем, но даём
+          // открыть официальную страницу релизов GitHub вручную.
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              row,
+              SettingsRow(
+                leading: const SettingsIconBadge(
+                  icon: Icons.open_in_new_rounded,
+                ),
+                title: l10n.settingsUpdateOpenReleases,
+                onTap: () => openExternalHttps(
+                  AppConstants.latestReleaseWebUrl,
+                ),
+              ),
+            ],
           );
         },
       ),

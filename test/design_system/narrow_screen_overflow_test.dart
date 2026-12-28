@@ -20,7 +20,6 @@ import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/settings/screens/settings_screen.dart';
 import 'package:fetu/features/settings/services/app_update_checker.dart';
 import 'package:fetu/features/settings/services/settings_service.dart';
-import 'package:fetu/features/settings/services/signed_manifest_source.dart';
 import 'package:fetu/features/settings/widgets/app_update_banner.dart';
 import 'package:fetu/features/settings/widgets/app_update_sheet.dart';
 import 'package:fetu/features/settings/widgets/dns_settings_sheet.dart';
@@ -42,6 +41,7 @@ import 'package:provider/provider.dart';
 
 import '../helpers/subscription_fixtures.dart';
 import '../helpers/test_storage.dart';
+import '../helpers/update_test_helpers.dart';
 
 Widget _narrowHost(Widget child) => MediaQuery(
       data: const MediaQueryData(
@@ -514,12 +514,9 @@ void main() {
       playBuild: false,
       checker: AppUpdateChecker(
         currentVersionProvider: () => '1.8.10',
-        signedManifestSource:
-            SignedManifestSource(fetchBytes: (_, __) async => null),
-        fetchJson: (_) async => {
-          'tag_name': 'v1.9.0',
-          'html_url': 'https://github.com/0xccbox/fetu/releases/tag/v1.9.0',
-        },
+        signedManifestSource: ScriptedManifestSource(
+          () async => testManifest(version: '1.9.0'),
+        ),
       ),
     );
     addTearDown(updateCtrl.dispose);

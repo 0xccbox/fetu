@@ -951,6 +951,7 @@
   "settingsUpdateAvailable": "نسخه {version} در دسترس است",
   "settingsUpdateDownload": "دانلود به‌روزرسانی",
   "settingsUpdateError": "بررسی به‌روزرسانی انجام نشد",
+  "settingsUpdateOpenReleases": "باز کردن صفحه انتشار",
   "subTooltipCabinet": "حساب و طرح",
   "subCabinetFallbackSummary": "خلاصه اشتراک",
   "subCabinetNodesCount": "سرورها در اشتراک: {count}",

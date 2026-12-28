@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/settings_constants.dart';
+import '../../../core/diagnostics/core_event_log.dart';
 import '../../../core/storage/key_value_storage.dart';
 import '../services/app_update_checker.dart';
 
@@ -34,6 +35,7 @@ class AppUpdateController extends ChangeNotifier {
   DateTime? _lastCheckedAt;
   DateTime? _lastBackgroundAttemptAt;
   Future<void>? _storageLoadInFlight;
+  Future<AppUpdateCheckResult>? _checkInFlight;
   bool _storageLoaded = false;
   bool _backgroundInFlight = false;
   int _requestEpoch = 0;
@@ -83,7 +85,7 @@ class AppUpdateController extends ChangeNotifier {
     await _ensureStorageLoaded();
     if (_disposed || epoch != _requestEpoch) return _result;
 
-    final next = await _checker.checkLatest();
+    final next = await _checkOnce();
     if (_disposed || epoch != _requestEpoch) return next;
     _result = next;
     if (next.status == AppUpdateStatus.upToDate ||
@@ -124,7 +126,7 @@ class AppUpdateController extends ChangeNotifier {
       }
       _lastBackgroundAttemptAt = now;
 
-      final next = await _checker.checkLatest();
+      final next = await _checkOnce();
       if (_disposed || isChecking || epoch != _requestEpoch) return;
       if (next.status != AppUpdateStatus.upToDate &&
           next.status != AppUpdateStatus.available) {
@@ -139,21 +141,45 @@ class AppUpdateController extends ChangeNotifier {
     }
   }
 
+  /// Один общий сетевой запрос для ручной и фоновой проверки (A58).
+  ///
+  /// Если запрос уже идёт, второй вызов ждёт тот же результат и не делает
+  /// повторный запрос к манифесту.
+  Future<AppUpdateCheckResult> _checkOnce() {
+    final existing = _checkInFlight;
+    if (existing != null) return existing;
+    final created = _checker.checkLatest();
+    late final Future<AppUpdateCheckResult> tracked;
+    tracked = created.whenComplete(() {
+      if (identical(_checkInFlight, tracked)) _checkInFlight = null;
+    });
+    _checkInFlight = tracked;
+    return tracked;
+  }
+
   /// Скрывает уведомление для текущей найденной версии до выхода следующей.
-  Future<void> dismissBanner() async {
+  ///
+  /// Возвращает `false`, если сохранить выбор не удалось: тогда баннер
+  /// возвращается на экран, а не исчезает до перезапуска.
+  Future<bool> dismissBanner() async {
     final latest = _result.latestVersion;
-    if (_disposed || latest == null || latest.isEmpty) return;
+    if (_disposed || latest == null || latest.isEmpty) return false;
+    final previous = _dismissedVersion;
     _dismissedVersion = latest;
     notifyListeners();
     final storage = _storage;
-    if (storage == null) return;
+    if (storage == null) return true;
     try {
       await storage.write(
         key: SettingsConstants.updateDismissedVersionStorageKey,
         value: latest,
       );
+      return true;
     } on Object {
-      // Не удалось сохранить отложение — на текущий запуск баннер всё равно скрыт.
+      if (_dismissedVersion == latest) _dismissedVersion = previous;
+      if (!_disposed) notifyListeners();
+      CoreEventLog.instance.recordSubsystemIssue('update_dismiss_save_failed');
+      return false;
     }
   }
 

@@ -3065,6 +3065,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsUpdateError => 'Güncellemeler kontrol edilemedi';
 
   @override
+  String get settingsUpdateOpenReleases => 'Sürümler sayfasını aç';
+
+  @override
   String get subTooltipCabinet => 'Hesap ve plan';
 
   @override

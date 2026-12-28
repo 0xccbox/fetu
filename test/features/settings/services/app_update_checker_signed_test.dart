@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:fetu/core/constants/app_constants.dart';
 import 'package:fetu/core/constants/settings_constants.dart';
 import 'package:fetu/core/constants/update_trust_constants.dart';
 import 'package:fetu/features/settings/services/app_update_checker.dart';
@@ -109,7 +108,6 @@ void main() {
     final checker = AppUpdateChecker(
       currentVersionProvider: () => '1.1.0',
       signedManifestSource: await _signedSource(key),
-      fetchJson: (_) async => throw StateError('legacy must not be used'),
     );
 
     final result = await checker.checkLatest();
@@ -128,7 +126,6 @@ void main() {
     final checker = AppUpdateChecker(
       currentVersionProvider: () => '1.2.0',
       signedManifestSource: await _signedSource(key),
-      fetchJson: (_) async => throw StateError('legacy must not be used'),
     );
 
     final result = await checker.checkLatest();
@@ -137,21 +134,18 @@ void main() {
     expect(result.source, AppUpdateCheckSource.signedManifest);
   });
 
-  test('при сбое подписи остаётся старый путь: версия и страница', () async {
+  test('без подписанного манифеста версия не предлагается (B36)', () async {
     final checker = AppUpdateChecker(
       currentVersionProvider: () => '1.1.0',
       signedManifestSource: _noManifest(),
-      fetchJson: (_) async => <String, Object?>{
-        'tag_name': 'v1.3.0',
-        'html_url': 'https://github.com/0xccbox/fetu/releases/tag/v1.3.0',
-      },
     );
 
     final result = await checker.checkLatest();
 
-    expect(result.status, AppUpdateStatus.available);
-    expect(result.source, AppUpdateCheckSource.releasePageFallback);
-    expect(result.latestVersion, '1.3.0');
+    expect(result.status, AppUpdateStatus.error);
+    expect(result.source, AppUpdateCheckSource.none);
+    expect(result.latestVersion, isNull);
+    expect(result.releaseUrl, isNull);
     expect(result.manifest, isNull);
   });
 
@@ -160,7 +154,6 @@ void main() {
     final checker = AppUpdateChecker(
       currentVersionProvider: () => '1.2.0',
       signedManifestSource: _noManifest(),
-      fetchJson: (_) async => <String, Object?>{'tag_name': 'v1.2.0'},
     );
 
     final result = await checker.checkLatest();
@@ -173,7 +166,6 @@ void main() {
     final checker = AppUpdateChecker(
       currentVersionProvider: () => '1.2.0',
       signedManifestSource: _noManifest(),
-      fetchJson: (_) async => throw StateError('offline'),
     );
 
     final result = await checker.checkLatest();
@@ -185,7 +177,6 @@ void main() {
     final checker = AppUpdateChecker(
       currentVersionProvider: () => '1.3.0',
       signedManifestSource: await _signedSource(key, version: '1.2.0'),
-      fetchJson: (_) async => throw StateError('legacy must not be used'),
     );
 
     final result = await checker.checkLatest();
@@ -200,7 +191,6 @@ void main() {
       currentVersionProvider: () => '1.1.0',
       signedManifestSource: await _signedSource(key),
       storage: storage,
-      fetchJson: (_) async => throw StateError('legacy must not be used'),
     );
     expect((await first.checkLatest()).status, AppUpdateStatus.available);
     expect(
@@ -218,26 +208,30 @@ void main() {
         releasedAt: '2026-12-01T00:00:00Z',
       ),
       storage: storage,
-      fetchJson: (_) async => throw StateError('legacy must not be used'),
     );
     final result = await second.checkLatest();
     expect(result.status, AppUpdateStatus.error);
   });
 
-  test('недоверенная notes_url заменяется официальной страницей релизов',
+  test('notes_url чужого хоста или без HTTPS отклоняется при разборе (C43)',
       () async {
-    final checker = AppUpdateChecker(
-      currentVersionProvider: () => '1.1.0',
-      signedManifestSource: await _signedSource(
-        key,
-        notesUrl: 'https://evil.example/release',
-      ),
-      fetchJson: (_) async => throw StateError('legacy must not be used'),
-    );
+    for (final bad in [
+      'http://github.com/0xccbox/fetu/releases/tag/v1.2.0',
+      'https://evil.example/release',
+      'https://github.com/0xccbox/fetu/releases/tag/v1.2.0?x=1',
+      'https://github.com/0xccbox/fetu/releases/tag/v1.2.0#top',
+      'https://user@github.com/0xccbox/fetu/releases/tag/v1.2.0',
+    ]) {
+      final checker = AppUpdateChecker(
+        currentVersionProvider: () => '1.1.0',
+        signedManifestSource: await _signedSource(key, notesUrl: bad),
+      );
 
-    final result = await checker.checkLatest();
+      final result = await checker.checkLatest();
 
-    expect(result.status, AppUpdateStatus.available);
-    expect(result.releaseUrl, AppConstants.latestReleaseWebUrl);
+      expect(result.status, AppUpdateStatus.error, reason: bad);
+      expect(result.manifest, isNull, reason: bad);
+      expect(result.latestVersion, isNull, reason: bad);
+    }
   });
 }

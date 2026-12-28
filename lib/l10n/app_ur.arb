@@ -951,6 +951,7 @@
   "settingsUpdateAvailable": "ورژن {version} دستیاب ہے",
   "settingsUpdateDownload": "اپ ڈیٹ ڈاؤن لوڈ کریں",
   "settingsUpdateError": "اپ ڈیٹ چیک نہیں ہو سکا",
+  "settingsUpdateOpenReleases": "ریلیز صفحہ کھولیں",
   "subTooltipCabinet": "اکاؤنٹ اور پلان",
   "subCabinetFallbackSummary": "سبسکرپشن کا خلاصہ",
   "subCabinetNodesCount": "سبسکرپشن میں سرورز: {count}",

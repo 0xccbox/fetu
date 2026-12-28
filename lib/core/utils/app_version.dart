@@ -61,6 +61,12 @@ abstract final class AppVersionResolver {
       final cmp = _comparePreRelease(cur.preRelease!, next.preRelease!);
       if (cmp != 0) return cmp > 0;
     }
+    // Основная версия и pre-release совпали: сравниваем номер сборки.
+    // Кандидат без номера сборки не может быть новее (старые теги без +N).
+    final nextBuild = next.build;
+    if (nextBuild == null) return false;
+    final curBuild = cur.build ?? 0;
+    if (nextBuild != curBuild) return nextBuild > curBuild;
     return false;
   }
 
@@ -90,12 +96,15 @@ abstract final class AppVersionResolver {
 }
 
 class _ParsedVersion {
-  const _ParsedVersion(this.parts, this.preRelease);
+  const _ParsedVersion(this.parts, this.preRelease, this.build);
 
   final List<int> parts;
 
   /// Идентификатор pre-release (часть после `-`) или `null`.
   final String? preRelease;
+
+  /// Номер сборки (часть после `+`), если он числовой.
+  final int? build;
 
   static _ParsedVersion? parse(String raw) {
     var s = raw.trim();
@@ -104,6 +113,7 @@ class _ParsedVersion {
       s = s.substring(1).trim();
     }
     final plusIdx = s.indexOf('+');
+    final build = plusIdx == -1 ? null : int.tryParse(s.substring(plusIdx + 1));
     if (plusIdx != -1) s = s.substring(0, plusIdx);
     final dashIdx = s.indexOf('-');
     final preRelease = dashIdx != -1 ? s.substring(dashIdx + 1) : null;
@@ -117,6 +127,6 @@ class _ParsedVersion {
       if (parsed == null || parsed < 0) return null;
       nums.add(parsed);
     }
-    return _ParsedVersion(nums, preRelease);
+    return _ParsedVersion(nums, preRelease, build);
   }
 }

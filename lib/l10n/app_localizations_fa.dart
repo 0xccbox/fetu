@@ -3048,6 +3048,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get settingsUpdateError => 'بررسی به‌روزرسانی انجام نشد';
 
   @override
+  String get settingsUpdateOpenReleases => 'باز کردن صفحه انتشار';
+
+  @override
   String get subTooltipCabinet => 'حساب و طرح';
 
   @override

@@ -5428,6 +5428,12 @@ abstract class AppLocalizations {
   /// **'Не удалось проверить обновления'**
   String get settingsUpdateError;
 
+  /// No description provided for @settingsUpdateOpenReleases.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть страницу релизов'**
+  String get settingsUpdateOpenReleases;
+
   /// No description provided for @subTooltipCabinet.
   ///
   /// In ru, this message translates to:

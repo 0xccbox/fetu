@@ -1538,6 +1538,7 @@
   },
   "settingsUpdateDownload": "Скачать обновление",
   "settingsUpdateError": "Не удалось проверить обновления",
+  "settingsUpdateOpenReleases": "Открыть страницу релизов",
   "subTooltipCabinet": "Кабинет и тариф",
   "subCabinetFallbackSummary": "Сводка подписки",
   "subCabinetNodesCount": "Серверов в подписке: {count}",

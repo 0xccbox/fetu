@@ -1,12 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:fetu/core/constants/settings_constants.dart';
 import 'package:fetu/core/utils/app_version.dart';
 import 'package:fetu/features/connection/widgets/home_app_bar.dart';
 import 'package:fetu/features/settings/controllers/app_update_controller.dart';
+import 'package:fetu/features/settings/models/update_manifest.dart';
 import 'package:fetu/features/settings/services/app_update_checker.dart';
-import 'package:fetu/features/settings/services/signed_manifest_source.dart';
 import 'package:fetu/features/settings/widgets/app_update_banner.dart';
 import 'package:fetu/features/settings/widgets/app_update_sheet.dart';
 import 'package:fetu/l10n/app_localizations.dart';
@@ -15,9 +14,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../helpers/test_storage.dart';
+import '../../../helpers/update_test_helpers.dart';
 
-SignedManifestSource _noManifest() =>
-    SignedManifestSource(fetchBytes: (_, __) async => null);
+class _WriteFailingStorage extends TestStorage {
+  @override
+  Future<void> write({required String key, required String value}) async {
+    if (key == SettingsConstants.updateDismissedVersionStorageKey) {
+      throw StateError('storage unavailable');
+    }
+    await super.write(key: key, value: value);
+  }
+}
 
 Widget _host(Widget child, AppUpdateController controller) =>
     ChangeNotifierProvider<AppUpdateController>.value(
@@ -45,19 +52,14 @@ void main() {
         () async {
       final storage = TestStorage();
       var now = DateTime.utc(2026, 12, 26, 12);
-      var calls = 0;
       var fail = true;
+      final source = ScriptedManifestSource(() async {
+        if (fail) return null;
+        return testManifest(version: '1.9.0');
+      });
       final checker = AppUpdateChecker(
         currentVersionProvider: () => '1.8.10',
-        signedManifestSource: _noManifest(),
-        fetchJson: (_) async {
-          calls++;
-          if (fail) throw const HttpException('offline');
-          return {
-            'tag_name': 'v1.9.0',
-            'html_url': 'https://github.com/0xccbox/fetu/releases/tag/v1.9.0',
-          };
-        },
+        signedManifestSource: source,
       );
       final controller = AppUpdateController(
         checker: checker,
@@ -69,17 +71,18 @@ void main() {
 
       // Сбой в фоне не превращается в видимую ошибку и не спамит сеть.
       await controller.checkInBackgroundIfDue();
-      expect(calls, 1);
+      expect(source.calls, 1);
       expect(controller.result.status, AppUpdateStatus.idle);
       await controller.checkInBackgroundIfDue();
-      expect(calls, 1);
+      expect(source.calls, 1);
 
       // Через час фон повторяет попытку и находит новую версию.
       fail = false;
       now = now.add(const Duration(hours: 2));
       await controller.checkInBackgroundIfDue();
-      expect(calls, 2);
+      expect(source.calls, 2);
       expect(controller.hasUpdate, isTrue);
+      expect(controller.isSignatureVerified, isTrue);
       expect(controller.shouldShowBanner, isTrue);
       expect(
         await storage.read(
@@ -91,7 +94,7 @@ void main() {
       // Следующие 24 ч повторный запрос не делается.
       now = now.add(const Duration(hours: 6));
       await controller.checkInBackgroundIfDue();
-      expect(calls, 2);
+      expect(source.calls, 2);
 
       // Отложенная версия больше не показывает баннер, но hasUpdate остаётся.
       await controller.dismissBanner();
@@ -106,23 +109,21 @@ void main() {
     });
 
     test('Play build never checks GitHub or shows update banner', () async {
-      var calls = 0;
+      final source = ScriptedManifestSource(
+        () async => testManifest(version: '2.0.0'),
+      );
       final controller = AppUpdateController(
         playBuild: true,
         checker: AppUpdateChecker(
           currentVersionProvider: () => '1.8.10',
-          signedManifestSource: _noManifest(),
-          fetchJson: (_) async {
-            calls++;
-            return {'tag_name': 'v2.0.0'};
-          },
+          signedManifestSource: source,
         ),
       );
       addTearDown(controller.dispose);
 
       await controller.checkInBackgroundIfDue();
       await controller.checkNow();
-      expect(calls, 0);
+      expect(source.calls, 0);
       expect(controller.hasUpdate, isFalse);
       expect(controller.shouldShowBanner, isFalse);
     });
@@ -142,11 +143,9 @@ void main() {
         playBuild: false,
         checker: AppUpdateChecker(
           currentVersionProvider: () => '1.8.10',
-          signedManifestSource: _noManifest(),
-          fetchJson: (_) async => {
-            'tag_name': 'v1.9.0',
-            'html_url': 'https://github.com/0xccbox/fetu/releases/tag/v1.9.0',
-          },
+          signedManifestSource: ScriptedManifestSource(
+            () async => testManifest(version: '1.9.0'),
+          ),
         ),
       );
       addTearDown(controller.dispose);
@@ -177,44 +176,36 @@ void main() {
       expect(controller.hasUpdate, isTrue);
     });
 
-    test('stale background check does not overwrite newer manual check',
-        () async {
-      final bgCompleter = Completer<Object?>();
-      final manualCompleter = Completer<Object?>();
-      var callIndex = 0;
-
+    test('фоновая и ручная проверки делят один запрос (A58)', () async {
+      final pending = Completer<UpdateManifest?>();
+      final source = ScriptedManifestSource(() => pending.future);
       final controller = AppUpdateController(
         playBuild: false,
         checker: AppUpdateChecker(
           currentVersionProvider: () => '1.8.10',
-          signedManifestSource: _noManifest(),
-          fetchJson: (_) {
-            callIndex++;
-            return callIndex == 1 ? bgCompleter.future : manualCompleter.future;
-          },
+          signedManifestSource: source,
         ),
       );
       addTearDown(controller.dispose);
 
-      final bgFuture = controller.checkInBackgroundIfDue();
+      final background = controller.checkInBackgroundIfDue();
       await Future<void>.delayed(Duration.zero);
-      final manualFuture = controller.checkNow();
+      final manual = controller.checkNow();
       await Future<void>.delayed(Duration.zero);
+      expect(
+        source.calls,
+        1,
+        reason: 'второго сетевого запроса быть не должно',
+      );
 
-      manualCompleter.complete({
-        'tag_name': 'v2.0.0',
-        'html_url': 'https://github.com/0xccbox/fetu/releases/tag/v2.0.0',
-      });
-      await manualFuture;
-      expect(controller.result.latestVersion, '2.0.0');
+      pending.complete(testManifest(version: '1.9.0'));
+      final manualResult = await manual;
+      await background;
 
-      // Запоздавший фоновый ответ не должен откатить результат к 1.9.0.
-      bgCompleter.complete({
-        'tag_name': 'v1.9.0',
-        'html_url': 'https://github.com/0xccbox/fetu/releases/tag/v1.9.0',
-      });
-      await bgFuture;
-      expect(controller.result.latestVersion, '2.0.0');
+      expect(manualResult.status, AppUpdateStatus.available);
+      expect(manualResult.latestVersion, '1.9.0');
+      expect(controller.result.latestVersion, '1.9.0');
+      expect(source.calls, 1);
     });
 
     test(
@@ -229,15 +220,10 @@ void main() {
             playBuild: false,
             checker: AppUpdateChecker(
               currentVersionProvider: () => '1.8.10',
-              signedManifestSource: _noManifest(),
-              fetchJson: (_) async {
+              signedManifestSource: ScriptedManifestSource(() async {
                 calls++;
-                return {
-                  'tag_name': 'v1.9.0',
-                  'html_url':
-                      'https://github.com/0xccbox/fetu/releases/tag/v1.9.0',
-                };
-              },
+                return testManifest(version: '1.9.0');
+              }),
             ),
           );
 
@@ -261,6 +247,34 @@ void main() {
       await second.checkInBackgroundIfDue();
       expect(calls, 3);
       second.dispose();
+    });
+
+    test('ошибка сохранения скрытия возвращает баннер (C44)', () async {
+      final storage = _WriteFailingStorage();
+      final controller = AppUpdateController(
+        storage: storage,
+        playBuild: false,
+        checker: AppUpdateChecker(
+          currentVersionProvider: () => '1.8.10',
+          signedManifestSource: ScriptedManifestSource(
+            () async => testManifest(version: '1.9.0'),
+          ),
+        ),
+      );
+      addTearDown(controller.dispose);
+      await controller.checkNow();
+      expect(controller.shouldShowBanner, isTrue);
+
+      final saved = await controller.dismissBanner();
+
+      expect(saved, isFalse);
+      expect(controller.shouldShowBanner, isTrue);
+      expect(
+        await storage.read(
+          key: SettingsConstants.updateDismissedVersionStorageKey,
+        ),
+        isNull,
+      );
     });
   });
 }

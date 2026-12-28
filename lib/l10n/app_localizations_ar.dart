@@ -3026,6 +3026,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsUpdateError => 'تعذر التحقق من التحديثات';
 
   @override
+  String get settingsUpdateOpenReleases => 'افتح صفحة الإصدارات';
+
+  @override
   String get subTooltipCabinet => 'الحساب والخطة';
 
   @override

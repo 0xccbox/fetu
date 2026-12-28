@@ -3070,6 +3070,9 @@ class AppLocalizationsKk extends AppLocalizations {
   String get settingsUpdateError => 'Жаңартуларды тексеру мүмкін болмады';
 
   @override
+  String get settingsUpdateOpenReleases => 'Релиздер бетін ашу';
+
+  @override
   String get subTooltipCabinet => 'Тіркелгі және жоспар';
 
   @override

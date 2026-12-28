@@ -44,10 +44,10 @@ import 'package:provider/single_child_widget.dart';
 
 import '../../helpers/subscription_fixtures.dart';
 import '../../helpers/test_storage.dart';
+import '../../helpers/update_test_helpers.dart';
 
-/// Старые тесты проверяют запасной путь через GitHub API без подписанного
-/// манифеста: загрузка манифеста всегда возвращает «недоступно».
-SignedManifestSource _legacyOnlyManifestSource() =>
+/// Источник без подписанного манифеста: проверка обновлений недоступна.
+SignedManifestSource _noManifestSource() =>
     SignedManifestSource(fetchBytes: (_, __) async => null);
 
 Widget _ruHost(Widget child, {List<SingleChildWidget> providers = const []}) {
@@ -83,41 +83,28 @@ void main() {
       expect(AppVersionResolver.isNewerVersion('1.0.5+8', 'v1.0.5'), isFalse);
       expect(AppVersionResolver.isNewerVersion('1.0.5-rc1', '1.0.5'), isTrue);
       expect(AppVersionResolver.isNewerVersion('1.0.5', '1.0.4'), isFalse);
+      expect(AppVersionResolver.isNewerVersion('1.0.5+8', '1.0.5+9'), isTrue);
+      expect(AppVersionResolver.isNewerVersion('1.0.5+9', '1.0.5+8'), isFalse);
+      expect(AppVersionResolver.isNewerVersion('1.0.5+9', '1.0.5+9'), isFalse);
+      expect(AppVersionResolver.isNewerVersion('1.0.5+10', '1.0.5+9'), isFalse);
+      expect(AppVersionResolver.isNewerVersion('1.0.5+9', '1.0.5+10'), isTrue);
     });
 
-    test('AppUpdateChecker parses GitHub release and sanitizes release URL',
-        () async {
+    test('без подписанного манифеста версия не предлагается (B36)', () async {
       final checker = AppUpdateChecker(
         currentVersionProvider: () => '1.0.5',
-        signedManifestSource: _legacyOnlyManifestSource(),
-        fetchJson: (_) async => {
-          'tag_name': 'v1.2.0',
-          'html_url': 'http://evil.example/payload',
-        },
+        signedManifestSource: _noManifestSource(),
       );
       final controller = AppUpdateController(checker: checker);
       addTearDown(controller.dispose);
 
       final result = await controller.checkNow();
 
-      expect(result.status, AppUpdateStatus.available);
-      expect(result.latestVersion, '1.2.0');
-      expect(result.releaseUrl, AppConstants.latestReleaseWebUrl);
-    });
-
-    test('AppUpdateChecker accepts only releases from the Fetu repository',
-        () async {
-      final checker = AppUpdateChecker(
-        currentVersionProvider: () => '1.0.5',
-        signedManifestSource: _legacyOnlyManifestSource(),
-        fetchJson: (_) async => {
-          'tag_name': 'v1.2.0',
-          'html_url': 'https://github.com/another/project/releases/tag/v1.2.0',
-        },
-      );
-
-      final result = await checker.checkLatest();
-      expect(result.releaseUrl, AppConstants.latestReleaseWebUrl);
+      expect(result.status, AppUpdateStatus.error);
+      expect(result.latestVersion, isNull);
+      expect(result.manifest, isNull);
+      expect(controller.hasUpdate, isFalse);
+      expect(controller.downloadUrl, AppConstants.latestReleaseWebUrl);
     });
 
     testWidgets(
@@ -170,11 +157,9 @@ void main() {
         playBuild: false,
         checker: AppUpdateChecker(
           currentVersionProvider: () => '1.0.5',
-          signedManifestSource: _legacyOnlyManifestSource(),
-          fetchJson: (_) async => {
-            'tag_name': 'v1.3.0',
-            'html_url': 'https://github.com/example/releases/tag/v1.3.0',
-          },
+          signedManifestSource: ScriptedManifestSource(
+            () async => testManifest(version: '1.3.0'),
+          ),
         ),
       );
       addTearDown(availCtrl.dispose);
@@ -193,8 +178,7 @@ void main() {
         playBuild: false,
         checker: AppUpdateChecker(
           currentVersionProvider: () => '1.0.5',
-          signedManifestSource: _legacyOnlyManifestSource(),
-          fetchJson: (_) async => throw const HttpException('offline'),
+          signedManifestSource: _noManifestSource(),
         ),
       );
       addTearDown(errCtrl.dispose);
@@ -205,6 +189,7 @@ void main() {
 
       expect(find.text(l10n.settingsUpdateError), findsOneWidget);
       expect(find.text(l10n.settingsUpdateActionRetry), findsOneWidget);
+      expect(find.text(l10n.settingsUpdateOpenReleases), findsOneWidget);
     });
   });
 

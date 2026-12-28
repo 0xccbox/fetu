@@ -3054,6 +3054,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsUpdateError => 'Could not check for updates';
 
   @override
+  String get settingsUpdateOpenReleases => 'Open releases page';
+
+  @override
   String get subTooltipCabinet => 'Account & plan';
 
   @override

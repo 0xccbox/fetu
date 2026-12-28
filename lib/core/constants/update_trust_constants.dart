@@ -56,6 +56,15 @@ abstract final class UpdateTrustConstants {
     return false;
   }
 
+  /// Проверяет, что `notes_url` ведёт на страницу релиза этой версии Fetu
+  /// на GitHub (без query, fragment, логина и сторонних портов).
+  static bool isAllowedReleaseNotesUrl(String raw, String version) {
+    final uri = _parseHttps(raw);
+    if (uri == null || uri.hasQuery || uri.hasFragment) return false;
+    return uri.host == 'github.com' &&
+        uri.path == '/0xccbox/fetu/releases/tag/v$version';
+  }
+
   /// Разбирает HTTPS-ссылку без логина/пароля и нестандартного порта.
   static Uri? _parseHttps(String raw) {
     final uri = Uri.tryParse(raw.trim());
