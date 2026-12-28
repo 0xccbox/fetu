@@ -399,7 +399,7 @@ Fetu понимает два класса подписок:
 - `max_concurrency` и `max_connections` взаимоисключаемы: если заданы оба, `max_connections` отбрасывается.
 - Значения XHTTP можно класть в `credentials`, в `xhttp` или в `extra` (объект или JSON-строка).
 
-**Порядок каналов и failover в ядре `Leadaxe/sing-box-lx 1.14.10-lx.60`:**
+**Порядок каналов и failover в ядре `Leadaxe/sing-box-lx 1.14.11-lx.62`:**
 
 - Основной порядок каналов внутри узла задаёт провайдер полем `protocols[].priority` (меньше = раньше; при равенстве — стабильный ключ канала). Рекомендуемый состав для стойкости к блокировкам: `hysteria2` / `amneziawg` → `vless`+Reality (Vision или XHTTP, фрагментация TLS) → `anytls` → `naive`.
 - Если провайдерский порядок недоступен, запасной порядок стратегии по умолчанию: `hysteria2` → `amneziawg` → `vlessReality` → `anytls` → `naive`. Протоколы с `coreSupported: false` (`mieru`) пропускаются селектором каналов и отклоняются генератором конфига (`ConfigGenerationException`).

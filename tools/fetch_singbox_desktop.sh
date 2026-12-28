@@ -6,13 +6,13 @@ set -euo pipefail
 OS="${1:?usage: fetch_singbox_desktop.sh <linux|darwin> <amd64|arm64> <out_dir>}"
 ARCH="${2:?usage: fetch_singbox_desktop.sh <linux|darwin> <amd64|arm64> <out_dir>}"
 OUT="${3:?usage: fetch_singbox_desktop.sh <linux|darwin> <amd64|arm64> <out_dir>}"
-VERSION="1.14.10-lx.60"
+VERSION="1.14.11-lx.62"
 
 case "$OS-$ARCH" in
-  linux-amd64)  HASH="0ae6374b201a45af9c45b95afd43692174aafcd97c0bf3a69adf5969324825ed" ;;
-  linux-arm64)  HASH="c8ebc5d022588281d6745e7834a80823a95c4e4c7d839a738a409712727a3ed7" ;;
-  darwin-amd64) HASH="ed8ab2e2c76b62966d506738ab207e92e1a96a64110119d2112e5d8e170030b4" ;;
-  darwin-arm64) HASH="4312a92badb1f5be7ff88c491c030ce974992296fa38f8ebb9d7fdfc8da7cb1b" ;;
+  linux-amd64)  HASH="29db62f4869367ae1efad0dba46925475d4d76bd02ba8325a3ecc92d18afbbb8" ;;
+  linux-arm64)  HASH="b360bf9c53ed05ee8a61f90e211d1ed745268029be48e16d8585ac3d1487a7f1" ;;
+  darwin-amd64) HASH="7b1671b0a94162ca058b38d3c6de4dad2547f734e48b90ec5b4297b33b1ffbe3" ;;
+  darwin-arm64) HASH="1f9d63fe170b1eb44578c1ec7b245d48fb9af9f7c9748d102f704e02c0958696" ;;
   *) echo "Unsupported platform: $OS-$ARCH" >&2; exit 1 ;;
 esac
 

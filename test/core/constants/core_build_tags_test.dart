@@ -30,7 +30,7 @@ void main() {
 
   String read(String path) => File(path).readAsStringSync();
 
-  test('канонический набор тегов libbox соответствует возможностям lx.60', () {
+  test('канонический набор тегов libbox соответствует возможностям lx.62', () {
     final raw = read('tools/singbox_lx_libbox_tags.txt').trim();
     final tags = raw.split(',').toSet();
     expect(raw.split(',').length, tags.length, reason: 'дубли тегов');

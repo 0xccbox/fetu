@@ -92,7 +92,7 @@ function New-ProtectedDirectory([string]$Path, [bool]$AppFiles = $true) {
 
 function Assert-CoreHashes([string]$Package) {
     $hashes = @{
-        'core\sing-box.exe' = '9b1f56877db5c05b67687180cd06b13c91e1545176fe4e4e2f1445468f1e9fcc'
+        'core\sing-box.exe' = '8f7d207f6ab211fe8c0a9b3dc563af4e7911822c01b4027db6202c7021865f23'
         'core\libcronet.dll' = '605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2'
     }
     foreach ($file in $hashes.Keys) {

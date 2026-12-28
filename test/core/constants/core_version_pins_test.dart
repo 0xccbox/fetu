@@ -7,27 +7,27 @@ import 'package:flutter_test/flutter_test.dart';
 /// Проверяет, что версия и контрольные суммы сетевого ядра не разошлись
 /// между Dart-константами, установщиками и релизными скриптами.
 void main() {
-  const version = '1.14.10-lx.60';
-  const commit = '441a445bf73c86437e190bf23faeeafc1b4316a4';
+  const version = '1.14.11-lx.62';
+  const commit = '20478fd52b92d6334bb3988a8ac1e2a13686100f';
   const aarHash =
-      '86673a2eadf79781387d6a496e479bb5b88872fc787a95ae81c4b5445245c59d';
+      '69d122d8a1d601c7ccc78a0ccaa2c0b37a1c6022710b089b4a168db59f55c02f';
   const windowsExeHash =
-      '9b1f56877db5c05b67687180cd06b13c91e1545176fe4e4e2f1445468f1e9fcc';
+      '8f7d207f6ab211fe8c0a9b3dc563af4e7911822c01b4027db6202c7021865f23';
   const cronetHash =
       '605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2';
   const platformHashes = <String, String>{
     'windows-amd64':
-        '659fd316198ea4dd140f15d3960988a87a4d574b5ab3a4c69a6c8cd946c43c6f',
+        'a4ed08af83c293c1c2b6a735a89030f81a023461f6108538e17ccd64b6ffe900',
     'windows-arm64':
-        'bb98a578d5917189dd65567c601d87ce5680e6815a775246de23ed92410b4fa5',
+        '909eaee079230f216f1ebd53d7007e22f2bb4de36c4e558ca87e01c0b611b49b',
     'linux-amd64':
-        '0ae6374b201a45af9c45b95afd43692174aafcd97c0bf3a69adf5969324825ed',
+        '29db62f4869367ae1efad0dba46925475d4d76bd02ba8325a3ecc92d18afbbb8',
     'linux-arm64':
-        'c8ebc5d022588281d6745e7834a80823a95c4e4c7d839a738a409712727a3ed7',
+        'b360bf9c53ed05ee8a61f90e211d1ed745268029be48e16d8585ac3d1487a7f1',
     'darwin-amd64':
-        'ed8ab2e2c76b62966d506738ab207e92e1a96a64110119d2112e5d8e170030b4',
+        '7b1671b0a94162ca058b38d3c6de4dad2547f734e48b90ec5b4297b33b1ffbe3',
     'darwin-arm64':
-        '4312a92badb1f5be7ff88c491c030ce974992296fa38f8ebb9d7fdfc8da7cb1b',
+        '1f9d63fe170b1eb44578c1ec7b245d48fb9af9f7c9748d102f704e02c0958696',
   };
 
   String read(String path) => File(path).readAsStringSync();

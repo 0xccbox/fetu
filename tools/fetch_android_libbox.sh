@@ -4,8 +4,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="1.14.10-lx.60"
-HASH="86673a2eadf79781387d6a496e479bb5b88872fc787a95ae81c4b5445245c59d"
+VERSION="1.14.11-lx.62"
+HASH="69d122d8a1d601c7ccc78a0ccaa2c0b37a1c6022710b089b4a168db59f55c02f"
 OUT="${1:-$ROOT/android/app/libs/libbox.aar}"
 
 sha256() {

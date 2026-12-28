@@ -1,5 +1,5 @@
 {
-  "aar_sha256": "86673a2eadf79781387d6a496e479bb5b88872fc787a95ae81c4b5445245c59d",
+  "aar_sha256": "69d122d8a1d601c7ccc78a0ccaa2c0b37a1c6022710b089b4a168db59f55c02f",
   "classes": {
     "io.nekohasekai.libbox.BridgeOptions": [
       "public boolean equals(java.lang.Object); | (Ljava/lang/Object;)Z",
@@ -50,6 +50,7 @@
       "public native io.nekohasekai.libbox.ImpairStatus getImpairStatus(java.lang.String) throws java.lang.Exception; | (Ljava/lang/String;)Lio/nekohasekai/libbox/ImpairStatus;",
       "public native io.nekohasekai.libbox.ImpairStatus scheduleImpair(java.lang.String, java.lang.String, java.lang.String, java.lang.String) throws java.lang.Exception; | (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/nekohasekai/libbox/ImpairStatus;",
       "public native io.nekohasekai.libbox.ImpairStatus setImpair(java.lang.String, java.lang.String) throws java.lang.Exception; | (Ljava/lang/String;Ljava/lang/String;)Lio/nekohasekai/libbox/ImpairStatus;",
+      "public native io.nekohasekai.libbox.MatchRouteResult matchRoute(io.nekohasekai.libbox.MatchRouteRequest) throws java.lang.Exception; | (Lio/nekohasekai/libbox/MatchRouteRequest;)Lio/nekohasekai/libbox/MatchRouteResult;",
       "public native io.nekohasekai.libbox.NetworkQualityTestSession startNetworkQualityTest(java.lang.String, java.lang.String, boolean, int, boolean, io.nekohasekai.libbox.NetworkQualityTestHandler) throws java.lang.Exception; | (Ljava/lang/String;Ljava/lang/String;ZIZLio/nekohasekai/libbox/NetworkQualityTestHandler;)Lio/nekohasekai/libbox/NetworkQualityTestSession;",
       "public native io.nekohasekai.libbox.OpenConnectStatusSubscription subscribeOpenConnectStatus(io.nekohasekai.libbox.OpenConnectStatusHandler) throws java.lang.Exception; | (Lio/nekohasekai/libbox/OpenConnectStatusHandler;)Lio/nekohasekai/libbox/OpenConnectStatusSubscription;",
       "public native io.nekohasekai.libbox.OpenVPNStatusSubscription subscribeOpenVPNStatus(io.nekohasekai.libbox.OpenVPNStatusHandler) throws java.lang.Exception; | (Lio/nekohasekai/libbox/OpenVPNStatusHandler;)Lio/nekohasekai/libbox/OpenVPNStatusSubscription;",
@@ -355,6 +356,7 @@
       "public static native io.nekohasekai.libbox.HTTPClient newHTTPClient(); | ()Lio/nekohasekai/libbox/HTTPClient;",
       "public static native io.nekohasekai.libbox.HTTPHeaders newHTTPHeaders(); | ()Lio/nekohasekai/libbox/HTTPHeaders;",
       "public static native io.nekohasekai.libbox.ImportRemoteProfile parseRemoteProfileImportLink(java.lang.String) throws java.lang.Exception; | (Ljava/lang/String;)Lio/nekohasekai/libbox/ImportRemoteProfile;",
+      "public static native io.nekohasekai.libbox.MatchRouteRequest newMatchRouteRequest(); | ()Lio/nekohasekai/libbox/MatchRouteRequest;",
       "public static native io.nekohasekai.libbox.NeighborSubscription subscribeNeighborTable(io.nekohasekai.libbox.NeighborUpdateListener) throws java.lang.Exception; | (Lio/nekohasekai/libbox/NeighborUpdateListener;)Lio/nekohasekai/libbox/NeighborSubscription;",
       "public static native io.nekohasekai.libbox.NetworkQualityTest newNetworkQualityTest(); | ()Lio/nekohasekai/libbox/NetworkQualityTest;",
       "public static native io.nekohasekai.libbox.OpenConnectAuthResponse newOpenConnectAuthFormResponse(io.nekohasekai.libbox.OpenConnectFormValues); | (Lio/nekohasekai/libbox/OpenConnectFormValues;)Lio/nekohasekai/libbox/OpenConnectAuthResponse;",
@@ -602,6 +604,7 @@
     ],
     "io.nekohasekai.libbox.ShellSession": [
       "public abstract int masterFD(); | ()I",
+      "public abstract int stderrFD(); | ()I",
       "public abstract int waitExit() throws java.lang.Exception; | ()I",
       "public abstract void close() throws java.lang.Exception; | ()V",
       "public abstract void resize(int, int) throws java.lang.Exception; | (II)V",
@@ -693,7 +696,7 @@
       "public java.lang.String toString(); | ()Ljava/lang/String;"
     ]
   },
-  "core_version": "1.14.10-lx.60",
+  "core_version": "1.14.11-lx.62",
   "required_abis": {
     "arm64-v8a": {
       "elf_class": 2,
