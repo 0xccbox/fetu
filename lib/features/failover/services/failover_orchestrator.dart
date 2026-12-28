@@ -430,14 +430,6 @@ class FailoverOrchestrator with ChangeNotifier {
     return _runFailoverGuard(false, () => runner?.call(body) ?? body());
   }
 
-  Future<void> forceFailover() async {
-    if (!_hasActiveSession) return;
-    await _performFailover(
-      reason: FailoverReason.manual,
-      health: ProtocolHealth.healthy,
-    );
-  }
-
   @override
   void dispose() {
     _disposed = true;
