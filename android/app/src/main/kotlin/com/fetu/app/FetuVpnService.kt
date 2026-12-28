@@ -126,6 +126,8 @@ class FetuVpnService : VpnService() {
             serviceExecutor.execute {
                 if (activeInstance !== this@FetuVpnService) return@execute
                 val engine = singBoxEngine ?: return@execute
+                // Только неразрушающее пробуждение: resetNetwork закрывает живые
+                // соединения и остаётся за мостом при реальной смене пути сети.
                 runCatching { engine.wake() }
                 runCatching { engine.rebindStaleEndpoints() }
             }

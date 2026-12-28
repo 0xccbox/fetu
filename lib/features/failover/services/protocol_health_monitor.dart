@@ -8,6 +8,8 @@ import 'package:fetu/features/failover/models/protocol_health.dart';
 import 'package:fetu/features/failover/services/protocol_health_probes.dart';
 import 'package:meta/meta.dart';
 
+part 'protocol_health_monitor_logs.dart';
+
 /// Инъектируемая проверка доступности туннеля (для тестов и мок-режима).
 typedef HealthProbeImpl = Future<bool> Function(ServerNode node);
 
@@ -81,6 +83,8 @@ class ProtocolHealthMonitor {
   int _generation = 0;
   int _checksSinceHeavyProbe = 0;
   final _healthController = StreamController<ProtocolHealth>.broadcast();
+  final _healthEventController = StreamController<
+      ({ProtocolHealth health, bool coreWarnOnly, bool coreWarn})>.broadcast();
 
   final List<bool> _recentProbes = <bool>[];
   final List<DateTime> _coreWarnTimestamps = <DateTime>[];
@@ -89,9 +93,15 @@ class ProtocolHealthMonitor {
   static const int _minCoreWarnCountBeforeFail = 2;
   static const Duration _coreWarnWindow = Duration(seconds: 15);
   int _consecutiveHeavyFailures = 0;
+  bool _coreWarnOnlyDegraded = false;
+  bool _coreWarnHealth = false;
 
   /// Stream изменения состояния здоровья протокола.
   Stream<ProtocolHealth> get healthStream => _healthController.stream;
+
+  /// Поток событий здоровья с источником: предупреждение ядра или проба.
+  Stream<({ProtocolHealth health, bool coreWarnOnly, bool coreWarn})>
+      get healthEvents => _healthEventController.stream;
 
   ProtocolHealth _currentHealth = ProtocolHealth.unknown;
 
@@ -116,6 +126,8 @@ class ProtocolHealthMonitor {
     _currentHealth = ProtocolHealth.unknown;
     _recentProbes.clear();
     _coreWarnTimestamps.clear();
+    _coreWarnOnlyDegraded = false;
+    _coreWarnHealth = false;
     // Первая проверка после старта — тяжёлая: лёгкая проба проходит и через
     // замерший канал, поэтому без неё монитор сразу покажет «здоров».
     _checksSinceHeavyProbe = heavyProbeEveryNChecks;
@@ -182,6 +194,8 @@ class ProtocolHealthMonitor {
     final node = _monitoredNode;
     _paused = false;
     _recentProbes.clear();
+    _coreWarnOnlyDegraded = false;
+    _coreWarnHealth = false;
     _currentHealth = ProtocolHealth.unknown;
     if (node == null || _monitorTimer != null) return;
     _monitorTimer = Timer.periodic(checkInterval, (_) {
@@ -207,6 +221,8 @@ class ProtocolHealthMonitor {
     _recentProbes.clear();
     _coreWarnTimestamps.clear();
     _consecutiveHeavyFailures = 0;
+    _coreWarnOnlyDegraded = false;
+    _coreWarnHealth = false;
   }
 
   void clearDeferredProbes() {
@@ -233,6 +249,9 @@ class ProtocolHealthMonitor {
     try {
       final result = await _runHealthProbe(node);
       if (gen != _generation || _paused) return;
+      final wasCoreWarnOnly = _coreWarnOnlyDegraded;
+      _coreWarnOnlyDegraded = false;
+      _coreWarnHealth = false;
       _recentProbes.add(result.ok);
       if (_recentProbes.length > _maxWindowProbes) {
         _recentProbes.removeAt(0);
@@ -245,7 +264,7 @@ class ProtocolHealthMonitor {
         if (_consecutiveHeavyFailures >= 2) {
           _updateHealth(ProtocolHealth.failed);
         } else {
-          _updateHealth(ProtocolHealth.degraded);
+          _updateHealth(ProtocolHealth.degraded, force: wasCoreWarnOnly);
         }
         return;
       }
@@ -258,12 +277,14 @@ class ProtocolHealthMonitor {
       if (_recentProbes.length >= _minProbesBeforeFail && failureRate > 0.5) {
         _updateHealth(ProtocolHealth.failed);
       } else if (failureRate > 0.05) {
-        _updateHealth(ProtocolHealth.degraded);
+        _updateHealth(ProtocolHealth.degraded, force: wasCoreWarnOnly);
       } else {
         _coreWarnTimestamps.clear();
         _updateHealth(ProtocolHealth.healthy);
       }
     } catch (_) {
+      _coreWarnOnlyDegraded = false;
+      _coreWarnHealth = false;
       if (gen == _generation &&
           !_paused &&
           _recentProbes.length >= _minProbesBeforeFail + 1) {
@@ -284,12 +305,18 @@ class ProtocolHealthMonitor {
       final ok = await _runHeavyProbe();
       return (ok: ok || await _runHeavyProbe(), heavy: true);
     }
+    return (ok: await _runLightProbe(node), heavy: false);
+  }
+
+  Future<bool> _runLightProbe(ServerNode node) async {
+    final custom = _healthProbeOverride;
+    if (custom != null) return custom(node);
     final urls = _probeUrlsProvider?.call() ??
         [
           for (final raw in DiagnosticsConstants.connectivityProbeUrls)
             Uri.parse(raw),
         ];
-    return (ok: await ProtocolHealthProbes.multiUrl(urls), heavy: false);
+    return ProtocolHealthProbes.multiUrl(urls);
   }
 
   /// Пора ли делать тяжёлую пробу вместо лёгкой.
@@ -414,67 +441,19 @@ class ProtocolHealthMonitor {
       (node.config['server_port'] as int?) ??
       443;
 
-  /// Передаёт сообщение об ошибке ядра и обновляет здоровье при совпадении.
-  ///
-  /// Предупреждения ядра (`core_warn:*`) требуют минимум 2 срабатывания в
-  /// коротком окне (15 с), чтобы единичный недоступный сайт не вызывал failover.
-  void reportLogError(String log) {
-    if (_probesMuted) return;
-    final parsed = parseErrorFromLog(log);
-    if (parsed == ProtocolHealth.unknown) return;
-    if (log.toLowerCase().startsWith('core_warn:')) {
-      final now = DateTime.now();
-      _coreWarnTimestamps.removeWhere(
-        (ts) => now.difference(ts) > _coreWarnWindow,
-      );
-      _coreWarnTimestamps.add(now);
-      if (_coreWarnTimestamps.length < _minCoreWarnCountBeforeFail) {
-        _updateHealth(ProtocolHealth.degraded);
-        return;
-      }
-      _coreWarnTimestamps.clear();
-    }
-    _updateHealth(parsed);
-  }
-
-  /// Классифицирует текстовую ошибку или обезличенный код `core_warn:*` ядра.
-  ProtocolHealth parseErrorFromLog(String log) {
-    final lowerLog = log.toLowerCase();
-
-    if (lowerLog == 'core_warn:handshake_timeout' ||
-        lowerLog == 'core_warn:tls_error' ||
-        lowerLog == 'core_warn:auth_failed' ||
-        lowerLog == 'core_warn:connection_reset' ||
-        lowerLog.contains('connection reset') ||
-        (lowerLog.contains('timeout') && lowerLog.contains('handshake')) ||
-        lowerLog.contains('tls handshake failure')) {
-      return ProtocolHealth.blocked;
-    }
-
-    if (lowerLog == 'core_warn:network_unreachable' ||
-        lowerLog == 'core_warn:route_failed' ||
-        lowerLog.contains('connection refused') ||
-        lowerLog.contains('no route to host') ||
-        lowerLog.contains('network unreachable') ||
-        lowerLog
-            .contains(DiagnosticsConstants.trafficVerificationFailedError)) {
-      return ProtocolHealth.failed;
-    }
-
-    if (lowerLog.contains('packet loss') ||
-        lowerLog.contains('high latency') ||
-        lowerLog.contains('unstable')) {
-      return ProtocolHealth.degraded;
-    }
-
-    return ProtocolHealth.unknown;
-  }
-
-  void _updateHealth(ProtocolHealth newHealth) {
-    if (_currentHealth != newHealth) {
+  void _updateHealth(ProtocolHealth newHealth, {bool force = false}) {
+    if (_currentHealth != newHealth || force) {
       _currentHealth = newHealth;
+      final event = (
+        health: newHealth,
+        coreWarnOnly: _coreWarnOnlyDegraded,
+        coreWarn: _coreWarnHealth,
+      );
       if (!_healthController.isClosed) {
         _healthController.add(newHealth);
+      }
+      if (!_healthEventController.isClosed) {
+        _healthEventController.add(event);
       }
     }
   }
@@ -484,6 +463,8 @@ class ProtocolHealthMonitor {
     _generation++;
     _recentProbes.clear();
     _coreWarnTimestamps.clear();
+    _coreWarnOnlyDegraded = false;
+    _coreWarnHealth = false;
     _currentHealth = ProtocolHealth.unknown;
   }
 
@@ -491,5 +472,6 @@ class ProtocolHealthMonitor {
   void dispose() {
     stopMonitoring();
     _healthController.close();
+    _healthEventController.close();
   }
 }

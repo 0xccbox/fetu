@@ -191,16 +191,18 @@ class PingService {
     bool isTunnelActive = false,
     bool useRealDelayWhenConnected = false,
     bool Function()? shouldContinue,
+    bool allowBypass = true,
   }) async {
     final host = node.primaryAddress;
     final endpoints = _tcpEndpoints(node);
     final realDelay = isTunnelActive && useRealDelayWhenConnected;
+    final useBypass = allowBypass && _useBypassTcpProbe;
     final key = (
       nodeId: node.id,
       host: host,
       ports: _endpointsKey(endpoints),
       realDelay: realDelay,
-      bypass: _useBypassTcpProbe,
+      bypass: useBypass,
     );
     final generation = _cacheGeneration;
     bool isCurrent() =>
@@ -229,12 +231,14 @@ class PingService {
                     isCurrent,
                     forceRefresh: forceRefresh,
                     generation: generation,
+                    allowBypass: allowBypass,
                   )
                 : await _probeTcpEndpoints(
                     endpoints,
                     isCurrent,
                     forceRefresh: forceRefresh,
                     generation: generation,
+                    allowBypass: allowBypass,
                   );
       }
       final sample = _sample(node, elapsed);
@@ -346,11 +350,12 @@ class PingService {
     if (entries.isNotEmpty) {
       final result = <({ProtocolType type, String host, int port})>[];
       for (final entry in entries) {
-        final host = _nonEmptyHost(entry.address);
-        if (host == null) continue;
         for (final protocol in tcp) {
           final type = protocol.protocolType;
           if (type == null) continue;
+          final host =
+              _nonEmptyHost(protocol.address) ?? _nonEmptyHost(entry.address);
+          if (host == null) continue;
           final port = entry.portFor(protocol.type) ?? protocol.port;
           if (port < 1 || port > 65535) continue;
           result.add((type: type, host: host, port: port));

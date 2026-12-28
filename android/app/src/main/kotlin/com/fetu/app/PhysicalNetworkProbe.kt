@@ -10,11 +10,14 @@ import com.fetu.app.tunnel.PhysicalNetworkSupport
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.security.cert.X509Certificate
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
 
 /**
  * Зонды базовой физической сети в обход активного VPN TUN.
@@ -35,6 +38,34 @@ internal object PhysicalNetworkProbe {
      */
     private val dnsPool: ExecutorService = Executors.newCachedThreadPool { runnable ->
         Thread(runnable, "fetu-probe-dns").apply { isDaemon = true }
+    }
+
+    /**
+     * Контекст для проверочного TLS-рукопожатия: сертификат узла не проверяется,
+     * потому что зонд лишь отличает ответ TLS от сброса DPI и не передаёт данные.
+     */
+    private val probeTlsContext: SSLContext by lazy {
+        SSLContext.getInstance("TLS").apply {
+            init(
+                null,
+                arrayOf<TrustManager>(
+                    object : X509TrustManager {
+                        override fun checkClientTrusted(
+                            chain: Array<out X509Certificate>?,
+                            authType: String?,
+                        ) = Unit
+
+                        override fun checkServerTrusted(
+                            chain: Array<out X509Certificate>?,
+                            authType: String?,
+                        ) = Unit
+
+                        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+                    },
+                ),
+                null,
+            )
+        }
     }
 
     /** Возвращает `true`, если активная не-VPN сеть требует авторизации на портале. */
@@ -106,7 +137,7 @@ internal object PhysicalNetworkProbe {
      * TCP открывается сокетом выбранной физической сети, дальше поверх него
      * идёт TLS с SNI [sni] — так DPI-фильтрация по SNI отличается от
      * недоступности адреса. Возвращает `true`/`false` по итогу рукопожатия;
-     * `null` — нет физической сети или точка не IP-литерал.
+     * `null` — нет физической сети или DNS не успел разрешить имя.
      */
     fun probeTls(
         context: Context,
@@ -122,9 +153,12 @@ internal object PhysicalNetworkProbe {
         } catch (_: Exception) {
             null
         } ?: return null
-        val addresses = parseIpLiteral(host) ?: return null
         val boundedTimeout = timeoutMs.coerceIn(300, 10_000)
         val startedAt = SystemClock.elapsedRealtime()
+        val dnsBudget = (boundedTimeout / 2).coerceAtLeast(300)
+        val addresses = parseIpLiteral(host)
+            ?: resolveBounded(network, host, dnsBudget)
+            ?: return null
         return connectFirstAvailable(
             addresses = addresses,
             budgetMs = boundedTimeout,
@@ -135,7 +169,7 @@ internal object PhysicalNetworkProbe {
                 raw = network.socketFactory.createSocket()
                 raw.soTimeout = remainingMs
                 raw.connect(InetSocketAddress(address, port), remainingMs)
-                val ssl = SSLContext.getDefault().socketFactory.createSocket(
+                val ssl = probeTlsContext.socketFactory.createSocket(
                     raw,
                     sni,
                     port,

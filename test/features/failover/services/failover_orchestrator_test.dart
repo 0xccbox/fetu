@@ -704,6 +704,91 @@ void main() {
     });
   });
 
+  group('FailoverOrchestrator — предупреждения ядра', () {
+    const udpNode = ServerNode(
+      id: 'core-warn-node',
+      name: 'Core Warn Node',
+      countryCode: 'NL',
+      address: '198.51.100.40',
+      protocol: ProtocolType.hysteria2,
+      config: {'password': 'p', 'port': 443},
+    );
+    const tcpNode = ServerNode(
+      id: 'core-warn-node',
+      name: 'Core Warn Node',
+      countryCode: 'NL',
+      address: '198.51.100.40',
+      protocol: ProtocolType.vlessReality,
+      config: {
+        'port': 443,
+        'uuid': '00000000-0000-0000-0000-000000000000',
+        'reality': {'public_key': 'pub', 'short_id': '12'},
+      },
+    );
+
+    Future<
+        ({
+          FailoverOrchestrator orchestrator,
+          ProtocolHealthMonitor monitor,
+          List<ProtocolType> switched
+        })> build({required bool probeOk}) async {
+      final switched = <ProtocolType>[];
+      final monitor = ProtocolHealthMonitor(
+        checkInterval: const Duration(hours: 1),
+        healthProbe: (_) async => probeOk,
+        canaryProbe: (_, __) async => true,
+      );
+      final orchestrator = FailoverOrchestrator(
+        healthMonitor: monitor,
+        onSwitchProtocol: (target) async => switched.add(target),
+      );
+      addTearDown(orchestrator.dispose);
+      await orchestrator.start(
+        udpNode,
+        ProtocolType.hysteria2,
+        availableProtocols: const [
+          ProtocolType.hysteria2,
+          ProtocolType.vlessReality,
+        ],
+        availableCandidates: const [udpNode, tcpNode],
+        startHealthTimer: false,
+      );
+      return (orchestrator: orchestrator, monitor: monitor, switched: switched);
+    }
+
+    test('одиночный core_warn не переключает UDP на TCP', () async {
+      final rig = await build(probeOk: true);
+      rig.monitor.reportLogError('core_warn:handshake_timeout');
+      await pumpEventQueue();
+
+      expect(rig.switched, isEmpty);
+      expect(rig.orchestrator.currentProtocol, ProtocolType.hysteria2);
+      await rig.orchestrator.stop();
+    });
+
+    test('два core_warn при живой пробе не вызывают failover', () async {
+      final rig = await build(probeOk: true);
+      rig.monitor.reportLogError('core_warn:handshake_timeout');
+      rig.monitor.reportLogError('core_warn:handshake_timeout');
+      await pumpEventQueue();
+
+      expect(rig.switched, isEmpty);
+      expect(rig.monitor.currentHealth, ProtocolHealth.healthy);
+      await rig.orchestrator.stop();
+    });
+
+    test('два core_warn при провале пробы вызывают failover', () async {
+      final rig = await build(probeOk: false);
+      rig.monitor.reportLogError('core_warn:handshake_timeout');
+      rig.monitor.reportLogError('core_warn:handshake_timeout');
+      await pumpEventQueue();
+
+      expect(rig.switched, [ProtocolType.vlessReality]);
+      expect(rig.orchestrator.currentProtocol, ProtocolType.vlessReality);
+      await rig.orchestrator.stop();
+    });
+  });
+
   group('ProtocolType', () {
     test('должен иметь правильный порядок приоритетов', () {
       expect(ProtocolType.hysteria2.priority, 1);

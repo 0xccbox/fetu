@@ -9,14 +9,20 @@ extension _PingServiceProbes on PingService {
     Duration timeout, {
     required bool forceRefresh,
     required int generation,
+    bool allowBypass = true,
   }) async {
-    final useBypass = _useBypassTcpProbe;
+    final useBypass = allowBypass && _useBypassTcpProbe;
     final key = useBypass ? 'bypass:$host:$port' : 'direct:$host:$port';
     if (!forceRefresh) {
       final cached = _endpointRtt.get(key);
       if (cached != null) return cached;
     }
-    final elapsed = await _measureTcpRtt(host, port, timeout);
+    final elapsed = await _measureTcpRtt(
+      host,
+      port,
+      timeout,
+      allowBypass: allowBypass,
+    );
     if (elapsed != null) {
       if (generation == _cacheGeneration) {
         _endpointRtt.put(key, elapsed);
@@ -36,10 +42,11 @@ extension _PingServiceProbes on PingService {
   Future<Duration?> _measureTcpRtt(
     String host,
     int port,
-    Duration timeout,
-  ) async {
+    Duration timeout, {
+    bool allowBypass = true,
+  }) async {
     final bypass = _bypassTcpProbe;
-    if (bypass != null && _isTunnelActive?.call() == true) {
+    if (allowBypass && bypass != null && _isTunnelActive?.call() == true) {
       final stopwatch = Stopwatch()..start();
       final opened = await bypass(host, port, timeout);
       if (opened != null) {
@@ -54,6 +61,7 @@ extension _PingServiceProbes on PingService {
     bool Function() isCurrent, {
     required bool forceRefresh,
     required int generation,
+    bool allowBypass = true,
   }) async {
     final budget = Stopwatch()..start();
     for (var i = 0; i < endpoints.length && isCurrent(); i++) {
@@ -68,6 +76,7 @@ extension _PingServiceProbes on PingService {
         timeout,
         forceRefresh: forceRefresh,
         generation: generation,
+        allowBypass: allowBypass,
       );
       if (elapsed != null) return elapsed;
     }
@@ -83,6 +92,7 @@ extension _PingServiceProbes on PingService {
     bool Function() isCurrent, {
     required bool forceRefresh,
     required int generation,
+    bool allowBypass = true,
   }) async {
     if (endpoints.isEmpty) return null;
     final results = await Future.wait<Duration?>([
@@ -93,6 +103,7 @@ extension _PingServiceProbes on PingService {
           ServerConstants.tcpPingTimeout,
           forceRefresh: forceRefresh,
           generation: generation,
+          allowBypass: allowBypass,
         ).catchError((Object _) => null),
     ]);
     if (!isCurrent()) return null;
