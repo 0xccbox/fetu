@@ -33,6 +33,16 @@ class _ScriptedRuleSetManager extends RuleSetCacheManager {
   }
 }
 
+class _DeleteFailingStorage extends TestStorage {
+  bool failDelete = true;
+
+  @override
+  Future<void> delete({required String key}) async {
+    if (failDelete) throw StateError('storage unavailable');
+    await super.delete(key: key);
+  }
+}
+
 RuleSetFetchResult _readyRuleSet(String id, Uint8List bytes, String sha) {
   final url = Uri.parse('https://cdn.example/$id.srs');
   return RuleSetFetchResult(
@@ -285,6 +295,56 @@ void main() {
         reason: 'битая запись удалена',
       );
       controller_.dispose();
+    });
+
+    test('ошибка разбора тела подписки не удаляет сохранённую запись',
+        () async {
+      await storage.write(
+        key: SubscriptionConstants.storageKey,
+        value: jsonEncode({
+          'url': 'https://provider/sub',
+          'raw': asJson({'version': 2, 'name': 'Broken', 'nodes': []}),
+        }),
+      );
+      final controller_ = controller();
+      addTearDown(controller_.dispose);
+
+      await controller_.initialize();
+
+      expect(controller_.subscription, isNull);
+      expect(controller_.errorCode, SubscriptionError.noNodes);
+      expect(
+        await storage.read(key: SubscriptionConstants.storageKey),
+        isNotNull,
+        reason: 'ошибка разбора содержимого не является поводом удалять запись',
+      );
+    });
+
+    test('неудачное удаление оставляет подписку на месте', () async {
+      final failingStorage = _DeleteFailingStorage();
+      fetchedResponse = asJson(minimalSubscription());
+      final controller_ = SubscriptionController(
+        storage: failingStorage,
+        fetcher: (_) async => fetchedResponse,
+      );
+      addTearDown(controller_.dispose);
+      await controller_.addFromUrl('https://provider/sub');
+
+      await controller_.remove();
+
+      expect(controller_.subscription, isNotNull);
+      expect(controller_.errorCode, SubscriptionError.saveFailed);
+      expect(
+        await failingStorage.read(key: SubscriptionConstants.storageKey),
+        isNotNull,
+      );
+      failingStorage.failDelete = false;
+      await controller_.remove();
+      expect(controller_.subscription, isNull);
+      expect(
+        await failingStorage.read(key: SubscriptionConstants.storageKey),
+        isNull,
+      );
     });
 
     test('истёкшая подписка сохраняется для refresh после продления', () async {

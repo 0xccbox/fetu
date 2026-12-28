@@ -82,6 +82,9 @@ abstract final class SubscriptionSignatureVerifier {
       );
     }
 
+    // Проверяем формат предложенного ключа даже если подпись сверяется
+    // старым доверенным ключом: иначе битый ключ попадёт в сохранённую запись.
+    if (offered != null) _decodePublicKey(offered);
     final keyBytes = _decodePublicKey(trusted ?? offered!);
     final signatureBytes = _decodeSignature(signature);
     bool verified;

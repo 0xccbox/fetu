@@ -196,6 +196,23 @@ void main() {
       );
     });
 
+    test('битый предложенный ключ отклоняется даже при доверенном старом',
+        () async {
+      final body = asJson({
+        ...minimalSubscription(),
+        'update': {'signature_public_key': 'not-a-key'},
+      });
+      await expectLater(
+        SubscriptionSignatureVerifier.verify(
+          body: body,
+          signatureBase64: await keyA.sign(body),
+          trustedPublicKeyBase64: keyA.publicKeyBase64,
+          offeredPublicKeyBase64: 'not-a-key',
+        ),
+        throwsA(isA<SubscriptionParseException>()),
+      );
+    });
+
     test('закреплённый ключ проверяет подпись без повторного ключа в теле',
         () async {
       final body = asJson(minimalSubscription());

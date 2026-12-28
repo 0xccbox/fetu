@@ -9,6 +9,7 @@ import 'dart:convert';
 import '../../../core/constants/subscription_constants.dart';
 import '../../../core/diagnostics/core_event_log.dart';
 import '../../../core/storage/key_value_storage.dart';
+import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import 'subscription_fetcher.dart';
@@ -87,18 +88,36 @@ class SubscriptionStorageCodec {
   }
 
   /// Читает сохранённую запись подписки из [storage].
+  ///
+  /// Битый JSON оболочки записи пробрасывает [FormatException]: вызывающий
+  /// отличает повреждённую оболочку от ошибок разбора самой подписки.
   static StoredSubscriptionRecord? decodeRecord(String? rawJson) {
     if (rawJson == null || rawJson.isEmpty) return null;
     final record = jsonDecode(rawJson);
     if (record is! Map<String, dynamic>) return null;
 
-    final rawSubscription = record['raw'] as String?;
-    if (rawSubscription == null || rawSubscription.isEmpty) return null;
+    final rawSubscription = record['raw'];
+    if (rawSubscription is! String || rawSubscription.isEmpty) return null;
 
-    final savedUrl = record['url'] as String?;
+    final savedUrl = record['url'];
     final url =
-        savedUrl == null ? null : VpnSubscriptionUrl.sanitizeUrl(savedUrl);
+        savedUrl is String ? VpnSubscriptionUrl.sanitizeUrl(savedUrl) : null;
     final savedFallbacks = record['fallback_urls'];
+    final rawLastUpdated = record['last_updated_at'];
+    final lastUpdatedAt =
+        rawLastUpdated is String ? DateTime.tryParse(rawLastUpdated) : null;
+    final rawHeaderInterval = record['header_interval_seconds'];
+    final headerInterval =
+        rawHeaderInterval is num ? rawHeaderInterval.toInt() : null;
+    final rawSignatureKey = record['signature_public_key'];
+    final signaturePublicKey = rawSignatureKey is String
+        ? ProtocolValueNormalizer.nonEmptyString(rawSignatureKey)
+        : null;
+    // Доверие даёт только явный флаг проверенной подписи. Старая запись с
+    // закреплённым ключом, но без флага, ключ сохраняет, однако права на
+    // чужие зеркала и автоматическое доверие не получает (A9/B1).
+    final signatureVerified =
+        record['signature_verified'] == true && signaturePublicKey != null;
     final fallbacks = sanitizeUrls(
       [
         for (final item
@@ -106,20 +125,8 @@ class SubscriptionStorageCodec {
           if (item is String) item,
       ],
       subscriptionUrl: url,
-      allowCrossOrigin: true,
+      allowCrossOrigin: signatureVerified,
     );
-
-    final rawLastUpdated = record['last_updated_at'] as String?;
-    final lastUpdatedAt =
-        rawLastUpdated == null ? null : DateTime.tryParse(rawLastUpdated);
-    final headerInterval = (record['header_interval_seconds'] as num?)?.toInt();
-    final rawSignatureKey = record['signature_public_key'] as String?;
-    final signaturePublicKey = rawSignatureKey?.trim();
-    // Старые записи без флага считались подписанными, если ключ закреплён:
-    // иначе после обновления подписанные подписки потеряли бы защиту.
-    final signatureVerified = record['signature_verified'] is bool
-        ? record['signature_verified'] as bool
-        : signaturePublicKey != null && signaturePublicKey.isNotEmpty;
     final rawHeaders = record['panel_headers'];
     final panelHeaders = <String, String>{};
     if (rawHeaders is Map) {
@@ -138,10 +145,7 @@ class SubscriptionStorageCodec {
       headerIntervalSeconds:
           headerInterval != null && headerInterval > 0 ? headerInterval : null,
       panelHeaders: Map.unmodifiable(panelHeaders),
-      signaturePublicKey:
-          signaturePublicKey == null || signaturePublicKey.isEmpty
-              ? null
-              : signaturePublicKey,
+      signaturePublicKey: signaturePublicKey,
       signatureVerified: signatureVerified,
     );
   }

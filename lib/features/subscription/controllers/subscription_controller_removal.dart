@@ -6,8 +6,23 @@ part of 'subscription_controller.dart';
 /// пределах лимита строк; доступ к приватному состоянию сохраняется.
 Future<void> _removeSubscription(SubscriptionController controller) async {
   controller._generation++;
-  final ruleSets = controller.routingRuleSets;
   final removeSaved = !controller._sessionOnly && !controller._restoreFailed;
+  if (removeSaved) {
+    final deleted = await SubscriptionStorageCodec.deleteSafe(
+      controller._storage,
+      key: controller._storageKey,
+    );
+    if (!deleted) {
+      // Запись на диске осталась: не показываем её удалённой. Иначе после
+      // перезапуска подписка вернулась бы, а пользователь считал бы её
+      // удалённой.
+      controller._errorMessage = 'Не удалось удалить подписку';
+      controller._errorCode = SubscriptionError.saveFailed;
+      controller._notify();
+      return;
+    }
+  }
+  final ruleSets = controller.routingRuleSets;
   controller._subscription = null;
   controller._subscriptionUrl = null;
   controller._fallbackUrls = const <String>[];
@@ -23,16 +38,6 @@ Future<void> _removeSubscription(SubscriptionController controller) async {
   controller._refreshStatusTimer?.cancel();
   controller._refreshStatus = null;
   controller._updater?.stop();
-  if (removeSaved) {
-    final deleted = await SubscriptionStorageCodec.deleteSafe(
-      controller._storage,
-      key: controller._storageKey,
-    );
-    if (!deleted) {
-      controller._errorMessage = 'Не удалось удалить подписку';
-      controller._errorCode = SubscriptionError.saveFailed;
-    }
-  }
   final cache = controller._ruleSetCache;
   if (cache != null) {
     for (final set in ruleSets) {

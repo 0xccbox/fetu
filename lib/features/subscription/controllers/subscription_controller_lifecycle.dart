@@ -31,7 +31,21 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
     controller._errorMessage = null;
     controller._errorCode = null;
     if (controller._disposed) return;
-    final record = SubscriptionStorageCodec.decodeRecord(raw);
+    StoredSubscriptionRecord? record;
+    try {
+      record = SubscriptionStorageCodec.decodeRecord(raw);
+    } on FormatException {
+      // Повреждена только оболочка записи — восстановить её нельзя, удаляем
+      // именно этот случай. Ошибки разбора самого тела подписки ниже
+      // запись сохраняют, чтобы её можно было прочитать после исправления.
+      controller._errorMessage = 'Сохранённая подписка повреждена';
+      controller._errorCode = SubscriptionError.broken;
+      await SubscriptionStorageCodec.deleteSafe(
+        controller._storage,
+        key: controller._storageKey,
+      );
+      return;
+    }
     if (record == null) return;
 
     controller._subscriptionUrl = record.url;
@@ -40,7 +54,9 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
     if (controller._disposed) return;
     var subscription = detailed.subscription;
     final storedKey = record.signaturePublicKey;
-    if (storedKey != null && subscription.update?.signaturePublicKey == null) {
+    if (record.signatureVerified &&
+        storedKey != null &&
+        subscription.update?.signaturePublicKey == null) {
       subscription = SubscriptionLoadPipeline.withSignaturePublicKey(
         subscription,
         storedKey,
@@ -70,16 +86,6 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
     controller._errorCode = SubscriptionStorageCodec.mapParseError(e.kind);
     controller._savedSubscriptionExpired =
         e.kind == SubscriptionParseErrorKind.expired;
-  } on FormatException {
-    // Запись не является JSON-объектом подписки — восстановить её нельзя,
-    // поэтому удаляем именно этот случай (ошибки применения ниже запись
-    // сохраняют).
-    controller._errorMessage = 'Сохранённая подписка повреждена';
-    controller._errorCode = SubscriptionError.broken;
-    await SubscriptionStorageCodec.deleteSafe(
-      controller._storage,
-      key: controller._storageKey,
-    );
   } catch (e) {
     // Любая другая ошибка (нехватка памяти, сбой применения) — временная:
     // запись сохраняем, чтобы следующая попытка запуска могла её прочитать.

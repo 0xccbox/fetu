@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('SubscriptionStorageCodec — признак проверенной подписи', () {
-    test('старая запись с закреплённым ключом считается проверенной', () {
+    test('старая запись с ключом без флага не даёт доверия', () {
       final record = SubscriptionStorageCodec.decodeRecord(
         jsonEncode({
           'url': 'https://provider.example/sub',
@@ -18,7 +18,40 @@ void main() {
       );
 
       expect(record, isNotNull);
+      expect(record!.signatureVerified, isFalse);
+      expect(record.signaturePublicKey, 'AAAA');
+      expect(record.fallbackUrls, isEmpty);
+    });
+
+    test('явный флаг true с ключом разрешает чужие зеркала', () {
+      final record = SubscriptionStorageCodec.decodeRecord(
+        jsonEncode({
+          'url': 'https://provider.example/sub',
+          'fallback_urls': ['https://mirror.example/sub'],
+          'signature_public_key': 'AAAA',
+          'signature_verified': true,
+          'raw': 'vless://x',
+        }),
+      );
+
       expect(record!.signatureVerified, isTrue);
+      expect(record.fallbackUrls, ['https://mirror.example/sub']);
+    });
+
+    test('испорченная оболочка записи даёт FormatException', () {
+      expect(
+        () => SubscriptionStorageCodec.decodeRecord('{{{broken'),
+        throwsFormatException,
+      );
+    });
+
+    test('запись с нестроковым raw не роняет разбор', () {
+      expect(
+        SubscriptionStorageCodec.decodeRecord(
+          jsonEncode({'url': 'https://provider.example/sub', 'raw': 42}),
+        ),
+        isNull,
+      );
     });
 
     test('запись без ключа и без флага не даёт права на чужие зеркала', () {
