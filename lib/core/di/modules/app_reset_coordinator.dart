@@ -99,75 +99,107 @@ class AppResetCoordinator extends ChangeNotifier {
   bool get isResetting => _isResetting;
 
   /// Полностью сбрасывает данные, подписки, кэш и настройки приложения.
+  ///
+  /// Шаги выполняются независимо: сбой одного (например, нативного
+  /// отключения) не оставляет приложение «полусброшенным» — остальные
+  /// данные всё равно очищаются, а итог возвращает `false`, если что-то
+  /// не удалось.
   Future<bool> resetAll() async {
     if (_isResetting || _disposed) return false;
     _isResetting = true;
     _safeNotify();
+    var failed = false;
+    Future<void> step(String code, Future<void> Function() action) async {
+      try {
+        await action();
+      } on Object {
+        failed = true;
+        (_eventLog ?? CoreEventLog.instance)
+            .recordSubsystemIssue(code, level: CoreLogLevel.warn);
+      }
+    }
+
     try {
       // 1. Сначала корректно гасим туннель и нативный Kill Switch.
       if ((_vpnService?.hasActiveSession ?? false) ||
           (_vpnService?.isKillSwitchActive ?? false) ||
           (_connection?.state.hasSession ?? false)) {
-        await _connection?.disconnect();
+        await step('app_reset_disconnect_failed', () async {
+          await _connection?.disconnect();
+        });
       }
-      await _vpnService?.setKillSwitchEnabled(false);
+      await step('app_reset_kill_switch_failed', () async {
+        await _vpnService?.setKillSwitchEnabled(false);
+      });
 
       // 2. Останавливаем автообновление подписок и удаляем кэш правил.
-      await _providers?.clearAll();
-      await _ruleSetCache?.clearDirectory();
+      await step('app_reset_providers_failed', () async {
+        await _providers?.clearAll();
+      });
+      await step('app_reset_ruleset_cache_failed', () async {
+        await _ruleSetCache?.clearDirectory();
+      });
 
       // 3. Стираем хранилища с дисков (включая подписки, HWID и настройки).
-      final clearOverride = _clearAllStorageOverride;
-      if (clearOverride != null) {
-        await clearOverride();
-      } else {
-        await _secureStorage?.deleteAll();
-        final kv = _keyValueStorage;
-        if (kv is HiveStorage) {
-          await kv.clear();
-          await kv.compact();
+      // Если стереть хранилища не удалось — дальше не идём: сброс состояния
+      // в памяти при старых данных на диске только запутает пользователя.
+      try {
+        final clearOverride = _clearAllStorageOverride;
+        if (clearOverride != null) {
+          await clearOverride();
+        } else {
+          await _secureStorage?.deleteAll();
+          final kv = _keyValueStorage;
+          if (kv is HiveStorage) {
+            await kv.clear();
+            await kv.compact();
+          }
         }
+      } on Object {
+        (_eventLog ?? CoreEventLog.instance)
+            .recordSubsystemIssue('app_reset_storage_failed');
+        return false;
       }
 
       // 4. На ПК снимаем автозапуск при входе в систему (не блокируя сброс).
-      try {
+      await step('app_reset_autostart_failed', () async {
         final disableOverride = _disableAutostartOverride;
         if (disableOverride != null) {
           await disableOverride();
         } else if (DesktopShellChannel.isDesktopPlatform) {
           await _desktopShell?.setAutostartEnabled(false);
         }
-      } on Object {
-        // Сброс продолжается, но невыполненный сброс автозапуска фиксируем.
-        (_eventLog ?? CoreEventLog.instance).recordSubsystemIssue(
-          'app_reset_autostart_failed',
-          level: CoreLogLevel.warn,
-        );
-      }
+      });
 
       // 5. Сбрасываем состояние контроллеров в памяти к первому запуску.
       _dataDisclosures?.reset();
       _deviceIdentity?.reset();
       _protocolPreferences?.resetToDefaults();
       final locale = PlatformDispatcher.instance.locale;
-      _splitTunnel?.resetToDefaults(
-        initialRegionCode: RegionalPackCatalog.detectRegionFromLocale(
-          countryCode: locale.countryCode,
-          languageCode: locale.languageCode,
-        ),
-      );
-      await _roaming?.resetToDefaults();
-      await _servers?.resetToDefaults();
+      await step('app_reset_split_tunnel_failed', () async {
+        _splitTunnel?.resetToDefaults(
+          initialRegionCode: RegionalPackCatalog.detectRegionFromLocale(
+            countryCode: locale.countryCode,
+            languageCode: locale.languageCode,
+          ),
+        );
+      });
+      await step('app_reset_roaming_failed', () async {
+        await _roaming?.resetToDefaults();
+      });
+      await step('app_reset_servers_failed', () async {
+        await _servers?.resetToDefaults();
+      });
       _theme.resetToDefaults();
       _eventLog?.resetAll();
-      await _settings.resetToDefaults();
+      await step('app_reset_settings_failed', () async {
+        await _settings.resetToDefaults();
+      });
+      // Блокировку снимаем в любом случае, даже если настройки сбросить
+      // не удалось: иначе пользователь останется на PIN-экране без данных.
       _appLock?.resetAfterStorageClear();
       _diagnostics?.refresh();
-      return true;
-    } on Object {
-      (_eventLog ?? CoreEventLog.instance)
-          .recordSubsystemIssue('app_reset_failed');
-      return false;
+      return !failed;
     } finally {
       _isResetting = false;
       _safeNotify();

@@ -28,6 +28,7 @@ import 'subscription_routing.dart';
 export '../services/ruleset_sync_service.dart' show RuleSetFileWriter;
 
 part 'subscription_controller_lifecycle.dart';
+part 'subscription_controller_removal.dart';
 
 /// Инъектируемый HTTP-загрузчик подписки (для тестов).
 typedef SubscriptionFetcher = Future<String> Function(String url);
@@ -101,6 +102,7 @@ class SubscriptionController extends ChangeNotifier {
   DateTime? _lastUpdatedAt;
   int? _headerIntervalSeconds;
   bool _isLoading = false;
+  bool _signatureVerified = false;
   bool _savedSubscriptionExpired = false;
   bool _restoreFailed = false;
   bool _sessionOnly = false;
@@ -279,8 +281,7 @@ class SubscriptionController extends ChangeNotifier {
     final fallbacks = SubscriptionStorageCodec.sanitizeUrls(
       [..._fallbackUrls, ...?_subscription?.update?.fallbackUrls],
       subscriptionUrl: url,
-      allowCrossOrigin:
-          _subscription?.update?.signaturePublicKey?.trim().isNotEmpty ?? false,
+      allowCrossOrigin: _signatureVerified,
     );
     await _load(
       url: url,
@@ -294,41 +295,6 @@ class SubscriptionController extends ChangeNotifier {
       showRefreshStatus: showStatus,
       trustedSignaturePublicKey: _subscription?.update?.signaturePublicKey,
     );
-  }
-
-  /// Удаляет подписку.
-  Future<void> remove() async {
-    _generation++;
-    final ruleSets = routingRuleSets;
-    final removeSaved = !_sessionOnly && !_restoreFailed;
-    _subscription = null;
-    _subscriptionUrl = null;
-    _fallbackUrls = const <String>[];
-    _lastUpdatedAt = null;
-    _headerIntervalSeconds = null;
-    _sessionOnly = false;
-    _savedSubscriptionExpired = false;
-    _restoreFailed = false;
-    _ruleSets = RuleSetSyncOutcome.empty;
-    _errorMessage = null;
-    _errorCode = null;
-    _refreshStatusTimer?.cancel();
-    _refreshStatus = null;
-    _updater?.stop();
-    if (removeSaved) {
-      await SubscriptionStorageCodec.deleteSafe(_storage, key: _storageKey);
-    }
-    final cache = _ruleSetCache;
-    if (cache != null) {
-      for (final set in ruleSets) {
-        try {
-          await cache.invalidate(set.id, url: set.url);
-        } catch (_) {
-          // Кэш правил не должен мешать удалению подписки.
-        }
-      }
-    }
-    _notify();
   }
 
   @override
@@ -387,11 +353,16 @@ class SubscriptionController extends ChangeNotifier {
         lastUpdatedAt: _clock(),
         headerIntervalSeconds: loaded.headerIntervalSeconds,
         sessionOnly: !persist,
+        signatureVerified: loaded.signatureVerified,
       );
 
-      if (persist) await _persist(loaded);
-      if (opGeneration != _generation) return;
-      loadSucceeded = true;
+      if (persist) {
+        final saved = await _persist(loaded);
+        if (opGeneration != _generation) return;
+        loadSucceeded = saved;
+      } else {
+        loadSucceeded = true;
+      }
     } catch (e) {
       if (opGeneration != _generation) return;
       final info = SubscriptionLoadPipeline.describeError(e);
@@ -421,8 +392,10 @@ class SubscriptionController extends ChangeNotifier {
     required DateTime? lastUpdatedAt,
     required int? headerIntervalSeconds,
     required bool sessionOnly,
+    bool signatureVerified = false,
   }) {
     _subscription = subscription;
+    _signatureVerified = signatureVerified;
     _savedSubscriptionExpired = false;
     _sessionOnly = sessionOnly;
     _subscriptionUrl = subscriptionUrl;
@@ -432,9 +405,9 @@ class SubscriptionController extends ChangeNotifier {
     unawaited(syncRuleSets());
   }
 
-  Future<void> _persist(ParsedSubscriptionLoad loaded) async {
+  Future<bool> _persist(ParsedSubscriptionLoad loaded) async {
     final storage = _storage;
-    if (storage == null) return;
+    if (storage == null) return true;
     try {
       await SubscriptionStorageCodec.saveSubscription(
         storage,
@@ -448,12 +421,18 @@ class SubscriptionController extends ChangeNotifier {
         headerIntervalSeconds: _headerIntervalSeconds,
         panelHeaders: loaded.panelHeaders,
         signaturePublicKey: loaded.subscription.update?.signaturePublicKey,
+        signatureVerified: loaded.signatureVerified,
       );
+      return true;
     } catch (_) {
       _errorMessage = 'Не удалось сохранить подписку';
       _errorCode = SubscriptionError.saveFailed;
+      return false;
     }
   }
+
+  /// Удаляет подписку.
+  Future<void> remove() => _removeSubscription(this);
 
   void _setError(String message, SubscriptionError code) {
     _errorMessage = message;

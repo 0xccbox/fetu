@@ -21,6 +21,8 @@ export 'native_vpn_models.dart';
 export 'physical_network_change.dart';
 export 'vpn_lockdown_state.dart';
 
+part 'vpn_method_channel_aux.dart';
+
 /// Platform channel для VPN операций.
 ///
 /// Использует единственный канал 'com.fetu.app/method_channel' для всех операций.
@@ -186,7 +188,14 @@ class VpnMethodChannel {
   /// Throws: [VpnChannelException] если отключение не удалось.
   Future<void> disconnect() async {
     try {
-      await _channel.invokeMethod<void>('disconnect');
+      await _channel
+          .invokeMethod<void>('disconnect')
+          .timeout(ProtocolConstants.liveReloadTimeout);
+    } on TimeoutException {
+      throw const VpnChannelException(
+        'VPN disconnect timed out',
+        code: 'DISCONNECT_TIMEOUT',
+      );
     } on PlatformException catch (e) {
       throw VpnChannelException(
         'Failed to disconnect VPN: ${e.message}',
@@ -240,8 +249,15 @@ class VpnMethodChannel {
   /// Returns: Текущий статус VPN из нативного слоя.
   Future<NativeVpnStatus> getStatus() async {
     try {
-      final result = await _channel.invokeMethod<String>('getStatus');
+      final result = await _channel
+          .invokeMethod<String>('getStatus')
+          .timeout(ProtocolConstants.liveReloadTimeout);
       return NativeVpnStatus.fromString(result ?? 'disconnected');
+    } on TimeoutException {
+      throw const VpnChannelException(
+        'VPN status request timed out',
+        code: 'STATUS_TIMEOUT',
+      );
     } on PlatformException catch (e) {
       throw VpnChannelException(
         'Failed to get VPN status: ${e.message}',
@@ -257,9 +273,16 @@ class VpnMethodChannel {
   /// Returns null если VPN не подключен.
   Future<NativeVpnMetrics?> getMetrics() async {
     try {
-      final result = await _channel.invokeMethod<Map>('getMetrics');
+      final result = await _channel
+          .invokeMethod<Map>('getMetrics')
+          .timeout(ProtocolConstants.liveReloadTimeout);
       if (result == null) return null;
       return NativeVpnMetrics.fromMap(result);
+    } on TimeoutException {
+      throw const VpnChannelException(
+        'VPN metrics request timed out',
+        code: 'METRICS_TIMEOUT',
+      );
     } on PlatformException catch (e) {
       throw VpnChannelException(
         'Failed to get VPN metrics: ${e.message}',
@@ -368,114 +391,46 @@ class VpnMethodChannel {
     }
   }
 
-  /// Выполняет TCP-зонд в обход активного TUN (на физической сети), чтобы
-  /// [ProtocolHealthMonitor] мог отличать падение протокола от потери интернета.
-  ///
-  /// Returns: `true`/`false` если физический bypass-зонд поддерживается платформой,
-  /// `null` если платформа не умеет обходить TUN (тогда результат не считается canary).
+  /// Выполняет TCP-зонд в обход активного TUN (на физической сети).
   Future<bool?> probeTcpBypass({
     required String host,
     required int port,
     int timeoutMs = 2000,
-  }) async {
-    try {
-      return await _channel.invokeMethod<bool>('probeTcpBypass', {
-        'host': host,
-        'port': port,
-        'timeoutMs': timeoutMs,
-      });
-    } on MissingPluginException {
-      return null;
-    } on PlatformException {
-      return null;
-    }
-  }
+  }) =>
+      VpnMethodChannelAux.probeTcpBypass(
+        host: host,
+        port: port,
+        timeoutMs: timeoutMs,
+      );
 
   /// Выполняет TLS-рукопожатие в обход активного TUN (на физической сети).
-  ///
-  /// [host] — IP-адрес точки, [sni] — имя для SNI. `null` — платформа не
-  /// умеет обходить TUN или зонд не поддерживается.
   Future<bool?> probeTlsBypass({
     required String host,
     required int port,
     required String sni,
     int timeoutMs = 2000,
-  }) async {
-    try {
-      return await _channel.invokeMethod<bool>('probeTlsBypass', {
-        'host': host,
-        'port': port,
-        'sni': sni,
-        'timeoutMs': timeoutMs,
-      });
-    } on MissingPluginException {
-      return null;
-    } on PlatformException {
-      return null;
-    }
-  }
-
-  /// Проверяет средствами ОС (например, Android `NET_CAPABILITY_CAPTIVE_PORTAL`),
-  /// требует ли текущая базовая физическая сеть авторизации на портале.
-  Future<bool> isUnderlyingCaptivePortal() async {
-    try {
-      return await _channel.invokeMethod<bool>('isUnderlyingCaptivePortal') ??
-          false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException {
-      return false;
-    }
-  }
-
-  /// Подтвердила ли ОС интернет на физической не-VPN сети (без отправки пакетов).
-  ///
-  /// Returns: `true` — интернет подтверждён, `false` — физической сети нет
-  /// вовсе, `null` — сеть есть, но выход не подтверждён, либо платформа
-  /// такого не отдаёт или чтение не удалось.
-  Future<bool?> getPhysicalInternetState() async {
-    try {
-      return await _channel.invokeMethod<bool>('getPhysicalInternetState');
-    } on MissingPluginException {
-      return null;
-    } on PlatformException {
-      return null;
-    }
-  }
-
-  /// Состояние системного Always-on VPN Android («Постоянный VPN» и
-  /// «Блокировка подключений без VPN»).
-  ///
-  /// Returns: `null`, если платформа без такого понятия (настольные ОС)
-  /// или статус прочитать не удалось — тогда UI его просто не показывает.
-  Future<VpnLockdownState?> getSystemVpnLockdown() async {
-    try {
-      final raw = await _channel
-          .invokeMapMethod<String, Object?>('getSystemVpnLockdown');
-      if (raw == null) return null;
-      return VpnLockdownState(
-        alwaysOn: raw['alwaysOn'] == true,
-        lockdown: raw['lockdown'] == true,
+  }) =>
+      VpnMethodChannelAux.probeTlsBypass(
+        host: host,
+        port: port,
+        sni: sni,
+        timeoutMs: timeoutMs,
       );
-    } on MissingPluginException {
-      return null;
-    } on PlatformException {
-      return null;
-    }
-  }
+
+  /// Требует ли физическая сеть входа на страницу авторизации (captive portal).
+  Future<bool> isUnderlyingCaptivePortal() =>
+      VpnMethodChannelAux.isUnderlyingCaptivePortal();
+
+  /// Подтвердила ли ОС физический интернет вне VPN.
+  Future<bool?> getPhysicalInternetState() =>
+      VpnMethodChannelAux.getPhysicalInternetState();
+
+  /// Состояние системного Always-on VPN Android.
+  Future<VpnLockdownState?> getSystemVpnLockdown() =>
+      VpnMethodChannelAux.getSystemVpnLockdown();
 
   /// Открывает системные настройки VPN (Android).
-  ///
-  /// Returns: `true`, если экран настроек открыт.
-  Future<bool> openVpnSettings() async {
-    try {
-      return await _channel.invokeMethod<bool>('openVpnSettings') ?? false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException {
-      return false;
-    }
-  }
+  Future<bool> openVpnSettings() => VpnMethodChannelAux.openVpnSettings();
 
   /// Уведомляет канал о переходе ОС в сон (настольные ОС).
   Future<void> onSystemSuspend() async {}

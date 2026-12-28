@@ -31,6 +31,7 @@ class ParsedSubscriptionLoad {
     required this.isRawUriList,
     required this.raw,
     this.canPersistRaw = true,
+    this.signatureVerified = false,
     this.panelHeaders = const <String, String>{},
     this.headerIntervalSeconds,
   });
@@ -56,6 +57,9 @@ class ParsedSubscriptionLoad {
   /// тогда контроллер сохраняет канонический JSON без этого ключа, чтобы
   /// рестарт не закрепил его как доверенный.
   final bool canPersistRaw;
+
+  /// Подпись тела подписки проверена (ключ можно считать доверенным).
+  final bool signatureVerified;
 
   /// Безопасные HTTP-заголовки панели (`profile-title`, `subscription-userinfo`, ссылки).
   final Map<String, String> panelHeaders;
@@ -157,6 +161,7 @@ abstract final class SubscriptionLoadPipeline {
       isRawUriList: detailed.isThirdParty,
       raw: raw,
       canPersistRaw: !strippedUnverifiedKey,
+      signatureVerified: signatureVerified,
       panelHeaders: fetched.panelHeaders,
       headerIntervalSeconds: fetched.profileUpdateIntervalSeconds ??
           PanelBodyMetadata.parseUpdateIntervalSeconds(

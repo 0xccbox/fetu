@@ -57,12 +57,12 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
       fallbackUrls: SubscriptionStorageCodec.sanitizeUrls(
         [...record.fallbackUrls, ...?parsed.update?.fallbackUrls],
         subscriptionUrl: record.url,
-        allowCrossOrigin:
-            parsed.update?.signaturePublicKey?.trim().isNotEmpty ?? false,
+        allowCrossOrigin: record.signatureVerified,
       ),
       lastUpdatedAt: record.lastUpdatedAt,
       headerIntervalSeconds: record.headerIntervalSeconds,
       sessionOnly: false,
+      signatureVerified: record.signatureVerified,
     );
     loadedFromStorage = true;
   } on SubscriptionParseException catch (e) {
@@ -70,16 +70,24 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
     controller._errorCode = SubscriptionStorageCodec.mapParseError(e.kind);
     controller._savedSubscriptionExpired =
         e.kind == SubscriptionParseErrorKind.expired;
-  } catch (e) {
+  } on FormatException {
+    // Запись не является JSON-объектом подписки — восстановить её нельзя,
+    // поэтому удаляем именно этот случай (ошибки применения ниже запись
+    // сохраняют).
     controller._errorMessage = 'Сохранённая подписка повреждена';
     controller._errorCode = SubscriptionError.broken;
-    if (kDebugMode) {
-      debugPrint('[SubscriptionController] broken record: ${e.runtimeType}');
-    }
     await SubscriptionStorageCodec.deleteSafe(
       controller._storage,
       key: controller._storageKey,
     );
+  } catch (e) {
+    // Любая другая ошибка (нехватка памяти, сбой применения) — временная:
+    // запись сохраняем, чтобы следующая попытка запуска могла её прочитать.
+    controller._errorMessage = 'Не удалось применить сохранённую подписку';
+    controller._errorCode = SubscriptionError.loadFailed;
+    if (kDebugMode) {
+      debugPrint('[SubscriptionController] restore failed: ${e.runtimeType}');
+    }
   } finally {
     controller._isLoading = false;
     if (loadedFromStorage) {

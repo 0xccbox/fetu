@@ -44,15 +44,14 @@ class AppLockService {
   }
 
   /// Загружает число неудачных попыток с прошлых запусков.
+  ///
+  /// Ошибка чтения пробрасывается: вызывающий обязан отличить «попыток не
+  /// было» от «хранилище недоступно» и не сбрасывать антибрутфорс в ноль.
   Future<int> loadFailedAttempts() async {
-    try {
-      final raw = await _settings.read(
-        key: AppLockConstants.failedAttemptsStorageKey,
-      );
-      return int.tryParse(raw?.trim() ?? '') ?? 0;
-    } on Object {
-      return 0;
-    }
+    final raw = await _settings.read(
+      key: AppLockConstants.failedAttemptsStorageKey,
+    );
+    return int.tryParse(raw?.trim() ?? '') ?? 0;
   }
 
   /// Сохраняет число неудачных попыток (без PIN и других секретов).
@@ -62,18 +61,16 @@ class AppLockService {
       );
 
   /// Загружает момент окончания задержки после ошибок.
+  ///
+  /// Ошибка чтения пробрасывается (см. [loadFailedAttempts]).
   Future<DateTime?> loadRetryAt() async {
-    try {
-      final raw = await _settings.read(
-        key: AppLockConstants.retryAtStorageKey,
-      );
-      final millis = int.tryParse(raw?.trim() ?? '');
-      return millis == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
-    } on Object {
-      return null;
-    }
+    final raw = await _settings.read(
+      key: AppLockConstants.retryAtStorageKey,
+    );
+    final millis = int.tryParse(raw?.trim() ?? '');
+    return millis == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
   }
 
   /// Сохраняет момент окончания задержки (или очищает его).
@@ -90,13 +87,13 @@ class AppLockService {
       );
 
   /// Задан ли PIN (валидная запись в защищённом хранилище).
+  ///
+  /// Ошибка чтения защищённого хранилища пробрасывается: «не смогли
+  /// прочитать» — не то же самое, что «PIN не задан». Иначе разовый сбой
+  /// Keystore отключал бы повторную блокировку приложения.
   Future<bool> hasPin() async {
-    try {
-      final raw = await _secure.read(key: AppLockConstants.pinStorageKey);
-      return raw != null && _PinRecord.tryParse(raw) != null;
-    } on Object {
-      return false;
-    }
+    final raw = await _secure.read(key: AppLockConstants.pinStorageKey);
+    return raw != null && _PinRecord.tryParse(raw) != null;
   }
 
   /// Задаёт новый PIN: случайная соль + Argon2id-хеш.
@@ -123,18 +120,17 @@ class AppLockService {
         key: AppLockConstants.pinStorageKey,
       );
 
-  /// Проверяет PIN за постоянное время; любой сбой чтения — `false`.
+  /// Проверяет PIN за постоянное время.
+  ///
+  /// Отсутствующая или повреждённая запись — `false`; ошибка чтения
+  /// защищённого хранилища пробрасывается, чтобы не считать её неверным PIN.
   Future<bool> verifyPin(String pin) async {
     if (!isValidPin(pin)) return false;
-    try {
-      final raw = await _secure.read(key: AppLockConstants.pinStorageKey);
-      final record = raw == null ? null : _PinRecord.tryParse(raw);
-      if (record == null) return false;
-      final derived = await record.derive(pin);
-      return _constantTimeEquals(derived, record.hash);
-    } on Object {
-      return false;
-    }
+    final raw = await _secure.read(key: AppLockConstants.pinStorageKey);
+    final record = raw == null ? null : _PinRecord.tryParse(raw);
+    if (record == null) return false;
+    final derived = await record.derive(pin);
+    return _constantTimeEquals(derived, record.hash);
   }
 }
 

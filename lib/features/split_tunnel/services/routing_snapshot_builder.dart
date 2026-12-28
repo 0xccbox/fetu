@@ -13,6 +13,7 @@ import '../models/routing_snapshot.dart';
 import '../models/rule_action.dart';
 import '../models/rule_type.dart';
 import '../models/split_rule.dart';
+import 'rule_engine.dart';
 import 'smart_service_catalog.dart';
 import 'split_rule_placement.dart';
 
@@ -137,7 +138,11 @@ class RoutingSnapshotBuilder {
     final activeRefs = <LocalRuleSetRef>[];
     final seenTags = <String>{};
 
-    final budget = SplitTunnelConstants.maxInlineRules - userActive.length;
+    // Бюджет считается по JSON-записям: process-правило с pathRegex даёт две
+    // записи, поэтому счёт «по правилам» мог переполнить лимит и обрезать хвост.
+    final budget =
+        SplitTunnelConstants.maxInlineRules - RuleEngine.entryCount(userActive);
+    var packInlineEntries = 0;
     for (final pack in orderedPacks) {
       for (final source in pack.effectiveRuleSetSources) {
         if (!isActionEffectiveInMode(source.action, mode)) continue;
@@ -152,8 +157,10 @@ class RoutingSnapshotBuilder {
         if (!rule.enabled || !isActionEffectiveInMode(rule.action, mode)) {
           continue;
         }
-        if (packInline.length >= budget) break;
+        final entries = RuleEngine.entryCount([rule]);
+        if (packInlineEntries + entries > budget) continue;
         packInline.add(rule);
+        packInlineEntries += entries;
       }
     }
 

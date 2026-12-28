@@ -1,9 +1,10 @@
 /// Типографическая система приложения.
 ///
 /// Базируется на contemporary product sans (Inter) + mono для технических меток
-/// (JetBrains Mono). Оба шрифта встроены в APK как ассеты (subset Latin+Cyrillic,
-/// пайплайн обновления — `tools/fetch_fonts.ps1`), поэтому первый запуск не
-/// зависит от сети. Tight confident headings + mono для технических меток.
+/// (JetBrains Mono). Для арабского письма и урду подключён встроенный Noto Sans
+/// Arabic: системный шрифт нужен не всегда, а без него буквы превращаются в
+/// квадраты. Все шрифты лежат в APK как ассеты (`tools/fetch_fonts.ps1`),
+/// поэтому первый запуск и отображение не зависят от сети и шрифтов ОС.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,15 @@ class AppTypography {
   /// Семейство моноширинного шрифта (JetBrains Mono), встроенного в ассеты.
   static const String monoFamily = 'JetBrains Mono';
 
+  /// Семейство с арабскими буквами (арабский, персидский, урду).
+  static const String arabicScriptFamily = 'Noto Sans Arabic';
+
+  /// Запасной шрифт для арабского письма. Подключается и к Inter, и к моно:
+  /// иначе редкая арабская надпись в техническом стиле снова зависела бы от ОС.
+  static const List<String> arabicScriptFallback = <String>[
+    arabicScriptFamily,
+  ];
+
   /// Системное моноширинное семейство — только для виджет-тестов.
   static const String _testMonoFamily = 'monospace';
 
@@ -26,12 +36,19 @@ class AppTypography {
   @visibleForTesting
   static bool useSystemFonts = false;
 
-  static TextStyle _inter(TextStyle style) =>
-      useSystemFonts ? style : style.copyWith(fontFamily: interFamily);
+  static TextStyle _inter(TextStyle style) => useSystemFonts
+      ? style
+      : style.copyWith(
+          fontFamily: interFamily,
+          fontFamilyFallback: arabicScriptFallback,
+        );
 
   static TextStyle _mono(TextStyle style) => useSystemFonts
       ? style.copyWith(fontFamily: _testMonoFamily)
-      : style.copyWith(fontFamily: monoFamily);
+      : style.copyWith(
+          fontFamily: monoFamily,
+          fontFamilyFallback: arabicScriptFallback,
+        );
 
   // ============================================================================
   // БАЗОВЫЙ ШРИФТ (INTER)

@@ -27,7 +27,11 @@ class SettingsService {
     try {
       final raw = await storage.read(key: key);
       if (raw == null) return defaultValue;
-      return defaultValue ? raw != 'false' : raw == 'true';
+      // Повреждённое значение не трактуем как «включено» для настроек с
+      // defaultValue=true: только явные 'true'/'false', иначе — дефолт.
+      if (raw == 'true') return true;
+      if (raw == 'false') return false;
+      return defaultValue;
     } catch (_) {
       return defaultValue;
     }

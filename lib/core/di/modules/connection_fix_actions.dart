@@ -99,9 +99,14 @@ class ConnectionFixActions {
     if (selection == null) return false;
     final next = _nextChannel(selection.channels, selection.node);
     if (next == null) return false;
-    final target = selection.channels.firstWhere(
-      (candidate) => candidate.candidateKey == next.key,
-    );
+    ServerNode? target;
+    for (final candidate in selection.channels) {
+      if (candidate.candidateKey == next.key) {
+        target = candidate;
+        break;
+      }
+    }
+    if (target == null) return false;
     final failedKey = selection.node.candidateKey;
     final ordered = CandidateOrder.byCurrentDoor(
       current: target,

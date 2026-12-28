@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../helpers/test_setup.dart';
+import '../../../helpers/vpn_channel_stub.dart';
 
 Widget _host(
   Widget child, {
@@ -317,6 +318,7 @@ void main() {
 
   testWidgets('меню щита не дублирует Полную защиту, Маршрут и Сценарии',
       (tester) async {
+    stubDisconnectedVpnChannel(tester);
     await setupTestDependencies();
     addTearDown(() async => sl.reset());
 
@@ -528,6 +530,7 @@ void main() {
 
   testWidgets('свайп поверх списка серверов в HomeMobileScroll меняет режим',
       (tester) async {
+    stubDisconnectedVpnChannel(tester);
     await setupTestDependencies();
     final templates = sl<ProtectionTemplateController>();
     addTearDown(() async => sl.reset());

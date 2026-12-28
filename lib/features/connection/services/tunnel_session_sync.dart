@@ -144,7 +144,7 @@ class TunnelSessionSync {
     VpnMethodChannel channel,
     int startGen,
   ) async {
-    final lastError = await channel.getLastError();
+    final lastError = (await channel.getLastError())?.trim().toLowerCase();
     if (_stateGeneration() != startGen ||
         _currentState() != ConnectionState.disconnected ||
         lastError != 'kill_switch_active') {

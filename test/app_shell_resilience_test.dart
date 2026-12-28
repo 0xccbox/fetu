@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'helpers/test_setup.dart';
 import 'helpers/test_storage.dart';
+import 'helpers/vpn_channel_stub.dart';
 
 class _FakeAppLockService extends AppLockService {
   _FakeAppLockService(TestStorage storage)
@@ -55,6 +56,7 @@ void main() {
   testWidgets(
       'под PIN экраном Back и Escape не снимают скрытый экран навигатора',
       (tester) async {
+    stubDisconnectedVpnChannel(tester);
     final storage = TestStorage();
     await storage.init();
     final controller = AppLockController(service: _FakeAppLockService(storage));

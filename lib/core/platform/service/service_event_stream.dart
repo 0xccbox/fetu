@@ -143,7 +143,6 @@ final class ServiceEventStream {
   final Duration _reconnectDelay;
 
   bool _running = false;
-  bool _loopActive = false;
   bool _pollingFallback = false;
   bool _pollingInFlight = false;
   CancelToken? _cancelToken;
@@ -162,9 +161,10 @@ final class ServiceEventStream {
       _startFallbackPoller();
       return;
     }
-    if (!_loopActive) {
-      unawaited(_runLoop());
-    }
+    // Запускаем новый цикл даже если предыдущий ещё выходит из `stop()`.
+    // `stop()` уже разбудил его ожидание переподключения, поэтому старый
+    // цикл завершится, не сделав запроса; новый сразу ждёт свой результат.
+    unawaited(_runLoop());
   }
 
   /// Останавливает поток, таймеры и отменяет активное соединение.
@@ -178,25 +178,21 @@ final class ServiceEventStream {
   }
 
   Future<void> _runLoop() async {
-    _loopActive = true;
-    try {
-      while (_running && !_pollingFallback) {
-        final endpoint = _readEndpoint();
-        if (endpoint == null) {
-          _running = false;
-          return;
-        }
+    while (_running && !_pollingFallback) {
+      final endpoint = _readEndpoint();
+      if (endpoint == null) {
+        _running = false;
+        return;
+      }
+      try {
         await _consumeOnce(endpoint);
-        if (!_running || _pollingFallback) return;
-        final shouldRetry = await _waitReconnect();
-        if (!shouldRetry) return;
+      } on Object {
+        // Любая ошибка (включая ошибки декодирования потока) не должна
+        // крутить цикл без паузы: ниже ждём задержку переподключения.
       }
-    } finally {
-      _loopActive = false;
-      if (_running && !_pollingFallback) {
-        _loopActive = true;
-        unawaited(_runLoop());
-      }
+      if (!_running || _pollingFallback) return;
+      final shouldRetry = await _waitReconnect();
+      if (!shouldRetry) return;
     }
   }
 

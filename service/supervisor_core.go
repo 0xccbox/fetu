@@ -96,10 +96,14 @@ func startExec(corePath string, config []byte) (coreProcess, error) {
 			scanner := bufio.NewScanner(r)
 			scanner.Buffer(make([]byte, 4096), 64*1024)
 			for scanner.Scan() {
-				select {
-				case process.lines <- scanner.Text():
-				default:
+				line := scanner.Text()
+				// В канал попадают только строки, несущие код ошибки/предупреждения:
+				// их нельзя терять при переполнении (иначе failover/Kill Switch не
+				// узнают о смерти или деградации ядра). Остальной шум не нужен.
+				if classifyCoreLogLine(line) == "" {
+					continue
 				}
+				process.lines <- line
 			}
 			if scanner.Err() != nil {
 				// Продолжаем читать трубку, если ядро напечатало слишком длинную строку.

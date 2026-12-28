@@ -163,6 +163,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
     final brand = AppColors.brandFor(brightness);
     final palette = context.palette;
     final isDeviceMode = controller.isDeviceAuthActive;
+    final needsPinRecovery = !isDeviceMode && controller.needsPinRecovery;
+    final showRecoveryHeader = needsPinRecovery && !_confirmReset;
+    final pinReadError = needsPinRecovery && controller.pinPresenceUnknown;
     final badgeBg =
         isDark ? AppColors.brandContainerDark : AppColors.brandContainerLight;
 
@@ -198,7 +201,11 @@ class _AppLockScreenState extends State<AppLockScreen> {
                   Text(
                     isDeviceMode
                         ? l10n.appLockDeviceAuthTitle
-                        : l10n.appLockTitle,
+                        : showRecoveryHeader
+                            ? (pinReadError
+                                ? l10n.appLockTitle
+                                : l10n.appLockForgotTitle)
+                            : l10n.appLockTitle,
                     textAlign: TextAlign.center,
                     style: AppTypography.h3.copyWith(
                       color: palette.textPrimary,
@@ -208,7 +215,11 @@ class _AppLockScreenState extends State<AppLockScreen> {
                   Text(
                     isDeviceMode
                         ? l10n.appLockDeviceAuthHint
-                        : l10n.appLockEnterPin,
+                        : showRecoveryHeader
+                            ? (pinReadError
+                                ? l10n.appLockAuthFailed
+                                : l10n.appLockForgotBody)
+                            : l10n.appLockEnterPin,
                     textAlign: TextAlign.center,
                     style: AppTypography.bodyMedium.copyWith(
                       color: palette.textSecondary,
@@ -219,6 +230,14 @@ class _AppLockScreenState extends State<AppLockScreen> {
                     _buildResetConfirm(l10n, palette)
                   else if (isDeviceMode)
                     _buildDeviceAuthBody(l10n, controller, palette)
+                  else if (needsPinRecovery)
+                    _buildPinRecoveryBody(
+                      l10n,
+                      controller,
+                      palette,
+                      hasReset,
+                      pinReadError,
+                    )
                   else
                     _buildPinBody(l10n, controller, palette, hasReset),
                 ],
@@ -228,6 +247,60 @@ class _AppLockScreenState extends State<AppLockScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildPinRecoveryBody(
+    AppLocalizations l10n,
+    AppLockController controller,
+    AppPalette palette,
+    bool hasReset,
+    bool readError,
+  ) {
+    if (readError) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppLockActionButton(
+            loading: _submitting,
+            label: l10n.appLockRetry,
+            onPressed: _submitting
+                ? null
+                : () => unawaited(_retryPinPresence(controller)),
+          ),
+        ],
+      );
+    }
+    if (hasReset) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppLockActionButton(
+            loading: _submitting,
+            label: l10n.appLockForgotConfirm,
+            onPressed: _submitting
+                ? null
+                : () => setState(() {
+                      _confirmReset = true;
+                      _pin = '';
+                      _lastResult = null;
+                    }),
+          ),
+        ],
+      );
+    }
+    return Text(
+      l10n.appLockForgotSettingsHint,
+      textAlign: TextAlign.center,
+      style: AppTypography.bodyMedium.copyWith(color: palette.textSecondary),
+    );
+  }
+
+  Future<void> _retryPinPresence(AppLockController controller) async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    await controller.refreshPinPresence();
+    if (!mounted) return;
+    setState(() => _submitting = false);
   }
 
   Widget _buildDeviceAuthBody(
@@ -417,6 +490,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
       AppLockResult.biometricLockout => l10n.appLockBiometricLockout,
       AppLockResult.biometricUnavailable => l10n.appLockBiometricUnavailable,
       AppLockResult.storageError => l10n.appLockAuthFailed,
+      AppLockResult.pinRecoveryRequired => l10n.appLockForgotBody,
       _ => null,
     };
   }

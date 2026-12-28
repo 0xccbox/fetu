@@ -7,6 +7,7 @@ library;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import '../motion/app_motion.dart';
+import '../typography/app_typography.dart';
 import 'app_colors.dart';
 import 'app_component_themes.dart';
 
@@ -111,6 +112,9 @@ ThemeData _buildTheme({
     useMaterial3: true,
     platform: platform,
     brightness: brightness,
+    // Inter подключается явно в AppTypography; запасной шрифт нужен и
+    // стандартным текстам Material (кнопки, подсказки), которые его не задают.
+    fontFamilyFallback: AppTypography.arabicScriptFallback,
     pageTransitionsTheme: appPageTransitions,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: scaffoldBg,

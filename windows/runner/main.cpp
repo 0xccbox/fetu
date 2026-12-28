@@ -61,10 +61,19 @@ bool HasMinimizedFlag(const std::vector<std::string>& args) {
 
 class ScopedComApartment {
  public:
-  ScopedComApartment() { ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); }
-  ~ScopedComApartment() { ::CoUninitialize(); }
+  ScopedComApartment()
+      : initialized_(SUCCEEDED(
+            ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {}
+  ~ScopedComApartment() {
+    if (initialized_) {
+      ::CoUninitialize();
+    }
+  }
   ScopedComApartment(const ScopedComApartment&) = delete;
   ScopedComApartment& operator=(const ScopedComApartment&) = delete;
+
+ private:
+  bool initialized_;
 };
 
 }  // namespace

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 
 import 'helpers/test_setup.dart';
+import 'helpers/vpn_channel_stub.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -17,6 +18,7 @@ void main() {
   });
 
   testWidgets('App smoke test', (WidgetTester tester) async {
+    stubDisconnectedVpnChannel(tester);
     await tester.pumpWidget(const FetuApp());
     await tester.pump();
 

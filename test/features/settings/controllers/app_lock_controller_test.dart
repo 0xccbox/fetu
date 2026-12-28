@@ -2,6 +2,7 @@ import 'package:fetu/core/constants/app_lock_constants.dart';
 import 'package:fetu/core/platform/biometric_auth_channel.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
+import 'package:fetu/features/settings/controllers/app_lock_attempts.dart';
 import 'package:fetu/features/settings/controllers/app_lock_controller.dart';
 import 'package:fetu/features/settings/models/app_lock_state.dart';
 import 'package:fetu/features/settings/services/app_lock_service.dart';
@@ -54,6 +55,50 @@ class _WriteFailingStorage implements KeyValueStorage {
 
   @override
   Future<void> delete({required String key}) async {}
+}
+
+class _ReadFailingSecureStorage implements KeyValueStorage {
+  @override
+  Future<String?> read({required String key}) =>
+      Future<String?>.error(StateError('keystore unavailable'));
+
+  @override
+  Future<void> write({required String key, required String value}) async {}
+
+  @override
+  Future<void> delete({required String key}) async {}
+}
+
+class _ThrowingAttemptsService extends AppLockService {
+  _ThrowingAttemptsService()
+      : super(secureStorage: TestStorage(), settingsStorage: TestStorage());
+
+  @override
+  Future<int> loadFailedAttempts() =>
+      Future<int>.error(StateError('storage unavailable'));
+
+  @override
+  Future<DateTime?> loadRetryAt() async => null;
+}
+
+class _ClearFailingService extends AppLockService {
+  _ClearFailingService({
+    required super.secureStorage,
+    required super.settingsStorage,
+  });
+
+  @override
+  Future<void> clearPin() =>
+      Future<void>.error(StateError('secure storage unavailable'));
+}
+
+class _WritingAttemptsService extends AppLockService {
+  _WritingAttemptsService()
+      : super(secureStorage: TestStorage(), settingsStorage: TestStorage());
+
+  @override
+  Future<void> saveFailedAttempts(int failedAttempts) =>
+      Future<void>.error(StateError('storage unavailable'));
 }
 
 void main() {
@@ -268,8 +313,17 @@ void main() {
     expect(controller.locked, isTrue);
     expect(controller.hasPin, isFalse);
     expect(controller.settings.enabled, isTrue);
-    expect(await controller.submitPin('1234'), AppLockResult.wrongPin);
+    expect(controller.needsPinRecovery, isTrue);
+    expect(
+      await controller.submitPin('1234'),
+      AppLockResult.pinRecoveryRequired,
+    );
+    expect(
+      await controller.disablePin('1234'),
+      AppLockResult.pinRecoveryRequired,
+    );
     expect(controller.locked, isTrue);
+    expect(controller.settings.enabled, isTrue);
   });
 
   test('PIN, ставший доступным позже, открывает и восстанавливает состояние',
@@ -415,6 +469,29 @@ void main() {
     expect(controller.locked, isFalse);
   });
 
+  test('уход в фон во время системного диалога не теряется', () async {
+    final auth = _FakeDeviceAuth();
+    final controller = AppLockController(
+      service: service,
+      deviceAuth: auth,
+      now: () => now,
+    );
+    await controller.initialize();
+    await controller.enableDeviceAuth(_prompt);
+    await controller.setReturnDelay(AppLockReturnDelay.immediate);
+
+    auth.nextOutcome = BiometricAuthOutcome.cancelled;
+    auth.duringPrompt = () {
+      controller.noteHidden();
+      now = now.add(const Duration(seconds: 5));
+    };
+    expect(await controller.verifyDeviceAuth(_prompt), AppLockResult.cancelled);
+
+    controller.noteResumed();
+
+    expect(controller.locked, isTrue);
+  });
+
   test('отпечаток поверх PIN строго запрещает запасной код телефона', () async {
     final auth = _FakeDeviceAuth();
     final controller = AppLockController(
@@ -499,4 +576,106 @@ void main() {
     expect(controller.isPinActive, isTrue);
     expect(controller.settings.biometricWithPin, isFalse);
   });
+
+  test('ошибка чтения PIN не позволяет снять защиту без проверки', () async {
+    await settingsStorage.write(
+      key: AppLockConstants.settingsStorageKey,
+      value: const AppLockSettings(enabled: true).toJsonString(),
+    );
+    final failingService = AppLockService(
+      secureStorage: _ReadFailingSecureStorage(),
+      settingsStorage: settingsStorage,
+    );
+    final controller = AppLockController(
+      service: failingService,
+      now: () => now,
+    );
+
+    await controller.initialize();
+
+    expect(controller.locked, isTrue);
+    // Раньше ошибка чтения превращалась в «PIN не задан» и снимала защиту
+    // без ввода PIN — теперь это честная ошибка хранилища.
+    expect(await controller.disablePin('1234'), AppLockResult.storageError);
+    expect(controller.settings.enabled, isTrue);
+    expect(controller.locked, isTrue);
+  });
+
+  test('ошибка чтения счётчика попыток не сбрасывает задержку в ноль',
+      () async {
+    final attempts = AppLockAttempts(
+      _ThrowingAttemptsService(),
+      () => now,
+    );
+
+    await attempts.initialize();
+
+    expect(
+      attempts.failedAttempts,
+      greaterThan(AppLockConstants.failureFreeAttempts),
+    );
+    expect(attempts.isBlocked, isTrue);
+    expect(attempts.retryRemaining, greaterThan(Duration.zero));
+  });
+
+  test('ошибка удаления PIN возвращает защиту и запирает экран', () async {
+    final failing = _ClearFailingService(
+      secureStorage: secure,
+      settingsStorage: settingsStorage,
+    );
+    final controller = AppLockController(service: failing, now: () => now);
+    await controller.initialize();
+    await controller.enablePin('1234');
+    expect(controller.locked, isFalse);
+
+    expect(await controller.disablePin('1234'), AppLockResult.storageError);
+
+    expect(controller.settings.enabled, isTrue);
+    expect(controller.hasPin, isTrue);
+    expect(controller.locked, isTrue);
+  });
+
+  test('попытка PIN учитывается до проверки и при сбое верификации', () async {
+    final failingVerify = _VerifyFailingService(
+      secureStorage: secure,
+      settingsStorage: settingsStorage,
+    );
+    final attemptController = AppLockController(
+      service: failingVerify,
+      now: () => now,
+    );
+    await attemptController.initialize();
+    await attemptController.enablePin('1234');
+    attemptController.lockNow();
+
+    expect(
+      await attemptController.submitPin('0000'),
+      AppLockResult.storageError,
+    );
+    expect(attemptController.failedAttempts, 1);
+    expect(attemptController.locked, isTrue);
+  });
+
+  test('сбой записи счётчика не позволяет продолжать перебор без записи',
+      () async {
+    final attempts = AppLockAttempts(
+      _WritingAttemptsService(),
+      () => now,
+    );
+
+    expect(await attempts.beginAttempt(), isFalse);
+    expect(attempts.isBlocked, isTrue);
+    expect(attempts.retryRemaining, AppLockConstants.failureDelayMax);
+  });
+}
+
+class _VerifyFailingService extends AppLockService {
+  _VerifyFailingService({
+    required super.secureStorage,
+    required super.settingsStorage,
+  });
+
+  @override
+  Future<bool> verifyPin(String pin) =>
+      Future<bool>.error(StateError('keystore unavailable'));
 }

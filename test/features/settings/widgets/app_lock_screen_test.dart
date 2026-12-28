@@ -4,6 +4,7 @@ import 'package:fetu/features/settings/controllers/app_lock_controller.dart';
 import 'package:fetu/features/settings/models/app_lock_state.dart';
 import 'package:fetu/features/settings/services/app_lock_service.dart';
 import 'package:fetu/features/settings/widgets/app_lock_screen.dart';
+import 'package:fetu/features/settings/widgets/pin_pad.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,6 +81,35 @@ const _prompt = DeviceAuthPrompt(
 );
 
 void main() {
+  testWidgets('без валидной записи PIN показывает восстановление, а не ввод', (
+    tester,
+  ) async {
+    final fake = _FakeLockService()
+      ..settings = const AppLockSettings(enabled: true);
+    final controller = AppLockController(service: fake);
+    await controller.initialize();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppLockController>.value(
+        value: controller,
+        child: MaterialApp(
+          theme: darkTheme,
+          locale: const Locale('ru'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AppLockScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.needsPinRecovery, isTrue);
+    expect(find.text('Сбросить приложение?'), findsOneWidget);
+    expect(find.text('Открыть'), findsNothing);
+    expect(find.byType(PinPad), findsNothing);
+  });
+
   testWidgets(
       'режим deviceAuth запускает системный запрос и предлагает снятие, '
       'если блокировка телефона отключена', (tester) async {

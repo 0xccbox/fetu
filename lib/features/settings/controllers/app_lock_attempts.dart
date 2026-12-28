@@ -30,21 +30,37 @@ final class AppLockAttempts {
   bool get isBlocked => retryRemaining > Duration.zero;
 
   /// Загружает сохранённые счётчик и время разблокировки.
+  ///
+  /// Ошибка чтения хранилища не сбрасывает антибрутфорс в ноль: считаем, что
+  /// попытки уже были, и сразу включаем максимальную паузу.
   Future<void> initialize() async {
-    _failedAttempts = await _service.loadFailedAttempts();
-    _retryAt = await _service.loadRetryAt();
+    try {
+      _failedAttempts = await _service.loadFailedAttempts();
+      _retryAt = await _service.loadRetryAt();
+    } on Object {
+      const minAttempts = AppLockConstants.failureFreeAttempts + 1;
+      _failedAttempts =
+          _failedAttempts > minAttempts ? _failedAttempts : minAttempts;
+      _retryAt = _now().add(AppLockConstants.failureDelayMax);
+    }
   }
 
-  /// Учитывает неудачную попытку и сохраняет новую задержку.
-  Future<void> recordFailure() async {
+  /// Фиксирует начало проверки PIN до её выполнения.
+  ///
+  /// Возвращает `false`, если счётчик не сохранился: проверку нельзя
+  /// продолжать, потому что после перезапуска она не будет учтена.
+  /// При сбое записи в памяти остаётся максимальная пауза.
+  Future<bool> beginAttempt() async {
     _failedAttempts++;
     final delay = AppLockConstants.failureDelay(_failedAttempts);
     _retryAt = delay > Duration.zero ? _now().add(delay) : null;
     try {
       await _service.saveFailedAttempts(_failedAttempts);
       await _service.saveRetryAt(_retryAt);
+      return true;
     } on Object {
-      // Счётчик в памяти всё равно ограничивает перебор до перезапуска.
+      _retryAt = _now().add(AppLockConstants.failureDelayMax);
+      return false;
     }
   }
 

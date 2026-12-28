@@ -256,6 +256,16 @@ class SettingsController extends ChangeNotifier {
             CoreEventLog.instance
                 .recordSubsystemIssue('settings_rollback_failed');
           }
+          // Хранилище откатили — возвращаем и нативное состояние, иначе
+          // настройка и фактическая блокировка разойдутся.
+          try {
+            await _onKillSwitchApplied?.call(
+              isKillSwitchSupported && (previous || _strictIsolation.enabled),
+            );
+          } catch (_) {
+            CoreEventLog.instance
+                .recordSubsystemIssue('settings_rollback_failed');
+          }
           _killSwitchChangeFailed = true;
           _errorMessage = 'Не удалось применить Kill Switch';
         } finally {

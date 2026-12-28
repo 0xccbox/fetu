@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/subscription_fixtures.dart';
 import '../helpers/test_setup.dart';
+import '../helpers/vpn_channel_stub.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -60,6 +61,7 @@ void main() {
 
   testWidgets('язык системы выбирает локаль, неизвестный — откат к русскому',
       (tester) async {
+    stubDisconnectedVpnChannel(tester);
     final settings = GetIt.instance<SettingsController>();
     await settings.setLanguage(AppLanguageMode.system);
 
@@ -101,6 +103,7 @@ void main() {
 
   testWidgets('второй язык из списка предпочтений устройства тоже учитывается',
       (tester) async {
+    stubDisconnectedVpnChannel(tester);
     final settings = GetIt.instance<SettingsController>();
     await settings.setLanguage(AppLanguageMode.system);
     await tester.pumpWidget(const FetuApp());
@@ -127,6 +130,7 @@ void main() {
 
   testWidgets('ручной выбор языка важнее языка устройства и сохраняется',
       (tester) async {
+    stubDisconnectedVpnChannel(tester);
     final settings = GetIt.instance<SettingsController>();
     await settings.setLanguage(AppLanguageMode.system);
 

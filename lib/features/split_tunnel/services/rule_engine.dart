@@ -5,6 +5,8 @@
 /// правил в JSON-секцию route.rules конфигурации sing-box.
 library;
 
+import 'package:flutter/foundation.dart';
+
 import '../../../core/constants/split_tunnel_constants.dart';
 import '../models/rule_action.dart';
 import '../models/rule_type.dart';
@@ -76,40 +78,60 @@ class RuleEngine {
     return result;
   }
 
-  /// Как [buildRouteRules], но при превышении лимита обрезает хвост вместо
-  /// исключения: избыточные правила провайдера не должны ломать подключение
-  /// (аудит M-9). Порядок первого совпадения сохраняется.
+  /// Сколько JSON-записей дадут включённые [rules] (process-правило с
+  /// `pathRegex` даёт две записи: по имени и по пути).
+  static int entryCount(Iterable<SplitRule> rules) {
+    var count = 0;
+    for (final rule in rules) {
+      if (!rule.enabled) continue;
+      count += _rulesToJson(rule).length;
+    }
+    return count;
+  }
+
+  /// Как [buildRouteRules], но при превышении лимита не бросает исключение:
+  /// избыточные правила провайдера не должны ломать подключение (аудит M-9).
   ///
-  /// Дополнительно склеивает соседние правила с тем же типом матчера и тем же
-  /// действием в один объект с объединённым списком значений (с дедупликацией).
-  /// Для последовательных правил это семантически эквивалентно, но уменьшает
-  /// размер конфига и число шагов матчинга в ядре.
+  /// Порядок первого совпадения сохраняется. Перед добавлением каждое
+  /// правило пытается склеиться с предыдущим совместимым (тот же матчер и
+  /// действие) — это уменьшает размер конфига и не тратит лимит. Если места
+  /// в лимите всё же нет, правило отбрасывается, а факт отбрасывания
+  /// фиксируется в debug-логе (а не молчаливым `break`, который терял и все
+  /// последующие правила).
   static List<Map<String, dynamic>> buildRouteRulesCapped(
     List<SplitRule> rules,
   ) {
     final result = <Map<String, dynamic>>[];
+    var dropped = 0;
     for (final rule in rules) {
       if (!rule.enabled) continue;
       final json = _rulesToJson(rule);
       if (json.isEmpty) continue;
-      if (result.length + json.length > SplitTunnelConstants.maxInlineRules) {
-        break;
-      }
       for (final item in json) {
-        _appendCoalesced(result, item);
+        if (_appendCoalesced(result, item)) continue;
+        dropped++;
       }
+    }
+    if (dropped > 0 && kDebugMode) {
+      debugPrint(
+        '[RuleEngine] inline rules capped: dropped $dropped '
+        '(limit ${SplitTunnelConstants.maxInlineRules})',
+      );
     }
     return result;
   }
 
   /// Добавляет правило [rule], склеивая его с последним при совместимости.
-  static void _appendCoalesced(
+  ///
+  /// Возвращает `false`, если правило не поместилось в лимит.
+  static bool _appendCoalesced(
     List<Map<String, dynamic>> result,
     Map<String, dynamic> rule,
   ) {
     if (result.isEmpty) {
+      if (result.length >= SplitTunnelConstants.maxInlineRules) return false;
       result.add(rule);
-      return;
+      return true;
     }
     final previous = result.last;
     final key = _coalescableMatcherKey(rule);
@@ -117,8 +139,9 @@ class RuleEngine {
         key != _coalescableMatcherKey(previous) ||
         previous['action'] != rule['action'] ||
         previous['outbound'] != rule['outbound']) {
+      if (result.length >= SplitTunnelConstants.maxInlineRules) return false;
       result.add(rule);
-      return;
+      return true;
     }
     final merged = <String>[];
     final seen = <String>{};
@@ -133,6 +156,7 @@ class RuleEngine {
       ...previous,
       key: List<String>.unmodifiable(merged),
     };
+    return true;
   }
 
   /// Единственный ключ-матчер со списком значений (или null, если правило

@@ -27,6 +27,7 @@ class StoredSubscriptionRecord {
     this.headerIntervalSeconds,
     this.panelHeaders = const <String, String>{},
     this.signaturePublicKey,
+    this.signatureVerified = false,
   });
 
   /// Основной URL обновления.
@@ -46,6 +47,12 @@ class StoredSubscriptionRecord {
 
   /// Закреплённый Ed25519-ключ подписи (переживает сохранение raw-ответа).
   final String? signaturePublicKey;
+
+  /// Подпись тела подписки была проверена при сохранении записи.
+  ///
+  /// Только проверенная подпись даёт право хранить зеркала на чужих доменах
+  /// и доверять закреплённому ключу.
+  final bool signatureVerified;
 
   /// Безопасные HTTP-заголовки панели (`profile-title`, `subscription-userinfo` и др.).
   final Map<String, String> panelHeaders;
@@ -108,6 +115,11 @@ class SubscriptionStorageCodec {
     final headerInterval = (record['header_interval_seconds'] as num?)?.toInt();
     final rawSignatureKey = record['signature_public_key'] as String?;
     final signaturePublicKey = rawSignatureKey?.trim();
+    // Старые записи без флага считались подписанными, если ключ закреплён:
+    // иначе после обновления подписанные подписки потеряли бы защиту.
+    final signatureVerified = record['signature_verified'] is bool
+        ? record['signature_verified'] as bool
+        : signaturePublicKey != null && signaturePublicKey.isNotEmpty;
     final rawHeaders = record['panel_headers'];
     final panelHeaders = <String, String>{};
     if (rawHeaders is Map) {
@@ -130,6 +142,7 @@ class SubscriptionStorageCodec {
           signaturePublicKey == null || signaturePublicKey.isEmpty
               ? null
               : signaturePublicKey,
+      signatureVerified: signatureVerified,
     );
   }
 
@@ -143,6 +156,7 @@ class SubscriptionStorageCodec {
     int? headerIntervalSeconds,
     Map<String, String> panelHeaders = const <String, String>{},
     String? signaturePublicKey,
+    bool signatureVerified = false,
     String key = SubscriptionConstants.storageKey,
   }) =>
       storage.write(
@@ -157,6 +171,7 @@ class SubscriptionStorageCodec {
           if (panelHeaders.isNotEmpty) 'panel_headers': panelHeaders,
           if (signaturePublicKey != null && signaturePublicKey.isNotEmpty)
             'signature_public_key': signaturePublicKey,
+          if (signatureVerified) 'signature_verified': true,
           'raw': raw,
         }),
       );
@@ -219,6 +234,7 @@ class SubscriptionStorageCodec {
     int? headerIntervalSeconds,
     Map<String, String> panelHeaders = const <String, String>{},
     String? signaturePublicKey,
+    bool signatureVerified = false,
     String key = SubscriptionConstants.storageKey,
   }) =>
       persistRecord(
@@ -231,16 +247,24 @@ class SubscriptionStorageCodec {
         headerIntervalSeconds: headerIntervalSeconds,
         panelHeaders: panelHeaders,
         signaturePublicKey: signaturePublicKey,
+        signatureVerified: signatureVerified,
       );
 
   /// Безопасно удаляет запись подписки из [storage].
-  static Future<void> deleteSafe(
+  ///
+  /// Возвращает `false`, если удалить не удалось (запись может вернуться
+  /// после перезапуска).
+  static Future<bool> deleteSafe(
     KeyValueStorage? storage, {
     String key = SubscriptionConstants.storageKey,
   }) async {
+    if (storage == null) return true;
     try {
-      await storage?.delete(key: key);
-    } catch (_) {}
+      await storage.delete(key: key);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Мапит ошибку HTTP-загрузки в [SubscriptionError].

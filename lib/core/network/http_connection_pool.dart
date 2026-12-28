@@ -47,7 +47,11 @@ final class HttpConnectionPool {
         // gzip-ответы (подписки, правила) распаковываются автоматически.
         ..autoUncompress = true
         ..findProxy = (uri) {
-          if (uri.scheme == 'http' && uri.host == '127.0.0.1') return 'DIRECT';
+          final host = uri.host.toLowerCase();
+          if (uri.scheme == 'http' &&
+              (host == '127.0.0.1' || host == 'localhost' || host == '::1')) {
+            return 'DIRECT';
+          }
           return HttpClient.findProxyFromEnvironment(uri);
         },
     );

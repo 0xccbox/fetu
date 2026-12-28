@@ -55,18 +55,47 @@ abstract final class AppVersionResolver {
       final b = i < next.parts.length ? next.parts[i] : 0;
       if (b != a) return b > a;
     }
-    if (cur.isPreRelease != next.isPreRelease) {
-      return cur.isPreRelease && !next.isPreRelease;
+    if (cur.preRelease != next.preRelease) {
+      if (cur.preRelease == null) return false;
+      if (next.preRelease == null) return true;
+      final cmp = _comparePreRelease(cur.preRelease!, next.preRelease!);
+      if (cmp != 0) return cmp > 0;
     }
     return false;
+  }
+
+  /// Сравнивает идентификаторы pre-release по правилам semver.
+  static int _comparePreRelease(String a, String b) {
+    final left = a.split('.');
+    final right = b.split('.');
+    final len = left.length > right.length ? left.length : right.length;
+    for (var i = 0; i < len; i++) {
+      if (i >= left.length) return -1;
+      if (i >= right.length) return 1;
+      final l = left[i];
+      final r = right[i];
+      final ln = int.tryParse(l);
+      final rn = int.tryParse(r);
+      if (ln != null && rn != null) {
+        if (ln != rn) return ln > rn ? 1 : -1;
+        continue;
+      }
+      if (ln != null) return -1;
+      if (rn != null) return 1;
+      final cmp = l.compareTo(r);
+      if (cmp != 0) return cmp > 0 ? 1 : -1;
+    }
+    return 0;
   }
 }
 
 class _ParsedVersion {
-  const _ParsedVersion(this.parts, this.isPreRelease);
+  const _ParsedVersion(this.parts, this.preRelease);
 
   final List<int> parts;
-  final bool isPreRelease;
+
+  /// Идентификатор pre-release (часть после `-`) или `null`.
+  final String? preRelease;
 
   static _ParsedVersion? parse(String raw) {
     var s = raw.trim();
@@ -77,8 +106,9 @@ class _ParsedVersion {
     final plusIdx = s.indexOf('+');
     if (plusIdx != -1) s = s.substring(0, plusIdx);
     final dashIdx = s.indexOf('-');
-    final preRelease = dashIdx != -1;
+    final preRelease = dashIdx != -1 ? s.substring(dashIdx + 1) : null;
     if (dashIdx != -1) s = s.substring(0, dashIdx);
+    if (preRelease != null && preRelease.isEmpty) return null;
     final segments = s.split('.');
     if (segments.isEmpty) return null;
     final nums = <int>[];
