@@ -137,6 +137,14 @@ abstract final class PanelXrayJsonParser {
     final rawFlow = ProtocolValueNormalizer.nonEmptyString(user?['flow']);
     final flowDisabled = rawFlow != null && rawFlow.toLowerCase() == 'none';
     final reality = _parseReality(stream);
+    // Заявлен Reality, но публичного ключа нет: узел заведомо нерабочий,
+    // не подменяем ключ паролем и не превращаем молча в обычный VLESS (B2).
+    if (reality.isEmpty &&
+        ProtocolValueNormalizer.nonEmptyString(stream['security'])
+                ?.toLowerCase() ==
+            'reality') {
+      return null;
+    }
     final tlsCreds = _parseTlsCredentials(stream);
 
     final credentials = <String, dynamic>{
@@ -350,8 +358,10 @@ abstract final class PanelXrayJsonParser {
         ?.toLowerCase();
     final rs = PanelProtocolHelpers.asMap(stream['realitySettings']);
     if (security != 'reality' && rs == null) return const {};
+    // Поле `password` в Reality — это не публичный ключ (там бывает UUID или
+    // секрет); подставлять его вместо publicKey нельзя (B2).
     final pbk = ProtocolValueNormalizer.nonEmptyString(
-      rs?['publicKey'] ?? rs?['public_key'] ?? rs?['password'],
+      rs?['publicKey'] ?? rs?['public_key'],
     );
     if (pbk == null) return const {};
     final sid = PanelProtocolHelpers.scalarString(
@@ -375,12 +385,8 @@ abstract final class PanelXrayJsonParser {
     final security = ProtocolValueNormalizer.nonEmptyString(stream['security'])
         ?.toLowerCase();
     final map = PanelProtocolHelpers.asMap(
-          security == 'reality'
-              ? stream['realitySettings']
-              : stream['tlsSettings'],
-        ) ??
-        PanelProtocolHelpers.asMap(stream['tlsSettings']) ??
-        PanelProtocolHelpers.asMap(stream['realitySettings']);
+      security == 'reality' ? stream['realitySettings'] : stream['tlsSettings'],
+    );
     if (map == null) return const {};
     final sni = ProtocolValueNormalizer.nonEmptyString(
       map['serverName'] ?? map['server_name'],

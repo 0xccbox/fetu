@@ -475,6 +475,75 @@ void main() {
       controller_.dispose();
     });
 
+    test('смена URL набора в подписке убирает старый кэш (B31)', () async {
+      final bytes = Uint8List.fromList([1, 2, 3, 4]);
+      String ruleUrl = 'https://cdn.example/old.srs';
+      var fetches = 0;
+      Map<String, dynamic> subJson() => {
+            ...minimalSubscription(),
+            'features': {
+              'split_tunnel': {
+                'enabled': true,
+                'rules': const [],
+                'rule_sets': [
+                  {
+                    'id': 'geoip-ru',
+                    'url': ruleUrl,
+                    'action': 'direct',
+                  },
+                ],
+              },
+            },
+          };
+      final manager = RuleSetCacheManager(
+        storage: storage,
+        fetcher: (url, etag) async {
+          fetches++;
+          return RuleSetDownload(
+            statusCode: 200,
+            bytes: bytes,
+            etag: 'v$fetches',
+          );
+        },
+      );
+      final c = SubscriptionController(
+        storage: storage,
+        fetcher: (_) async => asJson(subJson()),
+        ruleSetCacheManager: manager,
+        ruleSetFileWriter: (id, _) async => '/tmp/$id.srs',
+      );
+      addTearDown(c.dispose);
+      await c.addFromUrl('https://provider/sub');
+      await c.syncRuleSets();
+      expect(
+        await manager.cachedSet(
+          'geoip-ru',
+          url: 'https://cdn.example/old.srs',
+        ),
+        isNotNull,
+      );
+
+      ruleUrl = 'https://cdn.example/new.srs';
+      await c.refresh();
+      await c.syncRuleSets();
+
+      expect(
+        await manager.cachedSet(
+          'geoip-ru',
+          url: 'https://cdn.example/old.srs',
+        ),
+        isNull,
+      );
+      expect(
+        await manager.cachedSet(
+          'geoip-ru',
+          url: 'https://cdn.example/new.srs',
+        ),
+        isNotNull,
+      );
+      expect(fetches, greaterThan(0));
+    });
+
     test('remove() удаляет закэшированные .srs подписки', () async {
       final srsBytes = Uint8List.fromList([5, 6, 7, 8]);
       final expectedSha = crypto.sha256.convert(srsBytes).toString();
@@ -619,6 +688,45 @@ void main() {
         expect(c.errorCode, expected);
         c.dispose();
       }
+    });
+
+    test('ручное обновление во время фонового показывает готовый итог (B39)',
+        () async {
+      final gate = Completer<String>();
+      var calls = 0;
+      final c = SubscriptionController(
+        storage: storage,
+        enableAutoUpdate: true,
+        fetcher: (_) {
+          calls++;
+          if (calls == 1) {
+            return Future<String>.value(asJson(minimalSubscription()));
+          }
+          return gate.future;
+        },
+      );
+      addTearDown(c.dispose);
+      await c.addFromUrl('https://provider/sub');
+
+      // Фоновое обновление (без статуса для UI).
+      final background = c.updater?.triggerNow();
+      for (var i = 0; i < 100 && calls < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(c.isLoading, isTrue);
+
+      // Пользователь нажал «Обновить»: нового запроса нет, но итог придёт.
+      final manual = c.refresh();
+      expect(c.refreshStatus?.inProgress, isTrue);
+      expect(calls, 2);
+      gate.complete(asJson({...minimalSubscription(), 'name': 'Later VPN'}));
+      await manual;
+      await background;
+
+      expect(calls, 2);
+      expect(c.refreshStatus?.inProgress, isFalse);
+      expect(c.refreshStatus?.error, isNull);
+      expect(c.subscription?.name, 'Later VPN');
     });
 
     test('удаление и dispose во время обновления не роняют контроллер',

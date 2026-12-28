@@ -65,6 +65,34 @@ void main() {
       expect(calls, 1);
     });
 
+    test('общий дедлайн прекращает повторы и не ждёт сверх лимита (B38)',
+        () async {
+      var calls = 0;
+      final sleeps = <Duration>[];
+      final fetcher = SubscriptionHttpFetcher(
+        totalTimeout: const Duration(seconds: 10),
+        maxAttemptsPerUrl: 5,
+        sleep: (delay) async => sleeps.add(delay),
+        httpGet: (url, _) async {
+          calls++;
+          return _response(
+            url,
+            503,
+            headers: {
+              'retry-after': ['4'],
+            },
+          );
+        },
+      );
+
+      final result = fetcher.fetch('https://primary.example/sub/tok');
+
+      await expectLater(result, throwsA(isA<SubscriptionFetchException>()));
+      // Две паузы по 4 с (8 с) и три запроса; третья пауза уже не влезла бы.
+      expect(calls, 3);
+      expect(sleeps, hasLength(2));
+    });
+
     test('переходит на fallback URL при недоступности основного домена',
         () async {
       final requested = <String>[];

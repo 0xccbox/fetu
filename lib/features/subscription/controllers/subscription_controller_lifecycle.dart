@@ -107,8 +107,51 @@ Future<void> _initializeSubscription(SubscriptionController controller) async {
   }
 }
 
+/// Удаляет из кэша наборы правил, которые исчезли или сменили URL после
+/// применения новой подписки (B31).
+///
+/// Уборка идёт только по паре «id + адрес» из прежнего снимка этой подписки:
+/// одинаковые теги чужих источников не затрагиваются.
+Future<void> dropStaleRuleSetCache(
+  SubscriptionController controller,
+  List<SubscriptionRuleSet> previous,
+) async {
+  final cache = controller._ruleSetCache;
+  if (cache == null || previous.isEmpty) return;
+  final keep = {
+    for (final set in controller.routingRuleSets) '${set.id}\u0000${set.url}',
+  };
+  final generation = controller._generation;
+  for (final set in previous) {
+    if (keep.contains('${set.id}\u0000${set.url}')) continue;
+    if (controller._disposed || controller._generation != generation) return;
+    try {
+      await cache.invalidate(set.id, url: set.url);
+    } catch (_) {
+      // Уборка кэша не должна срывать применение подписки.
+    }
+  }
+}
+
 final Expando<({Subscription? source, List<SubscriptionNode> nodes})>
     _nodesCache = Expando('subscriptionNodes');
+
+/// Ручное обновление во время фонового не запускает второй запрос, но
+/// дожидается текущего и показывает его итог (B39).
+Future<void> _awaitRunningRefresh(SubscriptionController controller) async {
+  if (controller._refreshStatus?.inProgress != true) {
+    controller._refreshStatus = (inProgress: true, error: null);
+    controller._notify();
+  }
+  await controller.whenLoaded;
+  if (controller._disposed) return;
+  controller._refreshStatus = (
+    inProgress: false,
+    error: controller._errorCode,
+  );
+  controller._scheduleRefreshStatusReset();
+  controller._notify();
+}
 
 /// Узлы подписки с кэшем по идентичности текущего снимка.
 List<SubscriptionNode> _nodesFor(SubscriptionController controller) {

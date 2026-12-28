@@ -575,4 +575,74 @@ proxies:
       throwsA(isA<SubscriptionParseException>()),
     );
   });
+
+  test('Reality: password не подменяет publicKey (B2)', () async {
+    final raw = jsonEncode([
+      {
+        'remarks': 'No public key',
+        'outbounds': [
+          {
+            'protocol': 'vless',
+            'settings': {
+              'vnext': [
+                {
+                  'address': 'nopbk.example',
+                  'port': 443,
+                  'users': [
+                    {'id': uuid, 'flow': 'xtls-rprx-vision'},
+                  ],
+                },
+              ],
+            },
+            'streamSettings': {
+              'security': 'reality',
+              'realitySettings': {
+                'serverName': 'max.ru',
+                'password': 'must-not-be-used-as-key',
+              },
+            },
+          },
+        ],
+      },
+    ]);
+    await expectLater(
+      SubscriptionParser.parse(raw),
+      throwsA(isA<SubscriptionParseException>()),
+    );
+  });
+
+  test('TLS: при отсутствии tlsSettings не берёт поля Reality (B3)', () async {
+    final raw = jsonEncode([
+      {
+        'remarks': 'TLS only',
+        'outbounds': [
+          {
+            'protocol': 'vless',
+            'settings': {
+              'vnext': [
+                {
+                  'address': 'tls-only.example',
+                  'port': 443,
+                  'users': [
+                    {'id': uuid},
+                  ],
+                },
+              ],
+            },
+            'streamSettings': {
+              'security': 'tls',
+              'realitySettings': {
+                'serverName': 'reality-only.example',
+                'allowInsecure': true,
+              },
+            },
+          },
+        ],
+      },
+    ]);
+    final sub = await SubscriptionParser.parse(raw);
+    final config = sub.nodes.single.toServerNode().config;
+    expect(config['tls_sni'], isNull);
+    expect(config['tls_insecure'], isNot(true));
+  });
 }

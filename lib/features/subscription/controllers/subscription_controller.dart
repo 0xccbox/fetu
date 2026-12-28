@@ -15,6 +15,7 @@ import '../../split_tunnel/models/routing_pack.dart';
 import '../models/subscription.dart';
 import '../models/subscription_error.dart';
 import '../models/subscription_node.dart';
+import '../models/subscription_split_tunnel.dart';
 import '../services/cabinet_api_client.dart';
 import '../services/ruleset_cache_manager.dart';
 import '../services/ruleset_sync_service.dart';
@@ -262,7 +263,11 @@ class SubscriptionController extends ChangeNotifier {
   Future<void> refresh() => _refresh(showStatus: true);
 
   Future<void> _refresh({required bool showStatus}) async {
-    if (_isLoading || (_restoreFailed && !_sessionOnly)) return;
+    if (_isLoading) {
+      if (showStatus) await _awaitRunningRefresh(this);
+      return;
+    }
+    if (_restoreFailed && !_sessionOnly) return;
     final rawUrl = _subscriptionUrl ?? _subscription?.update?.url;
     final url = rawUrl == null
         ? null
@@ -408,6 +413,7 @@ class SubscriptionController extends ChangeNotifier {
     required bool sessionOnly,
     bool signatureVerified = false,
   }) {
+    final previousRuleSets = routingRuleSets;
     _subscription = subscription;
     _signatureVerified = signatureVerified;
     _savedSubscriptionExpired = false;
@@ -416,6 +422,7 @@ class SubscriptionController extends ChangeNotifier {
     _fallbackUrls = fallbackUrls;
     _lastUpdatedAt = lastUpdatedAt;
     _headerIntervalSeconds = headerIntervalSeconds;
+    unawaited(dropStaleRuleSetCache(this, previousRuleSets));
     unawaited(syncRuleSets());
   }
 

@@ -51,6 +51,7 @@ class SubscriptionUpdater {
   Duration? _activeInterval;
   DateTime? _nextDueAt;
   bool _isUpdating = false;
+  Future<bool>? _inFlight;
   int _consecutiveFailures = 0;
   DateTime? _lastAttemptAt;
   DateTime? _lastSuccessAt;
@@ -58,6 +59,9 @@ class SubscriptionUpdater {
 
   /// Текущий статус автообновления.
   SubscriptionUpdateStatus get status => _status;
+
+  /// Идёт ли прямо сейчас цикл обновления.
+  bool get isUpdating => _isUpdating;
 
   /// Интервал активного расписания (null если автообновление остановлено).
   Duration? get activeInterval => _activeInterval;
@@ -250,13 +254,29 @@ class SubscriptionUpdater {
 
   /// Немедленно запускает цикл обновления с защитой от повторного входа и LKG-fallback.
   ///
+  /// Повторный вызов во время уже идущего обновления не игнорируется: он
+  /// присоединяется к нему и возвращает тот же результат (B39).
+  ///
   /// Returns: `true` при успешном обновлении, `false` при сбое (LKG сохранён).
-  Future<bool> triggerNow({bool Function()? isSuccess}) async {
+  Future<bool> triggerNow({bool Function()? isSuccess}) {
+    final inFlight = _inFlight;
+    if (inFlight != null) return inFlight;
     final handler = _onRefresh;
     if (handler == null || _isUpdating || (_isBusy?.call() ?? false)) {
-      return false;
+      return Future<bool>.value(false);
     }
+    final future = _triggerOnce(handler, isSuccess);
+    _inFlight = future;
+    future.whenComplete(() {
+      if (identical(_inFlight, future)) _inFlight = null;
+    });
+    return future;
+  }
 
+  Future<bool> _triggerOnce(
+    SubscriptionRefreshCallback handler,
+    bool Function()? isSuccess,
+  ) async {
     _isUpdating = true;
     _status = SubscriptionUpdateStatus.updating;
     _lastAttemptAt = _clock();

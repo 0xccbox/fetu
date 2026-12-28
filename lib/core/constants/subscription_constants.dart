@@ -79,6 +79,9 @@ class SubscriptionConstants {
   /// Максимальное ожидание по заголовку `Retry-After` при 503/429.
   static const Duration httpMaxRetryAfter = Duration(seconds: 5);
 
+  /// Общий дедлайн всей загрузки подписки: все повторы и зеркала вместе (B38).
+  static const Duration httpFetchDeadline = Duration(seconds: 60);
+
   /// Минимальный интервал фонового автообновления подписки (защита от спама).
   static const int minAutoUpdateIntervalSeconds = 300;
 

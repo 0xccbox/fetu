@@ -363,5 +363,38 @@ void main() {
       expect(calls, 2);
       expect(updater.consecutiveFailures, 2);
     });
+
+    test('повторный triggerNow во время обновления делит один запрос (B39)',
+        () async {
+      final gate = Completer<void>();
+      var calls = 0;
+      final updater = SubscriptionUpdater(
+        onRefresh: () async {
+          calls++;
+          await gate.future;
+        },
+      );
+      addTearDown(updater.dispose);
+      updater.configure(
+        Subscription.fromJson({
+          ...minimalSubscription(),
+          'update': const {
+            'url': 'https://provider.example/sub',
+            'interval': 3600,
+          },
+        }),
+      );
+
+      final first = updater.triggerNow();
+      await Future<void>.delayed(Duration.zero);
+      final second = updater.triggerNow();
+      expect(updater.isUpdating, isTrue);
+      expect(calls, 1);
+      gate.complete();
+
+      expect(await Future.wait([first, second]), [true, true]);
+      expect(calls, 1);
+      expect(updater.isUpdating, isFalse);
+    });
   });
 }

@@ -19,6 +19,8 @@ import 'subscription_signature_verifier.dart';
 import 'subscription_url_policy.dart';
 import 'vpn_subscription_url.dart';
 
+part 'subscription_fetch_budget.dart';
+
 /// Причина сбоя HTTP-загрузки подписки.
 enum SubscriptionFetchErrorKind {
   /// Сеть недоступна, таймаут, DNS или TLS.
@@ -95,10 +97,12 @@ class SubscriptionHttpFetcher {
     Future<void> Function(Duration delay)? sleep,
     int maxAttemptsPerUrl = SubscriptionConstants.httpMaxAttempts,
     Future<Map<String, String>> Function()? headersProvider,
+    Duration totalTimeout = SubscriptionConstants.httpFetchDeadline,
   })  : _httpGet = httpGet ?? _defaultHttpGet,
         _sleep = sleep ?? Future<void>.delayed,
         _maxAttemptsPerUrl = maxAttemptsPerUrl,
-        _headersProvider = headersProvider;
+        _headersProvider = headersProvider,
+        _totalTimeout = totalTimeout;
 
   /// Дополнительные заголовки запроса (HWID устройства для панелей с лимитом).
   final Future<Map<String, String>> Function()? _headersProvider;
@@ -106,6 +110,7 @@ class SubscriptionHttpFetcher {
   final SubscriptionHttpGet _httpGet;
   final Future<void> Function(Duration delay) _sleep;
   final int _maxAttemptsPerUrl;
+  final Duration _totalTimeout;
 
   /// Загружает подписку, перебирая [primaryUrl] и [fallbackUrls] с ретраями.
   ///
@@ -125,8 +130,11 @@ class SubscriptionHttpFetcher {
     // Заголовки устройства нужны один раз на загрузку (все попытки и зеркала
     // используют один снимок), а не на каждый адрес и повтор.
     final extraHeaders = await _loadHeaders();
+    final budget = _FetchBudget(_totalTimeout);
     for (final url in candidates) {
-      final outcome = await _fetchSingleUrlWithRetries(url, extraHeaders);
+      if (budget.exhausted) break;
+      final outcome =
+          await _fetchSingleUrlWithRetries(url, extraHeaders, budget);
       if (outcome.result != null) {
         return outcome.result!;
       }
@@ -157,6 +165,7 @@ class SubscriptionHttpFetcher {
       _fetchSingleUrlWithRetries(
     String url,
     Map<String, String>? extraHeaders,
+    _FetchBudget budget,
   ) async {
     SubscriptionFetchException? lastError;
     final options = Options(
@@ -170,9 +179,16 @@ class SubscriptionHttpFetcher {
       validateStatus: (_) => true,
     );
     for (var attempt = 1; attempt <= _maxAttemptsPerUrl; attempt++) {
+      if (budget.exhausted) break;
       try {
         final (response, resolvedUrl) =
-            await _getFollowingRedirects(url, options);
+            await _getFollowingRedirects(url, options).timeout(
+          budget.remaining,
+          onTimeout: () => throw DioException(
+            requestOptions: RequestOptions(path: url),
+            type: DioExceptionType.receiveTimeout,
+          ),
+        );
         final status = response.statusCode ?? 0;
         if (status >= 200 && status < 300) {
           final body = response.data ?? '';
@@ -181,7 +197,8 @@ class SubscriptionHttpFetcher {
               SubscriptionFetchErrorKind.serverError,
               statusCode: status,
             );
-            if (attempt < _maxAttemptsPerUrl) {
+            if (attempt < _maxAttemptsPerUrl &&
+                budget.canSleep(_backoffDelay(attempt))) {
               await _sleep(_backoffDelay(attempt));
               continue;
             }
@@ -196,15 +213,21 @@ class SubscriptionHttpFetcher {
         lastError = _classifyStatus(status);
         if (_isRetryableStatus(status) && attempt < _maxAttemptsPerUrl) {
           final retryAfter = _parseRetryAfter(response.headers);
-          await _sleep(retryAfter ?? _backoffDelay(attempt));
-          continue;
+          final delay = retryAfter ?? _backoffDelay(attempt);
+          if (budget.canSleep(delay)) {
+            await _sleep(delay);
+            continue;
+          }
         }
         return (result: null, error: lastError);
       } on DioException catch (e) {
         lastError = _classifyDioError(e);
         if (_isRetryableDioError(e) && attempt < _maxAttemptsPerUrl) {
-          await _sleep(_backoffDelay(attempt));
-          continue;
+          final delay = _backoffDelay(attempt);
+          if (budget.canSleep(delay)) {
+            await _sleep(delay);
+            continue;
+          }
         }
         return (result: null, error: lastError);
       }
