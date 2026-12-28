@@ -57,4 +57,61 @@ extension FailoverOrchestratorNetworkStability on FailoverOrchestrator {
     _failedChannelKeys.clear();
     _beginNetworkGracePeriod();
   }
+
+  Future<void> handleNetworkChange({
+    ProtocolType? preferredProtocol,
+    String? preferredChannelKey,
+    bool forceTcp = false,
+  }) async {
+    if (!_hasActiveSession || _isFailoverInProgress) return;
+    final target = FailoverChannelSelector.resolveNetworkTarget(
+      currentProtocol: _currentProtocol!,
+      currentChannelKey: _currentChannelKey,
+      availableCandidates: _availableCandidates,
+      availableProtocols: _availableProtocols,
+      preferredProtocol: preferredProtocol,
+      preferredChannelKey: preferredChannelKey,
+      currentEntryId: _currentNode?.entryId,
+    );
+    if (target != null) {
+      final gen = _startGeneration;
+      Future<bool> action() async {
+        try {
+          final key = await FailoverChannelSelector.switchDirectly(
+            target: target.protocol,
+            channelKey: target.channelKey,
+            availableCandidates: _availableCandidates,
+            onSwitchProtocol: _onSwitchProtocol,
+            onSwitchChannel: _onSwitchChannel,
+          );
+          if (!_isSessionCurrent(gen) || key == null || _networkUnavailable) {
+            return false;
+          }
+          _applyChannelSwitch(
+            from: _currentProtocol!,
+            to: target.protocol,
+            channelKey: key,
+            reason: FailoverReason.networkChange,
+            health: ProtocolHealth.healthy,
+          );
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      final switcher = _batchRunner;
+      if (switcher != null) {
+        await switcher(action);
+      } else {
+        await _runFailoverGuard<bool>(false, action);
+      }
+    } else if (forceTcp && _strategy.isUdpProtocol(_currentProtocol!)) {
+      await _performFailover(
+        reason: FailoverReason.networkChange,
+        health: ProtocolHealth.degraded,
+        forceTcp: true,
+      );
+    }
+  }
 }

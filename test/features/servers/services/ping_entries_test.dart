@@ -85,6 +85,43 @@ void main() {
     expect(sample.latencyMs, 15);
   });
 
+  test('адрес протокола важнее адреса двери при пинге узла с входами',
+      () async {
+    const cdnNode = SubscriptionNode(
+      id: 'nl-cdn',
+      name: 'Netherlands CDN',
+      country: 'NL',
+      entries: [
+        NodeEntry(
+          id: 'door-a',
+          address: 'door.example',
+          ports: {'vless': 8443},
+        ),
+      ],
+      protocols: [
+        NodeProtocol(
+          type: 'vless',
+          port: 443,
+          address: 'cdn.example',
+          credentials: {'uuid': 'u', 'sni': 'cdn.example'},
+        ),
+      ],
+    );
+    final probed = <String>[];
+    final ping = PingService(
+      tcpProbe: (host, port, _) async {
+        probed.add('$host:$port');
+        return host == 'cdn.example' ? const Duration(milliseconds: 25) : null;
+      },
+    );
+
+    final sample = await ping.measureNode(cdnNode);
+    expect(sample.isReachable, isTrue);
+    expect(sample.latencyMs, 25);
+    expect(probed, contains('cdn.example:8443'));
+    expect(probed, isNot(contains('door.example:8443')));
+  });
+
   test('порт протокола вне диапазона 1..65535 не пингуется', () async {
     const invalidPort = SubscriptionNode(
       id: 'bad-port',

@@ -72,7 +72,9 @@ class FailoverOrchestrator with ChangeNotifier {
       await _onDeadEnd?.call();
     },
   );
-  StreamSubscription<ProtocolHealth>? _healthSubscription;
+  StreamSubscription<
+          ({ProtocolHealth health, bool coreWarnOnly, bool coreWarn})>?
+      _healthSubscription;
   ServerNode? _currentNode;
   ProtocolType? _currentProtocol;
   String? _currentChannelKey;
@@ -167,7 +169,7 @@ class FailoverOrchestrator with ChangeNotifier {
     _availableCandidates = availableCandidates;
     _deadEnd.reset();
 
-    _healthSubscription = _healthMonitor.healthStream.listen(_onHealthChanged);
+    _healthSubscription = _healthMonitor.healthEvents.listen(_onHealthChanged);
     _prepareInitialHealthSession(
       monitor: _healthMonitor,
       initialNode: initialNode,
@@ -228,7 +230,10 @@ class FailoverOrchestrator with ChangeNotifier {
     _safeNotify();
   }
 
-  Future<void> _onHealthChanged(ProtocolHealth health) async {
+  Future<void> _onHealthChanged(
+    ({ProtocolHealth health, bool coreWarnOnly, bool coreWarn}) event,
+  ) async {
+    final health = event.health;
     if (_disposed ||
         _networkUnavailable ||
         _isNetworkStabilizing ||
@@ -248,6 +253,11 @@ class FailoverOrchestrator with ChangeNotifier {
     }
 
     if (health.requiresFailover) {
+      if (event.coreWarn) {
+        final confirmed = await _healthMonitor.confirmCoreWarnFailure();
+        if (!_isSessionCurrent(gen) || _isFailoverInProgress) return;
+        if (!confirmed) return;
+      }
       if (health == ProtocolHealth.blocked && _onEscalateStealth != null) {
         final escalated = await _runFailoverGuard<bool>(
           false,
@@ -265,7 +275,9 @@ class FailoverOrchestrator with ChangeNotifier {
             : FailoverReason.timeout,
         health: health,
       );
-    } else if (health.requiresTcpFallback && _currentProtocol!.isUdp) {
+    } else if (health.requiresTcpFallback &&
+        _currentProtocol!.isUdp &&
+        !event.coreWarnOnly) {
       if (_strategy.enableCanaryCheck) {
         final canaryOk = await _healthMonitor.checkCanaryTcp(_currentNode!);
         if (!_isSessionCurrent(gen)) return;
@@ -416,63 +428,6 @@ class FailoverOrchestrator with ChangeNotifier {
 
     final runner = _batchRunner;
     return _runFailoverGuard(false, () => runner?.call(body) ?? body());
-  }
-
-  Future<void> handleNetworkChange({
-    ProtocolType? preferredProtocol,
-    String? preferredChannelKey,
-    bool forceTcp = false,
-  }) async {
-    if (!_hasActiveSession || _isFailoverInProgress) return;
-    final target = FailoverChannelSelector.resolveNetworkTarget(
-      currentProtocol: _currentProtocol!,
-      currentChannelKey: _currentChannelKey,
-      availableCandidates: _availableCandidates,
-      availableProtocols: _availableProtocols,
-      preferredProtocol: preferredProtocol,
-      preferredChannelKey: preferredChannelKey,
-      currentEntryId: _currentNode?.entryId,
-    );
-    if (target != null) {
-      final gen = _startGeneration;
-      Future<bool> action() async {
-        try {
-          final key = await FailoverChannelSelector.switchDirectly(
-            target: target.protocol,
-            channelKey: target.channelKey,
-            availableCandidates: _availableCandidates,
-            onSwitchProtocol: _onSwitchProtocol,
-            onSwitchChannel: _onSwitchChannel,
-          );
-          if (!_isSessionCurrent(gen) || key == null || _networkUnavailable) {
-            return false;
-          }
-          _applyChannelSwitch(
-            from: _currentProtocol!,
-            to: target.protocol,
-            channelKey: key,
-            reason: FailoverReason.networkChange,
-            health: ProtocolHealth.healthy,
-          );
-          return true;
-        } catch (_) {
-          return false;
-        }
-      }
-
-      final switcher = _batchRunner;
-      if (switcher != null) {
-        await switcher(action);
-      } else {
-        await _runFailoverGuard<bool>(false, action);
-      }
-    } else if (forceTcp && _strategy.isUdpProtocol(_currentProtocol!)) {
-      await _performFailover(
-        reason: FailoverReason.networkChange,
-        health: ProtocolHealth.degraded,
-        forceTcp: true,
-      );
-    }
   }
 
   Future<void> forceFailover() async {

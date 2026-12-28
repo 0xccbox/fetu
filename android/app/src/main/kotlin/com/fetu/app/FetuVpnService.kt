@@ -128,6 +128,13 @@ class FetuVpnService : VpnService() {
                 val engine = singBoxEngine ?: return@execute
                 runCatching { engine.wake() }
                 runCatching { engine.rebindStaleEndpoints() }
+                mainHandler.postDelayed({
+                    serviceExecutor.execute {
+                        if (activeInstance !== this@FetuVpnService) return@execute
+                        val current = singBoxEngine ?: return@execute
+                        runCatching { current.resetNetwork() }
+                    }
+                }, SCREEN_WAKE_RESET_DELAY_MS)
             }
         }
     }
@@ -932,6 +939,7 @@ class FetuVpnService : VpnService() {
         internal const val EXTRA_KILL_SWITCH_REQUEST = "killSwitchRequest"
 
         private const val CORE_WARN_THROTTLE_MS = 2_000L
+        private const val SCREEN_WAKE_RESET_DELAY_MS = 1_200L
         private const val RESTORE_RETRIES = 2
         private const val RESTORE_RETRY_DELAY_MS = 1_000L
 

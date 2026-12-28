@@ -659,4 +659,81 @@ void main() {
     expect(liveSecond, equals(liveFirst));
     expect(liveSecond.hashCode, liveFirst.hashCode);
   });
+
+  test('bypass=null переходит на прямой зонд вместо unsupported', () async {
+    var bypassCalls = 0;
+    var directCalls = 0;
+    final ping = PingService(
+      tcpProbe: (host, port, timeout) async {
+        directCalls++;
+        return const Duration(milliseconds: 18);
+      },
+    );
+    final controller = ServerHealthController(
+      pingService: ping,
+      tlsProbe: _okTls,
+      isTunnelActive: () => true,
+      bypassTcpProbe: (host, port, timeout) async {
+        bypassCalls++;
+        return null;
+      },
+    );
+    addTearDown(controller.dispose);
+    final node = SubscriptionNode.fromJson(_tcpNode('ok', 'ok.example'));
+
+    await controller.checkServers(ownerKey: 'main', nodes: [node]);
+    final result = controller.reportFor('main')!.resultFor(node)!;
+    expect(result.state, ServerHealthState.reachable);
+    expect(result.method, ServerHealthMethod.tls);
+    expect(bypassCalls, greaterThanOrEqualTo(1));
+    expect(directCalls, greaterThanOrEqualTo(1));
+  });
+
+  test('смешанный bypass false+null даёт unreachable, а не unsupported',
+      () async {
+    var bypassCalls = 0;
+    final ping = PingService(
+      tcpProbe: (host, port, timeout) async => const Duration(milliseconds: 10),
+    );
+    final controller = ServerHealthController(
+      pingService: ping,
+      tlsProbe: _okTls,
+      isTunnelActive: () => true,
+      bypassTcpProbe: (host, port, timeout) async {
+        bypassCalls++;
+        return bypassCalls == 1 ? false : null;
+      },
+    );
+    addTearDown(controller.dispose);
+    final node = SubscriptionNode.fromJson(_tcpNode('mixed', 'mixed.example'));
+
+    await controller.checkServers(ownerKey: 'main', nodes: [node]);
+    final result = controller.reportFor('main')!.resultFor(node)!;
+    expect(result.state, ServerHealthState.unreachable);
+    expect(result.method, ServerHealthMethod.bypass);
+  });
+
+  test('TLS-обход проверяется и для доменного узла с SNI', () async {
+    var tlsBypassCalls = 0;
+    final ping = PingService(
+      tcpProbe: (host, port, timeout) async => const Duration(milliseconds: 10),
+    );
+    final controller = ServerHealthController(
+      pingService: ping,
+      tlsProbe: _okTls,
+      isTunnelActive: () => true,
+      bypassTcpProbe: (host, port, timeout) async => true,
+      bypassTlsProbe: (host, port, sni, timeout) async {
+        tlsBypassCalls++;
+        return false;
+      },
+    );
+    addTearDown(controller.dispose);
+    final node = SubscriptionNode.fromJson(_tlsOnlyNode('tls', 'edge.example'));
+
+    await controller.checkServers(ownerKey: 'main', nodes: [node]);
+    final result = controller.reportFor('main')!.resultFor(node)!;
+    expect(tlsBypassCalls, greaterThanOrEqualTo(1));
+    expect(result.state, ServerHealthState.unreachable);
+  });
 }

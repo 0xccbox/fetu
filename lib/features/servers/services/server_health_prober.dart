@@ -5,8 +5,6 @@
 /// только логика зондирования одного [SubscriptionNode].
 library;
 
-import 'dart:io';
-
 import '../../../core/constants/server_constants.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../models/server_health.dart';
@@ -86,6 +84,7 @@ class ServerHealthProber {
       node,
       forceRefresh: true,
       shouldContinue: canContinue,
+      allowBypass: false,
     );
     if (!sample.isReachable) {
       return ServerHealthResult(
@@ -181,8 +180,7 @@ class ServerHealthProber {
       if (target.isTls &&
           target.sni != null &&
           tlsBypass != null &&
-          tlsRemaining > Duration.zero &&
-          InternetAddress.tryParse(target.host) != null) {
+          tlsRemaining > Duration.zero) {
         final tlsTimeout = tlsRemaining < ServerConstants.tlsProbeTimeout
             ? tlsRemaining
             : ServerConstants.tlsProbeTimeout;
@@ -205,19 +203,20 @@ class ServerHealthProber {
             tlsVerified ? ServerHealthMethod.bypass : ServerHealthMethod.tcp,
       );
     }
-    if (!sawFalse && sawNull) {
+    if (sawFalse) {
       return ServerHealthResult(
-        state: ServerHealthState.unsupported,
+        state: ServerHealthState.unreachable,
         checkedAt: _now(),
-        method: ServerHealthMethod.none,
+        method: ServerHealthMethod.bypass,
       );
     }
+    if (sawNull) {
+      return _probeDirect(node, canContinue);
+    }
     return ServerHealthResult(
-      state: sawNull
-          ? ServerHealthState.unsupported
-          : ServerHealthState.unreachable,
+      state: ServerHealthState.unreachable,
       checkedAt: _now(),
-      method: sawNull ? ServerHealthMethod.none : ServerHealthMethod.bypass,
+      method: ServerHealthMethod.bypass,
     );
   }
 }
