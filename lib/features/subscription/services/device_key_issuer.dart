@@ -195,6 +195,8 @@ class DeviceKeyIssuer {
     );
     if (issued == null ||
         issued.origin != own.origin ||
+        issued.hasQuery ||
+        issued.hasFragment ||
         !issued.path.startsWith('/sub/')) {
       throw const DeviceKeyIssueException(DeviceKeyIssueFailure.unavailable);
     }

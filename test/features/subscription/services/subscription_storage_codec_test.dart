@@ -81,6 +81,31 @@ void main() {
       expect(record!.signatureVerified, isFalse);
     });
 
+    test('слишком большой raw отклоняется до записи (B30)', () async {
+      final written = <String, String>{};
+      final storage = _MemoryStorage(written);
+      final huge = 'x' * (SubscriptionConstants.subscriptionMaxBodyBytes + 1);
+
+      await expectLater(
+        SubscriptionStorageCodec.persistRecord(
+          storage,
+          url: 'https://provider.example/sub',
+          fallbackUrls: const [],
+          raw: huge,
+        ),
+        throwsFormatException,
+      );
+      expect(written, isEmpty);
+    });
+
+    test('extractHosts не берёт http-хост даже в debug (C5)', () {
+      final hosts = SubscriptionStorageCodec.extractHosts(const [
+        'https://provider.example/sub',
+        'http://insecure.example/sub',
+      ]);
+      expect(hosts, ['provider.example']);
+    });
+
     test('persistRecord сохраняет флаг только когда подпись проверена',
         () async {
       final written = <String, String>{};

@@ -140,6 +140,43 @@ void main() {
       expect(peer['reserved'], [1, 2, 3]);
     });
 
+    test('base64url-ключи без паддинга принимаются и канонизируются (A34)',
+        () async {
+      // 32 байта: 0xFB, 0xFF, ... дают в base64 символы + и /.
+      final rawPrivate = base64Url
+          .encode(List<int>.generate(32, (i) => (i * 37 + 251) & 0xff))
+          .replaceAll('=', '');
+      final rawPublic = base64Url
+          .encode(List<int>.generate(32, (i) => (i * 53 + 17) & 0xff))
+          .replaceAll('=', '');
+      expect(rawPrivate.length, 43);
+      expect(rawPrivate.contains('-') || rawPrivate.contains('_'), isTrue);
+
+      final node = await _single(
+        'wireguard://$rawPrivate@wg.example.com:51820'
+        '?publickey=$rawPublic#URL',
+      );
+
+      final config = _config(node);
+      final endpoint = (config['endpoints'] as List).single as Map;
+      final peer = (endpoint['peers'] as List).single as Map;
+      expect(endpoint['private_key'], isNot(rawPrivate));
+      expect(base64Decode(endpoint['private_key'] as String), hasLength(32));
+      expect(base64Decode(peer['public_key'] as String), hasLength(32));
+    });
+
+    test('ключ неверной длины или неверный алфавит отклоняется', () async {
+      for (final bad in ['short', '${'A' * 42}==', '!' * 43]) {
+        await expectLater(
+          SubscriptionParser.parse(
+            'wireguard://$bad@wg.example.com:51820?publickey=$_key2#bad',
+          ),
+          throwsA(isA<SubscriptionParseException>()),
+          reason: bad,
+        );
+      }
+    });
+
     test('некорректный ключ — строка отбрасывается', () async {
       await expectLater(
         SubscriptionParser.parse(

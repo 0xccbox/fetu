@@ -1,6 +1,8 @@
 /// Разбор URI-ссылок `wireguard://`, `wg://`, `awg://` и `amneziawg://`.
 library;
 
+import 'dart:convert';
+
 import '../models/subscription_node.dart';
 import 'uri_extra_protocol_parsers.dart';
 import 'uri_node_merger.dart';
@@ -13,7 +15,7 @@ class UriWireGuardParser {
   static const int _wireGuardPriority = 2;
   static const int _amneziaWgPriority = 1;
   static const int _defaultPort = 51820;
-  static const int _keyLength = 44;
+  static const int _keyBytes = 32;
 
   static const List<String> _intKeys = [
     'jc',
@@ -79,7 +81,8 @@ class UriWireGuardParser {
     final at = body.lastIndexOf('@');
     if (at <= 0) return null;
 
-    final privateKey = _fixKey(UriParseUtils.safeDecode(body.substring(0, at)));
+    final privateKey =
+        _normalizeKey(UriParseUtils.safeDecode(body.substring(0, at)));
     var hostPort = body.substring(at + 1);
     if (hostPort.endsWith('/')) {
       hostPort = hostPort.substring(0, hostPort.length - 1);
@@ -112,12 +115,12 @@ class UriWireGuardParser {
     if (parsed == null || parsed.$1.isEmpty) return null;
 
     final p = UriExtraProtocolParsers.parseQuery(query);
-    final publicKey = _fixKey(
+    final publicKey = _normalizeKey(
       p['publickey'] ?? p['public_key'] ?? p['peer_public_key'] ?? '',
     );
-    if (!_looksLikeKey(privateKey) || !_looksLikeKey(publicKey)) return null;
+    if (privateKey == null || publicKey == null) return null;
 
-    final psk = _fixKey(
+    final psk = _normalizeKey(
       p['presharedkey'] ?? p['psk'] ?? p['pre_shared_key'] ?? '',
     );
     final addresses = [
@@ -145,8 +148,10 @@ class UriWireGuardParser {
       final raw = (p[key] ?? '').trim();
       if (raw.isNotEmpty) awgCredentials[key] = raw;
     }
-    final hpk = _fixKey(p['header_protection_key'] ?? p['hpk'] ?? '');
-    if (hpk.isNotEmpty) awgCredentials['header_protection_key'] = hpk;
+    final hpkRaw = p['header_protection_key'] ?? p['hpk'] ?? '';
+    final hpk = _normalizeKey(hpkRaw);
+    if (hpkRaw.trim().isNotEmpty && hpk == null) return null;
+    if (hpk != null) awgCredentials['header_protection_key'] = hpk;
     for (final key in _boolKeys) {
       if (UriParseUtils.isTruthyFlag(p[key])) awgCredentials[key] = true;
     }
@@ -169,7 +174,7 @@ class UriWireGuardParser {
       credentials: {
         'private_key': privateKey,
         'peer_public_key': publicKey,
-        if (psk.isNotEmpty) 'pre_shared_key': psk,
+        if (psk != null) 'pre_shared_key': psk,
         if (addresses.isNotEmpty) 'local_address': addresses,
         if (reserved.length == 3) 'reserved': reserved,
         if (mtu != null && mtu > 0) 'mtu': mtu,
@@ -190,8 +195,53 @@ class UriWireGuardParser {
     return address.contains(':') ? '$address/128' : '$address/32';
   }
 
-  static String _fixKey(String key) => key.trim().replaceAll(' ', '+');
+  /// Приводит ключ WireGuard (base64 или base64url, с паддингом или без) к
+  /// каноническому base64 из 32 байт. Возвращает `null`, если ключ неверный.
+  static String? _normalizeKey(String key) {
+    final original = key.trim().replaceAll(' ', '+');
+    var encoded = original;
+    if (encoded.isEmpty) return null;
+    final needsCanonicalization =
+        encoded.contains('-') || encoded.contains('_') || encoded.length != 44;
+    encoded = encoded.replaceAll('-', '+').replaceAll('_', '/');
+    while (encoded.length % 4 != 0) {
+      encoded += '=';
+    }
+    List<int>? bytes;
+    try {
+      bytes = base64Decode(encoded);
+    } on FormatException {
+      bytes = _decodeLenientTrailingBits(encoded);
+    }
+    if (bytes == null || bytes.length != _keyBytes) return null;
+    return needsCanonicalization ? base64Encode(bytes) : original;
+  }
 
-  static bool _looksLikeKey(String key) =>
-      key.length == _keyLength && key.endsWith('=');
+  /// Некоторые панели кодируют последний символ base64 с ненулевыми
+  /// неиспользуемыми битами. Для ключа это те же 32 байта — принимаем.
+  static List<int>? _decodeLenientTrailingBits(String encoded) {
+    const alphabet =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    final padding = encoded.endsWith('==')
+        ? 2
+        : encoded.endsWith('=')
+            ? 1
+            : 0;
+    if (padding == 0) return null;
+    final lastData = encoded.length - padding - 1;
+    if (lastData < 0) return null;
+    final index = alphabet.indexOf(encoded[lastData]);
+    if (index < 0) return null;
+    final mask = padding == 1 ? 0x30 : 0x3C;
+    final fixed = String.fromCharCodes([
+      ...encoded.substring(0, lastData).codeUnits,
+      alphabet.codeUnitAt(index & mask),
+      ...encoded.substring(lastData + 1).codeUnits,
+    ]);
+    try {
+      return base64Decode(fixed);
+    } on FormatException {
+      return null;
+    }
+  }
 }

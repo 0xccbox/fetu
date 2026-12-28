@@ -36,7 +36,10 @@ Future<RuleSetDownload?> _downloadRuleSet(
           return null;
         }
         final next = _parseSource(current.resolve(location).toString());
-        if (next == null || !visited.add(next)) return null;
+        // Редирект допустим только в пределах того же origin: иначе чужой
+        // сервер мог бы увести загрузку на произвольный HTTPS-хост.
+        if (next == null || next.origin != source.origin) return null;
+        if (!visited.add(next)) return null;
         current = next;
         continue;
       }

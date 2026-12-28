@@ -149,6 +149,30 @@ void main() {
       );
     });
 
+    test('subscription_path с query или fragment отклоняется (A62)', () async {
+      for (final bad in [
+        '/sub/hk_newkey0000000000000000?x=1',
+        '/sub/hk_newkey0000000000000000#frag',
+        'https://evil.example/sub/hk_newkey0000000000000000',
+      ]) {
+        final issuer = DeviceKeyIssuer(
+          post: (_, __, ___) async => _reply(
+            200,
+            <String, dynamic>{'subscription_path': bad},
+          ),
+        );
+        try {
+          await issuer.issue(
+            own: OwnKeyRef.tryParse(link)!,
+            idempotencyKey: 'k',
+          );
+          fail('должно было бросить: $bad');
+        } on DeviceKeyIssueException catch (e) {
+          expect(e.failure, DeviceKeyIssueFailure.unavailable, reason: bad);
+        }
+      }
+    });
+
     test('ключ идемпотентности случайный и непустой', () {
       final a = DeviceKeyIssuer.newIdempotencyKey();
       final b = DeviceKeyIssuer.newIdempotencyKey();

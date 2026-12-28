@@ -151,6 +151,9 @@ class SubscriptionStorageCodec {
   }
 
   /// Сохраняет подписку в [storage].
+  ///
+  /// Throws: [FormatException], если `raw` больше допустимого размера
+  /// ([SubscriptionConstants.subscriptionMaxBodyBytes]).
   static Future<void> persistRecord(
     KeyValueStorage storage, {
     required String? url,
@@ -162,23 +165,28 @@ class SubscriptionStorageCodec {
     String? signaturePublicKey,
     bool signatureVerified = false,
     String key = SubscriptionConstants.storageKey,
-  }) =>
-      storage.write(
-        key: key,
-        value: jsonEncode({
-          'url': url,
-          if (fallbackUrls.isNotEmpty) 'fallback_urls': fallbackUrls,
-          if (lastUpdatedAt != null)
-            'last_updated_at': lastUpdatedAt.toIso8601String(),
-          if (headerIntervalSeconds != null && headerIntervalSeconds > 0)
-            'header_interval_seconds': headerIntervalSeconds,
-          if (panelHeaders.isNotEmpty) 'panel_headers': panelHeaders,
-          if (signaturePublicKey != null && signaturePublicKey.isNotEmpty)
-            'signature_public_key': signaturePublicKey,
-          if (signatureVerified) 'signature_verified': true,
-          'raw': raw,
-        }),
-      );
+  }) async {
+    if (utf8.encode(raw).length >
+        SubscriptionConstants.subscriptionMaxBodyBytes) {
+      throw const FormatException('Subscription raw payload is too large');
+    }
+    await storage.write(
+      key: key,
+      value: jsonEncode({
+        'url': url,
+        if (fallbackUrls.isNotEmpty) 'fallback_urls': fallbackUrls,
+        if (lastUpdatedAt != null)
+          'last_updated_at': lastUpdatedAt.toIso8601String(),
+        if (headerIntervalSeconds != null && headerIntervalSeconds > 0)
+          'header_interval_seconds': headerIntervalSeconds,
+        if (panelHeaders.isNotEmpty) 'panel_headers': panelHeaders,
+        if (signaturePublicKey != null && signaturePublicKey.isNotEmpty)
+          'signature_public_key': signaturePublicKey,
+        if (signatureVerified) 'signature_verified': true,
+        'raw': raw,
+      }),
+    );
+  }
 
   /// Оставляет только безопасные зеркала подписки.
   ///
@@ -215,7 +223,8 @@ class SubscriptionStorageCodec {
     final hosts = <String>[];
     for (final raw in rawUrls) {
       if (raw == null || raw.isEmpty) continue;
-      final host = SubscriptionUrlPolicy.parse(raw)?.host;
+      final host =
+          SubscriptionUrlPolicy.parse(raw, allowHttpInDebug: false)?.host;
       if (host != null && host.isNotEmpty && seen.add(host)) {
         hosts.add(host);
       }

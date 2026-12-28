@@ -49,7 +49,8 @@ void main() {
     expect(result.status, RuleSetFetchStatus.updated);
   });
 
-  test('проверяет схему каждого редиректа и закрывает его поток', () async {
+  test('редирект на чужой хост отклоняется без второго запроса (A44)',
+      () async {
     var closed = 0;
     final requests = <Uri>[];
     _useAdapter((options) {
@@ -63,11 +64,7 @@ void main() {
         }),
         302,
         headers: {
-          'location': [
-            requests.length == 1
-                ? 'https://cdn.example/next'
-                : 'http://cdn.example/end',
-          ],
+          'location': ['https://cdn.example/next'],
         },
       );
     });
@@ -78,10 +75,29 @@ void main() {
     expect(result.status, RuleSetFetchStatus.failed);
     expect(requests.map((uri) => uri.toString()), [
       'https://origin.example/rules.srs',
-      'https://cdn.example/next',
     ]);
     await Future<void>.delayed(Duration.zero);
-    expect(closed, 2);
+    expect(closed, 1);
+  });
+
+  test('редирект на http в том же origin отклоняется (A44)', () async {
+    final requests = <Uri>[];
+    _useAdapter((options) {
+      requests.add(options.uri);
+      return ResponseBody.fromString(
+        '',
+        302,
+        headers: {
+          'location': ['http://origin.example/rules.srs'],
+        },
+      );
+    });
+    final result = await RuleSetCacheManager().fetch(
+      id: 'rules',
+      url: 'https://origin.example/rules.srs',
+    );
+    expect(result.status, RuleSetFetchStatus.failed);
+    expect(requests, hasLength(1));
   });
 
   test('допустимый HTTPS редирект приводит к загрузке набора', () async {
