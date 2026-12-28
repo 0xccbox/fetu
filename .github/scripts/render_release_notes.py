@@ -13,7 +13,7 @@ import json
 import os
 from pathlib import Path
 
-CORE_VERSION = "v1.14.10-lx.60"
+CORE_VERSION = "v1.14.11-lx.62"
 
 
 def parse_args() -> argparse.Namespace:

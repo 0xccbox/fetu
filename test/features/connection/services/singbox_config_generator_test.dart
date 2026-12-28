@@ -684,7 +684,7 @@ void main() {
       );
     });
 
-    test('AWG-параметры lx.60: опасные размеры отклоняются, границы приняты',
+    test('AWG-параметры lx.62: опасные размеры отклоняются, границы приняты',
         () {
       ServerNode awg(Map<String, dynamic> extra) => ServerNode(
             id: 'awg-bounds',

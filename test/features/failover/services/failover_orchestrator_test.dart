@@ -86,6 +86,34 @@ void main() {
       await orchestrator.stop();
     });
 
+    test('ручной failover снимает паузу после потери сети', () async {
+      await orchestrator.start(
+        testNode,
+        ProtocolType.hysteria2,
+        startHealthTimer: false,
+      );
+      orchestrator.onNetworkLost();
+
+      await orchestrator.forceFailover();
+
+      expect(orchestrator.currentProtocol, ProtocolType.amneziaWg);
+      await orchestrator.stop();
+    });
+
+    test('ручной failover прерывает окно стабилизации сети', () async {
+      await orchestrator.start(
+        testNode,
+        ProtocolType.hysteria2,
+        startHealthTimer: false,
+      );
+      orchestrator.onNetworkRestored();
+
+      await orchestrator.forceFailover();
+
+      expect(orchestrator.currentProtocol, ProtocolType.amneziaWg);
+      await orchestrator.stop();
+    });
+
     test('должен использовать стратегию по умолчанию', () {
       expect(orchestrator.strategy, FailoverStrategy.defaultStrategy);
       expect(
