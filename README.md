@@ -12,7 +12,7 @@ Free, open-source VPN client for Android, Android TV, Windows, Linux & macOS.
 [![CI](https://img.shields.io/github/actions/workflow/status/0xccbox/fetu/quality_check.yml?branch=main&style=flat-square&label=CI)](https://github.com/0xccbox/fetu/actions/workflows/quality_check.yml)
 [![License](https://img.shields.io/badge/license-GPLv3-blue?style=flat-square)](LICENSE)
 
-**English** · [Русский](README.ru.md) · [Website](https://0xccbox.github.io/fetu/) · [Providers API](PROVIDERS_API.md) · [Support](#support)
+**English** · [Русский](README.ru.md) · [العربية](README.ar.md) · [اردو](README.ur.md) · [မြန်မာ](README.my.md) · [فارسی](README.fa.md) · [Türkçe](README.tr.md) · [Қазақша](README.kk.md) · [Website](https://0xccbox.github.io/fetu/) · [Providers API](PROVIDERS_API.md) · [Support](#support)
 
 </div>
 
