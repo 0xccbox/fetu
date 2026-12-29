@@ -176,6 +176,20 @@ void main() {
       expect(target, isNull);
     });
 
+    test('смена сети сохраняет вручную выбранный модуль', () {
+      final target = FailoverChannelSelector.resolveNetworkTarget(
+        currentProtocol: ProtocolType.olcrtc,
+        currentChannelKey: olcrtc.candidateKey,
+        availableCandidates: [olcrtc, anytls],
+        availableProtocols: const [
+          ProtocolType.olcrtc,
+          ProtocolType.anytls,
+        ],
+        preferredProtocol: ProtocolType.anytls,
+      );
+      expect(target, isNull);
+    });
+
     test('FailoverStrategy пропускает модули в порядке и TCP-fallback', () {
       const strategy = FailoverStrategy(
         protocolOrder: [

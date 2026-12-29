@@ -329,6 +329,7 @@ class NetworkChangeWatcher {
     required int generation,
   }) async {
     ProtocolType? targetProtocol;
+    final currentProtocol = _currentProtocol;
     final autoProtocols = [
       for (final protocol in _availableProtocols)
         if (protocol.isAutoSelectable) protocol,
@@ -338,7 +339,10 @@ class NetworkChangeWatcher {
         if (node.isAutoSelectable) node,
     ];
     final memory = _networkMemory;
-    if (memory != null && autoProtocols.isNotEmpty) {
+    if (currentProtocol != null && !currentProtocol.isAutoSelectable) {
+      // Ручной модуль не подменяем сетевым хэндовером.
+      targetProtocol = null;
+    } else if (memory != null && autoProtocols.isNotEmpty) {
       targetProtocol = await memory.selectBestProtocol(
         autoProtocols,
         channelNodes: autoCandidates,

@@ -276,6 +276,41 @@ void main() {
       );
     });
 
+    test('сбой первичного релея не запускает модульный резерв автоматически',
+        () async {
+      const moduleRelay = ServerNode(
+        id: 'relay-module',
+        name: 'OlcRTC Relay',
+        countryCode: 'NL',
+        address: 'module.example.com',
+        protocol: ProtocolType.olcrtc,
+        config: {
+          'provider': 'jitsi',
+          'room_id': 'room',
+          'key':
+              '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+        },
+      );
+      final failingChannel = _FailFirstConnectChannel(failOnAttempt: 1);
+      final failoverService = VpnConnectionService(
+        mode: VpnServiceMode.real,
+        channel: failingChannel,
+      );
+      addTearDown(() {
+        failoverService.dispose();
+        failingChannel.dispose();
+      });
+
+      await expectLater(
+        failoverService.connect(
+          exitNode,
+          relayCandidates: const [primaryRelay, moduleRelay],
+        ),
+        throwsA(isA<VpnChannelException>()),
+      );
+      expect(failingChannel.connectConfigs, hasLength(1));
+    });
+
     test(
         'после нативной ошибки (ConnectionState.error) switchToBackupRelay восстанавливает connected',
         () async {

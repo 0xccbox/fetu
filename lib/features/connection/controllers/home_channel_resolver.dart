@@ -126,9 +126,20 @@ class HomeChannelResolver {
   SubscriptionNode? firstDefaultNode(Iterable<Subscription?> subscriptions) {
     for (final subscription in subscriptions) {
       if (subscription == null || subscription.isExpired) continue;
-      final node = defaultNodeFor(subscription);
+      final node = subscription.firstConnectableNode(
+        preferred: defaultNodeFor(subscription),
+        pinnedKeyFor: protocolPreferences.channelPreferenceFor,
+      );
       if (node != null) return node;
     }
     return null;
+  }
+
+  /// Есть ли у узла автоматически доступный канал или ручное закрепление.
+  bool hasConnectableChannel(SubscriptionNode node) {
+    final pinned = channelForNode(node);
+    return node
+        .toAutoProtocolCandidates(pinnedChannelKey: pinned?.key)
+        .isNotEmpty;
   }
 }

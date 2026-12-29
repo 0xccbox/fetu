@@ -127,7 +127,10 @@ class AutoConnectCoordinator {
     for (final provider in _providers.all) {
       final sub = provider.subscription;
       if (sub == null || provider.isExpired) continue;
-      final node = _servers.defaultNode(sub);
+      final node = sub.firstConnectableNode(
+        preferred: _servers.defaultNode(sub),
+        pinnedKeyFor: _protocolPreferences.channelPreferenceFor,
+      );
       if (node != null) return (sub, node);
     }
     return null;

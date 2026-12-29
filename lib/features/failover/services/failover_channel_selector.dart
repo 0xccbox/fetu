@@ -101,6 +101,9 @@ class FailoverChannelSelector {
     String? preferredChannelKey,
     String? currentEntryId,
   }) {
+    // Ручной модуль не заменяется сетевой эвристикой: остаётся до явного
+    // переключения пользователем или до обычного failover по отказу.
+    if (!currentProtocol.isAutoSelectable) return null;
     final wanted =
         _findOnDoor(availableCandidates, preferredChannelKey, currentEntryId) ??
             findCandidate(availableCandidates, preferredChannelKey);

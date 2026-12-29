@@ -172,7 +172,15 @@ abstract final class ProviderRouting {
       _notifyStrictCoordinator();
       return;
     }
-    final relays = subscription.resolveRelayCandidates(refreshed);
+    final currentRelay = service.currentRelayNode;
+    final relays = [
+      for (final relay in subscription.resolveRelayCandidates(refreshed))
+        if (relay.isAutoSelectable ||
+            (currentRelay != null &&
+                !currentRelay.isAutoSelectable &&
+                relay.id == currentRelay.id))
+          relay,
+    ];
     unawaited(
       service
           .syncSubscriptionUpdate(

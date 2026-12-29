@@ -310,6 +310,7 @@ class CascadeRelayResolver {
   }) async {
     final currentSig = signature(currentRelay);
     for (final relay in relayCandidates) {
+      if (!relay.isAutoSelectable) continue;
       final sig = signature(relay);
       if (sig == currentSig || failedSignatures.contains(sig)) continue;
       if (!TunnelConfigComposer.canGenerate(relay)) continue;

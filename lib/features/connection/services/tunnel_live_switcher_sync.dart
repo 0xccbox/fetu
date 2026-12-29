@@ -131,20 +131,29 @@ extension TunnelLiveSwitcherSync on TunnelLiveSwitcher {
     if (updatedRelays.isEmpty) return null;
     if (current != null) {
       for (final relay in updatedRelays) {
-        if (relay.id == current.id &&
+        if ((relay.isAutoSelectable || !current.isAutoSelectable) &&
+            relay.id == current.id &&
             relay.effectiveChannelKey == current.effectiveChannelKey) {
           return relay;
         }
       }
       for (final relay in updatedRelays) {
-        if (relay.id == current.id && relay.protocol == current.protocol) {
+        if ((relay.isAutoSelectable || !current.isAutoSelectable) &&
+            relay.id == current.id &&
+            relay.protocol == current.protocol) {
           return relay;
         }
       }
       for (final relay in updatedRelays) {
-        if (relay.id == current.id) return relay;
+        if ((relay.isAutoSelectable || !current.isAutoSelectable) &&
+            relay.id == current.id) {
+          return relay;
+        }
       }
     }
-    return updatedRelays.first;
+    for (final relay in updatedRelays) {
+      if (relay.isAutoSelectable) return relay;
+    }
+    return null;
   }
 }

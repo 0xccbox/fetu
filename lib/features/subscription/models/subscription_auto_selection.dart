@@ -2,6 +2,7 @@
 library;
 
 import '../../connection/models/server_node.dart';
+import 'subscription.dart';
 import 'subscription_node.dart';
 
 /// Расширения [SubscriptionNode] для автовыбора и ручного закрепления.
@@ -38,5 +39,27 @@ extension SubscriptionNodeAutoSelection on SubscriptionNode {
                 candidate.matchesSwitchKey(pinned)))
           candidate,
     ]);
+  }
+}
+
+/// Выбор первого узла подписки, который можно подключить автоматически.
+extension SubscriptionAutoSelection on Subscription {
+  /// Предпочитает [preferred], но пропускает unpinned узлы без доступных
+  /// автоматических каналов и ищет следующий подходящий узел подписки.
+  SubscriptionNode? firstConnectableNode({
+    SubscriptionNode? preferred,
+    String? Function(String nodeId)? pinnedKeyFor,
+  }) {
+    bool canConnect(SubscriptionNode node) => node
+        .toAutoProtocolCandidates(
+          pinnedChannelKey: pinnedKeyFor?.call(node.id),
+        )
+        .isNotEmpty;
+
+    if (preferred != null && canConnect(preferred)) return preferred;
+    for (final node in selectableNodes) {
+      if (canConnect(node)) return node;
+    }
+    return null;
   }
 }

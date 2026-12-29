@@ -26,6 +26,7 @@ import 'package:fetu/features/split_tunnel/models/rule_action.dart';
 import 'package:fetu/features/split_tunnel/models/split_tunnel_error.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/controllers/subscription_controller.dart';
+import 'package:fetu/features/subscription/models/subscription_auto_selection.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/subscription_fixtures.dart';
@@ -148,10 +149,14 @@ void main() {
           NetworkRoamingController roaming,
           SettingsController settings,
           AutoConnectCoordinator coordinator,
+          SubscriptionController subscriptionController,
+          ServerListController servers,
         })> buildHarness({
       bool autoLaunch = false,
       bool autoUntrustedWifi = false,
+      List<Map<String, dynamic>>? nodes,
     }) async {
+      final fixture = minimalSubscription(nodes: nodes);
       final storage = TestStorage();
       final settings = SettingsController(
         service: SettingsService(storage: storage),
@@ -171,9 +176,9 @@ void main() {
 
       final subCtrl = SubscriptionController(
         storage: storage,
-        fetcher: (_) async => asJson(minimalSubscription()),
+        fetcher: (_) async => asJson(fixture),
       );
-      await subCtrl.addFromRaw(asJson(minimalSubscription()));
+      await subCtrl.addFromRaw(asJson(fixture));
       final sub = subCtrl.subscription!;
       final providers = ProvidersController(
         primary: subCtrl,
@@ -214,6 +219,8 @@ void main() {
         roaming: roaming,
         settings: settings,
         coordinator: coordinator,
+        subscriptionController: subCtrl,
+        servers: servers,
       );
     }
 
@@ -241,6 +248,62 @@ void main() {
       // Повторный вызов runOnLaunchIfNeeded не переподключает повторно.
       await h.coordinator.runOnLaunchIfNeeded();
       expect(h.connection.state, vpn.ConnectionState.disconnected);
+    });
+
+    test('auto-connect пропускает module-only узел и подключает обычный',
+        () async {
+      final h = await buildHarness(
+        autoLaunch: true,
+        nodes: [
+          {
+            'id': 'module-only',
+            'name': 'OlcRTC only',
+            'country': 'NL',
+            'domains': [
+              {
+                'address': 'module.example',
+                'priority': 1,
+                'type': 'domain',
+                'status': 'active',
+              },
+            ],
+            'protocols': [
+              {
+                'type': 'olcrtc',
+                'port': 0,
+                'priority': 1,
+                'credentials': {
+                  'provider': 'jitsi',
+                  'room_id': 'room',
+                  'key':
+                      '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+                },
+              },
+            ],
+          },
+          {
+            ...udpOnlyNode(id: 'ordinary'),
+            'country': 'NL',
+            'domains': [
+              {
+                'address': 'ordinary.example',
+                'priority': 1,
+                'type': 'domain',
+                'status': 'active',
+              },
+            ],
+          },
+        ],
+      );
+
+      final sub = h.subscriptionController.subscription!;
+      expect(sub.nodes, hasLength(2));
+      expect(h.servers.defaultNode(sub)?.id, 'module-only');
+      expect(h.servers.defaultNode(sub)?.autoSelectableProtocolTypes, isEmpty);
+      await h.coordinator.runOnLaunchIfNeeded();
+
+      expect(h.connection.state, vpn.ConnectionState.connected);
+      expect(h.connection.currentNode?.id, 'ordinary');
     });
 
     test('auto-connect skips trusted Wi-Fi and triggers on untrusted Wi-Fi',

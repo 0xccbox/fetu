@@ -21,6 +21,15 @@ extension _HomeSelectionConnectQueue on HomeSelectionController {
       connection.setPreparing(false);
       return;
     }
+    if (candidates != null) {
+      if (candidates.isEmpty) {
+        connection.setPreparing(false);
+        return;
+      }
+    } else if (!_resolver.hasConnectableChannel(node)) {
+      connection.setPreparing(false);
+      return;
+    }
     _pin(source, node, smart, protocol);
     final revision = _revision;
     final cancelGen = connection.cancelGeneration;

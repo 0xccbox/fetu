@@ -1,6 +1,7 @@
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/subscription/models/node_domain_entry.dart';
 import 'package:fetu/features/subscription/models/node_protocol.dart';
+import 'package:fetu/features/subscription/models/subscription.dart';
 import 'package:fetu/features/subscription/models/subscription_auto_selection.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,6 +45,36 @@ SubscriptionNode _node() => const SubscriptionNode(
           type: 'vless',
           port: 443,
           priority: 4,
+          credentials: {'uuid': '550e8400-e29b-41d4-a716-446655440000'},
+        ),
+      ],
+    );
+
+SubscriptionNode _moduleOnlyNode() => const SubscriptionNode(
+      id: 'module-only',
+      name: 'Module only',
+      domains: [NodeDomainEntry(address: 'module.example', priority: 1)],
+      protocols: [
+        NodeProtocol(
+          type: 'olcrtc',
+          port: 0,
+          credentials: {
+            'provider': 'jitsi',
+            'room_id': 'room',
+            'key': _olcrtcKey,
+          },
+        ),
+      ],
+    );
+
+SubscriptionNode _normalOnlyNode(String id) => SubscriptionNode(
+      id: id,
+      name: id,
+      domains: const [NodeDomainEntry(address: 'normal.example', priority: 1)],
+      protocols: const [
+        NodeProtocol(
+          type: 'vless',
+          port: 443,
           credentials: {'uuid': '550e8400-e29b-41d4-a716-446655440000'},
         ),
       ],
@@ -122,5 +153,60 @@ void main() {
           .any((candidate) => candidate.protocol == ProtocolType.stormdns),
       isFalse,
     );
+  });
+
+  group('первый узел для автоматического подключения', () {
+    test('пропускает module-only и берёт следующий обычный узел', () {
+      final module = _moduleOnlyNode();
+      final normal = _normalOnlyNode('normal');
+      final sub = Subscription(
+        version: 2,
+        name: 'Test',
+        nodes: [module, normal],
+      );
+      expect(sub.firstConnectableNode(preferred: module)?.id, normal.id);
+      expect(sub.firstConnectableNode(preferred: null)?.id, normal.id);
+    });
+
+    test('ищет дальше по списку [VLESS, module-only, другой VLESS]', () {
+      final first = _normalOnlyNode('first');
+      final module = _moduleOnlyNode();
+      final second = _normalOnlyNode('second');
+      final sub = Subscription(
+        version: 2,
+        name: 'Test',
+        nodes: [first, module, second],
+      );
+      expect(sub.firstConnectableNode(preferred: module)?.id, first.id);
+    });
+
+    test('module-only подходит только при ручном закреплении', () {
+      final module = _moduleOnlyNode();
+      final sub = Subscription(
+        version: 2,
+        name: 'Test',
+        nodes: [module, _normalOnlyNode('normal')],
+      );
+      final onlyModule = Subscription(
+        version: 2,
+        name: 'Only module',
+        nodes: [module],
+      );
+      expect(
+        onlyModule.firstConnectableNode(preferred: module),
+        isNull,
+      );
+      final pinnedKey =
+          module.toProtocolCandidates().single.effectiveChannelKey;
+      expect(
+        sub
+            .firstConnectableNode(
+              preferred: module,
+              pinnedKeyFor: (_) => pinnedKey,
+            )
+            ?.id,
+        module.id,
+      );
+    });
   });
 }

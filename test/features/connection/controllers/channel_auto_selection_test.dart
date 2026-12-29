@@ -7,6 +7,7 @@ import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
 import 'package:fetu/features/subscription/models/node_domain_entry.dart';
 import 'package:fetu/features/subscription/models/node_protocol.dart';
+import 'package:fetu/features/subscription/models/subscription.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -224,6 +225,58 @@ void main() {
     expect(
       candidates.map((candidate) => candidate.protocol),
       containsAll([ProtocolType.anytls, ProtocolType.vless]),
+    );
+  });
+
+  test('первый узел быстрого подключения пропускает module-only', () {
+    const module = SubscriptionNode(
+      id: 'module-only',
+      name: 'Module only',
+      country: 'NL',
+      domains: [NodeDomainEntry(address: 'module.example', priority: 1)],
+      protocols: [
+        NodeProtocol(
+          type: 'olcrtc',
+          port: 0,
+          credentials: {
+            'provider': 'jitsi',
+            'room_id': 'room',
+            'key': _olcrtcKey,
+          },
+        ),
+      ],
+    );
+    const normal = SubscriptionNode(
+      id: 'normal-only',
+      name: 'Normal only',
+      country: 'NL',
+      domains: [NodeDomainEntry(address: 'normal.example', priority: 1)],
+      protocols: [
+        NodeProtocol(
+          type: 'vless',
+          port: 443,
+          credentials: {'uuid': '550e8400-e29b-41d4-a716-446655440000'},
+        ),
+      ],
+    );
+    const subscription = Subscription(
+      version: 2,
+      name: 'Test',
+      nodes: [module, normal],
+    );
+    final active = normal.toProtocolCandidates().single;
+    final connection = _RecordingConnection(active);
+    addTearDown(connection.dispose);
+    final resolver = HomeChannelResolver(
+      connection: connection,
+      protocolPreferences: NodeProtocolPreferenceController(),
+      autoProtocolFor: (_, __) async => null,
+      defaultNodeFor: (_) => module,
+    );
+
+    expect(
+      resolver.firstDefaultNode(const [subscription]),
+      same(normal),
     );
   });
 }
