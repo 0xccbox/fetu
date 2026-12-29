@@ -33,7 +33,8 @@ std::string FindLink(const std::vector<std::string>& arguments);
 std::string LinkFromCopyData(const COPYDATASTRUCT* data);
 
 // Регистрирует `fetu://` для текущего пользователя (без прав администратора),
-// чтобы браузер открывал Fetu и у переносной версии. Чужую запись не трогает.
+// если нет рабочей системной записи в HKLM. Удаляет устаревшую запись в HKCU,
+// указывающую на несуществующий exe, и не дублирует живую запись в HKLM.
 void RegisterProtocolForCurrentUser();
 
 }  // namespace deep_link

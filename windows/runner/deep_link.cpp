@@ -27,9 +27,10 @@ bool SetRegistryString(const wchar_t* subkey, const wchar_t* name,
   return status == ERROR_SUCCESS;
 }
 
-std::wstring ReadRegistryString(const wchar_t* subkey, const wchar_t* name) {
+std::wstring ReadRegistryString(HKEY root, const wchar_t* subkey,
+                                 const wchar_t* name) {
   HKEY key = nullptr;
-  if (::RegOpenKeyExW(HKEY_CURRENT_USER, subkey, 0, KEY_QUERY_VALUE, &key) !=
+  if (::RegOpenKeyExW(root, subkey, 0, KEY_QUERY_VALUE, &key) !=
       ERROR_SUCCESS) {
     return L"";
   }
@@ -41,6 +42,40 @@ std::wstring ReadRegistryString(const wchar_t* subkey, const wchar_t* name) {
   ::RegCloseKey(key);
   return (status == ERROR_SUCCESS && type == REG_SZ) ? std::wstring(buffer)
                                                      : L"";
+}
+
+std::wstring ExtractExecutablePath(const std::wstring& command) {
+  size_t start = 0;
+  while (start < command.size() &&
+         (command[start] == L' ' || command[start] == L'\t')) {
+    ++start;
+  }
+  if (start >= command.size()) {
+    return L"";
+  }
+  if (command[start] == L'"') {
+    const size_t end = command.find(L'"', start + 1);
+    return end == std::wstring::npos ? command.substr(start + 1)
+                                     : command.substr(start + 1, end - start - 1);
+  }
+  const size_t end = command.find_first_of(L" \t", start);
+  return end == std::wstring::npos ? command.substr(start)
+                                   : command.substr(start, end - start);
+}
+
+bool FileExistsOnDisk(const std::wstring& path) {
+  if (path.empty()) {
+    return false;
+  }
+  const DWORD attrs = ::GetFileAttributesW(path.c_str());
+  return attrs != INVALID_FILE_ATTRIBUTES &&
+         (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+bool PathsEqualIgnoreCase(const std::wstring& a, const std::wstring& b) {
+  return !a.empty() && !b.empty() &&
+         ::CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) ==
+             CSTR_EQUAL;
 }
 
 }  // namespace
@@ -87,13 +122,35 @@ void RegisterProtocolForCurrentUser() {
   if (length == 0 || length >= MAX_PATH) {
     return;
   }
-  const std::wstring command = L"\"" + std::wstring(exe) + L"\" \"%1\"";
-  const std::wstring current = ReadRegistryString(kCommandKey, nullptr);
-  // The installer handles moves and upgrades. A portable run respects the
-  // handler that is already registered for the current user.
-  if (!current.empty()) {
+  const std::wstring current_exe(exe, length);
+  const std::wstring hkcu_exe = ExtractExecutablePath(
+      ReadRegistryString(HKEY_CURRENT_USER, kCommandKey, nullptr));
+  const std::wstring hklm_exe = ExtractExecutablePath(
+      ReadRegistryString(HKEY_LOCAL_MACHINE, kCommandKey, nullptr));
+  const bool hkcu_exists = !hkcu_exe.empty();
+  const bool hkcu_valid = FileExistsOnDisk(hkcu_exe);
+  const bool hklm_valid = FileExistsOnDisk(hklm_exe);
+
+  if (hkcu_exists) {
+    if (hkcu_valid) {
+      // Drop a redundant per-user copy if it matches the active system install.
+      if (hklm_valid && PathsEqualIgnoreCase(hkcu_exe, hklm_exe)) {
+        ::RegDeleteTreeW(HKEY_CURRENT_USER, kClassKey);
+      }
+      return;
+    }
+    // Remove a stale HKCU entry (left after moving from per-user to Program
+    // Files) so it cannot shadow a valid HKLM registration.
+    if (hklm_valid) {
+      ::RegDeleteTreeW(HKEY_CURRENT_USER, kClassKey);
+      return;
+    }
+  } else if (hklm_valid) {
+    // Keep a single system-wide registration instead of duplicating it in HKCU.
     return;
   }
+
+  const std::wstring command = L"\"" + current_exe + L"\" \"%1\"";
   SetRegistryString(kClassKey, nullptr, L"URL:Fetu");
   SetRegistryString(kClassKey, L"URL Protocol", L"");
   SetRegistryString(kCommandKey, nullptr, command);

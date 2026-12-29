@@ -197,6 +197,14 @@ begin
     RegDeleteValue(HKLM, LayersKey, AppExe);
 end;
 
+procedure ClearStaleUserProtocolKey();
+begin
+  { HKCU\Software\Classes\fetu перекрывает HKLM; при установке для всех удаляем
+    прежнюю пользовательскую запись, чтобы fetu:// всегда открывал {app}\fetu.exe. }
+  if IsAdminInstallMode then
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\fetu');
+end;
+
 procedure CleanupAllFetuRegistry();
 var
   LayersKey, AppExe: String;
@@ -324,17 +332,22 @@ begin
     (ExitCode <> 0) then
     Result := CustomMessage('PrepareFailed');
 end;
+#endif
 
 procedure CurStepChanged(CurStep: TSetupStep);
+#ifndef SkipVpnService
 var
   ScriptPath, SourcePath, Options: String;
   ExitCode: Integer;
+#endif
 begin
   if CurStep <> ssPostInstall then
     Exit;
   if not IsAdminInstallMode then
     Exit;
   ClearLegacyRunAsAdminFlag();
+  ClearStaleUserProtocolKey();
+#ifndef SkipVpnService
   SourcePath := ExpandConstant('{tmp}\fetu-service');
   ScriptPath := SourcePath + '\install_service_windows.ps1';
   Options := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath +
@@ -342,8 +355,8 @@ begin
   if not ExecAndLogOutput(ServicePowerShell(), Options, SourcePath, SW_HIDE,
     ewWaitUntilTerminated, ExitCode, nil) or (ExitCode <> 0) then
     RaiseException(CustomMessage('ServiceInstallFailed'));
-end;
 #endif
+end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
