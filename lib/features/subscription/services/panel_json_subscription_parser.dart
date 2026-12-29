@@ -95,6 +95,16 @@ abstract final class PanelJsonSubscriptionParser {
     if (rawType == 'wireguard' && out['peers'] is List) {
       return PanelWireGuardMapper.fromSingBoxEndpoint(out);
     }
+    if (rawType == 'olcrtc' || rawType == 'stormdns') {
+      final moduleName = UriNodeMerger.cleanNodeName(
+        ProtocolValueNormalizer.nonEmptyString(out['tag']) ?? rawType,
+      );
+      return PanelExtraProtocolParser.parseModuleOutbound(
+        out,
+        rawType,
+        name: moduleName,
+      );
+    }
 
     final host = ProtocolValueNormalizer.nonEmptyString(out['server']);
     final port = PanelProtocolHelpers.validPort(out['server_port']) ??

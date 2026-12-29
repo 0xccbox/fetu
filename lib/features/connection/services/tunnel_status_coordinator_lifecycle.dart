@@ -28,6 +28,13 @@ extension TunnelStatusCoordinatorLifecycle on TunnelStatusCoordinator {
     return false;
   }
 
+  /// Задаёт бюджет сторожа на время следующего подключения (например, с
+  /// медленным внешним модулем StormDNS). `null` возвращает базовый таймаут.
+  void setConnectWatchdogTimeout(Duration? timeout) {
+    _connectWatchdogTimeoutOverride = timeout;
+    if (_current == ConnectionState.connecting) _syncConnectWatchdog();
+  }
+
   /// Запускает/снимает сторож зависшего подключения по текущему статусу.
   ///
   /// Сторож следит только за первичным запуском. Восстановление после провала
@@ -44,19 +51,22 @@ extension TunnelStatusCoordinatorLifecycle on TunnelStatusCoordinator {
         _watchdogSuspended) {
       return;
     }
-    _connectWatchdogTimer = Timer(_connectWatchdogTimeout, () {
-      if (_disposed ||
-          _current != ConnectionState.connecting ||
-          _recoveryVerificationPending) {
-        return;
-      }
-      final onTimeout = _onConnectTimeout;
-      if (onTimeout != null) {
-        unawaited(Future<void>.sync(onTimeout));
-      } else {
-        _failTrafficVerification();
-      }
-    });
+    _connectWatchdogTimer = Timer(
+      _connectWatchdogTimeoutOverride ?? _connectWatchdogTimeout,
+      () {
+        if (_disposed ||
+            _current != ConnectionState.connecting ||
+            _recoveryVerificationPending) {
+          return;
+        }
+        final onTimeout = _onConnectTimeout;
+        if (onTimeout != null) {
+          unawaited(Future<void>.sync(onTimeout));
+        } else {
+          _failTrafficVerification();
+        }
+      },
+    );
   }
 
   /// Ставит сторож на паузу, пока пользователь не вернулся в приложение.

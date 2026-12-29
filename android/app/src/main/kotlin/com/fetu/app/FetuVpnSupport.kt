@@ -77,6 +77,9 @@ internal object FetuVpnSupport {
         else -> null
     }
 
+    /** Конфиг сохранён с внешним модулем: без Flutter-супервизора его нельзя поднять. */
+    const val RESTORE_MODULE_REQUIRED = "VPN_RESTORE_MODULE_REQUIRED"
+
     /** Стабильный код причины, по которой Android не смог восстановить туннель. */
     fun vaultBootFailureCode(result: VaultLoad): String = when (result) {
         VaultLoad.Missing -> "VPN_RESTORE_CONFIG_MISSING"

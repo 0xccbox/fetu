@@ -1,0 +1,528 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:fetu/core/transports/transport_descriptor.dart';
+import 'package:fetu/core/transports/transport_module_controller.dart';
+import 'package:fetu/core/transports/transport_module_runtime.dart';
+import 'package:fetu/features/connection/models/config_generation_exception.dart';
+import 'package:fetu/features/connection/models/server_node.dart';
+import 'package:fetu/features/connection/services/singbox_config_generator.dart';
+import 'package:fetu/features/connection/services/singbox_module_builder.dart';
+import 'package:fetu/features/connection/services/tunnel_module_coordinator.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _olcrtcKey =
+    '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+ServerNode _olcrtcNode([Map<String, dynamic> extra = const {}]) => ServerNode(
+      id: 'olcrtc-node',
+      name: 'OlcRTC',
+      countryCode: 'DE',
+      address: 'https://meet.jit.si/fetu-room',
+      protocol: ProtocolType.olcrtc,
+      config: {
+        'provider': 'jitsi',
+        'room_id': 'https://meet.jit.si/fetu-room',
+        'key': _olcrtcKey,
+        ...extra,
+      },
+    );
+
+ServerNode _stormNode([Map<String, dynamic> extra = const {}]) => ServerNode(
+      id: 'storm-node',
+      name: 'StormDNS',
+      countryCode: 'DE',
+      address: 'v.example.com',
+      protocol: ProtocolType.stormdns,
+      config: {
+        'domains': const ['v.example.com'],
+        'encryption_method': 5,
+        'key': 'storm-secret',
+        'resolvers': const ['1.1.1.1'],
+        ...extra,
+      },
+    );
+
+ServerNode _regularExit() => const ServerNode(
+      id: 'vless-node',
+      name: 'VLESS',
+      countryCode: 'DE',
+      address: 'example.com',
+      protocol: ProtocolType.vless,
+      config: {'port': 443, 'uuid': '550e8400-e29b-41d4-a716-446655440000'},
+    );
+
+class _FakeController implements TransportModuleController {
+  final Map<String, TransportModuleEndpoint> endpoints = {};
+  final List<Map<String, dynamic>> starts = [];
+  final List<String> stopped = [];
+  final List<String> stoppedAll = [];
+  final StreamController<TransportModuleStatus> _statuses =
+      StreamController<TransportModuleStatus>.broadcast();
+  bool failNext = false;
+  Completer<void>? gate;
+
+  @override
+  TransportModuleEndpoint? endpointFor(String moduleId) => endpoints[moduleId];
+
+  @override
+  TransportModuleStatus statusOf(String moduleId) => TransportModuleStatus(
+        moduleId: moduleId,
+        state: endpoints.containsKey(moduleId)
+            ? TransportModuleState.ready
+            : TransportModuleState.stopped,
+        endpoint: endpoints[moduleId],
+      );
+
+  @override
+  Stream<TransportModuleStatus> get statuses => _statuses.stream;
+
+  @override
+  Future<TransportModuleEndpoint> ensureStarted({
+    required TransportDescriptor descriptor,
+    required Map<String, dynamic> config,
+    required List<String> dnsServers,
+  }) async {
+    starts.add({
+      'module': descriptor.id,
+      'config': Map<String, dynamic>.from(config),
+      'dns': List<String>.from(dnsServers),
+    });
+    final gate = this.gate;
+    if (gate != null) await gate.future;
+    if (failNext) {
+      throw const TransportModuleException(
+        TransportModuleErrorCode.processExited,
+        'module crashed',
+      );
+    }
+    final endpoint = TransportModuleEndpoint(
+      host: '127.0.0.1',
+      port: 21000 + starts.length,
+    );
+    endpoints[descriptor.id] = endpoint;
+    return endpoint;
+  }
+
+  @override
+  Future<void> stop(String moduleId) async {
+    stopped.add(moduleId);
+    endpoints.remove(moduleId);
+  }
+
+  @override
+  Future<void> stopAll() async {
+    stoppedAll.add('all');
+    endpoints.clear();
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _statuses.close();
+  }
+}
+
+void main() {
+  tearDown(() {
+    SingBoxModuleBuilder.isAndroidOverrideForTesting = null;
+  });
+
+  group('SingBoxModuleBuilder.validateNode', () {
+    test('принимает валидные конфиги модулей', () {
+      expect(
+        () => SingBoxModuleBuilder.validateNode(_olcrtcNode()),
+        returnsNormally,
+      );
+      expect(
+        () => SingBoxModuleBuilder.validateNode(_stormNode()),
+        returnsNormally,
+      );
+    });
+
+    test('отклоняет невалидные конфиги с unsupportedProtocol', () {
+      for (final node in [
+        _olcrtcNode({'key': 'bad'}),
+        _stormNode({'encryption_method': 0}),
+        _stormNode({'domains': []}),
+      ]) {
+        expect(
+          () => SingBoxModuleBuilder.validateNode(node),
+          throwsA(
+            isA<ConfigGenerationException>().having(
+              (e) => e.failure,
+              'failure',
+              ConfigGenerationFailure.unsupportedProtocol,
+            ),
+          ),
+        );
+      }
+    });
+  });
+
+  group('SingBoxModuleBuilder.buildOutbound', () {
+    test('строит socks outbound и проверяет loopback', () {
+      const endpoint = TransportModuleEndpoint(host: '127.0.0.1', port: 10808);
+      final outbound = SingBoxModuleBuilder.buildOutbound(
+        _olcrtcNode(),
+        'proxy',
+        endpoint,
+      );
+      expect(outbound, {
+        'type': 'socks',
+        'tag': 'proxy',
+        'server': '127.0.0.1',
+        'server_port': 10808,
+        'version': '5',
+      });
+      final relay = SingBoxModuleBuilder.buildOutbound(
+        _stormNode(),
+        'relay',
+        endpoint,
+        detour: 'relay-detour',
+      );
+      expect(relay['tag'], 'relay');
+      expect(relay['detour'], 'relay-detour');
+      expect(
+        () => SingBoxModuleBuilder.buildOutbound(
+          _olcrtcNode(),
+          'proxy',
+          const TransportModuleEndpoint(host: '0.0.0.0', port: 1080),
+        ),
+        throwsA(isA<ConfigGenerationException>()),
+      );
+    });
+
+    test('buildOutboundForNode требует подготовленный эндпоинт', () {
+      const endpoint = TransportModuleEndpoint(host: '127.0.0.1', port: 10808);
+      expect(
+        () => SingBoxModuleBuilder.buildOutboundForNode(
+          _olcrtcNode(),
+          'proxy',
+          const {},
+        ),
+        throwsA(isA<ConfigGenerationException>()),
+      );
+      expect(
+        SingBoxModuleBuilder.buildOutboundForNode(
+          _olcrtcNode(),
+          'proxy',
+          const {'olcrtc': endpoint},
+        )['server_port'],
+        10808,
+      );
+    });
+  });
+
+  group('SingBoxModuleBuilder.buildRouteBypassRules', () {
+    test('StormDNS пускает DNS-резолверы напрямую', () {
+      final rules = SingBoxModuleBuilder.buildRouteBypassRules(
+        exitNode: _stormNode({
+          'resolvers': [
+            '1.1.1.1',
+            '8.8.8.8:5353',
+            '2001:db8::1',
+            '[2001:db8::2]:53',
+            '10.0.0.0/24',
+          ],
+        }),
+      );
+      expect(rules, [
+        {
+          'ip_cidr': [
+            '1.1.1.1/32',
+            '8.8.8.8/32',
+            '2001:db8::1/128',
+            '2001:db8::2/128',
+            '10.0.0.0/24',
+          ],
+          'outbound': 'direct',
+        },
+      ]);
+    });
+
+    test('OlcRTC пускает провайдера, комнату, engine и процесс', () {
+      SingBoxModuleBuilder.isAndroidOverrideForTesting = false;
+      final rules = SingBoxModuleBuilder.buildRouteBypassRules(
+        exitNode: _olcrtcNode({
+          'provider': 'none',
+          'engine_url': 'https://engine.example.com/ws',
+          'room_id': 'https://meet.jitsi.org/room',
+        }),
+      );
+      expect(rules, hasLength(3));
+      expect(rules[0]['ip_cidr'], ['1.1.1.1/32', '8.8.8.8/32', '9.9.9.9/32']);
+      expect(
+        rules[1]['domain_suffix'],
+        ['engine.example.com', 'meet.jitsi.org'],
+      );
+      expect(rules[1]['outbound'], 'direct');
+      expect(rules[2]['process_name'], containsAll(['olcrtc', 'stormdns']));
+      expect(rules[2]['outbound'], 'direct');
+    });
+
+    test('OlcRTC на Android использует package_name вместо process_name', () {
+      SingBoxModuleBuilder.isAndroidOverrideForTesting = true;
+      final rules = SingBoxModuleBuilder.buildRouteBypassRules(
+        exitNode: _olcrtcNode(),
+      );
+      expect(rules.any((rule) => rule.containsKey('process_name')), isFalse);
+      expect(
+        rules.any(
+          (rule) =>
+              rule['network'] == 'udp' &&
+              (rule['package_name'] as List).contains('com.fetu.app'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('поддерживает relay-модуль и дедуплицирует правила', () {
+      SingBoxModuleBuilder.isAndroidOverrideForTesting = false;
+      final rules = SingBoxModuleBuilder.buildRouteBypassRules(
+        exitNode: _regularExit(),
+        relayNode: _stormNode(),
+        dnsServersByModule: const {
+          'stormdns': ['9.9.9.9', '9.9.9.9:53'],
+        },
+      );
+      expect(rules, [
+        {
+          'ip_cidr': ['9.9.9.9/32'],
+          'outbound': 'direct',
+        },
+      ]);
+    });
+  });
+
+  group('SingBoxConfigGenerator с модулями', () {
+    const endpoint = TransportModuleEndpoint(host: '127.0.0.1', port: 10808);
+
+    test('module exit генерирует socks outbound и bypass-правила', () {
+      final config = jsonDecode(
+        SingBoxConfigGenerator.generate(
+          _olcrtcNode(),
+          moduleEndpoints: const {'olcrtc': endpoint},
+          moduleDnsServers: const {
+            'olcrtc': ['9.9.9.9'],
+          },
+        ),
+      ) as Map<String, dynamic>;
+      final outbounds =
+          (config['outbounds'] as List).cast<Map<String, dynamic>>();
+      final proxy = outbounds.firstWhere((o) => o['tag'] == 'proxy');
+      expect(proxy['type'], 'socks');
+      expect(proxy['server'], '127.0.0.1');
+      expect(proxy['server_port'], 10808);
+      final rules = ((config['route'] as Map)['rules'] as List)
+          .cast<Map<String, dynamic>>();
+      final sniffIndex = rules.indexWhere((r) => r['action'] == 'sniff');
+      final bypassIndex = rules.indexWhere(
+        (r) => r['outbound'] == 'direct' && r['ip_cidr'] is List,
+      );
+      final hijackIndex = rules.indexWhere((r) => r['action'] == 'hijack-dns');
+      expect(sniffIndex, 0);
+      expect(bypassIndex, greaterThan(sniffIndex));
+      expect(hijackIndex, greaterThan(bypassIndex));
+    });
+
+    test('module relay передаёт detour обычному exit-outbound', () {
+      final config = jsonDecode(
+        SingBoxConfigGenerator.generate(
+          _regularExit(),
+          relayNode: _stormNode(),
+          moduleEndpoints: const {'stormdns': endpoint},
+        ),
+      ) as Map<String, dynamic>;
+      final outbounds =
+          (config['outbounds'] as List).cast<Map<String, dynamic>>();
+      final relay = outbounds.firstWhere((o) => o['tag'] == 'relay');
+      expect(relay['type'], 'socks');
+      expect(relay['server_port'], 10808);
+      expect(relay.containsKey('detour'), isFalse);
+      final proxy = outbounds.firstWhere((o) => o['tag'] == 'proxy');
+      expect(proxy['type'], 'vless');
+      expect(proxy['detour'], 'relay');
+    });
+
+    test('module exit с relay отклоняется', () {
+      expect(
+        () => SingBoxConfigGenerator.generate(
+          _olcrtcNode(),
+          relayNode: _regularExit(),
+          moduleEndpoints: const {'olcrtc': endpoint},
+        ),
+        throwsA(
+          isA<ConfigGenerationException>().having(
+            (e) => e.failure,
+            'failure',
+            ConfigGenerationFailure.unsupportedProtocol,
+          ),
+        ),
+      );
+    });
+
+    test('без подготовленного эндпоинта генерация падает', () {
+      expect(
+        () => SingBoxConfigGenerator.generate(_olcrtcNode()),
+        throwsA(isA<ConfigGenerationException>()),
+      );
+      expect(SingBoxConfigGenerator.canGenerate(_olcrtcNode()), isTrue);
+      expect(
+        SingBoxConfigGenerator.canGenerate(_olcrtcNode({'key': 'bad'})),
+        isFalse,
+      );
+      expect(
+        SingBoxConfigGenerator.canGenerate(
+          _olcrtcNode(),
+          relayNode: _regularExit(),
+        ),
+        isFalse,
+      );
+    });
+
+    test('canGenerate принимает relay-модуль с обычным exit', () {
+      expect(
+        SingBoxConfigGenerator.canGenerate(
+          _regularExit(),
+          relayNode: _stormNode(),
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('TunnelModuleCoordinator', () {
+    late _FakeController controller;
+    late TunnelModuleCoordinator coordinator;
+
+    setUp(() {
+      controller = _FakeController();
+      coordinator = TunnelModuleCoordinator(controller: controller);
+    });
+
+    tearDown(() async {
+      await controller.dispose();
+    });
+
+    test('запускает модуль exit и возвращает эндпоинт и DNS', () async {
+      final prep = await coordinator.preparePair(
+        _olcrtcNode({
+          'dns_servers': ['9.9.9.9'],
+        }),
+        null,
+      );
+      expect(prep.isEmpty, isFalse);
+      expect(prep.endpoints['olcrtc']?.port, 21001);
+      expect(prep.dnsServersByModule['olcrtc'], ['9.9.9.9']);
+      expect(controller.starts.single['dns'], ['9.9.9.9']);
+    });
+
+    test('запускает relay-модуль и StormDNS с resolvers', () async {
+      final prep = await coordinator.preparePair(
+        _regularExit(),
+        _stormNode({
+          'resolvers': ['8.8.8.8'],
+        }),
+      );
+      expect(prep.endpoints['stormdns']?.port, 21001);
+      expect(prep.dnsServersByModule['stormdns'], ['8.8.8.8']);
+      expect(controller.starts.single['module'], 'stormdns');
+    });
+
+    test('отклоняет module exit с relay', () async {
+      await expectLater(
+        coordinator.preparePair(_olcrtcNode(), _regularExit()),
+        throwsA(
+          isA<ConfigGenerationException>().having(
+            (e) => e.failure,
+            'failure',
+            ConfigGenerationFailure.unsupportedProtocol,
+          ),
+        ),
+      );
+      expect(controller.starts, isEmpty);
+    });
+
+    test('преобразует ошибку модуля в ConfigGenerationException', () async {
+      controller.failNext = true;
+      await expectLater(
+        coordinator.preparePair(_olcrtcNode(), null),
+        throwsA(
+          isA<ConfigGenerationException>().having(
+            (e) => e.message,
+            'message',
+            contains('OlcRTC module failed'),
+          ),
+        ),
+      );
+    });
+
+    test('пустая пара не запускает модули', () async {
+      final prep = await coordinator.preparePair(_regularExit(), null);
+      expect(prep.isEmpty, isTrue);
+      expect(prep.endpoints, isEmpty);
+      expect(controller.starts, isEmpty);
+    });
+
+    test('dnsServersForNode учитывает конфиг и дефолты', () {
+      expect(
+        coordinator.dnsServersForNode(_olcrtcNode({'dns_server': '8.8.8.8'})),
+        ['8.8.8.8'],
+      );
+      expect(
+        coordinator.dnsServersForNode(
+          _olcrtcNode({
+            'dns_servers': ['9.9.9.9', '1.0.0.1'],
+          }),
+        ),
+        ['9.9.9.9', '1.0.0.1'],
+      );
+      expect(
+        coordinator.dnsServersForNode(
+          _stormNode({
+            'resolvers': ['8.8.4.4'],
+          }),
+        ),
+        ['8.8.4.4'],
+      );
+      expect(
+        coordinator.dnsServersForNode(_stormNode()),
+        ['1.1.1.1'],
+      );
+      expect(
+        coordinator.dnsServersForNode(_olcrtcNode()),
+        ['1.1.1.1', '8.8.8.8', '9.9.9.9'],
+      );
+      expect(coordinator.dnsServersForNode(_regularExit()), isEmpty);
+    });
+
+    test('maxStartupBudget выбирает максимальный бюджет модуля', () {
+      expect(coordinator.maxStartupBudget([_regularExit()]), isNull);
+      expect(
+        coordinator.maxStartupBudget([_olcrtcNode()]),
+        const Duration(seconds: 45),
+      );
+      expect(
+        coordinator.maxStartupBudget([
+          _olcrtcNode(),
+          _stormNode(),
+          _regularExit(),
+        ]),
+        const Duration(seconds: 120),
+      );
+    });
+
+    test('stopUnused останавливает только неиспользуемые модули', () async {
+      controller.endpoints['olcrtc'] =
+          const TransportModuleEndpoint(host: '127.0.0.1', port: 1);
+      controller.endpoints['stormdns'] =
+          const TransportModuleEndpoint(host: '127.0.0.1', port: 2);
+      await coordinator.stopUnused([_olcrtcNode(), _regularExit()]);
+      expect(controller.stopped, ['stormdns']);
+      expect(controller.endpoints.containsKey('olcrtc'), isTrue);
+      expect(controller.endpoints.containsKey('stormdns'), isFalse);
+      await coordinator.stopAll();
+      expect(controller.stoppedAll, ['all']);
+    });
+  });
+}

@@ -20,6 +20,7 @@ import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
 import 'package:fetu/core/storage/secure_subscription_storage.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
+import 'package:fetu/core/transports/transport_module_controller.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
@@ -60,16 +61,13 @@ import 'tunnel_traffic_probe.dart';
 /// (наблюдатель сети, список серверов) читаются лениво — они регистрируются
 /// позже, поэтому везде стоит проверка sl.isRegistered.
 void registerTunnelServices() {
-  // Фоновая защита VPN (Android: энергосбережение + вендорский автозапуск).
   sl.registerLazySingleton<BackgroundProtectionService>(
     () => BackgroundProtectionService(storage: sl<KeyValueStorage>()),
   );
-  // Быстрые действия, живые данные шторки, плитка (Android).
   sl.registerLazySingleton<AndroidShellChannel>(AndroidShellChannel.new);
   final tunnelSubs = <StreamSubscription<Object?>>[];
   VoidCallback? settingsRefreshListener;
   VoidCallback? prefRefreshListener;
-
   sl.registerLazySingleton<TunnelSessionMemory>(
     () => TunnelSessionMemory(storage: _resolveSessionStorage()),
   );
@@ -81,6 +79,7 @@ void registerTunnelServices() {
       final heavyProbe = HeavyTrafficProbe();
       late final VpnConnectionService service;
       service = VpnConnectionService(
+        moduleController: sl<TransportModuleController>(),
         routingSnapshotProvider: ProviderRouting.snapshotForActiveProvider,
         splitRulesProvider: () => sl<SplitTunnelController>().activeRules,
         ruleSetsProvider: () =>

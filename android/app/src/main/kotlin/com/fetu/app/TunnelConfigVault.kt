@@ -270,6 +270,57 @@ class TunnelConfigVault(context: Context, fileName: String = VAULT_FILE) {
         }
 
         /**
+         * Нужен ли конфигу внешний sidecar-модуль (OlcRTC/StormDNS).
+         *
+         * После перезагрузки или смерти процесса Android восстанавливает только
+         * `sing-box` из vault, без процессов модулей. Конфиг с loopback `socks`
+         * outbound тогда указывает в мёртвый порт: туннель нельзя поднимать
+         * автоматически, пока приложение не запустит модуль заново.
+         */
+        internal fun requiresExternalModuleRuntime(configJson: String): Boolean {
+            val outbounds = findObjectEntry(configJson, 0, configJson.length, "outbounds") ?: return false
+            val arrayStart = skipWs(configJson, outbounds.valueStart, outbounds.valueEnd)
+            if (arrayStart >= outbounds.valueEnd || configJson[arrayStart] != '[') return false
+            val elements = scanArrayElements(configJson, arrayStart, outbounds.valueEnd) ?: return false
+            for ((start, end) in elements) {
+                val valueStart = skipWs(configJson, start, end)
+                if (valueStart >= end || configJson[valueStart] != '{') continue
+                val entries = scanObjectEntries(configJson, valueStart, end) ?: continue
+                val type = entries.firstOrNull { it.key == "type" }?.let { stringValue(configJson, it) }
+                if (type != "socks") continue
+                val server = entries.firstOrNull { it.key == "server" }?.let { stringValue(configJson, it) }
+                if (server == "127.0.0.1" || server == "::1" || server == "localhost") return true
+            }
+            return false
+        }
+
+        private fun stringValue(s: String, entry: JsonObjectEntry): String? {
+            val start = skipWs(s, entry.valueStart, entry.valueEnd)
+            if (start >= entry.valueEnd || s[start] != '"') return null
+            return parseJsonString(s, start, entry.valueEnd)?.first
+        }
+
+        private fun scanArrayElements(s: String, start: Int, end: Int): List<Pair<Int, Int>>? {
+            if (start >= end || s[start] != '[') return null
+            val elements = mutableListOf<Pair<Int, Int>>()
+            var i = skipWs(s, start + 1, end)
+            if (i < end && s[i] == ']') return elements
+            while (i < end) {
+                val valueStart = skipWs(s, i, end)
+                val valueEnd = scanValueEnd(s, valueStart, end) ?: return null
+                elements.add(valueStart to valueEnd)
+                val delim = skipWs(s, valueEnd, end)
+                if (delim >= end) return null
+                when (s[delim]) {
+                    ',' -> i = skipWs(s, delim + 1, end)
+                    ']' -> return elements
+                    else -> return null
+                }
+            }
+            return null
+        }
+
+        /**
          * Удаляет `experimental.clash_api` из конфигов, сохранённых до перехода на `libbox` без `with_clash_api`.
          *
          * Без этого первый перезапуск после обновления (Always-on / BOOT_COMPLETED) падает в `Libbox.checkConfig`.

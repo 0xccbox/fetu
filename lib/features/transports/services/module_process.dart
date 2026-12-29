@@ -70,5 +70,10 @@ Future<ModuleProcess> startOsModuleProcess(
     workingDirectory: workDir,
     environment: spec.environment.isEmpty ? null : spec.environment,
   );
+  try {
+    await process.stdin.close();
+  } catch (_) {
+    // Модули не читают stdin; закрытие нужно, чтобы ошибка старта не ждала ввода.
+  }
   return OsModuleProcess(process);
 }

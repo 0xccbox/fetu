@@ -27,6 +27,8 @@ abstract final class PanelProtocolHelpers {
         'tuic' => 7,
         'trusttunnel' => 8,
         'masque' => 9,
+        'olcrtc' => 16,
+        'stormdns' => 17,
         _ => 10,
       };
 

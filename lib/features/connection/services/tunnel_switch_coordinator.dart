@@ -64,7 +64,7 @@ class TunnelSwitchCoordinator {
   bool get canReloadTunnel =>
       _status.current.isActive || _status.current == ConnectionState.error;
 
-  void _markApplied() => _config.markNodeApplied(
+  Future<void> _markApplied() => _config.markNodeAppliedAsync(
         _currentNode(),
         relayNode: _relayResolver.currentRelayNode,
         tunMtu: _tunMtu(),
@@ -88,13 +88,14 @@ class TunnelSwitchCoordinator {
       tunMtu: _tunMtu(),
       killSwitchEnabled: _killSwitchEnabled(),
       decorator: _config.decorateNode,
+      modules: _config.moduleCoordinator,
     );
     if (_status.isDisposed) return false;
     if (!switched) {
       if (recovering) _status.cancelRecovery();
       return false;
     }
-    _markApplied();
+    await _markApplied();
     unawaited(_status.persistSession());
     final ok = recovering
         ? await _status.finishRecoveryIfNeeded(verifyTraffic: true)
@@ -104,6 +105,7 @@ class TunnelSwitchCoordinator {
       _relayResolver.markFailed(_relayResolver.currentRelayNode ?? node);
       return false;
     }
+    await _config.stopUnusedModules([node, _relayResolver.currentRelayNode]);
     return true;
   }
 
@@ -151,6 +153,7 @@ class TunnelSwitchCoordinator {
         previousRelay: prevRelay,
         killSwitchEnabled: _killSwitchEnabled(),
         decorator: _config.decorateNode,
+        modules: _config.moduleCoordinator,
       ),
     );
   }
@@ -192,6 +195,7 @@ class TunnelSwitchCoordinator {
         forceReload: forceReload,
         killSwitchEnabled: _killSwitchEnabled(),
         decorator: _config.decorateNode,
+        modules: _config.moduleCoordinator,
       ),
     );
   }
@@ -249,6 +253,7 @@ class TunnelSwitchCoordinator {
       onRollback?.call();
       _updateSelection(previousNode, previousCandidates);
       _restoreConfigContext(previousNode);
+      await _config.stopUnusedModules([previousNode, previousRelay]);
       if (recovering || !failure.rolledBack) {
         if (!failure.rolledBack && _killSwitchEnabled()) {
           await _engageKillSwitch();
@@ -269,6 +274,7 @@ class TunnelSwitchCoordinator {
       );
       onRollback?.call();
       _updateSelection(previousNode, previousCandidates);
+      await _config.stopUnusedModules([previousNode, previousRelay]);
       if (previousNode != null) {
         unawaited(_notification.push(previousNode));
         unawaited(_status.persistSession());
@@ -310,7 +316,7 @@ class TunnelSwitchCoordinator {
     if (_isMock || channel == null) {
       try {
         _config.sync(target: node);
-        _config.markNodeApplied(
+        await _config.markNodeAppliedAsync(
           node,
           relayNode: previousRelay,
           tunMtu: _tunMtu(),
@@ -329,14 +335,14 @@ class TunnelSwitchCoordinator {
     try {
       _config.sync(target: node);
       await channel.reloadConfig(
-        _config.generate(
+        await _config.generateAsync(
           node,
           relayNode: previousRelay,
           tunMtu: _tunMtu(),
         ),
         killSwitchEnabled: _killSwitchEnabled(),
       );
-      _config.markNodeApplied(
+      await _config.markNodeAppliedAsync(
         node,
         relayNode: previousRelay,
         tunMtu: _tunMtu(),
@@ -354,7 +360,7 @@ class TunnelSwitchCoordinator {
   }) async {
     if (_status.isDisposed) return;
     _updateSelection(result.node, result.candidates);
-    _markApplied();
+    await _markApplied();
     // Узел и протокол могли измениться — обновляем подпись уведомления и память сессии.
     unawaited(_notification.push(result.node));
     unawaited(_status.persistSession());
@@ -368,5 +374,9 @@ class TunnelSwitchCoordinator {
     if (!ok) {
       throw StateError(DiagnosticsConstants.trafficVerificationFailedError);
     }
+    await _config.stopUnusedModules([
+      result.node,
+      _relayResolver.currentRelayNode,
+    ]);
   }
 }

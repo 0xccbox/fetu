@@ -363,8 +363,9 @@ class SubscriptionNode {
         for (final p in supported) {
           final type = p.protocolType;
           if (type == null) continue;
-          final port = door.portFor(p.type) ?? p.port;
-          if (port < 1 || port > 65535) continue;
+          final isModule = type.isModuleTransport;
+          final port = isModule ? 0 : (door.portFor(p.type) ?? p.port);
+          if (!isModule && (port < 1 || port > 65535)) continue;
           result.add(
             ServerNode(
               id: id,

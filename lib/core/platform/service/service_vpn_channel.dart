@@ -246,6 +246,9 @@ class ServiceVpnChannel implements VpnMethodChannel {
   }
 
   @override
+  Future<String?> getNativeLibraryDir() async => null;
+
+  @override
   Future<List<String>> getCoreLogs() async {
     final reply = await _tryRequest('GET', ServiceConstants.logsPath);
     final raw = reply?['logs'];

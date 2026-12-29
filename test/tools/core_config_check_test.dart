@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fetu/core/constants/protocol_constants.dart';
+import 'package:fetu/core/transports/transport_module_runtime.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/singbox_config_generator.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
@@ -386,6 +387,24 @@ ServerNode _nodeFor(ProtocolType protocol) {
           'tls_sni': 'www.microsoft.com',
         },
       ),
+    ProtocolType.olcrtc => _node(
+        protocol,
+        {
+          'provider': 'jitsi',
+          'room_id': 'https://meet.jit.si/fetu-core-check',
+          'key': '0123456789abcdef' * 4,
+          'transport': 'datachannel',
+        },
+      ),
+    ProtocolType.stormdns => _node(
+        protocol,
+        {
+          'domains': ['example.com'],
+          'encryption_method': 5,
+          'key': 'stormdns-core-check-key',
+          'resolvers': ['1.1.1.1'],
+        },
+      ),
     ProtocolType.mieru =>
       throw StateError('Mieru не входит в supportedProtocols'),
   };
@@ -406,7 +425,13 @@ ServerNode _node(
     );
 
 Future<void> _checkConfig(String corePath, ServerNode node) async {
-  final config = SingBoxConfigGenerator.generate(node);
+  final config = SingBoxConfigGenerator.generate(
+    node,
+    moduleEndpoints: const {
+      'olcrtc': TransportModuleEndpoint(host: '127.0.0.1', port: 1081),
+      'stormdns': TransportModuleEndpoint(host: '127.0.0.1', port: 1082),
+    },
+  );
   await _checkRawConfig(corePath, node.protocol.name, config);
 }
 

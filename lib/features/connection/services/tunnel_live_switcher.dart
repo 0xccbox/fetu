@@ -15,6 +15,9 @@ import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import 'cascade_relay_resolver.dart';
 import 'tunnel_config_composer.dart';
+import 'tunnel_module_coordinator.dart';
+
+part 'tunnel_live_switcher_sync.dart';
 
 /// Результат успешного live-переключения.
 typedef LiveSwitchResult = ({
@@ -84,6 +87,7 @@ class TunnelLiveSwitcher {
     required ServerNode? previousRelay,
     bool? killSwitchEnabled,
     ServerNode Function(ServerNode node)? decorator,
+    TunnelModuleCoordinator? modules,
   }) async {
     final ordered = List<ServerNode>.unmodifiable(candidates);
     if (isMock || channel == null) {
@@ -92,13 +96,14 @@ class TunnelLiveSwitcher {
 
     var reloadAttempted = false;
     try {
-      final plan = relayResolver.buildInitialPlan(
+      final plan = await relayResolver.buildInitialPlanAsync(
         exitCandidates: ordered,
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
         tunMtu: tunMtu,
         decorator: decorator,
+        modules: modules,
       );
       reloadAttempted = true;
       await channel.reloadConfig(
@@ -131,6 +136,7 @@ class TunnelLiveSwitcher {
         tunMtu: tunMtu,
         killSwitchEnabled: killSwitchEnabled,
         decorator: decorator,
+        modules: modules,
       );
       throw LiveSwitchFailure(error, rolledBack: rolledBack);
     }
@@ -140,10 +146,6 @@ class TunnelLiveSwitcher {
   ///
   /// [channelKey] — точный канал (протокол + транспорт); без него выбирается
   /// первый канал запрошенного протокола.
-  ///
-  /// [verifyTraffic] отключается в режиме быстрого перебора кандидатов failover:
-  /// там проверкой трафика владеет вызывающий координатор без промежуточного
-  /// отката к уже признанному мёртвым узлу.
   ///
   /// Throws: [LiveSwitchFailure] если переключение не удалось.
   Future<LiveSwitchResult> switchProtocol({
@@ -161,6 +163,7 @@ class TunnelLiveSwitcher {
     bool forceReload = false,
     bool? killSwitchEnabled,
     ServerNode Function(ServerNode node)? decorator,
+    TunnelModuleCoordinator? modules,
   }) async {
     final target = _resolveTarget(
       protocol: protocol,
@@ -189,13 +192,14 @@ class TunnelLiveSwitcher {
     final dec = decorator ?? (ServerNode n) => n;
     var reloadAttempted = false;
     try {
-      final config = _generateConfig(
+      final config = await _generateConfigAsync(
         dec(target),
         relayNode: currentRelay == null ? null : dec(currentRelay),
         splitRules: splitRules,
         ruleSets: ruleSets,
         routing: routing,
         tunMtu: tunMtu,
+        modules: modules,
       );
       reloadAttempted = true;
       await channel.reloadConfig(
@@ -212,13 +216,14 @@ class TunnelLiveSwitcher {
       var rolledBack = false;
       try {
         await channel.reloadConfig(
-          _generateConfig(
+          await _generateConfigAsync(
             dec(current),
             relayNode: currentRelay == null ? null : dec(currentRelay),
             splitRules: splitRules,
             ruleSets: ruleSets,
             routing: routing,
             tunMtu: tunMtu,
+            modules: modules,
           ),
           killSwitchEnabled: killSwitchEnabled,
         );
@@ -243,6 +248,7 @@ class TunnelLiveSwitcher {
     required int? tunMtu,
     bool? killSwitchEnabled,
     ServerNode Function(ServerNode node)? decorator,
+    TunnelModuleCoordinator? modules,
   }) =>
       relayResolver.switchToBackupRelay(
         channel: channel,
@@ -254,6 +260,7 @@ class TunnelLiveSwitcher {
         tunMtu: tunMtu,
         killSwitchEnabled: killSwitchEnabled,
         decorator: decorator,
+        modules: modules,
       );
 
   /// Совпадают ли узлы по каналу, адресу и параметрам подключения.
@@ -314,6 +321,7 @@ class TunnelLiveSwitcher {
     required int? tunMtu,
     bool? killSwitchEnabled,
     ServerNode Function(ServerNode node)? decorator,
+    TunnelModuleCoordinator? modules,
   }) async {
     relayResolver.reset(previousRelays);
     relayResolver.setCurrent(previousRelay);
@@ -322,13 +330,14 @@ class TunnelLiveSwitcher {
     final dec = decorator ?? (ServerNode n) => n;
     try {
       await channel.reloadConfig(
-        _generateConfig(
+        await _generateConfigAsync(
           dec(node),
           relayNode: previousRelay == null ? null : dec(previousRelay),
           splitRules: splitRules,
           ruleSets: ruleSets,
           routing: routing,
           tunMtu: tunMtu,
+          modules: modules,
         ),
         killSwitchEnabled: killSwitchEnabled,
       );
@@ -336,146 +345,6 @@ class TunnelLiveSwitcher {
     } catch (_) {
       return false;
     }
-  }
-
-  /// Результат синхронизации активного узла с обновлённой подпиской.
-  ///
-  /// Возвращает новый узел, кандидаты и релей; `reloaded == true`, если ядро
-  /// действительно получило новый конфиг (при неизменном конфиге `reloadConfig`
-  /// не вызывается, чтобы не рвать текущие сокеты).
-  Future<
-      ({
-        ServerNode node,
-        List<ServerNode> candidates,
-        ServerNode? relay,
-        bool reloaded
-      })> syncUpdatedNode({
-    required VpnMethodChannel? channel,
-    required bool isMock,
-    required ServerNode updatedNode,
-    required List<ServerNode> updatedCandidates,
-    required List<ServerNode> updatedRelays,
-    required ServerNode? currentNode,
-    required ServerNode? currentRelay,
-    required TunnelConfigComposer config,
-    required int? tunMtu,
-    bool? killSwitchEnabled,
-  }) async {
-    final candidates = mergeCandidates(updatedNode, updatedCandidates);
-    final target = currentNode == null
-        ? updatedNode
-        : candidates.firstWhere(
-            (c) => c.candidateKey == currentNode.candidateKey,
-            orElse: () => candidates.firstWhere(
-              (c) => c.protocol == currentNode.protocol,
-              orElse: () => updatedNode,
-            ),
-          );
-    final nextRelay = _matchRelay(currentRelay, updatedRelays);
-    config.sync(target: target);
-
-    if (isMock || channel == null) {
-      return (
-        node: target,
-        candidates: candidates,
-        relay: nextRelay,
-        reloaded: false,
-      );
-    }
-
-    final configJson = config.generate(
-      target,
-      relayNode: nextRelay,
-      tunMtu: tunMtu,
-    );
-    if (config.isUnchanged(configJson)) {
-      return (
-        node: target,
-        candidates: candidates,
-        relay: nextRelay,
-        reloaded: false,
-      );
-    }
-
-    await channel.reloadConfig(
-      configJson,
-      killSwitchEnabled: killSwitchEnabled,
-    );
-    config.markApplied(configJson);
-    return (
-      node: target,
-      candidates: candidates,
-      relay: nextRelay,
-      reloaded: true,
-    );
-  }
-
-  /// Перезагружает конфиг правил при изменении JSON либо по явному запросу.
-  ///
-  /// Возвращает `true`, если выполнялся живой `reloadConfig` (который уже
-  /// атомарно передал `killSwitchEnabled` в нативный слой).
-  Future<bool> applyRulesIfChanged({
-    required VpnMethodChannel? channel,
-    required bool isMock,
-    required ServerNode? node,
-    required ServerNode? relayNode,
-    required TunnelConfigComposer config,
-    required int? tunMtu,
-    bool? killSwitchEnabled,
-    bool forceReload = false,
-    bool resetConnectionsOnUnchanged = false,
-  }) async {
-    if (isMock || node == null || channel == null) return false;
-    config.sync();
-    final configJson = config.generate(
-      node,
-      relayNode: relayNode,
-      tunMtu: tunMtu,
-    );
-    if (config.isUnchanged(configJson) && !forceReload) {
-      if (resetConnectionsOnUnchanged) {
-        final resetOk = await channel.resetConnections();
-        if (!resetOk) {
-          await channel.reloadConfig(
-            configJson,
-            killSwitchEnabled: killSwitchEnabled,
-          );
-          config.markApplied(configJson);
-          return true;
-        }
-      }
-      return false;
-    }
-    await channel.reloadConfig(
-      configJson,
-      killSwitchEnabled: killSwitchEnabled,
-    );
-    config.markApplied(configJson);
-    return true;
-  }
-
-  static ServerNode? _matchRelay(
-    ServerNode? current,
-    List<ServerNode> updatedRelays,
-  ) {
-    if (updatedRelays.isEmpty) return null;
-    if (current != null) {
-      for (final relay in updatedRelays) {
-        if (relay.id == current.id &&
-            relay.effectiveChannelKey == current.effectiveChannelKey) {
-          return relay;
-        }
-      }
-      for (final relay in updatedRelays) {
-        if (relay.id == current.id && relay.protocol == current.protocol) {
-          return relay;
-        }
-      }
-      for (final relay in updatedRelays) {
-        if (relay.id == current.id) return relay;
-      }
-    }
-    return updatedRelays.first;
   }
 
   static String _generateConfig(
@@ -494,4 +363,36 @@ class TunnelLiveSwitcher {
         relayNode: relayNode,
         tunMtu: tunMtu,
       );
+
+  static Future<String> _generateConfigAsync(
+    ServerNode node, {
+    required ServerNode? relayNode,
+    required List<SplitRule> splitRules,
+    required List<LocalRuleSetRef> ruleSets,
+    required RoutingSnapshot? routing,
+    required int? tunMtu,
+    TunnelModuleCoordinator? modules,
+  }) async {
+    if (modules == null) {
+      return _generateConfig(
+        node,
+        relayNode: relayNode,
+        splitRules: splitRules,
+        ruleSets: ruleSets,
+        routing: routing,
+        tunMtu: tunMtu,
+      );
+    }
+    final preparation = await modules.preparePair(node, relayNode);
+    return TunnelConfigComposer.generateConfig(
+      node,
+      splitRules: splitRules,
+      ruleSets: ruleSets,
+      routing: routing,
+      relayNode: relayNode,
+      tunMtu: tunMtu,
+      moduleEndpoints: preparation.endpoints,
+      moduleDnsServers: preparation.dnsServersByModule,
+    );
+  }
 }

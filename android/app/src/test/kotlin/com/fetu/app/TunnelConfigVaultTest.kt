@@ -59,6 +59,40 @@ class TunnelConfigVaultTest {
         )
     }
 
+    @Test
+    fun detectsLoopbackSocksOutboundRequiringExternalModuleRuntime() {
+        fun requires(config: String) = TunnelConfigVault.requiresExternalModuleRuntime(config)
+
+        assertEquals(
+            true,
+            requires(
+                """{"outbounds":[{"type":"socks","tag":"proxy","server":"127.0.0.1","server_port":45678,"version":"5"}]}""",
+            ),
+        )
+        assertEquals(
+            true,
+            requires("""{"outbounds": [ {"type": "socks", "server": "::1"} ]}"""),
+        )
+        assertEquals(
+            true,
+            requires("""{"outbounds":[{"type":"socks","server":"localhost"}]}"""),
+        )
+        assertEquals(
+            false,
+            requires("""{"outbounds":[{"type":"socks","server":"203.0.113.5","server_port":1080}]}"""),
+        )
+        assertEquals(
+            false,
+            requires("""{"outbounds":[{"type":"vless","tag":"proxy","server":"example.com"}]}"""),
+        )
+        assertEquals(
+            false,
+            requires("""{"route":{"rules":[{"domain":["127.0.0.1"],"outbound":"direct"}]}}"""),
+        )
+        assertEquals(false, requires("{}"))
+        assertEquals(false, requires("""{"outbounds":[]}"""))
+    }
+
     private fun encrypt(payload: String): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key)

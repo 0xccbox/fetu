@@ -254,6 +254,7 @@ class FetuVpnServiceTest {
         assertEquals("VPN_RESTORE_CONFIG_UNAVAILABLE", FetuVpnSupport.vaultBootFailureCode(VaultLoad.Unavailable))
         assertEquals("VPN_RESTORE_CONFIG_CORRUPT", FetuVpnSupport.vaultBootFailureCode(VaultLoad.Corrupt))
         assertEquals("VPN_RESTORE_KEY_LOST", FetuVpnSupport.vaultBootFailureCode(VaultLoad.KeyLost))
+        assertEquals("VPN_RESTORE_MODULE_REQUIRED", FetuVpnSupport.RESTORE_MODULE_REQUIRED)
     }
 
     @Test

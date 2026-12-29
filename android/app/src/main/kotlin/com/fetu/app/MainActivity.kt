@@ -349,6 +349,10 @@ open class MainActivity : FlutterFragmentActivity() {
                     result.success(FetuVpnService.recentCoreLogs())
                 }
 
+                "getNativeLibraryDir" -> {
+                    result.success(applicationInfo.nativeLibraryDir)
+                }
+
                 "getSystemVpnLockdown" -> {
                     result.success(FetuVpnService.currentSystemVpnLockdown(applicationContext))
                 }

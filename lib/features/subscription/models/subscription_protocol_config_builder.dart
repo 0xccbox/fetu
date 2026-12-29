@@ -6,6 +6,7 @@ library;
 import '../../../core/utils/protocol_value_normalizer.dart';
 import '../../connection/models/node_channel.dart';
 import 'extra_protocol_config.dart';
+import 'module_protocol_config_builder.dart';
 import 'node_protocol.dart';
 
 /// Преобразует [NodeProtocol] подписки в карту параметров для ядра.
@@ -29,6 +30,8 @@ abstract final class SubscriptionProtocolConfigBuilder {
       'anytls' || 'any-tls' => _buildAnyTls(protocol, c, obfs),
       'trusttunnel' => _buildTrustTunnel(protocol, c),
       'masque' => _buildMasque(protocol, c),
+      'olcrtc' => ModuleProtocolConfigBuilder.buildOlcRtc(c),
+      'stormdns' => ModuleProtocolConfigBuilder.buildStormDns(c),
       'vmess' ||
       'tuic' ||
       'trojan' ||

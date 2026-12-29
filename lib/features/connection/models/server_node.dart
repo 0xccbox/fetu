@@ -52,6 +52,12 @@ class ServerNode {
   /// Работает ли конкретный профиль только через UDP.
   bool get isUdpOnly => protocol.isUdpOnlyForConfig(config);
 
+  /// Запускается ли узел внешним sidecar-модулем (OlcRTC, StormDNS).
+  bool get isModuleTransport => protocol.isModuleTransport;
+
+  /// Идентификатор внешнего модуля узла (если это модульный транспорт).
+  String? get moduleId => protocol.transportDescriptor.moduleId;
+
   /// Проверяет `tls_insecure`/`insecure` в конфиге протокола.
   ///
   /// NaiveProxy управляет TLS через Cronet и не принимает `insecure: true`,

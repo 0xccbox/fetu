@@ -80,6 +80,7 @@ class TunnelStatusCoordinator {
 
   Future<void> Function()? _onConnectTimeout;
   Duration _connectWatchdogTimeout = ProtocolConstants.connectWatchdogTimeout;
+  Duration? _connectWatchdogTimeoutOverride;
   Timer? _connectWatchdogTimer;
   bool _watchdogSuspended = false;
   bool _ignoreNativeConnected = false;
@@ -223,6 +224,9 @@ class TunnelStatusCoordinator {
     }
     if (_current == next) return;
     _current = next;
+    if (next != ConnectionState.connecting) {
+      _connectWatchdogTimeoutOverride = null;
+    }
     _syncConnectWatchdog();
     if (!_stateController.isClosed) _stateController.add(next);
   }

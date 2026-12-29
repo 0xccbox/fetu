@@ -3,6 +3,32 @@ part of 'vpn_connection_service.dart';
 /// Внутренние операции [VpnConnectionService]: запуск ядра, отмена и сторож
 /// зависшего подключения. Публичные переопределяемые методы остаются в классе.
 extension VpnConnectionServiceOps on VpnConnectionService {
+  /// Текущий статус внешнего модуля (для диагностики/UI).
+  TransportModuleStatus? moduleStatus(String moduleId) =>
+      _config.moduleCoordinator?.controller.statusOf(moduleId);
+
+  void _handleModuleStatus(TransportModuleStatus status) {
+    if (_disposed || status.state != TransportModuleState.failed) return;
+    final node = _currentNode;
+    final relay = _relayResolver.currentRelayNode;
+    bool affected(ServerNode? candidate) {
+      if (candidate == null || !candidate.isModuleTransport) return false;
+      final descriptor = candidate.protocol.transportDescriptor;
+      return (descriptor.moduleId ?? descriptor.id) == status.moduleId;
+    }
+
+    if (!affected(node) && !affected(relay)) return;
+    if (_status.current != ConnectionState.connected) return;
+    unawaited(_config.stopAllModules());
+    if (_killSwitchEnabled()) {
+      unawaited(_platformBridge.engageKillSwitch());
+    } else {
+      _status.set(ConnectionState.error);
+      // Не оставляем TUN с мёртвым loopback SOCKS5: закрываем его, сохраняя error.
+      unawaited(_platformBridge.abortDeadTunnel());
+    }
+  }
+
   void _adoptNodeAndCandidates(ServerNode? node, List<ServerNode> candidates) {
     _currentNode = node;
     _protocolCandidates = candidates;
@@ -14,6 +40,7 @@ extension VpnConnectionServiceOps on VpnConnectionService {
   }
 
   void _resetTunnelState({bool clearCandidates = true}) {
+    unawaited(_config.stopAllModules());
     _config.resetApplied();
     _status.resetMetrics();
     _currentNode = null;
@@ -66,6 +93,7 @@ extension VpnConnectionServiceOps on VpnConnectionService {
         killSwitchEnabled: killSwitch,
         decorator: _config.decorateNode,
         isAborted: () => _disposed || requested != _connectGeneration,
+        modules: _config.moduleCoordinator,
       );
       final race = Completer<ServerNode?>();
       unawaited(
@@ -103,14 +131,19 @@ extension VpnConnectionServiceOps on VpnConnectionService {
         return;
       }
       _currentNode = connected;
-      _config.markNodeApplied(
+      await _config.markNodeAppliedAsync(
         _currentNode,
         relayNode: _relayResolver.currentRelayNode,
         tunMtu: _currentTunMtu,
       );
+      await _config.stopUnusedModules([
+        _currentNode,
+        _relayResolver.currentRelayNode,
+      ]);
       unawaited(_notification.push(_currentNode));
     } catch (e) {
       if (identical(_activeConnectAbort, abort)) _activeConnectAbort = null;
+      await _config.stopAllModules();
       // Отмена пользователем или сторож уже выставили итоговый статус.
       if (requested != _connectGeneration) return;
       if (killSwitch &&
@@ -161,6 +194,7 @@ extension VpnConnectionServiceOps on VpnConnectionService {
     if (_status.current != ConnectionState.connecting) return;
     _connectGeneration++;
     _abortActiveConnect();
+    await _config.stopAllModules();
     _status.ignoreNativeConnectedUntilReset();
     _config.resetApplied();
     _status.resetMetrics();
@@ -229,13 +263,19 @@ extension VpnConnectionServiceOps on VpnConnectionService {
     final channel = _channel;
     if (mode == VpnServiceMode.mock) {
       await _mock.disconnect();
+      await _config.stopAllModules();
       return;
     }
-    if (channel == null) return;
+    if (channel == null) {
+      await _config.stopAllModules();
+      return;
+    }
     try {
       await channel.disconnect().timeout(ProtocolConstants.liveReloadTimeout);
     } on Object {
       // Сервис мог быть недоступен или уже отключён — отмена UI не зависает.
+    } finally {
+      await _config.stopAllModules();
     }
   }
 }

@@ -346,15 +346,7 @@ class VpnMethodChannel {
 
   /// Возвращает код последней ошибки нативного сервиса (например `kill_switch_active`
   /// после перезапуска приложения).
-  Future<String?> getLastError() async {
-    try {
-      return await _channel.invokeMethod<String>('getLastError');
-    } on MissingPluginException {
-      return null;
-    } on PlatformException {
-      return null;
-    }
-  }
+  Future<String?> getLastError() => _stringOrNull('getLastError');
 
   /// Возвращает последние обезличенные предупреждения/ошибки нативного ядра `sing-box`.
   Future<List<String>> getCoreLogs() async {
@@ -365,6 +357,18 @@ class VpnMethodChannel {
       return const <String>[];
     } on PlatformException {
       return const <String>[];
+    }
+  }
+
+  Future<String?> getNativeLibraryDir() => _stringOrNull('getNativeLibraryDir');
+
+  Future<String?> _stringOrNull(String method) async {
+    try {
+      return await _channel.invokeMethod<String>(method);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
     }
   }
 

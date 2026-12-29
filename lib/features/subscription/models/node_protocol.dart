@@ -71,6 +71,8 @@ class NodeProtocol {
       'any-tls' => 'anytls',
       'shadow-tls' => 'shadowtls',
       'tt' || 'trust-tunnel' => 'trusttunnel',
+      'olc-rtc' => 'olcrtc',
+      'storm-dns' || 'masterdns' => 'stormdns',
       _ => value,
     };
   }
@@ -230,6 +232,48 @@ class NodeProtocol {
       'certificate',
       'certificate_path',
       'dns_upstreams',
+      'provider',
+      'room_id',
+      'channel_id',
+      'key',
+      'udp',
+      'crypto_key',
+      'encryption_key',
+      'dns_server',
+      'dns_servers',
+      'vp8_fps',
+      'vp8_batch_size',
+      'sei_fps',
+      'sei_batch_size',
+      'sei_fragment_size',
+      'sei_ack_timeout_ms',
+      'video_width',
+      'video_height',
+      'video_fps',
+      'video_codec',
+      'video_qr_size',
+      'video_qr_recovery',
+      'video_tile_module',
+      'video_tile_rs',
+      'direct_rules',
+      'liveness_interval',
+      'liveness_timeout',
+      'liveness_failures',
+      'max_session_duration',
+      'debug',
+      'engine_name',
+      'engine_url',
+      'engine_token',
+      'token',
+      'auth_token',
+      'domains',
+      'encryption_method',
+      'data_encryption_method',
+      'resolvers',
+      'query_type',
+      'startup_mode',
+      'resolver_balancing_strategy',
+      'mimo',
     };
     final extracted = <String, dynamic>{
       for (final key in known)
@@ -319,6 +363,8 @@ class NodeProtocol {
       'trojan' => ProtocolType.trojan,
       'trusttunnel' => ProtocolType.trusttunnel,
       'masque' => ProtocolType.masque,
+      'olcrtc' => ProtocolType.olcrtc,
+      'stormdns' => ProtocolType.stormdns,
       _ => null,
     };
   }
@@ -330,6 +376,12 @@ class NodeProtocol {
   /// в подписи канала.
   String? get channelTransport {
     final normalizedType = normalizeType(type);
+    if (normalizedType == 'olcrtc') {
+      final raw = credentials['transport'] ?? credentials['net_transport'];
+      if (raw is! String) return null;
+      final value = raw.trim().toLowerCase();
+      return value.isEmpty ? null : value;
+    }
     if (normalizedType != 'vless' && normalizedType != 'vmess') return null;
     final raw = credentials['transport'];
     if (raw is! String) return 'tcp';

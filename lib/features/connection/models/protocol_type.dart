@@ -38,7 +38,9 @@ enum ProtocolType {
   shadowTls(priority: 12, isUdp: false),
   trojan(priority: 13, isUdp: false),
   trusttunnel(priority: 14, isUdp: false),
-  masque(priority: 15, isUdp: false);
+  masque(priority: 15, isUdp: false),
+  olcrtc(priority: 16, isUdp: false),
+  stormdns(priority: 17, isUdp: false);
 
   const ProtocolType({
     required this.priority,
@@ -170,6 +172,10 @@ enum ProtocolType {
         return 'TrustTunnel';
       case ProtocolType.masque:
         return 'MASQUE';
+      case ProtocolType.olcrtc:
+        return 'OlcRTC';
+      case ProtocolType.stormdns:
+        return 'StormDNS';
     }
   }
 }
@@ -193,6 +199,8 @@ extension ProtocolShortLabel on ProtocolType {
         ProtocolType.trojan => 'Trojan',
         ProtocolType.trusttunnel => 'TT',
         ProtocolType.masque => 'MASQUE',
+        ProtocolType.olcrtc => 'OlcRTC',
+        ProtocolType.stormdns => 'StormDNS',
       };
 }
 
@@ -203,4 +211,8 @@ extension ProtocolTransportInfo on ProtocolType {
 
   /// Поддерживается ли протокол текущей сборкой ядра.
   bool get isTransportSupported => transportDescriptor.supported;
+
+  /// Запускается ли протокол внешним sidecar-модулем, а не ядром напрямую.
+  bool get isModuleTransport =>
+      transportDescriptor.backend == TransportBackend.module;
 }

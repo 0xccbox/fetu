@@ -42,7 +42,9 @@ abstract final class UxTerminologyTranslator {
         ProtocolType.shadowTls ||
         ProtocolType.trojan ||
         ProtocolType.trusttunnel ||
-        ProtocolType.masque =>
+        ProtocolType.masque ||
+        ProtocolType.olcrtc ||
+        ProtocolType.stormdns =>
           l10n.uxTermMaxStealth,
         ProtocolType.shadowsocks ||
         ProtocolType.vmess =>

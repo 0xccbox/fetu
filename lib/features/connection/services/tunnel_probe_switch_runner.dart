@@ -101,7 +101,7 @@ class TunnelProbeSwitchRunner {
     }
 
     _config.sync(target: chosen);
-    final configJson = _config.generate(
+    final configJson = await _config.generateAsync(
       chosen,
       relayNode: _relayResolver.currentRelayNode,
       tunMtu: _tunMtu(),
@@ -120,10 +120,14 @@ class TunnelProbeSwitchRunner {
       _config.sync(target: current);
       _config.resetApplied();
       _updateSelection(current, previousCandidates);
+      await _config.stopUnusedModules([
+        current,
+        _relayResolver.currentRelayNode,
+      ]);
       throw const LiveSwitchFailure('reload_failed', rolledBack: true);
     }
     _updateSelection(chosen, candidates);
-    _config.markNodeApplied(
+    await _config.markNodeAppliedAsync(
       chosen,
       relayNode: _relayResolver.currentRelayNode,
       tunMtu: _tunMtu(),
@@ -136,12 +140,20 @@ class TunnelProbeSwitchRunner {
         );
     if (_status.isDisposed) return;
     if (!ok) {
+      await _config.stopUnusedModules([
+        current,
+        _relayResolver.currentRelayNode,
+      ]);
       throw LiveSwitchFailure(
         StateError(DiagnosticsConstants.trafficVerificationFailedError),
         rolledBack: false,
       );
     }
     _status.completeVerifiedConnection();
+    await _config.stopUnusedModules([
+      chosen,
+      _relayResolver.currentRelayNode,
+    ]);
     unawaited(_notification.push(chosen));
     unawaited(_status.persistSession());
   }
@@ -170,6 +182,7 @@ class TunnelProbeSwitchRunner {
 
     if (statusBefore == ConnectionState.disconnected ||
         _status.current == ConnectionState.disconnected) {
+      await _config.stopAllModules();
       _status.set(ConnectionState.disconnected);
       return false;
     }
@@ -180,7 +193,7 @@ class TunnelProbeSwitchRunner {
         final recovered = await _enqueue(() async {
           if (_status.isDisposed) return false;
           _config.sync(target: node);
-          final cfg = _config.generate(
+          final cfg = await _config.generateAsync(
             node,
             relayNode: _currentRelay(),
             tunMtu: _tunMtu(),
@@ -200,6 +213,7 @@ class TunnelProbeSwitchRunner {
         if (_status.isDisposed) return false;
         if (recovered) {
           _status.completeVerifiedConnection();
+          await _config.stopUnusedModules([node, _currentRelay()]);
           return false;
         }
       } catch (_) {
@@ -211,6 +225,7 @@ class TunnelProbeSwitchRunner {
         }
       }
     }
+    await _config.stopAllModules();
     if (!_status.isDisposed) _status.set(ConnectionState.error);
     return false;
   }
