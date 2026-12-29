@@ -12,7 +12,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/0xccbox/fetu/quality_check.yml?branch=main&style=flat-square&label=CI)](https://github.com/0xccbox/fetu/actions/workflows/quality_check.yml)
 [![Лицензия](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-GPLv3-blue?style=flat-square)](LICENSE)
 
-[English](README.md) · **Русский** · [Сайт](https://0xccbox.github.io/fetu/) · [API провайдеров](PROVIDERS_API.md) · [Поддержка](#поддержка)
+[English](README.md) · **Русский** · [العربية](README.ar.md) · [اردو](README.ur.md) · [မြန်မာ](README.my.md) · [فارسی](README.fa.md) · [Türkçe](README.tr.md) · [Қазақша](README.kk.md) · [Сайт](https://0xccbox.github.io/fetu/) · [API провайдеров](PROVIDERS_API.md) · [Поддержка](#поддержка)
 
 </div>
 
