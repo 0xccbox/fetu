@@ -69,7 +69,9 @@ class SingBoxTrustTunnelBuilder {
     final recordFragment = rawRecordFragment is bool ? rawRecordFragment : null;
     final alpn = ProtocolValueNormalizer.stringList(config['alpn']);
     final ech = SingBoxTlsBuilder.buildEch(config);
-    final certificate = _certificate(config);
+    final certificate = _inlineCertificate(config);
+    final certificatePath =
+        ProtocolValueNormalizer.nonEmptyString(config['certificate_path']);
 
     final tls = <String, dynamic>{
       'enabled': true,
@@ -85,6 +87,7 @@ class SingBoxTrustTunnelBuilder {
       if (recordFragment != null) 'record_fragment': recordFragment,
       if (ech != null) 'ech': ech,
       if (certificate != null) 'certificate': certificate,
+      if (certificatePath != null) 'certificate_path': certificatePath,
     };
 
     final network = _network(config['network']);
@@ -135,16 +138,14 @@ class SingBoxTrustTunnelBuilder {
     return normalized;
   }
 
-  static Object? _certificate(Map<String, dynamic> config) {
+  static Object? _inlineCertificate(Map<String, dynamic> config) {
     final raw = config['certificate'];
     if (raw is List) {
       final values = ProtocolValueNormalizer.stringList(raw);
       return values.isEmpty ? null : values;
     }
     if (raw is String && raw.trim().isNotEmpty) return [raw.trim()];
-    final path =
-        ProtocolValueNormalizer.nonEmptyString(config['certificate_path']);
-    return path;
+    return null;
   }
 
   static bool _isIpLiteral(String value) {

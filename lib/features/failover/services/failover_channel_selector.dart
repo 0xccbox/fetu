@@ -82,7 +82,7 @@ class FailoverChannelSelector {
         continue;
       }
       if (node.protocol.coreSupported &&
-          node.protocol.isTcp &&
+          node.supportsTcp &&
           node.address.isNotEmpty) {
         final port = node.config['port'] ?? node.config['server_port'];
         if (port is int && port > 0) return node;
@@ -213,7 +213,7 @@ class FailoverChannelSelector {
       bool isUsable(ServerNode candidate) =>
           candidate.protocol.coreSupported &&
           !failedChannelKeys.contains(candidate.candidateKey) &&
-          !(forceTcp && candidate.protocol.isUdp);
+          !(forceTcp && candidate.isUdpOnly);
 
       for (var i = startIndex + 1; i < availableCandidates.length; i++) {
         final candidate = availableCandidates[i];

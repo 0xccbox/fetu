@@ -285,6 +285,18 @@ class NodeProtocol {
   /// Есть ли у протокола блок Reality.
   bool get hasReality => reality.isNotEmpty;
 
+  /// Поддерживает ли конкретный профиль TCP-транспорт (для TCP-зонда).
+  bool get supportsTcp {
+    final type = protocolType;
+    return type?.supportsTcpForConfig(credentials) ?? false;
+  }
+
+  /// Работает ли конкретный профиль только через UDP (без TCP-fallback).
+  bool get isUdpOnly {
+    final type = protocolType;
+    return type?.isUdpOnlyForConfig(credentials) ?? false;
+  }
+
   /// Маппинг на [ProtocolType] приложения.
   ///
   /// `null` — тип пока не поддерживается клиентом.

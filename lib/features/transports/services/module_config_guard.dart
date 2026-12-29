@@ -73,6 +73,25 @@ class ModuleConfigGuard {
     });
   }
 
+  /// Значения секретных ключей из [config] (для потокового редактора логов).
+  static List<String> secretValues(
+    TransportDescriptor descriptor,
+    Map<String, dynamic> config,
+  ) {
+    final values = <String>[];
+    for (final key in descriptor.safety.redactKeys) {
+      final value = config[key];
+      if (value is String && value.isNotEmpty) {
+        values.add(value);
+      } else if (value is List) {
+        for (final item in value) {
+          if (item is String && item.isNotEmpty) values.add(item);
+        }
+      }
+    }
+    return values;
+  }
+
   /// Вырезает значения секретных ключей из текста логов/ошибок.
   static String redact(
     TransportDescriptor descriptor,
@@ -80,19 +99,11 @@ class ModuleConfigGuard {
     String text,
   ) {
     var result = text;
-    final keys = descriptor.safety.redactKeys;
-    if (keys.isEmpty || result.isEmpty) return result;
-    for (final key in keys) {
-      final value = config[key];
-      if (value is String && value.isNotEmpty) {
-        result = result.replaceAll(value, '***');
-      } else if (value is List) {
-        for (final item in value) {
-          if (item is String && item.isNotEmpty) {
-            result = result.replaceAll(item, '***');
-          }
-        }
-      }
+    final secrets = secretValues(descriptor, config)
+      ..sort((a, b) => b.length.compareTo(a.length));
+    if (secrets.isEmpty || result.isEmpty) return result;
+    for (final secret in secrets) {
+      result = result.replaceAll(secret, '***');
     }
     return result;
   }

@@ -339,7 +339,14 @@ abstract final class SmartSelectionRanking {
         .where((protocol) => protocol.name == name)
         .firstOrNull;
     if (type == null) return null;
-    if (!allowUdp && type.isUdp) return null;
+    if (!allowUdp) {
+      final matching = match.node.protocols.where(
+        (protocol) => protocol.protocolType == type,
+      );
+      final udpOnly = type.isUdp ||
+          (matching.isNotEmpty && matching.every((p) => p.isUdpOnly));
+      if (udpOnly) return null;
+    }
     if (blockedProtocols.contains(type.name)) return null;
     return match.node.supportedProtocolTypes.contains(type) ? type : null;
   }

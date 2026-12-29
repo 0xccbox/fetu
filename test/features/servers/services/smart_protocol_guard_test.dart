@@ -42,6 +42,60 @@ void main() {
       );
     });
 
+    test('protocolHintFor отбрасывает UDP-only профиль при allowUdp=false', () {
+      final quicNode = SubscriptionNode.fromJson({
+        ...validNode(id: 'de-1'),
+        'domains': const [
+          {'address': 'de.example', 'priority': 1, 'status': 'active'},
+        ],
+        'protocols': const [
+          {
+            'type': 'trusttunnel',
+            'port': 443,
+            'credentials': {'username': 'u', 'password': 'p', 'quic': true},
+          },
+        ],
+      });
+      final quicInfo = ServerInfo(node: quicNode);
+      expect(
+        SmartSelectionRanking.protocolHintFor(
+          quicInfo,
+          ProtocolType.trusttunnel.name,
+          allowUdp: false,
+        ),
+        isNull,
+      );
+      expect(
+        SmartSelectionRanking.protocolHintFor(
+          quicInfo,
+          ProtocolType.trusttunnel.name,
+        ),
+        ProtocolType.trusttunnel,
+      );
+
+      final h2Node = SubscriptionNode.fromJson({
+        ...validNode(id: 'de-2'),
+        'domains': const [
+          {'address': 'de.example', 'priority': 1, 'status': 'active'},
+        ],
+        'protocols': const [
+          {
+            'type': 'trusttunnel',
+            'port': 443,
+            'credentials': {'username': 'u', 'password': 'p'},
+          },
+        ],
+      });
+      expect(
+        SmartSelectionRanking.protocolHintFor(
+          ServerInfo(node: h2Node),
+          ProtocolType.trusttunnel.name,
+          allowUdp: false,
+        ),
+        ProtocolType.trusttunnel,
+      );
+    });
+
     test('умный выбор не применяет подсказку API для протокола в кулдауне',
         () async {
       final storage = TestStorage();

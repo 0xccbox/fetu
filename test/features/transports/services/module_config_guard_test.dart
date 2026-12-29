@@ -98,6 +98,10 @@ void main() {
         'connect key=super-secret-key token-one token-two room-1',
       );
       expect(redacted, 'connect key=*** *** *** room-1');
+      expect(
+        ModuleConfigGuard.secretValues(descriptor, config),
+        containsAll(['super-secret-key', 'token-one', 'token-two']),
+      );
       expect(redacted, isNot(contains('super-secret')));
       expect(redacted, isNot(contains('token-one')));
     });

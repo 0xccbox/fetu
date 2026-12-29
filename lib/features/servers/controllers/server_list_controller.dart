@@ -343,27 +343,32 @@ class ServerListController extends ChangeNotifier {
     final snapshot = _roamingController?.currentSnapshot;
     final stealth = _roamingController?.forceCellularStealth ?? true;
     final cellularStealth = stealth && (snapshot?.kind.isCellular ?? false);
-    final hint = subscription == null || snapshot == null
+    final hint = snapshot == null
         ? null
-        : subscription.networkHints
+        : subscription?.networkHints
             ?.findBestHint(snapshot)
             ?.recommendedProtocol;
+    final tcpProtocols = <ProtocolType>{
+      for (final protocol in node.protocols)
+        if (protocol.supportsTcp && protocol.protocolType != null)
+          protocol.protocolType!,
+    };
+    final tcpSupported =
+        supported.where(tcpProtocols.contains).toList(growable: false);
     if (hint != null && supported.contains(hint)) {
       final cellular = snapshot!.kind.isCellular;
-      if (!(cellular && hint.isUdp && stealth)) return hint;
+      final matching =
+          node.protocols.where((protocol) => protocol.protocolType == hint);
+      final hintUdpOnly = hint.isUdp || matching.every((p) => p.isUdpOnly);
+      if (!(cellular && hintUdpOnly && stealth)) return hint;
     }
-
-    final tcpSupported = [
-      for (final protocol in supported)
-        if (protocol.isTcp) protocol,
-    ];
     if (cellularStealth && tcpSupported.isNotEmpty) {
       // Если TCP-канал один, зонд всё равно ничего не изменит — выбираем его
       // сразу, без задержки переключения на 0.9 секунды.
       if (tcpSupported.length == 1) return tcpSupported.first;
       final tcpRtts = await _pingService.measureProtocols(node);
       return pickBestReachableTcp(
-            supported,
+            tcpSupported,
             tcpRtts,
             requireSignificantlyFaster: false,
           ) ??
@@ -377,7 +382,9 @@ class ServerListController extends ChangeNotifier {
     );
     if (profile != null) {
       final best = profile.selectBestProtocol(supported);
-      if (!best.isTcp) return supported.contains(best) ? best : null;
+      if (!tcpSupported.contains(best)) {
+        return supported.contains(best) ? best : null;
+      }
       // Один TCP-канал: результат зонда (успех/неудача) не меняет выбор.
       if (tcpSupported.length <= 1) {
         return supported.contains(best) ? best : null;
@@ -385,7 +392,7 @@ class ServerListController extends ChangeNotifier {
       final tcpRtts = await _pingService.measureProtocols(node);
       if (tcpRtts.isNotEmpty && !tcpRtts.containsKey(best)) {
         return pickBestReachableTcp(
-              supported,
+              tcpSupported,
               tcpRtts,
               requireSignificantlyFaster: false,
             ) ??
@@ -394,7 +401,7 @@ class ServerListController extends ChangeNotifier {
       return supported.contains(best) ? best : null;
     }
     final isCellular = snapshot?.kind.isCellular ?? false;
-    final allTcp = !supported.any((protocol) => protocol.isUdp);
+    final allTcp = tcpSupported.length == supported.length;
     // На Wi-Fi без истории и подсказки порядок провайдера важнее TCP-зонда:
     // его результат здесь раньше всё равно отбрасывался.
     if (!isCellular && !allTcp) return null;
@@ -402,14 +409,14 @@ class ServerListController extends ChangeNotifier {
     final tcpRtts = await _pingService.measureProtocols(node);
     if (isCellular) {
       return pickBestReachableTcp(
-            supported,
+            tcpSupported,
             tcpRtts,
             requireSignificantlyFaster: true,
           ) ??
           tcpSupported.firstOrNull;
     }
     return pickBestReachableTcp(
-      supported,
+      tcpSupported,
       tcpRtts,
       requireSignificantlyFaster: true,
     );

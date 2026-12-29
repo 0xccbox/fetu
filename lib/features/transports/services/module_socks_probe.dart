@@ -1,6 +1,7 @@
 /// Выделение loopback-порта и проверка SOCKS5-готовности модуля.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import '../../../core/transports/transport_module_runtime.dart';
@@ -32,10 +33,31 @@ Future<void> probeSocks5(
     endpoint.port,
     timeout: timeout,
   );
+  final responseCompleter = Completer<List<int>>();
+  final buffer = <int>[];
+  final subscription = socket.listen(
+    (chunk) {
+      buffer.addAll(chunk);
+      if (buffer.length >= 2 && !responseCompleter.isCompleted) {
+        responseCompleter.complete(List<int>.of(buffer));
+      }
+    },
+    onError: (Object error, StackTrace stackTrace) {
+      if (!responseCompleter.isCompleted) {
+        responseCompleter.completeError(error, stackTrace);
+      }
+    },
+    onDone: () {
+      if (!responseCompleter.isCompleted) {
+        responseCompleter.complete(List<int>.of(buffer));
+      }
+    },
+    cancelOnError: true,
+  );
   try {
     socket.add(const [0x05, 0x01, 0x00]);
     await socket.flush();
-    final response = await socket.first.timeout(timeout);
+    final response = await responseCompleter.future.timeout(timeout);
     if (response.length < 2 || response[0] != 0x05 || response[1] != 0x00) {
       throw TransportModuleException(
         TransportModuleErrorCode.probeFailed,
@@ -43,6 +65,7 @@ Future<void> probeSocks5(
       );
     }
   } finally {
+    await subscription.cancel();
     socket.destroy();
   }
 }

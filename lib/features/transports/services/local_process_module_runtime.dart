@@ -14,12 +14,15 @@ import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/transports/transport_descriptor.dart';
 import '../../../core/transports/transport_module_runtime.dart';
 import 'module_config_guard.dart';
+import 'module_log_redactor.dart';
 import 'module_process.dart';
 import 'module_session.dart';
 import 'module_socks_probe.dart';
 
 export 'module_process.dart' show ModuleProcess, ModuleProcessStarter;
 export 'module_socks_probe.dart' show ModulePortAllocator, ModuleSocksProbe;
+
+part 'local_process_module_runtime_launch.dart';
 
 /// Desktop-реализация [TransportModuleRuntime] через дочерние процессы.
 class LocalProcessModuleRuntime implements TransportModuleRuntime {
@@ -52,6 +55,9 @@ class LocalProcessModuleRuntime implements TransportModuleRuntime {
   final StreamController<TransportModuleStatus> _statusController =
       StreamController<TransportModuleStatus>.broadcast();
   bool _disposed = false;
+  final Map<String, _PendingLaunch> _pendingLaunches =
+      <String, _PendingLaunch>{};
+  int _launchSequence = 0;
 
   @override
   TransportModuleStatus statusOf(String moduleId) =>
@@ -89,240 +95,22 @@ class LocalProcessModuleRuntime implements TransportModuleRuntime {
     required Map<String, dynamic> config,
     required List<String> dnsServers,
     required TransportModuleLaunchBuilder buildLaunch,
-  }) async {
-    if (_disposed) {
-      throw const TransportModuleException(
-        TransportModuleErrorCode.stopped,
-        'Module runtime is disposed',
-      );
-    }
-    if (descriptor.backend != TransportBackend.module ||
-        !descriptor.supported ||
-        !descriptor.isAvailableOn(PlatformCapabilities.current().kind)) {
-      throw TransportModuleException(
-        TransportModuleErrorCode.unsupported,
-        'Module ${descriptor.id} is not supported on this platform/build',
-      );
-    }
-    final sanitized = ModuleConfigGuard.sanitize(descriptor, config);
-    await stop(descriptor.id);
-
-    final moduleId = descriptor.id;
-    _emit(
-      TransportModuleStatus(
-        moduleId: moduleId,
-        state: TransportModuleState.starting,
-      ),
+  }) {
+    return _startModule(
+      descriptor: descriptor,
+      config: config,
+      dnsServers: dnsServers,
+      buildLaunch: buildLaunch,
     );
-
-    final int port;
-    try {
-      port = await _portAllocator();
-    } catch (error) {
-      _fail(
-        moduleId,
-        TransportModuleErrorCode.portUnavailable,
-        'Could not allocate loopback port',
-        cause: error,
-      );
-      throw TransportModuleException(
-        TransportModuleErrorCode.portUnavailable,
-        'Could not allocate loopback port for $moduleId',
-        cause: error,
-      );
-    }
-    final endpoint = TransportModuleEndpoint(host: '127.0.0.1', port: port);
-    if (!endpoint.isValid) {
-      _fail(
-        moduleId,
-        TransportModuleErrorCode.portUnavailable,
-        'Invalid loopback endpoint $endpoint',
-      );
-      throw TransportModuleException(
-        TransportModuleErrorCode.portUnavailable,
-        'Invalid loopback endpoint $endpoint',
-      );
-    }
-
-    Directory? workDir;
-    ModuleSession? session;
-    try {
-      workDir = await _createWorkDir(moduleId);
-      final context = TransportModuleContext(
-        moduleId: moduleId,
-        endpoint: endpoint,
-        workDir: workDir.path,
-        dnsServers: List.unmodifiable(dnsServers),
-        config: sanitized,
-      );
-      final spec = buildLaunch(context);
-      await _writeConfigFiles(workDir, spec.files);
-      final process = await _processStarter(spec, workDir.path);
-
-      session = ModuleSession(
-        moduleId: moduleId,
-        descriptor: descriptor,
-        config: Map<String, dynamic>.unmodifiable(config),
-        endpoint: endpoint,
-        process: process,
-        workDir: workDir,
-      );
-      _sessions[moduleId] = session;
-      _attachLogs(session);
-      _emit(
-        TransportModuleStatus(
-          moduleId: moduleId,
-          state: TransportModuleState.warming,
-          endpoint: endpoint,
-          pid: process.pid,
-        ),
-      );
-
-      unawaited(_monitorExit(session));
-      await _waitUntilReady(session);
-      return endpoint;
-    } on TransportModuleException catch (error) {
-      final failedSession = session;
-      await _cleanupFailed(failedSession, workDir, moduleId);
-      if (error.code != TransportModuleErrorCode.stopped) {
-        _fail(
-          moduleId,
-          error.code,
-          error.message,
-          session: failedSession,
-          cause: error.cause,
-        );
-      }
-      rethrow;
-    } catch (error) {
-      final failedSession = session;
-      await _cleanupFailed(failedSession, workDir, moduleId);
-      final isMissing = error is ProcessException;
-      final code = isMissing
-          ? TransportModuleErrorCode.executableMissing
-          : TransportModuleErrorCode.processExited;
-      final message = isMissing
-          ? 'Executable for $moduleId not found'
-          : 'Failed to start module $moduleId';
-      _fail(moduleId, code, message, session: failedSession, cause: error);
-      throw TransportModuleException(code, message, cause: error);
-    }
-  }
-
-  Future<void> _monitorExit(ModuleSession session) async {
-    final code = await session.process.exitCode;
-    session.exitCode = code;
-    if (session.stopping) return;
-    if (!session.ready) {
-      session.startError = TransportModuleException(
-        TransportModuleErrorCode.processExited,
-        _withLogTail(
-          session,
-          'Module ${session.moduleId} exited before ready (code $code)',
-        ),
-      );
-      return;
-    }
-    if (session.state != TransportModuleState.failed) {
-      _fail(
-        session.moduleId,
-        TransportModuleErrorCode.processExited,
-        'Module ${session.moduleId} exited (code $code)',
-        session: session,
-      );
-    }
-  }
-
-  Future<void> _waitUntilReady(ModuleSession session) async {
-    final deadline = DateTime.now().add(
-      session.descriptor.lifecycle.startupBudget,
-    );
-    final probeTimeout = session.descriptor.lifecycle.readyProbeTimeout;
-    while (true) {
-      if (session.stopping) {
-        throw TransportModuleException(
-          TransportModuleErrorCode.stopped,
-          'Module ${session.moduleId} stopped during startup',
-        );
-      }
-      final startError = session.startError;
-      if (startError != null) throw startError;
-
-      final remaining = deadline.difference(DateTime.now());
-      if (remaining <= Duration.zero) {
-        throw TransportModuleException(
-          TransportModuleErrorCode.startupTimeout,
-          _withLogTail(
-            session,
-            'Module ${session.moduleId} did not become ready within '
-            '${session.descriptor.lifecycle.startupBudget.inSeconds}s',
-          ),
-        );
-      }
-
-      final attemptTimeout =
-          remaining < probeTimeout ? remaining : probeTimeout;
-      try {
-        await _socksProbe(session.endpoint, attemptTimeout);
-      } catch (_) {
-        final startErrorAfterProbe = session.startError;
-        if (startErrorAfterProbe != null) throw startErrorAfterProbe;
-        final wait = deadline.difference(DateTime.now());
-        if (wait <= Duration.zero) continue;
-        final delay = wait < pollInterval ? wait : pollInterval;
-        await Future<void>.delayed(delay);
-        continue;
-      }
-      if (session.stopping) {
-        throw TransportModuleException(
-          TransportModuleErrorCode.stopped,
-          'Module ${session.moduleId} stopped during startup',
-        );
-      }
-      final startErrorAfterProbe = session.startError;
-      if (startErrorAfterProbe != null) throw startErrorAfterProbe;
-      if (session.exitCode != null) {
-        throw TransportModuleException(
-          TransportModuleErrorCode.processExited,
-          _withLogTail(
-            session,
-            'Module ${session.moduleId} exited during startup '
-            '(code ${session.exitCode})',
-          ),
-        );
-      }
-      session.ready = true;
-      session.state = TransportModuleState.ready;
-      _emit(
-        TransportModuleStatus(
-          moduleId: session.moduleId,
-          state: TransportModuleState.ready,
-          endpoint: session.endpoint,
-          pid: session.process.pid,
-          logTail: session.logTail,
-        ),
-      );
-      return;
-    }
-  }
-
-  Future<void> _cleanupFailed(
-    ModuleSession? session,
-    Directory? workDir,
-    String moduleId,
-  ) async {
-    if (session != null) {
-      session.stopping = true;
-      await _terminate(session);
-      if (identical(_sessions[moduleId], session)) {
-        _sessions.remove(moduleId);
-      }
-    }
-    if (workDir != null) await _deleteDirectory(workDir);
   }
 
   @override
   Future<void> stop(String moduleId) async {
+    final pending = _pendingLaunches[moduleId];
+    if (pending != null) {
+      pending.cancelled = true;
+      await pending.done.future;
+    }
     final session = _sessions.remove(moduleId);
     if (session == null) {
       if (statusOf(moduleId).state != TransportModuleState.stopped) {
@@ -360,7 +148,16 @@ class LocalProcessModuleRuntime implements TransportModuleRuntime {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
-    for (final moduleId in _sessions.keys.toList()) {
+    final pendingIds = _pendingLaunches.keys.toList();
+    final pending = _pendingLaunches.values.toList();
+    for (final launch in pending) {
+      launch.cancelled = true;
+    }
+    for (final launch in pending) {
+      await launch.done.future;
+    }
+    final moduleIds = <String>{...pendingIds, ..._sessions.keys};
+    for (final moduleId in moduleIds) {
       await stop(moduleId);
     }
     await _statusController.close();
@@ -368,15 +165,7 @@ class LocalProcessModuleRuntime implements TransportModuleRuntime {
 
   void _attachLogs(ModuleSession session) {
     void onChunk(List<int> chunk) {
-      final text = utf8.decode(chunk, allowMalformed: true);
-      session.appendLog(
-        ModuleConfigGuard.redact(
-          session.descriptor,
-          session.config,
-          text,
-        ),
-        maxLogBytes,
-      );
+      session.appendLog(utf8.decode(chunk, allowMalformed: true));
     }
 
     session.subscriptions.add(session.process.stdout.listen(onChunk));

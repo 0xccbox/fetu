@@ -51,11 +51,13 @@ enum ProtocolType {
   /// Приоритет протокола (меньше = выше приоритет).
   final int priority;
 
-  /// Является ли протокол UDP-based.
+  /// Статическая классификация «UDP-based» для выбора сети и UI.
   ///
-  /// Для TrustTunnel и MASQUE `false`: оба умеют TCP-режим (HTTP/2) и
-  /// используют его как основной/резервный, поэтому считаются TCP-каналами
-  /// для выбора сети и TCP-fallback.
+  /// Для TrustTunnel и MASQUE `false`: у них есть TCP-режим (HTTP/2), но
+  /// конкретный профиль может быть UDP-only (`TrustTunnel quic: true`,
+  /// `MASQUE h3` или `profile: standard`) и не иметь HTTP/2 fallback.
+  /// Для зондирования и выбора используйте [supportsTcpForConfig] /
+  /// [isUdpOnlyForConfig].
   final bool isUdp;
 
   /// Умеет ли закреплённое ядро `sing-box-lx` собирать этот outbound/endpoint.
@@ -71,8 +73,44 @@ enum ProtocolType {
   /// Причина, по которой [coreSupported] равен `false` (для диагностики).
   final String? unsupportedReason;
 
-  /// Является ли протокол TCP-based.
+  /// Статическая классификация «TCP-based» (см. [isUdp]).
   bool get isTcp => !isUdp;
+
+  /// Поддерживает ли конкретный профиль TCP-транспорт (для TCP-зонда).
+  ///
+  /// TrustTunnel: TCP есть только в режиме HTTP/2 (`quic` не включён).
+  /// MASQUE: `standard` работает только через h3/UDP; `cloudflare` с
+  /// `vhttp: h3` — только QUIC/UDP; `auto` и `h2` допускают TCP/h2.
+  bool supportsTcpForConfig(Map<String, dynamic> config) {
+    switch (this) {
+      case ProtocolType.trusttunnel:
+        return !_isTrustTunnelQuic(config);
+      case ProtocolType.masque:
+        final profile = _lowerNonEmpty(config['profile']) ?? 'cloudflare';
+        if (profile == 'standard') return false;
+        final vhttp = _lowerNonEmpty(config['vhttp']) ?? 'auto';
+        return vhttp != 'h3';
+      default:
+        return isTcp;
+    }
+  }
+
+  /// Работает ли конкретный профиль только через UDP (без TCP-fallback).
+  bool isUdpOnlyForConfig(Map<String, dynamic> config) =>
+      !supportsTcpForConfig(config);
+
+  static bool _isTrustTunnelQuic(Map<String, dynamic> config) {
+    if (config['quic'] == true) return true;
+    final upstream = config['upstream_protocol'];
+    if (upstream == 2) return true;
+    return _lowerNonEmpty(upstream) == 'http3';
+  }
+
+  static String? _lowerNonEmpty(Object? raw) {
+    if (raw is! String) return null;
+    final trimmed = raw.trim().toLowerCase();
+    return trimmed.isEmpty ? null : trimmed;
+  }
 
   /// Следующий протокол в цепочке failover.
   ProtocolType? get nextProtocol {

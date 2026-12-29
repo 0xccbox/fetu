@@ -77,6 +77,22 @@ void main() {
     );
   });
 
+  test(
+      'TrustTunnel: certificate_path передаётся путём, а не inline-сертификатом',
+      () {
+    final node = _node(ProtocolType.trusttunnel, {
+      'port': 443,
+      'username': 'user',
+      'password': 'secret',
+      'tls_sni': 'vpn.example.com',
+      'certificate_path': '/etc/fetu/ca.pem',
+    });
+    final outbound = _outbound(node);
+    final tls = outbound['tls'] as Map<String, dynamic>;
+    expect(tls['certificate_path'], '/etc/fetu/ca.pem');
+    expect(tls.containsKey('certificate'), isFalse);
+  });
+
   test('TrustTunnel: IP-сервер без SNI отклоняется', () {
     final node = _node(
       ProtocolType.trusttunnel,

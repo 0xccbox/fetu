@@ -69,6 +69,23 @@ func TestConnectSendsServiceOwnedClashAPI(t *testing.T) {
 	}
 }
 
+func TestConnectAndReloadAcceptTrustTunnelAndMasque(t *testing.T) {
+	const tun = `"inbounds":[{"type":"tun","tag":"t","address":["172.31.250.1/30"],"auto_route":true}]`
+	trustTunnel := `{` + tun + `,"outbounds":[{"type":"trusttunnel","tag":"proxy","server":"vpn.example.com","server_port":443,"username":"u","password":"p","tls":{"enabled":true,"server_name":"vpn.example.com"}},{"type":"direct","tag":"direct"}]}`
+	masque := `{` + tun + `,"outbounds":[{"type":"masque","tag":"proxy","server":"masque.example.com","server_port":443,"profile":"cloudflare","vhttp":"h3","private_key":"k","public_key":"p","ip":"172.16.0.2"},{"type":"direct","tag":"direct"}]}`
+
+	h := newHarness(t)
+	if err := h.sup.connect([]byte(trustTunnel)); err != nil {
+		t.Fatalf("connect trusttunnel: %v", err)
+	}
+	if err := h.sup.reload([]byte(masque)); err != nil {
+		t.Fatalf("reload masque: %v", err)
+	}
+	if len(h.started) != 2 || !h.started[0].killed || h.sup.snapshot().Status != statusConnected {
+		t.Fatalf("new outbounds must pass connect/reload validation: started=%d status=%s", len(h.started), h.sup.snapshot().Status)
+	}
+}
+
 func TestConnectTwiceFails(t *testing.T) {
 	h := newHarness(t)
 	if err := h.sup.connect([]byte(validConfig)); err != nil {

@@ -381,6 +381,243 @@ void main() {
       );
     });
 
+    test('секрет, разделённый между чанками лога, редактируется целиком',
+        () async {
+      final process = _FakeProcess();
+      final runtime = LocalProcessModuleRuntime(
+        workRoot: workRoot,
+        portAllocator: () async => 10815,
+        processStarter: (spec, workDir) async => process,
+        socksProbe: (endpoint, timeout) async {},
+        pollInterval: const Duration(milliseconds: 5),
+      );
+      addTearDown(runtime.dispose);
+
+      await runtime.start(
+        descriptor: _descriptor(),
+        config: {'key': 'secret-key'},
+        dnsServers: const [],
+        buildLaunch: _launchSpec,
+      );
+      process.emitOut('session key=secret-');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(
+        runtime.statusOf('demo-module').logTail,
+        isNot(contains('secret-')),
+      );
+      process.emitOut('key done');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      process.exit(1);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      final status = runtime.statusOf('demo-module');
+      expect(status.logTail, contains('session key=*** done'));
+      expect(status.logTail, isNot(contains('secret-')));
+      expect(status.logTail, isNot(contains('secret-key')));
+    });
+
+    test('stop во время запуска отменяет запуск и убивает процесс', () async {
+      final process = _FakeProcess();
+      final starterEntered = Completer<void>();
+      final releaseStarter = Completer<void>();
+      final runtime = LocalProcessModuleRuntime(
+        workRoot: workRoot,
+        portAllocator: () async => 10816,
+        processStarter: (spec, workDir) async {
+          starterEntered.complete();
+          await releaseStarter.future;
+          return process;
+        },
+        socksProbe: (endpoint, timeout) async {},
+        pollInterval: const Duration(milliseconds: 5),
+      );
+      addTearDown(runtime.dispose);
+
+      final startFuture = runtime.start(
+        descriptor: _descriptor(),
+        config: const {},
+        dnsServers: const [],
+        buildLaunch: _launchSpec,
+      );
+      final startExpectation = expectLater(
+        startFuture,
+        throwsA(
+          isA<TransportModuleException>().having(
+            (error) => error.code,
+            'code',
+            TransportModuleErrorCode.stopped,
+          ),
+        ),
+      );
+      await starterEntered.future;
+      final stopFuture = runtime.stop('demo-module');
+      releaseStarter.complete();
+      await stopFuture;
+      await startExpectation;
+
+      expect(process.killed, isTrue);
+      expect(
+        runtime.statusOf('demo-module').state,
+        TransportModuleState.stopped,
+      );
+      expect(workRoot.listSync(), isEmpty);
+    });
+
+    test('stop во время ожидания SOCKS5 убивает sidecar и завершает запуск',
+        () async {
+      final process = _FakeProcess();
+      final probeEntered = Completer<void>();
+      final releaseProbe = Completer<void>();
+      final runtime = LocalProcessModuleRuntime(
+        workRoot: workRoot,
+        portAllocator: () async => 10817,
+        processStarter: (spec, workDir) async => process,
+        socksProbe: (endpoint, timeout) async {
+          if (!probeEntered.isCompleted) probeEntered.complete();
+          await releaseProbe.future;
+        },
+        pollInterval: const Duration(milliseconds: 5),
+      );
+      addTearDown(runtime.dispose);
+
+      final startFuture = runtime.start(
+        descriptor: _descriptor(),
+        config: const {},
+        dnsServers: const [],
+        buildLaunch: _launchSpec,
+      );
+      final startExpectation = expectLater(
+        startFuture,
+        throwsA(
+          isA<TransportModuleException>().having(
+            (error) => error.code,
+            'code',
+            TransportModuleErrorCode.stopped,
+          ),
+        ),
+      );
+      await probeEntered.future;
+      expect(
+        runtime.statusOf('demo-module').state,
+        TransportModuleState.warming,
+      );
+      await runtime.stop('demo-module');
+      expect(process.killed, isTrue);
+      expect(
+        runtime.statusOf('demo-module').state,
+        TransportModuleState.stopped,
+      );
+      releaseProbe.complete();
+      await startExpectation;
+      expect(workRoot.listSync(), isEmpty);
+    });
+
+    test('параллельный start отменяет предыдущий запуск без утечки процессов',
+        () async {
+      final processes = <_FakeProcess>[];
+      final firstStarted = Completer<void>();
+      final releaseFirst = Completer<void>();
+      var starts = 0;
+      final runtime = LocalProcessModuleRuntime(
+        workRoot: workRoot,
+        portAllocator: () async => 10818 + starts,
+        processStarter: (spec, workDir) async {
+          starts++;
+          final process = _FakeProcess();
+          processes.add(process);
+          if (starts == 1) {
+            firstStarted.complete();
+            await releaseFirst.future;
+          }
+          return process;
+        },
+        socksProbe: (endpoint, timeout) async {},
+        pollInterval: const Duration(milliseconds: 5),
+      );
+      addTearDown(runtime.dispose);
+
+      final first = runtime.start(
+        descriptor: _descriptor(),
+        config: const {},
+        dnsServers: const [],
+        buildLaunch: _launchSpec,
+      );
+      final firstExpectation = expectLater(
+        first,
+        throwsA(
+          isA<TransportModuleException>().having(
+            (error) => error.code,
+            'code',
+            TransportModuleErrorCode.stopped,
+          ),
+        ),
+      );
+      await firstStarted.future;
+      final second = runtime.start(
+        descriptor: _descriptor(),
+        config: const {},
+        dnsServers: const [],
+        buildLaunch: _launchSpec,
+      );
+      releaseFirst.complete();
+      await firstExpectation;
+      final endpoint = await second;
+
+      expect(endpoint.address, startsWith('127.0.0.1:'));
+      expect(processes, hasLength(2));
+      expect(processes.first.killed, isTrue);
+      expect(processes.last.killed, isFalse);
+      expect(runtime.statusOf('demo-module').state, TransportModuleState.ready);
+      expect(workRoot.listSync(), hasLength(1));
+    });
+
+    test('dispose во время запуска отменяет запуск и убивает процесс',
+        () async {
+      final process = _FakeProcess();
+      final starterEntered = Completer<void>();
+      final releaseStarter = Completer<void>();
+      final runtime = LocalProcessModuleRuntime(
+        workRoot: workRoot,
+        portAllocator: () async => 10819,
+        processStarter: (spec, workDir) async {
+          starterEntered.complete();
+          await releaseStarter.future;
+          return process;
+        },
+        socksProbe: (endpoint, timeout) async {},
+        pollInterval: const Duration(milliseconds: 5),
+      );
+
+      final startFuture = runtime.start(
+        descriptor: _descriptor(),
+        config: const {},
+        dnsServers: const [],
+        buildLaunch: _launchSpec,
+      );
+      final startExpectation = expectLater(
+        startFuture,
+        throwsA(
+          isA<TransportModuleException>().having(
+            (error) => error.code,
+            'code',
+            TransportModuleErrorCode.stopped,
+          ),
+        ),
+      );
+      await starterEntered.future;
+      final disposeFuture = runtime.dispose();
+      releaseStarter.complete();
+      await disposeFuture;
+      await startExpectation;
+
+      expect(process.killed, isTrue);
+      expect(
+        runtime.statusOf('demo-module').state,
+        TransportModuleState.stopped,
+      );
+      expect(workRoot.listSync(), isEmpty);
+    });
+
     test('реальный SOCKS5-зонд принимает handshake локального сервера',
         () async {
       final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -395,6 +632,53 @@ void main() {
           onDone: () {
             if (!serverDone.isCompleted) serverDone.complete();
           },
+        );
+      });
+      final runtime = LocalProcessModuleRuntime(
+        workRoot: workRoot,
+        portAllocator: () async => server.port,
+        processStarter: (spec, workDir) async => _FakeProcess(),
+        pollInterval: const Duration(milliseconds: 5),
+      );
+      addTearDown(() async {
+        await runtime.dispose();
+        await server.close();
+      });
+
+      final endpoint = await runtime.start(
+        descriptor: _descriptor(
+          startupBudget: const Duration(seconds: 2),
+          readyProbeTimeout: const Duration(milliseconds: 500),
+        ),
+        config: const {},
+        dnsServers: const [],
+        buildLaunch: _launchSpec,
+      );
+      expect(endpoint.port, server.port);
+      expect(runtime.statusOf('demo-module').state, TransportModuleState.ready);
+    });
+
+    test('реальный SOCKS5-зонд принимает ответ, разделённый на чанки',
+        () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((client) {
+        client.done.catchError((_) {});
+        var replied = false;
+        client.listen(
+          (data) {
+            if (replied || data.length < 3) return;
+            replied = true;
+            client.add(const [0x05]);
+            Future<void>.delayed(const Duration(milliseconds: 30), () {
+              try {
+                client.add(const [0x00]);
+              } catch (_) {
+                // Клиент уже закрыл соединение после получения ответа.
+              }
+            });
+          },
+          onError: (_) {},
+          onDone: () {},
         );
       });
       final runtime = LocalProcessModuleRuntime(

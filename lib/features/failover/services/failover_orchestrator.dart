@@ -265,7 +265,7 @@ class FailoverOrchestrator with ChangeNotifier {
             : FailoverReason.timeout,
         health: health,
       );
-    } else if (health.requiresTcpFallback && _currentProtocol!.isUdp) {
+    } else if (health.requiresTcpFallback && _currentNode!.isUdpOnly) {
       if (_strategy.enableCanaryCheck) {
         final canaryOk = await _healthMonitor.checkCanaryTcp(_currentNode!);
         if (!_isSessionCurrent(gen)) return;
@@ -466,7 +466,7 @@ class FailoverOrchestrator with ChangeNotifier {
       } else {
         await _runFailoverGuard<bool>(false, action);
       }
-    } else if (forceTcp && _strategy.isUdpProtocol(_currentProtocol!)) {
+    } else if (forceTcp && _currentNode!.isUdpOnly) {
       await _performFailover(
         reason: FailoverReason.networkChange,
         health: ProtocolHealth.degraded,

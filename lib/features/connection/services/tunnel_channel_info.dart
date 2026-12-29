@@ -40,7 +40,7 @@ abstract final class TunnelChannelInfo {
   /// Первый доступный TCP-кандидат (хост и порт) для canary-проверки.
   static ServerNode? canaryTcpTarget(List<ServerNode> candidates) {
     for (final node in candidates) {
-      if (node.protocol.isTcp && TunnelConfigComposer.canGenerate(node)) {
+      if (node.supportsTcp && TunnelConfigComposer.canGenerate(node)) {
         final port = node.config['port'] ?? node.config['server_port'];
         if (port is int && port > 0 && node.address.isNotEmpty) return node;
       }

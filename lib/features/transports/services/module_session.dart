@@ -6,6 +6,7 @@ import 'dart:io';
 
 import '../../../core/transports/transport_descriptor.dart';
 import '../../../core/transports/transport_module_runtime.dart';
+import 'module_log_redactor.dart';
 import 'module_process.dart';
 
 /// Внутренняя сессия запущенного/запускаемого модуля.
@@ -17,6 +18,8 @@ class ModuleSession {
     required this.endpoint,
     required this.process,
     required this.workDir,
+    required this.logRedactor,
+    required this.launchSequence,
   });
 
   final String moduleId;
@@ -25,27 +28,20 @@ class ModuleSession {
   final TransportModuleEndpoint endpoint;
   final ModuleProcess process;
   final Directory workDir;
+  final ModuleLogRedactor logRedactor;
+  final int launchSequence;
   final List<StreamSubscription<List<int>>> subscriptions =
       <StreamSubscription<List<int>>>[];
-  final StringBuffer _log = StringBuffer();
 
   TransportModuleState state = TransportModuleState.starting;
   bool ready = false;
   bool stopping = false;
   int? exitCode;
   TransportModuleException? startError;
-  String logTail = '';
 
-  /// Добавляет фрагмент лога, оставляя ограниченный хвост.
-  void appendLog(String text, int maxBytes) {
-    _log.write(text);
-    var combined = _log.toString();
-    if (combined.length > maxBytes) {
-      combined = combined.substring(combined.length - maxBytes);
-      _log
-        ..clear()
-        ..write(combined);
-    }
-    logTail = combined;
-  }
+  /// Безопасный (отредактированный) хвост лога.
+  String get logTail => logRedactor.tail;
+
+  /// Добавляет фрагмент лога в потоковый редактор секретов.
+  void appendLog(String text) => logRedactor.append(text);
 }

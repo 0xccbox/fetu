@@ -46,6 +46,12 @@ class ServerNode {
   /// Ослаблена ли проверка TLS-сертификата для этого узла.
   bool get usesInsecureTls => hasInsecureTlsFlag(config, protocol);
 
+  /// Поддерживает ли конкретный профиль TCP-транспорт (для TCP-зонда).
+  bool get supportsTcp => protocol.supportsTcpForConfig(config);
+
+  /// Работает ли конкретный профиль только через UDP.
+  bool get isUdpOnly => protocol.isUdpOnlyForConfig(config);
+
   /// Проверяет `tls_insecure`/`insecure` в конфиге протокола.
   ///
   /// NaiveProxy управляет TLS через Cronet и не принимает `insecure: true`,
