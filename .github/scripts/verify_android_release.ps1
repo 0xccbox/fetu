@@ -129,6 +129,9 @@ if ($isBundle) {
     if (-not $application.GetAttribute('networkSecurityConfig', $androidNs)) {
         throw 'В манифесте AAB отсутствует android:networkSecurityConfig.'
     }
+    if ($application.GetAttribute('extractNativeLibs', $androidNs) -cne 'true') {
+        throw 'В AAB должно быть android:extractNativeLibs="true", иначе sidecar-модули libolcrtc.so/libstormdns.so не появятся в nativeLibraryDir.'
+    }
 } else {
     $sdk = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT) | Where-Object { $_ } | Select-Object -First 1
     if (-not $sdk -and $env:LOCALAPPDATA) { $sdk = Join-Path $env:LOCALAPPDATA 'Android/Sdk' }

@@ -257,6 +257,22 @@ void main() {
       );
       expect(await resolver.locate('olcrtc'), isNull);
     });
+
+    test('на Android игнорирует env и записываемые каталоги', () async {
+      final sep = Platform.pathSeparator;
+      final writable = File('${temp.path}${sep}libolcrtc.so')
+        ..writeAsStringSync('binary');
+      final resolver = ModuleExecutableResolver(
+        environment: {
+          'FETU_OLCRTC_BIN': writable.path,
+          'FETU_MODULES_DIR': temp.path,
+        },
+        isAndroid: true,
+        nativeLibraryDir: () async => null,
+        searchDirectories: [temp.path],
+      );
+      expect(await resolver.locate('olcrtc'), isNull);
+    });
   });
 
   group('ModuleTransportController', () {

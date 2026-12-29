@@ -8,8 +8,9 @@ import '../../../core/platform/vpn_method_channel.dart';
 /// Возвращает путь к бинарнику модуля или `null`, если он не найден.
 typedef ModuleExecutableLocator = Future<String?> Function(String moduleId);
 
-/// Ищет бинарники OlcRTC/StormDNS в окружении, рядом с приложением и в
-/// `nativeLibraryDir` на Android.
+/// desktop ищет бинарники в окружении и рядом с приложением. На Android
+/// разрешён только `nativeLibraryDir`: запуск из записываемого каталога
+/// запрещён политикой Android 10+ и открывал бы обход этой защиты.
 class ModuleExecutableResolver {
   /// Создаёт резолвер; параметры нужны для тестов.
   ModuleExecutableResolver({
@@ -29,6 +30,13 @@ class ModuleExecutableResolver {
 
   /// Ищет бинарник [moduleId].
   Future<String?> locate(String moduleId) async {
+    if (_isAndroid) {
+      final dir = (await _readNativeLibraryDir())?.trim();
+      if (dir == null || dir.isEmpty) return null;
+      final candidate = '$dir${Platform.pathSeparator}lib$moduleId.so';
+      return File(candidate).existsSync() ? candidate : null;
+    }
+
     final envKey = 'FETU_${moduleId.toUpperCase()}_BIN';
     final envPath = _environment[envKey]?.trim();
     if (envPath != null && envPath.isNotEmpty) return envPath;
@@ -37,15 +45,6 @@ class ModuleExecutableResolver {
     if (modulesDir != null && modulesDir.isNotEmpty) {
       final found = _checkDir(modulesDir, moduleId);
       if (found != null) return found;
-    }
-
-    if (_isAndroid) {
-      final dir = await _readNativeLibraryDir();
-      if (dir != null && dir.trim().isNotEmpty) {
-        final candidate = '$dir${Platform.pathSeparator}lib$moduleId.so';
-        if (File(candidate).existsSync()) return candidate;
-      }
-      return null;
     }
 
     for (final dir in _searchDirectories ?? _defaultDesktopDirs()) {

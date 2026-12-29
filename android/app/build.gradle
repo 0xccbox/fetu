@@ -191,10 +191,10 @@ android {
 
     packaging {
         jniLibs {
-            // Для прямых release-APK сжимаем нативные библиотеки (extractNativeLibs=true):
-            // универсальный TV-APK падает с ~204 МБ до ~78 МБ, что критично для ТВ-стиков
-            // на 8 ГБ. AAB для Google Play и debug/profile остаются без сжатия.
-            useLegacyPackaging = !buildingBundle && !buildingDebugOrProfile
+            // Sidecar-модули запускаются как отдельные процессы из nativeLibraryDir,
+            // поэтому все нативные библиотеки должны извлекаться при установке
+            // (extractNativeLibs=true), включая universal APK и Play AAB.
+            useLegacyPackaging = true
         }
         resources {
             excludes += [

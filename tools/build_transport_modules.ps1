@@ -1,4 +1,4 @@
-# Собирает внешние транспортные модули Fetu (OlcRTC и StormDNS) из
+﻿# Собирает внешние транспортные модули Fetu (OlcRTC и StormDNS) из
 # закреплённых коммитов upstream-репозиториев.
 param(
     [ValidateSet('linux', 'windows', 'darwin', 'android')]
@@ -73,7 +73,11 @@ function Prepare-Source {
         Invoke-Git -Arguments @('-C', $dir, 'remote', 'add', 'origin', $Repo) -Quiet
     }
     $actual = ''
-    & git -C $dir rev-parse HEAD 2>$null | ForEach-Object { $actual = $_.Trim() }
+    $previousEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $head = & git -C $dir rev-parse --verify HEAD 2>$null | Select-Object -First 1
+    if ($LASTEXITCODE -eq 0 -and $head) { $actual = $head.Trim() }
+    $ErrorActionPreference = $previousEap
     if ($actual -ne $Commit) {
         & git -C $dir fetch -q --depth 1 origin $Commit *> $null
         if ($LASTEXITCODE -ne 0) {
@@ -186,6 +190,6 @@ if ($Os -eq 'android') { $olcRtcLdFlags += ' -checklinkname=0' }
 Build-Module -Name 'OlcRTC' -Source $olcRtcSrc -Package './cmd/olcrtc' -OutputPath (Join-Path $OutDir $olcRtcName) -LdFlags $olcRtcLdFlags
 Build-Module -Name 'StormDNS' -Source $stormDnsSrc -Package './cmd/client' -OutputPath (Join-Path $OutDir $stormDnsName) -LdFlags '-s -w'
 
-Write-Host "Transport modules ready in $OutDir:"
+Write-Host "Transport modules ready in ${OutDir}:"
 Get-Item -LiteralPath (Join-Path $OutDir $olcRtcName), (Join-Path $OutDir $stormDnsName) |
     Select-Object Name, Length | Format-Table -AutoSize | Out-String | Write-Host

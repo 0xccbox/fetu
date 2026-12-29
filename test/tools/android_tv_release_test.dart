@@ -28,12 +28,7 @@ void main() {
       expect(gradle, contains('enableV1Signing = true'));
       expect(gradle, contains('enableV2Signing = true'));
       expect(gradle, contains('enableV3Signing = true'));
-      expect(
-        gradle,
-        contains(
-          'useLegacyPackaging = !buildingBundle && !buildingDebugOrProfile',
-        ),
-      );
+      expect(gradle, contains('useLegacyPackaging = true'));
     });
 
     test('Gradle-проверка ядра знает ELF32 для armeabi-v7a и 16 КБ для arm64',
@@ -87,6 +82,9 @@ void main() {
       expect(verifier, contains(r'[string[]]$ExpectedAbis'));
       expect(verifier, contains(r'$wantedAbis'));
       expect(verifier, contains(r"foreach ($scheme in @('v1', 'v2', 'v3'))"));
+      expect(verifier, contains('extractNativeLibs'));
+      expect(verifier, contains('libolcrtc.so'));
+      expect(verifier, contains('libstormdns.so'));
       for (final library in ['libbox.so', 'libflutter.so', 'libapp.so']) {
         expect(verifier, contains(library));
       }
