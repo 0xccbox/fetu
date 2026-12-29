@@ -19,7 +19,7 @@
 ## Встроенные протоколы
 
 `TrustTunnel` и `MASQUE` собираются закреплённым ядром `sing-box-lx
-1.14.10-lx.60` без отдельного рантайма.
+1.14.11-lx.62` без отдельного рантайма.
 
 - **TrustTunnel** (`trusttunnel`): HTTP/2 поверх TLS (`quic: false`, по
   умолчанию) или HTTP/3 поверх QUIC (`quic: true`). Требует TLS,
@@ -53,15 +53,30 @@
 Подключены два внешних sidecar-транспорта: **OlcRTC** (Ghostlane fork,
 Apache-2.0) и **StormDNS** (MIT). Ядро `sing-box-lx` не знает о них: каждый
 модуль поднимает локальный SOCKS5 на `127.0.0.1`, а генератор добавляет
-обычный `socks`-outbound и bypass-правила для исходящего трафика модуля
-(DNS, домены провайдера, WebRTC/STUN, процесс на desktop / UDP-пакет
-приложения на Android).
+обычный `socks`-outbound и bypass-правила только для исходящего трафика
+самого sidecar (DNS, домены провайдера OlcRTC, WebRTC/STUN).
+
+- **Desktop:** каждое правило `ip_cidr`/`domain_suffix → direct` содержит
+  `process_name` только этого модуля (`olcrtc`/`olcrtc.exe`,
+  `stormdns`/`stormdns.exe`/`StormDNS`). Голых правил по IP или домену без
+  привязки к процессу нет.
+- **Android:** каждое такое правило одновременно содержит
+  `package_name: ['com.fetu.app']` и `process_name` извлечённого бинарника
+  (`libolcrtc.so` или `libstormdns.so`), без ограничения `network`: правило
+  покрывает TCP и UDP. Отдельного правила «всё UDP-приложение → direct» нет.
+  Ядру нужны оба признака; если Android не сообщит процесс sidecar, правило
+  не совпадёт (fail-closed), и модуль не выйдет мимо VPN. Собственные запросы
+  Fetu из Dart-процесса под эти правила не попадают. Явные `bypassDomains`
+  подписок и физические пробы остаются отдельными, ранее заданными путями.
 
 - `TransportDescriptor.backend == TransportBackend.module` + `moduleId`,
   платформы, Android ABI (`arm64-v8a`, `x86_64`), `TransportSafetyPolicy`
   (allowlist полей, запрет listen-полей, ключи для редактирования) и
   `TransportLifecycleProfile` (`startupBudget`: 45 с у OlcRTC и 120 с у
-  StormDNS, `readyProbeTimeout`, `healthInterval`, `deadEndWindow`).
+  StormDNS, `readyProbeTimeout`, `healthInterval`, `deadEndWindow`,
+  `autoSelectable=false`). Модули запускаются только по ручному выбору
+  канала или явному закреплению: failover, смена сети, «Авто»,
+  автоподключение, умный выбор, трей и резервные релеи пропускают их.
 - `TransportModuleRuntime` — платформенный контракт: `start` поднимает sidecar
   на loopback-порту и возвращает `TransportModuleEndpoint`, `stop`/`dispose`
   освобождают ресурсы, `watch`/`statusOf` отдают состояние.
@@ -97,8 +112,15 @@ Apache-2.0) и **StormDNS** (MIT). Ядро `sing-box-lx` не знает о н�
 - Linux `.deb`/`.rpm`/Arch/`.run`/tar.gz и портативный комплект кладут модули
   в `/opt/fetu/app/modules` (или `app/modules`), Windows — в `modules/`
   рядом с `fetu.exe`, macOS — в `Fetu.app/Contents/Resources/modules`.
-  `ModuleExecutableResolver` также ищет `FETU_MODULES_DIR`,
-  `FETU_<MODULE>_BIN` и `nativeLibraryDir/lib<module>.so` на Android.
+  `ModuleExecutableResolver` на desktop также ищет `FETU_MODULES_DIR` и
+  `FETU_<MODULE>_BIN`. На Android разрешён только
+  `nativeLibraryDir/lib<module>.so`: env и записываемые каталоги игнорируются,
+  чтобы не нарушать запрет Android 10+ на запуск кода из app data.
+- Play AAB собирается с `useLegacyPackaging = true`: merged manifest содержит
+  `extractNativeLibs="true"`, поэтому `libolcrtc.so` и `libstormdns.so`
+  извлекаются в `nativeLibraryDir`, а конфигурация бандла сохраняет
+  `PAGE_ALIGNMENT_16K`. `verify_android_release.ps1` отклоняет AAB без
+  `extractNativeLibs=true`, без обоих модулей или без 16-КБ выравнивания.
 - В пакеты и приложение включены `NOTICE` и тексты лицензий
   (`assets/licenses/`), они же зарегистрированы на странице открытых
   лицензий Flutter.
@@ -116,3 +138,8 @@ Apache-2.0) и **StormDNS** (MIT). Ядро `sing-box-lx` не знает о н�
   вложенные бинарники модулей в `Contents/Resources/modules` нужно подписывать
   вместе с приложением.
 - XDRIVE/S3 не реализуется в рамках одного ядра `sing-box-lx`.
+- **Ручная проверка на реальном Android-устройстве:** локальные unit-тесты,
+  `sing-box check` и проверка собранного AAB подтверждают структуру правил и
+  наличие извлечённых библиотек. Запуск `Process.start(nativeLibraryDir/...)`
+  и фактическое сопоставление `process_name`/`package_name` на телефоне
+  Android 10+ ещё нужно проверить (см. `docs/BACKLOG.md`).
