@@ -5,7 +5,51 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/test_storage.dart';
 
+ServerNode _channelNode(ProtocolType protocol, Map<String, dynamic> config) =>
+    ServerNode(
+      id: protocol.name,
+      name: protocol.name,
+      countryCode: 'DE',
+      address: 'vpn.example',
+      protocol: protocol,
+      config: config,
+    );
+
 void main() {
+  test('на сотовой без профиля выбирает TCP-канал по конфигу профиля',
+      () async {
+    final memory = NetworkProfileMemory(
+      fingerprintProvider: () async => 'cell:lte',
+    );
+    final snapshot = NetworkSnapshot(
+      kind: NetworkKind.cellular,
+      fingerprint: 'cell:lte',
+      timestamp: DateTime.now(),
+    );
+    final nodes = [
+      _channelNode(
+        ProtocolType.trusttunnel,
+        const {'port': 443, 'quic': true},
+      ),
+      _channelNode(
+        ProtocolType.masque,
+        const {'port': 443, 'profile': 'standard', 'vhttp': 'h3'},
+      ),
+      _channelNode(ProtocolType.vlessReality, const {'port': 443}),
+    ];
+    final selected = await memory.selectBestProtocol(
+      const [
+        ProtocolType.trusttunnel,
+        ProtocolType.masque,
+        ProtocolType.vlessReality,
+      ],
+      channelNodes: nodes,
+      fingerprint: 'cell:lte',
+      snapshot: snapshot,
+    );
+    expect(selected, ProtocolType.vlessReality);
+  });
+
   test('forgetRelayIds очищает ссылку на удалённый релей, сохраняя профиль',
       () async {
     final storage = TestStorage();

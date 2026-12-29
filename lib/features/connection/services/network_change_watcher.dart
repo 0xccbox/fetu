@@ -91,7 +91,9 @@ class NetworkChangeWatcher {
   String? _lastPhysicalKey;
   String? _keyBeforeLoss;
   ProtocolType? _currentProtocol;
+  ServerNode? _currentNode;
   List<ProtocolType> _availableProtocols = const <ProtocolType>[];
+  List<ServerNode> _availableCandidates = const <ServerNode>[];
   int _generation = 0;
 
   /// Последний зафиксированный снимок сети.
@@ -182,7 +184,9 @@ class NetworkChangeWatcher {
   void updateTunnelState({
     required bool isConnected,
     ProtocolType? currentProtocol,
+    ServerNode? currentNode,
     List<ProtocolType> availableProtocols = const <ProtocolType>[],
+    List<ServerNode> availableCandidates = const <ServerNode>[],
     bool isKillSwitchSession = false,
   }) {
     final becameConnected = isConnected && !_isTunnelConnected;
@@ -190,7 +194,9 @@ class NetworkChangeWatcher {
     _isKillSwitchSession = isKillSwitchSession;
     _isTunnelConnected = isConnected;
     _currentProtocol = currentProtocol;
+    _currentNode = currentNode;
     _availableProtocols = availableProtocols;
+    _availableCandidates = availableCandidates;
     if (becameConnected && _lastSnapshot == null) {
       unawaited(_seedSnapshot());
     } else if (becameDisconnected) {
@@ -327,18 +333,15 @@ class NetworkChangeWatcher {
     if (memory != null && _availableProtocols.isNotEmpty) {
       targetProtocol = await memory.selectBestProtocol(
         _availableProtocols,
+        channelNodes: _availableCandidates,
         fingerprint: snapshot.fingerprint,
         snapshot: snapshot,
       );
       if (generation != _generation || !_isTunnelConnected) return;
     } else if (_enableCellularAutoTcp &&
         snapshot.kind.isCellular &&
-        _currentProtocol != null &&
-        _currentProtocol!.isUdp) {
-      final firstTcp = _availableProtocols.where((p) => p.isTcp).firstOrNull;
-      if (firstTcp != null) {
-        targetProtocol = firstTcp;
-      }
+        (_currentNode?.isUdpOnly ?? false)) {
+      targetProtocol = _tcpProtocols.firstOrNull;
     }
 
     if (generation != _generation || !_isTunnelConnected) return;
@@ -358,6 +361,17 @@ class NetworkChangeWatcher {
         );
       }
     }
+  }
+
+  Set<ProtocolType> get _tcpProtocols {
+    final supported = <ProtocolType>{
+      for (final node in _availableCandidates)
+        if (node.supportsTcp && node.protocol.coreSupported) node.protocol,
+    };
+    return {
+      for (final protocol in _availableProtocols)
+        if (supported.contains(protocol)) protocol,
+    };
   }
 
   bool _checkFlapGuard() {

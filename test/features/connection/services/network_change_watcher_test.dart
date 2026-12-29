@@ -4,9 +4,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:fetu/core/platform/physical_network_change.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/network_change_watcher.dart';
-import 'package:fetu/features/servers/models/network_kind.dart';
-import 'package:fetu/features/servers/models/network_snapshot.dart';
 import 'package:fetu/features/servers/services/network_probe_service.dart';
+import 'package:fetu/features/servers/services/network_profile_memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -109,6 +108,126 @@ void main() {
       expect(handedOverMtus.first, 1360);
 
       watcher.dispose();
+    });
+
+    test('сотовая auto-TCP переключает QUIC-only TrustTunnel на TCP-канал',
+        () async {
+      final probe = _ScriptedProbeService(({required checkCaptive}) async {
+        if (!checkCaptive) {
+          return NetworkSnapshot(
+            kind: NetworkKind.wifi,
+            fingerprint: 'wifi:base',
+            timestamp: DateTime.now(),
+          );
+        }
+        return NetworkSnapshot(
+          kind: NetworkKind.cellular,
+          fingerprint: 'cell:lte',
+          suggestedMtu: 1360,
+          timestamp: DateTime.now(),
+        );
+      });
+      final handed = <ProtocolType?>[];
+      final watcher = NetworkChangeWatcher(
+        connectivityStream: connectivityController.stream,
+        probeService: probe,
+        debounceDuration: const Duration(milliseconds: 20),
+        enableCellularAutoTcp: true,
+        onHandover: (snapshot, {targetProtocol, suggestedMtu}) async {
+          handed.add(targetProtocol);
+        },
+      )..start();
+      addTearDown(watcher.dispose);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      final quic = _channelNode(
+        ProtocolType.trusttunnel,
+        const {'port': 443, 'quic': true},
+      );
+      final masque = _channelNode(
+        ProtocolType.masque,
+        const {'port': 443, 'profile': 'standard', 'vhttp': 'h3'},
+      );
+      final vless = _channelNode(
+        ProtocolType.vlessReality,
+        const {'port': 443},
+      );
+      watcher.updateTunnelState(
+        isConnected: true,
+        currentProtocol: ProtocolType.trusttunnel,
+        currentNode: quic,
+        availableProtocols: const [
+          ProtocolType.trusttunnel,
+          ProtocolType.masque,
+          ProtocolType.vlessReality,
+        ],
+        availableCandidates: [quic, masque, vless],
+      );
+      connectivityController.add(const [ConnectivityResult.mobile]);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      expect(handed, [ProtocolType.vlessReality]);
+    });
+
+    test('хэндовер через NetworkProfileMemory не считает QUIC-only профиль TCP',
+        () async {
+      final probe = _ScriptedProbeService(({required checkCaptive}) async {
+        if (!checkCaptive) {
+          return NetworkSnapshot(
+            kind: NetworkKind.wifi,
+            fingerprint: 'wifi:base',
+            timestamp: DateTime.now(),
+          );
+        }
+        return NetworkSnapshot(
+          kind: NetworkKind.cellular,
+          fingerprint: 'cell:lte',
+          timestamp: DateTime.now(),
+        );
+      });
+      final memory = NetworkProfileMemory(
+        fingerprintProvider: () async => 'cell:lte',
+      );
+      final handed = <ProtocolType?>[];
+      final watcher = NetworkChangeWatcher(
+        connectivityStream: connectivityController.stream,
+        probeService: probe,
+        networkMemory: memory,
+        debounceDuration: const Duration(milliseconds: 20),
+        onHandover: (snapshot, {targetProtocol, suggestedMtu}) async {
+          handed.add(targetProtocol);
+        },
+      )..start();
+      addTearDown(watcher.dispose);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      final quic = _channelNode(
+        ProtocolType.trusttunnel,
+        const {'port': 443, 'quic': true},
+      );
+      final masque = _channelNode(
+        ProtocolType.masque,
+        const {'port': 443, 'profile': 'standard', 'vhttp': 'h3'},
+      );
+      final vless = _channelNode(
+        ProtocolType.vlessReality,
+        const {'port': 443},
+      );
+      watcher.updateTunnelState(
+        isConnected: true,
+        currentProtocol: ProtocolType.trusttunnel,
+        currentNode: quic,
+        availableProtocols: const [
+          ProtocolType.trusttunnel,
+          ProtocolType.masque,
+          ProtocolType.vlessReality,
+        ],
+        availableCandidates: [quic, masque, vless],
+      );
+      connectivityController.add(const [ConnectivityResult.mobile]);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      expect(handed, [ProtocolType.vlessReality]);
     });
 
     test('нативные физические события игнорируют шум VPN в connectivity_plus',
@@ -451,6 +570,16 @@ void main() {
     });
   });
 }
+
+ServerNode _channelNode(ProtocolType protocol, Map<String, dynamic> config) =>
+    ServerNode(
+      id: protocol.name,
+      name: protocol.name,
+      countryCode: 'DE',
+      address: 'vpn.example',
+      protocol: protocol,
+      config: config,
+    );
 
 class _ScriptedProbeService extends NetworkProbeService {
   _ScriptedProbeService(this._handler);

@@ -74,6 +74,9 @@ enum ProtocolType {
   final String? unsupportedReason;
 
   /// Статическая классификация «TCP-based» (см. [isUdp]).
+  ///
+  /// Для конкретного профиля TrustTunnel/MASQUE используйте
+  /// [supportsTcpForConfig] / [isUdpOnlyForConfig].
   bool get isTcp => !isUdp;
 
   /// Поддерживает ли конкретный профиль TCP-транспорт (для TCP-зонда).

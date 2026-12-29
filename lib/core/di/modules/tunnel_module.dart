@@ -215,7 +215,9 @@ void registerTunnelServices() {
             sl<NetworkChangeWatcher>().updateTunnelState(
               isConnected: true,
               currentProtocol: event.toProtocol,
+              currentNode: failover.currentNode,
               availableProtocols: service.availableProtocols,
+              availableCandidates: service.availableChannels,
             );
           }
         }),
@@ -252,10 +254,9 @@ void registerTunnelServices() {
               'state=${state.name}',
             );
           }
-          if (state == ConnectionState.connected) {
-            if (sl.isRegistered<SplitTunnelController>()) {
-              sl<SplitTunnelController>().clearNotice();
-            }
+          if (state == ConnectionState.connected &&
+              sl.isRegistered<SplitTunnelController>()) {
+            sl<SplitTunnelController>().clearNotice();
           }
           final node = service.currentNode;
           if (state == ConnectionState.connected && node != null) {
@@ -263,7 +264,9 @@ void registerTunnelServices() {
               sl<NetworkChangeWatcher>().updateTunnelState(
                 isConnected: true,
                 currentProtocol: node.protocol,
+                currentNode: node,
                 availableProtocols: service.availableProtocols,
+                availableCandidates: service.availableChannels,
               );
             }
             if (!failover.isFailoverInProgress) {
@@ -449,7 +452,9 @@ void registerTunnelServices() {
           sl<NetworkChangeWatcher>().updateTunnelState(
             isConnected: true,
             currentProtocol: node.protocol,
+            currentNode: node,
             availableProtocols: service.availableProtocols,
+            availableCandidates: service.availableChannels,
           );
         }
         // Живая смена узла/канала не даёт `connected` в поток состояния, поэтому
