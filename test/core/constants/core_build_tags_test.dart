@@ -14,6 +14,7 @@ void main() {
     'tfogo_checklinkname0',
     'with_xhttp',
     'with_awg',
+    'with_trusttunnel',
     'with_lx_command',
     'with_lx_chain',
     'with_lx_idle_suspend',
@@ -24,7 +25,6 @@ void main() {
     'with_lxd',
     'with_openvpn',
     'with_openconnect',
-    'with_trusttunnel',
     'with_tailscale',
   };
 

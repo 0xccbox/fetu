@@ -25,7 +25,9 @@ abstract final class PanelProtocolHelpers {
         'naive' => 4,
         'shadowsocks' || 'vmess' || 'shadowtls' || 'trojan' => 6,
         'tuic' => 7,
-        _ => 8,
+        'trusttunnel' => 8,
+        'masque' => 9,
+        _ => 10,
       };
 
   /// Нормализует транспорт панели к ключу sing-box (`null` для обычного TCP).

@@ -27,6 +27,8 @@ abstract final class SubscriptionProtocolConfigBuilder {
       'hysteria2' => _buildHysteria2(protocol, c, obfs),
       'vless' => _buildVless(protocol, c, obfs),
       'anytls' || 'any-tls' => _buildAnyTls(protocol, c, obfs),
+      'trusttunnel' => _buildTrustTunnel(protocol, c),
+      'masque' => _buildMasque(protocol, c),
       'vmess' ||
       'tuic' ||
       'trojan' ||
@@ -178,6 +180,107 @@ abstract final class SubscriptionProtocolConfigBuilder {
       if (idleTimeout != null) 'idle_session_timeout': idleTimeout,
       if (c['min_idle_session'] case final int minIdle)
         'min_idle_session': minIdle,
+    };
+  }
+
+  static Map<String, dynamic> _buildTrustTunnel(
+    NodeProtocol protocol,
+    Map<String, dynamic> c,
+  ) {
+    final sni = ProtocolValueNormalizer.nonEmptyString(
+      c['tls_sni'] ?? c['sni'] ?? c['server_name'],
+    );
+    final fingerprint = ProtocolValueNormalizer.nonEmptyString(
+      c['utls_fingerprint'] ?? c['fp'],
+    );
+    final delay = ProtocolValueNormalizer.duration(
+      c['fragment_fallback_delay'] ?? c['tls_fragment_fallback_delay'],
+    );
+    final recordFragment = c['tls_record_fragment'] ?? c['record_fragment'];
+    final rawNetwork = c['network'];
+    final quic = c['quic'] == true ||
+        c['upstream_protocol'] == 2 ||
+        '${c['upstream_protocol'] ?? ''}'.toLowerCase() == 'http3';
+    return <String, dynamic>{
+      'port': protocol.port,
+      'username': ProtocolValueNormalizer.nonEmptyString(c['username']) ?? '',
+      'password': ProtocolValueNormalizer.nonEmptyString(c['password']) ?? '',
+      if (sni != null) 'tls_sni': sni,
+      if (c['tls_insecure'] ?? c['insecure'] case final bool insecure)
+        'tls_insecure': insecure,
+      if (quic) 'quic': true,
+      if (quic && c['quic_congestion_control'] != null)
+        'quic_congestion_control': c['quic_congestion_control'],
+      if (c['health_check'] == true) 'health_check': true,
+      if (ProtocolValueNormalizer.duration(c['idle_timeout']) case final idle?)
+        'idle_timeout': idle,
+      if (rawNetwork is String && rawNetwork.trim().isNotEmpty)
+        'network': rawNetwork.trim()
+      else if (rawNetwork is List && rawNetwork.isNotEmpty)
+        'network': rawNetwork,
+      if (c['alpn'] case final alpn?) 'alpn': alpn,
+      if (fingerprint != null) 'utls_fingerprint': fingerprint,
+      if (c['tls_fragment'] == true ||
+          c['fragment'] == true ||
+          c['anti_dpi'] == true)
+        'tls_fragment': true,
+      if (delay != null) 'fragment_fallback_delay': delay,
+      if (recordFragment is bool) 'tls_record_fragment': recordFragment,
+      if (c['certificate'] case final cert?) 'certificate': cert,
+      if (c['certificate_path'] case final certPath?)
+        'certificate_path': certPath,
+      if (c['disable_sni'] == true) 'disable_sni': true,
+    };
+  }
+
+  static Map<String, dynamic> _buildMasque(
+    NodeProtocol protocol,
+    Map<String, dynamic> c,
+  ) {
+    final sni = ProtocolValueNormalizer.nonEmptyString(
+      c['tls_sni'] ?? c['sni'] ?? c['server_name'],
+    );
+    final delay = ProtocolValueNormalizer.duration(
+      c['fragment_fallback_delay'] ?? c['tls_fragment_fallback_delay'],
+    );
+    final recordFragment = c['tls_record_fragment'] ?? c['record_fragment'];
+    final rawNetworkList = c['network_list'] ?? c['network'];
+    final idle = ProtocolValueNormalizer.duration(c['idle_timeout']);
+    final keepAlive = ProtocolValueNormalizer.duration(c['keep_alive_period']);
+    return <String, dynamic>{
+      'port': protocol.port,
+      if (ProtocolValueNormalizer.nonEmptyString(c['profile'])
+          case final profile?)
+        'profile': profile.toLowerCase(),
+      if (ProtocolValueNormalizer.nonEmptyString(c['vhttp']) case final vhttp?)
+        'vhttp': vhttp.toLowerCase(),
+      if (ProtocolValueNormalizer.nonEmptyString(c['private_key'])
+          case final key?)
+        'private_key': key,
+      if (ProtocolValueNormalizer.nonEmptyString(c['public_key'])
+          case final key?)
+        'public_key': key,
+      if (ProtocolValueNormalizer.nonEmptyString(c['ip']) case final ip?)
+        'ip': ip,
+      if (ProtocolValueNormalizer.nonEmptyString(c['ipv6']) case final ipv6?)
+        'ipv6': ipv6,
+      if (ProtocolValueNormalizer.nonEmptyString(c['uri']) case final uri?)
+        'uri': uri,
+      if (c['mtu'] case final num mtu) 'mtu': mtu.toInt(),
+      if (idle != null) 'idle_timeout': idle,
+      if (keepAlive != null) 'keep_alive_period': keepAlive,
+      if (rawNetworkList is String && rawNetworkList.trim().isNotEmpty)
+        'network_list': rawNetworkList.trim()
+      else if (rawNetworkList is List && rawNetworkList.isNotEmpty)
+        'network_list': rawNetworkList,
+      if (sni != null) 'tls_sni': sni,
+      if (c['tls_insecure'] ?? c['insecure'] case final bool insecure)
+        'tls_insecure': insecure,
+      if (c['disable_sni'] == true) 'disable_sni': true,
+      if (c['tls_fragment'] == true || c['fragment'] == true)
+        'tls_fragment': true,
+      if (delay != null) 'fragment_fallback_delay': delay,
+      if (recordFragment is bool) 'tls_record_fragment': recordFragment,
     };
   }
 

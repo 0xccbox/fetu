@@ -22,6 +22,8 @@ abstract final class ProtocolConstants {
     ProtocolType.vmess,
     ProtocolType.shadowTls,
     ProtocolType.trojan,
+    ProtocolType.trusttunnel,
+    ProtocolType.masque,
   ];
 
   /// Таймаут рукопожатия для Hysteria 2 (UDP).

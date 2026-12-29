@@ -110,7 +110,9 @@ bool isTlsNodeProtocol(NodeProtocol protocol) {
       type == ProtocolType.trojan ||
       type == ProtocolType.anytls ||
       type == ProtocolType.naive ||
-      type == ProtocolType.shadowTls) {
+      type == ProtocolType.shadowTls ||
+      type == ProtocolType.trusttunnel ||
+      type == ProtocolType.masque) {
     return true;
   }
   final creds = protocol.credentials;

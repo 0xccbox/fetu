@@ -70,6 +70,7 @@ class NodeProtocol {
       'naiveproxy' => 'naive',
       'any-tls' => 'anytls',
       'shadow-tls' => 'shadowtls',
+      'tt' || 'trust-tunnel' => 'trusttunnel',
       _ => value,
     };
   }
@@ -159,6 +160,7 @@ class NodeProtocol {
       'service_name',
       'private_key',
       'client_private_key',
+      'public_key',
       'peer_public_key',
       'server_public_key',
       'pre_shared_key',
@@ -213,6 +215,21 @@ class NodeProtocol {
       'ech_query_server_name',
       'multiplex',
       'mux',
+      'health_check',
+      'network',
+      'network_list',
+      'profile',
+      'vhttp',
+      'ipv6',
+      'uri',
+      'keep_alive_period',
+      'idle_timeout',
+      'disable_sni',
+      'anti_dpi',
+      'upstream_protocol',
+      'certificate',
+      'certificate_path',
+      'dns_upstreams',
     };
     final extracted = <String, dynamic>{
       for (final key in known)
@@ -288,6 +305,8 @@ class NodeProtocol {
       'vmess' => ProtocolType.vmess,
       'shadowtls' => ProtocolType.shadowTls,
       'trojan' => ProtocolType.trojan,
+      'trusttunnel' => ProtocolType.trusttunnel,
+      'masque' => ProtocolType.masque,
       _ => null,
     };
   }

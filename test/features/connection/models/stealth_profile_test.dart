@@ -36,6 +36,16 @@ void main() {
       expect(twice.config['utls_fingerprint'], 'firefox');
     });
 
+    test('TrustTunnel и MASQUE получают TLS-фрагментацию и отпечаток', () {
+      for (final protocol in [ProtocolType.trusttunnel, ProtocolType.masque]) {
+        expect(StealthProfile.supports(protocol), isTrue);
+        final applied = StealthProfile.apply(_node(protocol), 2);
+        expect(applied.config['tls_fragment'], isTrue);
+        expect(applied.config['tls_record_fragment'], isTrue);
+        expect(applied.config['utls_fingerprint'], 'firefox');
+      }
+    });
+
     test('UDP и NaiveProxy не трогает', () {
       final hysteria = _node(ProtocolType.hysteria2);
       expect(StealthProfile.supports(hysteria.protocol), isFalse);

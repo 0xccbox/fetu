@@ -14,10 +14,12 @@ import '../models/config_generation_exception.dart';
 import '../models/local_rule_set_ref.dart';
 import '../models/server_node.dart';
 import 'singbox_extra_outbounds.dart';
+import 'singbox_masque_builder.dart';
 import 'singbox_multiplex_builder.dart';
 import 'singbox_routing_builder.dart';
 import 'singbox_tls_builder.dart';
 import 'singbox_transport_builder.dart';
+import 'singbox_trusttunnel_builder.dart';
 import 'singbox_wireguard_builder.dart';
 
 /// Генератор sing-box-lx конфигурации.
@@ -177,6 +179,8 @@ class SingBoxConfigGenerator {
         _generateVlessOutbound(node, tag),
       ProtocolType.anytls => _generateAnyTlsOutbound(node, tag),
       ProtocolType.naive => _generateNaiveOutbound(node, tag),
+      ProtocolType.trusttunnel => SingBoxTrustTunnelBuilder.build(node, tag),
+      ProtocolType.masque => SingBoxMasqueBuilder.build(node, tag),
       ProtocolType.vmess => SingBoxExtraOutbounds.vmess(node, tag),
       ProtocolType.tuic => SingBoxExtraOutbounds.tuic(node, tag),
       ProtocolType.trojan => SingBoxExtraOutbounds.trojan(node, tag),

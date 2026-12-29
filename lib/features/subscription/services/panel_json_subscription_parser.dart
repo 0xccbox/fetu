@@ -4,6 +4,7 @@ library;
 import '../../../core/utils/protocol_value_normalizer.dart';
 import '../models/subscription.dart';
 import '../models/subscription_node.dart';
+import 'panel_extra_protocol_parser.dart';
 import 'panel_protocol_helpers.dart';
 import 'panel_wireguard_mapper.dart';
 import 'panel_xray_json_parser.dart';
@@ -113,6 +114,20 @@ abstract final class PanelJsonSubscriptionParser {
         _anyTls(out, name: name, host: host, port: port, tls: tls),
       'trojan' => _trojan(out, name: name, host: host, port: port, tls: tls),
       'naive' => _naive(out, name: name, host: host, port: port, tls: tls),
+      'trusttunnel' => PanelExtraProtocolParser.parseSingBoxTrustTunnel(
+          out,
+          name: name,
+          host: host,
+          port: port,
+          tls: tls,
+        ),
+      'masque' => PanelExtraProtocolParser.parseSingBoxMasque(
+          out,
+          name: name,
+          host: host,
+          port: port,
+          tls: tls,
+        ),
       'shadowsocks' => _shadowsocks(out, name: name, host: host, port: port),
       'vmess' => _vmess(out, name: name, host: host, port: port, tls: tls),
       'tuic' => _tuic(out, name: name, host: host, port: port, tls: tls),

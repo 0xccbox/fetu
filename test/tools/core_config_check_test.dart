@@ -11,6 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _uuid = '550e8400-e29b-41d4-a716-446655440000';
 const _realityPublicKey = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
+const _masquePrivateKey =
+    'MHcCAQEEIIXZ0Z2dnj5zx2+8DaFJgszYTLfEbDTK5XdGdF8+gBnSoAoGCCqGSM49AwEHoUQDQgAEOA7cBOe1iMQL01mWpHBwgNNLi9nhbhagLh3Btq+TJzwLpOCDCQaRcoVQE6tfeSqu1B/fvgVGDIJmLChtED4SPw==';
+const _masquePublicKey =
+    'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOA7cBOe1iMQL01mWpHBwgNNLi9nhbhagLh3Btq+TJzwLpOCDCQaRcoVQE6tfeSqu1B/fvgVGDIJmLChtED4SPw==';
 
 String _base64Key(int seed) => base64.encode(
       List<int>.generate(32, (index) => (index + seed) & 0xFF),
@@ -123,6 +127,96 @@ void main() {
               'enabled': true,
               'config': ['AEn+DQBF'],
             },
+          },
+        );
+        await _checkConfig(corePath!, node);
+      },
+      skip: skipReason,
+    );
+
+    test(
+      'TrustTunnel HTTP/3 (QUIC) проходит sing-box check',
+      () async {
+        final node = _node(
+          ProtocolType.trusttunnel,
+          {
+            'port': 443,
+            'username': 'trusttunnel-user',
+            'password': 'trusttunnel-password',
+            'tls_sni': 'vpn.example.com',
+            'quic': true,
+            'quic_congestion_control': 'bbr',
+            'network': 'udp',
+            'health_check': true,
+            'idle_timeout': '5m',
+          },
+        );
+        await _checkConfig(corePath!, node);
+      },
+      skip: skipReason,
+    );
+
+    test(
+      'TrustTunnel с disable_sni и сертификатом проходит sing-box check',
+      () async {
+        final node = _node(
+          ProtocolType.trusttunnel,
+          {
+            'port': 443,
+            'username': 'trusttunnel-user',
+            'password': 'trusttunnel-password',
+            'tls_sni': 'vpn.example.com',
+            'disable_sni': true,
+            'network': ['tcp', 'udp'],
+            'alpn': ['h2'],
+          },
+        );
+        await _checkConfig(corePath!, node);
+      },
+      skip: skipReason,
+    );
+
+    test(
+      'MASQUE standard (CONNECT-IP) проходит sing-box check',
+      () async {
+        final node = _node(
+          ProtocolType.masque,
+          {
+            'port': 443,
+            'profile': 'standard',
+            'vhttp': 'h3',
+            'uri': 'https://masque.example.com/.well-known/masque/ip/*/*/',
+            'ip': '172.16.0.2',
+            'tls_sni': 'masque.example.com',
+            'idle_timeout': '10m',
+            'keep_alive_period': '30s',
+            'network_list': ['tcp', 'udp'],
+          },
+          address: 'masque.example.com',
+        );
+        await _checkConfig(corePath!, node);
+      },
+      skip: skipReason,
+    );
+
+    test(
+      'MASQUE cloudflare h2 с MTU 16000 проходит sing-box check',
+      () async {
+        final node = _node(
+          ProtocolType.masque,
+          {
+            'port': 443,
+            'profile': 'cloudflare',
+            'vhttp': 'h2',
+            'private_key': _masquePrivateKey,
+            'public_key': _masquePublicKey,
+            'ip': '172.16.0.2',
+            'tls_sni': 'www.microsoft.com',
+            'mtu': 16000,
+            'disable_sni': true,
+            'tls_fragment': true,
+            'fragment_fallback_delay': '500ms',
+            'tls_record_fragment': true,
           },
         );
         await _checkConfig(corePath!, node);
@@ -267,6 +361,29 @@ ServerNode _nodeFor(ProtocolType protocol) {
           'password': 'trojan-password',
           'tls_sni': 'example.com',
           'multiplex': {'enabled': true, 'protocol': 'smux'},
+        },
+      ),
+    ProtocolType.trusttunnel => _node(
+        protocol,
+        {
+          'port': 443,
+          'username': 'trusttunnel-user',
+          'password': 'trusttunnel-password',
+          'tls_sni': 'vpn.example.com',
+          'utls_fingerprint': 'chrome',
+        },
+      ),
+    ProtocolType.masque => _node(
+        protocol,
+        {
+          'port': 443,
+          'profile': 'cloudflare',
+          'vhttp': 'h3',
+          'private_key': _masquePrivateKey,
+          'public_key': _masquePublicKey,
+          'ip': '172.16.0.2',
+          'ipv6': '2606:4700:110:8a36:df92:102a:9602:fa18',
+          'tls_sni': 'www.microsoft.com',
         },
       ),
     ProtocolType.mieru =>
