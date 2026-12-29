@@ -13,29 +13,46 @@ extension SplitTunnelCommitOps on SplitTunnelController {
     bool ipv6Enabled = false,
     bool blockStun = true,
   }) =>
-      RoutingSnapshotBuilder.build(
-        mode: _mode,
-        bypassLocalNetwork: _bypassLocalNetwork,
-        splitDnsEnabled: _splitDnsEnabled,
-        rules: _rules,
-        activePacks: activePacks,
-        syncedRuleSets: {..._catalogRuleSets, ..._syncedRuleSets},
-        disabledPackIds: _disabledPackIds,
-        knownPackIds: {for (final pack in availablePacks) pack.id},
-        fallbackRuleSets: fallbackRuleSets,
-        bypassDomains: bypassDomains,
-        captiveBypassDomains: captiveBypassDomains,
-        primaryDns: primaryDns,
-        fallbackDns: fallbackDns,
-        ipv6Enabled: ipv6Enabled,
-        blockStun: blockStun,
-        excludePackages: RussianAppsBypass.resolve(
-          enabled: bypassRussianApps,
+      _rememberInlineBudget(
+        RoutingSnapshotBuilder.build(
           mode: _mode,
-          isAndroid: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+          bypassLocalNetwork: _bypassLocalNetwork,
+          splitDnsEnabled: _splitDnsEnabled,
           rules: _rules,
+          activePacks: activePacks,
+          syncedRuleSets: {..._catalogRuleSets, ..._syncedRuleSets},
+          disabledPackIds: _disabledPackIds,
+          knownPackIds: {for (final pack in availablePacks) pack.id},
+          fallbackRuleSets: fallbackRuleSets,
+          bypassDomains: bypassDomains,
+          captiveBypassDomains: captiveBypassDomains,
+          primaryDns: primaryDns,
+          fallbackDns: fallbackDns,
+          ipv6Enabled: ipv6Enabled,
+          blockStun: blockStun,
+          excludePackages: RussianAppsBypass.resolve(
+            enabled: bypassRussianApps,
+            mode: _mode,
+            isAndroid:
+                !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+            rules: _rules,
+          ),
         ),
       );
+
+  /// Запоминает, сколько JSON-записей не влезло в лимит при сборке снимка
+  /// (аудит A15), и уведомляет UI в микрозадаче — сборка бывает синхронной
+  /// внутри сборки конфига.
+  RoutingSnapshot _rememberInlineBudget(RoutingSnapshot snapshot) {
+    final dropped = snapshot.droppedInlineRules;
+    if (dropped != _droppedInlineRules) {
+      _droppedInlineRules = dropped;
+      Future<void>.microtask(() {
+        if (!_disposed) _notifySafe();
+      });
+    }
+    return snapshot;
+  }
 
   Future<bool> _applyEdit(RuleEdit edit) async {
     final error = edit.error;
@@ -51,12 +68,11 @@ extension SplitTunnelCommitOps on SplitTunnelController {
       return true;
     }
     _rules = next;
-    await _commit();
-    return true;
+    return _commit();
   }
 
-  Future<void> _commit() {
-    if (_disposed) return Future<void>.value();
+  Future<bool> _commit() {
+    if (_disposed) return Future<bool>.value(false);
     _errorMessage = null;
     _errorCode = null;
     _notifySafe();
@@ -76,11 +92,11 @@ extension SplitTunnelCommitOps on SplitTunnelController {
     final next = _commitQueue.then(
       (_) => _flushCommit(snapshotRules, snapshotConfig),
     );
-    _commitQueue = next.catchError((Object _) {});
+    _commitQueue = next.then<void>((_) {}, onError: (Object _) {});
     return next;
   }
 
-  Future<void> _flushCommit(
+  Future<bool> _flushCommit(
     List<SplitRule> rules,
     StoredRoutingConfig config,
   ) async {
@@ -89,10 +105,30 @@ extension SplitTunnelCommitOps on SplitTunnelController {
       try {
         await store.save(rules: rules, config: config);
       } catch (e) {
+        // Состояние в памяти не должно расходиться с диском (B79): если
+        // пользователь не успел сделать следующий шаг, возвращаем прежнее.
+        if (!_disposed && _sameRules(_rules, rules)) {
+          _restoreSavedState();
+        }
         _setError(SplitTunnelError.saveFailed, 'Не удалось сохранить: $e');
+        return false;
       }
     }
+    _savedRules = List<SplitRule>.unmodifiable(rules);
+    _savedConfig = config;
+    // После успешной записи в хранилище уже нет пропущенных/исправленных
+    // при загрузке правил (B47).
+    _skippedRulesOnLoad = 0;
     await _reloadTunnelOnly();
+    return true;
+  }
+
+  static bool _sameRules(List<SplitRule> a, List<SplitRule> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   Future<void> _reloadTunnelOnly() async {
@@ -133,5 +169,37 @@ extension SplitTunnelCommitOps on SplitTunnelController {
     _errorMessage = null;
     _errorCode = null;
     _notifySafe();
+  }
+
+  /// Запоминает текущее состояние как последнее сохранённое.
+  void _rememberSavedState() {
+    _savedRules = List<SplitRule>.unmodifiable(_rules);
+    _savedConfig = StoredRoutingConfig(
+      mode: _mode,
+      regionCode: _regionCode,
+      bypassLocalNetwork: _bypassLocalNetwork,
+      splitDnsEnabled: _splitDnsEnabled,
+      hasUserConfig: _hasUserConfig,
+      enabledPackIds: Set<String>.unmodifiable(_enabledPackIds),
+      disabledPackIds: Set<String>.unmodifiable(_disabledPackIds),
+      selectedProviderId: _selectedProviderId,
+      customRuleSets: List<CustomRuleSet>.unmodifiable(_customRuleSets),
+    );
+  }
+
+  /// Возвращает состояние последнего успешного сохранения (B79).
+  void _restoreSavedState() {
+    final cfg = _savedConfig;
+    if (cfg == null) return;
+    _rules = List<SplitRule>.from(_savedRules);
+    _mode = cfg.mode;
+    _regionCode = cfg.regionCode;
+    _bypassLocalNetwork = cfg.bypassLocalNetwork;
+    _splitDnsEnabled = cfg.splitDnsEnabled;
+    _hasUserConfig = cfg.hasUserConfig;
+    _enabledPackIds = Set<String>.from(cfg.enabledPackIds);
+    _disabledPackIds = Set<String>.from(cfg.disabledPackIds);
+    _selectedProviderId = cfg.selectedProviderId;
+    _customRuleSets = List<CustomRuleSet>.from(cfg.customRuleSets);
   }
 }

@@ -6,6 +6,7 @@ import 'package:fetu/core/platform/desktop_shell_channel.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
+import 'package:fetu/core/storage/pending_reset_marker.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
@@ -50,6 +51,7 @@ class AppResetCoordinator extends ChangeNotifier {
     AppLockController? appLock,
     Future<void> Function()? clearAllStorageOverride,
     Future<void> Function()? disableAutostartOverride,
+    PendingResetMarker? resetMarker,
   })  : _settings = settings,
         _theme = theme,
         _connection = connection,
@@ -69,7 +71,8 @@ class AppResetCoordinator extends ChangeNotifier {
         _eventLog = eventLog,
         _appLock = appLock,
         _clearAllStorageOverride = clearAllStorageOverride,
-        _disableAutostartOverride = disableAutostartOverride;
+        _disableAutostartOverride = disableAutostartOverride,
+        _resetMarker = resetMarker;
 
   final SettingsController _settings;
   final ThemeController _theme;
@@ -92,6 +95,10 @@ class AppResetCoordinator extends ChangeNotifier {
   final Future<void> Function()? _clearAllStorageOverride;
   final Future<void> Function()? _disableAutostartOverride;
 
+  /// Постоянная метка незавершённого сброса (A68). Если не передана
+  /// (например, в тестах), двухфазная защита не используется.
+  final PendingResetMarker? _resetMarker;
+
   bool _isResetting = false;
   bool _disposed = false;
 
@@ -109,14 +116,43 @@ class AppResetCoordinator extends ChangeNotifier {
     _isResetting = true;
     _safeNotify();
     var failed = false;
+    void record(String code, {CoreLogLevel level = CoreLogLevel.warn}) {
+      (_eventLog ?? CoreEventLog.instance)
+          .recordSubsystemIssue(code, level: level);
+    }
+
     Future<void> step(String code, Future<void> Function() action) async {
+      if (_disposed) return;
       try {
         await action();
       } on Object {
         failed = true;
-        (_eventLog ?? CoreEventLog.instance)
-            .recordSubsystemIssue(code, level: CoreLogLevel.warn);
+        record(code);
       }
+    }
+
+    void syncStep(String code, void Function() action) {
+      if (_disposed) return;
+      try {
+        action();
+      } on Object {
+        failed = true;
+        record(code);
+      }
+    }
+
+    // Фаза 1 (A68): до первого удаления ставим постоянную метку, чтобы
+    // после сбоя или убийства процесса следующий запуск дозавершил сброс.
+    try {
+      await _resetMarker?.markPending();
+    } on Object {
+      failed = true;
+      record('app_reset_marker_failed');
+    }
+    if (_disposed) {
+      _isResetting = false;
+      _safeNotify();
+      return false;
     }
 
     try {
@@ -128,9 +164,37 @@ class AppResetCoordinator extends ChangeNotifier {
           await _connection?.disconnect();
         });
       }
-      await step('app_reset_kill_switch_failed', () async {
-        await _vpnService?.setKillSwitchEnabled(false);
-      });
+      // A25: снятие Kill Switch должно быть подтверждено (и результатом, и
+      // отсутствием исключения). Если это не так — останавливаемся ДО стирания
+      // данных: иначе блокировка сети осталась бы, а настроек и интерфейса для
+      // её снятия уже не было бы.
+      if (_vpnService != null && !_disposed) {
+        final vpn = _vpnService;
+        // Kill Switch мог реально держать блокировку, если он включён в
+        // настройках или числится активным удержанием.
+        final armed =
+            _settings.effectiveKillSwitchEnabled || vpn.isKillSwitchActive;
+        var confirmed = false;
+        try {
+          confirmed = await vpn.setKillSwitchEnabled(false);
+        } on Object {
+          confirmed = false;
+        }
+        if (!confirmed) {
+          failed = true;
+          record('app_reset_kill_switch_failed');
+          if (armed) {
+            // Не стираем данные, пока блокировка может оставаться включённой:
+            // иначе у пользователя не останется способа её снять.
+            try {
+              await _resetMarker?.clear();
+            } on Object {
+              record('app_reset_marker_failed');
+            }
+            return false;
+          }
+        }
+      }
 
       // 2. Останавливаем автообновление подписок и удаляем кэш правил.
       await step('app_reset_providers_failed', () async {
@@ -140,25 +204,22 @@ class AppResetCoordinator extends ChangeNotifier {
         await _ruleSetCache?.clearDirectory();
       });
 
-      // 3. Стираем хранилища с дисков (включая подписки, HWID и настройки).
-      // Если стереть хранилища не удалось — дальше не идём: сброс состояния
-      // в памяти при старых данных на диске только запутает пользователя.
-      try {
-        final clearOverride = _clearAllStorageOverride;
-        if (clearOverride != null) {
-          await clearOverride();
-        } else {
+      // 3. Стираем хранилища. Каждое — отдельный шаг: сбой одного не мешает
+      // очистить остальные и сбросить контроллеры в памяти (A24).
+      final clearOverride = _clearAllStorageOverride;
+      if (clearOverride != null) {
+        await step('app_reset_storage_failed', clearOverride);
+      } else {
+        await step('app_reset_storage_failed', () async {
           await _secureStorage?.deleteAll();
+        });
+        await step('app_reset_storage_failed', () async {
           final kv = _keyValueStorage;
           if (kv is HiveStorage) {
             await kv.clear();
             await kv.compact();
           }
-        }
-      } on Object {
-        (_eventLog ?? CoreEventLog.instance)
-            .recordSubsystemIssue('app_reset_storage_failed');
-        return false;
+        });
       }
 
       // 4. На ПК снимаем автозапуск при входе в систему (не блокируя сброс).
@@ -167,17 +228,26 @@ class AppResetCoordinator extends ChangeNotifier {
         if (disableOverride != null) {
           await disableOverride();
         } else if (DesktopShellChannel.isDesktopPlatform) {
-          await _desktopShell?.setAutostartEnabled(false);
+          final shell = _desktopShell;
+          if (shell != null) {
+            final disabled = await shell.setAutostartEnabled(false);
+            if (!disabled) {
+              throw StateError('Autostart disable was not confirmed');
+            }
+          }
         }
       });
 
       // 5. Сбрасываем состояние контроллеров в памяти к первому запуску.
-      _dataDisclosures?.reset();
-      _deviceIdentity?.reset();
-      _protocolPreferences?.resetToDefaults();
+      syncStep('app_reset_failed', () => _dataDisclosures?.reset());
+      syncStep('app_reset_failed', () => _deviceIdentity?.reset());
+      syncStep(
+        'app_reset_failed',
+        () => _protocolPreferences?.resetToDefaults(),
+      );
       final locale = PlatformDispatcher.instance.locale;
       await step('app_reset_split_tunnel_failed', () async {
-        _splitTunnel?.resetToDefaults(
+        await _splitTunnel?.resetToDefaults(
           initialRegionCode: RegionalPackCatalog.detectRegionFromLocale(
             countryCode: locale.countryCode,
             languageCode: locale.languageCode,
@@ -190,15 +260,26 @@ class AppResetCoordinator extends ChangeNotifier {
       await step('app_reset_servers_failed', () async {
         await _servers?.resetToDefaults();
       });
-      _theme.resetToDefaults();
-      _eventLog?.resetAll();
+      syncStep('app_reset_failed', () => _theme.resetToDefaults());
+      syncStep('app_reset_failed', () => _eventLog?.resetAll());
       await step('app_reset_settings_failed', () async {
         await _settings.resetToDefaults();
       });
       // Блокировку снимаем в любом случае, даже если настройки сбросить
       // не удалось: иначе пользователь останется на PIN-экране без данных.
-      _appLock?.resetAfterStorageClear();
-      _diagnostics?.refresh();
+      syncStep('app_reset_failed', () => _appLock?.resetAfterStorageClear());
+      syncStep('app_reset_failed', () => _diagnostics?.refresh());
+
+      // Фаза 2 (A68): убираем метку только после успешных шагов. При сбое
+      // она остаётся, и следующий запуск повторит очистку.
+      if (!failed && !_disposed) {
+        try {
+          await _resetMarker?.clear();
+        } on Object {
+          failed = true;
+          record('app_reset_marker_failed');
+        }
+      }
       return !failed;
     } finally {
       _isResetting = false;

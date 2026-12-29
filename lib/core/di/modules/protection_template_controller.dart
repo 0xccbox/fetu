@@ -8,6 +8,7 @@ library;
 
 import 'dart:async';
 
+import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/features/connection/models/protection_template.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/split_tunnel/controllers/split_tunnel_controller.dart';
@@ -42,6 +43,10 @@ class ProtectionTemplateController extends ChangeNotifier {
   ProtectionTemplate? _pendingTemplate;
   Completer<ProtectionTemplateApplyResult>? _activeCompleter;
   Completer<ProtectionTemplateApplyResult>? _pendingCompleter;
+
+  /// Шаблон, который запросил владелец [_pendingCompleter] (аудит A41).
+  /// Раньше предыдущий ожидающий получал результат с НОВЫМ шаблоном.
+  ProtectionTemplate? _pendingCompleterTemplate;
   bool _disposed = false;
 
   /// Активный шаблон или `null`, если включён ручной режим «Всё через VPN»
@@ -88,13 +93,16 @@ class ProtectionTemplateController extends ChangeNotifier {
 
     if (_inFlight) {
       final previous = _pendingCompleter;
+      final previousTemplate = _pendingCompleterTemplate;
       _pendingTemplate = template;
       final completer = Completer<ProtectionTemplateApplyResult>();
       _pendingCompleter = completer;
+      _pendingCompleterTemplate = template;
       if (previous != null && !previous.isCompleted) {
+        // Промежуточный ожидающий получает СВОЙ шаблон, а не новый выбор.
         previous.complete(
           ProtectionTemplateApplyResult(
-            template: template,
+            template: previousTemplate ?? template,
             changed: false,
             tunnelActive: _isTunnelActive(),
           ),
@@ -117,7 +125,21 @@ class ProtectionTemplateController extends ChangeNotifier {
 
     try {
       while (true) {
-        final result = await _applySingle(target);
+        ProtectionTemplateApplyResult result;
+        try {
+          result = await _applySingle(target);
+        } catch (_) {
+          // Ошибка внутри применения (например, сбой сохранения настройки):
+          // не роняем Future наружу, а честно помечаем результат как частичный
+          // и логируем обезличенным кодом (аудит A42).
+          CoreEventLog.instance.recordSubsystemIssue('settings_save_failed');
+          result = ProtectionTemplateApplyResult(
+            template: target,
+            changed: false,
+            tunnelActive: _isTunnelActive(),
+            partial: true,
+          );
+        }
         if (_disposed) {
           _completeQuietly(
             _activeCompleter,
@@ -148,6 +170,7 @@ class ProtectionTemplateController extends ChangeNotifier {
         _activeCompleter = _pendingCompleter;
         _pendingTemplate = null;
         _pendingCompleter = null;
+        _pendingCompleterTemplate = null;
       }
     } finally {
       _inFlight = false;
@@ -160,6 +183,17 @@ class ProtectionTemplateController extends ChangeNotifier {
         ),
       );
       _activeCompleter = null;
+      _completeQuietly(
+        _pendingCompleter,
+        ProtectionTemplateApplyResult(
+          template: _pendingCompleterTemplate ?? target,
+          changed: false,
+          tunnelActive: false,
+        ),
+      );
+      _pendingCompleter = null;
+      _pendingCompleterTemplate = null;
+      _pendingTemplate = null;
       _lastActive = active;
       _lastHasSelectiveRules = hasSelectiveRules;
       _notifySafe();
@@ -292,6 +326,7 @@ class ProtectionTemplateController extends ChangeNotifier {
     _activeCompleter = null;
     _completeQuietly(_pendingCompleter, cancelled);
     _pendingCompleter = null;
+    _pendingCompleterTemplate = null;
     super.dispose();
   }
 }

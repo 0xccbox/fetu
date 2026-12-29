@@ -3838,6 +3838,36 @@ abstract class AppLocalizations {
   /// **'Добавлено: {target}'**
   String routingQuickAdded(String target);
 
+  /// No description provided for @routingProviderSuggestionTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Провайдер предлагает другие настройки раздельного туннеля. Применить их?'**
+  String get routingProviderSuggestionTitle;
+
+  /// No description provided for @routingProviderSuggestionApply.
+  ///
+  /// In ru, this message translates to:
+  /// **'Применить настройки провайдера'**
+  String get routingProviderSuggestionApply;
+
+  /// No description provided for @routingProviderSuggestionKeep.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оставить мои'**
+  String get routingProviderSuggestionKeep;
+
+  /// No description provided for @routingRulesSkippedOnLoad.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось прочитать сохранённые правила: пропущено или исправлено записей — {count}. Проверьте список правил заново.'**
+  String routingRulesSkippedOnLoad(int count);
+
+  /// No description provided for @routingInlineLimitOverflow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не все правила поместились в лимит: пропущено записей — {dropped} (лимит {limit}). Сократите список или выключите часть правил.'**
+  String routingInlineLimitOverflow(int dropped, int limit);
+
   /// No description provided for @routingEmptyExceptions.
   ///
   /// In ru, this message translates to:

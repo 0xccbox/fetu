@@ -98,16 +98,21 @@ class RuleSetSyncService {
       final cached = res.ruleSet;
       if (!res.isAvailable || cached == null) continue;
       final path = await _ensureFilePath(cached);
-      if (path != null && path.isNotEmpty) {
-        resolved.add(
-          LocalRuleSetRef(
-            tag: d.id,
-            path: path,
-            action: d.action,
-            isIpOnly: d.isIpOnly,
-          ),
-        );
+      if (path == null || path.isEmpty) {
+        // Набор скачан, но файл для ядра не записался. Это не «готово»:
+        // показываем ошибку и повторим после подключения VPN (B77).
+        statuses['provider:${d.id}'] = PackSyncStatus.failed;
+        needsRetry = true;
+        continue;
       }
+      resolved.add(
+        LocalRuleSetRef(
+          tag: d.id,
+          path: path,
+          action: d.action,
+          isIpOnly: d.isIpOnly,
+        ),
+      );
     }
 
     return RuleSetSyncOutcome(
@@ -201,12 +206,14 @@ class RuleSetSyncService {
       }
       final path = await _ensureFilePath(cached);
       if (path == null || path.isEmpty) {
+        // Кэш есть, но файл для ядра не записался — честная ошибка с
+        // повторной попыткой (B77).
         return (
           id: spec.id,
-          status: PackSyncStatus.pending,
+          status: PackSyncStatus.failed,
           ref: null,
           sizeKb: null,
-          needsRetry: false,
+          needsRetry: true,
         );
       }
       return (
@@ -244,10 +251,12 @@ class RuleSetSyncService {
       );
     }
     final path = await _ensureFilePath(cached);
+    final written = path != null && path.isNotEmpty;
     return (
       id: spec.id,
-      status: status,
-      ref: (path != null && path.isNotEmpty)
+      // Файл не записался — это сбой, а не готовый набор (B77).
+      status: written ? status : PackSyncStatus.failed,
+      ref: written
           ? LocalRuleSetRef(
               tag: spec.id,
               path: path,
@@ -256,7 +265,7 @@ class RuleSetSyncService {
             )
           : null,
       sizeKb: cached.sizeKb,
-      needsRetry: needsRetry,
+      needsRetry: written ? needsRetry : true,
     );
   }
 

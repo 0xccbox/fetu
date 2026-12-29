@@ -15,6 +15,7 @@ import '../models/rule_type.dart';
 import '../models/split_rule.dart';
 import 'rule_engine.dart';
 import 'smart_service_catalog.dart';
+import 'split_rule_budget.dart';
 import 'split_rule_placement.dart';
 
 /// Чистая сборка [RoutingSnapshot] и обновление пользовательского слоя правил.
@@ -38,7 +39,6 @@ class RoutingSnapshotBuilder {
     RuleAction action,
   ) {
     final updated = List<SplitRule>.from(current);
-    final oldEnabled = updated.where((r) => r.enabled).length;
     for (final domain in service.domains) {
       final targetId = 'user:svc:${service.id}:$domain';
       final idx = updated.indexWhere(
@@ -66,11 +66,8 @@ class RoutingSnapshotBuilder {
         );
       }
     }
-    final nextEnabled = updated.where((r) => r.enabled).length;
-    if (nextEnabled > oldEnabled &&
-        nextEnabled > SplitTunnelConstants.maxInlineRules) {
-      return null;
-    }
+    // Бюджет — по JSON-записям пользовательских правил (A16, B44).
+    if (!SplitRuleBudget.userFits(updated)) return null;
     return updated;
   }
 
@@ -140,9 +137,14 @@ class RoutingSnapshotBuilder {
 
     // Бюджет считается по JSON-записям: process-правило с pathRegex даёт две
     // записи, поэтому счёт «по правилам» мог переполнить лимит и обрезать хвост.
-    final budget =
-        SplitTunnelConstants.maxInlineRules - RuleEngine.entryCount(userActive);
+    final userEntries = RuleEngine.entryCount(userActive);
+    final budget = SplitTunnelConstants.maxInlineRules - userEntries;
     var packInlineEntries = 0;
+    // Если старые пользовательские правила уже не помещаются (например, после
+    // импорта), их хвост тоже отбрасывается при сборке конфига (A15).
+    var droppedEntries = userEntries > SplitTunnelConstants.maxInlineRules
+        ? userEntries - SplitTunnelConstants.maxInlineRules
+        : 0;
     for (final pack in orderedPacks) {
       for (final source in pack.effectiveRuleSetSources) {
         if (!isActionEffectiveInMode(source.action, mode)) continue;
@@ -158,7 +160,10 @@ class RoutingSnapshotBuilder {
           continue;
         }
         final entries = RuleEngine.entryCount([rule]);
-        if (packInlineEntries + entries > budget) continue;
+        if (packInlineEntries + entries > budget) {
+          droppedEntries += entries;
+          continue;
+        }
         packInline.add(rule);
         packInlineEntries += entries;
       }
@@ -197,6 +202,7 @@ class RoutingSnapshotBuilder {
       blockStun: blockStun,
       ipv6Enabled: ipv6Enabled,
       excludePackages: List.unmodifiable(excludePackages),
+      droppedInlineRules: droppedEntries,
     );
   }
 

@@ -2147,6 +2147,26 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get routingProviderSuggestionTitle =>
+      'Sağlayıcınız farklı bölünmüş tünelleme ayarları öneriyor. Uygulansın mı?';
+
+  @override
+  String get routingProviderSuggestionApply => 'Sağlayıcı ayarlarını uygula';
+
+  @override
+  String get routingProviderSuggestionKeep => 'Benimkileri koru';
+
+  @override
+  String routingRulesSkippedOnLoad(int count) {
+    return 'Kayıtlı bazı kurallar okunamadı: $count kayıt atlandı veya düzeltildi. Lütfen kural listenizi gözden geçirin.';
+  }
+
+  @override
+  String routingInlineLimitOverflow(int dropped, int limit) {
+    return 'Bazı kurallar sınıra sığmadı: $dropped kayıt atlandı (sınır $limit). Listeyi kısaltın veya bazı kuralları kapatın.';
+  }
+
+  @override
   String get routingEmptyExceptions =>
       'Burada henüz bir şey yok. Yukarıdan bir site ekleyin.';
 

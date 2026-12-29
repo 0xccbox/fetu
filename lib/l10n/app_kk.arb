@@ -686,6 +686,11 @@
   "routingQuickActionBlock": "Блоктау",
   "routingServiceGroupHint": "{service} анықталды — барлық {count} домен мен CDN қосылады",
   "routingQuickAdded": "Қосылды: {target}",
+  "routingProviderSuggestionTitle": "Провайдеріңіз бөлек туннельдеудің басқа параметрлерін ұсынады. Қолдану керек пе?",
+  "routingProviderSuggestionApply": "Провайдер параметрлерін қолдану",
+  "routingProviderSuggestionKeep": "Өзімнің параметрлерімді қалдыру",
+  "routingRulesSkippedOnLoad": "Сақталған кейбір ережелерді оқу мүмкін болмады: {count} жазба өткізілді немесе түзетілді. Ережелер тізімін қайта тексеріңіз.",
+  "routingInlineLimitOverflow": "Кейбір ережелер шекке сыймады: {dropped} жазба өткізіліп жіберілді (шек {limit}). Тізімді қысқартыңыз немесе кейбір ережелерді өшіріңіз.",
   "routingEmptyExceptions": "Мұнда әзірге ештеңе жоқ. Жоғарыдан сайт қосыңыз.",
   "networkRoamingTitle": "Желілер және роуминг",
   "networkRoamingSubtitle": "Ақылды желі ауыстыру",
@@ -1403,5 +1408,22 @@
   "updateSheetFallbackNote": "Құрылғыңызға сай файлды GitHub релиз бетінен жүктеңіз.",
   "updateSheetLater": "Кейінірек",
   "settingsSignatureCopyTooltip": "Ізді көшіру",
-  "settingsSignatureCopied": "Із көшірілді"
+  "settingsSignatureCopied": "Із көшірілді",
+  "@routingInlineLimitOverflow": {
+    "placeholders": {
+      "dropped": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "@routingRulesSkippedOnLoad": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

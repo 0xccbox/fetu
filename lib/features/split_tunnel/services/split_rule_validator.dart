@@ -6,10 +6,12 @@ library;
 import 'dart:io' show InternetAddress, InternetAddressType;
 
 import '../../../core/constants/split_tunnel_constants.dart';
+import '../models/rule_action.dart';
 import '../models/rule_type.dart';
 import '../models/split_rule.dart';
 import '../models/split_tunnel_error.dart';
 import 'domain_matcher.dart';
+import 'split_rule_budget.dart';
 
 /// Чистый валидатор паттернов правил раздельного туннелирования.
 class SplitRuleValidator {
@@ -57,11 +59,23 @@ class SplitRuleValidator {
       return SplitTunnelError.duplicate;
     }
 
-    final activeCount = existingRules
-        .where((rule) => rule.id != ignoreRuleId && rule.enabled)
-        .length;
-    if (willBeEnabled && activeCount >= SplitTunnelConstants.maxInlineRules) {
-      return SplitTunnelError.limitReached;
+    // Бюджет — по JSON-записям пользовательских правил (не по числу правил и
+    // без встроенных правил пресетов/провайдера), аудит A16 и B44.
+    if (willBeEnabled) {
+      final others = [
+        for (final rule in existingRules)
+          if (rule.id != ignoreRuleId) rule,
+      ];
+      final candidate = SplitRule(
+        id: ignoreRuleId ?? '__new__',
+        type: type,
+        pattern: normalized,
+        action: RuleAction.proxy,
+        pathRegex: pathRegex,
+      );
+      if (!SplitRuleBudget.userFits(others, [candidate])) {
+        return SplitTunnelError.limitReached;
+      }
     }
     return null;
   }

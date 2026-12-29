@@ -134,13 +134,21 @@ void main() {
       expect(controller.killSwitchChangeFailed, isFalse);
     });
 
-    test('DNS: сбой применения не отменяет сохранённую настройку', () async {
+    test('C22: сбой применения DNS откатывает настройку и в памяти, и в Hive',
+        () async {
       final storage = TestStorage();
+      final applied = <DnsSettings>[];
       final controller = SettingsController(
         service: SettingsService(storage: storage),
-        onDnsApplied: (_) async => throw Exception('apply failed'),
+        onDnsApplied: (settings) async {
+          applied.add(settings);
+          if (settings.customAddress == 'https://dns.example/dns-query') {
+            throw Exception('apply failed');
+          }
+        },
       );
       await controller.initialize();
+      applied.clear();
 
       await controller.setDnsSettings(
         const DnsSettings(
@@ -149,15 +157,43 @@ void main() {
         ),
       );
 
-      expect(controller.errorMessage, contains('сохранён'));
+      expect(controller.errorMessage, contains('возвращены прежние'));
+      expect(controller.dnsSettings, const DnsSettings());
+      // Туннелю повторно попросили применить прежние настройки.
+      expect(applied.last, const DnsSettings());
       final reopened = SettingsController(
         service: SettingsService(storage: storage),
       );
       await reopened.initialize();
       expect(
         reopened.dnsSettings.customAddress,
-        'https://dns.example/dns-query',
+        isNot('https://dns.example/dns-query'),
       );
+    });
+
+    test('C22: сбой применения IPv6 откатывает переключатель и Hive', () async {
+      final storage = TestStorage();
+      final applied = <bool>[];
+      final controller = SettingsController(
+        service: SettingsService(storage: storage),
+        onIpv6Applied: (enabled) async {
+          applied.add(enabled);
+          if (enabled) throw Exception('apply failed');
+        },
+      );
+      await controller.initialize();
+      applied.clear();
+
+      await controller.setIpv6Enabled(true);
+
+      expect(controller.ipv6Enabled, isFalse);
+      expect(controller.errorMessage, contains('возвращена прежняя'));
+      expect(applied, [true, false]);
+      final reopened = SettingsController(
+        service: SettingsService(storage: storage),
+      );
+      await reopened.initialize();
+      expect(reopened.ipv6Enabled, isFalse);
     });
 
     test('сбой сохранения возвращает переключатели к прежним значениям',

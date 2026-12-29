@@ -64,5 +64,7 @@ enum SplitTunnelError {
   rulesUnsupportedByCore;
 
   /// Это не сбой, а подсказка: правило сохранено и объяснён следующий шаг.
-  bool get isNotice => this == SplitTunnelError.rulesUnsupportedByCore;
+  bool get isNotice =>
+      this == SplitTunnelError.rulesUnsupportedByCore ||
+      this == SplitTunnelError.invalidGeoip;
 }

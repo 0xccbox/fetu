@@ -35,6 +35,7 @@ class RoutingSnapshot {
     this.strictIsolation = false,
     this.ipv6Enabled = false,
     this.excludePackages = const <String>[],
+    this.droppedInlineRules = 0,
   });
 
   /// Выбранный пользователем режим маршрутизации.
@@ -96,6 +97,11 @@ class RoutingSnapshot {
   /// (`tun.exclude_package`): их трафик идёт мимо VPN.
   final List<String> excludePackages;
 
+  /// Сколько JSON-записей правил не поместилось в лимит inline-правил и было
+  /// отброшено при сборке снимка (аудит A15). Ненулевое значение показывается
+  /// пользователю как предупреждение.
+  final int droppedInlineRules;
+
   /// Возвращает копию снимка с указанными переопределениями.
   RoutingSnapshot copyWith({
     RoutingMode? mode,
@@ -115,6 +121,7 @@ class RoutingSnapshot {
     bool? strictIsolation,
     bool? ipv6Enabled,
     List<String>? excludePackages,
+    int? droppedInlineRules,
   }) =>
       RoutingSnapshot(
         mode: mode ?? this.mode,
@@ -134,6 +141,7 @@ class RoutingSnapshot {
         strictIsolation: strictIsolation ?? this.strictIsolation,
         ipv6Enabled: ipv6Enabled ?? this.ipv6Enabled,
         excludePackages: excludePackages ?? this.excludePackages,
+        droppedInlineRules: droppedInlineRules ?? this.droppedInlineRules,
       );
 
   /// Итоговый упорядоченный список активных инлайн-правил (Слой 1 → Слой 2).

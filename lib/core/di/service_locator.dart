@@ -27,6 +27,8 @@ import 'package:fetu/core/platform/vpn_channel_factory.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
 import 'package:fetu/core/storage/hive_storage.dart';
 import 'package:fetu/core/storage/key_value_storage.dart';
+import 'package:fetu/core/storage/pending_reset_marker.dart';
+import 'package:fetu/core/storage/pending_reset_resume.dart';
 import 'package:fetu/core/storage/secure_storage_setup.dart';
 import 'package:fetu/core/storage/serialized_secure_storage.dart';
 import 'package:fetu/core/utils/app_version.dart';
@@ -73,6 +75,45 @@ Future<void> setupDependencies() async {
   final hiveStorage = HiveStorage();
   await hiveStorage.init();
   sl.registerLazySingleton<KeyValueStorage>(() => hiveStorage);
+  // A68: если прошлый полный сброс прервался, дозавершаем его до чтения
+  // пользовательских данных.
+  final resetMarker = PendingResetMarker();
+  try {
+    await PendingResetResume.resumeIfNeeded(
+      marker: resetMarker,
+      clearLocalStorage: () async {
+        await hiveStorage.clear();
+        await hiveStorage.compact();
+      },
+      clearSecureStorage: () async {
+        final secure = SerializedSecureStorage(
+          fetuSecureStorage,
+          platformReset: resetAndroidSecureStorage,
+        );
+        await secure.deleteAll();
+      },
+      clearRuleSetCache: () async {
+        final dir = await _resolveRuleSetCacheDir();
+        if (dir != null && await dir.exists()) {
+          await for (final entity in dir.list(followLinks: false)) {
+            await entity.delete(recursive: true);
+          }
+        }
+      },
+      disableAutostart: DesktopShellChannel.isDesktopPlatform
+          ? () async {
+              final shell = DesktopShellChannel();
+              try {
+                return await shell.setAutostartEnabled(false);
+              } finally {
+                shell.dispose();
+              }
+            }
+          : null,
+    );
+  } on Object {
+    CoreEventLog.instance.recordSubsystemIssue('app_reset_resume_failed');
+  }
   final dataDisclosures = DataDisclosurePreferences(hiveStorage);
   await dataDisclosures.initialize();
   sl.registerSingleton<DataDisclosurePreferences>(dataDisclosures);
@@ -397,6 +438,7 @@ Future<void> setupDependencies() async {
             ? sl<AppLockController>()
             : null,
         eventLog: CoreEventLog.instance,
+        resetMarker: resetMarker,
       ),
       dispose: (c) => c.dispose(),
     );

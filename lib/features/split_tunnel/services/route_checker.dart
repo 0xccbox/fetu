@@ -20,6 +20,7 @@ import '../models/split_rule.dart';
 import 'domain_matcher.dart';
 import 'ip_matcher.dart';
 import 'routing_snapshot_builder.dart';
+import 'rule_engine.dart';
 import 'smart_service_catalog.dart';
 
 /// Чистый движок проверки маршрута по текущему состоянию Split Tunneling.
@@ -237,8 +238,9 @@ class RouteChecker {
     required RoutingMode mode,
     required List<SplitRule> userRules,
   }) {
-    final budget = SplitTunnelConstants.maxInlineRules -
-        userRules.where((rule) => rule.enabled).length;
+    // Тот же бюджет, что у сборщика снимка: по JSON-записям (A16).
+    final budget =
+        SplitTunnelConstants.maxInlineRules - RuleEngine.entryCount(userRules);
     if (budget <= 0) return const <({RoutingPack pack, SplitRule rule})>[];
 
     final indexedPacks = [
@@ -251,10 +253,11 @@ class RouteChecker {
     });
 
     final collected = <({RoutingPack pack, SplitRule rule})>[];
+    var used = 0;
     for (final item in indexedPacks) {
-      if (collected.length >= budget) break;
+      if (used >= budget) break;
       for (final rule in item.pack.inlineRules) {
-        if (collected.length >= budget) break;
+        if (used >= budget) break;
         if (!rule.enabled) continue;
         if (!RoutingSnapshotBuilder.isActionEffectiveInMode(
           rule.action,
@@ -262,7 +265,10 @@ class RouteChecker {
         )) {
           continue;
         }
+        final entries = RuleEngine.entryCount([rule]);
+        if (used + entries > budget) continue;
         collected.add((pack: item.pack, rule: rule));
+        used += entries;
       }
     }
 

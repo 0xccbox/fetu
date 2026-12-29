@@ -15,7 +15,6 @@ import '../../split_tunnel/models/routing_snapshot.dart';
 import '../../split_tunnel/models/rule_action.dart';
 import '../../split_tunnel/models/rule_type.dart';
 import '../../split_tunnel/models/split_rule.dart';
-import '../../split_tunnel/services/domain_matcher.dart';
 import '../../split_tunnel/services/rule_engine.dart';
 import '../models/local_rule_set_ref.dart';
 import 'singbox_bootstrap_resolver.dart';
@@ -89,7 +88,7 @@ class SingBoxRoutingBuilder {
     final strictIsolation = routing?.strictIsolation ?? false;
     final mode = routing?.mode ?? RoutingMode.global;
     final allRuleSets = _mergeRuleSets(routing, ruleSets);
-    final bypassDomains = _normalizedBypassDomains(routing);
+    final bypassDomains = RuleEngine.normalizedBypassDomains(routing);
     final servers = _buildDnsServers(routing);
     final hasFallback =
         servers.any((server) => server['tag'] == 'remote-dns-fallback');
@@ -353,7 +352,7 @@ class SingBoxRoutingBuilder {
           ]
         : extraInline;
 
-    final bypassDomains = _normalizedBypassDomains(routing);
+    final bypassDomains = RuleEngine.normalizedBypassDomains(routing);
     final blockStun = routing?.blockStun ?? true;
     final blockStunPorts = routing?.blockStunPorts ?? false;
     final strictIsolation = routing?.strictIsolation ?? false;
@@ -367,7 +366,9 @@ class SingBoxRoutingBuilder {
       [...packRules, ...effectiveExtra],
       (rule) => rule.action,
     );
-    final layer2InlineJson = RuleEngine.buildRouteRulesCapped(layer2Inline);
+    final inline = RuleEngine.buildInlineLayers(userRules, layer2Inline);
+    final layer1InlineJson = inline.layer1;
+    final layer2InlineJson = inline.layer2;
     final orderedRefs = SingBoxLayerOrder.byAction(
       allRuleSets,
       (ref) => ref.action,
@@ -405,7 +406,7 @@ class SingBoxRoutingBuilder {
           (strictIsolation || (routing?.blockLocalNetwork ?? false)))
         const {'ip_is_private': true, 'action': 'reject'},
       // Слой 1 (высший приоритет): личные правила пользователя.
-      ...RuleEngine.buildRouteRulesCapped(userRules),
+      ...layer1InlineJson,
       if (bypassLocal) const {'ip_is_private': true, 'outbound': 'direct'},
       ...layer2Rules,
     ];
@@ -475,22 +476,5 @@ class SingBoxRoutingBuilder {
       }
     }
     return merged;
-  }
-
-  static List<String> _normalizedBypassDomains(RoutingSnapshot? routing) {
-    final raw = <String>[
-      ...?routing?.bypassDomains,
-      ...?routing?.captiveBypassDomains,
-    ];
-    if (raw.isEmpty) return const <String>[];
-    final seen = <String>{};
-    final result = <String>[];
-    for (final item in raw) {
-      final normalized = DomainMatcher.normalize(item);
-      if (normalized.isNotEmpty && seen.add(normalized)) {
-        result.add(normalized);
-      }
-    }
-    return result;
   }
 }

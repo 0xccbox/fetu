@@ -94,4 +94,58 @@ void main() {
     expect(hydrated.statuses['cat_ru'], PackSyncStatus.ready);
     expect(hydrated.ruleSetRefs['cat_ru']?.path, isNotEmpty);
   });
+
+  test('B77: сбой записи .srs — статус failed и повтор, а не «готово»',
+      () async {
+    const descriptor = SubscriptionRuleSet(
+      id: 'provider-set',
+      url: 'https://cdn.example/rules.srs',
+      action: RuleAction.direct,
+    );
+    final manager = RuleSetCacheManager(
+      storage: TestStorage(),
+      fetcher: (url, etag) async => RuleSetDownload(
+        statusCode: 200,
+        bytes: Uint8List.fromList([1, 2, 3]),
+        etag: 'v1',
+      ),
+    );
+    final service = RuleSetSyncService(
+      manager: manager,
+      fileWriter: (key, bytes) async => null,
+    );
+
+    final outcome = await service.syncAll([descriptor]);
+
+    expect(outcome.ruleSets, isEmpty);
+    expect(outcome.statuses['provider:provider-set'], PackSyncStatus.failed);
+    expect(outcome.hasPendingRetries, isTrue);
+  });
+
+  test('B77: сбой записи файла каталога — failed с повтором', () async {
+    const spec = RuleSetSourceSpec(
+      id: 'cat_test',
+      packId: 'pack:test',
+      urls: ['https://cdn.example/cat.srs'],
+      action: RuleAction.direct,
+    );
+    final manager = RuleSetCacheManager(
+      storage: TestStorage(),
+      fetcher: (url, etag) async => RuleSetDownload(
+        statusCode: 200,
+        bytes: Uint8List.fromList([5, 6, 7]),
+        etag: 'v1',
+      ),
+    );
+    final service = RuleSetSyncService(
+      manager: manager,
+      fileWriter: (key, bytes) async => '',
+    );
+
+    final result = await service.syncSpecs([spec]);
+
+    expect(result.ruleSetRefs, isEmpty);
+    expect(result.statuses['cat_test'], PackSyncStatus.failed);
+    expect(result.hasPendingRetries, isTrue);
+  });
 }

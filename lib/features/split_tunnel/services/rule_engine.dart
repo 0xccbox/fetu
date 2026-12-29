@@ -8,6 +8,7 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/split_tunnel_constants.dart';
+import '../models/routing_snapshot.dart';
 import '../models/rule_action.dart';
 import '../models/rule_type.dart';
 import '../models/split_rule.dart';
@@ -99,8 +100,11 @@ class RuleEngine {
   /// фиксируется в debug-логе (а не молчаливым `break`, который терял и все
   /// последующие правила).
   static List<Map<String, dynamic>> buildRouteRulesCapped(
-    List<SplitRule> rules,
-  ) {
+    List<SplitRule> rules, {
+    void Function(int dropped)? onDropped,
+    int? maxEntries,
+  }) {
+    final limit = maxEntries ?? SplitTunnelConstants.maxInlineRules;
     final result = <Map<String, dynamic>>[];
     var dropped = 0;
     for (final rule in rules) {
@@ -108,15 +112,17 @@ class RuleEngine {
       final json = _rulesToJson(rule);
       if (json.isEmpty) continue;
       for (final item in json) {
-        if (_appendCoalesced(result, item)) continue;
+        if (_appendCoalesced(result, item, limit)) continue;
         dropped++;
       }
     }
-    if (dropped > 0 && kDebugMode) {
-      debugPrint(
-        '[RuleEngine] inline rules capped: dropped $dropped '
-        '(limit ${SplitTunnelConstants.maxInlineRules})',
-      );
+    if (dropped > 0) {
+      onDropped?.call(dropped);
+      if (kDebugMode) {
+        debugPrint(
+          '[RuleEngine] inline rules capped: dropped $dropped (limit $limit)',
+        );
+      }
     }
     return result;
   }
@@ -127,9 +133,10 @@ class RuleEngine {
   static bool _appendCoalesced(
     List<Map<String, dynamic>> result,
     Map<String, dynamic> rule,
+    int limit,
   ) {
     if (result.isEmpty) {
-      if (result.length >= SplitTunnelConstants.maxInlineRules) return false;
+      if (result.length >= limit) return false;
       result.add(rule);
       return true;
     }
@@ -139,7 +146,7 @@ class RuleEngine {
         key != _coalescableMatcherKey(previous) ||
         previous['action'] != rule['action'] ||
         previous['outbound'] != rule['outbound']) {
-      if (result.length >= SplitTunnelConstants.maxInlineRules) return false;
+      if (result.length >= limit) return false;
       result.add(rule);
       return true;
     }
@@ -252,5 +259,43 @@ class RuleEngine {
     return rule.type == RuleType.domainRegex
         ? pattern
         : DomainMatcher.normalize(pattern);
+  }
+
+  /// Собирает inline-правила Слоя 1 и Слоя 2 с ОДНИМ общим бюджетом JSON-записей
+  /// (аудит A15/A16): иначе каждый слой мог занять весь лимит отдельно.
+  static ({
+    List<Map<String, dynamic>> layer1,
+    List<Map<String, dynamic>> layer2
+  }) buildInlineLayers(
+    List<SplitRule> layer1Rules,
+    List<SplitRule> layer2Rules, {
+    int? maxEntries,
+  }) {
+    final limit = maxEntries ?? SplitTunnelConstants.maxInlineRules;
+    final layer1 = buildRouteRulesCapped(layer1Rules, maxEntries: limit);
+    final remaining = limit - layer1.length;
+    final layer2 = buildRouteRulesCapped(
+      layer2Rules,
+      maxEntries: remaining < 0 ? 0 : remaining,
+    );
+    return (layer1: layer1, layer2: layer2);
+  }
+
+  /// Нормализует и дедуплицирует домены обхода из снимка маршрутизации.
+  static List<String> normalizedBypassDomains(RoutingSnapshot? routing) {
+    final raw = <String>[
+      ...?routing?.bypassDomains,
+      ...?routing?.captiveBypassDomains,
+    ];
+    if (raw.isEmpty) return const <String>[];
+    final seen = <String>{};
+    final result = <String>[];
+    for (final item in raw) {
+      final normalized = DomainMatcher.normalize(item);
+      if (normalized.isNotEmpty && seen.add(normalized)) {
+        result.add(normalized);
+      }
+    }
+    return result;
   }
 }

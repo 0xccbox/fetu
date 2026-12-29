@@ -776,6 +776,11 @@
   "routingQuickActionBlock": "Block",
   "routingServiceGroupHint": "Detected {service} — all {count} domains and CDNs will be added",
   "routingQuickAdded": "Added: {target}",
+  "routingProviderSuggestionTitle": "Your provider suggests different split tunneling settings. Apply them?",
+  "routingProviderSuggestionApply": "Apply provider settings",
+  "routingProviderSuggestionKeep": "Keep mine",
+  "routingRulesSkippedOnLoad": "Could not read some saved rules: {count} entries were skipped or fixed. Please review your rule list.",
+  "routingInlineLimitOverflow": "Some rules did not fit the limit: {dropped} entries skipped (limit {limit}). Shorten the list or turn off some rules.",
   "routingEmptyExceptions": "Nothing here yet. Add a site above.",
   "networkRoamingTitle": "Networks & roaming",
   "networkRoamingSubtitle": "Smart network switching",
@@ -1617,5 +1622,22 @@
   "updateSheetFallbackNote": "Download the file for your device from the GitHub release page.",
   "updateSheetLater": "Later",
   "settingsSignatureCopyTooltip": "Copy fingerprint",
-  "settingsSignatureCopied": "Fingerprint copied"
+  "settingsSignatureCopied": "Fingerprint copied",
+  "@routingInlineLimitOverflow": {
+    "placeholders": {
+      "dropped": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "@routingRulesSkippedOnLoad": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

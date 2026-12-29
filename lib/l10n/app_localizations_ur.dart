@@ -2140,6 +2140,27 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get routingProviderSuggestionTitle =>
+      'آپ کا فراہم کنندہ الگ ٹنلنگ کی مختلف ترتیبات تجویز کرتا ہے۔ انہیں لاگو کریں؟';
+
+  @override
+  String get routingProviderSuggestionApply =>
+      'فراہم کنندہ کی ترتیبات لاگو کریں';
+
+  @override
+  String get routingProviderSuggestionKeep => 'میری ترتیبات رکھیں';
+
+  @override
+  String routingRulesSkippedOnLoad(int count) {
+    return 'کچھ محفوظ قواعد پڑھے نہیں جا سکے: $count اندراجات چھوڑ دیے گئے یا درست کیے گئے۔ براہ کرم قواعد کی فہرست دوبارہ دیکھیں۔';
+  }
+
+  @override
+  String routingInlineLimitOverflow(int dropped, int limit) {
+    return 'کچھ قواعد حد میں نہیں آئے: $dropped اندراجات چھوڑ دیے گئے (حد $limit)۔ فہرست کم کریں یا کچھ قواعد بند کریں۔';
+  }
+
+  @override
   String get routingEmptyExceptions =>
       'یہاں ابھی کچھ نہیں۔ اوپر کوئی سائٹ شامل کریں۔';
 

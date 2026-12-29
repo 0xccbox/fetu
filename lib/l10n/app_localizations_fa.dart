@@ -2134,6 +2134,26 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
+  String get routingProviderSuggestionTitle =>
+      'ارائه‌دهنده شما تنظیمات متفاوتی برای تونل‌زنی پیشنهاد می‌کند. اعمال شود؟';
+
+  @override
+  String get routingProviderSuggestionApply => 'اعمال تنظیمات ارائه‌دهنده';
+
+  @override
+  String get routingProviderSuggestionKeep => 'تنظیمات من بماند';
+
+  @override
+  String routingRulesSkippedOnLoad(int count) {
+    return 'برخی قواعد ذخیره‌شده خوانده نشدند: $count مورد نادیده گرفته یا اصلاح شد. لطفاً فهرست قواعد را دوباره بررسی کنید.';
+  }
+
+  @override
+  String routingInlineLimitOverflow(int dropped, int limit) {
+    return 'برخی قواعد در محدوده جا نشدند: $dropped مورد نادیده گرفته شد (محدودیت $limit). فهرست را کوتاه کنید یا چند قاعده را خاموش کنید.';
+  }
+
+  @override
   String get routingEmptyExceptions =>
       'اینجا هنوز چیزی نیست. یک سایت در بالا اضافه کنید.';
 

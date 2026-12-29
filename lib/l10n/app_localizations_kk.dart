@@ -2150,6 +2150,27 @@ class AppLocalizationsKk extends AppLocalizations {
   }
 
   @override
+  String get routingProviderSuggestionTitle =>
+      'Провайдеріңіз бөлек туннельдеудің басқа параметрлерін ұсынады. Қолдану керек пе?';
+
+  @override
+  String get routingProviderSuggestionApply =>
+      'Провайдер параметрлерін қолдану';
+
+  @override
+  String get routingProviderSuggestionKeep => 'Өзімнің параметрлерімді қалдыру';
+
+  @override
+  String routingRulesSkippedOnLoad(int count) {
+    return 'Сақталған кейбір ережелерді оқу мүмкін болмады: $count жазба өткізілді немесе түзетілді. Ережелер тізімін қайта тексеріңіз.';
+  }
+
+  @override
+  String routingInlineLimitOverflow(int dropped, int limit) {
+    return 'Кейбір ережелер шекке сыймады: $dropped жазба өткізіліп жіберілді (шек $limit). Тізімді қысқартыңыз немесе кейбір ережелерді өшіріңіз.';
+  }
+
+  @override
   String get routingEmptyExceptions =>
       'Мұнда әзірге ештеңе жоқ. Жоғарыдан сайт қосыңыз.';
 

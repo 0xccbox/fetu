@@ -2146,6 +2146,26 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get routingProviderSuggestionTitle =>
+      'Провайдер предлагает другие настройки раздельного туннеля. Применить их?';
+
+  @override
+  String get routingProviderSuggestionApply => 'Применить настройки провайдера';
+
+  @override
+  String get routingProviderSuggestionKeep => 'Оставить мои';
+
+  @override
+  String routingRulesSkippedOnLoad(int count) {
+    return 'Не удалось прочитать сохранённые правила: пропущено или исправлено записей — $count. Проверьте список правил заново.';
+  }
+
+  @override
+  String routingInlineLimitOverflow(int dropped, int limit) {
+    return 'Не все правила поместились в лимит: пропущено записей — $dropped (лимит $limit). Сократите список или выключите часть правил.';
+  }
+
+  @override
   String get routingEmptyExceptions => 'Пока пусто. Добавьте сайт выше.';
 
   @override

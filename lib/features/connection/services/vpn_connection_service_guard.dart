@@ -7,7 +7,7 @@ extension VpnConnectionServiceGuard on VpnConnectionService {
   Future<void> suspendNativeKillSwitch(bool enabled) =>
       _operations.run(() => _platformBridge.suspendKillSwitch(enabled));
 
-  Future<void> setKillSwitchEnabled(bool enabled) =>
+  Future<bool> setKillSwitchEnabled(bool enabled) =>
       _operations.run(() => _platformBridge.setKillSwitchEnabled(enabled));
 
   Future<void> abortDeadTunnel() =>

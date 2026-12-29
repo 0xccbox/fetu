@@ -686,6 +686,11 @@
   "routingQuickActionBlock": "بلاک",
   "routingServiceGroupHint": "{service} پہچانا گیا — تمام {count} ڈومینز اور CDN شامل ہو جائیں گے",
   "routingQuickAdded": "شامل ہو گیا: {target}",
+  "routingProviderSuggestionTitle": "آپ کا فراہم کنندہ الگ ٹنلنگ کی مختلف ترتیبات تجویز کرتا ہے۔ انہیں لاگو کریں؟",
+  "routingProviderSuggestionApply": "فراہم کنندہ کی ترتیبات لاگو کریں",
+  "routingProviderSuggestionKeep": "میری ترتیبات رکھیں",
+  "routingRulesSkippedOnLoad": "کچھ محفوظ قواعد پڑھے نہیں جا سکے: {count} اندراجات چھوڑ دیے گئے یا درست کیے گئے۔ براہ کرم قواعد کی فہرست دوبارہ دیکھیں۔",
+  "routingInlineLimitOverflow": "کچھ قواعد حد میں نہیں آئے: {dropped} اندراجات چھوڑ دیے گئے (حد {limit})۔ فہرست کم کریں یا کچھ قواعد بند کریں۔",
   "routingEmptyExceptions": "یہاں ابھی کچھ نہیں۔ اوپر کوئی سائٹ شامل کریں۔",
   "networkRoamingTitle": "نیٹ ورکس اور رومنگ",
   "networkRoamingSubtitle": "ہوشیار نیٹ ورک سوئچنگ",
@@ -1403,5 +1408,22 @@
   "updateSheetFallbackNote": "GitHub ریلیز صفحے سے اپنے ڈیوائس کی فائل ڈاؤن لوڈ کریں۔",
   "updateSheetLater": "بعد میں",
   "settingsSignatureCopyTooltip": "فنگر پرنٹ کاپی کریں",
-  "settingsSignatureCopied": "فنگر پرنٹ کاپی ہو گیا"
+  "settingsSignatureCopied": "فنگر پرنٹ کاپی ہو گیا",
+  "@routingInlineLimitOverflow": {
+    "placeholders": {
+      "dropped": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "@routingRulesSkippedOnLoad": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

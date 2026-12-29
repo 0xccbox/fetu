@@ -8,6 +8,7 @@ import 'package:fetu/features/split_tunnel/models/rule_action.dart';
 import 'package:fetu/features/split_tunnel/models/rule_type.dart';
 import 'package:fetu/features/split_tunnel/models/split_rule.dart';
 import 'package:fetu/features/split_tunnel/models/split_tunnel_error.dart';
+import 'package:fetu/features/split_tunnel/services/rule_engine.dart';
 import 'package:fetu/features/split_tunnel/services/split_rule_edits.dart';
 import 'package:fetu/features/split_tunnel/services/split_rule_validator.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -269,5 +270,71 @@ void main() {
       expect(merged.rules!.single.pattern, startsWith('steam.exe'));
       expect(merged.rules!.single.pattern, contains('steamwebhelper.exe'));
     });
+  });
+
+  test('встроенные правила не занимают личный бюджет правок (B44)', () {
+    final builtin = [
+      for (var i = 0; i < SplitTunnelConstants.maxInlineRules; i++)
+        _rule('b$i', pattern: 'b$i.com')
+            .copyWith(builtin: true, enabled: false),
+    ];
+    // Даже если встроенные правила включены сверх лимита, своё правило
+    // добавить можно: бюджет правок считается только по пользовательским.
+    final rules = [
+      ...builtin.take(SplitTunnelConstants.maxInlineRules).map(
+            (r) => r.copyWith(enabled: true),
+          ),
+    ];
+    final edit = SplitRuleEdits.add(
+      rules,
+      type: RuleType.domainSuffix,
+      pattern: 'mine.example',
+      action: RuleAction.direct,
+    );
+    expect(edit.error, isNull);
+    expect(edit.rules, isNotNull);
+  });
+
+  test('бюджет считается по JSON-записям process-правил (A16)', () {
+    // 251 process-правило с pathRegex даёт 502 записи — больше лимита.
+    final rules = [
+      for (var i = 0; i < 251; i++)
+        SplitRule(
+          id: 'proc$i',
+          type: RuleType.process,
+          pattern: 'app$i.exe',
+          action: RuleAction.direct,
+          pathRegex: r'^/opt/app/',
+        ),
+    ];
+    const extra = SplitRule(
+      id: 'user:new',
+      type: RuleType.domainSuffix,
+      pattern: 'mine.example',
+      action: RuleAction.direct,
+      enabled: false,
+    );
+    final edit = SplitRuleEdits.setEnabled([...rules, extra], 'user:new', true);
+    expect(edit.error, SplitTunnelError.limitReached);
+  });
+
+  test('пользовательские 500 записей с pathRegex не обрезаются молча (A15)',
+      () {
+    final rules = [
+      for (var i = 0; i < 250; i++)
+        SplitRule(
+          id: 'proc$i',
+          type: RuleType.process,
+          pattern: 'app$i.exe',
+          action: RuleAction.direct,
+          pathRegex: r'^/opt/app/',
+        ),
+    ];
+    final json = RuleEngine.buildRouteRules(rules);
+    expect(json.length, 500);
+    expect(
+      RuleEngine.buildRouteRulesCapped(rules),
+      hasLength(500),
+    );
   });
 }

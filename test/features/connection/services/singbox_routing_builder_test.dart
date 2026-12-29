@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:fetu/core/constants/split_tunnel_constants.dart';
 import 'package:fetu/features/connection/models/local_rule_set_ref.dart';
 import 'package:fetu/features/connection/models/server_node.dart';
 import 'package:fetu/features/connection/services/singbox_config_generator.dart';
+import 'package:fetu/features/connection/services/singbox_routing_builder.dart';
 import 'package:fetu/features/split_tunnel/models/routing_mode.dart';
 import 'package:fetu/features/split_tunnel/models/routing_snapshot.dart';
 import 'package:fetu/features/split_tunnel/models/rule_action.dart';
@@ -353,5 +355,45 @@ void main() {
         'server': 'bootstrap-dns',
       });
     });
+  });
+
+  test('слой 1 и слой 2 делят один бюджет inline-записей (A15)', () {
+    SplitRule rule(String id, RuleAction action) => SplitRule(
+          id: id,
+          type: RuleType.domainSuffix,
+          pattern: '$id.example',
+          action: action,
+        );
+    final snapshot = RoutingSnapshot(
+      mode: RoutingMode.smart,
+      bypassLocalNetwork: false,
+      splitDnsEnabled: false,
+      userRules: [for (var i = 0; i < 300; i++) rule('u$i', RuleAction.direct)],
+      packRules: [for (var i = 0; i < 300; i++) rule('p$i', RuleAction.proxy)],
+    );
+
+    final route = SingBoxRoutingBuilder.buildRouteConfig(routing: snapshot);
+    final rules =
+        (route['rules'] as List<dynamic>).cast<Map<String, dynamic>>();
+    final inline = rules.where(
+      (r) =>
+          r.containsKey('domain_suffix') &&
+          (r['outbound'] == 'direct' || r['outbound'] == 'proxy'),
+    );
+    expect(
+      inline.length,
+      lessThanOrEqualTo(SplitTunnelConstants.maxInlineRules),
+    );
+    // Пользовательские direct-правила сохраняют приоритет над пакетными.
+    final firstProxy = rules.indexWhere(
+      (r) => r['outbound'] == 'proxy' && r.containsKey('domain_suffix'),
+    );
+    final lastUser = rules.lastIndexWhere(
+      (r) =>
+          r['outbound'] == 'direct' &&
+          r['domain_suffix'] is List &&
+          (r['domain_suffix'] as List).any((d) => '$d'.startsWith('u')),
+    );
+    expect(firstProxy, greaterThan(lastUser));
   });
 }

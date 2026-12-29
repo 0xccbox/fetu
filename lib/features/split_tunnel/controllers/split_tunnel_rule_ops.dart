@@ -117,8 +117,9 @@ extension SplitTunnelRuleOps on SplitTunnelController {
 
   Future<void> clearAll() => _applyEdit(SplitRuleEdits.clear());
 
-  /// Сбрасывает все правила, геобазы и пакеты провайдера к состоянию первого запуска.
-  void resetToDefaults({String? initialRegionCode}) {
+  /// Сбрасывает все правила, геобазы и пакеты провайдера к состоянию первого
+  /// запуска и сохраняет сброс через общую очередь (B45).
+  Future<void> resetToDefaults({String? initialRegionCode}) async {
     _geoSyncEpoch++;
     _rules = <SplitRule>[];
     _mode = RoutingMode.smart;
@@ -148,5 +149,6 @@ extension SplitTunnelRuleOps on SplitTunnelController {
     _errorMessage = null;
     _errorCode = null;
     _notifySafe();
+    await _commit();
   }
 }

@@ -686,6 +686,11 @@
   "routingQuickActionBlock": "حظر",
   "routingServiceGroupHint": "تم اكتشاف {service} — ستُضاف كل النطاقات {count} وشبكات CDN",
   "routingQuickAdded": "تمت الإضافة: {target}",
+  "routingProviderSuggestionTitle": "يقترح مزودك إعدادات مختلفة للنفق المنفصل. هل تطبقها؟",
+  "routingProviderSuggestionApply": "تطبيق إعدادات المزود",
+  "routingProviderSuggestionKeep": "الإبقاء على إعداداتي",
+  "routingRulesSkippedOnLoad": "تعذرت قراءة بعض القواعد المحفوظة: تم تخطي أو تصحيح {count} إدخال. يرجى مراجعة قائمة القواعد.",
+  "routingInlineLimitOverflow": "لم تتسع بعض القواعد للحد: تم تخطي {dropped} إدخالًا (الحد {limit}). اختصر القائمة أو أوقف بعض القواعد.",
   "routingEmptyExceptions": "لا يوجد شيء هنا بعد. أضف موقعًا من الأعلى.",
   "networkRoamingTitle": "الشبكات والتجوال",
   "networkRoamingSubtitle": "تبديل الشبكات الذكي",
@@ -1403,5 +1408,22 @@
   "updateSheetFallbackNote": "نزّل الملف المناسب لجهازك من صفحة الإصدار على GitHub.",
   "updateSheetLater": "لاحقاً",
   "settingsSignatureCopyTooltip": "نسخ البصمة",
-  "settingsSignatureCopied": "تم نسخ البصمة"
+  "settingsSignatureCopied": "تم نسخ البصمة",
+  "@routingInlineLimitOverflow": {
+    "placeholders": {
+      "dropped": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "@routingRulesSkippedOnLoad": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

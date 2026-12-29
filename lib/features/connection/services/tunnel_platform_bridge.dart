@@ -147,7 +147,7 @@ class TunnelPlatformBridge {
     await _applyKillSwitch(channel, enabled);
   }
 
-  Future<void> _applyKillSwitch(VpnMethodChannel channel, bool enabled) async {
+  Future<bool> _applyKillSwitch(VpnMethodChannel channel, bool enabled) async {
     final needsConfirmation =
         channel.supportsPostCrashKillSwitch || _status.isKillSwitchHold;
     final applied = await channel.setKillSwitch(enabled);
@@ -157,19 +157,23 @@ class TunnelPlatformBridge {
         code: 'KILL_SWITCH_CHANGE_FAILED',
       );
     }
+    return applied;
   }
 
   /// Применяет переключение Kill Switch из настроек (при снятии очищает error).
-  Future<void> setKillSwitchEnabled(bool enabled) async {
+  ///
+  /// Возвращает `true`, только если канал подтвердил смену (аудит A25): иначе
+  /// при снятии блокировки вызывающий узнает, что удержание могло остаться.
+  Future<bool> setKillSwitchEnabled(bool enabled) async {
     final channel = _channel;
-    if (_isMock || channel == null) return;
+    if (_isMock || channel == null) return true;
     // Не блокируем весь интернет в отключённом состоянии и при обычной ошибке
     // подключения (без активного hold); connect() сам передаст актуальный флаг.
     if (enabled && !_canArmKillSwitchNow) {
-      return;
+      return true;
     }
     final wasHolding = _status.isKillSwitchHold;
-    await _applyKillSwitch(channel, enabled);
+    final applied = await _applyKillSwitch(channel, enabled);
     if (!enabled && wasHolding && _status.current == ConnectionState.error) {
       try {
         await channel.disconnect();
@@ -179,6 +183,11 @@ class TunnelPlatformBridge {
       _resetTunnelState();
       _status.set(ConnectionState.disconnected);
     }
+    if (applied) return true;
+    // Канал не подтвердил смену. На платформе без нативного Kill Switch
+    // снимать нечего — это не ошибка. Если удержание ещё числится, снятие
+    // не подтверждено.
+    return !enabled && !isKillSwitchSupported && !_status.isKillSwitchHold;
   }
 
   /// Останавливает мёртвый нативный TUN, сохраняя статус `error` в UI.

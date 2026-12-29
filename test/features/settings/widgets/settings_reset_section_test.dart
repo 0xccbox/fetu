@@ -224,6 +224,9 @@ void main() {
       find.text('Не удалось полностью сбросить данные. Попробуйте ещё раз.'),
       findsOneWidget,
     );
-    expect(env.settings.language, AppLanguageMode.en);
+    // A24: даже при сбое очистки диска состояние контроллеров в памяти
+    // возвращается к первому запуску, но пользователь видит ошибку.
+    expect(env.settings.language, AppLanguageMode.system);
+    expect(env.theme.themeMode, AppThemeMode.dark);
   });
 }

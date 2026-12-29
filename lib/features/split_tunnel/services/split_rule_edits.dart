@@ -7,7 +7,6 @@ library;
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/constants/split_tunnel_constants.dart';
 import '../../../core/utils/unique_id.dart';
 import '../models/rule_action.dart';
 import '../models/rule_type.dart';
@@ -18,6 +17,7 @@ import 'ip_matcher.dart';
 import 'preset_rule_sets.dart';
 import 'routing_snapshot_builder.dart';
 import 'smart_service_catalog.dart';
+import 'split_rule_budget.dart';
 import 'split_rule_placement.dart';
 import 'split_rule_validator.dart';
 
@@ -138,9 +138,12 @@ abstract final class SplitRuleEdits {
     if (target == null || target.enabled == enabled) {
       return const RuleEdit.unchanged();
     }
+    if (enabled && target.builtin && !SplitRuleBudget.userFits(rules)) {
+      return const RuleEdit.failed(SplitTunnelError.limitReached);
+    }
     if (enabled &&
-        rules.where((rule) => rule.enabled).length >=
-            SplitTunnelConstants.maxInlineRules) {
+        !target.builtin &&
+        !SplitRuleBudget.userFits(rules, [target.copyWith(enabled: true)])) {
       return const RuleEdit.failed(SplitTunnelError.limitReached);
     }
     return RuleEdit.changed([
@@ -211,8 +214,7 @@ abstract final class SplitRuleEdits {
   ) {
     if (action == null) return remove(rules, target.id);
     if (!target.enabled &&
-        rules.where((r) => r.enabled).length >=
-            SplitTunnelConstants.maxInlineRules) {
+        !SplitRuleBudget.userFits(rules, [target.copyWith(enabled: true)])) {
       return const RuleEdit.failed(SplitTunnelError.limitReached);
     }
     final updated = [
@@ -273,8 +275,10 @@ abstract final class SplitRuleEdits {
         return const RuleEdit.unchanged();
       }
       if (!exactRule.enabled &&
-          cleaned.where((rule) => rule.enabled).length >=
-              SplitTunnelConstants.maxInlineRules) {
+          !SplitRuleBudget.userFits(
+            cleaned,
+            [exactRule.copyWith(enabled: true, action: action)],
+          )) {
         return const RuleEdit.failed(SplitTunnelError.limitReached);
       }
       return RuleEdit.changed([
@@ -377,6 +381,11 @@ abstract final class SplitRuleEdits {
     List<SplitRule> candidates, {
     required bool skipIfNothingNew,
   }) {
+    // Устаревшие geoip-правила (кроме private) ядро не применяет: не
+    // добавляем их молча, а сразу объясняем причину (B42).
+    if (candidates.any((rule) => rule.hasLegacyGeoIpCountries)) {
+      return const RuleEdit.failed(SplitTunnelError.invalidGeoip);
+    }
     final existingIds = rules.map((rule) => rule.id).toSet();
     final additions =
         candidates.where((rule) => !existingIds.contains(rule.id)).toList();
@@ -384,9 +393,9 @@ abstract final class SplitRuleEdits {
       return const RuleEdit.unchanged();
     }
     if (additions.isEmpty) return const RuleEdit.unchanged();
-    final activeCount = rules.where((rule) => rule.enabled).length;
-    final activeAdditions = additions.where((rule) => rule.enabled).length;
-    if (activeCount + activeAdditions > SplitTunnelConstants.maxInlineRules) {
+    // Встроенные/провайдерские правила занимают общий бюджет конфига,
+    // поэтому их добавление проверяем по всем активным записям.
+    if (!SplitRuleBudget.allFits(rules, additions)) {
       return const RuleEdit.failed(SplitTunnelError.limitReached);
     }
     final next = List<SplitRule>.from(rules);

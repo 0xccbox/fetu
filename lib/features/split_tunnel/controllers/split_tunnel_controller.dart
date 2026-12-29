@@ -18,6 +18,7 @@ import '../../connection/models/local_rule_set_ref.dart';
 import '../../settings/models/dns_settings.dart';
 import '../models/custom_rule_set.dart';
 import '../models/provider_routing_profile.dart';
+import '../models/provider_routing_suggestion.dart';
 import '../models/route_check_result.dart';
 import '../models/routing_mode.dart';
 import '../models/routing_pack.dart';
@@ -39,6 +40,7 @@ import '../services/split_rule_validator.dart';
 import '../services/split_tunnel_storage.dart';
 
 part 'split_tunnel_commit_ops.dart';
+part 'split_tunnel_provider_sync.dart';
 part 'split_tunnel_geo_ops.dart';
 part 'split_tunnel_rule_ops.dart';
 
@@ -139,6 +141,16 @@ class SplitTunnelController extends ChangeNotifier {
   String? _errorMessage;
   SplitTunnelError? _errorCode;
   Future<void> _commitQueue = Future<void>.value();
+
+  /// Последнее успешно сохранённое состояние: к нему откатываемся, если
+  /// запись на диск не удалась (B79).
+  List<SplitRule> _savedRules = const <SplitRule>[];
+  StoredRoutingConfig? _savedConfig;
+
+  /// Предложение провайдера, ждущее решения пользователя (B46).
+  ProviderRoutingSuggestion? _pendingSuggestion;
+  String? _dismissedSuggestionSignature;
+  String? _appliedSuggestionSignature;
 
   @override
   void dispose() {
@@ -311,6 +323,20 @@ class SplitTunnelController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   SplitTunnelError? get errorCode => _errorCode;
 
+  /// Рекомендация провайдера, ожидающая решения пользователя (B46).
+  ProviderRoutingSuggestion? get pendingProviderSuggestion =>
+      _pendingSuggestion;
+
+  /// Сколько JSON-записей правил не поместилось в лимит при последней сборке
+  /// снимка маршрутизации (аудит A15). Ноль — ничего не отброшено.
+  int get droppedInlineRules => _droppedInlineRules;
+  int _droppedInlineRules = 0;
+
+  /// Сколько сохранённых правил не прочиталось (или было исправлено) при
+  /// последней загрузке — предупреждение для пользователя (B47).
+  int get skippedRulesOnLoad => _skippedRulesOnLoad;
+  int _skippedRulesOnLoad = 0;
+
   /// Включён ли конкретный пакет с учётом выбора пользователя и дефолта.
   bool isPackEnabled(RoutingPack pack) {
     if (pack.source == RoutingPackSource.custom) {
@@ -359,8 +385,22 @@ class SplitTunnelController extends ChangeNotifier {
 
     var needsDedupSave = false;
     try {
-      final loaded = await store.loadRules();
+      RuleLoadReport? loadReport;
+      final loaded = await store.loadRules(
+        onReport: (report) => loadReport = report,
+      );
       if (_disposed) return;
+      final report = loadReport;
+      if (report != null) {
+        if (report.legacyGeoIp > 0) {
+          _errorCode = SplitTunnelError.invalidGeoip;
+          _errorMessage = SplitRuleValidator.defaultDebugMessage(
+            SplitTunnelError.invalidGeoip,
+          );
+        }
+        // Нечитаемые/исправленные правила — видимое предупреждение (B47).
+        _skippedRulesOnLoad = report.invalid + report.sanitized;
+      }
       if (loaded != null) {
         final deduped = dedupeIds(
           loaded,
@@ -420,71 +460,11 @@ class SplitTunnelController extends ChangeNotifier {
         CoreEventLog.instance.recordSubsystemIssue('settings_save_failed');
       }
     }
+    _rememberSavedState();
     _notifySafe();
   }
 
   void _notifySafe() {
     if (!_disposed) notifyListeners();
-  }
-
-  /// Синхронизирует пакеты провайдера и статусы `.srs` из активной подписки.
-  void syncProviderState({
-    required List<RoutingPack> providerPacks,
-    String? providerName,
-    Map<String, LocalRuleSetRef> ruleSetRefs =
-        const <String, LocalRuleSetRef>{},
-    Map<String, PackSyncStatus> statuses = const <String, PackSyncStatus>{},
-    List<ProviderRoutingProfile>? providerProfiles,
-    String? activeProviderId,
-    String? connectedProviderId,
-    RoutingMode? suggestedMode,
-    String? suggestedRegion,
-    bool? suggestedBypassLocal,
-    bool? suggestedSplitDns,
-  }) {
-    _providerPacks = List.unmodifiable(providerPacks);
-    _providerName = providerName;
-    _syncedRuleSets = Map.unmodifiable(ruleSetRefs);
-    _packStatuses = Map.unmodifiable(statuses);
-    if (providerProfiles != null) {
-      _providerProfiles = List.unmodifiable(providerProfiles);
-    } else if (providerPacks.isNotEmpty) {
-      _providerProfiles = List.unmodifiable([
-        ProviderRoutingProfile(
-          id: 'primary',
-          name: providerName ?? '',
-          packs: List.unmodifiable(providerPacks),
-          statuses: Map.unmodifiable(statuses),
-          isPrimary: true,
-          isConnectedOwner: true,
-          isActiveForRouting: true,
-        ),
-      ]);
-    } else {
-      _providerProfiles = const <ProviderRoutingProfile>[];
-    }
-    _activeProviderId = activeProviderId;
-    _connectedProviderId = connectedProviderId;
-
-    if (!_hasUserConfig) {
-      if (suggestedMode != null) _mode = suggestedMode;
-      if (suggestedRegion != null) {
-        final nextRegion = RegionalPackCatalog.detectRegion(suggestedRegion);
-        if (nextRegion != _regionCode) {
-          _regionCode = nextRegion;
-          if (_lastHydratedRegion != null &&
-              _lastHydratedRegion != _regionCode) {
-            unawaited(hydrateCachedGeoRuleSets());
-          }
-        }
-      }
-      if (suggestedBypassLocal != null) {
-        _bypassLocalNetwork = suggestedBypassLocal;
-      }
-      if (suggestedSplitDns != null) {
-        _splitDnsEnabled = suggestedSplitDns;
-      }
-    }
-    notifyListeners();
   }
 }

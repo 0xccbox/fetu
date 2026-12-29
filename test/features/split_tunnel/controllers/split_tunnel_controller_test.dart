@@ -362,5 +362,120 @@ void main() {
         reason: 'regex сохраняется как есть',
       );
     });
+
+    test('B79: сбой записи правил откатывает состояние в памяти', () async {
+      final flaky = _FlakyStorage();
+      final c = SplitTunnelController(
+        storage: flaky,
+        onRulesChanged: () async {},
+      );
+      await c.addRule(
+        type: RuleType.domainSuffix,
+        pattern: 'keep.example',
+        action: RuleAction.direct,
+      );
+      expect(c.rules, hasLength(1));
+      final before = c.rules;
+
+      flaky.failWrites = true;
+      await c.addRule(
+        type: RuleType.domainSuffix,
+        pattern: 'fail.example',
+        action: RuleAction.proxy,
+      );
+
+      expect(c.errorCode, SplitTunnelError.saveFailed);
+      expect(c.rules, equals(before));
+      expect(c.rules.single.pattern, 'keep.example');
+      c.dispose();
+    });
+
+    test('B45: resetToDefaults сохраняет сброс через общую очередь', () async {
+      await controller.addRule(
+        type: RuleType.domainSuffix,
+        pattern: 'old.example',
+        action: RuleAction.block,
+      );
+      expect(controller.rules, hasLength(1));
+
+      await controller.resetToDefaults();
+
+      expect(controller.rules, isEmpty);
+      final raw = await storage.read(key: SplitTunnelConstants.storageKey);
+      expect(raw, isNotNull);
+      expect(jsonDecode(raw!) as List<dynamic>, isEmpty);
+    });
+
+    test('B47: нечитаемые правила при загрузке дают видимое предупреждение',
+        () async {
+      await storage.write(
+        key: SplitTunnelConstants.storageKey,
+        value: jsonEncode([
+          const SplitRule(
+            id: 'bad-regex',
+            type: RuleType.domainRegex,
+            pattern: '^[broken',
+            action: RuleAction.block,
+          ).toJson(),
+          const SplitRule(
+            id: '',
+            type: RuleType.domainSuffix,
+            pattern: 'no-id.example',
+            action: RuleAction.direct,
+          ).toJson(),
+          const SplitRule(
+            id: 'good',
+            type: RuleType.domainSuffix,
+            pattern: 'good.example',
+            action: RuleAction.direct,
+          ).toJson(),
+        ]),
+      );
+      final reloaded = SplitTunnelController(storage: storage);
+      await reloaded.initialize();
+
+      expect(reloaded.rules.map((r) => r.id), ['good']);
+      expect(reloaded.skippedRulesOnLoad, 2);
+      reloaded.dispose();
+    });
+
+    test('B42: устаревшее geoip-правило при загрузке пропускается с подсказкой',
+        () async {
+      await storage.write(
+        key: SplitTunnelConstants.storageKey,
+        value: jsonEncode([
+          const SplitRule(
+            id: 'legacy',
+            type: RuleType.geoip,
+            pattern: 'ru',
+            action: RuleAction.block,
+          ).toJson(),
+          const SplitRule(
+            id: 'ok',
+            type: RuleType.domainSuffix,
+            pattern: 'ok.example',
+            action: RuleAction.direct,
+          ).toJson(),
+        ]),
+      );
+      final reloaded = SplitTunnelController(storage: storage);
+      await reloaded.initialize();
+
+      expect(reloaded.rules.map((r) => r.id), ['ok']);
+      expect(reloaded.errorCode, SplitTunnelError.invalidGeoip);
+      expect(reloaded.errorCode!.isNotice, isTrue);
+      reloaded.dispose();
+    });
   });
+}
+
+/// Хранилище, у которого можно включить сбой записи (B79).
+class _FlakyStorage extends TestStorage {
+  bool failWrites = false;
+
+  @override
+  Future<void> write({required String key, required String value}) async {
+    if (failWrites) throw StateError('disk full');
+    await super.write(key: key, value: value);
+  }
 }

@@ -686,6 +686,11 @@
   "routingQuickActionBlock": "Engelle",
   "routingServiceGroupHint": "{service} algılandı — {count} alan adının tamamı ve CDN'ler eklenecek",
   "routingQuickAdded": "Eklendi: {target}",
+  "routingProviderSuggestionTitle": "Sağlayıcınız farklı bölünmüş tünelleme ayarları öneriyor. Uygulansın mı?",
+  "routingProviderSuggestionApply": "Sağlayıcı ayarlarını uygula",
+  "routingProviderSuggestionKeep": "Benimkileri koru",
+  "routingRulesSkippedOnLoad": "Kayıtlı bazı kurallar okunamadı: {count} kayıt atlandı veya düzeltildi. Lütfen kural listenizi gözden geçirin.",
+  "routingInlineLimitOverflow": "Bazı kurallar sınıra sığmadı: {dropped} kayıt atlandı (sınır {limit}). Listeyi kısaltın veya bazı kuralları kapatın.",
   "routingEmptyExceptions": "Burada henüz bir şey yok. Yukarıdan bir site ekleyin.",
   "networkRoamingTitle": "Ağlar ve dolaşım",
   "networkRoamingSubtitle": "Akıllı ağ geçişi",
@@ -1403,5 +1408,22 @@
   "updateSheetFallbackNote": "Cihazınıza uygun dosyayı GitHub sürüm sayfasından indirin.",
   "updateSheetLater": "Daha sonra",
   "settingsSignatureCopyTooltip": "Parmak izini kopyala",
-  "settingsSignatureCopied": "Parmak izi kopyalandı"
+  "settingsSignatureCopied": "Parmak izi kopyalandı",
+  "@routingInlineLimitOverflow": {
+    "placeholders": {
+      "dropped": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "@routingRulesSkippedOnLoad": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

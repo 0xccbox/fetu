@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fetu/core/di/modules/app_reset_coordinator.dart';
 import 'package:fetu/core/diagnostics/core_event_log.dart';
 import 'package:fetu/core/network/device_identity.dart';
 import 'package:fetu/core/storage/data_disclosure_preferences.dart';
+import 'package:fetu/core/storage/pending_reset_marker.dart';
 import 'package:fetu/design_system/design_system.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
@@ -255,4 +257,174 @@ void main() {
     expect(ok, isFalse);
     expect(reset.isResetting, isFalse);
   });
+
+  test('A24: сбой очистки хранилищ не пропускает сброс контроллеров', () async {
+    final storage = TestStorage();
+    final settings =
+        SettingsController(service: SettingsService(storage: storage));
+    await settings.initialize();
+    await settings.setLanguage(AppLanguageMode.en);
+    final theme = ThemeController(storage);
+    await theme.initialize();
+    await theme.setThemeMode(AppThemeMode.light);
+    final disclosures = DataDisclosurePreferences(storage);
+    await disclosures.initialize();
+    await disclosures.accept(DataDisclosure.subscription);
+    final deviceIdentity = DeviceIdentity(storage: storage);
+    await deviceIdentity.installId();
+
+    final reset = AppResetCoordinator(
+      settings: settings,
+      theme: theme,
+      dataDisclosures: disclosures,
+      deviceIdentity: deviceIdentity,
+      clearAllStorageOverride: () async => throw StateError('disk locked'),
+    );
+    addTearDown(() {
+      reset.dispose();
+      settings.dispose();
+      theme.dispose();
+    });
+
+    final ok = await reset.resetAll();
+
+    expect(ok, isFalse);
+    expect(reset.isResetting, isFalse);
+    // Даже при сбое хранилища состояние в памяти сброшено.
+    expect(settings.language, AppLanguageMode.system);
+    expect(theme.themeMode, AppThemeMode.dark);
+    expect(disclosures.isAccepted(DataDisclosure.subscription), isFalse);
+  });
+
+  test('A68: метка сброса остаётся при сбое и снимается после успеха',
+      () async {
+    final dataDir = await Directory.systemTemp.createTemp('fetu_marker_');
+    addTearDown(() async {
+      if (await dataDir.exists()) await dataDir.delete(recursive: true);
+    });
+    final marker = PendingResetMarker(
+      directoryProvider: () async => dataDir,
+    );
+    final storage = TestStorage();
+    final settings =
+        SettingsController(service: SettingsService(storage: storage));
+    await settings.initialize();
+    final theme = ThemeController(storage);
+    await theme.initialize();
+
+    final failing = AppResetCoordinator(
+      settings: settings,
+      theme: theme,
+      resetMarker: marker,
+      clearAllStorageOverride: () async => throw StateError('disk locked'),
+    );
+    addTearDown(failing.dispose);
+
+    expect(await failing.resetAll(), isFalse);
+    expect(
+      await marker.isPending(),
+      isTrue,
+      reason: 'при сбое метка остаётся для дозавершения',
+    );
+
+    final ok = AppResetCoordinator(
+      settings: settings,
+      theme: theme,
+      resetMarker: marker,
+      clearAllStorageOverride: () async {},
+    );
+    addTearDown(ok.dispose);
+    expect(await ok.resetAll(), isTrue);
+    expect(await marker.isPending(), isFalse);
+  });
+
+  test('C26: после dispose оставшиеся шаги сброса не выполняются', () async {
+    final storage = TestStorage();
+    final settings =
+        SettingsController(service: SettingsService(storage: storage));
+    await settings.initialize();
+    await settings.setLanguage(AppLanguageMode.en);
+    final theme = ThemeController(storage);
+    await theme.initialize();
+    await theme.setThemeMode(AppThemeMode.light);
+
+    final gate = Completer<void>();
+    final reset = AppResetCoordinator(
+      settings: settings,
+      theme: theme,
+      clearAllStorageOverride: () async {
+        await gate.future;
+        throw StateError('stopped');
+      },
+    );
+
+    final future = reset.resetAll();
+    await Future<void>.delayed(Duration.zero);
+    reset.dispose();
+    gate.complete();
+    final ok = await future;
+
+    expect(ok, isFalse);
+    expect(settings.language, AppLanguageMode.en);
+    expect(theme.themeMode, AppThemeMode.light);
+    settings.dispose();
+    theme.dispose();
+  });
+
+  test('A25: неподтверждённое снятие Kill Switch не стирает данные', () async {
+    final storage = TestStorage();
+    final channel = _RejectDisarmChannel();
+    late final VpnConnectionService vpn;
+    final settings = SettingsController(
+      service: SettingsService(storage: storage),
+      onKillSwitchApplied: (v) async {
+        await vpn.setKillSwitchEnabled(v);
+      },
+    );
+    await settings.initialize();
+    vpn = VpnConnectionService(
+      mode: VpnServiceMode.real,
+      channel: channel,
+      killSwitchEnabled: () => settings.effectiveKillSwitchEnabled,
+    );
+    addTearDown(() {
+      vpn.dispose();
+      channel.dispose();
+      settings.dispose();
+    });
+    await vpn.ensureInitialStateSynced();
+    channel.killSwitchEnabled = true;
+    await vpn.engageKillSwitch();
+    expect(vpn.isKillSwitchActive, isTrue);
+    await settings.setKillSwitch(true);
+    final theme = ThemeController(storage);
+    await theme.initialize();
+    await theme.setThemeMode(AppThemeMode.light);
+    var storageCleared = false;
+    final reset = AppResetCoordinator(
+      settings: settings,
+      theme: theme,
+      vpnService: vpn,
+      clearAllStorageOverride: () async => storageCleared = true,
+    );
+    addTearDown(reset.dispose);
+
+    final ok = await reset.resetAll();
+
+    expect(ok, isFalse);
+    // Kill Switch может всё ещё держать блокировку — данные и UI оставлены,
+    // чтобы пользователь мог его снять.
+    expect(storageCleared, isFalse);
+    expect(theme.themeMode, AppThemeMode.light);
+    expect(settings.killSwitchEnabled, isTrue);
+  });
+}
+
+/// Канал, который не подтверждает снятие Kill Switch (аудит A25).
+class _RejectDisarmChannel extends MockVpnMethodChannel {
+  @override
+  Future<bool> setKillSwitch(bool enabled) async {
+    if (enabled) return super.setKillSwitch(true);
+    return false;
+  }
 }

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fetu/core/constants/split_tunnel_constants.dart';
 import 'package:fetu/core/di/modules/protection_template_controller.dart';
 import 'package:fetu/core/di/sl.dart';
 import 'package:fetu/core/platform/android_shell_channel.dart';
@@ -17,6 +20,7 @@ import '../controllers/split_tunnel_controller.dart';
 import '../models/routing_mode.dart';
 import 'app_rules_section.dart';
 import 'desktop_app_rules_section.dart';
+import 'provider_suggestion_banner.dart';
 import 'regional_direct_card.dart';
 import 'routing_feedback.dart';
 import 'routing_lists_tab.dart';
@@ -182,6 +186,34 @@ class _RoutingScreenState extends State<RoutingScreen> {
                                 code,
                               ),
                               isNotice: code.isNotice,
+                            ),
+                          if (controller.droppedInlineRules > 0)
+                            RoutingErrorBanner(
+                              message: l10n.routingInlineLimitOverflow(
+                                controller.droppedInlineRules,
+                                SplitTunnelConstants.maxInlineRules,
+                              ),
+                              isNotice: true,
+                            ),
+                          if (controller.skippedRulesOnLoad > 0)
+                            RoutingErrorBanner(
+                              message: l10n.routingRulesSkippedOnLoad(
+                                controller.skippedRulesOnLoad,
+                              ),
+                              isNotice: true,
+                            ),
+                          if (controller.pendingProviderSuggestion
+                              case final suggestion?)
+                            ProviderSuggestionBanner(
+                              suggestion: suggestion,
+                              onApply: () => unawaited(
+                                applyRoutingChange(
+                                  context,
+                                  controller,
+                                  controller.applyPendingSuggestion,
+                                ),
+                              ),
+                              onDismiss: controller.dismissPendingSuggestion,
                             ),
                           RoutingSectionHeader(l10n.routingSectionMode),
                           RoutingModeSelector(

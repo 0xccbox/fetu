@@ -2144,6 +2144,26 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get routingProviderSuggestionTitle =>
+      'Your provider suggests different split tunneling settings. Apply them?';
+
+  @override
+  String get routingProviderSuggestionApply => 'Apply provider settings';
+
+  @override
+  String get routingProviderSuggestionKeep => 'Keep mine';
+
+  @override
+  String routingRulesSkippedOnLoad(int count) {
+    return 'Could not read some saved rules: $count entries were skipped or fixed. Please review your rule list.';
+  }
+
+  @override
+  String routingInlineLimitOverflow(int dropped, int limit) {
+    return 'Some rules did not fit the limit: $dropped entries skipped (limit $limit). Shorten the list or turn off some rules.';
+  }
+
+  @override
   String get routingEmptyExceptions => 'Nothing here yet. Add a site above.';
 
   @override

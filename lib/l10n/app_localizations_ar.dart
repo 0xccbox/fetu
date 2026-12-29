@@ -2120,6 +2120,26 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get routingProviderSuggestionTitle =>
+      'يقترح مزودك إعدادات مختلفة للنفق المنفصل. هل تطبقها؟';
+
+  @override
+  String get routingProviderSuggestionApply => 'تطبيق إعدادات المزود';
+
+  @override
+  String get routingProviderSuggestionKeep => 'الإبقاء على إعداداتي';
+
+  @override
+  String routingRulesSkippedOnLoad(int count) {
+    return 'تعذرت قراءة بعض القواعد المحفوظة: تم تخطي أو تصحيح $count إدخال. يرجى مراجعة قائمة القواعد.';
+  }
+
+  @override
+  String routingInlineLimitOverflow(int dropped, int limit) {
+    return 'لم تتسع بعض القواعد للحد: تم تخطي $dropped إدخالًا (الحد $limit). اختصر القائمة أو أوقف بعض القواعد.';
+  }
+
+  @override
   String get routingEmptyExceptions =>
       'لا يوجد شيء هنا بعد. أضف موقعًا من الأعلى.';
 

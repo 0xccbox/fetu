@@ -44,6 +44,31 @@ class StoredRoutingConfig {
   final List<CustomRuleSet> customRuleSets;
 }
 
+/// Итог загрузки правил: сколько записей пропущено или исправлено (B47).
+class RuleLoadReport {
+  /// Создаёт отчёт о загрузке.
+  const RuleLoadReport({
+    this.legacyGeoIp = 0,
+    this.invalid = 0,
+    this.sanitized = 0,
+  });
+
+  /// Устаревшие geoip-правила (кроме `private`), которые ядро не применяет.
+  final int legacyGeoIp;
+
+  /// Нечитаемые правила: пустые поля, битый regex, исключение разбора.
+  final int invalid;
+
+  /// Правила, у которых очищена неподходящая маска папки `pathRegex`.
+  final int sanitized;
+
+  /// Сколько правил не попало в список целиком.
+  int get skipped => legacyGeoIp + invalid;
+
+  /// Были ли какие-либо потери или исправления при загрузке.
+  bool get hasChanges => legacyGeoIp + invalid + sanitized > 0;
+}
+
 /// Чтение и запись правил и настроек Split Tunneling в [KeyValueStorage].
 class SplitTunnelStorage {
   /// Создаёт обёртку хранилища.
@@ -51,31 +76,65 @@ class SplitTunnelStorage {
 
   final KeyValueStorage _storage;
 
-  /// Читает сохранённые правила; бросает исключение при повреждённом JSON.
-  Future<List<SplitRule>?> loadRules() async {
+  /// Читает сохранённые правила и сообщает, что было пропущено или исправлено
+  /// при загрузке (B42, B47).
+  ///
+  /// Устаревшие geoip-правила (кроме `private`) ядро не применяет, поэтому они
+  /// пропускаются с отдельным счётчиком. Нечитаемые правила (пустые поля,
+  /// битый regex, исключение разбора) тоже пропускаются, но попадают в отчёт,
+  /// чтобы пользователь увидел предупреждение, а не тихую потерю.
+  Future<List<SplitRule>?> loadRules({
+    void Function(RuleLoadReport report)? onReport,
+  }) async {
     final raw = await _storage.read(key: SplitTunnelConstants.storageKey);
     if (raw == null || raw.isEmpty) return null;
     final decoded = jsonDecode(raw);
     if (decoded is! List) throw const FormatException('rules is not a list');
     final result = <SplitRule>[];
+    var legacyGeoIp = 0;
+    var invalid = 0;
+    var sanitized = 0;
     for (final entry in decoded) {
-      if (entry is! Map) continue;
+      if (entry is! Map) {
+        invalid++;
+        continue;
+      }
       try {
         var rule = SplitRule.fromJson(Map<String, dynamic>.from(entry));
-        if (rule.id.isEmpty || rule.pattern.isEmpty) continue;
+        if (rule.id.isEmpty || rule.pattern.isEmpty) {
+          invalid++;
+          continue;
+        }
+        if (rule.hasLegacyGeoIpCountries) {
+          legacyGeoIp++;
+          continue;
+        }
+        final hadPathRegex = rule.pathRegex != null;
         if (rule.type != RuleType.process ||
             (rule.pathRegex != null &&
                 !SplitRuleValidator.isValidPathRegex(rule.pathRegex!))) {
           rule = rule.copyWith(clearPathRegex: true);
+          if (hadPathRegex) sanitized++;
         }
         if (rule.type == RuleType.domainRegex &&
             !SplitRuleValidator.isValidGoRegex(rule.pattern)) {
+          invalid++;
           continue;
         }
         result.add(rule);
       } on Object {
+        invalid++;
         continue;
       }
+    }
+    if (legacyGeoIp + invalid + sanitized > 0) {
+      onReport?.call(
+        RuleLoadReport(
+          legacyGeoIp: legacyGeoIp,
+          invalid: invalid,
+          sanitized: sanitized,
+        ),
+      );
     }
     return result;
   }

@@ -17,8 +17,10 @@ RuleEdit _upsertUserDomain(
     );
     if (error != null) return RuleEdit.failed(error);
   } else if (!rules[existingIdx].enabled &&
-      rules.where((r) => r.enabled).length >=
-          SplitTunnelConstants.maxInlineRules) {
+      !SplitRuleBudget.userFits(
+        rules,
+        [rules[existingIdx].copyWith(enabled: true)],
+      )) {
     return const RuleEdit.failed(SplitTunnelError.limitReached);
   }
   final updated =
@@ -51,8 +53,10 @@ RuleEdit _upsertUserIp(
       return const RuleEdit.unchanged();
     }
     if (!existing.enabled &&
-        rules.where((r) => r.enabled).length >=
-            SplitTunnelConstants.maxInlineRules) {
+        !SplitRuleBudget.userFits(
+          rules,
+          [existing.copyWith(action: action, enabled: true)],
+        )) {
       return const RuleEdit.failed(SplitTunnelError.limitReached);
     }
     final updated = [
@@ -73,8 +77,17 @@ RuleEdit _upsertUserIp(
   );
   if (groupIdx != -1) {
     final existing = rules[groupIdx];
-    if (rules.where((r) => r.enabled).length >=
-        SplitTunnelConstants.maxInlineRules) {
+    if (!SplitRuleBudget.userFits(
+      rules,
+      [
+        SplitRule(
+          id: '__candidate__',
+          type: RuleType.ipCidr,
+          pattern: normalized,
+          action: action,
+        ),
+      ],
+    )) {
       return const RuleEdit.failed(SplitTunnelError.limitReached);
     }
     final remaining = [

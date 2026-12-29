@@ -326,10 +326,14 @@ class SettingsController extends ChangeNotifier {
       });
 
   /// Включает или выключает IPv6 через VPN с Zero-Drop перезагрузкой туннеля.
+  ///
+  /// Если применить настройку к туннелю не удалось, возвращаем и сохранённое
+  /// значение, и нативное состояние (аудит C22).
   Future<void> setIpv6Enabled(bool enabled) async {
+    var previous = _ipv6Enabled;
     final saved = await _runSetting<bool>('ipv6', () async {
       _errorMessage = null;
-      final previous = _ipv6Enabled;
+      previous = _ipv6Enabled;
       _ipv6Enabled = enabled;
       notifyListeners();
       try {
@@ -345,19 +349,39 @@ class SettingsController extends ChangeNotifier {
     if (!saved) return;
     try {
       await _onIpv6Applied?.call(enabled);
-    } catch (e) {
-      if (_ipv6Enabled == enabled) {
-        _errorMessage = 'Не удалось сохранить настройку IPv6: $e';
-        notifyListeners();
-      }
+    } catch (_) {
+      CoreEventLog.instance.recordSubsystemIssue('settings_save_failed');
+      await _rollbackIpv6(enabled, previous);
     }
   }
 
+  Future<void> _rollbackIpv6(bool attempted, bool previous) async {
+    if (_ipv6Enabled == attempted) {
+      _ipv6Enabled = previous;
+      try {
+        await _service.saveIpv6Enabled(previous);
+      } catch (_) {
+        CoreEventLog.instance.recordSubsystemIssue('settings_rollback_failed');
+      }
+    }
+    try {
+      await _onIpv6Applied?.call(previous);
+    } catch (_) {
+      CoreEventLog.instance.recordSubsystemIssue('settings_rollback_failed');
+    }
+    _errorMessage = 'Не удалось применить IPv6 — возвращена прежняя настройка';
+    notifyListeners();
+  }
+
   /// Сохраняет настройки DNS и при необходимости мягко перезагружает туннель.
+  ///
+  /// Если применить DNS к туннелю не удалось, возвращаем прежние настройки
+  /// в память и хранилище и просим туннель применить их снова (аудит C22).
   Future<void> setDnsSettings(DnsSettings settings) async {
+    var previous = _dnsSettings;
     final saved = await _runSetting<bool>('dns', () async {
       _errorMessage = null;
-      final previous = _dnsSettings;
+      previous = _dnsSettings;
       _dnsSettings = settings;
       notifyListeners();
       try {
@@ -373,12 +397,28 @@ class SettingsController extends ChangeNotifier {
     if (!saved) return;
     try {
       await _onDnsApplied?.call(settings);
-    } catch (e) {
-      if (_dnsSettings == settings) {
-        _errorMessage = 'DNS сохранён, но применить его не удалось: $e';
-        notifyListeners();
+    } catch (_) {
+      CoreEventLog.instance.recordSubsystemIssue('settings_save_failed');
+      await _rollbackDns(settings, previous);
+    }
+  }
+
+  Future<void> _rollbackDns(DnsSettings attempted, DnsSettings previous) async {
+    if (_dnsSettings == attempted) {
+      _dnsSettings = previous;
+      try {
+        await _service.saveDnsSettings(previous);
+      } catch (_) {
+        CoreEventLog.instance.recordSubsystemIssue('settings_rollback_failed');
       }
     }
+    try {
+      await _onDnsApplied?.call(previous);
+    } catch (_) {
+      CoreEventLog.instance.recordSubsystemIssue('settings_rollback_failed');
+    }
+    _errorMessage = 'Не удалось применить DNS — возвращены прежние настройки';
+    notifyListeners();
   }
 
   /// Обновляет настройки режима «Строгая изоляция» и применяет политику.

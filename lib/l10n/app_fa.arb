@@ -686,6 +686,11 @@
   "routingQuickActionBlock": "مسدود",
   "routingServiceGroupHint": "{service} شناسایی شد — همه {count} دامنه و CDNها اضافه می‌شوند",
   "routingQuickAdded": "اضافه شد: {target}",
+  "routingProviderSuggestionTitle": "ارائه‌دهنده شما تنظیمات متفاوتی برای تونل‌زنی پیشنهاد می‌کند. اعمال شود؟",
+  "routingProviderSuggestionApply": "اعمال تنظیمات ارائه‌دهنده",
+  "routingProviderSuggestionKeep": "تنظیمات من بماند",
+  "routingRulesSkippedOnLoad": "برخی قواعد ذخیره‌شده خوانده نشدند: {count} مورد نادیده گرفته یا اصلاح شد. لطفاً فهرست قواعد را دوباره بررسی کنید.",
+  "routingInlineLimitOverflow": "برخی قواعد در محدوده جا نشدند: {dropped} مورد نادیده گرفته شد (محدودیت {limit}). فهرست را کوتاه کنید یا چند قاعده را خاموش کنید.",
   "routingEmptyExceptions": "اینجا هنوز چیزی نیست. یک سایت در بالا اضافه کنید.",
   "networkRoamingTitle": "شبکه‌ها و رومینگ",
   "networkRoamingSubtitle": "جابه‌جایی هوشمند شبکه",
@@ -1403,5 +1408,22 @@
   "updateSheetFallbackNote": "فایل مناسب دستگاه خود را از صفحه انتشار GitHub دانلود کنید.",
   "updateSheetLater": "بعداً",
   "settingsSignatureCopyTooltip": "کپی اثر انگشت",
-  "settingsSignatureCopied": "اثر انگشت کپی شد"
+  "settingsSignatureCopied": "اثر انگشت کپی شد",
+  "@routingInlineLimitOverflow": {
+    "placeholders": {
+      "dropped": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "@routingRulesSkippedOnLoad": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -1014,6 +1014,11 @@
   "routingQuickActionBlock": "Заблокировать",
   "routingServiceGroupHint": "Распознан сервис {service} — будут добавлены все {count} доменов и CDN",
   "routingQuickAdded": "Добавлено: {target}",
+  "routingProviderSuggestionTitle": "Провайдер предлагает другие настройки раздельного туннеля. Применить их?",
+  "routingProviderSuggestionApply": "Применить настройки провайдера",
+  "routingProviderSuggestionKeep": "Оставить мои",
+  "routingRulesSkippedOnLoad": "Не удалось прочитать сохранённые правила: пропущено или исправлено записей — {count}. Проверьте список правил заново.",
+  "routingInlineLimitOverflow": "Не все правила поместились в лимит: пропущено записей — {dropped} (лимит {limit}). Сократите список или выключите часть правил.",
   "routingEmptyExceptions": "Пока пусто. Добавьте сайт выше.",
   "networkRoamingTitle": "Сети и роуминг",
   "networkRoamingSubtitle": "Умная смена сети и Wi-Fi",
@@ -2311,5 +2316,22 @@
   "updateSheetFallbackNote": "Скачайте файл для вашего устройства со страницы релиза GitHub.",
   "updateSheetLater": "Позже",
   "settingsSignatureCopyTooltip": "Скопировать отпечаток",
-  "settingsSignatureCopied": "Отпечаток скопирован"
+  "settingsSignatureCopied": "Отпечаток скопирован",
+  "@routingInlineLimitOverflow": {
+    "placeholders": {
+      "dropped": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "@routingRulesSkippedOnLoad": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
