@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../servers/controllers/server_list_controller.dart';
 import '../../subscription/models/subscription.dart';
+import '../../subscription/models/subscription_auto_selection.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../models/server_node.dart' show ProtocolType, ServerNode;
 import 'connection_controller.dart';
@@ -74,11 +75,17 @@ class HomeSmartSelection {
       if (!isStale()) connection.setPreparing(false);
       return SmartSelectOutcome.ignored;
     }
+    final result = servers.lastSmartResult;
+    if (best != null && best.autoSelectableProtocolTypes.isEmpty) {
+      best = result?.rankedServers
+          .where((info) => info.node.autoSelectableProtocolTypes.isNotEmpty)
+          .firstOrNull
+          ?.node;
+    }
     if (best == null) {
       connection.setPreparing(false);
       return SmartSelectOutcome.unavailable;
     }
-    final result = servers.lastSmartResult;
     final hint = result?.protocolHint;
     final relayHint = result?.relayHint;
     final reason = result?.reasonText;
@@ -109,7 +116,10 @@ class HomeSmartSelection {
     SubscriptionNode node, {
     String? relayHint,
   }) {
-    final relays = source.resolveRelayCandidates(node);
+    final relays = List<ServerNode>.unmodifiable([
+      for (final relay in source.resolveRelayCandidates(node))
+        if (relay.isAutoSelectable) relay,
+    ]);
     if (relayHint == null || relayHint.isEmpty || relays.length < 2) {
       return relays;
     }

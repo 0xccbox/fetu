@@ -134,6 +134,7 @@ class CascadeRelayResolver {
     if (current == null || _relayCandidates.isEmpty) return null;
     final currentSig = signature(current);
     for (final candidate in _relayCandidates) {
+      if (!candidate.isAutoSelectable) continue;
       final sig = signature(candidate);
       if (sig == currentSig || _failedSignatures.contains(sig)) continue;
       if (!TunnelConfigComposer.canGenerate(candidate)) continue;

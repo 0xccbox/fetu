@@ -5,6 +5,7 @@
 /// принимается здесь.
 library;
 
+import '../../subscription/models/subscription_auto_selection.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../models/node_channel.dart';
 import '../models/server_node.dart' show ProtocolType;
@@ -51,11 +52,16 @@ class NodeProtocolChooser {
     final running = connection.currentNode;
     final preferredEntry =
         running != null && running.id == node.id ? running.entryId : null;
-    final order = node.toProtocolCandidates(
-      preferred: preferred,
-      preferredChannelKey: channel?.key,
-      preferredEntryId: preferredEntry,
-    );
+    final order = channel == null
+        ? node.toAutoProtocolCandidates(
+            preferred: preferred,
+            preferredEntryId: preferredEntry,
+          )
+        : node.toProtocolCandidates(
+            preferred: preferred,
+            preferredChannelKey: channel.key,
+            preferredEntryId: preferredEntry,
+          );
     final target = channel != null
         ? order
             .where((candidate) => candidate.channelKey == channel.key)

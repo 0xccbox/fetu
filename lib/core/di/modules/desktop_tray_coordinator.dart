@@ -8,6 +8,7 @@ import 'package:fetu/core/constants/desktop_constants.dart';
 import 'package:fetu/core/platform/desktop_shell_channel.dart';
 import 'package:fetu/core/utils/server_name.dart';
 import 'package:fetu/features/connection/controllers/connection_controller.dart';
+import 'package:fetu/features/connection/controllers/home_smart_selection.dart';
 import 'package:fetu/features/connection/controllers/node_protocol_preference_controller.dart';
 import 'package:fetu/features/connection/models/connection_state.dart';
 import 'package:fetu/features/connection/services/vpn_connection_service.dart';
@@ -15,6 +16,7 @@ import 'package:fetu/features/servers/controllers/server_list_controller.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/models/subscription.dart';
+import 'package:fetu/features/subscription/models/subscription_auto_selection.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 import 'package:fetu/l10n/app_localizations.dart';
 import 'package:fetu/l10n/app_localizations_ar.dart';
@@ -214,9 +216,10 @@ class DesktopTrayCoordinator with WidgetsBindingObserver {
           _connection.state.isTransitioning) {
         return;
       }
-      final candidates = target.node.toProtocolCandidates(
+      final candidates = target.node.toAutoProtocolCandidates(
         preferred: chosen,
         preferredChannelKey: channel?.key,
+        pinnedChannelKey: channel?.key,
       );
       if (candidates.isEmpty) {
         await _shell.showWindow();
@@ -229,8 +232,10 @@ class DesktopTrayCoordinator with WidgetsBindingObserver {
         candidates.first,
         origin: target.node,
         fallbackNodes: candidates.skip(1).toList(growable: false),
-        relayCandidates:
-            target.subscription.resolveRelayCandidates(target.node),
+        relayCandidates: HomeSmartSelection.relaysFor(
+          target.subscription,
+          target.node,
+        ),
       );
     } catch (_) {
       if (!_disposed && !_quitting) {
@@ -253,7 +258,7 @@ class DesktopTrayCoordinator with WidgetsBindingObserver {
         final sub = c.subscription;
         if (sub == null) continue;
         for (final node in sub.selectableNodes) {
-          if (node.id == lastId && node.toProtocolCandidates().isNotEmpty) {
+          if (node.id == lastId && _hasConnectableChannel(node)) {
             return (subscription: sub, node: node);
           }
         }
@@ -264,12 +269,21 @@ class DesktopTrayCoordinator with WidgetsBindingObserver {
       final sub = c.subscription;
       if (sub == null) continue;
       for (final node in sub.selectableNodes) {
-        if (node.toProtocolCandidates().isNotEmpty) {
+        if (_hasConnectableChannel(node)) {
           return (subscription: sub, node: node);
         }
       }
     }
     return null;
+  }
+
+  bool _hasConnectableChannel(SubscriptionNode node) {
+    final pinned = node.resolveChannelPreference(
+      _protocolPreferences.channelPreferenceFor(node.id),
+    );
+    return node
+        .toAutoProtocolCandidates(pinnedChannelKey: pinned?.key)
+        .isNotEmpty;
   }
 
   Future<void> _quitGracefully() async {

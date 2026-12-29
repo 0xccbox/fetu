@@ -38,6 +38,7 @@ extension _HomeSelectionConnectQueue on HomeSelectionController {
           connection.cancelGeneration != cancelGen) {
         return;
       }
+      if (resolvedCandidates.isEmpty) return;
       final state = connection.state;
       if (state.isActive) {
         // Пока подбирали канал, прежняя попытка успела подключиться:
@@ -80,12 +81,8 @@ extension _HomeSelectionConnectQueue on HomeSelectionController {
       }
       _queuedConnect = null;
       await connection.toggle(
-        resolveNode: resolvedCandidates.isNotEmpty
-            ? () => resolvedCandidates.first
-            : node.toServerNode,
-        resolveCandidates: resolvedCandidates.isNotEmpty
-            ? () => resolvedCandidates
-            : node.toProtocolCandidates,
+        resolveNode: () => resolvedCandidates.first,
+        resolveCandidates: () => resolvedCandidates,
         resolveRelays: () => HomeSmartSelection.relaysFor(
           source,
           node,

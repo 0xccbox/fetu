@@ -3,10 +3,10 @@
 library;
 
 import 'package:flutter/foundation.dart';
-
 import '../../../core/constants/server_constants.dart';
 import '../../connection/models/server_node.dart';
 import '../../subscription/models/subscription.dart';
+import '../../subscription/models/subscription_auto_selection.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../models/server_info.dart';
 import '../services/connection_outcome_recorder.dart';
@@ -334,7 +334,7 @@ class ServerListController extends ChangeNotifier {
     SubscriptionNode node, {
     Subscription? subscription,
   }) async {
-    final supported = node.supportedProtocolTypes;
+    final supported = node.autoSelectableProtocolTypes;
     if (supported.length < 2) return null;
 
     final memory = _networkMemory;

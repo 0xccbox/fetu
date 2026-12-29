@@ -8,6 +8,7 @@ import '../../servers/controllers/server_list_controller.dart';
 import '../../servers/models/server_info.dart';
 import '../../subscription/controllers/providers_controller.dart';
 import '../../subscription/models/subscription.dart';
+import '../../subscription/models/subscription_auto_selection.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../../subscription/services/node_lookup.dart';
 import '../models/connection_state.dart' as vpn;

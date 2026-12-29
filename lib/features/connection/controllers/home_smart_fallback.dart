@@ -98,6 +98,7 @@ extension HomeSmartFallback on HomeSelectionController {
     final chain = <SubscriptionNode>[];
     final seen = <String>{};
     for (final info in ranked) {
+      if (info.node.autoSelectableProtocolTypes.isEmpty) continue;
       final key = '${info.node.id}|${info.node.primaryAddress}';
       if (!seen.add(key)) continue;
       chain.add(info.node);

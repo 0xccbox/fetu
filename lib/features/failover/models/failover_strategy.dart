@@ -51,7 +51,7 @@ class FailoverStrategy {
     final index = protocolOrder.indexOf(current);
     if (index == -1) return null;
     for (var i = index + 1; i < protocolOrder.length; i++) {
-      if (protocolOrder[i].coreSupported) return protocolOrder[i];
+      if (protocolOrder[i].isAutoSelectable) return protocolOrder[i];
     }
     return null;
   }
@@ -64,7 +64,7 @@ class FailoverStrategy {
   /// Получить первый TCP-протокол для fallback (при мигающем UDP)
   ProtocolType get firstTcpProtocol {
     return protocolOrder.firstWhere(
-      (p) => !isUdpProtocol(p),
+      (p) => p.isAutoSelectable && !isUdpProtocol(p),
       orElse: () => ProtocolType.vlessReality,
     );
   }

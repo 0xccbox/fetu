@@ -329,11 +329,19 @@ class NetworkChangeWatcher {
     required int generation,
   }) async {
     ProtocolType? targetProtocol;
+    final autoProtocols = [
+      for (final protocol in _availableProtocols)
+        if (protocol.isAutoSelectable) protocol,
+    ];
+    final autoCandidates = [
+      for (final node in _availableCandidates)
+        if (node.isAutoSelectable) node,
+    ];
     final memory = _networkMemory;
-    if (memory != null && _availableProtocols.isNotEmpty) {
+    if (memory != null && autoProtocols.isNotEmpty) {
       targetProtocol = await memory.selectBestProtocol(
-        _availableProtocols,
-        channelNodes: _availableCandidates,
+        autoProtocols,
+        channelNodes: autoCandidates,
         fingerprint: snapshot.fingerprint,
         snapshot: snapshot,
       );
@@ -366,11 +374,11 @@ class NetworkChangeWatcher {
   Set<ProtocolType> get _tcpProtocols {
     final supported = <ProtocolType>{
       for (final node in _availableCandidates)
-        if (node.supportsTcp && node.protocol.coreSupported) node.protocol,
+        if (node.supportsTcp && node.isAutoSelectable) node.protocol,
     };
     return {
       for (final protocol in _availableProtocols)
-        if (supported.contains(protocol)) protocol,
+        if (protocol.isAutoSelectable && supported.contains(protocol)) protocol,
     };
   }
 

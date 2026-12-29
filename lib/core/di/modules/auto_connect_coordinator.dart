@@ -12,6 +12,7 @@ import 'package:fetu/features/servers/models/network_snapshot.dart';
 import 'package:fetu/features/settings/controllers/settings_controller.dart';
 import 'package:fetu/features/subscription/controllers/providers_controller.dart';
 import 'package:fetu/features/subscription/models/subscription.dart';
+import 'package:fetu/features/subscription/models/subscription_auto_selection.dart';
 import 'package:fetu/features/subscription/models/subscription_node.dart';
 
 /// Отвечает за автоподключение при старте приложения и при входе в недоверенный Wi-Fi.
@@ -91,18 +92,18 @@ class AutoConnectCoordinator {
           await _servers.autoProtocolFor(node, subscription: source);
       if (_isTunnelBusyOrActive()) return;
 
-      final candidates = node.toProtocolCandidates(
+      final candidates = node.toAutoProtocolCandidates(
         preferred: preferred,
         preferredChannelKey: channel?.key,
+        pinnedChannelKey: channel?.key,
       );
-      final primary =
-          candidates.isNotEmpty ? candidates.first : node.toServerNode();
+      if (candidates.isEmpty) return;
+      final primary = candidates.first;
       final relays = HomeSmartSelection.relaysFor(source, node);
       await _connection.connect(
         primary,
         origin: node,
-        fallbackNodes:
-            candidates.isNotEmpty ? candidates : node.toProtocolCandidates(),
+        fallbackNodes: candidates,
         relayCandidates: relays,
       );
     } on Object catch (e) {

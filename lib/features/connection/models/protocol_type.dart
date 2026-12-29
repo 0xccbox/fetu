@@ -124,14 +124,14 @@ enum ProtocolType {
     final currentIndex = sorted.indexOf(this);
     if (currentIndex == -1) return null;
     for (var i = currentIndex + 1; i < sorted.length; i++) {
-      if (sorted[i].coreSupported) return sorted[i];
+      if (sorted[i].isAutoSelectable) return sorted[i];
     }
     return null;
   }
 
   /// Получить все TCP fallback протоколы, поддерживаемые ядром.
   static List<ProtocolType> get tcpFallbacks =>
-      ProtocolType.values.where((p) => p.isTcp && p.coreSupported).toList()
+      ProtocolType.values.where((p) => p.isTcp && p.isAutoSelectable).toList()
         ..sort((a, b) => a.priority.compareTo(b.priority));
 
   /// Получить все UDP протоколы.
@@ -215,4 +215,13 @@ extension ProtocolTransportInfo on ProtocolType {
   /// Запускается ли протокол внешним sidecar-модулем, а не ядром напрямую.
   bool get isModuleTransport =>
       transportDescriptor.backend == TransportBackend.module;
+
+  /// Можно ли выбирать транспорт автоматически без явного выбора пользователя.
+  ///
+  /// Тяжёлые sidecar-модули имеют `autoSelectable=false`: их запускает только
+  /// ручной выбор канала, а failover/«Авто»/автоподключение их пропускают.
+  bool get isAutoSelectable =>
+      coreSupported &&
+      isTransportSupported &&
+      transportDescriptor.lifecycle.autoSelectable;
 }

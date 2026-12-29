@@ -55,6 +55,9 @@ class ServerNode {
   /// Запускается ли узел внешним sidecar-модулем (OlcRTC, StormDNS).
   bool get isModuleTransport => protocol.isModuleTransport;
 
+  /// Допустим ли канал при автоматическом выборе без явного закрепления.
+  bool get isAutoSelectable => protocol.isAutoSelectable;
+
   /// Идентификатор внешнего модуля узла (если это модульный транспорт).
   String? get moduleId => protocol.transportDescriptor.moduleId;
 

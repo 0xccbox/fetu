@@ -4,8 +4,10 @@
 library;
 
 import '../../subscription/models/subscription.dart';
+import '../../subscription/models/subscription_auto_selection.dart';
 import '../../subscription/models/subscription_node.dart';
 import '../models/node_channel.dart';
+import '../models/protocol_type.dart';
 import '../models/server_node.dart' show ProtocolType, ServerNode;
 import 'connection_controller.dart';
 import 'node_protocol_preference_controller.dart';
@@ -59,19 +61,23 @@ class HomeChannelResolver {
     required ProtocolType? smartHint,
   }) async {
     final pinned = channelForNode(node);
-    final auto = pinned == null && smartHint == null
+    final validSmartHint =
+        smartHint?.isAutoSelectable == true ? smartHint : null;
+    final auto = pinned == null && validSmartHint == null
         ? await autoProtocolFor(node, source)
         : null;
-    final preferred = pinned?.protocol ?? smartHint ?? auto;
+    final validAuto = auto?.isAutoSelectable == true ? auto : null;
+    final preferred = pinned?.protocol ?? validSmartHint ?? validAuto;
     final preferredChannel = pinned?.key ??
         (preferred == null ? null : node.firstChannelOf(preferred)?.key);
     final running = connection.currentNode;
     final preferredEntry =
         running != null && running.id == node.id ? running.entryId : null;
-    return node.toProtocolCandidates(
+    return node.toAutoProtocolCandidates(
       preferred: preferred,
       preferredChannelKey: preferredChannel,
       preferredEntryId: preferredEntry,
+      pinnedChannelKey: pinned?.key,
     );
   }
 
