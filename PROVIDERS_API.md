@@ -351,7 +351,7 @@ Fetu понимает два класса подписок:
 
 **Канал** определяется парой `type + transport` (для VLESS и VMess). Поэтому `vless` с Reality и `transport: "tcp"` и `vless` с `transport: "xhttp"` — два разных канала одного узла с независимыми адресами и приоритетами.
 
-Псевдонимы `type`: `hy2` → `hysteria2`, `awg` / `amnezia-wg` → `amneziawg`, `wg` → `wireguard`, `ss` → `shadowsocks`, `naiveproxy` → `naive`, `any-tls` → `anytls`, `shadow-tls` → `shadowtls`.
+Псевдонимы `type`: `hy2` → `hysteria2`, `awg` / `amnezia-wg` → `amneziawg`, `wg` → `wireguard`, `ss` → `shadowsocks`, `naiveproxy` → `naive`, `any-tls` → `anytls`, `shadow-tls` → `shadowtls`, `tt` / `trust-tunnel` → `trusttunnel`.
 
 Псевдонимы `transport`: `raw` → `tcp`, `splithttp` / `split-http` → `xhttp`, `websocket` → `ws`, `http-upgrade` → `httpupgrade`, `h2` → `http`, `gun` → `grpc`, `mkcp` → `kcp`. Отсутствующий транспорт у VLESS/VMess = `tcp`.
 
@@ -371,6 +371,8 @@ Fetu понимает два класса подписок:
 | `shadowtls` | TCP | Совместимость | `shadowtls_password`, `password` (Shadowsocks), `method` (по умолчанию `aes-128-gcm`), `shadowtls_version` (по умолчанию `3`) | `tls_sni`, `utls_fingerprint`, `alpn`, `tls_fragment`, `tls_record_fragment` |
 | `wireguard` | UDP | Совместимость | `private_key`, `peer_public_key` | `pre_shared_key`, `local_address`, `mtu`, `reserved`, `persistent_keepalive_interval` (или `keepalive`), `listen_port`, `udp_timeout`, `workers` |
 | `trojan` | TCP / WS / gRPC / HTTP / HTTPUpgrade / XHTTP | Совместимость | `password` | `tls_sni`, `utls_fingerprint`, `alpn`, `tls_insecure`, `tls_fragment`, `tls_record_fragment`, `transport`, `path`, `host`, `service_name`, `mode`, `multiplex` / `mux`, `ech` |
+| `trusttunnel` | TCP (HTTP/2 поверх TLS) / UDP (HTTP/3 поверх QUIC) | Работает, встроенный протокол ядра; стелс под HTTPS | `username`, `password` | `tls_sni` (обязателен, если сервер задан IP), `quic`, `quic_congestion_control` (`bbr` / `cubic` / `reno`), `network` (`tcp` / `udp` или список), `health_check`, `idle_timeout`, `tls_insecure`, `tls_fragment`, `fragment_fallback_delay`, `tls_record_fragment`, `alpn`, `utls_fingerprint` (по умолчанию `chrome`; с `quic` не передаётся), `disable_sni`, `certificate` / `certificate_path`, `ech` |
+| `masque` | UDP (HTTP/3 CONNECT-IP) / TCP (HTTP/2) | Работает, встроенный протокол ядра; профиль `cloudflare` = WARP, `standard` = свой CONNECT-IP сервер | `profile` (`cloudflare` / `standard`, по умолчанию `cloudflare`), `ip` или `ipv6` (хотя бы один; можно с CIDR) | `vhttp` (`auto` / `h3` / `h2`, по умолчанию `auto`), `private_key` и `public_key` (обязательны для `cloudflare`; base64 DER ECDSA P-256), `uri` (обязателен для `standard`, например `https://host/.well-known/masque/ip/*/*/`), `mtu`, `idle_timeout`, `keep_alive_period`, `network_list` (`tcp` / `udp` или список), `tls_sni`, `tls_insecure`, `disable_sni`, `tls_fragment`, `fragment_fallback_delay`, `tls_record_fragment` |
 | `mieru` | TCP | **Не работает в текущем ядре** | — | Распознаётся парсером, но генерация конфига отклоняется, канал пропускается при failover. Не используйте |
 
 **ECH и multiplex (mux):**
@@ -393,6 +395,23 @@ Fetu понимает два класса подписок:
 - `header_protection_key` — base64 ровно на 32 байта; если задан ненулевой ключ, требуется `s1–s4 >= 12`. Нулевой ключ опускается.
 - Для `h1–h4`, `s1–s4`, `i1–i5` действуют проверки ядра; при некорректных значениях канал пропускается как невалидный.
 
+**Детали TrustTunnel:**
+
+- TLS обязателен. `username` и `password` должны быть непустыми; порт — `1–65535`.
+- Если `server` — IP-адрес, `tls_sni` (или `sni` / `server_name`) обязателен: ядро не угадывает SNI для IP.
+- `quic: true` включает HTTP/3 поверх QUIC; `quic_congestion_control` — только `bbr`, `cubic` или `reno`. С `quic: true` uTLS-отпечаток не передаётся (ядро его не поддерживает для QUIC).
+- `network` принимает только `tcp` / `udp` (строку или список; регистр не важен). Пустое значение опускается, неизвестная сеть отклоняется.
+- `certificate` — PEM-строка или список PEM-сертификатов; `certificate_path` — путь к PEM-файлу.
+- Одна сессия на узел, TLS-in-TLS паддинга нет. Для обхода DPI используйте `tls_fragment` / `tls_record_fragment`.
+
+**Детали MASQUE:**
+
+- Профиль `cloudflare` — Cloudflare WARP: обязательны `private_key` и `public_key` (base64 DER ECDSA P-256), а также `ip` или `ipv6`. Приватный ключ не покидает устройство.
+- Профиль `standard` — собственный CONNECT-IP сервер: обязателен `uri` (например, `https://host/.well-known/masque/ip/*/*/`), `vhttp: h2` не поддерживается (используйте `h3` или `auto`). В закреплённом ядре у `standard` нет полей `username` / `password` (Basic Auth) — не передавайте их.
+- `vhttp: auto` для `cloudflare` может откатиться на HTTP/2, поэтому `mtu > 16000` допустим только при `h3` или `auto` у `standard` (там ядро использует только h3). `mtu: 0` допустим.
+- `network_list` принимает только `tcp` / `udp` (строку или список; регистр не важен).
+- В URI-подписках поддерживается `masque://<privKey>@<host>:<port>?publickey=<pubKey>&address=<v4,v6>&profile=...&vhttp=...` (формат WARP/LxBox); ключи можно передавать и в query (`privatekey` / `private_key`, `publickey` / `public_key`).
+
 **Детали XHTTP (VLESS/VMess):**
 
 - Поддерживаются режимы `auto`, `packet-up`, `stream-up`, `stream-one`; поля `path`, `host`, `headers`, `x_padding_bytes`, `xmux` (`max_concurrency`, `max_connections`, `c_max_reuse_times`, `h_max_request_times`, `h_max_reusable_secs`) и параметры Xray в camelCase (`xPaddingBytes`, `maxConcurrency`…).
@@ -402,7 +421,7 @@ Fetu понимает два класса подписок:
 **Порядок каналов и failover в ядре `Leadaxe/sing-box-lx 1.14.10-lx.60`:**
 
 - Основной порядок каналов внутри узла задаёт провайдер полем `protocols[].priority` (меньше = раньше; при равенстве — стабильный ключ канала). Рекомендуемый состав для стойкости к блокировкам: `hysteria2` / `amneziawg` → `vless`+Reality (Vision или XHTTP, фрагментация TLS) → `anytls` → `naive`.
-- Если провайдерский порядок недоступен, запасной порядок стратегии по умолчанию: `hysteria2` → `amneziawg` → `vlessReality` → `anytls` → `naive`. Протоколы с `coreSupported: false` (`mieru`) пропускаются селектором каналов и отклоняются генератором конфига (`ConfigGenerationException`).
+- Если провайдерский порядок недоступен, запасной порядок стратегии по умолчанию: `hysteria2` → `amneziawg` → `vlessReality` → `anytls` → `naive` → … → `trusttunnel` → `masque`. В панельных и URI-подписках `trusttunnel` получает priority `8`, `masque` — `9`; в JSON v2 задавайте `priority` явно. Протоколы с `coreSupported: false` (`mieru`) пропускаются селектором каналов и отклоняются генератором конфига (`ConfigGenerationException`).
 - Все записи ниже в таблице 4.5, кроме `mieru`, собираются генератором в рабочий outbound/endpoint ядра `sing-box-lx`. Большие списки маршрутизации передавайте только через `.srs` (`rule_sets`, раздел 6) — десятки тысяч inline-правил приводят к нехватке памяти. Прокси-цепочки (`features.cascade.relays`) используйте только для настоящего прокси-релея с общими учётными данными; при прозрачной пересылке (DNAT, проброс портов) используйте `entries[]` или `protocols[].address` (раздел 5).
 
 ### 4.7. Примеры узлов
@@ -763,7 +782,7 @@ sha256sum unblock.srs
 | `network_type` (или `kind`) | `wifi`, `cellular`, `ethernet`, `other`, `none` (псевдонимы `mobile`/`cell`, `eth`) | Тип сети |
 | `country` (или `region`) | Строка | Код страны/региона устройства (`RU`, `IR`, `CN`) или его подстрока; сравнивается с локалью ОС без учёта регистра |
 | `carrier` | Строка | Подстрока названия оператора или MCC-MNC (`MTS`, `25001`, `43211`). На Android берётся из сети без запроса опасных разрешений; если ОС не отдала — отпечаток остаётся `cell:mobile` |
-| `recommended_protocol` (или `protocol`) | **Точное имя** (`ProtocolType.name`, с учётом регистра): `hysteria2`, `amneziaWg`, `vlessReality`, `anytls`, `naive`, `shadowsocks`, `wireguard`, `vless`, `tuic`, `vmess`, `shadowTls`, `trojan` (`mieru` тоже разбирается, но нерабочий в ядре) | Рекомендуемый протокол. Неизвестное имя игнорируется |
+| `recommended_protocol` (или `protocol`) | **Точное имя** (`ProtocolType.name`, с учётом регистра): `hysteria2`, `amneziaWg`, `vlessReality`, `anytls`, `naive`, `shadowsocks`, `wireguard`, `vless`, `tuic`, `vmess`, `shadowTls`, `trojan`, `trusttunnel`, `masque` (`mieru` тоже разбирается, но нерабочий в ядре) | Рекомендуемый протокол. Неизвестное имя игнорируется |
 | `mtu` | `1280`–`9000` | Рекомендуемый MTU TUN-интерфейса. Вне диапазона игнорируется |
 | `port` | `int` | Запасной порт подключения (1–65535): заменяет порт узла и убирает диапазоны `server_ports`/`mport` для этой сети |
 | `tls_fragment` (или `fragment`) | `bool` | Включает фрагментацию TLS ClientHello для VLESS/Reality/VMess/AnyTLS/ShadowTLS |
@@ -1275,10 +1294,16 @@ URL = `base_url` + путь. Пример при `base_url = https://sub.myvpn.e
 | `tuic://` | TUIC v5 (с паролем) |
 | `wireguard://`, `wg://` | WireGuard |
 | `awg://`, `amneziawg://` | AmneziaWG 2.0 / 3.x |
+| `tt://?<base64url(TLV)>` | TrustTunnel (официальный deep link, v1/v2; TLV с varint-тегами) |
+| `masque://<privKey>@<host>:<port>?publickey=…&address=…` | MASQUE (Cloudflare WARP или `standard` с `uri`) |
 
 > **`trojan` не поддерживается** ни в URI-списках, ни в JSON/YAML панелей: такие узлы пропускаются при импорте. Если остались только `trojan`-узлы, клиент вернёт ошибку «Нет доступных серверов».
 
 Для NaiveProxy ссылка `naive+quic://` включает HTTP/3. Параметры `uot` / `udp_over_tcp` / `udp-over-tcp` (`1` или `true`) включают UDP-over-TCP (версию можно задать через `uot_version`), а `extra-headers` принимает de-facto формат `Имя: значение` через `%0D%0A`. В sing-box JSON используются обычные поля `udp_over_tcp` и `extra_headers`.
+
+Ссылка TrustTunnel `tt://?<base64url(TLV)>` разбирается по официальному `DEEP_LINK.md`: `hostname`, повторяющиеся `addresses`, `custom_sni`, `username`, `password`, `skip_verification`, `certificate` (цепочка DER → PEM), `upstream_protocol` (`http2` / `http3`), `anti_dpi` (→ `tls_fragment`), `name`, `dns_upstreams`, `tls_profile`, `subscription_url`. Ссылки v2 только с `subscription_url` без статических параметров пока отклоняются: для них нужна отдельная загрузка подписки. Ссылки `masque://` разбираются в формате WARP/LxBox (`profile`, `vhttp`, `address` / `ip` / `ipv6`, `publickey`, `sni`, `disable_sni`, `mtu`, `idle_timeout`, `keep_alive`); для `standard` без `uri` подставляется `https://<host>/.well-known/masque/ip/*/*/`.
+
+В sing-box JSON outbounds поддерживаются `type: "trusttunnel"` и `type: "masque"` (поля соответствуют таблице 4.6).
 
 ### 12.2. Заголовки панели
 
@@ -1338,6 +1363,8 @@ Remnawave, Marzban, 3x-UI, S-UI и другие панели уже отдают
 | Что | Поведение | Что делать |
 |---|---|---|
 | Протокол `mieru` | Парсер его распознаёт, но в `ProtocolType` у него `coreSupported: false`: `FailoverChannelSelector` и стратегия failover его пропускают, а генератор конфига отклоняет `ConfigGenerationException` (узел с одним `mieru` остаётся без рабочих каналов) | Не использовать |
+| Внешние модули OlcRTC / StormDNS | Каркас рантайма (паспорта транспортов, супервизор loopback SOCKS5, allowlist и редактирование логов) добавлен в коде, но конкретные адаптеры модулей, упакованные бинарники и платформенная интеграция (Android VpnService/Go-служба) в этой сборке не подключены | Использовать встроенные протоколы (`trusttunnel`, `masque` и др.) |
+| XDRIVE / S3 | Не поддерживается и не планируется в рамках одного ядра `sing-box-lx`: требует отдельного второго ядра (Xray-core) и ключа бакета на устройстве | Не использовать |
 | Зашифрованные ваучеры `vpn://subscribe` | Удалены по итогам аудита безопасности | Обычная `https://`-ссылка подписки |
 | Серверы в самом приложении | В сборках нет встроенных узлов и резервных шлюзов | Узлы только из подписки |
 | Оплата и управление аккаунтом через Cabinet API | API умеет только устройства | Кнопки `open_url` на ваш сайт/бота |

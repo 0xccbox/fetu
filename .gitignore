@@ -120,6 +120,7 @@ lcov.info
 !/docs/reference/
 /docs/reference/*
 !/docs/reference/CABINET_API.md
+!/docs/reference/TRANSPORTS.md
 !/docs/reference/ФОРМАТ_КАБИНЕТА.md
 AGENTS.md
 CLAUDE.md

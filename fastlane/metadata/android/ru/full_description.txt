@@ -16,7 +16,7 @@ Fetu — открытый клиент для Android и Android TV, котор�
 • Письмо справа налево для урду, персидского и арабского.
 
 ПРОТОКОЛЫ
-VLESS Reality · VMess · Shadowsocks · Hysteria 2 · TUIC · AmneziaWG · AnyTLS · NaiveProxy · ShadowTLS · WireGuard · XHTTP · Vision · TLS Fragment.
+VLESS Reality · VMess · Shadowsocks · Hysteria 2 · TUIC · AmneziaWG · AnyTLS · NaiveProxy · ShadowTLS · WireGuard · TrustTunnel · MASQUE · XHTTP · Vision · TLS Fragment.
 
 ПОДПИСКИ
 URI-списки, sing-box JSON, Xray JSON, Clash/Mihomo YAML, Base64; Fetu Subscription JSON v2 — подсказки автоподбора, проверки доступности, плитки дашборда и каскады резервирования.
